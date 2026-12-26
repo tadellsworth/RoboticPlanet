@@ -5346,9 +5346,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   again `ldLoaded` notes after how many orders, at which tick and by which version (`w`, sent as `parts`), so a Weekly played over three evenings
   counts though the site was published anew between them. All of it is in the save and read by nothing in
   the simulation. `ldNo` ends it with the reason: Boosts and bans, painting, the rivals' level, a save more than `LD_BACK` before the
-  furthest the try has been (as this device remembers), orders missing, no stamp, an older page. At the end `ldOver` takes it out of the game and packs it
+  furthest the try has been (as this device remembers: `LD.far`, to the tick while the page is open), orders missing, no stamp, an older page,
+  a board that has closed; a player who has joined is told of the old page and of going back too far as it happens (`LD.tell`). At the end `ldOver` takes it out of the game and packs it
   (`ldRecording`): sent at once if you have joined, else kept on this device until the board closes, with the choice on the end screen
-  (`#o-board`). **Watch** (`ldWatch`, boards that are over) makes the planet from its date and gives the recording to `rpOpen`; a recording has
+  (`#o-board`; put once: going on without an answer is one). Won offline it is kept and sent from the menu later; a better time still waiting
+  goes first. A time that waits for the server's check, or was set aside, says so on the end screen, in your row and in the card. **Watch** (`ldWatch`, boards that are over) makes the planet from its date and gives the recording to `rpOpen`; a recording has
   no checkpoints, so they are made as it plays. The menu reads both boards at most every quarter of an hour.
 - **Cloud saves** (`js/cloud.js`, `#screen-cloud`): **Save to the cloud** (pause menu, `cloudSave`; hidden in multiplayer
   and Observer mode) gzips `saveFileText()` in the browser (`CompressionStream`) and sends it to the relay's `POST /save`,

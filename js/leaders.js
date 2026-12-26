@@ -3,9 +3,10 @@
  * Terrafall — Leaderboards for the Daily and the Weekly Planet: whose best time stands where. The server's half, with what
  * it keeps and how it tells a real time from a typed one, is relay/src/leaders.js. Interface only: nothing here is an
  * order, and js/sim.js never reads S.run.
- *  - On a board only by choice. Nothing is sent of anyone who hasn't joined, under a name picked for it (never Google's),
- *    and leaving deletes every entry. The choice is put once, plainly, after the first win that could be on a board; "Not
- *    now" is an answer, and the Leaderboards screen has the same choice for later.
+ *  - On a board only by choice. No time, name or game is sent of anyone who hasn't joined, under a name picked for it (never
+ *    Google's), and leaving deletes every entry. The choice is put once, plainly, after the first win that could be on a
+ *    board; "Not now", or going on without a word, is an answer, and the Leaderboards screen has the same choice for later.
+ *    Whether an account has joined on another device is asked only when it matters: at a win, or on that screen.
  *  - The try's start. A game of a Daily or a Weekly asks the server for a stamp in its first moments (ldStamp), signed in or
  *    not: it says when the try began, by the server's clock, and nothing about who plays.
  *  - The recording. The game keeps the orders given in it from its first tick (S.run, in every save of it, so a game
@@ -15,7 +16,9 @@
  *  - Taken up again. A game saved and continued says where and in which version (S.run.w): the site is published several
  *    times a day, a Weekly may take three evenings, and each part is played again by the version it was played in.
  *  - What doesn't count, and is told at the end: Boosts, bans, painting the ground, the rivals' level changed, going back
- *    to a save more than LD_BACK before the furthest this try has been, a start the server never heard of, an old page.
+ *    to a save more than LD_BACK before the furthest this try has been, a start the server never heard of, an old page (these
+ *    two and going back are told at once, to a player who has joined), a win after the board has closed.
+ *  - Won without the internet, or while the server is away: the time is kept here (m.send) and goes when it can.
  *  - Asking little. Boards are read from the menu at most every LD_MENU (one request for both), from the screen at most every
  *    LD_OPEN; what was last read is kept (LD_KEY) and shown meanwhile. A server without boards, or none, shows nothing at
  *    all; one that stops answering is left alone longer and longer. The game never waits for any of it.
@@ -27,7 +30,7 @@ const LD_WAIT = [60e3, 5 * 60e3, 30 * 60e3, 3 * 3600e3];
 const LD_HASH = 1800, LD_CHUNK = 300, LD_MOST = 20000, LD_PARTS = 400; // ticks between fingerprints; orders packed at a time; the most a recording holds, of orders and of times it was taken up again
 const LD_BACK = 3 * 1800;                              // ticks: a game taken up this far back, or less, still counts (a crash, the last autosave)
 const LD_ASK = [0, 12e3, 35e3, 70e3];                  // when the stamp is asked for, from the game's start (the server allows a minute and a half)
-const LD = { memo: null, tab: 'day', busy: false, wait: 0, fails: 0, over: null, full: {}, fullAt: {}, say: '', bad: false, edit: false, leave: false, sending: false, painted: '', at: 0, meBusy: false, packing: new WeakSet(), first: WEEKLY_PLANS[0].from }; // (first: the first Weekly there was)
+const LD = { memo: null, tab: 'day', busy: false, wait: 0, fails: 0, over: null, tell: '', far: null, full: {}, fullAt: {}, say: '', bad: false, edit: false, leave: false, sending: false, painted: '', at: 0, mine: 0, meBusy: false, packing: new WeakSet(), first: WEEKLY_PLANS[0].from }; // (first: the first Weekly there was)
 
 /* ------------------------------------------------------------------ what this device remembers */
 
@@ -79,6 +82,8 @@ const ldBehind = (a, b) => fmtTime(Math.max(0, ldSecs(b) - ldSecs(a)));
 
 /** May this page ask? Not from a file, offline, or a browser under automation (unless a test relay was named): as onlineMay in js/online.js. */
 function ldMay() { return !!acctBaseUrl() && navigator.onLine !== false && !(navigator.webdriver && relayUrl() === RELAY_DEFAULT); }
+/** ...and is there a point in it now? (Not right after it didn't answer: LD_WAIT.) */
+function ldUp() { return ldMay() && ldNow() >= LD.wait; }
 /** Are there boards, as far as we know? (The server has answered lately.) */
 function ldThere() { return ldMay() && ldNow() - (ldMemo().ok || 0) < LD_SEEN; }
 function ldBuild() { return feedbackBuild().split(/\s/)[0].toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 12) || 'dev'; }
@@ -87,8 +92,10 @@ function ldBuild() { return feedbackBuild().split(/\s/)[0].toLowerCase().replace
 async function ldFetch(path, body, auth) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20e3), me = auth ? acctMe() : null;
   try {
-    const r = await fetch(acctBaseUrl().replace(/\/account$/, '/leaders') + path, { method: body === undefined ? 'GET' : 'POST', body, signal: ctl.signal, credentials: 'omit', mode: 'cors', headers: me ? { authorization: 'Bearer ' + me.token } : {} });
+    const r = await fetch(acctBaseUrl().replace(/\/account$/, '/leaders') + path, { method: body === undefined ? 'GET' : 'POST', body, signal: ctl.signal, credentials: 'omit', mode: 'cors', headers: me ? { authorization: 'Bearer ' + me.token } : {},
+      cache: path[0] === '?' && ldNow() - LD.mine < 60e3 ? 'reload' : 'default' }); // (the browser keeps a board for a minute: not one from before this player's own time or name changed)
     const o = await r.json().catch(() => ({ ok: false, why: 'reply' }));
+    if (o.ok && /^\/(finish|join|leave)$/.test(path)) LD.mine = ldNow();
     if (r.status === 401 && me && acctMe() && acctMe().token === me.token) acctSignedOut('Your sign-in on this device ended. Sign in again to keep syncing.');
     if (r.status === 404 && !path.startsWith('/run')) { ldMemo().ok = 0; ldFailed(); } // (a server that has none, or has them no more)
     else if (o.why === 'reply' || r.status >= 500) ldFailed(); else { LD.fails = 0; LD.wait = 0; if (o.ok) ldMemo().ok = ldNow(); }
@@ -101,16 +108,17 @@ function ldFailed() { LD.wait = ldNow() + LD_WAIT[Math.min(LD.fails++, LD_WAIT.l
 async function ldRead(ids, brief, fresh) {
   if (LD.busy || !ldMay()) return false;
   LD.busy = true;
-  const m = ldMemo(), pid = ldOn() ? m.pid : '', now = ldNow();
+  const m = ldMemo(), who = () => (ldOn() ? m.pid : ''), pid = who(), now = ldNow();
   const r = await ldFetch(`?b=${ids.join(',')}${brief ? '&top=1' : ''}${pid ? '&me=' + pid : ''}${fresh ? '&fresh=1' : ''}`);
   LD.busy = false;
   if (!r.ok || !r.boards) { ldPaint(); return false; }
+  const at = who() === pid ? now : 0; // (who is asking became known meanwhile: their own place isn't in this, so it's read again at once)
   for (const id of ids) {
     const b = r.boards[id];
-    if (!brief) LD.fullAt[id] = now; // (answered: not asked again at once, whatever it said)
+    if (!brief) LD.fullAt[id] = at; // (answered: not asked again at once, whatever it said)
     if (!b || !Array.isArray(b.top)) continue;
     const rows = b.top.filter((x) => x && typeof x.name === 'string' && Number.isFinite(x.t));
-    m.boards[id] = { at: now, n: b.n | 0, best: rows[0] ? { name: rows[0].name, t: rows[0].t } : null, me: b.me || null };
+    m.boards[id] = { at, n: b.n | 0, best: rows[0] ? { name: rows[0].name, t: rows[0].t } : null, me: b.me || null };
     if (!brief) LD.full[id] = { n: b.n | 0, top: rows, me: b.me || null };
   }
   ldKeep();
@@ -166,7 +174,7 @@ function ldStart(opts) {
     const r = ldMay() ? await ldFetch('/start', JSON.stringify({ board: b, build: S.run.at })) : { ok: false };
     const run = S && S.run && S.run.i === id ? S.run : null;
     if (!run) return;
-    if (r.ok && r.old) { ldNo(run, 'old'); if (ldOn()) toast('Terrafall has been updated since this page was opened. Refresh the page so your times count on the leaderboards.', 'warn'); }
+    if (r.ok && r.old) { ldNo(run, 'old'); if (ldOn()) LD.tell = 'Terrafall has been updated since this page was opened. Refresh the page so your times count on the leaderboards.'; }
     else if (r.ok && typeof r.stamp === 'string') run.s = r.stamp;
     else if (r.why === 'closed') ldNo(run, 'closed');
     else if (k + 1 < LD_ASK.length) setTimeout(() => ask(k + 1), Math.max(0, LD_ASK[k + 1] - (ldNow() - from)));
@@ -208,20 +216,28 @@ function ldStep() {
   if (!r || r.no || r.t === S.tick) return; // (no step at all: the game was won earlier in this frame, simStep)
   if (r.t !== S.tick - 1) { ldNo(r, 'gap'); return; } // (played on by a version of the game that didn't keep its orders)
   r.t = S.tick;
+  // (how far this try has been: to the tick while this page is open, and written down once a minute and when the page goes)
+  if (!LD.far || LD.far.i !== r.i) LD.far = { i: r.i, t: ldMemo().far[r.i] || 0 };
+  if (S.tick > LD.far.t) LD.far.t = S.tick;
   if (S.tick % LD_HASH) return;
   r.h.push([S.tick, ldPrint()]);
-  const m = ldMemo(), was = m.far[r.i] || 0;
-  if (S.tick > was) { delete m.far[r.i]; m.far[r.i] = S.tick; ldKeep(); }
+  ldFar();
+}
+function ldFar() {
+  const m = ldMemo(), f = LD.far;
+  if (f && f.t > (m.far[f.i] || 0)) { delete m.far[f.i]; m.far[f.i] = f.t; ldKeep(); }
 }
 
 /** A saved game comes into play (enterGame): is its try still whole, and not further back than LD_BACK? From here on it's this version's. */
 function ldLoaded() {
   const r = S && S.run;
   if (!r || r.no || RP.on) return;
+  ldFar();
   if (r.t !== S.tick) ldNo(r, 'gap');
   else if (S.tick < (ldMemo().far[r.i] || 0) - LD_BACK) ldNo(r, 'back');
   else if (r.w.length >= LD_PARTS) ldNo(r, 'long');
   else r.w.push([r.n, S.tick, ldBuild()]);
+  if (r.no && ldOn()) LD.tell = `This game no longer counts for the leaderboards: ${LD_WHY[r.no]}.`;
 }
 
 /** A save's word for it is not trusted (checkSave): plain fields of the right kinds. */
@@ -233,8 +249,8 @@ function ldRunOk(r) {
 }
 
 const LD_WHY = {
-  counts: 'Boosts were used in this game', level: 'the rivals\' level was changed', back: 'this game was continued from an earlier save', gap: 'part of this game was played in another version',
-  old: 'this page is an older version of the game: refresh it', late: 'the server couldn\'t be reached when it began', closed: 'that planet\'s board was already closed when it began', long: 'it was too long to record', over: 'it had already been won',
+  counts: 'Boosts were used in this game', level: 'the rivals\' level was changed', back: 'you went back more than three minutes to an earlier save', gap: 'part of this game was played in another version',
+  old: 'this page is an older version of the game. Refresh it before the next one', shut: 'it had closed when you won', late: 'the server couldn\'t be reached when it began', closed: 'that planet\'s board was already closed when it began', long: 'it was too long to record', over: 'it had already been won',
 };
 
 /**
@@ -249,13 +265,16 @@ function ldOver(won) {
   if (!r || !won || MP.on || !box) return;
   if (!r.no && (metaAssisted() || (S.diffLow && S.diffLow !== S.difficulty))) ldNo(r, S.diffLow && S.diffLow !== S.difficulty ? 'level' : 'counts');
   if (!r.no && !r.s) ldNo(r, 'late');
-  if (!ldThere() && (r.no || !ldMay())) return; // (no boards that we know of: nothing to say)
+  if (!r.no && ldNow() > ldBoard(r.b).closes) ldNo(r, 'shut');
+  if (r.no && !ldThere()) return; // (no boards that we know of: nothing to say. A game with a stamp has one, even if it can't be reached now)
   const o = LD.over = { id: r.b, t: S.tick, no: r.no, state: r.no ? 'no' : 'wait', place: 0, n: 0, s: S };
-  delete ldMemo().far[r.i];
+  delete ldMemo().far[r.i]; LD.far = null;
   if (o.no) { if (ldOn()) ldOverPaint(); return; }
   ldRecording(r, S.tick).then(async (z) => {
+    // (a better time of this player's may be waiting here still: that one goes, and this one if the server won't have it)
     const m = ldMemo(), was = m.send[r.b];
-    if (!was || !ldMine(was) || was.t > o.t) { m.send[r.b] = { z, t: o.t, at: ldNow(), u: ldSub() }; ldKeep(); }
+    o.own = { z, t: o.t, at: ldNow(), u: ldSub() };
+    if (!was || !ldMine(was) || was.t > o.t) { m.send[r.b] = o.own; ldKeep(); }
     if (ldOn() === null) await ldAskMe();
     if (ldOn()) { await ldSend(r.b); return; }
     await ldRead([r.b], false);
@@ -273,10 +292,13 @@ async function ldRecording(r, end) {
   return acctPack(JSON.stringify({ v: 1, board: r.b, stamp: r.s, build: r.at, scars: r.v, end, orders, hashes: r.h.filter((h) => h[0] <= end), ...(r.w.length ? { parts: r.w } : {}) }));
 }
 
-/** Send the time kept for board `id` (its player has joined). What the server says of it goes to the end screen, if it's still that game's. */
+/** Send the time kept for board `id` (its player has joined). What the server says of it goes to the end screen, if that's of a game on this board. */
 async function ldSend(id) {
-  const m = ldMemo(), it = m.send[id], o = LD.over && LD.over.id === id && LD.over.t === (it && it.t) ? LD.over : null;
-  if (!ldMine(it) || LD.sending || !ldOn()) return;
+  const m = ldMemo(), it = m.send[id], o = LD.over && LD.over.id === id && !LD.over.no ? LD.over : null;
+  if (!ldMine(it) || LD.sending || !ldOn()) {
+    if (o && o.state === 'wait') { if (!it) Object.assign(o, { state: 'no', no: 'shut' }); else o.state = ldOn() ? 'later' : 'could'; ldOverPaint(); }
+    return;
+  }
   LD.sending = true;
   if (o) { o.state = 'wait'; ldOverPaint(); }
   let r;
@@ -288,12 +310,17 @@ async function ldSend(id) {
   LD.sending = false;
   if (r.ok) {
     delete m.send[id];
-    m.boards[id] = { ...(m.boards[id] || { best: null }), at: 0, n: r.n | 0, me: r.aside ? { aside: 1, t: r.t } : { place: r.place, t: r.t, c: 0 } };
-    if (o) Object.assign(o, { state: 'on', place: r.place | 0, n: r.n | 0, better: !!r.better, best: r.t });
+    m.boards[id] = { ...(m.boards[id] || { best: null }), at: 0, n: r.n | 0, me: r.aside ? { aside: 1, t: r.t } : r.waits ? { waits: 1, t: r.t } : { place: r.place, t: r.t, c: 0 } };
+    if (o) Object.assign(o, { state: r.aside ? 'refused' : r.waits ? 'waits' : 'on', why: 'aside', place: r.place | 0, n: r.n | 0, better: !!r.better && r.t === o.t, best: r.t });
     ldKeep();
     await ldRead([id], false, true);
   } else if (r.why === 'join' || r.why === 'off-board') { ldStanding({ on: false, off: r.why !== 'join' }); if (o) o.state = r.why === 'join' ? 'could' : 'no'; if (o && o.state === 'no') o.no = 'off'; }
-  else if (r.status >= 400 && r.status < 500 && r.status !== 429 && r.status !== 401) { delete m.send[id]; ldKeep(); if (o) { o.state = 'refused'; o.why = r.why; } } // (it wouldn't take it another time either)
+  else if (r.status >= 400 && r.status < 500 && r.status !== 429 && r.status !== 401) { // (it wouldn't take it another time either)
+    delete m.send[id];
+    if (o && o.own && o.own.t !== it.t) { m.send[id] = o.own; ldKeep(); await ldSend(id); return; }
+    ldKeep();
+    if (o) { o.state = 'refused'; o.why = r.why; }
+  }
   else if (o) o.state = 'later';
   ldOverPaint();
   ldPaint();
@@ -309,7 +336,7 @@ async function ldJoin(name) {
   const r = await ldFetch('/join', JSON.stringify({ name: s }), true);
   if (!r.ok) {
     LD.bad = true;
-    LD.say = { taken: 'Someone is on the boards under that name already. Try another.', word: 'That name can\'t be used here. Try another.', name: 'That name can\'t be used here. Try another.', often: 'You can\'t change your name again today. Try again tomorrow.',
+    LD.say = { taken: 'Someone is on the boards under that name already. Try another.', word: 'That name can\'t be used here. Try another.', name: 'That name can\'t be used here. Use the letters of one alphabet, numbers, spaces and . - _ \'', often: 'You can\'t change your name again today. Try again tomorrow.',
       session: 'Your sign-in on this device ended. Sign in again first.', 'off-board': 'This account can\'t be on the leaderboards.' }[r.why] || 'The server can\'t be reached right now. Try again in a while.';
     return false;
   }
@@ -336,12 +363,13 @@ async function ldLeave() {
 
 /* ------------------------------------------------------------------ now and then */
 
-/** From the page's own tick (polish3Tick): the menu's reading, times waiting to go, the end screen after a sign-in. */
+/** From the page's own tick (polish3Tick): something to tell the player, the menu's reading, times waiting to go, the end screen after a sign-in. */
 function ldTick() {
   const now = ldNow();
-  if (now - LD.at < 1000) return;
+  if (Math.abs(now - LD.at) < 1000) return; // (either way: the device's clock may be set back)
   LD.at = now;
-  if (LD.over && LD.over.state === 'could' && !$('screen-over').hidden && LD.over.painted !== ldOverKey()) { if (ldOn() === null) ldAskMe(); else if (ldOn()) ldSend(LD.over.id); else ldOverPaint(); }
+  if (LD.tell && !UI.briefing) { if (UI.inGame && !RP.on) toast(LD.tell, 'warn'); LD.tell = ''; } // (a toast is under the briefing)
+  if (LD.over && LD.over.state === 'could' && !$('screen-over').hidden && LD.over.painted !== ldOverKey()) { if (ldOn() === null && ldUp()) ldAskMe(); else if (ldOn()) ldSend(LD.over.id); else ldOverPaint(); }
   if (UI.inGame || document.hidden || !ldMay() || now < LD.wait) return;
   if (!$('screen-leaders').hidden) { // (the board in view once a minute; all of them if one hasn't been read yet: your place on each is in the card)
     const all = Object.values(ldTabs()), id = ldTabs()[LD.tab];
@@ -350,7 +378,7 @@ function ldTick() {
   }
   if ($('screen-menu').hidden || UI.menuView !== 'home' || topScreen() !== $('screen-menu') || performance.now() < 4000) return;
   const m = ldMemo(), t = ldTabs(), ids = [t.day, t.week];
-  if (acctMe() && ldThere() && (ldOn() === null || now - (m.meAt || 0) > 7 * 864e5)) { ldAskMe(); return; }
+  if (ldOn() && ldThere() && now - (m.meAt || 0) > 7 * 864e5) { ldAskMe(); return; }
   if (ldOn()) for (const id in m.send) if (ldMine(m.send[id]) && now - m.send[id].at > 5000) { m.send[id].at = now + 10 * 60e3; ldSend(id); return; } // (one that didn't get through: again every ten minutes)
   if (ids.some((id) => !m.boards[id] || now - m.boards[id].at > LD_MENU)) ldRead(ids, true);
 }
@@ -377,7 +405,7 @@ function ldMenu() {
 const LD_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 20.5v-7h5v7M8.5 20.5V6h7v14.5M15.5 20.5v-10h5v10M2 20.5h20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const LD_TICK = '<svg class="lb-ok" viewBox="0 0 24 24" width="15" height="15" role="img" aria-label="Checked"><title>Checked: this game was played again from its orders, and won in this time</title><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-function ldOverKey() { return [LD.over.state, !!acctMe(), ldOn(), ldMemo().no ? 1 : 0].join(); }
+function ldOverKey() { return [LD.over.state, !!acctMe(), ldOn(), ldUp(), ldMemo().no && !LD.over.ask ? 1 : 0].join(); }
 
 /** The rows of `top` around place `at` (from 1), for a small board: at most `n`, `mine` drawn in where it stands or would. */
 function ldAround(top, at, n) {
@@ -389,7 +417,12 @@ function ldAround(top, at, n) {
 function ldJoinHtml(name) {
   return `<label class="lb-name"><span>Your name on the boards</span><input type="text" id="lb-in" maxlength="16" autocomplete="off" spellcheck="false" placeholder="2 to 16 letters" value="${esc(name || '')}"></label>`;
 }
-const LD_TERMS = 'Everyone can see your <b>name</b>, your <b>place</b> and your <b>best time</b> on each planet, and nothing else about you: not your Google name, not your email. The orders of the game go with the time, to check it; the best ten games of a board can be watched once it is over. You can leave at any time, and your name and times are deleted.';
+const LD_TERMS = 'Everyone can see your <b>name</b>, your <b>place</b> and your <b>best time</b> on each planet, and nothing else about you: not your Google name, not your email. The orders of the game go with the time, to check it; the best ten games of a board can be watched once it is over. You can leave at any time, and your name and times are deleted. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a>';
+/** When board `id` closes, in words: "06:00 UTC on December 27". */
+function ldCloses(id) {
+  const B = ldBoard(id), d = new Date(B.closes - 1), day = d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+  return B.kind === 'w' ? `the end of Monday, ${day} (UTC)` : `06:00 UTC on ${day}`;
+}
 
 function ldOverPaint() {
   const o = LD.over, box = $('o-board');
@@ -402,10 +435,11 @@ function ldOverPaint() {
   const open = '<button type="button" class="btn small" data-a="open">Leaderboards</button>';
   let html = '';
   if (o.state === 'no' || o.state === 'refused') {
-    const why = o.state === 'no' ? (o.no === 'off' ? 'this account can\'t be on the leaderboards' : LD_WHY[o.no] || 'it doesn\'t count') : { closed: 'the board had closed', clock: 'the time doesn\'t fit the clock since the game began', time: 'the time is out of bounds', old: 'the game was begun on a page older than the site', big: 'the game was too long to send', used: 'this game was sent already' }[o.why] || 'the server couldn\'t read the game\'s recording';
+    const why = o.state === 'no' ? (o.no === 'off' ? 'this account can\'t be on the leaderboards' : LD_WHY[o.no] || 'it doesn\'t count') : { closed: 'it had closed', clock: 'the time doesn\'t fit the clock since the game began', time: 'a win counts from 30 seconds to 12 hours', aside: 'played again from its orders, this game didn\'t come out the same', old: 'the game was begun on a page older than the site', big: 'the game was too long to send', used: 'this game was sent already' }[o.why] || 'the server couldn\'t read the game\'s recording';
     html = `<p class="ob-line">${LD_SVG}<span>Not on ${whose}: ${why}.</span></p>`;
   } else if (o.state === 'wait') html = `<p class="ob-line">${LD_SVG}<span>${ldOn() === false ? 'Looking at' : 'Sending your time to'} ${whose}…</span></p>`;
-  else if (o.state === 'later') html = `<p class="ob-line">${LD_SVG}<span>The server can't take your time right now. It is kept on this device and sent to ${whose} later.</span></p>`;
+  else if (o.state === 'later') html = `<p class="ob-line">${LD_SVG}<span>The server can't take your time right now. It is kept on this device and sent to ${whose} later, if that is by ${ldCloses(o.id)}.</span></p>`;
+  else if (o.state === 'waits') html = `<p class="ob-line">${LD_SVG}<span>Your time of ${ldTime(o.best)} is sent. It shows on ${whose} once the game has been checked, usually within six hours.</span></p><div class="ob-acts">${open}</div>`;
   else if (o.state === 'on') {
     const rows = ldAround(board.top, o.place, 3), first = o.place === 1;
     const say = !o.better ? `Your best stays ${ldTime(o.best)}` : first ? (o.n > 1 ? 'The fastest so far' : 'The first time on it') : `${ldBehind(board.top[0] ? board.top[0].t : o.t, o.t)} behind the fastest`;
@@ -415,14 +449,17 @@ function ldOverPaint() {
     const better = board.top.filter((x) => x.t < o.t).length + 1, known = full && (better <= board.top.length || board.n <= board.top.length);
     const would = !full ? '' : !board.n ? `the first on ${whose}` : known ? `${ldOrd(better)} of ${board.n + 1} on ${whose}` : `one of ${board.n + 1} on ${whose}`;
     const lead = would ? `${ldTime(o.t)} would be ${would}` : `${ldTime(o.t)} could be on ${whose}`;
-    if (ldMemo().no) html = `<p class="ob-line">${LD_SVG}<span>${lead}. You are not on the leaderboards.</span></p><div class="ob-acts">${open}</div>`;
+    // (asked once: going on without an answer is one. On this end screen the question stays, through a sign-in too)
+    if (ldUp() && !ldMemo().no) { o.ask = true; ldMemo().no = ldNow(); ldKeep(); o.painted = ldOverKey(); }
+    if (!ldUp()) html = `<p class="ob-line">${LD_SVG}<span>The leaderboards can't be reached right now. ${ldTime(o.t)} is kept on this device: join them from the main menu by ${ldCloses(o.id)} to put it on ${whose}.</span></p>`;
+    else if (!o.ask) html = `<p class="ob-line">${LD_SVG}<span>${lead}. You are not on the leaderboards.</span></p><div class="ob-acts">${open}</div>`;
     else if (!acctMe()) html = head('Put your times on the leaderboards?', lead) + `<p class="ob-terms">Sign in with Google first, so your times stay yours. Then you pick a name for the boards. Only that name and your best times are shown, and you can leave at any time.</p>
       <div class="ob-acts"><button type="button" class="btn small primary" data-a="sign">Sign in</button><button type="button" class="btn small ghost" data-a="no">Not now</button></div>`;
     else html = head('Put your times on the leaderboards?', lead) + `<p class="ob-terms">${LD_TERMS}</p>${ldJoinHtml('')}<p class="lb-say" id="ob-say" role="status"></p>
       <div class="ob-acts"><button type="button" class="btn small primary" data-a="join">Join the boards</button><button type="button" class="btn small ghost" data-a="no">Not now</button></div>`;
   }
   box.innerHTML = html;
-  box.classList.toggle('ask', o.state === 'could' && !ldMemo().no);
+  box.classList.toggle('ask', o.state === 'could' && !!o.ask && ldUp());
   box.hidden = false;
   const inp = box.querySelector('#lb-in');
   const go = async () => {
@@ -435,7 +472,7 @@ function ldOverPaint() {
   if (inp) inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } };
   for (const b of box.querySelectorAll('button[data-a]')) b.onclick = () => {
     sfx('click');
-    if (b.dataset.a === 'no') { ldMemo().no = ldNow(); ldKeep(); ldOverPaint(); }
+    if (b.dataset.a === 'no') { o.ask = false; ldOverPaint(); }
     else if (b.dataset.a === 'sign') openAccount();
     else if (b.dataset.a === 'join') go();
     else { const t = ldTabs(), k = Object.keys(t).find((x) => t[x] === o.id); openLeaders(k || 'day'); }
@@ -527,7 +564,8 @@ function ldRender() {
   }
   // Your own row, always in sight.
   const ahead = mine && mine.place > 1 && b.top[mine.place - 2];
-  const yhtml = b && b.me && b.me.aside ? `<i>–</i><b>${esc(m.name)}</b><small class="wide">Your time of ${ldTime(b.me.t)} was set aside: played again from its orders, the game didn't come out the same. A new time takes its place.</small>`
+  const yhtml = b && b.me && b.me.aside ? `<i>–</i><b>${esc(m.name)}</b><small class="wide">Your time of ${ldTime(b.me.t)} was set aside: played again from its orders, the game didn't come out the same. A new time shows once it has been checked.</small>`
+    : b && b.me && b.me.waits ? `<i>–</i><b>${esc(m.name)}</b><small class="wide">Your time of ${ldTime(b.me.t)} shows here once the game has been checked, usually within six hours.</small>`
     : mine ? `<i>${mine.place}</i><b><span>${esc(m.name)}</span><em>you</em>${mine.c ? LD_TICK : ''}</b><small class="wide">${mine.place === 1 ? (b.n > 1 ? `Ahead of ${b.n - 1 === 1 ? 'the only other' : 'all ' + (b.n - 1)}` : 'The only time so far') : ahead ? `${ldBehind(ahead.t, mine.t)} behind ${esc(ahead.name)}` : `${ldOrd(mine.place)} of ${b.n}`}</small><strong>${ldTime(mine.t)}</strong>` : '';
   you.hidden = !yhtml;
   if (you._h !== yhtml) you.innerHTML = you._h = yhtml;
@@ -545,12 +583,12 @@ function ldRenderMe(on, may, id, live) {
   const el = $('lb-me'), m = ldMemo(), waits = Object.keys(m.send).filter((k) => ldBoard(k) && ldMine(m.send[k]) && ldNow() < ldBoard(k).closes), rec = (ldBoard(id).kind === 'w' ? weeklyRecords() : dailyRecords())[ldBoard(id).date];
   const own = rec && rec.best != null ? fmtTime(rec.best) : '';
   // (your places on the four of them, as last read)
-  const t = ldTabs(), places = Object.keys(t).map((k) => { const b = m.boards[t[k]], me = b && b.me; return `<li${k === LD.tab ? ' class="on"' : ''}><span>${LD_NAMES[k][0]}</span>${me && me.place ? `<b>${ldOrd(me.place)}</b><small>of ${b.n}</small><strong>${ldTime(me.t)}</strong>` : `<small class="no">${me && me.aside ? 'set aside' : b ? 'no time' : ''}</small>`}</li>`; }).join('');
+  const t = ldTabs(), places = Object.keys(t).map((k) => { const b = m.boards[t[k]], me = b && b.me; return `<li${k === LD.tab ? ' class="on"' : ''}><span>${LD_NAMES[k][0]}</span>${me && me.place ? `<b>${ldOrd(me.place)}</b><small>of ${b.n}</small><strong>${ldTime(me.t)}</strong>` : `<small class="no">${me && me.aside ? 'set aside' : me && me.waits ? 'being checked' : b && b.at ? 'no time' : ''}</small>`}</li>`; }).join('');
   const key = [on, may, m.name, m.off, LD.edit, LD.leave, !!acctMe(), waits.join(), own, live, on ? places : ''].join('|');
   if (el._k !== key) {
     el._k = key;
     const local = own ? `<p class="lb-own">Your best on this device: <b>${own}</b></p>` : '';
-    el.innerHTML = !may ? `<h3>Your times</h3>${local}<p>They stay on this device until the boards can be reached.</p>`
+    el.innerHTML = !may ? `<h3>Your times</h3>${local}<p>${on ? 'New times are added when the boards can be reached.' : 'Your best times are kept on this device.'}</p>`
       : !acctMe() ? `<h3>Add your times</h3><p>Anyone can look. To add your own times, sign in with Google and pick a name for the boards. Your Google name and email are never shown.</p>${local}<div class="lb-acts"><button type="button" class="btn primary" data-a="sign">Sign in</button></div>${ldHow()}`
         : m.off && on === false ? '<h3>Not on the boards</h3><p>This account can\'t be on the leaderboards. If you think that\'s a mistake, tell us with Feedback on the main menu.</p>'
           : on === null ? '<h3>Your times</h3><p>Asking the server…</p>'
@@ -618,6 +656,7 @@ function initLeaders() {
     ldTab(k[(k.indexOf(LD.tab) + d + k.length) % k.length]);
     $('lb-tabs').querySelector('.on').focus();
   };
+  window.addEventListener('pagehide', ldFar);
   // (on the window: a button that was pressed may be gone, and the focus with it)
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('screen-leaders').hidden && topScreen() === $('screen-leaders')) { e.preventDefault(); e.stopPropagation(); closeLeaders(); } }, true);
   ldMenu();

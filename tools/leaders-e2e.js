@@ -1,8 +1,9 @@
 // Leaderboards in a browser, against the real Worker code on this computer (relay/test/objects.mjs: no Cloudflare, no
 // Google, nothing live): a Daily is won quickly (its first minutes are really played, then the win is declared), the choice
 // to join is put, the place shows on the end screen, the menu and the Leaderboards screen, and leaving deletes it. Also:
-// the try's orders live in its save, Boosts and going back to an earlier save don't count, a signed-out player and one with
-// no server, and that nothing at all shows or breaks with a server that has no boards. Every name is made up.
+// the try's orders live in its save, Boosts and going back to an earlier save don't count, a win without the internet, one
+// after the board has closed, a time that waits for the check, a signed-out player and one with no server, and that nothing
+// at all shows or breaks with a server that has no boards. Every name is made up.
 // Usage: node tools/leaders-e2e.js [outDir for a few pictures]   (Playwright; Node 22.13+; ports 8805 and 8806, or E2E_PORT=<base>)
 const http = require('http');
 const fs = require('fs');
@@ -31,6 +32,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   // Five others are on today's board already.
   const call = async (p, body, token) => (await (await real(relay.url + '/leaders' + p, { method: body === undefined ? 'GET' : 'POST', headers: { origin: 'http://localhost', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body })).json());
   const names = ['Marlow', 'Ines', 'Okoro', 'Juno', 'Halvorsen'], clock = Date.now;
+  const later = (ms) => { Date.now = ms ? () => clock() + ms : clock; }; // (the server's clock: the test plays faster than any player could)
   for (let i = 0; i < names.length; i++) {
     const t = await R.person(env, 900 + i);
     await call('/join', JSON.stringify({ name: names[i] }), t);
@@ -72,9 +74,10 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
     }
     return { t: S.tick, run: S.run && { b: S.run.b, s: !!S.run.s, no: S.run.no, n: S.run.n, h: S.run.h.length, t: S.run.t } };
   }, secs);
-  const begin = async (id = '#m-daily') => { await p.click(id); await p.evaluate(() => { if (UI.briefing) closeBriefing(); UI.paused = true; }); };
+  const begin = async (id = '#m-daily') => { later(0); await p.click(id); await p.evaluate(() => { if (UI.briefing) closeBriefing(); UI.paused = true; }); };
   const menu = () => p.evaluate(() => $('o-menu').click()); // (the end screen's Main menu)
-  const win = () => p.evaluate(() => { S.winner = 0; showGameOver(); });
+  const win = () => { later(600e3); return p.evaluate(() => { S.winner = 0; showGameOver(); }); };
+  const said = () => p.evaluate(() => $('o-board').textContent);
   await begin();
   check('the try is stamped by the server', await until(() => S.run && S.run.s.length > 60), await p.evaluate(() => S.run));
   let g = await play(100);
@@ -98,7 +101,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   /* Signed in (as after Google's button): the choice itself. */
   const token = await R.person(env, 1);
   await p.evaluate((t) => localStorage.setItem('terrafall.account', JSON.stringify({ token: t, name: 'Given', expires: Date.now() + 864e5 })), token);
-  check('signed in: the choice says what others see, and asks for a name', await until(() => !!document.querySelector('#o-board #lb-in') && /not your Google name, not your email/.test($('o-board').textContent)));
+  check('signed in: the choice says what others see, and asks for a name', await until(() => !!document.querySelector('#o-board #lb-in') && /not your Google name, not your email/.test($('o-board').textContent) && !!document.querySelector('#o-board .ob-terms a[href="privacy.html"]')));
   await shot('e2e-join');
   await p.fill('#lb-in', 'sh1thead'); await p.click('#o-board [data-a="join"]');
   check('a name with a bad word is refused', await until(() => /can't be used/.test($('ob-say').textContent)));
@@ -114,7 +117,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   await menu();
   check('the menu says their place', await until(() => /^2nd of 6 · 1st 3:01$/.test($('m-daily-board').textContent)), await p.evaluate(() => $('m-daily-board').textContent));
   // The rail with its lines and the row in it: nothing cut off, nothing scrolls, at the sizes menu-test.js holds it to.
-  for (const [w, h] of [[1280, 720], [1366, 650], [1600, 900], [1440, 900]]) {
+  for (const [w, h] of [[1280, 720], [1366, 650], [1680, 920], [1600, 900], [1440, 900]]) {
     await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(700);
     const fit = await p.evaluate(() => {
       const rail = $('m-rail'), R = rail.getBoundingClientRect(), seen = [...rail.querySelectorAll('button, a, .md-best')].filter((e) => e.offsetParent && e.textContent.trim());
@@ -123,6 +126,22 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
       return { out, cut, scrolls: rail.scrollHeight > rail.clientHeight + 1, row: !!$('m-leaders').offsetParent, line: !!$('m-daily-board').offsetParent };
     });
     check(`the menu at ${w} x ${h}: the boards' lines and row fit`, !fit.out.length && !fit.cut.length && !fit.scrolls && fit.row && fit.line, fit);
+    // ...and on every day of the next half year, with a best of your own on both planets (their names are of any length).
+    const days = await p.evaluate(() => {
+      const rail = $('m-rail'), was = Date.now, keep = ['terrafall.daily', 'terrafall.weekly'].map((k) => [k, localStorage.getItem(k)]), m = ldMemo(), boards = m.boards, ok = m.ok, bad = [];
+      for (let d = 0; d < 180; d++) {
+        Date.now = () => was() + d * 864e5;
+        const t = ldTabs(); m.ok = ldNow(); m.boards = {};
+        for (const id of [t.day, t.week]) m.boards[id] = { at: ldNow(), n: 1234, best: { name: 'Marlow', t: 21180 }, me: { place: 1187, t: 98765, c: 1 } };
+        keep.forEach(([k], i) => localStorage.setItem(k, JSON.stringify({ [[t.day, t.week][i].slice(2)]: { best: 1964, tries: 12, wins: 1 } })));
+        syncDaily(); syncWeekly(); ldMenu();
+        if (rail.scrollHeight > rail.clientHeight + 1) bad.push([t.day, rail.scrollHeight - rail.clientHeight]);
+      }
+      Date.now = was; m.boards = boards; m.ok = ok; for (const [k, v] of keep) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+      syncDaily(); syncWeekly(); ldMenu();
+      return bad;
+    });
+    check(`...on every day of the next half year`, !days.length, [days.length, days.slice(0, 3)]);
     await p.evaluate(() => openLeaders('day'));
     await until(() => /2nd/.test($('lb-me').textContent)); await p.waitForTimeout(300);
     const side = await p.evaluate(() => {
@@ -146,9 +165,9 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   const rid = env.LEADERS.objs.get('leaders').state.db.prepare("SELECT e.rid AS r FROM entries e JOIN members m ON m.who = e.who WHERE m.name = 'Bram'").get().r;
   const watch = () => p.evaluate(async ([id, r]) => { await ldWatch(id, r, document.createElement('button')); return RP.on; }, [today, rid]);
   check('a game can\'t be watched while its board is open', !(await watch()));
-  Date.now = () => clock() + 2 * 864e5;
+  later(2 * 864e5);
   const on = await watch();
-  Date.now = clock;
+  later(0);
   check('...and can once it\'s over', on && await p.evaluate((d) => S.tick < 600 && !S.daily && !S.run && RP.r.meta.time0 === 0 && $('screen-leaders').hidden, today), await p.evaluate(() => [S.tick, S.daily, !!S.run]));
   await p.evaluate((t) => { UI.paused = false; rpSeek(t); }, run.end);
   check('watched to its end: the same game all the way', await until(() => RP.end && RP.seek < 0, null, 200000) && await p.evaluate((t) => S.tick === t && RP.desync < 0 && RP.r.cps.length === 1, run.end), await p.evaluate(() => [S.tick, RP.desync, RP.r && RP.r.cps.length]));
@@ -166,14 +185,85 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   await menu();
   await begin();
   await until(() => S.run && S.run.s);
-  const old = await p.evaluate(() => { const json = serializeGame(), m = ldMemo(); m.far[S.run.i] = S.tick + LD_BACK + 1; deserializeGame(json); ldLoaded(); const far = S.run.no; m.far = {}; deserializeGame(json); S.run.t--; ldLoaded(); const gap = S.run.no; deserializeGame(json.replace(/"run":\{"b":"d:/, '"run":{"b":"x:')); return { far, gap, bad: S.run === undefined, on: S.players.length > 1 }; });
+  const old = await p.evaluate(() => { const json = serializeGame(), m = ldMemo(); m.far[S.run.i] = S.tick + LD_BACK + 1; deserializeGame(json); ldLoaded(); const far = S.run.no; m.far = {}; LD.far = null; deserializeGame(json); S.run.t--; ldLoaded(); const gap = S.run.no; deserializeGame(json.replace(/"run":\{"b":"d:/, '"run":{"b":"x:')); return { far, gap, bad: S.run === undefined, on: S.players.length > 1 }; });
   check('an earlier save, a gap in the orders: neither counts; a damaged one leaves the game whole', old.far === 'back' && old.gap === 'gap' && old.bad && old.on, old);
   await p.evaluate(() => toMenu());
+
+  /* What the checks before the release found. */
+  const admin = (o) => real(relay.url + '/leaders/admin', { method: 'POST', headers: { authorization: 'Bearer ' + env.BOARDS_KEY }, body: JSON.stringify(o) }).then((x) => x.json());
+  const mine = async () => (await admin({ op: 'list', board: today, names: true })).rows.find((x) => x.name === 'Bram') || {};
+  const told = (re) => until((q) => [...document.querySelectorAll('#toasts .toast')].some((e) => new RegExp(q).test(e.textContent)), re.source, 8000);
+  // Going back: three minutes exactly are fine, a moment more isn't, and it's told at once.
+  await begin();
+  await until(() => S.run && S.run.s);
+  await play(10);
+  const far = await p.evaluate(() => {
+    const json = serializeGame(), id = S.run.i, was = LD.far && LD.far.t === S.tick, go = (t) => { LD.tell = ''; LD.far = { i: id, t: S.tick + t }; ldMemo().far = {}; deserializeGame(json); ldLoaded(); return [S.run.no, !!LD.tell]; };
+    return { was, just: go(LD_BACK), more: go(LD_BACK + 1) };
+  });
+  check('going back three minutes counts, a tick more doesn\'t', far.was && JSON.stringify([far.just, far.more]) === '[["",false],["back",true]]', far);
+  check('...and the player is told at once', await told(/no longer counts for the leaderboards: you went back more than three minutes/));
+  await p.evaluate(() => { ldMemo().far = {}; LD.far = null; toMenu(); });
+  // A page older than the site: said when the briefing is gone, not under it.
+  await p.route('**/leaders/start', (q) => q.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true,"old":true}' }));
+  await p.click('#m-daily');
+  await until(() => S.run && S.run.no === 'old');
+  await p.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach((e) => e.remove()); }); await p.waitForTimeout(1500);
+  const under = await p.evaluate(() => [!!UI.briefing, document.querySelectorAll('#toasts .toast').length]);
+  await p.evaluate(() => { if (UI.briefing) closeBriefing(); UI.paused = true; });
+  check('a page older than the site: told after the briefing', under[0] && !under[1] && await told(/Refresh the page so your times count/), under);
+  await p.unroute('**/leaders/start');
+  await p.evaluate(() => toMenu());
+  // Won after the board has closed.
+  await begin();
+  await until(() => S.run && S.run.s);
+  await play(35);
+  await p.evaluate(() => { const was = Date.now; window.__was = was; Date.now = () => was() + 2 * 864e5; }); await win();
+  check('won after the board has closed: it says so', await until(() => /Not on that board: it had closed when you won\./.test($('o-board').textContent)), await said());
+  await p.evaluate(() => { Date.now = window.__was; });
+  await menu();
+  // Won without the internet: kept, said, and sent when it's back; a slower win meanwhile doesn't take its place.
+  await begin();
+  await until(() => S.run && S.run.s);
+  const quick = (await play(40)).t;
+  await ctx.setOffline(true);
+  await win();
+  check('won without the internet: the time is kept, and it says so', await until(() => /kept on this device and sent to today's board later, if that is by 06:00 UTC on \w+ \d+/.test($('o-board').textContent)) && await p.evaluate(([id, t]) => ldMemo().send[id].t === t, [today, quick]), await said());
+  await menu();
+  await ctx.setOffline(false);
+  await p.evaluate(() => { LD.wait = ldNow() + 9e5; }); // (not from the menu yet)
+  await begin();
+  await until(() => S.run && S.run.s);
+  await play(50);
+  await win();
+  check('a slower win while a better time waits: the better one goes, and is said to stay', await until(() => /1st/.test($('o-board').textContent) && /Your best stays 0:40/.test($('o-board').textContent)) && (await mine()).t === quick && await p.evaluate((id) => !ldMemo().send[id], today), await said());
+  await menu();
+  // Set aside by the check: a new time waits for it.
+  await admin({ op: 'aside', rid: (await mine()).rid });
+  await begin();
+  await until(() => S.run && S.run.s);
+  await play(38);
+  await win();
+  check('after a time was set aside, a new one waits for the check, and it says so', await until(() => /Your time of 0:38 is sent\. It shows on today's board once the game has been checked/.test($('o-board').textContent)) && (await mine()).state === 3, await said());
+  await shot('e2e-waits');
+  await p.click('#o-board [data-a="open"]');
+  check('...in their row and in the card too', await until(() => /0:38 shows here once the game has been checked/.test($('lb-you').textContent) && /being checked/.test($('lb-me').textContent) && !/Bram/.test($('lb-pod').textContent)), await p.evaluate(() => [$('lb-you').textContent, $('lb-me').textContent]));
+  await shot('e2e-waits-board');
+  await admin({ op: 'checked', rid: (await mine()).rid });
+  await p.evaluate((id) => { LD.mine = ldNow(); return ldRead([id], false, true); }, today); // (as if a minute had passed)
+  check('...and shows once it has been', await until(() => /Bram/.test($('lb-pod').textContent) && $('lb-you').querySelector('.lb-ok')), await p.evaluate(() => $('lb-you').textContent));
+  await p.click('#lb-close'); await menu();
 
   /* Leaving. */
   await p.click('#m-leaders');
   await until(() => /You are on the boards/.test($('lb-me').textContent) && /Bram/.test($('lb-me').textContent));
-  check('their place on every board is in the card, or that there is none', await until(() => { const l = [...document.querySelectorAll('.lb-places li')]; return l.length === Object.keys(ldTabs()).length && /2nd/.test(l[0].textContent) && l.slice(1).every((e) => /no time/.test(e.textContent)); }), await p.evaluate(() => $('lb-me').textContent));
+  check('their place on every board is in the card, or that there is none', await until(() => { const l = [...document.querySelectorAll('.lb-places li')]; return l.length === Object.keys(ldTabs()).length && /1st/.test(l[0].textContent) && l.slice(1).every((e) => /no time/.test(e.textContent)); }), await p.evaluate(() => $('lb-me').textContent));
+  // On a device that doesn't know them yet, and with the board's answer later than the one who they are: their place all the same, and soon.
+  await p.click('#lb-close');
+  await until(() => !LD.busy);
+  await p.route(/\/leaders\?b=/, async (r) => { await new Promise((done) => setTimeout(done, 2500)); await r.continue(); }, { times: 1 });
+  await p.evaluate(() => { const m = ldMemo(); for (const k of ['sub', 'on', 'name', 'pid', 'meAt']) delete m[k]; m.boards = {}; LD.full = {}; LD.fullAt = {}; openLeaders('day'); });
+  check('on a device that doesn\'t know them yet: their place, not "no time"', await until(() => /1st/.test(($('lb-me').querySelector('.lb-places li') || {}).textContent || '') && !!$('lb-pod').querySelector('.me'), null, 15000), await p.evaluate(() => $('lb-me').textContent));
   await p.click('#lb-me [data-a="edit"]'); await p.fill('#lb-in', 'Bram V.'); await p.click('#lb-me [data-a="join"]');
   check('another name takes the old one\'s place on the board', await until(() => /Bram V\./.test($('lb-pod').textContent) && /Bram V\./.test($('lb-me').textContent)));
   await p.click('#lb-me [data-a="leave"]');
@@ -184,8 +274,43 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   check('...and from the server', left.m === 0 && left.e === 5, left);
   await p.keyboard.press('Escape');
 
+  /* Not on the boards: asked once, and nothing sent of who they are. */
+  await p.evaluate(() => { delete ldMemo().no; ldKeep(); });
+  await begin();
+  await until(() => S.run && S.run.s);
+  await play(31);
+  await win();
+  const asked = await until(() => !!document.querySelector('#o-board #lb-in'));
+  await menu(); // (without an answer)
+  await begin();
+  await until(() => S.run && S.run.s);
+  await play(32);
+  await win();
+  check('the question is put once: not again at the next win', asked && await until(() => /You are not on the leaderboards/.test($('o-board').textContent)) && await p.evaluate(() => !document.querySelector('#o-board #lb-in')), [asked, await said()]);
+  await menu();
+  let whos = 0;
+  p.on('request', (q) => { if (q.url().endsWith('/leaders/me')) whos++; });
+  await p.evaluate(() => { const m = ldMemo(); delete m.sub; delete m.on; delete m.meAt; ldKeep(); });
+  await p.waitForTimeout(6000);
+  const quiet = whos;
+  await p.click('#m-leaders');
+  check('the menu doesn\'t ask the boards who somebody is; their screen does', quiet === 0 && await until(() => /Join the leaderboards\?/.test($('lb-me').textContent)) && whos === 1, [quiet, whos]);
+  await p.keyboard.press('Escape');
+  await ctx.setOffline(true);
+  await p.evaluate(() => openLeaders('day'));
+  check('without the internet and not joined: the card promises nothing', await until(() => /Your best times are kept on this device\./.test($('lb-me').textContent)) && await p.evaluate(() => !/until the boards can be reached/.test($('lb-me').textContent)), await p.evaluate(() => $('lb-me').textContent));
+  await p.evaluate(() => closeLeaders());
+  await ctx.setOffline(false);
+
+  /* Somebody the owner keeps off the boards deletes their account: told what stays. */
+  await call('/join', '{"name":"Bram"}', token);
+  { const s2 = await call('/start', JSON.stringify({ board: today, build: 'dev' })); later(3600e3); await call('/finish', R.packed(R.rec(today, s2.stamp, 700, { build: 'dev' })), token); later(0); }
+  await admin({ op: 'off', rid: (await mine()).rid });
+  await p.evaluate(() => { $('ac-forget-yes').checked = true; return acctForget(); }); // (its dialog would load Google's sign-in)
+  check('kept off the boards, and the account deleted: it says that a scrambled number stays', await p.evaluate(() => /nothing for your account now but a scrambled number, for a year/.test($('ac-msg').textContent)), await p.evaluate(() => $('ac-msg').textContent));
+
   /* The server away, and a server without boards: the game doesn't mind. */
-  env.LEADERS.down = true;
+  env.LEADERS.down = true; later(0);
   await begin();
   await play(5);
   await win();
