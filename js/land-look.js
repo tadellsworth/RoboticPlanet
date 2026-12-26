@@ -37,6 +37,8 @@ const LAND = {
   frame: 4,      // and how long the work that waits may take in one frame, ms (landLater: a changed tile's takes less)
   draft: { Q: 4, D: 1, half: 2, inn: 0.2 }, // how coarsely a draft is worked out
   full: new Set(), hold: 16, now: 0, idle: 0, // megapixels of pictures kept for all the looks together (one look close up: about six); more while more are in view
+  quiet: 4000,  // a changed block's outlines are worked out again once nothing has changed in it for so many ms (landDue),
+  pile: 9,       // or once so many changed pieces lie over it
   keep: 420,     // blocks of 8 x 8 tiles whose outlines and light are kept (about 80 KB each)
   up: 3, side: 2, down: 1, // tiles looked at round what is painted (a tall face hangs two tiles down)
   face: 96, rim: 12 / 96, rows: { tall: [0, 224], low: [224, 84], foot: [308, 52] }, footLine: 0.36, // the strips: CLIFF_ROWS in land_look.py
@@ -85,7 +87,7 @@ function landStart() {
   if (!LANDR.small && !looks.some((l) => l.in)) return; // (nothing at all to paint with)
   for (const l of looks) landStandIn(l.b);
   const N = S.W * S.H, names = looks.map((l) => l.b).join();
-  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), dim: new Set(), fine: false, show: 0, draft: null, warm: null, jobs: [], cells: new Map(), rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null, tops: null };
+  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), due: new Map(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), dim: new Set(), fine: false, show: 0, draft: null, warm: null, jobs: [], cells: new Map(), rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null, tops: null };
   if (LAND.pics) for (const [b, M] of LAND.pics) if (M.half || !looks.some((l) => l.b === b)) landPicsDrop(b); // (the last map's; and what was made while this look's own pictures were on their way)
   if (looks.length > 1) landRegions(G);
   G.pond = landPonds();
@@ -674,13 +676,21 @@ function landRough(i0, j0, i1, j1) {
 function landLater(busy) { // (busy: other tiles were painted in this frame: the changes a player can see, no more, unless much waits)
   const G = R.land; if (G.of !== S || !R.mapCtx || busy && !G.jobs.length && G.rest.length < 24) return;
   const t0 = performance.now(), n = G.jobs.length + G.rest.length, gap = Math.min(150, t0 - (G.time || t0)), bare = G.bare.size && t0 - G.show < 300, seen = bare || !hdLevel(R.cam.z) && G.later.size; G.time = t0; G.fine = !bare;
-  const ms = n > 150 ? 2 * LAND.frame : n > 24 ? LAND.frame : seen ? Math.max(10, gap * 0.4) : G.jobs.length || G.rest.length || G.redo.size ? 1 : LAND.frame - 1.5; // (a change is spread as thin as it goes; if much waits, or only the start's finish does, a little more a frame; seen: drafts are on the screen, zoomed out)
+  const ms = n > 150 ? 2 * LAND.frame : n > 24 ? LAND.frame : seen ? Math.max(10, gap * 0.4) : G.jobs.length || G.rest.length || landDue() >= 0 ? 1 : LAND.frame - 1.5; // (a change is spread as thin as it goes; if much waits, or only the start's finish does, a little more a frame; seen: drafts are on the screen, zoomed out)
   let more = true; while ((more = landStep()) && performance.now() - t0 < ms);
   if (!busy && G.at && !more && !G.bare.size && !G.later.size) landAheadPics();
   if (!more && LAND.pics && LAND.pics.size > 1 && ++LAND.idle > 120) { LAND.idle = 0; let px = 0; for (const M of LAND.pics.values()) px += M.px; if (px > LAND.hold * 1e6) landPicsNear(); } // (a look round the planet close up leaves a lot behind)
 }
+/**
+ * The nearest block to be worked out again now, or -1. The changed piece lies over it and shows as it should (landOver), and tiles are changed one
+ * after another (a mine, a road): so it's done once, when nothing has changed in it for LAND.quiet ms, or when many pieces lie over it.
+ */
+function landDue() {
+  const G = R.land; if (!G.redo.size) return -1; const t = performance.now(); let best = -1, far = 1e9;
+  for (const id of G.redo) { if (G.due.get(id) > t && (G.over.get(id) || []).length < LAND.pile) continue; const d = landAway(id % 4096, id >> 12); if (d < far) { far = d; best = id; } } return best;
+}
 /** All of it at once (for a picture of the map, or a check). */
-function landSettle() { const G = R.land; if (G && G.of === S && R.mapCtx) while (landStep()); }
+function landSettle() { const G = R.land; if (G && G.of === S && R.mapCtx) { G.due.clear(); while (landStep()); } }
 /** One step of the work that waits; false when there is none. */
 function landStep() {
   const G = R.land, next = (Q, k = 1) => { let best = -1, far = 1e9; for (const id of Q) { const d = landAway(id % 4096 * k, (id >> 12) * k); if (d < far) { far = d; best = id; } } Q.delete(best); return best; };
@@ -709,7 +719,7 @@ function landStep() {
   }
   if (G.bare.size) { const id = next(G.bare, LAND.piece / 8); G.bare.add(id); if (!landWarm(id) && (!G.fine || landFine(id))) landPiece(id); return true; }
   if (G.making) { landMaking(G.making.id); return true; }
-  if (G.redo.size) { const id = next(G.redo); G.redo.add(id); landMaking(id); return true; }
+  if (G.redo.size) { const id = landDue(); if (id >= 0) { landMaking(id); return true; } }
   if (G.dim.size) { const id = next(G.dim), i = id % 4096 * 8, j = (id >> 12) * 8; if (R.glowMap) glowTiles(i, j, Math.min(G.W, i + 8) - 1, Math.min(G.H, j + 8) - 1); if (!G.dim.size && !G.later.size) landPicsNear(); return true; }
   if (G.later.size) { const id = next(G.later), i = id % 4096 * 8, j = (id >> 12) * 8; if (!G.blocks.has(id)) { G.later.add(id); landMaking(id); return true; } landOn(R.mapCtx, [i, j, Math.min(G.W, i + 8), Math.min(G.H, j + 8)]); G.dim.add(id); return true; }
   return false;
@@ -791,7 +801,7 @@ function landReady(a, b, till) { const G = R.land, id = b * 4096 + a; if (!G || 
 function landKeep(id, B) {
   const G = R.land, was = G.blocks.get(id); if (was) { landFree(was); G.blocks.delete(id); }
   if (G.blocks.size >= LAND.keep) for (const [k, o] of G.blocks) if (!G.over.has(k) && !G.redo.has(k)) { landFree(o); G.blocks.delete(k); break; }
-  G.blocks.set(id, B); if (G.redo.delete(id)) { G.over.delete(id); G.caves = G.firm = null; if (G.shores.has(id)) G.stale.add(id); if (G.any & 1 << O_LAVA && (B.flow || was && was.flow)) R.lavaRndVer = (R.lavaRndVer || 0) + 1; } // (the living lava takes its shape again: js/fx.js)
+  G.blocks.set(id, B); if (G.redo.delete(id)) { G.due.delete(id); G.over.delete(id); G.caves = G.firm = null; if (G.shores.has(id)) G.stale.add(id); if (G.any & 1 << O_LAVA && (B.flow || was && was.flow) && !(was && was.flowed === B.flowed)) R.lavaRndVer = (R.lavaRndVer || 0) + 1; } // (the living lava takes its shape again: js/fx.js)
 }
 function landFree(o) { for (const c of [o.gloom, o.fray, ...o.looks.flatMap((l) => [l.light, l.mask]), ...(o.ramps || []).flatMap((r) => r.dark)]) if (c) c.width = 0; }
 /** Lay the changed piece B of tiles r over the blocks it lies in, till they're worked out again. */
@@ -823,7 +833,7 @@ function* landSteps(i0, j0, i1, j1) {
   for (let j = Math.max(0, j0 - 4); j < Math.min(G.H, j1 + 2); j++) for (let i = Math.max(0, i0 - 4); i < Math.min(G.W, i1 + 2); i++) { const t = j * G.W + i, v = landKind(t), e = S.elev[t]; if (one === -1) one = v; else if (v !== one) one = -2; if (e < e0) e0 = e; if (e > e1) e1 = e; if (G.at) { const q = i >= i0 - 1 && i <= i1 && j >= j0 - 1 && j <= j1 ? 2 : 1; seen[G.at[t]] |= q; if (G.mx[t]) seen[G.ot[t]] |= q; } }
   const looks = [], all = []; if (G.at) seen.forEach((v, n) => { all.push(n); if (v & 2) looks.push({ n }); }); else looks.push({ n: 0 }); // (all: those further round it too, whose cliffs may hang into it)
   const o1 = one === 0 ? O_WATER : one >= 20 ? one - 20 : 0;
-  const plain = (looks) => ({ one, looks, x: i0, y: j0, q: q0, draft: rough, open: o1 ? [{ o: o1, clip: null }] : [], dry: one >= 2 && one < 20, rock: one === 1, hi: one > 1 && one < 20 ? one - 2 : 0, flow: o1 === O_LAVA ? 1 : null }), cross = o1 === O_LAVA && landFordBox(i0, j0, i1, j1); if (one >= 0 && looks.length < 2 && !cross) return plain(looks); // (all of a kind as far as anything reaches)
+  const plain = (looks) => ({ one, looks, x: i0, y: j0, q: q0, draft: rough, open: o1 ? [{ o: o1, clip: null }] : [], dry: one >= 2 && one < 20, rock: one === 1, hi: one > 1 && one < 20 ? one - 2 : 0, flow: o1 === O_LAVA ? 1 : null, flowed: o1 === O_LAVA ? 1 : 0 }), cross = o1 === O_LAVA && landFordBox(i0, j0, i1, j1); if (one >= 0 && looks.length < 2 && !cross) return plain(looks); // (all of a kind as far as anything reaches)
   // (a drop of three levels or more hangs further down and throws a longer shade; a chasm's sides go down the furthest)
   let far = e1 - e0 >= 2 ? 1 : 0; if (!far && G.any & 1 << O_CHASM) for (let j = Math.max(0, j0 - 2); j < Math.min(G.H, j1 + 1) && !far; j++) for (let i = Math.max(0, i0 - 1); i < Math.min(G.W, i1 + 1); i++) if (S.terrain[j * G.W + i] === T_CHASM) { far = 1; break; }
   const A = yield* landField(i0 - LAND.side - 2 * far, j0 - LAND.up - far, i1 + LAND.down + far, j1 + LAND.down + far), cuts = {}; yield;
@@ -1718,17 +1728,17 @@ function landFlow(B0, A, i0, j0, i1, j1) {
     for (let x = x0; x <= x1; x++) { const u = clamp((x / Q + I - p.ax) / (p.bx - p.ax), 0, 1), t = p.ay + (p.by - p.ay) * u, y0 = Math.max(0, Math.floor((t - J) * Q)), y1 = Math.min(m - 1, Math.ceil((t + p.H + 0.10 - J) * Q)); for (let y = y0; y <= y1; y++) f[y * n + x] = Math.min(f[y * n + x], 0.3); }
   }
   const made = (box) => { // (a molten spot too small to be anything is left crusted over; rim: the lava's own edge, without the sides of what was looked at)
-    const path = new Path2D(), rim = new Path2D(), [a, b, c, d] = box || [A.i0, A.j0, A.i0 + A.w, A.j0 + A.h];
+    let mark = 7; const path = new Path2D(), rim = new Path2D(), [a, b, c, d] = box || [A.i0, A.j0, A.i0 + A.w, A.j0 + A.h];
     for (const P of landCut(A, 8, box).lines) {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, pen = 0; for (let k = 0; k < P.length; k += 2) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); y0 = Math.min(y0, P[k + 1]); y1 = Math.max(y1, P[k + 1]); }
       if (Math.max(x1 - x0, y1 - y0) < 0.45 && x0 > a && y0 > b && x1 < c && y1 < d) continue;
-      path.moveTo(P[0], P[1]); for (let k = 2; k < P.length; k += 2) path.lineTo(P[k], P[k + 1]); path.closePath();
+      for (const v of P) mark = (mark * 31 + Math.round(v * 512)) | 0; path.moveTo(P[0], P[1]); for (let k = 2; k < P.length; k += 2) path.lineTo(P[k], P[k + 1]); path.closePath();
       const side = (k) => P[k] <= a || P[k] >= c || P[k + 1] <= b || P[k + 1] >= d; for (let k = 0; k + 3 < P.length; k += 2) { if (side(k) && side(k + 2)) { pen = 0; continue; } if (!pen) rim.moveTo(P[k], P[k + 1]); rim.lineTo(P[k + 2], P[k + 3]); pen = 1; }
     }
-    return { path, rim };
+    return { path, rim, mark };
   };
   const c = made(null), out = new Path2D(), w = made([i0, j0, i1, j1]); out.rect(A.i0 - 1, A.j0 - 1, A.w + 2, A.h + 2); out.addPath(c.path);
-  B0.crust = { path: c.path, rim: c.rim, out }; B0.flow = w.path; B0.rim = w.rim;
+  B0.crust = { path: c.path, rim: c.rim, out }; B0.flow = w.path; B0.rim = w.rim; B0.flowed = w.mark; // (flowed: its shape as a number, to see whether it has changed: landKeep)
 }
 /**
  * The living lava's shape in one chunk of its own (js/fx.js, lavaLife: LAVA_CHUNK tiles a side), from the outlines of the blocks in it:
@@ -1903,8 +1913,8 @@ function landChanged(tiles) {
     }
     if (!edge) { if (moved) { done.add(t); F.push([i - 2, j - 2, i + 3, j + 3]); } continue; }
     const p = landPondMoved(i, j), x0 = Math.min(i, p[0]), y0 = Math.min(j, p[1]), x1 = Math.max(i, p[2]), y1 = Math.max(j, p[3]); // (a pond changes as a whole)
-    const off = (v) => (v & 31) === 0 || (v & 31) >= 20; if (off(s) !== off(was) || x0 <= x1 && p[0] <= p[2]) landWaterLevels(G.wl, x0 - 2, y0 - 2, x1 + 2, y1 + 2);
-    for (let b = Math.max(0, y0 - 3) >> 3; b <= Math.min(H - 1, y1 + 5) >> 3; b++) for (let a = Math.max(0, x0 - 3) >> 3; a <= Math.min(W - 1, x1 + 5) >> 3; a++) { const id = b * 4096 + a; if (G.making && G.making.id === id) G.making = null; if (G.blocks.has(id)) G.redo.add(id); } // (as far as a tile's shape reaches: landMake's margins)
+    const off = (v) => (v & 31) === 0 || (v & 31) >= 20, wet = off(s) !== off(was) || p[0] <= p[2], due = wet ? 0 : performance.now() + LAND.quiet; if (wet) landWaterLevels(G.wl, x0 - 2, y0 - 2, x1 + 2, y1 + 2); // (wet: what lies open has another shape, which the shorelines, the frost and the living lava take from the block: at once)
+    for (let b = Math.max(0, y0 - 3) >> 3; b <= Math.min(H - 1, y1 + 5) >> 3; b++) for (let a = Math.max(0, x0 - 3) >> 3; a <= Math.min(W - 1, x1 + 5) >> 3; a++) { const id = b * 4096 + a; if (G.making && G.making.id === id) G.making = null; if (G.blocks.has(id)) { G.redo.add(id); G.due.set(id, G.due.get(id) === 0 ? 0 : due); } } // (as far as a tile's shape reaches: landMake's margins)
     for (const J of G.jobs) if (J.make && G.making2 && G.making2.id === J && x1 >= J.make[0] - 4 && x0 < J.make[2] + 4 && y1 >= J.make[1] - 5 && y0 < J.make[3] + 4) G.making2 = null; // (begun with the land as it was: from the start again)
     // (on level ground a tile's shape reaches one tile round it, and two down; where the land steps, a tall face and its shade reach a tile further)
     let far = 0; for (let b = j - 2; b <= j + 2 && !far; b++) for (let a = i - 2; a <= i + 2; a++) if (inMap(a, b)) { const u = tIdx(a, b); if (S.elev[u] !== S.elev[t] || S.terrain[u] === T_CHASM) { far = 1; break; } }

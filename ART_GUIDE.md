@@ -4448,7 +4448,7 @@ distance between their colours, CIE Lab), most of them over 25; a new ground col
 
 **Long shadows** at dusk come only from what stands up. A plant's picture that lies flat (a hot pool, a crust) is listed in `LAND_LOW` (`js/land-look.js`).
 
-**Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it; many at once go
+**Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it, and the 8 x 8 blocks it lies in are worked out again once nothing has changed in them for `LAND.quiet` ms (`landDue`; till then the changed pieces lie over them, and it looks the same), at once where water or lava has another shape; many at once go
 through `landMany`, a few a frame. Large pictures of regions away from the view are let go, and those of a region coming near are made ahead.
 
 ### The realistic plants (Dec 26 2026; the owner's yes the same day)
