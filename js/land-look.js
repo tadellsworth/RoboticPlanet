@@ -784,6 +784,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
       }
     }
     if (S.fert && !landSoil(ctx, i0, j0, i1, j1, px)) { const own = R.biome; R.biome = G.b; ctx.save(); ctx.scale(1 / TP, 1 / TP); for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.terrain[tIdx(i, j)] !== T_ROCK && fertNear(i, j) && !(G.void && landDeck(tIdx(i, j)))) paintFertile(ctx, i, j, i * TP, j * TP, tIdx(i, j), null, 0); ctx.restore(); R.biome = own; }
+    if (R.meadow) landMeadow(ctx, B, i0, j0, i1, j1, px);
     if (S.green || S.soil || S.wet || S.rsvBank || S.burnt) landGrown(ctx, i0, j0, i1, j1, px);
     if (landScarred()) landScars(ctx, i0, j0, i1, j1);
   }

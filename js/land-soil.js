@@ -110,3 +110,54 @@ function landSoilBurnt(px) {
     for (let k = 0; k < 14; k++) { const r = k < 3 ? 2.5 + 3 * h(k) : 0.35 + 0.6 * h(k), x = r + h(k + 20) * (TP - 2 * r), y = r + h(k + 40) * (TP - 2 * r); g.fillStyle = k < 3 ? 'rgba(150,142,132,0.08)' : k < 12 ? `rgba(172,164,152,${0.14 + 0.2 * h(k + 60)})` : 'rgba(255,128,48,0.10)'; g.beginPath(); g.ellipse(x, y, r, r * 0.7, 0, 0, 7); g.fill(); }
   };
 }
+/*
+ * The Grand Canyon's meadows (without this look: paintMeadow): grass come up on the floor's fertile soil and round it, thick on the fields and
+ * thinning out in tufts over two tiles. It lies in the land's own picture, so it ends at the drawn foot of the cliffs and the shore, never on a
+ * tile's side. In each look's own colours: a wash of green over the earth (its furrows still show), and tufts of four shades, dark to dry.
+ */
+const LAND_MEADOW = {
+  per: 8, tufts: 72, // the tufts' picture: tiles a side; how many clumps to a tile, about
+  wash: { m: 24, cut: 0.50, wob: 0.62, fade: 0.26, freq: 1.3 }, thick: { m: 24, cut: 0.42, wob: 0.72, fade: 0.14, freq: 2.1 }, thin: { m: 24, cut: 0.34, wob: 0.95, fade: 0.10, freq: 2.7 },
+  look: {
+    desert: [[82, 104, 38], '#3d5520', '#648238', '#8ea64e', '#b8ab62'], jungle: [[48, 88, 28], '#2a561c', '#4d862c', '#7ab044', '#a2c658'], polar: [[108, 116, 84], '#4d583a', '#7a8355', '#a5a470', '#c8c39a'],
+    autumn: [[92, 92, 34], '#4a5420', '#787c30', '#a8983f', '#b9762f'], savanna: [[108, 120, 46], '#5a6c2e', '#879842', '#b0b258', '#d0c270'], swamp: [[54, 72, 26], '#31431b', '#536e29', '#7b923f', '#9fa75a'],
+    volcanic: [[70, 80, 48], '#3a452f', '#5d6b3f', '#859059', '#a8a878'], lunar: [[90, 95, 82], '#484e42', '#6d7560', '#949a80', '#b4b69c'], alien: [[72, 46, 118], '#40266a', '#67459e', '#9871d0', '#c8a6ef'],
+    springs: [[114, 122, 74], '#626d3c', '#8e9859', '#b3b778', '#d1cb96'], tropical: [[88, 120, 62], '#496831', '#719149', '#9db465', '#c6c988'], hollow: [[56, 42, 90], '#31244c', '#55417e', '#8060b6', '#ae8dde'],
+  },
+};
+/** How much grass stands on tile t: all of a field, less beside one, a little two tiles off; the floor alone (a tile above it counts as the floor beside it, so the grass runs on to the cliff's drawn foot). */
+function landMeadowAt(t) {
+  const W = S.W, i = t % W, j = (t / W) | 0; if (S.elev[t] === 0) { if (S.burnt && S.burnt[t]) return 0; if (S.fert[t]) return 0.70 + 0.55 * (fbm(i / 2.7, j / 2.7, 6421, 2) - 0.3); } // (thinner here and there, where the furrows show)
+  let v = 0; for (let b = Math.max(0, j - 2); b <= Math.min(S.H - 1, j + 2); b++) for (let a = Math.max(0, i - 2); a <= Math.min(W - 1, i + 2); a++) { const u = b * W + a; if (S.fert[u] && S.elev[u] === 0 && !(S.burnt && S.burnt[u])) { const d = Math.abs(a - i) + Math.abs(b - j); v = Math.max(v, d < 2 ? 0.62 : d < 3 ? 0.36 : 0.14); } } return v * (0.65 + 0.7 * hash2(i, j, 6422)); // (more on one tile than the next, so that a field's straight sides don't show)
+}
+/** The tufts of the look in hand, `px` pixels a tile (64 at most), joined up at the sides: blades in loose clumps, four shades from dark to dry, clear between them. */
+function landTufts(px) {
+  px = Math.min(px, 64);
+  return landPic('tufts' + px, () => {
+    const C = LAND_MEADOW, n = C.per * px, c = landCanvas(n, n), g = c.getContext('2d'), k = px / 64, L = C.look[R.land.b] || C.look.desert, rng = makeRng(8117), P = [0, 1, 2, 3, 4].map(() => new Path2D()), [soft] = landGrain(); g.lineCap = 'round';
+    for (let q = 0; q < C.per * C.per * C.tufts; q++) {
+      const x = rng() * n, y = rng() * n, d = 0.5 + 1.1 * soft[((y / n * 512) & 255) * 256 + ((x / n * 512) & 255)]; if (rng() > d) continue; // (thicker here, thinner there)
+      const m = 2 + ((5 * rng() * d) | 0), big = 0.7 + 0.6 * rng(), shade = rng(); // one clump
+      for (let z = 0; z < m; z++) {
+        const a = (rng() - 0.45) * 2.5, l = (2.2 + 4.2 * rng()) * big * k, u = x + (rng() - 0.5) * 7 * k * big, v = y + (rng() - 0.5) * 5 * k * big, dx = Math.sin(a) * l, dy = -Math.cos(a) * l * 0.85, w = shade + (rng() - 0.5) * 0.7, s = w < 0.38 ? 1 : w < 0.80 ? 2 : w < 1.12 ? 3 : 4;
+        for (const ox of u < 9 * k ? [0, n] : u > n - 9 * k ? [0, -n] : [0]) for (const oy of v < 9 * k ? [0, n] : v > n - 9 * k ? [0, -n] : [0]) {
+          P[0].moveTo(u + ox + k, v + oy + 0.8 * k); P[0].lineTo(u + ox + dx * 0.8 + 1.6 * k, v + oy + dy * 0.6 + 1.2 * k); // (its shade)
+          P[s].moveTo(u + ox, v + oy); P[s].quadraticCurveTo(u + ox + dx * 0.3, v + oy + dy * 0.7, u + ox + dx, v + oy + dy);
+        }
+      }
+    }
+    P.forEach((p, s) => { g.strokeStyle = s ? L[s] : 'rgba(18,20,8,0.34)'; g.globalAlpha = [1, 0.9, 0.85, 0.72, 0.6][s]; g.lineWidth = Math.max(0.6, [2.4, 1.7, 1.4, 1.1, 0.9][s] * k); g.stroke(p); });
+    return c;
+  });
+}
+/** The meadow on tiles i0..i1 x j0..j1 of block B, in the look in hand: a wash of green, then its tufts, thin ones further out than thick ones. */
+function landMeadow(ctx, B, i0, j0, i1, j1, px) {
+  let any = 0; for (let j = Math.max(0, j0 - 1); j < Math.min(S.H, j1 + 1) && !any; j++) for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = tIdx(i, j); if (S.elev[t] === 0 && landMeadowAt(t) > 0) { any = 1; break; } }
+  if (!any) return;
+  const C = LAND_MEADOW, L = C.look[R.land.b] || C.look.desert, up = B.levels && B.levels.find((v) => v.e === 1), pic = landTufts(px), n = pic.width / C.per, tufts = (g, i, j) => { g.imageSmoothingEnabled = true; g.drawImage(pic, (i % C.per) * n, (j % C.per) * n, n, n, 0, 0, TP, TP); };
+  const F = new Map(), of = (t) => { let v = F.get(t); if (v === undefined) F.set(t, v = landMeadowAt(t)); return v; };
+  ctx.save(); if (up) ctx.clip(up.P, 'evenodd');
+  landPatches(ctx, i0, j0, i1, j1, px, C.wash, of, (g) => { g.fillStyle = `rgba(${L[0].join()},0.50)`; g.fillRect(0, 0, TP, TP); });
+  landPatches(ctx, i0, j0, i1, j1, px, C.thin, of, tufts); landPatches(ctx, i0, j0, i1, j1, px, C.thick, of, (g, i, j) => tufts(g, i + 3, j + 5));
+  ctx.restore();
+}
