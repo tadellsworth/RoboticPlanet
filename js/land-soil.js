@@ -33,6 +33,14 @@ function landSoilSheet(k, w, h) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; return g;
 }
 /**
+ * How much soil there is on tile (i, j), as its field is drawn: 1 on the field, and some on a tile of rock beside it. The crag stands back from its
+ * tile's side here and there; the field runs on under it (the rock is painted over the soil), or a bare strip with a dead straight edge lay between.
+ */
+function landSoilAt(i, j) {
+  if (fertDrawn(i, j)) return 1; if (!inMap(i, j)) return 0; const t = tIdx(i, j);
+  return S.terrain[t] === T_ROCK && !pillarAt(t) && (fertDrawn(i - 1, j) || fertDrawn(i + 1, j) || fertDrawn(i, j - 1) || fertDrawn(i, j + 1)) ? 0.6 : 0;
+}
+/**
  * The outline of a field on tile (i, j), M samples a side, written into d (alpha alone) of a picture `w` samples wide with the tile's corner
  * at (x0, y0). F is how much soil there is in the 3 x 3 tiles round it (0 .. 1).
  */
@@ -96,8 +104,8 @@ function landSoil(ctx, B, i0, j0, i1, j1, px) {
   const G = R.land, w = i1 - i0, h = j1 - j0, M = Math.min(px, 64), F = LAND_SOIL.F || (LAND_SOIL.F = new Float32Array(9)); let x0 = w, y0 = h, x1 = -1, y1 = -1, all = 1; const at = [];
   for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
     const t = tIdx(i, j); let n = 0;
-    if (S.terrain[t] !== T_ROCK && fertNear(i, j) && !(G.void && landDeck(t)) && !(S.ramp[t] || (S.green && S.green[t] >= 2))) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) n += fertDrawn(i + a, j + b);
-    at.push(n); if (n < 9) all = 0; if (n) { x0 = Math.min(x0, i - i0); y0 = Math.min(y0, j - j0); x1 = Math.max(x1, i - i0); y1 = Math.max(y1, j - j0); }
+    if (fertNear(i, j) && !(G.void && landDeck(t)) && !(S.ramp[t] || (S.green && S.green[t] >= 2))) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) n += landSoilAt(i + a, j + b);
+    at.push(n); if (n < 8.99) all = 0; if (n) { x0 = Math.min(x0, i - i0); y0 = Math.min(y0, j - j0); x1 = Math.max(x1, i - i0); y1 = Math.max(y1, j - j0); }
   }
   if (x1 < 0) return true;
   ctx.imageSmoothingEnabled = true; const brink = B.levels && B.levels.length && landBrinkNear(i0 + x0, j0 + y0, i0 + x1 + 1, j0 + y1 + 1);
@@ -105,8 +113,8 @@ function landSoil(ctx, B, i0, j0, i1, j1, px) {
   const W = x1 + 1 - x0, H = y1 + 1 - y0, m = landSoilSheet(1, W * M + 2, H * M + 2), im = m.createImageData(W * M + 2, H * M + 2), d = im.data, S1 = W * M + 2;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const n = at[(y + y0) * w + x + x0], i = i0 + x0 + x, j = j0 + y0 + y; if (!n) continue;
-    if (n === 9) { for (let b = 0; b < M; b++) for (let a = 0, o = ((y * M + b + 1) * S1 + x * M + 1) * 4 + 3; a < M; a++, o += 4) d[o] = 255; continue; }
-    for (let b = -1, k = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, k++) F[k] = fertDrawn(i + a, j + b);
+    if (n > 8.99) { for (let b = 0; b < M; b++) for (let a = 0, o = ((y * M + b + 1) * S1 + x * M + 1) * 4 + 3; a < M; a++, o += 4) d[o] = 255; continue; }
+    for (let b = -1, k = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, k++) F[k] = landSoilAt(i + a, j + b);
     landSoilMask(d, S1, x * M + 1, y * M + 1, i, j, F, M);
   }
   for (let y = 0; y < H * M + 2; y++) for (const [a, b] of [[0, 1], [S1 - 1, S1 - 2]]) d[(y * S1 + a) * 4 + 3] = d[(y * S1 + b) * 4 + 3]; // (its outermost samples once more round it, so that it joins what is painted beside it)
