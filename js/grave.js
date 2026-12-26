@@ -233,7 +233,7 @@ function openArbSheet() {
 function graveMinimap(ctx, sx, sy) {
   if (!S.grave) return;
   const C = S.grave.core, x = ((C.x0 + C.x1 + 1) / 2) * sx, y = ((C.y0 + C.y1 + 1) / 2) * sy, r = Math.max(4, sx * 2.4), held = arbHolder();
-  ctx.fillStyle = S.grave.jam && (R.time * 4) % 2 < 1 ? '#ff4030' : held >= 0 ? PLAYER_COLORS[held] : '#f2f6fa';
+  ctx.fillStyle = S.grave.jam && (spaceTime() * 4) % 2 < 1 ? '#ff4030' : held >= 0 ? PLAYER_COLORS[held] : '#f2f6fa';
   ctx.strokeStyle = '#0b1420'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = '#ffcf7a'; ctx.lineWidth = 1;
