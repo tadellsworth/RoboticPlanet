@@ -3008,7 +3008,7 @@ const MISSIONS = [
     id: 'titanium', name: 'Titanium', chapter: 'War',
     brief: 'The survey kept a little Titanium back for the arks. A rival Outpost stands on it. Take the spot, put Plate on your warbots and run factories without Workers.',
     intro: [
-      '<b>Titanium</b> is rare: silver slabs on dark rock, in a few rich spots far from any Command Base (on the minimap, a silver dot in a dark ring). It is never for sale.',
+      '<b>Titanium</b> is rare: broad slabs of pale silver, in a few rich spots far from any Command Base (on the minimap, a silver dot in a dark ring). It is never for sale.',
       'An <b>Ore Mine</b> within 4 tiles digs it, slowly, one Mine to a deposit. On enemy land the Mine stops, so hold the spot.',
       'A <b>Plate Mill</b> makes <b>Plate</b> from Alloy and Titanium: armor that takes the first 6 damage a warbot gets, then is gone.',
       'Warbots resting out in the open within 25 tiles of your Command Base, a Depot or a Barracks go and put Plate on by themselves. Those waiting in the Command Base put it on as you send them out; guards inside a fort wear none.',

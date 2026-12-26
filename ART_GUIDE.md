@@ -1707,8 +1707,8 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 | `lore/ithaca-then-now.webp` | 1600×840 | Ithaca I, then and now, on the guide's Ithaca I page (Dec 23 2026; it replaced the catalog plate, whose numbered planets read as "Corvane IV"): two globes in two plates, the same face (longitude −106°, latitude 16°), size and light. Left, as the survey found it at T−60: coral rock, dust and ice, the Bloom in wide bands along the ringfall belt and either side of it (LORE.md: Before the garden), hardly any of it in the Rust, which is the same bare ground in both. Right, as it is now: the Contingency globe's own face. Made by `python3 tools/atlas/make.py thennow` (`tools/atlas/then_now.py`, fixed seeds, under two minutes) from `globe/ithaca-4096.webp`, the clouds and `tools/atlas/data/territory.png`: the relief is read off the globe's own picture and lit again over bare ground, so coasts, mountains, rivers, seas, caps and the Cinderlands are the same in both. `FACE`, `LIGHT` and the Ring's `OPEN` and `SLANT` are at its top, the bands in `bloom`. No words in it: the page writes the dates over it, and shows it as two halves (`.lp-pair` in style.css), cut closer on a phone so the globes are bigger. About 180 KB. |
 | `lore/atlas.webp` | 2400×1620 | The atlas of Ithaca I (LORE.md: The atlas, approved by the owner): every region, territory, sea and named place, the ringfall belt, Argos in the corner. The planet's own picture lettered, made by `python3 tools/atlas/make.py atlas` (`tools/atlas/atlas.py`: where each name goes, the legend, Argos); shown on the guide's The atlas page, a tap enlarging it. `lore/atlas-globe.webp` (1760×680): three sides of the globe, from the same command. |
 | `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face (`js/menuplanet.js`, and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
-| `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`, `seafloor`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. Its header has the WebP line (quality 70, each under about 170 KB). The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn (last: Dec 23 2026). |
-| `lore/region-colony.webp` | 1600×900 | Not in the guide: a colony at night in autumn forest, the About screen's picture and backdrop. A real game in photo mode, 62 px a tile. |
+| `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`, `seafloor`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. WebP, quality 70, each under about 170 KB. The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn: `node tools/retake-pictures.js regions-1,regions-2 --install` (last: Dec 26 2026, for the natural land). |
+| `lore/region-colony.webp` | 1600×900 | Not in the guide: a colony at night in autumn forest, the About screen's picture and backdrop. A real game in photo mode, 62 px a tile (`node tools/retake-pictures.js region-colony --install`). |
 | `lore/murmur-<class>.webp` | 480×360 | The Scuttler, Brute, Leech (feeding, with the power line it drinks from), Spitter and Sapper at night, 3/4 view, built to LORE.md's art brief. Made with `renderer/b/murmur_moles.js` (`hero=1&hi=2&tod=night`, the Leech `pose=feed`), bloomed with `compose_any.py --b1 12 --b2 34 --glow 1.3`, then cropped around the animal to 480×360 WebP by `renderer/post/murmur_lore.py`. The exact jobs are in `renderer/jobs.txt`; `tools/rerender.py 'lore/murmur-'` remakes them. |
 
 The guide also shows the game's own `buildings/lander@0`, `lander@1`, the night Trade Post, Uplink, Command Base and
@@ -4166,9 +4166,22 @@ the glows and the light column are drawn (`RADFX.stack`, `RADFX.dome`).
 Each card on the main menu's Campaigns page has a 320×320 WebP shown at 160 px. **Contingency** (`contingency.webp`) is
 Ithaca I from orbit, made from the Contingency globe's own picture (`art/globe/ithaca-2048.webp` and the clouds) with
 the same top-left light, sea glint, blue limb and Argos beside it. **Missions** (`missions.webp`) is the tutorial's first
-order: the Command Base on the red ground, a Worker and a dashed route to a glowing objective ring, from the game's own
-sprites. Both are made by `python3 tools/menu_icons.py . art/menu` (the owner asked for them, Nov 23 2026); the Main
-Campaign's picture is unchanged.
+order: the Command Base on the red ground, a Worker and a dashed route to a glowing objective ring; **Co-op scenarios** (`coop.webp`) is
+two Command Bases joined by a gold line with a crate on its way. Contingency's is made by `python3 tools/menu_icons.py . art/menu`, the other
+two are the game itself with the marks drawn over it, `node tools/retake-pictures.js menu --install`. The Main Campaign's is a crop of `art/lore/ithaca.webp`.
+
+### Taking the pictures of the game again (`tools/retake-pictures.js`, Dec 26 2026)
+
+Most still pictures of the game's ground come from one script: the regions' (`art/lore/`), the Campaigns cards, the link preview
+(`icons/og-image.jpg`), two cards in What's new (Titanium's and the land's), and the screenshots and the deposits' little pictures in the how-to-play guide
+(`tools/guide/assets.json`). Run it when the land, the water, the plants, the deposits, the roads or the buildings are drawn anew.
+
+- `node tools/retake-pictures.js` lists the pictures, by part, with each one's size and the most it may weigh.
+- `node tools/retake-pictures.js guide-land` takes a part (or one picture, or several with commas) into `dist/retake/`, each with a sheet
+  that shows the old one beside the new. **Look at every sheet**; then the same command with `--from --install` puts those very pictures in place.
+- Each picture is a scene laid out in the script: a planet number, ground cleared, roads, robots, the hour, the dice. A picture that comes out wrong is
+  repaired there, never by hand. The Missions menu shows the regions' pictures, so `guide-missions` comes after `regions-1` and `regions-2` are in place.
+- A scene that shows a landmark says so (`landmark: true`), so that it can be found when those are redrawn. None does at present.
 
 ### The What's new pictures (`art/news/`)
 
@@ -4430,6 +4443,10 @@ shape of its own, not a recolor: frost-split plates, worn blocks, heaped boulder
 columns, dripstone. The crag picture is 8 tiles across and would show as a grid on a broad massif: always draw rock with `landRock`, which lays
 slabs from elsewhere in the picture over it, each in its own place and ending along its own cracks. A slab may be turned over along the light's way
 (across the line from the north-west), never otherwise, or its light comes from the wrong side.
+
+**Cliffs** are slices of the look's strip (`landSlice`), in one of four shades for the way each piece of the edge faces, and that also says where along
+the strip it is cut. A piece narrower than `LAND.facet` that faces another way than both its neighbors takes their side (`landFacing`): on its own it is
+an upright bar in the rock. Corners that turn step by step keep their steps.
 
 **Water** must be taken for water at a glance, at 20 px a tile, at every hour and on the small map: darker and cooler than the ground beside it, with the
 sky on it. A dry land's water is no exception (the Long Grass: dark blue-gray waterholes with a damp bank, never olive or straw).

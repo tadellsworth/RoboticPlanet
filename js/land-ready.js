@@ -14,7 +14,7 @@
  *   put to work on a second set of canvases (LAND_OWN); what changes on the map meanwhile is painted on both.
  * - A picture that never comes (landLost) has a stand-in (landGot): the old ground, rock and water; another look's cliffs; no pebbles.
  * - The old pictures that these replace (landSpare) are fetched only where they are wanted (landOld): a map that keeps the old ground
- *   (The Graveyard, The Grey Sound), or a new picture that was lost.
+ *   (The Graveyard, The Gray Sound), or a new picture that was lost.
  *
  * A NEW KIND OF LAND PICTURE takes three steps, and all of the above holds for it too:
  *   1. The file is art/biomes/<biome>/land-<name>.webp. (The one-file game: tools/build-single.js puts every land-*.webp in the biome's bundle.)
@@ -44,7 +44,7 @@ const LANDR = {
 
 /** Does the map in S wear the natural ground (once its pictures are in: landStart)? */
 function landNew() {
-  if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || graveShape()) return false;
+  if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || S.geode || graveShape()) return false; // (S.geode: a floor of its own, js/geode-ui.js)
   return !!S.region || landBiomes().every((b) => LAND.look[b]);
 }
 /** The biomes of the map in S (not Ithaca I's: worldLook's order). */

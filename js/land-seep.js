@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Oil seeps on the natural land look (R.land: js/land-look.js; with the look off nothing here runs and js/seep.js draws them as it always
- * has; the Grey Sound has its own). Where a seep lies, how full it is and how it draws back from a pump is js/seep.js's own (its field, SEEP_G
+ * has; the Gray Sound has its own). Where a seep lies, how full it is and how it draws back from a pump is js/seep.js's own (its field, SEEP_G
  * cells a tile): this is only what it looks like. Crude oil welling up: thick and black, thin and brown at its margin, a low swell where it
  * comes out of the ground, the sky lying in it, a glint along the side toward the sun, broken, a trace of colour where it is a mere film; and
  * round it the ground it has soaked, uneven, darkest beside the oil, with spatters. On a station's deck nothing soaks in: a thin film.
