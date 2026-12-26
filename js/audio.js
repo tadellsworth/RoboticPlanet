@@ -268,6 +268,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   torpfire: 0.12, torphit: 0.12, castoff: 0.5, dock: 0.5, engoff: 0.3, engon: 0.3, subsink: 0.5, seastone: 0.8,
   icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
   treecreak: 0.8, treefall: 0.5, treefire: 0.7, treeburn: 0.9, logbreak: 0.3, // (The Giant Forest)
+  gemblow: 0.12, gemturn: 0.4, gemgrow: 1, // (The Geode)
   glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
@@ -300,6 +301,7 @@ const BLAST_SIZE = {
   torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Grey Sound: a torpedo's hit is a gun's 1)
   icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
   treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
+  gemblow: 1.8, gemturn: 1.4, gemgrow: 0.6, // (a big crystal or a heap blowing up, one turned, one grown back)
   glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
   squidrise: 3, squidnear: 1, squidgrip: 1.6, squidsink: 1.2, // (the squid coming up under your own submarine is heard wherever you look; under anyone else's, near by)
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
@@ -1369,6 +1371,32 @@ function sfx(name, dest, y, dur) {
       for (let k = 0; k < 14; k++) list.push({ at: 0.03 + Math.pow(Math.random(), 1.4) * 0.8, len: 0.02 + Math.random() * 0.05, amp: 0.3 + Math.random() * 0.35, f: 500 + Math.random() * 1500 });
       grains(D, list, 'bandpass', 3.5);
       bubbles(D, 7, 0.2, 0.9, 0.03, 200, 700);
+      break;
+    }
+    // The Geode. A big crystal or a heap blowing up: the crack, a thump through the floor, and glass by the bucket ringing as it rains down.
+    case 'gemblow': {
+      const list = [], ring = [];
+      _noise(0.06, 0.6 * (1 - 0.5 * far), { type: 'highpass', freq: 1500, attack: 0.001, dest: D }); _tone(82, 1.1, 'sine', 0.3, 30, 0, D); _tone(170, 0.35, 'triangle', 0.13, 60, 0, D); _noise(0.8, 0.7 * (1 - 0.3 * far), { freq: 1500, to: 120, attack: 0.003, dest: D });
+      for (let k = 0; k < 40; k++) list.push({ at: 0.04 + Math.pow(Math.random(), 1.6) * 1.5, len: 0.006 + Math.random() * 0.02, amp: 0.2 + Math.random() * 0.4, f: 2400 + Math.random() * 4200 });
+      grains(D, list, 'bandpass', 9);
+      for (let k = 0; k < 9; k++) ring.push([1500 + Math.random() * 3200, 0.05 + Math.random() * 1.1]);
+      for (const [f, dl] of ring) _tone(f, 0.5, 'sine', 0.022, f * 0.985, dl, D);
+      duckMusic(0.5, 1.2);
+      break;
+    }
+    // A big crystal turned to point another way: stone grinding round in its socket, and the note it gives when the light finds it again.
+    case 'gemturn': {
+      mvRough(D, { type: 'bandpass', freq: 210, to: 300, q: 5, dur: 0.8, rate: 17, rateTo: 9, wave: 'square', depth: 0.6, vol: 0.45, attack: 0.05 });
+      _noise(0.12, 0.3, { freq: 420, to: 130, attack: 0.002, delay: 0.78, dest: D });
+      for (const [f, dl, v] of [[660, 0.8, 0.06], [990, 0.86, 0.045], [1482, 0.92, 0.03], [2640, 0.98, 0.014]]) _tone(f, 1.9, 'sine', v, f * 1.002, dl, D);
+      break;
+    }
+    // One grown back: ticks of new crystal, higher and closer together, into a soft chime.
+    case 'gemgrow': {
+      const list = [];
+      for (let k = 0; k < 26; k++) { const at = 1 - Math.pow(1 - k / 26, 1.7); list.push({ at, len: 0.008 + Math.random() * 0.012, amp: 0.12 + 0.2 * at, f: 1400 + at * 3000 + Math.random() * 500 }); }
+      grains(D, list, 'bandpass', 10);
+      for (const [f, dl] of [[880, 0.9], [1320, 1], [1980, 1.1]]) _tone(f, 1.1, 'sine', 0.03, f, dl, D);
       break;
     }
     // The Giant Forest. A tree about to fall (three seconds): its trunk groans lower and lower as it leans, and its fibres snap one by one, then all at once.

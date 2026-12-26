@@ -24,6 +24,7 @@ function simStep(dt) {
   if (S.terr && S.tick % 15 === 4) ttyTick(15 * dt); // (Territories: who takes each relay mast: js/territories.js)
   if (S.tick % 30 === 26) dangerSweep();
   if (S.forest) forestTick(); // (The Giant Forest: trees fall and burn, and hide what is under them: js/forest.js)
+  if (S.geode) geodeTick(); // (The Geode: light charges and burns, crystals blow up and grow back: js/geode.js)
   if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); hideTick(); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
@@ -162,7 +163,7 @@ function growStalks(dt) {
     if ((r !== R_STALK && r !== R_CROP && r !== R_VEIN) || S.grow[t] >= 1) continue;
     if (r === R_CROP && (dark || (S.drought && S.drought[t]))) continue; // (under a foe's Storm Front from Green: the drought, see atmosDrought)
     const before = Math.floor(S.grow[t] * 4);
-    S.grow[t] = Math.min(1, S.grow[t] + dt * (S.ice && iceDay(t) ? ICE.grow : 1) * (S.forest && woodCov(t) ? FOREST.shade : 1) * (r === R_CROP ? contFx('farm', S.owner[t]) : 1) * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
+    S.grow[t] = Math.min(1, S.grow[t] + dt * (S.ice && iceDay(t) ? ICE.grow : 1) * (S.forest && woodCov(t) ? FOREST.shade : 1) * (S.geode ? gemGrows(t) : 1) * (r === R_CROP ? contFx('farm', S.owner[t]) : 1) * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
     if (Math.floor(S.grow[t] * 4) !== before) S.dirtyTiles.push(t);
   }
 }
@@ -5195,6 +5196,7 @@ function updateWorker(u, dt) {
   else if (t.type === 'pave') doPave(u, t, dt);
   else if (t.type === 'clear') doClear(u, t, dt); // (Paths → Clear: clearing a resource off the ground)
   else if (t.type === 'logclear') woodClearWork(u, t, dt); // (The Giant Forest: clearing a fallen trunk)
+  else if (t.type === 'tideburn') doTideBurn(u, t, dt); // (The Geode: turning a crystal)
   else if (t.type === 'tunlay') doTunLay(u, t, dt); // (road or rail laid through a tunnel: TUNNEL)
   else if (t.type === 'fix') doFix(u, t, dt);
   else if (t.type === 'magfix') doMagFix(u, t, dt);
@@ -8570,7 +8572,7 @@ function doStaff(u, t, dt) {
   const b = getE(t.bld);
   if (!b || b.owner !== u.owner || !b.built) { cancelTask(u); return; }
   const def = BDEFS[b.type];
-  const mult = S.players[u.owner].mult;
+  const mult = S.players[u.owner].mult * (S.geode ? gemSpeed(b) : 1); // (The Geode: faster in a beam of light)
   switch (t.phase) {
     case 'go':
       if (moveAlong(u, dt)) {
@@ -9425,6 +9427,7 @@ function updateBuilding(b, dt) {
       : b.type === 'turret' ? 'Off: not firing, and saving its Crystal' : 'Paused — its worker is free for other jobs';
     return;
   }
+  if (S.geode) dt *= gemSpeed(b); // (The Geode: a building in a beam of light works, and shoots, faster)
   if ((def.out && !def.store) || def.tank) feedStep(b, dt * S.players[b.owner].mult);
   if ((def.station && !def.terminal) || def.magterm) stationStep(b, dt * S.players[b.owner].mult);
   if (def.magterm && b.built) updateMagTerm(b, dt);
@@ -10285,7 +10288,7 @@ function updateMortar(b, def, dt) {
   b.cd = (b.cd || 0) - dt;
   if (shorted(b)) { b.status = shortWhy(b); return; }
   if (b.cd > 0) return;
-  if (b.iceT !== undefined && (S.forest ? woodMortar(b, def) : iceMortar(b, def))) return; // (told to shoot the ice: Under the Ice; or a tree down: The Giant Forest)
+  if (b.iceT !== undefined && (S.geode ? gemMortar(b, def) : S.forest ? woodMortar(b, def) : iceMortar(b, def))) return; // (told to shoot the ice: Under the Ice; a tree down: The Giant Forest; or a crystal: The Geode)
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr, min2 = def.minRange * def.minRange, s2 = m.splash * m.splash;
   const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !(S.forest && leafRoof(u)) && !BOTS[u.type].rail && !aloft(u)); // (no shells for what's up in the air: see damageBot)
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
@@ -19478,6 +19481,7 @@ function doFlee(u, dt) {
   u.busy = 0;
   if (u.task.ice) { iceWalk(u, u.task, dt); return; } // (out from under falling ice)
   if (u.task.wood) { woodWalk(u, u.task, dt); return; } // (or a falling tree, or one on fire)
+  if (u.task.gem) { gemWalk(u, u.task, dt); return; } // (or burning light: The Geode)
   if (!evacZones(u.owner)) { u.task = null; u.path = null; return; } // all clear: back to work
   if (u.path) { if (moveAlong(u, dt)) { u.path = null; u.vel = 0; } }
   else { u.vel = 0; u.moved = 0; }
@@ -21991,6 +21995,7 @@ function tideNearest(P, x, y) {
 function doTideBurn(u, t, dt) {
   if (t.ice) { iceCutWork(u, t, dt); return; } // (Under the Ice: cutting a way through a wall of ice)
   if (t.wood) { woodWork(u, t, dt); return; } // (The Giant Forest: cutting a tree, setting it alight, or cutting through a fallen trunk)
+  if (t.gem) { gemWork(u, t, dt); return; } // (The Geode: turning a crystal, or shooting at one)
   const P = S.bt && S.bt.ps.find((q) => q.id === t.patch);
   if (!(t.spray > 0)) {
     if (!P || !tideAt(t.tile)) {
@@ -22277,7 +22282,7 @@ function meteorImpact(E, h) {
  * Does the Ring drizzle fall in this game (see DRIZZLE_GAP)? Every game but a mission that doesn't ask for it, and never
  * in the Hollow: it's underground, where only Ringfall reaches, through the breaches (as no Mass Driver works there).
  */
-function drizzleOn() { return (!S.mission || !!S.mission.drizzle) && !S.hollow && !S.caves; } // (nor on Hollowgate: the surface has no Ore or Crystal, the roof keeps the sky out of the caves)
+function drizzleOn() { return (!S.mission || !!S.mission.drizzle) && !S.hollow && !S.caves && !S.geode; } // (nor in the Geode, nor on Hollowgate: the surface has no Ore or Crystal, the roof keeps the sky out of the caves)
 
 /** Can a drizzle deposit lie on tile t? Open, bare ground no one holds, with nothing on it or planned for it. */
 function drizzleOk(t) {
@@ -22290,6 +22295,7 @@ function drizzleOk(t) {
   if (S.wrecks && S.wrecks.some((w) => w.tiles.includes(t))) return false;
   if (S.orb && (orbTile(t) || orbBoxTile(t))) return false; // (Orbital platforms: never on a drawbridge or a control box)
   if (S.forest && woodKeepWhy(t)) return false;
+  if (S.geode && gemKeepWhy(t)) return false;
   if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaWall(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
   return true;
 }
@@ -23221,7 +23227,7 @@ function placeCaveNests() {
  */
 function placePosts(seed) {
   S.posts = [];
-  if (S.hollow || S.caves || S.ocean) return; // (none in the Hollow, the caves or on the sea floor: the Pathfinder, which built them, never mapped them)
+  if (S.hollow || S.caves || S.ocean || S.geode) return; // (none in the Hollow, the Geode, the caves or on the sea floor: the Pathfinder, which built them, never mapped them)
   const Ls = S.players.filter((P) => !P.absent && !isWild(P.id)).map((P) => getE(P.lander)).filter((L) => L && !L.dead);
   if (!Ls.length) return;
   const grandCanyon = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0].grandCanyon;
@@ -26755,6 +26761,7 @@ function viaductBlocked(owner, ai, aj, bi, bj) {
   const a = tIdx(ai, aj), t = tIdx(bi, bj);
   if (S.terrain[t] !== T_GROUND || S.res[t] || S.ramp[t]) return 'The far end needs clear, open ground on a clifftop.';
   if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
+  if (S.geode) { const why = gemKeepWhy(t); if (why) return why; }
   if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? SEA_WALL : ''); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp, nor through a dome's wall)
   if (S.bAt[t]) return 'There is a building at the far end.';
   if (Math.abs(S.elev[t] - S.elev[a]) > VIA_RISE) return `The two ends are more than ${VIA_RISE} levels apart.`;
@@ -34248,6 +34255,7 @@ function hashState() {
     if (S.vf) for (const P of S.players) int(P.flag || 0);
   }
   if (S.forest) forestHash(int, num); // (The Giant Forest: its trees, js/forest.js)
+  if (S.geode) geodeHash(int, num); // (The Geode: its crystals, js/geode.js)
   if (S.ocean) seaHash(int, num, str); // (The Grey Sound: submarines, torpedoes, Torpedo Turrets: js/ocean-subs.js)
   if (S.terr) ttyHash(int, num); // (Territories: js/territories.js)
   if (S.mn || S.ls) skiesHash(int, num); // (Moving night and Local storms: js/skies.js)
@@ -36085,6 +36093,7 @@ function scarBlast(x, y, r, o) {
   const lv = scarLevel();
   if (S.ice && o?.ice !== false) iceBlast(x, y, r, o?.by); // (Under the Ice: it cracks the ice)
   if (S.forest && o?.ice !== false && o?.crater !== false) woodBlast(x, y, r, o?.by); // (The Giant Forest: it hurts the trunks beside it)
+  if (S.geode && o?.ice !== false && o?.crater !== false) gemBlast(x, y, r, o?.by); // (The Geode: it can set off a crystal)
   if (S.ewK && o?.crater !== false) ewBlast(x, y, r); // (stage 4: the blast wears the earthworks in it)
   if (!lv || !S.crater) return;
   o = o || {};

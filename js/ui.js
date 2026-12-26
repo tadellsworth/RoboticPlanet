@@ -1253,7 +1253,7 @@ function syncSizeChoices(el, shape, players, random) {
     const small = !random && shapeSize(shape, size) !== size; // (Long Haul: Seas: Large or bigger)
     button.disabled = mapSizeForPlayers(size, players) !== size || small;
     if (button.disabled) {
-      button.dataset.info = button.title = small ? `${SHAPE_PRESETS[shape].name} is ${SIZE_PRESETS[SHAPE_PRESETS[shape].minSize].name} or bigger.` : 'Planetary supports up to two colonies.';
+      button.dataset.info = button.title = small ? `${SHAPE_PRESETS[shape].name} is ${SIZE_PRESETS[SHAPE_PRESETS[shape].minSize].name} ${SHAPE_PRESETS[shape].maxSize ? 'or ' + SIZE_PRESETS[SHAPE_PRESETS[shape].maxSize].name : 'or bigger'}.` : 'Planetary supports up to two colonies.';
       continue;
     }
     button.title = '';
