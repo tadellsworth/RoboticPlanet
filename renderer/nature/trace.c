@@ -73,6 +73,8 @@ static void mat(V p, V n, M *m);
 static V gnd(float x, float y, float *a, float *aux);
 static V GCOL = {0.2f, 0.18f, 0.15f};
 
+typedef struct { unsigned s; } Rn;
+static inline float rn(Rn *r) { r->s ^= r->s << 13; r->s ^= r->s >> 17; r->s ^= r->s << 5; return (r->s & 0xffffff) / 16777216.f; }
 #include "scenes.h"
 
 /* ------------------------------------------------------------------ the grid */
@@ -123,8 +125,6 @@ static V normal(V p, float e) { V n = v3(0, 0, 0); static const float Q[4][3] = 
 
 /* ------------------------------------------------------------------ light */
 static V SUN[3]; static float WIDE[3] = {0.05f, 0.06f, 0.06f};
-typedef struct { unsigned s; } Rn;
-static inline float rn(Rn *r) { r->s ^= r->s << 13; r->s ^= r->s >> 17; r->s ^= r->s << 5; return (r->s & 0xffffff) / 16777216.f; }
 static V around(V n, float u, float v) { float r = sqrtf(u), a = 6.2831853f * v; V t = fabsf(n.z) < 0.9f ? nrm(cross(n, v3(0, 0, 1))) : nrm(cross(n, v3(1, 0, 0))), b = cross(n, t); return nrm(add(add(mul(t, r * cosf(a)), mul(b, r * sinf(a))), mul(n, sqrtf(fmaxf(0, 1 - u))))); }
 static V FILL; /* (a softer light from the front, so that the sides toward us are not black) */
 static inline float sky(V d) { float f = fmaxf(0, dot(d, FILL)); return 0.55f + 0.50f * cl(d.z, 0, 1) + 0.25f * fmaxf(0, dot(d, SUN[0])) + 1.15f * f * f; }
@@ -157,7 +157,7 @@ void setup(int scene, const float *par, int n, const float *lo, const float *hi,
   SC = scene; K = k; memset(PR, 0, sizeof PR); for (int i = 0; i < n && i < 16; i++) PR[i] = par[i]; GCOL = v3(gc[0], gc[1], gc[2]);
   SUN[0] = nrm(v3(-7, -6.5f, 15)); SUN[1] = nrm(v3(14, -5, 10.5f)); SUN[2] = nrm(v3(-14, -4, 8.2f)); /* (as the buildings' are: renderer/lib.js) */
   FILL = nrm(v3(-0.25f, 0.80f, 0.55f));
-  build(v3(lo[0], lo[1], lo[2]), v3(hi[0], hi[1], hi[2]), pitch);
+  prepare(); build(v3(lo[0], lo[1], lo[2]), v3(hi[0], hi[1], hi[2]), pitch);
 }
 void render(int W, int H, float ppt, float x0, float y0, int spp, int seed, float *out) {
   V dir = nrm(v3(0, -K, -1)); float top = g0.z + (gz - 1) * gs; EPS = 0.45f / ppt;

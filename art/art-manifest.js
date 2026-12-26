@@ -835,7 +835,7 @@ const ART_MANIFEST = {
   // The atlas landmarks in a Contingency battle (renderer/b/landmark.js, renderer/tools/install_landmarks.py; ART_GUIDE
   // Batch 32): loaded only in a battle with one (ensureLandmarkArt in js/landmarks.js). Scale and anchor from the renders.
   'lm-hull': { src: 'landmarks/lm-hull.webp', scale: 7.9618, anchor: [0.5, 0.6] },
-  'lm-spire': { src: 'landmarks/lm-spire.webp', scale: 5.5432, anchor: [0.5, 0.8] },
+  'lm-spire': { src: 'landmarks/lm-spire.webp', scale: 5.5432, anchor: [0.46, 0.66] },
   'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-pillar-2': { src: 'landmarks/lm-pillar-2.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-pillar-3': { src: 'landmarks/lm-pillar-3.webp', scale: 3.5716, anchor: [0.5, 0.58] },
@@ -864,7 +864,7 @@ const ART_MANIFEST = {
   'lm-pt-shade-s': { src: 'landmarks/lm-pt-shade-s.webp', scale: 13, anchor: [0.5, 0.5] },
   'lm-lake': { src: 'landmarks/lm-lake.webp', scale: 12, anchor: [0.5, 0.5] },
   'lm-crater': { src: 'landmarks/lm-crater.webp', scale: 8.0, anchor: [0.5, 0.5] },
-  'lm-spire-glow': { src: 'landmarks/lm-spire-glow.webp', scale: 5.5432, anchor: [0.5, 0.8] },
+  'lm-spire-glow': { src: 'landmarks/lm-spire-glow.webp', scale: 5.5432, anchor: [0.46, 0.66] },
   'lm-sign-glow': { src: 'landmarks/lm-sign-glow.webp', scale: 1.8182, anchor: [0.5, 0.68] },
   // Wildlife (renderer/b/fauna.js and fx/whaleblow.py, renderer/tools/render_fauna.sh and install_fauna.py; ART_GUIDE Batch 60):
   // one strip of square frames per kind and pose, facing right; `scale` is the frame's width in the kind's size (K.size x
