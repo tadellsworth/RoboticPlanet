@@ -2985,7 +2985,7 @@ function railSoon(a, b) {
  */
 function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) {
   if (!ART[K.rail ? 'rail-straight-0' : 'road-straight-0']) return false;
-  const px = z * (R.dpr || 1), W = S.W, near = new Map();
+  const px = z * (R.dpr || 1), W = S.W, near = new Map(), lit = R.land ? withTod : (_, art, draw) => draw(art); // (on the natural land in the light of the hour, as the ground under it is: by night it shone in full daylight)
   ctx.save();
   R.sketch = K;
   try {
@@ -3001,7 +3001,10 @@ function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) 
     }
     if (!S.ocean) for (const [t] of near) { // (the end of the laid road, opening onto the sketch)
       const pc = at(t);
-      if (pc && (K.rail || R.roadPc.get(t) !== roadPcId(pc))) { ctx.globalAlpha = 0.9; ctx.drawImage(artMip(ART[pc.key], px), ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z); }
+      if (!pc || (!K.rail && R.roadPc.get(t) === roadPcId(pc))) continue;
+      const x = ox + (t % W) * z, y = oy + ((t / W) | 0) * z, on = R.land && !K.rail && TOD.active ? TOD.state.lights : 0;
+      ctx.globalAlpha = 0.9; lit(ctx, ART[pc.key], (a) => ctx.drawImage(artMip(a, px), x, y, z, z));
+      if (on > 0.01) { const o = wayOwner(t), line = roadTint(pc.mask + '-strip', (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', px); if (line) { ctx.globalAlpha = on * 0.7; ctx.drawImage(line, x, y, z, z); } } // (and its kerbs lit again, as drawRoadGlow lit them)
     }
     for (const t of S.ocean ? [...list, ...near.keys()] : list) { // (The Grey Sound: its floor is dark, a laid tile painted afresh shows as a pale square: just the sketch's own end, as far as the laid road)
       const i = t % W, j = (t / W) | 0;
@@ -3009,7 +3012,7 @@ function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) 
       const pc = at(t), x = ox + i * z, y = oy + j * z, by = near.get(t), c = typeof col === 'function' ? col(by ?? t) : col, end = S.ocean && by !== undefined && pc ? seaSketchEnd(pc, t, K, px) : null;
       if (!pc || (S.ocean && by !== undefined && !end)) continue;
       const as = (img) => (end ? end(img) : S.ocean && pc.nb ? seaRunOut(img, pc) : img);
-      ctx.globalAlpha = body * (crossTile(t) ? 0.6 : 1); ctx.drawImage(as(artMip(ART[pc.key], px)), x, y, z, z);
+      ctx.globalAlpha = body * (crossTile(t) ? 0.6 : 1); lit(ctx, ART[pc.key], (a) => ctx.drawImage(as(artMip(a, px)), x, y, z, z));
       const tint = K.rail ? railStripTint : roadTint, mk = K.rail ? pc.mask : pc.mask + '-strip', halo = as(tint(mk, c, px, 0.03));
       if (halo) { ctx.globalAlpha = edge * 0.9; ctx.drawImage(halo, x, y, z, z); }
       const line = as(tint(mk, c, px));
