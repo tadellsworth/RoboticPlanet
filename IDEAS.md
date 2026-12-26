@@ -77,7 +77,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
 
 **Maps and modes**
-- The Chokepoint map, to be redone (the owner, Dec 26 2026: "it is designed really weird"): a new design for him to pick from, with pictures, before it is
+- The Chokepoint map, to be redone (the owner, Dec 26 2026: "it is designed really weird"): a new design for the owner to pick from, with pictures, before it is
   built; what it is now: `SHAPE_PRESETS` Chokepoint (`choke`) in js/defs.js, `chokeBand` in js/world.js.
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).

@@ -19,6 +19,12 @@ Standing rules from the owner, for every change to the game:
 - **The story is canon in LORE.md** (the owner's lore bible: Ithaca I, the four vanguards, the Murmur, the Silence).
   Text that touches the setting (briefings, flavor lines, names) follows its tone and vocabulary; don't contradict it,
   and never state Earth's fate outright. Changes to the canon come from the owner.
+- **In-game text outside the lore is short and direct** (owner, Dec 26 2026): descriptions, map notes, tooltips, tips,
+  alerts, mission hints and How to play say the fact first, in plain words, then what to do about it. No metaphors, no
+  personification, no flourishes: "No aircraft on this map", not "Nothing flies here". The Lore pages, story intros,
+  characters' speech, loading lines and names keep their own tone.
+- **American English everywhere** (owner, Dec 26 2026: "this is an American made game"): armor, color, gray, center,
+  defense, neighbor, leveled, toward, around (not "round") in all text a player reads, the lore and the docs included.
 - Commit and push to both the working branch and `main`; never open pull requests.
 - Never put model names in commits or code.
 - **Desktop first** (owner, Nov 28 2026): playability is designed and tested for desktop (mouse, keyboard, wide
