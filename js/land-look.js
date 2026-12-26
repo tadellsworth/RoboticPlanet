@@ -897,11 +897,33 @@ function landLid(ctx, i, j, nb) {
   if (nb[0]) at(a, 0, b, a); if (nb[1]) at(b, a, 1, b); if (nb[2]) at(a, b, b, 1); if (nb[3]) at(0, a, a, b);
   ctx.restore();
 }
-/** The roof of a road's tunnel through tile (i, j) (nb: the sides it runs out by; out: those where it comes to the open): the crag's broken rock laid over the lid between its kerbs, so it is one with the crag and still reads as the way through. */
+/**
+ * The roof of a road's tunnel through tile (i, j) (nb: the sides it runs out by; out: those where it comes to the open): the lid of slabs lies open to
+ * the sky, sunk between the crags, so that it reads as the way through from far out; along its sides the crag's broken rock has come down over it,
+ * unevenly (by the place, so it goes on from tile to tile), with its shade beside it, and a stone lies on it here and there. Where a tunnel ends
+ * before open ground with no road there yet, its mouth shows too.
+ */
 function landRoof(ctx, i, j, nb, out) {
-  landUseAt(tIdx(i, j)); const px = landPx(ctx.hdScale || 1), c = landScaled('rock', 8 * px, 8 * px), a = 0.235, b = 0.765, lo = (k) => (out[k] ? 0.5 : nb[k] ? 0 : a), hi = (k) => 1 - lo(k);
-  ctx.save(); ctx.scale(TP, TP); ctx.beginPath(); if (nb[1] || nb[3]) ctx.rect(i + lo(3), j + a, hi(1) - lo(3), b - a); if (nb[0] || nb[2] || !(nb[1] || nb[3])) ctx.rect(i + a, j + lo(0), b - a, hi(2) - lo(0));
-  ctx.clip(); ctx.globalAlpha = 0.66; landTiles(ctx, c, 8, i, j, i + 1, j + 1); ctx.restore();
+  landUseAt(tIdx(i, j)); const L = R.land.L, px = landPx(ctx.hdScale || 1), c = landScaled('rock', 8 * px, 8 * px), a = 0.2, b = 0.8, N = landNoise(), nn = N.n, E = [];
+  const arm = nb.indexOf(true), end = (arm + 2) & 3, ei = i + ROAD_SIDES[end][0], ej = j + ROAD_SIDES[end][1];
+  if (arm >= 0 && nb.lastIndexOf(true) === arm && inMap(ei, ej) && terrAt(ei, ej) !== T_ROCK && landFirm(tIdx(ei, ej)) && canStep(tIdx(i, j), tIdx(ei, ej))) {
+    const m = ART['tunnel-road-portal-' + SIDE_NAMES[end]]; if (m) { ctx.drawImage(artMip(m, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), i * TP, j * TP, TP, TP); nb = nb.slice(); out = out.slice(); nb[end] = out[end] = true; }
+  }
+  const at = (T, x, y) => T[((Math.floor(y * LAND.Q) % nn + nn) % nn) * nn + (Math.floor(x * LAND.Q) % nn + nn) % nn];
+  for (let k = 0; k < 4; k++) { // (its sides as lines: k, how far along they start and end; those of an arm run on past the tile, and stop at a mouth)
+    const v = k & 1, lo = v ? 0 : 3, hi = v ? 2 : 1; if (nb[lo]) E.push([k, out[lo] ? 0.46 : -0.15, nb[k] ? a : 0.5]); if (nb[hi]) E.push([k, nb[k] ? b : 0.5, out[hi] ? 0.54 : 1.15]); if (!nb[k]) E.push([k, nb[lo] ? 0.5 : a, nb[hi] ? 0.5 : b]);
+  }
+  const line = ([k, u0, u1], P, back) => { // (w: how far the rock reaches in over the lid there: in blocks, with a corner to each)
+    const v = k & 1, side = k === 0 || k === 3 ? a : b, s = side === a ? 1 : -1, n = Math.max(1, Math.round((u1 - u0) * 26)), pt = (u, w) => [i + (v ? side + w : u), j + (v ? u : side + w)];
+    for (let q = 0; q <= n; q++) { const u = u0 + (u1 - u0) * q / n, X = i + (v ? side : u), Y = j + (v ? u : side), w = s * clamp(0.02 + 0.05 * at(N.A, X * 1.3, Y * 1.3) + 0.075 * at(N.B, X * 3.1 + 5, Y * 3.1), -0.035, 0.1), p = pt(u, w); if (q) P.lineTo(p[0], p[1]); else P.moveTo(p[0], p[1]); }
+    if (back) { const o = -s * 0.07; P.lineTo(...pt(u1, o)); P.lineTo(...pt(u0, o)); P.closePath(); }
+  };
+  ctx.save(); ctx.scale(TP, TP); ctx.beginPath(); ctx.rect(i, j, 1, 1); ctx.clip(); ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  const near = new Path2D(), far = new Path2D(), rock = new Path2D(); for (const e of E) { line(e, e[0] === 0 || e[0] === 3 ? near : far); line(e, rock, true); }
+  for (const [w, q] of [[0.36, 0.16], [0.2, 0.24], [0.09, 0.4]]) { ctx.lineWidth = w; ctx.strokeStyle = `rgba(${L.shade.join()},${q})`; ctx.stroke(near); ctx.lineWidth = w * 0.7; ctx.stroke(far); } // (deeper under the sides toward the light)
+  ctx.save(); ctx.clip(rock); landTiles(ctx, c, 8, i, j, i + 1, j + 1); ctx.restore();
+  const bits = landImg('bits'), Z = bits.width / 8; for (let q = 0; q < 4; q++) { const h = (z) => hash2(i * 5 + q + 41 * z, j * 7 - q, 6341), z = 0.16 + 0.16 * h(1), s = h(2) < 0.5 ? -1 : 1, e = 0.5 + s * (0.16 + 0.1 * h(3)), u = h(6), v = nb[0] || nb[2]; if (h(4) < 0.5) ctx.drawImage(bits, Math.floor(h(5) * 8) * Z, (q ? 2 : 1) * Z, Z, Z, i + (v ? e : u) - z / 2, j + (v ? u : e) - z / 2, z, z); }
+  ctx.restore();
 }
 /** The lakes' own picture, at the size it's painted. */
 function landTex() { return R.land.reg.tex || {}; }
