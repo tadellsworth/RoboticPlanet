@@ -4480,7 +4480,7 @@ mangrove, giant taro), named in its note in the script. `NIGHT` holds how strong
 ### The natural land's pictures: how they load and are bundled (Dec 26 2026)
 
 The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
-open the page with `?oldland`. The old pictures stay in the repository: they are the stand-ins, and `?oldland` draws them.
+open the page with `?oldland`. The old pictures stay in the repository: `?oldland` draws them, and The Graveyard and The Grey Sound.
 
 | Files, in `art/biomes/<b>/` | What for | Fetched |
 | --- | --- | --- |
@@ -4490,21 +4490,25 @@ open the page with `?oldland`. The old pictures stay in the repository: they are
 
 - **To replace a picture**, save the new one under the same name. A new kind of file `land-<name>.webp` has to be
   asked for by the code as well: one line, `landMore('<kind>', '<name>', ['jungle', …])`, beside the code that draws it (the
-  comment at the top of `js/land-ready.js` has the three steps). It is then fetched, waited for and changed over to like the
+  comment at the top of `js/land-ready.js` has the three steps). It is then fetched, waited for and painted in like the
   others. (Those there are: `landArt` in `js/land-look.js`, `js/land-water.js`; the deposits: `landResSet` and
   `LAND_METAL_ART` in `art/art-manifest.js`.)
-- **If one is missing** nothing breaks: the old ground, rock and water of that biome, another look's cliffs, or another of the
-  three shapes stands in, and the browser's console says which file it was.
+- **After replacing one, run `python3 tools/land-small.py`** and commit `js/land-small.js` with it. That is one sheet with a very small copy of each picture the land
+  can't do without (the ground 112 pixels a side, rock 96, soil 72, water and drifts 48, a quarter of the cliffs' strip, plants 36, one shape of each deposit 40; 225 KB in
+  all). It comes with the code, so it is there before anything is fetched, and stands in until the picture itself is in: a map opens in its own look at once,
+  only softer. `--check` says whether the sheet is up to date, `--see sheet.png` saves it to look at.
+- **If one is missing** nothing breaks: its small copy stands in for the whole game, or another of the
+  three shapes, and the browser's console says which file it was.
 - **The one-file game** (`node tools/build-single.js`) writes them beside the page, each loaded only with its biome:
   `land-<b>.js` (`LAND_DATA`: the land and the Stone, Ore and Crystal, 1.2 to 2.4 MB), `metal-<uranium|titanium>-<b>-<left>.js`
-  (`METAL_DATA`: one stage, about 0.2 MB) and `biome-<b>-old.js` (the old ground and deposits, 0.3 to 0.5 MB, asked for only as a
-  stand-in or with the look off). A biome's new ground is in `biome-<b>.js` with its plants, because the menus' pictures of the
+  (`METAL_DATA`: one stage, about 0.2 MB) and `biome-<b>-old.js` (the old ground and deposits, 0.3 to 0.5 MB, asked for only by The
+  Graveyard and The Grey Sound or with the look off). A biome's new ground is in `biome-<b>.js` with its plants, because the menus' pictures of the
   biomes show it; the Desert's is in `art-other.js`. The build takes every `land-*.webp` it
   finds, and the deposits from the lists above.
 - **Offline play** needs nothing added: `sw.js` keeps whatever the page has fetched.
 - **The size matters**: a biome's first game downloads 1.4 to 2.2 MB of the biome's own pictures (0.4 to 1.1 MB before). A start
-  waits 3.4 seconds at most for them (then the painting, a second or so; on a slow machine more). Measured with nothing fetched ahead in the menus: on a 6 Mbit/s line the heaviest, the
-  Cinderlands, still opened on its new ground.
+  waits 2.6 seconds at most for them (then the painting, a second or so; on a slow machine more), and begins with the small copies where they
+  aren't in: they take the place of these a region at a time.
 
 ### Not swappable yet (ask Claude Code if you want these)
 

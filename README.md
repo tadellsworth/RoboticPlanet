@@ -7923,19 +7923,28 @@ armoured trains riveted skirts with their guns (`armor-*`); modelled in `rendere
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
 page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Grey
 Sound keep their own ground (The Graveyard's oil seeps are the new ones). `js/land-ready.js` has its pictures there before a map is seen:
-- A map is painted a piece of 16 by 16 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
-  frames, the nearest first. A piece that has to be shown before its shapes are worked out is drafted, and finished after.
+- **The old look is never seen**, not for a moment. Every picture has a very small one that comes with the game's code (`js/land-small.js`, 225 KB
+  for all twelve biomes, made by `tools/land-small.py`), and stands in for it from the first (`landStandIn`): the same land in its own colours and shapes, only softer.
+- A map is painted a piece of 8 by 8 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
+  frames, the nearest first. Until a piece is painted its colours are there (`landWash`), or, where whoever plays is looking, a draft.
 - The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
-  Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on.
-- A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 3.4
-  seconds at most (`LANDR.most`), then the map is painted with what is there. The cover goes once the ground in view is
-  finished and the rest of the map is painted too, at least as a draft (`landFinish`). A game for one stands still meanwhile (`landHolds`); a multiplayer game never does, its clock is everyone's.
-- What comes later is changed over once: the whole map is painted anew beside the one on the screen, a few ms a frame
-  (`landChangeStart`, `landChangeStep`), takes over what changed on the map meanwhile, and then takes its place.
-- A picture that never comes has a stand-in (`landLost`, `landGot`): the biome's old ground, rock or water, another look's cliffs.
-- The old pictures the new ones replace are fetched only when wanted (`landSpare`, `landOld`), except the Desert's, which
-  load with the page and stand in for any biome.
+  Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on. And before that, when the pointer rests for a moment, or the keys
+  stop, on something that starts a game (`landPoint`): the Daily or the Weekly Planet, a mission, a map type or a biome, a saved game, Continue, Play. For
+  the Global War they are those round its landing sites (`landWantWorld`). In the menus' idle moments the likeliest map's ground, rock,
+  cliffs and beds are made ahead too, a few ms at a time (`landIdle`).
+- A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 2.6
+  seconds at most (`LANDR.most`), less where nothing comes in. The land's outlines, which need no pictures, are worked out meanwhile. Then what is in view is painted and finished,
+  with the small pictures where the own ones aren't in, and the cover goes (`landFinish`); what is out of view follows. A game for one stands still meanwhile
+  (`landHolds`); a multiplayer game never does, its clock is everyone's.
+- What comes later is painted in where it belongs, a region at a time once all of that region's are in (`landRenew`): what is in view is made anew
+  beside what is on the screen and changes in one go, so the land only gets crisper.
+- A picture that never comes (offline, a broken download) leaves its small one standing for the whole game (`landLost`, `landGot`); the next start asks for it again.
+- The main menu's backdrop is painted out of sight and fades in when it is done (`landMenu`).
+- The old pictures the new ones replace are fetched only for a map that keeps the old ground (`landSpare`, `landOld`), except the Desert's, which
+  load with the page.
 - On Ithaca I the regions in the first view come first, the others one at a time (`landFar`).
+- `node tools/land-start-e2e.js` starts games in the real page, on a first visit and on a second one, as fast as this machine goes or at a given line's speed, and says
+  when each came into view, when it was sharp, and whether the old look was ever seen.
 - What lies in the caves and in The Underway is drawn from Argos' bare set, sent for when the view first goes below ground (`landBare`,
   `js/landres.js`); a single pillar of rock there is a standing stone (`landPillars`).
 - Beyond the map's edge its colours sink into haze as wide as the screen is (`natFarPic`, `js/nature.js`), and the minimap has rock and water

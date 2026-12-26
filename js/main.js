@@ -160,7 +160,7 @@ function boot() {
   };
   loadArt((key) => {
     R.dirty = true; // (new art shows even on a frame that would otherwise be skipped: see drawNeeded)
-    if (bakedArt(key) && (_bakeHold || !landLate(key))) mapArt = true; // (landLate: the natural ground is painted anew beside the one on the screen, js/land-ready.js)
+    if (bakedArt(key) && (_bakeHold || !landLate(key))) mapArt = true; // (landLate: the natural ground has it painted in where it shows, js/land-ready.js)
     if (_bakeHold && !bakedArtPending()) firstBake();
     clearTimeout(rebake);
     rebake = setTimeout(() => {
@@ -173,7 +173,7 @@ function boot() {
       R.dirty = true;
     }, mapArt && artPending() ? Math.max(120, baked + bakeGap - performance.now()) : 120);
   });
-  _bakeHold = bakedArtPending() > 0;
+  _bakeHold = bakedArtPending() > 0; landSmallRead(() => { if (landNew()) firstBake(); }); if (window.NEWLAND) landPointing(); // (the natural ground is painted with small pictures till its own are in, and shown when it's painted: js/land-ready.js)
   if (_bakeHold) setTimeout(firstBake, BAKE_WAIT);
   // The first frame is booked before the demo is set up (and the demo warms up a slice a frame), so the
   // menu answers straight away.

@@ -28,7 +28,7 @@ function loadLandMetal(k, b, left, dug) {
   };
   const get = (D) => { for (const key of keys) {
     const src = D ? D[key] || '' : LAND_METAL_ART[key]; if (!dug) { if (src) loadArtKey(key, { src }); else landLost(key); continue; }
-    loadImg(D ? src : 'art/' + src, (img) => { ART[key] = { img, scale: 0, anchor: '', shadow: false, key, frames: 0, cols: 0, slice: false }; done(); }, () => { LANDR.lost.add(key); done(); });
+    loadImg(D ? src : 'art/' + src, (img) => { ART[key] = { img, scale: 0, anchor: '', shadow: false, key, frames: 0, cols: 0, slice: false }; done(); }, () => { LANDR.lost.set(key); done(); });
   } };
   if (!window.BIOME_BUNDLE) { get(); return; }
   const go = () => get((window.METAL_DATA && window.METAL_DATA[id]) || {});
