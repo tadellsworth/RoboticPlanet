@@ -207,7 +207,8 @@ function saltSky(ctx, ox, oy, z) {
   if (!sky || !cloud) return;
   ctx.save(); ctx.imageSmoothingEnabled = true;
   const X = ox + R.cam.x * U.slide * z, Y = oy + R.cam.y * U.slide * z; // (the sky's own corner: it follows the view a little, so it looks far below the crust)
-  const fill = (im, side, dx, dy) => { const s = side * z; let x0 = (X + dx * z) % s, y0 = (Y + dy * z) % s; if (x0 > 0) x0 -= s; if (y0 > 0) y0 -= s; for (let y = y0; y < H; y += s) for (let x = x0; x < W; x += s) ctx.drawImage(im, x, y, s + 0.5, s + 0.5); };
+  // (Each copy of a picture ends on a whole pixel, where the next one starts: no line between two clouds.)
+  const fill = (im, side, dx, dy) => { const s = side * z, e = (v) => Math.round(v * R.dpr) / R.dpr; let x0 = (X + dx * z) % s, y0 = (Y + dy * z) % s; if (x0 > 0) x0 -= s; if (y0 > 0) y0 -= s; for (let y = y0; y < H; y += s) for (let x = x0; x < W; x += s) ctx.drawImage(im, e(x), e(y), e(x + s) - e(x), e(y + s) - e(y)); };
   fill(artMip(sky, U.sky * z * R.dpr), U.sky, 0, 0);
   if (low > 0.01) { const g = ctx.createLinearGradient(0, 0, W * 0.4, H); g.addColorStop(0, 'rgba(255,206,160,0.55)'); g.addColorStop(0.5, 'rgba(250,150,170,0.42)'); g.addColorStop(1, 'rgba(120,108,214,0.4)'); ctx.globalAlpha = low; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   if (day.night > 0.01) {
@@ -222,6 +223,7 @@ function saltSky(ctx, ox, oy, z) {
   // What the still water shows of the rocks and cacti at its edge.
   ctx.globalAlpha = 0.72;
   for (const q of saltStand()) { const x = ox + q[2] * z, y = oy + q[3] * z, r = 5 * q[4] * z; if (x > -r && x < W + r && y > -r * 1.4 && y < H + r && saltStands(q)) saltPut(ctx, q, ox, oy, z, true); }
+  if (typeof saltLifeSky === 'function') saltLifeSky(ctx, ox, oy, z); // (and of the flamingos: js/salt-life-ui.js)
   ctx.restore();
 }
 /** The Ring, straight over the middle of the map; (X, Y) is the sky's own corner. */
@@ -296,7 +298,9 @@ function saltUnder(ctx, ox, oy, z, v0, v1) {
   ctx.globalAlpha = 1;
   // A ring on the water round each robot that moves through it.
   if (!natStill() && !natSaver() && z > 15) { ctx.strokeStyle = 'rgb(246,250,253)'; for (const u of S.bots) if (!u.dead && !u.inside && u.moved && !u.saltT && u.sAt !== undefined && inV(u.x, u.y, 1) && saltOpen(tIdx(Math.floor(u.x), Math.floor(u.y))) && !(u.kh === 1 && seaUnseen(u))) for (let k = 0; k < 2; k++) { const f = (R.time * 1.1 + k * 0.5 + u.id * 0.37) % 1; ctx.globalAlpha = 0.42 * (1 - f) * Math.min(1, f * 6); ctx.lineWidth = Math.max(0.7, 0.035 * z * (1 - f * 0.5)); ctx.beginPath(); ctx.arc(ox + u.x * z, oy + u.y * z, (0.26 + 0.42 * f) * z, 0, 6.2832); ctx.stroke(); } ctx.globalAlpha = 1; }
-  for (const q of saltStand()) if (inV(q[2], q[3], 4 * q[4]) && saltStands(q)) saltPut(ctx, q, ox, oy, z, false);
+  const life = typeof saltLifeLow === 'function'; if (life) saltLifeLow(ctx, ox, oy, z); // (the shrimp in the brine, and the flamingos: js/salt-life-ui.js)
+  for (const q of saltStand()) if (inV(q[2], q[3], 4 * q[4]) && saltStands(q)) { if (life) saltLifeBirds(ctx, ox, oy, z, q[3]); saltPut(ctx, q, ox, oy, z, false); }
+  if (life) saltLifeBirds(ctx, ox, oy, z, 1e9);
   ctx.restore();
 }
 /** The broken plates round hole t, `age` seconds after it broke; from: how far down the picture to begin (0..1). */
@@ -320,6 +324,7 @@ function saltOver(ctx, ox, oy, z, v0, v1) {
   // A cactus before a robot covers it.
   for (const q of saltStand()) if (q[0] === 'cactus' && inV(q[2], q[3], 4) && S.bots.some((u) => !u.dead && !u.inside && Math.abs(u.x - q[2]) < 1 && u.y < q[3] && u.y > q[3] - 2.2 * q[4]) && saltStands(q)) saltPut(ctx, q, ox, oy, z, false);
   saltShimmer(ctx, ox, oy, z);
+  if (typeof saltLifeOver === 'function') saltLifeOver(ctx, ox, oy, z); // (the flamingos in the air: js/salt-life-ui.js)
   ctx.restore();
   saltAimDraw(ctx, ox, oy, z); // (js/salt-orders-ui.js)
 }
