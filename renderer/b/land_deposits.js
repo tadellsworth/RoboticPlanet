@@ -48,11 +48,11 @@ export default async function (L) {
     savanna: { ground: '#a2854f', bank: ['#c2a468', '#a88449'], bankH: 0.32, wide: 0.8, wind: [0.3, 0.2], bounce: '#b88a48',
       stone: ['#f4d9ae', '#d49d60', '#fdeed0', '#a46233'], dust: '#c4a672', ore: ['#29221f', '#161312', '#4c2e1e'], host: ['#5a473a', '#33281f'] },
     tropical: { ground: '#d8ccb0', bank: ['#efe7d2', '#dfd3b6'], bankH: 0.62, wide: 1.0, wind: [0.45, 0.25], bounce: '#d8c9a4',
-      stone: ['#b3ad9c', '#827c6c', '#dcd6c5', '#575142'], dust: '#e8dec6', ore: ['#2b2929', '#171616', '#4b352a'], host: ['#5a5852', '#333230'] },
+      stone: ['#9ea09c', '#6f7371', '#c6c8c2', '#464a49'], dust: '#d9d0bb', foot: ['#6f685a', 0.55, 1.35], ore: ['#2b2929', '#171616', '#4b352a'], host: ['#5a5852', '#333230'] },
     springs: { ground: '#b8a684', bank: ['#d8ab48', '#e8e0c8'], bankH: 0.2, wide: 0.7, wind: [0, 0.12], bounce: '#c08a48',
-      stone: ['#ead6ac', '#d09c58', '#f6eeda', '#a35a2a'], dust: '#d9b566', ore: ['#2c2724', '#181513', '#54341f'], host: ['#5e5142', '#352d25'] },
+      stone: ['#8e8f8f', '#6b6d6e', '#b8b9b6', '#424344'], dust: '#d9b566', foot: ['#4b4640', 0.80, 1.5], ore: ['#2c2724', '#181513', '#54341f'], host: ['#5e5142', '#352d25'] },
     swamp: { ground: '#4a5430', bank: ['#2b2316', '#3c3320'], bankH: 0.36, wide: 0.85, wind: [0, 0.12], bounce: '#4b5a2e',
-      stone: ['#87908a', '#59625e', '#a7afa6', '#4a4735'], dust: '#40382a', ore: ['#252622', '#131412', '#41301f'], host: ['#454a42', '#252924'] },
+      stone: ['#99a29c', '#6b746f', '#bcc4bb', '#4a4735'], dust: '#40382a', foot: ['#221c12', 0.75, 1.25], ore: ['#252622', '#131412', '#41301f'], host: ['#454a42', '#252924'] },
     volcanic: { ground: '#544d49', bank: ['#766d67', '#928a82'], bankH: 0.4, wide: 0.9, wind: [0.4, 0.25], bounce: '#5c4640',
       stone: ['#4b4644', '#2c2929', '#6a6460', '#71402f'], dust: '#cbc2b6', ore: ['#1d1919', '#0e0c0c', '#43261c'], host: ['#4a4442', '#262222'] },
     lunar: { ground: '#77797e', bank: ['#8d8e92', '#7b7c81'], bankH: 0.24, wide: 0.7, wind: [0, 0], bounce: '#8a8788',
@@ -62,7 +62,9 @@ export default async function (L) {
     hollow: { ground: '#3a3540', bank: ['#2c2734', '#3b3146'], bankH: 0.26, wide: 0.75, wind: [0, 0.1], bounce: '#4a4058',
       stone: ['#a3969f', '#766a79', '#c0b5bd', '#4c4156'], dust: '#55485f', ore: ['#272128', '#131015', '#46291f'], host: ['#4d4552', '#2a2430'] },
   }[B];
+  // (foot: only under the Stone: what darkens the ground there, how much, and how much firmer the shadow is; so it stands off ground of near its own colour)
   for (const k of ['ground', 'bounce', 'dust']) BIO[k] = lin(BIO[k]);
+  const FOOT = C === 'boulder' && BIO.foot ? [lin(BIO.foot[0]), BIO.foot[1], BIO.foot[2]] : null;
   for (const k of ['stone', 'ore', 'host', 'bank']) BIO[k] = BIO[k].map(lin);
 
   // ------------------------------------------------------------------ meshes: position, normal, colour (linear), emit (day), glow (night), gloss
@@ -130,7 +132,7 @@ export default async function (L) {
       for (let i = 0; i < (o.corners ?? 6); i++) { const a = R(0, 6.28); cuts.push([v3(Math.cos(a), R(0.35, 1.1), Math.sin(a)).normalize(), R(0.72, 0.9)]); }
     }
     const joints = Array.from({ length: Math.round((o.crack ?? 1) * 1.4 + (o.s[0] > 1.5 ? 1 : 0)) }, () => { const a = o.s[0] * 17 + R(-0.4, 0.4), e = R(-0.5, 0.5); return [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), R(-0.45, 0.45) * sx, R(5, 90), R(0.5, 1)]; }); // (cracks run along planes through it, much the same way, wandering a little)
-    const beds = o.beds ?? 0, bedK = o.bedK ?? 1, crack = o.crack ?? 1, rough = o.rough ?? 1, big = Math.max(sx, sy, sz), fit = Math.min(1, 0.25 + big * 0.42), n = v3(0, 0, 0), dents = new Float32Array(N), col = new Float32Array(N * 3), emit = o.emit ? new Float32Array(N * 3) : null, glow = o.emit ? new Float32Array(N * 3) : null, specA = o.specAt ? new Float32Array(N * 2) : null, info = new Array(o.emit || o.shape ? N : 0), soft = o.soft || 0;
+    const beds = o.beds ?? 0, bedK = o.bedK ?? 1, crack = o.crack ?? 1, rough = o.rough ?? 1, big = Math.max(sx, sy, sz), fit = Math.min(1, 0.25 + big * 0.42), n = v3(0, 0, 0), dents = new Float32Array(N), col = new Float32Array(N * 3), emit = o.emit ? new Float32Array(N * 3) : null, glow = o.emit ? new Float32Array(N * 3) : null, specA = o.specAt ? new Float32Array(N * 2) : null, info = new Array(o.emit || o.shape ? N : 0), soft = o.soft || 0, ridge = new Float32Array(N);
     const P = v3(0, 0, 0), y0 = o.y ?? 0;
     for (let i = 0; i < N; i++) {
       n.fromBufferAttribute(p, i).normalize(); let q = 1, q2 = 1.3, fy = 0;
@@ -139,7 +141,7 @@ export default async function (L) {
       if (n.y < 0) { const hl = Math.hypot(n.x, n.z) || 1e-3, hx = n.x / hl, hz = n.z / hl; q = 1; pn = 0; for (const [f, h] of cuts) { const t = hx * f.x + hz * f.z; if (t > 0.04) { q = Math.min(q, h / t); if (soft) pn += (h / t) ** -soft; } } if (soft) q = Math.min(1, pn ** (-1 / soft) * 1.06); const w = q * Math.min(1, hl * 1.6) * (1 - 0.10 * n.y); P.set(hx * w * sx, n.y * sy, hz * w * sz); q2 = q + 1; } // (below its middle it goes straight down into the ground: no block hangs over)
       else P.set(n.x * q * sx, n.y * q * sy, n.z * q * sz);
       const X = P.x + s, Y = P.y, Z = P.z + s * 0.7, a = fb(X * 0.8, Y * 0.9, Z * 0.8, 3), b = fb(X * 2.7, Y * 3.1, Z * 2.7, 4), c = fb(X * 9, Y * 9, Z * 9, 3);
-      const edge = soft ? 0 : sm(0.09, 0, q2 - q), chip = edge * sm(-0.05, 0.3, fb(X * 2.1 + 5, Y * 2.1, Z * 2.1, 3)); // (its edges knocked off here and there)
+      ridge[i] = n.y > 0 ? sm(0.07, 0.01, q2 - q) : 0; const edge = soft ? 0 : sm(0.09, 0, q2 - q), chip = edge * sm(-0.05, 0.3, fb(X * 2.1 + 5, Y * 2.1, Z * 2.1, 3)); // (its edges knocked off here and there)
       // beds: each stands out or back a little, with a joint worn in between
       let bed = 0, out = 0, bid = 0;
       if (beds) { const by = Y * beds + 0.55 * a + 0.22 * b + s, bi = Math.floor(by), bf = by - bi; bid = hsh(bi, 7, Math.floor(s)); bed = Math.max(sm(0.11, 0, bf), sm(0.89, 1, bf)) * (0.35 + 0.65 * hsh(Math.round(by), 3, 1)) * sm(0.93, 0.6, fy); out = (bid - 0.5) * sm(0.9, 0.55, fy); } // (its beds show on its sides, not on its top)
@@ -159,7 +161,7 @@ export default async function (L) {
       if (emit && q.m) { const [e, gl] = o.emit(q); emit.set(e, i * 3); glow.set(gl, i * 3); }
       if (specA) specA.set(o.specAt(q), i * 2);
     }
-    return add(g, col, { normals: true, spec: o.spec, gloss: o.gloss, emit, glow, specA, name: 'rock' });
+    return add(g, col, { normals: true, spec: o.spec, gloss: o.gloss, emit, glow, specA, ridge, name: 'rock' });
   }
   /** Rubble round the foot: n bits between d0 and d1 of the way out to the tile's edge, smaller the farther. */
   function rubble(n, tone, r0, r1, o = {}) {
@@ -242,11 +244,11 @@ export default async function (L) {
   }
   /** The Bloom's caps: little domes that shine by themselves, in twos and fives where something can hold on. Kept in `lamps` for their light on what is round them. */
   const lamps = [];
-  function caps(n, colour, o = {}) {
+  function caps(n, colour, o = {}) { // (o.few: small clusters)
     const H = heights(), Hs = field(blur(H.h, 0.16)), F = field(blur(H.h.map((h) => (h > 0.25 ? 1 : 0)), 0.22)), seats = [];
     for (let t = 0; t < 9000 && seats.length < n; t++) {
       const x = R(-3.3, 3.3), z = R(-2.8, 3.3), h = H.at(x, z), f = F.at(x, z), un = Hs.at(x, z) - h; if (h > 0.2 ? un < 0.05 || un > 0.5 || rnd() > 0.5 : f < 0.12 || f > 0.4) continue; if (seats.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.3)) continue; seats.push([x, z]); }
-    for (const [x, z] of seats) for (let k = 0, m = 3 + Math.floor(rnd() * 6); k < m; k++) {
+    for (const [x, z] of seats) for (let k = 0, m = 3 + Math.floor(rnd() * (o.few ? 2 : 6)); k < m; k++) {
       const a = R(0, 6.28), d = k ? R(0.14, 0.5) : 0, r = (k ? mix(0.05, 0.12, rnd() ** 2) : R(0.12, 0.17)) * (o.r ?? 1), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d, y = Math.max(0, H.at(X, Z)) + r * R(0.4, 1.2);
       const g = new THREE.SphereGeometry(r, 22, 16); g.deleteAttribute('uv'); g.scale(1, 0.62, 1); g.translate(X, y, Z); const p = g.attributes.position, N = p.count, c = new Float32Array(N * 3), e = new Float32Array(N * 3), l = new Float32Array(N * 3);
       for (let i = 0; i < N; i++) { const t = sm(0.12, 0.62, (p.getY(i) - y) / r + 0.10), sp = sm(0.1, 0.3, fb(p.getX(i) * 14, p.getY(i) * 14, p.getZ(i) * 14, 2)); c.set(mul3(mix3(mul3(colour, 0.35), mix3(colour, [1, 1, 1], 0.35), t), (1 - 0.35 * sp) * 0.8), i * 3); e.set(mul3(colour, 0.03 + 0.12 * t), i * 3); l.set(mul3(mix3(colour, [1, 1, 1], 0.25 * t), (0.45 + 0.75 * t) * (1 - 0.3 * sp)), i * 3); }
@@ -289,8 +291,8 @@ export default async function (L) {
     if (B === 'autumn') { c = mix3(c, dust, 0.6 * e * low(q, 0.6)); if (!k) { const li = sm(0.16, 0.26, fb(q.x * 2.1 + 90, q.y * 2.1, q.z * 2.1, 3)); c = mix3(c, lin('#a5ab86'), li * 0.5); const lo = sm(0.27, 0.33, fb(q.x * 2.9 + 40, q.y * 2.9, q.z * 2.9, 3)); c = mix3(c, lin('#c98a35'), lo * 0.6); } }
     if (B === 'savanna') { c = mix3(c, dust, 0.55 * e * low(q, 0.5)); if (!k) { const st = sm(0.05, 0.34, fb(q.x * 1.5 + 9, q.y * 0.35, q.z * 1.5, 4)) * sm(1.0, 0.55, q.ny); c = mix3(c, lin('#7d3f1f'), st * 0.6); c = mix3(c, lin('#f7e6c4'), 0.5 * sm(0.12, 0.3, fb(q.x * 0.9 + 30, q.y, q.z * 0.9, 3)) * sm(0.6, 0.9, q.ny)); } }
     if (B === 'tropical') { c = mix3(c, dust, (k ? 0.12 : 0.3) * lie(q)); c = mix3(c, dust, 0.65 * e * low(q, 0.45)); if (!k) c = mix3(c, lin('#7f8a66'), 0.28 * sm(0.0, 0.3, fb(q.x * 1.1 + 70, q.y, q.z * 1.1, 3)) * sm(1.6, 0.3, q.y)); }
-    if (B === 'springs') { c = mix3(c, lin('#d9a13c'), 0.6 * e * low(q, 0.42)); if (k) c = mix3(c, lin('#e9dfc4'), (k === 1 ? 0.18 : 0.4) * lie(q)); }
-    if (B === 'swamp') { c = mul3(c, 1 - 0.45 * e * sm(1.5, 0.2, q.y + 0.5 * fb(q.x * 1.3, 3, q.z * 1.3, 3))); c = mix3(c, dust, 0.75 * e * low(q, 0.55)); if (!k) { const wet = sm(0.0, 0.35, fb(q.x * 1.0 + 50, q.y * 0.35, q.z * 1.0, 3)); c = mul3(c, 1 - 0.35 * wet); } }
+    if (B === 'springs') { c = mix3(c, k ? lin('#d9a13c') : lin('#4a4742'), 0.6 * e * low(q, 0.42)); if (k) c = mix3(c, lin('#e9dfc4'), (k === 1 ? 0.18 : 0.4) * lie(q)); }
+    if (B === 'swamp') { c = mul3(c, 1 - 0.45 * e * sm(1.5, 0.2, q.y + 0.5 * fb(q.x * 1.3, 3, q.z * 1.3, 3))); c = mix3(c, dust, 0.75 * e * low(q, 0.55)); if (!k) { const wet = sm(0.0, 0.35, fb(q.x * 1.0 + 50, q.y * 0.35, q.z * 1.0, 3)) * sm(0.95, 0.6, q.ny); c = mul3(c, (1 - 0.35 * wet) * (1 + 0.16 * sm(0.55, 0.9, q.ny))); } }
     if (B === 'volcanic') c = mix3(c, dust, (k === 1 ? 0.12 : 0.42) * lie(q) + 0.35 * e * low(q, 0.4));
     if (B === 'lunar') { c = mix3(c, dust, (k === 1 ? 0.06 : 0.16) * lie(q)); c = mix3(c, dust, 0.6 * e * low(q, 0.34)); }
     if (B === 'alien' || B === 'hollow') { const g = lin(B === 'alien' ? '#6d3c96' : '#43335c'); c = mix3(c, g, 0.65 * e * low(q, 0.7)); c = mix3(c, g, 0.6 * e * sm(0.5, 0.15, q.d)); if (!k && B === 'hollow') { const fl = sm(0.08, 0.3, fb(q.x * 2.2 + 9, q.y * 0.3, q.z * 2.2, 3)); c = mix3(c, lin('#d8d0cf'), 0.4 * fl); } }
@@ -307,7 +309,7 @@ export default async function (L) {
     if (!OLD) c = worn(c, q, 0);
     return c;
   };
-  /** Travertine: hot water laid it down in thin sheets, cream, honey and rust, with hollow layers between; broken into blocks, the sheets run through them aslant and show on their tops too. */
+  /** Travertine, the grey kind: hot water laid it down in thin sheets, light and dark, with hollow layers between; broken into blocks, the sheets run through them aslant and show on their tops too, where a crust of chalk lies. (Grey, as the ground there is cream and honey: in the ground's own colours it was lost.) */
   function banded(x, z, s, rot, tilt) {
     const dip = R(0.42, 0.62), da = R(0.9, 2.2), dx = Math.cos(da) * dip, dz = Math.sin(da) * dip, S9 = R(5, 90), per = 1.5, at = (px, py, pz) => py * 1.0 + px * dx + pz * dz + 0.16 * fb(px * 0.9 + S9, py * 0.9, pz * 0.9, 3) + 0.03 * fb(px * 4 + S9, py * 4, pz * 4, 2);
     const layer = (h) => { const u = h * per * 2.1 + S9, i = Math.floor(u), f = u - i; return { id: hsh(i, 3, 8), f, joint: hsh(i, 9, 8) > 0.45 ? sm(0.22, 0.05, Math.abs(f - 0.12)) : 0 }; };
@@ -315,7 +317,7 @@ export default async function (L) {
       shape: (px, py, pz) => { const h = at(px, py, pz), l = layer(h), po = sm(0.12, 0.3, fb(px * 5 + S9, py * 9, pz * 5, 3)) * l.joint; return { h, l, po, push: 0.10 * (l.id - 0.5) - 0.13 * l.joint * (0.5 + po) }; },
       tone: (q) => { const { h, l, po } = q.m, g = fb(q.x * 3, q.y * 3 + q.s, q.z * 3, 3), fine = hsh(Math.floor(h * 31 + S9), 5, 8), crust = sm(0.05, 0.3, fb(q.x * 0.9 + 60, q.y, q.z * 0.9, 3)) * sm(0.6, 0.9, q.ny);
         let c = l.id < 0.30 ? mix3(T1, T3, 0.15 + 0.5 * l.id / 0.3) : l.id < 0.55 ? mix3(T1, T0, (l.id - 0.3) * 2.6) : mix3(T0, T2, (l.id - 0.55) * 2.2); c = mix3(c, fine > 0.6 ? T2 : T3, fine > 0.6 ? 0.22 : fine < 0.22 ? 0.25 : 0);
-        c = mix3(c, lin('#efc64c'), 0.55 * crust); c = mul3(c, (0.42 + 0.64 * q.d) * (1 - 0.36 * l.joint - 0.3 * po) * (0.96 + 0.25 * g)); return worn(c, q, 0); } });
+        c = mul3(c, (0.42 + 0.64 * q.d) * (1 - 0.40 * l.joint - 0.35 * po) * (0.96 + 0.25 * g)); c = mix3(c, mul3(lin('#f1eee4'), 0.55 + 0.5 * q.d), 0.85 * crust * (1 - 0.6 * l.joint)); return worn(c, q, 0); } });
   }
   if (C === 'boulder') {
     // each: [x, z, half sizes, turn, tilt]; a big block and what broke off it, a split slab, a stack of beds
@@ -341,14 +343,14 @@ export default async function (L) {
     const lay = [
       [[-0.6, -0.65, [2.5, 1.75, 2.4], 0.5, 0.1], [2.0, 0.45, [1.55, 1.2, 1.6], 1.3, 0.2], [-1.95, 1.75, [1.3, 0.85, 1.05], 2.0, 0.25], [0.6, 1.95, [1.2, 0.8, 0.95], 0.3, 0.3]],
       [[0.75, -0.75, [2.4, 1.85, 2.3], 2.1, 0.1], [-1.8, 0.05, [1.7, 1.3, 1.8], 0.8, 0.16], [1.85, 1.65, [1.35, 0.85, 1.05], 0.1, 0.25], [-0.45, 2.0, [1.15, 0.75, 0.9], 1.4, 0.3]],
-      [[-1.25, -0.75, [2.1, 1.65, 2.15], 1.1, 0.12], [1.35, -0.4, [2.1, 1.45, 2.1], 2.6, 0.12], [-0.3, 1.65, [1.7, 1.0, 1.2], 0.2, 0.2], [2.6, 1.8, [0.85, 0.65, 0.75], 1.2, 0.35], [-2.65, 1.5, [0.85, 0.65, 0.75], 0.5, 0.35]],
+      [[-0.85, -0.95, [2.15, 1.85, 1.85], 1.1, 0.12], [1.6, 0.35, [1.6, 1.2, 1.45], 2.6, 0.14], [-2.35, 1.55, [1.1, 0.8, 0.95], 0.2, 0.2], [0.35, 2.15, [0.8, 0.55, 0.6], 1.2, 0.3], [2.75, 2.25, [0.5, 0.42, 0.45], 0.5, 0.35]], // (not a square: its corner at the back is empty, a lump sticks out in front)
     ][V - 1];
     // where the ore runs: sheets through the whole outcrop (one noise in the world, so a seam goes on from block to block), fat here, pinched out there
     // (few and broad, in the body of the rock with dark rock all round them: that is what still reads as Ore from far out, where fine ones turn to brown)
     const S1 = 300 + V * 37, bands = [ // [a point it passes, its way, half its width, 1: only onward from there]
       [[-0.75, -0.5, 0.62, 0.33, 0], [-0.2, -0.05, 2.35, 0.21, 1], [2.05, 0.55, 2.1, 0.24, 0], [-2.0, 1.75, 0.3, 0.20, 0]],
       [[0.85, -0.8, 2.45, 0.34, 0], [1.0, -0.9, 0.35, 0.21, 1], [-1.75, 0.1, 0.7, 0.24, 0], [1.9, 1.6, 0.1, 0.20, 0]],
-      [[-1.35, -0.8, 0.95, 0.31, 0], [1.35, -0.4, 0.55, 0.30, 0], [0.5, -0.2, 2.5, 0.18, 1], [-0.35, 1.5, 0.25, 0.22, 0]],
+      [[-0.9, -0.95, 0.95, 0.33, 0], [1.6, 0.3, 0.55, 0.29, 0], [0.4, -0.2, 2.4, 0.18, 1], [-2.35, 1.5, 0.3, 0.21, 0]],
     ][V - 1].map((b, k) => [b[0], b[1], b[2] + 0.5 * (hsh(BN, k, 77 + V) - 0.5), b[3] * (0.88 + 0.24 * hsh(BN, k, 177 + V)), b[4]]); // (not the same way in every biome)
     const sheet = (x, y, z) => { let k = -9; const wa = 0.75 * fb(x * 0.75 + S1, y * 0.6 + 3, z * 0.75, 3) + 0.30 * fb(x * 2.6, y * 2.6 + S1, z * 2.6, 3), wd = 0.62 + 0.95 * sm(-0.3, 0.35, fb(x * 0.8 + 9, y * 0.6, z * 0.8 + S1, 2)); for (const [px, pz, an, w, on] of bands) { const dx = x - px, dz = z - pz, l = dx * Math.cos(an) + dz * Math.sin(an), a = -dx * Math.sin(an) + dz * Math.cos(an) - 0.25 * y + wa; if (Math.abs(l) > 3.4 || (on && l < 0)) continue; k = Math.max(k, 1 - Math.abs(a) / (w * wd)); } return Math.max(-1, k); };
     const runs = Array.from({ length: 5 }, (_, k) => { const a = [0.35, 0.05, -0.3][V - 1] + R(-0.22, 0.22), e = R(-0.35, 0.35); return [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), (k - 2) * 1.25 + R(-0.3, 0.3), R(5, 90)]; });
@@ -364,7 +366,7 @@ export default async function (L) {
         const m = q.m; if (m.th > 0.02) { const t = m.th, c = mix3(hot, white, t * t * 0.55); return [mul3(c, t * 1.25), mul3(c, t * 1.2)]; } const w = sm(-0.02, 0.2, fb(m.X * 0.8, m.Y * 0.8, m.Z * 0.8 + S1, 2)), h = sm(0.45, 0.95, m.k) * w, e = h * (0.34 + 0.95 * sm(0.14, 0.0, m.j)), t = cl(e), c = mix3(hot, white, t * t * 0.7); return [mul3(c, e * 1.0 + 0.16 * sm(0, 0.4, m.k)), mul3(c, e * 1.2 + 0.20 * sm(0, 0.5, m.k))]; },
       specAt: (q) => (q.m.k > 0 ? [0.16 * (0.3 + q.m.id), 22] : [0.045, 14]) });
     }
-    rubble(9, oreTone0, 0.09, 0.32);
+    rubble(V === 3 ? 15 : 9, oreTone0, 0.09, V === 3 ? 0.36 : 0.32);
     rubble(5, (q) => mul3(mix3(cop, rustC, cl(0.4 + fb(q.x * 3, q.y * 3, q.z * 3, 3) * 1.5)), 0.5 + 0.6 * q.d), 0.09, 0.2, { d1: 3.4 });
   }
 
@@ -449,7 +451,7 @@ export default async function (L) {
 
   const sand = (cols, k, deep, o = {}) => settle((x, z, h, n, under, lee) => { const p = fb(x * 0.7 + 20 * V, 5, z * 0.7, 3), fl = sm(0.70, 0.92, n.y + 0.08 * p); return fl * (deep * (1.0 * p - 0.11 + k + 1.25 * cl(lee, -0.12, 0.5) + 0.25 * sm(0.9, 0.2, h)) + Math.max(0, under) * 0.6 + 3 * Math.min(0, under + 0.03) + 0.02 * fb(x * 7, 3, z * 7, 2)) - 0.03 * (1 - fl); }, (x, z) => mix3(cols[0], cols[1], cl(0.5 + 1.3 * fb(x * 3, 3, z * 3, 4))), { on: rocks, over: 0.09, wide: 0.16, spec: 0.02, drop: 0.15, min: 0.24, ...o });
   // (cushions that grow out from the cracks and up from the ground: moss, slime, the Bloom)
-  const growth = ([ma, mb, mc], k, o = {}) => settle((x, z, h, n, under) => { const p = fb(x * 0.62 + 20 * V, 5, z * 0.62, 4), c = cell(x * 5, 1, z * 5), wet = cl(under * 14, 0, 1), foot = sm(1.0, 0.15, h), sit = sm(0.25, 0.75, n.y); return sit * (0.17 * (1.25 * p - 0.30 + 0.42 * wet + 0.50 * foot + (k - 1)) + 0.03 * (0.5 - c[0]) + 0.05 * fb(x * 8, 7, z * 8, 2) + 0.035 * (0.5 - cell(x * 13, 2, z * 13)[0])) - 0.02 * (1 - sit); },
+  const growth = ([ma, mb, mc], k, o = {}) => settle((x, z, h, n, under) => { const p = fb(x * 0.62 + 20 * V, 5, z * 0.62, 4), c = cell(x * 5, 1, z * 5), wet = cl(under * 14, 0, 1), foot = sm(1.0, 0.15, h), sit = sm(0.25, 0.75, n.y); return sit * (0.17 * (1.25 * p - 0.30 + 0.42 * wet + 0.50 * foot + (k - 1)) - 0.5 * sm(o.top ?? 98, (o.top ?? 98) + 0.7, h) + 0.03 * (0.5 - c[0]) + 0.05 * fb(x * 8, 7, z * 8, 2) + 0.035 * (0.5 - cell(x * 13, 2, z * 13)[0])) - 0.02 * (1 - sit); },
     (x, z, t) => { const g = fb(x * 6, 3, z * 6, 3), c = cell(x * 5, 1, z * 5); const e = cell(x * 13, 2, z * 13); return mul3(mix3(mix3(mb, ma, sm(0, 0.12, t)), mc, cl(g * 1.3 + 0.35 * (e[2] - 0.5))), (0.72 + 0.4 * (1 - c[0])) * (1.18 - 0.55 * e[0])); }, { on: rocks, over: 0.04, wide: 0.1, step: 0.03, ...o });
   const stone = C === 'boulder', few = stone ? 1 : 0.6;
   if (B === 'autumn') {
@@ -467,10 +469,10 @@ export default async function (L) {
   }
   if (B === 'springs') { // a crust of sulphur and silica that the steam left
     if (!stone) growth(['#e3b93f', '#c98a2c', '#f6efd8'].map(lin), C === 'ore' ? 0.62 : 0.8, { spec: 0.06 });
-    rubble(8, (q) => mul3(q.s % 1 > 0.5 ? lin('#f3ead2') : lin('#dfae44'), 0.55 + 0.55 * q.d), 0.07, 0.15, { d1: 3.6 });
+    rubble(8, (q) => mul3(q.s % 1 > 0.5 ? lin('#f3ead2') : lin(stone ? '#7b8186' : '#dfae44'), 0.55 + 0.55 * q.d), 0.07, 0.15, { d1: 3.6 });
   }
   if (B === 'swamp') {
-    growth(['#4c6324', '#263714', '#6f8636'].map(lin), stone ? 1.16 : C === 'ore' ? 0.80 : 0.98, { spec: 0.05, gloss: 16 });
+    growth(['#4c6324', '#263714', '#6f8636'].map(lin), stone ? 1.16 : C === 'ore' ? 0.80 : 0.98, { spec: 0.05, gloss: 16, top: stone ? 0.65 : undefined }); // (on the Stone only at its foot: its bare tops are what shows from far out)
     grass(feet(stone ? 5 : 3, (x, z) => z < 1.8).map(([x, z]) => [x, 0, z]), 7, 1.05, lin('#33451b'), lin('#7f9440'));
   }
   if (B === 'volcanic') { sand((stone ? ['#e0d3c2', '#b9ac9d'] : ['#c4bbb0', '#a2988e']).map(lin), stone ? 0.53 : -0.15, stone ? 0.3 : 0.2, { thin: stone ? 0.16 : 0.07 }); rubble(stone ? 10 : 5, (q) => mul3(q.s % 1 > 0.6 ? lin('#6e3524') : lin('#2b2727'), 0.5 + 0.6 * q.d), 0.06, 0.15, { d1: 3.7 }); }
@@ -478,7 +480,7 @@ export default async function (L) {
   if (B === 'alien' || B === 'hollow') { // the Bloom: violet growth in the cracks and up from the ground, faintly alight where it is young, and caps that shine
     const bl = B === 'alien', cols = (bl ? ['#6f3c92', '#38205a', '#a65ab4'] : ['#4f3b74', '#271e3e', '#77589a']).map(lin);
     growth(cols, stone ? 1.04 : C === 'ore' ? 0.74 : 0.92, { light: (x, z, t) => { const g = sm(0.05, 0.4, fb(x * 2.2 + 7, 3, z * 2.2, 3)); return mul3(cols[2], (0.05 + 0.5 * g) * (stone ? 1 : 0.5)); } });
-    caps(stone ? 7 : 3, lin(bl ? '#7df2ea' : '#a5f4ea'), { r: stone ? 1 : 0.85 });
+    caps(stone ? 4 : 3, lin(bl ? '#7df2ea' : '#a5f4ea'), { r: stone ? 1 : 0.85, few: stone });
   }
 
   // =================================================================== the ground round it: what is banked at the foot, and the shadow
@@ -489,6 +491,7 @@ export default async function (L) {
       P[k * 3] = x; P[k * 3 + 1] = Math.max(0, b - 0.03) + (b > 0.03 ? rip : 0); P[k * 3 + 2] = z; A[k] = sm(0.03, 0.16, b + 0.08 * fb(x * 3.2, 7, z * 3.2, 4)) * ({ jungle: 0.85, autumn: 0.8, savanna: 0.85, springs: 0.8, swamp: 0.95, volcanic: 0.9, lunar: 0.8, alien: 0.8, hollow: 0.85 }[B] || 1);
       let c = mul3(mix3(BIO.bank[0], BIO.bank[1], cl(0.5 + 1.2 * fb(x * 1.7, 2, z * 1.7, 4) + (B === 'jungle' ? 0.75 - 4 * b : 0))), 0.94 + 0.5 * fb(x * 9, 6, z * 9, 3) * (B === 'polar' ? 0.25 : 1));
       if (C === 'ore') { const g = sm(0.10, 0.36, near.at(x, z) + 0.30 * fb(x * 2.3, 9, z * 2.3, 4)), s2 = 0.62 + 0.9 * fb(x * 8, 11, z * 8, 2); c = mix3(c, mul3(BIO.ore[0], 1.1 * s2), g * 0.9); A[k] = Math.max(A[k], g * 0.94); } // (dark grit off the rock, all round its foot)
+      if (FOOT) { const g = sm(0.08, 0.40, near.at(x, z) + 0.26 * fb(x * 2.3, 9, z * 2.3, 4)), s2 = 0.8 + 0.7 * fb(x * 8, 11, z * 8, 2); c = mix3(c, mul3(FOOT[0], s2), g * FOOT[1]); A[k] = Math.max(A[k], g * FOOT[1]); } // (damp, dark ground under it)
       A[k] *= 1 - sm(0.70, 0.97, Math.pow(Math.pow(Math.abs(x) / 4.12, 3) + Math.pow(Math.abs(z) / 4.12, 3), 1 / 3) + 0.24 * fb(x * 1.1 + 5 * V, 12, z * 1.1, 3)); // (raggedly gone before the edge of the tile, so that a field of them isn't a floor of squares)
       K.set(c, k * 3); if (i < n && j < n) idx.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(idx); const p = add(g, K, { spec: 0, name: 'ground' }); g.setAttribute('aBank', new THREE.BufferAttribute(A, 1)); p.ground = true; }
@@ -518,12 +521,23 @@ export default async function (L) {
     for (const p of parts) { if (p.o.name === 'crystal' || p.o.name === 'cap') continue; const G = p.g.attributes.aGlow.array, P = p.g.attributes.position.array, N = p.g.attributes.normal.array, K = p.g.attributes.aCol.array;
       for (let i = 0; i < p.n; i++) { const o = i * 3; let e = 0; for (const s of src) { const x = s[0] - P[o], y = s[1] - P[o + 1], z = s[2] - P[o + 2], q = x * x + y * y + z * z; if (q > 9) continue; const c = (x * N[o] + y * N[o + 1] + z * N[o + 2]) / Math.sqrt(q + 1e-4); e += s[3] * pow * Math.max(0, 0.25 + 0.75 * c) / (q + reach) * (1 - q / 9); } if (e > 0.002) for (let k = 0; k < 3; k++) G[o + k] += Math.min(1.2, e) * colr[k] * (0.25 + 1.3 * K[o + k]); } }
   }
-  spill(); bake();
+  /**
+   * The Hollow is always dark, and stone gives no light: so its night picture has a faint moon grey on it, from above, by how much of
+   * the sky each place sees, and a thin line of it along its upper edges. That shows it as blocks of rock; far weaker than the Crystal.
+   * (The Bloom's Stone at night too, weaker still: with only its caps alight it was a scatter of blue dots.)
+   */
+  function moon() {
+    const W0 = stone ? { hollow: 1, alien: 0.80 }[B] : 0, W1 = B === 'alien' ? 0.18 : 0.42; if (!W0) return; const D = v3(-0.42, 0.86, -0.28).normalize(), M = [0.84, 0.93, 1.08];
+    for (const p of parts) { const r = p.o.name === 'rock'; if (p.ground || (!r && p.o.name !== 'settled')) continue; const G = p.g.attributes.aGlow.array, N = p.g.attributes.normal.array, K = p.g.attributes.aCol.array, A = p.g.attributes.aLight.array;
+      for (let i = 0; i < p.n; i++) { const o = i * 3, ao = A[i * 2 + 1], l = Math.max(0, N[o] * D.x + N[o + 1] * D.y + N[o + 2] * D.z), rim = r ? p.o.ridge[i] * sm(0.2, 0.7, N[o + 1]) * sm(0.45, 0.85, ao) : 0, e = ((0.02 + 0.30 * l ** 3) * ao ** 1.8 + W1 * rim) * W0, lum = 0.35 * K[o] + 0.45 * K[o + 1] + 0.20 * K[o + 2]; // (the grey of the rock, hardly its violet)
+        for (let k = 0; k < 3; k++) G[o + k] += e * M[k] * (0.02 + mix(lum, K[o + k], 0.3)) * (r ? 1 : 0.5); } p.g.attributes.aGlow.needsUpdate = true; }
+  }
+  spill(); bake(); moon();
 
   // =================================================================== drawing it
-  const U = { sunD: { value: v3(...SUN).normalize() }, bounce: { value: v3(...BIO.bounce) }, eye: { value: v3(0, Math.sin(EL * PI / 180), Math.cos(EL * PI / 180)) }, mode: { value: 0 }, ground: { value: 0 } };
+  const U = { sunD: { value: v3(...SUN).normalize() }, bounce: { value: v3(...BIO.bounce) }, eye: { value: v3(0, Math.sin(EL * PI / 180), Math.cos(EL * PI / 180)) }, mode: { value: 0 }, ground: { value: 0 }, firm: { value: FOOT ? FOOT[2] : 1 } };
   const vs = 'attribute vec3 aCol,aEmit,aGlow; attribute vec2 aLight,aSpec; attribute float aBank; varying vec3 vC,vE,vG,vN,vP; varying vec2 vL,vS; varying float vB; void main(){ vC=aCol; vE=aEmit; vG=aGlow; vL=aLight; vS=aSpec; vB=aBank; vN=normal; vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
-  const fs = `varying vec3 vC,vE,vG,vN,vP; varying vec2 vL,vS; varying float vB; uniform vec3 sunD,bounce,eye; uniform float mode,ground,grain;
+  const fs = `varying vec3 vC,vE,vG,vN,vP; varying vec2 vL,vS; varying float vB; uniform vec3 sunD,bounce,eye; uniform float mode,ground,grain,firm;
     vec3 enc(vec3 c){ return mix(1.055*pow(max(c,0.),vec3(1./2.4))-.055, c*12.92, step(c,vec3(.0031308))); }
     vec3 soft(vec3 c){ vec3 k=max(c-.62,0.); return min(c,.62)+.38*(1.-exp(-k/.38)); }
     vec3 sky(vec3 d){ float u=max(d.y,0.); return mix(vec3(.55,.62,.72),vec3(.72,.84,1.05),u)*(.35+.65*smoothstep(-.1,.35,d.y)); }
@@ -536,7 +550,7 @@ export default async function (L) {
       vec3 lit = nl*sun*.66*vec3(1.04,1.,.93) + ao*.34*mix(vec3(.95,.97,1.02),vec3(.90,.98,1.13),1.-sun) + .20*ao*max(dot(n,normalize(vec3(.35,.35,.87))),0.)*(1.-n.y) + bounce*.34*(.5-.5*n.y)*(.35+.65*ao);
       vec3 h=normalize(sunD+eye); float sp=pow(max(dot(n,h),0.),vS.y)*sun*(1.5+vS.y*.02), fr=.08+.92*pow(1.-max(dot(n,eye),0.),5.);
       vec3 c=vC*lit + vE*(.55+.45*ao) + vS.x*sp*vec3(1.,.95,.86) + vS.x*(.06+fr)*.42*sky(reflect(-eye,n))*ao;
-      if (ground>.5) { vec3 g=vC*(nl*sun*.70+ao*.30); float s=.50*(1.-sun)+.62*(1.-ao); s=clamp(s,0.,.80); vec3 dk=vec3(.012,.012,.02); vec3 o=mix(vec3(0.),enc(soft(g)),vB)+enc(dk)*s*(1.-vB); gl_FragColor=vec4(o, vB+(1.-vB)*s); return; }
+      if (ground>.5) { vec3 g=vC*(nl*sun*.70+ao*.30); float s=.50*(1.-sun)+.62*(1.-ao); s=clamp(s*firm,0.,.80+.12*(firm-1.)); vec3 dk=vec3(.012,.012,.02); vec3 o=mix(vec3(0.),enc(soft(g)),vB)+enc(dk)*s*(1.-vB); gl_FragColor=vec4(o, vB+(1.-vB)*s); return; }
       gl_FragColor=vec4(enc(soft(c)),1.);
     }`;
   const scene = L.getScene(), meshes = [];
