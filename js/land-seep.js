@@ -12,6 +12,7 @@
  */
 const LAND_SEEP = {
   rise: 0.085, lip: 0.075,       // how high the oil stands and how soon it is that high in from its edge (tiles): what the light plays on
+  round: 28, swell: 0.08, wander: 7, hold: 0.45, // its outline: how often its field is smoothed, a little added back for that, how far (cells) it wanders, how firmly it keeps to its tiles
   soak: 0.36, film: 0.24,        // how far the ground round it is soaked, how strong the colours of its film
   sun: [-0.436, -0.303, 0.848],  // toward the sun: right, down (the screen's), up
   // sky: how brightly the sky lies in it; brown: its thin margin; earth, wet: the ground it soaked, dried and still wet, with how dark; gleam: its light at night, and how much
@@ -39,7 +40,15 @@ function landSeepLook() { return LAND_SEEP.look[R.biome] || LAND_SEEP.look.deser
  */
 function landSeepField(sp) {
   if (sp.lf && sp.lf.sig === sp.sig) return sp.lf;
-  const G = SEEP_G, nx = sp.W * G + 1, ny = sp.H * G + 1, n = nx * ny, out = new Float32Array(n * 4), w = sp.wetV, f = sp.fullV || w;
+  const C = LAND_SEEP, G = SEEP_G, nx = sp.W * G + 1, ny = sp.H * G + 1, n = nx * ny, out = new Float32Array(n * 4), [soft] = landGrain(), sx = (sp.seed & 63) + sp.ox * 27, sy = (sp.seed >> 6 & 63) + sp.oy * 27, soften = (v) => { // the field, bent by long waves, its corners rounded off (a tile's own side or corner would show in it)
+    let a = new Float32Array(n), b = new Float32Array(n);
+    for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { const u = sx + x * 1.7, w = sy + y * 1.7; a[k] = v[clamp(Math.round(y + C.wander * landSeepSky(soft, u + 131, w + 57)), 0, ny - 1) * nx + clamp(Math.round(x + C.wander * landSeepSky(soft, u, w)), 0, nx - 1)]; }
+    for (let q = 0; q < C.round; q++) { for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const k = y * nx + x, l = x ? k - 1 : k, r = x < nx - 1 ? k + 1 : k, u = y ? k - nx : k, d = y < ny - 1 ? k + nx : k; b[k] = (a[k] * 2 + a[l] + a[r] + a[u] + a[d]) / 6; } [a, b] = [b, a]; }
+    for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { // (held to its own tiles, off the free ones: where a pump may stand is read from it)
+      const i = Math.min(sp.W - 1, Math.floor(x / G)), j = Math.min(sp.H - 1, Math.floor(y / G)), p = 2 * (x / G - i) - 1, q = 2 * (y / G - j) - 1, h = (1 - p * p) * (1 - q * q); a[k] += C.swell + h * h * (sp.set.has((j + sp.oy) * S.W + i + sp.ox) ? C.hold * (v === sp.wetV ? sp.F : 1) : -C.hold);
+    }
+    return a; };
+  const w = soften(sp.wetV), f = sp.fullV && sp.fullV !== sp.wetV ? soften(sp.fullV) : w;
   const far = (of, want) => { // chamfer 3-4, then smoothed: how far from where (of >= 0.5) === want
     const d = new Float32Array(n); for (let k = 0; k < n; k++) d[k] = of[k] >= 0.5 === want ? 0 : 1e4;
     for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const k = y * nx + x; let m = d[k]; if (!m) continue; if (x) m = Math.min(m, d[k - 1] + 3); if (y) { m = Math.min(m, d[k - nx] + 3); if (x) m = Math.min(m, d[k - nx - 1] + 4); if (x < nx - 1) m = Math.min(m, d[k - nx + 1] + 4); } d[k] = m; }
@@ -69,7 +78,7 @@ function landSeepMake(sp, P, deck) {
   const wells = []; for (const s of sp.sheen) { if (wells.length < 1 + (sp.tiles.length >> 2) && wells.every((w) => Math.hypot(w[0] - s[0], w[1] - s[1]) > 0.9)) wells.push([s[0], s[1], 0.13 + 0.07 * hash2(sp.seed & 1023, wells.length, 6401)]); }
   for (let y = 0, k = 0; y < H; y++) { const v = sy0 + y * q; for (let x = 0; x < W; x++, k++) {
     const u = sx0 + x * q, n1 = landSeepSky(soft, u, v), n2 = landSeepSky(soft, u * 1.7 + 37, v * 1.7 + 91), g1 = grit[((v & 255) << 8) + (u & 255)];
-    let gx = (x + 0.5) / P * G + n1 * 1.1 + g1 * 0.5, gy = (y + 0.5) / P * G + n2 * 1.1 - g1 * 0.4; gx = gx < 0 ? 0 : gx > nx - 1.001 ? nx - 1.001 : gx; gy = gy < 0 ? 0 : gy > ny - 1.001 ? ny - 1.001 : gy;
+    let gx = (x + 0.5) / P * G + n1 * 1.1 + g1 * 0.08, gy = (y + 0.5) / P * G + n2 * 1.1 - g1 * 0.06; gx = gx < 0 ? 0 : gx > nx - 1.001 ? nx - 1.001 : gx; gy = gy < 0 ? 0 : gy > ny - 1.001 ? ny - 1.001 : gy;
     const ix = gx | 0, iy = gy | 0, a = gx - ix, b = gy - iy, p = (iy * nx + ix) * 4, r = p + nx * 4, w00 = (1 - a) * (1 - b), w10 = a * (1 - b), w01 = (1 - a) * b, w11 = a * b;
     A[k] = f[p] * w00 + f[p + 4] * w10 + f[r] * w01 + f[r + 4] * w11; const din = I[k] = f[p + 1] * w00 + f[p + 5] * w10 + f[r + 1] * w01 + f[r + 5] * w11;
     O[k] = f[p + 2] * w00 + f[p + 6] * w10 + f[r + 2] * w01 + f[r + 6] * w11; B[k] = f[p + 3] * w00 + f[p + 7] * w10 + f[r + 3] * w01 + f[r + 7] * w11;
