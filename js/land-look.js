@@ -1137,7 +1137,8 @@ function landCaves() {
   const cave = new Path2D(), surface = new Path2D(), wait = [];
   for (let b = 0; b * 8 < G.H; b++) for (let a = 0; a * 8 < G.W; a++) {
     const x1 = Math.min(G.W, a * 8 + 8), y1 = Math.min(G.H, b * 8 + 8), id = b * 4096 + a; let n = 0, m = 0; for (let j = b * 8; j < y1; j++) for (let i = a * 8; i < x1; i++) { m++; if (G.at[j * G.W + i]) n++; }
-    if (!n && !G.blocks.has(id)) continue; if (n === m) { cave.rect(a * 8, b * 8, x1 - a * 8, y1 - b * 8); continue; }
+    if (!n && !G.blocks.has(id)) continue; let rim = 0; if (n === m) for (let k = -1; k <= 8 && !rim; k++) for (const [i, j] of [[a * 8 + k, b * 8 - 1], [a * 8 + k, y1], [a * 8 - 1, b * 8 + k], [x1, b * 8 + k]]) if (i >= 0 && j >= 0 && i < G.W && j < G.H && !G.at[j * G.W + i]) rim = 1; // (all cave, and all round it: a square; beside the surface its edge wanders like any)
+    if (n === m && !rim) { cave.rect(a * 8, b * 8, x1 - a * 8, y1 - b * 8); continue; }
     if (G.later.has(id)) { wait.push(id); for (let j = b * 8; j < y1; j++) for (let i = a * 8; i < x1; i++) if (G.at[j * G.W + i]) cave.rect(i, j, 1, 1); continue; }
     const l = n || G.blocks.has(id) ? landBlock(a, b).looks.find((v) => v.n && v.path) : null; if (l) cave.addPath(l.path);
   }
