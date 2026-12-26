@@ -1195,7 +1195,8 @@ function landTops() {
   for (let t = 0; t < N; t++) if (rock(t)) { const i = t % W; if ((i && landFirm(t - 1)) || (i < W - 1 && landFirm(t + 1)) || (t >= W && landFirm(t - W)) || (t < N - W && landFirm(t + W))) { T[t] = landLevel(t); Q.push(t); } }
   const near = (t, f) => { const i = t % W; if (i && rock(t - 1)) f(t - 1); if (i < W - 1 && rock(t + 1)) f(t + 1); if (t >= W && rock(t - W)) f(t - W); if (t < N - W && rock(t + W)) f(t + W); }, all = [];
   while (Q.length) { const next = new Set(); for (const t of Q) near(t, (u) => { if (T[u] < 0) next.add(u); }); const V = []; for (const t of next) { let v = 0, n = 0; near(t, (u) => { if (T[u] >= 0) { v += T[u]; n++; } }); V.push(v / n); } Q = [...next]; Q.forEach((t, k) => { T[t] = V[k]; all.push(t); }); }
-  for (let k = 0; k < 8; k++) for (const t of all) { let v = T[t], n = 1; near(t, (u) => { if (T[u] >= 0) { v += T[u]; n++; } }); T[t] = v / n; }
+  const M = all.length, U = new Int32Array(M * 4), C = new Uint8Array(M); for (let q = 0; q < M; q++) near(all[q], (u) => { U[q * 4 + C[q]++] = u; });
+  for (let k = 0; k < 64; k++) for (let z = 0; z < M; z++) { const q = k & 1 ? M - 1 - z : z, n = C[q]; let v = 0; for (let c = 0; c < n; c++) v += T[U[q * 4 + c]]; T[all[q]] = v / n; } // (a plain slope from rim to rim: any fold left in it would show as a line)
   for (let t = 0; t < N; t++) if (T[t] < 0 && rock(t)) T[t] = S.elev[t]; // (no open ground anywhere round it)
   return T;
 }
