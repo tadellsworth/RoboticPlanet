@@ -125,7 +125,7 @@ function ucxDrillBtn(v) {
 /** What the card has to say now: a list of 'hum', 'dig', 'open', 'next' and 'find' (none: no card). */
 function ucxCardFor() {
   if (!S || !S.ug || !S.uc || watchingOnly()) return [];
-  if (dlAt()) { UI.ucBeen = S.ug; UI.ucAt = { of: S.ug, x: R.cam.x, y: R.cam.y }; }
+  if (dlAt()) { if (UI.ucBeen !== S.ug) ucxLooked(true); UI.ucBeen = S.ug; UI.ucAt = { of: S.ug, x: R.cam.x, y: R.cam.y }; }
   const v = ucxNow(), own = v.mine ?? v.drills, free = v.free ?? 2, l = [], panel = UI.sheetKind === 'bot' && $('sh-uc') && $('sh-uc').querySelector('.lk-foot'); // (a Tunneler's panel that says the same)
   const near = v.known && (own > 0 || v.there || v.foe === ME || dlAt()), up = v.ph === 'hush' || v.ph === 'wake' || v.ph === 'loud';
   if (near && (up || v.stopped || v.broken || v.drills > free || (v.ph === 'rest' && v.left > 0) || (dlAt() && (v.drills || v.stir > 0))) && !(UI.sheetKind === 'cave' && ucxIsDeep(UI.sheetFor))) l.push('hum');
@@ -135,9 +135,14 @@ function ucxCardFor() {
   else if (ucxHeard() && !v.known && UI.ucLater !== S.ug && !panel) l.push('find');
   return l;
 }
-/** Have you been in? Once the view has been down there; in a game loaded since, or joined again, as the game itself shows it (ucBeenIn). */
+/** Was the view down your way in this game before, on this device (kept for the last such game: a save made before a robot of yours has gone in doesn't show it)? `put`: now it is. */
+function ucxLooked(put) {
+  const T = (S.tunnels || []).find((o) => o.deep && o.by === ME), k = T ? [S.seed, S.W, ...T.p].join(':') : ''; if (!k) return false;
+  try { if (put) localStorage.setItem('terrafall.underway', k); return localStorage.getItem('terrafall.underway') === k; } catch (e) { return false; } // (storage blocked)
+}
+/** Have you been in? Once the view has been down there; in a game loaded since, or joined again, as this device or the game itself shows it (ucxLooked, ucBeenIn). */
 function ucxBeen() {
-  if (UI.ucBeen !== S.ug && UI.ucDug !== S.ug) { if (ucBeenIn(ME)) UI.ucBeen = S.ug; else UI.ucDug = S.ug; } // (looked at once)
+  if (UI.ucBeen !== S.ug && UI.ucDug !== S.ug) { if (ucBeenIn(ME) || ucxLooked()) UI.ucBeen = S.ug; else UI.ucDug = S.ug; } // (looked at once)
   return UI.ucBeen === S.ug;
 }
 function ucCard() {
@@ -255,7 +260,7 @@ function ucPanel(u) {
 /** Its live part (refreshCaveSheet, for the cave with c.deep). */
 function ucxSheet(c) {
   const v = ucxNow(), kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`, k = ugView(c), res = {}, mine = {}; let h = '';
-  if (v.known) { const w = ucxWords(v); h += `<div class="uc-box ${w.tone}">${w.head !== UCX_NAME() ? `<b>${esc(w.head)}</b>` : ''}${ucxMeter(v)}<div class="lk-foot"><span class="ev-desc">${esc(w.text)}</span>${ucxDrillBtn(v)}</div></div>`; }
+  if (v.known) { const w = ucxWords(v), B = ucxDrillBtn(v); h += `<div class="uc-box ${w.tone}">${w.head !== UCX_NAME() ? `<b>${esc(w.head)}</b>` : ''}${ucxMeter(v)}<div class="lk-foot${B.split('<button').length > 2 ? ' uc-many' : ''}"><span class="ev-desc">${esc(w.text)}</span>${B}</div></div>`; }
   if (k >= 3) { for (const t of ugTiles(c)) if (S.res[t] && ucxSaw(t)) { const g = RES[S.res[t]].good; res[g] = (res[g] || 0) + S.amt[t]; } h += kv('Deposits seen', Object.keys(res).map((g) => `${Math.round(res[g])} ${GOOD[g].name}`).join(', ') || 'none so far'); }
   else h += kv('Known', 'its outline: no robot of yours has been in yet');
   if (k >= 3 && !watchingOnly()) { const f = ucxSeenPart(); if (f < 100) h += kv('Seen', `${f}%. Black on the small map: no robot of yours has been there yet`); }
@@ -305,7 +310,10 @@ function ucxWayTags(ctx, z, v0, v1) {
   if (!S.uc || !S.uc.open || z < 13) return;
   for (const T of S.tunnels || []) if (T.deep) for (const t of T.p) {
     const x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5; if (x < v0.x - 2 || x > v1.x + 2 || y < v0.y - 2 || y > v1.y + 2 || !ugKnownAt(x | 0, y | 0)) continue;
-    const p = worldToScreen(x, y), f = clamp(z * 0.3, 10, 13), up = t === T.p[1]; linkPill(ctx, { way: T, up, name: ucxWayName(T, up) }, p.x, p.y + z * 0.9 + f, f, '', '', UI.sheetKind === 'ucway' && UI.sheetFor === T.id);
+    const p = worldToScreen(x, y), f = clamp(z * 0.3, 10, 13), up = t === T.p[1], name = ucxWayName(T, up), w = linkPillWide(ctx, name.toUpperCase(), f).w / 2, dy = z * 0.9 + f, dx = z * 0.9 + w;
+    // (under it, over it or beside it: where it lies on the fewest buildings and names, or the portal of a tunnel right by it couldn't be clicked)
+    const over = ([a, b]) => { const u = Math.floor; let n = 2 * R.linkHit.filter((h) => h.x < p.x + a + w && h.x + h.w > p.x + a - w && h.y < p.y + b + f && h.y + h.h > p.y + b - f).length; for (let j = u(y + (b - f) / z); j <= u(y + (b + f) / z); j++) for (let i = u(x + (a - w) / z); i <= u(x + (a + w) / z); i++) if (inMap(i, j) && S.bAt[tIdx(i, j)]) n++; return n; };
+    const [a, b] = [[0, dy], [0, -dy], [dx, 0], [-dx, 0]].map((q) => [over(q), q]).reduce((m, q) => (q[0] < m[0] ? q : m))[1]; linkPill(ctx, { way: T, up, name }, p.x + a, p.y + b, f, '', '', UI.sheetKind === 'ucway' && UI.sheetFor === T.id);
   }
 }
 

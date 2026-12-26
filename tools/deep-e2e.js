@@ -9,6 +9,9 @@
 //   next     the first steps as the card tells them: a game saved right after the break-through and loaded still says "You are through"; the cavern's name keeps clear of the messages at
 //            the top; the card's Outpost, then its Lay road, and the Outpost is built; a tile of it torn up; a second one placed after the road: the card offers the few tiles missing;
 //            Later puts that away until one more stands there
+//   names    the cavern's name over a hundred views on each of two screens, messages up, goods in two rows: never under a message, a card, the pause or the bar, nor on the mound; a way down right by
+//            the tunnel's portal: a click on the portal opens the portal's panel, one on the way's name the way's; its panel after a waking with broken drills: the text has the panel's
+//            width; Go pressed, saved before anybody has gone in and loaded: "You are through" isn't said again; the portal above lost with every Hauler below: a site at the base says who carries
 //   off      with the Murmur off: the strain, the roof groans, the rings, rock falls, it settles
 //   army     an army and its commander: sent there from the cave above in three clicks, its arrow on both sides of the way, black ground refused, its card and F, a path drawn there and
 //            one from the cave down the way, a line defended, the minimap; nothing drawn on the black; cards, switch and name side by side on three screens; and only looked at
@@ -286,6 +289,55 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.evaluate(() => enterPlaceMode('outpost')); await wait(300); const p4 = await post(15), c4 = await says('uc-card', 'No road to your Outposts? yet.*Lay road: \\d+ tile', 15000);
       check('Later puts the road away, and one more Outpost brings it back', p3 > 0 && c3 && !/No road/i.test(a3) && p4 > 0 && c4, { p3, c3, a3, p4, t: await text('uc-card') });
       const l2 = await again(); await wait(1200); check('loaded with something of yours down there, the card doesn\'t say that you are through', l2[0] && !/You are through/i.test(await text('uc-card')), { l2, t: await text('uc-card') });
+    }
+
+    /* ---------------------------------------------------------------- names */
+    if (want('names')) {
+      for (const [w, h, size] of [[1600, 900, 3], [1366, 768, 0]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await begin({ seed: 5, size, advanced: true }); await page.evaluate((many) => { if (many) { const L = getE(S.players[ME].lander); for (const q of Object.keys(GOOD)) L.stock[q] = 2345; } UCSET.mouth(S.ug.c[window._c - 1]); UCSET.open(window._T); getE(window._T).task = null; if (!R.ug) ugFlip(true); UCSET.post(4); ucCave().kn[ME] = 3; S.uc.stir = 30; UI.ucQ = null; R.cam.z = 30; centerOn(S.uc.x0 + 10, S.uc.y0 + 10); }, w < 1400); await run(1); await wait(1500);
+        const v = await page.evaluate(() => {
+          const M = ucLay().mound, X = S.uc.x0 + M.cx, Y = S.uc.y0 + M.cy, o = { n: 0, bad: [], rows: document.getElementById('goods').getBoundingClientRect().height > 50 }, box = (q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+          const say = () => { document.getElementById('toasts').textContent = ''; toast('The first line of two that stand at the top while you look, long enough to be there for a good while and to run over two lines of it.', 'info'); toast('And the second, as after a dig: your Tunneler has come through, and Workers are on their way to it.', 'good'); };
+          for (const z of [36, 47]) for (const msg of [1, 0]) for (const fy of [-0.6, -0.05, 0.08, 0.2, 0.45]) for (const fx of [0.3, 0.38, 0.46, 0.54, 0.62]) {
+            if (msg) say(); else document.getElementById('toasts').textContent = ''; R.cam.z = z; R.cam.x = X + ((0.5 - fx) * R.w) / z; R.cam.y = Y + ((0.5 - fy) * R.h) / z; clampCam(); R.linkTopAt = -1e9; render(0.03);
+            const t = (R.linkHit || []).find((q) => q.c && q.c.deep); if (!t) continue; o.n++; const on = (r, m = 1) => t.x + m < r.right && t.x + t.w - m > r.left && t.y + m < r.bottom && t.y + t.h - m > r.top;
+            const a = worldToScreen(S.uc.x0 + M.x, S.uc.y0 + M.y), b = worldToScreen(S.uc.x0 + M.x + M.w, S.uc.y0 + M.y + M.h), l = [box('#toasts .toast').some((r) => on(r)) && 'message', box('.event-card, #plan-banner').some((r) => on(r)) && 'card', box('#topbar .goods, #topbar .toprow').some((r) => on({ left: 0, top: 0, right: R.w, bottom: r.bottom + 6 })) && 'bar', on({ left: a.x, top: a.y, right: b.x, bottom: b.y }) && 'mound'].filter(Boolean);
+            if (l.length) o.bad.push([z, msg, fx, fy, l.join(), [t.x, t.y, t.w, t.h].map(Math.round)]);
+          }
+          // (and at the very top of the picture, with nothing but the bar there)
+          const away = [...document.querySelectorAll('.event-card, #objective, #plan-banner, #btn-goals, #btn-msgs')].map((e) => [e, e.style.display]); document.getElementById('toasts').textContent = ''; for (const [e] of away) e.style.display = 'none';
+          const bar = Math.max(...box('#topbar .goods, #topbar .toprow').map((r) => r.bottom)); o.top = [Math.round(bar)]; for (const z of [36, 47]) { R.cam.z = z; R.cam.x = X - (0.3 * R.w) / z; R.cam.y = Y; clampCam(); R.linkTopAt = -1e9; render(0.03); const t = (R.linkHit || []).find((q) => q.c && q.c.deep); if (t) { o.top.push(Math.round(t.y)); if (t.y < bar) o.bad.push([z, 'top', t.y, bar]); } }
+          for (const [e, d] of away) e.style.display = d; return o;
+        });
+        check(`${w} x ${h}${v.rows ? ', goods in two rows' : ''}: in ${v.n} views its name is never under a message, a card, the pause or the bar, nor on the mound`, v.n > 70 && !v.bad.length && v.top.length === 3 && (w > 1400 || v.rows), v); await wait(1500); await shot('names-' + w);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      // The way down one tile from the tunnel's portal, as when the Tunneler digs where it stands on coming in.
+      let tried = 0; for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        if (tried > 1) break;
+        await begin({ seed: 13, size: 3 });
+        const g = await page.evaluate(([dx, dy]) => { const id = UCSET.mouth(S.ug.c[window._c - 1]), P = getE(S.tunnels.find((T) => T.id === id).b), u = getE(window._T); u.x = P.x + dx + 0.5; u.y = P.y + dy + 0.5; const near = ucDigNear; ucDigNear = () => tIdx(P.x + dx, P.y + dy); const ok = !tunEndWhy(tIdx(P.x + dx, P.y + dy)); try { if (ok) UCSET.open(window._T); } finally { ucDigNear = near; } UI.ucBeen = S.ug; if (!R.ug) ugFlip(true); R.cam.z = 40; centerOn(P.x + 0.5, P.y + 0.5); return ok && { id: P.id, x: P.x, y: P.y }; }, [dx, dy]);
+        if (!g) continue; tried++; await run(0.5); await wait(900); await page.evaluate(() => { document.getElementById('toasts').textContent = ''; closeSheet(); }); await wait(500);
+        await tile(g.x, g.y); const a = await page.evaluate(() => ({ k: UI.sheetKind, sel: R.selected })), t = (await text('sheet')).slice(0, 60); await shot(`names-portal${dx}${dy}`); await page.evaluate(() => closeSheet()); await wait(400);
+        const m = await page.evaluate(() => { const q = (R.linkHit || []).find((e) => e.way && !e.up); return q && { x: q.x + q.w / 2, y: q.y + q.h / 2 }; }); if (m) await tap(m.x, m.y); const b = await page.evaluate(() => UI.sheetKind);
+        check(`the way down right by the portal (${dx}, ${dy}): a click on the portal opens the portal's panel, one on the way's name the way's`, a.sel === g.id && a.k !== 'ucway' && m && b === 'ucway', { a, t, m, b }); await page.evaluate(() => closeSheet());
+      }
+      // Its panel after a waking that broke drills.
+      await begin(); await page.evaluate(() => { UCSET.open(window._T); UI.ucBeen = S.ug; if (!R.ug) ugFlip(true); }); await base(6); await page.evaluate(() => { S.uc.wakes = 1; for (const b of ucDrills(ME).slice(0, 3)) b.armor = 1; UCSET.phase('rest'); UI.ucQ = null; openCaveSheet(ucCave()); }); await wait(900);
+      const f = await page.evaluate(() => { const e = document.querySelector('#sh-cave .lk-foot .ev-desc'), r = e && e.getBoundingClientRect(), b = e && e.closest('.uc-box').getBoundingClientRect(); return e && { text: e.textContent, part: Math.round((100 * r.width) / b.width), lines: Math.round(r.height / parseFloat(getComputedStyle(e).lineHeight)), buttons: [...document.querySelectorAll('#sh-cave .lk-foot button')].map((q) => q.textContent), out: [...document.querySelectorAll('#sh-cave .lk-foot button')].some((q) => q.getBoundingClientRect().right > b.right) }; });
+      check('the text on its panel beside Mend all and Stop drills has the width of the panel', f && f.buttons.length >= 2 && f.part > 80 && f.lines <= 4 && !f.out, f); await shot('names-panel'); await page.evaluate(() => closeSheet());
+      // Go, and saved before a robot of yours has gone in.
+      await begin({ seed: 13, size: 3 }); await page.evaluate(() => { UCSET.mouth(S.ug.c[window._c - 1]); UCSET.open(window._T); }); const load = () => page.evaluate(() => { const s = serializeGame(); deserializeGame(s); enterGame(true); UI.paused = true; UI.plan = true; for (const P of S.players) P.aiT = 1e9; return ucBeenIn(ME); });
+      await load(); const t0 = await says('uc-card', 'You are through', 15000); await page.click('#uc-card [data-ucgo]', { timeout: 9000 }).catch(() => {}); await until(() => dlAt() && UI.ucBeen === S.ug, null, 20000); await wait(300); const been = await load(); const t1 = await says('uc-card', 'Next: a foothold', 15000);
+      check('Go pressed, saved before anybody of yours is down there and loaded: the card goes on with the next step', t0 && !been && t1 && !/You are through/i.test(await text('uc-card')), { t0, been, t: await text('uc-card') });
+      // The portal above lost with every Hauler down below: what a site at the base says.
+      const hw = await page.evaluate(() => {
+        const P = getE(S.tunnels.find((q) => q.o === ME && !q.nat).a), L = getE(S.players[ME].lander), e = UCSET.at().end, H = S.bots.filter((u) => !u.dead && u.owner === ME && u.type === 'hauler'); for (const u of H) { cancelTask(u); u.inside = 0; u.path = null; u.vel = 0; u.x = (e % S.W) + 0.5; u.y = ((e / S.W) | 0) + 0.5; }
+        destroyBuilding(P); simStep(SIM_STEP); let at; for (let t = 0; t < S.W * S.H && !at; t++) if ([1, -1, S.W, -S.W].some((d) => S.road[t + d]) && dist2(t % S.W, (t / S.W) | 0, L.x, L.y) < 400 && canPlace(ME, 'depot', t % S.W, (t / S.W) | 0).ok) at = [t % S.W, (t / S.W) | 0];
+        if (!at) return { n: H.length, roads: S.road.reduce((n, r) => n + !!r, 0) }; applyOrder(ME, 'place', ['depot', ...at]); const b = S.buildings.find((q) => !q.dead && q.type === 'depot' && q.x === at[0] && q.y === at[1]); return { n: H.length, cut: ucHaulersCut(ME), why: b && haulWhy('cement', b, 300, 'this building') };
+      });
+      check('the portal above lost with every Hauler below: a site at the base says that Workers carry its Cement by hand', hw.n > 0 && hw.cut && hw.why && /all below ground with no road up, so Workers carry your Cement by hand/.test(hw.why.text), hw);
     }
 
     /* ---------------------------------------------------------------- off */

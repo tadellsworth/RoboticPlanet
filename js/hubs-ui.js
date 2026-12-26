@@ -550,7 +550,7 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
   if (performance.now() - (R.linkTopAt || 0) > 1000 || R.linkMsg !== msg || R.linkBody !== body) { // (what lies over the map at the top: no name half under it)
     R.linkTopAt = performance.now(); R.linkMsg = msg; R.linkBody = body;
     const box = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);
-    R.linkTop = [...box('#topbar .toprow').map((q) => ({ left: 0, right: R.w, top: 0, bottom: q.bottom + 4 })), ...box('#objective, #btn-goals, #btn-msgs, .event-card, #plan-banner, #toasts')].sort((a, b) => a.top - b.top); // (the bar itself: as high as its buttons)
+    R.linkTop = [...box('#topbar .toprow, #topbar .goods').map((q) => ({ left: 0, right: R.w, top: 0, bottom: q.bottom + 4 })), ...box('#objective, #btn-goals, #btn-msgs, .event-card, #plan-banner, #toasts')].sort((a, b) => a.top - b.top); // (the bar itself: as high as its buttons, or its goods in two rows)
     R.linkEnd = Math.min(R.w, ...box('#minimap, #agcards').filter((q) => q.left > R.w / 2).map((q) => q.left)); // (and at the right: the minimap, your armies' cards)
   }
   if (below && !S.watch) linkBreaks(ctx, ox, oy, z, v0, v1, N);
@@ -563,16 +563,19 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     const s = ugShapes().list.find((q) => q.c === c);
     if (!s || s.x1 < v0.x - 2 || s.x0 > v1.x + 2 || s.y1 + (below ? 0 : -k) < v0.y - 2 || s.y0 + (below ? 0 : -k) > v1.y + 3) continue;
     const pick = !!F && !!F.P && c.id === (F.to ? F.P.from : F.P.to)?.cave, Q = N.c[c.id], mark = Q.cuts.length ? 'cut' : Q.to.length ? 'ok' : '', f = clamp(z * 0.4, 11, 15);
+    const word = pick && F.mine && !F.P.why && F.P.via ? 'click again to link' : mark === 'cut' ? (Q.to.length ? `cut off from ${Q.cuts[0].name}` : 'cut off') : '', half = linkPillWide(ctx, linkPillName({ c }), f, mark, word).w / 2;
     // Over the cave, or under it where a tunnel of yours comes in at the top (far out, the name would lie on it).
     let at = worldToScreen((s.x0 + s.x1) / 2, below ? s.y0 - 0.55 : s.y0 - k - 0.2), py = at.y - f * 1.25;
     if (below && z < 24 && ways.some((l) => l.some((t) => { const [x, y] = linkXY(t, 1); return y < s.y0 + 0.5 && Math.abs((x - (s.x0 + s.x1) / 2) * z) < f * 5 && (s.y0 - y) * z < f * 3; }))) { at = worldToScreen((s.x0 + s.x1) / 2, s.y1 + 0.4); py = at.y + f * 1.25; }
     if (c.deep && below) { const a = Math.max(0, worldToScreen(s.x0, 0).x), b = Math.min(R.w, worldToScreen(s.x1, 0).x), e = Math.min(b, R.linkEnd || R.w), w = f * 5 + 6; at = { x: e - a > w ? Math.min((a + e) / 2, (R.linkEnd || R.w) - w) : (a + b) / 2, y: at.y }; } // (so wide that its middle is often out of the picture: over the middle of what shows, clear of the cards at the right)
-    const foot = worldToScreen(0, s.y1 + (below ? 0 : -k)).y; let low = Math.max(py, f + 4); // (moved down on its cave, while enough of that shows)
-    for (const q of R.linkTop || []) if (low + f > q.top && low - f < q.bottom && at.x + f * 3.4 > q.left && at.x - f * 3.4 < q.right) low = q.bottom + f + 4;
-    if (foot > low + f * 2) py = low;
-    // (and beside the mound, never on it)
-    if (c.deep && below && DL.D) { const m = DL.D.mound, a = worldToScreen(DL.D.x0 + m.x - 1, DL.D.y0 + m.y - 3), b = worldToScreen(DL.D.x0 + m.x + m.w + 1, DL.D.y0 + m.y + m.h + 1), w = f * 5; if (py + f > a.y && py - f < b.y && at.x + w > a.x && at.x - w < b.x) at.x = a.x > R.w - b.x ? a.x - w : b.x + w; }
-    linkPill(ctx, { c }, at.x, py, f, mark, pick && F.mine && !F.P.why && F.P.via ? 'click again to link' : mark === 'cut' ? (Q.to.length ? `cut off from ${Q.cuts[0].name}` : 'cut off') : '', !!F && (c.id === F.cave || pick));
+    const foot = worldToScreen(0, s.y1 + (below ? 0 : -k)).y, clear = () => { // (moved down on its cave, while enough of that shows)
+      let low = Math.max(py, f + 4); for (const q of R.linkTop || []) if (low + f > q.top && low - f < q.bottom && at.x + half > q.left && at.x - half < q.right) low = q.bottom + f + 4;
+      if (foot > low + f * 2) py = low;
+    };
+    clear();
+    // (and beside the mound, never on it: something else at the top may lie over it there)
+    if (c.deep && below && DL.D) { const m = DL.D.mound, a = worldToScreen(DL.D.x0 + m.x - 1, DL.D.y0 + m.y - 3), b = worldToScreen(DL.D.x0 + m.x + m.w + 1, DL.D.y0 + m.y + m.h + 1), w = f * 5; if (py + f > a.y && py - f < b.y && at.x + w > a.x && at.x - w < b.x) { at.x = a.x > R.w - b.x ? a.x - w : b.x + w; clear(); } }
+    linkPill(ctx, { c }, at.x, py, f, mark, word, !!F && (c.id === F.cave || pick));
   }
   if (below && !F) ucxWayTags(ctx, z, v0, v1); // (the ways down to the deep cavern: js/deep-ui.js)
   // Where on the surface it can come up: your base, your stations, your territories, each with its name to click.
@@ -600,11 +603,18 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     ctx.fillStyle = '#ffe9c4'; ctx.fillText(txt, q.x, at); ctx.restore();
   }
 }
+/** What stands on that tag (linkPill). */
+function linkPillName(at) { return at.way || !at.c ? at.name.toUpperCase() : at.c.deep ? UCX_NAME().toUpperCase() : `CAVE ${at.c.id}`; }
+/** How wide a tag with this name, mark and word is, letters f high: { a: its name alone, lead: the room for the mark, w: all of it }. */
+function linkPillWide(ctx, txt, f, mark, word) {
+  ctx.save(); ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`;
+  const a = ctx.measureText(txt).width, b = word ? ctx.measureText(word).width * 0.92 + f * 0.7 : 0, lead = mark ? f * 1.79 : 0; ctx.restore();
+  return { a, lead, w: a + b + lead + f * 1.3 };
+}
 /** The name of `at` (a cave: { c }, or a place of yours on the surface: { t, name }) on a dark tag, its state's mark before it; a click finds it (linkHitAt). */
 function linkPill(ctx, at, x, y, f, mark, word, lit) {
-  const c = at.c || at.way, txt = at.way ? at.name.toUpperCase() : c ? (c.deep ? UCX_NAME().toUpperCase() : `CAVE ${c.id}`) : at.name.toUpperCase(), m = R.mouse, r = f * 0.62;
+  const c = at.c || at.way, txt = linkPillName(at), m = R.mouse, r = f * 0.62, { a, lead, w } = linkPillWide(ctx, txt, f, mark, word), h = f * 1.9, X = x - w / 2, Y = y - h / 2;
   ctx.save(); ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const a = ctx.measureText(txt).width, b = word ? ctx.measureText(word).width * 0.92 + f * 0.7 : 0, lead = mark ? r * 2 + f * 0.55 : 0, w = a + b + lead + f * 1.3, h = f * 1.9, X = x - w / 2, Y = y - h / 2;
   const hot = m && INPUT.mouse && m.x >= X && m.x <= X + w && m.y >= Y && m.y <= Y + h, open = typeof UI !== 'undefined' && !!c && UI.sheetKind === (at.way ? 'ucway' : 'cave') && UI.sheetFor === c.id;
   ctx.fillStyle = c ? 'rgba(14,10,6,0.88)' : 'rgba(8,14,22,0.9)'; ctx.beginPath(); ctx.roundRect(X, Y, w, h, f * 0.4); ctx.fill();
   ctx.strokeStyle = lit || open ? LINK.gold : hot ? '#fff1d0' : c ? 'rgba(255,202,122,0.55)' : 'rgba(150,190,220,0.6)'; ctx.lineWidth = lit || open || hot ? 1.8 : 1; ctx.stroke();
