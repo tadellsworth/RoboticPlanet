@@ -3,7 +3,7 @@
   python3 plants_real_earth.py <outDir> [name ...] [quick]     draw them
   python3 plants_real_earth.py install <outDir> [name ...]     put them in art/biomes
 
-Names: autumn-1 red maple, autumn-2 two yellow birches, autumn-3 brown oak, autumn-6 crimson barberry,
+Names: autumn-1 red maple, autumn-2 two yellow birches, autumn-3 brown oak, autumn-6 crimson barberry, jungle-3 dark tree,
 jungle-4 pale tree, jungle-5 mossy log, tropical-6 sword fern. Writes <name>.png (256 x 256, its shadow in it).
 
 A tree is grown from the outside in: where its twigs end is scattered over an uneven, lumpy crown, those ends are gathered
@@ -229,6 +229,15 @@ def autumn_3(q):
          uneven=0.08, out=(1.15, 0.35), bark='#4e3d2d', trunk=4.2, shine=0.02, thru=(0.42, 0.30, 0.14), tilt=0.36, bare=0.0,
          colour=turning(['#5e5a2c', '#706030', '#856637', '#966e3a', '#92602f', '#804a2a', '#683822'], 27, 0.52, slow=0.16, bough=0.05, each=0.07, limb=0.08))
     return photo(H, 'autumn', at=(112, 128), tau=(0.22, 0.12, 0.04), sun_k=3.6, sky_k=0.5, expo=1.02, clarity=0.8, tint=(1.02, 0.98, 0.88), **q)
+
+
+def jungle_3(q):
+    """A broad hardwood in full dark leaf, the pale tree's neighbour: nine boughs grown close, deep shade between them."""
+    rng, H = np.random.default_rng(23), Heap()
+    tree(H, rng, (0, 0), (93, 84), (58, 126), 1400, 9, 58, per=27, tight=(0.90, 0.86), dome=(1.7, 1.5), shell=0.5, spray=7.8, lumps=0.06,
+         uneven=0.08, out=(1.15, 0.4), bark='#2f3020', trunk=3.8, shine=0.03, thru=(0.4, 0.5, 0.15), bare=0.0,
+         colour=turning(['#213c1e', '#2a4a23', '#35572a', '#426631', '#4c7037', '#587a3e'], 5, 0.44, slow=0.09, bough=0.05, brown=0.0))
+    return photo(H, 'jungle', at=(113, 128), tau=(0.14, 0.22, 0.05), op=0.47, contact=0.20, soft=1.6, expo=1.08, clarity=0.55, **q)
 
 
 def jungle_4(q):
@@ -513,11 +522,11 @@ def webp(png, dst, most):
     print(f'{dst}: {len(data)} bytes at quality {q}')
 
 
-PLANTS = {'autumn-1': autumn_1, 'autumn-2': autumn_2, 'autumn-3': autumn_3, 'autumn-6': autumn_6, 'jungle-4': jungle_4, 'jungle-5': jungle_5,
+PLANTS = {'autumn-1': autumn_1, 'autumn-2': autumn_2, 'autumn-3': autumn_3, 'autumn-6': autumn_6, 'jungle-3': jungle_3, 'jungle-4': jungle_4, 'jungle-5': jungle_5,
           'tropical-6': tropical_6}
 
 # the most a file may weigh: one and a half times what the older drawing did
-MOST = {'autumn-1': 26514, 'autumn-2': 23886, 'autumn-3': 26961, 'autumn-6': 25365, 'jungle-4': 23133, 'jungle-5': 13563, 'tropical-6': 18477}
+MOST = {'autumn-1': 26514, 'autumn-2': 23886, 'autumn-3': 26961, 'autumn-6': 25365, 'jungle-3': 23178, 'jungle-4': 23133, 'jungle-5': 13563, 'tropical-6': 18477}
 
 if __name__ == '__main__':
     a = sys.argv[1:]
