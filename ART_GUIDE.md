@@ -4857,6 +4857,29 @@ keep step with how far it goes.
 
 To make the art again: `renderer/tools/render_geode_life.sh ../art/geode` (about five minutes). It also installs it.
 
+### The Salt Mirror: Sky Mirror (installed, Dec 26 2026)
+
+The owner's pick of three looks: **A, Sky Mirror**, white salt in wide plates under an inch of water that shows the sky. Loaded for this map alone (`ensureSaltArt`).
+
+| Picture (`art/salt/`) | Size | What it is |
+|---|---|---|
+| `soil`, `white` | 1024 and 512 px, seamless | The firm ground of the islands and the ridge, and the rim of salt round it. |
+| `dry-1`…`4`, `wet-1`…`4` | 1152 px over 12 × 12 tiles, alpha | The crust and the lines between its plates, dry and under water. |
+| `sky`, `cloud` | 512 and 2048 px over 48 × 48 tiles, seamless | What the water shows by day: the blue, and the clouds that drift through it. |
+| `ring` | 2560 × 400, alpha | The Ring in the water. |
+| `brine-1`…`3` | 320 px over 4 × 4 tiles, alpha, for a hole 2 tiles wide | The water in a hole. (The deep brine is worked out in code, with the shore.) |
+| `trail-1`…`3` | 384 px long, 96 to 230 wide, alpha | What one robot leaves, a few, and an army. Up close the two ends of each stretch are faded in code. |
+| `crack-1`…`4` | 288 px, alpha | The crust once it has cracked. |
+| `break` | 10 × 3 pictures of 288 px, over 3.6 × 3.6 tiles for a hole 2 wide | The crust breaking, ten steps of it, in three kinds; the last is how it stays. |
+| `rock-1`…`4`, `cactus-1`…`4` | over 4 × 4.2 and 5 × 4.8 tiles, alpha | What stands on the firm ground, its shadow in it. |
+| `<rock or cactus>-far` | over 4 × 8 and 3 × 8 tiles, alpha | What the water shows of it. |
+
+**How it is drawn** (`js/salt-ui.js`). The firm ground, its rim and the plates are baked into the ground. The sky in the water, the clouds, the trails, the cracks
+and the reflections of robots and buildings go over it. The map has an evening of its own, rose and violet (`salt` in `DUSK_BIOMES`, js/sunset.js), and at night the
+water shows the stars and the Ring.
+
+To make the art again: `renderer/tools/render_salt.sh ../art/salt` (about ten minutes; `renderer/b/salt.js`, `renderer/terrain/terrain_salt.py`). It also installs it.
+
 ### The Gray Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,

@@ -59,6 +59,7 @@ The owner's call, Dec 23, 2026: the game says plainly that the planet is being t
 - **Why the faces differ.** The largest strikes cracked the crust into volcanic zones and left craters in every region. The rest is ordinary climate, from equator to pole, and what has been sown there since (see The Pathfinder's garden).
 - **Crystal.** Ring Crystal is slightly weightless. Rock rich in it floats, which is where the sky islands over the canyons come from.
 - **The Geode.** The Geode is the largest stone that ever fell from the Ring. It is hollow, and lined with Ring Crystal. Ring Crystal is slightly weightless, so it came down slowly and landed whole. The Pathfinder's survey listed it as a hill. Its crystals grow back when they break. Nobody has worked out why.
+- **The Salt Mirror.** The Salt Mirror was a sea before it dried. What is left is a crust of salt under an inch of water, so still that from orbit it shows the Ring twice. The first robot to cross it found a trail and followed it. The trail was its own.
 - **Corvane.** The star flares often. The flares drain batteries across the planet.
 
 | Region | Terrain | Note |

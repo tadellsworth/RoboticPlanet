@@ -289,7 +289,7 @@ function saltBreakOrder(p, ids, t) {
   if (!us.length && !pits.length) return { n: 0, why: 'Only robots with guns and Ammo, and Mortar Pits, can break it.' };
   let n = 0, why = '';
   for (const b of pits) { const w = saltPitWhy(b, t); if (w) { why = w; continue; } clearFocus(b); b.iceT = t; n++; }
-  for (const u of us) { const at = u.inside ? getE(u.inside) : null, to = saltSpot(t, at ? at.x + 0.5 : u.x, at ? at.y + 0.5 : u.y); if (to < 0) continue; readyForOrder(u); u.task = { type: 'tideburn', salt: t, to }; n++; }
+  for (const u of us) { const at = u.inside ? getE(u.inside) : null, to = saltSpot(t, at ? at.x + 0.5 : u.x, at ? at.y + 0.5 : u.y); if (to < 0) continue; const was = [u.task, u.resume].find((T) => T && T.type === 'hold') || null; readyForOrder(u); u.task = { type: 'tideburn', salt: t, to }; u.resume = was; n++; } // (back to their flag after)
   return n ? { n, why: '' } : { n, why: why || 'There is no way to get within range of it.' };
 }
 /** Why Mortar Pit b can't shoot at tile t ('' if it can). */

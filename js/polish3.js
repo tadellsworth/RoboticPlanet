@@ -64,7 +64,7 @@ function dailySetup(date) {
 /** The biome setup `o` is really played in, as newGame has it: '' on a map type with a look of its own (the Hollow, The Gray Sound, the space maps). */
 function planetBiome(o) {
   const SH = SHAPE_PRESETS[liveShape(o.shape)];
-  if (SH.hollow || SH.ocean || SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet || SH.world || SH.geode) return '';
+  if (SH.hollow || SH.ocean || SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet || SH.world || SH.geode || SH.salt) return '';
   if (SH.forest) return 'jungle'; // (The Giant Forest is Greenreach's)
   return biomeAllowed(o.biome, liveShape(o.shape)) ? o.biome : 'desert';
 }
