@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
-const files = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'world', 'path', 'sim', 'ai', 'missions', 'orders'];
+const files = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders'];
 const source = files.map((name) => readFileSync(path.join(__dirname, '..', 'js', name + '.js'), 'utf8')).join('\n');
 const check = new Function('assert', 'sfx', source + `
 

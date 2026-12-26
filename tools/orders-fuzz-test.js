@@ -30,7 +30,7 @@
 const fs = require('fs'), path = require('path');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean), SHARE = +arg('share', 6), SLOW = process.argv.includes('--slow');
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 
 /* In each copy: the setting up, what an honest page sends, the wrong values, and the look at everybody else's things. */
 const LIB = `

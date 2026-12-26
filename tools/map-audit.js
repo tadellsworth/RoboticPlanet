@@ -40,7 +40,7 @@ const FLOOR_OF = { 'Orbital platforms': { ore: 8, crystal: 8 }, 'The Ring': { or
 // (Every map holds the floor now: each colony's starter Ore and Crystal fields have at least HOME_FIELD tiles, defs.js. Before
 // that, a sweep of seeds 1 to 8, 11, 21, 37, 99, 123 on Small to Immense found twelve map types whose small random stamps a seed
 // could leave at a tile or two; they were listed as THIN rather than failed until the floor went in, Nov 27 2026.)
-const modules = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
+const modules = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
 const source = modules.map((name) => readFileSync(path.join(__dirname, '..', 'js', name + '.js'), 'utf8')).join('\n');
 
 const api = new Function('sfx', 'PROGRESS', source + `

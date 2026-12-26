@@ -26,7 +26,7 @@ const LONG = words.includes('long'), WORD = words.filter((a) => a !== 'long').jo
 const BASE = arg('base', '4ae612f6'), [PART, OF] = arg('part', '1/1').split('/').map(Number);
 const MIN = +arg('min', LONG || WORD ? 10 : 1 / 15);
 
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',
   'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
 const NEW = ['titanium', 'plate', 'parts', 'ocean-ice']; // (not there before)
 const script = (name, read) => new vm.Script(FILES.map(read).join('\n'), { filename: name });

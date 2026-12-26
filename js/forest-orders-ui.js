@@ -66,7 +66,7 @@ function woodCrush(k, a) {
   const say = (n) => Object.entries(n).map(([w, c]) => `${c} ${c === 1 ? w : w + 's'}`).join(', '), own = {}, foe = {}, D = wood();
   const put = (o, name) => { const l = o === ME ? own : foes(o, ME) ? foe : null; if (l) l[name] = (l[name] || 0) + 1; };
   for (const u of S.bots) if (!u.dead && !u.inside && !u.under && u.owner >= 0 && !(BOTS[u.type].air && u.flight) && !seaUnseen(u) && woodUnder(k, a, u.x, u.y)) put(u.owner, BOTS[u.type].name);
-  for (const b of S.buildings) if (!b.dead && b.owner >= 0 && b.type !== 'lander' && !seaUnseen(b)) { const c = bCentre(b); if (woodUnder(k, a, c.x, c.y)) put(b.owner, BDEFS[b.type].name); }
+  for (const id of woodOn(k, a)) { const b = getE(id); if (!seaUnseen(b)) put(b.owner, BDEFS[b.type].name); }
   const line = woodLine(k, a), first = line.findIndex((t) => D.ch[t]), last = line.length - 1 - line.slice().reverse().findIndex((t) => D.ch[t]);
   return { foe: say(foe), own: say(own), bridge: first >= 0 && last < line.length - 1 && !D.ch[line[last + 1]] && first > 0 };
 }

@@ -31,9 +31,9 @@ const FOREST = {
   // The rules. Hiding: see above. `lit`: seconds a mushroom shines after a robot moves within `near` tiles of it; `caps`: tiles between two.
   sight: 5, show: 3, near: 2, lit: 8, caps: 2.1,
   // A Torch cuts a tree in `cut` s (a bare one in half that) and sets one alight in `light` s. It falls `creak` s later over
-  // a strip `long` tiles long and `wide` wide, for `hurt` damage (robots run out from under it `run` times as fast as they walk). `hp`: what a trunk takes from explosions (`blast` for each
+  // a strip `long` tiles long and `wide` wide, for `hurt` damage, but `graze` to a building beside the trunk and not under it (robots run out from under it `run` times as fast as they walk). `hp`: what a trunk takes from explosions (`blast` for each
   // tile of an explosion's reach), `loghp` one on the ground.
-  cut: 12, light: 3, creak: 3, long: 10, wide: 3, hurt: 35, run: 2.2, hp: 120, loghp: 60, blast: 34,
+  cut: 20, light: 3, creak: 3, long: 10, wide: 3, hurt: 35, graze: 4, run: 2.2, hp: 120, loghp: 60, blast: 34,
   // A trunk on the ground: a Torch opens a way through in `gapT` s; a Worker clears all of it in `clearT` s, for `stalk` Stalks.
   // It burns `fuel` times what fighting does.
   gapT: 6, fuel: 0.5, clearT: 20, stalk: 8,
@@ -168,9 +168,11 @@ function woodTouch(a, b) { const T = S.forest.trees, p = T[a], q = T[b]; return 
 function woodAlong(k, a, x, y) { const T = S.forest.trees[k], dx = x - T[0], dy = y - T[1], c = dcos(a), s = dsin(a); return [dx * c + dy * s, dy * c - dx * s]; }
 /** Is (x, y) where tree k comes down, falling the way a (or within m tiles of it)? */
 function woodUnder(k, a, x, y, m = 0) { const p = woodAlong(k, a, x, y); return p[0] > 0.6 - m && p[0] <= FOREST.long + 0.2 + m && Math.abs(p[1]) <= FOREST.wide / 2 + m; }
+/** The ids of the buildings tree k's trunk comes down on, falling the way a (never a Command Base). */
+function woodOn(k, a) { const on = new Set(); for (const t of woodLine(k, a)) { const b = S.bAt[t] ? getE(S.bAt[t]) : null; if (b && !b.dead && b.owner >= 0 && b.type !== 'lander' && !BDEFS[b.type].wild && !BDEFS[b.type].burrow) on.add(b.id); } return on; }
 /** The tiles tree k's trunk lies on, falling the way a, from its foot out: a line with no gap a robot could slip through. */
 function woodLine(k, a) {
-  const T = S.forest.trees[k], c = dcos(a), s = dsin(a), out = [], D = wood();
+  const T = S.forest.trees[k], six = (v) => Math.round(v * 1e6) / 1e6, c = six(dcos(a)), s = six(dsin(a)), out = [], D = wood(); // (to six places: straight up and down must come out the same for -90 and 270 degrees)
   let li = -1, lj = -1;
   const add = (i, j) => { if (!inMap(i, j)) return; const t = tIdx(i, j); if (!out.includes(t) && !D.trunk[t]) out.push(t); };
   for (let d = 1; d <= FOREST.long; d += 0.1) {
@@ -289,11 +291,12 @@ function woodFall(k) {
     damageBot(u, FOREST.hurt, undefined, undefined, true);
     if (u.dead && lost[u.owner]) lost[u.owner].bots++;
   }
+  const on = woodOn(k, a);
   for (const b of S.buildings.slice()) {
     if (b.dead || b.owner < 0 || b.type === 'lander' || BDEFS[b.type].wild || BDEFS[b.type].burrow) continue;
     const c = bCentre(b);
-    if (!woodUnder(k, a, c.x, c.y)) continue;
-    b.armor -= FOREST.hurt; b.lastHit = S.time;
+    if (!on.has(b.id) && !woodUnder(k, a, c.x, c.y)) continue;
+    b.armor -= on.has(b.id) ? FOREST.hurt : FOREST.graze; b.lastHit = S.time;
     if (b.armor > 0) continue;
     if (b.built && BDEFS[b.type].mil) { b.armor = 1; continue; } // (as in a fuel blast)
     lost[b.owner].blds.push(BDEFS[b.type].name);
@@ -492,6 +495,16 @@ function woodSend(p, ids, T, why) {
   for (const u of us) { readyForOrder(u); u.task = { type: 'tideburn', ...T }; }
   return { n: us.length, why: '' };
 }
+/** Player `by`'s Torches have begun on tree k, to fall the way a: a word to each enemy with a building there. */
+function woodWarn(k, a, by) {
+  const T = S.forest.trees[k], on = [...woodOn(k, a)].map(getE);
+  for (const P of S.players) {
+    const b = foes(P.id, by) && on.find((o) => o.owner === P.id);
+    if (!b) continue;
+    postMsg(P.id, `Enemy Torches are cutting down a tree by your ${BDEFS[b.type].name}. Stop them or it falls on your buildings.`, T[0], T[1], 'bad');
+    if (isMe(P.id)) sfx('alert');
+  }
+}
 /** The order Cut Tree: Torches cut tree k, to fall the way `a` (in 64ths of a turn). */
 function woodCutOrder(p, ids, k, a) { return woodSend(p, ids, { wood: 'cut', k, a: (((a | 0) % 64) + 64) % 64 }, woodWhy(k)); }
 /** The order Burn Tree. */
@@ -620,7 +633,9 @@ function woodWork(u, t, dt) {
   }
   if (t.wood === 'gap') { F.lcut[t.t] = (F.lcut[t.t] || 0) + dt; if (F.lcut[t.t] >= FOREST.gapT - 1e-6) woodSever(t.t); return; }
   if (t.wood === 'burn') { t.heat = (t.heat || 0) + dt; if (t.heat >= FOREST.light) { woodLight(k, u.owner); over(); } return; }
+  const was = F.cut[k];
   F.cut[k] += dt * (F.bare[k] ? 2 : 1);
+  if (was < 2 && F.cut[k] >= 2) woodWarn(k, a, u.owner);
   if (F.cut[k] >= FOREST.cut - 1e-6) woodFell(k, a, u.owner);
 }
 
@@ -646,6 +661,7 @@ function forestHash(int, num) {
   for (const u of S.bots) if (!u.dead && u.khT !== undefined) { int(u.id); int(u.kh); num(u.khT); }
   for (const b of S.buildings) if (!b.dead && b.khT !== undefined) { int(b.id); int(b.kh); num(b.khT); }
   for (const b of S.buildings) if (!b.dead && b.iceT !== undefined) { int(b.id); int(b.iceT); }
+  woodAiHash(int, num); // (the rivals: js/forest-ai.js)
 }
 /** A save's forest (deserializeGame): it is whole, and only on its own map. */
 function forestCheckSave(o, bad) {
@@ -668,4 +684,5 @@ function forestCheckSave(o, bad) {
   }
   for (const e of [...(o.bots || []), ...(o.buildings || [])]) if (e && (e.kh !== undefined || e.khT !== undefined) && ((e.kh !== 0 && e.kh !== 1) || !Number.isFinite(e.khT))) bad();
   for (const b of o.buildings || []) if (b && b.iceT !== undefined && !int(b.iceT, 0, n - 1)) bad();
+  woodAiCheckSave(o, bad); // (the rivals: js/forest-ai.js)
 }

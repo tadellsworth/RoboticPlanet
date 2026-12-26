@@ -556,3 +556,32 @@ function woodMiniColor(t, c) {
   if (D.cov[t] > 0) return D.hot[t] ? [214, 104, 40] : [42, 70, 48];
   return S.terrain[t] === T_ROCK ? [92, 66, 46] : c;
 }
+
+/* ------------------------------------------------------------------ its pictures in the menus */
+
+/** The map picker's little picture (drawShapeThumb): the ravine with its two crossings, deposits in the glades, and the treetops. */
+function forestThumb(D) {
+  const { ctx, x0, y0, mw, mh, U, X, Y, line } = D, O = FOREST, turn = (L) => L.map(([u, v]) => [1 - u, 1 - v]);
+  const mid = (u) => 0.5 + O.ravine.slope * (u - 0.5) * 0.66 + Math.sin((u - 0.5) * 8.8) * 0.036, cut = Array.from({ length: 13 }, (_, k) => [k / 12, mid(k / 12)]);
+  ctx.fillStyle = '#5f7a45'; ctx.fillRect(x0, y0, mw, mh);
+  line(cut, '#7d8f5a', Math.max(2, mh * 0.075)); line(cut, '#131c1c', Math.max(1.5, mh * 0.055));
+  for (const P of [O.bridges[0][0], 1 - O.bridges[0][0]]) line([[P, mid(P) - 0.045], [P, mid(P) + 0.045]], '#6f8a50', Math.max(2, mw * 0.08));
+  const dot = (u, v, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X(u), Y(v), Math.max(1, U * 0.032), 0, 7); ctx.fill(); };
+  // (the trees keep off the bases, the open glades and the crossings, as on the map itself)
+  const at = [[0.06, 0.56], [0.36, 0.585], [0.72, 0.555], [0.93, 0.59], [0.27, 0.66], [0.44, 0.7], [0.78, 0.67], [0.92, 0.73], [0.05, 0.77], [0.6, 0.77], [0.55, 0.9], [0.68, 0.92], [0.92, 0.93], [0.07, 0.92], [0.45, 0.985]];
+  for (const L of [at, turn(at)]) for (const [k, [u, v]] of L.entries()) {
+    const r = U * (0.082 + (k % 3) * 0.008), x = X(u), y = Y(v);
+    ctx.fillStyle = 'rgba(8,16,10,0.45)'; ctx.beginPath(); ctx.arc(x + r * 0.18, y + r * 0.24, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1f4a30'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#35693f'; ctx.beginPath(); ctx.arc(x - r * 0.16, y - r * 0.18, r * 0.62, 0, 7); ctx.fill();
+  }
+  for (const [u, v, k] of [[0.8, 0.83, 0], [0.13, 0.665, 1], [0.6, 0.665, 0]]) for (const [a, b] of [[u, v], [1 - u, 1 - v]]) { dot(a, b, THUMB.res[k + 1]); dot(a + 0.05, b + 0.012, THUMB.res[k + 1]); }
+}
+/** The treetops over the planet's preview (renderPreview): `m` the map as generateMap made it, `s` pixels a tile. */
+function forestPreview(g, m, s) {
+  for (const [x, y, r] of m.forest.trees) {
+    g.fillStyle = 'rgba(24,58,36,0.6)'; g.beginPath(); g.arc(x * s, y * s, r * s, 0, 7); g.fill();
+    g.fillStyle = 'rgba(66,116,66,0.4)'; g.beginPath(); g.arc((x - r * 0.18) * s, (y - r * 0.2) * s, r * 0.6 * s, 0, 7); g.fill();
+    g.fillStyle = 'rgba(120,78,48,0.95)'; g.beginPath(); g.arc(x * s, y * s, 0.7 * s, 0, 7); g.fill();
+  }
+}
