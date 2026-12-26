@@ -22,7 +22,7 @@ function startDemo() {
   const seed = randomSeed();
   const biomes = BIOME_ORDER.filter((key) => biomeAllowed(key, 0));
   newGame({ seed, difficulty: 'normal', autoplay: true, biome: biomes[seed % biomes.length] });
-  if (!_bakeHold) bakeMap();
+  if (!_bakeHold) bakeMap(); else if (landNew()) landMapWant(); // (its land's pictures sent for with the rest: js/land-ready.js)
   // Zoomed in enough that the planet fills the whole screen behind the menu, even on widescreens.
   R.cam.z = Math.min(maxZoom(), Math.max(minZoom() * 1.6, R.w / (S.W - 6), R.h / (S.H - 6)));
   centerOn(S.W / 2, S.H / 2);
@@ -70,6 +70,7 @@ function frameError(e) {
 const COVERS = ['screen-pause', 'screen-keys', 'screen-help', 'screen-stats', 'screen-over', 'screen-boost', 'screen-missions', 'screen-mp', 'screen-lore', 'screen-feedback'];
 let _drawAt = 0, _drawDt = 0, _drawKey = '';
 function drawNeeded(now) {
+  if (landCovers()) return false; // (a start whose map isn't ready: js/land-ready.js)
   if (!S || !R.map) return true;
   if (!UI.inGame) return now - _drawAt >= DEMO_FRAME && !(typeof menuPlanetCovers === 'function' && menuPlanetCovers()) && !(typeof contCovers === 'function' && contCovers()); // (the planet turning behind the main menu hides the demo: js/menuplanet.js; so does Contingency's globe)
   const still = (UI.paused && !MP.on) || S.winner >= 0;
@@ -101,15 +102,15 @@ function stage(name, now, fn) {
 }
 
 function step(now) {
-  const ms = now - _lastFrame, dt = Math.min(0.1, ms / 1000);
+  const ms = Math.max(0, now - _lastFrame), dt = Math.min(0.1, ms / 1000); // (never backwards: a frame's own time can lie before the moment this file ran, and with it R.time went below nought, where the lava's pictures are looked up by it)
   _lastFrame = now;
   if (S) {
     stage('sim', now, () => {
-      const running = UI.inGame ? !UI.paused && S.winner < 0 : true;
+      const running = UI.inGame ? !UI.paused && S.winner < 0 && !landHolds() : true; // (landHolds: a game for one waits while its map is still covered)
       // A multiplayer game keeps time with the other players' devices (lockstep.js), paused or not.
       if (UI.inGame && MP.on) mpFrame(dt);
       else if (MPJ.on) { mpFrame(dt); if (running) { _acc += dt * 1.5 * GAME_PACE; let n = 0; while (_acc >= SIM_STEP && n < 10) { simStep(SIM_STEP); _acc -= SIM_STEP; n++; } } } // (joining: asking for the game, the menu's backdrop playing on)
-      else if (UI.inGame && RP.on) rpFrame(dt); // (a replay: its orders given again at their ticks, seeking, its own speed: js/replay.js)
+      else if (UI.inGame && RP.on) { if (!landHolds()) rpFrame(dt); } // (a replay: its orders given again at their ticks, seeking, its own speed: js/replay.js)
       else if (running) {
         _acc += dt * (UI.inGame ? UI.speed : 1.5) * GAME_PACE;
         let n = 0;
@@ -125,6 +126,7 @@ function step(now) {
     });
     stage('camera', now, () => { if (!UI.inGame) demoCamera(dt); else { keyPan(dt); followCam(dt); } }); // (followCam: a unit followed with the camera, js/ui.js)
   }
+  stage('land', now, landTick);
   stage('draw', now, () => {
     _drawDt += dt;
     if (!drawNeeded(now)) return;
@@ -158,7 +160,7 @@ function boot() {
   };
   loadArt((key) => {
     R.dirty = true; // (new art shows even on a frame that would otherwise be skipped: see drawNeeded)
-    if (bakedArt(key)) mapArt = true;
+    if (bakedArt(key) && (_bakeHold || !landLate(key))) mapArt = true; // (landLate: the natural ground is painted anew beside the one on the screen, js/land-ready.js)
     if (_bakeHold && !bakedArtPending()) firstBake();
     clearTimeout(rebake);
     rebake = setTimeout(() => {

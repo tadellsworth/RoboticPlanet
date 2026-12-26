@@ -5,17 +5,18 @@
  * drawn as before. Looks only: which picture lies on a tile comes from where the tile is. Argos has its own set here, in the
  * Stone's and the Ore's own warm colours, which the maps out in space draw too (they are its biome).
  */
-const LAND_DEP = { col: [], row: [], in: false };
+const LAND_DEP = { col: [], row: [], in: {} };
 
 /**
  * The Desert's own load when a game is played there (biomeRegion): its art isn't a set that waits for its biome, as the others'
- * is (LAZY_BIOMES), and no other biome draws these.
+ * is (LAZY_BIOMES), and no other biome draws these. (In the one-file game every biome's: they are in its bundle land-<biome>.js.)
  */
-const landArtKey = (key) => /^(boulder|ore|crystal)-[123](-glow|-rich)?-desert$/.test(key);
+const LAND_DEP_KEY = /^(?:boulder|ore|crystal)-[123](?:-glow|-rich)?-([a-z]+)$/;
+const landArtKey = (key) => { const m = LAND_DEP_KEY.exec(key); return !!m && (m[1] === 'desert' || typeof window !== 'undefined' && !!window.BIOME_BUNDLE && LAND_RES.includes(m[1])); };
 function ensureLandArt(b) {
-  if (b !== 'desert' || LAND_DEP.in || !window.NEWLAND) return;
-  LAND_DEP.in = true;
-  for (const k of Object.keys(ART_MANIFEST)) if (landArtKey(k)) loadArtKey(k, { src: ART_MANIFEST[k] });
+  if (LAND_DEP.in[b] || !window.NEWLAND) return;
+  LAND_DEP.in[b] = true;
+  for (const k of Object.keys(ART_MANIFEST)) if (landArtKey(k) && k.endsWith('-' + b)) landFetch(k, ART_MANIFEST[k].src || ART_MANIFEST[k]);
 }
 
 /**
@@ -27,6 +28,9 @@ function landVariant(i, j) {
   return (run(LAND_DEP.col, i, 1) + run(LAND_DEP.row, j, 2)) % 3;
 }
 
+/** Of the three pictures <k>-<v>-<b>, number v; or, if that one could not be fetched, one that is there. */
+function landThere(k, v, b) { return ART[`${k}-${v}-${b}`] || !LANDR.lost.has(`${k}-${v}-${b}`) ? v : [1, 2, 3].find((n) => ART[`${k}-${n}-${b}`]) || v; }
+
 /** Is what lies on tile (i, j) one of these? */
 function landIs(type, i, j) { return !!window.NEWLAND && (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL) && i != null && inMap(i, j) && LAND_RES.includes(renderBiomeAt(tIdx(i, j))); }
 
@@ -37,7 +41,7 @@ function landIs(type, i, j) { return !!window.NEWLAND && (type === R_BOULDER || 
  */
 function landDeposit(k, b, i, j, glow) {
   if (!window.NEWLAND || !LAND_RES.includes(b)) return undefined;
-  const v = i != null && (i || j) ? landVariant(i, j) + 1 : 1;
+  const v = landThere(k, i != null && (i || j) ? landVariant(i, j) + 1 : 1, b);
   return ART[`${k}-${v}-${b}`] ? (glow ? ART[`${k}-${v}-glow-${b}`] || null : ART[`${k}-${v}-${b}`]) : undefined;
 }
 

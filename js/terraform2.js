@@ -150,7 +150,8 @@ function t2Ranges(ctx, type, x, y, ox, oy, z, owner) {
 /** Biome key's region (its textures and look), kept; made again until its art has come in. */
 function t2Region(key) {
   const C = R.t2Reg || (R.t2Reg = {});
-  if (C[key] && C[key].tex.ground) return C[key];
+  const nl = typeof landTexture === 'function' && landNew() && landTexture(artBiome(key), 'ground'); // (the natural ground's own, once it's in)
+  if (C[key] && C[key].tex.ground && (!nl || C[key].tex.ground === nl)) return C[key];
   return (C[key] = biomeRegion(key));
 }
 /** The biome whose scenery grows on shifted tile t (its art asked for), or null. */

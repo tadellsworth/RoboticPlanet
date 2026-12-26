@@ -11,8 +11,8 @@ let html = read('index.html');
 
 // Inline custom art as data URIs.
 const manifestSrc = read('art/art-manifest.js');
-const sandbox = {};
-vm.runInNewContext(manifestSrc.replace('const ART_MANIFEST', 'this.ART_MANIFEST'), sandbox);
+const sandbox = { window: { NEWLAND: true } }; // (js/land-on.js: the natural land's pictures are listed too)
+vm.runInNewContext(manifestSrc.replace('const ART_MANIFEST', 'this.ART_MANIFEST') + '\n;this.LAND = { LAND_RES, LAND_METALS, LAND_METAL_ART };', sandbox);
 const manifest = sandbox.ART_MANIFEST || {};
 const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 // The newer biomes' art goes in a bundle of its own beside the page (dist/biome-<b>.js, loaded when that
@@ -38,25 +38,49 @@ const caveLookOf = (key) => CAVE_LOOKS.find((l) => key.startsWith('cave-' + l + 
 // the page starts (see loadArt), so the page holds the code alone and can't fill up again as art is added.
 const ART_GROUPS = ['buildings', 'bots', 'effects', 'other'];
 const artGroupOf = (src) => { const d = src.split('/')[0]; return ART_GROUPS.includes(d) ? d : 'other'; };
+// The natural land's pictures (js/land-look.js, js/land-water.js, js/landres.js) go in one bundle a biome, dist/land-<biome>.js: its ground,
+// rock, cliffs, pebbles, water and light, art/biomes/<biome>/land-*.webp, and its Stone, Ore and Crystal, each under its path in art/
+// (landFetch in js/land-ready.js). Its Uranium and its Titanium are four each, metal-<resource>-<biome>-<quarters left>.js, one for how
+// far a deposit is dug down (4: whole), each loaded when the first deposit is that far (js/landmetal.js). The old pictures they all replace are in
+// biome-<biome>-old.js, loaded only by a map that keeps the old ground (landOld).
+const landDepOf = (key) => { const m = /^(?:boulder|ore|crystal)-[123](?:-glow|-rich)?-([a-z]+)$/.exec(key); return m && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/landres.js: LAND_DEP_KEY; The Grey Sound's are its own)
+const landOldOf = (key) => { const m = /^(?:ground|water|rock|cliff|(?:boulder|ore|crystal|uranium-[1-4])(?:-glow)?)-([a-z]+)$/.exec(key); return m && m[1] !== 'desert' && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/land-ready.js: LAND_SPARE)
+const landData = {}, webp = (src) => `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art', src)).toString('base64')}`;
 const inlined = {}, biomeData = {}, murmurData = { day: {}, morning: {}, evening: {}, night: {} }, lmData = { day: {}, morning: {}, evening: {}, night: {} }, spaceData = { day: {}, morning: {}, evening: {}, night: {} }, advData = { day: {}, morning: {}, evening: {}, night: {} }, artData = {};
 for (const key of Object.keys(manifest)) {
   const entry = typeof manifest[key] === 'string' ? { src: manifest[key] } : { ...manifest[key] };
   const file = path.join(root, 'art', entry.src);
   if (!fs.existsSync(file)) { console.warn('missing art file, skipped:', entry.src); continue; }
   const data = `data:${mime[path.extname(file).toLowerCase()] || 'image/png'};base64,${fs.readFileSync(file).toString('base64')}`;
-  const lb = lazyBiomeOf(key);
+  if (landDepOf(key)) { (landData[landDepOf(key)] = landData[landDepOf(key)] || {})[entry.src] = data; inlined[key] = entry; continue; }
+  const lb = landOldOf(key) ? landOldOf(key) + '-old' : lazyBiomeOf(key);
   const cl = caveLookOf(key);
   if (cl) { (caveData[cl] = caveData[cl] || {})[key] = data; entry.src = ''; } else if (lb) { (biomeData[lb] = biomeData[lb] || {})[key] = data; entry.src = ''; } else if (lmArtKey(key)) { lmData.day[key] = data; entry.src = ''; } else if (spaceArtKey(key)) { spaceData.day[key] = data; entry.src = ''; } else if (advArtKey(key)) { advData.day[key] = data; entry.src = ''; } else if (murmurArtKey(key)) { murmurData.day[key] = data; entry.src = ''; } else { (artData[artGroupOf(entry.src)] = artData[artGroupOf(entry.src)] || {})[key] = data; entry.src = ''; }
   inlined[key] = entry;
 }
-let biomeBytes = 0, artBytes = 0;
+let biomeBytes = 0, artBytes = 0, landBytes = 0;
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
+inlined['ground-nl-desert'] = { src: '' }; artData.other['ground-nl-desert'] = webp('biomes/desert/land-ground.webp'); // (its swatch is the first the menu shows, and the Desert's other art is here too)
 for (const g of ART_GROUPS) {
   const js = `window.ART_DATA = window.ART_DATA || {};\nwindow.ART_DATA[${JSON.stringify(g)}] = ${JSON.stringify(artData[g] || {})};\n`;
   fs.writeFileSync(path.join(root, 'dist', `art-${g}.js`), js);
   artBytes += js.length;
 }
-for (const b of [...LAZY_BIOMES, 'titanium']) { // (titanium: the deposit's pictures on every biome, loaded only in a game with Titanium on: ensureTiArt)
+for (const b of sandbox.LAND.LAND_RES) {
+  const dir = path.join(root, 'art/biomes', b), D = (landData[b] = landData[b] || {}), write = (file, js) => { fs.writeFileSync(path.join(root, 'dist', file), js); landBytes += js.length; };
+  for (const f of fs.readdirSync(dir)) if (/^land-.*\.webp$/.test(f)) {
+    if (f === 'land-ground.webp' && b === 'desert') continue; // (in art-other.js, above)
+    if (f === 'land-ground.webp') (biomeData[b] = biomeData[b] || {})['ground-nl-' + b] = webp(`biomes/${b}/${f}`); // (with the biome's plants: its swatch in the menus is these)
+    else D[`biomes/${b}/${f}`] = webp(`biomes/${b}/${f}`);
+  }
+  write(`land-${b}.js`, `window.LAND_DATA = window.LAND_DATA || {};\nwindow.LAND_DATA[${JSON.stringify(b)}] = ${JSON.stringify(D)};\n`);
+  for (const k of ['uranium', 'titanium']) for (const left of [1, 2, 3, 4]) {
+    const data = {}, id = `${k}-${b}-${left}`;
+    for (const [key, src] of Object.entries(sandbox.LAND.LAND_METAL_ART)) if (key.startsWith(`${k}-${left}-`) && key.endsWith('-' + b)) data[key] = webp(src);
+    write(`metal-${id}.js`, `window.METAL_DATA = window.METAL_DATA || {};\nwindow.METAL_DATA[${JSON.stringify(id)}] = ${JSON.stringify(data)};\n`);
+  }
+}
+for (const b of [...LAZY_BIOMES, ...LAZY_BIOMES.filter((b) => biomeData[b + '-old']).map((b) => b + '-old'), 'titanium']) { // (titanium: the deposit's pictures on every biome, loaded only in a game with Titanium on: ensureTiArt)
   const js = `window.BIOME_DATA = window.BIOME_DATA || {};\nwindow.BIOME_DATA[${JSON.stringify(b)}] = ${JSON.stringify(biomeData[b] || {})};\n`;
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(root, 'dist', `biome-${b}.js`), js);
@@ -67,7 +91,7 @@ for (const l of CAVE_LOOKS) fs.writeFileSync(path.join(root, 'dist', `cave-${l}.
 
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const code = scripts.map((src) => (src === 'art/art-manifest.js'
-  ? `const ART_MANIFEST = ${JSON.stringify(inlined)};`
+  ? `const ART_MANIFEST = ${JSON.stringify(inlined)};\n${Object.entries(sandbox.LAND).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`).join('\n')}`
   : read(src))).join('\n;\n');
 
 // Day and night: each time's re-lit sprites go in a bundle beside the page (dist/tod-<time>.js, loaded
@@ -248,4 +272,4 @@ html = html
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'terrafall.html');
 fs.writeFileSync(out, html);
-console.log(`wrote ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, ${Object.keys(inlined).length} custom art files, ${loreN} Lore pictures) and dist/lore.js (${Math.round(loreBytes / 1024)} KB) and dist/tod-{morning,evening,night}.js (${Math.round(todBytes / 1024)} KB) and dist/art-{buildings,bots,effects,other}.js (${Math.round(artBytes / 1024)} KB) and dist/biome-*.js (${Math.round(biomeBytes / 1024)} KB) and dist/murmur.js (${Math.round(murmurJs.length / 1024)} KB) and dist/landmarks.js (${Math.round(lmJs.length / 1024)} KB) and dist/space-art.js (${Math.round(spaceJs.length / 1024)} KB) and dist/titanium-art.js (${Math.round(advJs.length / 1024)} KB) and dist/town.js (${Math.round(townBytes / 1024)} KB) and dist/walker-art.js (${Math.round(walkerBytes / 1024)} KB) and dist/orbital-art.js (${Math.round(orbitalBytes / 1024)} KB) and dist/ring-art.js (${Math.round(ringBytes / 1024)} KB) and dist/sea-art.js (${Math.round(seaBytes / 1024)} KB) and dist/globe{,-hd}.js (${Math.round(globeBytes / 1024)} KB) and dist/menu-colony.js (${Math.round(colonyJs.length / 1024)} KB) and dist/news-art.js (${Math.round(newsJs.length / 1024)} KB)`);
+console.log(`wrote ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, ${Object.keys(inlined).length} custom art files, ${loreN} Lore pictures) and dist/lore.js (${Math.round(loreBytes / 1024)} KB) and dist/tod-{morning,evening,night}.js (${Math.round(todBytes / 1024)} KB) and dist/art-{buildings,bots,effects,other}.js (${Math.round(artBytes / 1024)} KB) and dist/biome-*.js (${Math.round(biomeBytes / 1024)} KB) and dist/land-*.js, dist/metal-*.js (${Math.round(landBytes / 1024)} KB) and dist/murmur.js (${Math.round(murmurJs.length / 1024)} KB) and dist/landmarks.js (${Math.round(lmJs.length / 1024)} KB) and dist/space-art.js (${Math.round(spaceJs.length / 1024)} KB) and dist/titanium-art.js (${Math.round(advJs.length / 1024)} KB) and dist/town.js (${Math.round(townBytes / 1024)} KB) and dist/walker-art.js (${Math.round(walkerBytes / 1024)} KB) and dist/orbital-art.js (${Math.round(orbitalBytes / 1024)} KB) and dist/ring-art.js (${Math.round(ringBytes / 1024)} KB) and dist/sea-art.js (${Math.round(seaBytes / 1024)} KB) and dist/globe{,-hd}.js (${Math.round(globeBytes / 1024)} KB) and dist/menu-colony.js (${Math.round(colonyJs.length / 1024)} KB) and dist/news-art.js (${Math.round(newsJs.length / 1024)} KB)`);

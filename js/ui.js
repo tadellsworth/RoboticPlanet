@@ -1264,7 +1264,7 @@ function syncSizeChoices(el, shape, players, random) {
 
 /** Bring every control in the menu up to date with UI.menu (and the device's time of day and weather). */
 function syncMenu() {
-  if (typeof ensureBiomeArt === 'function') ensureBiomeArt(BIOME_ORDER[UI.menu.biome || 0]); // the chosen biome's swatch
+  if (typeof swatchArt === 'function') swatchArt(BIOME_ORDER[UI.menu.biome || 0]); // the chosen biome's swatch (the rest of its art once Custom Game is open: landGuess, js/land-ready.js)
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
   const mark = (b, on) => { b.classList.toggle('on', on); if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', on ? 'true' : 'false'); };
   const gwar = gwarOn();
@@ -1505,7 +1505,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
  * pick(kind, v) } (v a number, or 'rnd'); Custom Game's by default (Observer mode passes its own: js/watch.js).
  */
 function openPicker(kind, ctx = menuPickCtx()) {
-  if (kind === 'biome' && typeof ensureBiomeArt === 'function') for (const b of BIOME_ORDER) ensureBiomeArt(b, true); // their swatches fill in as it arrives
+  if (kind === 'biome' && typeof swatchArt === 'function') for (const b of BIOME_ORDER) swatchArt(b); // their swatches fill in as it arrives
   const m = ctx, body = $('m-picker-body'), want = ctx.want;
   UI.picker = { kind, ctx, opener: document.activeElement };
   $('m-picker-title').textContent = kind === 'shape' ? 'Map type' : 'Biome';
@@ -2083,6 +2083,7 @@ function roundRect(ctx, x, y, w, h, r) {
 /** The biome's ground texture: its own art, or the desert's recoloured to its palette (render.js), or null. */
 function biomeGround(b) {
   b = artBiome(b); // (a biome drawn with another's art: the Hollow)
+  if (typeof landTexture === 'function' && window.NEWLAND && landTexture(b, 'ground')) return landTexture(b, 'ground'); // (the natural ground's: js/land-ready.js)
   const own = b === 'desert' ? ART.ground : ART['ground-' + b];
   if (own || !biomeLook(b) || typeof biomeTexture !== 'function') return own || null;
   try { return biomeTexture(b, 'ground'); } catch (e) { return null; }
@@ -4678,7 +4679,7 @@ function continueGame() {
 /** Into the game in S: the HUD comes up and (unless `unsaved`: a save still being tried out) it's saved. */
 function enterGame(unsaved) {
   if (S.ocean) ensureSeaArt(); // (before anything else is sent for)
-  bakeMap();
+  if (typeof landEnter !== 'function' || !landEnter()) bakeMap(); // (landEnter: the natural ground, shown once its pictures are in: js/land-ready.js)
   { const el = $('sea-alarm'); if (el) { el.hidden = true; el._sig = ''; } } // (a squid's alarm from the last game)
   UI.inGame = true; UI.paused = false; UI.plan = false; UI.overShown = false;
   UI.sel = []; UI.groups = {}; UI.lastAlert = null;
@@ -13586,7 +13587,7 @@ function briefingTick() {
   if (!UI.briefing) return;
   if (!UI.inGame) { closeBriefing(); return; }
   const b = UI.briefing, now = performance.now();
-  if (S.ocean && now - (b.at || (b.at = now)) < 6000 && !seaArtIn()) b.t0 = now; // (The Grey Sound: its time starts once the sea's first pictures are in, or after 6 s; a tap closes it as ever)
+  if (S.ocean && now - (b.at || (b.at = now)) < 6000 && !seaArtIn() || (typeof landHolds === 'function' && landHolds())) b.t0 = now; // (or while the map is still covered; The Grey Sound: its time starts once the sea's first pictures are in, or after 6 s; a tap closes it as ever)
   const f = (now - b.t0) / 1000 / b.dur;
   if (f >= 1) { closeBriefing(); return; }
   $('br-fill').style.width = ((1 - f) * 100).toFixed(1) + '%';

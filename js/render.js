@@ -201,16 +201,20 @@ const MM_DESERT = {};
 /** The textures, palette and overview colours for one region of a mixed planet. */
 function biomeRegion(key) {
   const biome = artBiome(key), look = BIOME_LOOK[biome] || BIOME_LOOK.desert;
-  ensureBiomeArt(biome);
-  if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
-  if (typeof ensureLandArt === 'function') ensureLandArt(biome);
-  if (typeof ensureLandMetal === 'function') ensureLandMetal(biome);
+  const nl = typeof landNew === 'function' && landNew(); // (the natural ground: js/land-ready.js)
+  if (!nl || !landFar(biome)) { // (Ithaca I: a region far from the first view is sent for later)
+    ensureBiomeArt(biome);
+    if (nl) { ensureLandArt(biome); ensureLandMetal(biome); landFetch('ground-nl-' + biome, `biomes/${biome}/land-ground.webp`); } else {
+      if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
+      if (typeof landOld === 'function' && window.NEWLAND) { landOld(biome); ensureLandArt(biome); ensureLandMetal(biome); } // (a map that keeps the old ground; what lies on it is the new)
+    }
+  }
   const tex = { lava: ART.lava || null, cliff: biome === 'desert' ? ART.cliff || null : ART['cliff-' + biome] || null };
   const mm = { ...MM_DESERT, ...look.mm };
   for (const k of ['ground', 'water', 'rock']) {
-    tex[k] = biomeTexture(biome, k);
+    tex[k] = (nl && landTexture(biome, k)) || biomeTexture(biome, k);
     const rgb = tex[k] && avgColor(tex[k]);
-    if (rgb && !look.mmOwn) mm[k] = rgb;
+    if (rgb && !look.mmOwn) mm[k] = k === 'water' && tex[k].wide ? rgb.map((v, n) => (v + mm.water[n]) / 2) : rgb; // (the natural ground's water lies darker on the map than in its picture)
   }
   return { biome, look, tex, mm, theme: { ...THEME_DESERT, ...look.theme } };
 }
@@ -324,6 +328,7 @@ let artLoaded = 0, artTotal = 0, artFailed = 0, artBakedLeft = 0;
 function artPending() { return artTotal - artLoaded - artFailed; }
 /** How much of the art the map is baked from (bakedArt) is still on its way: it's asked for first, and the map is baked when it's in. */
 function bakedArtPending() { return artBakedLeft; }
+const ART_WAIT = new Set(); // (which those are, by key: js/land-ready.js)
 
 /**
  * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, fords, tidal flats, lava and canyons and their night
@@ -347,24 +352,29 @@ function lazyBiomeOf(key) {
   for (const b of LAZY_BIOMES) if (key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) return b;
   return null;
 }
-const _biomeArt = {};
-function ensureBiomeArt(b, swatch) { // (swatch: only shown among all the others: js/ui.js)
-  if (!swatch && typeof landArt === 'function' && window.NEWLAND && LAND.look[b]) landArt(b); // (its natural ground: js/land-look.js)
+const _biomeArt = {}, _biomeKeys = new Set();
+/** One picture of a biome's set (all but the Desert's), the first time it's asked for. */
+function ensureBiomeKey(k) {
+  if (_biomeKeys.has(k) || !lazyBiomeOf(k) || !ART_MANIFEST[k]) return;
+  _biomeKeys.add(k); loadArtKey(k, typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
+}
+function ensureBiomeArt(b) {
   if (!LAZY_BIOMES.includes(b) || _biomeArt[b] || typeof ART_MANIFEST !== 'object') return;
   _biomeArt[b] = 'loading';
-  const keys = Object.keys(ART_MANIFEST).filter((k) => lazyBiomeOf(k) === b);
+  const keys = Object.keys(ART_MANIFEST).filter((k) => lazyBiomeOf(k) === b && !(typeof landSpare === 'function' && landSpare(k))); // (landSpare: what the natural ground replaces is fetched only where it's wanted, js/land-ready.js)
   const entryOf = (k) => (typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
   if (typeof window !== 'undefined' && window.BIOME_BUNDLE) {
-    const go = () => { const d = window.BIOME_DATA && window.BIOME_DATA[b]; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); };
+    const nl = 'ground-nl-' + b, go = () => { const d = window.BIOME_DATA && window.BIOME_DATA[b]; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); if (d && d[nl] && window.NEWLAND) loadArtKey(nl, { src: d[nl] }); ART_WAIT.delete('bundle-' + b); }; // (nl: the natural ground, js/land-ready.js)
+    if (!window.NEWLAND && typeof landOld === 'function') landOld(b); // (the old ground is in a bundle of its own)
     if (window.BIOME_DATA && window.BIOME_DATA[b]) { go(); return; }
     const s = document.createElement('script');
     s.src = `biome-${b}.js`;
     s.onload = go;
-    s.onerror = () => { _biomeArt[b] = 'failed'; }; // no bundle: the biome's palette stands in
+    s.onerror = () => { _biomeArt[b] = 'failed'; ART_WAIT.delete('bundle-' + b); if (typeof landLost === 'function') landLost(nl); }; ART_WAIT.add('bundle-' + b); // no bundle: the biome's palette stands in
     document.head.appendChild(s);
     return;
   }
-  for (const k of keys) loadArtKey(k, entryOf(k));
+  for (const k of keys) ensureBiomeKey(k);
 }
 
 /*
@@ -486,12 +496,12 @@ function loadImg(src, ok, fail, soon) {
 function loadArtKey(key, entry) {
   const onChange = R.artChange, baked = bakedArt(key);
   artTotal++;
-  if (baked) artBakedLeft++;
+  if (baked) { artBakedLeft++; ART_WAIT.add(key); }
   {
     loadImg(/^(data:|https?:)/.test(entry.src) ? entry.src : 'art/' + entry.src, (img) => {
       ART[key] = { img, scale: entry.scale || 0, anchor: entry.anchor || '', shadow: !!entry.shadow, key, frames: entry.frames || 0, cols: entry.cols || 0, slice: !!entry.slice };
       artLoaded++;
-      if (baked) artBakedLeft--;
+      if (baked) { artBakedLeft--; ART_WAIT.delete(key); }
       // The third and fourth teams (green, purple) get the rival's red art recoloured, made the first
       // time it's asked for.
       if (key.includes('@1')) {
@@ -502,7 +512,7 @@ function loadArtKey(key, entry) {
       }
       if (key.startsWith('icon-')) applyGoodIcons();
       if (onChange) onChange(key);
-    }, () => { artFailed++; if (baked) artBakedLeft--; console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Grey Sound's ground, with its own pictures: ensureSeaArt)
+    }, () => { artFailed++; if (baked) { artBakedLeft--; ART_WAIT.delete(key); if (typeof landLost === 'function') landLost(key); } console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Grey Sound's ground, with its own pictures: ensureSeaArt)
   }
 }
 
@@ -593,7 +603,7 @@ function artFor(key, owner) {
 
 /** Draw part of a seamless texture so one image spans 4×4 tiles (less visible repetition). */
 function drawTexture(ctx, art, i, j, x, y) {
-  const span = 4, img = art.img;
+  const span = art.wide || 4, img = art.img; // (wide: the natural ground's rock and water, landTexture in js/land-ready.js)
   const sw = img.width / span, sh = img.height / span;
   ctx.drawImage(img, (i % span) * sw, (j % span) * sh, sw, sh, x, y, TP, TP);
 }
@@ -968,6 +978,7 @@ function worldToScreen(wx, wy) { const x = (wx - R.cam.x) * R.cam.z + R.w / 2, y
 /* ------------------------------------------------------------------ baked map */
 
 function bakeMap() {
+  if (typeof landBaked === 'function') landBaked(); // (js/land-ready.js)
   R.roadPc.clear();
   R.ugS = R.ugBase = null; // (the caves under the map: js/caves-ui.js)
   R.seaFloors = null; // (the floors of the Grey Sound's domes, which show the roads as baked: js/ocean-ui.js)
@@ -1015,6 +1026,7 @@ function bakeMap() {
   R.terrVer = -1;
   S.dirtyTiles.length = 0;
   MM.dirty = true;
+  R.hdRush = R.land ? performance.now() + 500 : 0; // (the sharp chunks in view first: drawMapPart)
 }
 
 function flushDirtyTiles() {
@@ -1040,6 +1052,7 @@ function flushTiles() {
   for (const t of S.dirtyTiles) {
     if (seen.has(t)) continue;
     seen.add(t);
+    if (R.land) landSeen(t);
     if (!done || !done.has(t)) many && t < S.W * S.H ? many.push(t) : repaintTile(t);
   }
   if (many) many.length > 4 ? landMany(many) : many.forEach(repaintTile);
@@ -1071,6 +1084,7 @@ function roadsRepaint(seen) {
 
 /** Paint tile t again everywhere it's baked: the map, its glow and sunset silhouettes, and the sharp chunks. */
 function repaintTile(t) {
+  if (typeof landSeen === 'function') landSeen(t); // (js/land-ready.js)
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const [k, ch] of R.hd.chunks) if (i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; }
   if (R.land && (!R.mapCtx || landTouch(i, j))) return; // (nothing is baked yet: the bake will paint it; or it's painted a little at a time: js/land-look.js)
@@ -1121,6 +1135,7 @@ function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on t
     ctx.restore();
   }
   if (alone) return;
+  if (typeof LANDR === 'object' && LANDR.change) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) landSeen(tIdx(i, j));
   if (R.glowMap) glowTiles(i0, j0, i1, j1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i0, j0, i1, j1);
   MM.dirty = true;
@@ -1132,7 +1147,7 @@ function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on t
  * map of its own, GLOW_PX a tile, which is added on at night (drawBiomeGlow).
  */
 const GLOW_PX = 16;
-function bakeGlow() {
+function bakeGlow(bare) { // (bare: nothing painted yet, js/land-ready.js)
   const old = R.glowMap && R.glowMap.c, oldG = R.glowMap && R.glowMap.g;
   R.glowMap = null;
   const biomes = R.world ? R.world.reg.filter(Boolean).map((g) => g.biome) : R.secondRegion ? [R.biome, R.secondRegion.biome] : [R.biome];
@@ -1153,7 +1168,7 @@ function bakeGlow() {
   if (g) { g.width = c.width; g.height = c.height; } else if (oldG) oldG.width = oldG.height = 0;
   R.glowMap = { c, ctx, occ: new Uint8Array(S.W * S.H), g, gctx: g && g.getContext('2d') };
   if (g && R.biome === 'seafloor') R.glowMap.bare = { ctx: R.glowMap.gctx, occ: new Uint8Array(S.W * S.H) }; // (the Grey Sound: which tiles glow without their plants, so close up next to nothing is laid over the screen)
-  glowTiles(0, 0, S.W - 1, S.H - 1);
+  if (!bare) glowTiles(0, 0, S.W - 1, S.H - 1);
 }
 
 /** Redraw the night glow of tiles i0..i1 × j0..j1 (ground, water, and any plant's glow reaching them). */
@@ -1535,11 +1550,11 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   const mx = R.cam.x / C - 0.5, my = R.cam.y / C - 0.5;
   const near = (a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my);
   todo.sort(near); ring.sort(near);
-  const t0 = performance.now(), size = (C * level) ** 2;
+  const t0 = performance.now(), size = (C * level) ** 2, may = R.hdRush > t0 ? 22 : HD_BAKE_MS; // (just after a bake: what is in view at once, rather than square by square)
   // (window.NEWLAND: a chunk's ground is worked out first, a little a frame: js/land-look.js)
-  const wait = (cx, cy) => R.land && !under && (!landReady(cx, cy, t0 + HD_BAKE_MS * 0.6) || performance.now() - t0 > HD_BAKE_MS * 0.6);
+  const wait = (cx, cy) => R.land && !under && (!landReady(cx, cy, t0 + may * 0.6) || performance.now() - t0 > may * 0.6);
   for (const [cx, cy, bare] of todo) {
-    if (performance.now() - t0 > HD_BAKE_MS || wait(cx, cy)) {
+    if (performance.now() - t0 > may || wait(cx, cy)) {
       if (!bare) continue;
       const i0 = cx * C, j0 = cy * C, w = Math.min(C, S.W - i0), h = Math.min(C, rows - j0);
       const x0 = edge(ox + i0 * z), y0 = edge(oy + j0 * z);

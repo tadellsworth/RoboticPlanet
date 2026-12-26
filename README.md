@@ -1589,7 +1589,8 @@ any other game.
   ```
 
 - **Single file:** `node tools/build-single.js` writes `dist/terrafall.html`, the whole game in one file you
-  can open directly or send to someone.
+  can open directly or send to someone, with the bigger pictures in bundles beside it (keep them in the same folder), each
+  loaded only when a game needs it.
 
 In a game with computer colonies, use **Rival difficulty** in the pause menu. Settler, Pioneer, Colonist, Commander, Warlord and
 Sovereign (with its bonuses, `P.boon`, from then on) apply to all computer colonies from that point in the match (`rivalDifficultyTargets` in `js/orders.js`). In multiplayer only the
@@ -7872,6 +7873,25 @@ the good's colour (`loot-crate` + `-team`), loose cargo per good (`load-<good>`)
 (`feed-belt-f0…3`, `feed-pipe`), bridge bends and junctions a curved deck (`<bridge|skybridge|railbridge>-j-<arms>`) and
 armoured trains riveted skirts with their guns (`armor-*`); modelled in `renderer/b/maw.js`, `crude.js`, `bridgej.js` and
 `dead.js` (`renderer/tools/render_crude.sh`, `install_crude.py`), the code drawing kept as each one's fallback.
+**The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `landres.js`, `landmetal.js`; Dec 26 2026) draws the
+ground, rock, cliffs, water and deposits of all twelve biomes on land anew, for looks only. It is on for everyone.
+`js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
+page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Grey
+Sound keep their own ground. `js/land-ready.js` has its pictures there before a map is seen:
+- They are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
+  Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on.
+- A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 3.4
+  seconds at most (`LANDR.most`), then the map is painted with what is there. The cover goes once the ground in view is
+  finished. A game for one stands still meanwhile (`landHolds`); a multiplayer game never does, its clock is everyone's.
+- What comes later is changed over once: the whole map is painted anew beside the one on the screen, 4 ms a frame
+  (`landChangeStart`, `landChangeStep`), and then takes its place.
+- A picture that never comes has a stand-in (`landLost`, `landGot`): the biome's old ground, rock or water, another look's cliffs.
+- The old pictures the new ones replace are fetched only when wanted (`landSpare`, `landOld`), except the Desert's, which
+  load with the page and stand in for any biome.
+- On Ithaca I the regions in the first view come first, the others one at a time (`landFar`).
+
+ART_GUIDE.md, "The natural land's pictures", has the file names and the one-file game's bundles.
+
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
