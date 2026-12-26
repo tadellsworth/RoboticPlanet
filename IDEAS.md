@@ -77,6 +77,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
 
 **Maps and modes**
+- The Chokepoint map, to be redone (the owner, Dec 26 2026: "it is designed really weird"): a new design for him to pick from, with pictures, before it is
+  built; what it is now: `SHAPE_PRESETS` Chokepoint (`choke`) in js/defs.js, `chokeBand` in js/world.js.
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
@@ -1358,6 +1360,58 @@ rule, 214 and 218 killed. Only 2 of the 21 play out differently. The mark was cl
 *The ring at home, looked at in the same study (nothing changed).* A base with 4 robots inside and a Mortar Pit, a Bunker and a Mortar Pit, stormed by 14, 18, 22, 26
 and 30 robots, 4 seeds each. Every storm of 22 or more takes it, whatever one gun is added. One more gun of any kind is worth about 3 to 4 attackers.
 A Disruptor Tower in place of the second Pit is worse against an attacker who shoots the Tower first, as a player would: 14 robots are enough then.
+
+## The new rival against the live one, and a faster opening, Dec 26 2026 (neither passed alone, not shipped)
+
+**In short.** The turtler set no longer tells versions apart (the live Warlord wins 93 in 100 of its games), so a changed Warlord now plays the live
+one, each map twice with the sides swapped. Two changes were tried that way and both came out level: the storm bundle 21.5 of 45, a faster
+opening 24.5 of 47.
+
+**The method.** 24 seeds on Standard (Immense) and Long haul (Huge), both sides, 96 games of up to 75 minutes; even is 48. Marks set before the first
+game: 55 of 96 and the pairs of games 2 standard errors over half; at 48 games it stops with 26 or fewer. Always swap the sides: colony 1 won 26
+of the 42 decided games of the opening's set and colony 0 16. A pass here doesn't ship a change that does worse on the turtler set.
+
+**The storm bundle** (*Storms that break the guns*, with the Troop Carrier count, the missile's Worker and the Disruptor rule): 17 won, 19 lost, 9 drawn,
+**21.5 of 45**. It had 87 to 89.5 on the turtler set, so nothing of it ships.
+
+**The faster opening.** Two Warlords' openings watched on 12 seeds and two maps: from minute 2 to 5 the Bot Foundry waits for Alloy 68, 53 and 33 % of the
+time, because the Smelters stand off for want of Fiber. The groves by the base are cut out by 1:50, a planted one takes 70 s to ripen, and
+the first Grove Planter stood at 1:25. Meanwhile Ore, Crystal and Cement pile up.
+
+| tried (minute 10, new less live) | fighting robots | Alloy made |
+|---|---|---|
+| first Planter before the second Harvester, on ground its own Harvester reaches; one more Harvester while ripe groves stand uncut | +4.1 +/- 0.8 | +17.0 +/- 3.5 |
+| a second Planter and third Mine early, second Quarry and Cement Works later | +3.4 +/- 0.9 | +16.5 +/- 4.3 |
+| no second Quarry with 12 Cement in store, a started batch of Alloy finished | +1.1 +/- 0.5, gone on fresh seeds | |
+| Workers sent to the Smelters first | +0.9 +/- 0.6, nothing on top of the first two | |
+| **the first two together**, 6 fresh seeds | **+4.5 +/- 1.0** | **+21.7 +/- 5.8** |
+| the same, 6 more | +5.1 +/- 1.4 | +21.6 +/- 4.5 |
+
+**The full games:** 22 won, 20 lost, 5 drawn, **24.5 of 47**, pairs +0.07 +/- 0.10. It couldn't pass 26 at the look any more: stopped, not shipped alone.
+
+*Three reviews of it* (the listed tests; 67 openings on 14 other maps, five doctrines, Sovereign, Territories; the later game). Over the 67 maps at minute 10:
+army standing 16.2 to 19.5, made 17.0 to 22.4, Alloy +25 +/- 3. 60 early rushes took the base 19 times, 28 live. The faults, none of them in the tests:
+
+- **The Ring:** 3 of 24 colonies had made 14 Chips or fewer by minute 10, none live. For three minutes the Chip Fab stood without a Worker while Harvesters,
+  Planters and Quarries had theirs.
+- **Saving for a Viaduct or Ropeway** rests the Chip Fab, the Ammo Plant and the Bot Foundry until all of the price is in store, also when only Cement is short (an old rule, live too).
+  Resting them only while Alloy is short: 5.0 +/- 1.2 more fighting robots at minute 10 on 12 maps of The Ring, up on 9 and down on none; +1.2 +/- 0.7 on 9 other maps with crossings.
+- **Fewer guns at home** at minute 10: 3.0 to 2.2, most of it on The Ring (5.7 to 2.9).
+- The Ammo Plant comes 46 s later, and in one colony of about 280 never: its building places were taken.
+- 43 Fiber in store at minute 10, from 19: more Harvesters than it needs by then.
+
+*Why a better opening wins nothing:* the lead is gone by minute 25.
+
+| minute | 5 | 10 | 15 | 20 | 25 | 30 |
+|---|---|---|---|---|---|---|
+| fighting robots, new less live | +1.0 | +3.4 | +2.5 | +2.3 | +0.1 | +0.5 |
+
+By minute 20 it has made 25 more Alloy but only 1.3 more fighting robots: both colonies stand near the limit of 90 with about 46 civilians, so there is no room
+for what the Alloy would buy. (On the few games past minute 40 it was behind, 5 games.)
+
+*What the civilians do at the limit* (19 saved positions, both colonies, minutes 15 to 40): of 26 Workers a third run a building, a quarter sit in one that
+can't work, mostly for a full store (Harvesters, Quarries, Crystal Taps, Cement Works), and one in seven has nothing to do or takes cover. The owner ran 47 buildings
+with 15 Workers. So the next try is a smaller crew at the limit, with this opening and its faults mended.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
