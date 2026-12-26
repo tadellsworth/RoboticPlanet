@@ -1613,7 +1613,7 @@ function landCaves() {
     if (G.later.has(id)) { wait.push(id); for (let j = b * 8; j < y1; j++) for (let i = a * 8; i < x1; i++) if (G.at[j * G.W + i]) cave.rect(i, j, 1, 1); continue; }
     const l = n || G.blocks.has(id) ? landBlock(a, b).looks.find((v) => v.n && v.path) : null; if (l) cave.addPath(l.path);
   }
-  surface.rect(0, 0, G.W, G.H); surface.addPath(cave);
+  surface.rect(-500, -500, G.W + 1000, G.H + 1000); surface.addPath(cave); // (the land beyond the map, js/nature.js, lies under the sky too: it was bright day out there all night)
   return (G.caves = { cave, surface, wait });
 }
 /** The outline of a cave under the map (loops of points, each with its way into the rock: ugTrace, js/caves-ui.js) as rock breaks: finer and uneven, a tenth of a tile or so each way. */

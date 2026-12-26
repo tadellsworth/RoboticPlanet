@@ -926,7 +926,7 @@ function natureOffMap(ctx, ox, oy, z) {
   const d = R.dpr, haze = natHaze(), last = NAT.offZ;
   NAT.offZ = z;
   let C = NAT.off;
-  const pad = Math.round(NAT_OFF.pad * Math.max(R.w, R.h)), key = [z, R.w, R.h, d, R.land ? '' : haze, S.W, S.H].join('|'); // (natOffAir: the same wherever the camera is)
+  const pad = Math.round(NAT_OFF.pad * Math.max(R.w, R.h)), key = [z, R.w, R.h, d, R.land ? '' : haze, S.W, S.H].join('|'); // (natFarPic: the same wherever the camera is)
   const fits = C && C.key === key && C.of === S && C.map === R.map && !C.stale && Math.abs(ox - C.ox) <= pad && Math.abs(oy - C.oy) <= pad;
   if (!fits) {
     if (last !== z) { natOffDraw(ctx, ox, oy, z, R.w, R.h, d, haze); return true; } // (zooming: straight onto the screen)
@@ -964,7 +964,7 @@ function natOffBake(ox, oy, z, pad, key, haze) {
  */
 function natOffTouch(i, j) {
   const C = NAT.off;
-  if (!C || C.stale || C.of !== S || C.map !== R.map || !((S.region ? i >= S.W - C.l || i < C.r : i < C.l || i >= S.W - C.r) || j < C.t || j >= S.H - C.b)) return;
+  if (!C || C.stale || C.of !== S || C.map !== R.map || R.land || !((S.region ? i >= S.W - C.l || i < C.r : i < C.l || i >= S.W - C.r) || j < C.t || j >= S.H - C.b)) return;
   if (C.dirty.size >= 64) C.stale = true; else C.dirty.add(j * S.W + i);
 }
 
@@ -1001,6 +1001,8 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
   const mw = S.W * z, mh = S.H * z;
   ctx.save();
   ctx.setTransform(d, 0, 0, d, 0, 0);
+  if (R.land) natFarDraw(ctx, ox, oy, z, vw, vh, d); // (the new land: nothing mirrored, only soft patches in the haze)
+  else {
   // (the haze itself where even the mirrored copies don't reach: a screen more than three maps wide)
   if (ox - mw > 0 || oy - mh > 0 || ox + 2 * mw < vw || oy + 2 * mh < vh) { ctx.fillStyle = `rgb(${haze})`; ctx.fillRect(0, 0, vw, vh); }
   ctx.imageSmoothingEnabled = true;
@@ -1010,7 +1012,6 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
     const x = ox + a * mw, y = oy + b * mh;
     if (x > vw || y > vh || x + mw < 0 || y + mh < 0) continue;
     const fx = a && !S.region; // (Ithaca I: past its east edge comes its west one, as the planet is round; the ice still mirrors)
-    if (R.land) { const u0 = -x / z, u1 = (vw - x) / z, w0 = -y / z, w1 = (vh - y) / z; landShown(fx ? S.W - u1 : u0, b ? S.H - w1 : w0, fx ? S.W - u0 : u1, b ? S.H - w0 : w1); } // (js/land-look.js: painted first, where it isn't yet)
     ctx.setTransform(d * (fx ? -1 : 1), 0, 0, d * (b ? -1 : 1), d * (fx ? x + mw : x), d * (b ? y + mh : y));
     ctx.drawImage(R.map, 0, 0, mw, mh);
   }
@@ -1023,8 +1024,6 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
     g.addColorStop(0, `rgba(${haze},0.3)`); g.addColorStop(0.55, `rgba(${haze},0.66)`); g.addColorStop(1, `rgba(${haze},0.95)`);
     ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh);
   };
-  if (R.land) natOffAir(ctx, ox, oy, z, vw, vh, D); // (the new land: the air there is that of the land it lies over)
-  else {
   if (ox > 0) band(ox, 0, ox - D, 0, 0, 0, ox, vh);
   if (ox + mw < vw) band(ox + mw, 0, ox + mw + D, 0, ox + mw, 0, vw - ox - mw, vh);
   if (oy > 0) band(0, oy, 0, oy - D, 0, 0, vw, oy);
@@ -1037,44 +1036,63 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
 }
 
 /**
- * (natOffDraw, with the new land's look, js/land-look.js.) The haze over the land beyond the map: each place in the colour of the air of the land that
- * lies there (snow's by the ice of Ithaca I, whatever the camera is over), paler blue over open water, and round a corner without a seam.
+ * (natureOffMap, with the new land's look, js/land-look.js.) Beyond the map the land sinks into the haze, dim and out of focus: only large soft
+ * patches of its ground, rock and water, thinning out into plain air within NAT_FAR.reach tiles, so that nothing out there catches the eye.
+ * It is made from the tiles, not from the painted map: no road, deposit or cliff shows in it. The patches start where the map's own end at the edge,
+ * and wander off from their mirror image further out, or two of them would make a face. The air is that of the land lying there (snow's by the ice of
+ * Ithaca I, whatever the camera is over), and goes on as far as the screen does, however wide it is.
  */
-function natOffAir(ctx, ox, oy, z, vw, vh, D) {
-  const mw = S.W * z, mh = S.H * z, k = 8, w = Math.ceil(vw / k) + 1, h = Math.ceil(vh / k) + 1;
-  let A = NAT.air; if (!A) A = NAT.air = { of: null, pic: document.createElement('canvas'), c: document.createElement('canvas') };
-  if (A.of !== S) { // (a picture of the air over the whole map, a pixel for 4 x 4 tiles)
-    A.of = S; const pw = Math.ceil(S.W / 4), ph = Math.ceil(S.H / 4); A.pic.width = pw; A.pic.height = ph; const g = A.pic.getContext('2d'), im = g.createImageData(pw, ph), C = {};
-    for (let y = 0, q = 0; y < ph; y++) for (let x = 0; x < pw; x++, q += 4) {
-      let r = 0, v = 0, b = 0, n = 0;
-      for (let j = y * 4 + 1; j < Math.min(S.H, y * 4 + 4); j += 2) for (let i = x * 4 + 1; i < Math.min(S.W, x * 4 + 4); i += 2) {
-        const t = j * S.W + i, bio = biomeAt(t), c = C[bio] || (C[bio] = (NATFX.haze[bio] || NATFX.haze.desert).split(',').map(Number)), wet = S.terrain[t] === T_WATER && !NAT_AIR_DRY.has(bio) ? 0.5 : 0;
-        r += c[0] + (NAT_AIR_SEA[0] - c[0]) * wet; v += c[1] + (NAT_AIR_SEA[1] - c[1]) * wet; b += c[2] + (NAT_AIR_SEA[2] - c[2]) * wet; n++;
-      }
-      if (!n) { const c = natHaze().split(','); r = +c[0]; v = +c[1]; b = +c[2]; n = 1; }
-      im.data[q] = r / n; im.data[q + 1] = v / n; im.data[q + 2] = b / n; im.data[q + 3] = 255;
-    }
-    g.putImageData(im, 0, 0);
+const NAT_FAR = {
+  reach: 15,     // tiles from the map's edge to where only the air is left
+  dim: 0.70,     // how bright the land is just past the edge, against the map's own
+  air: 0.62,     // how bright the air is, against the haze over the map (NATFX.haze): the map is always the lightest thing on the screen
+  from: 0.30,    // how thick the air is right at the edge
+  grain: 0.46,   // how much of the ground's own picture shows through there
+  dark: { lunar: [50, 52, 62], hollow: [36, 31, 47] }, // (where the haze itself is nearly black: a dim land's colour, never a hole)
+};
+/** The picture of it, a pixel a tile: the map's tiles, clear, and NAT_FAR.reach + 2 more all round. Made once a map. */
+function natFarPic() {
+  const F = NAT.far; if (F && F.of === S && F.map === R.map) return F;
+  const W = S.W, H = S.H, m = NAT_FAR.reach + 2, w = W + 2 * m, h = H + 2 * m, px = new Float32Array(w * h * 4), air = {}, ease = (v) => v * v * (3 - 2 * v);
+  const noise = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j), a = hash2(i, j, s), b = hash2(i, j + 1, s); return (a + (hash2(i + 1, j, s) - a) * u) * (1 - v) + (b + (hash2(i + 1, j + 1, s) - b) * u) * v - 0.5; };
+  const fold = (n, N) => { n = ((n % (2 * N)) + 2 * N) % (2 * N); return n < N ? n : 2 * N - 1 - n; }, round = (n, N) => ((n % N) + N) % N;
+  const airOf = (b) => air[b] || (air[b] = NAT_FAR.dark[b] || (NATFX.haze[b] || NATFX.haze.desert).split(',').map((v) => v * NAT_FAR.air));
+  // The air: each region's own by its edge, and further out one colour, that of the whole edge taken together (over open sea the water's).
+  const plain = [0, 0, 0], edge = []; for (let i = 0; i < W; i++) edge.push(i, (H - 1) * W + i); for (let j = 0; j < H; j++) edge.push(j * W, j * W + W - 1);
+  for (const t of edge) { const r = regionAt(t), A = airOf(r.biome), k = S.terrain[t] === T_WATER && !(S.lava && S.lava[t]) ? 0.75 : 0; for (let n = 0; n < 3; n++) plain[n] += (A[n] + (r.mm.water[n] * 0.8 - A[n]) * k) / edge.length; }
+  for (let y = 0, q = 0; y < h; y++) for (let x = 0; x < w; x++, q += 4) {
+    const i = x - m, j = y - m, dx = i < 0 ? -i : i >= W ? i - W + 1 : 0, dy = j < 0 ? -j : j >= H ? j - H + 1 : 0, out = Math.hypot(dx, dy);
+    if (!out && i > 2 && j > 2 && i < W - 3 && j < H - 3) { x = m + W - 4; q = (y * w + x) * 4; continue; } // (well inside the map: never seen)
+    const f = Math.min(1, out / NAT_FAR.reach), away = Math.min(1, out / 5) * 9, wx = noise(x / 5, y / 5, 5101) * away, wy = noise(x / 5, y / 5, 5102) * away;
+    const a = S.region ? round(Math.round(i + wx), W) : fold(Math.round(i + wx), W), t = fold(Math.round(j + wy), H) * W + a; // (Ithaca I is round: past its east edge comes its west one)
+    const r = regionAt(t), T = S.terrain[t], lava = S.lava && S.lava[t], wet = T === T_WATER || T === T_CHASM, c = lava ? [96, 44, 26] : r.mm[T === T_WATER ? 'water' : T === T_ROCK ? 'rock' : T === T_CHASM ? 'chasm' : 'ground'] || r.mm.ground;
+    const lit = NAT_FAR.dim * (wet ? 1 : 0.86 + 0.09 * (S.elev[t] + (R.levelOffset || 0))), k = NAT_FAR.from + (1 - NAT_FAR.from) * ease(f), A = airOf(r.biome);
+    for (let n = 0; n < 3; n++) { const v = c[n] * lit; px[q + n] = v + (A[n] + (plain[n] - A[n]) * ease(Math.min(1, f * 1.6)) - v) * k; }
+    px[q + 3] = wet || R.world || R.biomeMix ? 1 : 1 - NAT_FAR.grain * (T === T_ROCK ? 0.3 : 1) * (1 - ease(f));
   }
-  // how thick: from the map's edge outward, round its corners in an arc
-  const c = A.c; if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
-  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); g.setTransform(1 / k, 0, 0, 1 / k, 0, 0);
-  const put = (G, x, y, a, b) => { if (a <= 0 || b <= 0 || x > vw || y > vh || x + a < 0 || y + b < 0) return; G.addColorStop(0, 'rgba(0,0,0,0.3)'); G.addColorStop(0.55, 'rgba(0,0,0,0.66)'); G.addColorStop(1, 'rgba(0,0,0,0.95)'); g.fillStyle = G; g.fillRect(x, y, a, b); };
-  const X = ox + mw, Y = oy + mh;
-  put(g.createLinearGradient(ox, 0, ox - D, 0), 0, oy, ox, mh); put(g.createLinearGradient(X, 0, X + D, 0), X, oy, vw + k - X, mh);
-  put(g.createLinearGradient(0, oy, 0, oy - D), ox, 0, mw, oy); put(g.createLinearGradient(0, Y, 0, Y + D), ox, Y, mw, vh + k - Y);
-  put(g.createRadialGradient(ox, oy, 0, ox, oy, D), 0, 0, ox, oy); put(g.createRadialGradient(X, oy, 0, X, oy, D), X, 0, vw + k - X, oy);
-  put(g.createRadialGradient(ox, Y, 0, ox, Y, D), 0, Y, ox, vh + k - Y); put(g.createRadialGradient(X, Y, 0, X, Y, D), X, Y, vw + k - X, vh + k - Y);
-  // its colour: the same mirrored copies
-  g.globalCompositeOperation = 'source-atop'; g.imageSmoothingEnabled = true;
-  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-    if (!a && !b) continue; const x = ox + a * mw, y = oy + b * mh, fx = a && !S.region; if (x > vw || y > vh || x + mw < 0 || y + mh < 0) continue;
-    g.setTransform((fx ? -1 : 1) / k, 0, 0, (b ? -1 : 1) / k, (fx ? x + mw : x) / k, (b ? y + mh : y) / k); g.drawImage(A.pic, 0, 0, S.W / 4, S.H / 4, 0, 0, mw, mh);
+  for (let pass = 0; pass < 2; pass++) for (const s of [4, w * 4]) { // (out of focus: each pixel shared with the ones beside it)
+    const o = px.slice(); for (let q = s; q < px.length - s; q++) if (o[(q | 3) - s] && o[(q | 3) + s] && o[q | 3]) px[q] = o[q] * 0.4 + (o[q - s] + o[q + s]) * 0.3;
   }
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, vw, vh); ctx.rect(ox, oy, mw, mh); ctx.clip('evenodd'); ctx.imageSmoothingEnabled = true; ctx.drawImage(c, 0, 0, w, h, 0, 0, w * k, h * k); ctx.restore();
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h);
+  for (let q = 0; q < px.length; q += 4) { im.data[q] = px[q]; im.data[q + 1] = px[q + 1]; im.data[q + 2] = px[q + 2]; im.data[q + 3] = px[q + 3] * 255; }
+  g.putImageData(im, 0, 0);
+  return (NAT.far = { of: S, map: R.map, c, m, w, h });
 }
-/** The air over open water, and where what lies in the hollows is no water. */
-const NAT_AIR_SEA = [120, 168, 186], NAT_AIR_DRY = new Set(['volcanic', 'alien', 'lunar', 'hollow', 'swamp']);
+/** Draw it into ctx, as natOffDraw does (a view vw x vh px, the map's corner at (ox, oy)). */
+function natFarDraw(ctx, ox, oy, z, vw, vh, d) {
+  const F = natFarPic(), X = ox - F.m * z, Y = oy - F.m * z, W = F.w * z, H = F.h * z, G = R.land;
+  ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.imageSmoothingEnabled = true;
+  ctx.beginPath(); ctx.rect(0, 0, vw, vh); ctx.rect(ox, oy, S.W * z, S.H * z); ctx.clip('evenodd');
+  // The air alone, to the sides of the screen: the picture's own rim, drawn out.
+  const rim = (sx, sy, sw, sh, x0, y0, x1, y1) => { if (x1 > x0 && y1 > y0) ctx.drawImage(F.c, sx, sy, sw, sh, x0, y0, x1 - x0, y1 - y0); }, l = Math.min(0, X), r = Math.max(vw, X + W), t = Math.min(0, Y), b = Math.max(vh, Y + H);
+  rim(0, 0, 1, 1, l, t, X + z, Y + z); rim(F.w - 1, 0, 1, 1, X + W - z, t, r, Y + z); rim(0, F.h - 1, 1, 1, l, Y + H - z, X + z, b); rim(F.w - 1, F.h - 1, 1, 1, X + W - z, Y + H - z, r, b);
+  rim(0, 0, F.w, 1, X, t, X + W, Y + z); rim(0, F.h - 1, F.w, 1, X, Y + H - z, X + W, b); rim(0, 0, 1, F.h, l, Y, X + z, Y + H); rim(F.w - 1, 0, 1, F.h, X + W - z, Y, r, Y + H);
+  if (!R.world && !R.biomeMix && G) { // (the ground's own picture, lying as it does on the map, under the haze)
+    landUse(0); const p = landGround(landPx(1)), P = ctx.createPattern(p, 'repeat'), k = 16 * z / p.width; P.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy])); ctx.fillStyle = P; ctx.fillRect(X + z, Y + z, W - 2 * z, H - 2 * z);
+  }
+  ctx.drawImage(F.c, X, Y, W, H);
+  ctx.restore();
+}
 
 /**
  * How far the camera is tilted at zoom z (0 up close; up to NATFX.tilt.most zoomed right out). A pure function of the
