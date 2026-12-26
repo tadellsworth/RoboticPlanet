@@ -13,7 +13,7 @@ const LAND_SOIL = {
   row: [[0.42, 1, 1, 0.6], [0.24, 2, -1, 2.1], [0.15, 3, 2, 4.4], [0.09, 5, -3, 1.3]], // the furrows' line, as ROW in land_soil.py: a crest wherever 3 y + this is a whole number
   steep: 1.25, cut: 0.38, // how fast a field gives way to the ground at its tiles' sides (1: over a whole tile), and where the line is drawn
   row1: 0.07, wander: 0.20, clod: 0.18, crumb: 0.34, dust: [0.24, 0.34], // how far the furrows, the slow wander, the clods and stray crumbs carry it; the dust: how far out, how dark
-  art: {}, g: [null, null],
+  art: {}, g: [null, null], edges: new Map(), keep: 900, // (outlines worked out already, landSoilMask: at most so many, 4 KB each)
 };
 
 /** Send for biome b's soil picture (with its ground's own: ensureBiomeArt); the map is baked again when it is in, as for the rest of the ground. */
@@ -58,6 +58,16 @@ function landSoilEdge(d, w, x0, y0, i, j, F, M) {
     }
   }
 }
+/** landSoilEdge kept: a tile's outline comes from its place and the soil round it alone, and it is asked for again whenever a tile near it changes. */
+function landSoilMask(d, w, x0, y0, i, j, F, M) {
+  const E = LAND_SOIL.edges, key = (j * 4096 + i) * 128 + M; let m = E.get(key); if (m) for (let k = 0; k < 9; k++) if (m.f[k] !== F[k]) { m = null; break; }
+  if (!m) {
+    landSoilEdge(d, w, x0, y0, i, j, F, M); if (E.size >= LAND_SOIL.keep) E.clear(); const a = new Uint8Array(M * M);
+    for (let b = 0, k = 0; b < M; b++) for (let c = 0, o = ((y0 + b) * w + x0) * 4 + 3; c < M; c++, o += 4) a[k++] = d[o];
+    E.set(key, { f: Float32Array.from(F), a }); return;
+  }
+  for (let b = 0, k = 0; b < M; b++) for (let c = 0, o = ((y0 + b) * w + x0) * 4 + 3; c < M; c++, o += 4) d[o] = m.a[k++];
+}
 /** Paint the fertile soil on tiles i0..i1 x j0..j1 in the look in hand (one unit a tile). False while its picture isn't in: paintFertile's stands in. */
 function landSoil(ctx, i0, j0, i1, j1, px) {
   const pic = landSoilPic(px); if (!pic) return false;
@@ -75,7 +85,7 @@ function landSoil(ctx, i0, j0, i1, j1, px) {
     const n = at[(y + y0) * w + x + x0], i = i0 + x0 + x, j = j0 + y0 + y; if (!n) continue;
     if (n === 9) { for (let b = 0; b < M; b++) for (let a = 0, o = ((y * M + b + 1) * S1 + x * M + 1) * 4 + 3; a < M; a++, o += 4) d[o] = 255; continue; }
     for (let b = -1, k = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, k++) F[k] = fertDrawn(i + a, j + b);
-    landSoilEdge(d, S1, x * M + 1, y * M + 1, i, j, F, M);
+    landSoilMask(d, S1, x * M + 1, y * M + 1, i, j, F, M);
   }
   for (let y = 0; y < H * M + 2; y++) for (const [a, b] of [[0, 1], [S1 - 1, S1 - 2]]) d[(y * S1 + a) * 4 + 3] = d[(y * S1 + b) * 4 + 3]; // (its outermost samples once more round it, so that it joins what is painted beside it)
   for (let x = 0; x < S1; x++) for (const [a, b] of [[0, 1], [H * M + 1, H * M]]) d[(a * S1 + x) * 4 + 3] = d[(b * S1 + x) * 4 + 3];
