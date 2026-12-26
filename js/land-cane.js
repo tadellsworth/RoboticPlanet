@@ -26,10 +26,10 @@ const LAND_CANE = {
   },
   asked: false, cache: new Map(),
 };
-/** Send for the pictures (with the first land biome's own: ensureBiomeArt). */
+/** Send for the pictures (with the first land biome's own: landArt). In the one-file game they are in a bundle of their own, land-plants.js. */
 function landCaneArt() {
   if (LAND_CANE.asked) return; LAND_CANE.asked = true;
-  for (const k in LAND_CANE.src) loadArtKey(k, { src: `resources/${LAND_CANE.src[k]}.webp` });
+  for (const k in LAND_CANE.src) landFetch(k, `resources/${LAND_CANE.src[k]}.webp`);
 }
 /** The biome of a clump's number v (landCaneAt), and which clump it is. */
 function landCaneOf(v) { const L = Object.keys(LAND_CANE.tone); return [L[v >> 3] || L[0], (v & 7) % LAND_CANE.kinds]; }

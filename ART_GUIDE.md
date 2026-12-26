@@ -4331,9 +4331,11 @@ open the page with `?oldland`. The old pictures stay in the repository: they are
 | `boulder-<1..3>`, `ore-<1..3>`, `crystal-<1..3>`, with `-glow` (light at night) and `-rich` (the glints of a rich one); the Desert's are in `art/resources/` | Stone, Ore and Crystal, three shapes of each | with the biome's map |
 | `uranium-<left>-<1..3>`, `titanium-<left>-<1..3>`, with `-glow` | the metals, three shapes, with 4, 3, 2 or 1 quarters left | only on a map that has the metal, and only the stages lying in it now: the next one is sent for when digging gets there |
 
-- **To replace a picture**, save the new one under the same name. A new kind of file has to be asked for by the code as well:
-  `LAND.pic` in `js/land-look.js` (what every biome has), `js/land-water.js` (water, frost, ice and light), `landResSet` or
-  `LAND_METAL_ART` in `art/art-manifest.js` (the deposits).
+- **To replace a picture**, save the new one under the same name. A new kind of file `land-<name>.webp` has to be
+  asked for by the code as well: one line, `landMore('<kind>', '<name>', ['jungle', …])`, beside the code that draws it (the
+  comment at the top of `js/land-ready.js` has the three steps). It is then fetched, waited for and changed over to like the
+  others. (Those there are: `landArt` in `js/land-look.js`, `js/land-water.js`; the deposits: `landResSet` and
+  `LAND_METAL_ART` in `art/art-manifest.js`.)
 - **If one is missing** nothing breaks: the old ground, rock and water of that biome, another look's cliffs, or another of the
   three shapes stands in, and the browser's console says which file it was.
 - **The one-file game** (`node tools/build-single.js`) writes them beside the page, each loaded only with its biome:

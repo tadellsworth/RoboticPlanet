@@ -55,6 +55,7 @@ function lakeArt(b) {
   const water = landWater; landWater = (px) => { const b = R.land.b; return ART['water-nl-' + b] ? { lake: b, px } : water(px); };
   if (typeof landLavaPic === 'function') { const lava = landLavaPic; landLavaPic = (px) => (ART['water-nl-volcanic'] ? { lake: 'volcanic', px } : lava(px)); }
   if (typeof landIce === 'function') { const ice = landIce; landIce = (px) => (ART['water-nl-ice'] ? { lake: 'ice', px } : ice(px)); }
+  const warm = landWarm; landWarm = (id) => warm(id) || lakeWarm(id);
   const tiles = landTiles; landTiles = (ctx, c, per, i0, j0, i1, j1) => { if (c.lake) lakePaint(ctx, c.lake, c.px, i0, j0, i1, j1, tiles); else tiles(ctx, c, per, i0, j0, i1, j1); };
 }
 
@@ -74,6 +75,13 @@ function lakePaint(ctx, b, px, i0, j0, i1, j1, tiles) {
   ctx.imageSmoothingQuality = was;
   if (ART['water-float-nl-' + b]) lakeStrew(ctx, b, i0, j0, i1, j1);
   ctx.restore();
+}
+/** Before piece `id` of the map is painted (landWarm): one of the things its lakes are painted with, for the whole map at once. False when they're all there. */
+function lakeWarm(id) {
+  const G = R.land, n = LAND.piece, on = new Set([0]); if (!(G.any & 1 << O_WATER)) return false;
+  if (G.at) { on.clear(); for (let j = (id >> 12) * n; j < Math.min(G.H, (id >> 12) * n + n); j++) for (let i = id % 4096 * n; i < Math.min(G.W, id % 4096 * n + n); i++) { const t = j * G.W + i; on.add(G.at[t]); if (G.mx[t]) on.add(G.ot[t]); } }
+  for (const l of on) { const b = G.looks[l].b; if (!ART['water-nl-' + b] || !LAKE.look[b]) continue; if (!G.far) { lakeFar(); return true; } if (!(G.lakes && G.lakes[b])) { lakeDeep(b); return true; } if (ART['water-float-nl-' + b] && !(G.afloat && G.afloat[b])) { lakeAfloat(b); return true; } }
+  return false;
 }
 /** How far each tile lies from the land, in tiles (its middle to the shore; land less than 0), as the map was when it was baked. */
 function lakeFar() {

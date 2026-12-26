@@ -13,14 +13,12 @@ const LAND_SOIL = {
   row: [[0.42, 1, 1, 0.6], [0.24, 2, -1, 2.1], [0.15, 3, 2, 4.4], [0.09, 5, -3, 1.3]], // the furrows' line, as ROW in land_soil.py: a crest wherever 3 y + this is a whole number
   steep: 1.25, cut: 0.38, // how fast a field gives way to the ground at its tiles' sides (1: over a whole tile), and where the line is drawn
   round: 0.09, row1: 0.07, wander: 0.20, clod: 0.18, crumb: 0.34, dust: [0.24, 0.34], // how much is taken off a field's corners; how far the furrows, the slow wander, the clods and stray crumbs carry it; the dust: how far out, how dark
-  art: {}, g: [null, null], edges: new Map(), keep: 900, // (outlines worked out already, landSoilMask: at most so many, 4 KB each)
+  g: [null, null], edges: new Map(), keep: 900, // (outlines worked out already, landSoilMask: at most so many, 4 KB each)
 };
 
-/** Send for biome b's soil picture (with its ground's own: ensureBiomeArt); the map is baked again when it is in, as for the rest of the ground. */
-function landSoilArt(b) {
-  if (!LAND_SOIL.art[b]) { LAND_SOIL.art[b] = 1; loadArtKey('fertile-nl-' + b, { src: `biomes/${b}/land-soil.webp` }); }
-  return ART['fertile-nl-' + b] || null;
-}
+landMore('fertile', 'soil'); // (sent for with the biome's ground: js/land-ready.js)
+/** Biome b's soil picture, or null while it isn't in (then the old one is drawn: paintFertile). */
+function landSoilArt(b) { return ART['fertile-nl-' + b] || null; }
 /** The soil of the look in hand, `px` pixels a tile (no finer than it comes: 96), or null while it isn't in. */
 function landSoilPic(px) {
   const a = landSoilArt(R.land.b); if (!a) return null; const n = LAND_SOIL.per * Math.min(px, LAND_SOIL.px);

@@ -66,6 +66,10 @@ for (const g of ART_GROUPS) {
   fs.writeFileSync(path.join(root, 'dist', `art-${g}.js`), js);
   artBytes += js.length;
 }
+{ // (the cane and the energy crops, the same in every biome: js/land-cane.js)
+  const D = {}; for (const f of fs.readdirSync(path.join(root, 'art/resources'))) if (/^land-.*\.webp$/.test(f)) D[`resources/${f}`] = webp(`resources/${f}`);
+  const js = `window.LAND_DATA = window.LAND_DATA || {};\nwindow.LAND_DATA.plants = ${JSON.stringify(D)};\n`; fs.writeFileSync(path.join(root, 'dist/land-plants.js'), js); landBytes += js.length;
+}
 for (const b of sandbox.LAND.LAND_RES) {
   const dir = path.join(root, 'art/biomes', b), D = (landData[b] = landData[b] || {}), write = (file, js) => { fs.writeFileSync(path.join(root, 'dist', file), js); landBytes += js.length; };
   for (const f of fs.readdirSync(dir)) if (/^land-.*\.webp$/.test(f)) {
