@@ -101,7 +101,7 @@ function stage(name, now, fn) {
 }
 
 function step(now) {
-  const ms = now - _lastFrame, dt = Math.min(0.1, ms / 1000);
+  const ms = Math.max(0, now - _lastFrame), dt = Math.min(0.1, ms / 1000); // (never backwards: a frame's own time can lie before the moment this file ran, and with it R.time went below nought, where the lava's pictures are looked up by it)
   _lastFrame = now;
   if (S) {
     stage('sim', now, () => {
