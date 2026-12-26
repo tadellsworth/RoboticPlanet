@@ -60,10 +60,12 @@ function lakeArt(b) {
 
 /* ------------------------------------------------------------------ the lake */
 
+/** The picture ART[key], n pixels a side (kept: landPic). */
+function lakeScaled(key, n) { return landPic(key + n, () => { const c = landCanvas(n, n), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(ART[key].img, 0, 0, n, n); return c; }); }
 /** Water picture b over tiles i0..i1 x j0..j1, with its depth and what floats on it. */
 function lakePaint(ctx, b, px, i0, j0, i1, j1, tiles) {
   const im = ART['water-nl-' + b].img, per = LAKE.wide[b] || 8;
-  tiles(ctx, im.width <= per * px ? im : landScaled('water-nl-' + b, per * px, per * px), per, i0, j0, i1, j1);
+  tiles(ctx, im.width <= per * px ? im : lakeScaled('water-nl-' + b, per * px), per, i0, j0, i1, j1);
   const L = LAKE.look[b]; if (!L) return;
   const c = lakeDeep(b), q = LAKE.q, was = ctx.imageSmoothingQuality;
   ctx.save(); ctx.beginPath(); ctx.rect(i0, j0, i1 - i0, j1 - j0); ctx.clip();
