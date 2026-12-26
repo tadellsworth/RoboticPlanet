@@ -2228,7 +2228,7 @@ function updateBeds(live, dt) {
   const below = typeof ugOn === 'function' && ugOn(); // (the view is in the caves: no wind, weather or creatures of the land, but the cave's own sounds)
   const b = below ? 'cave' : typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
   const wind = { desert: [480, 0.7, 0.03], jungle: [320, 0.6, 0.016], polar: [1100, 2.2, 0.035], volcanic: [180, 0.5, 0.03], lunar: [70, 0.4, 0.0025],
-    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
+    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], geode: [150, 0.4, 0.006], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
   const wx = live && !below ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
   B.gust -= dt;
   if (B.gust <= 0) {
