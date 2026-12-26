@@ -5,7 +5,7 @@ the rim of the basin under their spillway, for each way they face. Built and lit
     python made.py <outDir> [name,name...] [day,morning,evening,night] [quick]
 
 writes <outDir>/<hour>/<name>.png, see-through, with exactly the canvas, scale and anchor js knows (FRAMES; art/art-manifest.js). `quick`:
-a rough one, for looking. Then: python install_made.py <outDir> (WebP, into art/). One to four minutes a picture on three cores.
+a rough one, for looking; SAMPLES=9 before the command: fewer rays, for a busy machine. Then: python install_made.py <outDir> (WebP, into art/). One to four minutes a picture on three cores.
 """
 import math
 import os
@@ -1182,7 +1182,7 @@ def main():
             t1 = time.time()
             part = CROP.get(n.replace('-burst', ''))
             K.PART[0] = part and [min(1, max(0, q / sc + 0.5 + (-0.01 if i < 2 else 0.01))) for i, q in enumerate(part)]
-            im = K.shoot(px, 14 if n.startswith('dam') else 24 if n.startswith('wreck') else 16, 1 if quick else 2)
+            im = K.shoot(px, int(os.environ.get('SAMPLES', 0)) or (14 if n.startswith('dam') else 24 if n.startswith('wreck') else 16), 1 if quick else 2)
             if n.replace('-burst', '') in CROP:
                 k = px / sc
                 a, b, c, d = CROP[n.replace('-burst', '')]
