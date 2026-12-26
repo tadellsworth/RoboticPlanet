@@ -4438,6 +4438,116 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 .m-picker .pc-name { font-family: 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; }
 .m-picker .sheet-close { border-radius: 0; }
 
+/* ---- the maps (openPicker, mapPages in js/ui.js): a page of its own, laid out as Custom Game's: Back, a tab each for Classic and
+   Special standing on the frame as its folder tabs, Random at the end of the row; in the frame, Classic's compact cards with the
+   drawn map, five to a row, and Special's pictures, small groups side by side. --ch and --ph (a card's height) are what lets either
+   page be seen whole in a window 900 high; a lower one scrolls Special, and so will more maps. ---- */
+.m-picker-frame { display: contents; }
+.m-picker.maps { place-items: stretch; background: #0a0f1c; padding: calc(var(--safe-t) + clamp(12px, 2.4vh, 28px)) calc(var(--safe-r) + var(--gx) * 0.75) calc(var(--safe-b) + clamp(12px, 2.4vh, 28px)) calc(var(--safe-l) + var(--gx) * 0.75); }
+.m-picker.maps::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.6;
+  background-image: linear-gradient(rgba(255, 107, 74, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 107, 74, 0.035) 1px, transparent 1px); background-size: 48px 48px; }
+.m-picker.maps .m-picker-sheet { --cb: rgba(180, 185, 201, 0.28); width: 100%; max-width: 1760px; max-height: none; min-height: 0; height: 100%; margin: 0 auto; padding: 0; overflow: visible; border: 0; background: none; box-shadow: none; }
+.m-picker.maps .m-picker-sheet::before { display: none; }
+.m-picker.maps .m-picker-head { align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; border: 0; }
+.m-picker [hidden] { display: none !important; }
+.mk-back { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-right: clamp(14px, 1.5vw, 24px); padding: 0 16px 0 12px; border-radius: 0; border: 1px solid rgba(180, 185, 201, 0.4); background: rgba(14, 20, 36, 0.7); color: var(--mi);
+  font: 600 13px/1 var(--mdisp); letter-spacing: 0.14em; text-transform: uppercase; }
+.mk-back:hover { border-color: rgba(255, 107, 74, 0.6); background: rgba(255, 107, 74, 0.08); }
+.mk-tabs { display: flex; gap: 6px; }
+.mk-tab { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 5px; width: clamp(214px, 19vw, 320px); height: clamp(60px, 7.8vh, 78px); margin: 0 0 -1px; padding: 0 clamp(16px, 1.5vw, 24px); text-align: left;
+  border: 1px solid var(--cb); border-bottom-color: var(--mline); border-radius: 0; background: rgba(8, 12, 22, 0.6); color: var(--mq); transition: background 0.12s, color 0.12s; }
+.mk-tn { display: flex; align-items: baseline; gap: 12px; font: 700 clamp(20px, min(1.65vw, 3vh), 28px)/1 var(--mdisp); letter-spacing: 0.12em; text-transform: uppercase; }
+.mk-tn i { font: 400 13px/1 var(--mmono); letter-spacing: 0; opacity: 0.85; }
+.mk-tab small { font: 400 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--mq); white-space: nowrap; }
+.mk-tab:hover { background: rgba(255, 107, 74, 0.09); color: var(--mi); }
+.mk-tab[aria-selected="true"] { border-color: var(--mline); border-bottom-color: transparent; background: #0f1628; color: var(--mi); cursor: default; }
+.mk-tab[aria-selected="true"]::before { content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; background: var(--mc); box-shadow: 0 0 14px rgba(255, 107, 74, 0.55); }
+.mk-tab[aria-selected="true"] i { color: var(--mc); opacity: 1; }
+.mk-rnd { display: flex; align-items: center; align-self: center; margin-left: auto; }
+.mk-rl { display: inline-flex; align-items: center; gap: 9px; margin-right: 14px; font: 600 11.5px/1.2 var(--mdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mq); } .mk-rl svg { color: var(--mc); }
+.m-picker .pcard.mk-r { display: flex; align-items: center; min-height: 44px; margin-left: -1px; padding: 0 18px; border: 1px solid var(--cb); background: rgba(8, 12, 22, 0.5); color: var(--mi); font: 600 13px/1.15 var(--mdisp); letter-spacing: 0.09em; text-transform: uppercase; white-space: nowrap; }
+.m-picker .pcard.mk-r:hover { position: relative; border-color: rgba(255, 107, 74, 0.6); background: rgba(255, 107, 74, 0.09); }
+.m-picker .pcard.mk-r[aria-current] { position: relative; border-color: var(--mc); background: rgba(255, 107, 74, 0.17); color: #fff; box-shadow: inset 0 -2px 0 var(--mc); }
+/* (the frame: its brackets stay while the cards scroll) */
+.maps .m-picker-frame { position: relative; flex: 1; min-height: 0; display: flex; border: 1px solid var(--mline); background: #0f1628; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+.maps .m-picker-frame::before { content: ''; position: absolute; inset: -1px; pointer-events: none; z-index: 3; --b: var(--mc);
+  background: linear-gradient(var(--b), var(--b)) left top / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) right top / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) right top / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) left bottom / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) left bottom / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) right bottom / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) right bottom / 2px 14px no-repeat; }
+.m-picker.maps .m-picker-body { flex: 1; min-width: 0; padding: clamp(11px, 1.7vh, 20px) clamp(14px, 1.3vw, 22px); scrollbar-width: thin; scrollbar-color: rgba(180, 185, 201, 0.35) transparent; }
+.mk-page { --gap: clamp(8px, 0.75vw, 14px); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.75vh, 20px) var(--gap); }
+.mk-page .pgroup { grid-column: 1 / -1; min-width: 0; display: grid; grid-template-columns: subgrid; align-content: start; }
+.mk-special .pgroup[data-n="1"] { grid-column: span 1; } .mk-special .pgroup[data-n="2"] { grid-column: span 2; } .mk-special .pgroup[data-n="3"] { grid-column: span 3; } .mk-special .pgroup[data-n="4"] { grid-column: span 4; }
+.mk-page .pgrid { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: var(--gap); }
+.m-picker .mk-page .pgroup h3 { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin: 0 0 clamp(6px, 0.95vh, 10px); font: 600 12px/1.2 var(--mdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mq); }
+.mk-page .pgroup h3::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(180, 185, 201, 0.22), rgba(180, 185, 201, 0.06)); }
+
+/* a card: its name, who it is for, its line; under the mouse the brackets close in on it, as on What's new */
+.m-picker.maps .pcard:is(.mk-small, .mk-big) { position: relative; min-width: 0; margin: 0; text-align: left; color: var(--mi); cursor: pointer; transform: none; }
+.m-picker.maps .pcard:is(.mk-small, .mk-big)::after { content: ''; position: absolute; inset: -1px; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.12s; --b: var(--mc);
+  background: linear-gradient(var(--b), var(--b)) left top / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) right top / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) right top / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) left bottom / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) left bottom / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) right bottom / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) right bottom / 2px 14px no-repeat; }
+.m-picker.maps .pcard:is(:hover, :focus-visible)::after { opacity: 1; }
+.mk-w { min-width: 0; display: flex; flex-direction: column; }
+.mk-t { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mk-who { color: var(--mq); font: 400 12.5px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.off .mk-who { color: #e8bd6c; }
+.mk-line { font: 400 13px/1.38 system-ui, -apple-system, 'Segoe UI', sans-serif; text-wrap: balance; }
+.mk-new { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--mp); font: 600 11px/1.2 var(--mdisp); letter-spacing: 0.12em; text-transform: uppercase; }
+.mk-new::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 0 2px rgba(10, 14, 26, 0.55), 0 0 8px rgba(255, 107, 74, 0.9); }
+
+/* Classic: the drawn map beside the words */
+.mk-classic { --ch: clamp(84px, calc(15.1vh - 17px), 190px); }
+.m-picker.maps .mk-small { height: var(--ch); grid-template-columns: calc((var(--ch) - 14px) * 0.78) minmax(0, 1fr); gap: clamp(10px, 0.95vw, 16px); align-items: center; padding: 6px 10px 6px 6px; border: 1px solid rgba(180, 185, 201, 0.16); background: rgba(8, 12, 22, 0.45); }
+.m-picker.maps .mk-small:hover { border-color: rgba(255, 107, 74, 0.35); background: rgba(255, 107, 74, 0.1); }
+.m-picker.maps .mk-small .pc-thumb { width: 100%; height: calc(var(--ch) - 14px); }
+.mk-small .mk-w { gap: clamp(3px, 0.6vh, 7px); }
+.m-picker .mk-small .pc-name { font: 700 clamp(13px, 0.98vw, 17px)/1.15 var(--mdisp); letter-spacing: 0.05em; }
+.mk-small .mk-line { color: #c9ccd8; font-size: clamp(12px, 0.82vw, 14px); line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.m-picker.maps .mk-small.off .pc-thumb { opacity: 0.4; filter: grayscale(0.7); } .mk-small.off :is(.pc-name, .mk-line) { opacity: 0.55; } .mk-small.off:hover :is(.pc-thumb, .pc-name, .mk-line) { opacity: 0.9; }
+
+/* Special: the picture fills the card, a shade under the words */
+.mk-special { --ph: clamp(152px, calc(19.6vh - 17px), 300px); }
+.m-picker.maps .mk-big { display: block; height: var(--ph); padding: 0; border: 1px solid rgba(180, 185, 201, 0.16); background: #0b1120; overflow: hidden; }
+.m-picker.maps .mk-big::after { inset: 0; }
+.mk-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s, filter 0.16s, transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.mk-pic.in { opacity: 1; }
+.mk-big::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(8, 12, 22, 0.74) 0, rgba(8, 12, 22, 0.5) 14%, rgba(8, 12, 22, 0) 30%, rgba(8, 12, 22, 0) 40%, rgba(8, 12, 22, 0.66) 64%, rgba(8, 12, 22, 0.92) 100%); }
+.mk-big .mk-w { position: absolute; z-index: 2; left: clamp(10px, 0.85vw, 16px); right: clamp(10px, 0.85vw, 16px); bottom: clamp(9px, 1.1vh, 14px); }
+.m-picker .mk-big .pc-name { font: 700 clamp(14px, 1.08vw, 20px)/1.15 var(--mdisp); letter-spacing: 0.07em; text-shadow: 0 1px 3px rgba(8, 11, 20, 0.9); }
+.mk-big .mk-line { min-height: 2.68em; margin-top: 4px; color: #e3e6ee; font-size: clamp(12px, 0.82vw, 14.5px); line-height: 1.34; text-shadow: 0 1px 2px rgba(8, 11, 20, 0.95); }
+.mk-top { position: absolute; z-index: 2; left: clamp(10px, 0.85vw, 16px); right: clamp(10px, 0.85vw, 16px); top: clamp(8px, 1vh, 12px); display: flex; align-items: center; gap: 10px; }
+.mk-top .mk-who { margin-left: auto; color: #e3e6ee; } .off .mk-top .mk-who { color: #f0c878; } .mk-top > * { text-shadow: 0 1px 2px rgba(8, 11, 20, 0.95), 0 0 6px rgba(8, 11, 20, 0.8); }
+.m-picker.maps .mk-big:is(:hover, :focus-visible) { border-color: rgba(255, 107, 74, 0.6); }
+.mk-big:is(:hover, :focus-visible) .mk-pic { filter: saturate(1.08) brightness(1.14); transform: scale(1.035); }
+.mk-big.off .mk-pic { filter: grayscale(0.75) brightness(0.6); } .mk-big.off :is(.pc-name, .mk-line) { opacity: 0.7; } .mk-big.off .mk-new { opacity: 0.6; } .mk-big.off:hover .mk-pic { filter: grayscale(0.2) brightness(0.9); }
+
+/* the map picked now */
+.m-picker.maps .pcard:is(.mk-small, .mk-big)[aria-current] { border-color: var(--mc); box-shadow: 0 0 0 1px var(--mc), 0 0 22px rgba(255, 107, 74, 0.22); }
+.m-picker.maps .mk-small[aria-current] { background: rgba(255, 107, 74, 0.13); }
+.m-picker.maps .pcard:is(.mk-small, .mk-big):focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.mk-tab:focus-visible { outline-offset: -4px !important; }
+@media (prefers-reduced-motion: reduce) { .mk-pic { transition: none; } .mk-big:hover .mk-pic { transform: none; } }
+
+/* narrower than a desktop: as many cards to a row as fit, every group a row of its own; a phone: Back beside the tabs, Random under them */
+@media (max-width: 1159px) {
+  .mk-page { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .mk-special .pgroup:is([data-n], section) { grid-column: 1 / -1; }
+  .mk-rl { display: none; } .mk-tab { width: clamp(150px, 21vw, 250px); }
+  .m-picker .mk-r i { position: static; width: auto; height: auto; clip: auto; clip-path: none; font-style: normal; } .m-picker .pcard.mk-r { gap: 0.4em; padding: 0 12px; font-size: 12px; letter-spacing: 0.06em; }
+}
+@media (max-width: 699px), (max-height: 500px) {
+  .m-picker.maps { padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 10px); }
+  .m-picker.maps .m-picker-head { flex-wrap: wrap; gap: 0 8px; } .mk-back { margin: 0; padding: 0 13px; } .mk-back span { display: none; }
+  .mk-tabs { flex: 1; } .mk-tab { flex: 1; width: auto; height: 50px; padding: 0 12px; align-items: center; } .mk-tab small { display: none; } .mk-tn { gap: 8px; font-size: 16px; letter-spacing: 0.08em; }
+  .mk-rnd { order: 3; width: 100%; margin: 8px 0; align-self: auto; } .m-picker .pcard.mk-r { flex: 1; justify-content: center; }
+  .maps .m-picker-frame { order: 4; } .m-picker.maps .m-picker-body { padding: 12px 10px 14px; }
+  .mk-page { --gap: 8px; } .mk-classic { --ch: 88px; } .mk-special { --ph: 168px; }
+}
+
 /* ---------- desktop: long panels and screens need less scrolling (Nov 2026). A long panel takes two columns (three on a very
    wide screen: sheetCols in js/ui.js), wider, ending above the tool dock; the long screens lay out across the width. A
    phone keeps its one column. ---------- */

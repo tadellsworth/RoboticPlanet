@@ -84,7 +84,7 @@ const GAMES = [
         const el = document.getElementById(id === 'm-start' ? 'm-start-list' : id);
         if (el.tagName === 'SELECT') { if (el.disabled || !el.getClientRects().length) return id; el.value = String(v); el.dispatchEvent(new Event('change')); return ''; }
         if (el.type === 'checkbox') return el.checked === v ? '' : press(el.closest('label'));
-        if (el.classList.contains('m-pick')) { const no = press(el), card = document.querySelector(`#m-picker-body [data-v="${v}"]`); if (no) return no; card.scrollIntoView({ block: 'center' }); return press(card); }
+        if (el.classList.contains('m-pick')) { const no = press(el), card = document.querySelector(`#m-picker-body [data-v="${v}"]`), page = card && card.closest('.mk-page'); if (no) return no; if (page && page.hidden) { const t = press(document.getElementById(page.getAttribute('aria-labelledby'))); if (t) return t; } card.scrollIntoView({ block: 'center' }); return press(card); }
         return press(el.querySelector(`[data-v="${v}"]`));
       };
     });

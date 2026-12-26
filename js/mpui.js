@@ -670,7 +670,7 @@ function renderLobby() {
     || (NET.pub ? onlineWaiting() : NET.shut ? `Waiting for the others, but the room code lets nobody new in right now: press ${ON.left ? '“Let people in with the code”' : 'Private at the top'} to change that.` : `Waiting for the others: give them the room code ${NET.code}.`);
   else if (odd.length) why = 'You have different versions of the game: everyone refresh the page, then join again.';
   else if (st && st.scen && people.length !== 2) why = 'A co-op scenario is for two players: one of you has to leave, or pick None for a game with your own settings.';
-  else if (total > room && !(st && st.scen)) why = `${st && !st.shapeRnd ? SHAPE_PRESETS[st.shape].name : 'That map type'} has room for ${room}: pick another map type in Change settings (one marked “3–4 players” takes four).`;
+  else if (total > room && !(st && st.scen)) why = `${st && !st.shapeRnd ? SHAPE_PRESETS[st.shape].name : 'That map type'} has room for ${room}: pick another map type in Change settings.`;
   $('mp-start').disabled = !!why;
   $('mp-lmsg').classList.remove('ok');
   // (Ready, on a relay that does it: js/polish3.js. The host may still start, with a second tap.)

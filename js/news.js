@@ -37,6 +37,7 @@ const NEWS = [
     ['A way across', 'On The Hard Crossing every ford now leads all the way across, and on Tidal flats there is always a way over at low tide. On some planets there was none.', 'small'],
     ['Clearer texts', 'Descriptions, tips, alerts, mission hints and How to play now say what things do in short, direct words.', 'small'],
     ['No more black ground', 'On planets with caves, the land along the bottom edge no longer turns to black rock when something is built or cleared there.', 'small'],
+    ['Classic and Special maps', 'Pick a map from two tabs: Classic maps are terrain only, Special maps have their own rules. Random can pick from either, or from all.', 'small'],
   ] },
   { at: '2026-12-25', when: 'December 25', title: 'The Underway', items: [
     ['A cavern under the caves', 'Survey with a Tunneler in a cave of yours, then dig down to a very large cavern with the richest Crystal and Uranium. Too much drilling there wakes the Murmur.', { card: 'underway', name: 'The Underway', line: 'A large cavern under the caves' }],
