@@ -832,8 +832,8 @@ def sign(lit=False):
     def face(alb, S, T, W_):
         alb = mix(alb, lin('#cfc7ad'), smooth(0.004, 0, np.abs(np.maximum(np.abs(S - W / 2) - W / 2, np.abs(T - H / 2) - H / 2) + 0.022) - 0.005) * 0.8)
         a = W_('WELCOME TO ITHACA', (W / 2, 0.155), 0.075) + W_('PASSENGER TOWN', (W / 2, 0.315), 0.070, gap=0.14)
-        return mix(alb, lin('#f4eed8'), np.clip(a, 0, 1) * 0.94)
-    m = K.skin(W, H, ppt=ppt, seed=62, paint='#4f8390', panel=(0.62, 0.50), marks=face, wear=0.34, rust=0.28, dirt=0.30, grime='#2c2a1c', top=0.0, seams=0.4, line=0.003, ragged=0.03, metalled=0.3)
+        return mix(alb, lin('#fffaea'), np.clip(a, 0, 1) * 0.97)
+    m = K.skin(W, H, ppt=ppt, seed=62, paint='#7fb4bd', panel=(0.62, 0.50), marks=face, wear=0.34, rust=0.28, dirt=0.18, grime='#2c2a1c', top=0.0, seams=0.4, line=0.003, ragged=0.03, metalled=0.3)
     V = np.array([[-W / 2, -0.022, -H / 2], [W / 2, -0.022, -H / 2], [W / 2, -0.022, H / 2], [-W / 2, -0.022, H / 2]])
     K.mesh('face', tilt(V), [[0, 1, 2, 3]], K.painted('face', m, 0.006, back=None), uv=[[0, 0], [1, 0], [1, 1], [0, 1]], soft=False)
     K.box('back', (0, 0.0, 0), (W, 0.04, H), steel, tilt)
@@ -847,7 +847,7 @@ def sign(lit=False):
         import bpy
         for x in (-0.46, 0.46):
             L = bpy.data.lights.new('lamp', 'POINT')
-            L.energy, L.color, L.shadow_soft_size = {'evening': 0.10, 'night': 0.22}[K.HOUR], tuple(lin('#ffcf94')), 0.03
+            L.energy, L.color, L.shadow_soft_size = {'evening': 0.35, 'night': 1.0}[K.HOUR], tuple(lin('#ffcf94')), 0.03
             o = bpy.data.objects.new('lamp', L)
             o.location = tilt([x, -0.20, H / 2 - 0.02])
             bpy.context.scene.collection.objects.link(o)
@@ -863,13 +863,13 @@ def sign(lit=False):
     K.stones('ring', ring, K.stuff('ring', '#7d786a', 0.95, dust=('#4f5d2e', 0.45), bump=0.006), E.height, 4, sink=0.35, detail=2)
     leaf = K.stuff('leaf', '#808080', 0.6, attr=True, vary=0.15, bump=0)
     roots = [(x, y) for x, y in R.uniform([-0.78, -0.44], [0.78, 0.14], (900, 2)) if math.hypot(x / 0.74, (y + 0.12) / 0.30) < 1 and noise(np.array(x * 5), np.array(y * 7), seed=12) > -0.25]
-    K.blades('weeds', roots, leaf, GREENS, (0.08, 0.20), 0.010, 0.55, 3, E.height)
+    K.blades('weeds', roots, leaf, ['#7d9a3e', '#94a24a', '#5f8236', '#a8a65a'], (0.08, 0.20), 0.010, 0.55, 3, E.height)
     # (the flowers small, dull and scattered: planted once in rows, seeding themselves since)
-    fl, cols = [], ['#d2b248', '#b06a86', '#e0dac4', '#c06f3e']
+    fl, cols = [], ['#e2bd48', '#c4708e', '#ece6d0', '#d0743c']
     for x, y in roots[::3]:
-        if noise(np.array(x * 4), np.array(y * 6 + 9), seed=15) > 0.0:
+        if noise(np.array(x * 4), np.array(y * 6 + 9), seed=15) > -0.15:
             fl += [(x + R.normal(0, 0.008), y + R.normal(0, 0.008), E.height(x, y) + R.uniform(0.10, 0.17)) for _ in range(3)]
-    leaves_on('flowers', fl, cols, (0.012, 0.024), 5)
+    leaves_on('flowers', fl, cols, (0.015, 0.028), 5)
     # the creeper over its right corner
     vine = []
     for i in range(260):
