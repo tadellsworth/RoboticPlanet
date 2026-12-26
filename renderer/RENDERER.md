@@ -353,6 +353,7 @@ Set `TERRAFALL_ART` to the folder. It's laid out like the game: `art/<group>/`, 
 | `terrain_desert.py [ground\|water\|rock]` | the desert tiles |
 | `terrain_biomes.py [ground-jungle …]` | jungle and polar ground, water, rock and cliffs |
 | `plants_desert.py`, `plants_jungle.py`, `plants_polar.py [1-6]` | the plants |
+| `plants_real_earth.py <outDir> [name ...]`, `plants_real_native.py <outDir> [names] spp=324` | the eighteen realistic plants (ART_GUIDE, "The realistic plants"); the native ones need scipy and a C compiler |
 | `canyon.py out/canyon` | the canyon tiles |
 
 ## Not included, and known gaps

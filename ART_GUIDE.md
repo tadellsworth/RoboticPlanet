@@ -4391,6 +4391,32 @@ fill over it. War scars are part of the ground and lie under cliffs, ramps, wate
 **Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it; many at once go
 through `landMany`, a few a frame. Large pictures of regions away from the view are let go, and those of a region coming near are made ahead.
 
+### The realistic plants (Dec 26 2026; the owner's yes the same day)
+
+Eighteen of the decorative plants look like real ones seen from above. **Sown from Earth:** Emberwood 1 (red maple), 2 (yellow birches), 3 (brown oak) and
+6 (crimson barberry), Greenreach 3 (dark tree), 4 (pale tree) and 5 (mossy log), the Shoals 6 (sword fern). **Native:** all six of The Bloom with their glows, the
+Cinderlands 4 (ember flower), Blackwater 4 (bush on stilt roots) and 6 (red-podded plant), the Shoals 3 (great star-leaf). They stand in both looks of the land.
+
+**For all of them:**
+- 256 x 256, see-through, the sun from the upper left, the shadow to the lower right and part of the picture, the foot at the same spot as the plant before
+  it, and at most about 1.5 times that one's bytes.
+- **Judge it in the game first**, on the region's own ground, several together, at 24 to 60 px a tile, and only then close up.
+- **Quieter than any deposit or robot.** By day the brightest twentieth of an Earth plant stays at or below about 160 of 255; no pink, no pure yellow, no orange near Ore's.
+- **Fewer, bigger parts** of clearly different size, with a light side and a dark side: fine detail alone turns to noise from far out.
+- The game never turns or mirrors a plant: no even rings, no evenly spaced dots, no odd one-off mark, for each comes back on every tile.
+- Uneven growth, a few dead, torn or eaten leaves, dark insides; no outlines and no plastic shine.
+- **By night** only the parts that would glow do (lips, ribs, berries, a thin edge), in one family of colour, below Crystal and no brighter than Ore, measured in a
+  night picture of the game: the game lays the glow over the dimmed day picture and lets it pulse.
+
+**Earth plants:** `python3 plants_real_earth.py <outDir> [name ...] [quick]` in `renderer/terrain/`, then `python3 plants_real_earth.py install <outDir>`; the light, leaves and wood are
+in `plants_real_light.py`. A tree is a crown of separate boughs with gaps between them, made of thousands of small leaves, never one ball of big ones. Each plant sets how
+dark (`op`) and how soft (`soft`) its shadow is. Install `cwebp` first (Debian's `webp`): plain WebP saving turns gold leaves beside dark gaps grey. `MOST` holds each file's size limit.
+
+**Native plants:** `python3 plants_real_native.py <outDir> [names] spp=324` (one to three minutes a plant; `spp=49` for a quick look), then copy them to
+`art/biomes/<biome>/plant-<n>.webp` and `-glow.webp`. Fine meshes, lit by a small path tracer (`plants_real_studio.py`, `plants_real_trace.c`; it needs scipy and a C
+compiler); day and glow come out of the same pass. Each is based on a real living thing (toadstool, pipe sponge, sundew, winter cherry, coleus, pitcher plant,
+mangrove, giant taro), named in its note in the script. `NIGHT` holds how strongly each glows.
+
 ### The natural land's pictures: how they load and are bundled (Dec 26 2026)
 
 The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
