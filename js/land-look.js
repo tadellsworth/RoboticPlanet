@@ -463,6 +463,7 @@ function landLater(busy) { // (busy: other tiles were painted in this frame: the
   const G = R.land; if (G.of !== S || !R.mapCtx || busy && !G.jobs.length && G.rest.length < 24) return;
   const t0 = performance.now(), n = G.jobs.length + G.rest.length, ms = n > 150 ? 2 * LAND.frame : n > 24 ? LAND.frame : G.jobs.length || G.rest.length || G.redo.size ? 1 : LAND.frame - 1.5; // (a change is spread as thin as it goes; if much waits, or only the start's finish does, a little more a frame)
   let more = true; while ((more = landStep()) && performance.now() - t0 < ms);
+  if (!busy && G.at && !more && !G.bare.size && !G.later.size) landAheadPics();
   if (!more && LAND.pics && LAND.pics.size > 1 && ++LAND.idle > 120) { LAND.idle = 0; let px = 0; for (const M of LAND.pics.values()) px += M.px; if (px > LAND.hold * 1e6) landPicsNear(); } // (a look round the planet close up leaves a lot behind)
 }
 /** All of it at once (for a picture of the map, or a check). */
@@ -535,6 +536,24 @@ function landAhead(slot, key, r) {
   const G = R.land; let M = G[slot]; if (!M || M.id !== key) M = G[slot] = { id: key, it: landSteps(...r) };
   const f = LAND.F; LAND.F = LAND[slot]; let v; try { v = M.it.next(); } finally { LAND[slot] = LAND.F; LAND.F = f; }
   if (!v.done) return null; G[slot] = null; return v.value;
+}
+/** Several looks on one map, seen close up: the large pictures of one the view is nearing are made a frame each before it is there. */
+function landAheadPics() {
+  const G = R.land, z = R.cam.z, px = hdLevel(z), W = G.ahead || (G.ahead = { at: '', px: 0, had: new Map() }); if (!px) return;
+  const key = `${R.cam.x >> 2},${R.cam.y >> 2},${px}`;
+  if (W.at !== key) {
+    W.at = key; if (W.px !== px) { W.px = px; W.had.clear(); }
+    const on = new Set(), rx = R.w / z / 2 + 10, ry = R.h / z / 2 + 8, i1 = Math.min(G.W - 1, R.cam.x + rx), j1 = Math.min(G.H - 1, R.cam.y + ry);
+    for (let j = Math.max(0, R.cam.y - ry) | 0; j <= j1; j += 2) for (let i = Math.max(0, R.cam.x - rx) | 0; i <= i1; i += 2) on.add(G.at[j * G.W + i]);
+    for (const l of W.had.keys()) if (!on.has(l)) W.had.delete(l);
+    for (const l of on) if (!W.had.has(l)) W.had.set(l, 0);
+  }
+  for (const [l, n] of W.had) {
+    if (n > 21 || !G.looks[l].in || !ART['ground-nl-' + G.looks[l].b]) continue;
+    const at = [G.b, G.L, G.reg]; landUse(l); let k = n, made = false;
+    while (k < 22 && !made) { const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0; if (k === 0) landGround(px); else if (k === 1) landScaled('rock', 8 * px, 8 * px); else if (k < 6) landCliff(px, k - 2); else if (k === 6) landScaled('bits', px * 5, px * 2.5); else { const b = 2 + Math.floor((k - 7) / 5); if (landBedOf(b)) landBed(b, (k - 7) % 5, px); } k++; made = LAND.pics.get(G.b).size > had; }
+    [G.b, G.L, G.reg] = at; W.had.set(l, k); if (made) return;
+  }
 }
 /** Before piece `id` is painted (landPiece): one of the pictures its looks are painted with, a few ms each (all of Ithaca I's together take a second). False when they're all there. */
 function landWarm(id) {
