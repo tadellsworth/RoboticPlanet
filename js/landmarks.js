@@ -392,6 +392,7 @@ function lmItems(items, inView) {
       items.push({ ent: 'lm', L, part: 'sign', x: L.x - 4, y: L.y - 0.2 + lmSignAt(L) });
     } else if (k === 'stone' || k === 'breach') L.solid.forEach((t, n) => items.push({ ent: 'lm', L, part: k, n, x: t % S.W, y: ((t / S.W) | 0) + 0.8 }));
     else if (k === 'lake' || k === 'crater') continue; // (flat: lmGround)
+    else if (k === 'geyser') { items.push({ ent: 'lm', L, part: k, x: L.x, y: L.y - 1.2 }); items.push({ ent: 'lm', L, part: 'cone', x: L.x, y: L.y + 0.4 }); } // (robots walk about on its terraces: only the cone and what it throws up can hide one)
     else items.push({ ent: 'lm', L, part: k, x: L.x, y: L.y + (k === 'hull' || k === 'wreck' ? 0.9 : k === 'falls' ? -0.05 : 1.5) });
   }
 }
@@ -402,6 +403,8 @@ function lmSignAt(L) { return lmTownOld(L) ? 0 : 0.62; }
 /** Landmark art for key k (with the green and purple's fallbacks not needed: none is team-coloured). */
 function lmArt(k) { return (typeof ART !== 'undefined' && ART[k]) || null; }
 
+/** The geyser's cone in its picture: its outline, in tiles from the middle of its middle tile. */
+const LM_CONE = [[-0.17, -0.7], [0.17, -0.7], [0.3, -0.42], [0.42, -0.08], [0.3, 0.1], [-0.3, 0.1], [-0.42, -0.08], [-0.3, -0.42]];
 /** A standing piece (lmItems). */
 function lmDraw(ctx, e, ox, oy, z) {
   const L = e.L, cx = ox + (e.part === 'house' || e.part === 'stone' || e.part === 'breach' ? e.x + 0.5 : L.x + 0.5) * z, cy = oy + (L.y + 0.5) * z;
@@ -421,7 +424,12 @@ function lmDraw(ctx, e, ox, oy, z) {
   }
   const key = e.part === 'wreck' ? 'lm-wreck-' + LANDMARKS[L.id].wreck : 'lm-' + e.part, art = lmArt(key);
   if (e.part === 'falls') { lmFalls(ctx, L, ox, oy, z, art); return; }
-  if (e.part === 'geyser') { if (art) drawArt(ctx, art, cx, cy, z); else lmBox(ctx, cx, cy, z, 1.4, 0.3, '#e9dcc0', '#c8a868'); lmGeyserPlume(ctx, L, cx, cy, z); return; }
+  if (e.part === 'geyser') { if (art) drawArt(ctx, art, cx, cy, z); else lmBox(ctx, cx, cy, z, 1.4, 0.3, '#e9dcc0', '#c8a868'); return; }
+  if (e.part === 'cone') { // (the cone again, cut out of the same picture)
+    const whole = lmArt('lm-geyser');
+    if (whole) { ctx.save(); ctx.beginPath(); LM_CONE.forEach(([u, v], i) => (i ? ctx.lineTo(cx + u * z, cy + v * z) : ctx.moveTo(cx + u * z, cy + v * z))); ctx.clip(); drawArt(ctx, whole, cx, cy, z); ctx.restore(); }
+    lmGeyserPlume(ctx, L, cx, cy, z); return;
+  }
   if (e.part === 'hull' && !art && typeof drawPathfinderHull === 'function') { lmBox(ctx, cx, cy - z * 0.5, z, 4.6, 1.0, '#e8e4da', '#9a948a'); return; }
   if (art) drawArt(ctx, art, cx, cy - (e.part === 'hull' || e.part === 'wreck' ? z * 0.5 : 0), z);
   else if (e.part === 'spire') { lmBox(ctx, cx, cy, z, 2.6, 0.6, '#6b5e66', '#3d343a'); ctx.fillStyle = '#c9a8ff'; ctx.beginPath(); ctx.moveTo(cx - z * 0.4, cy); ctx.lineTo(cx, cy - z * 3.6); ctx.lineTo(cx + z * 0.45, cy); ctx.fill(); }
@@ -511,14 +519,16 @@ function lmThreadPic() {
 /** The colour of white water or steam in this hour's light (dim: its shaded side), in a few steps (so that what is tinted with it can be kept). */
 function lmWhite(dim = 1) {
   const st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : { mul: [1, 1, 1], add: [0, 0, 0] };
-  return [0.955 * dim, 0.975 * dim, dim < 1 ? 0.975 * dim + 0.05 : 0.975].map((v, i) => Math.round(clamp(v * st.mul[i] + st.add[i], 0, 1) * 15.9375) * 16).map((v) => Math.min(255, v)).join(',');
+  const c = [0.955 * dim, 0.975 * dim, dim < 1 ? 0.975 * dim + 0.05 : 0.975].map((v, i) => v * st.mul[i] + st.add[i]), g = (c[0] + c[1] + c[2]) / 3;
+  const L = clamp((0.6 - g) / 0.35, 0, 1); // (in the dark, greyer and lighter than the rest: white is what is seen last)
+  return c.map((v) => Math.round(clamp(v * (1 - 0.35 * L) + g * 0.75 * L, 0, 1) * 51) * 5).join(',');
 }
 /** Picture `c` (white) in colour rgb: kept. */
 function lmTinted(c, id, rgb) {
   const key = id + rgb;
   let t = _lmFx.tint.get(key);
   if (!t) {
-    if (_lmFx.tint.size > 60) _lmFx.tint.clear();
+    if (_lmFx.tint.size > 90) _lmFx.tint.clear();
     t = lmCanvas(c.width, c.height);
     const g = t.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, c.width, c.height);
     _lmFx.tint.set(key, t);
@@ -562,8 +572,8 @@ function lmJetPic(k) {
   const T = scarNoise(), w = 72, h = 200;
   return _lmFx.pic['j' + k] || (_lmFx.pic['j' + k] = lmPic(w, h, (x, y) => {
     const v = 1 - (y + 0.5) / h, a = T[((y >> 1) + k * 43 & 255) * 256 + ((x * 2 + k * 89) & 255)], b = T[(((y / 5) | 0) + k * 71 & 255) * 256 + ((x * 7 + k * 29) & 255)];
-    const wide = 0.17 + 0.62 * v * v + 0.2 * v, u = Math.abs((x + 0.5) / w * 2 - 1 + (a - 0.5) * 0.3 * v) / wide;
-    return clamp((1.05 - u - (b - 0.5) * 1.1 * (0.3 + v)) * 1.8, 0, 1) * clamp((1.02 - v - (a - 0.5) * 0.7) * 2.6, 0, 1) * (0.62 + 0.75 * b);
+    const wide = 0.15 + 0.5 * v * v + 0.3 * v, u = Math.abs((x + 0.5) / w * 2 - 1 + (a - 0.5) * 0.9 * v) / wide;
+    return clamp((1.05 - u - (b - 0.5) * 1.9 * (0.25 + v)) * 1.5, 0, 1) * clamp((0.95 - v - (a - 0.5) * 1.1) * 1.7, 0, 1) * (0.35 + 0.9 * b);
   }));
 }
 /**
@@ -586,18 +596,21 @@ function lmGeyserPlume(ctx, L, x, y, z) {
     const life = now * 1.6 + i / 5, ph = life % 1, n = Math.floor(life), q = z * (0.13 + 0.12 * ph);
     put(puff(i, lit), 0.85 * stir * (1 - ph), x + z * (hash2(i, n, 826) - 0.5) * 0.5 * ph, vy - z * 0.55 * stir * 4 * ph * (1 - ph) * (0.4 + 0.6 * hash2(i, n, 827)), q, q * 1.3);
   }
-  const H = z * 3.3;
+  const H = z * 3.1;
   for (let pass = 0; pass < 2 && hang > 0; pass++) { // the steam: its shaded side, then what the sun is on
-    for (let i = 0; i < 9; i++) {
-      const life = now * 0.24 + i / 9, ph = life % 1, n = Math.floor(life), q = z * (0.65 + 1.35 * ph) * (0.8 + 0.4 * hash2(i, n, 828)), up = 0.25 + 0.6 * hash2(i, n, 829);
-      const px = x + z * (0.12 + 1.5 * ph * ph + (hash2(i, n, 830) - 0.5) * 0.4), py = vy - H * up * (on ? Math.max(0.3, k) : 1) - z * 0.6 * ph, a = hang * Math.min(1, ph * 6) * (1 - ph);
-      if (pass) put(puff(i + n, lit), a * 0.62, px - q * 0.07, py - q * 0.09, q * 0.9, q * 0.86); else put(puff(i + n, dim), a * 0.6, px + q * 0.05, py + q * 0.07, q, q * 0.95);
+    for (let i = 0; i < 12; i++) {
+      const life = now * 0.2 + i / 12, ph = life % 1, n = Math.floor(life), q = z * (0.6 + 1.5 * ph) * (0.75 + 0.5 * hash2(i, n, 828)), up = 0.15 + 0.85 * hash2(i, n, 829);
+      const px = x + z * (0.1 + 1.7 * ph * (0.4 + 0.6 * ph) * (0.6 + 0.5 * up) + (hash2(i, n, 830) - 0.5) * 0.4), py = vy - H * up * (on ? Math.max(0.35, k) : 1) - z * 0.5 * ph, a = hang * Math.min(1, ph * 7) * (1 - ph * ph);
+      if (pass) put(puff(i + n, lit), a * 0.8, px - q * 0.1, py - q * 0.12, q * 0.86, q * 0.82); else put(puff(i + n, dim), a * 0.75, px + q * 0.05, py + q * 0.07, q, q * 0.95);
     }
     if (pass || k <= 0) continue;
-    for (let i = 0; i < 2; i++) { const w = z * (0.95 + 0.12 * hash2(i, Math.floor(now * 9), 831)), h = H * k * (0.9 + 0.14 * hash2(i, Math.floor(now * 7), 832)); put(lmTinted(lmJetPic(i), 'j' + i, i ? lit : dim), 0.9, x + (i ? 0 : z * 0.05), vy + z * 0.06 - h / 2, w, h); }
-    for (let i = 0; i < 18; i++) { // gouts of water, up and over and down
-      const life = now * 0.95 + i / 18, ph = life % 1, n = Math.floor(life), top = H * k * (0.5 + 0.55 * hash2(i, n, 833)), q = z * (0.13 + 0.3 * ph);
-      put(puff(i, lit), 0.85 * (1 - ph * ph), x + z * (hash2(i, n, 834) - 0.5) * 1.7 * ph, vy - top * 4 * ph * (1 - ph) + z * 0.45 * ph * ph, q, q * (1.7 - 0.8 * Math.abs(2 * ph - 1) * ph));
+    for (let i = 0; i < 3; i++) { // the jet, never twice the same
+      const n = Math.floor(now * 5 + i * 0.37), f = (now * 5 + i * 0.37) % 1, w = z * (1.05 + 0.5 * hash2(i, n, 831)), h = H * k * (0.55 + 0.2 * i + 0.25 * hash2(i, n, 832)) * (0.92 + 0.12 * f);
+      put(lmTinted(lmJetPic(n % 3), 'j' + (n % 3), i ? lit : dim), 0.95 * Math.min(1, 4 * f * (1 - f) + 0.45), x + z * (hash2(i, n, 835) - 0.5) * 0.06, vy + z * 0.13 - h / 2, w, h);
+    }
+    for (let i = 0; i < 26; i++) { // gouts of water, up and over and down
+      const life = now * 0.8 + i / 26, ph = life % 1, n = Math.floor(life), top = H * k * (0.35 + 0.65 * hash2(i, n, 833)), q = z * (0.1 + 0.34 * ph), out = hash2(i, n, 834) - 0.5;
+      put(puff(i, i % 3 ? lit : dim), 0.9 * (1 - ph * ph), x + z * out * 1.9 * ph, vy - top * 4 * ph * (1 - ph) + z * 0.5 * ph * ph, q, q * (1.9 - 1.1 * ph));
     }
   }
   ctx.globalAlpha = ga;
@@ -666,7 +679,7 @@ function lmLights(pool, ox, oy, z, inView) {
     if (L.id === 'town') pool(ox + (L.x - 3.5) * z, oy + (L.y - 0.2 + lmSignAt(L)) * z, z * 1.6, '#ffd27a');
     if (L.id === 'town' && !lmTownOld(L)) { lmDimPool(); for (const [x, y, r] of LM_TOWN_LIGHTS) if (y < 0 || !(L.v & 4)) pool(ox + (L.x + 0.5 + x) * z, oy + (L.y + 0.5 + y) * z, z * r, LM_DIM); }
     else if (L.id === 'town') { for (const t of L.solid) if (hash2(t, 1, 828) < 0.35) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.9) * z, z * 0.9, '#ffcf8a'); }
-    else if (L.id === 'spire') pool(ox + (L.x + 0.5) * z, oy + (L.y + 0.5) * z, z * 5, '#b88cff');
+    else if (L.id === 'spire') pool(ox + (L.x + 0.5) * z, oy + (L.y + 0.6) * z, z * 4.2, '#b88cff');
     else if (L.id === 'breach') for (const t of L.solid) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z, z * 1.8, '#a46cff');
   }
 }
