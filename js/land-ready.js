@@ -26,6 +26,7 @@
 const LANDR = {
   most: 3400,  // how long a start waits for its pictures, ms
   all: 4600,   // and how long it may take in all, with the painting
+  more: 2400,  // (what is in view gets this much longer, on a machine too slow for it, rather than be finished before the player's eyes)
   whole: 1000, // what is out of view is finished under the cover too, not only drafted, as long as the start hasn't taken this long
   say: 500,    // the cover's words come up after this long
   slice: 120,  // ms of painting a frame under the cover (half of it in a multiplayer game, which goes on meanwhile)
@@ -208,7 +209,7 @@ function landHold(H) {
   if (H.done) { if (++H.done > 2) landUncover(); return; } // (drawn once, with all its sprites made)
   if (!H.baked) { if (d > LANDR.most - S.W * S.H / 25 || !landWaits(true)) landHoldBake(H); return; } // (a big map takes longer to bake: Ithaca I begins 0.8 s sooner)
   if (S.dirtyTiles.length) flushDirtyTiles(); // (a multiplayer game goes on meanwhile, and nothing is drawn that would see to them)
-  if (landFinish(t + (MP.on ? LANDR.slice / 2 : LANDR.slice), H.t0 + LANDR.whole) || d > LANDR.all) H.done = 1;
+  if (landFinish(t + (MP.on ? LANDR.slice / 2 : LANDR.slice), H.t0 + LANDR.whole) || d > LANDR.all && (d > LANDR.all + LANDR.more || landView(0))) H.done = 1;
 }
 /**
  * The map made fit to be seen, till `till` (performance.now): first what is in view, finished; then the rest of the whole-map picture, so that
@@ -246,6 +247,7 @@ function landMarked() { return [S.ash, S.crater].some((A) => A && A.some((v) => 
 /** Art the map is baked from has come in (main.js), or never will: true where this sees to it (else the map is baked again there and then, as ever). */
 function landLate(key) {
   if (!landNew()) return false; if (key && (!landOf(key) || /^(stump|heal)-/.test(key) && !landMarked())) return true;
+  if (key && ART[key] && landTexture(artBiome(key.split('-').pop()), key.split('-')[0]) === ART[key]) avgColor(ART[key]); // (its colour on the overview: worked out now, not all of them at once when the map changes over: biomeRegion)
   LANDR.came = performance.now(); if (!LANDR.hold || LANDR.hold.baked) LANDR.due = LANDR.due || LANDR.came; return true;
 }
 /** The map in S has just been baked, all of it (bakeMap): while the start's cover is up, that's what it now waits for (a game got from the others: js/mpui.js). */
@@ -284,8 +286,14 @@ function landChangeStep(C, till) {
   });
   if (all) landChangeEnd(C);
 }
-/** What changed on the map since painting C began, or since the last time: painted again on the one in hand. */
-function landAgain(C) { const L = [...C.seen].filter((t) => t < S.W * S.H), done = landChanged(L); C.seen.clear(); landMany(L.filter((t) => !done.has(t))); }
+/**
+ * What changed on the map since painting C began, or since the last time: painted again on the one in hand. A block may have been worked out with
+ * the land half changed, so those whose shape is another are painted whole once more when they're done anew (later), not round the changed tile alone.
+ */
+function landAgain(C) {
+  const G = R.land, L = [...C.seen].filter((t) => t < S.W * S.H), done = landChanged(L); C.seen.clear(); landMany(L.filter((t) => !done.has(t)));
+  for (const id of G.redo) G.later.add(id);
+}
 /** It takes the place of the one on the screen. */
 function landChangeEnd(C) {
   LANDR.change = null; landSwap(C); R.land.fine = false; landFreeMap(C.r, C.shared); R.lavaRndVer = (R.lavaRndVer || 0) + 1; R.ugS = R.ugBase = null; RSP.land = null; R.offPat = null; MM.dirty = true; R.dirty = true;

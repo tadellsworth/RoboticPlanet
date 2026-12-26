@@ -679,12 +679,13 @@ function* landSteps(i0, j0, i1, j1) {
   if (A.open & 1 << O_LAVA && !rough) landFlow(B, A, i0, j0, i1, j1);
   return B;
 }
-/** A draft's masks (landMasks): a point a tile, as the map has them, enlarged. */
+/** A draft's masks (landMasks): a point a tile, enlarged. */
 function landVeils(B, i0, j0, i1, j1) {
-  const G = R.land, w = i1 - i0 + 3, h = j1 - j0 + 3, sum = new Float32Array(w * h);
+  const G = R.land, w = i1 - i0 + 3, h = j1 - j0 + 3, C = B.looks.map((l) => l.n), F = C.map(() => new Float32Array(w * h)), sum = new Float32Array(w * h);
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) { const i = clamp(i0 + x - 1, 0, G.W - 1), j = clamp(j0 + y - 1, 0, G.H - 1), P = landMeet(i + 0.5, j + 0.5, G.cls[j * G.W + i], C); for (let z = 0; z < C.length; z++) F[z][o] = P[C[z]]; }
   B.looks.forEach((l, z) => {
     const c = landCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data; let x0 = 99, y0 = 99, x1 = -1, y1 = -1;
-    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) { const t = clamp(j0 + y - 1, 0, G.H - 1) * G.W + clamp(i0 + x - 1, 0, G.W - 1), f = G.at[t] === l.n ? 1 - G.mx[t] : G.ot[t] === l.n ? G.mx[t] : 0, s = sum[o] += f; d[o * 4 + 3] = s > 0 ? 255 * smoothstep01(f / s) : 0; if (f > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) { const f = F[z][o], s = sum[o] += f; d[o * 4 + 3] = s > 0 ? 255 * smoothstep01(f / s) : 0; if (f > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
     l.box = [i0 + x0 - 2, j0 + y0 - 2, i0 + x1 + 1, j0 + y1 + 1]; // (a tile more: enlarged, it runs over)
     if (z) { g.putImageData(im, 0, 0); l.mask = c; l.q = 1; } // (sample x stands in the middle of tile i0 + x - 1)
   });
