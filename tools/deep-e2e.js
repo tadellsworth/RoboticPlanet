@@ -172,7 +172,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await base(6); await page.evaluate(() => { window._fr0 = DP.frame; if (!R.ug) ugFlip(true); R.cam.y = S.uc.y0 + window._post.tap[1] + 0.5; R.cam.z = 32; clampCam(); S.uc.stir = 41; UI.ucQ = null; });
       await painted(); await run(1);
       const n0 = (await drills()).n;
-      check(`the card: ${n0} drills at work, how long until they wake at this pace, and Stop drills`, await says('uc-card', `Hum.*${n0} drills at work\\. At this pace they wake in \\d+ minutes\\. Two can work in peace.*Stop drills`), await text('uc-card'));
+      check(`the card: ${n0} drills at work, how long until they wake at this pace, and Stop drills`, await says('uc-card', `Hum.*${n0} drills at work\\. At this pace the Murmur attack in \\d+ minutes\\. Two can work without risk.*Stop drills`), await text('uc-card'));
       await shot('hum');
       const s1 = await page.evaluate(() => S.uc.stir); await run(60); const s2 = await page.evaluate(() => S.uc.stir);
       check('a minute on, the hum is up by what the rules say (6 more than 2 can feed)', Math.abs(s2 - s1 - 6) < 0.3, { s1, s2 });

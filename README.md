@@ -1498,7 +1498,7 @@ much weight over one spot breaks the crust. js/salt.js (`SALT`, its numbers; ask
 (`AI_SALT`), js/salt-ui.js what is drawn, js/salt-orders-ui.js the buttons, panels and tips. `S.salt`: `firm` (a number a tile: 0 crust, 1 firm ground, 2 deep
 brine) never changes; `w` (what a tile carries: [load, when, 1 once cracked]), `hole` (when each closes), `tr` (the trails), `hunts` (the groups following one)
 and `broke` do.
-- **The map** (`saltMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn round. A base and its fields on firm ground, two islands a side and one in the
+- **The map** (`saltMap`): 48 × 72 at Medium, 60 × 92 at Large, rotated half a turn. A base and its fields on firm ground, two islands a side and one in the
   middle, and a firm ridge up each side from base to base. The Oil is out on the salt. Uplinks, planes and trains work as everywhere.
 - **The shimmer** (`u.kh`, as in the kelp of The Gray Sound: `seaUnseen`, `leafMiss`): a robot more than `sight` (8) tiles from everything of an enemy's is
   hidden from it: not drawn, not shot at, not known to the rival. Buildings, trains and aircraft never are.
