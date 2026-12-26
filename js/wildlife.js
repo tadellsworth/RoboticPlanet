@@ -1525,12 +1525,20 @@ function faunaGroundDraw(ctx, ox, oy, z, v0, v1) {
     ctx.globalAlpha = 1;
   }
   faunaWater(ctx, ox, oy, z);
-  for (const a of F.list) {
+  faunaStanding(ctx, ox, oy, z, null);
+  skyFaunaBack();
+  ctx.restore();
+}
+
+/** The animals on the ground: all of them, or those with their feet in box [x0, y0, x1, y1] (tiles). */
+function faunaStanding(ctx, ox, oy, z, box) {
+  for (const a of FAUNA.list) {
     if (a.done || a.vis <= 0) continue;
     const D = FAUNA_DRAW[a.K.draw];
     for (const m of a.m) {
       if (m.h > 0.25 && a.K.mode !== 'herd' && a.K.mode !== 'small') continue; // (in the air: faunaAir)
       if (a.K.mode === 'soar' || a.K.mode === 'vee' || a.K.mode === 'flit') continue;
+      if (box && !(m.x > box[0] && m.y > box[1] && m.x < box[2] && m.y < box[3])) continue;
       const x = ox + m.x * z, y = oy + m.y * z;
       if (x < -z || y < -z || x > R.w + z || y > R.h + z) continue;
       ctx.globalAlpha = clamp(a.vis, 0, 1);
@@ -1538,6 +1546,14 @@ function faunaGroundDraw(ctx, ox, oy, z, v0, v1) {
       D(ctx, x, y, Math.max(2, a.K.size * z), m, a, false);
     }
   }
+}
+
+/** Those standing in front of something that is drawn after them (the Clock Geyser's cone), over it again: the caller clips to it. */
+function faunaInFront(ctx, ox, oy, z, box) {
+  const F = FAUNA;
+  if (F.broken || !S || !F.k || !F.life || F.of !== S) return;
+  ctx.save();
+  try { faunaStanding(ctx, ox, oy, z, box); } catch (e) { faunaBroke(e); }
   skyFaunaBack();
   ctx.restore();
 }

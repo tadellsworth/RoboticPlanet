@@ -117,9 +117,15 @@ def crater(n=768, scale=8.0, over=2):
     L = 0.28 + 0.72 * np.clip(lit, 0, 2.0) ** 0.85 * (1 - 0.72 * sh) - 0.40 * occ; tint = 1 + 0.10 * noise(x, y, 1.1, 16, 4); fresh = sm(0.55, 1.0, np.hypot(*slope(G(h, 0.02 / st), st))) * 0.22
     # light and shadow laid over the ground that is there, whose own grain goes on across it; inside, half of it its own finer dust
     core = 0.58 * sm(1.06, 0.98, q); g = np.array((0.420, 0.430, 0.462)) * (tint * (1 + 0.16 * noise(x, y, 2.6, 18, 4)) + fresh)[..., None] * L[..., None]
-    edge = np.where(q < 1, 1, sm(3.98, 3.05, r0 + 0.35 * noise(x, y, 1.0, 19, 3))); k2 = (G(L + 0.6 * fresh * (q < 1), 0.022 / st) - 1.0) * edge; over_a = np.where(k2 < 0, np.clip(-k2 * 1.02, 0, 0.80), np.clip(k2 * 0.62, 0, 0.45)); bright = 0.10 * sm(0.05, 0.6, ray) * sm(0.99, 1.05, q) * np.exp(-np.maximum(q - 1, 0) * 3.0) * edge; ink = np.where((k2 < 0)[..., None], np.array((0.05, 0.055, 0.07)), np.array((0.90, 0.92, 0.97)))
+    edge = np.where(q < 1, 1, sm(3.98, 3.05, r0 + 0.35 * noise(x, y, 1.0, 19, 3)) * sm(3.78, 3.50, np.maximum(abs(x), abs(y))));   # (nothing left of it at the edge of the picture)
+    k2 = (G(L + 0.6 * fresh * (q < 1), 0.022 / st) - 1.0) * edge; over_a = np.where(k2 < 0, np.clip(-k2 * 1.02, 0, 0.80), np.clip(k2 * 0.62, 0, 0.45)); bright = 0.10 * sm(0.05, 0.6, ray) * sm(0.99, 1.05, q) * np.exp(-np.maximum(q - 1, 0) * 3.0) * edge; ink = np.where((k2 < 0)[..., None], np.array((0.05, 0.055, 0.07)), np.array((0.90, 0.92, 0.97)))
     A2 = 1 - (1 - over_a) * (1 - bright); ink = (ink * (over_a * (1 - bright))[..., None] + 0.86 * bright[..., None]) / np.maximum(A2, 1e-4)[..., None]; A = core + A2 * (1 - core); c = (g * core[..., None] + ink * (A2 * (1 - core))[..., None]) / np.maximum(A, 1e-4)[..., None]
-    return down(np.concatenate([np.clip(c, 0, 1), np.where(A < 0.012, 0, A)[..., None]], -1), over)
+    return smoother(down(np.concatenate([np.clip(c, 0, 1), np.where(A < 0.012, 0, A)[..., None]], -1), over), np.array((0.45, 0.46, 0.49)), 6)
+
+
+def smoother(p, ground, s):
+    """The same picture on ground of that colour, with all its detail in the colour and what is see-through left smooth: half the bytes, and no steps to see in it."""
+    c, a = p[..., :3], p[..., 3:]; b = G(ndimage.maximum_filter(a[..., 0], 2 * s + 1), s)[..., None]; c = (c * a + ground * (b - a)) / np.maximum(b, 1e-3); return np.concatenate([np.clip(c, 0, 1), np.where(b < 0.012, 0, b)], -1)
 
 
 def down(p, k):

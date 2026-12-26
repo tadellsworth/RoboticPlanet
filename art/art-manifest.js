@@ -840,6 +840,9 @@ const ART_MANIFEST = {
   'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-pillar-2': { src: 'landmarks/lm-pillar-2.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-pillar-3': { src: 'landmarks/lm-pillar-3.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-4': { src: 'landmarks/lm-pillar-4.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-5': { src: 'landmarks/lm-pillar-5.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-6': { src: 'landmarks/lm-pillar-6.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-falls': { src: 'landmarks/lm-falls.webp', scale: 4.3141, anchor: [0.5, 0.62] },
   'lm-falls-flow': { src: 'landmarks/lm-falls-flow.webp', scale: 4.3141, anchor: [0.5, 0.62] }, // (a mask: where the water falls, for its moving threads)
   'lm-geyser': { src: 'landmarks/lm-geyser.webp', scale: 4.0193, anchor: [0.5, 0.58] },

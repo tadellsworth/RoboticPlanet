@@ -310,7 +310,6 @@ function lmTick(dt) {
         L.on = on;
         S.terrain[t] = on ? T_ROCK : T_GROUND; // (its vent blocked while it erupts)
         terrainChanged();
-        if (on) addFx('ring', L.x + 0.5, L.y + 0.5, { color: '#e8f4ff', r: 1.6 });
       }
       if (on) for (const u of S.bots) {
         if (u.dead || u.inside || aloft(u) || BOTS[u.type].air || BOTS[u.type].sea || Math.max(Math.abs(u.x - L.x - 0.5), Math.abs(u.y - L.y - 0.5)) > 1.5) continue;
@@ -414,6 +413,26 @@ function lmArt(k) { return (typeof ART !== 'undefined' && ART[k]) || null; }
 
 /** The geyser's cone in its picture: its outline, in tiles from the middle of its middle tile. */
 const LM_CONE = [[-0.17, -0.7], [0.17, -0.7], [0.3, -0.42], [0.42, -0.08], [0.3, 0.1], [-0.3, 0.1], [-0.42, -0.08], [-0.3, -0.42]];
+/** The Stone Forest's pillars: [which of the 6 shapes, how large] for each solid tile, no two near each other alike (kept: only drawing asks). */
+const LM_STONES = 6, _lmStones = new WeakMap();
+function lmStones(L) {
+  let out = _lmStones.get(L);
+  if (out && out.length === L.solid.length) return out;
+  out = [];
+  L.solid.forEach((t, n) => {
+    const x = t % S.W, y = (t / S.W) | 0, off = hash2(t, L.v, 821) * LM_STONES | 0;
+    let best = L.solid.length < 2 ? LM_STONES : 1 + off, far = -1; // (one alone: the double one)
+    if (L.solid.length > 1) for (let k = 0; k < LM_STONES; k++) { // (the shape whose nearest twin is furthest)
+      const id = 1 + (off + k) % LM_STONES;
+      let d = 1e9;
+      for (let m = 0; m < n; m++) if (out[m][0] === id) d = Math.min(d, (L.solid[m] % S.W - x) ** 2 + (((L.solid[m] / S.W) | 0) - y) ** 2);
+      if (d > far) { far = d; best = id; }
+    }
+    out.push([best, 0.98 + 0.18 * hash2(t, L.v, 822)]);
+  });
+  _lmStones.set(L, out);
+  return out;
+}
 /** A standing piece (lmItems). */
 function lmDraw(ctx, e, ox, oy, z) {
   const L = e.L, cx = ox + (e.part === 'house' || e.part === 'stone' || e.part === 'breach' ? e.x + 0.5 : L.x + 0.5) * z, cy = oy + (L.y + 0.5) * z;
@@ -426,8 +445,8 @@ function lmDraw(ctx, e, ox, oy, z) {
   if (e.part === 'sign') { const x = ox + (L.x - 3.5) * z, y = oy + (L.y - 0.5 + lmSignAt(L)) * z, art = lmArt('lm-sign'); if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, 0.9, 0.35, '#e9e2cf', '#3a6e9a'); lmSignGlow(ctx, x, y, z); return; }
   if (e.part === 'stone' || e.part === 'breach') {
     const t = L.solid[e.n], x = ox + ((t % S.W) + 0.5) * z, y = oy + (((t / S.W) | 0) + 0.5) * z;
-    const art = lmArt(e.part === 'stone' ? 'lm-pillar-' + (1 + (hash2(t, L.v, 821) * 3 | 0)) : 'lm-shaft');
-    if (art) { drawArt(ctx, art, x, y, z); if (e.part === 'breach') lmShaftGlow(ctx, x, y, z, t); return; }
+    const st = e.part === 'stone' ? lmStones(L)[e.n] : null, art = lmArt(st ? 'lm-pillar-' + st[0] : 'lm-shaft');
+    if (art) { drawArt(ctx, art, x, y, st ? z * st[1] : z); if (e.part === 'breach') lmShaftGlow(ctx, x, y, z, t); return; }
     if (e.part === 'stone') lmBox(ctx, x, y, z, 0.6, 1.6, '#b0583a', '#7a3622'); else { ctx.fillStyle = '#120a1a'; ctx.beginPath(); ctx.ellipse(x, y, z * 0.42, z * 0.32, 0, 0, Math.PI * 2); ctx.fill(); lmShaftGlow(ctx, x, y, z, t); }
     return;
   }
@@ -436,7 +455,11 @@ function lmDraw(ctx, e, ox, oy, z) {
   if (e.part === 'geyser') { if (art) drawArt(ctx, art, cx, cy, z); else lmBox(ctx, cx, cy, z, 1.4, 0.3, '#e9dcc0', '#c8a868'); return; }
   if (e.part === 'cone') { // (the cone again, cut out of the same picture)
     const whole = lmArt('lm-geyser');
-    if (whole) { ctx.save(); ctx.beginPath(); LM_CONE.forEach(([u, v], i) => (i ? ctx.lineTo(cx + u * z, cy + v * z) : ctx.moveTo(cx + u * z, cy + v * z))); ctx.clip(); drawArt(ctx, whole, cx, cy, z); ctx.restore(); }
+    if (whole) {
+      const cut = (o) => { ctx.beginPath(); for (const [u, v] of LM_CONE) ctx.lineTo(cx + u * z + (u < 0 ? -o : o), cy + v * z + (v < -0.3 ? -o : o)); ctx.closePath(); ctx.clip(); };
+      ctx.save(); cut(0); drawArt(ctx, whole, cx, cy, z); ctx.restore();
+      if (typeof faunaInFront === 'function') { ctx.save(); cut(1.5); faunaInFront(ctx, ox, oy, z, [L.x - 1.5, L.y + 0.6, L.x + 2.5, L.y + 2.2]); ctx.restore(); } // (an animal in front of it stays in front)
+    }
     lmGeyserPlume(ctx, L, cx, cy, z); return;
   }
   if (e.part === 'hull' && !art && typeof drawPathfinderHull === 'function') { lmBox(ctx, cx, cy - z * 0.5, z, 4.6, 1.0, '#e8e4da', '#9a948a'); return; }
@@ -468,7 +491,7 @@ function lmSpireGlow(ctx, x, y, z) {
   if (typeof R === 'undefined' || R.inMap) return;
   const art = lmArt('lm-spire-glow');
   if (!art) return;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * (0.8 + 0.2 * Math.sin(R.time * 0.9)); drawArtRaw(ctx, art, x, y, z); ctx.restore(); // (drawing only: lint-ok)
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * (lmStill() ? 0.9 : 0.8 + 0.2 * Math.sin(R.time * 0.9)); drawArtRaw(ctx, art, x, y, z); ctx.restore(); // (drawing only: lint-ok)
 }
 function lmShaftGlow(ctx, x, y, z, t) {
   const k = 0.3 + 0.7 * lmNight();
@@ -509,7 +532,7 @@ function lmFoamPic(k) {
   return _lmFx.pic['f' + k] || (_lmFx.pic['f' + k] = lmPic(n, n, (x, y) => {
     const u = (x + 0.5) / n * 2 - 1, v = (y + 0.5) / n * 2 - 1, a = T[((y * 3 + k * 83) & 255) * 256 + ((x * 3 + k * 41) & 255)], b = T[((y * 2 + k * 23) & 255) * 256 + ((x * 2 + k * 71) & 255)];
     const edge = clamp((0.95 - Math.sqrt(u * u + v * v) - (b - 0.5) * 0.8) * 2.2, 0, 1);
-    return edge * clamp(1.15 - Math.abs(a - 0.5) * 9, 0, 1);
+    return edge * clamp(1.15 - Math.abs(a - 0.5) * 9, 0, 1) * clamp((1 - Math.sqrt(u * u + v * v)) * 5, 0, 1);
   }));
 }
 /** Threads of water, coming round again from its foot to its head: 128 x 256 px. */
@@ -532,14 +555,15 @@ function lmWhite(dim = 1) {
   const L = clamp((0.6 - g) / 0.35, 0, 1); // (in the dark, greyer and lighter than the rest: white is what is seen last)
   return c.map((v) => Math.round(clamp(v * (1 - 0.35 * L) + g * 0.75 * L, 0, 1) * 51) * 5).join(',');
 }
-/** Picture `c` (white) in colour rgb: kept. */
-function lmTinted(c, id, rgb) {
+/** Picture `c` (white; or `shaded`, in greys that stay) in colour rgb: kept. */
+function lmTinted(c, id, rgb, shaded) {
   const key = id + rgb;
   let t = _lmFx.tint.get(key);
   if (!t) {
     if (_lmFx.tint.size > 90) _lmFx.tint.clear();
     t = lmCanvas(c.width, c.height);
-    const g = t.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, c.width, c.height);
+    const g = t.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = shaded ? 'multiply' : 'source-in'; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, c.width, c.height);
+    if (shaded) { g.globalCompositeOperation = 'destination-in'; g.drawImage(c, 0, 0); }
     _lmFx.tint.set(key, t);
   }
   return t;
@@ -576,14 +600,37 @@ function lmFalls(ctx, L, ox, oy, z, art) {
   }
   ctx.globalAlpha = ga;
 }
-/** The geyser's water going up: a ragged jet, narrow at the vent, all threads (3 of them). */
-function lmJetPic(k) {
-  const T = scarNoise(), w = 72, h = 200;
-  return _lmFx.pic['j' + k] || (_lmFx.pic['j' + k] = lmPic(w, h, (x, y) => {
-    const v = 1 - (y + 0.5) / h, a = T[((y >> 1) + k * 43 & 255) * 256 + ((x * 2 + k * 89) & 255)], b = T[(((y / 5) | 0) + k * 71 & 255) * 256 + ((x * 7 + k * 29) & 255)];
-    const wide = 0.17 + 0.5 * v * v + 0.3 * v, u = Math.abs((x + 0.5) / w * 2 - 1 - (k - 0.6) * 0.3 * v * v + (a - 0.5) * (0.12 + 1.0 * v)) / wide; // (each leans a little its own way)
-    return clamp((1.0 - u - (b - 0.5) * 1.7 * (0.55 + v)) * 1.3, 0, 1) * clamp((0.95 - v - (a - 0.5) * 1.1) * 1.7, 0, 1) * clamp((v - 0.05 * u * u) * 16, 0, 1) * (0.25 + 1.1 * b);
-  }));
+/*
+ * The geyser's water: drops thrown up out of the vent, slowing, turning over and falling back in curtains, the smaller ones carried downwind.
+ * LM_JET.n pictures of it, one after another, make a loop without a seam (every drop starts again where the loop does); each is drawn once,
+ * when it is first wanted. [w, h] px, the vent at [x, y], `up` px to the top of its highest drops.
+ */
+const LM_JET = { n: 22, w: 128, h: 264, x: 50, y: 236, up: 212, secs: 2.1, drops: 2000 };
+function lmJetPic(n) {
+  if (_lmFx.pic['j' + n]) return _lmFx.pic['j' + n];
+  const J = LM_JET, w = J.w, h = J.h, A = new Float32Array(w * h), rnd = (k, c) => hash2(k, c, 836);
+  for (let k = 0; k < J.drops; k++) {
+    const start = rnd(k, 1), surge = 0.5 + 0.5 * Math.sin((start * 3 + 0.1 * Math.sin(start * 12.6)) * Math.PI * 2); // (it comes in three surges a loop; drawing only: lint-ok)
+    if (rnd(k, 2) > 0.28 + 0.72 * surge) continue;
+    const age = (n / J.n + start) % 1, core = k % 5 < 3; // (0 to 1: the whole flight of the highest)
+    const top = (core ? 0.42 + 0.58 * Math.sqrt(rnd(k, 3)) : 0.12 + 0.70 * rnd(k, 3)) * (0.62 + 0.38 * surge), v = 4 * Math.sqrt(top), up = v * age - 4 * age * age;
+    const low = 0.02 + 0.14 * rnd(k, 4);
+    if (up < -low) continue; // (fallen back)
+    const side = (rnd(k, 5) + rnd(k, 6) + rnd(k, 7) - 1.5) * (core ? 0.36 : 1.35), fine = rnd(k, 8), px = J.x + (side * age * (1 + 0.5 * age) + (0.12 + 0.36 * fine) * age * age) * 100 + (rnd(k, 9) - 0.5) * 7, py = J.y - up * J.up;
+    const big = k % 3 === 0, r = (big ? 2.4 : 0.9) + (big ? 7 : 1.6) * age * (0.35 + 1.3 * rnd(k, 10) ** 2), fast = Math.abs(v - 8 * age) / 4, ry = r * (1 + (big ? 1.6 : 3.4) * fast), a = (big ? 0.50 : 0.42) * (1 - 0.74 * age) * Math.min(1, (up + low) * 9);
+    for (let y = Math.max(0, Math.floor(py - ry * 2.2)); y <= Math.min(h - 1, py + ry * 2.2); y++) for (let x = Math.max(0, Math.floor(px - r * 2.2)); x <= Math.min(w - 1, px + r * 2.2); x++) {
+      const u = (x - px) / r, q = (y - py) / ry; A[y * w + x] += a * Math.exp(-(u * u + q * q)); // (drawing only: lint-ok)
+    }
+  }
+  const c = lmCanvas(w, h), g = c.getContext('2d'), img = g.createImageData(w, h), ease = (d, m) => clamp(d / m, 0, 1);
+  for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k++) {
+    const near = (x > 6 && y > 5 ? A[k - 5 * w - 6] : 0) + (x > 13 && y > 10 ? A[k - 10 * w - 13] : 0); // (the water between it and the sun)
+    const dark = 1 - Math.exp(-0.55 * near), solid = 1 - Math.exp(-1.15 * A[k]); // (drawing only: lint-ok)
+    img.data[k * 4] = 255 * (1 - 0.26 * dark); img.data[k * 4 + 1] = 255 * (1 - 0.21 * dark); img.data[k * 4 + 2] = 255 * (1 - 0.16 * dark);
+    img.data[k * 4 + 3] = 255 * solid * ease(x, 10) * ease(w - 1 - x, 10) * ease(y, 10) * ease(h - 1 - y, 10);
+  }
+  g.putImageData(img, 0, 0);
+  return (_lmFx.pic['j' + n] = c);
 }
 /**
  * The Clock Geyser: a little steam always, its vent seething before it goes, then the eruption (from the simulation's clock, only read
@@ -592,18 +639,23 @@ function lmJetPic(k) {
 function lmGeyserPlume(ctx, L, x, y, z) {
   if (typeof R === 'undefined' || R.inMap) return;
   const tm = S.time, on = lmGeyserOn(tm), next = lmGeyserNext(tm), since = tm < LM_GEYSER.first ? 1e9 : (tm - LM_GEYSER.first) % LM_GEYSER.every;
-  const ga = ctx.globalAlpha, now = lmStill() ? 40.3 : R.time, vy = y - z * 0.5, k = on ? Math.min(1, since / 0.8) * Math.min(1, (LM_GEYSER.burst - since) / 1.5) : 0;
+  const ga = ctx.globalAlpha, now = lmStill() ? 40.3 : R.time, vy = y - z * 0.5, k = on ? Math.min(1, since / 0.9) * Math.min(1, (LM_GEYSER.burst - since) / 1.8) : 0;
   const hang = on ? Math.min(1, since / 1.6) : clamp(1 - (since - LM_GEYSER.burst) / 5, 0, 1), stir = !on && next < 3 ? 1 - next / 3 : 0;
   const lit = lmWhite(), dim = lmWhite(0.7), puff = (i, rgb) => lmTinted(lmPuffPic(i % 4), 'p' + (i % 4), rgb);
   const put = (c, a, px, py, w, h) => { if (a < 0.01) return; ctx.globalAlpha = ga * Math.min(1, a); ctx.drawImage(c, px - w / 2, py - h / 2, w, h); };
   if (hang > 0) put(puff(1, '18,20,24'), 0.3 * hang, x + z * 1.25, y + z * 0.5, z * 3.1, z * 1.5); // (its shadow, to the lower right)
-  if (z >= 14) for (let i = 0; i < 3; i++) { // the vent's breath
-    const life = now * 0.21 + i / 3, ph = life % 1, n = Math.floor(life), q = z * (0.2 + 0.55 * ph);
-    put(puff(i, lit), (0.34 + 0.4 * stir) * 4 * ph * (1 - ph) * (1 - 0.4 * ph), x + z * (0.3 * ph + (hash2(i, n, 825) - 0.5) * 0.12), vy - z * 0.7 * ph, q, q);
+  if (!on && next < 12 && z >= 14) lmJetPic(Math.floor(next * 2) % LM_JET.n); // (its pictures made one at a time beforehand, so that no frame waits for them)
+  if (z >= 14) for (let i = 0; i < 4; i++) { // the vent's breath: its shaded side, and what the sun is on
+    const life = now * 0.19 + i / 4, ph = life % 1, n = Math.floor(life), q = z * (0.24 + 0.72 * ph), a = (0.52 + 0.35 * stir) * 4 * ph * (1 - ph) * (1 - 0.4 * ph), px = x + z * (0.42 * ph + (hash2(i, n, 825) - 0.5) * 0.14), py = vy - z * 0.85 * ph;
+    put(puff(i + 1, dim), a * 0.55, px + q * 0.09, py + q * 0.10, q, q); put(puff(i, lit), a, px, py, q, q);
   }
-  if (stir > 0) for (let i = 0; i < 5; i++) { // seething: water jumping over the rim
-    const life = now * 1.6 + i / 5, ph = life % 1, n = Math.floor(life), q = z * (0.13 + 0.12 * ph);
-    put(puff(i, lit), 0.85 * stir * (1 - ph), x + z * (hash2(i, n, 826) - 0.5) * 0.5 * ph, vy - z * 0.55 * stir * 4 * ph * (1 - ph) * (0.4 + 0.6 * hash2(i, n, 827)), q, q * 1.3);
+  if (stir > 0) for (let i = 0; i < 9; i++) { // seething: water jumping over the rim and running down
+    const life = now * 1.5 + i / 9, ph = life % 1, n = Math.floor(life), out = hash2(i, n, 826) - 0.5, q = z * (0.16 + 0.17 * ph) * (0.7 + 0.6 * hash2(i, n, 824));
+    put(puff(i, i % 3 ? lit : dim), (0.4 + 0.6 * stir) * (1 - ph * ph), x + z * out * 0.85 * ph, vy - z * (0.35 + 0.5 * stir) * 4 * ph * (1 - ph) * (0.35 + 0.65 * hash2(i, n, 827)) + z * 0.12 * ph, q, q * (1.35 - 0.4 * ph));
+  }
+  if (on && since < 1.7) for (let i = 0; i < 10; i++) { // as it goes off: steam bursting out low all round the vent, ragged, no two arms alike
+    const b = since / 1.7, a = i * 0.628 + 0.5 * hash2(i, L.x, 823), far = z * (0.12 + (0.75 + 0.75 * hash2(i, L.y, 823)) * Math.sqrt(b)), q = z * (0.34 + 0.95 * b) * (0.7 + 0.6 * hash2(i, 3, 823));
+    put(puff(i, i % 3 ? lit : dim), 0.62 * Math.min(1, b * 7) * (1 - b) * (1 - b * 0.3), x + Math.cos(a) * far + z * 0.25 * b, vy + z * 0.12 + Math.sin(a) * far * 0.6 - z * 0.15 * b, q, q * 0.8); // (drawing only: lint-ok)
   }
   const H = z * 3.1;
   for (let pass = 0; pass < 2 && hang > 0; pass++) { // the steam: its shaded side, then what the sun is on
@@ -613,14 +665,11 @@ function lmGeyserPlume(ctx, L, x, y, z) {
       if (pass) put(puff(i + n, lit), a * 0.8, px - q * 0.1, py - q * 0.12, q * 0.86, q * 0.82); else put(puff(i + n, dim), a * 0.75, px + q * 0.05, py + q * 0.07, q, q * 0.95);
     }
     if (pass || k <= 0) continue;
-    for (let i = 0; i < 3; i++) { // the jet, never twice the same
-      const n = Math.floor(now * 5 + i * 0.37), f = (now * 5 + i * 0.37) % 1, w = z * (1.05 + 0.5 * hash2(i, n, 831)), h = H * k * (0.55 + 0.2 * i + 0.25 * hash2(i, n, 832)) * (0.92 + 0.12 * f);
-      put(lmTinted(lmJetPic(n % 3), 'j' + (n % 3), i ? lit : dim), 0.95 * Math.min(1, 4 * f * (1 - f) + 0.45), x + z * (hash2(i, n, 835) - 0.5) * 0.06, vy + z * 0.13 - h / 2, w, h);
-    }
-    for (let i = 0; i < 18; i++) { // gouts of water, up and over and down
-      const life = now * 0.8 + i / 18, ph = life % 1, n = Math.floor(life), top = H * k * (0.35 + 0.65 * hash2(i, n, 833)), q = z * (0.1 + 0.34 * ph), out = hash2(i, n, 834) - 0.5;
-      put(puff(i, i % 3 ? lit : dim), 0.9 * (1 - ph * ph), x + z * out * 1.9 * ph, vy - top * 4 * ph * (1 - ph) + z * 0.5 * ph * ph, q, q * (1.9 - 1.1 * ph));
-    }
+    // the water: from one picture of the loop to the next, mixed (added up in a canvas of their size, so that the mix is as solid as they are)
+    const J = LM_JET, at = now / J.secs * J.n, n = Math.floor(at), f = at - n, run = _lmFx.jet || (_lmFx.jet = lmCanvas(J.w, J.h)), g = run.getContext('2d'), sc = H / J.up, wide = sc * (0.55 + 0.45 * k);
+    g.clearRect(0, 0, J.w, J.h); g.globalCompositeOperation = 'lighter';
+    for (const [m, a] of [[n % J.n, 1 - f], [(n + 1) % J.n, f]]) { g.globalAlpha = a; g.drawImage(lmTinted(lmJetPic(m), 'j' + m, lit, true), 0, 0); }
+    ctx.globalAlpha = ga; ctx.drawImage(run, x - J.x * wide, vy + z * 0.06 - J.y * sc * k, J.w * wide, J.h * sc * k);
   }
   ctx.globalAlpha = ga;
 }
@@ -669,14 +718,14 @@ const LM_TOWN_LIGHTS = [
   ...[-2.85, -1.96, -1.14, 1.15, 2.12, 2.7].map((x) => [x, -1.45, 1.55]), [-2, -1.2, 3.1], [2, -1.2, 3.1],
   [0, 1.1, 3.3], [1.5, 0.45, 1.35], [2.2, 1.9, 1.65],
 ];
-/** A light pool softer and far dimmer than a lamp's (lightPool in js/daynight.js, kept with its others): a town half lit. */
-const LM_DIM = 'dim';
-function lmDimPool() {
-  if (TOD.poolTint[LM_DIM]) return;
+/** A light pool softer and far dimmer than a lamp's (lightPool in js/daynight.js, kept with its others), `peak` strong in the middle: a town half lit; the Spire's crystal. */
+const LM_DIM = 'dim', LM_VIOLET = 'violet';
+function lmDimPool(id = LM_DIM, rgb = '255,205,140', peak = 0.34, pow = 1.7) {
+  if (TOD.poolTint[id]) return;
   const n = 128, c = document.createElement('canvas'), g = (c.width = c.height = n, c.getContext('2d')), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-  for (let k = 0; k <= 8; k++) q.addColorStop(k / 8, `rgba(255,205,140,${(0.34 * (1 - k / 8) ** 1.7).toFixed(3)})`);
+  for (let k = 0; k <= 8; k++) q.addColorStop(k / 8, `rgba(${rgb},${(peak * (1 - k / 8) ** pow).toFixed(3)})`);
   g.fillStyle = q; g.fillRect(0, 0, n, n);
-  TOD.poolTint[LM_DIM] = c;
+  TOD.poolTint[id] = c;
 }
 
 /** Night: the lights the landmarks give (the town's windows and signs, the Spire's crystal, the shafts' violet), as light pools. */
@@ -688,7 +737,7 @@ function lmLights(pool, ox, oy, z, inView) {
     if (L.id === 'town') pool(ox + (L.x - 3.5) * z, oy + (L.y - 0.2 + lmSignAt(L)) * z, z * 1.6, '#ffd27a');
     if (L.id === 'town' && !lmTownOld(L)) { lmDimPool(); for (const [x, y, r] of LM_TOWN_LIGHTS) if (y < 0 || !(L.v & 4)) pool(ox + (L.x + 0.5 + x) * z, oy + (L.y + 0.5 + y) * z, z * r, LM_DIM); }
     else if (L.id === 'town') { for (const t of L.solid) if (hash2(t, 1, 828) < 0.35) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.9) * z, z * 0.9, '#ffcf8a'); }
-    else if (L.id === 'spire') pool(ox + (L.x + 0.5) * z, oy + (L.y + 0.6) * z, z * 4.2, '#b88cff');
+    else if (L.id === 'spire') { lmDimPool(LM_VIOLET, '168,118,255', 0.62, 1.4); pool(ox + (L.x + 0.5) * z, oy + (L.y + 0.6) * z, z * 4.4, LM_VIOLET); } // (the ring of Crystal round it lights this ground too)
     else if (L.id === 'breach') for (const t of L.solid) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z, z * 1.8, '#a46cff');
   }
 }
