@@ -1350,7 +1350,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
           const a = side(q), b = side((q + 1) % e); if (L.x !== ax || L.y !== ay) L.edge.moveTo(ax, ay); L.edge.lineTo(bx, by); L.x = bx; L.y = by; const sun = ox * 0.7 + oy < 0.1; if (sun && noise(NS.B, x, y) + noise(NS.A, y, x) * 0.6 > 0) line(lit);
           for (const p of sun ? [L.rock, L.lit] : [L.rock]) { p.moveTo(a[0], a[1]); p.lineTo(a[2], a[3]); p.lineTo(b[2], b[3]); p.lineTo(b[0], b[1]); p.closePath(); }
         };
-        if (mk.id === 0 && !(pit && k[inn] !== 1 && oy > 0.22)) { end(); if (k[inn] === 2) { if (pit) lip(1.25); else if (k[out] === 3) line(dim); else if (noise(NS.A, x, y) > (k[out] === 5 ? 0.25 : -0.12)) line(lit); } continue; }
+        if (mk.id === 0 && !(pit && k[inn] !== 1 && oy > 0.22)) { end(); if (k[inn] === 2) { if (pit && !G.void) lip(1.25); else if (pit) { if (noise(NS.B, x, y) > -0.35) line(ox * 0.7 + oy < 0 ? lit : dim); } else if (k[out] === 3) line(dim); else if (noise(NS.A, x, y) > (k[out] === 5 ? 0.25 : -0.12)) line(lit); } continue; }
         const full = smoothstep01(clamp((oy - 0.24) / 0.62, 0, 1)); // (a face thins out where its edge turns away)
         let H = 0, top = 0, row = 'low', foot = 1, pd = 0; // (pd: it goes down into a chasm)
         if (mk.id === 0) { // (a chasm's far side: its face, down into the dark or to the near rim)
