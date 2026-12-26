@@ -290,6 +290,14 @@ body.deck #toasts.slim .toast[data-t]::before { display: none; }
 .bcard.next .bhave::before { content: 'Next step · '; color: var(--accent); font-weight: 700; }
 @keyframes toastIn { from { transform: translateY(-8px); opacity: 0; } }
 
+/* The map's cover while its land is still on the way (js/land-ready.js): over the map alone, under the HUD and the briefing. */
+#land-cover { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 45%, #1c2029, #0e1015); pointer-events: none; transition: opacity 0.35s ease; }
+#land-cover[hidden] { display: none; }
+#land-cover p { margin: 0; color: rgba(232, 236, 244, 0.78); font-size: 15px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.3s ease; }
+#land-cover.say p { opacity: 1; }
+#land-cover.off { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #land-cover, #land-cover p { transition: none; } }
+
 /* ---------- the briefing at the start of a game ---------- */
 .briefing {
   position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;

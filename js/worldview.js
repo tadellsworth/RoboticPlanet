@@ -40,8 +40,9 @@ function worldLook() {
     // (The nearest to the landing site first: their art is asked for in that order.)
     const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), near = new Map();
     for (let t = 0; t < N; t++) { const e = dist2(t % W, (t / W) | 0, L0 ? L0.x : W / 2, L0 ? L0.y : S.H / 2); if (!near.has(loc[t]) || near.get(loc[t]) > e) near.set(loc[t], e); }
-    L = R.world = { of: S, reg: [], loc, oth, mix, order: [...near.keys()].sort((a, b) => near.get(a) - near.get(b)), at: 0, since: 0, want: -1 };
+    L = R.world = { of: S, reg: [], loc, oth, mix, order: [...near.keys()].sort((a, b) => near.get(a) - near.get(b)), near, at: 0, since: 0, want: -1 };
   }
+  if (typeof landNear === 'function' && L.near) { landNear(L, L.near); L.near = null; } // (what the first view can't show is sent for later: js/land-ready.js)
   for (const k of L.order) L.reg[k] = biomeRegion(BIOME_ORDER[k]); // (again at each bake: its art may have come in)
   return L;
 }

@@ -17,11 +17,8 @@ function loadLandMetal(k, b) {
   LAND_METAL.in[id] = true;
   const go = (D) => { for (const key of Object.keys(LAND_METAL_ART)) if (key.startsWith(k + '-') && key.endsWith('-' + b) && (D || key.startsWith(k + '-4'))) { const src = D ? D[key] : LAND_METAL_ART[key]; if (src) loadArtKey(key, { src }); } };
   if (!one) { go(); return; }
-  // (the one-file game: a bundle beside the page, metal-<resource>-<biome>.js, whole and dug down together)
-  const s = document.createElement('script');
-  s.src = `metal-${id}.js`;
-  s.onload = () => { const d = window.METAL_DATA && window.METAL_DATA[id]; if (d) go(d); };
-  document.head.appendChild(s);
+  // (the one-file game: a bundle beside the page, metal-<resource>-<biome>.js; the dug-down ones in another, loadLandMetalDug)
+  landBundle(`metal-${id}.js`, b, () => { const d = window.METAL_DATA && window.METAL_DATA[id]; if (d) go(d); });
 }
 
 /**
@@ -30,7 +27,7 @@ function loadLandMetal(k, b) {
  */
 function loadLandMetalDug(k, b) {
   const id = k + '-' + b + '-dug';
-  if (LAND_METAL.in[id] || window.BIOME_BUNDLE) return;
+  if (LAND_METAL.in[id]) return;
   LAND_METAL.in[id] = true;
   const keys = Object.keys(LAND_METAL_ART).filter((key) => key.startsWith(k + '-') && key.endsWith('-' + b) && !key.startsWith(k + '-4'));
   let left = keys.length;
@@ -41,7 +38,10 @@ function loadLandMetalDug(k, b) {
     for (const t of w.q) R.scarLater.q.add(t);
     w.q.clear(); R.dirty = true;
   };
-  for (const key of keys) loadImg('art/' + LAND_METAL_ART[key], (img) => { ART[key] = { img, scale: 0, anchor: '', shadow: false, key, frames: 0, cols: 0, slice: false }; done(); }, done);
+  const get = (D) => { for (const key of keys) loadImg(D ? D[key] || '' : 'art/' + LAND_METAL_ART[key], (img) => { ART[key] = { img, scale: 0, anchor: '', shadow: false, key, frames: 0, cols: 0, slice: false }; done(); }, done); };
+  if (!window.BIOME_BUNDLE) { get(); return; }
+  const s = document.createElement('script'); s.src = `metal-${id}.js`; document.head.appendChild(s);
+  s.onload = () => { const d = window.METAL_DATA && window.METAL_DATA[id]; if (d) get(d); };
 }
 
 /** What the map in play has of them in biome b, loaded with the biome (biomeRegion), so the first picture of the map has them. */
@@ -58,7 +58,7 @@ function ensureLandMetal(b) {
  */
 function landMetal(type, b, i, j, glow, amt) {
   if (!window.NEWLAND || !LAND_METALS.includes(b)) return undefined;
-  const k = RES[type].key, v = i != null && (i || j) ? landVariant(i, j) + 1 : 1;
+  const k = RES[type].key, v = landThere(k + '-4', i != null && (i || j) ? landVariant(i, j) + 1 : 1, b);
   if (!ART[`${k}-4-${v}-${b}`]) { loadLandMetal(k, b); return undefined; }
   let left = amt == null ? 4 : clamp(Math.ceil(amt * 4 / RES[type].amount), 1, 4);
   if (left < 4 && !ART[`${k}-${left}-${v}-${b}`]) {

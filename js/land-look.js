@@ -47,15 +47,17 @@ const LAND = {
 const _landArt = {};
 /** Send for biome b's natural-ground pictures (they come in like the rest of the ground's art: the map is baked again once they're there). */
 function landArt(b) {
-  if (!_landArt[b]) { _landArt[b] = 1; for (const k of LAND.pic) loadArtKey(`${k}-nl-${b}`, { src: `biomes/${b}/land-${{ rock: 'crag', drifts: 'drift' }[k] || k}.webp` }); }
-  return LAND.pic.every((k) => ART[`${k}-nl-${b}`]);
+  if (!_landArt[b]) { _landArt[b] = 1; for (const k of LAND.pic) landFetch(`${k}-nl-${b}`, `biomes/${b}/land-${{ rock: 'crag', drifts: 'drift' }[k] || k}.webp`); }
+  return LAND.pic.every((k) => landGot(`${k}-nl-${b}`)); // (in, or lost with something to stand in for it: js/land-ready.js)
 }
 /** The picture `kind` (LAND.pic) of the look in hand; till it has come in, what stands in for it: the biome's ground and rock as they were, another look's cliffs and stones. */
 function landImg(kind) {
   const G = R.land, a = ART[`${kind}-nl-${G.b}`]; if (a) return a.img;
+  const M = LAND.pics && LAND.pics.get(G.b); if (M) M.half = true; // (what is made of a stand-in is made again once its own are in: landStart)
   const T = G.reg.tex, o = T && (kind === 'ground' ? T.ground : kind === 'rock' ? T.rock : null); if (o && o.img && o.img.width) return o.img;
   for (const l of G.looks) if (ART[`${kind}-nl-${l.b}`]) return ART[`${kind}-nl-${l.b}`].img;
-  return null;
+  if (kind === 'cliff') for (const b in LAND.look) if (ART['cliff-nl-' + b]) return ART['cliff-nl-' + b].img;
+  return landBlank();
 }
 /** At every bake (bakeMap): sets R.land where this map wears the natural ground, or null. */
 function landStart() {
@@ -65,7 +67,7 @@ function landStart() {
   // The looks on this map, each with its region (biomeRegion): most have one; one with a second biome two; Ithaca I ten, the nearest the landing site first.
   const regs = R.world ? R.world.order.map((k) => R.world.reg[k]) : R.secondRegion ? [R.primaryRegion, R.secondRegion] : [R.primaryRegion];
   if (regs.some((g) => !LAND.look[g.biome])) return;
-  const looks = regs.map((reg) => ({ b: reg.biome, L: LAND.look[reg.biome], reg, in: landArt(reg.biome) })); // (each is sent for, in that order)
+  const looks = regs.map((reg) => ({ b: reg.biome, L: LAND.look[reg.biome], reg, in: !landFar(reg.biome) && landArt(reg.biome) })); // (each is sent for, in that order; on Ithaca I the far ones later: js/land-ready.js)
   if (!looks.some((l) => l.in)) return; // (one is enough to begin: landImg)
   const N = S.W * S.H, names = looks.map((l) => l.b).join();
   const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), jobs: [], rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null };

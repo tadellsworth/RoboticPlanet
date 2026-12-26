@@ -40,7 +40,7 @@ const LAKE = {
 const _lakeArt = {};
 /** Send for the pictures of biome b's water, its light and its frost. */
 function lakeArt(b) {
-  const get = (key, file, of = b) => { if (!_lakeArt[key]) { _lakeArt[key] = 1; loadArtKey(key, { src: `biomes/${of}/${file}.webp` }); } return !!ART[key]; };
+  const get = (key, file, of = b) => { if (!_lakeArt[key]) { _lakeArt[key] = 1; landFetch(key, `biomes/${of}/${file}.webp`); } return landGot(key); };
   let ok = !LAKE.water.includes(b) || get('water-nl-' + b, 'land-water');
   if (LAKE.float.includes(b)) ok = get('water-float-nl-' + b, 'land-float') && ok;
   if (LAKE.glow.includes(b)) { ok = get('ground-glow-nl-' + b, 'land-glow') && ok; ok = get('water-glow-nl-' + b, 'land-water-glow') && ok; }

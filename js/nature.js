@@ -964,7 +964,7 @@ function natOffBake(ox, oy, z, pad, key, haze) {
  */
 function natOffTouch(i, j) {
   const C = NAT.off;
-  if (!C || C.stale || C.of !== S || !((S.region ? i >= S.W - C.l || i < C.r : i < C.l || i >= S.W - C.r) || j < C.t || j >= S.H - C.b)) return;
+  if (!C || C.stale || C.of !== S || C.map !== R.map || !((S.region ? i >= S.W - C.l || i < C.r : i < C.l || i >= S.W - C.r) || j < C.t || j >= S.H - C.b)) return;
   if (C.dirty.size >= 64) C.stale = true; else C.dirty.add(j * S.W + i);
 }
 
