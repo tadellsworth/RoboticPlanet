@@ -7,6 +7,7 @@
  *   <key>-paint   the thing's own paint, no light on it, nose east, a band as wide as its frame
  *   <key>-form    five grey pictures one under the other: which way each px faces (across, down), how high it stands, how strongly its
  *                 team's lamps light it, how strongly its other lamps do
+ *                 (what never turns has a sixth: how much of the sun reaches each px past its own masts and struts)
  * A lit picture is worked out for the nearest of 24 headings, at about the size it's drawn, and kept; the two nearest fade into each
  * other as it turns. Few are made in one frame (SPACE_LIT.ms): until a new one is ready, the last one stands in. Looks only.
  */
@@ -17,8 +18,8 @@ const SPACE_LIT = {
   tall: { flagship: 0.0489, 'flagship-launch': 0.0543, line: 0.0695, 'line-fireL': 0.0724, 'line-fireR': 0.0722, 'flagship-gun': 0.12, shuttle: 0.0852, 'shuttle-park': 0.1111, dropship: 0.1224, 'dropship-park': 0.2057, 'dropship-ramp1': 0.2057, 'dropship-ramp2': 0.2108, gunship: 0.081, 'gunship-park': 0.081, 'mod-solar': 0.0628, 'mod-dock': 0.0786, 'mod-hulk': 0.1622, 'mod-hulk-held': 0.1817, 'grave-salvage-0': 0.3358, 'grave-salvage-0-tow': 0.2874, 'grave-salvage-1': 0.2938, 'grave-salvage-1-tow': 0.2536, 'grave-junk': 0.1806, 'grave-arb': 0.3917, 'rock-tow': 0.0198 },
   // The light at each hour: the sun's, the soft light from everywhere else, how strongly the lamps shine (HOUR in space_lit.py is the same).
   hour: {
-    morning: [1.04, 0.80, 0.64, 0.37, 0.41, 0.53, 0.65], day: [1.10, 1.08, 1.04, 0.40, 0.47, 0.60, 0.62],
-    evening: [1.00, 0.71, 0.52, 0.35, 0.37, 0.49, 0.8], night: [0.27, 0.33, 0.47, 0.33, 0.41, 0.57, 1.0],
+    morning: [1.03, 0.86, 0.74, 0.37, 0.41, 0.53, 0.65], day: [1.10, 1.08, 1.04, 0.40, 0.47, 0.60, 0.62],
+    evening: [0.95, 0.79, 0.67, 0.355, 0.385, 0.49, 0.8], night: [0.27, 0.33, 0.47, 0.33, 0.41, 0.57, 1.0],
   },
   // More light by day, and more again with their lamps by night, on what is small and mustn't be lost against the dark: the spacecraft, then what drifts and stands.
   small: [1.16, 1.5], stands: [1.06, 1.1],
@@ -42,8 +43,8 @@ function litSrc(key, w) {
   let out = false;
   try {
     const h = Math.round(w * P.img.height / P.img.width), take = (A, hh) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(artMip(A, w), 0, 0, w, hh); return g.getImageData(0, 0, w, hh).data; };
-    const paint = take(P, h), f = take(F, h * 5), n = w * h, form = new Uint8Array(n * 5); for (let k = 0; k < n * 5; k++) form[k] = f[k * 4];
-    out = { w, h, paint, form, tall: (SPACE_LIT.tall[key] || 0.05) * w };
+    const rows = Math.round(F.img.height / F.img.width * w / h), paint = take(P, h), f = take(F, h * rows), n = w * h, form = new Uint8Array(n * rows); for (let k = 0; k < n * rows; k++) form[k] = f[k * 4];
+    out = { w, h, paint, form, still: rows > 5, tall: (SPACE_LIT.tall[key] || 0.05) * w };
   } catch (e) { out = false; }
   SLIT.src.set(id, out); return out;
 }
@@ -57,7 +58,8 @@ function litLight(key, s, n) {
     if (s.paint[o * 4 + 3] < 4) continue;
     const nx = (form[o] - 127.5) / 127.5, ny = (form[N + o] - 127.5) / 127.5, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), H = form[N * 2 + o] * T;
     let dif = (nx * lx + ny * ly + nz * Z) / Z, sh = 0;
-    if (dif > 0) {
+    if (s.still) { sh = 1 - form[N * 5 + o] / 255; dif = Math.max(0, dif) * (1 - sh); }
+    else if (dif > 0) {
       for (let k = 0; k < steps.length; k++) { const q = steps[k], i = x + q[0], j = y + q[1]; if (i < 0 || j < 0 || i >= w || j >= h) break; const over = form[N * 2 + j * w + i] * T - q[2] - H; if (over > sh) sh = over; }
       sh = clamp((sh - slack) * soft * 1.4, 0, 1); dif *= 1 - sh;
     } else dif = 0;

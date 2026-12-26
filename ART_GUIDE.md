@@ -5069,7 +5069,9 @@ under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (
 Ships, spacecraft, modules, wreckage and the relay turn, and the sun doesn't. So their pictures carry **no light**: two for each
 (`art/space/<key>-paint.webp`, its worn plates and paint with only its creases darker; `<key>-form.webp`, five grey pictures one
 under the other: which way each px faces across and down, how high it stands, how strongly its team's lamps light it, how strongly
-its other lamps do). `js/space-lit.js` puts Corvane's light, the thing's own shadows, the hour and the owner's colour on them at 24
+its other lamps do). What never turns (the relay: `still=True` in `space_things.py`) has a sixth, how much of the sun gets past its own
+masts and struts, taken from the model: a height for each px can't tell a thin strut from a solid wall, and draws a black wedge under it.
+`js/space-lit.js` puts Corvane's light, the thing's own shadows, the hour and the owner's colour on them at 24
 headings, about 4 ms of work a frame at most, and keeps the results. Draw one with `drawLit(ctx, key, owner, x, y, size, angle)`; owner
 -1 is no one's, its team lamps dark. `spaceCast` lays its shadow on the plates and rock under it and on nothing over open space,
 `spaceFlame` is an engine's flame, `spPool` a small glow.
@@ -5081,10 +5083,16 @@ colours, scorch and wear are one line for each thing in its table. Paint colours
 into `art/art-manifest.js`; the endings `-paint` and `-form` are already known to `SPACE_ART` and `spaceArtKey`. The light's numbers are in
 two places that must agree: `SPACE_LIT.hour` and `HOUR` in `renderer/terrain/space_lit.py`.
 
+**What to watch for:** dusk has no air to redden it here, so the low sun is only a little warm (`SPACE_LIT.hour`), and rocks, ships and
+wreckage take the same light. White paint above about 0.6 reads as chrome in this sun: the relay is 0.56, stained, its dish in riveted
+petals. Loose wreckage is dark (0.2 to 0.4), in a few large torn pieces: small pale ones look like scraps of paper.
+
 **The old names stay:** `<key>@0`, `<key>@1` and the plain `<key>` are the same thing lit by day, nose east, for the menus and for a page
 that may not read its own pictures (one opened straight from a disk). They have no evening or night copies.
 **The Launch Pad and Point-Defence Turret** never turn, so they are finished pictures at four hours, from the same two scripts: a slab of
-deck plate clamped and bolted down, in place of the beige concrete. **Drifting rocks** are tinted once per change of light from their
+deck plate clamped and bolted down, in place of the beige concrete. The slab is nearly the deck's own colour, so a worn pale edge (`edge`)
+and a lamp in the owner's colour at each corner keep its foot plain after dark, when the lamps' light on the plates grows (`photo`, `dark`);
+shadows that lie flat on it are soft-edged and never under a third of the sun. **Drifting rocks** are tinted once per change of light from their
 sheet of 16 turns (`spRockSheet`); Ore and Crystal keep more of their own colour at night. A towed one is the same rock with the
 harness (`rock-tow`) round it.
 

@@ -161,12 +161,12 @@ function spaceDust(ctx, ox, oy, z) {
 /** Is what flies over open space, with nothing under it for its shadow or its light to fall on? */
 function spOverVoid(u) { const i = Math.floor(u.x + 0.35), j = Math.floor(u.y + 0.5); return !!R.void && (!inMap(i, j) || S.terrain[tIdx(i, j)] === T_CHASM); }
 
-/** The sheet of a rock's 16 turns at this hour, about `px` wide: in the light spaceHull uses, but Ore and Crystal keep more of their own colour, and Crystal shines a little by itself. Made once per change of light. */
+/** The sheet of a rock's 16 turns at this hour, about `px` wide: in the light the ships and wreckage beside it are in (SPACE_LIT.hour), but Ore and Crystal keep more of their own colour, and Crystal shines a little by itself. Made once per change of light. */
 function spRockSheet(kind, A, px) {
   const m = artMip(A, px), H = litHour() && SLIT.hourId, id = kind + '|' + m.width; let e = SPL.rockPic && SPL.rockPic.get(id); if (H === 'day') return m;
   if (e && e.hour === H && e.for === (R.gpuResets || 0)) return e.c;
   if (e && e.for === (R.gpuResets || 0) && SLIT.spent > SPACE_LIT.ms) return e.c;
-  const t0 = performance.now(), st = todNow(), C = SPACE_NEW, a = C.hullLit[st.a], b = C.hullLit[st.b], c = a.map((v, n) => (v + (b[n] - v) * st.f) ** 0.8), lamp = C.lamps[st.a] + (C.lamps[st.b] - C.lamps[st.a]) * st.f, W = m.width, h = m.height;
+  const t0 = performance.now(), st = todNow(), C = SPACE_NEW, N = SLIT.hour, D = SPACE_LIT.hour.day, c = [0, 1, 2].map((n) => clamp((N[n] * 0.60 + N[3 + n] * 0.66) / (D[n] * 0.60 + D[3 + n] * 0.66), 0, 1) ** 1.3), lamp = C.lamps[st.a] + (C.lamps[st.b] - C.lamps[st.a]) * st.f, W = m.width, h = m.height;
   if (!e) { e = { c: document.createElement('canvas') }; e.c.width = W; e.c.height = h; (SPL.rockPic = SPL.rockPic || new Map()).set(id, e); }
   const g = e.c.getContext('2d', { willReadFrequently: true }); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, h); g.drawImage(m, 0, 0);
   try {

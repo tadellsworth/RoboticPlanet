@@ -4,7 +4,7 @@ The scenes in b/ keep their shapes, frames and lamps; here their metal becomes w
 stains, frost) and the light Corvane's. The library under things.py and works.py (ART_GUIDE.md, "Space: what floats and
 flies"). Two ways out:
   form()   for what turns: the paint with no sun on it, and a strip of five grey pictures one under the other (which way each
-           px faces across and down, how high it stands, the team's lamps, the other lamps). js/space-lit.js lights them at
+           px faces across and down, how high it stands, the team's lamps, the other lamps; what never turns has a sixth, `shade`). js/space-lit.js lights them at
            the angle they fly at, so the sun stays where it is; `lit` here is the same sum, for pictures that never turn.
   photo()  for buildings, which don't turn: the finished picture at one time of day.
 Colours are 0..1 as they look on screen, as in space_hf.py. Fixed seeds.
@@ -26,9 +26,9 @@ TEAMS = [np.array([0x38, 0xd4, 0xff]) / 255, np.array([0xff, 0x5a, 0x6e]) / 255]
 # The light at each hour: the sun's, the soft light from everywhere else, how strongly the lamps shine. js/space-lit.js has
 # the same numbers (SPACE_LIT.hour): change both.
 HOUR = {
-    'morning': ((1.04, 0.80, 0.64), (0.37, 0.41, 0.53), 0.65),
+    'morning': ((1.03, 0.86, 0.74), (0.37, 0.41, 0.53), 0.65),
     'day': ((1.10, 1.08, 1.04), (0.40, 0.47, 0.60), 0.62),
-    'evening': ((1.00, 0.71, 0.52), (0.35, 0.37, 0.49), 0.8),
+    'evening': ((0.95, 0.79, 0.67), (0.355, 0.385, 0.49), 0.8),
     'night': ((0.27, 0.33, 0.47), (0.33, 0.41, 0.57), 1.0),
 }
 
@@ -107,7 +107,7 @@ def bend(N, s=1.0):
     return np.clip(d * 3 * s, 0, 1), np.clip(-d * 3 * s, 0, 1)
 
 
-def scene(d, name, sh, tones, wear=1.0, rust=0.5, frost=0.4, flow=1.0, off=(0.0, 0.0), scorch=(), relief=1.0, thin=0.0, lampthin=0.0, grow=0, torn=None, crumple=0.0, plated=('paint', 'steel', 'ribbed', 'rough', 'pad')):
+def scene(d, name, sh, tones, wear=1.0, rust=0.5, frost=0.4, flow=1.0, off=(0.0, 0.0), scorch=(), relief=1.0, thin=0.0, lampthin=0.0, grow=0, torn=None, crumple=0.0, glass=(0.13, 0.145, 0.165), plated=('paint', 'steel', 'ribbed', 'rough', 'pad')):
     """The scene `name` painted: a dict with paint, N (with the plates' relief), height, team and lamp light, gloss, alpha."""
     g = load(d, name)
     if torn:                                                                                                             # (ripped edges: how deep in units, how coarse)
@@ -142,7 +142,7 @@ def scene(d, name, sh, tones, wear=1.0, rust=0.5, frost=0.4, flow=1.0, off=(0.0,
         q = kind == KIND['pad']; X, Z = g['X'], g['Z']; e = np.maximum(np.abs(X), np.abs(Z)); band = q & (e > 4.45) & (e < 4.80); s = ((X + Z) % 0.8) < 0.4; w = hf.smooth(0.46, 0.60, W2 * 0.6 + W1 * 0.4)
         P[band] = (np.where(s[..., None], np.array([0.60, 0.44, 0.13]), np.array([0.11, 0.11, 0.115])) * w[..., None] + P * (1 - w)[..., None])[band]
     N = g['N'] - D; N = N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-3)
-    ta = emit & (key == 0x00ffff); lp = emit & ~ta; P[ta] = (0.13, 0.145, 0.165)                                          # (an unlit lamp: dark glass)
+    ta = emit & (key == 0x00ffff); lp = emit & ~ta; P[ta] = glass                                                         # (an unlit lamp: dark glass)
     if lampthin: q = ndi.distance_transform_edt(lp); q = q > lampthin * ndi.maximum_filter(q, 61); P[lp & ~q] = (0.16, 0.165, 0.175); lp &= q
     if grow: ta = ndi.binary_dilation(ta, iterations=grow) & on                         # (a hair-thin strip: wide enough to be seen)
     if thin: ta &= ndi.distance_transform_edt(ta) > thin * ndi.maximum_filter(ndi.distance_transform_edt(ta), 41)        # (a wide band of light: only its middle shines)
@@ -155,7 +155,13 @@ def half(A, s=2):
     h, w = A.shape[0] // s * s, A.shape[1] // s * s; return A[:h, :w].reshape((h // s, s, w // s, s) + A.shape[2:]).mean((1, 3))
 
 
-def form(c, band=None, scale=2, lift=None):
+def shade(c, blur=1.3, least=0.12):
+    """How much of the sun reaches each px of a scene that never turns, from the scene's own shadows (thin struts throw thin shadows, which a height for each px can't): edges `blur` px of the finished picture soft, never under `least`."""
+    g = c['g']; L = np.array([SUN[0], SUN[2], SUN[1]]); flat = np.clip((g['N'] * L).sum(2), 0, None); q = c['on'] & (flat > 0.08); s = np.where(q, np.clip(g['sun'] / np.maximum(flat, 0.08), 0, 1), 0).astype(np.float32)
+    s, w = ndi.gaussian_filter(s, blur), ndi.gaussian_filter(q.astype(np.float32), blur); return least + (1 - least) * np.where(w > 0.02, s / np.maximum(w, 0.02), 1)
+
+
+def form(c, band=None, scale=2, lift=None, still=False):
     """What js/space-lit.js needs, from a painted scene seen from straight above: paint (h, w, 3), alpha, and the five greys, `scale` times smaller."""
     a = half(c['on'].astype(np.float32), scale); k = np.maximum(a, 1e-3)[..., None]; q = c['on'][..., None]
     P = c['P'] * (0.40 + 0.60 * np.clip(c['sky'], 0, 1) ** 0.8)[..., None]; core = np.clip(c['team'] + c['lamp'], 0, 1)[..., None]; P = P * (1 - core) + c['P'] * core
@@ -165,6 +171,7 @@ def form(c, band=None, scale=2, lift=None):
         s = ndi.gaussian_filter(m, 0.9 * w) * 2.0 + ndi.gaussian_filter(m, 3.0 * w) * 2.2; return np.maximum(half(np.clip(m * 1.0, 0, 1), scale), np.clip(half(s, scale) * 0.42, 0, 0.24))
     w = c.get('unit', 20.0) / 6
     out = dict(paint=p, a=a, nx=n[..., 0], ny=n[..., 2], ht=ht, top=float(ht.max()), team=lamps(c['team'], w), lamp=lamps(c['lamp'], w), gloss=half(c['gloss'] * c['on'], scale) / k[..., 0])
+    if still: out['shade'] = half(shade(c, 1.3 * scale), scale)
     if band:
         h = out['a'].shape[0]; y0 = (h - band) // 2; out = {m: (v[y0:y0 + band] if isinstance(v, np.ndarray) else v) for m, v in out.items()}
     return out
@@ -178,7 +185,7 @@ def fill_out(p, a, n=6):
 def write(f, out, key, q=88, qf=88):
     """<key>-paint.webp and <key>-form.webp (the five greys one under the other, height as a share of its tallest)."""
     os.makedirs(out, exist_ok=True); hf.save(f'{out}/{key}-paint.webp', fill_out(f['paint'], f['a']), f['a'], q=q)
-    g = np.concatenate([f['nx'] * 0.5 + 0.5, f['ny'] * 0.5 + 0.5, f['ht'] / max(f['top'], 1e-3), f['team'], f['lamp']], 0); hf.save(f'{out}/{key}-form.webp', np.dstack([g] * 3), None, q=qf)
+    g = np.concatenate([f['nx'] * 0.5 + 0.5, f['ny'] * 0.5 + 0.5, f['ht'] / max(f['top'], 1e-3), f['team'], f['lamp']] + ([f['shade']] if 'shade' in f else []), 0); hf.save(f'{out}/{key}-form.webp', np.dstack([g] * 3), None, q=qf)
     return os.path.getsize(f'{out}/{key}-paint.webp') + os.path.getsize(f'{out}/{key}-form.webp')
 
 
@@ -192,6 +199,7 @@ def lit(f, turn=0.0, team=0, hour='day', unit=11.3, sheen=0.16):
     while t < f['top'] * unit / slope + 2:
         top = np.maximum(top, ndi.shift(H, (-ly / l * t, -lx / l * t), order=1, mode='nearest') - t * slope); t *= 1.25 if t > 4 else 1; t += 1 if t <= 4 else 0
     sh = 1 - hf.smooth(-0.1, 0.9, (top - H) / max(1.0, unit * 0.10))
+    if 'shade' in f: sh = f['shade']
     back = np.clip(-(nx * lx + ny * ly), 0, 1)
     p = f['paint'] * (sc * (d * sh * 0.60)[..., None] + fc * ((0.75 + 0.25 * nz) * 0.66)[..., None]) + sc * (sp * sh)[..., None] + fc * (back * 0.11)[..., None]
     for m, col in ((f['team'], None if team is None else TEAMS[team]), (f['lamp'], None)):
@@ -201,18 +209,28 @@ def lit(f, turn=0.0, team=0, hour='day', unit=11.3, sheen=0.16):
     return np.clip(p, 0, 1), f['a']
 
 
+def wide(A, sig, s=4):
+    """A broad blur of (h, w, 3), worked out small."""
+    h, w = A.shape[:2]; q = half(A.astype(np.float32), s); q = ndi.gaussian_filter(q, (sig / s, sig / s, 0)); return np.dstack([ndi.zoom(q[..., k], s, order=1, mode='nearest', grid_mode=True) for k in range(3)])
+
+
 def photo(c, hour, team=0, scale=4, accent=None):
     """A building's finished picture at `hour`, seen as its scene's camera sees it (it never turns): (h, w, 3), alpha."""
     g = c['g']; sc, fc, k = HOUR[hour]; sc, fc = np.array(sc), np.array(fc); L = np.array([SUN[0], SUN[2], SUN[1]]); dot = lambda N: np.clip((N * L).sum(2), 0, None)
     flat = dot(g['N']); own = dot(c['N']); sun = np.where(flat > 0.02, g['sun'] * own / np.maximum(flat, 0.02), 0) / SUN[2]
+    # what lies flat takes the tower's shadow with a soft edge, and some light back from the sunlit plates round it: deep, never a black bar
+    lie = (c['on'] & (g['N'][..., 1] > 0.9) & (g['Y'] < 0.75)).astype(np.float32); u0 = c['unit']; w = ndi.gaussian_filter(lie, 0.10 * u0); s0 = ndi.gaussian_filter(np.clip(g['sun'] / np.maximum(flat, 0.02), 0, 1) * lie, 0.10 * u0) / np.maximum(w, 1e-3)
+    sun = np.where(lie > 0, own * (0.34 + 0.66 * s0) / SUN[2], sun)
     V = np.array([0, np.sin(np.radians(57)), np.cos(np.radians(57))]); h = L + V; h /= np.linalg.norm(h); sp = np.clip((c['N'] * h).sum(2), 0, 1) ** 22 * 0.16 * c['gloss'] * (g['sun'] > 0.05)
     up = 0.5 + 0.5 * g['N'][..., 1]; soft = 0.88 * np.clip(c['sky'], 0, 1.1) ** 0.7 * (0.62 + 0.38 * up)
+    soft = soft + 0.50 * np.clip(g['N'][..., 2], 0, 1) * (1 - np.abs(g['N'][..., 1]))                               # (the walls that face us: the lit deck in front of them)
     P = c['P'] * (sc * (sun * 0.60)[..., None] + fc * soft[..., None]) + sc * sp[..., None]
     n = c['on'].shape[0]; u = c['unit']
     for m, col in ((c['team'], TEAMS[team]), (c['lamp'], None)):
         m = m * c['on']; q = int(0.07 * u) | 1; own = ndi.maximum_filter(c['P'] * (m > 0.5)[..., None], (q, q, 1)) if col is None else np.broadcast_to(col, c['P'].shape); m = ndi.gaussian_filter(ndi.maximum_filter(m, q), 0.02 * u) * c['on']
-        w = ndi.gaussian_filter(own * m[..., None], (0.55 * u, 0.55 * u, 0)) * 1.6 + ndi.gaussian_filter(own * m[..., None], (0.16 * u, 0.16 * u, 0)) * 1.2
-        P = P + (c['P'] * 0.9 + 0.05) * w * (0.9 + 1.7 * (k - 0.62) / 0.38 if k > 0.62 else 0.9); core = np.clip(m, 0, 1)[..., None]; P = P * (1 - core) + np.clip(own * (0.80 + 0.35 * k) + 0.14 * k, 0, 1) * core
+        # its light on the plates: small and bright close by, wide and faint; after dark much of what lights the foot of a building is its own
+        dark = np.clip((k - 0.62) / 0.38, 0, 1); w = ndi.gaussian_filter(own * m[..., None], (0.16 * u, 0.16 * u, 0)) * 1.2 + wide(own * m[..., None], 0.55 * u) * (1.6 + 4.2 * dark) + wide(own * m[..., None], 1.3 * u) * 1.8 * dark; w = 0.85 * (1 - np.exp(-w / 0.85))
+        P = P + (c['P'] * 0.9 + 0.05) * w * (0.9 + 0.5 * dark); core = np.clip(m, 0, 1)[..., None]; P = P * (1 - core) + np.clip(own * (0.80 + 0.35 * k) + 0.14 * k, 0, 1) * core
     a = half(c['on'].astype(np.float32), scale); p = np.clip(half(P * c['on'][..., None], scale) / np.maximum(a, 1e-3)[..., None], 0, 1)
     q = u / scale; s = np.clip(ndi.shift(ndi.gaussian_filter(a, 0.22 * q), (0.24 * q, 0.26 * q), order=1) * 0.55 + ndi.gaussian_filter(a, 0.14 * q) * 0.45, 0, 1) * 0.62 * (0.45 if hour == 'night' else 1)     # its shadow and its foot's dark on the plates round it
     A = a + s * (1 - a); return (p * a[..., None] + np.array([0.012, 0.016, 0.028]) * (s * (1 - a))[..., None]) / np.maximum(A, 1e-3)[..., None], A
