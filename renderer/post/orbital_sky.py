@@ -137,8 +137,12 @@ SPACE_TOP = np.array([0.008, 0.012, 0.04], dtype=np.float32)
 SPACE_LOW = np.array([0.014, 0.03, 0.08], dtype=np.float32)
 
 
-def render(concept, tod, W, H, tex):
+def render(concept, tod, W, H, tex, deep=False):
+    """One view. deep: the quiet, dark look the space maps have now (ART_GUIDE.md, "Space: the shared look"): a low sun, folded
+    cloud over much of the ground, a black sky, everything well under the decks' own brightness."""
     C = CONCEPTS[concept]
+    if deep:
+        C = {**C, 'sun': {**C['sun'], 'day': (-74.0, 17.0)}}
     up0, n0, e0 = basis(C['lat'], C['lon'])
     hd = np.radians(C['heading'])
     fwd_h = np.cos(hd) * n0 + np.sin(hd) * e0              # the camera's heading along the ground
@@ -185,16 +189,32 @@ def render(concept, tod, W, H, tex):
     hgt = fbm3(pn, 260, 5, 303)
     hgt2 = fbm3(pn + Lt * 0.0016, 260, 5, 303)
     relief = 1 + (hgt - hgt2) * 3.5 * land
+    if deep:                                               # (ridges and valleys worn by water, not a pebbled skin)
+        def ridged(q):
+            w = np.stack([fbm3(q, 30, 3, 311 + k) for k in range(3)], -1) - 0.5
+            a, tot, amp = 0, 0, 1.0
+            for k, fr in enumerate((38, 90, 210, 480)):
+                a = a + amp * (1 - np.abs(2 * vnoise3(*[(q[..., m] + 0.018 * w[..., m]) * fr + 9.1 * k for m in range(3)], 320 + k) - 1)) ** 2; tot += amp; amp *= 0.52
+            return a / tot
+        relief = 1 + (ridged(pn) - ridged(pn + Lt * 0.0022)) * 1.9 * land
     grain = 0.9 + 0.2 * fbm3(pn, 900, 3, 404)
     alb = alb * (1 + (grain[..., None] - 1) * land[..., None]) * relief[..., None].clip(0.5, 1.6)
 
     # Clouds: the globe's cloud map for where the weather is, detail for its shape; shadows cast toward the sun's away side.
     cmap = sample(tex['clouds'], u, v)[..., 0]
     def cover(q):
+        if deep:                                           # (drawn out and folded by the wind: warped twice; thin veils, then thick heaps)
+            a = np.stack([fbm3(q, 7, 3, 520 + k) for k in range(3)], -1) - 0.5
+            q1 = q + 0.16 * a
+            e = np.stack([fbm3(q1, 24, 3, 530 + k) for k in range(3)], -1) - 0.5
+            n = fbm3(q1 + 0.035 * e, 17, 7, 505, 0.56)
+            return np.clip(0.42 * ss(0.44, 0.62, n * 0.9 + cmap * 0.24) + 0.70 * ss(0.53, 0.70, n * 0.94 + cmap * 0.26), 0, 1)
         n = fbm3(q, 22, 6, 505)
         return ss(0.46, 0.68, n * 0.74 + cmap * 0.5 + 0.03)
     cl = cover(pn)
-    csh = cover(norm(pn + Lt * 0.006))
+    csh = cover(norm(pn + Lt * (0.010 if deep else 0.006)))
+    if deep:                                               # (the clouds' own light and dark sides)
+        clit = np.clip(1 + (cl - csh) * 0.75, 0.45, 1.5)
     # Ring shadow on the ground.
     den = np.abs(dot(L, RING_AXIS)) + 1e-4
     tr = -dot(pn, RING_AXIS) / np.where(np.abs(dot(L, RING_AXIS)) < 1e-4, 1e-4, dot(L, RING_AXIS))
@@ -211,6 +231,10 @@ def render(concept, tod, W, H, tex):
     ground = ground + spec[..., None] * sunc
     # cloud on top
     ccol = (np.clip(mu, 0, 1)[..., None] ** 0.7 * 1.05 * sunc + 0.002) * (1 - rshadow[..., None] * 0.8)
+    if deep:
+        ccol = ccol * clit[..., None]
+        gl0 = dot(ground, np.array([0.3, 0.55, 0.15]))[..., None]
+        ground = gl0 + (ground - gl0) * 0.62                 # (seen through all that air: the land's colours muted)
     ground = ground * (1 - cl[..., None] * 0.92) + ccol * cl[..., None] * 0.92
 
     # Night: the colonies' lights (the atlas's lights for where; small towns and roads for the grain).
@@ -218,14 +242,26 @@ def render(concept, tod, W, H, tex):
     fine = fbm3(pn, 2200, 3, 606)
     town = ss(0.86 - 0.22 * hub, 0.95 - 0.18 * hub, fine) * (0.5 + 0.5 * hub)   # (dense streets in a town's heart, thinning out)
     far = ss(0.86, 0.93, fbm3(pn, 260, 3, 808)) * ss(0.7, 0.85, fine) * 0.5   # (a lone outpost now and then)
+    if deep:                                               # (streets as strings of small round lights, thick in a town's heart, thin along the roads between)
+        def dots(fr, seed, keep):
+            q = pn * fr; c = np.floor(q); f = q - c; ci = c.astype(np.int64)
+            r = [hash3(ci[..., 0], ci[..., 1], ci[..., 2], seed + k) for k in range(5)]
+            e = sum((f[..., k] - 0.3 - 0.4 * r[k]) ** 2 for k in range(3))
+            return np.exp(-e / 0.030) * (r[3] < keep) * (0.25 + 1.6 * r[4] ** 3)
+        web = lambda fr, sd: 1 - np.abs(2 * fbm3(pn, fr, 3, sd) - 1)
+        roads = ss(0.93, 0.985, web(70, 831)) * ss(0.02, 0.10, hub) + ss(0.90, 0.98, web(230, 832)) * ss(0.12, 0.40, hub)
+        dens = np.clip(0.55 * ss(0.22, 0.85, hub) + 0.42 * roads, 0, 0.9)
+        town = dots(520, 841, dens) * 1.1 + dots(1050, 851, dens * 0.9) * 0.55
+        far = dots(300, 861, 0.004) * 0.7
+        hub = np.ones_like(hub)
     lights = (town * ss(0.03, 0.25, hub) + far) * land * (1 - ss(-0.12, 0.02, mu)) * (1 - cl * 0.7)
     # (each town a soft glow round its streets, as it shows from orbit)
     from PIL import ImageFilter
     lim = Image.fromarray((np.clip(lights, 0, 1) * 255).astype(np.uint8), 'L')
     glow = np.asarray(lim.filter(ImageFilter.GaussianBlur(max(2, W / 400))), dtype=np.float32) / 255
-    ground = ground + LIGHTS[None, None, :] * (lights * 0.8 + glow * 2.2)[..., None]
+    ground = ground + LIGHTS[None, None, :] * (lights * (2.2 if deep else 0.8) + glow * (0.5 if deep else 2.2))[..., None]
     # (the Ring's light on the night side: a faint cool ambient)
-    ground = ground + (alb * 0.5 + cl[..., None] * 0.3) * np.array([0.006, 0.009, 0.016]) * (1 - day)[..., None]
+    ground = ground + (alb * 0.5 + cl[..., None] * 0.3) * np.array([0.006, 0.009, 0.016]) * (2.6 if deep else 1) * (1 - day)[..., None]
 
     # The air: thicker toward the limb; blue where lit, warm at the terminator.
     ra = 1.035
@@ -234,7 +270,7 @@ def render(concept, tod, W, H, tex):
     tin = -b - np.sqrt(np.maximum(disc2, 0))
     path = np.where(hit, th - np.maximum(tin, 0), 0)
     tau = path / 0.035
-    haze = 1 - np.exp(-tau * 0.17)
+    haze = 1 - np.exp(-tau * (0.15 if deep else 0.17))
     airlit = ss(-0.18, 0.25, mu)
     aircol = AIR * 0.55 * (1 - twi[..., None]) + DUSK * 0.6 * twi[..., None]
     out = ground * (1 - haze[..., None] * 0.85) + aircol * (haze * airlit)[..., None]
@@ -251,6 +287,8 @@ def render(concept, tod, W, H, tex):
     gcol = AIR[None, None, :] * (glow_l * (1 - fwd * 0.6))[..., None] + DUSK[None, None, :] * (fwd * 1.6 * ss(-0.4, 0.05, mut))[..., None]
     t01 = (SY * 0.5 + 0.5)[..., None]
     space = SPACE_TOP * t01 + SPACE_LOW * (1 - t01)
+    if deep:
+        space = space * {'day': 0.45, 'dusk': 0.30, 'night': 0.15}[tod]
     space = space + gcol * gl[..., None]
     # Ring: where the ray meets the ring plane in front, not behind the planet; lit unless in the planet's shadow.
     dr = dot(d, RING_AXIS)
@@ -277,8 +315,12 @@ def render(concept, tod, W, H, tex):
     out = out + np.array([1.0, 0.78, 0.55]) * glare[..., None]
 
     # Tone: a soft shoulder, then back to sRGB.
-    out = 1 - np.exp(-out * 1.6)
+    out = 1 - np.exp(-out * ({'day': 0.29, 'dusk': 0.9, 'night': 1.3}[tod] if deep else 1.6))
     out = np.clip(out, 0, 1) ** (1 / 2.2)
+    if deep:                                               # (deep blue in its shadows, and nothing pale)
+        g = dot(out, np.array([0.3, 0.55, 0.15]))[..., None]
+        out = np.clip(g + (out - g) * 1.18, 0, 1) ** 1.22 * np.array([1.06, 1.05, 1.10]) + np.array([0.006, 0.012, 0.030]) * (1 - g)
+        out = np.clip(out, 0, 1)
     img = (out * 255 + 0.5).astype(np.uint8)
     return img, hit
 
@@ -349,6 +391,8 @@ def main():
     out = sys.argv[1]
     concept = (sys.argv[2] if len(sys.argv) > 2 else 'A').upper()
     W = int(sys.argv[3]) if len(sys.argv) > 3 else 2048
+    deep = 'deep' in sys.argv[4:]
+    only = [t for t in ('day', 'dusk', 'night') if t in sys.argv[4:]] or ['day', 'dusk', 'night']
     H = W * 5 // 8
     os.makedirs(out, exist_ok=True)
     tex = {
@@ -357,8 +401,8 @@ def main():
         'lights': atlas_lights(),
     }
     meta = None
-    for tod in ('day', 'dusk', 'night'):
-        img, hit = render(concept, tod, W, H, tex)
+    for tod in only:
+        img, hit = render(concept, tod, W, H, tex, deep)
         Image.fromarray(img, 'RGB').save(os.path.join(out, f'orb-{tod}.webp'), quality=84, method=6)
         if tod == 'day':
             meta = limb_circle(hit)

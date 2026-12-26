@@ -293,13 +293,14 @@ function orbDeckPaint(ctx, i, j, x, y, t) {
   // here); any other a cell of the Station panels sheet, whole 2 x 2 panels kept together, then the wash and the railing.
   const seg = bridge && ART['orb-seg'], deck = !bridge && ART['orb-deck'];
   if (seg) { const B = S.orb.br[orbBridgeAt(t)]; orbSegCell(ctx, seg.img, B, i, j, x, y, TP, TP); return; }
+  if (!bridge && SPACE_NEW.deck && ART['orb-plate']) { spDeck(ctx, i, j, x, y); if (SPACE_NEW.rim && ART['orb-rim'] && ART['orb-cap']) { spRim(ctx, i, j, x, y, orbVoidAt); return; } } else
   if (deck) {
     const pick = Math.floor(hash2(i >> 1, j >> 1, 4419) * 4), img = deck.img, sw = img.width / 4, sh = img.height / 4;
     ctx.drawImage(img, ((pick & 1) * 2 + (i & 1)) * sw, ((pick >> 1) * 2 + (j & 1)) * sh, sw, sh, x, y, TP, TP);
     ctx.fillStyle = `rgba(${h2 < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + 0.04 * Math.abs(h2 - 0.5)})`; ctx.fillRect(x, y, TP, TP);
   } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
   // A kerb and railing along every side that has space beyond it.
-  const void_ = (a, b) => inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHASM;
+  const void_ = orbVoidAt;
   for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
     if (!void_(i + di, j + dj) && inMap(i + di, j + dj)) continue;
     const hor = dj !== 0, ex = di > 0 ? x + TP - 4 : x, ey = dj > 0 ? y + TP - 4 : y;
@@ -310,6 +311,9 @@ function orbDeckPaint(ctx, i, j, x, y, t) {
     for (const k of [3, TP - 6]) ctx.fillRect(hor ? x + k : ex, hor ? ey : y + k, 3, 3);
   }
 }
+
+/** Is (a, b) open space, off any deck or bridge? */
+function orbVoidAt(a, b) { return inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHASM; }
 
 /**
  * One tile of bridge B's deck art (orb-seg: 3 tiles along its length by 3 across, tileable along) for tile (i, j), into the
@@ -358,6 +362,7 @@ function orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge) {
 function orbVoidPaint(ctx, i, j, x, y) {
   const one = terrAt(i, j - 1) === T_GROUND, two = !one && terrAt(i, j - 1) === T_CHASM && terrAt(i, j - 2) === T_GROUND;
   if (!one && !two) return;
+  if (SPACE_NEW.hull && ART['hull-orb-face']) return; // (spaceHull draws it each frame, js/space-look.js)
   const art = ART['hull-orb-' + (one ? 1 : 2) + '-' + (((i % 4) + 4) % 4)]; // (the Ribbed hull's face, ART_GUIDE Batch 68: its column, first or second tile down)
   if (art) ctx.drawImage(art.img, x, y, TP, TP);
   else {

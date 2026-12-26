@@ -894,6 +894,7 @@ function landDecks(ctx, i0, j0, i1, j1) {
   if (!R.orbital && !(R.vf && S.vf.st.some((r) => r.x1 >= i0 && r.x0 < i1 && r.y1 + 2 >= j0 && r.y0 < j1))) return;
   ctx.save(); ctx.scale(1 / TP, 1 / TP);
   for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const t = tIdx(i, j); if (S.terrain[t] === T_CHASM) { if (R.orbital || vfStationAt(i, j - 1) || vfStationAt(i, j - 2)) orbVoidPaint(ctx, i, j, i * TP, j * TP); } else if (landDeck(t)) orbDeckPaint(ctx, i, j, i * TP, j * TP, t); }
+  spRubble(ctx, i0, j0, i1, j1);
   ctx.restore();
 }
 /** Rock adrift in space (The Ring, The Void Fleet): what lies past its rim is cleared to the sky behind, and its underside goes down into the dark below it, thinning out to nothing. */

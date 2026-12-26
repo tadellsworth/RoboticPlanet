@@ -438,6 +438,11 @@ const ART_MANIFEST = {
   // corner posts, the Flagship's battery turret and the bridge control boxes (57 degree view, lever down or up).
   'orb-deck': 'space/orb-deck.webp', 'orb-seg': 'space/orb-seg.webp', 'orb-hinge': 'space/orb-hinge.webp',
   'orb-post': { src: 'space/orb-post.webp', anchor: [0.5, 0.6145] },
+  // The space maps' shared look (js/space-look.js; renderer/terrain/space_deck.py, space_hull.py, space_rock.py): worn plates (16 by 16
+  // tiles) and their wear (grey, over 24), the coaming and its corner block, the hull below (16 by 2) and its lamps, rubble, a rock at 16 turns.
+  'orb-plate': 'space/orb-plate.webp', 'orb-wear': 'space/orb-wear.webp', 'orb-rim': 'space/orb-rim.webp', 'orb-cap': 'space/orb-cap.webp', 'orb-rubble': 'space/orb-rubble.webp',
+  'hull-orb-face': 'space/hull-orb-face.webp', 'hull-orb-lamps': 'space/hull-orb-lamps.webp',
+  ...Object.fromEntries(['plain', 'ore', 'crystal'].map((k) => [`rock-${k}-turn`, `space/rock-${k}-turn.webp`])),
   ...Object.fromEntries(['orb', 'grave'].flatMap((k) => [1, 2].flatMap((t) => [0, 1, 2, 3].map((c) => [`hull-${k}-${t}-${c}`, `space/hull-${k}-${t}-${c}.webp`])))),
   ...Object.fromEntries([1, 2, 3].map((s) => [`grave-wreck-${s}`, `space/grave-wreck-${s}.webp`])),
   'flagship-gun@0': 'space/flagship-gun@0.webp', 'flagship-gun@1': 'space/flagship-gun@1.webp',

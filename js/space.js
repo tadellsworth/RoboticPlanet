@@ -25,10 +25,10 @@
  * landmarks' and the Murmur's do. In a single-file copy it's a bundle beside the page (space-art.js: the day art and
  * each time's set). Until it's in, everything here is drawn plainly in code.
  */
-const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(deck|seg|hinge|post)$|^hull-(orb|grave)-[12]-[0-3]$|^grave-wreck-[1-3]$/;
+const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(deck|seg|hinge|post|plate|wear|rim|cap|rubble)$|^hull-orb-(face|lamps)$|^rock-(plain|ore|crystal)-turn$|^hull-(orb|grave)-[12]-[0-3]$|^grave-wreck-[1-3]$/;
 // (of these, the ones the map is baked from: the station deck, the drawbridge's deck, the hull under a south edge, the
 // Graveyard's wreckage piles. bakedArt takes them, so their arriving bakes the map again: ART_GUIDE Batch 68.)
-const SPACE_BAKED = /^(orb-(deck|seg)|hull-(orb|grave)-|grave-wreck-)/;
+const SPACE_BAKED = /^(orb-(deck|seg|plate|wear|rim|cap|rubble)$|hull-(orb|grave)-(?!lamps)|grave-wreck-)/;
 const _spaceArt = { state: '' };
 function spaceArtKey(key) { return SPACE_ART.test(key); }
 function spaceBakedKey(key) { return SPACE_BAKED.test(key); }
@@ -83,16 +83,18 @@ function drawCraft(ctx, u, sx, sy, s) {
   const bob = alt > 0.05 ? Math.sin((R.time || 0) * 2.2 + u.id) * SPACE_LOOK.bob * s * alt : 0, y = sy - alt * s * 0.35 + bob;
   // its shadow, down-sun, further off the higher it is
   const off = s * (0.08 + 0.75 * alt), art = craftArt(u);
-  ctx.save();
-  ctx.globalAlpha *= (0.38 - 0.16 * alt) * (TOD.active ? 1 - 0.45 * (TOD.state.pools || 0) : 1);
-  ctx.translate(sx + off * 0.7, sy + off); ctx.rotate(f);
-  const sil = typeof artShadow === 'function' ? artShadow(art) : null; // (its own silhouette, as an aircraft's)
-  if (sil) drawArtRaw(ctx, sil, 0, 0, F, 0);
-  else {
-    ctx.fillStyle = 'rgba(4,8,14,1)';
-    ctx.beginPath(); ctx.ellipse(0, 0, F * 0.36, F * (u.type === 'gunship' ? 0.24 : 0.2), 0, 0, Math.PI * 2); ctx.fill();
+  if (!spOverVoid(u) || !SPACE_NEW.rock) {
+    ctx.save();
+    ctx.globalAlpha *= (0.38 - 0.16 * alt) * (TOD.active ? 1 - 0.45 * (TOD.state.pools || 0) : 1);
+    ctx.translate(sx + off * 0.7, sy + off); ctx.rotate(f);
+    const sil = typeof artShadow === 'function' ? artShadow(art) : null; // (its own silhouette, as an aircraft's)
+    if (sil) drawArtRaw(ctx, sil, 0, 0, F, 0);
+    else {
+      ctx.fillStyle = 'rgba(4,8,14,1)';
+      ctx.beginPath(); ctx.ellipse(0, 0, F * 0.36, F * (u.type === 'gunship' ? 0.24 : 0.2), 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
   }
-  ctx.restore();
   // thruster glow under it while it is up (code, pulsing: the art's own plumes are baked)
   if (alt > 0.05) {
     const pods = SPACE_LOOK.pods[u.type] || [], c = Math.cos(f), sn = Math.sin(f), r = F * 0.11 * (0.85 + 0.15 * Math.sin((R.time || 0) * 31 + u.id));
@@ -113,7 +115,7 @@ function drawCraft(ctx, u, sx, sy, s) {
     ctx.restore();
   }
   // at night its team lights pool on the ground under it
-  if (TOD.active && TOD.state.pools > 0.05 && typeof drawLightPool === 'function' && alt > 0.05) drawLightPool(ctx, sx + off * 0.7, sy + off, s * 0.9, PLAYER_COLORS[u.owner] || '#ffffff');
+  if (TOD.active && TOD.state.pools > 0.05 && typeof drawLightPool === 'function' && alt > 0.05 && !spOverVoid(u)) drawLightPool(ctx, sx + off * 0.7, sy + off, s * 0.9, PLAYER_COLORS[u.owner] || '#ffffff');
   if (R.clean) return;
   const bh = Math.max(2, s * 0.05), ext = F * 0.32;
   if (u.hp < u.maxHp) hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.4, y - ext - bh - 2, s * 0.8, bh);
@@ -171,6 +173,7 @@ function drawRock(ctx, r, ox, oy, z) {
   }
   const art = ART['rock-' + r.k];
   const spin = (R.time || 0) * 0.05 * (r.id % 2 ? 1 : -1) + r.id * 1.7;
+  if (spaceRock(ctx, r.k, x, y, d * SPACE_LOOK.rockFrame, spin)) return; // (no shadow: there is nothing under it to fall on)
   // its shadow on the void below, faint: its own shape
   spaceShadow(ctx, art, x, y, d * SPACE_LOOK.rockFrame, spin, d * 0.25, d * 0.36, 0.3);
   if (art) drawArt(ctx, art, x, y, d * SPACE_LOOK.rockFrame, spin);
@@ -197,7 +200,7 @@ function drawSpaceMod(ctx, m, ox, oy, z) {
   const x = ox + (m.x + 1) * z, y = oy + (m.y + 1) * z + bob, F = SPACE_LOOK.modFrame * z;
   const art = held >= 0 ? artFor('mod-' + m.k, held) : ART['mod-' + m.k];
   const turn = m.k === 'dock' ? 0 : m.tw % 2 ? Math.PI : 0;
-  spaceShadow(ctx, art, x, y, F, turn, F * 0.1, F * 0.16, 0.34);
+  if (!SPACE_NEW.rock) spaceShadow(ctx, art, x, y, F, turn, F * 0.1, F * 0.16, 0.34);
   if (art) drawArt(ctx, art, x, y, F, turn);
   else { ctx.fillStyle = '#b9b6ad'; ctx.fillRect(x - F * 0.35, y - F * 0.15, F * 0.7, F * 0.3); }
   if (R.clean) return;
