@@ -18288,10 +18288,10 @@ function paintScars(ctx, i, j, x, y, t) {
 }
 
 /** Tile (i, j)'s `lo` shell holes (seven at most). */
-function scarHoles(ctx, i, j, x, y, lo) {
+function scarHoles(ctx, i, j, x, y, lo, art) {
   for (let n = 0, m = Math.min(lo, 7); n < m; n++) {
     const r = TP * (0.09 + 0.07 * hash2(i, j, 600 + n)), px = x + r + 2 + hash2(i, j, 610 + n) * (TP - 2 * r - 4), py = y + r + 2 + hash2(i, j, 620 + n) * (TP - 2 * r - 4);
-    scarHole(ctx, px, py, r);
+    scarHole(ctx, px, py, r, art);
   }
 }
 
@@ -18464,9 +18464,8 @@ function paintScarGround(ctx, i, j, x, y) {
   if (keep) { const c = document.createElement('canvas'); c.width = c.height = res; c.getContext('2d').drawImage(C.c, 0, 0); keep.set(kk, c); }
 }
 
-/** A shell hole of radius r (px) at (x, y): the lip, the bowl, its shadowed far side. */
-function scarHole(ctx, x, y, r) {
-  const art = ART['scar-hole'];
+/** A shell hole of radius r (px) at (x, y): the lip, the bowl, its shadowed far side (art: its sheet; the natural land has one in each biome's earth, landScarArt). */
+function scarHole(ctx, x, y, r, art = ART['scar-hole']) {
   if (art) { drawSheetFrame(ctx, art, Math.floor(hash2(Math.round(x * 3), Math.round(y * 3), 913) * art.frames), x, y, r * 2 / 0.32 * 1.15, 0, 0); return; }
   ctx.fillStyle = 'rgba(122,98,68,0.75)';
   ctx.beginPath(); ctx.ellipse(x - r * 0.1, y - r * 0.12, r * 1.3, r * 1.1, 0, 0, Math.PI * 2); ctx.fill();
@@ -18476,9 +18475,8 @@ function scarHole(ctx, x, y, r) {
   ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.12, r * 0.6, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
 }
 
-/** A big crater of radius r (px) at (x, y), seeded by its tile s: thrown earth round it in clods, a deep bowl, the shade. */
-function scarBigCrater(ctx, x, y, r, s) {
-  const art = ART['scar-crater'];
+/** A big crater of radius r (px) at (x, y), seeded by its tile s: thrown earth round it in clods, a deep bowl, the shade (art: as for scarHole). */
+function scarBigCrater(ctx, x, y, r, s, art = ART['scar-crater']) {
   if (art) { drawSheetFrame(ctx, art, s % art.frames, x, y, r * 2 / 0.3 * 1.08, 0, 0); return; } // (the rim at 0.3 of the frame)
   const h = (k) => hash2(s, k, 701);
   // the spray of earth thrown out, then the raised rim
