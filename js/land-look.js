@@ -68,7 +68,7 @@ function landStart() {
   const looks = regs.map((reg) => ({ b: reg.biome, L: LAND.look[reg.biome], reg, in: landArt(reg.biome) })); // (each is sent for, in that order)
   if (!looks.some((l) => l.in)) return; // (one is enough to begin: landImg)
   const N = S.W * S.H, names = looks.map((l) => l.b).join();
-  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), draft: null, warm: null, jobs: [], rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null };
+  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), draft: null, warm: null, jobs: [], cells: new Map(), rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null };
   if (LAND.pics) for (const [b, M] of LAND.pics) if (!looks.some((l) => l.b === b) || M.half && looks.find((l) => l.b === b).in) landPicsDrop(b); // (the last map's; and what was made while this look's own pictures were on their way)
   if (looks.length > 1) landRegions(G);
   for (let t = 0; t < N; t++) { if (S.elev[t] > G.top) G.top = S.elev[t]; G.any |= 1 << landOpen(t); } // (any: which kinds of open ground there are)
@@ -461,7 +461,7 @@ function landRough(i0, j0, i1, j1) {
  */
 function landLater(busy) { // (busy: other tiles were painted in this frame: the changes a player can see, no more, unless much waits)
   const G = R.land; if (G.of !== S || !R.mapCtx || busy && !G.jobs.length && G.rest.length < 24) return;
-  const t0 = performance.now(), ms = G.jobs.length + G.rest.length > 24 ? LAND.frame : G.jobs.length || G.rest.length || G.redo.size ? 1 : LAND.frame - 1.5; // (a change is spread as thin as it goes; if much waits, or only the start's finish does, a little more a frame)
+  const t0 = performance.now(), n = G.jobs.length + G.rest.length, ms = n > 150 ? 2 * LAND.frame : n > 24 ? LAND.frame : G.jobs.length || G.rest.length || G.redo.size ? 1 : LAND.frame - 1.5; // (a change is spread as thin as it goes; if much waits, or only the start's finish does, a little more a frame)
   while (landStep() && performance.now() - t0 < ms);
 }
 /** All of it at once (for a picture of the map, or a check). */
@@ -474,7 +474,10 @@ function landStep() {
     if (J.make) { const B = landAhead('making2', J, J.make); if (!B) return true; landOver(J.make, B); J.make = null; if (!J.paint) { G.jobs.shift(); return true; } }
     const ch = landSharp(J.paint, true).find((c) => !J.done.has(c)); // (made at once with the map's when no sharp chunk is in view)
     if (ch) { landOn(ch.ctx, J.paint, ch); J.done.add(ch); return true; }
-    G.jobs.shift(); if (landSharp(null, true).length) G.rest.push(J); else { landOn(R.mapCtx, J.paint); J.map = 1; G.rest.push(J); } return true;
+    G.jobs.shift(); if (J.id !== undefined) { // (landMany's: one asked for before, and not begun, takes this one in)
+      G.cells.delete(J.id); const o = G.rest.find((q) => q.id === J.id && !q.map); if (o) { const p = o.paint, P = J.paint; for (const k of [0, 1]) p[k] = Math.min(p[k], P[k]); for (const k of [2, 3]) p[k] = Math.max(p[k], P[k]); o.done = new Set([...o.done].filter((c) => J.done.has(c))); return true; }
+    }
+    if (landSharp(null, true).length) G.rest.push(J); else { landOn(R.mapCtx, J.paint); J.map = 1; G.rest.push(J); } return true;
   }
   if (G.turn.size) {
     if (G.sea !== null) { G.sea = null; G.shores.clear(); }
@@ -496,12 +499,24 @@ function landStep() {
   if (G.later.size) { const id = next(G.later), i = id % 4096 * 8, j = (id >> 12) * 8; if (!G.blocks.has(id)) { G.later.add(id); landMaking(id); return true; } landOn(R.mapCtx, [i, j, Math.min(G.W, i + 8), Math.min(G.H, j + 8)]); G.fresh = id; if (!G.later.size) landPicsNear(); return true; }
   return false;
 }
-/** Tile (i, j) changed, though not the land's shape: it is painted at once where a player sees it, and everywhere else over the next frames. False where so much waits already that it's all done now (repaintTile). */
+/** Tile (i, j) changed, though not the land's shape: it is painted at once where a player sees it, and everywhere else over the next frames. False where this isn't the land in hand (repaintTile). */
 function landTouch(i, j) {
-  const G = R.land; if (G.of !== S || !R.mapCtx || G.rest.length > 60) return false;
+  const G = R.land; if (G.of !== S || !R.mapCtx) return false;
+  if (G.rest.length > 60 || landEdgy(i, j)) { landMany([tIdx(i, j)]); return true; }
   const P = [Math.max(0, i - 1), Math.max(0, j - 1), Math.min(G.W, i + 2), Math.min(G.H, j + 2)], on = landSharp(P, true); for (const ch of on) redrawAround(ch.ctx, i, j); const map = !landSharp(null, true).length; if (map) redrawAround(R.mapCtx, i, j);
   const J = G.rest[G.rest.length - 1]; if (J && J.at === S.tick && J.map === (map ? 1 : 0) && !J.glow && Math.abs(J.paint[0] - P[0]) < 3 && Math.abs(J.paint[1] - P[1]) < 3 && G.rest.length > 1) { const p = J.paint; for (const k of [0, 1]) p[k] = Math.min(p[k], P[k]); for (const k of [2, 3]) p[k] = Math.max(p[k], P[k]); for (const c of J.done) if (!on.includes(c)) J.done.delete(c); if ((p[2] - p[0]) * (p[3] - p[1]) <= 40) return true; }
   G.rest.push({ paint: P, done: new Set(on), map: map ? 1 : 0, glow: 0, at: S.tick }); return true;
+}
+/** Does tile (i, j)'s change show more than a tile away: ground a game changed (landPatches), by rock, water or a ramp? */
+function landEdgy(i, j) { if (!(S.shift || S.soil || S.wet || S.green || S.burnt)) return false; for (let b = Math.max(0, j - 1); b <= Math.min(R.land.H - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(R.land.W - 1, i + 1); a++) { const t = tIdx(a, b); if (S.terrain[t] !== T_GROUND || S.ramp[t]) return true; } return false; }
+/** Many tiles changed at once, though not the land's shape (an Engine's rain spreading, a battle's scars): painted over the next frames, 4 x 4 tiles at a time, those in view first; what's asked for twice while it waits is painted once. */
+function landMany(tiles) {
+  const G = R.land, C = G.cells, n = S.shift || S.soil || S.wet || S.green || S.burnt ? 2 : 1;
+  for (const t of tiles) {
+    const i = t % G.W, j = (t / G.W) | 0, id = (j >> 2) * 4096 + (i >> 2), P = [Math.max(0, i - n), Math.max(0, j - n), Math.min(G.W, i + n + 1), Math.min(G.H, j + n + 1)]; if (j >= G.H) continue; let J = C.get(id);
+    if (!J) { C.set(id, J = { id, paint: P, done: new Set(), map: 0, glow: 0 }); G.jobs.push(J); continue; }
+    const p = J.paint; if (P[0] >= p[0] && P[1] >= p[1] && P[2] <= p[2] && P[3] <= p[3] && !J.done.size) continue; for (const k of [0, 1]) p[k] = Math.min(p[k], P[k]); for (const k of [2, 3]) p[k] = Math.max(p[k], P[k]); J.done.clear();
+  }
 }
 /** The sharp chunks that show any of tiles P ([i0, j0, i1, j1], i1 and j1 not included; null: any at all): all there are, or those in view alone. */
 function landSharp(P, view) { const L = []; if (R.hd && (!view || hdLevel(R.cam.z))) for (const ch of R.hd.chunks.values()) if (ch.c.width && ch.j0 < R.land.H && (!view || ch.used === R.hd.frame) && (!P || (P[2] > ch.i0 && P[0] < ch.i0 + HD_CHUNK && P[3] > ch.j0 && P[1] < ch.j0 + HD_CHUNK))) L.push(ch); return L; }
@@ -682,6 +697,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
   if (B.dry && B.one !== 1 && !G.deck) {
     landTiles(ctx, landGround(px), 16, i0, j0, i1, j1);
     if (!B.draft) landVary(ctx, i0, j0, i1, j1);
+    if (S.shift || S.tform) landShifts(ctx, i0, j0, i1, j1, px);
     landBeds(ctx, i0, j0, i1, j1, px);
     // Each level under the top one is a step darker (so a level always has the same colour, whatever is beside it).
     if (landDark(B.hi)) { ctx.fillStyle = `rgba(${L.dark},${landDark(B.hi)})`; ctx.fillRect(i0, j0, w, h); }
@@ -690,6 +706,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
       for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.ramp[tIdx(i, j)] && S.terrain[tIdx(i, j)] === T_GROUND) landClimb(ctx, i, j, px);
     }
     if (S.fert) { const own = R.biome; R.biome = G.b; ctx.save(); ctx.scale(1 / TP, 1 / TP); for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.terrain[tIdx(i, j)] !== T_ROCK && fertNear(i, j) && !(G.void && landDeck(tIdx(i, j)))) paintFertile(ctx, i, j, i * TP, j * TP, tIdx(i, j), null, 0); ctx.restore(); R.biome = own; }
+    if (S.green || S.soil || S.wet || S.rsvBank || S.burnt) landGrown(ctx, i0, j0, i1, j1, px);
   }
   if (!G.void) for (const v of B.open) {
     ctx.save(); if (B.water) ctx.clip(B.water, 'evenodd'); if (v.clip && v !== B.open[0]) ctx.clip(v.clip); // (the first runs on under the rest)
@@ -708,6 +725,64 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
     ctx.drawImage(c, 0.5, 0.5, c.width - 1, c.height - 1, B.x - q, B.y - q, (c.width - 1) * q, (c.height - 1) * q); // (sample x stands at tile B.x + (x - 1) / Q)
     ctx.globalCompositeOperation = 'source-over';
   }
+}
+/* ---- ground a game changes: a biome shift, soil, wet ground, an Atmosphere Engine's green, burnt fields */
+
+/**
+ * Patches grown over tiles i0..i1 x j0..j1, never in squares: of(t) says how much of it tile t has (0 .. 1), and it's blended between the tiles'
+ * middles with an edge that wanders (fertMask, with E: how far, how fine and how soft). Rock, water and ramps count as what lies beside them, so a
+ * patch runs right up to their drawn edges. draw(g, i, j, t) paints one tile of it, TP a side from 0, 0.
+ */
+function landPatches(ctx, i0, j0, i1, j1, px, E, of, draw) {
+  const G = R.land, W = G.W, F = LAND.near || (LAND.near = new Float32Array(9)), open = (t) => S.terrain[t] === T_GROUND && !S.ramp[t]; let g = null;
+  const at = (i, j) => {
+    i = clamp(i, 0, W - 1); j = clamp(j, 0, G.H - 1); const t = j * W + i; if (open(t)) return of(t); let v = 0;
+    for (let b = Math.max(0, j - 1); b <= Math.min(G.H - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(W - 1, i + 1); a++) if (open(b * W + a)) v = Math.max(v, of(b * W + a)); return v;
+  };
+  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    const t = j * W + i; if (G.void && landDeck(t)) continue; let n = 0, full = 0;
+    for (let b = -1, k = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, k++) { const v = F[k] = at(i + a, j + b); if (v > 0) n++; if (v >= 1) full++; }
+    if (!n) continue;
+    if (full === 9) { ctx.save(); ctx.translate(i, j); ctx.scale(1 / TP, 1 / TP); ctx.beginPath(); ctx.rect(0, 0, TP, TP); ctx.clip(); draw(ctx, i, j, t); ctx.restore(); continue; }
+    const m = fertMask(i, j, F, E); if (!m) continue;
+    if (!g || g.canvas.width !== px) { g = LAND.patch || (LAND.patch = landCanvas(px, px).getContext('2d')); if (g.canvas.width !== px) g.canvas.width = g.canvas.height = px; }
+    g.setTransform(px / TP, 0, 0, px / TP, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, TP, TP); draw(g, i, j, t);
+    g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.drawImage(m, 0.5, 0.5, E.m - 1, E.m - 1, 0, 0, TP, TP);
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(g.canvas, 0, 0, px, px, i, j, 1, 1);
+  }
+}
+const LAND_PATCH = { shift: { m: 24, cut: 0.5, wob: 0.8, fade: 0.1, freq: 1.7 }, soil: { m: 24, cut: 0.5, wob: 0.6, fade: 0.42, freq: 1.5 }, wet: { m: 24, cut: 0.44, wob: 0.6, fade: 0.24, freq: 1.6 }, green: { m: 24, cut: 0.47, wob: 0.6, fade: 0.16, freq: 1.8 }, burnt: { m: 24, cut: 0.46, wob: 0.5, fade: 0.1, freq: 2.2 } };
+/** One tile of biome b's own ground, at strength a, for landPatches; `tint` ('r,g,b') stands in for it till its pictures are in. */
+function landOther(b, px, a, tint) {
+  const G = R.land, l = G.looks.find((o) => o.b === b), in1 = LAND.look[b] && landArt(b), at = [G.b, G.L, G.reg]; let c = null;
+  if (in1) { G.b = b; G.L = LAND.look[b]; G.reg = l ? l.reg : t2Region(b); try { c = landGround(px); } finally { [G.b, G.L, G.reg] = at; } }
+  return (g, i, j) => { if (c) { g.globalAlpha = a; g.imageSmoothingEnabled = true; g.drawImage(c, (i % 16) * px, (j % 16) * px, px, px, 0, 0, TP, TP); g.globalAlpha = 1; } else { g.fillStyle = `rgba(${tint},${0.7 * a})`; g.fillRect(0, 0, TP, TP); } };
+}
+/** Where the land is turning into another biome's (S.shift, S.tform): its ground comes through in spots that grow together, under the levels' own shade. */
+function landShifts(ctx, i0, j0, i1, j1, px) {
+  const G = R.land, W = G.W;
+  for (let k = 0; k < 2; k++) {
+    const to = new Set(), lv = (t) => (S.shift ? S.shift[t] : 0) + (S.tform ? S.tform[t] / SHIFT.full : 0) - k, name = (t) => (SHIFT.chain[t2BaseBiome(t)] || [])[k];
+    for (let j = Math.max(0, j0 - 2); j < Math.min(G.H, j1 + 2); j++) for (let i = Math.max(0, i0 - 2); i < Math.min(W, i1 + 2); i++) if (lv(j * W + i) > 0) to.add(name(j * W + i));
+    for (const b of to) if (b) landPatches(ctx, i0, j0, i1, j1, px, LAND_PATCH.shift, (t) => (name(t) === b ? clamp(lv(t), 0, 1) : 0), landOther(b, px, 1, biomeMM(b).join()));
+  }
+}
+function biomeMM(b) { return t2Region(b).mm.ground; }
+/** A tile of a field burnt for good: black earth, what's left of its furrows, drifts and flecks of ash, a cinder here and there. */
+function landChar(g, i, j) {
+  const h = (k) => hash2(i * 5 + k, j * 7 - k, 6281); g.fillStyle = 'rgba(19,15,13,0.80)'; g.fillRect(0, 0, TP, TP);
+  for (let k = 0; k < 4; k++) { const y = 4 + k * 8, d = (q) => 1.1 * Math.sin((i + q) * 1.9 + k * 2.1 + j) + 0.6 * Math.sin((i + q) * 4.3 + k); g.beginPath(); g.moveTo(0, y + d(0)); g.quadraticCurveTo(TP / 2, y + 2 * d(0.5) - (d(0) + d(1)) / 2, TP, y + d(1)); g.lineWidth = 1.8; g.strokeStyle = 'rgba(0,0,0,0.30)'; g.stroke(); g.lineWidth = 0.7; g.translate(0, -1.4); g.strokeStyle = 'rgba(150,140,128,0.10)'; g.stroke(); g.translate(0, 1.4); }
+  for (let k = 0; k < 16; k++) { const r = k < 3 ? 2.5 + 3 * h(k) : 0.5 + 0.8 * h(k), x = r + h(k + 20) * (TP - 2 * r), y = r + h(k + 40) * (TP - 2 * r); g.fillStyle = k < 3 ? 'rgba(150,142,132,0.09)' : k < 14 ? `rgba(172,164,152,${0.16 + 0.22 * h(k + 60)})` : 'rgba(140,60,26,0.45)'; g.beginPath(); g.ellipse(x, y, r, r * 0.62, h(k + 80) * 3, 0, 7); g.fill(); }
+}
+/** Soil growing darker, wet ground greening, an Atmosphere Engine's rain and green, and fields burnt for good. */
+function landGrown(ctx, i0, j0, i1, j1, px) {
+  const go = (E, of, draw) => landPatches(ctx, i0, j0, i1, j1, px, E, of, draw), fill = (c) => (g) => { g.fillStyle = c; g.fillRect(0, 0, TP, TP); };
+  const has = (f) => { for (let j = Math.max(0, j0 - 2); j < Math.min(S.H, j1 + 2); j++) for (let i = Math.max(0, i0 - 2); i < Math.min(S.W, i1 + 2); i++) if (f(j * S.W + i)) return true; return false; };
+  const soil = (t) => (S.soil && S.soil[t] && !S.fert[t] ? 0.34 + 0.66 * Math.min(1, S.soil[t] / SOIL.rich) : 0), wet = (t) => ((S.wet && S.wet[t]) || (S.rsvBank && S.rsvBank[t]) ? 1 : 0);
+  if (S.soil && has(soil)) go(LAND_PATCH.soil, soil, fill(`rgba(${T2_COL.humus.join()},0.5)`));
+  if ((S.wet || S.rsvBank) && has(wet)) { go({ ...LAND_PATCH.wet, cut: 0.34 }, wet, fill('rgba(26,34,18,0.20)')); go(LAND_PATCH.wet, wet, landOther('jungle', px, 0.5, T2_COL.wet.join())); }
+  if (S.green) for (let n = 1; n <= 4; n++) { const f = (t) => (S.green[t] >= n ? 1 : 0); if (!has(f)) break; go(LAND_PATCH.green, f, n === 1 ? fill('rgba(40,46,38,0.12)') : n === 2 ? fill('rgba(52,42,26,0.28)') : landOther('jungle', px, n === 3 ? 0.62 : 0.8, '98,152,60')); }
+  if (S.burnt) { const f = (t) => (S.burnt[t] && !(S.fert && S.fert[t]) ? 1 : 0); if (has(f)) go(LAND_PATCH.burnt, f, landChar); }
 }
 /** The land's own large changes, drier here and richer there, over ten tiles and more and never the same twice on a map (the look's vary: two colours, each with how strong it gets; none: nothing). */
 function landVary(ctx, i0, j0, i1, j1) {
