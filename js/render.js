@@ -1030,18 +1030,14 @@ function flushTiles() {
     const t0 = performance.now(), L = R.scarLater.q;
     for (const t of L) { L.delete(t); repaintTile(t); if (performance.now() - t0 > 2) break; }
   }
-  if (R.land && (!S.dirtyTiles.length || (R.landWait = (R.landWait || 0) + 1) > 6)) { R.landWait = 0; landLater(); } // (js/land-look.js; seldom in a frame that has other tiles to paint)
-  if (!S.dirtyTiles.length) return;
+  if (!S.dirtyTiles.length) { if (R.land) landLater(); return; } // (what waits, a little a frame: js/land-look.js)
   MM.dirty = true;
-  const moved = R.land && landChanged(S.dirtyTiles);
-  const seen = new Set();
+  const seen = new Set(), done = R.land && landChanged(S.dirtyTiles); // (js/land-look.js: these are painted over the next frames)
   for (const t of S.dirtyTiles) {
     if (seen.has(t)) continue;
     seen.add(t);
-    repaintTile(t);
+    if (!done || !done.has(t)) repaintTile(t);
   }
-  if (moved) for (const t of moved) if (!seen.has(t)) repaintTile(t);
-  if (R.land) R.land.patch = null;
   roadsRepaint(seen);
   if (S.crater && S.ash) {
     for (const t of seen) {
@@ -1052,6 +1048,7 @@ function flushTiles() {
     }
   }
   S.dirtyTiles.length = 0;
+  if (R.land) landLater(true);
 }
 
 /** The bends near changed tiles whose piece is now another (a road going on a diagonal shows it up to three tiles back: roadPiece), painted again. */
@@ -1071,7 +1068,7 @@ function roadsRepaint(seen) {
 function repaintTile(t) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const [k, ch] of R.hd.chunks) if (i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; }
-  if (R.land && !R.mapCtx) return; // (nothing is baked yet: the bake will paint it)
+  if (R.land && (!R.mapCtx || landTouch(i, j))) return; // (nothing is baked yet: the bake will paint it; or it's painted a little at a time: js/land-look.js)
   redrawAround(R.mapCtx, i, j);
   if (R.glowMap) glowTiles(i - 1, j - 1, i + 1, j + 1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i - 1, j - 1, i + 1, j + 1); // (the plants' sunset silhouettes)
@@ -1532,8 +1529,10 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   const near = (a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my);
   todo.sort(near); ring.sort(near);
   const t0 = performance.now(), size = (C * level) ** 2;
+  // (window.NEWLAND: a chunk's ground is worked out first, a little a frame: js/land-look.js)
+  const wait = (cx, cy) => R.land && !under && (!landReady(cx, cy, t0 + HD_BAKE_MS * 0.6) || performance.now() - t0 > HD_BAKE_MS * 0.6);
   for (const [cx, cy, bare] of todo) {
-    if (performance.now() - t0 > HD_BAKE_MS) {
+    if (performance.now() - t0 > HD_BAKE_MS || wait(cx, cy)) {
       if (!bare) continue;
       const i0 = cx * C, j0 = cy * C, w = Math.min(C, S.W - i0), h = Math.min(C, rows - j0);
       const x0 = edge(ox + i0 * z), y0 = edge(oy + j0 * z);
@@ -1554,7 +1553,7 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   const mem = gfx().hdMem, allow = Math.max(0, Math.min(HD_SPARE * mem, 4 * R.canvas.width * R.canvas.height, HD_TOTAL * mem - on));
   // Spare time: get the chunks just off screen ready for panning.
   for (const [cx, cy] of ring) {
-    if (performance.now() - t0 > HD_BAKE_MS || spare + size > allow) break;
+    if (performance.now() - t0 > HD_BAKE_MS || spare + size > allow || wait(cx, cy)) break;
     const ch = hdBake(level, cx, cy);
     ch.used = hd.frame - 1;
     hd.chunks.set(key(level, cx, cy), ch);
