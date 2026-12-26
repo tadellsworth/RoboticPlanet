@@ -3,9 +3,9 @@
 // In a public game a stranger's page may send anything at all, and every page carries it out: so an order may stop no page,
 // spoil no save, and touch nothing that isn't its sender's.
 //
-// Two copies of one game (two pages, each with its own person at the screen), given the same orders from both sides, in seven
+// Two copies of one game (two pages, each with its own person at the screen), given the same orders from both sides, in eight
 // kinds of game: a Versus with a computer ally and everything built, Global War, caves under the map, a sea map, The Void
-// Fleet, one with Titanium, a Contingency battle between two people. First every order as an honest page sends it (HONEST: that table must
+// Fleet, one with Titanium, a Contingency battle between two people, the great cavern under the caves with a base of each in it. First every order as an honest page sends it (HONEST: that table must
 // name every order there is), then each of its values in turn replaced by every wrong one (WRONG): somebody else's building
 // or robot, an id that isn't there, a dead one, "__proto__", NaN, a fraction, a list, an object, nothing, far too much...
 //  1. Nothing throws: no step of the game, and no order inside its handler either (one that throws half way is half done).
@@ -22,7 +22,7 @@
 // 11. The whole map asked for as building sites (`sites`): MAX_OPEN at once, and no slower for it.
 // 12. An Express lane marked in the second the game is paused in, and a device that comes back then (`pause`): both play on alike.
 //
-// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
+// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,deep,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
 //   (about 3 minutes; --js DIR: the js/ in DIR, another version of the game; --share N: each game does one wrong value in N,
 //   another one in each game: 6, so that the six games do them all between them; 1: every game does all; --slow: a save after
 //   every order, to say which one spoils it; --log: how far it is, and what the orders cost)
@@ -30,7 +30,7 @@
 const fs = require('fs'), path = require('path');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean), SHARE = +arg('share', 6), SLOW = process.argv.includes('--slow');
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 
 /* In each copy: the setting up, what an honest page sends, the wrong values, and the look at everybody else's things. */
 const LIB = `
@@ -52,9 +52,26 @@ const stuff = (p, kinds) => {
   }
   for (let t = 0; t < S.W * S.H; t++) if (S.terrain[t] === T_GROUND && S.owner[t] === p && !S.bAt[t] && !S.res[t] && (t % S.W + 2 * ((t / S.W) | 0)) % 5 === 0) setRoad(t % S.W, (t / S.W) | 0, true, p);
 };
+// The great cavern far under the caves (js/deep.js), open: each has a cave with a paved tunnel down to it and a Tunneler there; the first's dig is through, and both have an Outpost, drills and a gun down in it. The hum is loud, so they wake while the orders go on.
+const deepen = () => {
+  const W = S.W, XY = (t) => [t % W, (t / W) | 0], by = (x, y) => (a, b) => dist2(...XY(a), x, y) - dist2(...XY(b), x, y) || a - b, T = [];
+  for (const [k, p] of PEOPLE.entries()) {
+    const L = getE(S.players[p].lander), C = S.ug.c.filter((c) => !c.deep)[k], l = ugTiles(C).filter((t) => !tunEndWhy(t)), u = l.slice().sort((a, b) => by(L.x, L.y)(ugFold(a), ugFold(b)))[0], [x, y] = XY(ugFold(u)); let [i, j] = [x, y];
+    const s = Array.from({ length: W * S.H }, (e, t) => t).filter((t) => !tunEndWhy(t) && !S.bAt[t] && S.zone[t] === S.zone[tIdx(L.x + 1, L.y + 2)] && dist2(...XY(t), x, y) > 9).sort(by(x, y))[0], p0 = [u];
+    while (tIdx(i, j) !== s) { i += Math.sign((s % W) - i); j += Math.sign(((s / W) | 0) - j); p0.unshift(tIdx(i, j)); }
+    const a = addBuilding(p, 'portal', ...XY(s), true), b = addBuilding(p, 'portal', ...XY(u), true); S.tunN = (S.tunN || 0) + 1; a.tun = b.tun = S.tunN; a.end = 0; b.end = 1;
+    S.tunnels = (S.tunnels || []).concat([{ id: S.tunN, o: p, p: p0, d: p0.length, acc: 0, fu: 0, a: a.id, b: b.id, op: 1, rd: p0.length - 2, rl: 0, cv: null, u: 0, sp: 0, h: {} }]); C.op = 1; ugLearn(p, C); tunChanged(); computeTerritory();
+    T[k] = addBot(p, 'tunneler', ...XY(l.sort(by(...XY(u))).find((t) => t !== u && dist2(...XY(t), ...XY(u)) > 8))); T[k].bat = 100; ucHeard(T[k]); ucDigOrder(p, T[k].id); step(90);
+  }
+  const d = ucDigBy(PEOPLE[0]); d.w = UC.digSecs; d.pd = UC.digSecs / UC.digStep; step(60);
+  const w = ucWays()[0], [ex, ey] = XY(w.p[1]), free = () => ugTiles(ucCave()).filter((t) => S.zone[t] === S.zone[w.p[1]] && !tunEndWhy(t) && !S.bAt[t] && !ugNatAt(t)).sort(by(ex, ey));
+  for (const p of PEOPLE) { ugLearn(p, ucCave()); for (const type of ['outpost', 'tap', 'tap', 'tap', 'turret']) { const l = free(), b = addBuilding(p, type, ...XY(l[Math.min(l.length - 1, p === PEOPLE[0] ? 6 : 40)]), true); b.armor = 2; if (type === 'outpost') computeTerritory(); else if (type === 'tap') addBot(p, 'worker', ...XY(free()[0])).bat = 100; } }
+  S.uc.stir = 90; computeTerritory();
+};
 const top_ = () => { // (goods and robots again, so that orders keep finding something to do; every Foundry about to finish a robot)
   for (const P of S.players) { if (P.out || isWild(P.id)) continue; const L = getE(P.lander); if (!L || L.dead) continue; L.hp = 1; L.armor = armorMax(L); for (const g of ['cement', 'alloy', 'chip', 'fuel', 'ammo', 'fiber', 'stone', 'crystal']) L.stock[g] = Math.max(L.stock[g] || 0, 200); const n = S.bots.reduce((m, u) => m + (!u.dead && u.owner === P.id && isArmy(u) && !BOTS[u.type].special), 0); for (let k = n; k < 10; k++) addBot(P.id, k % 5 ? 'warbot' : 'railgunner', L.x + 1, L.y + 2).bat = 100; }
   for (const b of S.buildings) if (!b.dead && b.type === 'foundry') { for (const g in BDEFS.foundry.inp) b.stock[g] = 6; if (b.timer > 0) b.timer = Math.max(b.timer, BDEFS.foundry.work - 0.1); }
+  if (typeof ucHeld === 'function' && S.uc && S.uc.open) for (const b of ucHeld()) if (b.built && b.armor > 2 && !b.fixLeft) b.armor = 2; // (something to mend)
 };
 /* What an honest page sends: order name: its arguments, for player p, picked from what is there now. */
 {
@@ -80,6 +97,7 @@ const top_ = () => { // (goods and robots again, so that orders keep finding som
     place: (p) => { const type = pick(BUILD_MENU); return [type, ...at(p), ...(BDEFS[type].lift ? [3] : BDEFS[type].mdriver ? ['ns'] : [])]; }, moveBuilding: (p) => [B(p, (d) => !d.wild), ...at(p), ...pick([[], ['ew']])], link: (p) => { const [i, j] = at(p); return [pick(['viaduct', 'ropeway']), i, j, clamp(i + 5, 0, S.W - 1), j]; },
     paths: (p) => [{ del: [road(p)], railDel: line(p, 2), ramps: [T(p)], walls: [[T(p), 'wall'], [T(p), 'gate']], add: line(p, 6), express: line(p, 5).map((t) => [t, 2]), rail: line(p, 6), pipeDel: line(p, 1), pipe: line(p, 4), clear: line(p, 5), clearDel: line(p, 2) }],
     terraform: (p) => [pick(TF_TOOLS), line(p, 4), 1], sluice: (p) => [B(p, (d) => d.sluice), on()], sap: (p) => [B(p, (d, b) => b.type === 'saphead'), line(p, 5)], bore: (p) => [U(p, (d) => d.tunneler), line(p, 7)], survey: (p) => [U(p, (d) => d.tunneler)], boreStop: (p) => [U(p, (d) => d.tunneler)], hubLink: (p) => [T(p), S.ug ? (S.ug.c[0].y + S.ug.k) * S.W + S.ug.c[0].x : T(p)], hubOff: () => [S.hubs && S.hubs.length ? S.hubs[0].id : 1], tunBack: (p) => [U(p, (d) => d.tunneler)], tunLay: (p) => [B(p, (d) => d.portal), pick(['road', 'rail'])],
+    ucDig: (p) => [U(p, (d) => d.tunneler)], ucHush: () => [pick([1, 0])], ucRoad: () => [idOf((S.tunnels || []).filter((w) => w.deep)) || 1], ucMend: () => [],
     roadCrew: () => [pick(ROAD_CREWS)], paveMark: (p) => [...xy(road(p)), on()], roadDir: (p) => [...xy(road(p)), 1 + ((rnd() * 5) | 0)], railSignal: (p) => at(p), junction: (p) => xy(road(p)),
     command: (p) => [on() ? US(p) : US(p, (d) => !d.sea && !d.air, 7), pick([() => ({ i: at(p)[0], j: at(p)[1] }), () => ({ i: F(p)[0], j: F(p)[1], queue: 1 }), () => ({ b: EB(p) }), () => ({ b: B(p, (d) => d.mil) }), () => ({ foe: EU(p) }), () => ({ b: B(p, (d) => d.repair), front: 1 }), () => ({ ew: 1, i: at(p)[0], j: at(p)[1] }), () => ({ ferry: U(p, ferry) }), () => ({ carrier: U(p, (d) => d.troop) }), () => ({ i: at(p)[0], j: at(p)[1], flag: 1 })])()],
     undoCommand: (p) => [US(p).map((id) => pick([[id, 'in', B(p, (d) => d.mil), 0, 0], [id, 'attack', EB(p), 0, B(p, (d) => d.mil)], [id, 'hold', ...at(p), null], [id, 'stand', ...at(p), { i: at(p)[0], j: at(p)[1] }], [id, 'free', 0, 0, null]]))],
@@ -110,7 +128,7 @@ const WRONG = [
 const slots = (args) => { const out = []; const go = (v, path, d) => { if (path.length) out.push(path); if (d > 3 || !v || typeof v !== 'object') return; for (const k of Array.isArray(v) ? [...v.keys()].slice(0, d ? 2 : 9) : Object.keys(v)) go(v[k], [...path, k], d + 1); }; go(args, [], 0); return out; };
 const spoil = (args, path, v) => { const a = JSON.parse(JSON.stringify(args)); let o = a; for (const k of path.slice(0, -1)) o = o[k]; o[path[path.length - 1]] = v; return a; };
 /* Everybody else's things, and the ground, as text: what no order of p's may change there and then. */
-const others = (p) => JSON.stringify([S.buildings, S.bots].map((l) => l.filter((e) => !e.dead && e.owner >= 0 && e.owner !== p && !allies(e.owner, p)))) + JSON.stringify(S.players.filter((P) => P.id !== p && !allies(P.id, p)).map((P) => ({ ...P, stats: 0 })));
+const others = (p) => JSON.stringify([S.buildings, S.bots].map((l) => l.filter((e) => !e.dead && e.owner >= 0 && e.owner !== p && !allies(e.owner, p)))) + JSON.stringify(S.players.filter((P) => P.id !== p && !allies(P.id, p)).map((P) => ({ ...P, stats: 0 }))) + (S.uc ? JSON.stringify(S.uc.digs.filter((d) => d.o !== p)) : '');
 // (but for the moment a robot was last near danger: worked out for every robot whenever the game moves)
 const dull = (s) => s.replace(/,?"dg(T|X|Y|Vx|Vy)":[^,}]*/g, '');
 // (whoever builds first on a tile two colonies planned has it: the other's plan is called off, and what it cost comes back to it, PLAN_X. That is all that may come)
@@ -149,13 +167,15 @@ const GAMES = {
     `S.time = ADV.at + 5; for (const p of PEOPLE) Object.assign(getE(S.players[p].lander).stock, { titanium: 60, plate: 30, mparts: 30 });`],
   battle: [`const run = contNewRun({ seed: 11, callsign: 1, difficulty: 'hard' }), t = CONT_MAP.ix.redwash, side = run.sides.findIndex((s) => s.cs === 3); run.groups = [{ id: 1, side: 0, at: t, stars: 2, xp: 0 }, { id: 2, side, at: t, stars: 2, xp: 0 }]; Object.assign(run.t[t], { owner: side, fort: 1, murmur: 0, res: null });
     newGame({ ...contBattleOptions(run, contNewBattle(run, t, 'assault', [0, side], side, { 0: [1], [side]: [2] }, {}), 2) }); for (const P of S.players) P.ai = false;`, `for (const p of PEOPLE) { const L = getE(S.players[p].lander); addBot(p, contUnitOf(p), L.x + 1, L.y + 2); }`],
+  deep: [`newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'active', caves: true, upgrades: 'full', nuke: true });`, 'deepen();'],
 };
 
 // (a copy is one big function's insides: three times as quick as a vm context, whose globals are slow)
 const make = new Function('sfx', 'console', 'WARN', `'use strict';\n${FILES.map((f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8')).join('\n')}\n${LIB}\nreturn (code) => eval('(() => { ' + code + ' })()');\n//# sourceURL=terrafall.js`);
 /* Orders that find nothing to do but in one kind of game: every wrong value there. */
 const HOME = {};
-for (const [game, list] of Object.entries({ void: 'tow squad capital fyard wing gunships outpost craftHome', sea: 'sail ferryBack sailOut embark disembark foundPort landing navy ferryLine', caves: 'bore survey boreStop hubLink hubOff tunBack tunLay', battle: 'contCard contQuit' })) for (const name of list.split(' ')) HOME[name] = game;
+const HOME_OF = (game) => Object.keys(HOME).filter((name) => HOME[name] === game);
+for (const [game, list] of Object.entries({ void: 'tow squad capital fyard wing gunships outpost craftHome', sea: 'sail ferryBack sailOut embark disembark foundPort landing navy ferryLine', caves: 'bore survey boreStop hubLink hubOff tunBack tunLay', deep: 'ucDig ucHush ucRoad ucMend', battle: 'contCard contQuit' })) for (const name of list.split(' ')) HOME[name] = game;
 const JOIN = 'ME = PEOPLE[MY]; MP.on = true; MP.humans = PEOPLE.slice(); MP.ctl = new Map();'; // (each copy is one person's page in a multiplayer game)
 const mk = (me) => { const warn = [], c = make(() => {}, { log() {}, error() {}, warn(...a) { warn.push(a.join(' ')); } }, warn); c(`MY = ${me};`); return c; };
 const run = (c, code) => { const r = c(code); return r === undefined ? null : JSON.parse(JSON.stringify(r)); };
@@ -200,6 +220,7 @@ for (const [game, [start, more]] of Object.entries(GAMES)) {
   }
   if (ok) { const w = saves(); if (w) note(`after the honest orders: ${w}`); }
   LOG(game, 'honest orders done', n);
+  if (game === 'deep' && names.includes('ucDig')) { const l = HOME_OF('deep').filter((name) => !did.has(name)); check('deep: each order of the great cavern did something there', !l.length, l.join(', ')); }
   // Then each value of each spoiled, by every wrong one.
   const W = run(A, 'return WRONG.length;'), cases = [];
   for (const name of names) if (!missing.includes(name) && name !== 'surrender') { const k = Math.max(1, ...[1, 2, 3, 4, 5, 6].map((s) => run(A, `Q = ${s * 977}; return slots(HONEST["${name}"](PEOPLE[0])).length;`))); for (let s = 0; s < k; s++) for (let w = 0; w < W; w++) cases.push([name, s, w]); }

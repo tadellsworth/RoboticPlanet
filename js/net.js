@@ -72,7 +72,7 @@ function relayUrl() {
  */
 function gameVersion() {
   if (NET.ver) return NET.ver;
-  const src = [simStep, dispatch, nextPaveTile, ropeEndBlocked, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify([ORDER_ARGS, ORDER_WORK]) + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : '') + (typeof tiVersion === 'function' ? tiVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; Contingency's rules; and where Titanium lies)
+  const src = [simStep, dispatch, nextPaveTile, ropeEndBlocked, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify([ORDER_ARGS, ORDER_WORK]) + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : '') + (typeof tiVersion === 'function' ? tiVersion() : '') + (typeof ucVersion === 'function' ? ucVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; Contingency's rules; where Titanium lies; and the Underway)
   let h = 2166136261;
   for (let k = 0; k < src.length; k++) h = Math.imul(h ^ src.charCodeAt(k), 16777619);
   NET.ver = (h >>> 0).toString(36);

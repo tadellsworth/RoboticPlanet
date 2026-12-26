@@ -21,7 +21,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 
 const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves'];
 const load = (files, dir = process.env.HUBS_JS || path.join(__dirname, '..', 'js')) => new vm.Script(files.map((f) => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
-const script = load([...CORE, 'hubs']);
+const script = load([...CORE, 'hubs', 'deep']);
 const mk = (s = script) => { const c = { console, sfx: () => {}, performance, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream }; vm.createContext(c); s.runInContext(c); return c; };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${NEW} ${code} })())`, c));
 const only = process.argv.slice(2).map(Number).filter((n) => n > 0), want = (n) => !only.length || only.includes(n);
@@ -344,7 +344,7 @@ if (want(8)) {
 
 /* ---- 9 and 10. Two devices in step, and a recording */
 const lockstep = async () => {
-  const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'lockstep', 'replay'];
+  const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'lockstep', 'replay'];
   const all = load(files), dev = () => { const c = mk(all); vm.runInContext(NEW, c); return c; }, ev = (c, code) => vm.runInContext(code, c);
   const pre = dev();
   ev(pre, `newGame({ seed: 11, size: 2, difficulty: 'easy', autoplay: true, mode: 'versus', caves: true, murmur: 'off', shape: 0, rough: 1 }); for (const P of S.players.slice(0, 2)) { P.ai = false; delete P.triage; }

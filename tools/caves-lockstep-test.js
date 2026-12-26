@@ -8,7 +8,7 @@
 // Usage: node tools/caves-lockstep-test.js [minutes, default 8]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'lockstep', 'replay'];
+const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'deep', 'lockstep', 'replay'];
 const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n') +
   `\n;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, boreWhy, ugTiles, ugCaveAt, ugKnows, tunEndWhy, ugFold };`, { filename: 'terrafall.js' });
 const minutes = +(process.argv[2] || 8);

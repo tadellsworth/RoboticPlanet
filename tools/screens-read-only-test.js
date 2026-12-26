@@ -13,6 +13,9 @@
 //  1. A Versus game with the computer playing, and orders of many sorts in both; and again (and the caves of 2) with one device that
 //     keeps coming back into it, from the save it is sent.
 //  2. A Territories game with supply lines, the computer playing; a map with caves, where both link them by rail (cave hubs);
+//     the Underway (js/deep.js), one digging down to it, both with a base, a road and commanders there, the Murmur up;
+//     the same with its minimap drawn, FIND on it, its panel and the armies' orders on it (deepmap: the page's own files for
+//     them, on a canvas that only counts), where what a colony has seen (S.uc.seen) is written by the game's steps alone;
 //     two people's armies under commanders, some pushes along a path drawn for them; the ocean floor's domes, and its
 //     submarines with the computer playing; a Contingency battle between two people.
 //  3. The moments where the screen used to settle something: a goal of a co-op scenario met for less than a second; a
@@ -25,18 +28,25 @@
 //     trace, that a panel says at every moment when an enemy gun covers its building, that a new game that fails lets go
 //     of the switch, and that a drawing which turns a robot for a moment turns it back even if it fails half way.
 //
-// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,back,territories,caves,armies,ocean,subs,battle,goals,posts,express,oneway,lanes,runway,flag,parts,evac,turn,kept,credit,gunline,veins,throws,turned]
+// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,back,territories,caves,deep,deepmap,armies,ocean,subs,battle,goals,posts,express,oneway,lanes,runway,flag,parts,evac,turn,kept,credit,gunline,veins,throws,turned]
 //   (a few minutes; --js DIR: the js/ in DIR, another version of the game)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean);
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
-const script = new vm.Script(FILES.map((f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const js = (f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), script = new vm.Script(FILES.map(js).join('\n'), { filename: 'terrafall.js' });
 
 /* What the screens ask, for the person at colony `me` (and of the others, where a panel of theirs asks). Each with who asks it. */
 const SCREEN = `
+// What the colonies have seen of the Underway (S.uc.seen, for the minimap) is the game's to write: while a screen asks, every write to it is counted (SEENW).
+globalThis.SEENW = 0;
 globalThis.askAll = (me, n) => {
+  const q = S.uc && S.uc.open ? S.uc : null, was = q && q.seen, trap = { set: () => { SEENW++; return true; }, deleteProperty: () => { SEENW++; return true; } }, held = was && new Proxy(was.map((l) => new Proxy(l, trap)), trap);
+  if (was) q.seen = held;
+  try { askEach(me, n); } finally { if (q && q.seen !== held) SEENW++; if (was) q.seen = was; else if (q) delete q.seen; }
+};
+globalThis.askEach = (me, n) => {
   const L = getE(S.players[me].lander), W = S.W, mine = S.buildings.filter((b) => !b.dead && b.owner === me), us = S.bots.filter((u) => !u.dead && u.owner === me);
   const some = (list, k) => list.filter((x, i) => (i + n) % k === 0);
   for (const u of us) if (BOTS[u.type].worker || u.type === 'worker') isIdleWorker(u);                          // the count of free Workers (updateHUD)
@@ -58,6 +68,7 @@ globalThis.askAll = (me, n) => {
   if (L) { rallySources(me, L.x + (n % 11) - 5, L.y + 4); const foe = S.buildings[n % S.buildings.length]; if (foe && !foe.dead && foes(me, foe.owner)) attackSources(me, foe); } // a flag or a target held over the map
   for (const T of S.tunnels || []) for (const t of [T.p[0], T.p[T.p.length - 1]]) { tunAt(t); tunAt(t, me); tunOpen(T); tunRail(T); boreResumable(me, t); } // tunnels, a portal's panel
   if (S.ug) askCaves(me, n);
+  if (S.uc && typeof ucView === 'function') askDeep(me, n);
   if (L && (S.agroups || []).length) askArmies(me, n);
   if (S.ocean) { for (const b of some(S.buildings, 3)) if (!b.dead) { seaHold(b); seaOver(b); seaPend(b); if (b.gl) { seaMendCost(b); seaFlooded(b); seaFoeIn(b); } } if (L) for (const [k, type] of ['pdome', 'smelter'].entries()) canPlace(me, type, L.x + ((n * 3 + k) % 21) - 10, L.y + ((n * 5 + k) % 21) - 10); } // a dome's glass drawn, its panel, a flooded factory's (js/ocean-ui.js)
   if (S.ocean && typeof torpWhy === 'function') askSubs(me, n);
@@ -79,6 +90,20 @@ globalThis.askCaves = (me, n) => {
   for (const u of S.bots) if (!u.dead && u.owner === me && BOTS[u.type].tunneler && L) { hubOfBot(u); boreWhy(me, u, [tIdx(L.x + 3, L.y + 3), t - S.ug.k * W, t]); }
   for (const type of ['mine', 'depot', 'station']) canPlace(me, type, C.x + (n % 5) - 2, C.y + S.ug.k + (n % 3) - 1);
   if (n % 3 === 0 && L) { const st = sts.length ? sts[n % sts.length] : null; hubEnd(me, from, true); hubPlan(me, st ? tIdx(st.x, st.y) : from + 3 * W + 3, t); if (st) hubPlan(me, tIdx(st.x, st.y), from + 3 * W + 3); }
+};
+// The Underway: its card and the hum, its panel, a Tunneler's, Lay road, a building held there, and there too an army's cards, fronts, lines and paths under the mouse (js/deep-ui.js, js/deep-look.js, js/warmap.js)
+globalThis.askDeep = (me, n) => {
+  const c = ucCave(), W = S.W; ucView(me); ucHum(me); ucDigOf(me); ucDigPlan(me, 0); ucHurt(me); ucDrills(); ucColonies(); ucWarm();
+  for (const u of S.bots) if (!u.dead && u.owner === me && BOTS[u.type].tunneler) { ucDigPlan(me, u.id); ucDigSpot(u); }
+  if (!c) return;
+  if (typeof ucSaw === 'function') { for (let t = S.uc.y0 * W + n % 3; t < S.ug.rows * W; t += 3) ucSaw(me, t); ucSight(); if (typeof askMap === 'function') askMap(me, n); } // what it has seen, for the minimap, FIND and the panel
+  ucLay(); const l = ugTiles(c), t = l[(n * 131) % l.length], x = t % W, y = (t / W) | 0, gs = agList(me), g = gs.length ? gs[n % gs.length] : null, w = ucWays();
+  for (const T of w) { if (n % 3 === 0) ucRoadPlan(me, T.id); hubLevel(T.p[1]); }
+  const L = getE(S.players[me].lander); if (L && n % 5 === 0) hubPlan(me, tIdx(L.x + 3, L.y + 3), t); // Link by rail to it: where its station would go
+  for (const type of ['tap', 'outpost', 'turret', 'minelayer']) if (BDEFS[type]) canPlace(me, type, x, y);
+  cmdNowhere(x, y); cmdAway(x, y, 5, 5); cmdLevel(y); rallySources(me, x, y);
+  if (n % 2) cmdFrontAt(me, x, y, 8, g ? g.id : 0); else cmdFit(me, [[x, y], [clamp(x + (n % 9) - 4, 1, W - 2), clamp(y + 6, 1, mapRows() - 2)]], 8, n % 4 ? 'adv' : 'line', g ? g.id : 0);
+  if (g && w.length && n % 4 === 1) { const us = agMembers(g), T = w[n % w.length], dr = [[T.p[0] % W, (T.p[0] / W) | 0], [T.p[1] % W, (T.p[1] / W) | 0], [x, y]]; cmdDrawnOk(dr); cmdDrawnLen(dr); if (us.length) { const q = cmdPushSteps({ id: g.id, owner: me, ord: { k: 'cmd', goal: 'push', pts: [[x, y]], tb: 0, st: n % 3, ph: '', ...(n % 3 ? { dr } : {}) } }, us, g.flag ? agOnFlag(us, { id: g.flag }) : us.filter(agFree)); for (let k = 0; k < 40 && !q.next().done; k++); } }
 };
 // The submarines, their pens, the Torpedo Turrets, the kelp and the giant squid (js/ocean-subs-ui.js, js/ocean-hide-ui.js, js/ocean-squid-ui.js)
 globalThis.askSubs = (me, n) => {
@@ -107,12 +132,39 @@ globalThis.stateText = () => JSON.stringify(S, (k, v) => (k === 'msgs' || k === 
 globalThis.at = (r0, r1, ok, p = 0) => { const L = getE(S.players[p].lander); for (let r = r0; r < r1; r++) for (let j = L.y - r; j <= L.y + r; j++) for (let i = L.x - r; i <= L.x + r; i++) if (Math.max(Math.abs(i - L.x), Math.abs(j - L.y)) === r && inMap(i, j) && ok(i, j)) return [i, j]; return null; };
 globalThis.bare = (i, j) => { const t = tIdx(i, j); return S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t] && !S.road[t] && !S.ramp[t] && S.elev[t] === S.elev[tIdx(getE(S.players[0].lander).x, getE(S.players[0].lander).y)]; };
 `;
-const mk = () => {
+/*
+ * The minimap over the Underway as a page draws it, for the person at colony `me`: its ground cut to what they have seen, what stands and walks there, the armies' orders, FIND (each kind in turn, the
+ * field under the mouse, its picker's counts), a click on it, the cavern's panel. MAPN: how often it was drawn, how many tiles were shown and how many weren't, the fields FIND lit, the orders on it.
+ */
+const MAP_FILES = ['caves-ui', 'hubs-ui', 'deep-look', 'deep-ui', 'reshl', 'fronts', 'armies', 'warmap'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const MAP_PAGE = `
+globalThis.MAPN = { maps: 0, seen: 0, dark: 0, finds: 0, orders: 0, sheets: 0, ink: 0 };
+globalThis.PEN = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'createImageData' ? (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? () => ({ width: 10 }) : ['fill', 'stroke', 'fillRect', 'drawImage'].includes(k) ? () => { MAPN.ink++; } : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => PEN }), getElementById: () => null, querySelector: () => null };
+globalThis.Path2D = class { moveTo() {} lineTo() {} quadraticCurveTo() {} bezierCurveTo() {} arc() {} ellipse() {} closePath() {} addPath() {} rect() {} };
+globalThis.performance = { now: () => 0 };
+var MM = { on: true, w: 156, h: 236, canvas: { width: 312, height: 472 } }, R = { w: 1600, h: 900, dpr: 1, time: 0, dt: 0.03, ug: true, cam: { x: 0, y: 0, z: 24 }, hover: -1, mouse: { x: 0, y: 0 } }, UI = { inGame: true, sel: [], selSet: new Set(), watch: false, sheet: null };
+var MM_WARBOT = ['#fff', '#fff', '#fff', '#fff'], LESS_MOTION = null;
+globalThis.renderBiomeAt = () => 'desert'; globalThis.ugArt = () => null; globalThis.HTML = {}; globalThis.esc = String; globalThis.agColor = () => '#fff'; globalThis.$ = (id) => ({ id }); globalThis.liveHtml = (el, h) => { HTML[el.id] = h; return false; }; globalThis.dpReset = () => {};
+globalThis.askMap = (me, n) => {
+  if (!S.uc || !S.uc.open || ugKnows(me, ucCave()) < 2) return;
+  const W = S.W; ME = me; UI.ucQ = null; R.time += 0.4; RHL.data = null;
+  if (!DL.D || DL.D.of !== S.ug || !DL.D.c) { dlSet(ucLay(), S.uc.x0, S.uc.y0, ucCave()); for (const q of dlShape(DL.D)); }
+  R.cam.x = S.uc.x0 + 20; R.cam.y = S.uc.y0 + 20; if (!dlAt()) throw new Error('the view is not over the cavern');
+  RHL.on = ['', 'crystal', 'uranium'][n % 3]; wmTick(24); ucMinimap(PEN); MAPN.maps++; MAPN.orders += agList(me).filter((g) => WM.g.get(g.id) && WM.g.get(g.id).geo).length;
+  for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (S.cave[t] === 1) MAPN[ucxSaw(t) ? 'seen' : 'dark']++;
+  if (RHL.on) { const D = rhlData(); for (const F of D.fields) { MAPN.finds++; rhlMiniField(F.x, F.y); } rhlTotals(); } RHL.on = ''; ucxMiniAt((n % 7) / 7, (n % 5) / 5);
+  ucxSheet(ucCave()); if (/Deposits seen/.test(HTML['sh-cave'])) MAPN.sheets++;
+  ME = 0;
+};
+`;
+const mapScript = MAP_FILES.length === 8 && fs.existsSync(path.join(JS, 'render.js')) ? new vm.Script(MAP_PAGE + (/^const MM_COLORS = \{[\s\S]*?^\};$/m.exec(js('render')) || [''])[0] + MAP_FILES.map(js).join('\n'), { filename: 'terrafall-page.js' }) : null;
+const mk = (map) => {
   const c = { console: { log() {}, warn() {}, error() {} }, Math, JSON, Map, Set, WeakMap, WeakSet, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, sfx() {} };
-  vm.createContext(c); script.runInContext(c); vm.runInContext(SCREEN, c);
+  vm.createContext(c); script.runInContext(c); vm.runInContext(SCREEN, c); if (map) { mapScript.runInContext(c); vm.runInContext("ugArt = () => null; dpReset = () => {};", c); } // (no pictures: only what is worked out from the game)
   return c;
 };
-const A = mk(), B = mk();
+let A = mk(), B = mk();
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })() ?? null)`, c));
 /** The same in both copies; what copy A answers. */
 const both = (code) => { const a = run(A, code); run(B, code); return a; };
@@ -200,6 +252,53 @@ part('back', () => {
   both(CAVES);
   const why = playOn(+arg('secs', 150) * 2, CAVE_ORDERS, true);
   check('  and the caves, their tunnels, Ramps, roads and railways, one device coming back every 6 s: alike to the end', !why, why);
+});
+// The Underway: both know every cave; the first has a way down, with drills, a turret, warbots and an Outpost at its foot, the second digs through as they play; armies with commanders down there and on the surface.
+const DEEP = `newGame({ shape: 0, size: 2, seed: 13, rich: 2, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'active', events: false, upgrades: 'off', caves: true });
+    const XY = (t) => [t % S.W, (t / S.W) | 0], step = (n, f) => { for (let k = 0; k < n * 30; k++) { simStep(SIM_STEP); if (f && f()) return true; } return false; }, used = new Set(); for (const c of S.ug.c) c.kn = c.kn.map(() => 3);
+    const tun = [0, 1].map((p) => { const L = getE(S.players[p].lander); Object.assign(L.stock, { fuel: 300, cement: 700, alloy: 400, chip: 80, ammo: 300, stone: 60 }); const c = S.ug.c.filter((q) => !q.deep && q.nat && !used.has(q)).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0]; used.add(c); return addBot(p, 'tunneler', ...XY(ugTiles(c).find((t) => !tunEndWhy(t)))); });
+    for (const p of [0, 1]) applyOrder(p, 'survey', [tun[p].id]); step(17); for (const p of [0, 1]) { const r = applyOrder(p, 'ucDig', [tun[p].id]); if (r && r.why) return 'no dig: ' + r.why; } step(3);
+    for (const [p, left] of [[0, 1], [1, 40]]) { const d = ucDigBy(p); if (!d) return 'no dig of ' + p; d.w = UC.digSecs - left; d.pd = UC.digSecs / UC.digStep - Math.floor(left / UC.digStep); }
+    if (!step(20, () => ucWays().length)) return 'no way down';
+    const e = ucWays()[0].p[1], z = S.zone[e], [ex, ey] = XY(e), near = (a, b) => dist2(...XY(a), ex, ey) - dist2(...XY(b), ex, ey) || a - b, free = () => ugTiles(ucCave()).filter((t) => t !== e && ucAt(t) && S.zone[t] === z && !tunEndWhy(t)).sort(near)[0], cr = ugTiles(ucCave()).filter((t) => S.res[t] === R_CRYSTAL && S.zone[t] === z && !S.bAt[t]).sort(near);
+    addBuilding(0, 'outpost', ...XY(free()), true).stock.ammo = 200; computeTerritory(); for (const t of cr.slice(0, 4)) { addBuilding(0, 'tap', ...XY(t), true); addBot(0, 'worker', ...XY(free())); } addBuilding(0, 'turret', ...XY(free()), true).shots = 10; for (let k = 0; k < 14; k++) addBot(0, k % 5 === 4 ? 'railgunner' : 'warbot', ...XY(free()));
+    for (const p of [0, 1]) { const L = getE(S.players[p].lander); for (let k = 0; k < 10; k++) addBot(p, k < 2 ? 'worker' : 'warbot', L.x + 2, L.y + 2); } computeTerritory(); return '';`;
+const DEEP_ORDERS = (s, asks) => `{
+  let q = ${s * 5237 + 7}; const rnd = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = (l) => l[(rnd() * l.length) | 0], XY = (t) => [t % S.W, (t / S.W) | 0], G = globalThis.DEEP = globalThis.DEEP || {};
+  if (${s} === 59) { S.uc.by[0] = 99; S.uc.stir = S.uc.least = 100; S.uc.ph = 'loud'; }
+  G[S.uc.ph] = 1; if (ucWays().length > 1) G.both = 1;
+  for (let k = 0; k < 4; k++) {
+    const p = k % 2, L = getE(S.players[p].lander); if (!L || S.winner >= 0) continue;
+    if (${s} % 30 === 2) for (const g of ['fuel', 'cement', 'alloy']) L.stock[g] = Math.max(L.stock[g] || 0, 300);
+    const l = ugTiles(ucCave()), e = pick(ucWays()), a = XY(pick(l)), b = [clamp(a[0] + 7, 1, S.W - 2), clamp(a[1] + 3, 1, mapRows() - 2)], gs = agList(p), g = gs.length ? pick(gs) : null, ids = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp && rnd() < 0.7).map((u) => u.id), gid = g && (gs.length > 2 || rnd() < 0.5) ? g.id : 0;
+    const set = (goal, pts, dr) => ['cmdSet', [gid, gid ? [] : ids, goal, pts, 0, (rnd() * 3) | 0, ...(dr ? [dr] : [])]], T = S.bots.find((u) => !u.dead && u.owner === p && u.type === 'tunneler');
+    const o = pick([set('line', [a, b]), set('adv', [a, b]), set('front', [a]), set('push', [a]), set('push', [a], [XY(e.p[0]), XY(e.p[1]), a]), set('push', [a], [XY(e.p[0]), XY(e.p[1]), a]), ['command', [ids, { i: a[0], j: a[1] }]], ['ucHush', [rnd() < 0.3]], ['ucMend', []], ['ucRoad', [e.id]], ['ucRoad', [e.id]], ['place', [pick(['tap', 'outpost', 'turret']), ...a]], ['ucDig', [T ? T.id : 0]]]);
+    const r = applyOrder(p, o[0], o[1]); if (o[0] === 'cmdSet' ? typeof r === 'number' : o[0] === 'ucRoad' ? r.laid : o[0] === 'place' && r.ok) G[o[0] === 'cmdSet' ? o[1][2] + (o[1][6] ? ' along a path' : '') : o[0]] = 1;
+    ${asks ? 'askAll(p, k * 5 + ' + s + ');' : ''}
+  } }`;
+for (const back of [false, true]) part(back ? 'back' : 'deep', () => {
+  if (!fs.existsSync(path.join(JS, 'deep.js'))) return;
+  const no = both(DEEP); if (no) { check('The Underway: set up', false, no); return; }
+  const why = playOn(+arg('secs', 150), DEEP_ORDERS, back), end = run(A, 'return [Math.round(S.time), Object.keys(globalThis.DEEP || {}).sort().join(", "), S.agroups.length, S.bots.filter((u) => !u.dead && ugTier(u.y) === 2).length];');
+  if (back) { check('  and the Underway, one device coming back every 6 s: alike to the end', !why, why); return; }
+  check(`The Underway, dug to, held and fought for under commanders (${end[1]}): alike to the end (${end[0]} s, ${end[2]} armies, ${end[3]} robots down there)`, !why && ['both', 'hush', 'wake', 'push', 'push along a path', 'ucRoad'].every((g) => end[1].split(', ').includes(g)), why || end);
+  const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
+  check('  and none writes to what the colonies have seen of it', run(A, 'return SEENW;') === 0 && run(B, 'return SEENW;') === 0, `${run(A, 'return SEENW;')} writes`);
+});
+// The same again with its minimap on the screen all the time. First as an older save gives it: nothing noted of what was seen, and a look before the first step must not note it.
+part('deepmap', () => {
+  if (!mapScript || !/function ucSaw/.test(js('deep'))) return;
+  const keep = [A, B]; A = mk(true); B = mk(true);
+  try {
+    const no = both(DEEP); if (no) { check('The Underway\'s minimap: set up', false, no); return; }
+    both('delete S.uc.seen; return 0;'); const first = run(A, 'for (let n = 0; n < 6; n++) { askAll(0, n); askAll(1, n); } return [SEENW === 0 && !("seen" in S.uc), MAPN.maps, MAPN.seen];');
+    check('The Underway from a save that says nothing of what was seen: the minimap shows what is in sight, and the look notes nothing', first[0] && first[1] > 0 && first[2] > 0 && !alike(), first);
+    const count = 'return S.uc.seen.slice(0, 2).map((l) => l.reduce((n, v) => { for (; v; v &= v - 1) n++; return n; }, 0));', at0 = (run(A, 'simStep(SIM_STEP); while (!S.uc.seen) simStep(SIM_STEP); return S.tick;'), run(B, 'simStep(SIM_STEP); while (!S.uc.seen) simStep(SIM_STEP); return S.tick;'), run(A, count));
+    const why = playOn(+arg('secs', 150), DEEP_ORDERS), M = run(A, 'return MAPN;'), at1 = run(A, count), at2 = run(B, count);
+    check(`its minimap, FIND and panel drawn ${M.maps} times (${M.finds} fields lit, ${M.orders} orders of armies on it): alike to the end, what each colony has seen (${at0.join(' and ')} blocks, then ${at1.join(' and ')}) too`, !why && at1.join() === at2.join() && at1.every((v, k) => v > at0[k]) && M.maps > 500 && M.finds > 100 && M.orders > 100 && M.sheets > 100 && M.dark > 0 && M.ink > 1000, why || { M, at0, at1, at2 });
+    const n0 = run(B, 'return MAPN.maps;'), w = changed(); check('  and the questions by themselves change nothing in the game', !w.length && n0 === 0 && run(B, 'return MAPN.maps;') > 0, 'they change S.' + w.join(', S.'));
+    check('  and no look at it writes to what has been seen', run(A, 'return SEENW;') === 0 && run(B, 'return SEENW;') === 0, `${run(A, 'return SEENW;')} writes`);
+  } finally { [A, B] = keep; }
 });
 // Two people's armies with commanders between their bases: lines held and pushed to, fronts, attacks, raids, requests answered, armies disbanded and joined.
 const ARMY_ORDERS = (s, asks) => `{

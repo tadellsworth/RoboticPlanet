@@ -18,7 +18,8 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
+  { at: '2026-12-25', when: 'December 25', title: 'The Underway', items: [
+    ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.', { card: 'underway', name: 'The Underway', line: 'A vast cavern under the caves, and it hums' }],
     ['What\'s new, in pictures', 'The latest big additions stand in a row over Play on the main menu. Click one to read about it here.', 'small'],
     ['War scars on The Grey Sound', 'Blasts kill fish, which sink and leave their bones on the sea bed. Kelp is torn and goes dark, then grows back. Torpedoes leave small craters.', 'small'],
     ['Faster start', 'On a first visit, the Command Base and the first robots show sooner on every map. On The Grey Sound, so do the dome, the kelp and the fish.', 'small'],
