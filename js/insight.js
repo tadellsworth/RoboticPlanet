@@ -121,8 +121,10 @@ function haulWhy(g, cons, have, who) {
   if (linked.every((s) => shunned(s))) return { text: `enemy guns or robots cover the storage holding your ${G}, so haulers keep clear`, at: linked[0].id };
   if (haulShy(cons)) return { text: `haulers turning back: Murmur near the road to ${who}. Send warbots to clear the road`, at: cons.id };
   if (linked.every(haulShy)) return { text: `haulers turning back: Murmur near the road to your ${BDEFS[linked[0].type].name} holding your ${G}. Send warbots to clear the road`, at: linked[0].id };
-  const connected = carriers.filter((u) => linked.some((s) => !BOTS[u.type].roadOnly || haulRoadConnected(u, s, cons)));
+  const cut = !liquid && !!S.uc && ucHaulersCut(ME); // (every Hauler down below, with no road up)
+  const connected = carriers.filter((u) => !(cut && u.type === 'hauler') && linked.some((s) => !BOTS[u.type].roadOnly || haulRoadConnected(u, s, cons)));
   if (carriers.length && !connected.length && !cons.airSupply && linked.every(onHomeNet)) {
+    if (cut) return { text: `your Haulers are all below ground with no road up, so Workers carry your ${G} by hand, slowly`, ok: true };
     return { text: `your road carriers can’t reach the route from storage to ${who}: connect their roads to the supply route`, at: linked[0].id };
   }
   if (connected.length && connected.every((u) => u.carry || (u.task && u.task.type !== 'home'))) return { text: `you have ${have} ${G}, but the road carriers that can reach it are busy`, at: fid, soft: true };

@@ -2932,6 +2932,7 @@ function dispatch(p) {
   // Foundry can make more.
   const P = S.players[p];
   P.noHaulers = haulers === 0;
+  const cutOff = !P.noHaulers && !!S.uc && ucHaulersCut(p); // (all of them down below, the way up gone: goods on the home roads go by hand too)
   // Planned roads the border no longer covers are called off (and refunded), except a bridge
   // still reaching out over the water from our side.
   for (const t of planAll(p).slice()) {
@@ -3149,7 +3150,7 @@ function dispatch(p) {
         else if (role === 'sea') continue;
         else if (bt.tanker) { if (!tank || role === 'rail') continue; }
         else if (liq && (tank || role !== 'haul')) continue;
-        else if (!(bt.haul || (bt.build && (P.noHaulers || (src && (srcOff ?? (srcOff = !onHomeNet(src))) && zoneAt(u.x, u.y) === zoneAt(src.x, src.y) && (dist2(u.x, u.y, src.x, src.y) <= FOOT_CARRY * FOOT_CARRY || handless(src)))))) || (bt.rail ? 'rail' : bt.train ? 'train' : bt.truck ? 'truck' : 'haul') !== role) continue;
+        else if (!(bt.haul || (bt.build && (P.noHaulers || (cutOff && src && !(srcOff ?? (srcOff = !onHomeNet(src)))) || (src && (srcOff ?? (srcOff = !onHomeNet(src))) && zoneAt(u.x, u.y) === zoneAt(src.x, src.y) && (dist2(u.x, u.y, src.x, src.y) <= FOOT_CARRY * FOOT_CARRY || handless(src)))))) || (bt.rail ? 'rail' : bt.train ? 'train' : bt.truck ? 'truck' : 'haul') !== role) continue;
         if (bt.rail && src && (dst ? !haulPickupComps(u, src, dst).length : !trainAt(u, src))) continue;
         if (need === 'tank' && !trainTank(u)) continue;
         if (bt.roadOnly && src && (dst ? !haulRoadConnected(u, src, dst) : !botLinked(u, src))) continue;

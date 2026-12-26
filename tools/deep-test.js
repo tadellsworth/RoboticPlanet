@@ -29,8 +29,10 @@
 //     and not past enemies; one Worker keeps a tile; armies sent down there from the surface, and how much they look round for it.
 // 17. With Titanium on (js/titanium.js): a drill on Machine Parts, with no Worker, is heard like any other; broken, it stands still and its Part's clock too;
 //     the same after a save. An army sent along a drawn path down there.
-// Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 split it)
-// The long ones can be had in pieces: 4.1 and 4.2, 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9.
+// 18. What the last check before it went live found: the portal lost with every Hauler down below, and the base above goes on (its Workers carry by hand, and only
+//     then); Lay road for more than four Outposts at once.
+// Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 18 split it)
+// The long ones can be had in pieces: 4.1 and 4.2, 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9, 18.1 and 18.2.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -757,6 +759,34 @@ if (want(17)) {
   check('a broken one stands still, and its Part is not used up; mended, it goes on by itself', r.broken[0] && r.broken[1] === 0 && !r.broken[2] && r.broken[3] === 0 && !r.broken[4] && r.broken[5] && r.mended.every((x) => x), r);
   check('a save in the middle of it goes on as the same game', r.save && r.on2, r);
   check('an army down there goes along a drawn path, and not through solid rock', /path/.test(r.army[0]) && r.army[1] === 'taken' && r.army[2] === 0, r.army);
+}
+
+/* ---- 18. What the last check found */
+if (want(18)) {
+  const c = mk();
+  if (part(18, 1)) for (const [seed, size] of [[13, 3], [3, 2]]) for (const [up, off] of [[0, 0], [0, 1], [1, 0]]) { // (every Hauler below, the way up gone: nobody above might carry the new portal's materials, and the base stood still for good)
+    const r = run(c, `
+      const o = {}, ok = () => { for (const u of S.bots) if (u.owner === 0) u.bat = 100; }; mkGame({ seed: ${seed}, size: ${size}, murmur: 'off', wildlife: 'off' }); quiet(); give(0, { fuel: 300, cement: 300, alloy: 300, stone: 300, chip: 60 }); const M = mouth(0, 0); open(0); const T = way(0), at = XY(M.p[0]);
+      bld(0, 'outpost', floor(0, ...XY(T.p[1]))[6]); computeTerritory(); const l = ucRoadPlan(0, T.id).list; for (const t of l) if (!S.road[t]) { S.res[t] = 0; S.amt[t] = 0; layRoad(t, 0); } computeZones(); computeTerritory();
+      const low = ${off} ? floor(0, ...XY(T.p[1])).filter((t) => !S.road[t] && !S.bAt[t]).slice(4) : l.filter((t) => ucAt(t)), H = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'hauler'); H.forEach((u, k) => { if (k < ${up}) return; cancelTask(u); u.inside = 0; u.path = null; u.vel = 0; [u.x, u.y] = XY(low[k % low.length]).map((v) => v + 0.5); }); o.n = [H.length, low.length]; o.whole = ucHaulersCut(0);
+      destroyBuilding(getE(M.a)); step(1, ok); o.cut = ucHaulersCut(0); o.up = H.filter((u) => u.y < S.H).length; o.can = canPlace(0, 'portal', ...at).ok; applyOrder(0, 'place', ['portal', ...at]);
+      const site = S.buildings.find((b) => !b.dead && b.owner === 0 && b.type === 'portal' && b.x === at[0] && b.y === at[1]), by = {}, t0 = S.time; for (const u of S.bots) if (u.owner === 0) u.had = 0;
+      o.built = step(300, () => { ok(); for (const u of S.bots) if (!u.dead && u.owner === 0 && u.y < S.H && u.task && u.task.type === 'haul' && !u.had) { u.had = 1; by[u.type] = (by[u.type] || 0) + 1; } return site.built; }); o.secs = Math.round(S.time - t0); o.by = by; o.status = site.status;
+      const h = hashState(), J = serializeGame(); deserializeGame(J); o.save = hashState() === h; step(3, ok); o.after = ucHaulersCut(0); return o;`);
+    console.log('  ' + JSON.stringify(r));
+    if (off) check(`the same with the Haulers off the road down there: Workers carry, or the Haulers walk up by a cave's own mouth, and it is built (seed ${seed})`, r.n[0] >= 5 && r.whole === false && r.up === 0 && r.can && r.built === true && r.secs < 150 && (r.cut ? r.by.worker > 0 : r.by.hauler > 0) && r.save && r.after === false, r);
+    else if (!up) check(`every Hauler below when the portal above is lost: Workers carry the new one's materials, and it is built (seed ${seed})`, r.n[0] >= 5 && r.n[1] > 0 && r.whole === false && r.cut === true && r.up === 0 && r.can && r.built === true && r.by.worker > 0 && r.save && r.after === false, r);
+    else check(`with one Hauler above it carries them, and no Worker does (seed ${seed})`, r.cut === false && r.up === 1 && r.can && r.built === true && r.by.hauler === 1 && !r.by.worker && r.save, r);
+  }
+  if (part(18, 2)) {
+    const r = run(c, `
+      const o = {}, ok = () => { for (const u of S.bots) if (u.owner === 0) u.bat = 100; }; mkGame({ seed: 29, size: 5, murmur: 'off' }); quiet(); give(0, { fuel: 300, cement: 600, alloy: 300, stone: 300, asphalt: 300 }); mouth(0, 0); open(0); const T = way(0), [ex, ey] = XY(T.p[1]), pick = [];
+      for (const t of floor(0, ex, ey)) if (pick.length < 6 && canPlace(0, 'outpost', ...XY(t)).ok && dist(...XY(t), ex, ey) >= 4 && pick.every((q) => dist(...XY(q), ...XY(t)) >= 4)) pick.push(t);
+      const l = pick.map((t) => bld(0, 'outpost', t, false)); computeTerritory(); const P = ucRoadPlan(0, T.id); o.picked = pick.length; o.posts = P.posts; o.n = P.list.length; o.laid = applyOrder(0, 'ucRoad', [T.id]).laid; step(1, ok); const Q = ucRoadPlan(0, T.id); o.rest = [Q.list.length, Q.posts, Q.pending > 0];
+      o.built = step(500, () => { ok(); return l.every((b) => b.built); }); o.home = l.filter(onHomeNet).length; return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check(`${r.picked} Outposts without a road all get one at one press of Lay road, and are built`, r.picked > 4 && r.posts > 2 && r.laid === r.n && r.rest[0] === 0 && r.rest[2] && r.built === true && r.home === r.picked, r);
+  }
 }
 
 console.log(fails ? `${fails} FAILED` : 'deep: OK');

@@ -388,6 +388,17 @@ function ucHurt(p) {
   R.l.sort((a, b) => rank(a) - rank(b) || a.id - b.id);
   return R;
 }
+/**
+ * Is every Hauler colony p has down below (in the cavern or a cave), with no way from there to its Command Base? Its Workers carry goods by hand up there
+ * then, as with no Hauler at all (dispatch, haulWhy): else the portal it lost would wait for good for materials nobody up there may carry. Only with the
+ * cavern open: other games run as ever.
+ */
+function ucHaulersCut(p) {
+  if (!S.uc || !S.uc.open) return false;
+  const l = S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'hauler' && !recycling(u)); if (!l.length || !l.every((u) => ugRow(u.y))) return false;
+  const L = S.buildings.filter((b) => !b.dead && b.owner === p && b.type === 'lander'), home = L.flatMap((b) => buildingGroups(b)), z = (o) => S.zone[tIdx(Math.floor(o.x), Math.floor(o.y))];
+  return !l.some((u) => (haulerStranded(u) ? L.some((b) => z(b) === z(u)) : botGroups(u).some((c) => home.includes(c)))); // (one off the road walks to it)
+}
 /** Has colony p anything down there, a building or a robot? */
 function ucThere(p) { return ucHeld(p).length > 0 || S.bots.some((u) => u.owner === p && !u.dead && !u.deep && ucRow(u.y)); }
 
@@ -898,11 +909,11 @@ function ucHushOrder(p, on) {
   for (const b of l) setPaused(b, !!on);
   return '';
 }
-/** Colony p's Outposts down there that no road joins to its base, nor to a Rail Station of its down there: the nearest to tile t first, four at most. */
+/** Colony p's Outposts down there that no road joins to its base, nor to a Rail Station of its down there: the nearest to tile t first, twelve at most. */
 function ucBare(p, t) {
   const l = ucHeld(p).filter((b) => b.type === 'outpost' && !onHomeNet(b)), W = S.W; if (!l.length) return l;
   const st = ucHeld(p).filter((b) => b.built && BDEFS[b.type].station && !BDEFS[b.type].terminal), d = (b) => dist2(b.x, b.y, t % W, (t / W) | 0);
-  return l.filter((b) => !st.some((s) => roadLinked(s, b))).sort((a, b) => d(a) - d(b) || a.id - b.id).slice(0, 4);
+  return l.filter((b) => !st.some((s) => roadLinked(s, b))).sort((a, b) => d(a) - d(b) || a.id - b.id).slice(0, 12);
 }
 /**
  * The road from the foot of way `id` (S.tunnels) up to colony p's own roads, as Lay road on a building down there would lay it, and on to the Outposts of its
