@@ -1071,6 +1071,7 @@ function roadsRepaint(seen) {
 function repaintTile(t) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const [k, ch] of R.hd.chunks) if (i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; }
+  if (R.land && !R.mapCtx) return; // (nothing is baked yet: the bake will paint it)
   redrawAround(R.mapCtx, i, j);
   if (R.glowMap) glowTiles(i - 1, j - 1, i + 1, j + 1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i - 1, j - 1, i + 1, j + 1); // (the plants' sunset silhouettes)

@@ -345,7 +345,7 @@ function landRough(i0, j0, i1, j1) {
 }
 /** Each frame, until it's done: the blocks landWhole left rough are painted as they should be, and a shoreline changed since is followed again. */
 function landLater() {
-  const G = R.land; if (G.of !== S || (!G.later.size && !G.stale.size && !G.turn.size)) return;
+  const G = R.land; if (G.of !== S || !R.mapCtx || (!G.later.size && !G.stale.size && !G.turn.size)) return;
   const t0 = performance.now(), next = (Q) => { let best = -1, far = 1e9; for (const id of Q) { const d = landAway(id % 4096, id >> 12); if (d < far) { far = d; best = id; } } Q.delete(best); return best; };
   if (G.turn.size) { if (G.sea !== null) { G.sea = null; G.shores.clear(); } while (G.turn.size && performance.now() - t0 < 5) { const id = next(G.turn), i = id % 4096 * 8, j = (id >> 12) * 8; landFresh(i, j, Math.min(G.W - 1, i + 7), Math.min(G.H - 1, j + 7)); } return; }
   if (G.stale.size) { const id = G.stale.values().next().value; G.stale.delete(id); G.shores.delete(id); if (id % 4096 * 8 < G.W && (id >> 12) * 8 < G.H) landShore(id % 4096, id >> 12); }
@@ -360,7 +360,7 @@ function landFresh(i0, j0, i1, j1) {
   if (R.hd) for (const ch of R.hd.chunks.values()) if (i1 >= ch.i0 && i0 < ch.i0 + HD_CHUNK && j1 >= ch.j0 && j0 < ch.j0 + HD_CHUNK) { const m = R.mapCtx; R.mapCtx = ch.ctx; try { redrawRegion(i0, j0, i1, j1, true); } finally { R.mapCtx = m; } }
 }
 /** All of it at once (for a picture of the map, or a check). */
-function landSettle() { const G = R.land; if (G && G.of === S) while (G.later.size || G.stale.size || G.turn.size) landLater(); }
+function landSettle() { const G = R.land; if (G && G.of === S) while (R.mapCtx && (G.later.size || G.stale.size || G.turn.size)) landLater(); }
 /** One tile's ground, where it isn't painted yet (in place of paintGround). Its fertile soil is always in it. */
 function landTile(ctx, i, j) { if (!ctx.landDone && !ctx.over) { landBake(ctx, i, j, i, j); ctx.landDone = false; } return true; }
 /** What block (a, b) of 8 x 8 tiles is painted from: worked out once and kept (it changes only with the land: landChanged). */
