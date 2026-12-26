@@ -30,7 +30,7 @@ Object.assign(TOD_TIMES, {
 const _seaArt = { state: '', img: new Map(), first: null };
 // What is in view all at once as a game starts, in the order it's sent for: whole domes and their locks; the trenches, bridges, caves
 // and vents, and the kelp; the first robots' suits; the submarines, their pens and turrets; then the menus' small pictures, the domes hurt and a fight's own.
-const SEA_FIRST = [/^(dome-whole|glass-whole|gate-)/, /^(deep-|bridge-|cave-|vent|kelp-)/, /^(airlock-whole|suit-(worker|hauler|warbot|tools|silt))/, /^(pike|barge|sledge|pen-|torp)/, /^(icon-|dome|glass|gateoff|airlock|sea-burst|sea-jet)/];
+const SEA_FIRST = [/^(dome-whole|glass-whole|gate-)/, /^(deep-|bridge-|cave-|vent|kelp-(h|\d-\d[ab]?(-|$)))/, /^(airlock-whole|suit-(worker|hauler|warbot|tools|silt))/, /^(pike|barge|sledge|pen-|torp)/, /^(icon-|dome|glass|gateoff|airlock|sea-burst|sea-jet)/];
 
 function ensureSeaArt() {
   if (_seaArt.state || typeof document === 'undefined') return;

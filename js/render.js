@@ -18176,7 +18176,7 @@ function paintScars(ctx, i, j, x, y, t) {
   // The ground: the grass dying back round the fighting, light scorch, ash or glass, torn earth and churned mud, painted
   // pixel by pixel from fields that run smoothly across the tiles and a noise of the world, so they meet with no seams
   // and end in ragged, organic edges (paintScarGround).
-  paintScarGround(ctx, i, j, x, y);
+  if (!ctx.holes) paintScarGround(ctx, i, j, x, y); // (ctx.holes: only what is over it, for The Grey Sound: seaScars)
   // Shell holes: each a dark bowl with a lighter lip of thrown earth (light from the upper left).
   for (let n = 0, m = Math.min(lo, 7); n < m; n++) {
     const r = TP * (0.09 + 0.07 * hash2(i, j, 600 + n)), px = x + r + 2 + hash2(i, j, 610 + n) * (TP - 2 * r - 4), py = y + r + 2 + hash2(i, j, 620 + n) * (TP - 2 * r - 4);
@@ -18588,6 +18588,7 @@ function scrapRubble(ctx, h, k) {
 
 /** An animal's bleached bones where it fell: a curved spine, ribs, the skull at one end, a leg bone or two (by its size, k). */
 function drawBones(ctx, b) {
+  if (S.ocean && typeof drawSeaBones === 'function') return; // (The Grey Sound's are fish, lying on the lit floor: js/ocean-scars-ui.js)
   // (the art, Batch 62 "Bleached skeleton": a whole skeleton on its side, a fox's or hare's, a deer's, a bison's; two of each)
   if (leftoverPut(ctx, `bones-${b.k | 0}-${1 + (hash2(Math.round(b.x * 100), Math.round(b.y * 100), 841) < 0.5 ? 0 : 1)}`, b.x * TP, b.y * TP, 1.4)) return;
   const s = [0.5, 0.85, 1.25][b.k] || 0.6, u = (TP / 32) * s, x = b.x * TP, y = b.y * TP, h = (k) => hash2(Math.round(b.x * 100), Math.round(b.y * 100) + k, 841);

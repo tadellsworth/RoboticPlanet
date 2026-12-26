@@ -21,12 +21,12 @@
  * sub this many tiles from it. `apart`: Pikes of a side sent to one spot hold this many tiles from each other.
  * `pike`: `tubes` torpedoes, one Ammo and `load` seconds each to load in the pen; it fires one every `reload` s at what is
  * within `range` tiles, hanging `hold` tiles off it. What one does: `dome` to whole glass, `sub` to a submarine, `bld` to
- * a building, `bot` to a robot. A torpedo does `run` tiles a second.
+ * a building, `bot` to a robot, `scar` to the floor (the reach of its scar: War scars). A torpedo does `run` tiles a second.
  * `turret`: `dmg` to a submarine, one every `reload` s, `shots` an Ammo; it turns at `turn` radians a second.
  */
 const SUB = {
   burn: 0.8, hush: 5, near: 2, guard: 8, apart: 1.6,
-  pike: { tubes: 6, load: 20 / 6, range: 4.5, hold: 3.3, reload: 2.1, run: 6, dome: 12, sub: 9, bld: 9, bot: 5 },
+  pike: { tubes: 6, load: 20 / 6, range: 4.5, hold: 3.3, reload: 2.1, run: 6, dome: 12, sub: 9, bld: 9, bot: 5, scar: 0.4 },
   turret: { dmg: 7, reload: 4.8, shots: 3, run: 7, turn: 4 },
 };
 
@@ -111,15 +111,19 @@ function torpTick(dt) {
   S.sea.tp = S.sea.tp.filter((m) => m.t < m.dur);
 }
 
+/** Torpedo m goes off on the floor: a shell hole and a small scorch, and what lives there dies (War scars). Not over a trench or on a dome. */
+function torpScar(m) { const i = Math.floor(m.x1), j = Math.floor(m.y1); if (inMap(i, j) && !seaDome(tIdx(i, j))) scarBlast(m.x1, m.y1, SUB.pike.scar); }
+
 /** Torpedo m has got where it was going: at e, if that is still there to hit. */
 function torpHit(m, e) {
   addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
   sfx('torphit', m.x1, m.y1);
   if (m.tgt < 0) { squidHit(m.tgt, m.k === 2 ? SUB.turret.dmg : SUB.pike.sub); return; }
-  if (!e || e.dead || e.owner < 0 || !foes(e.owner, m.o) || e.inside || (e.ent !== 'b' && (e.dropping || e.under))) return;
+  if (!e || e.dead || e.owner < 0 || !foes(e.owner, m.o) || e.inside || (e.ent !== 'b' && (e.dropping || e.under))) { torpScar(m); return; } // (nothing left to hit: into the floor)
   const P = SUB.pike;
   if (e.ent !== 'b' && BOTS[e.type].sub) { craftHit(e, m.k === 2 ? SUB.turret.dmg : P.sub, m.o, m.x0, m.y0); return; }
   if (torpWhy(e)) return;
+  torpScar(m);
   if (e.ent !== 'b') { if (seaApart(m.x0, m.y0, e.x, e.y)) damageBot(e, P.bot); else damageBot(e, P.bot, m.x0, m.y0); return; } // (fired from over a dome: from above the glass, not through it)
   const D = seaOver(e);
   if (D) seaHurt(D, P.dome, m.o); else laserHit(e, P.bld, m.o);

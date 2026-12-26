@@ -36012,7 +36012,7 @@ function scarBlast(x, y, r, o) {
  */
 function scarFauna(t, i, j, k) {
   const B = BIOMES[biomeAt(t)];
-  if (!B || B.silent || S.ash[t] || S.crater[t] || S.road[t] || S.bAt[t] || S.res[t] || (S.rail && S.rail[t])) return;
+  if (!B || (B.silent && !S.ocean) || S.ash[t] || S.crater[t] || S.road[t] || S.bAt[t] || S.res[t] || (S.rail && S.rail[t])) return;
   const h = hash2(t, S.scarN, 977);
   if (h >= SCARS.fauna * k * (S.decor && S.decor[t] ? 1.6 : 1)) return;
   const g = hash2(t, S.scarN, 979), large = biomeAt(t) === 'savanna' || biomeAt(t) === 'springs';

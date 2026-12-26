@@ -11,7 +11,8 @@
  * - A shoal has a guide nobody sees, going from place to place. Each fish has its own spot about the guide and heads for it
  *   while keeping the guide's heading (a moment later the further back it is, so a turn runs through the shoal like a
  *   flash), keeping off its neighbours, and going round domes, rock, robots, their lamps, submarines, the squid and sharks.
- *   A blast, a torpedo or a dome breaking scatters them; they gather again within a few seconds.
+ *   A blast, a torpedo or a dome breaking scatters them; they gather again within a few seconds. Those it catches die, with War
+ *   scars on (js/ocean-scars-ui.js).
  * - A shark cruises: along a trench's edge, over open ground, a few times round a wreck. It leaves everyone alone.
  * - They swim over robots and buildings and round a dome's glass, never through it (lifeOut).
  * - Swimming: sixteen pictures of a stroke. The small fish show the nearest; the big ones are bent, thin strip by thin strip,
@@ -157,9 +158,11 @@ function lifeStart() {
   const sh = k ? clamp(Math.round(area / 2100), 2, 5) : 0, bg = k ? clamp(Math.round(area / 2600), 1, 4) : 0;
   while (L.sharks.length < sh) { const [x, y] = lifeSpot(null, 1.4); L.sharks.push({ x, y, a: lifeRnd() * 6.28, w: 0, v: L.shark.pace, ph: lifeRnd(), pace: 0.9 + 0.2 * lifeRnd(), side: lifeRnd() < 0.5 ? 1 : -1, does: '', to: null, till: 0, wreck: null, rest: 0 }); }
   L.sharks.length = Math.min(L.sharks.length, sh);
-  while (L.bigs.length < bg) { const [x, y] = lifeSpot(null, 0.8); L.bigs.push({ x, y, a: lifeRnd() * 6.28, w: 0, v: L.big.pace, ph: lifeRnd(), pace: 0.8 + 0.4 * lifeRnd(), to: null, till: 0, scare: 0 }); }
-  L.bigs.length = Math.min(L.bigs.length, bg);
+  while (L.bigs.length < bg) L.bigs.push(lifeOneBig(...lifeSpot(null, 0.8)));
+  L.bigs.length = Math.min(L.bigs.length, bg); L.bigN = bg; L.bigBack = 0;
 }
+/** A big slow one at (x, y). */
+function lifeOneBig(x, y) { return { x, y, a: lifeRnd() * 6.28, w: 0, v: LIFE.big.pace, ph: lifeRnd(), pace: 0.8 + 0.4 * lifeRnd(), to: null, till: 0, scare: 0 }; }
 
 /** Somewhere open, at random (one of `from`'s tiles if given), away from the other shoals if it can be. */
 function lifeSpot(from, gap) {
@@ -213,10 +216,11 @@ function lifeThings(x0, y0, x1, y1) {
 /** What went off since the last frame (S.fx): every fish in reach darts off, the nearest first, and its shoal turns away. */
 function lifeHear() {
   for (const f of S.fx) {
-    if (LIFE.seen.has(f)) continue;
+    if (LIFE.seen.has(f) || f.t < 0) continue;
     LIFE.seen.add(f);
-    const r = LIFE.fear[f.type];
+    const r = LIFE.fear[f.type], dies = seaKills(f);
     if (!r) continue;
+    if (dies) seaDie(f.x, f.y, dies); // (War scars: js/ocean-scars-ui.js)
     for (const G of LIFE.shoals) {
       const d = Math.hypot(G.x - f.x, G.y - f.y);
       if (d > r + G.span + 1) continue;
@@ -271,6 +275,7 @@ function lifeNext(G) {
     let s = lifeRnd() * 1.4 - Math.abs(lifeTurn(Math.atan2(y - G.y, x - G.x) - (G.flee > 0.2 ? G.fa : G.a))) * 0.45 - Math.max(0, home - 11) * 0.3 - (dark ? d * 0.12 : 0) - (d < 2.5 ? 2 : 0);
     for (const o of LIFE.shoals) if (o !== G && Math.hypot(o.x - x, o.y - y) < 4.5) s -= 0.8;
     for (const D of LIFE.domes) if (Math.hypot(x - D.x, y - D.y) < D.ry + 3) s += 0.35;
+    if (S.ash && scarDead(tIdx(x | 0, y | 0))) s -= 1.5; // (off the shelled ground)
     if (s > bs) { bs = s; best = [x, y]; }
   }
   G.to = best || [G.hx, G.hy]; G.till = LIFE.t + 14 + lifeRnd() * 14;
@@ -417,7 +422,7 @@ function lifeTick(v0, v1) {
   if (L.at === R.time && L.of === S) return;
   L.at = R.time;
   if (L.of !== S || L.k !== (L.step[typeof gfxStep === 'function' ? gfxStep() : 'auto'] ?? 1)) lifeStart();
-  if (!L.k) return;
+  if (!L.k) { seaBonesNew(true); return; }
   if (R.time - L.landAt > 12 || R.time < L.landAt) { L.landAt = R.time; lifeLand(); }
   if (!(L.domeAt > R.time - 0.3 && L.domeAt <= R.time)) { L.domeAt = R.time; lifeDomes(); }
   let dt = lifeTime(); const m = 5.5;
@@ -429,7 +434,7 @@ function lifeTick(v0, v1) {
     some = some || near;
   }
   if (!dt) return;
-  lifeHear();
+  lifeHear(); seaBonesNew(); seaLifeBack(v0, v1);
   L.subs = S.bots.filter((u) => BOTS[u.type].sub && !u.dead && !u.inside && !seaUnseen(u));
   if (some) lifeThings(v0.x - m - 3, v0.y - m - 3, v1.x + m + 3, v1.y + m + 3); else L.things.length = 0;
   for (const G of L.shoals) if (G.awake) { const far = G.span + 2.8; G.things.length = 0; for (const o of L.things) if (Math.abs(o.x - G.x) < far && Math.abs(o.y - G.y) < far && G.things.length < 40) G.things.push(o); }
@@ -538,7 +543,9 @@ function lifeShade(kind) {
 function drawLife(ctx, ox, oy, z, v0, v1, pass) {
   lifeTick(v0, v1);
   const L = LIFE;
+  if (pass === 0) drawSeaBones(ctx, ox, oy, z, v0, v1);
   if (!L.k) return;
+  if (pass !== 1) drawSeaDead(ctx, ox, oy, z, v0, v1, pass === 2);
   const dpr = R.dpr || 1, M = ctx.getTransform(), al = ctx.globalAlpha;
   if (z >= 9) {
     ctx.imageSmoothingEnabled = true;

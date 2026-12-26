@@ -4351,8 +4351,8 @@ function refitOn() { return !!S && (S.mission ? !!S.mission.refit : !!S.settings
  * it was before.
  */
 function advOn() { return !!S && (S.mission ? !!S.mission.advanced : !!S.settings && S.settings.advanced === true); }
-/** Why there is no Titanium on map type `shape`, in a few words ('' if there can be): the Global War's; The Grey Sound's (oceanOpts). */
-function advWhyNot(shape) { const P = SHAPE_PRESETS[shape] || {}; return P.world ? 'Not in the Global War yet' : P.ocean ? 'Not on this map' : ''; }
+/** Why there is no Titanium on map type `shape`, in a few words ('' if there can be): The Grey Sound's (oceanOpts). */
+function advWhyNot(shape) { const P = SHAPE_PRESETS[shape] || {}; return P.ocean ? 'Not on this map' : ''; }
 /** Can the Plate Mill and the Machine Shop be built yet (ADV.at s into a free-play game; at once in a mission that teaches them)? */
 function advOpen() { return !!S && (!!S.mission || S.time >= ADV.at); }
 /** Why a Plate Mill or a Machine Shop can't be built now ('' if it can): the switch, then the hour. */
@@ -4499,7 +4499,7 @@ function layGame(opts) {
   // The Great Uplink win (off unless the setup turned it on: gupWinOn), alongside any Victory. Not in Colony or the Hollow.
   if (opts.upWin && mode === 'versus' && !SHAPE_PRESETS[settings.shape].hollow && !SHAPE_PRESETS[settings.shape].caves) settings.upWin = true;
   // Titanium (advOn): only when asked for, so older games, saves and replays read as before. Not in Horde, a co-op scenario,
-  // Contingency or the Global War (its landing sites are uneven: advWhyNot); a mission says for itself (S.mission.advanced).
+  // Contingency or under the sea (advWhyNot); a mission says for itself (S.mission.advanced).
   if (opts.advanced === true && !horde && !opts.scen && !opts.contingency && !advWhyNot(settings.shape)) settings.advanced = true;
   settings.biome = biomeAllowed(opts.biome, settings.shape) && !(horde && !murmurGround(opts.biome)) ? opts.biome : 'desert'; // (Horde: never the silent moon)
   if (secondBiomeAllowed(opts.biome2, settings.biome, settings.size, settings.shape)) settings.biome2 = opts.biome2;
