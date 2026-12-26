@@ -2,7 +2,7 @@
 # Renders Passenger Town, the atlas's landmark (b/ptown.js, the owner's look B, "the district"): its six standing pieces and
 # the shadows they throw on the ground at every time of day, its ground and the compact one's by day only (the game grades
 # them with the ground). Run from renderer/; then tools/install_ptown.py. About ten minutes. Pass piece names to render only
-# those (e.g. `welcome tram`). (An old save's little houses: tools/render_landmarks.sh.)
+# those (e.g. `welcome tram`). (An old save's little houses: blend/made.py.)
 set -e
 cd "$(dirname "$0")/.."
 OUT=out/ptown

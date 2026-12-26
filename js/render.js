@@ -257,7 +257,7 @@ function mixBiomeRGB(a, b, weight) {
 function applyBiome() {
   if (typeof wildOn === 'function' && wildOn()) ensureMurmurArt();
   if (typeof advOn === 'function' && advOn()) ensureAdvArt(); // (Titanium)
-  if (S && ((S.landmarks && S.landmarks.length) || S.town || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
+  if (S && ((S.landmarks && S.landmarks.length) || S.town || S.dam || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
   if (S && spaceMap() && typeof ensureSpaceArt === 'function') ensureSpaceArt(); // (js/space.js: the space maps only)
   if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp, chasm: MM_COLORS.chasm, fertile: MM_COLORS.fertile, [R_BOULDER]: MM_COLORS[R_BOULDER] }); }
   const L = R.world = typeof worldLook === 'function' ? worldLook() : null; // (Ithaca I: every region's, js/worldview.js)
@@ -833,6 +833,7 @@ function gpuReset() {
   if (R.radfx) R.radfx.ruin = {};
   if (R.ruinfx) R.ruinfx.debris = {};
   if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
+  if (typeof damForget === 'function') damForget(); // (js/dam.js)
   empty(WORK_TOOLS); empty(GOODS_CRATES); CITY_LED.clear(); _megaNightLayers = new WeakMap();
   if (typeof MM === 'object') { zap(MM, 'tiles', 'base', 'baseCtx'); MM.dirty = true; }
   // The time of day's (js/daynight.js), the sunset's (js/sunset.js) and the land beyond the map's (js/nature.js).
@@ -11098,6 +11099,8 @@ function render(dtReal) {
     drawLavaLife(ctx, ox, oy, z, a, b); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
   }, 3, SKY.mixed ? lavaBox(v0, v1) : undefined);
   lava();
+  if (!ug && S.dam && typeof damLow === 'function') damLow(ctx, ox, oy, z, inView); // (the rocks, pools and foam at the dams' feet: js/dam.js)
+  if (!ug && ((S.landmarks && S.landmarks.length) || pathfinderHull()) && typeof lmApron === 'function') lmApron(ctx, ox, oy, z, inView); // (the earth and sand round the wrecks and the hull, the Breach Fields' shafts: js/landmarks.js)
   if (SKY.mixed) skyGlowMap(ctx, ox, oy, z); else if (!ug) drawBiomeGlow(ctx, ox, oy, z);
   drawResGlow(ctx, ox, oy, z, v0, v1); // (ore, crystals and the rest: at the screen's sharpness, each by the night where it lies)
   drawPlantGlow(ctx, ox, oy, z, v0, v1); // (and zoomed in, the glowing plants, the same)
