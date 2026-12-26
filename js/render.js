@@ -1161,9 +1161,10 @@ function glowTiles(i0, j0, i1, j1) {
   i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(S.W - 1, i1); j1 = Math.min(S.H - 1, j1);
   ctx.clearRect(i0 * TP, j0 * TP, (i1 - i0 + 1) * TP, (j1 - j0 + 1) * TP);
   R.inMap = true;
+  const nl = !!R.land && typeof lakeGlow === 'function' && lakeGlow(ctx, i0, j0, i1, j1); // (the natural ground's own light: js/land-water.js)
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = tIdx(i, j), b = renderBiomeAt(t);
-    const gArt = ART['ground-glow-' + b], wArt = ART['water-glow-' + b];
+    const gArt = nl ? null : ART['ground-glow-' + b], wArt = nl ? null : ART['water-glow-' + b];
     if (S.terrain[t] === T_GROUND && gArt && !S.road[t] && !S.bAt[t]) drawTexture(ctx, gArt, i, j, i * TP, j * TP);
     else if (S.terrain[t] === T_WATER && wArt && !S.road[t] && !(lavaLive() && lavaSurface(t))) drawTexture(ctx, wArt, i, j, i * TP, j * TP); // (living lava carries its own glow, moving with it: drawLavaLife)
     drawSeepTile(ctx, i, j, i * TP, j * TP, t, true); // (an oil seep's puddle: its rim and sheen as a faint gleam)
@@ -1175,7 +1176,7 @@ function glowTiles(i0, j0, i1, j1) {
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
     if (S.hollow) hollowTileGlow(ctx, i, j, t);
     // (rounded shores: each corner glows as what it now shows)
-    for (const { fill, dx, dy } of shoreRounds(i, j)) {
+    if (!nl) for (const { fill, dx, dy } of shoreRounds(i, j)) {
       ctx.save(); shoreCornerPath(ctx, i * TP, j * TP, dx, dy); ctx.clip();
       ctx.clearRect(i * TP, j * TP, TP, TP);
       const nb = R.world ? renderBiomeAt(tIdx(i + dx, j)) : b, art = R.world ? ART[(fill === 'land' ? 'ground-glow-' : 'water-glow-') + nb] : fill === 'land' ? gArt : wArt;
@@ -1183,7 +1184,7 @@ function glowTiles(i0, j0, i1, j1) {
       ctx.restore();
     }
     // (rounded lava shores, the same: a lava tile's corner glows as the ground or water there, a bank's as the lava)
-    const lm = R.lavaRnd ? lavaRounds(i, j) : 0;
+    const lm = R.lavaRnd && !nl ? lavaRounds(i, j) : 0;
     for (let k = 0; lm && k < 4; k++) {
       if (!(lm & (1 << k))) continue;
       const [dx, dy] = LAVA_CORNERS[k], b2 = renderBiomeAt(tIdx(i + dx, j + dy));

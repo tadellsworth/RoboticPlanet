@@ -524,6 +524,7 @@ function natFrostLayers() {
 
 /** Frost over the land in view (and the plants and roads on it; not on open water), as heavy as `f` (0..1). */
 function natFrost(ctx, ox, oy, z, f) {
+  if (R.land && typeof lakeFrost === 'function' && lakeFrost(ctx, ox, oy, z, f)) return; // (the natural ground's: js/land-water.js)
   // (lv 0..1: the first layer fades in; above, each layer crossfades into the next, so nothing pops in or out)
   const L = natFrostLayers(), lv = f * 4, k = Math.min(2, Math.max(0, Math.floor(lv - 1))), mix = clamp(lv - 1 - k, 0, 1);
   // Only the land: a rectangle for each run of land tiles along each row in view.

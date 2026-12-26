@@ -890,10 +890,10 @@ function lavaChunksInView(L, v0, v1, fn) {
  * without the glow and cracks.)
  */
 function lavaArt() {
-  const art = (R.tex && R.tex.lava) || ART.lava;
+  const nl = typeof lakeLava === 'function' ? lakeLava() : null, art = nl || (R.tex && R.tex.lava) || ART.lava; // (nl: the natural ground's own, 16 tiles wide in place of 4: js/land-water.js)
   if (!art || !art.img || !art.img.width) return null;
   if (R.lavaArt && R.lavaArt.img === art.img) return R.lavaArt;
-  const img = art.img, A = R.lavaArt = { img, mips: [], hot: [], cracks: [], pats: new Map() };
+  const img = art.img, A = R.lavaArt = { img, per: nl ? nl.per : 4, mips: [], hot: [], cracks: [], pats: new Map() };
   const canvas = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
   let src = img;
   for (let n = img.width; n >= 64 && A.mips.length < 4; n = Math.round(n / 2)) {
@@ -903,6 +903,7 @@ function lavaArt() {
     A.mips.push(c); src = c;
   }
   try {
+    if (nl) { lakeLavaLife(A, nl.life); return A; }
     const base = A.mips.find((c) => c.width <= 256) || A.mips[A.mips.length - 1], n = base.width;
     const px = base.getContext('2d').getImageData(0, 0, n, n).data;
     const hot = canvas(n), hg = hot.getContext('2d'), hd = hg.createImageData(n, n);
@@ -1018,11 +1019,11 @@ function drawLavaFlow(ctx, ox, oy, z, v0, v1) {
   if (!A) return;
   const dpp = z * R.dpr;
   let k = 0;
-  while (k < A.mips.length - 1 && A.mips[k + 1].width / 4 >= dpp) k++;
+  while (k < A.mips.length - 1 && A.mips[k + 1].width / A.per >= dpp) k++;
   const mip = A.mips[k];
   ctx.save();
   ctx.translate(ox, oy); ctx.scale(z, z);
-  lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, mip), R.time, 4 / mip.width, 4, 1);
+  lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, mip), R.time, A.per / mip.width, A.per, 1);
   ctx.fillStyle = 'rgba(28,12,8,0.75)'; // (the banks' dark rims, as baked: drawLava)
   lavaChunksInView(L, v0, v1, (ch) => { if (ch.rim) ctx.fill(ch.rim); });
   ctx.restore();
@@ -1052,17 +1053,17 @@ function drawLavaLife(ctx, ox, oy, z, v0, v1) {
     const f = T / 3, k = Math.floor(f) % 4, q = clamp((f - Math.floor(f) - 0.62) / 0.38, 0, 1), u = q * q * (3 - 2 * q);
     const a = (0.45 + 0.3 * night) * pulse, c = A.cracks;
     ctx.globalAlpha = a * (1 - u);
-    if (u < 1) lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, c[k]), T, 4 / c[k].width, 4, 1);
+    if (u < 1) lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, c[k]), T, A.per / c[k].width, A.per, 1);
     ctx.globalAlpha = a * u;
-    if (u > 0) lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, c[(k + 1) % 4]), T, 4 / c[k].width, 4, 1);
+    if (u > 0) lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, c[(k + 1) % 4]), T, A.per / c[k].width, A.per, 1);
     if (night > 0.02) {
       ctx.globalAlpha = 0.72 * night * pulse;
-      lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, A.hot[0]), T, 4 / A.hot[0].width, 4, 1);
+      lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, A.hot[0]), T, A.per / A.hot[0].width, A.per, 1);
     }
   } else if (A.hot.length) {
     const hot = dpp < 20 ? A.hot[1] : A.hot[0];
     ctx.globalAlpha = (0.1 + 0.72 * night) * pulse;
-    lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, hot), T, 4 / hot.width, 4, 1);
+    lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, hot), T, A.per / hot.width, A.per, 1);
   }
   if (z >= 9) { // the currents: thin highlights running a little faster than the crust
     ctx.globalAlpha = 0.42 + 0.16 * Math.sin(T * 0.42);
