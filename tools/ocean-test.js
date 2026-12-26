@@ -5,6 +5,7 @@
 //   subs   what Pikes and Torpedo Turrets do, the pen, orders, engines off, squads, Drop Outposts and supplies, saves (js/ocean-subs.js)
 //   squid  the currents and the giant squid: how often, the warning, what it does and what drives it off, saves (js/ocean-squid.js)
 //   hide   the hiding kelp: nothing picks a hidden robot, when it shows, when it fires, saves (js/ocean-hide.js)
+//   scars  what a war does to the sea bed: bones, torpedoes' shell holes, the kelp's Fiber never touched, the setting, saves (War scars)
 //   rivals how a rival plays it: domes raised and mended, Stone kept, turrets, raids, the squid, the kelp, its ambushes (js/ocean-ai.js)
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -359,6 +360,23 @@ part('hide', () => {
   is(`begin({ humans: [], autoplay: true }); park(0, 'warbot', 3, deep(0)); park(1, 'torch', 2, deep(1)); park(1, 'warbot', 2, by(deep(0), 2.6)); secs(2); const a = serializeGame(), h0 = hashState(); const n = S.bots.filter((u) => u.kh === 1).length; say(n >= 4, 'hidden: ' + n); secs(20); const h1 = hashState(); deserializeGame(a); say(hashState() === h0, 'not the same on opening'); secs(20); say(hashState() === h1, 'not the same 20 s on');
     deserializeGame(a); S.bots.find((u) => u.kh === 1).khT -= 0.25; say(hashState() !== h0, 'the check misses it');`, 'a save made with robots in the kelp plays on the same');
   is(`begin(); const [u] = park(0, 'warbot', 1, deep()); secs(1); const js = serializeGame(); for (const [f, what] of [[(o) => { o.khT = 'x'; }, 'words'], [(o) => { o.kh = 7; }, 'a wrong mark'], [(o) => { delete o.khT; }, 'half of it']]) { const o = JSON.parse(js); f(o.bots.find((v) => v.id === u.id)); try { deserializeGame(JSON.stringify(o)); say(false, what); } catch (e) { say(e.message === 'Unsupported save', what + ': ' + e.message); } }`, 'a damaged save of it is refused');
+});
+
+part('scars', () => {
+  const run = world(), is = (code, what, want = '') => { const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${WAR} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
+  const WAR = `
+    const open = (t) => S.terrain[t] === T_GROUND && !S.bAt[t] && !S.road[t] && !S.res[t] && !S.cave[t] && !seaAt(t) && !seaDome(t), marks = () => { let n = 0; for (let t = 0; t < S.crater.length; t++) if (S.crater[t] || S.ash[t]) n++; return n; };
+    /** Forty blasts over the open floor (or on the tiles \`ok\` takes). */
+    const shell = (ok = open) => { const L = [...S.res.keys()].filter(ok); for (let k = 0; k < 40; k++) { const [i, j] = xyOf(L[Math.floor(hash2(k, 3, 7) * L.length)]); scarBlast(i + 0.5, j + 0.5, 0.45); } };
+    const hit = (e, k = 1) => torpHit({ k, o: 0, tgt: e ? e.id : 999999, x0: 0, y0: 0, x1: e ? e.x + (e.ent === 'b' ? 0.5 : 0) : hole[0] + 0.5, y1: e ? e.y + (e.ent === 'b' ? 0.5 : 0) : hole[1] + 0.5 }, e);
+    let hole = [0, 0];
+  `;
+  is(`start({ scars: 'full' }); shell(); say(S.bones.length > 3, S.bones.length + ' bones'); say(S.bones.every((b) => open(tIdx(Math.floor(b.x), Math.floor(b.y)))), 'bones off the open floor'); const js = serializeGame(), h = hashState(); deserializeGame(js); say(hashState() === h && S.bones.length === JSON.parse(js).bones.length, 'not the same in a save');
+    start({ scars: 'light' }); shell(); say(S.bones.length > 3, 'none on Light'); start({ scars: 'off' }); shell(); say(!(S.bones || []).length && !S.ash, 'some on Off');`, 'fish a blast catches leave their bones');
+  is(`start({ scars: 'full' }); const sum = (k) => S[k].reduce((a, b) => a + b, 0), a = [sum('res'), sum('amt')].join(); shell((t) => S.res[t] === R_STALK); say([sum('res'), sum('amt')].join() === a, 'the kelp has less in it'); const n = [...S.res.keys()].filter((t) => S.res[t] === R_STALK && (S.ash[t] || S.crater[t])).length; say(n > 15, 'only ' + n + ' clumps hit'); say(S.bones.length < 40, 'bones under the kelp');`, 'blasts in a kelp field take none of its Fiber');
+  is(`for (const [lv, holes] of [['full', 1], ['light', 0], ['off', 0]]) { start({ scars: lv }); noArmy(0); noArmy(1); hole = xyOf(front(base(0), 9)); const t = tIdx(...hole); hit(null); say(((S.crater ? S.crater[t] : 0) & 15) === holes, lv + ': ' + (S.crater ? S.crater[t] : 'none') + ' holes'); say(lv === 'off' ? !S.ash : S.ash[t] > 0, lv + ': no scorch'); }
+    start({ scars: 'full' }); noArmy(0); noArmy(1); let m = marks(); hit(base(1)); say(marks() === m, 'a mark under whole glass'); const v = troop(1, 'warbot', 1, front(base(1), 8))[0]; hit(v); say(marks() > m, 'none where a robot was hit'); m = marks();
+    const u = addBot(1, 'pike', v.x + 5, v.y); u.alt = 1; hit(u); say(marks() === m, 'a mark under a submarine'); const c = [...S.terrain.keys()].find((t) => S.terrain[t] === T_CHASM); hole = xyOf(c); hit(null); say(!S.crater[c] && !S.ash[c], 'a mark on a trench');`, 'a torpedo leaves a shell hole in the floor, and nowhere else');
 });
 
 part('rivals', () => {

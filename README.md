@@ -1390,6 +1390,7 @@ Capture and drops the Endless dust storm. The biome is its own (`BIOMES.seafloor
   kelp. Art: `art/sea`, loaded for this map alone (`ensureSeaArt`), in the owner's picks: the Geodesic dome, Dry Suit robots, the Pike, the Barge
   (Cargo Sub) and the Sledge (Troop Sub), the Slipway (Sub Pen), the Twin Tube (Torpedo Turret), Lantern Kelp, the Red Giant squid, silver shoals with
   some lantern fish, and two lantern sharks (animals are only drawn: no rule knows of them). ART_GUIDE.md, The Grey Sound.
+- **War scars down here** (js/ocean-scars-ui.js): fish die, kelp is torn, torpedoes leave shell holes. See War scars, On The Grey Sound.
 
 **Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
@@ -8388,6 +8389,16 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   blast are killed (`faunaKilled`: gone at once), the ground the game counts as heavily scarred (`scarDead`) is no
   habitat (`faunaBusy`), and the birdsong and insects thin out as the view fills with battlefield (`faunaScarred`, read by
   `biomeCall` and the drone in `js/audio.js`).
+- **On The Grey Sound** (`js/ocean-scars-ui.js`, looks only but for two things in the rules). In the rules: a blast leaves bones there too
+  (`scarFauna` lets the Sound through, though its biome is `silent`), and a torpedo scars the floor (`torpScar` in `js/ocean-subs.js`, reach
+  `SUB.pike.scar` 0.4: a shell hole on Full) where it hits a robot, a building outside a dome or nothing, not a submarine, the squid, a dome
+  or a trench. On screen: the fish a blast catches die (`seaKills`: a `boom` 1.3 times its size, a torpedo 0.75 tiles; `seaDie`), are thrown,
+  roll over, sink in 3 to 6 s, lie on the floor 45 to 85 s and fade; sharks only swim off. Where the rules left bones the nearest dead come
+  down on that spot, or others out of the dark (`seaBonesNew`), and the skeletons show as they go (`seaBones`: 2 to 5 small ones, now and then
+  a big one). A shoal starts to fill up 40 s after its last loss, one every 5 s from outside the view (`seaLifeBack`), and shoals keep off
+  heavily scarred ground. Kelp (`kelpHurt`) is torn and dark until its scars are a third healed (`warHeal`, or a light scorch fading), then
+  growing back until 80%, about nine minutes; a clump next to a torn one is battered. Its Fiber, and the hiding kelp, are untouched. The
+  scorched floor is darkened, not painted over, so the silt's grain shows (`seaScars`). Tests: `tools/ocean-test.js scars`, `tools/sea-scars-e2e.js`.
 - **The land healing and the war in the air** (`js/warfx.js`, looks only: display state in `R.wfx`, never in `S`, saves
   or the hash). Where no fighting has gone on in a 6-tile cell or the cells round it for `WARFX.heal.quiet` (150 s), its
   scars green again over `WARFX.heal.grow` (480 s, in 6 baked steps, `wfxHeal`): the scorch and ash fade back into the
@@ -8493,6 +8504,7 @@ js/ocean-kelp-ui.js       ...its Lantern Kelp (Fiber): how it's drawn and sways
 js/ocean-hide.js          ...its hiding kelp: who is out of sight (part of the simulation)
 js/ocean-hide-ui.js       ...and how it looks
 js/ocean-life-ui.js       ...its fish and sharks: how they swim and what they swim from (looks only)
+js/ocean-scars-ui.js      ...and its War scars: dead fish and their bones, torn kelp (looks only)
 js/ocean-bed-ui.js        ...and its sea bed: the silt, the crags' worn edges, the sea's own light with every lamp in it, marine snow
 js/ocean-deep-ui.js       ...and its deep places: the two trenches with their natural bridges, the dry sea caves, the hot vents
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
@@ -8571,7 +8583,8 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
-tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, rivals, saves (one part at a time if you like)
+tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, War scars, rivals, saves (one part at a time if you like)
+tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
@@ -9663,7 +9676,7 @@ broken, out of reach or by a rival; waiting for Stone without burning Fuel; a sa
 hash, playing on the same; the same ridge twice the same.
 
 ```bash
-node tools/ocean-test.js [map|domes|subs|squid|hide|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
+node tools/ocean-test.js [map|domes|subs|squid|hide|scars|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
 node tools/ocean-lockstep-test.js [game minutes]   # the same map on two devices at once (6 by default; 4 take about a minute)
 ```
 

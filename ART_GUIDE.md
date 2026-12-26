@@ -4506,6 +4506,24 @@ the pictures). They are lit once, in the deep's own light, never by the time of 
 `renderer/tools/render_life.sh ../art/sea` (about forty minutes: the shark takes over a minute a picture), which ends with
 `renderer/tools/install_life.py`.
 
+### The Grey Sound: War scars (installed, Dec 25 2026)
+
+The same fish and kelp as above, dead and torn: models `renderer/b/sea_fish.js` (`amp`, `turn`, `sag`, `out`; `who=bones` and `who=bigbones`) and
+`renderer/b/kelp.js` (`torn=1`, `torn=2`).
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `life-silver-dead`, `life-lantern-dead` | 256×128, alpha | A dead small fish rolling over, eight pictures of 64 px, four by two; the fifth is it on its side. The lantern fish's lights are out. |
+| `life-big-dead` | 640×480, alpha | The big one, twelve pictures of 160 px; the tenth is it on its side. |
+| `sea-bones-a1`…`a4`, `b1`, `b2` | 112×112, alpha | Skeletons of the silver and the lantern fish, lying flat. |
+| `sea-bones-g1`, `g2` | 256×256, alpha | The big one's. |
+| `kelp-<0, 1, 2>-<2, 3, 3a, 3b>t` | as the kelp | Torn by a blast: stalks snapped, leaves shredded, lanterns gone or out, bits on the floor. With `-shade`. |
+| `kelp-…r` | as the kelp | Coming back: green, shorter, a few small lanterns. With `-shade`, and `-light` where it gives any. |
+
+`js/ocean-scars-ui.js` draws the fish and bones and says which kelp is torn; `js/ocean-kelp-ui.js` draws the kelp, one picture growing into the
+other. The torn kelp is sent for at the first blast. In all about 328 KB. To make them again: `renderer/tools/render_scars.sh ../art/sea`
+(about two minutes), which ends with `renderer/tools/install_scars.py`.
+
 ### The Grey Sound: the Airlock (installed, Dec 24 2026)
 
 The small building in the middle of a built Pressure Dome, in the dome's own style (model `renderer/b/airlock.js`): a ring with eight
