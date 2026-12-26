@@ -195,8 +195,8 @@ def flake(C, H, seed, T):
     """The Arbiter's white paint, come off to the grey under it: most along the seams (where H dips) and in broad ragged patches."""
     n, k = H.shape[0], T / 96
     a = hf.fbm(n, n, 150 * k, seed + 50, 6, 0.62) + 0.22 * np.clip(-(H - hf.blur(H, 9 * k)) / (2 * k), 0, 1) - 0.10 * (hf.fbm(n, n, 520 * k, seed + 51, 3) - 0.5)
-    m = hf.smooth(0.70, 0.73, a); edge = np.clip(m - ndi.shift(m, (2 * k, 2 * k), order=1, mode='grid-wrap'), 0, 1)
-    return C * (1 - m[..., None]) + m[..., None] * np.array([0.47, 0.475, 0.475]) * (C.mean(2, keepdims=True) / 0.66), H - 1.3 * k * m, edge
+    m = hf.smooth(0.745, 0.775, a); edge = np.clip(m - ndi.shift(m, (2 * k, 2 * k), order=1, mode='grid-wrap'), 0, 1)
+    return C * (1 - m[..., None]) + m[..., None] * np.array([0.57, 0.57, 0.56]) * (C.mean(2, keepdims=True) / 0.66), H - 1.3 * k * m, edge
 
 
 def finish(H, C, bare, dirt, seed, T):
@@ -222,6 +222,14 @@ def finish(H, C, bare, dirt, seed, T):
     rust = hf.smooth(0.62, 0.8, hf.fbm(n, n, 70 * k, seed + 8, 5)) * np.clip(dirt * 1.4 + 0.12, 0, 1)
     C = C * (1 - 0.35 * rust[..., None]) + rust[..., None] * np.array([0.10, 0.052, 0.024])
     return hf.lit(H, np.clip(C, 0, 1), reach=26 * k, relief=1.0, sheen=0.07 + 0.10 * bare)
+
+
+def pale(sheet, T):
+    """The Arbiter's deck in the Accord's old warm white, a plain light ground for small dark robots: its paint raised, its seams let up a little."""
+    k = T / 96; v = sheet.mean(2); up = hf.smooth(0.20, 0.52, v); far = hf.blur(v, 22 * k)
+    v2 = v + 0.30 * np.clip(far - v, 0, 1) * (v < far)
+    g = (v2 / np.maximum(v, 0.02)) * (1 + 0.34 * up)
+    return np.clip(sheet * g[..., None] * (1 + up[..., None] * np.array([0.045, 0.0, -0.075])), 0, 0.93)
 
 
 def wear(n, tiles, seed):
@@ -262,7 +270,7 @@ if __name__ == '__main__':
         for p, b in zip(parts, block((6200 if arb else 4100) + 17 * q, T)):
             p[(q // 2) * n:(q // 2 + 1) * n, (q % 2) * n:(q % 2 + 1) * n] = b
     if arb:
-        parts[1], parts[0], e = flake(parts[1], parts[0], 6277, T); parts[2] = np.maximum(parts[2], 0.4 * e); sheet = finish(*parts, 6277, T)
+        parts[1], parts[0], e = flake(parts[1], parts[0], 6277, T); parts[2] = np.maximum(parts[2], 0.4 * e); sheet = pale(finish(*parts, 6277, T), T)
         print('arb: mean', (sheet.mean((0, 1)) * 255).round(1), 'sd', round(float(sheet.mean(2).std() * 255), 1))
         hf.save(os.path.join(out, 'arb-plate.webp'), sheet, q=74); sys.exit()
     sheet = finish(*parts, 4177, T)
