@@ -235,7 +235,8 @@ function pevSeason(ctx, ox, oy, z) {
   let shore = null, river = null;
   if (R.land) {
     shore = new Path2D(); shore.addPath(landFirmPath(i0, j0, i1, j1), new DOMMatrix([z, 0, 0, z, ox, oy])); river = new Path2D();
-    const on = new Set(); for (const t of vis) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = t + b * W + a, i = t % W + a; if (i >= 0 && i < W && u >= 0 && u < W * S.H && (S.tidal[u] || (S.terrain[u] !== T_WATER && !(S.ford && (S.ford[u - W] || S.ford[u + W] || S.ford[u - 1] || S.ford[u + 1]))))) on.add(u); }
+    const on = new Set(), wet = vis.slice(); if (S.ford) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (S.ford[j * W + i]) wet.push(j * W + i); // (the fords are skinned over with the rest: their drawn edges wander into the river's tiles and back)
+    for (const t of wet) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = t + b * W + a, i = t % W + a; if (i >= 0 && i < W && u >= 0 && u < W * S.H && (S.tidal[u] || (S.ford && S.ford[u]) || S.terrain[u] !== T_WATER)) on.add(u); }
     for (const t of on) river.rect(X(t), Y(t), z, z);
     const open = new Path2D(); open.rect(-9, -9, R.w + 18, R.h + 18); open.addPath(shore); ctx.clip(open, 'evenodd');
   }
@@ -275,7 +276,7 @@ function pevSeason(ctx, ox, oy, z) {
       const k = 1 - left / FROST.warn;
       ctx.fillStyle = `rgba(214,232,244,${0.28 * k})`;
       cover();
-      if (river) { ctx.clip(river); ctx.lineJoin = 'round'; ctx.strokeStyle = `rgba(242,250,255,${(0.25 + 0.3 * k) * 0.24})`; for (let q = 1; q <= 8; q++) { ctx.lineWidth = 2 * z * (0.06 + 0.2 * k) * 3 * (q / 8) ** 1.4; ctx.stroke(shore); } ctx.restore(); return; } // (thick at the bank, thinning out)
+      if (river) { ctx.clip(river); ctx.lineJoin = 'round'; ctx.strokeStyle = `rgba(242,250,255,${(0.25 + 0.3 * k) * 0.14})`; for (let q = 1; q <= 14; q++) { ctx.lineWidth = 2 * z * (0.06 + 0.2 * k) * 3 * (q / 14) ** 1.4; ctx.stroke(shore); } ctx.restore(); return; } // (thick at the bank, thinning out)
       // (three bands, fainter out from the bank)
       for (let band = 0; band < 3; band++) {
         ctx.fillStyle = `rgba(242,250,255,${(0.25 + 0.3 * k) * (1 - band * 0.3)})`;
