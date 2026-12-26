@@ -157,7 +157,7 @@ function mouthsUnder(ctx, ox, oy, z) {
     // the throat: the floor under the roof and a little beyond, in shadow
     const even = !!(R.land && R.land.at), out = even ? 0.5 : 0.15; // (even: window.NEWLAND, one deep shadow under the whole arch. Sand and cave floor meet along a wandering line there, and a square of shade a column showed as patches)
     const yIn = yl - sg * 3.2 * z, g = ctx.createLinearGradient(0, yl + sg * out * z, 0, yIn);
-    if (even) { g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(0.1, 'rgba(6,4,12,0.72)'); g.addColorStop(0.16, 'rgba(6,4,12,0.88)'); g.addColorStop(0.4, 'rgba(6,4,12,0.82)'); g.addColorStop(0.66, 'rgba(6,4,12,0.3)'); g.addColorStop(1, 'rgba(6,4,12,0)'); }
+    if (even) { g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(0.1, 'rgba(6,4,12,0.72)'); g.addColorStop(0.16, 'rgba(6,4,12,0.88)'); g.addColorStop(0.36, 'rgba(6,4,12,0.8)'); g.addColorStop(0.45, 'rgba(6,4,12,0.58)'); g.addColorStop(0.6, 'rgba(6,4,12,0.38)'); g.addColorStop(1, 'rgba(6,4,12,0)'); }
     else { g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(0.12, 'rgba(6,4,12,0.62)'); g.addColorStop(0.5, 'rgba(6,4,12,0.4)'); g.addColorStop(1, 'rgba(6,4,12,0)'); }
     ctx.fillStyle = g; if (even) ctx.fillRect(x0, Math.min(yl + sg * out * z, yIn), x1 - x0, Math.abs(yIn - yl) + out * z);
     else ctx.fillRect(x0, Math.min(yl, yIn), x1 - x0, Math.abs(yIn - yl) + 0.15 * z);
