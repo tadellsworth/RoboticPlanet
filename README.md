@@ -1514,6 +1514,12 @@ and `broke` do.
   1.7 to 4.2 tiles, then go back to their flag; Mortar Pits as `b.iceT`, two shells.
 - **The rival** plays under the same shimmer. Commander and up: its armies spread out, a party follows a fresh trail near its land (`saltAiHunt`), and its
   Warbots and Mortar Pits break the salt in front of an army (`saltAiCrack`). Sovereign sends a Worker out and back to leave a false trail (`saltAiFool`).
+- **Its animals** (js/salt-life-ui.js, `SALT_LIFE`; looks only, not on Saver): salt flamingos, one flock of five to eight to 850 tiles of map, at places in the
+  shallow water that are the same on every screen (`saltLifePlaces`). They feed, look about, wade and sleep. Any robot within `near` (5) tiles of one, hidden or
+  not, or an explosion (`fear`), sends the whole flock up (`saltFlockScare`, the sound `flamingos`): it runs over the water into the air and comes down at
+  another place with no robot within `calm` (8) tiles, or leaves the map and comes back later. The places and which one a flock picks come from the seed, but
+  each screen moves its own birds, so two players can see a flock at different places. Salt shrimp swim in the deep brine and dart from explosions.
+  `node tools/salt-life-e2e.js`
 - **Where it is played**: Versus and two people online, Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or Contingency. The mission
   The Salt Mirror (War) teaches it. Saves: `saltCheckSave`; `saltHash` is in `hashState` on this map alone. `node tools/salt-test.js [part] [share]`, and
   `node tools/salt-e2e.js` (the buttons, in a browser). Art: `art/salt`, loaded for this map alone (`ensureSaltArt`), the owner's pick, Sky Mirror (ART_GUIDE.md).
@@ -8069,7 +8075,7 @@ Ground marks fade over a minute or so (at most 350 at once). Each effect can be 
 
 ### Day and night
 
-The planet turns: morning, day, evening and night, 12 minutes of game time round (`TOD_CYCLE` in `js/defs.js`, read
+The planet turns: morning, day, evening and night, 12 minutes of game time in all (`TOD_CYCLE` in `js/defs.js`, read
 through `todPhase`), starting at dawn, with half-minute crossfades. It runs on game time, so it pauses with the game and
 is saved with it; the clock in the top bar shows a sun (colored for dawn, day and dusk) or a moon. Turn it off in the
 pause menu (Day and night; a display setting kept on the device, `todStored`), except in a game with the Murmur: they
@@ -8754,6 +8760,7 @@ js/geode-orders-ui.js     ...its orders: Turn Crystal, Shoot Crystal, the ring o
 js/geode-life-ui.js       ...and its own animals: silk moths in the beams, glass crabs at the crystals (looks only)
 js/salt.js                The Salt Mirror: the map, the shimmer, trails, the crust, following, spreading out and breaking (part of the simulation)
 js/salt-ai.js             ...how a rival plays it (part of the simulation)
+js/salt-life-ui.js        ...and its animals: flamingos that fly up when any robot comes near, shrimp in the brine (looks only)
 js/salt-ui.js             ...and how it looks: the salt, the sky in the water, trails, cracks and holes, reflections, its evening and night
 js/salt-orders-ui.js      ...its orders: Spread Out, Follow Trail, Break the Crust, the rows on robots' and Mortar Pits' panels, the tips
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
@@ -8846,6 +8853,7 @@ tools/geode-test.js       The Geode (js/geode.js): the map, its light, one beam,
 tools/geode-e2e.js        The Geode's buttons, clicked in the real game: Turn Crystal, Shoot Crystal, the panels of a crystal and the Heart, a road onto a crystal
 tools/geode-life-e2e.js   ...and its moths and crabs: where they go, and that they never touch the game (Playwright)
 tools/salt-test.js        The Salt Mirror (js/salt.js): the map, hiding, trails, the crust, its three orders, rivals, the mission, saves (the same way)
+tools/salt-life-e2e.js    ...and its flamingos and shrimp: where they go, what sends them up, and that they never touch the game (Playwright)
 tools/salt-e2e.js         The Salt Mirror's buttons, clicked in the real game: Follow Trail, Spread Out, Break the Crust, a Mortar Pit's, the tips
 tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
 tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)

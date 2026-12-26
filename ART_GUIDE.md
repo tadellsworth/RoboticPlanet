@@ -5147,6 +5147,23 @@ water shows the stars and the Ring.
 
 To make the art again: `renderer/tools/render_salt.sh ../art/salt` (about ten minutes; `renderer/b/salt.js`, `renderer/terrain/terrain_salt.py`). It also installs it.
 
+### The Salt Mirror: the flamingos and the shrimp (installed, Dec 26 2026)
+
+The owner's picks, one of three looks for each: the **Salt Flamingo** (`renderer/b/salt_bird.js`, look A) and the **Salt Shrimp** (`renderer/b/salt_shrimp.js`, look C).
+
+| Picture (`art/salt/`) | Size | What it is |
+|---|---|---|
+| `life-stand` | 58 pictures of 224 × 224, ten across, alpha; 8 units wide (1.36 tiles) | The bird on the water, facing right: `look` 7 (its head from one side to the other), `down` 8 (to feed), `feed` 8, `walk` 12, `wade` 12, `rest` 7 (to sleep on one leg), `turn` 4 (to face us, then mirrored). |
+| `life-go` | 28 of 256 × 256, seven across, alpha; 10.8 units | Running up into the air (16), then coming down (12). |
+| `life-fly` | 8 × 9 of 224 × 224, alpha; 10.8 units | One beat of its wings across, nine ways to fly down the sheet: from up the screen, by the right, to down it. The left ones are mirrored. |
+| `life-stand-far`, `life-go-far` | the same pictures at half the size | What the water shows of the first two, from below, bluer. A flying bird's is `life-fly` upside down, going the other way. |
+| `life-shade` | 4 × 2 of 96 × 96, alpha | Its shadow, straight down. |
+| `life-shrimp`, `life-shrimp-shade` | 4 × 4 of 192 × 192 and 96 × 96, alpha | One beat of the shrimp's legs, seen from above, heading right, and its shadow. |
+
+**How it is drawn** (`js/salt-life-ui.js`). A bird on the water is part of the ground, so night darkens it with everything else, and its reflection lies under the
+plates with those of the rocks. In the air it goes over the robots and the shimmer, in night colors made in code (`saltLifeNight`). Its steps match how far it
+goes, so its feet stay where they stand. To make them again: `renderer/tools/render_salt_life.sh ../art/salt` (about twenty minutes). It also installs them.
+
 ### The Gray Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,

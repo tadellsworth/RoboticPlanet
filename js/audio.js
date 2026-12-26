@@ -269,7 +269,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
   treecreak: 0.8, treefall: 0.5, treefire: 0.7, treeburn: 0.9, logbreak: 0.3, // (The Giant Forest)
   gemblow: 0.12, gemturn: 0.4, gemgrow: 1, // (The Geode)
-  saltcrack: 0.25, saltbreak: 0.15, // (The Salt Mirror)
+  saltcrack: 0.25, saltbreak: 0.15, flamingos: 1.2, // (The Salt Mirror)
   glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
@@ -303,7 +303,7 @@ const BLAST_SIZE = {
   icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
   treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
   gemblow: 1.8, gemturn: 1.4, gemgrow: 0.6, // (a big crystal or a heap blowing up, one turned, one grown back)
-  saltcrack: 0.6, saltbreak: 1.2, // (the crust cracking, and breaking under something)
+  saltcrack: 0.6, saltbreak: 1.2, flamingos: 1.3, // (the crust cracking, and breaking under something; a flock of flamingos taking off)
   glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
   squidrise: 3, squidnear: 1, squidgrip: 1.6, squidsink: 1.2, // (the squid coming up under your own submarine is heard wherever you look; under anyone else's, near by)
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
@@ -1391,6 +1391,19 @@ function sfx(name, dest, y, dur) {
       grains(D, list, 'bandpass', 3.4);
       _noise(0.7, 0.45 * (1 - 0.3 * far), { freq: 1900, to: 320, attack: 0.03, delay: 0.06, dest: D });
       bubbles(D, 14, 0.25, 1.4, 0.045, 160, 640);
+      break;
+    }
+    // ...and a flock of flamingos taking off: honks, one over another, feet slapping the water, and wings.
+    case 'flamingos': {
+      const slap = [];
+      for (let k = 0; k < 13; k++) {
+        const at = 0.05 + Math.pow(Math.random(), 1.2) * 2.6, f = 330 + Math.random() * 190, len = 0.1 + Math.random() * 0.09, v = 0.045 + Math.random() * 0.045;
+        _tone(f, len, 'sawtooth', v, f * 0.8, at, D); _tone(f * 2.02, len * 0.9, 'square', v * 0.32, f * 1.62, at, D);
+        if (Math.random() < 0.6) { const g = f * 1.16; _tone(g, len * 1.15, 'sawtooth', v * 0.9, g * 0.76, at + len + 0.03, D); }
+      }
+      for (let k = 0; k < 16; k++) slap.push({ at: 0.12 + k * 0.066 + Math.random() * 0.05, len: 0.02 + Math.random() * 0.03, amp: 0.4 + Math.random() * 0.45, f: 700 + Math.random() * 1300 });
+      grains(D, slap, 'bandpass', 2.2);
+      for (let k = 0; k < 9; k++) _noise(0.17, 0.22 * (1 - k * 0.08), { freq: 620, to: 260, attack: 0.05, delay: 0.3 + k * 0.23 + Math.random() * 0.05, dest: D });
       break;
     }
     // The Geode. A big crystal or a heap blowing up: the crack, a thump through the floor, and glass by the bucket ringing as it rains down.

@@ -3531,7 +3531,7 @@ const MISSIONS = [
     id: 'salt', name: 'The Salt Mirror', chapter: 'War',
     brief: 'A rival colony shares a salt flat with you. Follow a trail to its raiders, cross the salt without breaking it, build a road over it, then break the salt under a rival column.',
     intro: [
-      '<b>Robots more than 8 tiles away are hidden</b>: from you, and from your rival.',
+      '<b>Robots more than 8 tiles away are hidden</b>: from you, and from your rival. Flamingos fly up when any robot comes within 5 tiles, even a hidden one.',
       '<b>Every robot leaves a trail</b> on the salt for 3 minutes. <b>Follow Trail</b> sends Warbots along a rival\'s.',
       '<b>One spot holds 20 weight.</b> A Warbot adds 2 as it crosses, and 1 wears off every 10 seconds. At 20 the salt breaks, and robots on it are stuck for 10 seconds.',
       '<b>Spread Out</b> sends each robot a different way. The salt under a <b>road</b> or a building never breaks.',
