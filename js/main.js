@@ -130,11 +130,11 @@ function step(now) {
     if (!drawNeeded(now)) return;
     if (UI.inGame) { watchFrameRate(ms); if (typeof duskWatch === 'function') duskWatch(ms); } // (duskWatch: Auto's lighter dusk grade when frames come slowly, js/sunset.js)
     const dtDraw = Math.min(0.1, _drawDt); // (the time since the last frame drawn, so what moves by the clock keeps its pace)
-    if (UI.photo) photoRender(dtDraw); else render(dtDraw); // (photo mode: the picture without the interface's marks, js/photo.js)
+    woodVeil(() => { if (UI.photo) photoRender(dtDraw); else render(dtDraw); }); // (The Giant Forest: without the enemy's buildings that are out of sight, js/forest-ui.js; photo mode: the picture without the interface's marks, js/photo.js)
     _drawAt = now; _drawDt = 0; R.dirty = false;
   });
   stage('ui', now, () => uiTick(dt));
-  stage('sound', now, () => audioTick(dt));
+  stage('sound', now, () => woodVeil(() => audioTick(dt)));
 }
 
 function boot() {

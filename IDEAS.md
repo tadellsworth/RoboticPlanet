@@ -527,13 +527,15 @@ Still open:
 - Rivals that lure an army under cracked ice, or cut kelp faster under a hole.
 - Random, the Daily and Weekly Planets, Contingency and four players: as for The Grey Sound.
 
-**Six more places for a map (Dec 26 2026, after the owner asked for other locales as striking as the undersea maps: "All sound good. Let's do giant forest first after this", after Under the Ice. None built: a plan to look at comes before building).**
+**Six more places for a map (Dec 26 2026, after the owner asked for other locales as striking as the undersea maps: "All sound good. Let's do giant forest first after this", after Under the Ice. The first is built; for the rest a plan to look at comes before building).**
 Each is dark or lit from within, with one big thing that changes how you fight. All numbers are open.
 - **The Giant Forest** (the owner's pick, first of the six). Trees far taller than any building, glowing plants on a dark floor.
   Treetops hide what stands under them from the other side. A tree cut or shot down falls the way it was hit: it crushes what is under it, blocks a
   road, or bridges a ravine. Fire goes from tree to tree. Felled ground is open to the sky, so guns and planes see it.
-  **Plan page made Dec 26 2026, waiting for the owner's yes** (the map, the rules with starting numbers, three looks for the trees, new story lines):
-  https://claude.ai/artifact/X8NsVvWHyMQRG9zRftyDZi. The trees' models: `renderer/b/bigtree.js`, `bigtrunk.js` and `glowcap.js` (not in the game).
+  **Built, Dec 26 2026** ("Do great redwood", to the plan page, https://claude.ai/artifact/X8NsVvWHyMQRG9zRftyDZi). The rules as they are now: README, *The Giant
+  Forest*, and How to play. Changed after practice games: cutting takes 20 s (two Torches 10), not 12, and a building takes the full 35 only where the trunk
+  itself lands: with the plan's numbers one tree crushed six or seven buildings. Still open: rivals that hide a whole army for a big attack, more than one
+  mission, four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Geode.** The inside of a hollow crystal. Beams of light bounce off its walls; a building in a beam works faster, and turning or breaking a
   crystal sends the beam elsewhere. A big crystal shatters when hit enough and sets off those beside it. Crystal is everywhere, Ore is scarce.
 - **The Salt Mirror.** A white salt flat under an inch of water that reflects the sky and the Ring. Nothing to hide behind. Every robot leaves a

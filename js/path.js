@@ -33,6 +33,7 @@ function tileCost(t, dx, dy, offMul, lane) {
   if (S.bt && S.bt.ps.length && tideAt(t)) return offMul / BLOOM_TIDE.slow; // the Bloom tide: no road there, and half speed on foot (BLOOM_TIDE)
   if (S.fs && S.fs.on && fsAt(t)) return offMul / FLOOD.slow; // Flood season's flood: no road there, wading at half speed (FLOOD)
   if (S.ice) { const c = iceCost(t); if (c) return offMul * c; } // (Under the Ice: broken ice at half speed, and not where more is about to fall)
+  if (S.forest) { const c = woodCost(t); if (c) return offMul * c; } // (The Giant Forest: not under a tree on fire, if there is another way)
   const r = S.road[t];
   if (r) {
     // (An Express lane's service path, for a bot barred from the lane: either way, at Asphalt speed: onShoulder.)

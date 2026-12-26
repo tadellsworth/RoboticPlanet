@@ -88,7 +88,7 @@ function biomeAllowed(key, shape) {
 }
 /** Mixed scenery belongs on the largest surface maps on Ithaca I. Argos is a separate world. */
 function secondBiomeAllowed(key, primary, size, shape) {
-  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
+  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
     key !== primary && key !== 'lunar' && BIOME_ORDER.includes(key) && biomeAllowed(key, shape);
 }
 const PLANT_KINDS = 6; // decorative plant varieties per biome
@@ -1363,6 +1363,11 @@ const SHAPE_PRESETS = [
   { name: 'Under the Ice', group: 'heights', blurb: 'War on the ocean floor under a ceiling of ice. Explosions crack the ice until it falls on what is under it, and the hole lets in daylight. Walls of ice cross the sea bed: Torches cut through them, and submarines go over them. Factories stand under glass domes.', w: 1.2, h: 1.3, ocean: true, ice: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true,
     look: 'The sea floor at the poles: dark, under blue ice, with daylight down the long crack across the middle and through every hole.',
     tip: 'Under the Ice: you hold one end of the sea bed, your rival the other, with an ice wall in front of each. A wide gap and a narrow one go through each wall, and Torches or explosions open more. Factories work only under whole glass or in a sea cave. Explosions crack the ice overhead, and cracked ice falls: keep fights away from your own buildings, and send Pikes to shoot the ice over theirs. No ice hangs over the long crack in the middle.' },
+  // The Giant Forest (js/forest.js, FOREST): Greenreach under giant trees that hide what is under them, and fall and burn.
+  // Two colonies; Medium or bigger. Always its own biome.
+  { name: 'The Giant Forest', group: 'heights', blurb: 'Giant trees cover most of the ground. Their treetops hide the robots and buildings under them, and glowing mushrooms light up where robots move. Torches cut trees down: a trunk crushes what it lands on, blocks the way, or bridges the ravine. Fires go from tree to tree.', w: 1.2, h: 1.3, forest: true, flat: true, noMurmur: true, minSize: 1, noRandom: true,
+    look: 'Greenreach under giant redwoods, with a ravine across the middle.',
+    tip: 'The Giant Forest: robots and buildings under the trees can\'t be seen or shot from more than 5 tiles away, and planes and Mortar Pits can\'t aim at them. Mushrooms light up where robots move, for both sides to see. Select a Torch to cut a tree: you choose which way it falls. The ravine has a crossing near each end, and a tree that falls over it is a bridge for robots.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden: true`, which newGame plays only when a test asks for it by its index)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }

@@ -163,6 +163,7 @@ function showSpaceBanner(problem) {
   if (!u || u.dead) { setMode('normal'); return; }
   const err = problem ? `<span class="err">${problem}</span> ` : '';
   if (A.kind === 'ice') { iceBanner(err); return; } // (Shoot the Ice: js/ocean-ice-ui.js)
+  if (A.kind === 'wood') { woodBanner(err); return; } // (Cut Tree, Burn Tree: js/forest-orders-ui.js)
   if (capBanner(A, err)) return; // (a capital ship's pick: js/fleet.js)
   if (A.kind === 'tow') { showBanner(err + (S.grave ? 'Tap <b>salvage</b> drifting through the void: the Shuttle tows it home to its pad, where it is broken down for Alloy and Chips.' : 'Tap an <b>Ore or Crystal asteroid</b> drifting through the void: the Shuttle tows it home to its pad.'), null, 'Cancel'); return; }
   if (A.kind === 'post') { showBanner(err + (R.spaceAt ? 'Land the Drop Outpost here?' : `Tap where the Shuttle lands a <b>Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): open ground on a deck or hulk nobody holds.`), R.spaceAt ? 'Land' : null, 'Cancel'); return; }
@@ -190,7 +191,7 @@ function drawSpaceSpot(ctx, ox, oy, z) {
 function spaceFoeAt(wx, wy) {
   let best = null, bd = 0.7 * 0.7;
   for (const v of S.bots) {
-    if (v.dead || v.inside || !foes(v.owner, ME) || v.owner < 0 || (S.ocean && seaUnseen(v))) continue;
+    if (v.dead || v.inside || !foes(v.owner, ME) || v.owner < 0 || (v.kh === 1 && seaUnseen(v))) continue;
     if (BOTS[v.type].capital) { const e = capAtTap(v, wx, wy); if (e >= 0 && e * 0.2 < bd) { bd = e * 0.2; best = v; } continue; } // (anywhere on a capital ship's hull)
     const d = dist2(v.x, v.y - (v.alt || 0) * 0.35, wx, wy);
     if (d < bd) { bd = d; best = v; }
@@ -213,6 +214,7 @@ function spaceTap(i, j, wx, wy) {
   const A = UI.spaceAct, u = A && getE(A.uid);
   if (!u || u.dead) { setMode('normal'); return; }
   if (A.kind === 'ice') { iceAimTap(A, i, j); return; }
+  if (A.kind === 'wood') { woodAimTap(A, i, j, wx, wy); return; }
   if (capSpaceTap(A, u, i, j, wx, wy)) return; // (a capital ship's pick: js/fleet.js)
   if (A.kind === 'tow') {
     const r = rockAtTap(wx, wy);

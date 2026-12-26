@@ -15,7 +15,7 @@
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', 'js');
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort();
-const SIM = new Set(['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'territories.js', 'skies.js', 'caves.js', 'hubs.js', 'deep.js', 'titanium.js', 'plate.js', 'parts.js', 'missions.js', 'orders.js', 'scenarios.js', 'contingency-atlas.js', 'contingency-orders.js', 'contingency.js', 'worldmap.js', 'ocean.js', 'ocean-subs.js', 'ocean-squid.js', 'ocean-hide.js', 'ocean-ai.js', 'landmarks.js']);
+const SIM = new Set(['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'territories.js', 'skies.js', 'caves.js', 'hubs.js', 'deep.js', 'titanium.js', 'plate.js', 'parts.js', 'missions.js', 'orders.js', 'scenarios.js', 'contingency-atlas.js', 'contingency-orders.js', 'contingency.js', 'worldmap.js', 'ocean.js', 'ocean-subs.js', 'ocean-squid.js', 'ocean-hide.js', 'ocean-ice.js', 'ocean-ai.js', 'forest.js', 'forest-ai.js', 'landmarks.js']);
 const BANNED = [[/\bMath\.random\s*\(/, 'Math.random'], [/\bDate\.now\s*\(/, 'Date.now'], [/\bperformance\.now\s*\(/, 'performance.now'], [/\bnew Date\s*\(/, 'new Date'],
   // (the engine's own sin, cos, hypot, pow...: only approximated by the language, so they differ by a bit between browsers; util.js's dsin, dcos, datan2, dhypot don't)
   [/\bMath\.(sin|cos|tan|atan2|hypot|pow|exp|log)\s*\(/, 'Math.sin/cos/tan/atan2/hypot/pow/exp/log']];

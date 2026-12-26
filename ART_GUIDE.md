@@ -4801,6 +4801,24 @@ blended, then its light; it also lights the sea bed under it (`seaShine`), which
 
 To make the art again: `renderer/tools/render_ice_life.sh ../art/sea` (about 10 minutes). It also installs it.
 
+### The Giant Forest: the Great Redwood (installed, Dec 26 2026)
+
+The owner's pick of three looks: **B, the Great Redwood**, a star of dark green boughs on a red trunk. Loaded for this map alone (`ensureForestArt`).
+
+| Picture (`art/forest/`) | Size | What it is |
+|---|---|---|
+| `crown-1`…`5` | 1000 px over 10.4 × 10.4 tiles, alpha | A treetop from above. |
+| `bare-1`, `2` | 800 px over the same | A tree after a fire: black boughs, no green. |
+| `fall` | 4 × 2 pictures of 500 px, alpha | A crown in eight layers, the lowest boughs first. Slid apart along the way it falls, they show it tipping over. |
+| `base`, `stump`, `log` and `…-burnt` | 528 × 616, 1232 × 616 for the log | The trunk where it meets the ground, what is left of it, and the trunk lying down. |
+| `cap-1`…`3` and `…-light` | 312 px | Glowing mushrooms; the light they give, added on top. |
+| `fern-1`, `2` | 312 px | Undergrowth. |
+
+**How it is drawn** (`js/forest-ui.js`, `WOOD_UI`). The treetops go on after everything on the ground. They thin out over your own robots and buildings and round the
+pointer. The ground under them is darker (`woodShadeDraw` and the light map), with the mushrooms' light added. Moths circle the lit ones.
+
+To make the art again: `renderer/tools/render_forest.sh ../art/forest` (about four minutes; `renderer/b/bigtree.js`, `bigtrunk.js` and `glowcap.js`). It also installs it.
+
 ### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,

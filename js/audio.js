@@ -267,6 +267,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   harrow: 4, harrowslam: 1.5, harrowdown: 4,
   torpfire: 0.12, torphit: 0.12, castoff: 0.5, dock: 0.5, engoff: 0.3, engon: 0.3, subsink: 0.5, seastone: 0.8,
   icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
+  treecreak: 0.8, treefall: 0.5, treefire: 0.7, treeburn: 0.9, logbreak: 0.3, // (The Giant Forest)
   glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
@@ -298,6 +299,7 @@ const BLAST_SIZE = {
   stormbolt: 1.6, // (lightning out of a Storm Front: a crack and a roll, heard off screen near by)
   torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Grey Sound: a torpedo's hit is a gun's 1)
   icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
+  treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
   glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
   squidrise: 3, squidnear: 1, squidgrip: 1.6, squidsink: 1.2, // (the squid coming up under your own submarine is heard wherever you look; under anyone else's, near by)
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
@@ -1367,6 +1369,55 @@ function sfx(name, dest, y, dur) {
       for (let k = 0; k < 14; k++) list.push({ at: 0.03 + Math.pow(Math.random(), 1.4) * 0.8, len: 0.02 + Math.random() * 0.05, amp: 0.3 + Math.random() * 0.35, f: 500 + Math.random() * 1500 });
       grains(D, list, 'bandpass', 3.5);
       bubbles(D, 7, 0.2, 0.9, 0.03, 200, 700);
+      break;
+    }
+    // The Giant Forest. A tree about to fall (three seconds): its trunk groans lower and lower as it leans, and its fibres snap one by one, then all at once.
+    case 'treecreak': {
+      const list = [];
+      mvRough(D, { type: 'bandpass', freq: 250, to: 120, q: 8, dur: 3.1, rate: 13, rateTo: 34, wave: 'square', depth: 0.6, vol: 0.6, attack: 0.5 });
+      mvRough(D, { type: 'bandpass', freq: 560, to: 330, q: 10, dur: 2.2, rate: 7, rateTo: 22, wave: 'square', depth: 0.7, vol: 0.24, attack: 0.3, delay: 0.7 });
+      for (const [dl, v] of [[0, 0.34], [0.8, 0.26], [1.45, 0.32], [2.05, 0.4], [2.45, 0.46], [2.75, 0.55]]) { _noise(0.05, v, { type: 'bandpass', freq: 1500 + Math.random() * 700, q: 1.1, attack: 0.001, delay: dl, dest: D }); _tone(210 + Math.random() * 60, 0.09, 'triangle', v * 0.3, 90, dl, D); }
+      for (let k = 0; k < 34; k++) list.push({ at: Math.pow(Math.random(), 0.45) * 3, len: 0.008 + Math.random() * 0.022, amp: 0.16 + Math.random() * 0.32, f: 900 + Math.random() * 2100 });
+      grains(D, list, 'bandpass', 3.2);
+      _noise(2, 0.16, { type: 'bandpass', freq: 1500, to: 2600, q: 0.6, attack: 1.6, delay: 1.3, dest: D });
+      duckMusic(0.6, 2.4);
+      break;
+    }
+    // ...and down: the rush of its branches through the air, the trunk hitting the ground twice, and wood and needles coming to rest.
+    case 'treefall': {
+      const list = [];
+      _noise(0.5, 0.42, { type: 'bandpass', freq: 900, to: 2200, q: 0.6, attack: 0.2, dest: D });
+      _tone(58, 1.5, 'sine', 0.32, 26, 0.12, D); _tone(118, 0.5, 'triangle', 0.15, 44, 0.12, D); _noise(0.9, 0.85 * (1 - 0.3 * far), { freq: 1100, to: 110, attack: 0.004, delay: 0.12, dest: D });
+      _tone(66, 0.8, 'sine', 0.14, 32, 0.62, D); _noise(0.45, 0.32, { freq: 700, to: 120, attack: 0.004, delay: 0.62, dest: D });
+      for (let k = 0; k < 40; k++) list.push({ at: 0.1 + Math.pow(Math.random(), 1.7) * 1.7, len: 0.012 + Math.random() * 0.045, amp: 0.3 + Math.random() * 0.45, f: 500 + Math.random() * 1700 });
+      grains(D, list, 'bandpass', 2.8);
+      _noise(2.6, 0.24, { type: 'bandpass', freq: 2700, to: 1500, q: 0.6, attack: 0.25, delay: 0.25, dest: D });
+      duckMusic(0.4, 1.8);
+      break;
+    }
+    // A treetop catching fire: a breath in, the flames taking it, and dry needles crackling.
+    case 'treefire': {
+      const list = [];
+      _noise(1.7, 0.5, { type: 'bandpass', freq: 260, to: 900, q: 0.7, attack: 0.35, dest: D }); _noise(1.5, 0.4, { freq: 420, to: 120, attack: 0.2, delay: 0.25, dest: D }); _tone(70, 1.2, 'sine', 0.1, 42, 0.2, D);
+      for (let k = 0; k < 44; k++) list.push({ at: 0.15 + Math.pow(Math.random(), 0.9) * 1.9, len: 0.004 + Math.random() * 0.014, amp: 0.16 + Math.random() * 0.42, f: 1500 + Math.random() * 3200 });
+      grains(D, list, 'bandpass', 2.2);
+      break;
+    }
+    // One burning, over and over while it does: the low flutter of the flames, crackles, and now and then a branch that bursts.
+    case 'treeburn': {
+      const list = [], v = 0.24;
+      _noise(1.5, v, { type: 'bandpass', freq: 210 + Math.random() * 90, to: 300, q: 0.7, attack: 0.5, dest: D });
+      for (let k = 0; k < 18; k++) list.push({ at: Math.random() * 1.2, len: 0.004 + Math.random() * 0.012, amp: 0.1 + Math.random() * 0.3, f: 1300 + Math.random() * 3300 });
+      grains(D, list, 'bandpass', 2.4);
+      if (Math.random() < 0.3) _noise(0.06, v * 1.6, { type: 'bandpass', freq: 900, q: 1, attack: 0.001, delay: Math.random(), dest: D });
+      break;
+    }
+    // A fallen trunk cut through: the last of it gives, and the two ends drop.
+    case 'logbreak': {
+      const list = [];
+      _noise(0.05, 0.4, { type: 'bandpass', freq: 1300, q: 1, attack: 0.001, dest: D }); _tone(150, 0.16, 'triangle', 0.14, 70, 0, D); _tone(78, 0.4, 'sine', 0.16, 40, 0.1, D); _noise(0.3, 0.3, { freq: 600, to: 130, attack: 0.003, delay: 0.1, dest: D });
+      for (let k = 0; k < 14; k++) list.push({ at: Math.pow(Math.random(), 1.5) * 0.6, len: 0.01 + Math.random() * 0.03, amp: 0.2 + Math.random() * 0.35, f: 600 + Math.random() * 1700 });
+      grains(D, list, 'bandpass', 3);
       break;
     }
     // A dome going up: its panes closing one on the next, the seal pressed home, the water driven out, and the glass's own clear note.
@@ -3417,7 +3468,7 @@ function musicMood() {
   let threat = 0, robots = 0, wild = 0, mine = null;
   for (const b of S.buildings) if (!b.dead && b.owner === ME && S.time - (b.lastHit ?? -99) < 8) threat += 2;
   for (const u of S.bots) {
-    if (u.dead || u.inside || (S.ocean && seaHid(u))) continue;
+    if (u.dead || u.inside || u.kh === 1) continue;
     if (BOTS[u.type] && BOTS[u.type].wild) {
       if (BOTS[u.type].behemoth && u.task && u.task.p === ME) { wild += MUSIC_MURMUR; continue; } // (a Harrow coming for you: Night Murmurs)
       if (S.owner[Math.floor(u.y) * S.W + Math.floor(u.x)] === ME) { wild++; continue; }

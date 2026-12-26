@@ -1,9 +1,10 @@
-// The trunks of the Giant Forest's trees (see bigtree.js, whose looks a, b and c these are; concepts, nothing is installed).
+// The trunks of the Giant Forest's trees (see bigtree.js, whose looks a, b and c these are; look b is in the game).
 // Ray marched, for the bark. Seen as the terrain is: heights shifted up the screen by cot 57 degrees. One unit is one tile.
 //   ?c=base   6 x 7 tiles: the foot of a standing tree, its roots, the trunk fading out as it goes up out of the picture
+//   ?c=stump  6 x 7 tiles: the same foot, burnt through at the height of a robot, its rings showing
 //   ?c=log    14 x 7 tiles: a fallen one, its torn roots at the left, its broken boughs at the right (bigtree.js c=leaves lies over them)
 // Passes: col, mask (the base's fades with height), shade (its shadow on the ground), light (look c's veins).
-const Q = new URLSearchParams(location.search), V = Q.get('v') || 'a', C = Q.get('c') || 'base', PPT = +(Q.get('ppt') || 128), [TW, TH] = C === 'base' ? [6, 7] : [14, 7];
+const Q = new URLSearchParams(location.search), V = Q.get('v') || 'a', C = Q.get('c') === 'stump' ? 'base' : Q.get('c') || 'base', STUMP = Q.get('c') === 'stump', PPT = +(Q.get('ppt') || 128), [TW, TH] = C === 'base' ? [6, 7] : [14, 7];
 export const config = { pad: false, lights: false, w: TW * PPT, h: TH * PPT };
 export const BOUGHS = [[0.6, 1, 1.5], [1.5, -1, 1.9], [2.3, 1, 2.1], [2.9, -1, 1.9], [3.4, 0.42, 2.4], [3.4, -0.4, 2.3], [3.5, 0.05, 2.2]]; // x of the foot, side, length
 export default async function (L) {
@@ -46,9 +47,9 @@ float shape(vec3 p){ float d; vec2 u; WHO = 0.;
 #endif
   float e; vec2 k;
 ${lim.map(([a, m, b, r0, r1], i) => `  e = limb(p, ${v3(a)}, ${v3(m)}, ${v3(b)}, ${f(r0)}, ${f(r1)}, k); if (e < d) { UV = k; WHO = ${i + 1}.; } d = smin(d, e, ${C === 'base' ? '.34' : '.16'});`).join('\n')}
-  return d; }
+${STUMP ? '  { float cut = (p.y - .82 - .16 * (vn(vec3(p.xz * 2.1, 5.)) - .5) - .16 * p.x) * .9; if (cut > d) { d = cut; WHO = 60.; } }\n' : ''}  return d; }
 float map(vec3 p, bool fine){ float d = shape(p); if (d > .22) return d - AMP * .5; vec3 b = bark(UV, WHO * 1.7 + 1.); float soil = 0.;
-#ifdef LOG
+${STUMP ? '  if (WHO > 59.) return d - .035 * (vn(vec3(p.xz * 9., 2.)) - .5) - .015 * vn(vec3(p.xz * 40., 2.));\n' : ''}#ifdef LOG
   if (WHO > 49.) return d - .12 * fb(p * 5.);
 #endif
   return d - AMP * (WHO > .5 ? .62 : 1.) * (b.x - .5); }
@@ -76,6 +77,8 @@ void main(){ vec2 s = (q - .5) * vec2(${f(TW)}, ${f(TH)}); s.y = -s.y; ${C === '
   if (W > 49.) { alb = mix(vec3(.022, .014, .009), vec3(.085, .055, .034), fb(p * 7.)); mk = 0.; li *= 0.; }
   if (p.x > 3.72 && W < .5) { alb = vec3(.42, .27, .13) * (.6 + .6 * vn(vec3(p.x * 4., p.yz * 30.))); mk = 0.; }
 #endif
+  ${STUMP ? `if (W > 59.) { float q = length(p.xz + .10 * (vec2(vn(vec3(p.xz * 2., 1.)), vn(vec3(p.xz * 2., 8.))) - .5)), ring = .5 + .5 * sin(q * 74. + 5. * vn(vec3(p.xz * 3., 4.))); float crack = smoothstep(.05, .0, abs(fract(atan(p.z, p.x) * 1.27 + .3 * vn(vec3(p.xz * 4., 7.))) - .5) * q) * smoothstep(.15, .5, q);
+    alb = mix(vec3(.22, .125, .058), vec3(.11, .052, .024), ring * .8) * (.75 + .5 * vn(vec3(p.xz * 26., 3.))); alb = mix(alb, vec3(.10, .05, .03), crack * .8); alb = mix(alb, vec3(.030, .022, .018), smoothstep(.50, .92, q + .30 * (fb(p * 5.) - .5))); mk = 0.; }` : ''}
   alb = mix(alb, ms, clamp(mk, 0., 1.)); if (uMode == 3) { gl_FragColor = vec4(li * (1. - mk) * fade, 1.); return; }
   float dif = max(dot(n, SUN), 0.), sh = 1., st = .025; if (dif > 0.) for (int i = 0; i < 46; i++) { float d = map(p + n * .01 + SUN * st, false); sh = min(sh, 11. * d / st); st += clamp(d, .018, .22); if (sh < .02 || st > 4.) break; } sh = clamp(sh, 0., 1.);
   float ao = 0., sc = 1.; for (int i = 1; i <= 5; i++) { float hh = .045 * float(i * i) * .5; ao += (hh - map(p + n * hh, false)) * sc; sc *= .72; } ao = clamp(1. - 1.9 * ao, .12, 1.) * mix(.45, 1., smoothstep(.0, .55, b.x)) * mix(.55, 1., smoothstep(-.02, .5, p.y));

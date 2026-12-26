@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const DIR = process.env.JS_DIR || path.join(__dirname, '..', 'js');
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs'];
 const source = files.map((f) => fs.readFileSync(path.join(DIR, f + '.js'), 'utf8')).join('\n');
 const HELP = `
   const SH_RING = SHAPE_PRESETS.findIndex((s) => s.asteroids), SH_VOID = SHAPE_PRESETS.findIndex((s) => s.voidf || /Void Fleet/.test(s.name));

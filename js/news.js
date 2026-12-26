@@ -18,7 +18,10 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-26', when: 'December 26', title: 'Under the Ice', items: [
+  { at: '2026-12-26', when: 'December 26', title: 'The Giant Forest and Under the Ice', items: [
+    ['The Giant Forest', 'A new map for two, under giant trees that hide your robots and buildings. Mushrooms light up where robots move, for both sides to see.', { card: 'giant-forest', name: 'The Giant Forest', line: 'A new map, under trees you can cut down' }],
+    ['Cut Tree and Burn Tree', 'Torches cut a giant tree down the way you choose. It crushes what it lands on, blocks the way, or bridges the ravine. Fire goes from tree to tree.', 'small'],
+    ['A forest mission', 'The Giant Forest is also a new mission: hide an army, stop a fire, and drop a tree across a ravine and another on a Turret.', 'small'],
     ['Under the Ice', 'A new ocean map for two, under a ceiling of ice. Explosions crack it, and it falls on whatever is below: robots, buildings and glass domes.', { card: 'under-ice', name: 'Under the Ice', line: 'A new ocean map, under ice that falls' }],
     ['Shoot the Ice', 'Pikes and Mortar Pits have a Shoot the Ice button. Explosions open the walls of ice on the sea bed, and Torches cut through them.', 'small'],
     ['A mission for it', 'Under the Ice is also a new mission: cut through the ice wall, bring the ice down on two Mortar Pits, and take the base.', 'small'],
