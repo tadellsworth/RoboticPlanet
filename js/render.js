@@ -1264,7 +1264,7 @@ function drawResGlow(ctx, ox, oy, z, v0, v1) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * W + i, type = S.res[t];
     if (!type && !bed) continue;
-    const k = mix ? skyWake(i + 0.5, j + 0.5) : 1, a = (type === R_BOULDER && typeof landIs === 'function' && landIs(type, i, j) ? 0.8 * n : a0) * k; // (Moving night: as dark as it is there. window.NEWLAND: the moonlight on a stone holds still)
+    const k = mix ? skyWake(i + 0.5, j + 0.5) : 1, a = (typeof landMoonlit === 'function' && landMoonlit(type, i, j) * n || a0) * k; // (Moving night: as dark as it is there. window.NEWLAND: the moonlight on Stone and Titanium holds still)
     if (k < 0.02) continue;
     const cx = ox + (i + 0.5) * z, cy = oy + (j + 0.5) * z;
     if (bed) { const g = t3BedGlow(t); if (g) { ctx.globalAlpha = a; drawArtRaw(ctx, g, cx, cy, z * 1.25); } }
@@ -5017,7 +5017,7 @@ const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in
 
 /** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest; Uranium loses shards and Titanium slabs instead, resArt). */
 function resArtScale(type, amt, grow, i, j) {
-  if (type === R_URANIUM || type === R_TITANIUM) return 1;
+  if (type === R_URANIUM || type === R_TITANIUM) return typeof landSize === 'function' ? landSize(type, i, j) : 1; // (window.NEWLAND: a little apart from tile to tile)
   const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
   return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv) * (typeof landSize === 'function' ? landSize(type, i, j) : 1);
 }

@@ -1,7 +1,8 @@
-"""Finish the land's Stone, Ore and Crystal (b/land_deposits.js): python3 post/land_deposits.py <dir> <name ...>
+"""Finish the land's Stone, Ore and Crystal (b/land_deposits.js): python3 post/land_deposits.py [--night] <dir> <name ...>
    names: boulder-desert-1 ... crystal-hollow-3, each with <name>.beauty.png (the day), for
-   Ore and Crystal, <name>.rich.png (only the glints of a rich one), and,
-   for Ore, Crystal and the Stone of the Bloom and the Hollow, <name>.light.png (only what glows and what its light falls on), 1024 px a tile.
+   Ore and Crystal, <name>.rich.png (only the glints of a rich one), and
+   <name>.light.png (only what glows and what its light falls on; the Stone's: the moonlight on it), 1024 px a tile.
+   --night: the light alone, the day's pictures left as they are.
   <name>.webp        256 px, one tile: the day's picture, brought down in linear light and a touch sharpened
   <name>-glow.webp   256 px: the light alone with its soft halo, RGB its colour and alpha its strength; the game adds it at night
   <name>-rich.webp   256 px: the glints of an Ore or a Crystal, the same way; the game adds them on a rich one
@@ -11,10 +12,18 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
-d, names = sys.argv[1], sys.argv[2:]
+NIGHT = '--night' in sys.argv
+d, *names = [a for a in sys.argv[1:] if a != '--night']
 HALO = {'ore': (.10, .16), 'crystal': (.05, .13), 'boulder': (.10, .22)}   # the near and the wide halo's strength
 GAIN = {'ore': .92, 'crystal': 1.0, 'boulder': .9}                         # (as strong as the game adds it at midnight)
-LIT = ('alien', 'hollow')                                                  # (whose Stone has a light of its own)
+LIT = ('alien', 'hollow')                                                  # (whose Stone has growth on it that shines)
+# The Stone by day, told apart from far out: (red, green, blue, contrast, lift). It is the warm grey one, Titanium the cool one; on dark ground
+# it is paler than as rendered, on pale ground darker, and there is more between its sunny and its shaded faces.
+TONE = {'desert': (1.00, 1.02, 1.06, 1.22, .05), 'jungle': (1.03, 1.00, .95, 1.12, .05), 'polar': (1.02, .99, .94, 1.18, -.07), 'autumn': (1.00, 1.01, 1.00, 1.14, .06),
+        'savanna': (1.00, 1.02, 1.08, 1.22, .06), 'tropical': (1.04, .99, .92, 1.15, -.04), 'springs': (1.04, .99, .92, 1.10, .01), 'swamp': (1.06, 1.00, .92, 1.12, .10),
+        'volcanic': (1.03, 1.00, .95, 1.15, .13), 'lunar': (1.02, 1.00, .96, 1.10, .02), 'alien': (1.04, 1.12, .92, 1.16, .07), 'hollow': (1.05, 1.13, .94, 1.16, .08)}
+# How strong the moonlight on the Stone is, by how light its ground lies at night: found as easily as the rest in every biome.
+MOON = {'desert': 1.45, 'jungle': 1.6, 'polar': 1.35, 'autumn': 1.6, 'savanna': 1.7, 'tropical': 2.0, 'springs': 1.60, 'swamp': 1.6, 'volcanic': 0.62, 'lunar': 1.8}
 
 
 def lin(a): return np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
@@ -44,30 +53,33 @@ def faint(v, a, b, far):
     return w + (1 - w) * step(a, b, v)
 
 for n in names:
-    b = np.asarray(Image.open(f'{d}/{n}.beauty.png').convert('RGBA')).astype(np.float32) / 255
-    al = b[..., 3:]
-    p = down(np.concatenate([lin(b[..., :3]) * al, al], -1))
-    a = p[..., 3:]
-    c = enc(np.where(a > 1e-4, p[..., :3] / np.maximum(a, 1e-4), 0))
-    solid = nd.gaussian_filter(a[..., 0], 1.2)[..., None]
-    soft = np.stack([nd.gaussian_filter(c[..., k] * a[..., 0], 1.0) for k in range(3)], -1) / np.maximum(nd.gaussian_filter(a[..., 0], 1.0)[..., None], 1e-3)
-    c = np.clip(c + .38 * (c - soft) * np.clip(solid * 2 - 1, 0, 1), 0, 1)
-    a = a * faint(a, .55, .85, 34)
-    out = (np.concatenate([c, a * RIM], -1) * 255 + .5).astype(np.uint8)
-    Image.fromarray(out, 'RGBA').save(f'{d}/{n}.webp', quality=90, method=6)
     k, bio = n.split('-')[:2]
-    if k != 'boulder':
+    if not NIGHT:
+        b = np.asarray(Image.open(f'{d}/{n}.beauty.png').convert('RGBA')).astype(np.float32) / 255
+        al = b[..., 3:]
+        p = down(np.concatenate([lin(b[..., :3]) * al, al], -1))
+        a = p[..., 3:]
+        c = enc(np.where(a > 1e-4, p[..., :3] / np.maximum(a, 1e-4), 0))
+        solid = nd.gaussian_filter(a[..., 0], 1.2)[..., None]
+        soft = np.stack([nd.gaussian_filter(c[..., k] * a[..., 0], 1.0) for k in range(3)], -1) / np.maximum(nd.gaussian_filter(a[..., 0], 1.0)[..., None], 1e-3)
+        c = np.clip(c + .38 * (c - soft) * np.clip(solid * 2 - 1, 0, 1), 0, 1)
+        if k == 'boulder':
+            t = TONE[bio]
+            w = step(.04, .22, c.mean(-1, keepdims=True))                  # (not its shadow on the ground)
+            c = c + w * (np.clip((c * np.array(t[:3], np.float32) - .45) * t[3] + .45 + t[4], .04, 1) - c)
+        a = a * faint(a, .55, .85, 34)
+        out = (np.concatenate([c, a * RIM], -1) * 255 + .5).astype(np.uint8)
+        Image.fromarray(out, 'RGBA').save(f'{d}/{n}.webp', quality=90, method=6)
+    if k != 'boulder' and not NIGHT:
         r = enc(np.clip(down(lin(np.asarray(Image.open(f'{d}/{n}.rich.png').convert('RGB')).astype(np.float32) / 255)), 0, 1)) * RIM
         ra = r.max(-1, keepdims=True)
         Image.fromarray((np.concatenate([np.where(ra > .02, r / np.maximum(ra, 1e-3), 1), np.where(ra > .02, ra, 0)], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{d}/{n}-rich.webp', quality=80, method=6)
-    if k == 'boulder' and bio not in LIT:
-        print('finished', n)
-        continue
     g = lin(np.asarray(Image.open(f'{d}/{n}.light.png').convert('RGB')).astype(np.float32) / 255)
     g = down(g)
-    near, wide = HALO[k]
+    moon = k == 'boulder' and bio not in LIT
+    near, wide = (0, 0) if moon else HALO[k]
     h = np.stack([nd.gaussian_filter(g[..., q], 3) * near + nd.gaussian_filter(g[..., q], 12) * wide for q in range(3)], -1)
-    g = (g + h) * GAIN[k]
+    g = (g + h) * (MOON[bio] if moon else GAIN[k])
     g = enc(np.clip(g * faint(g.max(-1, keepdims=True), .02, .14, 52), 0, 1)) * RIM
     ga = g.max(-1, keepdims=True)
     rgb = np.where(ga > 1e-3, g / np.maximum(ga, 1e-3), 0)

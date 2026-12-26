@@ -68,3 +68,6 @@ function landMetal(type, b, i, j, glow, amt) {
   }
   return ART[`${k}-${left}-${v}${glow ? '-glow' : ''}-${b}`] || null;
 }
+
+/** Is what lies on tile (i, j) one of these? */
+function landMetalIs(type, i, j) { return !!window.NEWLAND && (type === R_URANIUM || type === R_TITANIUM) && i != null && inMap(i, j) && LAND_METALS.includes(renderBiomeAt(tIdx(i, j))); }

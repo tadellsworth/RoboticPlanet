@@ -41,8 +41,14 @@ function landDeposit(k, b, i, j, glow) {
   return ART[`${k}-${v}-${b}`] ? (glow ? ART[`${k}-${v}-glow-${b}`] || null : ART[`${k}-${v}-${b}`]) : undefined;
 }
 
-/** Its own size on tile (i, j), so that a field isn't a grid of one size, and a rich one the biggest (resArtScale); 1 for what has no such pictures. */
+/** How strongly what lies on tile (i, j) shows at night, if it is only moonlight on its faces, which holds still (Stone; Titanium, the darkest of the five): 0 for what glows by itself, and beats (drawResGlow, js/render.js). */
+function landMoonlit(type, i, j) { return type === R_BOULDER ? (landIs(type, i, j) ? 0.8 : 0) : type === R_TITANIUM && landMetalIs(type, i, j) ? 1 : 0; }
+/**
+ * Its own size on tile (i, j), so that a field isn't a grid of one size, and a rich one the biggest (resArtScale); 1 for what has no such pictures.
+ * Uranium's and Titanium's (js/landmetal.js) goes by the place alone: it stays as it is while they are dug down.
+ */
 function landSize(type, i, j) {
+  if (type === R_URANIUM || type === R_TITANIUM) return landMetalIs(type, i, j) ? 0.91 + 0.025 * Math.floor(hash2(i, j, 6183) * 4) : 1;
   if (!landIs(type, i, j)) return 1;
   return richRes(tIdx(i, j)) ? 1.05 : 0.93 + 0.02 * Math.floor(hash2(i, j, 6172) * 4);
 }

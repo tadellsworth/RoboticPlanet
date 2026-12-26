@@ -20,6 +20,7 @@ const LAND = {
   reach: 0.8, reachRock: 0.6, core: 0.26, coreHard: 0.03, thin: 0.12, // (thin: of what is one tile wide)
   step: 0.42,    // how high a level stands, for the shade (tiles)
   crag: 0.5,     // how high rock stands over its ground (tiles)
+  beds: [2, 3, 4, 7, 9], // what lies in a bed of its own (landBeds)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
   piece: 16, draftPx: 16, // tiles a side of the pieces the whole-map picture is painted in, and a draft's pixels a tile (landWhole)
   budget: 30,    // how long a map's first painting may work on outlines, ms; the rest is drafted (landDraft) and follows over the next frames (landWhole)
@@ -33,15 +34,15 @@ const LAND = {
   adrift: { rag: 0.3, chip: 0.27, rugged: 0.55 }, // (rock adrift in space, seen against the sky: long worn edges, no frills)
   foam: [[240, 248, 244], [214, 230, 240], 1, 1.35], // the foam's colour by day and by night, and how strong it is then (before the night's own dimming); a look's own: foam
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
-  moon: [0.12, 0.13, 0.17, 0.075], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's lanes (landMoon)
+  moon: [0.12, 0.13, 0.17, 0.075, 0], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's lanes, and how much more of it lies on each higher level (landMoon; a dark biome's look has a `moon` of its own)
   rockGain: 1.6, // (how much a ramp's rock sides may be brightened)
   look: {
     desert: { flat: [[152, 106, 72], [200, 150, 106], [86, 55, 36]], drift: 0.85, dark: '62,30,14', step: [0, 0.27, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.18, pale: 'rgba(255,236,208,0.09)', deep: [0.34, 0.32], shade: [38, 16, 8], shadeA: 0.52, sun: [255, 226, 184], sunA: 0.34,
       wet: [74, 44, 26], wetA: 0.62, shoal: [150, 128, 96], shoalA: 0.62, abyss: [6, 34, 46], abyssA: 0.24, rag: 0.42, chip: 0.42, rugged: 0.55, bits: 1, rim: '255,226,186', way: [[108, 68, 42], [188, 136, 92]], vary: [[232, 192, 142, 0.13], [122, 50, 28, 0.13]],
-      bed: { 2: [[224, 202, 166], 0.50, '#d8c6a8', 0.55], 3: [[36, 24, 20], 0.40, '#2a2220', 0.62, 0.10], 4: [[70, 42, 48], 0.46, '#57434f', 0.42] } },
+      bed: { 2: [[236, 218, 188], 0.58, '#e2d2b6', 0.55], 3: [[36, 24, 20], 0.40, '#2a2220', 0.62, 0.10], 4: [[70, 42, 48], 0.46, '#57434f', 0.42] } },
     jungle: { flat: [[114, 94, 64], [158, 136, 98], [56, 45, 30]], drift: 0.7, dark: '16,30,10', step: [0, 0.25, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.19, pale: 'rgba(238,255,206,0.07)', deep: [0.34, 0.32], shade: [10, 18, 10], shadeA: 0.50, sun: [240, 250, 190], sunA: 0.26,
       wet: [44, 40, 22], wetA: 0.60, shoal: [104, 122, 88], shoalA: 0.52, abyss: [6, 26, 34], abyssA: 0.24, rag: 0.45, chip: 0.36, rugged: 0.5, bits: 1, rim: '226,236,186', way: [[62, 50, 32], [128, 106, 72]], vary: [[164, 142, 66, 0.30], [10, 46, 28, 0.26]],
-      bed: { 2: [[124, 112, 82], 0.62, '#a2a398', 0.5], 3: [[46, 30, 18], 0.80, '#3a2c22', 0.40], 4: [[62, 50, 50], 0.68, '#5a505a', 0.38] } },
+      bed: { 2: [[124, 112, 82], 0.62, '#a2a398', 0.5], 3: [[46, 30, 18], 0.80, '#3a2c22', 0.40], 4: [[62, 50, 50], 0.68, '#5a505a', 0.38], 7: [[26, 30, 12], 0.74, '#47502a', 0.50, 0.10] } },
   },
 };
 const _landArt = {};
@@ -549,19 +550,19 @@ function landAheadPics() {
     for (const l of on) if (!W.had.has(l)) W.had.set(l, 0);
   }
   for (const [l, n] of W.had) {
-    if (n > 21 || !G.looks[l].in || !ART['ground-nl-' + G.looks[l].b]) continue;
+    if (n > 31 || !G.looks[l].in || !ART['ground-nl-' + G.looks[l].b]) continue;
     const at = [G.b, G.L, G.reg]; landUse(l); let k = n, made = false;
-    while (k < 22 && !made) { const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0; if (k === 0) landGround(px); else if (k === 1) landScaled('rock', 8 * px, 8 * px); else if (k < 6) landCliff(px, k - 2); else if (k === 6) landScaled('bits', px * 5, px * 2.5); else { const b = 2 + Math.floor((k - 7) / 5); if (landBedOf(b)) landBed(b, (k - 7) % 5, px); } k++; made = LAND.pics.get(G.b).size > had; }
+    while (k < 32 && !made) { const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0; if (k === 0) landGround(px); else if (k === 1) landScaled('rock', 8 * px, 8 * px); else if (k < 6) landCliff(px, k - 2); else if (k === 6) landScaled('bits', px * 5, px * 2.5); else landBedAhead(k - 7, px); k++; made = LAND.pics.get(G.b).size > had; }
     [G.b, G.L, G.reg] = at; W.had.set(l, k); if (made) return;
   }
 }
 /** Before piece `id` is painted (landPiece): one of the pictures its looks are painted with, a few ms each (all of Ithaca I's together take a second). False when they're all there. */
 function landWarm(id) {
-  const G = R.land, W = G.warm || (G.warm = G.looks.map((l) => (l.in ? 0 : 99))), n = LAND.piece, on = new Set(); if (W.every((k) => k > 22)) return false; // (W: how many each look has; what stands in for pictures on their way is made as it's needed)
+  const G = R.land, W = G.warm || (G.warm = G.looks.map((l) => (l.in ? 0 : 99))), n = LAND.piece, on = new Set(); if (W.every((k) => k > 32)) return false; // (W: how many each look has; what stands in for pictures on their way is made as it's needed)
   for (let j = (id >> 12) * n; j < Math.min(G.H, (id >> 12) * n + n); j++) for (let i = id % 4096 * n; i < Math.min(G.W, id % 4096 * n + n); i++) if (G.at) { const t = j * G.W + i; on.add(G.at[t]); if (G.mx[t]) on.add(G.ot[t]); } else on.add(0);
-  for (const l of on) while (W[l] < 23) {
+  for (const l of on) while (W[l] < 33) {
     const k = W[l]++, at = [G.b, G.L, G.reg]; landUse(l); const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0;
-    if (k === 0) landGround(32); else if (k === 1) landScaled('rock', 256, 256); else if (k < 6) landCliff(32, k - 2); else if (k === 6) landScaled('bits', 160, 80); else if (k === 7) { if (G.any & 1 << O_WATER) landWater(32); } else { const z = 2 + Math.floor((k - 8) / 5); if (landBedOf(z)) landBed(z, (k - 8) % 5, 32); }
+    if (k === 0) landGround(32); else if (k === 1) landScaled('rock', 256, 256); else if (k < 6) landCliff(32, k - 2); else if (k === 6) landScaled('bits', 160, 80); else if (k === 7) { if (G.any & 1 << O_WATER) landWater(32); } else landBedAhead(k - 8, 32);
     [G.b, G.L, G.reg] = at; if (LAND.pics.get(G.looks[l].b).size > had) return true;
   }
   return false;
@@ -718,7 +719,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
     landTiles(ctx, landGround(px), 16, i0, j0, i1, j1);
     if (!B.draft) landVary(ctx, i0, j0, i1, j1);
     if (S.shift || S.tform) landShifts(ctx, i0, j0, i1, j1, px);
-    landBeds(ctx, i0, j0, i1, j1, px);
+    landBeds(ctx, B, i0, j0, i1, j1, px);
     // Each level under the top one is a step darker (so a level always has the same colour, whatever is beside it).
     if (landDark(B.hi)) { ctx.fillStyle = `rgba(${L.dark},${landDark(B.hi)})`; ctx.fillRect(i0, j0, w, h); }
     if (B.levels) {
@@ -909,24 +910,30 @@ function landFords(ctx, x0, y0, x1, y1, px) {
   ctx.drawImage(c, 0, 0, w * v0, h * v0, x0, y0, w, h);
 }
 /**
- * The ground Stone, Ore and Crystal come out of: bare, stained and strewn with their own rubble, reaching a little past their
- * tiles, so a field is one outcrop in the land and its colour shows from far out (R_BOULDER 2, R_ORE 3, R_CRYSTAL 4: LAND.look's bed).
+ * The ground a deposit comes out of: bare, stained and strewn with its own rubble, reaching a little past its tile, so a field is
+ * one outcrop in the land and its colour shows from far out (LAND.look's bed: R_BOULDER 2, R_ORE 3, R_CRYSTAL 4, R_URANIUM 7,
+ * R_TITANIUM 9). It keeps to its own level: where the land steps beside it, it ends at the edge as that is drawn.
  */
-function landBeds(ctx, i0, j0, i1, j1, px) {
+function landBeds(ctx, B, i0, j0, i1, j1, px) {
   const G = R.land;
   for (let j = Math.max(0, j0 - 1); j < Math.min(G.H, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i < Math.min(G.W, i1 + 1); i++) {
     const t = j * G.W + i, k = S.res[t]; if (!k || !landBedOf(k) || S.road[t] || (S.rail && S.rail[t]) || S.terrain[t] !== T_GROUND || (G.void && landDeck(t))) continue;
     const c = landBed(k, Math.floor(hash2(i, j, 6260) * 5), px), [dx, dy] = landShift(k, i, j);
+    let cut = 0; if (B.levels) for (let b = Math.max(0, j - 1); b <= Math.min(G.H - 1, j + 1) && !cut; b++) for (let a = Math.max(0, i - 1); a <= Math.min(G.W - 1, i + 1); a++) { const u = b * G.W + a; if (S.terrain[u] === T_GROUND && S.elev[u] !== S.elev[t]) { cut = 1; break; } }
+    if (cut) { const lo = B.levels.find((l) => l.e === S.elev[t]), hi = B.levels.find((l) => l.e === S.elev[t] + 1); ctx.save(); if (lo && lo.C) ctx.clip(lo.C); if (hi) ctx.clip(hi.P, 'evenodd'); }
     ctx.drawImage(c, i + 0.5 + dx - 0.95, j + 0.54 + dy - 0.95, 1.9, 1.9);
+    if (cut) ctx.restore();
   }
 }
 /** What bed deposit k has in this biome: the look's own, or one made of its shade and its wet earth (a look may leave it out). */
 function landBedOf(k) {
-  const L = R.land.L; if (L.bed && L.bed[k]) return L.bed[k]; if (k < 2 || k > 4) return null;
+  const L = R.land.L; if (L.bed && L.bed[k]) return L.bed[k]; if (!LAND.beds.includes(k)) return null;
   const w = L.wet, s = L.shade, m = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f)), hex = (c) => '#' + c.map((v) => clamp(v, 0, 255).toString(16).padStart(2, '0')).join('');
   if (!L.bed) L.bed = {};
-  return (L.bed[k] = k === 2 ? [m(w, [214, 208, 196], 0.62), 0.5, hex(m(w, [206, 202, 192], 0.7)), 0.5] : k === 3 ? [m(s, [40, 28, 24], 0.6), 0.55, hex(m(s, [48, 38, 34], 0.6)), 0.5] : [m(w, [84, 62, 96], 0.4), 0.55, hex(m(w, [92, 78, 100], 0.5)), 0.4]);
+  return (L.bed[k] = k === 2 ? [m(w, [214, 208, 196], 0.62), 0.5, hex(m(w, [206, 202, 192], 0.7)), 0.5] : k === 3 ? [m(s, [40, 28, 24], 0.6), 0.55, hex(m(s, [48, 38, 34], 0.6)), 0.5] : k === 7 ? [m(s, [58, 66, 24], 0.55), 0.58, hex(m(s, [92, 104, 44], 0.6)), 0.5, 0.06] : k === 9 ? [m(s, [48, 51, 60], 0.6), 0.60, hex(m(s, [104, 109, 120], 0.65)), 0.5, 0.06] : [m(w, [84, 62, 96], 0.4), 0.55, hex(m(w, [92, 78, 100], 0.5)), 0.4]);
 }
+/** The n-th of all the beds a map's look is painted with (five of each kind that lies on it), made ahead of its painting. */
+function landBedAhead(n, px) { const k = LAND.beds[Math.floor(n / 5)], G = R.land, on = G.kinds || (G.kinds = new Set(S.res)); if (on.has(k) && landBedOf(k)) landBed(k, n % 5, px); }
 /** One such bed, 1.9 tiles a side, the v-th of five; from farther out some are darker and wider (bed's fifth number: the Rust's Ore is nearly the colour of its ground). */
 function landBed(k, v, px) {
   return landPic(`bed${k}|${v}|${px}`, () => {
@@ -1348,18 +1355,19 @@ function landLips(ctx, B, i0, j0, i1, j1) {
 }
 /** What the moonlight picks out after dark, so that the lie of the land can still be read: the edge of each level, the outline of rock, a shore, and the worn lanes up a ramp. */
 function landMoon(ctx, B, i0, j0, i1, j1) {
-  if (B.rough || !B.dry || B.one === 1) return; ctx.save(); ctx.beginPath(); ctx.rect(i0, j0, i1 - i0, j1 - j0); ctx.clip(); ctx.lineJoin = 'round';
+  if (B.rough || !B.dry || B.one === 1) return; const M = LAND.look[R.biome] && LAND.look[R.biome].moon || LAND.moon; ctx.save(); ctx.beginPath(); ctx.rect(i0, j0, i1 - i0, j1 - j0); ctx.clip(); ctx.lineJoin = 'round';
   const line = (path, a, w) => { ctx.lineWidth = w * 2.4; ctx.strokeStyle = `rgba(140,164,208,${a * 0.4})`; ctx.stroke(path); ctx.lineWidth = w; ctx.strokeStyle = `rgba(150,172,212,${a})`; ctx.stroke(path); };
   const top = (path, a) => { ctx.save(); ctx.clip(path); ctx.translate(0.035, 0.045); line(path, a, 0.07); ctx.restore(); }; // (from the north-west, as the sun is: along the edges that face it, on the high side)
-  if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.land, LAND.moon[0], 0.07); ctx.restore(); } }
+  if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.land, M[0], 0.07); ctx.restore(); } }
   if (B.land) ctx.clip(B.land);
-  if (B.crag) top(B.crag, LAND.moon[1]);
+  if (M[4]) { ctx.fillStyle = `rgba(150,172,212,${M[4]})`; for (let e = 1; e <= B.hi; e++) { const l = B.levels.find((v) => v.e === e); if (!l) ctx.fillRect(i0, j0, i1 - i0, j1 - j0); else if (l.C) ctx.fill(l.C); } } // (the open high ground lies in more of it than the hollows)
+  if (B.crag) top(B.crag, M[1]);
   if (B.bare) ctx.clip(B.bare, 'evenodd');
-  for (const l of B.levels || []) if (l.C) top(l.C, LAND.moon[2]);
+  for (const l of B.levels || []) if (l.C) top(l.C, M[2]);
   for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
     const t = tIdx(i, j), d = S.ramp[t] && S.terrain[t] === T_GROUND && !S.road[t] && !(S.rail && S.rail[t]) && slopeDir(i, j); if (!d) continue;
     ctx.save(); ctx.translate(i + 0.5, j + 0.5); ctx.rotate(Math.atan2(d[1], d[0])); // (along x now, the climb)
-    const g = ctx.createLinearGradient(-0.6, 0, 0.6, 0); g.addColorStop(0, 'rgba(176,190,216,0)'); g.addColorStop(0.2, `rgba(176,190,216,${LAND.moon[3]})`); g.addColorStop(0.85, `rgba(176,190,216,${LAND.moon[3]})`); g.addColorStop(1, 'rgba(176,190,216,0)');
+    const g = ctx.createLinearGradient(-0.6, 0, 0.6, 0); g.addColorStop(0, 'rgba(176,190,216,0)'); g.addColorStop(0.2, `rgba(176,190,216,${M[3]})`); g.addColorStop(0.85, `rgba(176,190,216,${M[3]})`); g.addColorStop(1, 'rgba(176,190,216,0)');
     ctx.fillStyle = g; for (const w of [0.30, 0.20, 0.10]) for (const y of [-0.19, 0.19]) ctx.fillRect(-0.6, y - w / 2, 1.2, w); ctx.restore();
   }
   ctx.restore();
