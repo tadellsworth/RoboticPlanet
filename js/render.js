@@ -214,7 +214,7 @@ function biomeRegion(key) {
   for (const k of ['ground', 'water', 'rock']) {
     tex[k] = (nl && landTexture(biome, k)) || biomeTexture(biome, k);
     const rgb = tex[k] && avgColor(tex[k]);
-    if (rgb && !look.mmOwn) mm[k] = rgb;
+    if (rgb && !look.mmOwn) mm[k] = k === 'water' && tex[k].wide ? rgb.map((v, n) => (v + mm.water[n]) / 2) : rgb; // (the natural ground's water lies darker on the map than in its picture)
   }
   return { biome, look, tex, mm, theme: { ...THEME_DESERT, ...look.theme } };
 }

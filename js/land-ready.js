@@ -92,7 +92,7 @@ function landBlank() { return LANDR.blank || (LANDR.blank = landCanvas(640, 320)
 
 /** The natural land's own picture for what a region's textures are asked for (biomeRegion: the overview's colours, ground laid over ground, the land beyond the map), or null while it isn't in. */
 function landTexture(b, kind) {
-  const a = ART[`${kind}-nl-${b}`]; if (!a || !LAND.look[b]) return null;
+  const a = kind !== 'cliff' && ART[`${kind}-nl-${b}`]; if (!a || !LAND.look[b]) return null; // (its cliffs are cut to another pattern)
   if (!a.wide) a.wide = kind === 'ground' ? 4 : kind === 'rock' ? 8 : LAKE.wide[b] || 8; // (how many tiles one picture covers: drawTexture)
   return a;
 }
