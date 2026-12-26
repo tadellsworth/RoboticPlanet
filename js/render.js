@@ -1028,6 +1028,7 @@ function flushTiles() {
     const t0 = performance.now(), L = R.scarLater.q;
     for (const t of L) { L.delete(t); repaintTile(t); if (performance.now() - t0 > 2) break; }
   }
+  if (R.land && (!S.dirtyTiles.length || (R.landWait = (R.landWait || 0) + 1) > 6)) { R.landWait = 0; landLater(); } // (js/land-look.js; seldom in a frame that has other tiles to paint)
   if (!S.dirtyTiles.length) return;
   MM.dirty = true;
   const moved = R.land && landChanged(S.dirtyTiles);
@@ -1038,6 +1039,7 @@ function flushTiles() {
     repaintTile(t);
   }
   if (moved) for (const t of moved) if (!seen.has(t)) repaintTile(t);
+  if (R.land) R.land.patch = null;
   roadsRepaint(seen);
   if (S.crater && S.ash) {
     for (const t of seen) {
@@ -1097,11 +1099,12 @@ function redrawAround(ctx, i, j) {
  * Repaint the tiles i0..i1 × j0..j1 (and one round them) in the ground bakes: the whole-map bake, the night glow map
  * and any sharp chunk they touch, the plants over them drawn again (a seep's puddle made again as it is pumped: seepFrame).
  */
-function redrawRegion(i0, j0, i1, j1) {
+function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on the whole-map picture only: nothing about them changed, landLater)
   if (!R.mapCtx) return;
-  i0 = Math.max(0, i0 - 1); j0 = Math.max(0, j0 - 1); i1 = Math.min(S.W - 1, i1 + 1); j1 = Math.min(S.H - 1, j1 + 1);
+  const g = alone ? 0 : 1;
+  i0 = Math.max(0, i0 - g); j0 = Math.max(0, j0 - g); i1 = Math.min(S.W - 1, i1 + g); j1 = Math.min(S.H - 1, j1 + g);
   const ctxs = [R.mapCtx];
-  if (R.hd) for (const ch of R.hd.chunks.values()) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
+  if (R.hd && !alone) for (const ch of R.hd.chunks.values()) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
   for (const ctx of ctxs) {
     if (R.land) landBake(ctx, i0, j0, i1, j1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) drawTile(i, j, ctx);
@@ -1112,6 +1115,7 @@ function redrawRegion(i0, j0, i1, j1) {
     drawPlants(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 1);
     ctx.restore();
   }
+  if (alone) return;
   if (R.glowMap) glowTiles(i0, j0, i1, j1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i0, j0, i1, j1);
   MM.dirty = true;
@@ -1624,7 +1628,7 @@ function paintTile(ctx, i, j, other, blend) {
     if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); }
     if (!S.road[t] && bridgeable(t)) drawBridge(ctx, i, j, x, y, t, true);
     else if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t);
-    drawRail(ctx, i, j, x, y, t);
+    if (!R.land || S.road[t] || terr !== T_ROCK) drawRail(ctx, i, j, x, y, t); // (js/land-look.js: under the crag nothing of the line shows, its masts least of all)
     if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t, true);
     if (rock) ctx.restore();
   } else if (S.bAt[t] && typeof railThru === 'function' && railThru(t)) drawRail(ctx, i, j, x, y, t); // (the track through a Rail Station, under it: stationThru draws where it goes in)
@@ -4719,7 +4723,7 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   if (!over) { ctx.fillStyle = 'rgba(8,5,3,0.8)'; shape(20); ctx.fillStyle = '#3d342c'; shape(13); return; } // bore, ballast
   // The crag over the track (its texture, mostly opaque), so the line runs under the rock.
   const rock = R.tex && R.tex.rock;
-  if (R.land) { landLid(ctx, i, j, nb); ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(22); } // (js/land-look.js: over the bore alone, so the crag keeps its outline)
+  if (R.land) { landLid(ctx, i, j, nb); ctx.fillStyle = 'rgba(10,7,5,0.1)'; shape(22); } // (js/land-look.js: over the bore alone, so the crag keeps its outline)
   else if (rock) { ctx.globalAlpha = 0.82; drawTexture(ctx, rock, i, j, x, y); ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(TP); }
   else { ctx.fillStyle = 'rgba(10,7,5,0.55)'; shape(TP); }
   // The route read through the rock, a touch: a faint darker band over the bore, a pale cut line along each side, and
@@ -4745,7 +4749,10 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   sides.forEach(([di, dj], k) => {
     if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
     const pa = ART['tunnel-rail-portal-' + SIDE_NAMES[k]]; // (Batch 65, "Cut-and-cover lid": a headwall with its lamps)
-    if (pa) { ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP); return; }
+    if (pa) {
+      if (R.land) { ctx.save(); ctx.beginPath(); ctx.rect(x + (di > 0 ? TP * 0.45 : 0), y + (dj > 0 ? TP * 0.45 : 0), di ? TP * 0.55 : TP, dj ? TP * 0.55 : TP); ctx.clip(); } // (its headwall alone: behind it the crag itself is the roof)
+      ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP); if (R.land) ctx.restore(); return;
+    }
     // A concrete portal across the mouth, with a dark arch line under it.
     ctx.fillStyle = '#c4bcae';
     if (dj) ctx.fillRect(x + 1, y + (dj < 0 ? 0 : TP - 5), TP - 2, 5);
