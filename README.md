@@ -1481,8 +1481,8 @@ buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way 
   grows back after `grow` (240) s (`gemGrow`).
 - **The rival**: it builds in the light (`gemSpotAi`) and points its crystals where its buildings gain the most (`gemMindOwn`). Commander and up: a party to the
   Heart or to one of yours (`gemRaid`), and a blast beside your robots (`gemAmbush`).
-- **Practice games** (rival against rival, Commander, Medium, 24 of them, eight with the sides swapped): 12 won by the colony at the bottom, 7 by the one at
-  the top, 5 with no winner by minute 25. The map is the same for both, so that may be chance.
+- **Practice games** (rival against rival, Commander, Medium, 26 of them, eight with the sides swapped): 12 won by the colony at the bottom, 7 by the one at
+  the top, 7 with no winner by minute 25. The map is the same for both, so that may be chance.
 - **Where it is played**: Versus and two people online (Capture, Domination), Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or
   Contingency. The mission The Geode (War) teaches it. Saves: `geodeCheckSave`; `geodeHash` is in `hashState` on this map alone.
   `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
