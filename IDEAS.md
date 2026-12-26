@@ -521,7 +521,7 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
 **Under the Ice (the owner picked it from three, Dec 26 2026: "let's do under the ice later on", then "Do your recs for all" to the plan page,
 https://claude.ai/artifact/8ifaQYsATkAqa3VgezMnRj; built the same day).** The rules as they are now: README, *Under the Ice*, and How to play.
 Still open:
-- **Animals:** seals that breathe at the holes and jellyfish that glow, only to look at. The owner picks each from three looks first.
+- **Animals:** done, Dec 26 2026. The owner's picks of three looks each: the Ringed Seal and the Moon Lantern (ART_GUIDE.md, Under the Ice: the animals).
 - **What the practice games showed** (rival against rival, 24 to 26 minutes, Medium, one game each): a wall is opened in every game, a plate falls in most, and none ended
   by minute 26. Commander shoots the ice least. A person's games would have to show whether the ice should fall sooner.
 - Rivals that lure an army under cracked ice, or cut kelp faster under a hole.

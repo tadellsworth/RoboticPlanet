@@ -4784,6 +4784,23 @@ An orange ring marks a plate about to fall.
 
 To make the art again: `sh renderer/tools/render_ice.sh ../art/sea` (about 15 minutes; the model is `renderer/b/seaice.js`, all three looks of it). It also installs it.
 
+### Under the Ice: the animals (Dec 26 2026)
+
+The owner's picks, one of three looks for each: the **Ringed Seal** (`renderer/b/sea_seal.js`, look A) and the **Moon Lantern** (`renderer/b/sea_jelly.js`, look A), a
+jellyfish that glows.
+
+| Picture (`art/sea/`) | Size | What it is |
+|---|---|---|
+| `life-seal` | 4 × 4 pictures of 320 × 160, alpha | One stroke of its hind flippers, seen from above, heading right. `life-seal-back` in `sea-art.js` is the curve of its back, as for the sharks. |
+| `life-jelly` | 4 × 4 pictures of 288 × 192, alpha | One beat of its bell. The picture is see-through where the animal is. |
+| `life-jelly-light` | the same | Only the light it gives off, added on top. |
+
+**How they are drawn** (`js/ocean-ice-life-ui.js`, `ICE_LIFE`). A seal bends along its back as it turns, with the sharks' code (`lifeBody`). It is dim and blue under the ice and at
+full brightness in daylight; when it comes up it is a little larger, its shadow moves away from it, and soft rings go out round it. A jellyfish is two pictures of its beat
+blended, then its light; it also lights the sea bed under it (`seaShine`), which is what shows it from far out.
+
+To make the art again: `renderer/tools/render_ice_life.sh ../art/sea` (about 10 minutes). It also installs it.
+
 ### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,

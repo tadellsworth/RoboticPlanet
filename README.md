@@ -1417,6 +1417,9 @@ cracked it last, `melt`, `dug` the tiles of wall opened, `cut` those half cut, `
 - **The rival** (`AI_SEA.ice`): builds nothing under a plate 30% gone (`iceWeak`). Commander and up: raids on the ice (`seaIcePick`: what is under a plate
   against what the same raid would do with torpedoes; only with enough of them loaded, and none of its own under it) and a way through a wall that saves its
   army 3 tiles or more, clear of enemy guns (`seaBreach`), from minute 9 (Warlord 7, Sovereign 6).
+- **Its animals** (js/ocean-ice-life-ui.js, `ICE_LIFE`; looks only, not on Saver): ringed seals, one to 1,150 tiles of map, that swim after shoals under the ice, come
+  up in the nearest daylight every 38 to 70 s and float there 5 to 9 s; and moon lanterns, glowing jellyfish, one to 300 tiles, in groups of two to five in
+  the dark. Seals swim off from an explosion, jellyfish go dim.
 - **Its words:** `iceWords` turns The Grey Sound's lines about trenches, bridges and the squid into this map's.
 - **Where it is played:** as The Grey Sound. The mission Under the Ice (War) teaches it. Saves: `iceCheckSave`; `iceHash` is in `hashState` on this map alone.
   `node tools/ocean-ice-test.js [part] [share]`. Art: `art/sea/ice-*.webp`, the owner's pick, Blue Glacier (ART_GUIDE.md, Under the Ice).
@@ -8597,6 +8600,7 @@ js/ocean-hide-ui.js       ...and how it looks
 js/ocean-ice.js           Under the Ice, the second ocean floor map: the map, the ceiling, what falls, the ice walls, Shoot the Ice (part of the simulation)
 js/ocean-ice-ui.js        ...and how it looks: the light through the ice, cracks, falling ice, the walls, the aiming
 js/ocean-life-ui.js       ...its fish and sharks: how they swim and what they swim from (looks only)
+js/ocean-ice-life-ui.js   ...and Under the Ice's own animals: ringed seals and glowing jellyfish (looks only)
 js/ocean-scars-ui.js      ...and its War scars: dead fish and their bones, torn kelp (looks only)
 js/ocean-bed-ui.js        ...and its sea bed: the silt, the crags' worn edges, the sea's own light with every lamp in it, marine snow
 js/ocean-deep-ui.js       ...and its deep places: the two trenches with their natural bridges, the dry sea caves, the hot vents
@@ -8686,6 +8690,7 @@ tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submari
 tools/ocean-ice-test.js   Under the Ice (js/ocean-ice.js): the map, the fall, the walls, Shoot the Ice, rivals, the mission, saves (the same way)
 tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
 tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
+tools/ice-life-e2e.js     ...and Under the Ice's seals and jellyfish: where they go, and that they never touch the game (Playwright)
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid (or with `ice` Under the Ice's cracks, falls and walls), a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
