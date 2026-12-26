@@ -688,7 +688,7 @@ function landMany(tiles) {
   const G = R.land, C = G.cells, n = S.shift || S.soil || S.wet || S.green || S.burnt ? 2 : 1;
   for (const t of tiles) {
     landSeen(t); // (js/land-ready.js)
-    const i = t % G.W, j = (t / G.W) | 0, id = (j >> 2) * 4096 + (i >> 2), P = [Math.max(0, i - n), Math.max(0, j - n), Math.min(G.W, i + n + 1), Math.min(G.H, j + n + 1)]; if (j >= G.H) continue; let J = C.get(id);
+    const i = t % G.W, j = (t / G.W) | 0, id = (j >> 2) * 4096 + (i >> 2), P = [Math.max(0, i - n), Math.max(0, j - n), Math.min(G.W, i + n + 1), Math.min(G.H, j + n + 1)]; if (j >= G.H) { repaintTile(t); continue; } let J = C.get(id); // (below ground: painted at once)
     if (!J) { C.set(id, J = { id, paint: P, done: new Set(), map: 0, glow: 0 }); G.jobs.push(J); continue; }
     const p = J.paint; if (P[0] >= p[0] && P[1] >= p[1] && P[2] <= p[2] && P[3] <= p[3] && !J.done.size) continue; for (const k of [0, 1]) p[k] = Math.min(p[k], P[k]); for (const k of [2, 3]) p[k] = Math.max(p[k], P[k]); J.done.clear();
   }
@@ -1896,7 +1896,7 @@ function landCaves() {
     if (G.later.has(id)) { wait.push(id); for (let j = b * 8; j < y1; j++) for (let i = a * 8; i < x1; i++) if (G.at[j * G.W + i]) cave.rect(i, j, 1, 1); continue; }
     const l = n || G.blocks.has(id) ? landBlock(a, b).looks.find((v) => v.n && v.path) : null; if (l) cave.addPath(l.path);
   }
-  surface.rect(0, 0, G.W, G.H); surface.addPath(cave);
+  surface.rect(-500, -500, G.W + 1000, G.H + 1000); surface.addPath(cave); // (the land beyond the map, js/nature.js, lies under the sky too: it was bright day out there all night)
   return (G.caves = { cave, surface, wait });
 }
 /** The outline of a cave under the map (loops of points, each with its way into the rock: ugTrace, js/caves-ui.js) as rock breaks: finer and uneven, a tenth of a tile or so each way. */
@@ -1924,6 +1924,73 @@ function landWall(ctx, loops, h, i0, j0, i1, j1) {
     ctx.drawImage(c, sx, (foot ? ry : ry + LAND.rim * LAND.face * 0.6) * u / LAND.face, Math.min(sw - sx, sl * u + 0.6), (foot ? rh : Math.min(rh - 8, (h + 0.04) * LAND.face)) * u / LAND.face, 0, 0, dx + 0.6 / u, foot ? hh : h + 0.04); ctx.restore();
   }
   ctx.restore();
+}
+
+/**
+ * The pillars of a cave (ugTrace's loops round one tile of rock, or two): each a crag of its own standing on the floor, one a tile: { x, y: the middle of its
+ * tile, foot: its outline on the floor (as landBroken's points), k: which crag }. Painted once each, when first seen (landPillarPic).
+ */
+function landPillars(loops) {
+  const o = [];
+  for (const l of loops) {
+    const n = l.length, cx = l.reduce((s, p) => s + p[4], 0) / n, cy = l.reduce((s, p) => s + p[5], 0) / n, wide = Math.max(...l.map((p) => Math.abs(p[4] - cx))) > 0.7 ? 0.5 : 0, high = Math.max(...l.map((p) => Math.abs(p[5] - cy))) > 0.7 ? 0.5 : 0;
+    for (const d of n > 8 ? [-1, 1] : [0]) {
+      const x = cx + d * wide, y = cy + d * high, foot = [], k = Math.floor(x) * 4096 + Math.floor(y); for (let a = 0; a < 24; a++) { const c = Math.cos(a / 12 * Math.PI), e = Math.sin(a / 12 * Math.PI), r = 0.40 + 0.08 * hash2(a >> 1, k, 7411); foot.push([x + c * r, y + 0.08 + e * r * 0.9, -c, -e]); }
+      o.push({ x, y, foot, k });
+    }
+  }
+  return o;
+}
+const LAND_PILLAR = { px: 128, x: 0.80, up: 1.30, down: 0.70 }; // (pixels a tile; how far its picture reaches from the middle of its tile, in tiles)
+/** The picture of pillar p in a cave of look L: a block of the cave's own rock with broken faces and two lower ones at its foot; in a geode a stand of black columns. Its height is worked out for each point and seen as all heights are, so many tiles up. */
+function landPillarPic(p, L) {
+  const art = ugArt(L, 'rock'); if (p.pic && p.of === art) return p.pic;
+  const Q = LAND_PILLAR, u = Q.px, w = Math.round(2 * Q.x * u), h = Math.round((Q.up + Q.down) * u), c = landCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), D = im.data, h2 = (a, b) => hash2(a, p.k, 7420 + b), [soft, grit] = landGrain(), so = (h2(0, 1) * 256) | 0;
+  // its height over the floor at (x, y), in tiles, from the middle of its tile
+  const parts = []; let H;
+  if (L.bands === 2) { // (columns: each a six-sided prism cut off flat, the middle ones the tallest)
+    for (let r = -2; r <= 2; r++) for (let q = -2; q <= 2; q++) { const x = (q + (r & 1) * 0.5) * 0.205, y = r * 0.178 + 0.06, d = Math.hypot(x, y * 1.05); if (d < 0.40) parts.push([x, y, clamp(0.88 - 1.35 * d - 0.30 * h2(r * 7 + q, 2), 0.10, 0.85), h2(r * 7 + q, 3) - 0.5, h2(r * 7 + q, 4) - 0.5]); }
+    H = (x, y) => { let b = 0; for (const s of parts) { const a = Math.abs(x - s[0]), e = Math.abs(y - s[1]); if (Math.max(a, a * 0.5 + e * 0.866) < 0.1026) b = s[2] + 0.35 * ((x - s[0]) * s[3] + (y - s[1]) * s[4]); } return b; };
+  } else {
+    for (const [x0, y0, r, t] of [[0.02, 0.03, 0.42, 0.56 + 0.12 * h2(0, 5)], [-0.25 - 0.05 * h2(1, 5), 0.24, 0.20, 0.20 + 0.12 * h2(2, 5)], [0.24 + 0.06 * h2(3, 5), 0.25, 0.17, 0.14 + 0.10 * h2(4, 5)]]) {
+      const F = [], n = 7, z = parts.length * 20; for (let k = 0; k < n; k++) { const a = (k + 0.7 * (h2(z + k, 6) - 0.5)) / n * Math.PI * 2, s = 3.0 + 3.0 * h2(z + k, 7); F.push([-Math.cos(a) * s, -Math.sin(a) * s, r * (0.80 + 0.32 * h2(z + k, 8)) * s]); }
+      F.push([1.1 * (h2(z, 9) - 0.6), 1.1 * (h2(z, 10) - 0.3), t], [0.9 * (h2(z, 11) - 0.2), 0.9 * (h2(z, 12) - 0.6), t + 0.05]); parts.push([x0, y0, F]);
+    }
+    H = (x, y) => { let b = 0; for (const [x0, y0, F] of parts) { let m = 9; for (const f of F) { const v = f[0] * (x - x0) + f[1] * (y - y0) + f[2]; if (v < m) m = v; } if (m > b) b = m; } return b; };
+  }
+  const tex = landPillarSkin(L, art), [lo, hi] = L.face, rough = L.bands === 2 ? 0.010 : 0.030, top = Math.round(Q.up * u);
+  for (let i = 0; i < w; i++) {
+    const x = (i + 0.5) / u - Q.x; let last = -1, prev = 0; // (from the back to the front: what stands nearer hides what is behind it)
+    for (let j = -Math.round(0.6 * u); j < Math.round(0.62 * u); j++) {
+      const y = j / u, G = (a, b) => soft[(((b + so) & 255) << 8) | ((a + so) & 255)] * rough + grit[(((b * 2 + so) & 255) << 8) | ((a * 2) & 255)] * rough * 0.35, z0 = H(x, y), off = z0 <= 0.012; if (off && last < 0) continue; // (off: past its foot; what stood just behind comes down to the floor here)
+      const z = off ? 0 : z0 + G(i, j), e = 1.5 / u, dx = (H(x + e, y) - H(x - e, y)) / (2 * e) + (G(i + 1, j) - G(i - 1, j)) * u / 2, dy = (H(x, y + e) - H(x, y - e)) / (2 * e) + (G(i, j + 1) - G(i, j - 1)) * u / 2, m = 1 / Math.hypot(dx, dy, 1);
+      const lit = Math.max(0, (0.50 * dx + 0.52 * dy + 0.69) * m), front = Math.max(0, -dy * m), sh = 0.30 + 0.92 * lit + 0.46 * front + 0.26 * dx * m * front, foot = 0.55 + 0.45 * smoothstep01(clamp(z / 0.28, 0, 1));
+      const y1 = Math.round(top + j - z * u), y0 = last < 0 ? y1 : Math.min(last + (prev > y1 ? 0 : 1), y1); prev = y1;
+      for (let q = Math.max(0, Math.min(y0, y1)); q <= Math.min(h - 1, y1); q++) { // (the face between this point and the one behind it)
+        const up = (top + j - q) / u, v = clamp(sh * foot, 0, 1.4), k = (q * w + i) * 4;
+        if (tex) { const m = (((Math.round((p.y + (front > 0.5 ? up : y)) * 128) & 511) << 9) | (Math.round((p.x + x) * 128) & 511)) * 4; for (let n = 0; n < 3; n++) D[k + n] = Math.min(255, tex.d[m + n] * v * tex.gain + 5 * v); } // (its faces show the rock's own cracks and beds, standing up)
+        else for (let n = 0; n < 3; n++) D[k + n] = Math.min(255, lo[n] + (hi[n] - lo[n]) * v); D[k + 3] = 255;
+      }
+      last = off ? -1 : y1; if (off) prev = 0;
+    }
+  }
+  g.putImageData(im, 0, 0); p.of = art; return (p.pic = c);
+}
+/** The pixels of a cave's rock, its four by four tiles at 128 a tile, and how much lighter a pillar of it is than they are (black stone the most: it would not be seen on its own dark floor). */
+function landPillarSkin(L, art) {
+  if (!art) return null; const M = LAND.skins || (LAND.skins = new Map()); if (M.has(art)) return M.get(art);
+  const c = landCanvas(512, 512), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(art.img, 0, 0, 512, 512); const d = g.getImageData(0, 0, 512, 512).data; c.width = 0;
+  let sum = 0; for (let k = 0; k < d.length; k += 64) sum += d[k] + d[k + 1] + d[k + 2]; const o = { d, gain: clamp(105 / Math.max(1, sum / (d.length / 64) / 3), 1, 2.6) }; M.set(art, o); return o;
+}
+/** Those of them that show on tiles i0..i1 x j0..j1 (not with i1, j1), each with its shade on the floor to the lower right. */
+function landPillarsDraw(ctx, list, L, i0, j0, i1, j1) {
+  const Q = LAND_PILLAR;
+  for (const p of list) {
+    if (p.x + 1.2 < i0 || p.x - 1.2 > i1 || p.y + 1.2 < j0 || p.y - Q.up > j1) continue;
+    const foot = landLine([p.foot]); ctx.save(); ctx.scale(TP, TP); ctx.lineJoin = 'round'; ctx.fillStyle = 'rgba(3,4,8,0.13)'; ctx.strokeStyle = 'rgba(3,4,8,0.10)';
+    for (let k = 6; k > 0; k--) { ctx.save(); ctx.translate(0.04 * k, 0.03 * k); ctx.lineWidth = 0.06 * k; ctx.stroke(foot); ctx.fill(foot); ctx.restore(); }
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(landPillarPic(p, L), p.x - Q.x, p.y - Q.up, 2 * Q.x, Q.up + Q.down); ctx.restore();
+  }
 }
 
 /* ------------------------------------------------------------------ plants and foam */
@@ -1970,6 +2037,9 @@ function landPlant(i, j, out) {
   out[0] = P[t * 3]; out[1] = P[t * 3 + 1]; out[2] = P[t * 3 + 2];
   return out;
 }
+
+/** What grows or lies on the ground of a biome but doesn't stand up from it, by the number of its picture: Steamwells' hot pools and the crust round them, the Rust's lichen. At dusk it throws no long shadow (duskSilBake, js/sunset.js). */
+const LAND_LOW = { springs: [1, 2, 3, 4, 5, 6], desert: [1] };
 
 /** The region whose plants grow on tile (i, j) where two meet: that of the ground as it's drawn (landMeet), with a few strays; null on a map of one look. */
 function landFlora(i, j) {

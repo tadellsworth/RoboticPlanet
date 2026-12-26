@@ -214,8 +214,9 @@ function biomeRegion(key) {
   for (const k of ['ground', 'water', 'rock']) {
     tex[k] = (nl && landTexture(biome, k)) || biomeTexture(biome, k);
     const rgb = tex[k] && avgColor(tex[k]);
-    if (rgb && !look.mmOwn) mm[k] = k === 'water' && tex[k].wide ? rgb.map((v, n) => (v + ((LAND.look[biome] || {}).sea || mm.water)[n]) / 2) : rgb; // (the natural ground's water lies darker on the map than in its picture; its own colour there: LAND.look's sea)
+    if (rgb && !look.mmOwn) mm[k] = k === 'water' && tex[k].wide ? rgb.map((v, n) => (v + mm.water[n]) / 2) : rgb; // (the natural ground's water lies darker on the map than in its picture)
   }
+  if (nl) Object.assign(mm, LAND_MINI[biome]); // (js/land-ready.js)
   return { biome, look, tex, mm, theme: { ...THEME_DESERT, ...look.theme } };
 }
 
@@ -1825,6 +1826,7 @@ function drawPlant(ctx, v, i, j, x, y, glow) {
     const k = ((v - 1) % n) + 1, ps = local?.look.plantScale?.[k - 1] || 1;
     const ax = x + TP / 2 + (hash2(i, j, sd) - 0.5) * TP * 0.1, ay = y + TP / 2 + (hash2(j, i, sd + 1) - 0.5) * TP * 0.1;
     const art = ART[`plant-${b}-${k}${glow ? '-glow' : ''}`]; // (glow: just the parts of it that glow at night, if any)
+    if (R.land && ctx.casts && LAND_LOW[b] && LAND_LOW[b].includes(k)) return; // (it lies flat: no long shadow of it at dusk)
     if (art && R.land) { const q = landPlant(i, j, _landAt); if (q[2]) drawArt(ctx, landDry(art), ax + q[0] * TP, ay + q[1] * TP, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14) * q[2]); }
     else if (art) drawArt(ctx, art, ax, ay, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14));
     return;
@@ -5073,7 +5075,7 @@ function resArtScale(type, amt, grow, i, j) {
  * for every biome, Argos too (the space maps' silver-veined chunk).
  */
 function resArt(type, i, j, glow, amt) {
-  const u = type === R_URANIUM || type === R_TITANIUM, k = u ? `${RES[type].key}-${clamp(amt == null ? 4 : Math.ceil(amt * 4 / RES[type].amount), 1, 4)}` : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
+  const u = type === R_URANIUM || type === R_TITANIUM, k = u ? `${RES[type].key}-${clamp(amt == null ? 4 : Math.ceil(amt * 4 / RES[type].amount), 1, 4)}` : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? (typeof landDepAt === 'function' ? landDepAt : renderBiomeAt)(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
   if (b === 'seafloor' && ART[k + '-seafloor']) return seaDeposit(k, i, j, glow); // (three of each down there: js/ocean-bed-ui.js)
   const land = u ? (typeof landMetal === 'function' ? landMetal(type, b, i, j, glow, amt) : undefined) : typeof landDeposit === 'function' ? landDeposit(k, b, i, j, glow) : undefined; // (the realistic ones, three of each: js/landres.js, js/landmetal.js)
   if (land !== undefined) return land;

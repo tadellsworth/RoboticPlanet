@@ -2530,7 +2530,7 @@ it is mined (`resArtScale`). The glow (Ore's veins, the Crystal's prisms, the Bl
 code drawing stays the last fallback. On Argos and the space maps the dawn and dusk grade takes the colour out of the
 ground; the deposits in view are drawn again over it in `color` blend at the grade's strength (`duskResColour` in
 `js/sunset.js`; Boulders at about half), so they keep their colours while the ground goes grey; on the minimap Argos's
-Boulder dots are warm sandstone (`[R_BOULDER]` in its `mm`), not grey.
+Boulder dots are warm sandstone (`[R_BOULDER]` in its `mm`), not grey (on the natural land pale grey, as its Stone is there: `LAND_MINI`).
 
 ### Batch 63: the heron (installed; its rings and shadow drawn in code)
 
@@ -3409,7 +3409,8 @@ fades the lip's ends into the cheeks, crops each and prints `MOUTH_ART` (the cro
 Every layer is drawn cut at the middle and closed up: the strip's left part up to w/2 tiles past the left cheek's face, its
 right part from w/2 tiles before the right one, so a gap of any width (1 to 13 tiles) gets the same art. Drawn in code: **the
 throat** (a dark gradient over the floor under the span and into the caves), a shade over a column whose surface ground runs
-on past the mouth's line (the wall's middle wanders a row across a wide mouth; the mouth's line is the one furthest out),
+on past the mouth's line (the wall's middle wanders a row across a wide mouth; the mouth's line is the one furthest out;
+on the natural land one deep, even shadow under the whole arch instead),
 **daylight** falling in onto the cave floor by day and **the caves' violet glow** spilling out onto the surface after dark (both
 off on Graphics Saver), and on the **minimap** a pale violet bar across the wall at each mouth. Looks only: `cavesMap`, `S.cave`
 and what can pass are untouched. All of it ends `-hollow`, so it loads only with the Hollow's art (`LAZY_BIOMES`).
@@ -4054,7 +4055,7 @@ redrawn as images:
   Bloom, pale blue and teal on Argos.
 - **The planet view.** Past the map's edge, the map's own ground carries on, mirrored and faded into a haze in the biome's
   colour (`NATFX.haze`: ochre for the Rust, grey-green for Greenreach, pale blue for the Polar Caps, near-black for Argos
-  and the Hollow), thickening outward; a soft dark line marks where the usable land ends. Zoomed right out the camera
+  and the Hollow), thickening outward (the natural land has soft haze alone there: "Beyond the map" in its section); a soft dark line marks where the usable land ends. Zoomed right out the camera
   tilts a little and the far side is a little lost in haze.
 - **The main menu: Corvane's system** (only what LORE.md has in the sky). Beside the card (across the top on a phone),
   Corvane glows orange-white with a breathing corona, a thin anamorphic streak and faint lens rings, flaring now and then.
@@ -4352,8 +4353,8 @@ The ground is always quieter than what stands on it.
 **A biome's entry** (`js/land-looks.js`): `step` (how much darker the ground is, for each level below the highest) with `lift` (brightness, which makes
 up for the steps; pale ground clips to white much above 0.2), `drift` (how strongly the drifts show), `vary` (two faint tints in very large
 patches, under a quarter strength), `flat` (wet sand: damp, drying, wet through), `foam` (the shore line by day and night), `mass` (how solid the
-rock reads), `rockGain` (1.6 at most), `way` (ramps), `bed` (the disturbed ground under a deposit) and, where they need their own, `moon` and `sea` (its water on the
-small map).
+rock reads), `rockGain` (1.6 at most), `way` (ramps), `bed` (the disturbed ground under a deposit) and, where they need their own, `moon`. Its rock and
+water on the small map: `LAND_MINI`.
 
 | What | Made by (from `renderer/`, `PYTHONPATH=terrain python3 …`) |
 | --- | --- |
@@ -4401,12 +4402,17 @@ lighter than low. It is faint, and there so that a player can read the land. The
 night layer has 16 px a tile: no fine grain in it.
 
 **The five deposits tell apart at a glance.** Ore is near-black rock with bright orange, Crystal violet, Uranium green, Titanium the *cool* one (pale
-silver slabs with dark sides), Stone the *warm* grey one (broken, rounded boulders). They keep these colours in every region and on the space maps, which use
-Argos's set; only the rock at the foot takes the region's touch.
-- Stone is paler than its ground on dark ground and darker on pale ground (`TONE` in `post/land_deposits.py`). No Ore fills its tile as a square.
+silver slabs with dark sides), Stone the broken, rounded boulders of the land's own rock: cream to grey, on Argos and the space maps (which use its set) a
+neutral grey, never blue. The others keep their colours in every region; only the rock at the foot takes the region's touch.
+- Stone is paler than its ground on dark ground and darker on pale ground (`TONE` in `post/land_deposits.py`, and `AGAIN` for what that left too warm or too flat:
+  Argos' and the Shoals' were toned once more from the finished pictures, `--again`). Each boulder has a lit side and a dark one. No Ore fills its tile as a square.
 - Uranium stands from several places in black rock: one fan reads as a plant. Titanium is three broad slabs, one clearly the tallest; thin ones turn into stripes.
 - None sits exactly in its tile (`landShift`, `landSize`: from its place on the map, never from the game's dice).
 - Things that glow by themselves breathe; moonlight (Stone, Titanium) holds still.
+
+**Below ground** no sand, snow or fern lies round a deposit: caves and The Underway draw Argos' set, the one whose stones lie bare, fetched when the view first
+goes down (`landBare`; in the one-file game `land-bare.js`). A single pillar of rock is a standing stone of the cave's own rock with a lit and a dark side
+(`landPillarPic`), never a square tile of wall.
 
 **Soil, oil, stalks, crops.** Soil is dark and brown with furrows running across, for that is how players know it, and lets a little of the ground through
 (`LAND_SOIL.thin`); what lies in the furrows is the region's own. No soil lies on a cliff's brink, its wall or the rubble at its foot (`landBrink`): stripes running
@@ -4425,6 +4431,14 @@ darker (multiplied, never a brown laid over it), as one soft field across all it
 **What lies on the land** follows its own line too, never its tiles. After rain a road shines as far as its own piece reaches (`natWetGround`); a bridge's shadow is a
 few soft strokes along its deck, round a bend with it (`bridgeShade`). What is drawn over the baked map each frame (a planned or unfinished road or track) is not
 darkened with it: draw it through `withTod`, or it lies in daylight at night.
+
+**Beyond the map** lies nothing to look at: the edge's own colours in soft patches that thin into plain air within `NAT_FAR.reach` tiles, as wide as the screen
+is (`natFarPic`, `js/nature.js`). No mirror image, no roads or landmarks, no black.
+
+**The small map** has colours of its own for rock and water (`LAND_MINI`, `js/land-ready.js`). Rock, ground and water stay at least 15 apart there (the
+distance between their colours, CIE Lab), most of them over 25; a new ground colour is checked against both.
+
+**Long shadows** at dusk come only from what stands up. A plant's picture that lies flat (a hot pool, a crust) is listed in `LAND_LOW` (`js/land-look.js`).
 
 **Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it; many at once go
 through `landMany`, a few a frame. Large pictures of regions away from the view are let go, and those of a region coming near are made ahead.

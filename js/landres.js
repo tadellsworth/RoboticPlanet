@@ -2,8 +2,8 @@
 /*
  * The realistic Stone, Ore and Crystal of every biome on land (renderer/b/land_deposits.js; landResSet in art/art-manifest.js),
  * behind the switch window.NEWLAND: without it their pictures aren't listed, so nothing here does anything and every deposit is
- * drawn as before. Looks only: which picture lies on a tile comes from where the tile is. Argos has its own set here, in the
- * Stone's and the Ore's own warm colours, which the maps out in space draw too (they are its biome).
+ * drawn as before. Looks only: which picture lies on a tile comes from where the tile is. Argos has its own set here, its
+ * Stone a pale neutral grey on the dark dust, which the maps out in space draw too (they are its biome).
  */
 const LAND_DEP = { col: [], row: [], in: {} };
 
@@ -31,8 +31,33 @@ function landVariant(i, j) {
 /** Of the three pictures <k>-<v>-<b>, number v; or, if that one could not be fetched, one that is there. */
 function landThere(k, v, b) { return ART[`${k}-${v}-${b}`] || !LANDR.lost.has(`${k}-${v}-${b}`) ? v : [1, 2, 3].find((n) => ART[`${k}-${n}-${b}`]) || v; }
 
+/**
+ * Below ground no sand, snow or moss lies round a deposit. What lies in a cave or in The Underway is drawn from Argos' set, the one whose
+ * stones lie bare, whatever land is above. It is sent for when the view first goes below ground (ugShapes, js/caves-ui.js), so no start waits for
+ * it; until all of it is in, the land's own are drawn. (The one-file game has it as a bundle of its own, land-bare.js.)
+ */
+const LAND_BARE = { b: 'lunar', of: null, keys: [], in: false };
+function landBare() {
+  const B = LAND_BARE, n = S.W * S.H; if (B.of === S && B.in) return;
+  if (B.of !== S) {
+    B.of = S; B.in = false; B.keys = Object.keys(ART_MANIFEST).filter((k) => LAND_DEP_KEY.test(k) && k.endsWith('-' + B.b));
+    const L = B.keys.filter((k) => !ART[k] && !LANDR.sent.has(k)), src = (k) => ART_MANIFEST[k].src || ART_MANIFEST[k];
+    if (!window.BIOME_BUNDLE) for (const k of L) landFetch(k, src(k));
+    else if (L.length) { for (const k of L) LANDR.sent.add(k); landBundle('land-bare.js', B.b, () => { const D = (window.LAND_DATA && window.LAND_DATA.bare) || {}; for (const k of L) if (D[src(k)]) loadArtKey(k, { src: D[src(k)] }); else landLost(k); }); }
+    for (let t = n; t < S.res.length; t++) if (S.res[t] === R_URANIUM || S.res[t] === R_TITANIUM) { // (these: only what lies there, as far dug down as it is)
+      const k = RES[S.res[t]].key, left = landMetalLeft(S.res[t], S.amt[t]), one = `${k}-${left}-`; loadLandMetal(k, B.b, left, true);
+      if (!B.keys.some((q) => q.startsWith(one))) B.keys.push(...Object.keys(LAND_METAL_ART).filter((q) => q.startsWith(one) && q.endsWith('-' + B.b)));
+    }
+  }
+  if (B.keys.some((k) => !ART[k] && !LANDR.lost.has(k))) return;
+  B.in = true; R.ugBase = null; hdReset(); R.dirty = true;
+  for (let t = n; t < S.res.length; t++) if (S.res[t]) dlRepaint(t % S.W, (t / S.W) | 0); // (js/deep-look.js: only what is The Underway's)
+}
+/** The biome whose pictures the deposit on tile t wears: that of the land there (renderBiomeAt), or below ground the bare ones. */
+function landDepAt(t) { const b = renderBiomeAt(t); return LAND_BARE.in && LAND_BARE.of === S && S.ug && t >= S.W * S.H && LAND_RES.includes(b) ? LAND_BARE.b : b; }
+
 /** Is what lies on tile (i, j) one of these? */
-function landIs(type, i, j) { return !!window.NEWLAND && (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL) && i != null && inMap(i, j) && LAND_RES.includes(renderBiomeAt(tIdx(i, j))); }
+function landIs(type, i, j) { return !!window.NEWLAND && (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL) && i != null && inMap(i, j) && LAND_RES.includes(landDepAt(tIdx(i, j))); }
 
 /**
  * The picture for resource `k` ('boulder', 'ore', 'crystal') of biome b on tile (i, j); with `glow`, its light at night (null: it
@@ -65,7 +90,7 @@ function landSize(type, i, j) {
 function landGlint(ctx, x, y, i, j) {
   const t = tIdx(i, j), type = S.res[t];
   if (!landIs(type, i, j)) return false;
-  const k = RES[type].key, b = renderBiomeAt(t), v = landVariant(i, j), at = typeof landShift === 'function' ? landShift(type, i, j) : null, cx = x + TP * (0.5 + (at ? at[0] : 0)), cy = y + TP * (0.5 + (at ? at[1] : 0));
+  const k = RES[type].key, b = landDepAt(t), v = landVariant(i, j), at = typeof landShift === 'function' ? landShift(type, i, j) : null, cx = x + TP * (0.5 + (at ? at[0] : 0)), cy = y + TP * (0.5 + (at ? at[1] : 0));
   if (!ART[`${k}-${v + 1}-${b}`]) return false; // (not in yet)
   const g = ART[`${k}-${v + 1}-rich-${b}`], own = ART[`${k}-${v + 1}-${b}`], p = ART[`${k}-${(v + 1) % 3 + 1}-${b}`], q = ART[`${k}-${(v + 2) % 3 + 1}-${b}`];
   if (p && q) { // (behind it, in the corners its own picture leaves open; then itself again over them. An Ore has one: with both filled it was a square block)

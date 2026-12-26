@@ -187,7 +187,7 @@ function ugPathOf(loops) {
  * painted in turn, one over the other, they meet in a curve without a gap). Made again when any of that changes, or the art comes in.
  */
 function ugShapes() {
-  ugMain();
+  ugMain(); if (R.land) landBare(); // (window.NEWLAND: the deposits' pictures, js/landres.js)
   let key = '';
   for (const k in UG_LOOKS) if (k !== 'deep') key += (ugArt(UG_LOOKS[k], 'ground') ? 1 : 0) + (ugArt(UG_LOOKS[k], 'rock') ? 2 : 0);
   key += ':'; for (const c of S.ug.c) key += Math.max(1, ugView(c));
@@ -200,7 +200,7 @@ function ugShapes() {
     for (const t of tiles) { const i = t % W, j = (t / W) | 0; x0 = Math.min(x0, i); x1 = Math.max(x1, i + 1); y0 = Math.min(y0, j); y1 = Math.max(y1, j + 1); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) near[t + b * W + a] = 1; }
     const loops = ugTrace(floor, W, 0.26);
     list.push({ c, L: ugLookOf(c), know: ugView(c), floor, path: ugPathOf(loops), rim: ugPathOf(loops.slice().sort((a, b) => b.length - a.length).slice(0, 1)), x0, y0, x1, y1 }); // (rim: round the whole of it, without the pillars)
-    if (R.land && !c.deep) { const q = list[list.length - 1], b = landBroken(loops); q.soft = q.path; q.path = landLine(b); q.rim = landLine(b.slice().sort((a, d) => d.length - a.length).slice(0, 1)); q.loops = b; } // (window.NEWLAND: the wall as rock breaks, js/land-look.js; soft: the smooth line, for the wide strokes of the dark)
+    if (R.land && !c.deep) { const q = list[list.length - 1], few = loops.filter((l) => l.length <= 12), b = landBroken(loops.filter((l) => l.length > 12)); q.pillars = landPillars(few); q.soft = q.path; q.floorAll = landLine(b); q.path = landLine([...b, ...q.pillars.map((p) => p.foot)]); q.rim = landLine(b.slice().sort((a, d) => d.length - a.length).slice(0, 1)); q.loops = b; } // (window.NEWLAND: the wall as rock breaks, js/land-look.js; soft: the smooth line, for the wide strokes of the dark)
   }
   const looks = [...new Set([ugMain(), ...list.filter((q) => !q.c.deep).map((q) => q.L)])]; // (the deep cavern is painted by js/deep-look.js, its own rows and nothing else)
   let at = null, areas = null;
@@ -256,7 +256,7 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   if (caves.length && gg) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; tiles((i, j, px, py, t) => { if (V.near[t]) drawTexture(ctx, gg, i, j, px, py); }); ctx.restore(); }
   // The rock: everything but the caves' floors.
   const all = new Path2D(), floor = new Path2D(); all.rect(i0 - 1, j0 - 1, i1 - i0 + 3, j1 - j0 + 3);
-  for (const q of caves) { all.addPath(q.path); floor.addPath(q.path); }
+  for (const q of caves) { const p = q.floorAll || q.path; all.addPath(p); floor.addPath(p); } // (floorAll: its pillars left out, painted on the floor at the end)
   const T = (dy) => { ctx.translate(0, dy); };
   ctx.save(); ctx.scale(TP, TP);
   ctx.save(); ctx.clip(all, 'evenodd');
@@ -295,9 +295,12 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   for (let k = 1; k <= 7; k++) { ctx.strokeStyle = 'rgba(3,4,8,0.11)'; ctx.lineWidth = 0.13 * k * 1.7; ctx.save(); T(0.05 * k); ctx.stroke(floor); ctx.restore(); }
   ctx.restore();
   ctx.restore();
+  if (R.land) for (const q of caves) if (q.pillars) landPillarsDraw(ctx, q.pillars, L, i0, j0, i1 + 1, j1 + 1);
   // What lies on the floor: pools or rubble, road, track, deposits (of a cave you have been in).
   ctx.over = true;
-  tiles((i, j, px, py, t) => { if (V.near[t] && S.cave[t] === 1 && S.terrain[t] === T_GROUND) { const c = ugCaveAt(t); if (c && ugView(c) >= 3) drawTile(i, j, ctx); } });
+  const lie = (i, j, t) => { if (V.near[t] && S.cave[t] === 1 && S.terrain[t] === T_GROUND) { const c = ugCaveAt(t); if (c && ugView(c) >= 3) drawTile(i, j, ctx); } };
+  if (R.land) { for (let j = Math.max(0, j0 - 1); j <= Math.min(S.ug.rows - 1, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(W - 1, i1 + 1); i++) lie(i, j, j * W + i); } // (window.NEWLAND: those of the tiles round it too, for they lean over their own tile's edge, and were cut off there)
+  else tiles((i, j, px, py, t) => lie(i, j, t));
   ctx.over = false;
   ctx.restore();
 }
@@ -383,7 +386,7 @@ function ugLight(ctx, ox, oy, z, v0, v1) {
   if (v0.y >= low) { dlLight(b, k, ox, oy, z, v0, v1, lamps); ugLay(ctx, B, w, h, k); return; } // (nothing but the deep cavern in view)
   const V = ugShapes();
   if (V.areas) V.areas.forEach((p, n) => { if (n) { b.fillStyle = rgb(V.looks[n].rockAmb, 1); b.fill(p); } });
-  for (const q of V.list) { if (q.c.deep || q.x1 < v0.x - 1 || q.x0 > v1.x + 1 || q.y1 < v0.y - 1 || q.y0 > v1.y + 1) continue; b.fillStyle = rgb(q.L.amb, 1); b.fill(q.path, 'evenodd'); }
+  for (const q of V.list) { if (q.c.deep || q.x1 < v0.x - 1 || q.x0 > v1.x + 1 || q.y1 < v0.y - 1 || q.y0 > v1.y + 1) continue; b.fillStyle = rgb(q.L.amb, 1); b.fill(q.floorAll || q.path, 'evenodd'); }
   b.globalCompositeOperation = 'screen'; // (lamps over one another brighten toward white evenly, never past it in one colour first)
   for (const l of lamps) {
     if (l.y >= low) continue; // (the deep cavern lights its own rows: dlLight)
@@ -396,7 +399,7 @@ function ugLight(ctx, ox, oy, z, v0, v1) {
   // The rock's top keeps its own dim light: lamps reach the floor and the walls' faces, and never lie as shapes on the rock.
   b.globalCompositeOperation = 'source-over';
   const all = new Path2D(); all.rect(v0.x - 3, v0.y - 3, v1.x - v0.x + 6, v1.y - v0.y + 6); let any = false;
-  for (const q of V.list) if (q.x1 > v0.x - 3 && q.x0 < v1.x + 3 && q.y1 > v0.y - 3 && q.y0 < v1.y + 3) { all.addPath(q.path); any = true; }
+  for (const q of V.list) if (q.x1 > v0.x - 3 && q.x0 < v1.x + 3 && q.y1 > v0.y - 3 && q.y0 < v1.y + 3) { all.addPath(q.floorAll || q.path); any = true; }
   b.save(); if (any) { b.clip(all, 'evenodd'); b.translate(0, -L.h); b.clip(all, 'evenodd'); b.translate(0, L.h); } b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); b.restore();
   dlLight(b, k, ox, oy, z, v0, v1, lamps);
   ugLay(ctx, B, w, h, k);

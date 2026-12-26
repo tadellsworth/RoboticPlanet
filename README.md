@@ -7833,7 +7833,7 @@ the tile's own region's version (two-biome maps pick per tile), else the Desert'
 The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own grey one not loaded (the owner,
 Dec 21 2026: the resources there were grey and hard to see); through Argos's colourless dawn and dusk grade the deposits
 in view are drawn again in `color` blend (`duskResColour` in js/sunset.js) so they keep their colours, and Argos's
-minimap Boulder dots are warm sandstone.
+minimap Boulder dots are warm sandstone (pale grey on the natural land, whose Stone there is a neutral grey).
 Uranium is dressed for each biome the same way (ART_GUIDE Batch 70, the owner's pick B, about 630 KB, 74 of them loaded in
 every game and about 50 more with each biome, 80 with the Bloom or the Hollow): the old code drawing's low dark rock and fan of lime shards, in the Ore's
 finish. A picture for 4, 3, 2 and 1 left (`uranium-<left>-<b>`, the Desert's `uranium-<left>`, picked by `resArt`), drawn
@@ -7891,6 +7891,10 @@ Sound keep their own ground (The Graveyard's oil seeps are the new ones). `js/la
 - The old pictures the new ones replace are fetched only when wanted (`landSpare`, `landOld`), except the Desert's, which
   load with the page and stand in for any biome.
 - On Ithaca I the regions in the first view come first, the others one at a time (`landFar`).
+- What lies in the caves and in The Underway is drawn from Argos' bare set, sent for when the view first goes below ground (`landBare`,
+  `js/landres.js`); a single pillar of rock there is a standing stone (`landPillars`).
+- Beyond the map's edge its colours sink into haze as wide as the screen is (`natFarPic`, `js/nature.js`), and the minimap has rock and water
+  colours of its own (`LAND_MINI`, `js/land-ready.js`).
 
 ART_GUIDE.md, "The natural land's pictures", has the file names and the one-file game's bundles.
 
@@ -8221,7 +8225,7 @@ clouds' drift (`natureCloudTime`).
 - **Water** (`natWater`): the sun's sparkle by day (thickest up the view, toward the sun), the Ring's band and Argos
   mirrored by night with stars on clear nights (fixed on the view, as reflections are), and small waves lapping along
   the shores (`natShores`). Not on lava or Argos; none of the sky in the Hollow.
-- **The planet view** (`natureOffMap`, `natureView`): past the map's edge its own ground carries on, mirrored, faded and
+- **The planet view** (`natureOffMap`, `natureView`): past the map's edge its own ground carries on (the natural land: `natFarPic`, above), mirrored, faded and
   sinking into a haze of the biome's colour (`NATFX.haze`) that thickens outward. Zoomed far out (below
   `NATFX.tilt.from` times the furthest zoom) the camera tilts a little (`natureTiltAt`, at most `NATFX.tilt.most`): the
   finished frame is redrawn in strips, each row as wide as its distance makes it (a true perspective: straight lines stay

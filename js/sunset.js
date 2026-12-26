@@ -1017,7 +1017,7 @@ function duskSilBake(D) {
     c.width = S.W * px; c.height = S.H * px;
     const x = c.getContext('2d'), k = px / TP;
     x.setTransform(k, 0, 0, k, 0, 0);
-    x.hdScale = k;
+    x.hdScale = k; x.casts = true; // (casts: the natural land's flat things aren't in it, LAND_LOW in js/land-look.js)
     L = DUSK.sil = { c, ctx: x, row: 0, ready: false, of: S, occ: null };
   }
   if (L.ready) return;

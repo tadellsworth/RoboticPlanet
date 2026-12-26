@@ -155,12 +155,15 @@ function mouthsUnder(ctx, ox, oy, z) {
     const sg = m.face === 's' ? 1 : -1, x0 = ox + m.L * z, x1 = ox + (m.R + 1) * z, yl = oy + m.line * z;
     if (x0 > R.w || x1 < 0 || yl < -6 * z || yl > R.h + 6 * z) continue;
     // the throat: the floor under the roof and a little beyond, in shadow
-    const yIn = yl - sg * 3.2 * z, g = ctx.createLinearGradient(0, yl + sg * 0.15 * z, 0, yIn);
-    g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(0.12, 'rgba(6,4,12,0.62)'); g.addColorStop(0.5, 'rgba(6,4,12,0.4)'); g.addColorStop(1, 'rgba(6,4,12,0)');
-    ctx.fillStyle = g; ctx.fillRect(x0, Math.min(yl, yIn), x1 - x0, Math.abs(yIn - yl) + 0.15 * z);
+    const even = !!(R.land && R.land.at), out = even ? 0.5 : 0.15; // (even: window.NEWLAND, one deep shadow under the whole arch. Sand and cave floor meet along a wandering line there, and a square of shade a column showed as patches)
+    const yIn = yl - sg * 3.2 * z, g = ctx.createLinearGradient(0, yl + sg * out * z, 0, yIn);
+    if (even) { g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(0.1, 'rgba(6,4,12,0.72)'); g.addColorStop(0.16, 'rgba(6,4,12,0.88)'); g.addColorStop(0.36, 'rgba(6,4,12,0.8)'); g.addColorStop(0.45, 'rgba(6,4,12,0.58)'); g.addColorStop(0.6, 'rgba(6,4,12,0.38)'); g.addColorStop(1, 'rgba(6,4,12,0)'); }
+    else { g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(0.12, 'rgba(6,4,12,0.62)'); g.addColorStop(0.5, 'rgba(6,4,12,0.4)'); g.addColorStop(1, 'rgba(6,4,12,0)'); }
+    ctx.fillStyle = g; if (even) ctx.fillRect(x0, Math.min(yl + sg * out * z, yIn), x1 - x0, Math.abs(yIn - yl) + out * z);
+    else ctx.fillRect(x0, Math.min(yl, yIn), x1 - x0, Math.abs(yIn - yl) + 0.15 * z);
     // (a column whose surface ground runs on in under the roof, past the mouth's line: in the throat's shadow too)
     ctx.fillStyle = 'rgba(6,4,12,0.62)';
-    for (const [i, j] of m.steps) if ((j - m.line) * sg < 0) ctx.fillRect(ox + i * z, oy + Math.min(j, m.line) * z, z, Math.abs(m.line - j) * z);
+    if (!even) for (const [i, j] of m.steps) if ((j - m.line) * sg < 0) ctx.fillRect(ox + i * z, oy + Math.min(j, m.line) * z, z, Math.abs(m.line - j) * z);
     if (!rich) continue;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     // daylight through the mouth onto the caves' floor, past the throat: warm, fading in
