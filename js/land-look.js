@@ -25,7 +25,7 @@ const LAND = {
   budget: 30,    // how long a map's first painting may work on outlines, ms; the rest is drafted (landDraft) and follows over the next frames (landWhole)
   frame: 4,      // and how long the work that waits may take in one frame, ms (landLater: a changed tile's takes less)
   draft: { Q: 4, D: 1, half: 2, inn: 0.2 }, // how coarsely a draft is worked out
-  hold: 16, now: 0, // megapixels of pictures kept for all the looks together (one look close up: about six); more while more are in view
+  hold: 16, now: 0, idle: 0, // megapixels of pictures kept for all the looks together (one look close up: about six); more while more are in view
   keep: 420,     // blocks of 8 x 8 tiles whose outlines and light are kept (about 80 KB each)
   up: 3, side: 2, down: 1, // tiles looked at round what is painted (a tall face hangs two tiles down)
   face: 96, rim: 12 / 96, rows: { tall: [0, 224], low: [224, 84], foot: [308, 52] }, footLine: 0.36, // the strips: CLIFF_ROWS in land_look.py
@@ -341,7 +341,7 @@ function landPic(id, make) {
 function landPicsDrop(b) { const M = LAND.pics.get(b); if (!M) return; for (const c of M.values()) if (c && c.getContext) c.width = 0; LAND.pics.delete(b); }
 function landPicsFit() {
   LAND.now++; if (!LAND.pics || LAND.pics.size < 2) return; let px = 0; for (const M of LAND.pics.values()) px += M.px;
-  while (px > LAND.hold * 1e6) { let old = null; for (const [b, M] of LAND.pics) if (!old || M.at < LAND.pics.get(old).at) old = b; if (LAND.pics.get(old).at >= LAND.now - 40) return; px -= LAND.pics.get(old).px; landPicsDrop(old); }
+  while (px > LAND.hold * 1e6) { let old = null; for (const [b, M] of LAND.pics) if (!old || M.at < LAND.pics.get(old).at) old = b; if (LAND.pics.get(old).at >= LAND.now - 16) return; px -= LAND.pics.get(old).px; landPicsDrop(old); }
 }
 /** The start is done (Ithaca I has ten looks): the pictures of the looks nowhere near the view are let go, till they're wanted. */
 function landPicsNear() {
@@ -462,7 +462,8 @@ function landRough(i0, j0, i1, j1) {
 function landLater(busy) { // (busy: other tiles were painted in this frame: the changes a player can see, no more, unless much waits)
   const G = R.land; if (G.of !== S || !R.mapCtx || busy && !G.jobs.length && G.rest.length < 24) return;
   const t0 = performance.now(), n = G.jobs.length + G.rest.length, ms = n > 150 ? 2 * LAND.frame : n > 24 ? LAND.frame : G.jobs.length || G.rest.length || G.redo.size ? 1 : LAND.frame - 1.5; // (a change is spread as thin as it goes; if much waits, or only the start's finish does, a little more a frame)
-  while (landStep() && performance.now() - t0 < ms);
+  let more = true; while ((more = landStep()) && performance.now() - t0 < ms);
+  if (!more && LAND.pics && LAND.pics.size > 1 && ++LAND.idle > 120) { LAND.idle = 0; let px = 0; for (const M of LAND.pics.values()) px += M.px; if (px > LAND.hold * 1e6) landPicsNear(); } // (a look round the planet close up leaves a lot behind)
 }
 /** All of it at once (for a picture of the map, or a check). */
 function landSettle() { const G = R.land; if (G && G.of === S && R.mapCtx) while (landStep()); }
