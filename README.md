@@ -7878,13 +7878,15 @@ ground, rock, cliffs, water and deposits of all twelve biomes on land anew, for 
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
 page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Grey
 Sound keep their own ground. `js/land-ready.js` has its pictures there before a map is seen:
-- They are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
+- A map is painted a piece of 16 by 16 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
+  frames, the nearest first. A piece that has to be shown before its shapes are worked out is drafted, and finished after.
+- The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
   Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on.
 - A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 3.4
   seconds at most (`LANDR.most`), then the map is painted with what is there. The cover goes once the ground in view is
-  finished. A game for one stands still meanwhile (`landHolds`); a multiplayer game never does, its clock is everyone's.
-- What comes later is changed over once: the whole map is painted anew beside the one on the screen, 4 ms a frame
-  (`landChangeStart`, `landChangeStep`), and then takes its place.
+  finished and the rest of the map is painted too, at least as a draft (`landFinish`). A game for one stands still meanwhile (`landHolds`); a multiplayer game never does, its clock is everyone's.
+- What comes later is changed over once: the whole map is painted anew beside the one on the screen, a few ms a frame
+  (`landChangeStart`, `landChangeStep`), takes over what changed on the map meanwhile, and then takes its place.
 - A picture that never comes has a stand-in (`landLost`, `landGot`): the biome's old ground, rock or water, another look's cliffs.
 - The old pictures the new ones replace are fetched only when wanted (`landSpare`, `landOld`), except the Desert's, which
   load with the page and stand in for any biome.

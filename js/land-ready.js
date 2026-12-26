@@ -18,7 +18,7 @@
  *
  * A NEW KIND OF LAND PICTURE takes three steps, and all of the above holds for it too:
  *   1. The file is art/biomes/<biome>/land-<name>.webp. (The one-file game: tools/build-single.js puts every land-*.webp in the biome's bundle.)
- *   2. One line where it's drawn: landMore('<kind>', '<name>', ['jungle', ...]); no list: every biome of LAND.look. Its key is <kind>-nl-<biome>.
+ *   2. One line where it's drawn: landMore('<kind>', '<name>', ['jungle', ...]) (js/land-look.js); no list: every biome. Its key is <kind>-nl-<biome>.
  *      It is then sent for with the biome's ground, a start waits for it, and if it comes late the map changes over to it by itself.
  *   3. Draw it from ART['<kind>-nl-' + biome], and the old picture wherever that is missing: it may be late, or never come. (What is made of
  *      it at some size is kept by landPic, js/land-look.js, and must only be asked for once the picture is there.)
@@ -34,7 +34,6 @@ const LANDR = {
   hold: null,  // the start under way: { of: S, t0, near: its biomes, baked, done }
   change: null, // the change-over under way (landChangeStart)
   in: null,    // (that change-over, while its painting stands in the place of the one on the screen: landWith)
-  more: [],    // landMore's pictures: { kind, file, of: the biomes, or null }
   due: 0, last: 0, came: 0, // pictures of this map have come since it was painted (when the first did); when it was painted; when the last one came
   far: null,   // { of: S, q: the biomes of Ithaca I not sent for yet }
   sent: new Set(), lost: new Set(), asked: 0, save: null,
@@ -82,9 +81,6 @@ function landFetch(key, src) {
   if (q.in) { one([key, src]); return; }
   q.q.push([key, src]); if (q.q.length === 1) landBundle(`land-${b}.js`, b, () => { q.in = true; q.q.forEach(one); });
 }
-/** One more kind of picture of the natural land (see the top): art/biomes/<biome>/land-<file>.webp, in ART as <kind>-nl-<biome>, for the biomes `of` (or all). */
-function landMore(kind, file, of) { LANDR.more.push({ kind, file, of: of || null }); }
-{ const art = landArt; landArt = (b) => { for (const m of LANDR.more) if (m.of ? m.of.includes(b) : LAND.look[b]) landFetch(`${m.kind}-nl-${b}`, `biomes/${b}/land-${m.file}.webp`); return art(b); }; } // (js/land-look.js: whoever asks for a biome's ground asks for these)
 /** (loadArtKey) Is this fetched ahead of the art that waits? */
 function landSoon(key) { return /-nl(-|$)/.test(key) || /^(boulder|ore|crystal)-[123]|^(uranium|titanium)-\d-\d/.test(key) || /^(plant|fertile)-[a-z]+/.test(key); }
 /** Picture `key` of the natural land: is it in, or, if it never came, is there something to stand in for it (landImg, landWater, landIce, lakeLava)? */

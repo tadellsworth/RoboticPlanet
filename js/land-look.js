@@ -44,10 +44,12 @@ const LAND = {
       bed: { 2: [[124, 112, 82], 0.62, '#a2a398', 0.5], 3: [[46, 30, 18], 0.80, '#3a2c22', 0.40], 4: [[62, 50, 50], 0.68, '#5a505a', 0.38] } },
   },
 };
-const _landArt = {};
+const _landArt = {}, _landMore = [];
+/** One more kind of picture (js/land-ready.js, at the top): art/biomes/<biome>/land-<file>.webp, in ART as <kind>-nl-<biome>, for the biomes `of`, or all. */
+function landMore(kind, file, of = null) { _landMore.push({ kind, file, of }); }
 /** Send for biome b's natural-ground pictures (they come in like the rest of the ground's art: the map is baked again once they're there). */
 function landArt(b) {
-  if (!_landArt[b]) { _landArt[b] = 1; for (const k of LAND.pic) landFetch(`${k}-nl-${b}`, `biomes/${b}/land-${{ rock: 'crag', drifts: 'drift' }[k] || k}.webp`); }
+  if (!_landArt[b]) { _landArt[b] = 1; for (const k of LAND.pic) landFetch(`${k}-nl-${b}`, `biomes/${b}/land-${{ rock: 'crag', drifts: 'drift' }[k] || k}.webp`); for (const m of _landMore) if (!m.of || m.of.includes(b)) landFetch(`${m.kind}-nl-${b}`, `biomes/${b}/land-${m.file}.webp`); }
   return LAND.pic.every((k) => landGot(`${k}-nl-${b}`)); // (in, or lost with something to stand in for it: js/land-ready.js)
 }
 /** The picture `kind` (LAND.pic) of the look in hand; till it has come in, what stands in for it: the biome's ground and rock as they were, another look's cliffs and stones. */
