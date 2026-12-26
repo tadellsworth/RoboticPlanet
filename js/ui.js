@@ -577,12 +577,12 @@ function saveSettings() {
 
 /** Can the Great Uplink win be on with the menu as it is (Megastructures on, not the Hollow)? */
 function menuUpWinOk() { const m = UI.menu; return !!m.mega && !(!m.shapeRnd && noSkyShape(m.shape)); }
-/** Does map type `shape` have no Uplinks and no Great Uplink win (the Hollow, which the Pathfinder never mapped, Hollowgate's caves, and The Grey Sound's sea floor)? */
-function noSkyShape(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return !!(P.hollow || P.caves || P.ocean); }
+/** Does map type `shape` have no Uplinks and no Great Uplink win (the Hollow, which the Pathfinder never mapped, Hollowgate's caves, The Grey Sound's sea floor, and The Geode under its roof)? */
+function noSkyShape(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return !!(P.hollow || P.caves || P.ocean || P.geode); }
 /** Has map type `shape` no Uplinks: the Hollow, Hollowgate, and The Void Fleet (won by Capture or by the Flagship)? */
 function noUplinkShape(shape) { return noSkyShape(shape) || voidShape(shape || 0); }
 /** Why map type `shape` has no Uplinks: the sentence for the menus. */
-function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean) return `No Uplinks on ${SHAPE_PRESETS[shape].name}: the Pathfinder left none on the sea floor.`; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
+function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean) return `No Uplinks on ${SHAPE_PRESETS[shape].name}: the Pathfinder left none on the sea floor.`; if ((SHAPE_PRESETS[shape || 0] || {}).geode) return 'No Uplinks in The Geode: its roof is closed.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
 /** Is the Great Uplink win on for the game the menu would start (Versus)? */
 function menuUpWin() { return UI.menu.mode === 'versus' && !!UI.menu.upwin && menuUpWinOk(); }
 /** Supply lines come with Territories (the owner, Dec 23 2026: no switch): does the game the menu would start have them? */
@@ -4563,7 +4563,7 @@ function startNewGame(again) {
     const L = getE(S.players[ME].lander), near = L ? S.posts.reduce((a, p) => (dist2(p.x, p.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? p : a)) : null;
     postMsg(ME, `${S.posts.length} neutral Trade Posts (gold on the minimap${near ? ', nearest ' + dirText(L, near) : ''}): lay a road out and dock a Trade Terminal to trade.` + (S.mode !== 'colony' ? ` Hold the land round one to shut ${nColonies() > 2 ? 'the rivals' : 'your rival'} out.` : ''), near ? near.x : 0, near ? near.y : 0, 'info');
   }
-  if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves || S.ocean)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
+  if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves || S.ocean || S.geode)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
   if (S.vf && flagshipOf(ME)) { const F = flagshipOf(ME); postMsg(ME, `Your Flagship, the Carrier's tender, holds station off your home station. Destroy the rival Flagship, or capture their Command Base, to win; lose your own Flagship and you lose. Its panel's Deck builds Gunships and Line Ships from your stores.`, Math.floor(F.x), Math.floor(F.y), 'info'); }
   if (S.victory === 'uplinks' && S.uplinks && S.grave) postMsg(ME, `Hold the Arbiter: the old relay ship in the middle of the Graveyard is the one Uplink (a ringed diamond on the minimap). It is yours while your land covers its relay: build an Outpost on its deck, or land a Drop Outpost there by Shuttle. It comes online ${UPLINK.online / 60} minutes in: from then on your clock runs while you hold it, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots by its relay jam it.`, ((S.grave.core.x0 + S.grave.core.x1) >> 1), ((S.grave.core.y0 + S.grave.core.y1) >> 1), 'info');
   else if (S.summit && S.uplinks) postMsg(ME, `High Relay: the planet's one Uplink stands on the peak in the middle (a ringed dot on the minimap). It is yours while it stands in your land: push an Outpost to the foot of your switchback road and up onto the top. ${uplinkRule()} Enemy warbots right beside it jam it.`, S.uplinks[0].x, S.uplinks[0].y, 'info');

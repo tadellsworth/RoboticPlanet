@@ -1372,7 +1372,7 @@ const SHAPE_PRESETS = [
     tip: 'The Giant Forest: robots and buildings under the trees can\'t be seen or shot from more than 5 tiles away, and planes and Mortar Pits can\'t aim at them. Mushrooms light up where robots move, for both sides to see. Select a Torch to cut a tree: you choose which way it falls. The ravine has a crossing near each end, and a tree that falls over it is a bridge for robots.' },
   // The Geode (js/geode.js, GEODE): inside a hollow crystal, daylight passed on by big crystals. Two colonies; Medium
   // or Large (minSize, maxSize). Always its own look.
-  { name: 'The Geode', group: 'heights', blurb: 'Inside a hollow crystal with a closed roof. Daylight comes in through cracks, and big crystals pass it on. Buildings in a beam work faster. Where two beams meet, everything burns. Workers and Warbots turn the crystals.', w: 1.2, h: 1.3, geode: true, flat: true, noMurmur: true, minSize: 1, maxSize: 2, noRandom: true, hidden: true,
+  { name: 'The Geode', group: 'heights', blurb: 'Inside a hollow crystal with a closed roof. Daylight comes in through cracks, and big crystals pass it on. Buildings in a beam work faster. Where two beams meet, everything burns. Workers and Warbots turn the crystals.', w: 1.2, h: 1.3, geode: true, flat: true, noMurmur: true, minSize: 1, maxSize: 2, noRandom: true,
     look: 'The inside of a purple geode, lit by daylight through cracks in the roof.',
     tip: 'The Geode: a building in a beam of light works 1.5 times as fast, and robots in it recharge. Where two beams meet, everything burns. Send a Worker or a Warbot to a big crystal to turn it. Orange heaps blow up when shot. Nothing flies here.' },
 ];

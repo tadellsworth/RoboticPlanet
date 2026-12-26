@@ -213,12 +213,13 @@ function openGemSheet(c) {
   on('gm-turn', () => startGemAim('turn', gemTurners(UI.sel), c)); on('gm-roof', () => gemTurnSend(gemTurners(UI.sel), c, -1)); on('gm-shoot', () => gemShootSend(gemGuns(c), c));
   refreshSheet();
 }
-/** What the panel of c sends to shoot it: the robots with guns selected, else your Mortar Pits that reach it, else the nearest Warbot. */
+/** What the panel of c sends to shoot it: the robots with guns selected, else your Mortar Pits that reach it, else the nearest robots with guns, as many as its health takes with the Ammo they carry (eight at most). */
 function gemGuns(c) {
   const sel = gemShooters(UI.sel); if (sel.length) return sel;
   const pits = S.buildings.filter((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].mortar && !gemPitWhy(b, c)).map((b) => b.id); if (pits.length) return pits;
-  const [x, y] = gemPlace(c);
-  return orderable(ME, S.bots.filter((u) => !u.dead && u.owner === ME && gemGun(u)).map((u) => u.id)).sort((a, b) => dist2(a.x, a.y, x, y) - dist2(b.x, b.y, x, y) || a.id - b.id).slice(0, 1).map((u) => u.id);
+  const [x, y] = gemPlace(c), all = orderable(ME, S.bots.filter((u) => !u.dead && u.owner === ME && gemGun(u)).map((u) => u.id)).sort((a, b) => dist2(a.x, a.y, x, y) - dist2(b.x, b.y, x, y) || a.id - b.id), out = [];
+  for (let left = c >= 100 ? S.geode.hhp[c - 100] : S.geode.hp[c]; left > 0 && out.length < 8 && out.length < all.length;) { const u = all[out.length]; out.push(u.id); left -= WARBOT_HIT.building * gunBld(u) * (botTank(u.type, ME) ? 10 : u.ammo || 0); }
+  return out;
 }
 function refreshGemSheet(id) {
   const G = S.geode, c = id - 1; if (!G) { closeSheet(); return; }

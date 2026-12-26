@@ -1386,7 +1386,7 @@ function sfx(name, dest, y, dur) {
     }
     // A big crystal turned to point another way: stone grinding round in its socket, and the note it gives when the light finds it again.
     case 'gemturn': {
-      mvRough(D, { type: 'bandpass', freq: 210, to: 300, q: 5, dur: 0.8, rate: 17, rateTo: 9, wave: 'square', depth: 0.6, vol: 0.45, attack: 0.05 });
+      mvRough(D, { type: 'bandpass', freq: 210, to: 300, q: 5, dur: 0.8, rate: 17, rateTo: 9, wave: 'square', depth: 0.6, vol: 0.75, attack: 0.05 });
       _noise(0.12, 0.3, { freq: 420, to: 130, attack: 0.002, delay: 0.78, dest: D });
       for (const [f, dl, v] of [[660, 0.8, 0.06], [990, 0.86, 0.045], [1482, 0.92, 0.03], [2640, 0.98, 0.014]]) _tone(f, 1.9, 'sine', v, f * 1.002, dl, D);
       break;

@@ -3459,7 +3459,7 @@ const MISSIONS = [
       '<b>Orange heaps</b> blow up when shot: 30 damage within 3 tiles. They leave a gap that robots and light can pass.',
       '<b>The Heart</b> is the biggest crystal, in the middle. Two beams reach it, so whatever it points at burns. Turning it takes 40 seconds.',
     ],
-    mode: 'versus', seed: 5, size: 1, rough: 1, rich: 3, biome: 'desert', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.geode),
+    mode: 'versus', seed: 5, size: 1, rough: 1, rich: 3, biome: 'geode', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.geode),
     rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 40],
     setup(S, diff) {
       kit(S, KIT8, 4);
