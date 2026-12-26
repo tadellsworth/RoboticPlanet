@@ -4272,7 +4272,7 @@ function mapSizeForPlayers(size, players) {
   return size === PLANETARY_SIZE && players > 2 ? IMMENSE_SIZE : size;
 }
 /** A map type's smallest size (SHAPE_PRESETS minSize: Long Haul: Seas is Large or bigger): a smaller size asked for plays as that. (maxSize: its biggest, the same way: The Geode.) */
-function shapeSize(shape, size) { const sh = SHAPE_PRESETS[shape || 0] || {}; return Math.min(Math.max(size, sh.minSize || 0), sh.maxSize ?? size); }
+function shapeSize(shape, size) { const sh = SHAPE_PRESETS[shape || 0] || {}; return Math.min(Math.max(size, sh.minSize || 0), sh.maxSize ?? Infinity); }
 
 /**
  * The deep sea (SHAPE_PRESETS seas: Long Haul: Seas): open water DEEP_SEA tiles or more from any land. No bridge, track
