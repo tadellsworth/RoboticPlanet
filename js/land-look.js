@@ -1466,9 +1466,9 @@ function landMoon(ctx, B, i0, j0, i1, j1) {
   const top = (path, a) => { ctx.save(); ctx.clip(path); ctx.translate(0.035, 0.045); line(path, a, 0.07); ctx.restore(); }; // (from the north-west, as the sun is: along the edges that face it, on the high side)
   if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.land, M[0], 0.07); ctx.restore(); } }
   if (B.land) ctx.clip(B.land);
-  if (M[4]) { ctx.fillStyle = `rgba(150,172,212,${M[4]})`; for (let e = 1; e <= B.hi; e++) { const l = B.levels && B.levels.find((v) => v.e === e); if (!l) ctx.fillRect(i0, j0, i1 - i0, j1 - j0); else if (l.C) ctx.fill(l.C); } } // (the open high ground lies in more of it than the hollows)
   if (B.crag) top(B.crag, M[1]);
   if (B.bare) ctx.clip(B.bare, 'evenodd');
+  if (M[4]) { ctx.fillStyle = `rgba(150,172,212,${M[4]})`; for (let e = 1; e <= B.hi; e++) { const l = B.levels && B.levels.find((v) => v.e === e); if (!l) ctx.fillRect(i0, j0, i1 - i0, j1 - j0); else if (l.C) ctx.fill(l.C); } } // (the open high ground lies in more of it than the hollows; never rock: a piece of nothing but rock has none, and its neighbour's would end at the piece's straight side)
   for (const l of B.levels || []) if (l.C) {
     const on = B.ways ? B.ways.filter((r) => r[2] + 1 === l.e || r[2] === l.e) : []; if (on.length) { const P = new Path2D(); P.rect(i0 - 2, j0 - 2, i1 - i0 + 4, j1 - j0 + 4); for (const [i, j, , d] of on) { const a = d[0] ? 0.4 : 0, b = d[1] ? 0.4 : 0; P.rect(i - a, j - b, 1 + 2 * a, 1 + 2 * b); } ctx.save(); ctx.clip(P, 'evenodd'); }
     top(l.C, M[2]); if (on.length) ctx.restore(); // (a ramp breaks the ledge's line, round its head and foot too)
