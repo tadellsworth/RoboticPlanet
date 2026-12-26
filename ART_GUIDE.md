@@ -4382,7 +4382,7 @@ slabs from elsewhere in the picture over it, each in its own place and ending al
 sky on it. A dry land's water is no exception (the Long Grass: dark blue-grey waterholes with a damp bank, never olive or straw).
 - A pond of up to six tiles (`LAND.pond`) lies on one level, the one most of the ground beside its sides has (`landPonds`; a corner tile lower down never
   sinks it), and that ground goes all the way round it: no cliff crosses it or comes up out of it. It has the lakes' shore line, by day and by night, or it is lost.
-  - Two tiles wide somewhere: the lakes' own outline, shore and foam, with a deep middle. A box of 2 x 2 or 2 x 3 gets bays and points of land (`landPondBays`).
+  - Two tiles wide somewhere: the lakes' own outline, shore and foam, with a deep middle. A box of 2 x 2 or 2 x 3 gets bays and points of land (`landPondBays`); in any other shape each straight side of three tiles or more gets one of each, or it looks like a hat or a stair.
   - One tile wide all along (a pool, `landPool`): an outline of its own (`landPondCut`), a hollow for each tile, each side reaching out by chance. Hollows that meet
     side to side or at a corner are one water, never a row of puddles. It covers most of each of its tiles, for they are blocked.
   - What lies on the water ends at the shore as it is drawn, not at the tile's side: Argos and the Ring, mirrored in it at night, are cut there (`natWaterMask`, `js/nature.js`).

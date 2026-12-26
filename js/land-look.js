@@ -280,16 +280,30 @@ function landPond(t) {
 }
 /**
  * A pond of 2 x 2 or 2 x 3 tiles would come out as a rounded box: where its water swells out over the bank ([x, y, 1]) and where a point of land runs into it ([x, y, -1]), at
- * corners and in its long sides, as chance has it, and only by ground as high as its water that nothing is built on. Null for a pond of any other shape.
+ * corners and in its long sides, as chance has it, and only by ground as high as its water that nothing is built on. A pond of another shape gets one of each in every
+ * straight side of three tiles or more, and swells out at one corner, or it would be a hat or a stair, its two halves alike. Null where there is nothing to break up.
  */
 function landPondBays(t) {
-  const L = landPondTiles(t), W = S.W; if (!L || (L.length !== 4 && L.length !== 6)) return null; const i0 = Math.min(...L.map((u) => u % W)), i1 = Math.max(...L.map((u) => u % W)) + 1, j0 = (L[0] / W) | 0, j1 = ((L[L.length - 1] / W) | 0) + 1; if ((i1 - i0) * (j1 - j0) !== L.length) return null;
+  const L = landPondTiles(t), W = S.W; if (!L || L.length < 4) return null; const i0 = Math.min(...L.map((u) => u % W)), i1 = Math.max(...L.map((u) => u % W)) + 1, j0 = (L[0] / W) | 0, j1 = ((L[L.length - 1] / W) | 0) + 1; const box = (i1 - i0) * (j1 - j0) === L.length;
   const e = landPondLevel(t), free = (i, j) => { const u = j * W + i; return S.terrain[u] === T_GROUND && S.elev[u] === e && !landHard(u); }, at = []; // (at: [where, which way out, where the bank ran])
+  const h = (p, k) => hash2(p[0] * 7 | 0, p[1] * 7 | 0, k), bay = (p, out) => { const o = out ? -0.42 : 0.30; return [p[0] + p[2] * o, p[1] + p[3] * o, out ? 1 : -1, (out ? 0.64 : 0.50) + 0.14 * h(p, 7313), (out ? 0.60 : 0.46) + 0.14 * h(p, 7314)]; };
+  if (!box) {
+    const on = new Set(L), bays = [], C = [];
+    for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (const u of L) { // (a straight side: tiles in a row, u its first, with free ground along all of it)
+      const step = a ? W : 1, side = (v) => on.has(v) && !on.has(v + b * W + a); if (!side(u) || side(u - step)) continue;
+      let n = 1; while (side(u + n * step)) n++; const x = u % W, y = (u / W) | 0; let ok = n > 2; for (let k = 0; k < n && ok; k++) ok = free(x + a + (a ? 0 : k), y + b + (a ? k : 0)); if (!ok) continue;
+      const turn = hash2(u % W, y, 7315) < 0.5; for (const k of [0, 1]) { const d = n * (k ? 0.76 : 0.24) + 0.3 * (hash2(x + k, y + 3 * a + b, 7316) - 0.5); bays.push(bay([a ? x + 0.5 + a / 2 : x + d, a ? y + d : y + 0.5 + b / 2, a, b], !k === turn)); }
+    }
+    if (!bays.length) return null;
+    for (const u of L) for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = u % W, y = (u / W) | 0; if (free(x + a, y) && free(x, y + b) && free(x + a, y + b)) C.push([x + 0.5 + a / 2, y + 0.5 + b / 2, a, b]); }
+    C.sort((p, q) => h(p, 7312) - h(q, 7312) || p[0] - q[0] || p[1] - q[1]); if (C.length) bays.push(bay(C[0], true));
+    return { on, e, x0: i0, y0: j0, x1: i1, y1: j1, bays };
+  }
   for (const [i, a] of [[i0, -1], [i1 - 1, 1]]) for (const [j, b] of [[j0, -1], [j1 - 1, 1]]) if (free(i + a, j) && free(i, j + b) && free(i + a, j + b)) at.push([i + 0.5 + a / 2, j + 0.5 + b / 2, a, b]);
   if (j1 - j0 === 3) for (const [i, a] of [[i0, -1], [i1 - 1, 1]]) if ([0, 1, 2].every((k) => free(i + a, j0 + k))) at.push([i + 0.5 + a / 2, j0 + 1.5 + 0.7 * (hash2(i, j0, 7311) - 0.5), a, 0]);
   if (i1 - i0 === 3) for (const [j, b] of [[j0, -1], [j1 - 1, 1]]) if ([0, 1, 2].every((k) => free(i0 + k, j + b))) at.push([i0 + 1.5 + 0.7 * (hash2(i0, j, 7311) - 0.5), j + 0.5 + b / 2, 0, b]);
-  const h = (p, k) => hash2(p[0] * 7 | 0, p[1] * 7 | 0, k); at.sort((p, q) => h(p, 7312) - h(q, 7312) || p[0] - q[0] || p[1] - q[1]);
-  return { on: new Set(L), e, x0: i0, y0: j0, x1: i1, y1: j1, bays: at.slice(0, at.length > 3 ? 4 : 2).map((p, k) => { const o = k % 2 ? 0.30 : -0.42; return [p[0] + p[2] * o, p[1] + p[3] * o, k % 2 ? -1 : 1, (k % 2 ? 0.50 : 0.64) + 0.14 * h(p, 7313), (k % 2 ? 0.46 : 0.60) + 0.14 * h(p, 7314)]; }) };
+  at.sort((p, q) => h(p, 7312) - h(q, 7312) || p[0] - q[0] || p[1] - q[1]);
+  return { on: new Set(L), e, x0: i0, y0: j0, x1: i1, y1: j1, bays: at.slice(0, at.length > 3 ? 4 : 2).map((p, k) => bay(p, !(k % 2))) };
 }
 /** Those bays and points, in the land's field and in those of the levels the pond lies in. */
 function landPondBay(A, P) {
@@ -499,6 +513,8 @@ function landPic(id, make) {
   const G = R.land, all = LAND.pics || (LAND.pics = new Map()); let M = all.get(G.b); if (!M) { all.set(G.b, M = new Map()); M.px = 0; }
   M.at = LAND.now; let c = M.get(id); if (!c) { M.set(id, c = make()); if (c && c.getContext) M.px += c.width * c.height; if (!ART['ground-nl-' + G.b]) M.half = true; } return c; // (half: made with something standing in for its own pictures)
 }
+/** How many pictures are made for biome `b`: none where they were let go a moment ago (its own came in) and the step at hand has nothing to make. */
+function landMade(b) { const M = LAND.pics && LAND.pics.get(b); return M ? M.size : 0; }
 function landPicsDrop(b) { const M = LAND.pics.get(b); if (!M) return; for (const c of M.values()) if (c && c.getContext) c.width = 0; LAND.pics.delete(b); }
 function landPicsFit() {
   LAND.now++; if (!LAND.pics || LAND.pics.size < 2) return; let px = 0; for (const M of LAND.pics.values()) px += M.px;
@@ -513,8 +529,6 @@ function landPicsNear() {
 /** The pixels a tile the pictures come in: 32, 64 or 128. */
 function landPx(k) { return k <= 1.01 ? 32 : k <= 2.01 ? 64 : 128; }
 /** The ground with its drifts laid in, over 16 x 16 tiles. */
-/** How many pictures are made for biome `b`: none where they were let go a moment ago (its own came in) and the step at hand has nothing to make. */
-function landMade(b) { const M = LAND.pics && LAND.pics.get(b); return M ? M.size : 0; }
 function landGround(px) {
   return landPic('ground' + px, () => {
     const G = R.land, n = 16 * px, c = landCanvas(n, n), g = c.getContext('2d'), im = landImg('ground'), dr = landImg('drifts'); g.imageSmoothingQuality = 'high';
