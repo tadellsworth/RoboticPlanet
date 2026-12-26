@@ -1646,7 +1646,7 @@ function paintTile(ctx, i, j, other, blend) {
   if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
   if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
   const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Grey Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
-  if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t)) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
+  if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t) && !(R.land && !ctx.over && landScarred())) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
   if ((S.ewK || S.caveIn) && typeof t4PaintTile === 'function') t4PaintTile(ctx, i, j, x, y, t); // (an earthwork, a caved-in tunnel's groove: js/terraform4.js)
   if (S.ocean && (S.road[t] || (S.rail && S.rail[t]))) drawSeepTile(ctx, i, j, x, y, t, false, true); // (the crust round an oil seep, under the road or track: js/seep.js)
   if (S.road[t] && !(R.orbital && orbTile(t))) { if (S.ocean && seaBridge(t)) drawRoadArt(ctx, i, j, x, y, t); else if (rock) seaMouthRoad(ctx, rock, i, j, x, y); else if (terr === T_GROUND) drawRoad(ctx, i, j, x, y); else drawCrossing(ctx, i, j, x, y, t); } // (a bridge's own plating is its road; a natural bridge's its stone, with the end of a road running out on to it)
@@ -18252,10 +18252,7 @@ function paintScars(ctx, i, j, x, y, t) {
   // and end in ragged, organic edges (paintScarGround).
   if (!ctx.holes) paintScarGround(ctx, i, j, x, y); // (ctx.holes: only what is over it, for The Grey Sound: seaScars)
   // Shell holes: each a dark bowl with a lighter lip of thrown earth (light from the upper left).
-  for (let n = 0, m = Math.min(lo, 7); n < m; n++) {
-    const r = TP * (0.09 + 0.07 * hash2(i, j, 600 + n)), px = x + r + 2 + hash2(i, j, 610 + n) * (TP - 2 * r - 4), py = y + r + 2 + hash2(i, j, 620 + n) * (TP - 2 * r - 4);
-    scarHole(ctx, px, py, r);
-  }
+  scarHoles(ctx, i, j, x, y, lo);
   // The big craters reaching this tile (its own and its neighbours'), clipped to it.
   let clip = false;
   for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
@@ -18270,6 +18267,17 @@ function paintScars(ctx, i, j, x, y, t) {
   if (clip) ctx.restore();
   if (heal) { ctx.globalAlpha = ga; paintScarHeal(ctx, i, j, x, y, t, heal); } // (grass and flowers coming up, on the old craters too)
 }
+
+/** Tile (i, j)'s `lo` shell holes (seven at most). */
+function scarHoles(ctx, i, j, x, y, lo) {
+  for (let n = 0, m = Math.min(lo, 7); n < m; n++) {
+    const r = TP * (0.09 + 0.07 * hash2(i, j, 600 + n)), px = x + r + 2 + hash2(i, j, 610 + n) * (TP - 2 * r - 4), py = y + r + 2 + hash2(i, j, 620 + n) * (TP - 2 * r - 4);
+    scarHole(ctx, px, py, r);
+  }
+}
+
+/** Is a tile beside (i, j) painted with scars? */
+function scarBeside(i, j) { for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && scarPainted(tIdx(a, b))) return true; return false; }
 
 /**
  * Fill tile (x, y) with `fill`, flush to each side whose neighbour is the same (same(u)), ragged and pulled in where it
@@ -18340,14 +18348,19 @@ function scarNz(T, x, y) {
 /** Is tile u painted with scars (the test drawTile uses)? */
 function scarPainted(u) {
   const i = u % S.W, j = (u / S.W) | 0;
-  return S.terrain[u] === T_GROUND && (S.ash[u] || S.crater[u] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[u] && !pillarAt(u);
+  return S.terrain[u] === T_GROUND && (S.ash[u] || S.crater[u] || scarSpill(i, j) || scarBlight(i, j) >= 2) && (!S.ramp[u] || (R.land && landScarred())) && !pillarAt(u);
 }
 
 /** The scar fields at tile (i, j)'s middle: [painted, blight, scorch, ash, mud, glass (0/1), churned (0/1)]. */
-function scarFieldsAt(i, j) {
+function scarFieldsAt(i, j, edge) {
   if (!inMap(i, j)) return [0, 0, 0, 0, 0, 0, 0];
   const u = tIdx(i, j);
-  if (!scarPainted(u)) return [0, 0, 0, 0, 0, 0, 0];
+  if (!scarPainted(u)) {
+    if (!edge || S.terrain[u] === T_GROUND) return [0, 0, 0, 0, 0, 0, 0];
+    const F = [0, 0, 0, 0, 0, 0, 0]; let n = 0; // (the new land, a tile of rock or water: as the scarred ones beside it, up to the drawn outline)
+    for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { const f = scarFieldsAt(a, b); if (f[0]) { n++; for (let k = 0; k < 7; k++) F[k] += f[k]; } }
+    return n ? F.map((v) => v / n) : F;
+  }
   const heal = typeof warHeal === 'function' ? warHeal(u) : 0, a = S.ash[u], lo = S.crater[u] & 15, heavy = a > SCARS.light, glass = a >= SCARS.glass;
   const bl = scarBlight(i, j);
   let churn = lo >= 4 ? 1 : 0;
@@ -18365,8 +18378,8 @@ function scarFieldsAt(i, j) {
 /** Paint tile (i, j)'s scarred ground at (x, y) in the bake (see above). */
 function paintScarGround(ctx, i, j, x, y) {
   const m = ctx.getTransform(), sc = Math.hypot(m.a, m.b) || 1, res = clamp(Math.round(TP * sc), 8, 48); // (48 px a tile at most: the fields and the noise are soft, and drawn up smoothly)
-  const F = [];
-  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) F.push(scarFieldsAt(i + di, j + dj));
+  const F = [], edge = R.land && landScarred();
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) F.push(scarFieldsAt(i + di, j + dj, edge));
   if (!F[4][1] && !F[4][2] && !F[4][3] && !F[4][4]) { let any = false; for (const f of F) if (f[1] || f[2] || f[3] || f[4]) any = true; if (!any) return; }
   // (while the changed tiles are painted again, a tile painted once at a size is kept for the sharp chunks that need it
   // too: R.scarKeep, made and dropped by flushDirtyTiles)

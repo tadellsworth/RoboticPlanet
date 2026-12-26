@@ -752,6 +752,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
     }
     if (S.fert) { const own = R.biome; R.biome = G.b; ctx.save(); ctx.scale(1 / TP, 1 / TP); for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.terrain[tIdx(i, j)] !== T_ROCK && fertNear(i, j) && !(G.void && landDeck(tIdx(i, j)))) paintFertile(ctx, i, j, i * TP, j * TP, tIdx(i, j), null, 0); ctx.restore(); R.biome = own; }
     if (S.green || S.soil || S.wet || S.rsvBank || S.burnt) landGrown(ctx, i0, j0, i1, j1, px);
+    if (landScarred()) landScars(ctx, i0, j0, i1, j1);
   }
   if (!G.void) for (const v of B.open) {
     ctx.save(); if (B.water) ctx.clip(B.water, 'evenodd'); if (v.clip && v !== B.open[0]) ctx.clip(v.clip); // (the first runs on under the rest)
@@ -770,6 +771,21 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
     ctx.drawImage(c, 0.5, 0.5, c.width - 1, c.height - 1, B.x - q, B.y - q, (c.width - 1) * q, (c.height - 1) * q); // (sample x stands at tile B.x + (x - 1) / Q)
     ctx.globalCompositeOperation = 'source-over';
   }
+}
+/** Does the scarred ground of a war lie in the land's own picture (paintScarGround, js/render.js), so that light, cliffs and ramps come on top of it? */
+function landScarred() { return !!(S.crater && S.ash && R.land && !R.land.deck && R.biome !== 'seafloor'); }
+/** The scars of tiles i0..i1 x j0..j1 (paintScars, js/render.js), as far as the drawn ground goes, not the tiles: the ash runs on to a shore's and a crag's outline, a crater is whole. */
+function landScars(ctx, i0, j0, i1, j1) {
+  const G = R.land, L = [], C = [], spots = []; let any = 0;
+  for (let j = Math.max(0, j0 - 1); j < Math.min(G.H, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i < Math.min(G.W, i1 + 1); i++) if (S.crater[tIdx(i, j)] >> 4) C.push(tIdx(i, j));
+  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const t = tIdx(i, j); if (scarPainted(t)) { L.push([i, j, t]); if (S.crater[t] & 15 && !S.ramp[t]) spots.push([i, j, t]); any = 1; } else if (S.terrain[t] !== T_GROUND && scarBeside(i, j)) { L.push([i, j, -1]); any = 1; } }
+  if (!any && !C.length) return;
+  ctx.save(); ctx.scale(1 / TP, 1 / TP); ctx.beginPath(); ctx.rect(i0 * TP, j0 * TP, (i1 - i0) * TP, (j1 - j0) * TP); ctx.clip();
+  for (const [i, j] of L) paintScarGround(ctx, i, j, i * TP, j * TP);
+  for (const [i, j, t] of spots) scarHoles(ctx, i, j, i * TP, j * TP, S.crater[t] & 15);
+  for (const t of C) { const c = scarCrater(t); scarBigCrater(ctx, c.x * TP, c.y * TP, c.r * TP, t); }
+  if (typeof warHeal === 'function') for (const [i, j, t] of L) if (t >= 0) { const h = warHeal(t); if (h) paintScarHeal(ctx, i, j, i * TP, j * TP, t, h); }
+  ctx.restore();
 }
 /* ---- ground a game changes: a biome shift, soil, wet ground, an Atmosphere Engine's green, burnt fields */
 
