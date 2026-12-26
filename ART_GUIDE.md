@@ -2341,7 +2341,8 @@ missing, the code draws it as before.
 
 Two small fixes went with it (the owner, the same day). **Shadows of things adrift** (asteroids, the Graveyard's salvage and
 shards, the derelict modules, the Arbiter's relay, the capital ships): their own silhouette now (`spaceShadow` in js/space.js,
-`artShadow` as the spacecraft's: offset down-sun, faint, fainter at night), where a dark oval sat on open space; none while
+`artShadow` as the spacecraft's: offset down-sun, faint, fainter at night), where a dark oval sat on open space (since Dec 26 2026 cut
+to the plates and rock under them, `spaceCast`: nothing falls on open space); none while
 the art is missing. **Ship wakes** (Container Ship, Tanker Ship, Ferry: `drawShip`): the two straight arms are now curves
 that follow where the stern has been (`shipWake`: a point every 0.22 tile kept for 5 s of game time per ship, a look only;
 `drawShipWake`: two arms spreading 0.7 tile out by their end and a band of foam down the middle, tapering and fading with
@@ -3195,14 +3196,13 @@ Drawn by js/fleet.js. **In code**: the Flagship's **main battery** (the owner's 
 from the middle, `CAPITAL.flagship.battery.at`), shaded steel grey (`#8d949c` to `#3b4148`) with a ring in the team colour,
 twin dark barrels trained on what it fires at (forward when quiet) that kick back as it fires; the muzzle flash and smoke as
 a Line Ship's broadside's (white core, `#ffae4a` orange, grey puffs), and heavier shells (`capshell` `big`: half again as
-thick, the burst 1.4 times as wide). A later art batch could render the turrets into `flagship@T`; the **engines' glow** (a hot disc and a short flame at each nozzle, pulsing, longer and
-brighter under way); a **shadow** far below; the **shield**, the Shield Dome's look (Batch 24, `drawDomes`) drawn round the
-hull as an ellipse fitted to it (`FLEET_LOOK.hull`, 0.75 tiles out): a faint pale-blue fill (rgb 120, 200, 255) brighter at
-the rim, a crisp rim line, a **hexagon lattice** with a shimmer drifting along it, **a panel flashing and a ring spreading**
-where a shot lands (from the side it came from), a blue crackle all round for a Disruptor's drain, **flickering** under a
+thick, the burst 1.4 times as wide). A later art batch could render the turrets into `flagship@T`; the **engines' flames** (small, one at each nozzle, longer
+under way: `spaceFlame`); its **shadow** on the plates or rock it flies over; the **shield** round the
+hull as an ellipse fitted to it (`FLEET_LOOK.hull`, 0.75 tiles out; since Dec 26 2026): a soft pale-blue bubble (rgb 120, 200, 255), nearly clear in
+the middle, brighter toward its edge and toward the sun, no line round it; **the hexagon panels round the place a shot lands
+light up and fade** (on the side it came from), a blue crackle all round for a Disruptor's drain, **flickering** under a
 quarter, **breaking up** as it fails (shards flying off the rim), nothing but a few motes while it is down, **closing back round
-from the stern** as it recharges (the leading edges glowing), a flash all over when it is back, and a soft blue spill under it
-at night; no team tint (the hull's strips carry the team, as the canvas recommended). The **broadside**: the fire frame, with
+from the stern** as it recharges (the leading edges glowing) and a flash all over when it is back; no team tint (the hull's strips carry the team, as the canvas recommended). The **broadside**: the fire frame, with
 muzzle flashes and smoke puffs at the three guns on that side and the **shells** (`capshell`: a bright slug and trail
 arcing to the mark, a flash where it lands). The **launch**: the launch frame, with a streak of team light racing up the rail
 and a glow at its head while the Gunship climbs off the deck. The ship **breaking up** (`capdie`: the hull in two halves
@@ -3236,7 +3236,7 @@ team colour once held. The backdrop is The Ring's ("Shadow pass", Batch 40), the
   rim, the masts' lamps and the clamp lights in the holder's team colour. 46 units across.
 
 `renderer/tools/render_grave.sh` (four at a time; `post/space_post.py` blooms the glow pass, no plumes), then
-`install_grave.py`: 35 files, about 470 KB, the sprites re-lit in `tod/<morning, evening, night>/` (night is the eclipse):
+`install_grave.py`: 35 files, about 470 KB, the sprites lit in the game since Dec 26 2026 ("Space: what floats and flies"):
 
 | Art | What | Sizes |
 |---|---|---|
@@ -3252,7 +3252,7 @@ Arbiter's still lit), **piles of wreckage** for the crags (heaped plates and a b
 ribs sticking out past a torn edge; under a southern edge the ship's flank going down, ribbed, a row of dark ports, one now
 and then still glowing, a hole torn in it, fading into the void and tapering, ragged), the plates picked per tile from the
 sheet (no repeat), and a faint wash and old scorch per tile. The **Arbiter**: its relay drawn 5.6 tiles across over the
-relay tiles, a soft shadow, its **beacon pulsing** (slowly, amber, while derelict; faster, in the holder's colour, once
+relay tiles, its shadow on the deck, its **beacon pulsing** (slowly, amber, while derelict; faster, in the holder's colour, once
 held), a dashed ring round the relay in its holder's colour (amber for no one, red and flashing while jammed), a light pool
 at night, and a ringed diamond on the minimap. Salvage and shards **tumble slowly**; a towed wreck shows its harness and turns to its
 Shuttle on the cable (as a towed rock's). With no art, plain shapes.
@@ -3283,7 +3283,7 @@ game on The Ring and Orbital platforms by day and in eclipse. The owner's picks:
   in code (below).
 - **Point-Defence Turret: concept A, Twin Rotary**: an armoured drum, a yoke with two six-barrel rotary guns and a
   fire-control radar dome between them, on the shared pad; tracers. Accent **orchid `#ffb8ff`**.
-- **Drifting asteroids**: plain (the Ring's grey-coral regolith), Ore-bearing (rust-orange nodules breaking the crust,
+- **Drifting asteroids** (redrawn since: "Space: the shared look"): plain (the Ring's grey-coral regolith), Ore-bearing (rust-orange nodules breaking the crust,
   faint ember glints) and Crystal-bearing (violet Ring Crystal clusters, faintly glowing); a tow harness (a clamp band,
   three claws, the cable led off west).
 - **Derelict modules**: the Solar Array (a solar wing on its truss), the Docking Ring and the Salvage Hulk (a stripped
@@ -3294,8 +3294,8 @@ game on The Ring and Orbital platforms by day and in eclipse. The owner's picks:
 Renders (`renderer/b/spacekit.js`, the shared kit; `ships.js` c=shuttle_a, drop_a, gun_a; `launchpad.js` v=a;
 `pdturret.js` v=a; `drift.js`; `module.js`; finished by `renderer/post/space_post.py`, which blooms the glow pass and
 paints the thrusters' plumes from the scene's nozzle marks; `renderer/tools/render_space.sh` (four renders at a time,
-raw passes deleted as it goes), then `install_space.py`: 192 files, about 2 MB, every one re-lit in
-`tod/<morning, evening, night>/`):
+raw passes deleted as it goes), then `install_space.py`: 192 files, about 2 MB. Since Dec 26 2026 the pictures in the game are made from the same
+models by `render_space_things.sh` and `space_things.py`, and lit in the game: "Space: what floats and flies"):
 
 | Art | What | Sizes |
 |---|---|---|
@@ -3308,9 +3308,8 @@ raw passes deleted as it goes), then `install_space.py`: 192 files, about 2 MB, 
 | `space/mod-<k>`, `mod-<k>@T` (k solar, dock, hulk) | the derelict modules straight down, 26 units: derelict (no team) and captured | 384 |
 
 Drawn by js/space.js. **In code**: the craft's **hover bob** (a slow sine, up the screen), drawn a touch up the screen
-and 8% bigger at flying height, their **thruster glow** (four warm discs under the lift pods, `SPACE_LOOK.pods`,
-pulsing) and their shadow (the sprite's own silhouette, `artShadow`) down-sun, further off the higher they fly; at night a pool of team light under each craft
-in the air. The **Gunship's laser** (`drawLaserFx`): a short bolt (0.8 tile) racing from the alternating nose cannon to
+and 8% bigger at flying height, their **thruster glow** (a small, tight one under each lift pod, `SPACE_LOOK.pods`), a flame at each main engine
+(`SPACE_LOOK.jets`), longer the faster it goes, and their shadow (their own shape, `spaceCast`) on the plates and rock under them, further off the higher they fly. The **Gunship's laser** (`drawLaserFx`): a short bolt (0.8 tile) racing from the alternating nose cannon to
 the target in 0.11 s, a white-violet core `#f3eeff` in an indigo-violet glow `#7d5cff`, a muzzle flash, then a flare
 where it hits (a violet bloom and four short rays, `#b8a4ff`). The purple is bluer than the Murmur's violet (`#a46cff`,
 their nests and glow) and far from Point-Defence's pink orchid. **Point-Defence's tracers** (`drawPdTracerFx`):
@@ -5118,6 +5117,38 @@ over itself until its edge is firm; a plain multiply leaves a pale line there.
 
 **From far off.** A sheet drawn at 24 px a tile shows its seams as a net. `spCalm` gives the ground's own sharpness a copy whose dark lines let up
 toward the plates beside them; close up the seams are as painted.
+
+### Space: what floats and flies (Dec 26 2026)
+
+Ships, spacecraft, modules, wreckage and the relay turn, and the sun doesn't. So their pictures carry **no light**: two for each
+(`art/space/<key>-paint.webp`, its worn plates and paint with only its creases darker; `<key>-form.webp`, five grey pictures one
+under the other: which way each px faces across and down, how high it stands, how strongly its team's lamps light it, how strongly
+its other lamps do). What never turns (the relay: `still=True` in `space_things.py`) has a sixth, how much of the sun gets past its own
+masts and struts, taken from the model: a height for each px can't tell a thin strut from a solid wall, and draws a black wedge under it.
+`js/space-lit.js` puts Corvane's light, the thing's own shadows, the hour and the owner's colour on them at 24
+headings, about 4 ms of work a frame at most, and keeps the results. Draw one with `drawLit(ctx, key, owner, x, y, size, angle)`; owner
+-1 is no one's, its team lamps dark. `spaceCast` lays its shadow on the plates and rock under it and on nothing over open space,
+`spaceFlame` is an engine's flame, `spPool` a small glow.
+
+**To make or change one:** model it straight down, nose east, in `renderer/b/` as before; `renderer/tools/render_space_things.sh
+<folder> [names]` renders what the camera sees as numbers (`?gbuf=1`, `renderer/gbuf.js`); `renderer/terrain/space_things.py <folder>
+--look [names]` makes `look-<name>.jpg` (three headings by day, dusk, night), and without `--look` writes the pictures. Sizes, paint
+colours, scorch and wear are one line for each thing in its table. Paint colours pale: the light in the game darkens them. Names go
+into `art/art-manifest.js`; the endings `-paint` and `-form` are already known to `SPACE_ART` and `spaceArtKey`. The light's numbers are in
+two places that must agree: `SPACE_LIT.hour` and `HOUR` in `renderer/terrain/space_lit.py`.
+
+**What to watch for:** dusk has no air to redden it here, so the low sun is only a little warm (`SPACE_LIT.hour`), and rocks, ships and
+wreckage take the same light. White paint above about 0.6 reads as chrome in this sun: the relay is 0.56, stained, its dish in riveted
+petals. Loose wreckage is dark (0.2 to 0.4), in a few large torn pieces: small pale ones look like scraps of paper.
+
+**The old names stay:** `<key>@0`, `<key>@1` and the plain `<key>` are the same thing lit by day, nose east, for the menus and for a page
+that may not read its own pictures (one opened straight from a disk). They have no evening or night copies.
+**The Launch Pad and Point-Defence Turret** never turn, so they are finished pictures at four hours, from the same two scripts: a slab of
+deck plate clamped and bolted down, in place of the beige concrete. The slab is nearly the deck's own colour, so a worn pale edge (`edge`)
+and a lamp in the owner's colour at each corner keep its foot plain after dark, when the lamps' light on the plates grows (`photo`, `dark`);
+shadows that lie flat on it are soft-edged and never under a third of the sun. **Drifting rocks** are tinted once per change of light from their
+sheet of 16 turns (`spRockSheet`); Ore and Crystal keep more of their own colour at night. A towed one is the same rock with the
+harness (`rock-tow`) round it.
 
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 

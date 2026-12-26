@@ -1124,8 +1124,9 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   clear, mirrored and worked out from the time alone over 8 seeds of each map; a rival's Dropship landing Workers to take a derelict; the
   space art loaded only on the space maps).
 - **The look** (js/space.js, display only): the craft from the top, nose east (`craftArt`: flying, parked, the Dropship's ramp half and all the
-  way down), drawn a touch up the screen and bigger the higher they fly, with a hover bob, their lift thrusters' glow pulsing in code and a
-  shadow down-sun (`drawCraft`); parked ones on their pad with it (`spaceDrawBuilding`), the rest over everything after the aircraft
+  way down), drawn a touch up the screen and bigger the higher they fly, with a hover bob, a small glow under each lift thruster, a flame at the main
+  engines, longer the faster they go, and a shadow down-sun on the plates and rock under them (`drawCraft`). The craft, modules, wreckage and capital
+  ships are painted without light and lit in the game, at 24 headings and every hour (js/space-lit.js; ART_GUIDE, "Space: what floats and flies"); parked ones on their pad with it (`spaceDrawBuilding`), the rest over everything after the aircraft
   (`spaceDrawAir`, from the air layer: the modules, the rocks, the craft, the lasers, the tracers). Point-Defence picks its heading of 8. The
   Gunship's laser (`drawLaserFx`) is a short bolt with a white-violet core (`#f3eeff`) and an indigo-violet glow (`#7d5cff`), its muzzle flash
   and a flare where it hits; Point-Defence's tracers (`drawPdTracerFx`) orchid-white dashes (`#fff3fd` on `#ffb8ff`); the Murmur's violet
@@ -1311,12 +1312,11 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   a Gunship goes up off its rails, `line@T`, `line-fireL@T` / `line-fireR@T` for a broadside), the Flagship's battery turrets
   (`drawCapBattery`: the Twin barbette art, `flagship-gun@T`, 2.9 tiles across, turned to its aim and kicking back, its team ring lit in code at
   night; ART_GUIDE Batch 68; in code while the art is missing, housings with a team band and twin barrels; muzzle flash and smoke, `capMuzzle`; the heavier
-  shells `capshell` `big`), their engines' glow in code (longer and brighter
-  under way), a shadow far below (the ship's own silhouette), the broadside's flashes and smoke and its shells (`drawCapShell`), the launch rail's streak, the ship breaking
-  up (`drawCapDie`); the **shield** (`drawCapShield`): the Shield Dome's pale blue (`120,200,255`) drawn round the hull, a faint fill brighter at
-  the rim, a crisp rim, a hexagon lattice with a shimmer over it, a flash and a spreading ring where a shot lands (the Disruptor's drain a blue
-  crackle all round), flickering under a quarter, breaking up as it fails, closing back round from the stern as it recharges, a soft blue spill
-  under it at night; two bars over the ship (shield, then hull). Its panel (`capRows`, `capButtons`: the Flagship's Deck, Move, Hold here; a Line
+  shells `capshell` `big`), their engines' flames in code (longer under way: `spaceFlame`), their light, own shadows and
+  team lamps put on as they turn (js/space-lit.js, `drawLit`), a shadow on the plates and rock under them (`spaceCast`), the broadside's flashes and smoke and its shells (`drawCapShell`), the launch rail's streak, the ship breaking
+  up (`drawCapDie`); the **shield** (`drawCapShield`): the Shield Dome's pale blue (`120,200,255`) in a soft bubble round the hull, nearly clear in the middle,
+  brighter toward the sun, no line round it (`capSkin`), the hexagon panels lighting up round the place a shot lands (the Disruptor's drain a blue
+  crackle all round), flickering under a quarter, breaking up as it fails, closing back round from the stern as it recharges; two bars over the ship (shield, then hull). Its panel (`capRows`, `capButtons`: the Flagship's Deck, Move, Hold here; a Line
   Ship's Attack and Escort), the Army panel's Space tab (`capArmyRows`), tapping anywhere on a hull (`capAtTap`), a bar on the minimap
   (`fleetMinimap`). Art: ART_GUIDE.md, Batch 45, in the lazy space-art bundle (`SPACE_ART`, `spaceArtKey`).
 

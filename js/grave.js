@@ -25,7 +25,9 @@
 const GRAVE_LOOK = {
   arbFrame: 5.6, // (tiles the relay's art is drawn across: its 46-unit frame, a little larger than life over the 4-tile relay)
   salvageFrame: 1.2, junkFrame: 1.2, towFrame: 1.4, // (the art's frame over the rock's width: DRIFT.r; in its tow harness, a 14-unit frame)
-  lip: '#20242a', rib: '#5d646c', ribD: '#2c3036', dead: ['#3a2a22', '#24303a', '#3b3020'], beacon: '#ffc860',
+  lip: '#20242a', rib: '#5d646c', ribD: '#2c3036', dead: ['#3a2a22', '#24303a', '#3b3020'],
+  masts: [[-0.458, -0.088], [-0.261, -0.110], [-0.370, 0], [-0.457, 0.085], [-0.261, 0.106]], // (the relay's mastheads: fractions of its frame)
+  beacon: '#ffc860',
 };
 
 /** Are the wrecks' own pictures in (ART_GUIDE.md, "Space: the shared look")? Without them the hulks are painted as they were. */
@@ -204,26 +206,31 @@ function graveVoidPaint(ctx, i, j, x, y) {
 function drawArb(ctx, cx, cy, z) {
   const A = S.grave, held = arbHolder(), F = GRAVE_LOOK.arbFrame * z;
   const art = held >= 0 ? artFor('grave-arb', held) : ART['grave-arb'];
-  spaceShadow(ctx, art, cx, cy, F, 0, F * 0.04, F * 0.06, 0.32); // (its own shape on the deck, down-sun)
-  if (art) drawArt(ctx, art, cx, cy, F, 0);
+  const C0 = A.core, wx = (C0.x0 + C0.x1 + 1) / 2, wy = (C0.y0 + C0.y1 + 1) / 2;
+  spaceCast(ctx, 'grave-arb', art, wx, wy, 0.3, cx - wx * z, cy - wy * z, z, F, 0, 0.55); // (its own shape on the deck, down-sun)
+  if (drawLit(ctx, 'grave-arb', held, cx, cy, F, 0)); else if (art) drawArt(ctx, art, cx, cy, F, 0);
   else {
     ctx.fillStyle = '#c9c5ba'; ctx.fillRect(cx - F * 0.3, cy - F * 0.1, F * 0.5, F * 0.2);
     ctx.beginPath(); ctx.arc(cx + F * 0.3, cy, F * 0.17, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = held >= 0 ? PLAYER_COLORS[held] : '#8c8a84'; ctx.lineWidth = Math.max(1, z * 0.08); ctx.stroke();
   }
   // its beacon, still answering: a slow pulse (brighter, in the holder's colour, once held)
-  const pulse = 0.5 + 0.5 * Math.sin((R.time || 0) * (held >= 0 ? 2.4 : 1.1));
+  const pulse = 0.5 + 0.5 * Math.sin(spaceTime() * (held >= 0 ? 2.4 : 1.1));
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const bc = held >= 0 ? PLAYER_COLORS[held] : GRAVE_LOOK.beacon, br = z * (0.35 + 0.25 * pulse);
-  const g = ctx.createRadialGradient(cx, cy - z * 0.55, 0, cx, cy - z * 0.55, br * 2);
-  g.addColorStop(0, `rgba(255,248,230,${0.45 + 0.35 * pulse})`); g.addColorStop(0.3, hexA(bc, 0.35 * pulse)); g.addColorStop(1, hexA(bc, 0));
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy - z * 0.55, br * 2, 0, Math.PI * 2); ctx.fill();
+  if (held < 0) { // (no one's: the lamps on its five mastheads burn a dim amber)
+    const k = litHour()[6], P = spPool([255, 196, 104]), W = spPool([255, 236, 200]), e = F * 0.022, h = F * 0.009; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= clamp(k, 0, 1);
+    for (const [px, py] of GRAVE_LOOK.masts) { const lx = cx + px * F, ly = cy + py * F; ctx.drawImage(P, lx - e, ly - e, 2 * e, 2 * e); ctx.drawImage(W, lx - h, ly - h, 2 * h, 2 * h); }
+    ctx.restore();
+  }
+  const bc = held >= 0 ? PLAYER_COLORS[held] : GRAVE_LOOK.beacon, br = z * (0.42 + 0.2 * pulse), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, br); // (on its own lamp, amidships)
+  g.addColorStop(0, `rgba(255,248,230,${0.5 + 0.4 * pulse})`); g.addColorStop(0.3, hexA(bc, 0.45 * pulse)); g.addColorStop(1, hexA(bc, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, br, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   if (R.clean) return;
   // the holder's ring round the core, dashed (red, flashing, while jammed)
   const C = A.core, w = (C.x1 - C.x0 + 1) * z, h = (C.y1 - C.y0 + 1) * z;
   const col = held >= 0 ? PLAYER_COLORS[held] : A.jam ? '#ff5a6e' : '#ffcf7a';
-  ctx.strokeStyle = col; ctx.globalAlpha = held >= 0 ? 0.6 : A.jam && Math.sin((R.time || 0) * 10) > 0 ? 0.95 : 0.4;
+  ctx.strokeStyle = col; ctx.globalAlpha = held >= 0 ? 0.6 : A.jam && Math.sin(spaceTime() * 10) > 0 ? 0.95 : 0.4;
   ctx.lineWidth = Math.max(1, z * 0.04); ctx.setLineDash([z * 0.22, z * 0.14]);
   ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.78, h * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]); ctx.globalAlpha = 1;
@@ -234,7 +241,7 @@ function drawGraveRock(ctx, r, ox, oy, z) {
   if (r.k !== 'salvage' && r.k !== 'junk') return false;
   const p = rockPos(r), x = ox + p.x * z, y = oy + p.y * z, d = 2 * DRIFT.r[r.k] * z;
   const tow = r.tow && ART['grave-salvage-' + (r.id % 2) + '-tow'], art = tow || (r.k === 'salvage' ? ART['grave-salvage-' + (r.id % 2)] : ART['grave-junk']);
-  let a = (R.time || 0) * (r.k === 'junk' ? 0.03 : 0.06) * (r.id % 2 ? 1 : -1) + r.id * 1.7;
+  let a = spaceTime() * (r.k === 'junk' ? 0.03 : 0.06) * (r.id % 2 ? 1 : -1) + r.id * 1.7;
   if (r.tow) {
     const u = getE(r.tow);
     a = u ? Math.atan2(u.y - p.y, u.x - p.x) + Math.PI : 0;
@@ -246,7 +253,9 @@ function drawGraveRock(ctx, r, ox, oy, z) {
     }
   }
   const fr = d * (tow ? GRAVE_LOOK.towFrame : r.k === 'salvage' ? GRAVE_LOOK.salvageFrame : GRAVE_LOOK.junkFrame);
-  spaceShadow(ctx, art, x, y, fr, a, d * 0.25, d * 0.36, 0.28); // (its own shape on the void below, faint)
+  const key = r.k === 'junk' ? 'grave-junk' : `grave-salvage-${r.id % 2}${tow ? '-tow' : ''}`;
+  spaceCast(ctx, key, art, p.x, p.y, 0.5, ox, oy, z, fr, a, 0.45); // (its own shape on the deck it's towed over)
+  if (drawLit(ctx, key, -1, x, y, fr, a)) return true;
   if (art) { drawArt(ctx, art, x, y, fr, a); return true; }
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
   if (r.k === 'salvage') { ctx.fillStyle = '#b9b6ad'; ctx.fillRect(-d * 0.35, -d * 0.25, d * 0.7, d * 0.5); ctx.fillStyle = '#23272b'; ctx.fillRect(-d * 0.45, -d * 0.15, d * 0.3, d * 0.3); }
@@ -275,7 +284,7 @@ function openArbSheet() {
 function graveMinimap(ctx, sx, sy) {
   if (!S.grave) return;
   const C = S.grave.core, x = ((C.x0 + C.x1 + 1) / 2) * sx, y = ((C.y0 + C.y1 + 1) / 2) * sy, r = Math.max(4, sx * 2.4), held = arbHolder();
-  ctx.fillStyle = S.grave.jam && (R.time * 4) % 2 < 1 ? '#ff4030' : held >= 0 ? PLAYER_COLORS[held] : '#f2f6fa';
+  ctx.fillStyle = S.grave.jam && (spaceTime() * 4) % 2 < 1 ? '#ff4030' : held >= 0 ? PLAYER_COLORS[held] : '#f2f6fa';
   ctx.strokeStyle = '#0b1420'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = '#ffcf7a'; ctx.lineWidth = 1;

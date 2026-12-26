@@ -3,10 +3,11 @@
  * Terrafall — space expansion phase 1: its look (the rules in js/sim.js: SPACE, GUNSHIP, PDT, DRIFT, DERELICT in js/defs.js).
  * Looks only: nothing here reads or changes anything the game decides, so it may use Math.random and the real clock.
  *
- *   - The spacecraft (art: renderer/b/ships.js, tools/render_space.sh, installed by tools/install_space.py; straight down,
- *     nose east): the Shuttle (Frame Tug), the Dropship (Clamshell) and the Gunship (Lancet). Flying, the lit sprite, a
- *     slow hover bob and its thrusters' glow pulsing; parked or landed, the gear-down sprite; the Dropship's stern ramp in
- *     two frames as it lowers. Each throws a shadow down-sun, further off the higher it flies. Parked craft are drawn on
+ *   - The spacecraft (art: renderer/b/ships.js, terrain/space_things.py, straight down, nose east; lit as they turn by
+ *     js/space-lit.js): the Shuttle (Frame Tug), the Dropship (Clamshell) and the Gunship (Lancet). Flying, a slow hover
+ *     bob, a small glow under each lift thruster, a flame at the main engines, longer the faster it goes; parked or landed,
+ *     the gear-down picture; the Dropship's stern ramp in two steps as it lowers. Each throws a shadow down-sun on the
+ *     plates and rock under it, further off the higher it flies. Parked craft are drawn on
  *     their Launch Pad with it (spaceDrawBuilding); the rest over everything (spaceDrawAir), as aircraft are.
  *   - The Launch Pad (Cradle Ring, accent pad lilac) and the Point-Defence Turret (Twin Rotary, accent orchid: its guns in
  *     8 headings, the nearest to its aim).
@@ -20,12 +21,12 @@
 
 /*
  * The space art (the craft, the Launch Pad, Point-Defence, the drifting rocks, the derelict modules and the Graveyard's
- * salvage, shards and Arbiter relay, and their re-lit
- * sets for the time of day: SPACE_TOD_KEYS) loads only on a space map (ensureSpaceArt, from applyBiome), as the
+ * salvage, shards and Arbiter relay, and the two buildings'
+ * re-lit sets for the time of day: SPACE_TOD_KEYS) loads only on a space map (ensureSpaceArt, from applyBiome), as the
  * landmarks' and the Murmur's do. In a single-file copy it's a bundle beside the page (space-art.js: the day art and
  * each time's set). Until it's in, everything here is drawn plainly in code.
  */
-const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(seg|hinge|truss|soil|tray|plate|wear|rim|cap|rubble)$|^hull-orb-(face|lamps)$|^grave-(hulk|arbdeck|rim|skirt|heap)$|^hull-grave-(face|lamps)$|^rock-(plain|ore|crystal)-turn$/;
+const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^(flagship|line|shuttle|dropship|gunship|mod|grave|rock)(-[a-zA-Z\d-]+)?-(paint|form)$|^obox(-up)?(@\d)?$|^orb-(seg|hinge|truss|soil|tray|plate|wear|rim|cap|rubble)$|^hull-orb-(face|lamps)$|^grave-(hulk|arbdeck|rim|skirt|heap)$|^hull-grave-(face|lamps)$|^rock-(plain|ore|crystal)-turn$/;
 // (of these, the ones the map is baked from: the station deck, the drawbridge's deck, the hull under a south edge, the
 // Graveyard's wreckage piles. bakedArt takes them, so their arriving bakes the map again: ART_GUIDE Batch 68.)
 const SPACE_BAKED = /^(orb-(seg|soil|tray|plate|wear|rim|cap|rubble)$|grave-(hulk|arbdeck|rim|skirt|heap)$|hull-(orb|grave)-face$)/;
@@ -67,23 +68,28 @@ const SPACE_LOOK = {
     dropship: [[0.144, -0.186], [0.144, 0.186], [-0.167, -0.186], [-0.167, 0.186]],
     gunship: [[-0.01, -0.183], [-0.01, 0.183], [-0.2, -0.137], [-0.2, 0.137]],
   },
+  // and its main engines' nozzles, for the flames behind it: [along, across, how wide]
+  jets: { shuttle: [[-0.405, -0.036, 0.05], [-0.405, 0.036, 0.05]], dropship: [[-0.335, -0.048, 0.06], [-0.335, 0.048, 0.06]], gunship: [[-0.215, 0, 0.05]] },
 };
 
-/** The sprite for craft u now: flying, parked (gear down), or the Dropship's ramp coming down. */
-function craftArt(u) {
+/** The picture for craft u now, by name: flying, parked (gear down), or the Dropship's ramp coming down. */
+function craftKey(u) {
   const air = (u.alt || 0) > 0.05;
-  let k = air ? u.type : u.type + '-park';
-  if (u.type === 'dropship' && !air && (u.ramp || 0) > 0.05) k = u.ramp > 0.7 ? 'dropship-ramp2' : 'dropship-ramp1';
-  return artFor(k, u.owner) || artFor(u.type, u.owner);
+  if (u.type === 'dropship' && !air && (u.ramp || 0) > 0.05) return u.ramp > 0.7 ? 'dropship-ramp2' : 'dropship-ramp1';
+  return air ? u.type : u.type + '-park';
 }
+/** The same as a finished sprite, by day, nose east (where js/space-lit.js can't light its own). */
+function craftArt(u) { return artFor(craftKey(u), u.owner) || artFor(u.type, u.owner); }
 
 /** Craft u at (sx, sy) on screen (the ground under it), tile size s. */
 function drawCraft(ctx, u, sx, sy, s) {
   const alt = u.alt || 0, f = u.rface ?? u.face ?? 0, F = s * (SPACE_LOOK.frame[u.type] || 1.6) * (1 + 0.08 * alt);
-  const bob = alt > 0.05 ? Math.sin((R.time || 0) * 2.2 + u.id) * SPACE_LOOK.bob * s * alt : 0, y = sy - alt * s * 0.35 + bob;
+  const bob = alt > 0.05 ? Math.sin(spaceTime() * 2.2 + u.id) * SPACE_LOOK.bob * s * alt : 0, y = sy - alt * s * 0.35 + bob;
   // its shadow, down-sun, further off the higher it is
   const off = s * (0.08 + 0.75 * alt), art = craftArt(u);
-  if (!spOverVoid(u) || !SPACE_NEW.rock) {
+  const key = craftKey(u), space = !!R.void && SPACE_NEW.rock;
+  if (space) spaceCast(ctx, key, art, u.x, u.y, 0.06 + 0.6 * alt, sx - u.x * s, sy - u.y * s, s, F, f, 0.52 - 0.12 * alt);
+  else {
     ctx.save();
     ctx.globalAlpha *= (0.38 - 0.16 * alt) * (TOD.active ? 1 - 0.45 * (TOD.state.pools || 0) : 1);
     ctx.translate(sx + off * 0.7, sy + off); ctx.rotate(f);
@@ -95,19 +101,15 @@ function drawCraft(ctx, u, sx, sy, s) {
     }
     ctx.restore();
   }
-  // thruster glow under it while it is up (code, pulsing: the art's own plumes are baked)
-  if (alt > 0.05) {
-    const pods = SPACE_LOOK.pods[u.type] || [], c = Math.cos(f), sn = Math.sin(f), r = F * 0.11 * (0.85 + 0.15 * Math.sin((R.time || 0) * 31 + u.id));
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const [px, py] of pods) {
-      const x = sx + (px * c - py * sn) * F, yy = y + (px * sn + py * c) * F;
-      const g = ctx.createRadialGradient(x, yy, 0, x, yy, r * 1.8);
-      g.addColorStop(0, `rgba(255,244,224,${0.55 * alt})`); g.addColorStop(0.35, `rgba(255,196,122,${0.35 * alt})`); g.addColorStop(1, 'rgba(255,122,58,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, yy, r * 1.8, 0, Math.PI * 2); ctx.fill();
-    }
+  // while it is up: a tight glow under each lift thruster, its main engines' flames behind it, longer the faster it goes
+  if (alt > 0.05 && SPACE_LOOK.pods[u.type]) {
+    const c = Math.cos(f), sn = Math.sin(f), at = (px, py) => [sx + (px * c - py * sn) * F, y + (px * sn + py * c) * F], go = clamp((u.vel || 0) / (BOTS[u.type].speed || 1), 0, 1), r = F * 0.105, G = spPool([255, 190, 120]);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.85 * alt;
+    for (const [px, py] of SPACE_LOOK.pods[u.type]) { const [x, yy] = at(px, py); ctx.drawImage(G, x - r, yy - r, 2 * r, 2 * r); }
     ctx.restore();
+    SPACE_LOOK.jets[u.type].forEach(([px, py, w], n) => { const [x, yy] = at(px, py); spaceFlame(ctx, x, yy, f, F * (0.07 + 0.22 * go) * alt, F * w, 0.6 + 0.4 * go, u.id + n); });
   }
-  if (art) drawArt(ctx, art, sx, y, F, f);
+  if (drawLit(ctx, key, u.owner, sx, y, F, f)); else if (art) drawArt(ctx, art, sx, y, F, f);
   else {
     ctx.save(); ctx.translate(sx, y); ctx.rotate(f);
     ctx.fillStyle = '#4a5158'; ctx.strokeStyle = PLAYER_COLORS[u.owner] || '#fff'; ctx.lineWidth = Math.max(1, F * 0.02);
@@ -115,7 +117,7 @@ function drawCraft(ctx, u, sx, sy, s) {
     ctx.restore();
   }
   // at night its team lights pool on the ground under it
-  if (TOD.active && TOD.state.pools > 0.05 && typeof drawLightPool === 'function' && alt > 0.05 && !spOverVoid(u)) drawLightPool(ctx, sx + off * 0.7, sy + off, s * 0.9, PLAYER_COLORS[u.owner] || '#ffffff');
+  if (TOD.active && TOD.state.pools > 0.05 && typeof drawLightPool === 'function' && alt > 0.05 && !spOverVoid(u)) drawLightPool(ctx, sx, sy, s * 0.7, PLAYER_COLORS[u.owner] || '#ffffff');
   if (R.clean) return;
   const bh = Math.max(2, s * 0.05), ext = F * 0.32;
   if (u.hp < u.maxHp) hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.4, y - ext - bh - 2, s * 0.8, bh);
@@ -169,10 +171,11 @@ function drawRock(ctx, r, ox, oy, z) {
       ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * d * 0.55, y - Math.sin(a) * d * 0.55); ctx.lineTo(cx, cy); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,166,50,0.55)'; ctx.lineWidth = Math.max(0.5, z * 0.012); ctx.stroke();
     }
+    if (SPACE_NEW.rock && ART['rock-tow-paint'] && ART['rock-' + r.k + '-turn']) { spaceCast(ctx, null, art, p.x, p.y, 0.5, ox, oy, z, d * SPACE_LOOK.towFrame, a, 0.4); spaceRock(ctx, r.k, x, y, d * SPACE_LOOK.rockFrame, a); drawLit(ctx, 'rock-tow', -1, x, y, d * SPACE_LOOK.towFrame, a); return; } // (the same rock as before it was caught, the harness round it)
     if (art) { spaceShadow(ctx, art, x, y, d * SPACE_LOOK.towFrame, a, d * 0.25, d * 0.36, 0.3); drawArt(ctx, art, x, y, d * SPACE_LOOK.towFrame, a); return; }
   }
   const art = ART['rock-' + r.k];
-  const spin = (R.time || 0) * 0.05 * (r.id % 2 ? 1 : -1) + r.id * 1.7;
+  const spin = spaceTime() * 0.05 * (r.id % 2 ? 1 : -1) + r.id * 1.7;
   if (spaceRock(ctx, r.k, x, y, d * SPACE_LOOK.rockFrame, spin)) return; // (no shadow: there is nothing under it to fall on)
   // its shadow on the void below, faint: its own shape
   spaceShadow(ctx, art, x, y, d * SPACE_LOOK.rockFrame, spin, d * 0.25, d * 0.36, 0.3);
@@ -196,21 +199,21 @@ function spaceShadow(ctx, art, x, y, size, angle, dx, dy, alpha) {
 
 /** A derelict module adrift off a deck: as it was left (no one holds it) or lit in its holder's colour, a slow bob; jammed, its lights flicker. */
 function drawSpaceMod(ctx, m, ox, oy, z) {
-  const held = modHolder(m), bob = Math.sin((R.time || 0) * 0.6 + m.id) * 0.04 * z;
+  const held = modHolder(m), bob = Math.sin(spaceTime() * 0.6 + m.id) * 0.04 * z;
   const x = ox + (m.x + 1) * z, y = oy + (m.y + 1) * z + bob, F = SPACE_LOOK.modFrame * z;
   const art = held >= 0 ? artFor('mod-' + m.k, held) : ART['mod-' + m.k];
   const turn = m.k === 'dock' ? 0 : m.tw % 2 ? Math.PI : 0;
-  if (!SPACE_NEW.rock) spaceShadow(ctx, art, x, y, F, turn, F * 0.1, F * 0.16, 0.34);
-  if (art) drawArt(ctx, art, x, y, F, turn);
+  const key = 'mod-' + m.k + (m.k === 'hulk' && held >= 0 ? '-held' : '');
+  if (drawLit(ctx, key, held, x, y, F, turn)); else if (art) drawArt(ctx, art, x, y, F, turn);
   else { ctx.fillStyle = '#b9b6ad'; ctx.fillRect(x - F * 0.35, y - F * 0.15, F * 0.7, F * 0.3); }
+  if (m.k === 'hulk' && m.done) { ctx.save(); ctx.globalAlpha *= 0.5; litShadow(ctx, key, x, y, F, turn); ctx.restore(); } // (cut up: nothing left in it, dark)
   if (R.clean) return;
   // its holder's ring, and a jammed one's warning
   const col = held >= 0 ? PLAYER_COLORS[held] : m.jam ? '#ff5a6e' : '#ffcf7a';
-  ctx.strokeStyle = col; ctx.globalAlpha = held >= 0 ? 0.55 : m.jam && Math.sin((R.time || 0) * 10) > 0 ? 0.9 : 0.35;
+  ctx.strokeStyle = col; ctx.globalAlpha = held >= 0 ? 0.55 : m.jam && Math.sin(spaceTime() * 10) > 0 ? 0.9 : 0.35;
   ctx.lineWidth = Math.max(1, z * 0.03); ctx.setLineDash([z * 0.18, z * 0.12]);
   ctx.beginPath(); ctx.ellipse(x, y, F * 0.48, F * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]); ctx.globalAlpha = 1;
-  if (m.k === 'hulk' && m.done) { ctx.fillStyle = 'rgba(10,10,14,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, F * 0.4, F * 0.15, 0, 0, Math.PI * 2); ctx.fill(); }
 }
 
 /** The Gunship's laser bolt (fx 'laser'): a short white-violet bolt flies to the target, then a violet flare where it hits. */
@@ -221,16 +224,14 @@ function drawLaserFx(ctx, f, ox, oy, z) {
   if (k < fly) {
     const q = k / fly, hx = x0 + (x1 - x0) * q, hy = y0 + (y1 - y0) * q, len = Math.hypot(x1 - x0, y1 - y0) || 1, bl = Math.min(len * q, z * 0.8);
     const tx = hx - ((x1 - x0) / len) * bl, ty = hy - ((y1 - y0) / len) * bl;
-    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.45; ctx.lineWidth = Math.max(3, z * 0.16); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
-    ctx.globalAlpha = 0.9; ctx.lineWidth = Math.max(2, z * 0.08); ctx.stroke();
+    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.3; ctx.lineWidth = Math.max(2.5, z * 0.12); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.globalAlpha = 0.9; ctx.lineWidth = Math.max(1.5, z * 0.055); ctx.stroke();
     ctx.strokeStyle = L.core; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, z * 0.03); ctx.stroke();
     // the muzzle's flash, a moment
-    if (q < 0.4) { const g = ctx.createRadialGradient(x0, y0, 0, x0, y0, z * 0.3); g.addColorStop(0, 'rgba(243,238,255,0.9)'); g.addColorStop(1, 'rgba(125,92,255,0)'); ctx.fillStyle = g; ctx.globalAlpha = 1 - q / 0.4; ctx.beginPath(); ctx.arc(x0, y0, z * 0.3, 0, Math.PI * 2); ctx.fill(); }
+    if (q < 0.4) { const e = z * 0.24; ctx.globalAlpha = 1 - q / 0.4; ctx.drawImage(spPool([190, 170, 255]), x0 - e, y0 - e, 2 * e, 2 * e); }
   } else {
-    const q = (k - fly) / (1 - fly), r = z * (0.25 + 0.35 * q);
-    const g = ctx.createRadialGradient(x1, y1, 0, x1, y1, r);
-    g.addColorStop(0, `rgba(243,238,255,${1 - q})`); g.addColorStop(0.35, `rgba(184,164,255,${0.8 * (1 - q)})`); g.addColorStop(1, 'rgba(125,92,255,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.fill();
+    const q = (k - fly) / (1 - fly), r = z * (0.22 + 0.28 * q), h = r * 0.45;
+    ctx.globalAlpha = 1 - q; ctx.drawImage(spPool([150, 122, 255]), x1 - r, y1 - r, 2 * r, 2 * r); ctx.globalAlpha = (1 - q) ** 2; ctx.drawImage(spPool([243, 238, 255]), x1 - h, y1 - h, 2 * h, 2 * h);
     ctx.strokeStyle = L.flare; ctx.globalAlpha = 0.8 * (1 - q); ctx.lineWidth = Math.max(1, z * 0.025);
     for (let n = 0; n < 4; n++) { const a = n * Math.PI / 2 + (f.side || 1) * 0.4, rr = r * (0.9 + 0.5 * q); ctx.beginPath(); ctx.moveTo(x1 + Math.cos(a) * rr * 0.3, y1 + Math.sin(a) * rr * 0.3); ctx.lineTo(x1 + Math.cos(a) * rr, y1 + Math.sin(a) * rr); ctx.stroke(); }
   }
@@ -251,6 +252,7 @@ function drawPdTracerFx(ctx, f, ox, oy, z) {
 /** Over everything on a space map (from drawAirLayer, after the aircraft): the modules and rocks out in the void, the craft not parked, their lasers and the tracers. */
 function spaceDrawAir(ctx, ox, oy, z, inView) {
   if (!S.space) return;
+  litFrame();
   for (const m of S.space.mods) if (inView(m.x + 1, m.y + 1, 3)) drawSpaceMod(ctx, m, ox, oy, z);
   for (const r of S.space.rocks) { if (r.gone) continue; const p = rockPos(r); if (inView(p.x, p.y, 3)) drawRock(ctx, r, ox, oy, z); }
   if (typeof fleetDrawAir === 'function') fleetDrawAir(ctx, ox, oy, z, inView); // (capital ships, under the small craft: js/fleet.js)
