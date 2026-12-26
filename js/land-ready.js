@@ -28,7 +28,7 @@ const LANDR = {
   all: 4600,   // and how long it may take in all, with the painting
   whole: 1000, // what is out of view is finished under the cover too, not only drafted, as long as the start hasn't taken this long
   say: 500,    // the cover's words come up after this long
-  slice: 60,   // ms of painting a frame under the cover
+  slice: 120,  // ms of painting a frame under the cover (half of it in a multiplayer game, which goes on meanwhile)
   late: 5, still: 16, // ms of a change-over a frame, while the game is played (where frames are slow a quarter of the frame, twice this at most) and while it stands still
   gap: 15000,  // on a slow line: a change-over with what has come, no more often than this (Ithaca I: than twice this; its ten looks come one after another)
   hold: null,  // the start under way: { of: S, t0, near: its biomes, baked, done }
@@ -208,7 +208,7 @@ function landHold(H) {
   if (H.done) { if (++H.done > 2) landUncover(); return; } // (drawn once, with all its sprites made)
   if (!H.baked) { if (d > LANDR.most - S.W * S.H / 25 || !landWaits(true)) landHoldBake(H); return; } // (a big map takes longer to bake: Ithaca I begins 0.8 s sooner)
   if (S.dirtyTiles.length) flushDirtyTiles(); // (a multiplayer game goes on meanwhile, and nothing is drawn that would see to them)
-  if (landFinish(t + LANDR.slice, H.t0 + LANDR.whole) || d > LANDR.all) H.done = 1;
+  if (landFinish(t + (MP.on ? LANDR.slice / 2 : LANDR.slice), H.t0 + LANDR.whole) || d > LANDR.all) H.done = 1;
 }
 /**
  * The map made fit to be seen, till `till` (performance.now): first what is in view, finished; then the rest of the whole-map picture, so that
