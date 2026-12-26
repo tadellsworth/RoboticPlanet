@@ -91,6 +91,10 @@ for (const b of [...LAZY_BIOMES, ...LAZY_BIOMES.filter((b) => biomeData[b + '-ol
   biomeBytes += js.length;
 }
 
+{ // (what lies below ground: Argos' Stone, Ore and Crystal alone, landBare in js/landres.js)
+  const D = {}; for (const [k, e] of Object.entries(manifest)) if (/^(boulder|ore|crystal)-[123](-glow|-rich)?-lunar$/.test(k)) { const f = e.src || e; D[f] = webp(f); }
+  const js = `window.LAND_DATA = window.LAND_DATA || {};\nwindow.LAND_DATA.bare = ${JSON.stringify(D)};\n`; fs.writeFileSync(path.join(root, 'dist/land-bare.js'), js); landBytes += js.length;
+}
 for (const l of CAVE_LOOKS) fs.writeFileSync(path.join(root, 'dist', `cave-${l}.js`), `window.CAVE_DATA = window.CAVE_DATA || {};\nwindow.CAVE_DATA[${JSON.stringify(l)}] = ${JSON.stringify(caveData[l] || {})};\n`);
 
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
