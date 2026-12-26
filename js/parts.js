@@ -263,7 +263,7 @@ function partsSpareMsg(P) {
   if (n < PARTS_SPARE.n) return;
   P.mpSpare = S.time;
   const L = getE(P.lander);
-  postMsg(P.id, `${n} Workers have nothing to run any more, and you are at the robot limit. Recycle them to make room: open Your robots (Shift+B), then Recycle spare Workers.`, L ? L.x : undefined, L ? L.y : undefined, 'info');
+  postMsg(P.id, `${n} Workers have no building to run, and you are at the robot limit. Recycle them to make room: open Your robots (Shift+B), then Recycle spare Workers.`, L ? L.x : undefined, L ? L.y : undefined, 'info');
 }
 
 /** The Parts building b may be brought now (b.mpAsk): the last goods in line as a rule, as urgent as a factory's inputs once it is about to run out. */
@@ -297,7 +297,7 @@ function partsDig(b, dt) {
       if (!on) { b.mpDig = undefined; return false; }
       t.wait -= dt;
       if (t.wait > 0) return true;
-      if (!brave && foesAt(b)) { b.status = `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : 'Enemies are'} about: its machines stay in until they've gone`; t.wait = 1; return true; }
+      if (!brave && foesAt(b)) { b.status = `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : 'Enemies are'} nearby: its machines stay in until they leave`; t.wait = 1; return true; }
       const node = digPick(b, t);
       if (node < 0) return true; // (it says why, and when to look again; a Quarry out of boulders digs where it stands)
       const path = findPath(b.x, b.y, node % S.W, (node / S.W) | 0, p, { who: p });
@@ -452,7 +452,7 @@ function partsButtons(b) {
   if (b.owner !== ME || !b.built) return '';
   const P = S.players[ME];
   if (b.type === 'machineshop') return `<button class="btn${P.mpOff ? '' : ' primary'}" id="sh-mpall" aria-pressed="${!P.mpOff}">Run buildings on Machine Parts: ${P.mpOff ? 'off' : 'on'}</button>
-    <p class="hint">${P.mpOff ? 'Off: every building has its Worker, and the Machine Parts wait in storage.' : `Haulers take them where they help most: High priority and Keep staffed first, then the busiest. Each runs a mine or factory for ${PARTS.life / 60} minutes with no Worker, at most ${PARTS.most} buildings at once.`} Worth it from about five buildings on: with fewer, the Workers and Haulers it takes itself are as many as it frees.</p>`;
+    <p class="hint">${P.mpOff ? 'Off: every building has its Worker, and the Machine Parts wait in storage.' : `Haulers take them where they help most: High priority and Keep staffed first, then the busiest. Each runs a mine or factory for ${PARTS.life / 60} minutes with no Worker, at most ${PARTS.most} buildings at once.`} Worth it from about five buildings: with fewer, making and moving the parts takes as many Workers and Haulers as it frees.</p>`;
   if (!partsKind(b) || !partsKnown(ME)) return '';
   return `<button class="btn${b.mpOff ? '' : ' primary'}" id="sh-mp" aria-pressed="${!b.mpOff}">Machine Parts: ${b.mpOff ? 'off' : 'on'}</button>
     <p class="hint">${b.mpOff ? 'Off: its Worker runs it. Turn this on and Haulers bring it Machine Parts when there are some.' : `While it has Machine Parts it runs by itself and its Worker is free. When they run out, a Worker comes back.${P.mpOff ? ' <b>They are off for the whole colony now</b> (the Machine Shop\'s panel).' : ''}`}</p>`;

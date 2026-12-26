@@ -19,7 +19,7 @@ const CGV = { maxRes: 560, turnKey: 0.18, tilt: 1.25, minR: 120 };
 const CG = { pick: -1, pickTo: -1, coach: -1, run: null, on: false, yaw: 0, pitch: 0.3, sel: -1, group: 0, sheet: null, dirty: true, raf: 0, map: null, cells: null,
   geo: null, img: null, off: null, drag: null, v: { w: 0, h: 0, dpr: 1, cx: 0, cy: 0, r: 100, moon: null }, note: '', battleAt: 0, marks: [] };
 const CG_RES_ICON = { ore: 'Ore', fiber: 'Fiber', stone: 'Stone', crude: 'Crude', fuel: 'Fuel', crystal: 'Crystal' };
-const CG_REGION_SHAPES_NOTE = 'Each battle is a Terrafall match on the territory\'s ground.';
+const CG_REGION_SHAPES_NOTE = 'Each battle is a normal match on a map of that territory.';
 
 /**
  * The one way in: the main menu's Contingency button, to the Campaigns screen (or, with none saved, a new run). After
@@ -530,7 +530,7 @@ function cgSync() {
   const em = cgsEmblem(run.sides[me].cs, true); if ($('cg-cs-em').getAttribute('src') !== em) $('cg-cs-em').src = em;
   const S = run.sides[me], up = contUplinksToward(run, me), leaders = contLeaders(run, me);
   $('cg-clock').textContent = `T+${run.turn}`;
-  $('cg-clock').title = `Arrival clock: T+${run.turn} (one turn is ${run.opts.short ? 'three years' : 'one year'}). ${run.window ? 'The window: the last turn.' : `The run ends at T+${CONT.lastTurn}${run.opts.turnCap ? '' : ' (turn cap off: it runs until someone wins)'}.`}`;
+  $('cg-clock').title = `Arrival clock: T+${run.turn} (one turn is ${run.opts.short ? 'three years' : 'one year'}). ${run.window ? 'This is the last turn.' : `The run ends at T+${CONT.lastTurn}${run.opts.turnCap ? '' : ' (turn cap off: it runs until someone wins)'}.`}`;
   $('cg-clock-end').textContent = run.window ? 'the last turn' : run.opts.turnCap ? `ends T+${CONT.lastTurn}` : '';
   const inc = contIncome(run, me);
   $('cg-reserve').textContent = `${S.reserve}`;
@@ -572,13 +572,13 @@ function cgCard() {
   if (!run || t < 0) { el.hidden = true; return; }
   el.hidden = false;
   const T = run.t[t], M = CONT_MAP.T[t], me = contMe(run), plan = cgPlans(run), mine = T.owner === me;
-  const owner = T.owner >= 0 ? `<b style="color:${cgColor(T.owner)}">${contSideName(run, T.owner)}</b>${T.owner === me ? ' (you)' : ` · ${esc(cgWho(run, T.owner))}`}` : t === CONT_MAP.hollow ? 'Nobody: the Murmur\'s lair' : 'Unheld';
+  const owner = T.owner >= 0 ? `<b style="color:${cgColor(T.owner)}">${contSideName(run, T.owner)}</b>${T.owner === me ? ' (you)' : ` · ${esc(cgWho(run, T.owner))}`}` : t === CONT_MAP.hollow ? 'The Murmur' : 'Not held';
   const region = CONT_REGIONS[M.region][0];
   const spec = [];
   if (T.uplink) spec.push(`<b>Uplink</b> (hold 3 of the 5 for ${contPace(run).hold} ${contTurnWord(run)}s to win${contUplinkYears(run, me) < contPace(run).hold ? `, ${contUplinkYears(run, me)} for you` : ''})`);
-  if (T.special === 'pathfinder') spec.push('<b>The Pathfinder\'s landing site</b>: orbital launch, the way to Argos');
-  if (T.special === 'passenger') spec.push('<b>Passenger Town</b>: the empty town, the Arrival City site');
-  if (T.special === 'trade') spec.push('<b>A Trade Post</b> (neutral): the Accord Ledger Deal');
+  if (T.special === 'pathfinder') spec.push('<b>The Pathfinder\'s landing site</b>: Command Groups can launch to Argos from here');
+  if (T.special === 'passenger') spec.push('<b>Passenger Town</b>: the site for the Arrival City megastructure');
+  if (T.special === 'trade') spec.push('<b>A Trade Post</b> (neutral): hold it to use the Accord Ledger Deal card');
   if (T.res) spec.push(`${CG_RES_ICON[T.res]}: every battle starts with more of it while you hold this`);
   if (T.home >= 0) spec.push(`Home of <b style="color:${cgColor(T.home)}">${contSideName(run, T.home)}</b>${T.home === me ? ': losing it costs a third of your Reserve' : ''}`);
   if (CONT_MAP.coastal[t]) spec.push('Coastal: a Port, for the sea crossings');
@@ -614,7 +614,7 @@ function cgCard() {
     }
     h += '</ul>';
   }
-  if (mine && plan && contCanBuyGroup(run, me)) h += `<p><button type="button" class="btn small" data-act="buy">Ready a Command Group here <span class="cg-cost">${contGroupCost(run, me)}</span></button></p>`;
+  if (mine && plan && contCanBuyGroup(run, me)) h += `<p><button type="button" class="btn small" data-act="buy">Buy a Command Group here <span class="cg-cost">${contGroupCost(run, me)}</span></button></p>`;
   if (gs.length || (mine && plan && contCanBuyGroup(run, me))) h += '</div>';
   // the neighbours, with odds for the picked group
   const links = CONT_MAP.links[t].filter((L) => L.kind !== 'orbit').concat(contLaunch(run, t) ? CONT_MAP.argos.map((m) => ({ to: m, kind: 'orbit' })) : []);
@@ -622,7 +622,7 @@ function cgCard() {
   const gr = CG.group ? contGroup(run, CG.group) : null, targets = cgTargets();
   h += '<div class="cg-sec"><h4>Borders</h4><ul class="cg-links">';
   for (const L of links) {
-    const N = run.t[L.to], how = { land: '', sea: ` (by sea: ${L.sea || ''})`, orbit: ' (by orbit)', below: ' (down the Breach Fields)' }[L.kind];
+    const N = run.t[L.to], how = { land: '', sea: ` (by sea: ${L.sea || ''})`, orbit: ' (by orbit)', below: ' (underground, by the Breach Fields)' }[L.kind];
     let odds = '';
     if (gr && targets.has(L.to)) { const o = contOddsAgainst(run, me, gr, L.to); odds = ` <span class="cg-odds">${cgOddsWord(run, L.to, o)}</span>`; }
     const dc = N.owner >= 0 ? cgColor(N.owner) : '#6b7480';
@@ -632,7 +632,7 @@ function cgCard() {
   if (gr && gr.at === t && plan) h += cgFarLinks(run, gr.id);
   if (T.owner >= 0 && T.owner !== me && plan) {
     const tr = contTruce(run, me, T.owner), al = contAllies(run, me).includes(T.owner);
-    h += `<p class="cg-truce">${al ? 'Allied for the run.' : tr ? `Truce: ${tr.left} year${tr.left > 1 ? 's' : ''} left${tr.notice ? ', as an Uplink win is near' : ''}. ${tr.firm ? 'Sealed by the ledger: neither side can break it.' : '<button type="button" class="btn small danger" data-act="break">Break the truce</button>'} ${cgmDealBtn(T.owner)}` : run.sides[T.owner].human ? cgmDealBtn(T.owner) : `<button type="button" class="btn small" data-act="truce">${cgTruceLabel(run, me, T.owner)}</button>`}</p>`;
+    h += `<p class="cg-truce">${al ? 'Allied for the run.' : tr ? `Truce: ${tr.left} year${tr.left > 1 ? 's' : ''} left${tr.notice ? ', as an Uplink win is near' : ''}. ${tr.firm ? 'Neither side can break it.' : '<button type="button" class="btn small danger" data-act="break">Break the truce</button>'} ${cgmDealBtn(T.owner)}` : run.sides[T.owner].human ? cgmDealBtn(T.owner) : `<button type="button" class="btn small" data-act="truce">${cgTruceLabel(run, me, T.owner)}</button>`}</p>`;
   }
   h += '</div>';
   if (CG.note) h += `<p class="cg-note" role="status">${esc(CG.note)}</p>`;
@@ -650,10 +650,10 @@ function cgCardAct(act, gid, to) {
   sfx('click');
   CG.note = '';
   if (act === 'fort' && !cgDo('fort', t)) CG.note = `Fortifying costs ${contFortCost(run, me)} Reserve.`;
-  if (act === 'buy' && cgDo('group', t)) CG.note = 'A Command Group stands ready here, at 1 star.';
+  if (act === 'buy' && cgDo('group', t)) CG.note = 'New Command Group here, at 1 star.';
   if (act === 'pick') { CG.group = CG.group === gid ? 0 : gid; if (CG.group) CG.note = 'Tap a highlighted territory to move there; tap this one again to hold.'; }
   if (act === 'hold') { cgDo('order', gid, []); CG.note = `Command Group ${gid} holds position.`; }
-  if (act === 'silent' && cgDo('use', 'silent', gid)) { CG.group = gid; CG.note = 'Silent Running: order it to one of your territories, then on across one more border.'; }
+  if (act === 'silent' && cgDo('use', 'silent', gid)) { CG.group = gid; CG.note = 'Silent Running: move it to one of your territories, then across one more border.'; }
   if (act === 'to') {
     if (CG.group && cgTargets().has(to)) { cgTap(to); return; }
     CG.sel = to; cgFace(to);
@@ -699,7 +699,7 @@ async function cgExport(id) {
   if (dl) {
     try { await dl.save({ filename: name, data: text }); say(ok); } catch (e) {
       const c = e && e.code;
-      say(c === 'declined' ? 'Download cancelled.' : c === 'rate_limited' ? 'A download is already waiting for your OK.' : plainDownload(name, text) ? ok : 'Downloads aren\'t possible here.');
+      say(c === 'declined' ? 'Download canceled.' : c === 'rate_limited' ? 'A download is already waiting for your OK.' : plainDownload(name, text) ? ok : 'Downloads aren\'t possible here.');
     }
     return;
   }
@@ -731,11 +731,11 @@ function cgSpend() {
   let h = `<header class="cg-sh-head"><div><p class="cg-lbl">Carrier stock</p><h2>Spend</h2></div><div class="cg-sh-tools"><span class="cg-rd"><small>Reserve</small><b>${S.reserve}</b></span><button type="button" class="btn small primary cg-focus" data-x="close">Done</button></div></header>`;
   // Command Groups
   const n = contGroups(run, me).length, cap = contGroupCap(run, me);
-  h += `<section><h3>Command Groups <small>${n} of ${cap}</small></h3><p class="hint">A reserve Command Base with its landing kit. You hold 2, +1 for every ${CONT.groupsPer} territories, never more than ${CONT.maxGroups}. A new one lands at 1 star.</p>`;
-  h += `<div class="cg-buyrow"><select id="cg-buy-at" aria-label="Where it lands">${held.map((t) => `<option value="${t}" ${t === CG.sel ? 'selected' : ''}>${esc(contName(t))}</option>`).join('')}</select><button type="button" class="btn small" data-x="group" ${contCanBuyGroup(run, me) ? '' : 'disabled'}>Ready one <span class="cg-cost">${contGroupCost(run, me)}</span></button></div></section>`;
+  h += `<section><h3>Command Groups <small>${n} of ${cap}</small></h3><p class="hint">Each one is a Command Base with its own warbots and starting goods. You can have ${contPace(run).groups}, plus 1 for every ${CONT.groupsPer} territories, up to ${CONT.maxGroups}. A new one starts at 1 star.</p>`;
+  h += `<div class="cg-buyrow"><select id="cg-buy-at" aria-label="Where it lands">${held.map((t) => `<option value="${t}" ${t === CG.sel ? 'selected' : ''}>${esc(contName(t))}</option>`).join('')}</select><button type="button" class="btn small" data-x="group" ${contCanBuyGroup(run, me) ? '' : 'disabled'}>Buy one <span class="cg-cost">${contGroupCost(run, me)}</span></button></div></section>`;
   // Fortify
   const fort = contFortCost(run, me);
-  h += `<section><h3>Fortify <small>${fort} a level, up to ${CONT.maxFort}</small></h3><p class="hint">Level 1: two turrets. Level 2: walls and a Keep. Level 3: a Shield Dome site and Mortar Pits. A fortified territory stops the Murmur spreading in.</p><ul class="cg-list">`;
+  h += `<section><h3>Fortify <small>${fort} a level, up to ${CONT.maxFort}</small></h3><p class="hint">Level 1: two turrets. Level 2: walls and a Keep. Level 3: a Shield Dome site and Mortar Pits. The Murmur can't spread into a fortified territory.</p><ul class="cg-list">`;
   for (const t of held) h += `<li><span><b>${esc(contName(t))}</b>${run.t[t].uplink ? ' <span class="cg-tag">UPLINK</span>' : ''}${cgLevel(run.t[t].fort, CONT.maxFort)} <small class="vh">level ${run.t[t].fort}</small></span><button type="button" class="btn small" data-x="fort" data-t="${t}" aria-label="Fortify ${esc(contName(t))}, ${fort} Reserve" ${run.t[t].fort >= CONT.maxFort || S.reserve < fort ? 'disabled' : ''}>+1 <span class="cg-cost">${fort}</span></button></li>`;
   h += '</ul></section>';
   // Refits
@@ -771,7 +771,7 @@ function cgSpend() {
   for (let r = 0; r < 4; r++) {
     if (r === me) continue;
     const R = run.sides[r], tr = contTruce(run, me, r), al = contAllies(run, me).includes(r);
-    h += `<li><span><span class="cg-dot" style="background:${cgColor(r)};color:${cgColor(r)}"></span><b>${contSideName(run, r)}</b> · ${R.human ? esc(cgWho(run, r)) : docLabel(R.doctrine)} · ${R.alive ? `${contHeld(run, r).length} territories, ${contUplinks(run, r)} Uplinks` : 'carrier dark'}${al ? ' · <i>allied</i>' : tr ? ` · <i>truce, ${tr.left} year${tr.left > 1 ? 's' : ''} left${tr.notice ? ', as an Uplink win is near' : ''}</i>` : ''}</span>${R.human ? cgmDealBtn(r) : R.alive && !tr && !al ? `<button type="button" class="btn small" data-x="truce" data-r="${r}">${cgTruceLabel(run, me, r)}</button>` : ''}</li>`;
+    h += `<li><span><span class="cg-dot" style="background:${cgColor(r)};color:${cgColor(r)}"></span><b>${contSideName(run, r)}</b> · ${R.human ? esc(cgWho(run, r)) : docLabel(R.doctrine)} · ${R.alive ? `${contHeld(run, r).length} territories, ${contUplinks(run, r)} Uplinks` : 'out of the campaign'}${al ? ' · <i>allied</i>' : tr ? ` · <i>truce, ${tr.left} year${tr.left > 1 ? 's' : ''} left${tr.notice ? ', as an Uplink win is near' : ''}</i>` : ''}</span>${R.human ? cgmDealBtn(r) : R.alive && !tr && !al ? `<button type="button" class="btn small" data-x="truce" data-r="${r}">${cgTruceLabel(run, me, r)}</button>` : ''}</li>`;
   }
   h += '</ul></section>';
   if (CG.note) h += `<p class="cg-note" role="status">${esc(CG.note)}</p>`;
@@ -813,7 +813,7 @@ function cgBattle() {
   if (hand.length && !b.cards[me]) h += `<div class="cg-buyrow"><span class="cg-lbl">Card</span><select id="cg-bcard" aria-label="A card for this battle">${hand.map((k) => `<option value="${k}">${CONT_CARDS[k].name}</option>`).join('')}</select><button type="button" class="btn small ghost" data-x="bcard">Play this card</button></div>`;
   h += cgCrewRow(run, b);
   const live = typeof contPlayBattle === 'function', resume = live && contBattleWaiting(run, b);
-  h += `<div class="cg-bfoot"><p class="hint">The odds are auto-resolve's: a seeded roll on them, set a little below what playing it well gets you.</p>${resume && run.opts.ironman ? '' : `<button type="button" class="btn ${live ? 'ghost' : 'primary cg-focus'}" data-x="auto">Auto-resolve</button>`}<button type="button" class="btn ${live ? 'primary cg-focus' : ''}" data-x="play">${resume ? 'Resume the battle' : live ? 'Play' : 'Play (battles coming soon: auto-resolves for now)'}</button></div>${resume && run.opts.ironman ? '<p class="hint">Ironman: this battle has begun, so it is played to its end (or withdrawn from).</p>' : ''}`;
+  h += `<div class="cg-bfoot"><p class="hint">These are the odds if you auto-resolve. Playing the battle well gives you a better chance. Reloading does not change an auto-resolved result.</p>${resume && run.opts.ironman ? '' : `<button type="button" class="btn ${live ? 'ghost' : 'primary cg-focus'}" data-x="auto">Auto-resolve</button>`}<button type="button" class="btn ${live ? 'primary cg-focus' : ''}" data-x="play">${resume ? 'Resume the battle' : live ? 'Play' : 'Play (battles coming soon: auto-resolves for now)'}</button></div>${resume && run.opts.ironman ? '<p class="hint">Ironman: this battle has started. You must play it to the end or withdraw.</p>' : ''}`;
   if (CG.lastBattle) h += `<p class="cg-note" role="status">${esc(CG.lastBattle)}</p>`;
   return h;
 }
@@ -844,18 +844,18 @@ function cgOfferTruce(run, me, r) {
   CG.note = `${contSideName(run, r)}: “${A.line}”${A.yes && price ? ` (${price} Reserve paid)` : ''}`;
 }
 function cgOfferWhat(kind) { // (how long a truce is goes by this campaign's clock)
-  return kind === 'alliance' ? 'an alliance for the run (allied Command Groups next door join each other\'s battles, and your Uplinks count together, until a win is near)' : `a truce for ${CG.run ? contPace(CG.run).truce : CONT.truceTurns} years (neither side moves into the other's territory)`;
+  return kind === 'alliance' ? 'an alliance for the run (allied Command Groups in neighboring territories join each other\'s battles, and your Uplinks count together, until a win is near)' : `a truce for ${CG.run ? contPace(CG.run).truce : CONT.truceTurns} years (neither side moves into the other's territory)`;
 }
 function cgOffer() {
   const run = CG.run, O = run.offers[cgOfferAt(run)];
   if (!O) return '';
-  return `<header class="cg-sh-head"><div><p class="cg-lbl">On open channels</p><h2>${contSideName(run, O.from)} offers ${O.kind === 'alliance' ? 'an alliance' : 'a truce'}</h2></div></header>
+  return `<header class="cg-sh-head"><div><p class="cg-lbl">Offer</p><h2>${contSideName(run, O.from)} offers ${O.kind === 'alliance' ? 'an alliance' : 'a truce'}</h2></div></header>
     <p class="cg-log">“${esc(O.line)}”</p><p>${contSideName(run, O.from)} (${run.sides[O.from].human ? esc(cgWho(run, O.from)) : docLabel(run.sides[O.from].doctrine)}) offers ${cgOfferWhat(O.kind)}.</p>
     <div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="yes">Accept</button><button type="button" class="btn big" data-x="no">Decline</button></div>`;
 }
 function cgOver() {
   const run = CG.run, me = contMe(run), R = run.reports[run.reports.length - 1], won = contWon(run, me), lines = contReportOf(R, me);
-  return `<header class="cg-sh-head"><div><p class="cg-lbl">Arrival clock: T+${run.turn}</p><h2>${won ? 'Ithaca I secured' : run.over.winner < 0 ? 'Carrier dark' : 'The run is over'}</h2></div></header>
+  return `<header class="cg-sh-head"><div><p class="cg-lbl">Arrival clock: T+${run.turn}</p><h2>${won ? 'Ithaca I secured' : run.over.winner < 0 ? 'You are out of the campaign' : 'The run is over'}</h2></div></header>
     ${cgLog(R ? lines.slice(Math.max(0, lines.indexOf('§ The end of the run'))) : contEnding(run))}
     <div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="again">New run</button><button type="button" class="btn big" data-x="camps">Campaigns</button><button type="button" class="btn big" data-x="back">Main menu</button></div>`;
 }
@@ -927,7 +927,7 @@ function cgSheetAct(x, d) {
     if (x === 'play' && typeof contPlayBattle === 'function') { contPlayBattle(run, b); return; }
     contAutoResolve(run, b);
     const W = b.result.winner;
-    CG.lastBattle = `${contName(b.at)}: ${W === me ? 'won' : W === CONT_MURMUR ? 'the Murmur won' : contSideName(run, W) + ' won'}${b.result.scarred ? ', at a cost' : ''}.`;
+    CG.lastBattle = `${contName(b.at)}: ${W === me ? 'won' : W === CONT_MURMUR ? 'the Murmur won' : contSideName(run, W) + ' won'}${b.result.scarred ? ', with heavy losses' : ''}.`;
     if (run.phase === 'plan' || run.phase === 'over') { CG.lastBattle = ''; CG.showReport = run.phase === 'plan'; cgSheet(null); cgAfter(); return; }
     cgSave(); cgSheet('battle'); cgSync();
     return;
@@ -955,9 +955,9 @@ function cgEndTurn() {
 
 const CG_COACH_KEY = 'terrafall.contingency.coach';
 const CG_COACH = [
-  'Year one: T+1. This is Ithaca I. Drag or swipe to turn it (or the arrow keys). Your territories wear your callsign\'s colour, and your home has a ring round it.',
-  'Your home\'s card is open. Tap <b>Move</b> on a Command Group, then a highlighted territory next to it. Or drag the group\'s pill on the globe onto a neighbour.',
-  '<b>Spend</b> buys Command Groups, fortifications, refits and cards with your Reserve. The diamonds are the Uplinks: hold 3 of the 5 for 3 years and the run is yours. <b>Sealed orders</b> holds three upgrades only your callsign gets: the first opens at T+6.',
+  'Year one: T+1. This is Ithaca I. Drag or swipe to turn it (or the arrow keys). Your territories have your callsign\'s color, and your home has a ring around it.',
+  'Your home\'s card is open. Tap <b>Move</b> on a Command Group, then a highlighted territory next to it. Or drag the group\'s pill on the globe onto a neighboring territory.',
+  '<b>Spend</b> buys Command Groups, fortifications, refits and cards with your Reserve. The diamonds are the Uplinks: hold 3 of the 5 for 3 years to win the run. <b>Sealed orders</b> holds three upgrades only your callsign gets: the first opens at T+6.',
   'When your orders are in, tap <b>End turn</b>. Everyone moves at once, then come the battles: <b>Play</b> one as a match, or <b>Auto-resolve</b> it on the odds shown.',
 ];
 /** The walkthrough's third step, as this campaign's clock has it. */
@@ -999,10 +999,10 @@ function cgWeapons() {
   if (!ready.length) { if (CG.pick >= 0) { CG.pick = -1; CG.pickTo = -1; } return; }
   el.innerHTML = ready.map((t) => {
     const T = run.t[t], name = CONT_MEGA[T.mega].name, a = run.aims && run.aims[t], picking = CG.pick === t;
-    const what = a && !a.skip ? `Target: <b>${esc(contName(a.to))}</b>${T.mega === 'ray' ? (a.mode === 'murmur' ? ' (the Murmur)' : ' (their walls)') : ''}.` : a && a.skip ? 'It will choose for itself.' : 'No target yet: it will choose for itself.';
+    const what = a && !a.skip ? `Target: <b>${esc(contName(a.to))}</b>${T.mega === 'ray' ? (a.mode === 'murmur' ? ' (the Murmur)' : ' (their fortification)') : ''}.` : a && a.skip ? 'It will choose for itself.' : 'No target yet: it will choose for itself.';
     let btns = `<button type="button" class="btn small ${picking ? 'primary' : ''}" data-w="${t}" data-wa="pick">${picking ? 'Tap a territory in range' : a && !a.skip ? 'Change' : 'Pick a target'}</button><button type="button" class="btn small ghost" data-w="${t}" data-wa="skip">Skip</button>`;
-    if (picking && CG.pickTo >= 0) btns = `<button type="button" class="btn small primary" data-w="${t}" data-wa="murmur">Quake the Murmur (−1)</button><button type="button" class="btn small" data-w="${t}" data-wa="fort">Crack their walls (−1)</button><button type="button" class="btn small ghost" data-w="${t}" data-wa="cancel">Cancel</button>`;
-    const range = T.mega === 'lance' ? 'strikes a territory two borders away: −1 fortification, its groups −1 star' : 'quakes a neighbour: −1 Murmur, or −1 enemy fortification';
+    if (picking && CG.pickTo >= 0) btns = `<button type="button" class="btn small primary" data-w="${t}" data-wa="murmur">Hit the Murmur (−1)</button><button type="button" class="btn small" data-w="${t}" data-wa="fort">Hit their fortification (−1)</button><button type="button" class="btn small ghost" data-w="${t}" data-wa="cancel">Cancel</button>`;
+    const range = T.mega === 'lance' ? 'strikes a territory two borders away: −1 fortification, its groups −1 star' : 'hits a neighboring territory: −1 Murmur, or −1 enemy fortification';
     return `<div class="cg-weapon"><p class="cg-lbl"><span class="cg-led" aria-hidden="true"></span>Charged · fires at the ${contTurnWord(run)}'s end</p><p><b>${name}</b> at ${esc(contName(t))} is charged and fires at the ${contTurnWord(run)}'s end: it ${range}. ${what}</p><div class="cg-weapon-btns">${btns}</div></div>`;
   }).join('');
   el.querySelectorAll('[data-wa]').forEach((b) => { b.onclick = () => cgWeaponAct(+b.dataset.w, b.dataset.wa); });

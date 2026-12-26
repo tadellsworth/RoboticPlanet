@@ -64,7 +64,7 @@ for (const [map, key, padType, craftType] of [['Orbital platforms', 'orbital', '
     out.post = SPACE_DROPOST; out.old = BDEFS.dropost.desc;
     return out;
   `);
-  check('Gunships selected: attack, hold over space, home to a Launch Pad; nothing of Outposts, Barracks or Repair Stations', /Gunships attack it; open space or ground, and they hold there\. Right-click a Launch Pad/.test(r.gunship) && !/Outpost|Barracks|Repair|Flagship/.test(r.gunship), r.gunship);
+  check('Gunships selected: attack, hold over space, home to a Launch Pad; nothing of Outposts, Barracks or Repair Stations', /Gunships attack it\. Right-click open space or ground and they hold there\. Right-click a Launch Pad/.test(r.gunship) && !/Outpost|Barracks|Repair|Flagship/.test(r.gunship), r.gunship);
   check('With a Flagship flying, they can join its wing and Line Ships escort it', /Flagship to join its wing/.test(r.wing) && /Flagship to escort it/.test(r.escort) && !/Flagship/.test(r.line), r);
   check('Gunships of its wing: a Launch Pad calls them back to the Flagship; with the wing full, nothing of joining it', /call them back to your Flagship/.test(r.inWing) && !/join/.test(r.inWing) && /send them home\./.test(r.full) && !/join/.test(r.full), r);
   check('A Colony game out in space: the same tips, but no asteroid to tow (none drift there)', !r.colony[0] && r.colony[1] && /land a Drop Outpost/.test(r.colony[2]) && !/asteroid/.test(r.colony[2]) && /Gunships attack/.test(r.colony[3]) && /tow an asteroid/.test(r.shuttle) && !r.sea, r.colony);

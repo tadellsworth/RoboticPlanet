@@ -90,7 +90,7 @@ function rules() {
   { clear(); r = stay(put(0, 'rainmaker', o.x - 3, o.y)); const v = stay(put(1, 'warbot', o.x, o.y)), b = stay(put(1, 'bulwark', o.x + 0.8, o.y)); v.cd = b.cd = 1e9; v.ammo = 0; play(3); const held = !v.toss && dist(v.x, v.y, o.x, o.y) < 0.3 && !b.toss;
     b.sh = 0; b.shDown = S.time + 60; play(2.5); ok(held && dist(v.x, v.y, o.x, o.y) > 0.5 && !b.toss, 'a Bulwark stands firm and shelters those beside it, while its shield is up', [held, v.x - o.x]); }
   { clear(); r = stay(put(0, 'rainmaker', o.x - 3, o.y)); const v = stay(put(1, 'warbot', o.x, o.y)), t = stay(put(0, 'bulwark', o.x + 1.6, o.y + 2)); play(0.2); t.sh = 1e6; v.cd = 0; v.ammo = 9; let shots = 0, a = v.ammo; for (let k = 0; k < 33 && v.toss !== undefined || k < 30; k++) { simStep(SIM_STEP); if (v.ammo < a) { shots++; a = v.ammo; } } ok(!shots, 'and one knocked over can\'t shoot for a while', shots); }
-  { clear(); r = stay(put(0, 'rainmaker', o.x - 3, o.y)); const g = addBuilding(1, 'turret', Math.floor(o.x), Math.floor(o.y), true); g.built = true; g.shots = 50; g.stock.crystal = 5; const h = r.hp; let dry = 0; play(0.2); for (let k = 0; k < 100; k++) { simStep(SIM_STEP); if (shorted(g)) dry++; } ok(dry > 95 && r.hp === h && /Soaked/.test(g.status), 'a gun in its reach is silent while it works on it', [dry, r.hp - h, g.status]);
+  { clear(); r = stay(put(0, 'rainmaker', o.x - 3, o.y)); const g = addBuilding(1, 'turret', Math.floor(o.x), Math.floor(o.y), true); g.built = true; g.shots = 50; g.stock.crystal = 5; const h = r.hp; let dry = 0; play(0.2); for (let k = 0; k < 100; k++) { simStep(SIM_STEP); if (shorted(g)) dry++; } ok(dry > 95 && r.hp === h && /Disabled by a Rainmaker/.test(g.status), 'a gun in its reach is silent while it works on it', [dry, r.hp - h, g.status]);
     killBot(r); play(4); ok(!shorted(g), 'and back 3 seconds after'); }
 
   // TYRIAN: the Landing Beacon
@@ -129,7 +129,7 @@ function rules() {
     } }
   { battle(3); clear(); o = open(); const e2 = put(0, 'landbeacon', o.x, o.y), w2 = put(0, 'warbot', o.x + 1, o.y); CMD_NEED = null; cmdNeed([e2, w2], 1.9, null, 0, 2); const short = CMD_NEED; CMD_NEED = null;
     ok(cmdPow(e2) > 0 && cmdPow(e2) < cmdPow(w2) && short && short.n === 1, 'a commander counts it for less than a warbot', [cmdPow(e2), cmdPow(w2), short]);
-    ok(/no Troop Carrier/.test(orderBoardCarrier(0, [e2.id], { owner: 0, type: 'carrier', x: o.x, y: o.y })), 'told to board a Troop Carrier, it says it can\'t'); }
+    ok(/can't ride in a Troop Carrier/.test(orderBoardCarrier(0, [e2.id], { owner: 0, type: 'carrier', x: o.x, y: o.y })), 'told to board a Troop Carrier, it says it can\'t'); }
   for (const [k, pts] of [['attack', 1], ['raid', 1], ['hold', 0]]) {
     battle(1); clear(); o = open(); c = put(0, 'crucible', o.x - 4, o.y); const l = [0, 1, 2].map((n) => put(0, 'warbot', o.x - 4 + 0.4 * n, o.y + 1)), g = ORDERS.agNew(0, [c.id, ...l.map((v) => v.id)]), why = ORDERS.agOrder(0, g, k, pts ? [[Math.floor(o.x) + 5, Math.floor(o.y)]] : [], 6);
     play(2); const on = c.grp === g; l.forEach((v) => killBot(v, true)); play(3);

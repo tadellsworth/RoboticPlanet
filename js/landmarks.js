@@ -28,34 +28,34 @@ const LM_AT = {
 };
 /** The landmarks: name, a line of flavour (the colony's voice), and what it does in a battle. */
 const LANDMARKS = {
-  hull: { name: 'The Pathfinder\'s hull', line: 'The joint lander that came five years before the vanguards, laid the Trade Posts and the Uplinks, sowed the garden and went dormant. Its Accord stripe has faded to grey. Every vanguard\'s map still marks it neutral.',
-    does: 'Its hull blocks the way: go round it. Nothing is built on it.' },
-  town: { name: 'Passenger Town', line: 'Built by the Pathfinder for the first colonists: lawns, a tram at its stop, a school with its desks set out. The welcome signs still come on at dusk. Cargo list on file: seed packets, school desks, children\'s shoes.',
-    does: 'Its buildings block the way; its avenue, side street and square are open. Nothing is built in the town: its plots are held for the colonists. The garden\'s deer graze the lawns.' },
-  spire: { name: 'The Ring Shard Spire', line: 'The biggest piece of the Ring ever to come down, standing where it struck. Crystal grows up its faces and spills round its foot.',
-    does: 'It blocks the way. Rich Crystal clusters ring its foot, half as much again as the usual.' },
-  falls: { name: 'The Long Falls', line: 'Where Tallpine\'s river drops off the escarpment. The survey filed it "scenic reserve: no development."',
-    does: 'A cliff, its plunge pool and the stream out of it: go round, or bridge the stream.' },
-  stone: { name: 'The Stone Forest', line: 'Pillars of red stone the wind left standing, too regular to look natural and too old to be anything else.',
-    does: 'The pillars block the way. Robots among them are in cover: they take a quarter less damage.' },
-  lake: { name: 'Glass Lake', line: 'Frozen to the bottom and clear as a window. Northcap\'s Uplink was built to look down on it.',
-    does: 'Robots cross the ice; nothing is built on it.' },
-  geyser: { name: 'The Clock Geyser', line: 'It goes off on its own clock, as it did long before anyone came to time it.',
-    does: 'Every 90 seconds it erupts for 8: its vent is blocked and robots beside it are scalded. Nothing is built on its terraces.' },
-  breach: { name: 'The Breach Fields', line: 'Shafts straight down into the Hollow, rimmed with violet. Air moves in and out of them like breath.',
-    does: 'The shafts block the way. Nothing is built among them.' },
-  ledger: { name: 'Ledger Post', post: true, line: 'The Pathfinder\'s Trade Post for the Long Grass. Its ledger still balances to the mark.',
+  hull: { name: 'The Pathfinder\'s hull', line: 'The lander that reached the planet five years before the vanguards. It built the Trade Posts and the Uplinks, then shut down. It is neutral.',
+    does: 'Its hull blocks the way: go around it. You can\'t build on it.' },
+  town: { name: 'Passenger Town', line: 'An empty town the Pathfinder built for the first colonists.',
+    does: 'Its buildings block the way. Its avenue, side street and square are open. You can\'t build in the town.' },
+  spire: { name: 'The Ring Shard Spire', line: 'The biggest piece of the Ring that ever fell on the planet. Crystal grows on it.',
+    does: 'It blocks the way. The Crystal clusters around it hold 50% more than usual.' },
+  falls: { name: 'The Long Falls', line: 'Tallpine\'s river drops off a cliff here.',
+    does: 'The cliff, the pool below it and the stream block the way. Go around, or bridge the stream.' },
+  stone: { name: 'The Stone Forest', line: 'A group of tall pillars of red stone.',
+    does: 'The pillars block the way. Robots among them take a quarter less damage.' },
+  lake: { name: 'Glass Lake', line: 'A lake frozen to the bottom.',
+    does: 'Robots can cross the ice. You can\'t build on it.' },
+  geyser: { name: 'The Clock Geyser', line: 'A geyser that erupts at regular times.',
+    does: 'It erupts every 90 seconds, for 8 seconds. While it erupts, its vent is blocked and robots beside it take damage. You can\'t build on its terraces.' },
+  breach: { name: 'The Breach Fields', line: 'Deep shafts that lead down into the Hollow.',
+    does: 'The shafts block the way. You can\'t build among them.' },
+  ledger: { name: 'Ledger Post', post: true, line: 'The Pathfinder\'s Trade Post for the Long Grass.',
     does: 'A neutral Trade Post: dock a Trade Terminal beside it.' },
-  market: { name: 'Spring Market', post: true, line: 'The Steamwells\' Trade Post, between the warm pools. Steam drifts across the pad.',
+  market: { name: 'Spring Market', post: true, line: 'The Pathfinder\'s Trade Post for the Steamwells.',
     does: 'A neutral Trade Post: dock a Trade Terminal beside it.' },
-  kestrel: { name: 'The downed Kestrel', ship: 'Kestrel', wreck: 'kestrel', line: 'A cargo lander that came down in the Blackwater mud and never lifted again. Half of it is under the reeds.',
-    does: 'Hold a robot of yours at its hatch for 20 seconds to recover its log (once a run).' },
-  survey: { name: 'The downed Ninth Survey', ship: 'Ninth Survey', wreck: 'survey', line: 'An Accord survey craft, down in the ash. Its antennas still point at the sky.',
-    does: 'Hold a robot of yours at its hatch for 20 seconds to recover its log (once a run).' },
-  halvard: { name: 'The downed Halvard', ship: 'Halvard', wreck: 'halvard', line: 'A relay tender, nose-down among the red-gold trees. The leaves have filled its cargo bay.',
-    does: 'Hold a robot of yours at its hatch for 20 seconds to recover its log (once a run).' },
-  crater: { name: 'Silent Crater', line: 'A wide old crater on Argos. Nothing moves in it and nothing sounds; the robots log it as quiet ground.',
-    does: 'Its floor is open ground robots cross; nothing is built on it, and its central peak blocks the way.' },
+  kestrel: { name: 'The downed Kestrel', ship: 'Kestrel', wreck: 'kestrel', line: 'A cargo lander that crashed in the Blackwater mud.',
+    does: 'Keep a robot at its hatch for 20 seconds to recover its log (once a run).' },
+  survey: { name: 'The downed Ninth Survey', ship: 'Ninth Survey', wreck: 'survey', line: 'An Accord survey craft that crashed in the ash.',
+    does: 'Keep a robot at its hatch for 20 seconds to recover its log (once a run).' },
+  halvard: { name: 'The downed Halvard', ship: 'Halvard', wreck: 'halvard', line: 'An Accord relay tender that crashed in the forest.',
+    does: 'Keep a robot at its hatch for 20 seconds to recover its log (once a run).' },
+  crater: { name: 'Silent Crater', line: 'A wide, old crater on Argos.',
+    does: 'Robots can cross its floor. You can\'t build on it. Its central peak blocks the way.' },
 };
 /** The three wrecks' logs, recovered in the colony's voice (IDEAS.md, Landmarks: the owner's to approve). */
 const LM_LOGS = {
@@ -289,7 +289,7 @@ function lmGarden(t) { return !!(S && S.landmarks && S.landmarks.length && lmInd
 /** Is tile t a landmark's solid ground (rock under its art: drawn as the ground round it, see pillarAt)? */
 function lmSolidAt(t) { return !!(S && S.landmarks && S.landmarks.length && lmIndex().solid.has(t)); }
 /** Why nothing goes on tile t (canPlace's reason), or ''. */
-function lmWhy(t) { const L = lmNoBuild(t) && lmIndex().area.get(t); return L ? `${LANDMARKS[L.id].name}: a landmark of the atlas. Nothing is built on it.` : ''; }
+function lmWhy(t) { const L = lmNoBuild(t) && lmIndex().area.get(t); return L ? `${LANDMARKS[L.id].name}: you can't build on a landmark.` : ''; }
 /** The Stone Forest's cover: a robot among its pillars takes LM_COVER of the damage. */
 function lmCover(u) {
   if (!S.landmarks || !S.landmarks.length) return 1;
@@ -620,11 +620,11 @@ function lmSheet(L) {
   if (typeof UI !== 'undefined') UI.selBot = 0;
   let state = '';
   if (L.id === 'geyser') { const n = lmGeyserNext(S.time); state = n ? `Next eruption in ${Math.ceil(n)} s.` : 'Erupting now.'; }
-  if (D.wreck) state = L.got ? '' : L.hold > 0 ? `Recovering its log: ${Math.floor(L.hold)} of ${LM_WRECK_HOLD} s.` : 'Its log is still aboard.';
+  if (D.wreck) state = L.got ? '' : L.hold > 0 ? `Recovering its log: ${Math.floor(L.hold)} of ${LM_WRECK_HOLD} s.` : 'Its log has not been recovered yet.';
   const log = D.wreck && L.got ? `<p class="lore-log lm-log">${esc(LM_LOGS[D.wreck])}</p>` : '';
-  const html = `<div class="sheet-title"><div><h3>${esc(D.name)}</h3><div class="sub">A landmark of the atlas${S.contingency ? `: ${esc(contName(S.contingency.at))}` : ''}</div></div></div>
+  const html = `<div class="sheet-title"><div><h3>${esc(D.name)}</h3><div class="sub">Landmark${S.contingency ? `: ${esc(contName(S.contingency.at))}` : ''}</div></div></div>
     <p class="flavor">${esc(D.line)}</p>${log}
-    <p class="desc">${esc(D.wreck && L.got === 1 ? 'Its log is recovered: kept in this run (the year\'s report) and in the Lore guide\'s atlas page.' : D.does)}${state ? ` <b>${esc(state)}</b>` : ''}${L.got === 2 ? ' <b>Its log was recovered earlier in this run.</b>' : ''}</p>`;
+    <p class="desc">${esc(D.wreck && L.got === 1 ? 'Its log is recovered. You can read it again in this run\'s year report and on the atlas page of the Lore guide.' : D.does)}${state ? ` <b>${esc(state)}</b>` : ''}${L.got === 2 ? ' <b>Its log was recovered earlier in this run.</b>' : ''}</p>`;
   openSheet('lm', t, html);
   if (D.post && typeof openPostSheet === 'function') { const p = postAt(t); if (p) { $('sheet-body').insertAdjacentHTML('beforeend', '<div class="btn-row"><button class="btn primary" id="sh-lm-post">The Trade Post</button></div>'); $('sh-lm-post').onclick = () => { sfx('click'); openPostSheet(p); }; } }
 }

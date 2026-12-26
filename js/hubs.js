@@ -466,7 +466,7 @@ function hubPlan(p, from, to) {
   for (const E of [A, B]) { // (what it knows of another colony in a cave it goes to)
     if (!E.c || ugKnows(p, E.c) < 3) continue;
     const l = S.buildings.filter((b) => !b.dead && b.owner >= 0 && foes(p, b.owner) && !BDEFS[b.type].portal && ugCaveAt(tIdx(b.x, b.y)) === E.c), gun = l.some((b) => hubGuns(p).some((g) => g[0] === b.id));
-    if (l.length) R.miss.push({ k: 'rival', text: isWild(l[0].owner) ? `The Murmur nests in Cave ${E.c.id}: clear it out before your Workers go in.` : gun ? `${playerName(l[0].owner)} has guns in Cave ${E.c.id}: your Workers and trains there will be shot at. Clear them out first.` : `${playerName(l[0].owner)} has buildings in Cave ${E.c.id} too: expect company there.`, fix: null });
+    if (l.length) R.miss.push({ k: 'rival', text: isWild(l[0].owner) ? `The Murmur nests in Cave ${E.c.id}: clear it out before your Workers go in.` : gun ? `${playerName(l[0].owner)} has guns in Cave ${E.c.id}: your Workers and trains there will be shot at. Clear them out first.` : `${playerName(l[0].owner)} has buildings in Cave ${E.c.id} too: expect a fight there.`, fix: null });
   }
   if (!S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].build)) R.miss.push({ k: 'workers', text: 'You have no Workers to build it.', fix: hubFix(p) });
   return R;
@@ -518,7 +518,7 @@ function hubStep(H) {
   if (w !== H.w) { H.w = w; H.wt = S.tick; }
   if (fin) {
     const E = H.e[H.e[1].c ? 0 : 1], both = H.e[0].c && H.e[1].c;
-    postMsg(p, both ? 'Your caves are linked by rail: trains run between them underground, where no bomb reaches.' : 'Your cave is linked to the surface by rail: trains bring its goods up.', E.t % S.W, (E.t / S.W) | 0, 'good');
+    postMsg(p, both ? 'Your caves are linked by rail. Trains run between them underground, safe from bombs.' : 'Your cave is linked to the surface by rail: trains bring its goods up.', E.t % S.W, (E.t / S.W) | 0, 'good');
     if (isMe(p)) sfx('complete');
     if (P.stats) P.stats.hubs = (P.stats.hubs || 0) + 1;
     return true;
@@ -668,7 +668,7 @@ function hubOfBot(u) { return (S.hubs || []).find((H) => H.o === u.owner && hubJ
  */
 function hubOff(p, id) {
   const H = (S.hubs || []).find((q) => q.id === id && q.o === p);
-  if (!H) return 'That link is not under way any more.';
+  if (!H) return 'That link is no longer being built.';
   const u = getE(H.u);
   if (u && !u.dead && hubJob(H, u)) boreStop(u);
   for (const E of H.e) {

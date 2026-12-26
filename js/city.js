@@ -545,15 +545,15 @@ function townSheet(r) {
   const ours = crew.filter((u) => u.owner === ME).length, theirs = crew.length - ours;
   const left = ['cement', 'alloy', 'chip'].filter((g) => r.g[g] > 0).map((g) => `${r.g[g]} ${GOOD[g].name}${g === 'chip' && r.g[g] !== 1 ? 's' : ''}`).join(', ') || 'nothing';
   let state;
-  if (r.sen > 0) state = `<b>An old Accord sentry is on duty here</b> (armour ${Math.ceil(r.sen)} of ${TOWN.sentry.hp}). It shoots any robot within ${TOWN.sentry.range} tiles. Select warbots and tap the building to send them: they shoot back from beside it. Its log: "${esc(TOWN_SENTRY_LINE.replace('{day}', townDay().toLocaleString('en-GB')))}"`;
-  else if (mine) state = ours ? `<b>Being stripped:</b> ${ours} of your Workers on it (up to ${townCrew(r)}). Crates go down beside it; Haulers with a road to them, or idle Workers, carry them home.` : '<b>Ordered stripped:</b> your next free Workers go to it.';
+  if (r.sen > 0) state = `<b>An old Accord sentry guards this building</b> (armor ${Math.ceil(r.sen)} of ${TOWN.sentry.hp}). It shoots any robot within ${TOWN.sentry.range} tiles. Select warbots and tap the building to send them: they attack the sentry from beside it. Its log: "${esc(TOWN_SENTRY_LINE.replace('{day}', townDay().toLocaleString('en-GB')))}"`;
+  else if (mine) state = ours ? `<b>Being stripped:</b> ${ours} of your Workers on it (up to ${townCrew(r)}). The salvage is left beside it in crates. Haulers with a road to them, or idle Workers, carry them to your storage.` : '<b>Ordered stripped:</b> your next free Workers go to it.';
   else state = 'Strip it for salvage: up to ' + townCrew(r) + ' of your Workers take it apart, and its lot becomes open ground, a new way through the town.';
   if (theirs) state += ` <b>${theirs} rival Worker${theirs > 1 ? 's are' : ' is'} stripping it too.</b>`;
   const btn = r.sen > 0 ? '' : mine ? '<button class="btn" id="sh-unstrip">Stop stripping</button>' : '<button class="btn primary" id="sh-strip">Strip for salvage</button>';
   const html = `<div class="sheet-title"><div><h3>${esc(D.name.replace(/^the /i, 'The '))}</h3><div class="sub">Passenger Town${r.cache && r.n0 - townLeft(r) > 0 ? '' : ''}</div></div></div>
     <p class="flavor">${esc(D.line)}</p>
     <p class="desc">Salvage left: <b>${esc(left)}</b>${r.n0 ? ` (${Math.round((townLeft(r) / r.n0) * 100)}%)` : ''}. ${state}</p>
-    <p class="desc">Robots on the street beside it are in cover: they take a quarter less damage.</p>
+    <p class="desc">Robots on the street beside it take a quarter less damage.</p>
     ${btn ? `<div class="btn-row">${btn}</div>` : ''}`;
   openSheet('town', r.id, html);
   const go = (on) => { sfx('click'); act('townStrip', [r.id, on], (why) => { if (why) toast(why, 'warn'); else toast(on ? `${D.name.replace(/^the /i, 'The ')}: your Workers are on their way to strip it.` : 'Stripping called off.', 'info'); townSheet(townById(r.id)); }); };

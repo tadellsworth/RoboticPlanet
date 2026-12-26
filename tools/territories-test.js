@@ -89,7 +89,7 @@ function help() {
 { // 3. The winning clock.
   const r = run(mk(), `const o = {}; field(); const need = ttyNeed(); o.need = [need, S.terr.m.length]; o.gave = give(0, need); sec(3); o.early = [S.terr.clk[0], S.terr.lead];
     S.time = TERR.online; sec(100); o.run = [S.terr.clk[0], S.terr.lead]; const x = S.terr.m.find((m) => m.o === 0 && m.h < 0); x.o = -1; sec(40); o.back = [S.terr.clk[0], S.terr.lead];
-    x.o = 0; const c = S.terr.clk[0]; o.msgs = S.msgs.filter((q) => /clock|planet is yours/.test(q.text)).length; sec(TERR.hold - c - 3); o.near = S.winner; sec(6); o.end = [S.winner, S.endHow]; o.warn = S.msgs.filter((q) => /more and the planet is yours/.test(q.text)).length;
+    x.o = 0; const c = S.terr.clk[0]; o.msgs = S.msgs.filter((q) => /clock|more to win/.test(q.text)).length; sec(TERR.hold - c - 3); o.near = S.winner; sec(6); o.end = [S.winner, S.endHow]; o.warn = S.msgs.filter((q) => /more to win/.test(q.text)).length;
     field(); give(1, ttyNeed()); S.time = TERR.online; S.msgs.length = 0; sec(TERR.hold + 3); o.foe = [S.winner, S.endHow, S.msgs.filter((q) => /wins? in/.test(q.text)).map((q) => q.kind + (q.x >= 0 && q.x !== undefined ? '+' : '-'))];
     field(); S.players[1].surr = 0; const L = getE(S.players[1].lander); if (typeof eliminate === 'function') eliminate(1, 0); sec(3); o.cap = [S.winner, S.endHow || 'capture']; return o;`);
   check(`the clock runs at ${r.need[0]} of ${r.need[1]}, from ten minutes in`, r.early[0] === 0 && r.early[1] === -1 && r.run[0] >= 98 && r.run[1] === 0, r);

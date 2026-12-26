@@ -287,7 +287,7 @@ function supWord(m) {
 /** What brings mast m back in supply, in words. */
 function supCure(m) {
   const w = m.wy, q = ttyName(S.terr.m[w[1] - 1]);
-  return w[0] === 1 ? `Take ${q} back, or link it another way.` : w[0] === 2 ? 'Sink or drive off the Destroyer, or bring one of your own beside it. A Coastal Battery on the shore will do it too.' : w[0] === 3 ? 'Build the Port again.' : w[0] === 4 ? 'Get its Airship flying again, or link it another way.'
+  return w[0] === 1 ? `Take ${q} back, or link it another way.` : w[0] === 2 ? 'Sink or drive off the Destroyer, or bring one of your own beside it. A Coastal Battery on the shore also works.' : w[0] === 3 ? 'Build the Port again.' : w[0] === 4 ? 'Get its Airship flying again, or link it another way.'
     : w[0] === 5 ? 'Build the crossing again.' : w[0] === 8 ? 'Build the lost Tunnel Portal again, have a Tunneler bore out the cave-in (Bore, then click its portal), or hold the ground below the natural opening.' : 'Take the territories between it and your own, build a Port here to match one of yours on the same water, or run an Airship line.';
 }
 /** The supply part of a mast's panel: [the rows, with their running times; the boxes, written again only when their words change, so a click on Go is never lost]. */
@@ -297,7 +297,7 @@ function supRowsHtml(m, mine, kv) {
   let h = '', box = '';
   if (m.o >= 0) {
     const by = m.up > 0 ? ` through ${esc(ttyName(S.terr.m[m.up - 1]))}${m.uk === 2 ? ', by sea lane' : m.uk === 3 ? ', by Airship line' : m.uk === 4 ? ', through your caves' : ''}` : m.up < 0 ? ': the Command Base stands here' : '';
-    h += kv('Supply', st ? `<span class="err">${supWord(m)}</span>` : m.up ? `Supplied${by}` : 'Working it out');
+    h += kv('Supply', st ? `<span class="err">${supWord(m)}</span>` : m.up ? `Supplied${by}` : 'Checking');
     if (st && m.wy) box += `<div class="sup-why"><span><b>${esc(cap1(supBecause(m.wy)))}.</b>${mine ? ` ${esc(supCure(m))}` : ''}${st > 1 ? ` No pay, and ${mine ? 'your' : 'its holder\'s'} warbots here reload at half speed.` : ''}</span><button class="btn small" data-supgo="${m.wy[3]},${m.wy[4]}">Go</button></div>`;
   }
   const falls = () => kv('If it falls', `${n} more ${n > 1 ? 'go' : 'goes'} out of supply: ${names}`);
@@ -371,13 +371,13 @@ function openTerrSheet(m) {
     <div id="sh-sup"></div>
     <div id="sh-dyn"></div>
     <div class="btn-row terr-row"><button class="btn primary" id="sh-terr-send" data-info="Send warbots from the nearest garrisons to stand by the mast: they take the territory, or guard it."></button></div>
-    <div id="sh-terr-postbox" hidden><div class="btn-row terr-row"><button class="btn" id="sh-terr-post" data-info="Put up an Outpost of yours by this mast: it claims the ground round it and garrisons 10 warbots. Anything else you build there needs its goods brought by road, or over the water through a Port.">Build an Outpost here</button></div><p class="hint" id="sh-terr-postnote"></p></div>
+    <div id="sh-terr-postbox" hidden><div class="btn-row terr-row"><button class="btn" id="sh-terr-post" data-info="Put up an Outpost of yours by this mast: it claims the ground around it and garrisons 10 warbots. Anything else you build there needs its goods brought by road, or over the water through a Port.">Build an Outpost here</button></div><p class="hint" id="sh-terr-postnote"></p></div>
     <div class="btn-row terr-row"><button class="btn small" id="sh-terr-prev">Previous</button><button class="btn small" id="sh-terr-next">Next territory</button></div>${flavorLine('terr')}`);
   const go = (d) => { const M = S.terr.m, q = M[(m.id - 1 + d + M.length) % M.length]; sfx('click'); UI.ttyCyc = q.id; centerOn(q.x + 0.5, q.y + 0.5); openTerrSheet(q); };
   $('sh-terr-prev').onclick = () => go(-1); $('sh-terr-next').onclick = () => go(1);
   $('sh-terr-send').onclick = () => {
     const L = getE(S.players[ME].lander), s = L ? ttySpot(ME, m, L.x, L.y) : -1, n = Math.min(4, s >= 0 ? rallyAvailable(ME, s % S.W, (s / S.W) | 0) : 0);
-    if (n < 1) { sfx('error'); toast('No warbots to spare that can walk there: build more, or select some and right-click by the mast.', 'warn'); return; }
+    if (n < 1) { sfx('error'); toast('No free warbots can walk there. Build more, or select some and right-click by the mast.', 'warn'); return; }
     act('rally', [s % S.W, (s / S.W) | 0, n], (r) => { sfx(r && r.sent ? 'order' : 'error'); if (r && r.sent) toast(`${r.sent} warbot${r.sent > 1 ? 's' : ''} on the way to ${ttyName(m)}.`, 'good'); refreshSheet(); });
   };
   $('sh-terr-post').onclick = () => {
@@ -445,9 +445,9 @@ function refreshTerrSheet() {
 
 /** The word at the start of a game (startNewGame), or why this one has no territories. */
 function terrBriefing(asked) {
-  if (!S.terr) { if (asked === 'territories' && S.mode !== 'colony') postMsg(ME, `${noTerrWhy(S.settings.shape) || 'This planet has no room for territories.'} This game is won by Capture.`, 0, 0, 'info'); return; }
+  if (!S.terr) { if (asked === 'territories' && S.mode !== 'colony') postMsg(ME, `${noTerrWhy(S.settings.shape) || 'This map has no room for territories.'} This game uses the Capture victory instead.`, 0, 0, 'info'); return; }
   const L = getE(S.players[ME].lander), near = S.terr.m.filter((m) => m.o < 0).sort((a, b) => (L ? dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y) : 0))[0];
-  postMsg(ME, `Territories: the planet is in ${S.terr.m.length} named territories, each with a relay mast (diamonds on the minimap). Stand warbots beside a mast for ${TERR.take} seconds to take its territory. From ${TERR.online / 60} minutes in, hold ${ttyNeed()} of them for ${TERR.hold / 60} minutes to win${supOn() ? '. Keep them joined to your Command Base: out of supply, one stops paying, then counting' : ''}${near ? `. The nearest free one is ${ttyName(near)}, ${dirText(L, near)}` : ''}.`, near ? near.x : 0, near ? near.y : 0, 'info');
+  postMsg(ME, `Territories: the map is divided into ${S.terr.m.length} named territories, each with a relay mast (diamonds on the minimap). Stand warbots beside a mast for ${TERR.take} seconds to take its territory. From ${TERR.online / 60} minutes in, hold ${ttyNeed()} of them for ${TERR.hold / 60} minutes to win${supOn() ? '. Keep them connected to your Command Base: a territory out of supply stops paying, then stops counting' : ''}${near ? `. The nearest free one is ${ttyName(near)}, ${dirText(L, near)}` : ''}.`, near ? near.x : 0, near ? near.y : 0, 'info');
 }
 /** (Observer mode) A colony of the side whose winning clock runs, or -1. */
 function terrLeader() { const P = S.terr.lead >= 0 && S.players.find((q) => !q.absent && !q.out && teamOf(q.id) === S.terr.lead); return P ? P.id : -1; }
@@ -457,7 +457,7 @@ function terrLeader() { const P = S.terr.lead >= 0 && S.players.find((q) => !q.a
 /** The banner while picking territories for a commander (cmdPickBanner). */
 function cmdTerrBanner(P, note) {
   const l = P.pts.map((p) => ttyMastAt(tIdx(p[0], p[1]))).filter(Boolean), n = l.length;
-  showBanner((note ? `<span class="err">${note}</span> ` : '') + (n ? `<b>${l.map((m) => esc(ttyName(m))).join(', ')}</b>. Click more to add them, one again to leave it out, or <b>Done</b>.` : 'Click the territories the commander should take and keep: anywhere on their ground.'), 'Done', 'Cancel');
+  showBanner((note ? `<span class="err">${note}</span> ` : '') + (n ? `<b>${l.map((m) => esc(ttyName(m))).join(', ')}</b>. Click more to add them, one again to leave it out, or <b>Done</b>.` : 'Click the territories the commander should take and keep.'), 'Done', 'Cancel');
   $('banner-ok').disabled = !n;
 }
 /** A click on the map while picking them: the territory there in, or out again. */

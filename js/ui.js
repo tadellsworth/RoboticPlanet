@@ -225,17 +225,17 @@ function initUI() {
   const todLocked = (v, f) => (f === 'night' || f === 'day' ? v !== f : f === 'moving' ? v !== 'cycle' : f === 'murmur' && v === 'day');
   UI.syncTod = () => {
     const f = UI.inGame ? todForced() : '', now = todMode();
-    const nightWhy = `Always night here: this map lies ${UI.inGame && S && S.ocean ? 'under the sea' : 'underground'}.`;
+    const nightWhy = `Always night on this map: it is ${UI.inGame && S && S.ocean ? 'under the sea' : 'underground'}.`;
     for (const b of $('p-daynight').children) {
       const v = b.dataset.v, locked = todLocked(v, f);
       b.classList.toggle('on', v === now);
       b.setAttribute('aria-checked', v === now ? 'true' : 'false');
       b.classList.toggle('na', locked);
       b.setAttribute('aria-disabled', locked ? 'true' : 'false');
-      b.title = locked ? (f === 'night' ? nightWhy : f === 'day' ? 'Always day here: light comes in through the roof.' : f === 'moving' ? 'This game has Moving night: every place has its own hour.' : 'No Always day in this game: the Murmur live by the night.') : TOD_INFO[v];
+      b.title = locked ? (f === 'night' ? nightWhy : f === 'day' ? 'Always day on this map: light comes in through the roof.' : f === 'moving' ? 'Moving night is on: the time of day differs across the map.' : 'No Always day in this game: the Murmur come out at night.') : TOD_INFO[v];
     }
     $('p-daynight-note').hidden = !f;
-    $('p-daynight-note').textContent = f === 'night' ? nightWhy : f === 'day' ? 'Always day here: light comes in through the roof.' : f === 'murmur' ? 'No Always day in this game: the Murmur live by the night. Always night only changes the look: they still come out at the game clock\'s nightfall, after the dusk warning.' : '';
+    $('p-daynight-note').textContent = f === 'night' ? nightWhy : f === 'day' ? 'Always day on this map: light comes in through the roof.' : f === 'murmur' ? 'No Always day in this game: the Murmur come out at night. Always night only changes the look: they still come out at the game clock\'s nightfall, after the dusk warning.' : '';
   };
   UI.syncTod();
   for (const b of $('p-daynight').children) {
@@ -254,7 +254,7 @@ function initUI() {
     const v = scarsPref();
     for (const b of $('p-scars').children) { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-checked', b.dataset.v === v ? 'true' : 'false'); b.title = SCARS_INFO[b.dataset.v]; }
     const cur = UI.inGame && S && S.settings ? SCARS.levels[scarLevel()] : null;
-    $('p-scars-note').textContent = SCARS_INFO[v] + (cur && cur !== v ? ` From your next game: this one keeps ${SCARS_NAMES[cur]}.` : '');
+    $('p-scars-note').textContent = SCARS_INFO[v] + (cur && cur !== v ? ` Applies from your next game. This one keeps ${SCARS_NAMES[cur]}.` : '');
   };
   UI.syncScars();
   for (const b of $('p-scars').children) b.onclick = () => { setScarsPref(b.dataset.v); UI.syncScars(); sfx('click'); };
@@ -428,20 +428,20 @@ function syncWakeLock() {
 
 /** What each rival difficulty plays like (the line in Start's bar). */
 const DIFF_INFO = {
-  easy: 'Settler: a slow, forgiving rival that builds up and attacks late.',
+  easy: 'Settler: a slow, easy rival that attacks late.',
   medium: 'Pioneer: between Settler and Colonist. It attacks later, with smaller armies, and raids less.',
-  normal: 'Colonist: a fair fight. The rival expands, raids your roads and attacks in force.',
+  normal: 'Colonist: an even match. The rival expands, raids your roads and attacks in force.',
   hard: 'Commander: a fast rival that lands with extra goods and attacks early and often.',
-  warlord: 'Warlord: the hardest fair rival. Much faster, with twice the extra goods, it attacks within two minutes and never lets up. For a strong player.',
-  sovereign: `Sovereign: the hardest, and given advantages: ${Math.round((SOVEREIGN.from - 1) * 100)}% more income, growing to ${Math.round((SOVEREIGN.to - 1) * 100)}%, a robot limit ${SOVEREIGN.bots} higher than yours, and a cheaper, faster-built, tougher army. It attacks in one big wave and shells your forts from out of range. For one who beats Warlords.`,
+  warlord: 'Warlord: the hardest rival without special advantages. It is much faster, lands with twice Commander\'s extra goods, attacks within two minutes and keeps attacking. For experienced players.',
+  sovereign: `Sovereign: the hardest rival, with special advantages: ${Math.round((SOVEREIGN.from - 1) * 100)}% more income, growing to ${Math.round((SOVEREIGN.to - 1) * 100)}%, a robot limit ${SOVEREIGN.bots} higher than yours, and a cheaper, faster-built, tougher army. It attacks in one big wave and shells your forts from out of range. For players who can beat Warlord.`,
 };
 /** What each Horde level plays like (the same line, Horde mode: the Waves row). */
 const HORDE_DIFF_INFO = {
   easy: 'Settler waves: small and slow to grow, with long gaps between them. Brutes join at wave 4, the first young Harrow leads wave 5.',
-  medium: 'Pioneer waves: a little bigger, the gaps a little shorter.',
-  normal: 'Colonist waves: a fair fight. About 20 Murmur by wave 5, near 50 by wave 10 and over 100 by wave 20, three minutes apart at first, a minute and a half by the end.',
+  medium: 'Pioneer waves: slightly bigger than Settler, with slightly shorter gaps.',
+  normal: 'Colonist waves: medium difficulty. About 20 Murmur by wave 5, near 50 by wave 10 and over 100 by wave 20. Waves are three minutes apart at first and a minute and a half by the end.',
   hard: 'Commander waves: big, fast-growing and close together, with two Harrows in the boss waves from wave 15.',
-  warlord: 'Warlord waves: relentless and almost unsurvivable. Always Endless: huge waves that never stop growing, under a minute apart from wave 13 on.',
+  warlord: 'Warlord waves: the hardest. Always Endless: huge waves that never stop growing, under a minute apart from wave 13 on.',
 };
 /** The word under each level's name on its button (data-sub): a rival's, and Horde's waves. One word each (the owner, Dec 25 2026); that Sovereign is given bonuses is said by DIFF_INFO, the summary and the pause menu. */
 const DIFF_SUB = { easy: 'Timid', medium: 'Cautious', normal: 'Capable', hard: 'Aggressive', warlord: 'Relentless', sovereign: 'Unbound' };
@@ -449,16 +449,16 @@ const HORDE_SUB = { easy: 'Light', medium: 'Steady', normal: 'Heavy', hard: 'Bru
 /** What each Horde goal means (the Goal row). */
 const HORDE_GOAL_INFO = {
   fixed: `Fixed: survive ${HORDE.waves} waves (clear the last one) to win, or destroy the Maw.`,
-  endless: 'Endless: the waves never stop. How far you get is your score: the best wave on each level is kept on this device. Destroy the Maw to end it with a win.',
+  endless: 'Endless: the waves never stop. Your score is the number of waves you clear. The best on each level is kept on this device. Destroy the Maw to win.',
 };
 /** What each Graphics step does (the line under it in the pause menu, and in Custom Game's bar). */
 const GFX_INFO = {
   saver: 'Saver: for older phones and long sessions. Drawn at 1×, 30 frames a second, with fewer effects and plainer night lights (kept on this device).',
-  auto: 'Auto: as sharp as the screen allows up to 2× (4K’s worth of pixels), less while frames come slowly (kept on this device).',
-  high: 'High: for a strong computer. A big screen at its full 2×, sharper ground up close, more smoke and sparks (kept on this device).',
-  ultra: 'Ultra: the most there is. The screen’s full sharpness, the densest effects and weather, the richest night light (kept on this device).',
+  auto: 'Auto: full sharpness up to 2× (about 4K), lowered when the frame rate drops (kept on this device).',
+  high: 'High: for a fast computer. Full 2× sharpness on big screens, sharper ground up close, more smoke and sparks (kept on this device).',
+  ultra: 'Ultra: the highest setting. The screen’s full sharpness, the densest effects and weather, the most detailed night lighting (kept on this device).',
 };
-const TOD_INFO = { cycle: 'Time of day: morning to night, 12 minutes round (looks only; kept on this device).', day: 'Time of day: always day (looks only; kept on this device).', night: 'Time of day: always night, every colony lit up (looks only; kept on this device).' };
+const TOD_INFO = { cycle: 'Time of day: a full day and night every 12 minutes (looks only; kept on this device).', day: 'Time of day: always day (looks only; kept on this device).', night: 'Time of day: always night, with colony lights on (looks only; kept on this device).' };
 
 /** The Graphics choice as it is now, in the pause menu and Custom Game's Advanced (and the pause menu's lines: how sharp the map is drawn now, and what the step does). */
 function syncGfx() {
@@ -511,9 +511,9 @@ function closeMenuSettings() {
 const SCARS_KEY = 'botfall.scars';
 const SCARS_NAMES = { off: 'Off', light: 'Light', full: 'Full' };
 const SCARS_INFO = {
-  off: 'Off: battles leave only marks that fade, and remains that grow over.',
-  light: 'Light: only big blasts leave lasting craters, and scorched ground grows back; scrap and bones stay.',
-  full: 'Full: every blast leaves its crater, ash and charred stumps stay, and scrap and bones pile up for good.',
+  off: 'Off: battle marks and wreckage fade away over time.',
+  light: 'Light: only big blasts leave lasting craters. Scorched ground recovers. Scrap and bones stay.',
+  full: 'Full: every blast leaves a crater. Craters, ash, burnt stumps, scrap and bones stay for the whole game.',
 };
 function scarsPref() { try { const v = localStorage.getItem(SCARS_KEY); return scarsOk(v) ? v : 'full'; } catch (e) { return 'full'; } }
 function setScarsPref(v) { try { localStorage.setItem(SCARS_KEY, v); } catch (e) { /* storage unavailable: this session only */ } }
@@ -582,7 +582,7 @@ function noSkyShape(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return !
 /** Has map type `shape` no Uplinks: the Hollow, Hollowgate, and The Void Fleet (won by Capture or by the Flagship)? */
 function noUplinkShape(shape) { return noSkyShape(shape) || voidShape(shape || 0); }
 /** Why map type `shape` has no Uplinks: the sentence for the menus. */
-function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean) return `No Uplinks on ${SHAPE_PRESETS[shape].name}: the Pathfinder left none on the sea floor.`; if ((SHAPE_PRESETS[shape || 0] || {}).geode) return 'No Uplinks in The Geode: its roof is closed.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
+function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean) return `No Uplinks on ${SHAPE_PRESETS[shape].name}.`; if ((SHAPE_PRESETS[shape || 0] || {}).geode) return 'No Uplinks in The Geode.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate.' : 'No Uplinks in the Hollow.'; }
 /** Is the Great Uplink win on for the game the menu would start (Versus)? */
 function menuUpWin() { return UI.menu.mode === 'versus' && !!UI.menu.upwin && menuUpWinOk(); }
 /** Supply lines come with Territories (the owner, Dec 23 2026: no switch): does the game the menu would start have them? */
@@ -633,12 +633,12 @@ function menuMurmur() { return (UI.menu.shapeRnd || murmurShape(UI.menu.shape ||
 /** The Murmur as the menu has them: 'off', 'quiet' or 'active' (off on Argos, whatever the setting, which is kept for the next biome). */
 function menuMurmurLevel() { if (UI.menu.mode === 'horde') return 'active'; return menuMurmur() && murmurLevelOk(UI.menu.murmur) ? UI.menu.murmur : 'off'; }
 /** Why map type `shape` has no Murmur (murmurShape), for the menus. */
-function noMurmurWhy(shape) { const P = SHAPE_PRESETS[shape || 0]; return P.ocean ? `The Murmur: none on ${P.name}. None has been logged on the sea floor (no nests, no tunnels, no raids).` : `The Murmur: none on ${P.name} (its land has no room for their nests: no tunnels, no raids).`; }
+function noMurmurWhy(shape) { const P = SHAPE_PRESETS[shape || 0]; return P.ocean ? `The Murmur: none on ${P.name} (no nests, no tunnels, no raids).` : `The Murmur: none on ${P.name}. The map has no room for their nests (no tunnels, no raids).`; }
 /** What each Murmur setting does (Start's bar; Observer's Rules line). */
 const MURMUR_INFO = {
   off: 'The Murmur: off. No nests, no tunnels, no raids.',
-  quiet: 'The Murmur: quiet. Fewer nests; by night their tunnels creep toward your power and a few small packs come up through the exits.',
-  active: 'The Murmur: active. Nests out in the wilds; every night their tunnels spread toward power, new exits open and packs come up to raid every colony. The longer the game, the more of them. Keeps the day-and-night cycle on.',
+  quiet: 'The Murmur: quiet. Fewer nests. At night their tunnels grow toward your power buildings, and a few small packs come up through the exits.',
+  active: 'The Murmur: active. Nests across the map. Every night their tunnels grow toward power buildings, new exits open and packs come up to raid every colony. Their numbers grow as the game goes on. Keeps the day-and-night cycle on.',
 };
 /** Are Moving night and Local storms on offer with what the menu is set to (skiesOffered, js/skies.js)? */
 function menuSkies() { const m = UI.menu; return m.mode !== 'horde' && skiesOffered(m.shapeRnd ? -1 : m.shape || 0, menuSize()); }
@@ -691,7 +691,7 @@ function winLine(n, both, v) {
   const m = UI.menu, back = gwarOn() ? m.gwarBack || {} : null, sh = back ? back.shape || 0 : m.shape || 0, map = !m.shapeRnd && SHAPE_PRESETS[sh];
   v = v || (back ? back.victory || 'capture' : menuVictory(both && n === 4));
   const mins = (s) => `${Math.round(s / 60)} minutes`, take = both ? 'take both of their Command Bases' : n > 2 ? 'take every rival\'s Command Base' : 'take its Command Base';
-  if (v === 'capture') return both ? 'Take both of their Command Bases to win.' : n > 2 ? 'Take a rival\'s Command Base and all it built is yours; the last colony standing wins.' : 'Build up, then capture its Command Base to win.';
+  if (v === 'capture') return both ? 'Take both of their Command Bases to win.' : n > 2 ? 'Capture a rival\'s Command Base and you get everything it built. The last colony left wins.' : 'Build up, then capture its Command Base to win.';
   const how = v === 'territories' ? `hold ${Math.round(TERR.share * 100)}% of them for ${mins(TERR.hold)}`
     : v === 'domination' ? `hold most of the land for ${mins(DOM.hold)}`
     : map && map.graveyard ? `hold the relay ship in the middle for ${mins(UPLINK.hold)}` : map && map.summit ? `hold the one on the peak for ${mins(PEAK.hold)}` : `hold most of the relay towers for ${mins(UPLINK.hold)}`;
@@ -705,28 +705,28 @@ function modeInfo(mode, n, teams) {
   const town = !m.shapeRnd && !!SH.city; // (Passenger Town: four on the edges of a square town, three round a round one)
   const dam = !m.shapeRnd && !!SH.dam; // (The Dam: a colony on each side of the high ground, a reservoir over each valley)
   if (mode === 'gwar') return gwarInfo();
-  if (mode === 'horde') return `Horde: no rival, only the Murmur. You land at one end of Long haul; at the far end the Maw sends ever bigger waves at you. ${UI.menu.diff === 'warlord' ? 'On Warlord they never end: how far can you get' : UI.menu.hgoal === 'endless' ? 'They never end: how far can you get' : `Survive ${HORDE.waves} of them`}, or destroy the Maw.${UI.mpSetup ? ` With a partner you land side by side on ${HORDE.pair.shape}, against waves ${HORDE.pair.mul} times as big.` : ' Lose your Command Base and it\'s over.'}`;
-  if (mode === 'colony') return `Colony: no rival. ${menuMurmurLevel() !== 'off' ? 'Build, research and spread across the planet at your own pace; the Murmur raid what you build near their nests, and come up through their tunnels by night.' : 'Settle the planet at your own pace: build, research and spread across it.'}`;
+  if (mode === 'horde') return `Horde: no rival, only the Murmur. You land at one end of Long haul. The Maw at the far end sends waves that keep growing. ${UI.menu.diff === 'warlord' ? 'On Warlord the waves never end. Survive as long as you can' : UI.menu.hgoal === 'endless' ? 'The waves never end. Survive as long as you can' : `Survive ${HORDE.waves} waves`}, or destroy the Maw.${UI.mpSetup ? ` With a partner you land side by side on ${HORDE.pair.shape}, against waves ${HORDE.pair.mul} times as big.` : ' You lose if your Command Base is destroyed.'}`;
+  if (mode === 'colony') return `Colony: no rival. ${menuMurmurLevel() !== 'off' ? 'Build, research and expand at your own pace. The Murmur raid what you build near their nests, and come up through their tunnels at night.' : 'Build, research and expand at your own pace.'}`;
   const win = winLine(n || 2, (n === 4 && teams) || (n === 3 && !m.shapeRnd && !!SH.v12)), up = menuUpWin() && !gwarOn() ? ` A Great Uplink held for ${Math.round(GUP.hold / 60)} minutes wins too.` : '';
   return (n === 4 && teams ? (haul ? `2 vs 2 on ${SH.name}: you and your red ally land side by side at the south end, green and purple at the far north end. `
       : `2 vs 2${m.shapeRnd ? '' : ' on ' + SH.name}: you and the red colony beside you against green and purple. `)
     : n === 3 && !m.shapeRnd && SH.v12 ? `1 vs 2 on ${SH.name}: you land alone at the south end; red and green, a team, side by side at the far north end. A handicap challenge. `
     : n === 4 && haul ? `Free-for-all, 4 players on ${SH.name}: you and red side by side at the south end, green and purple at the far north end. `
-    : n >= 3 && dam ? `Free-for-all, ${n} players: you and ${n === 4 ? 'three rival colonies (red, green and purple)' : 'two rival colonies'} round the high ground of ${SH.name}, each valley under its own reservoir and dam. `
+    : n >= 3 && dam ? `Free-for-all, ${n} players: you and ${n === 4 ? 'three rival colonies (red, green and purple)' : 'two rival colonies'} around the high ground of ${SH.name}, each in a valley below its own reservoir and dam. `
     : n === 4 && town ? `Free-for-all, 4 players: you and three rival colonies (red, green and purple) on ${where}, one on each side of the town, each with an old avenue running into it. `
     : n === 4 ? `Free-for-all, 4 players: you and three rival colonies (red, green and purple) on ${where}, one in each corner quarter. `
-    : n === 3 && town ? `Free-for-all, 3 players: you and two rival colonies round ${where}, a round town in the middle with an old avenue from each colony to its heart. `
-    : n === 3 && onCross ? `Free-for-all, 3 players: you and two rival colonies on ${where}, each in a corner quarter; the quarter beside you is free and rich. `
+    : n === 3 && town ? `Free-for-all, 3 players: you and two rival colonies around ${where}, a round town in the middle with an old avenue from each colony to its center. `
+    : n === 3 && onCross ? `Free-for-all, 3 players: you and two rival colonies on ${where}, each in a corner quarter. The quarter beside you has no colony and is rich in resources. `
     : n === 3 ? `Free-for-all, 3 players: you and two rival colonies${m.shapeRnd ? '' : ' on a round planet'}. `
-    : 'Versus: race a rival colony across the planet. ') + win + up;
+    : 'Versus: you against one rival colony. ') + win + up;
 }
 function terrainInfo(v) {
   const T = TERRAIN_PRESETS[v];
-  return `${T.name} terrain: ${T.levels === 1 ? 'one level, no cliffs to get round' : `${T.levels} levels of ground, with cliffs between and slopes up them`}.`;
+  return `${T.name} terrain: ${T.levels === 1 ? 'one level, no cliffs' : `${T.levels} levels of ground, with cliffs between and slopes up them`}.`;
 }
 function resourceInfo(v) {
   const P = RESOURCE_PRESETS[v], N = RESOURCE_PRESETS[DEFAULT_RICH], pct = (x) => Math.round(x * 100) + '%';
-  return v === DEFAULT_RICH ? `${P.name} resources: enough stone, ore, crystal and stalks near home to get going; spread out for more.` : `${P.name} resources: ${pct(P.density / N.density)} as many fields as Normal, each holding ${pct(P.amount / N.amount)} as much.`;
+  return v === DEFAULT_RICH ? `${P.name} resources: enough stone, ore, crystal and stalks near your base to start. Expand for more.` : `${P.name} resources: ${pct(P.density / N.density)} as many fields as Normal, each holding ${pct(P.amount / N.amount)} as much.`;
 }
 
 /** Is the menu's map The Gray Sound (flat, always dark, no weather: oceanOpts, js/ocean.js)? */
@@ -741,7 +741,7 @@ function menuVictory(teams = menuTeams()) {
 }
 function menuVictoryWhy(v, teams = menuTeams()) {
   const m = UI.menu;
-  if (teams && (v === 'domination' || v === 'uplinks')) return 'Two against two is won by Capture or Territories.';
+  if (teams && (v === 'domination' || v === 'uplinks')) return '2 vs 2 is won by Capture or Territories.';
   if (v === 'uplinks' && !m.shapeRnd && noUplinkShape(m.shape)) return noUplinksWhy(m.shape);
   return v === 'territories' && !m.shapeRnd ? noTerrWhy(m.shape || 0) : '';
 }
@@ -749,14 +749,14 @@ function menuVictoryWhy(v, teams = menuTeams()) {
 function victorySay(v) {
   const m = UI.menu, SH = m.shapeRnd ? {} : SHAPE_PRESETS[m.shape || 0] || {}, V = VICTORY[v] || VICTORY.capture, min = (s) => Math.round(s / 60), brief = (t) => t.split(/(?<=\.) /)[0];
   if (v === 'uplinks' && SH.graveyard) return [GRAVE_VICTORY.name, GRAVE_VICTORY.info, brief(GRAVE_VICTORY.note)];
-  if (v === 'uplinks' && SH.summit) return [V.name, `Uplinks: the one relay tower stands on the peak in the middle, yours while it stands in your land. Once it comes online, ${min(UPLINK.online)} minutes in, hold it for a total of ${min(PEAK.hold)} minutes to win.`, `Win by holding the one Uplink, on the peak, for ${min(PEAK.hold)} minutes in all.`];
+  if (v === 'uplinks' && SH.summit) return [V.name, `Uplinks: the one relay tower is on the peak in the middle. You hold it while it is in your land. It comes online ${min(UPLINK.online)} minutes in. From then on, hold it for a total of ${min(PEAK.hold)} minutes to win.`, `Win by holding the one Uplink, on the peak, for ${min(PEAK.hold)} minutes in all.`];
   if (v === 'uplinks') return [V.name, V.info.replace(/ On High Relay.*$/, ''), brief(V.note)];
   if (v === 'territories') {
     const [need, n] = SH.world ? gwarNeed() : [`${Math.round(TERR.share * 100)}%`, 0];
-    return [V.name, `Territories: ${n ? `Ithaca I has ${n}` : 'the planet is split into 8 to 20'}, each with a relay mast. Army robots beside a mast for ${TERR.take} seconds, with no enemy there, take it. From ${min(TERR.online)} minutes in, hold ${need} of them for ${min(TERR.hold)} minutes to win. Each must be joined to your Command Base by a chain of yours: its supply line.`,
+    return [V.name, `Territories: ${n ? `Ithaca I has ${n}` : 'the planet is split into 8 to 20'}, each with a relay mast. Keep army robots beside a mast for ${TERR.take} seconds, with no enemy there, to take it. From ${min(TERR.online)} minutes in, hold ${need} of them for ${min(TERR.hold)} minutes to win. Each must connect to your Command Base through territories you hold: its supply line.`,
       n ? `Win by holding ${need} of the ${n} territories for ${min(TERR.hold)} minutes, from ${min(TERR.online)} minutes in.` : brief(V.note)];
   }
-  if (v === 'capture' && (menuTeams() || menuVs12())) return [V.name, 'Capture: take both of their Command Bases to win. All that a captured colony built is yours, but its ally can win it back.', 'Win by capturing both of their Command Bases: march your warbots in and take them.'];
+  if (v === 'capture' && (menuTeams() || menuVs12())) return [V.name, 'Capture: take both of their Command Bases to win. You get everything a captured colony built, but its ally can take it back.', 'Win by capturing both of their Command Bases with your warbots.'];
   return [V.name, V.info + (v === 'capture' && voidShape(m.shapeRnd ? 0 : m.shape || 0) ? ' On The Void Fleet, destroying the rival Flagship wins too, and losing your own loses.' : ''), brief(V.note)]; // (the Flagship victory, alongside Capture)
 }
 
@@ -868,7 +868,7 @@ function renderCampaignHub() {
   $('m-contingency-tag').hidden = ready;
   let line = null;
   try { line = ready && typeof contingencyMenuLine === 'function' ? contingencyMenuLine() : null; } catch (e) { line = null; }
-  $('m-contingency-prog').textContent = line || 'Territory by territory, a year a turn. Every run a different war.';
+  $('m-contingency-prog').textContent = line || 'Take the planet one territory at a time. Each turn is a year.';
 }
 
 /** Contingency's card: open it, or say it's coming. */
@@ -1123,7 +1123,7 @@ function advTweaks() {
     sw('m-moving', 'moving', 'Moving night', 0, sky),
     sw('m-storms', 'storms', 'Local storms', 0, sky),
     ...MOD_ORDER.map((k) => ({ row: `m-mod-${k}-row`, v: m.mods.includes(k) ? 1 : 0, def: 0, why: MODS[k].versus && !vs ? 'Versus only' : sea && k === 'dust' ? on : '', say: () => MODS[k].name, put: (v) => { m.mods = modList(m.mods.filter((x) => x !== k).concat(v ? k : [])); } })),
-    { row: 'm-daynight-row', v: menuTodMode(), raw: todStored(), def: 'cycle', why: sea ? 'Always dark down here' : '', note: menuSkies() && m.moving ? 'Cycle, with Moving night' : menuMurmurLevel() !== 'off' ? 'No Day with the Murmur' : '', say: (v) => (v === 'day' ? 'Always day' : 'Always night'), put: (v) => { if (todStored() !== v) setTodMode(v); } },
+    { row: 'm-daynight-row', v: menuTodMode(), raw: todStored(), def: 'cycle', why: sea ? 'Always night here' : '', note: menuSkies() && m.moving ? 'Cycle, with Moving night' : menuMurmurLevel() !== 'off' ? 'No Day with the Murmur' : '', say: (v) => (v === 'day' ? 'Always day' : 'Always night'), put: (v) => { if (todStored() !== v) setTodMode(v); } },
     { row: 'm-gfx-row', v: gfxStep(), def: 'auto', why: '', say: (v) => `${v[0].toUpperCase()}${v.slice(1)} graphics`, put: (v) => { if (gfxStep() !== v) setGfxStep(v); } },
     { row: 'm-weather-row', v: weatherOn() ? 1 : 0, def: 1, why: sea ? on : '', say: () => 'No weather', put: (v) => { if (weatherOn() !== !!v) setWeatherOn(!!v); } },
   ];
@@ -1150,12 +1150,12 @@ function syncAdvanced() {
   const undo = !!UI.advUndo, names = (l) => l.map((t) => t.say(t.v)).join(', '), looks = 'Time of day, Graphics and Weather too';
   // (A Victory picked that this map, or 2 vs 2, can't have: the game is won by Capture, and that is said by name too.)
   const m = UI.menu, lost = m.mode === 'versus' ? menuVictoryWhy(m.victory || 'capture') : '';
-  $('m-adv-sum').textContent = n ? `${n} changed` : undo || lost ? 'All as usual' : gwarOn() ? 'Rules, events, challenges: as the Global War has them' : 'Rules, events, challenges and more: all as usual'; // (short while the names stand beside it)
+  $('m-adv-sum').textContent = n ? `${n} changed` : undo || lost ? 'All at defaults' : gwarOn() ? 'Rules, events, challenges: set by the Global War' : 'Rules, events, challenges and more: all at defaults'; // (short while the names stand beside it)
   $('m-adv-n').textContent = n ? `${n} changed` : off ? 'None changed for this game' : 'All at their defaults';
   const rs = $('m-adv-reset');
   rs.hidden = !off && !undo;
   rs.textContent = undo ? 'Undo' : 'Reset to defaults';
-  rs.dataset.info = undo ? `Undo: puts Advanced back as it was before the reset, ${looks}.` : `Reset: puts everything in Advanced back to its default, ${looks}. The same button then undoes it.`;
+  rs.dataset.info = undo ? `Undo: restores Advanced to how it was before the reset, ${looks}.` : `Reset: sets everything in Advanced to its default, ${looks}. Click the button again to undo.`;
   // (as many names as fit beside the button; the rest are counted, and named when pointed at)
   const box = $('m-adv-chg'), most = (innerWidth < 1440 ? 5 : 6) - (lost ? 1 : 0), few = n > most ? most - 1 : n, rest = ch.slice(few);
   const chip = (cls, data, text, info) => `<button type="button" class="cu-chip${cls}" ${data} data-info="${esc(info)}">${esc(text)}</button>`;
@@ -1288,7 +1288,7 @@ function syncMenu() {
   // Colony's goal: Made ready (green GREEN.goal of the open land; the default) or Free play.
   $('m-cgoal-field').hidden = !colony || horde;
   const noGreen = !m.shapeRnd && !!SHAPE_PRESETS[m.shape || 0].ocean; // (The Gray Sound: nothing to green, so Free play)
-  for (const btn of $('m-cgoal').children) { mark(btn, btn.dataset.v === (noGreen || m.cgoal === 'free' ? 'free' : 'ready')); offerBtn(btn, !(noGreen && btn.dataset.v === 'ready'), 'No land to green under the sea'); }
+  for (const btn of $('m-cgoal').children) { mark(btn, btn.dataset.v === (noGreen || m.cgoal === 'free' ? 'free' : 'ready')); offerBtn(btn, !(noGreen && btn.dataset.v === 'ready'), 'No Greening on this map'); }
   for (const btn of $('m-hgoal').children) {
     const off = btn.dataset.v === 'fixed' && m.diff === 'warlord';
     mark(btn, btn.dataset.v === (m.diff === 'warlord' ? 'endless' : m.hgoal));
@@ -1367,9 +1367,9 @@ function syncMenu() {
   // (The Hollow is their lair: it picks Active, and Off there says what's missing. Whether Off belongs there at all is the
   // owner's call: see IDEAS.md.)
   const lair = !m.shapeRnd && !!(SHAPE_PRESETS[m.shape || 0] || {}).hollow;
-  const info = (v) => (lair && v === 'off' ? 'The Murmur: off. The Hollow is the Murmur\'s lair, and it plays best with them: with them off its nests stand empty and no surges come.' : MURMUR_INFO[v]);
+  const info = (v) => (lair && v === 'off' ? 'The Murmur: off. The Hollow is designed for games with the Murmur. With them off, its nests are empty and there are no surges.' : MURMUR_INFO[v]);
   const noRoom = !m.shapeRnd && !murmurShape(m.shape || 0);
-  $('m-murmur-row').dataset.info = horde ? 'The Murmur: always Active in Horde (the waves are theirs). There are no nests or nightly tunnels: only the Maw.' : silent ? (noRoom ? noMurmurWhy(m.shape) : 'The Murmur: none on Argos, the moon (no nests, no tunnels, no raids).') : info(mur);
+  $('m-murmur-row').dataset.info = horde ? 'The Murmur: always Active in Horde (the waves are Murmur). There are no nests or nightly tunnels, only the Maw.' : silent ? (noRoom ? noMurmurWhy(m.shape) : 'The Murmur: none on Argos, the moon (no nests, no tunnels, no raids).') : info(mur);
   for (const btn of $('m-murmur').children) { mark(btn, btn.dataset.v === mur); btn.dataset.info = silent || horde ? $('m-murmur-row').dataset.info : info(btn.dataset.v); }
   const upg = menuUpgrades();
   $('m-upg-row').dataset.info = UPGRADE_INFO[upg];
@@ -1383,7 +1383,7 @@ function syncMenu() {
     mark(btn, btn.dataset.v === (menuSea() ? 'night' : menuTodMode()));
     const moves = menuSkies() && !!m.moving, locked = moves ? btn.dataset.v !== 'cycle' : btn.dataset.v === 'day' && mur !== 'off';
     offerBtn(btn, !locked, moves ? 'Not with Moving night' : 'Not with the Murmur');
-    btn.dataset.info = moves && locked ? 'Time of day: with Moving night on, the day-and-night cycle stays on: every place on the map has its own hour. Switch Moving night off to pick another.' : locked ? 'Time of day: the Murmur live by the night, so with them in the game the day-and-night cycle stays on. Set The Murmur to Off to have it always day.'
+    btn.dataset.info = moves && locked ? 'Time of day: Moving night needs the day-and-night cycle, so it stays on. Switch Moving night off to pick another.' : locked ? 'Time of day: the Murmur come out at night, so the day-and-night cycle stays on. Set The Murmur to Off for Always day.'
       : btn.dataset.v === 'night' && mur !== 'off' ? 'Time of day: always night (looks only: the Murmur still come out at the game clock\'s nightfall, after the dusk warning; kept on this device).' : TOD_INFO[btn.dataset.v];
   }
   syncGfx();
@@ -1452,7 +1452,7 @@ function shapePickRow(row, rnd, shape, np, when = 'when you land') {
   const SH = SHAPE_PRESETS[shape], three = np > 2;
   row.querySelector('.m-pick-name').textContent = rnd ? 'Random' : SH.name;
   row.querySelector('.m-pick-meta').textContent = rnd ? (np === 4 ? 'Any for 4 players' : three ? 'Any for 3 players' : 'Any map type') : mapGroupName(SH.group);
-  row.dataset.info = rnd ? `Random map type: ${np === 4 ? 'one with room for four players' : three ? 'one with room for three players' : np === 1 ? 'one of them all' : 'any made for two'}, picked ${when}.` : `${SH.name}: ${SH.blurb || ''}`;
+  row.dataset.info = rnd ? `Random map type: ${np === 4 ? 'one with room for four players' : three ? 'one with room for three players' : np === 1 ? 'any of them' : 'any made for two'}, picked ${when}.` : `${SH.name}: ${SH.blurb || ''}`;
   row.setAttribute('aria-label', `Map type: ${rnd ? 'Random' : SH.name}. Change`);
   drawThumbOnce(row.querySelector('canvas'), 'shape:' + (rnd ? 'rnd' : shape), (cv) => drawShapeThumb(cv, rnd ? null : SH));
 }
@@ -1466,7 +1466,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
     row.querySelector('.m-pick-name').textContent = 'By region';
     row.querySelector('.m-pick-meta').textContent = 'Set by the map';
     row.dataset.info = 'Ithaca I has every biome of the planet, each in its own region. (The biome you pick here is for other maps.)';
-    row.setAttribute('aria-label', 'Biome: every region its own, set by the map');
+    row.setAttribute('aria-label', 'Biome: each region has its own, set by the map');
     drawThumbOnce(row.querySelector('canvas'), 'biome:world:' + artCount(), drawGwarMap);
     return;
   }
@@ -2556,13 +2556,13 @@ function syncSaved() {
   syncCloud(); // (Save to the cloud: not in multiplayer or Observer mode)
   const el = $('p-saved');
   if (!el) return;
-  if (RP.on) { el.textContent = 'A replay: nothing here is saved, and your own game stays as it was.'; $('p-quit').textContent = 'Back to the menu'; return; }
-  if (UI.watch) { el.textContent = 'Observer mode: nothing here is saved, and your own game stays as it was.'; $('p-quit').textContent = 'Back to the menu'; return; }
+  if (RP.on) { el.textContent = 'A replay: nothing here is saved, and your own game is not changed.'; $('p-quit').textContent = 'Back to the menu'; return; }
+  if (UI.watch) { el.textContent = 'Observer mode: nothing here is saved, and your own game is not changed.'; $('p-quit').textContent = 'Back to the menu'; return; }
   const iron = typeof contIronman === 'function' && contIronman();
   $('p-export').hidden = $('p-slots').hidden = iron;
   if (iron) { el.textContent = CONT_IRONMAN_NO; return; }
   const s = UI.savedAt ? Math.round((Date.now() - UI.savedAt) / 1000) : -1;
-  el.textContent = UI.saveHold ? 'Saving is paused: something in the game keeps going wrong. Reload the page to carry on from your last save.'
+  el.textContent = UI.saveHold ? 'Saving is paused because of a repeated error in the game. Reload the page to continue from your last save.'
     : UI.saveFailed ? 'Saving isn’t working in this browser right now. Keep this tab open or choose Save → File to keep a copy.'
     : 'Your game saves itself every in-game minute'  + (s >= 0 ? ` (last saved ${s < 5 ? 'just now' : s < 60 ? s + ' s ago' : Math.round(s / 60) + ' min ago'})` : '') + '. If it closes, tap Continue on the main menu.';
 }
@@ -2611,7 +2611,7 @@ function renderBoost() {
   if (rivals.length) {
     html += `<div class="boost-row ban-row"><div class="boost-head"><b>Rivals can't build</b><small>for the rest of this game</small></div><div class="ban-chips">` +
       BANNABLE.filter((k) => !S.ocean || !spaceBotOff(k)).map((k) => { const on = !!(S.ban && S.ban[k]); return `<button class="btn small ban-chip${on ? ' on' : ''}" data-ban="${k}" aria-pressed="${on}">${on ? '⊘ ' : ''}${BOTS[k].plural}</button>`; }).join('') +
-      '</div><p class="hint">Tap one to stop every rival making it, and again to allow it. Ones they already have carry on; any they had queued are called off.</p></div>';
+      '</div><p class="hint">Tap one to stop every rival making it. Tap it again to allow it. Rivals keep the ones they already have. Queued ones are canceled.</p></div>';
   }
   body.innerHTML = html;
   for (const btn of body.querySelectorAll('.boost-btns button')) {
@@ -2811,10 +2811,10 @@ const SHEET_KEYS = {
   'sh-pack': ['m', 'Pack up to move'],
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
-  'sh-seaglass': ['g', 'Ocean floor: Mend a dome\'s glass'],
+  'sh-seaglass': ['g', 'Ocean floor: Repair a dome\'s glass'],
   'sh-searaise': ['g', 'Ocean floor: Raise a broken dome'],
-  'sh-seadry': ['n', 'Ocean floor: Mend the flooded factories'],
-  'sh-seafix': ['e', 'Ocean floor: Mend a flooded factory'],
+  'sh-seadry': ['n', 'Ocean floor: Repair flooded factories'],
+  'sh-seafix': ['e', 'Ocean floor: Repair a flooded factory'],
   'sh-uf': ['u', 'Work under fire (on or off)'],
   'ag-resume': ['b', 'Back to order (an army)'],
   'ag-order-hold': ['h', 'Hold (an army)'],
@@ -2838,9 +2838,9 @@ const SHEET_KEYS = {
   'sh-storm': ['f', 'Atmosphere Engine: Storm Front'],
   'sh-sluice': ['o', 'Open or shut the Sluice'],
   'sh-sap': ['t', 'Plan the sap'],
-  'sh-level': ['f', 'Leveller: Level a hill'],
-  'sh-ridge': ['h', 'Leveller: Raise a ridge'], // (H for heap: R is Lay road, on its panel while it has no road)
-  'sh-lvstop': ['c', 'Leveller: Stop cutting or raising'],
+  'sh-level': ['f', 'Leveler: Level a hill'],
+  'sh-ridge': ['h', 'Leveler: Raise a ridge'], // (H for heap: R is Lay road, on its panel while it has no road)
+  'sh-lvstop': ['c', 'Leveler: Stop cutting or raising'],
   'sh-stormoff': ['c', 'Cancel Storm Front'],
   'rl-recall': ['c', 'Call back a rally'],
   'sh-land': ['l', 'Choose the beach'],
@@ -2921,9 +2921,9 @@ const SHEET_KEYS = {
   'sh-mwreck': ['d', 'Megastructure: Demolish it, or seize it'],
   'sh-damstop': ['d', 'The Dam: Stop demolishing'],
   'sh-dammend': ['u', 'Reinforce the dam'],
-  'sh-focus': ['t', 'Aim a defence at an enemy'],
+  'sh-focus': ['t', 'Aim a defense at an enemy'],
   'sh-ice': ['i', 'Shoot the Ice (Under the Ice)'],
-  'sh-focus-clear': ['x', 'Clear a defence\'s aim'],
+  'sh-focus-clear': ['x', 'Clear a defense\'s aim'],
   'sh-damunmend': ['u', 'Stop reinforcing the dam'],
 };
 const ARMY_SIZE_KEYS = Object.fromEntries(Object.entries(SHEET_KEYS)
@@ -3061,9 +3061,9 @@ const SHIFT_KEYS = {
   o: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 },
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
   i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },
-  g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (S.ocean) { sfx('error'); toast('Nothing to green on The Gray Sound: nothing is terraformed under the sea.', 'info'); } else if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
+  g: { group: 'panels', label: 'Greening: how much land is green, and what counts', run: () => { if (S.ocean) { sfx('error'); toast('No Greening on The Gray Sound: there is no terraforming under the sea.', 'info'); } else if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
   z: { group: 'army', label: 'Give the selected army (or the selected robots) a commander, or a new goal: then 1–5 picks it', run: () => cmdMenuForSel(), when: () => warOn() && !UI.watch }, // (js/armies.js)
-  h: { group: 'selection', label: 'Hold: the selected warbots stay where they stand and fire at anything in reach (any other order moves them on)', run: () => holdSelection() },
+  h: { group: 'selection', label: 'Hold: the selected warbots stay in place and fire at anything in range (any other order ends it)', run: () => holdSelection() },
   x: { group: 'camera', label: 'Highlight a resource: step through Ore, Crystal, Stone, Fiber, Oil... on the map and minimap (Esc turns it off; FIND on the minimap for the list)', run: () => rhlCycle() }, // (js/reshl.js)
   j: { group: 'selection', label: 'Find your next Grader (even one resting in a building) and select it: right-click to move it or put it on a site', run: () => nextGrader() }, // (GRADER_HAND)
   ...Object.fromEntries(Object.entries(PATHS_SHIFT_KEYS).map(([k, tool]) => [k, {
@@ -3149,7 +3149,7 @@ function renderKeys() {
     ]),
     section('Game', [
       [['Space'], 'Pause or resume. Save from the pause menu.'],
-      [['Shift+Space', 'Pause'], 'Plan while paused: build and give orders, the game still (Space resumes)'],
+      [['Shift+Space', 'Pause'], 'Plan while paused: build and give orders with the game stopped (Space resumes)'],
       [['Esc'], 'Step back or open Pause'],
       ...map('game'),
       [['Alt+Enter'], 'Toggle full screen'],
@@ -3387,13 +3387,13 @@ function onTouch() { return INPUT.mouse === undefined ? matchMedia('(pointer: co
  * finger the buttons are two rows that fit the bar without scrolling (style.css): who to select (All in view, Whole army,
  * Box, Info), then what to do with them (Undo, Recycle, Save as group). The words in .sl-long go where the bar is narrow.
  */
-const SEL_MOUSE_HINT = 'Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost or Barracks to station them, or a Repair Station to get them fixed. Shift+right-click queues orders one after another. Esc clears.';
+const SEL_MOUSE_HINT = 'Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost or Barracks to station them, or a Repair Station to repair them. Shift+right-click queues orders one after another. Esc clears.';
 function initSelBar() {
   $('selbar').innerHTML = `<div class="sel-top"><div class="sel-text"><b id="sel-title"></b> <span id="sel-notes"></span></div>
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
     <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
-    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-cut" hidden>Cut Tree</button><button class="btn small" id="sel-burn" hidden>Burn Tree</button><button class="btn small" id="sel-turn" hidden>Turn Crystal</button><button class="btn small" id="sel-shoot" hidden>Shoot Crystal</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
+    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay in place and fire at anything in range until your next order" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-cut" hidden>Cut Tree</button><button class="btn small" id="sel-burn" hidden>Burn Tree</button><button class="btn small" id="sel-turn" hidden>Turn Crystal</button><button class="btn small" id="sel-shoot" hidden>Shoot Crystal</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
@@ -3420,14 +3420,14 @@ function selHoldable() { return orderable(ME, UI.sel).filter((u) => !u.inside); 
 function holdSelection() {
   const us = selHoldable();
   if (!UI.inGame || uiFrozen()) return;
-  if (!us.length) { sfx('error'); toast(UI.sel.length ? 'Hold is for warbots out on the map: those in a garrison stay in.' : 'Select warbots first, then Hold (Shift+H).', 'warn'); return; }
+  if (!us.length) { sfx('error'); toast(UI.sel.length ? 'Hold only works for warbots out on the map, not in a garrison.' : 'Select warbots first, then Hold (Shift+H).', 'warn'); return; }
   const was = us.map(orderSnapshot), inside = orderable(ME, UI.sel).length - us.length;
   act('stand', [us.map((u) => u.id)], (n) => {
     if (!n) { sfx('error'); toast('None of them can hold there.', 'warn'); return; }
     sfx('order');
     for (const u of us) if (u.task && u.task.type === 'stand') addFx('ring', u.task.i + 0.5, u.task.j + 0.5, { color: '#ffd27a', r: 0.45 });
     UI.undo = onTouch() ? { was, until: performance.now() + ORDER_UNDO, text: 'Holding.' } : UI.undo;
-    toast(`${n === 1 ? 'It holds its ground: it fires' : `${n} hold their ground: they fire`} at anything in reach and don't chase or leave the spot, hurt, dry or flat, till your next order.${inside ? ` ${inside} in garrisons stay in.` : ''}`, 'info');
+    toast(`${n === 1 ? 'Holding: it stays in place, firing' : `${n} holding: they stay in place, firing`} at anything in range, even when damaged or out of Ammo or charge, until your next order.${inside ? ` ${inside} in garrisons are not affected.` : ''}`, 'info');
     refreshSelection();
   });
 }
@@ -3449,7 +3449,7 @@ function recycleSelection() {
     if (typeof r === 'string') { sfx('error'); toast(r, 'warn'); refreshSelection(); return; }
     sfx('order');
     UI.undo = { was, until: performance.now() + ORDER_UNDO, text: `${r === 1 ? 'It\'s' : `${r} are`} on the way to be recycled.` };
-    toast(`${r === 1 ? `The ${BOTS[us[0].type].name} is` : `${r} robots are`} on the way to the Bot Foundry to be taken apart. Any other order calls it off.`, 'info');
+    toast(`${r === 1 ? `The ${BOTS[us[0].type].name} is` : `${r} robots are`} on the way to the Bot Foundry to be taken apart. Any other order cancels it.`, 'info');
     refreshSelection();
   });
 }
@@ -3532,7 +3532,7 @@ function undoOrder() {
   if (!U) return;
   act('undoCommand', [U.was], (n) => {
     sfx('click');
-    toast(`Order taken back: ${n === 1 ? 'it goes' : `${n} go`} back to what ${n === 1 ? 'it was' : 'they were'} doing.`, 'info');
+    toast(`Order undone: ${n === 1 ? 'it goes' : `${n} go`} back to what ${n === 1 ? 'it was' : 'they were'} doing.`, 'info');
     refreshSelection();
   });
 }
@@ -3581,7 +3581,7 @@ function siteUndoTick() {
     if (!el.firstChild) el.innerHTML = `<b>Undo</b><span class="us-name"></span><span class="us-n"></span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '⌘Z' : 'Ctrl+Z'}</kbd><i class="us-bar"></i>`;
     el.querySelector('.us-name').textContent = what;
     el.querySelector('.us-n').textContent = `${Math.ceil(U.left)}s`;
-    el.title = `Take the ${what} back: everything spent on it comes back`;
+    el.title = `Undo the ${what}: everything spent on it is refunded`;
   }
   el.style.setProperty('--us-left', (U.left / SITE_UNDO).toFixed(3));
 }
@@ -3599,7 +3599,7 @@ function undoLastSite() {
     if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That site is gone.', 'warn'); return; }
     sfx('click');
     const back = Object.keys(r.back || {}).filter((g) => r.back[g] >= 1).map((g) => `${Math.floor(r.back[g])} ${goodN(g, Math.floor(r.back[g]))}`);
-    toast(`Took back the ${name}: ` + (back.length ? `${back.join(', ')} back in storage.` : 'nothing had been spent on it yet.'), 'info');
+    toast(`Undid the ${name}: ` + (back.length ? `${back.join(', ')} back in storage.` : 'nothing had been spent on it yet.'), 'info');
     if (UI.sheetKind === 'bld' && UI.sheetFor === id) closeSheet();
     if (R.selected === id) R.selected = 0;
   });
@@ -3697,19 +3697,19 @@ function refreshSelection() {
   const set = (id, html) => liveHtml($(id), html);
   set('sel-title', `${groupWords(UI.sel)} selected`);
   set('sel-notes', (inside ? `<span class="muted">(${inside} in garrisons)</span> ` : '') + (empty ? `<span class="err">${empty} out of Ammo or Fuel</span>` : ''));
-  set('sel-status', INPUT.boxArmed ? '<b>Box:</b> drag a finger round warbots (two fingers move the map)' : UI.breachArm ? T4_BREACH_TEXT
-    : undo ? `<span class="ok">${esc(undo.text)}</span> Undo takes it back.` : (touch ? '<b>Tap the map</b> to send them · ' : '') + esc(selStatus(selectable(ME, UI.sel))));
+  set('sel-status', INPUT.boxArmed ? '<b>Box:</b> drag a finger around warbots (two fingers move the map)' : UI.breachArm ? T4_BREACH_TEXT
+    : undo ? `<span class="ok">${esc(undo.text)}</span> Undo cancels it.` : (touch ? '<b>Tap the map</b> to send them · ' : '') + esc(selStatus(selectable(ME, UI.sel))));
   set('selbar-group', `Save<span class="sl-long"> as</span> group ${nextGroupNo()}`);
   // (Graders only: their right-click, GRADER_HAND)
   const mouseHint = bar.querySelector('.sel-mouse'), gOnly = UI.sel.every((id) => { const v = getE(id); return v && BOTS[v.type].grader; });
-  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || (S.ocean && seaSelHint(UI.sel)) || (!S.ocean && spaceMap() && spaceSelHint(UI.sel)) || SEL_MOUSE_HINT;
+  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works on that site. Press Back to automatic on its panel to let it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || (S.ocean && seaSelHint(UI.sel)) || (!S.ocean && spaceMap() && spaceSelHint(UI.sel)) || SEL_MOUSE_HINT;
   if (mouseHint.textContent !== mh) mouseHint.textContent = mh;
   $('sel-undo').hidden = !undo;
   // Recycle: these robots to the Bot Foundry, to be taken apart (several: a second tap within 3 s).
   const rec = selRecyclable(), armed = rec.length > 1 && UI.recycleArm && performance.now() - UI.recycleArm < 3000;
   $('sel-recycle').hidden = !rec.length;
   set('sel-recycle', armed ? `Tap again<span class="sl-long">: recycle ${rec.length}</span>` : rec.length === 1 ? 'Recycle<span class="sl-long"> this unit</span>' : `Recycle <span class="sl-long">these </span>${rec.length}<span class="sl-long"> units</span>`);
-  if (rec.length) $('sel-recycle').title = rec.length === 1 ? `Take it to the Bot Foundry to be taken apart (${recycleText(rec[0].type)} back)` : 'Take them to the Bot Foundry to be taken apart: about half their parts come back';
+  if (rec.length) $('sel-recycle').title = rec.length === 1 ? `Take it to the Bot Foundry to be taken apart (${recycleText(rec[0].type)} back)` : 'Take them to the Bot Foundry to be taken apart: you get about half their parts back';
   refreshGroupBar();
 }
 
@@ -3805,8 +3805,8 @@ function onMapCommand(i, j, wx, wy, done) {
     act('grader', [gIds, site ? { site: site.id } : { i, j }], (r) => {
       if (!r || r.why) { if (!rest.length) { sfx('error'); toast((r && r.why) || 'A Grader can\'t drive there: pick open ground.', 'warn'); } return; }
       sfx('order'); addFx('ring', gx, gy, { color: '#ffd27a' });
-      toast(r.kind === 'job' ? `The Grader is off to work the ${siteName} site${r.ready ? '' : ' once its Stone is in'}. When it's done, the Grader is back on the automatic pick.`
-        : `${r.n === 1 ? 'The Grader is' : `${r.n} Graders are`} driving there to wait: no job takes ${r.n === 1 ? 'it' : 'them'} till you right-click a site or press Back to automatic.${r.left ? ` No way there for ${r.left}.` : ''}`, 'info');
+      toast(r.kind === 'job' ? `The Grader will work on the ${siteName} site${r.ready ? '' : ' once its Stone is delivered'}. Then it goes back to picking its own jobs.`
+        : `${r.n === 1 ? 'The Grader is' : `${r.n} Graders are`} driving there and will wait. No other jobs for ${r.n === 1 ? 'it' : 'them'} until you right-click a site or press Back to automatic.${r.left ? ` No way there for ${r.left}.` : ''}`, 'info');
       if (done && !rest.length) done();
       refreshSelection(); refreshSheet();
     });
@@ -3850,7 +3850,7 @@ function onMapCommand(i, j, wx, wy, done) {
     act('tideburn', [tIds, i, j], (r) => {
       if (!r || !r.n) { sfx('error'); toast((r && r.why) || 'Those Torches are gone.', 'warn'); return; }
       sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: BLOOM_TIDE.color });
-      toast(`${r.n === 1 ? 'The Torch is' : `${r.n} Torches are`} off to burn back the Bloom tide: patch by patch till it's gone, refilling with Fuel as needed.`, 'good');
+      toast(`${r.n === 1 ? 'The Torch is' : `${r.n} Torches are`} going to burn the Bloom tide patch by patch until it's gone, refilling with Fuel as needed.`, 'good');
       if (done) done();
     });
     rest.splice(0, rest.length, ...rest.filter((id) => !tIds.includes(id)));
@@ -3871,7 +3871,7 @@ function onMapCommand(i, j, wx, wy, done) {
     if (!r || r.why) { sfx('error'); toast((r && r.why) || where, 'warn'); return; }
     if (r.kind === 'craft') { // (spacecraft: spaceCommand)
       sfx('order'); addFx('ring', rx, ry, { color: theirs || foe ? '#ff5a6e' : '#d9c8ff' });
-      toast(r.home ? `${r.home === 1 ? 'The submarine turns' : `${r.home} submarines turn`} back for ${r.home === 1 ? 'its' : 'their'} Sub Pen.` : [r.guns ? `${r.guns} Gunship${r.guns === 1 ? '' : 's'} ${onF ? 'joining your Flagship\'s wing' : theirs ? `attacking the ${bName}` : foe ? `after the ${foeName}` : mine && BDEFS[b.type].pad ? 'coming home' : 'holding that spot'}` : '', onF && r.caps ? `${r.caps} Line Ship${r.caps === 1 ? '' : 's'} escorting it` : '', r.squad ? (r.fetch ? `the Dropship flying out to fetch ${r.squad} robot${r.squad === 1 ? '' : 's'}${mine && BDEFS[b.type].pad ? ' home' : ' and land them there'}` : `${r.squad} robot${r.squad === 1 ? '' : 's'} boarding the Dropship to land there`) : ''].filter(Boolean).join('; ') + '.', 'info');
+      toast(r.home ? `${r.home === 1 ? 'The submarine turns' : `${r.home} submarines turn`} back for ${r.home === 1 ? 'its' : 'their'} Sub Pen.` : [r.guns ? `${r.guns} Gunship${r.guns === 1 ? '' : 's'} ${onF ? 'joining your Flagship\'s wing' : theirs ? `attacking the ${bName}` : foe ? `after the ${foeName}` : mine && BDEFS[b.type].pad ? 'returning to base' : 'holding that spot'}` : '', onF && r.caps ? `${r.caps} Line Ship${r.caps === 1 ? '' : 's'} escorting it` : '', r.squad ? (r.fetch ? `the Dropship flying out to pick up ${r.squad} robot${r.squad === 1 ? '' : 's'}${mine && BDEFS[b.type].pad ? ' and bring them back' : ' and land them there'}` : `${r.squad} robot${r.squad === 1 ? '' : 's'} boarding the Dropship to land there`) : ''].filter(Boolean).join('; ') + '.', 'info');
       if (done) done();
       refreshSelection();
       return;
@@ -3880,7 +3880,7 @@ function onMapCommand(i, j, wx, wy, done) {
       if (!r.n) { sfx('error'); toast(r.why || 'The Destroyer can\'t take that order: right-click water, an enemy, or one of your ships.', 'warn'); return; }
       sfx('order'); addFx('ring', rx, ry, { color: r.what === 'attack' ? '#ff5a6e' : '#7dffa0' });
       const who = r.n === 1 ? 'The Destroyer' : `${r.n} Destroyers`;
-      toast(r.what === 'attack' ? `${who} closing to shell the enemy ${r.name}.` : r.what === 'escort' ? `${who} escorting your ${r.name}: keeping close, and going after enemy ships that come near.` : r.what === 'home' ? `${who} heading for the Port.` : `${who} under way: ${r.n === 1 ? 'it holds' : 'they hold'} there, firing on what comes in reach.`, 'info');
+      toast(r.what === 'attack' ? `${who} closing to shell the enemy ${r.name}.` : r.what === 'escort' ? `${who} escorting your ${r.name}: staying close and attacking enemy ships that come near.` : r.what === 'home' ? `${who} heading for the Port.` : `${who} on the move: ${r.n === 1 ? 'it holds' : 'they hold'} there and ${r.n === 1 ? 'fires' : 'fire'} at anything in range.`, 'info');
       if (done) done();
       refreshSelection();
       return;
@@ -3973,7 +3973,7 @@ function saveGroup(k) {
     refreshGroupBar();
     return;
   }
-  if (!UI.sel.length) { toast(onTouch() ? 'Select warbots first (tap one), then Save as group.' : `Select warbots first (drag a box round them), then ${mac ? '⌘ or Shift' : 'Ctrl or Shift'}+${k} saves them as group ${k}.`, 'info'); return; }
+  if (!UI.sel.length) { toast(onTouch() ? 'Select warbots first (tap one), then Save as group.' : `Select warbots first (drag a box around them), then ${mac ? '⌘ or Shift' : 'Ctrl or Shift'}+${k} saves them as group ${k}.`, 'info'); return; }
   const G = ctrlGroups();
   // A robot is in one group at a time: putting it in this one takes it out of any other.
   for (const g in G) G[g] = G[g].filter((id) => !UI.sel.includes(id));
@@ -4540,8 +4540,8 @@ function startNewGame(again) {
   updateHUD();
   placeMinimap();
   postMsg(ME, S.horde ? hordeBriefing() : S.region ? worldBriefing() : opts.mode === 'colony'
-    ? (S.ocean ? 'Your bots have landed on the floor of the Gray Sound. Build, expand and make the sea bed home.' : BIOMES[S.settings.biome] && BIOMES[S.settings.biome].silent ? `Your bots have landed on ${regionName(S.settings.biome)}. Build, expand and make this moon home.`
-      : `Your bots have landed in ${regionName(S.settings.biome)}. Build, expand and make this planet home.`)
+    ? (S.ocean ? 'Your bots have landed on the floor of the Gray Sound. Build and expand.' : BIOMES[S.settings.biome] && BIOMES[S.settings.biome].silent ? `Your bots have landed on ${regionName(S.settings.biome)}. Build and expand.`
+      : `Your bots have landed in ${regionName(S.settings.biome)}. Build and expand.`)
     : nColonies() > 2 ? `Your bots have landed. ${rivalsLanded()} Build up fast.`
       : `Your bots have landed. A rival colony, ${callsign(1, true)}, landed to the north. Build up fast.`, 0, 0, 'info');
   if (!again && (UI.menu.shapeRnd || UI.menu.biomeRnd)) postMsg(ME, `Random pick: ${[UI.menu.shapeRnd ? SHAPE_PRESETS[pick.shape].name : '', UI.menu.biomeRnd ? biomeName(pick.biome) : ''].filter(Boolean).join(', ')}.`, 0, 0, 'info');
@@ -4551,32 +4551,32 @@ function startNewGame(again) {
     // Pointed at the nest nearest home (J jumps there), the rest are violet on the minimap.
     const L = getE(S.players[ME].lander), nests = S.buildings.filter((b) => !b.dead && isNestB(b) && b.y < S.H); // (not one down in a cave: nobody knows of it)
     const near = L && nests.length ? nests.reduce((a, b) => (dist2(b.x, b.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? b : a)) : null;
-    const where = `(violet on the minimap; the nearest is ${near ? dirText(L, near) : 'out there'}${near ? ': press J or tap here to look' : ''})`;
+    const where = `(violet on the minimap; the nearest is ${near ? dirText(L, near) : 'not known'}${near ? ': press J or tap here to look' : ''})`;
     const every = alwaysNightMap() ? 'every surge' : 'every night';
     postMsg(ME, S.mode === 'colony'
-      ? `The Murmur live here (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. By day they keep to their nests; ${every} their tunnels spread toward your power and packs come up through the exits. Pulse Turrets (with Crystal) and warbots keep them off; collapse an exit with warbots; clear a nest to win the goods it hoards.`
-      : `The Murmur (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. They are nobody's side: ${every} their tunnels spread toward the colonies' power, and packs come up through the exits to raid all of you. Collapse an exit with warbots; destroy a nest by day and its tunnels die back.`, near ? near.x : 0, near ? near.y : 0, 'warn');
-  } else if (opts.murmur !== 'off' && !murmurGround(S.settings.biome) && (S.ocean || murmurShape(S.settings.shape))) postMsg(ME, S.ocean ? 'No Murmur down here: none has ever been logged on the sea floor.' : 'Argos is silent ground: no Murmur live on the moon.', 0, 0, 'info');
-  else if (opts.murmur !== 'off' && !S.mission && !murmurShape(S.settings.shape)) postMsg(ME, `No Murmur on ${SHAPE_PRESETS[S.settings.shape].name}: its land has no room for their nests.`, 0, 0, 'info');
+      ? `The Murmur are on this map (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests ${where}. By day they stay near their nests. ${every[0].toUpperCase() + every.slice(1)} their tunnels grow toward your power buildings and packs come up through the exits. Defend with Pulse Turrets (with Crystal) and warbots. Collapse exits with warbots. Destroy a nest to get the goods in it.`
+      : `The Murmur (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests ${where}. They attack every colony: ${every} their tunnels grow toward power buildings, and packs come up through the exits to raid. Collapse exits with warbots. Destroy a nest by day and its tunnels close.`, near ? near.x : 0, near ? near.y : 0, 'warn');
+  } else if (opts.murmur !== 'off' && !murmurGround(S.settings.biome) && (S.ocean || murmurShape(S.settings.shape))) postMsg(ME, S.ocean ? 'No Murmur on this map.' : 'No Murmur on Argos.', 0, 0, 'info');
+  else if (opts.murmur !== 'off' && !S.mission && !murmurShape(S.settings.shape)) postMsg(ME, `No Murmur on ${SHAPE_PRESETS[S.settings.shape].name}: the map has no room for their nests.`, 0, 0, 'info');
   if (S.posts && S.posts.length) {
     // Pointed at the post nearest home (J or a tap jumps there); the rest are gold on the minimap.
     const L = getE(S.players[ME].lander), near = L ? S.posts.reduce((a, p) => (dist2(p.x, p.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? p : a)) : null;
-    postMsg(ME, `${S.posts.length} neutral Trade Posts (gold on the minimap${near ? ', nearest ' + dirText(L, near) : ''}): lay a road out and dock a Trade Terminal to trade.` + (S.mode !== 'colony' ? ` Hold the land round one to shut ${nColonies() > 2 ? 'the rivals' : 'your rival'} out.` : ''), near ? near.x : 0, near ? near.y : 0, 'info');
+    postMsg(ME, `${S.posts.length} neutral Trade Posts (gold on the minimap${near ? ', nearest ' + dirText(L, near) : ''}): build a road to one and place a Trade Terminal beside it to trade.` + (S.mode !== 'colony' ? ` Hold the land around one to keep ${nColonies() > 2 ? 'the rivals' : 'your rival'} from using it.` : ''), near ? near.x : 0, near ? near.y : 0, 'info');
   }
   if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves || S.ocean || S.geode)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
-  if (S.vf && flagshipOf(ME)) { const F = flagshipOf(ME); postMsg(ME, `Your Flagship, the Carrier's tender, holds station off your home station. Destroy the rival Flagship, or capture their Command Base, to win; lose your own Flagship and you lose. Its panel's Deck builds Gunships and Line Ships from your stores.`, Math.floor(F.x), Math.floor(F.y), 'info'); }
-  if (S.victory === 'uplinks' && S.uplinks && S.grave) postMsg(ME, `Hold the Arbiter: the old relay ship in the middle of the Graveyard is the one Uplink (a ringed diamond on the minimap). It is yours while your land covers its relay: build an Outpost on its deck, or land a Drop Outpost there by Shuttle. It comes online ${UPLINK.online / 60} minutes in: from then on your clock runs while you hold it, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots by its relay jam it.`, ((S.grave.core.x0 + S.grave.core.x1) >> 1), ((S.grave.core.y0 + S.grave.core.y1) >> 1), 'info');
-  else if (S.summit && S.uplinks) postMsg(ME, `High Relay: the planet's one Uplink stands on the peak in the middle (a ringed dot on the minimap). It is yours while it stands in your land: push an Outpost to the foot of your switchback road and up onto the top. ${uplinkRule()} Enemy warbots right beside it jam it.`, S.uplinks[0].x, S.uplinks[0].y, 'info');
+  if (S.vf && flagshipOf(ME)) { const F = flagshipOf(ME); postMsg(ME, `Your Flagship is beside your home station. Destroy the rival Flagship or capture their Command Base to win. If you lose your Flagship, you lose. Build Gunships and Line Ships from the Deck on its panel, with goods from your storage.`, Math.floor(F.x), Math.floor(F.y), 'info'); }
+  if (S.victory === 'uplinks' && S.uplinks && S.grave) postMsg(ME, `Hold the Arbiter: the old relay ship in the middle of the Graveyard is the only Uplink (a ringed diamond on the minimap). You hold it while your land covers its relay. Build an Outpost on its deck, or land a Drop Outpost there by Shuttle. It comes online ${UPLINK.online / 60} minutes in. From then on your clock runs while you hold it, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots beside its relay jam it and stop your clock.`, ((S.grave.core.x0 + S.grave.core.x1) >> 1), ((S.grave.core.y0 + S.grave.core.y1) >> 1), 'info');
+  else if (S.summit && S.uplinks) postMsg(ME, `High Relay: the only Uplink is on the peak in the middle (a ringed dot on the minimap). You hold it while it is in your land. Build an Outpost at the bottom of your switchback road, then one on top. ${uplinkRule()} Enemy warbots right beside it jam it and stop your clock.`, S.uplinks[0].x, S.uplinks[0].y, 'info');
   else if (S.victory === 'uplinks' && S.uplinks) {
     const L = getE(S.players[ME].lander), near = L ? S.uplinks.reduce((a, u) => (dist2(u.x, u.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? u : a)) : null;
-    postMsg(ME, `Uplinks: ${S.uplinks.length} neutral Uplink towers stand across the planet (ringed dots on the minimap${near ? ', nearest ' + dirText(L, near) : ''}). One is yours while it stands in your land: build an Outpost or a Keep near it. They come online ${UPLINK.online / 60} minutes in: from then on, hold ${uplinkGoal()} and your clock runs, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots right beside an Uplink jam it.`, near ? near.x : 0, near ? near.y : 0, 'info');
+    postMsg(ME, `Uplinks: ${S.uplinks.length} neutral Uplink towers on the map (ringed dots on the minimap${near ? ', nearest ' + dirText(L, near) : ''}). You hold one while it is in your land: build an Outpost or a Keep near it. They come online ${UPLINK.online / 60} minutes in. From then on your clock runs while you hold ${uplinkGoal()}, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots right beside an Uplink jam it, and it doesn't count.`, near ? near.x : 0, near ? near.y : 0, 'info');
   }
   terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
-  if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows where everyone stands. Outposts and Keeps claim the most land.`, 0, 0, 'info');
-  if (nukeOn()) postMsg(ME, `Nuclear race: a few uranium deposits glow green across the planet. Dig them with Ore Mines, enrich them at a Nuclear Reactor and build the bomb${S.mode === 'colony' ? ' (no rival here, so it is yours to try out)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
+  if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows each colony's share. Outposts and Keeps claim the most land.`, 0, 0, 'info');
+  if (nukeOn()) postMsg(ME, `Nuclear race: there are a few uranium deposits on the map (glowing green). Mine them with Ore Mines, enrich the uranium at a Nuclear Reactor and build the bomb${S.mode === 'colony' ? ' (there is no rival to use it on in this game)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
   if (advOn() && !S.mission) { // (a line of the briefing card: where the deposit nearest home on foot lies)
     const L = getE(S.players[ME].lander), near = L ? tiNearest(L) : null;
-    if (near) postMsg(ME, `Titanium: a rare metal lies in a few rich spots, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Ore Mines dig it. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
+    if (near) postMsg(ME, `Titanium: a rare metal in a few rich deposits, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Mine it with Ore Mines. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
   }
   if (opts.weekly) weeklyBriefing(opts);
   $('br-title').textContent = opts.weekly ? 'The Weekly Planet' : 'Before you start';
@@ -4608,7 +4608,7 @@ async function downloadSave() {
     try { await dl.save({ filename: name, data: text }); say(`Save file ${name} downloaded: load it from the main menu (Load a save file) on any device.`); }
     catch (e) {
       const c = e && e.code;
-      if (c === 'declined') say('Download cancelled.');
+      if (c === 'declined') say('Download canceled.');
       else if (c === 'rate_limited') say('A download is already waiting for your OK.');
       else if (!plainDownload(name, text)) say('Downloads aren\'t possible here.');
     }
@@ -5098,28 +5098,28 @@ function showGameOver() {
     : how === 'flagship' && S.players[ME].out ? 'Flagship lost' : how === 'surrender' && S.players[ME].out ? 'You surrendered' : how === 'contact' ? 'A rival made contact' : how === 'domination' ? 'Rival domination' : how === 'mandate' ? 'A rival holds the planet' : how === 'territories' ? (S.teams ? 'The rival team held the territories' : 'A rival held the territories') : how === 'uplinks' ? 'A rival held the Uplinks'
       : S.players[ME].out ? 'Command Base lost' : 'The planet is lost';
   $('o-text').textContent = won
-    ? (how === 'green' ? `${Math.floor(greenShare(ME) * 100)}% of the open land is green: soil, groves, water and graded ground. Ithaca I is made ready.`
+    ? (how === 'green' ? `${Math.floor(greenShare(ME) * 100)}% of the open land is green: soil, groves, water and graded ground. You win.`
       : how === 'contact' ? `Your Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. The planet is yours.`
-      : how === 'mandate' ? `Your Mandate Array${many ? 's hold every rival colony' : ` holds ${playerName(S.players.findIndex((P, k) => k !== ME))}`}: their command channels carry your authority. The planet is yours.`
+      : how === 'mandate' ? `Your Mandate Array${many ? 's control every rival colony' : ` controls ${playerName(S.players.findIndex((P, k) => k !== ME))}`}. The planet is yours.`
       : how === 'domination' ? `You held most of the planet's land for ${DOM.hold / 60} minutes. The planet is yours.`
       : how === 'territories' ? `You held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes. The planet is yours.`
       : how === 'uplinks' ? (S.grave ? `You held the Arbiter for ${UPLINK.hold / 60} minutes. The planet is yours.` : `You led on the Uplinks for ${upHoldFor() / 60} minutes. The planet is yours.`)
       : how === 'surrender' ? (many ? 'The last rival surrendered: the planet is yours.' : `${playerName(S.players.findIndex((P, k) => k !== ME))} surrendered. The planet is yours.`)
-      : how === 'flagship' ? `You destroyed ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Flagship, its Carrier's tender: without it the colony could not hold, and everything it had is yours.`
+      : how === 'flagship' ? `You destroyed ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Flagship. The planet is yours.`
       : how === 'nuke' ? (many ? 'Your nuclear missile destroyed the last rival Command Base. The planet is yours.' : `Your nuclear missile destroyed ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Command Base. The planet is yours.`)
-        : many ? `${nColonies() > 3 ? 'All three' : 'Both'} rival Command Bases are yours: the last colony standing. The planet is yours.` : `Your warbots captured ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Command Base. The planet is yours.`)
+        : many ? `${nColonies() > 3 ? 'All three' : 'Both'} rival Command Bases are captured. The planet is yours.` : `Your warbots captured ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Command Base. The planet is yours.`)
     : how === 'contact' ? `${The} held its Great Uplink's transmission for ${GUP.hold / 60} minutes and made contact. Regroup and try again.`
-    : how === 'mandate' ? `${The} held every rival colony with its Mandate Array: your command channel carries its authority now. Regroup and try again.`
+    : how === 'mandate' ? `${The} took control of every other colony with its Mandate Array. Regroup and try again.`
     : how === 'domination' ? `${The} held most of the planet's land for ${DOM.hold / 60} minutes. Regroup and try again.`
       : how === 'territories' ? `${The} held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes. Take one back to stop a rival's clock next time.`
       : how === 'uplinks' ? (S.grave ? `${The} held the Arbiter for ${UPLINK.hold / 60} minutes. Regroup and try again.` : `${The} led on the Uplinks for ${upHoldFor() / 60} minutes. Regroup and try again.`)
-      : how === 'flagship' && S.players[ME].out ? `${The} destroyed your Flagship, your Carrier's tender: without it the colony could not hold. Regroup and try again.`
+      : how === 'flagship' && S.players[ME].out ? `${The} destroyed your Flagship. Regroup and try again.`
       : how === 'surrender' && S.players[ME].out ? `You surrendered to ${The === 'The rival' ? 'the rival' : The}: everything you built is theirs. Regroup and try again.`
       : `${The} ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
   if (S.teams && how === 'contact') $('o-text').textContent = won ? `${S.winner === ME ? 'Your' : `${playerName(S.winner)}'s`} Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact: your team wins.`
     : `The rival team's Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. Regroup and try again.`;
   else if (S.teams && how === 'territories') $('o-text').textContent = `${won ? 'Your team' : 'The rival team'} held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes${won ? ': the planet is yours.' : '. Take one back to stop their clock next time.'}`;
-  else if (S.teams) $('o-text').textContent = won ? `Your team took ${how === 'surrender' ? 'the planet (the last of them surrendered)' : 'both rival Command Bases'}: the planet is yours${S.players[ME].out ? ', though your own colony fell on the way' : ''}.`
+  else if (S.teams) $('o-text').textContent = won ? `Your team took ${how === 'surrender' ? 'the planet (the last of them surrendered)' : 'both rival Command Bases'}: the planet is yours${S.players[ME].out ? ', though your own colony was lost' : ''}.`
     : how === 'surrender' && S.players[ME].out ? 'You surrendered: the rival team takes everything you built. Regroup and try again.'
     : `The rival team ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
   const st = S.players[ME].stats;
@@ -5155,8 +5155,8 @@ function keepPlaying() {
   $('screen-over').hidden = true;
   UI.paused = false;
   const foesLeft = S.players.some((Q) => !Q.absent && !Q.out && foes(Q.id, ME));
-  if (wasHow === 'surrender' && foesLeft) postMsg(ME, 'The rival that surrendered takes up arms again: its colony is still standing, and it fights on.', undefined, undefined, 'warn');
-  toast(foesLeft ? 'Playing on: the war goes on, and the game won\'t end until you leave it (or lose your colony).' : 'Playing on: no rivals left, so the planet is yours to build on. The game won\'t end until you leave it.', 'info');
+  if (wasHow === 'surrender' && foesLeft) postMsg(ME, 'The rival that surrendered is back in the game. Its colony will attack again.', undefined, undefined, 'warn');
+  toast(foesLeft ? 'The game continues until you leave it or lose your colony.' : 'The game continues with no rivals left. It won\'t end until you leave it.', 'info');
   if (typeof saveGame === 'function') saveGame(); // (the victory cleared the save: this game is worth keeping again)
 }
 
@@ -5170,11 +5170,11 @@ function openMissions() {
 
 /** What each level does to a mission (the line under the mission picker's level buttons; DIFF_ORDER's order). */
 const MISSION_DIFF_INFO = [
-  'Settler: half as much again in the Command Base, the smallest goals, the mildest rival, no clock.',
-  'Pioneer: a little extra in the Command Base, goals between Settler and Colonist, no clock.',
-  'Colonist: the mission as designed. No clock.',
-  'Commander: less in the Command Base, bigger goals, a tougher rival and (on most) a clock.',
-  'Warlord: less again, the biggest goals, the rival a level above Commander, the same clock. For a strong player.',
+  'Settler: 50% more goods in the Command Base, the smallest goals, the easiest rival, no time limit.',
+  'Pioneer: some extra goods in the Command Base, goals between Settler and Colonist, no time limit.',
+  'Colonist: the standard mission. No time limit.',
+  'Commander: fewer goods in the Command Base, bigger goals, a harder rival and, in most missions, a time limit.',
+  'Warlord: even fewer goods, the biggest goals, the rival a level above Commander, the same time limit. For experienced players.',
 ];
 
 /** The planet and rules of a mission at level diff, in a line: mode, map type, size, terrain, rival, extras, clock. */
@@ -5339,12 +5339,12 @@ function plainHint(h) { return String(h || '').replace(/<[^>]+>/g, ''); }
 function missionHint(def, M, states, i) {
   const g = def.goals[i];
   if (!g) return '';
-  if (g.kind === 'capture' && def.goals.some((x, k) => x.kind !== 'capture' && !states[k].done)) return '<b>Finish your other goals first:</b> until then the rival Command Base holds at 1 armor.';
+  if (g.kind === 'capture' && def.goals.some((x, k) => x.kind !== 'capture' && !states[k].done)) return '<b>Finish your other goals first.</b> Until then the rival Command Base can\'t drop below 1 armor.';
   const sites = goalSites(g, M.diff), name = sites.length && BDEFS[g.type].name, noRoad = sites.some(siteNeedsRoad);
   if (sites.length && !noRoad && g.wait) return g.wait;
   if (noRoad) return `Your <b>${name}</b> site has no road to storage, so Haulers can't bring its materials: tap it → <b>Lay road</b> (<kbd>R</kbd>).`;
-  if (sites.length > 1) return `Your ${sites.length} <b>${name}</b> sites are going up: Haulers bring their materials, then Workers build them. Tap one to see how it's doing; <b>1×</b> (<kbd>]</kbd>) speeds time up.`;
-  if (sites.length) return `Your <b>${name}</b> is going up: Haulers bring its materials, then a Worker builds it. Tap it to see how it's doing; <b>1×</b> (<kbd>]</kbd>) speeds time up.`;
+  if (sites.length > 1) return `Your ${sites.length} <b>${name}</b> sites are under construction: Haulers bring their materials, then Workers build them. Tap one to see its progress; <b>1×</b> (<kbd>]</kbd>) speeds time up.`;
+  if (sites.length) return `Your <b>${name}</b> is under construction: Haulers bring its materials, then a Worker builds it. Tap it to see its progress; <b>1×</b> (<kbd>]</kbd>) speeds time up.`;
   return g.now?.(S) || g.hint || '';
 }
 
@@ -5613,7 +5613,7 @@ function renderStats(into) {
   };
   const MIL = {
     army: { label: 'Army', sub: `Warbots and the other fighters: Bulwarks, Torches, ${S.ocean ? 'Pikes' : 'Vulcan Bombers'}.`, fn: (h) => h.war || [] },
-    def: { label: 'Defences', sub: 'Forts and guns: Outposts, Bunkers, Keeps, Barracks, turrets, Mortar Pits, Silos and the rest.', fn: (h) => h.def || [] },
+    def: { label: 'Defenses', sub: 'Forts and guns: Outposts, Bunkers, Keeps, Barracks, turrets, Mortar Pits, Silos and the rest.', fn: (h) => h.def || [] },
   };
   const war = warOn();
   if (!ECON[UI.stats.econ]) UI.stats.econ = 'output';
@@ -5739,8 +5739,8 @@ function portShipsText(b) {
   const here = {};
   for (const u of S.bots) if (!u.dead && u.owner === b.owner && BOTS[u.type].sea && u.inside === b.id) here[u.type] = (here[u.type] || 0) + 1;
   const list = Object.keys(here).map((k) => `${here[k]} ${here[k] === 1 ? BOTS[k].name : BOTS[k].plural}`);
-  return (list.length ? `Tied up here: ${list.join(', ')}.` : 'No ships tied up here.') +
-    ' Container Ships and Tanker Ships fill this Port\'s supply orders from your other Ports on the same water, and a far Port sends its spare goods home by ship. Order ships at its shipyard (below).';
+  return (list.length ? `Docked here: ${list.join(', ')}.` : 'No ships docked here.') +
+    ' Container Ships and Tanker Ships fill this Port\'s supply orders from your other Ports on the same water. Ships also carry spare goods from a far Port back toward your Command Base. Order ships at its shipyard (below).';
 }
 
 /** Fill el with a button for each of your vehicles inside building b that pick() takes, opening its panel. */
@@ -5772,9 +5772,9 @@ function portSection(b) {
   const f = portFerry(b);
   html += '<div class="section-label">Beach landing</div>';
   html += f ? `<div class="stepper"><button class="btn" id="sh-land-minus" aria-label="Fewer warbots">−</button><span class="n" id="sh-land-n">3</span><button class="btn" id="sh-land-plus" aria-label="More warbots">+</button><button class="btn primary" id="sh-land" style="flex:1">Choose the beach</button></div>
-    <p class="hint">The Ferry here takes up to ${ferryCap(ME)} armed warbots from your garrisons and lands them on any shore it can sail to, the rival's too. They hold the beach under a rally flag.</p>
-    <button class="btn" id="sh-found">Found a Port on another shore</button><p class="hint">The Ferry loads ${costText(PORT_FOUND.cost)} here and up to ${PORT_FOUND.workers} idle Workers, and puts up a Port on an empty shore that claims the land ${PORT_FOUND.claim} tiles round it: a foothold on another island.</p>`
-    : `<p class="hint">A Ferry tied up here can land up to ${ferryCap(ME)} warbots on any shore, the rival's too.</p>`;
+    <p class="hint">The Ferry here takes up to ${ferryCap(ME)} armed warbots from your garrisons and lands them on any shore it can reach, including the rival's. They stay on the beach at a rally flag.</p>
+    <button class="btn" id="sh-found">Found a Port on another shore</button><p class="hint">The Ferry loads ${costText(PORT_FOUND.cost)} here and up to ${PORT_FOUND.workers} idle Workers, and builds a Port on an empty shore, claiming the land ${PORT_FOUND.claim} tiles around it. Use it to expand to another island.</p>`
+    : `<p class="hint">A Ferry docked here can land up to ${ferryCap(ME)} warbots on any shore, including the rival's.</p>`;
   return html;
 }
 
@@ -5793,13 +5793,13 @@ function showLandBanner(problem) {
   if (!f || f.dead) { setMode('normal'); return; }
   if (UI.landKind === 'port') {
     showBanner((problem ? `<span class="err">${problem}</span> ` : '') + (R.landAt
-      ? `Found a Port here? The Ferry loads ${costText(PORT_FOUND.cost)} at its Port (haulers bring it there) and up to ${PORT_FOUND.workers} idle Workers, sails, and puts it up: it claims the land ${PORT_FOUND.claim} tiles round it.`
-      : 'Tap empty ground right at the water\'s edge, on a shore nobody else holds, for the new Port.'), R.landAt ? 'Found it' : null, 'Cancel');
+      ? `Found a Port here? The Ferry loads ${costText(PORT_FOUND.cost)} at its Port (haulers bring it there) and up to ${PORT_FOUND.workers} idle Workers, then sails and builds it. It claims the land ${PORT_FOUND.claim} tiles around it.`
+      : 'Tap empty ground at the water\'s edge, on a shore no other colony holds, for the new Port.'), R.landAt ? 'Found it' : null, 'Cancel');
     return;
   }
   const html = (problem ? `<span class="err">${problem}</span> ` : '') + (R.landAt
     ? `Land up to <b>${UI.landN}</b> warbot${UI.landN === 1 ? '' : 's'} here? The Ferry waits for them at its Port, then sails.`
-    : `Tap a spot on the shore where the Ferry can land up to <b>${UI.landN}</b> warbot${UI.landN === 1 ? '' : 's'}: open ground right at the water's edge, the rival's shore too.`);
+    : `Tap a spot on the shore where the Ferry can land up to <b>${UI.landN}</b> warbot${UI.landN === 1 ? '' : 's'}: open ground at the water's edge, including the rival's shore.`);
   showBanner(html, R.landAt ? 'Land' : null, 'Cancel');
 }
 
@@ -5903,7 +5903,7 @@ function showStrikeBanner(problem) {
   if (!u || u.dead) { setMode('normal'); return; }
   const err = problem ? `<span class="err">${problem}</span> ` : '';
   if (UI.strikeKind !== 'napalm') {
-    strikeBanner(err + `Tap an enemy building (or the deck of an enemy Viaduct), or an enemy vehicle or robot out in the open: the <b>Vulcan Bomber</b> loads ${BOMBER.ammo} Ammo and ${BOMBER.fuel} Fuel (on top of its tank), flies out and drops its bomb, then comes home to rearm. It reaches ${planeReach(u)} tiles from its Airfield.`);
+    strikeBanner(err + `Tap an enemy building (or the deck of an enemy Viaduct), or an enemy vehicle or robot in the open: the <b>Vulcan Bomber</b> loads ${BOMBER.ammo} Ammo and ${BOMBER.fuel} Fuel (on top of its tank), flies out and drops its bomb, then returns to rearm. It reaches ${planeReach(u)} tiles from its Airfield.`);
     return;
   }
   const at = R.napalmAt, n = at ? napalmSoil(at.i, at.j) : 0;
@@ -5957,13 +5957,13 @@ function refreshNapalmSection(t) {
   if (!btn) return;
   const i = t % S.W, j = (t / S.W) | 0, u = readyNapalm(i, j), n = napalmSoil(i, j), who = soilHolder(t), any = myBombers();
   btn.disabled = !u;
-  const farm = who === ME ? ' <b>This is your own farmland</b>: what burns, your Bio Farms lose for good.'
+  const farm = who === ME ? ' <b>This is your own farmland</b>: your Bio Farms lose the burned soil permanently.'
     : who >= 0 ? ` It's ${playerName(who, true)}'s farmland.` : '';
   const why = u ? '' : !any.length ? 'You have no Vulcan Bombers left.'
     : any.some((v) => !v.mission && !v.flight && !(v.rearmUntil > S.time)) ? napalmBlocked(ME, any.find((v) => !v.mission && !v.flight && !(v.rearmUntil > S.time)), i, j)
       : any.some((v) => v.rearmUntil > S.time && !v.mission && !v.flight) ? `Your bombers are rearming (${Math.ceil(Math.min(...any.filter((v) => v.rearmUntil > S.time).map((v) => v.rearmUntil - S.time)))} s).`
         : 'Your bombers are out on sorties.';
-  $('sh-nap-hint').innerHTML = `Napalm here: ${BOMBER.fuel + NAPALM.fuel} Fuel at the Airfield and no Ammo. It burns ${n} patch${n === 1 ? '' : 'es'} of fertile soil within ${NAPALM.radius} tiles for good (crops on it too), and whatever stands there for ${NAPALM.burn} seconds.${farm}` +
+  $('sh-nap-hint').innerHTML = `Napalm here: ${BOMBER.fuel + NAPALM.fuel} Fuel at the Airfield and no Ammo. It permanently burns ${n} patch${n === 1 ? '' : 'es'} of fertile soil within ${NAPALM.radius} tiles, crops included, and sets everything there on fire for ${NAPALM.burn} seconds.${farm}` +
     (why ? ` <span class="err">${why}</span>` : '');
 }
 
@@ -6001,8 +6001,8 @@ function showScorchBanner(problem) {
   if (!us.length) { setMode('normal'); return; }
   const ready = us.filter(scorchReady).length, n = us.length;
   const err = problem ? `<span class="err">${problem}</span> ` : '';
-  const who = n === 1 ? 'the <b>Torch</b> walks there and sprays its whole tank into it'
-    : `your <b>${n} Torches</b> (${ready} with a full enough tank) each take a patch, there and round it, and spray their whole tanks into it`;
+  const who = n === 1 ? 'the <b>Torch</b> walks there and empties its tank on it'
+    : `your <b>${n} Torches</b> (${ready} with a full enough tank) each take a patch there or next to it and empty their tanks on it`;
   showBanner(err + (R.scorchAt
     ? `<b>Scorch this soil?</b> It's burned for good: no Bio Farm grows crops there again.`
     : `Tap fertile soil (the dark farmland Bio Farms grow crops on): ${who}, ${TORCH.scorch} seconds of fire. The soil is <b>burned for good</b>: no Bio Farm grows crops there again. Then ${n === 1 ? 'it goes' : 'they go'} back to refill (1 Fuel a tank).`), R.scorchAt ? 'Scorch' : null, 'Cancel');
@@ -6024,8 +6024,8 @@ function sendScorch(i, j) {
     if (!r || !r.n) { sfx('error'); R.scorchAt = null; showScorchBanner((r && r.why) || 'Those Torches are gone.'); return; }
     sfx('order'); setMode('normal');
     addFx('ring', i + 0.5, j + 0.5, { color: '#ff8a2a' });
-    toast(r.n === 1 ? 'The Torch is off to scorch the soil: it empties its tank into it, then goes back to refill.'
-      : `${r.n} Torches are off to scorch the soil there, a patch each: they empty their tanks into it, then go back to refill.`, 'good');
+    toast(r.n === 1 ? 'The Torch is going to scorch the soil. It empties its tank on it, then goes back to refill.'
+      : `${r.n} Torches are going to scorch the soil there, a patch each. They empty their tanks on it, then go back to refill.`, 'good');
   });
 }
 
@@ -6037,7 +6037,7 @@ function refreshScorchButton(u) {
   btn.disabled = !ready || u.owner !== ME;
   btn.textContent = us.length > 1 ? `Scorch the earth (${us.length} Torches)` : 'Scorch the earth';
   hint.textContent = busy ? 'It\'s on its way to burn a patch of farmland.'
-    : ready ? `Tap fertile soil: ${us.length > 1 ? 'each Torch walks to a patch' : 'it walks there'} and sprays its whole tank into it (${TORCH.scorch} seconds), burning the soil for good so no Bio Farm grows crops there again. Then it refills (1 Fuel).`
+    : ready ? `Tap fertile soil: ${us.length > 1 ? 'each Torch walks to a patch' : 'it walks there'} and empties its tank on it (${TORCH.scorch} seconds). The soil is burned for good: no Bio Farm can grow crops there again. Then it refills (1 Fuel).`
       : `It takes a nearly full tank (${Math.round(TORCH.scorchMin * 100)}%): it has ${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} of ${refitVal(u.owner, 'torch', 'tank')} seconds of fire. It refills with Fuel at storage or a Fuel Station.`;
 }
 
@@ -6058,7 +6058,7 @@ function strikeWaiting(u) { return !!(u && BOTS[u.type].bomber && u.owner === ME
 function callOffStrike(id) {
   act('strikeCancel', [id], (why) => {
     if (why) { sfx('error'); toast(why, 'warn'); return; }
-    sfx('click'); toast('Strike called off: the bomber stays on the ground, and any Ammo it loaded is back in its Airfield.', 'info');
+    sfx('click'); toast('Strike canceled: the bomber stays on the ground, and any Ammo it loaded is back in its Airfield.', 'info');
     const el = $('sh-air-bombers'); if (el) el.dataset.sig = '';
   });
 }
@@ -6089,15 +6089,15 @@ function planeStatus(u) {
   if (BOTS[u.type].bomber) {
     const M = u.mission, nap = !!(M && M.napalm), tg = M && !nap && getE(M.target), what = tg ? (BDEFS[tg.type] ? `the ${BDEFS[tg.type].name}` : `a ${BOTS[tg.type].name}`) : 'its target';
     const job = nap ? 'to drop napalm' : `to bomb ${what}`;
-    if (u.flight) return M && M.phase === 'out' ? `flying out ${job}` : 'flying home';
-    if (M && M.storm && M.phase === 'load') return `waiting for a blizzard to blow over (about ${M.storm} s)`; // (Local storms)
-    if (M && M.phase === 'load') return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s), then off ${job}` : M.noAmmo ? `waiting for ${BOMBER.ammo} Ammo at its Airfield${onWay(u, 'ammo')}${planeBase(u) ? ammoReserveNote(u.owner, planeBase(u)) : ''}` : M.noFuel ? (planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} Fuel at its Airfield`) + ` (a ${nap ? 'napalm ' : ''}sortie takes ${BOMBER.fuel + (nap ? NAPALM.fuel : 0)} on top of its tank)` : nap ? 'loading napalm' : `loading its bomb for ${what}`;
+    if (u.flight) return M && M.phase === 'out' ? `flying out ${job}` : 'returning to its Airfield';
+    if (M && M.storm && M.phase === 'load') return `waiting for a blizzard to end (about ${M.storm} s)`; // (Local storms)
+    if (M && M.phase === 'load') return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s), then ${job}` : M.noAmmo ? `waiting for ${BOMBER.ammo} Ammo at its Airfield${onWay(u, 'ammo')}${planeBase(u) ? ammoReserveNote(u.owner, planeBase(u)) : ''}` : M.noFuel ? (planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} Fuel at its Airfield`) + ` (a ${nap ? 'napalm ' : ''}sortie takes ${BOMBER.fuel + (nap ? NAPALM.fuel : 0)} on top of its tank)` : nap ? 'loading napalm' : `loading its bomb for ${what}`;
     return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s)` : 'ready on the ground';
   }
   const M = u.mission, load = (m) => (m.kind === 'outpost' ? 'a Drop Outpost' : m.kind === 'supply' ? 'supplies' : `${m.n} ${m.n === 1 ? BOTS[m.kind].name : BOTS[m.kind].plural}`);
-  if (u.flight) return M && M.phase === 'out' ? `flying out with ${load(M)}` : 'flying home';
+  if (u.flight) return M && M.phase === 'out' ? `flying out with ${load(M)}` : 'returning to its Airfield';
   if (M && M.phase === 'load') {
-    if (M.storm && M.phase !== 'out' && M.phase !== 'back') return `waiting for a blizzard to blow over (about ${M.storm} s)`; // (Local storms)
+    if (M.storm && M.phase !== 'out' && M.phase !== 'back') return `waiting for a blizzard to end (about ${M.storm} s)`; // (Local storms)
     if (M.noFuel) return planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} more Fuel at its Airfield to fly`;
     if (M.kind === 'warbot' || M.kind === 'worker') return `boarding ${BOTS[M.kind].plural}: ${ferryAboard(u).length} of ${M.n} aboard`;
     return `loading ${load(M)}`;
@@ -6138,12 +6138,12 @@ function airfieldSection(b) {
     html += `<div class="air-drops" id="sh-air">
       <button class="btn primary" data-k="outpost">Drop Outpost ${costInline(BDEFS.dropost.cost)}</button>
       ${warOn() ? '<button class="btn" data-k="warbot">Drop 2 Warbots</button>' : ''}<button class="btn" data-k="worker">Drop 2 Workers</button></div>
-      <p class="hint">Then tap the spot. A Drop Outpost lands on any open ground nobody else holds (paid from storage now): it claims a little land, holds 2 warbots, stores goods, charges 2 bots and is supplied by air until a road from home reaches it. Robots board here first (Warbots from your garrisons, idle Workers) and can be dropped anywhere, the enemy's land too. A full tank reaches ${planeReach(f)} tiles out and back.</p>`;
+      <p class="hint">Then tap the spot. A Drop Outpost lands on any open ground no other colony holds (paid from storage now). It claims a little land, holds 2 warbots, stores goods, charges 2 bots and is supplied by air until a road connects it to your base. Robots board here first (Warbots from your garrisons, idle Workers) and can be dropped anywhere, including enemy land. A full tank reaches ${planeReach(f)} tiles out and back.</p>`;
   } else html += `<p class="hint">${planes.some((u) => !BOTS[u.type].bomber) ? 'Its Cargo Plane is out on a flight.' : 'No Cargo Plane is based here yet: order one in the hangar below.'}</p>`;
   html += '<div class="section-label">Supplied by air</div><p class="hint" id="sh-air-places"></p>';
   // Airships built here wait in the hangar (in no spot of it) until there's a line for them.
   const waiting = S.bots.filter((u) => !u.dead && u.owner === b.owner && BOTS[u.type].airship && u.inside === b.id);
-  if (waiting.length) html += `<div class="section-label">Airships</div><p class="hint">${waiting.length === 1 ? 'An Airship waits' : `${waiting.length} Airships wait`} here for a line: link two Mooring Masts (a Mast's panel: <b>Link to another Mast</b>), and with just one line ${waiting.length === 1 ? 'it goes' : 'they go'} there by ${waiting.length === 1 ? 'itself' : 'themselves'}; or pick a line on its panel.</p>` +
+  if (waiting.length) html += `<div class="section-label">Airships</div><p class="hint">${waiting.length === 1 ? 'An Airship waits' : `${waiting.length} Airships wait`} here for a line. Link two Mooring Masts (a Mast's panel: <b>Link to another Mast</b>). If you have only one line, ${waiting.length === 1 ? 'it goes' : 'they go'} there by ${waiting.length === 1 ? 'itself' : 'themselves'}. Otherwise pick a line on its panel.</p>` +
     `<div class="actions">${waiting.map((u) => `<button class="btn small" data-bot="${u.id}" id="sh-air-ship-${u.id}">Airship ›</button>`).join('')}</div>`;
   return html;
 }
@@ -6172,7 +6172,7 @@ function podStatus(u) {
     const ps = magPartners(here);
     if (!ps.length) return `docked at ${magWhere(here)}, waiting for a line`;
     if (ps.every((o) => magPairCut(here, o))) return `docked at ${magWhere(here)}: the line is cut`;
-    return `docked at ${magWhere(here)}, loading when there's a trip worth making`;
+    return `docked at ${magWhere(here)}, waiting for enough goods to load`;
   }
   return 'off its guideway';
 }
@@ -6181,7 +6181,7 @@ function podStatus(u) {
 function magSection() {
   return `<div class="section-label">Maglev line</div><div id="sh-mag"></div>
     <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
-    <p class="hint">Auto supply: the far Terminals (further from your Command Base) stock what the buildings round them need, each Terminal nearer home keeps what the ones beyond it want, ready for the next pod, and the far Terminals' spare goods come home: ${BOTS.magpod.carry} goods a pod, several kinds at once, line by line through a hub. Buildings touching a Terminal are joined to it by conveyor; Haulers bring the rest. Supply orders you set below come on top.</p>`;
+    <p class="hint">Auto supply: the far Terminals (farther from your Command Base) stock what the buildings around them need. Terminals closer to your Command Base keep goods ready for the ones beyond them. The far Terminals send their spare goods back. A pod carries ${BOTS.magpod.carry} goods, several kinds at once, and passes through hubs. Buildings touching a Terminal are joined to it by conveyor. Haulers bring the rest. Supply orders you set below are added to this.</p>`;
 }
 
 /** Terminal b's lines: their other ends, power and cuts, its network's pods, a lost end to rebuild, a line going up (rebuilt only when something changes). */
@@ -6203,39 +6203,39 @@ function renderMagSection(b) {
       const state = l.cut ? '<span class="err">Cut: a pylon is down</span>' : l.powered ? 'Powered: pods run at speed' : '<span class="err">Unpowered: pods crawl</span>';
       h += `<div class="kv"><span>${ps.length === 1 ? 'Line' : `Line ${dirText(b, l.o)}`}</span><span>${state}</span></div>`;
       const es = magEditSiteOf(b, l.o);
-      h += es ? `<div class="kv"><span>New bends going up</span><span>${Math.round(es.progress * 100)}%${es.progress >= 0.9 ? ' (pods held at the Terminals)' : ''}</span></div>`
+      h += es ? `<div class="kv"><span>New bends being built</span><span>${Math.round(es.progress * 100)}%${es.progress >= 0.9 ? ' (pods held at the Terminals)' : ''}</span></div>`
         : `<div class="kv"><span></span><span><button class="btn small" data-edit="${l.o.id}">Edit bends</button></span></div>`;
     }
     const cut = lines.find((l) => l.cut);
-    if (cut) h += `<p class="hint">${cut.fix && cut.fix.u ? 'A Worker is riding out to rebuild the pylon.' : cut.fix && !cut.fix.paid ? `Waiting for ${costText(magLineCost(MAGLEV.spacing))} in storage to rebuild the pylon; then a Worker rides out from the nearer Terminal.` : 'A Worker from the nearer Terminal rides out to rebuild it.'} The pods keep off that line until then.</p>`;
-    else if (lines.some((l) => !l.powered)) { const o = lines.find((l) => !l.powered).o; h += `<p class="hint">${flareOn() ? 'A solar flare: the line crawls until it passes.' : `${!magPowered(b) ? 'This end' : `The Terminal ${dirText(b, o)}`} has no Generator with Fuel within ${BDEFS.generator.burner.radius} tiles (or Thermal Plant within ${THERMAL.radius}): build one, and keep a Generator fuelled. Both ends of a line need power.`}</p>`; }
+    if (cut) h += `<p class="hint">${cut.fix && cut.fix.u ? 'A Worker is on the way to rebuild the pylon.' : cut.fix && !cut.fix.paid ? `Waiting for ${costText(magLineCost(MAGLEV.spacing))} in storage to rebuild the pylon. Then a Worker comes from the nearer Terminal.` : 'A Worker from the nearer Terminal comes to rebuild it.'} Pods can\'t use that line until then.</p>`;
+    else if (lines.some((l) => !l.powered)) { const o = lines.find((l) => !l.powered).o; h += `<p class="hint">${flareOn() ? 'Solar flare: pods run very slowly until it ends.' : `${!magPowered(b) ? 'This end' : `The Terminal ${dirText(b, o)}`} has no Generator with Fuel within ${BDEFS.generator.burner.radius} tiles (or Thermal Plant within ${THERMAL.radius}): build one, and keep a Generator supplied with Fuel. Both ends of a line need power.`}</p>`; }
     const bent = ps.map((o) => { const K = magKey(b, o); return (K.magBends || []).length; }).reduce((a, n) => a + n, 0);
-    if (bent) h += `<div class="kv"><span>Bends</span><span>${bent} (pods slow round the sharp ones)</span></div>`;
+    if (bent) h += `<div class="kv"><span>Bends</span><span>${bent} (pods slow down at the sharp ones)</span></div>`;
     if (ps.length > 1) h += `<div class="kv"><span>Pods through without stopping</span><span>${b.magThrough || 0}</span></div>`;
-    h += `<p class="hint">${ps.length > 1 ? 'Pods carry goods on through this hub without stopping: what the Terminals beyond it want stays aboard, the rest is unloaded here, and they top up as they pass.' : farStation(b) ? 'This is the far Terminal: it stocks what the buildings round it need, and sends their spare goods home.' : 'This is the home Terminal (nearer your Command Base): it keeps what the far Terminal wants, ready to load.'} The line draws power from the Generators in reach of each Terminal.</p>`;
+    h += `<p class="hint">${ps.length > 1 ? 'Pods pass through this hub without stopping. They unload what is needed here, keep what the Terminals beyond it need, and load more goods on the way.' : farStation(b) ? 'This is the far Terminal. It stocks what the buildings around it need and sends their spare goods toward your Command Base.' : 'This is the home Terminal (nearer your Command Base). It keeps what the far Terminal needs, ready to load.'} The line uses power from the Generators in range of each Terminal.</p>`;
     h += pods.length ? `<div class="kv"><span>${net.length > 2 ? 'Pods on the network' : 'Pods on the line'}</span><span>${pods.length} of ${magPodCap(b)}</span></div>` + pods.map((u) => `<div class="kv army-row"><span>${podStatus(u)}</span><span><button class="btn small ghost" data-pod="${u.id}">Pod ›</button></span></div>`).join('')
       : '<p class="hint"><b>No pods yet:</b> order them in the pod bay below (4 Alloy, 2 Chips each).</p>';
   }
   miss.forEach((m, k) => {
     const check = magLineCheck(ME, b, m.x, m.y);
-    h += `<div class="status err">Service suspended: the Terminal ${dirText(b, m)} is down.</div><p class="hint">Its guideway and pylons still stand, the line broken until a Terminal goes up on that tile again: on its old foundation it costs half (${costText(magRebuildCost())}), and the guideway is free. The pods wait at this end.</p>`;
+    h += `<div class="status err">Service suspended: the Terminal ${dirText(b, m)} is destroyed.</div><p class="hint">Its guideway and pylons are still there. Rebuild the Terminal on the same tile to restore the line. It costs half the normal price (${costText(magRebuildCost())}), and the guideway is free. Pods wait at this end.</p>`;
     if (site && site.x === m.x && site.y === m.y) h += `<p class="hint">Replacement Terminal: ${Math.round(site.progress * 100)}% complete.</p>`;
     else if (check.why) h += `<p class="hint">${check.why}</p>`;
     else h += `<button class="btn primary" id="sh-magrebuild${k ? k : ''}" data-miss="${m.x},${m.y}">Rebuild the missing Terminal (${costText(magRebuildCost())})</button>`;
   });
   if (site && !magRebuildSite(b, site)) {
-    h += `<div class="status">A line is going up from here: ${Math.round(site.progress * 100)}%.</div><p class="hint">A Worker standing here builds it out, pylon by pylon; the far Terminal goes up last. It is paid from storage as the goods come in (${costText(stillOwed(site))} still owed).${site.magNext ? ' Once that Terminal is up, the line goes on from it (a hub) to the far end.' : ''}</p>`;
+    h += `<div class="status">A line is being built from here: ${Math.round(site.progress * 100)}%.</div><p class="hint">A Worker at this Terminal builds it pylon by pylon. The far Terminal is built last. It is paid from storage as the goods come in (${costText(stillOwed(site))} still owed).${site.magNext ? ' When that Terminal is finished, the line continues from it (a hub) to the far end.' : ''}</p>`;
   } else if (b.magFrom) {
-    h += '<div class="status">A line is coming to it from another Terminal.</div>';
+    h += '<div class="status">A line is being built to it from another Terminal.</div>';
   } else if (!ps.length && !miss.length && !site) {
     h += `<div class="status">Not on a line.</div><p class="hint">Plan one in Paths (<b>Maglev</b>, <kbd>Shift</kbd>+<kbd>M</kbd>): tap this Terminal, then the far end ${MAGLEV.min} to ${MAGLEV.max} tiles away in any direction, straight across water, cliffs and chasms. ${costText(magLineCost(1))} a tile, paid from storage.</p><button class="btn primary" id="sh-magline">Plan a line from here</button>`;
   } else if (!site && magSlots(b) < MAGLEV.hub) {
-    h += `<p class="hint">A Terminal joins up to ${MAGLEV.hub} lines: add one from here and it's a <b>hub</b>, the pods carrying goods on through it.</p><button class="btn" id="sh-magline">Add a line from here (hub)</button>`;
+    h += `<p class="hint">A Terminal joins up to ${MAGLEV.hub} lines: add one from here and it becomes a <b>hub</b>. Pods carry goods through it to the other lines.</p><button class="btn" id="sh-magline">Add a line from here (hub)</button>`;
   }
   const relay = getE(b.magRelay);
   if (relay) h += `<p class="hint">This Terminal exchanges freight by conveyor with the Terminal ${dirText(b, relay)}.</p>`;
   const served = S.buildings.filter((c) => !c.dead && c.railBy === b.id).length;
-  if (served) h += `<p class="hint">It serves ${served} building${served > 1 ? 's' : ''} round it.</p>`;
+  if (served) h += `<p class="hint">It serves ${served} building${served > 1 ? 's' : ''} around it.</p>`;
   const auto = b.auto && !b.autoOff ? Object.entries(b.auto).map(([g, n]) => goodTag(g, `${Math.min(b.stock[g] || 0, n)}/${n} ${GOOD[g].name}`, (b.stock[g] || 0) < n / 3)).join(' ') : '';
   if (auto) h += `<div class="goodlist">${auto}</div>`;
   const coming = Object.keys(b.inc).filter((g) => b.inc[g] > 0 && S.bots.some((u) => !u.dead && u.cargoTo === b.id && u.cargo && u.cargo[g] && BOTS[u.type].magpod));
@@ -6268,7 +6268,7 @@ function openMaglevFrom(b) {
 
 function maglevFarText(b) {
   if (b.magMissing && magSlots(b) >= MAGLEV.hub) return 'Tap the original end of the guideway to reconnect the line. You only pay for a replacement Terminal.';
-  return `Now tap the <b>far end</b>: ${MAGLEV.min} to ${MAGLEV.max} tiles away in any direction, a clear spot (the far Terminal goes up there) or another Maglev Terminal of yours${magPartners(b).length ? ' (this one becomes a hub)' : ''}; or tap a spot on the way and <b>Bend here</b> (up to ${MAGLEV.bends} bends).${b.magMissing ? ' Tap the lost Terminal\'s tile to rebuild it instead.' : ''} The preview rings each pylon spot: <span style="color:${MAG_SPOT.ok}">a pylon</span>, <span style="color:${MAG_SPOT.road}">over a road (it stays open)</span>, <span style="color:${MAG_SPOT.moved}">shifted a tile</span>, <span style="color:${MAG_SPOT.bad}">blocked</span>. ${costText(magLineCost(1))} a tile, from storage.`;
+  return `Now tap the <b>far end</b>: ${MAGLEV.min} to ${MAGLEV.max} tiles away in any direction, a clear spot (the far Terminal is built there) or another Maglev Terminal of yours${magPartners(b).length ? ' (this one becomes a hub)' : ''}; or tap a spot on the way and <b>Bend here</b> (up to ${MAGLEV.bends} bends).${b.magMissing ? ' Tap the lost Terminal\'s tile to rebuild it instead.' : ''} The preview rings each pylon spot: <span style="color:${MAG_SPOT.ok}">a pylon</span>, <span style="color:${MAG_SPOT.road}">over a road (it stays open)</span>, <span style="color:${MAG_SPOT.moved}">shifted a tile</span>, <span style="color:${MAG_SPOT.bad}">blocked</span>. ${costText(magLineCost(1))} a tile, from storage.`;
 }
 
 /**
@@ -6319,8 +6319,8 @@ function maglevBendWire(A, i, j) {
 function maglevTap(i, j) {
   if (!UI.ropeA) {
     const b = inMap(i, j) && S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
-    const why = !b || b.owner !== ME || !BDEFS[b.type].magterm ? 'Tap one of your Maglev Terminals (highlighted) for the near end.' : !b.built ? 'That Terminal is still going up: the line starts from a finished one.'
-      : magPending(b) ? 'That Terminal\'s line is still going up.' : b.magFrom ? 'A line is coming to that Terminal already.' : magSlots(b) >= MAGLEV.hub && !b.magMissing ? `That Terminal is on ${MAGLEV.hub} lines already: a hub joins ${MAGLEV.hub} at most.` : '';
+    const why = !b || b.owner !== ME || !BDEFS[b.type].magterm ? 'Tap one of your Maglev Terminals (highlighted) for the near end.' : !b.built ? 'That Terminal is not finished. A line must start from a finished one.'
+      : magPending(b) ? 'That Terminal\'s line is still being built.' : b.magFrom ? 'A line to that Terminal is already being built.' : magSlots(b) >= MAGLEV.hub && !b.magMissing ? `That Terminal is on ${MAGLEV.hub} lines already: a hub joins ${MAGLEV.hub} at most.` : '';
     if (why) { sfx('error'); showBanner(`<span class="err">${why}</span>`, null, 'Cancel'); return; }
     UI.ropeA = { i, j, id: b.id }; UI.ropeBends = []; UI.magEdit = null;
     R.overlay = null; R.ghost = null;
@@ -6349,7 +6349,7 @@ function maglevTap(i, j) {
       const n = Math.round(E.L), far = E.far ? getE(E.far) : null, cost = magLineCost(n);
       if (!far) for (const g in BDEFS.magterm.cost) cost[g] = (cost[g] || 0) + BDEFS.magterm.cost[g];
       sfx('click');
-      showBanner(`<span class="err">${why}</span> <b>Route with ${bends.length === 1 ? 'a bend' : `${bends.length} bends`}</b>: a line ${n} tiles long round it, bending at ${bends.length === 1 ? 'a pylon' : `${bends.length} pylons`} (no Terminal on the way)? ${costInline(cost, playerGoods(ME))}${bendBtns}`, 'Build', 'Cancel');
+      showBanner(`<span class="err">${why}</span> <b>Route with ${bends.length === 1 ? 'a bend' : `${bends.length} bends`}</b>: a line ${n} tiles long around it, bending at ${bends.length === 1 ? 'a pylon' : `${bends.length} pylons`} (no Terminal on the way)? ${costInline(cost, playerGoods(ME))}${bendBtns}`, 'Build', 'Cancel');
       maglevBendWire(A, i, j);
       return;
     }
@@ -6370,12 +6370,12 @@ function maglevTap(i, j) {
   const fi = E.i, fj = E.j, n = Math.round(E.L || dist(A.x, A.y, fi, fj)), far = E.far ? getE(E.far) : null, cost = E.rebuild ? magRebuildCost() : magLineCost(n);
   if (!far && !E.rebuild) for (const g in BDEFS.magterm.cost) cost[g] = (cost[g] || 0) + BDEFS.magterm.cost[g];
   if (E.rebuild) {
-    showBanner(far?.built ? 'Reconnect the surviving guideway to this Terminal?' : `Rebuild the missing Terminal? ${far ? 'Continue its construction.' : `${costInline(cost, playerGoods(ME))} (half a Terminal's cost, on its old foundation: the guideway stands)`}`, far?.built ? 'Reconnect' : 'Build', 'Cancel');
+    showBanner(far?.built ? 'Reconnect the surviving guideway to this Terminal?' : `Rebuild the missing Terminal? ${far ? 'Continue its construction.' : `${costInline(cost, playerGoods(ME))} (half a Terminal's cost; the guideway is still there)`}`, far?.built ? 'Reconnect' : 'Build', 'Cancel');
     return;
   }
   const pyl = E.spots.filter((s) => s.kind === 'ok').length, gaps = E.spots.filter((s) => s.kind === 'skip').length, roads = E.spots.filter((s) => s.kind === 'ok' && s.road).length, moved = E.spots.filter((s) => s.kind === 'ok' && s.moved != null).length;
   const nb = E.bends.length, extra = [nb ? `bending ${nb === 1 ? 'once' : `${nb} times`}` : '', gaps ? `${gaps} gap${gaps > 1 ? 's' : ''} spanned` : '', roads ? `${roads} over a road or track` : '', moved ? `${moved} shifted a tile` : ''].filter(Boolean).join(', ');
-  showBanner(`${note}A <b>Maglev line</b> ${n} tiles long, ${pyl} pylon${pyl === 1 ? '' : 's'}${extra ? ` (${extra})` : ''}${far ? far.built ? ', to your Terminal there' : ', to your Terminal site there' : ', the far Terminal included'}${magPartners(A).length || (far && magPartners(far).length) ? ': a hub, pods carry on through it' : ''}? ${costInline(cost, playerGoods(ME))} (${canPay(ME, cost) ? 'paid now' : 'paid from storage as the goods come in'})${bendBtns}`, 'Build', 'Cancel');
+  showBanner(`${note}A <b>Maglev line</b> ${n} tiles long, ${pyl} pylon${pyl === 1 ? '' : 's'}${extra ? ` (${extra})` : ''}${far ? far.built ? ', to your Terminal there' : ', to your Terminal site there' : ', the far Terminal included'}${magPartners(A).length || (far && magPartners(far).length) ? ': a hub, pods pass through it' : ''}? ${costInline(cost, playerGoods(ME))} (${canPay(ME, cost) ? 'paid now' : 'paid from storage as the goods come in'})${bendBtns}`, 'Build', 'Cancel');
   maglevBendWire(A, i, j);
 }
 
@@ -6518,11 +6518,11 @@ function shipStatus(u) {
   if (here && BDEFS[here.type].airfield) return 'in the Airfield\'s hangar, waiting for a line: link two Mooring Masts';
   if (here && BDEFS[here.type].mast) {
     if (!line) return `moored at ${mastWhere(here)}, waiting for a line`;
-    if (line[0] !== here && line[1] !== here) return `moored at ${mastWhere(here)}, off to its line`;
-    if (u.storm) return `moored at ${mastWhere(here)}, waiting for a blizzard to blow over (about ${u.storm} s)`; // (Local storms)
+    if (line[0] !== here && line[1] !== here) return `moored at ${mastWhere(here)}, leaving for its line`;
+    if (u.storm) return `moored at ${mastWhere(here)}, waiting for a blizzard to end (about ${u.storm} s)`; // (Local storms)
     if (u.noFuel) return `moored at ${mastWhere(here)}, waiting for ${u.noFuel} more Fuel to cross`;
     if (riders) return `moored at ${mastWhere(here)}, boarding riders (${riders} of ${BOTS[u.type].seats})`;
-    return `moored at ${mastWhere(here)}, loading when there's a trip worth making`;
+    return `moored at ${mastWhere(here)}, waiting for enough goods to load`;
   }
   return 'waiting for a Mooring Mast';
 }
@@ -6562,7 +6562,7 @@ function renderShipLine(u) {
 function shipMastButton(u) {
   if (!u || u.dead) return;
   if (u.mastDrop) {
-    act('mastDropOff', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('click'); toast('Mast drop called off: its goods went back into storage.', 'info'); } refreshSheet(); });
+    act('mastDropOff', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('click'); toast('Mast drop canceled: its goods went back into storage.', 'info'); } refreshSheet(); });
     return;
   }
   if (!shipDropFrom(u)) { sfx('error'); toast('The Airship must be at a Mooring Mast or an Airfield, or on its way to one.', 'warn'); return; }
@@ -6577,8 +6577,8 @@ function refreshShipMast(u) {
   if (btn.dataset.l !== label) { btn.dataset.l = label; btn.innerHTML = label + (D ? '' : ` ${costInline(BDEFS.mast.cost)}`); }
   btn.disabled = out || (!D && !shipDropFrom(u));
   const lk = D ? getE(D.link) : null;
-  hint.innerHTML = D ? (out ? `On its way: the Mast goes up where it moors${lk ? `, linked to your Mast ${dirText({ x: D.x, y: D.y }, lk)} of it` : ''}, and it serves that line.` : `Loading the kit${u.noFuel ? `, waiting for ${u.noFuel} more Fuel` : ''}; it sets out from ${u.flight ? 'the Mast it is flying to' : 'here'}. <b>Call off</b> gives the goods back.`)
-    : `It flies a Mast kit (${costText(BDEFS.mast.cost)}, from storage now) to the spot you tap and the Mast goes up there, finished: your own ground, or no-one's near your buildings (beside a Drop Outpost). It is linked at once to a free Mast of yours (one on no line, ${AIRSHIP.minDist}+ tiles off; home first), and this Airship serves the new line, so the buildings round it are supplied by air.`;
+  hint.innerHTML = D ? (out ? `On its way: the Mast is built where it moors${lk ? `, linked to your Mast ${dirText({ x: D.x, y: D.y }, lk)} of it` : ''}, and it serves that line.` : `Loading the kit${u.noFuel ? `, waiting for ${u.noFuel} more Fuel` : ''}; it leaves from ${u.flight ? 'the Mast it is flying to' : 'here'}. <b>Call off</b> refunds the goods.`)
+    : `It flies a Mast kit (${costText(BDEFS.mast.cost)}, from storage now) to the spot you tap and places a finished Mast there. Pick your own land, or unclaimed land near your buildings (beside a Drop Outpost). It is linked at once to a free Mast of yours (one on no line, ${AIRSHIP.minDist}+ tiles away, nearest your Command Base first). This Airship then serves the new line and supplies the buildings around the new Mast.`;
 }
 
 /** The Mass Driver's or Catcher's panel section (filled in by renderMdSection). */
@@ -6610,38 +6610,38 @@ function renderMdSection(b) {
   let h = '';
   // The line: where the other end is.
   if (drv) {
-    if (live) h += `<div class="status">${pair ? 'Paired with' : 'Aimed at'} ${mdWhere(live)} (${dirText(b, live)} from here)${live.built ? '' : ': still going up'}.</div><div class="actions"><button class="btn" id="sh-mdaim">Aim elsewhere</button><button class="btn ghost" id="sh-mdoff">Stand down</button></div>`;
-    else h += `<div class="status">${b.mdTo ? 'Its far end is gone.' : 'Not aimed yet.'}</div><p class="hint">Tap <b>Aim</b>, then another of your Mass Drivers ${M.min} to ${M.max} tiles away (over anything: water, cliffs, rivals' ground) for a line both ways, or one of your Catchers for one way.</p><button class="btn primary" id="sh-mdaim">Aim</button>`;
+    if (live) h += `<div class="status">${pair ? 'Paired with' : 'Aimed at'} ${mdWhere(live)} (${dirText(b, live)} from here)${live.built ? '' : ': still being built'}.</div><div class="actions"><button class="btn" id="sh-mdaim">Aim elsewhere</button><button class="btn ghost" id="sh-mdoff">Stand down</button></div>`;
+    else h += `<div class="status">${b.mdTo ? 'Its far end was destroyed.' : 'Not aimed yet.'}</div><p class="hint">Tap <b>Aim</b>, then another of your Mass Drivers ${M.min} to ${M.max} tiles away (over water, cliffs or rivals' land) for a line both ways, or one of your Catchers for one way.</p><button class="btn primary" id="sh-mdaim">Aim</button>`;
     // A Catcher kit: thrown to open ground with no foothold, it assembles itself into a Catcher there.
-    if (kit === 'load') h += `<div class="kv"><span>Catcher kit</span><span>for the ground ${dirText(b, { x: b.mdKit[0], y: b.mdKit[1] })} from here: ${mdKitLoaded(b) ? 'loaded, it flies when the coils can fire' : `loading ${Object.keys(BDEFS.catcher.cost).map((g) => `${Math.min(BDEFS.catcher.cost[g], Math.floor(b.stock[g] || 0))}/${BDEFS.catcher.cost[g]} ${GOOD[g].name}`).join(', ')} (Haulers bring them)`}</span></div><button class="btn ghost" id="sh-mdkitoff">Call off the kit</button>`;
+    if (kit === 'load') h += `<div class="kv"><span>Catcher kit</span><span>for the ground ${dirText(b, { x: b.mdKit[0], y: b.mdKit[1] })} from here: ${mdKitLoaded(b) ? 'loaded, launches when the Driver can fire' : `loading ${Object.keys(BDEFS.catcher.cost).map((g) => `${Math.min(BDEFS.catcher.cost[g], Math.floor(b.stock[g] || 0))}/${BDEFS.catcher.cost[g]} ${GOOD[g].name}`).join(', ')} (Haulers bring them)`}</span></div><button class="btn ghost" id="sh-mdkitoff">Call off the kit</button>`;
     else if (kit === 'fly') h += '<div class="kv"><span>Catcher kit</span><span>in flight</span></div>';
-    else h += `<button class="btn" id="sh-mdkit">Throw a Catcher kit <small>${costText(BDEFS.catcher.cost)}</small></button><p class="hint">For an island or a mesa with no foothold: tap open ground ${M.min} to ${M.max} tiles away that no one else holds. Haulers bring the Catcher's cost to the Driver, loaded into the kit; it flies, lands, assembles itself into a Catcher in ${M.kitBuild} s (no Worker needed), claims the land ${M.kitClaim} tiles round it, and this Driver aims at it, unless it is in a line already.</p>`;
+    else h += `<button class="btn" id="sh-mdkit">Launch a Catcher kit <small>${costText(BDEFS.catcher.cost)}</small></button><p class="hint">For an island or mesa where you have no buildings yet. Tap open ground ${M.min} to ${M.max} tiles away that no other colony holds. Haulers bring the Catcher's cost to the Driver. The kit lands, assembles itself into a Catcher in ${M.kitBuild} s (no Worker needed) and claims the land ${M.kitClaim} tiles around it. This Driver then aims at it, unless it is already in a line.</p>`;
   } else {
     h += ps.length ? ps.map((d) => `<div class="kv army-row"><span>Mass Driver ${dirText(b, d)} from here</span><span><button class="btn small ghost" data-md="${d.id}">Driver ›</button></span></div>`).join('')
       : `<p class="hint"><b>No Mass Driver is aimed here yet.</b> Build one ${M.min} to ${M.max} tiles away (Build → Move → Mass Driver), then on its panel: <b>Aim</b>, and tap this one.</p>`;
     h += `<div class="kv"><span>Drivers</span><span>${ps.length} of ${M.drivers} at most</span></div>`;
-    h += '<p class="hint">A Catcher only catches: it never fires and needs no power. Nothing goes back by canister: Haulers or other transport fetch what it holds. For goods both ways, pair two Mass Drivers instead.</p>';
+    h += '<p class="hint">A Catcher only receives. It never fires and needs no power. Haulers or other transport collect what it holds. For goods both ways, pair two Mass Drivers instead.</p>';
   }
   if (drv) {
     // The rate, and why: a shortcut over land fires slower than a crossing (mdOverland).
     ps.forEach((o, k) => {
       const land = rates[k] === M.reloadLand;
-      h += `<div class="kv"><span>Rate</span><span>a shot every ${rates[k]} s${pair ? ' each way' : ', one way (a Catcher only catches)'}: ${land ? `over land (a robot could walk between the ends; ${M.reload} s over water, a chasm or cliffs)` : `a crossing (no walking way between the ends; ${M.reloadLand} s over land)`}</span></div>`;
+      h += `<div class="kv"><span>Rate</span><span>a shot every ${rates[k]} s${pair ? ' each way' : ', one way (a Catcher only receives)'}: ${land ? `over land (a robot could walk between the ends; ${M.reload} s over water, a chasm or cliffs)` : `a crossing (no route on foot between the ends; ${M.reloadLand} s over land)`}</span></div>`;
     });
-    h += `<div class="kv"><span>Power</span><span>${pow ? (thermalNear(b) ? 'A Thermal Plant in reach: no Fuel a shot' : 'A Generator in reach: half a Fuel a shot') : `<span class="err">None: ${pair ? 'it catches, but doesn\'t fire' : 'it doesn\'t fire'}</span>`}</span></div>`;
-    if (!pow) h += `<p class="hint">It fires only with a <b>Generator</b> (with Fuel) within ${BDEFS.generator.burner.radius} tiles, and each shot draws half a Fuel from it, or a <b>Thermal Plant</b> within ${THERMAL.radius} on hot ground, which needs none. Fuel can fly to it by canister from a Driver it is paired with, in sealed drums.</p>`;
+    h += `<div class="kv"><span>Power</span><span>${pow ? (thermalNear(b) ? 'A Thermal Plant in range: no Fuel a shot' : 'A Generator in range: half a Fuel a shot') : `<span class="err">None: ${pair ? 'it catches, but doesn\'t fire' : 'it doesn\'t fire'}</span>`}</span></div>`;
+    if (!pow) h += `<p class="hint">It fires only with a <b>Generator</b> (with Fuel) within ${BDEFS.generator.burner.radius} tiles, and each shot uses half a Fuel from it, or a <b>Thermal Plant</b> within ${THERMAL.radius} on hot ground, which needs none. A Driver it is paired with can send it Fuel by canister.</p>`;
   }
   if (ps.length) {
-    const servedText = `it stocks what ${served} building${served === 1 ? '' : 's'} round it need${served === 1 ? 's' : ''}`;
+    const servedText = `it stocks what ${served} building${served === 1 ? '' : 's'} around it need${served === 1 ? 's' : ''}`;
     h += `<div class="kv"><span>This end</span><span>${!drv ? (far ? `the far end: ${servedText}` : 'the near end: it takes what its Drivers send')
-      : far && !pair ? 'the far end: it sends home what it can spare'
-        : far ? `the far end: ${servedText}, and sends home what it can spare` : 'the near end: it ships what the far end needs'}</span></div>`;
+      : far && !pair ? 'the far end: it sends spare goods toward your Command Base'
+        : far ? `the far end: ${servedText}, and sends spare goods toward your Command Base` : 'the near end: it ships what the far end needs'}</span></div>`;
     if (far && b.auto) h += `<div class="kv"><span>Keeps here</span><span>${gl(b.auto)}</span></div>`;
   }
   if (drv && ps.length) {
-    h += `<div class="section-label">Goods to send <span class="label-note">${manual ? `a goods list: up to ${M.goods}; the number is what stays home` : 'Auto: what the other end needs'}</span></div>`;
+    h += `<div class="section-label">Goods to send <span class="label-note">${manual ? `a goods list: up to ${M.goods}; the number is how many your colony keeps` : 'Auto: what the other end needs'}</span></div>`;
     h += `<div class="seg" id="sh-mdmode"><button data-v="auto" class="${manual ? '' : 'on'}">Auto</button><button data-v="list" class="${manual ? 'on' : ''}">Goods list</button></div>`;
-    if (!manual) h += `<p class="hint">${ships.length ? `Shipping now: ${gl(Object.fromEntries(ships))}.` : far ? 'Nothing to ship: the other end needs nothing, and nothing here is spare.' : 'Nothing to ship: the far end needs nothing yet.'} ${far ? 'What this end holds beyond its own needs, and nothing round it uses, goes home.' : `Haulers bring it what your colony holds beyond ${M.reserve} of each (Fuel beyond ${M.fuelReserve}, for a far Driver's Generator).`}</p>`;
+    if (!manual) h += `<p class="hint">${ships.length ? `Shipping now: ${gl(Object.fromEntries(ships))}.` : far ? 'Nothing to ship: the other end needs nothing, and nothing here is spare.' : 'Nothing to ship: the far end needs nothing yet.'} ${far ? 'Goods this end doesn\'t need, and nothing around it uses, go back toward your Command Base.' : `Haulers bring it what your colony holds beyond ${M.reserve} of each (Fuel beyond ${M.fuelReserve}, for a far Driver's Generator).`}</p>`;
     else {
       const gs = Object.keys(list || {});
       h += gs.length ? `<div class="keep-list" id="sh-mdlist">${gs.map((g) => `<div class="keep-cell on" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name} <small>(${Math.floor(b.stock[g] || 0)} loaded)</small></span><b class="n">${list[g]}</b>
@@ -6653,10 +6653,10 @@ function renderMdSection(b) {
       }
     }
   }
-  if (full.length) h += `<div class="kv"><span>Far end full</span><span class="err">${full.map((g) => GOOD[g].name).join(', ')}: nothing there collects ${full.length === 1 ? 'it' : 'them'}, so no more is sent (${M.full} at most of each, or what it keeps)</span></div>`;
-  if (drv) h += `<div class="kv"><span>Goods thrown</span><span>${b.mdSent || 0}</span></div>`;
-  h += `<div class="kv"><span>Goods caught</span><span>${b.mdGot || 0}</span></div>`;
-  if (drv) h += `<p class="hint">A canister of ${M.load} goods flies every ${M.reload} s from each Driver over water, a chasm or cliffs, every ${M.reloadLand} s when a robot could walk between the ends (a part load after ${M.partWait} s), in an arc over everything; buildings touching it hand over their output and are fed by conveyor. Two Drivers aimed at each other are a line both ways; a Driver is in one line at most, and a Catcher takes ${M.drivers} Drivers. An enemy Flak Gun can burst a canister in flight; its goods fall as crates.</p>`;
+  if (full.length) h += `<div class="kv"><span>Far end full</span><span class="err">${full.map((g) => GOOD[g].name).join(', ')}: nothing there collects ${full.length === 1 ? 'it' : 'them'}, so no more is sent (at most ${M.full} of each, or what it keeps)</span></div>`;
+  if (drv) h += `<div class="kv"><span>Goods sent</span><span>${b.mdSent || 0}</span></div>`;
+  h += `<div class="kv"><span>Goods received</span><span>${b.mdGot || 0}</span></div>`;
+  if (drv) h += `<p class="hint">A canister of ${M.load} goods flies every ${M.reload} s from each Driver over water, a chasm or cliffs, every ${M.reloadLand} s when a robot could walk between the ends (a part load after ${M.partWait} s), over any obstacle. Buildings touching it send and receive goods by conveyor. Two Drivers aimed at each other are a line both ways. A Driver is in one line at most, and a Catcher takes ${M.drivers} Drivers. An enemy Flak Gun can destroy a canister in flight, and its goods fall as crates.</p>`;
   el.innerHTML = h;
   const done = (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else sfx('click'); el.dataset.sig = ''; refreshSheet(); };
   if ($('sh-mdaim')) $('sh-mdaim').onclick = () => { sfx('click'); startMdAim(b); };
@@ -6688,15 +6688,15 @@ function renderLiftSection(b) {
   let h = `<div class="kv"><span>The Carrier's reserve</span><span class="lift-lamps" title="${res} of ${LIFT.reserve} drops">${Array.from({ length: LIFT.reserve }, (_, k) => `<i class="${k < res ? 'on' : ''}"></i>`).join('')} ${res} of ${LIFT.reserve}</span></div>`;
   if (b.lfMove) h += `<div class="kv"><span>Climber</span><span>${b.lfMove === 1 ? `coming down with ${LIFT.drops[b.lfLoad] ? LIFT.drops[b.lfLoad].name.toLowerCase() : 'its load'}` : `going up with ${LIFT.load} goods`}: ${b.lfPaid ? `${fmtSecs(Math.max(0, LIFT.climb - (b.lfT || 0)))} to go` : '<span class="err">waiting for power</span>'}</span></div><div class="bar"><div style="width:${Math.round(Math.min(1, (b.lfT || 0) / LIFT.climb) * 100)}%"></div></div>`;
   else if ((b.lfCd || 0) > 0) h += `<div class="kv"><span>Next call</span><span>in ${fmtSecs(b.lfCd)}</span></div><div class="bar"><div style="width:${Math.round((1 - b.lfCd / LIFT.cooldown) * 100)}%"></div></div>`;
-  h += `<div class="section-label">Call down <span class="label-note">${mul > 1 ? `the next drop is ${Math.round((mul - 1) * 100)}% bigger` : `${LIFT.climb} s down; every colony hears it`}</span></div><div class="lift-loads">`;
+  h += `<div class="section-label">Call down <span class="label-note">${mul > 1 ? `the next drop is ${Math.round((mul - 1) * 100)}% bigger` : `${LIFT.climb} s to arrive; every colony is told`}</span></div><div class="lift-loads">`;
   for (const k in LIFT.drops) {
     const d = liftDropOf(k, mul), what = Object.keys(d.bots).map((t) => `${d.bots[t]} ${BOTS[t].plural}`).concat(Object.keys(d.goods).map((g) => `${d.goods[g]} ${goodN(g, d.goods[g])}`)).join(', ');
     h += `<button class="btn" id="sh-lf-${k}" data-load="${k}"${why ? ' disabled' : ''}><b>${LIFT.drops[k].name}</b><small>${what}</small></button>`;
   }
   h += '</div>';
-  h += `<p class="hint">${why || `Calls a climber down from the Carrier: it lands at the anchor in ${LIFT.climb} s, then ${Math.round(LIFT.cooldown / 60)} minutes to the next call.`} Each climb burns ${LIFT.fuel} Fuel from a Generator within ${LIFT.reach} tiles${liftFuel(b) >= LIFT.fuel ? '.' : ': <span class="err">none in reach now</span>.'}</p>`;
+  h += `<p class="hint">${why || `Calls a climber down from the Carrier: it lands at the anchor in ${LIFT.climb} s, then ${Math.round(LIFT.cooldown / 60)} minutes to the next call.`} Each climb uses ${LIFT.fuel} Fuel from a Generator within ${LIFT.reach} tiles${liftFuel(b) >= LIFT.fuel ? '.' : ': <span class="err">none in range now</span>.'}</p>`;
   const gs = Object.keys(list);
-  h += `<div class="section-label">Restock the Carrier <span class="label-note">${liftLoaded(b)} of ${LIFT.load} loaded; the number is what stays home</span></div>`;
+  h += `<div class="section-label">Restock the Carrier <span class="label-note">${liftLoaded(b)} of ${LIFT.load} loaded; the number is how many your colony keeps</span></div>`;
   h += gs.length ? `<div class="keep-list" id="sh-lflist">${gs.map((g) => `<div class="keep-cell on" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name}</span><b class="n">${list[g]}</b>
       <button class="btn" data-d="-${LIFT.sendStep}" aria-label="Keep less ${GOOD[g].name} at home">−${LIFT.sendStep}</button><button class="btn" data-d="${LIFT.sendStep}" aria-label="Keep more ${GOOD[g].name} at home">+${LIFT.sendStep}</button><button class="btn ghost" data-x="1" aria-label="Stop sending ${GOOD[g].name}">✕</button></div>`).join('')}</div>`
     : '<p class="hint"><b>Nothing to send up yet:</b> tick a good below.</p>';
@@ -6704,11 +6704,11 @@ function renderLiftSection(b) {
     const opts = LIFT_GOODS.filter((g) => !list[g] && (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)));
     h += `<div class="goodlist" id="sh-lfadd">${opts.map((g) => `<button class="gtag toggle" data-g="${g}"><i class="gi ${g}"></i><span>${GOOD[g].name}</span></button>`).join('')}</div>`;
   }
-  h += `<p class="hint">Haulers (Tankers for Fuel) bring it what you hold of these beyond the number kept home, and buildings touching the pad feed it by conveyor. At ${LIFT.load} goods the climber goes up (${LIFT.climb} s; never while one is coming down): each load puts a drop back in the Carrier and makes the next drop half again bigger, up to double. Sent up so far: ${b.lfUps || 0}; called down: ${b.lfDrops || 0}.</p>`;
+  h += `<p class="hint">Haulers (Tankers for Fuel) bring it what you have of these above the number your colony keeps, and buildings touching the pad feed it by conveyor. At ${LIFT.load} goods the climber goes up (${LIFT.climb} s; never while one is coming down). Each load adds one drop to the Carrier's reserve and makes the next drop 50% bigger, up to double. Sent up so far: ${b.lfUps || 0}; called down: ${b.lfDrops || 0}.</p>`;
   el.innerHTML = h;
   markSheetKeys();
   const done = (why2) => { if (why2) { sfx('error'); toast(why2, 'warn'); } else sfx('click'); el.dataset.sig = ''; refreshSheet(); };
-  for (const btn of el.querySelectorAll('[data-load]')) btn.onclick = () => act('liftCall', [b.id, btn.dataset.load], (why2) => { if (why2) { sfx('error'); toast(why2, 'warn'); } else { sfx('order'); toast(`Climber called: ${LIFT.drops[btn.dataset.load].name.toLowerCase()} lands at the anchor in ${LIFT.climb} seconds. Every colony hears it coming.`, 'good'); } el.dataset.sig = ''; refreshSheet(); });
+  for (const btn of el.querySelectorAll('[data-load]')) btn.onclick = () => act('liftCall', [b.id, btn.dataset.load], (why2) => { if (why2) { sfx('error'); toast(why2, 'warn'); } else { sfx('order'); toast(`Climber called: ${LIFT.drops[btn.dataset.load].name.toLowerCase()} lands at the anchor in ${LIFT.climb} seconds. Every colony is warned.`, 'good'); } el.dataset.sig = ''; refreshSheet(); });
   if ($('sh-lflist')) for (const btn of $('sh-lflist').querySelectorAll('button')) btn.onclick = () => {
     const g = btn.parentElement.dataset.g;
     if (btn.dataset.x) act('liftSend', [b.id, g, false], done); else act('liftReserve', [b.id, g, +btn.dataset.d], done);
@@ -6739,11 +6739,11 @@ function renderGupSection(b) {
     const ru = rx ? `${rx.stock.uranium || 0} Uranium${rx.stock.fissile ? `, ${rx.stock.fissile} Enriched` : ''} in its Reactor` : '';
     h += `<div class="kv"><span>Power</span><span>${src === 'gen' ? `${gens} Generators with Fuel: each burns a Fuel every ${GUP.genFuel} s while it transmits`
       : src === 'reactor' ? `Reactor and ${gens} Generator${gens === 1 ? '' : 's'}: a Uranium every ${GUP.uEvery / 60} minutes of transmission (an Enriched Uranium lasts ${GUP.uEvery / 30}), ${ru}${b.gU > 0 ? `, ${fmtSecs(b.gU)} paid for` : ''}; the Generator a Fuel every ${GUP.genFuel} s`
-      : `<b>None</b>: ${gens} of ${GUP.gens} Generators with Fuel within ${GUP.reach} tiles, or a Nuclear Reactor with Uranium and ${GUP.rGens} Generator there${rx ? '' : ' (no Reactor with Uranium in reach)'}`}</span></div>`;
+      : `<b>None</b>: ${gens} of ${GUP.gens} Generators with Fuel within ${GUP.reach} tiles, or a Nuclear Reactor with Uranium and ${GUP.rGens} Generator there${rx ? '' : ' (no Reactor with Uranium in range)'}`}</span></div>`;
     if (!b.gOn) h += `<button class="btn primary big danger-glow" id="sh-gup-begin"${why ? ' disabled' : ''}>Begin transmission</button>`;
     else h += `<button class="btn" id="sh-gup-stop">Stand down (the transmission is lost)</button>`;
     h += `<p class="hint">${!b.gOn && why ? why + ' ' : ''}Hold the transmission for ${GUP.hold / 60} minutes and you make contact: your colony${S.teams ? ' and your team' : ''} win${S.teams ? '' : 's'}. Every colony sees the countdown and where it is. An enemy warbot within ${GUP.jam} tiles jams it; jammed or without power its clock runs back at half speed. Destroyed, the transmission is lost.</p>`;
-  } else if (b.gOn) h += `<p class="hint">${allies(b.owner, ME) ? 'Your team wins when it makes contact: guard it.' : `Warbots within ${GUP.jam} tiles of it jam it and wind its clock back; destroy it and the transmission is lost.`}</p>`;
+  } else if (b.gOn) h += `<p class="hint">${allies(b.owner, ME) ? 'Your team wins when it makes contact. Defend it.' : `Warbots within ${GUP.jam} tiles jam it and its clock runs back. Destroy it to end the transmission.`}</p>`;
   el.innerHTML = h;
   markSheetKeys();
   if ($('sh-gup-begin')) $('sh-gup-begin').onclick = () => act('gupBegin', [b.id], (why2) => { if (why2) { sfx('error'); toast(why2, 'warn'); } else sfx('order'); el.dataset.sig = ''; refreshSheet(); });
@@ -6767,24 +6767,24 @@ function renderMandateSection(b) {
   if (hold >= 0) {
     const mul = Math.min(MANDATE.growMost, 1 + MANDATE.grow * Math.floor((b.mnH || 0) / MANDATE.growEvery));
     h += `<div class="kv"><span>Holding</span><span><span class="dot" style="background:${PLAYER_COLORS[hold]}"></span> ${playerName(hold)} for ${fmtClock(b.mnH || 0)}</span></div>`;
-    h += `<div class="kv"><span>Upkeep</span><span>${per(rate)} a minute${mul > 1 ? ` (×${mul.toFixed(2)}: it grows a quarter every ${MANDATE.growEvery / 60} minutes held)` : ''}, and a Fuel every ${MANDATE.genFuel} s from each Generator</span></div>`;
+    h += `<div class="kv"><span>Upkeep</span><span>${per(rate)} a minute${mul > 1 ? ` (×${mul.toFixed(2)}: it grows by a quarter every ${MANDATE.growEvery / 60} minutes held)` : ''}, and a Fuel every ${MANDATE.genFuel} s from each Generator</span></div>`;
     h += `<div class="kv"><span>In storage</span><span>${left === Infinity ? '—' : left < MANDATE.lowWarn ? `<b class="err">${fmtSecs(left)}</b> of upkeep left` : `about ${fmtSecs(left)} of upkeep`}</span></div>`;
-    if (b.mnStarve) h += `<div class="kv"><span>Signal</span><span><b class="err">Starved</b>: ${playerName(hold, true)} breaks free in ${fmtSecs(MANDATE.starve - b.mnStarve)}</span></div>`;
-    if (b.mnSlip) h += `<div class="kv"><span>Slipping</span><span><b class="err">${playerName(hold, true)}'s robots</b> at it: ${fmtSecs(MANDATE.slip - b.mnSlip)} to break free</span></div>`;
-    h += `<button class="btn" id="sh-mnd-stop">Let ${playerName(hold, true)} go</button>`;
-    h += `<p class="hint">${!mandatePerson(hold) ? `Its army is yours to command (and every warbot it builds); its computer runs its economy and base. ` : 'A person\'s colony keeps its robots: it is only forced onto your side, and its armed robots standing within ' + MANDATE.jam + ' tiles of the Array for ' + MANDATE.slip + ' seconds slip it. '}Destroyed, knocked out, packed up, or ${MANDATE.starve} seconds without power or upkeep, and ${playerName(hold, true)} breaks free and turns on you.</p>`;
+    if (b.mnStarve) h += `<div class="kv"><span>Signal</span><span><b class="err">No power or upkeep</b>: ${playerName(hold, true)} breaks free in ${fmtSecs(MANDATE.starve - b.mnStarve)}</span></div>`;
+    if (b.mnSlip) h += `<div class="kv"><span>Under attack</span><span><b class="err">${playerName(hold, true)}'s robots</b> are at the Array: ${fmtSecs(MANDATE.slip - b.mnSlip)} until they break free</span></div>`;
+    h += `<button class="btn" id="sh-mnd-stop">Release ${playerName(hold, true)}</button>`;
+    h += `<p class="hint">${!mandatePerson(hold) ? `You command its army and every warbot it builds. Its computer still runs its economy and base. ` : 'A person\'s colony keeps its robots but is forced onto your side. It breaks free if its armed robots stay within ' + MANDATE.jam + ' tiles of the Array for ' + MANDATE.slip + ' seconds. '}If the Array is destroyed, knocked out, packed up, or without power or upkeep for ${MANDATE.starve} seconds, ${playerName(hold, true)} breaks free and becomes your enemy again.</p>`;
   } else if (to >= 0) {
     const sp = mandateSpeed(to), st = b.mnJam ? `<b class="err">Jammed</b> by ${playerName(b.mnJam - 1, true)}: its lock runs back at half speed` : !b.mnPow ? `<b class="err">${gens < MANDATE.gens ? 'No power' : 'Out of upkeep'}</b>: its lock runs back at half speed` : sp < 1 ? `Locking, slowed to ${Math.round(sp * 100)}% by their Disruptor Towers` : 'Locking';
     h += `<div class="kv"><span>Target</span><span><span class="dot" style="background:${PLAYER_COLORS[to]}"></span> ${playerName(to)}: taken in ${fmtClock((MANDATE.lock - T) / sp)}</span></div><div class="bar"><div style="width:${Math.round((T / MANDATE.lock) * 100)}%;background:${col}"></div></div>`;
     h += `<div class="kv"><span>Signal</span><span>${st}</span></div>`;
-    h += `<div class="kv"><span>Upkeep</span><span>${per(rate)} a minute from storage${left < Infinity ? ` (about ${fmtSecs(left)} in store)` : ''}, and a Fuel every ${MANDATE.genFuel} s from each Generator</span></div>`;
+    h += `<div class="kv"><span>Upkeep</span><span>${per(rate)} a minute from storage${left < Infinity ? ` (about ${fmtSecs(left)} in storage)` : ''}, and a Fuel every ${MANDATE.genFuel} s from each Generator</span></div>`;
     h += `<button class="btn" id="sh-mnd-stop">Stand down (the lock is lost)</button>`;
   } else {
     h += `<div class="kv"><span>Power</span><span>${gens >= MANDATE.gens ? `${gens} Generators with Fuel` : `<b>None</b>: ${mandateGensShort(b) || `${gens} of ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles`} (${gens} of ${MANDATE.gens} now)`}</span></div>`;
     if (why) h += `<p class="hint">${why}</p>`;
-    else if (!tg.length) h += '<p class="hint">No rival colony to take.</p>';
+    else if (!tg.length) h += '<p class="hint">No rival colony to control.</p>';
     else h += `<div class="actions" id="sh-mnd-to">${tg.map((Q) => { const w = mandateWhyNot(b, Q.id); return `<button class="btn${w ? '' : ' primary danger-glow'}" data-t="${Q.id}"${w ? ` disabled title="${w}"` : ''}><span class="dot" style="background:${PLAYER_COLORS[Q.id]}"></span> Take ${playerName(Q.id)}</button>`; }).join('')}</div>`;
-    h += `<p class="hint">The lock takes ${fmtClock(MANDATE.lock)} (their Disruptor Towers by their Command Base slow it) and costs ${per(MANDATE_COST.lock)} a minute; holding a colony costs ${per(MANDATE_COST.hold)} a minute, growing a quarter every ${MANDATE.growEvery / 60} minutes held. An enemy warbot within ${MANDATE.jam} tiles jams it. Every rival held for ${MANDATE.settle / 60} minutes and you win (${MANDATE.settleP / 60} with a person's colony among them).</p>`;
+    h += `<p class="hint">The lock takes ${fmtClock(MANDATE.lock)} (Disruptor Towers near their Command Base slow it) and costs ${per(MANDATE_COST.lock)} a minute. Holding a colony costs ${per(MANDATE_COST.hold)} a minute, growing by a quarter every ${MANDATE.growEvery / 60} minutes held. An enemy warbot within ${MANDATE.jam} tiles jams it. Hold every rival for ${MANDATE.settle / 60} minutes to win (${MANDATE.settleP / 60} if one of them is a person's colony).</p>`;
   }
   el.innerHTML = h;
   markSheetKeys();
@@ -6803,7 +6803,7 @@ function startMdAim(b, kit) {
 }
 
 function showMdAimBanner(problem) {
-  if (UI.mdKit) { showBanner((problem ? `<span class="err">${problem}</span> ` : '') + `Tap open ground ${MASSDRIVER.min} to ${MASSDRIVER.max} tiles away (inside the ring) that no one else holds: a <b>Catcher kit</b> (${costText(BDEFS.catcher.cost)}, loaded at the Driver) flies there and assembles itself.`, null, 'Cancel'); return; }
+  if (UI.mdKit) { showBanner((problem ? `<span class="err">${problem}</span> ` : '') + `Tap open ground ${MASSDRIVER.min} to ${MASSDRIVER.max} tiles away (inside the ring) that no other colony holds: a <b>Catcher kit</b> (${costText(BDEFS.catcher.cost)}, loaded at the Driver) flies there and assembles itself.`, null, 'Cancel'); return; }
   showBanner((problem ? `<span class="err">${problem}</span> ` : '') + `Tap another of your <b>Mass Drivers</b> ${MASSDRIVER.min} to ${MASSDRIVER.max} tiles away (ringed) for a line both ways, or one of your <b>Catchers</b> for one way.`, null, 'Cancel');
 }
 
@@ -6816,7 +6816,7 @@ function mdAimTap(i, j, wx, wy) {
     act('mdKit', [a.id, i, j], (r) => {
       if (r) { sfx('error'); showMdAimBanner(r); return; }
       sfx('order');
-      toast(`Catcher kit ordered: Haulers bring the Driver its goods, it flies as soon as it's loaded and the coils can fire, and it assembles itself where it lands in ${MASSDRIVER.kitBuild} s.`, 'good');
+      toast(`Catcher kit ordered. Haulers bring its goods to the Driver. It launches once it is loaded and the Driver can fire, and assembles itself in ${MASSDRIVER.kitBuild} s where it lands.`, 'good');
       setMode('normal');
       openBuildingSheet(a);
     });
@@ -6828,7 +6828,7 @@ function mdAimTap(i, j, wx, wy) {
   act('mdAim', [a.id, c.id], (r) => {
     if (r) { sfx('error'); showMdAimBanner(r); return; }
     sfx('order');
-    toast(BDEFS[c.type].mdriver ? 'Paired: the two Drivers now supply each other, once each has power.' : 'Aimed: it throws to the Catcher, once it has power. The Catcher only catches.', 'good');
+    toast(BDEFS[c.type].mdriver ? 'Paired: the two Drivers now supply each other, once each has power.' : 'Aimed: it sends goods to the Catcher once it has power. The Catcher only receives.', 'good');
     setMode('normal');
     openBuildingSheet(a);
   });
@@ -6885,7 +6885,7 @@ function focusAt(b, i, j, wx, wy, group, fail, done) {
     sfx('order');
     const c = BDEFS[t.type] ? bCentre(t) : t;
     addFx('ring', c.x, c.y, { color: '#ff5a6e' });
-    toast(r.n > 1 ? `${r.n} defences aiming at the ${focusName(t)}.` : `Aiming at the ${focusName(t)}: it fires at nothing else while it's in reach.`, 'good');
+    toast(r.n > 1 ? `${r.n} defenses aiming at the ${focusName(t)}.` : `Aiming at the ${focusName(t)}: it fires at nothing else while that target is in range.`, 'good');
     if (done) done();
     refreshSheet();
   });
@@ -6901,7 +6901,7 @@ function focusAimTap(i, j, wx, wy) {
 function mastSection() {
   return `<div class="section-label">Airship line</div><div id="sh-mast"></div>
     <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
-    <p class="hint">Auto supply: the far Mast (the one further from your Command Base) stocks what the buildings round it need, the Mast nearer home keeps that ready for the line, and the far Mast's spare goods come home: ${BOTS.airship.carry} goods a trip, several kinds at once. Haulers bring the goods to a Mast and take away what arrives. Supply orders you set below come on top.</p>`;
+    <p class="hint">Auto supply: the far Mast (the one farther from your Command Base) stocks what the buildings around it need. The nearer Mast keeps those goods ready, and the far Mast sends its spare goods back. An Airship carries ${BOTS.airship.carry} goods a trip, several kinds at once. Haulers bring the goods to a Mast and take away what arrives. Supply orders you set below are added to this.</p>`;
 }
 
 /** Mast b's line, its Airships, its Fuel and its automatic stock (rebuilt only when something changes). */
@@ -6915,9 +6915,9 @@ function renderMastSection(b) {
   el.dataset.sig = sig;
   let h = '';
   if (o) {
-    h += `<div class="status">Linked to ${mastWhere(o)} (${dirText(b, o)} from here).</div><p class="hint">${farStation(b) ? 'This is the far Mast: it stocks what the buildings round it need, and sends their spare goods home.' : 'This is the home Mast (nearer your Command Base): it keeps what the far Mast wants, ready to load.'} Your Workers and Warbots ride the line whenever it's the shorter way.</p>`;
+    h += `<div class="status">Linked to ${mastWhere(o)} (${dirText(b, o)} from here).</div><p class="hint">${farStation(b) ? 'This is the far Mast. It stocks what the buildings around it need and sends their spare goods toward your Command Base.' : 'This is the home Mast (nearer your Command Base). It keeps what the far Mast needs, ready to load.'} Your Workers and Warbots ride the line whenever it's the shorter way.</p>`;
     h += ships.length ? `<div class="kv"><span>Airships on the line</span><span>${ships.length} of ${AIRSHIP.perLine}</span></div>` + ships.map((u) => `<div class="kv army-row"><span>${shipStatus(u)}</span><span><button class="btn small ghost" data-ship="${u.id}">Airship ›</button></span></div>`).join('')
-      : `<p class="hint"><b>No Airship serves it yet:</b> order one in an Airfield's hangar. With just this line, it comes here by itself.</p>`;
+      : `<p class="hint"><b>No Airship serves it yet:</b> order one in an Airfield's hangar. If this is your only line, it comes here by itself.</p>`;
     h += '<button class="btn" id="sh-munlink">Unlink</button>';
   } else {
     h += `<div class="status">Not on a line.</div><p class="hint">Tap <b>Link</b>, then another of your Mooring Masts at least ${AIRSHIP.minDist} tiles away: an Airship line runs straight between them, over water, cliffs and rock. A Mast is on one line at most.</p><button class="btn primary" id="sh-mlink">Link to another Mast</button>`;
@@ -6927,7 +6927,7 @@ function renderMastSection(b) {
   const auto = b.auto && !b.autoOff ? Object.entries(b.auto).map(([g, n]) => goodTag(g, `${Math.min(b.stock[g] || 0, n)}/${n} ${GOOD[g].name}`, (b.stock[g] || 0) < n / 3)).join(' ') : '';
   const coming = Object.keys(b.inc).filter((g) => b.inc[g] > 0 && S.bots.some((u) => !u.dead && u.cargoTo === b.id && u.cargo && u.cargo[g]));
   const served = S.buildings.filter((c) => !c.dead && c.railBy === b.id).length;
-  if (served) h += `<p class="hint">It serves ${served} building${served > 1 ? 's' : ''} round it.</p>`;
+  if (served) h += `<p class="hint">It serves ${served} building${served > 1 ? 's' : ''} around it.</p>`;
   if (auto) h += `<div class="goodlist">${auto}</div>`;
   if (coming.length) h += `<p class="hint">On their way by Airship: ${coming.map((g) => `${b.inc[g]} ${GOOD[g].name}`).join(', ')}.</p>`;
   el.innerHTML = h;
@@ -6948,7 +6948,7 @@ function startMastLink(b) {
 }
 
 function showMastLinkBanner(problem) {
-  showBanner((problem ? `<span class="err">${problem}</span> ` : '') + `Tap another of your <b>Mooring Masts</b> (at least ${AIRSHIP.minDist} tiles away) to link this one to it: an Airship line runs straight between them, over anything.`, null, 'Cancel');
+  showBanner((problem ? `<span class="err">${problem}</span> ` : '') + `Tap another of your <b>Mooring Masts</b> (at least ${AIRSHIP.minDist} tiles away) to link this one to it: an Airship line runs straight between them, over any terrain.`, null, 'Cancel');
 }
 
 function mastLinkTap(i, j, wx, wy) {
@@ -6960,7 +6960,7 @@ function mastLinkTap(i, j, wx, wy) {
   act('mastLine', [a.id, b.id], (r) => {
     if (r) { sfx('error'); showMastLinkBanner(r); return; }
     sfx('order');
-    toast(lineShips(a).length ? 'Linked: the Airship line is open.' : 'Linked. Order an Airship in an Airfield\'s hangar to fly the line (with just this line, it goes there by itself).', 'good');
+    toast(lineShips(a).length ? 'Linked: the Airship line is open.' : 'Linked. Order an Airship in an Airfield\'s hangar to fly the line (if this is your only line, it goes there by itself).', 'good');
     setMode('normal');
     openBuildingSheet(a);
   });
@@ -6977,10 +6977,10 @@ function airSupplyRoad(b) { return !b.airSupply && onHomeNet(b); }
 
 function airSupplyHint(b) {
   const base = airBaseNear(b.owner, b.x, b.y);
-  if (airSupplyRoad(b)) return `A road from home reaches this place: Haulers supply it. Supply by ${S.ocean ? 'sub' : 'air'} is for places no road reaches.`;
+  if (airSupplyRoad(b)) return `Haulers supply this place, because a road connects it to your base. Supply by ${S.ocean ? 'sub' : 'air'} is for places no road reaches.`;
   if (S.ocean) return subSupplyHint(b, base); // (The Gray Sound: js/ocean-subs-ui.js)
-  if (spaceMap()) return !b.airSupply ? `On: a Shuttle from your nearest Launch Pad keeps this place stocked (its supply orders, Ammo for its warbots), landing beside it, ${BOTS.shuttle.carry} goods a flight: for a place no road reaches. It switches off by itself once a road from home reaches it.` : !base ? 'Waiting for a Shuttle: none is based at a Launch Pad yet (order one in a pad\'s yard).' : `Supplied by Shuttle from the Launch Pad ${dirText(b, base)}, ${BOTS.shuttle.carry} goods a flight.` + (S.bots.some((u) => !u.dead && u.owner === b.owner && u.mission && u.mission.to === b.id) ? ' A Shuttle is on its way.' : '');
-  if (!b.airSupply) return 'On: a Cargo Plane from your nearest Airfield keeps this place stocked by parachute (its supply orders, Ammo for its warbots), wherever it is. For a place no road reaches: it switches off by itself once a road from home reaches it.';
+  if (spaceMap()) return !b.airSupply ? `On: a Shuttle from your nearest Launch Pad keeps this place stocked (its supply orders, Ammo for its warbots), landing beside it, ${BOTS.shuttle.carry} goods a flight. Use it for a place no road reaches. It switches off by itself once a road connects it to your base.` : !base ? 'Waiting for a Shuttle: none is based at a Launch Pad yet (order one in a pad\'s yard).' : `Supplied by Shuttle from the Launch Pad ${dirText(b, base)}, ${BOTS.shuttle.carry} goods a flight.` + (S.bots.some((u) => !u.dead && u.owner === b.owner && u.mission && u.mission.to === b.id) ? ' A Shuttle is on its way.' : '');
+  if (!b.airSupply) return 'On: a Cargo Plane from your nearest Airfield keeps this place stocked by parachute (its supply orders, Ammo for its warbots) at any distance. Use it for a place no road reaches. It switches off by itself once a road connects it to your base.';
   if (!base) return 'Waiting for a Cargo Plane: none is based at an Airfield yet (order one in an Airfield\'s hangar).';
   const coming = S.bots.some((u) => !u.dead && u.owner === b.owner && u.mission && u.mission.to === b.id);
   return `Supplied from the Airfield ${dirText(b, base)}, ${BOTS.cargoplane.carry} goods a flight.` + (coming ? ' A plane is on its way.' : '');
@@ -7004,12 +7004,12 @@ function showAirdropBanner(problem) {
     const lk = R.dropAt && dropLinkMast(ME, u, R.dropAt.i, R.dropAt.j, shipDropFrom(u));
     showBanner((problem ? `<span class="err">${problem}</span> ` : '') + (R.dropAt
       ? `Deploy a <b>Mooring Mast</b> here (${costText(BDEFS.mast.cost)})?` + (lk ? ` It is linked to your Mast ${dirText({ x: R.dropAt.i, y: R.dropAt.j }, lk)}, and this Airship serves the line.` : '')
-      : `Tap where the Airship puts up a <b>Mooring Mast</b> (${costText(BDEFS.mast.cost)}): your own ground, or no-one's near your buildings (beside a Drop Outpost), ${AIRSHIP.minDist}+ tiles from a free Mast of yours.`), R.dropAt ? 'Deploy' : null, 'Cancel');
+      : `Tap where the Airship should place a <b>Mooring Mast</b> (${costText(BDEFS.mast.cost)}): your own land, or unclaimed land near your buildings (beside a Drop Outpost), ${AIRSHIP.minDist}+ tiles from a free Mast of yours.`), R.dropAt ? 'Deploy' : null, 'Cancel');
     return;
   }
   const html = (problem ? `<span class="err">${problem}</span> ` : '') + (R.dropAt
     ? `Drop ${airdropWhat(UI.dropKind)} here?` + (UI.dropKind === 'outpost' ? '' : ' They board the plane at the Airfield first.')
-    : `Tap where to drop ${airdropWhat(UI.dropKind)}: ` + (UI.dropKind === 'outpost' ? 'open ground nobody else holds, as far as the plane can reach.' : 'open ground anywhere the plane can reach' + (UI.dropKind === 'warbot' ? ', the enemy\'s land too, or one of your garrisons.' : '.')));
+    : `Tap where to drop ${airdropWhat(UI.dropKind)}: ` + (UI.dropKind === 'outpost' ? 'open ground no other colony holds, in range of the plane.' : 'open ground in range of the plane' + (UI.dropKind === 'warbot' ? ', including enemy land, or one of your garrisons.' : '.')));
   showBanner(html, R.dropAt ? 'Drop' : null, 'Cancel');
 }
 
@@ -7031,7 +7031,7 @@ function confirmAirdrop() {
   act('airdrop', [u.id, kind, at.i, at.j], (why) => {
     if (why) { sfx('error'); showAirdropBanner(why); return; }
     sfx('order');
-    toast(kind === 'mast' ? 'Mooring Mast loading: the Airship sets out in a moment (once it has moored, if it is in the air).' : kind === 'outpost' ? 'Drop Outpost loading: the plane takes off in a moment.' : `The ${BOTS[kind].plural} head for the Airfield: the plane takes off once they're aboard.`, 'good');
+    toast(kind === 'mast' ? 'Mooring Mast loading: the Airship leaves in a moment (after it moors, if it is in the air).' : kind === 'outpost' ? 'Drop Outpost loading: the plane takes off in a moment.' : `The ${BOTS[kind].plural} head for the Airfield: the plane takes off once they're aboard.`, 'good');
     setMode('normal');
   });
 }
@@ -7102,8 +7102,8 @@ function showAimBanner(problem) {
   if (problem) html = `<span class="err">${problem}</span> `;
   if (BDEFS[silo.type].lance) {
     html += R.aim
-      ? `<b>${silo.lOn ? 'Turn the Lance onto this line?' : 'Charge the Lance along this line?'}</b> ${silo.lOn ? `It fires in ${fmtSecs(lanceTime(silo) - silo.lCharge)}.` : `It charges for ${lanceTime(silo)} s (your lights dim, your factories slow, and every rival hears it), then fires.`} Everything in the red core (2 tiles wide) is destroyed, yours too; the fainter edge either side is scorched to half armor.`
-      : 'Tap a spot anywhere on the map: the beam runs from the gun through it, right across the map.';
+      ? `<b>${silo.lOn ? 'Turn the Lance onto this line?' : 'Charge the Lance along this line?'}</b> ${silo.lOn ? `It fires in ${fmtSecs(lanceTime(silo) - silo.lCharge)}.` : `It charges for ${lanceTime(silo)} s (your lights dim, your factories slow down, and every rival hears it), then fires.`} Everything in the red core (2 tiles wide) is destroyed, including your own. In the fainter edge on either side, targets lose half their armor.`
+      : 'Tap a spot anywhere on the map: the beam goes from the gun through it and across the whole map.';
     showBanner(html + (R.aim && onTouch() ? ' Drag the crosshair to move it.' : ''), R.aim ? (silo.lOn ? 'Aim here' : 'Charge') : null, 'Cancel');
     return;
   }
@@ -7111,16 +7111,16 @@ function showAimBanner(problem) {
   if (BDEFS[silo.type].atmos) {
     const st = silo.aeStage || 2;
     html += R.aim
-      ? `<b>${silo.aeStorm ? 'Move the storm here?' : 'Set the storm down here?'}</b> A ${STORM.r}-tile storm sits here while the Engine has power: enemy robots under it move at ${Math.round(STORM.slow * 100)}% speed, their sites go up at ${Math.round(STORM.build * 100)}%, their guns reach ${Math.round(STORM.range * 100)}% as far${st >= 3 ? `, their crops stop growing and wither after ${Math.round(STORM.drought / 60)} minutes` : ''}${st >= 4 ? ', and lightning strikes one of their buildings about once a minute' : ''}. Everyone sees it. It can be moved again in ${Math.round(STORM.cd)} s.`
-      : `Tap a spot anywhere on the map, clear of the Engine's own circle (${ATMOS.r[st - 1] + STORM.r} tiles from its middle) and outside any other Engine's: the ${STORM.r}-tile circle the storm sits on.`;
+      ? `<b>${silo.aeStorm ? 'Move the storm here?' : 'Place the storm here?'}</b> A ${STORM.r}-tile storm stays here while the Engine has power. In it, enemy robots move at ${Math.round(STORM.slow * 100)}% speed, their sites build at ${Math.round(STORM.build * 100)}% speed, their guns have ${Math.round(STORM.range * 100)}% range${st >= 3 ? `, their crops stop growing and die after ${Math.round(STORM.drought / 60)} minutes` : ''}${st >= 4 ? ', and lightning strikes one of their buildings about once a minute' : ''}. Everyone sees it. It can be moved again in ${Math.round(STORM.cd)} s.`
+      : `Tap where to place the storm, a ${STORM.r}-tile circle. It can go anywhere on the map outside the Engine's own circle (${ATMOS.r[st - 1] + STORM.r} tiles from its middle) and any other Engine's.`;
     showBanner(html + (R.aim && onTouch() ? ' Drag the crosshair to move it.' : ''), R.aim ? (silo.aeStorm ? 'Move it' : 'Storm') : null, 'Cancel');
     return;
   }
   if (BDEFS[silo.type].sunder) {
     const deep = UI.aimMode === 'deep', T = sunderTime(silo);
     html += R.aim
-      ? (deep ? `<b>${silo.sOn ? 'Turn the Ray here?' : 'Strike the Deep here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s (everyone hears it), then a ripple runs through the ground to the spot.`} In the ${SUNDER.deep}-tile circle every Murmur tunnel caves in, the exits are sealed for ${SUNDER.sealNights} nights and the nests are shaken. The Murmur will come for the Ray the next night.`
-        : `<b>${silo.sOn ? 'Turn the Quake here?' : 'Quake here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s; a ring shows here for everyone ${SUNDER.warn} s before it lands.`} In the ${SUNDER.quake}-tile circle buildings lose ${Math.round(SUNDER.dmg * 100)}% of their armor (never below ${Math.round(SUNDER.floor * 100)}%, yours too) and crack, roads and track crack, robots are stunned. A Shield Dome doesn't stop it.`)
+      ? (deep ? `<b>${silo.sOn ? 'Turn the Ray here?' : 'Strike the Deep here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s (everyone hears it), then fires.`} In the ${SUNDER.deep}-tile circle every Murmur tunnel caves in, the exits are sealed for ${SUNDER.sealNights} nights and the nests are damaged and don't raid the next night. Other nests nearby attack the Ray that night.`
+        : `<b>${silo.sOn ? 'Turn the Quake here?' : 'Quake here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s. Everyone sees a ring here ${SUNDER.warn} s before it hits.`} In the ${SUNDER.quake}-tile circle, buildings lose ${Math.round(SUNDER.dmg * 100)}% of their armor (never below ${Math.round(SUNDER.floor * 100)}%, including your own) and crack, roads and track crack, and robots are stunned. A Shield Dome doesn't stop it.`)
       : deep ? `Tap a spot anywhere on the map: the ${SUNDER.deep}-tile circle where the Murmur's tunnels cave in.` : `Tap a spot inside the ring (${SUNDER.range} tiles from the Ray): the ${SUNDER.quake}-tile circle the Quake lands on.`;
     showBanner(html + (R.aim && onTouch() ? ' Drag the crosshair to move it.' : ''), R.aim ? (silo.sOn ? 'Aim here' : deep ? 'Strike' : 'Quake') : null, 'Cancel');
     return;
@@ -7134,7 +7134,7 @@ function showAimBanner(problem) {
   }
   if (R.aim) {
     const t = missileTargetAt(ME, R.aim.i, R.aim.j), dm = t ? null : missileDamAt(R.aim.i, R.aim.j), u = t || dm ? null : missileBotAt(ME, R.aim.i, R.aim.j);
-    html += t ? `Fire at the ${playerName(t.owner)} <b>${BDEFS[t.type].name}</b>? ${BDEFS[t.type].mil ? 'Its armor drops to almost nothing, ready for warbots to capture.' : 'A hit destroys it.'}`
+    html += t ? `Fire at the ${playerName(t.owner)} <b>${BDEFS[t.type].name}</b>? ${BDEFS[t.type].mil ? 'Its armor drops to almost 0, so warbots can capture it.' : 'A hit destroys it.'}`
       : dm ? (foes(dm.k, ME) ? `Fire at <b>the dam</b> over ${damWhose(dm, ME)} valley? A Missile takes ${DAM.missile} of its ${DAM.hp} strength (it has ${Math.ceil(dm.hp)}); at 0 it bursts and the lake floods that valley.` : `That dam holds the lake over ${damWhose(dm, ME)} valley: your own Missiles never hurt it. The blast still hurts rival robots within ${md.splash} tiles.`)
       : u ? `Fire at the ${playerName(u.owner)} <b>${BOTS[u.type].name}</b>? The Missile flies to where it is now: if it moves off, it misses. The blast hurts rival buildings and bots within ${md.splash} tiles.`
       : 'Fire at this spot? The blast hurts rival buildings and bots within ' + md.splash + ' tiles.';
@@ -7142,7 +7142,7 @@ function showAimBanner(problem) {
     ok = 'Fire';
   } else {
     const w = silo.stock.warhead || 0;
-    html += `Tap where to fire, inside the red ring (${md.range} tiles): a building, a rival robot or vehicle (aimed where it stands: it can move out of the way)${S.dam ? ', a rival\'s dam' : ''} or any patch of ground. A hit destroys most buildings; the blast hurts everything rival within ${md.splash} tiles. <b>${w}</b> Missile${w === 1 ? '' : 's'} loaded.`;
+    html += `Tap where to fire, inside the red ring (${md.range} tiles): a building, a rival robot or vehicle (aimed where it is now: it can move away)${S.dam ? ', a rival\'s dam' : ''} or any patch of ground. A hit destroys most buildings; the blast damages all rival units and buildings within ${md.splash} tiles. <b>${w}</b> Missile${w === 1 ? '' : 's'} loaded.`;
   }
   showBanner(html, ok, 'Cancel');
 }
@@ -7176,7 +7176,7 @@ function fireAimed() {
   if (BDEFS[silo.type].atmos) {
     const was = !!silo.aeStorm;
     act('atmosStorm', [sid, i, j], (why) => {
-      if (!why) { setMode('normal'); sfx('order'); toast(was ? 'The storm front moves: it settles over the new spot.' : 'The storm front rolls out: it settles over the spot while the Engine has power.', 'info'); return; }
+      if (!why) { setMode('normal'); sfx('order'); toast(was ? 'The storm moves to the new spot.' : 'Storm placed. It stays there while the Engine has power.', 'info'); return; }
       sfx('error'); showAimBanner(why);
     });
     return;
@@ -7184,7 +7184,7 @@ function fireAimed() {
   if (BDEFS[silo.type].sunder) {
     const was = silo.sOn, mode = UI.aimMode === 'deep' ? 'deep' : 'quake';
     act('sunderAim', [sid, i, j, mode], (why) => {
-      if (!why) { setMode('normal'); sfx(was ? 'click' : 'alert'); toast(was ? 'The Sundering Ray turns to the new aim.' : `The Sundering Ray is winding up: it fires in ${sunderTime(silo)} seconds.`, 'info'); return; }
+      if (!why) { setMode('normal'); sfx(was ? 'click' : 'alert'); toast(was ? 'The Sundering Ray turns to the new target.' : `The Sundering Ray is winding up: it fires in ${sunderTime(silo)} seconds.`, 'info'); return; }
       sfx('error'); showAimBanner(why);
     });
     return;
@@ -7200,7 +7200,7 @@ function fireAimed() {
   const t = missileTargetAt(ME, i, j), dm = t ? null : missileDamAt(i, j), lu = t || dm ? null : missileBotAt(ME, i, j), tName = t ? BDEFS[t.type].name : dm ? 'dam' : lu ? BOTS[lu.type].name : '';
   act('missileAt', [sid, i, j], (ok) => {
     if (ok) {
-      toast(tName ? `Missile away: it will hit the ${tName} in a few seconds.` : 'Missile away.', 'info');
+      toast(tName ? `Missile launched. It will hit the ${tName} in a few seconds.` : 'Missile launched.', 'info');
       setMode('normal');
       return;
     }
@@ -7234,7 +7234,7 @@ function strikePicked(t, deck) {
     if (why) { sfx('error'); strikeBanner(`<span class="err">${why}</span>`); return; }
     const wait = sortieWait(u, ...strikeAim(t, dk), false, UI.bomberAuto);
     sfx('order'); setMode('normal');
-    toast(`Strike ordered on ${tName}: the bomber loads up and takes off.${wait}`, wait ? 'warn' : 'good');
+    toast(`Strike ordered on ${tName}: the bomber loads and takes off.${wait}`, wait ? 'warn' : 'good');
   });
 }
 
@@ -7262,13 +7262,13 @@ function showBanner(html, okLabel, cancelLabel) {
 const CROSSING_HOW = {
   viaduct: () => `${S.ocean ? `A Viaduct is a level bridge straight across a trench, from one edge to the other, ${VIA_MIN} to ${VIA_MAX} tiles away in the same row or column` : `A Viaduct is a level bridge straight across a valley, canyon or water, from one clifftop to another ${VIA_MIN} to ${VIA_MAX} tiles away in the same row or column, no more than ${VIA_RISE} levels up or down, over ground lower than both ends`}${S.settings && SHAPE_PRESETS[S.settings.shape || 0].sky ? ' (on Sky islands, mesa top to mesa top)' : ''}. ` +
     `It costs ${costText(BDEFS.viaduct.cost)} for every tile it spans (the Alloy rounded up), paid straight from storage as the goods come in, so no Hauler or road is needed and it doesn't count against the site limit; a Worker builds it out from the near end. ` +
-    `Everything drives across, trucks and Road Trains included (and trains, with track laid onto both ends)${S.ocean ? '. It\'s open to both sides, so enemy bots can cross it too.' : ', while life below carries on underneath. It\'s open to both sides, so enemy bots can cross it too, and a Vulcan Bomber can bomb its deck: two bombs bring it down.'}`,
+    `Everything drives across, trucks and Road Trains included (and trains, with track laid onto both ends)${S.ocean ? '. It\'s open to both sides, so enemy bots can cross it too.' : ', and traffic below can pass underneath. It\'s open to both sides, so enemy bots can cross it too, and a Vulcan Bomber can bomb its deck: two bombs bring it down.'}`,
   ropeway: () => `A Ropeway is a cable line with gondolas from a station by your roads straight across anything (cliffs, water, rock, down to a canyon floor) to a far end ${ROPE_MIN} to ${ROPE_MAX} tiles away on clear ground no rival holds. ` +
-    `It's an ordinary site (${costText(BDEFS.ropeway.cost)}): Haulers bring the goods to the near station, so lay a road to it. Once it's built the cable goes across and the far station goes up. ` +
+    `It's an ordinary site (${costText(BDEFS.ropeway.cost)}): Haulers bring the goods to the near station, so lay a road to it. Once it's built, the cable and the far station are built too. ` +
     'Haulers, Workers and warbots ride it as part of your road network; Freight Trucks, Road Trains and Crawlers are too heavy and keep to the roads.',
-  maglev: () => `A Maglev line is an elevated guideway on pylons between two Maglev Terminals (Build → Move → Maglev Terminal, ${costText(BDEFS.magterm.cost)}), ${MAGLEV.min} to ${MAGLEV.max} tiles apart in any direction, straight across water, cliffs and chasms. Tap a finished Terminal of yours, then the far end: a clear spot where the far Terminal goes up, or another Terminal of yours. ` +
-    `A pylon stands every ${MAGLEV.spacing} tiles, on open ground or in shallow water, or over a road or track with its feet at the side (the way stays open). A blocked spot shifts to a tile beside it. A chasm under one spot is spanned (a gap of up to ${MAGLEV.gap} tiles). The preview rings each spot: green a pylon, blue over a road, yellow shifted a tile, red blocked (the reason beside it); a far end on a road or building snaps to a good tile beside it, a line can bend at up to ${MAGLEV.bends} pylons (tap a spot on the way, then <b>Bend here</b>; each stretch ${MAGLEV.seg} to ${MAGLEV.max} tiles, ${MAGLEV.maxBent} in all, turning ${MAGLEV.turn}° at most), and where no straight line can go (or it's over ${MAGLEV.max} tiles) the tool offers <b>Route with a bend</b>, else a <b>Route via a hub</b>: two lines through a new Terminal on the way. Pods slow round sharp bends. It costs ${costText(magLineCost(1))} a tile (and the far Terminal its own cost when it's new), paid from storage as the goods come in; a Worker standing at the near Terminal builds it out, pylon by pylon, the far Terminal last. ` +
-    `Order Maglev Pods on a Terminal's panel (4 Alloy, 2 Chips each, ${MAGLEV.perLine} to a line): ${BOTS.magpod.carry} goods a trip, several kinds, both ways, at three times a Freight Train's speed, with a Generator within ${BDEFS.generator.burner.radius} tiles of each Terminal (without, or in a solar flare, they crawl). Pylons can be shot down (a Wall's toughness): the line is cut until a Worker rides out and rebuilds it. A Terminal joins up to ${MAGLEV.hub} lines (a <b>hub</b>): tap one already on a line and the new line meets it there, and pods carry goods on through it without stopping (${MAGLEV.perLine} pods for each line of the network). Terminals of two lines side by side also pass freight by conveyor. If a Terminal falls, its lines stand broken until you rebuild it on the same tile (half a Terminal's cost from its panel; the guideway is free).`,
+  maglev: () => `A Maglev line is an elevated guideway on pylons between two Maglev Terminals (Build → Move → Maglev Terminal, ${costText(BDEFS.magterm.cost)}), ${MAGLEV.min} to ${MAGLEV.max} tiles apart in any direction, straight across water, cliffs and chasms. Tap a finished Terminal of yours, then the far end: a clear spot for the far Terminal, or another Terminal of yours. ` +
+    `A pylon stands every ${MAGLEV.spacing} tiles, on open ground or in shallow water, or over a road or track with its feet at the side (the way stays open). A blocked spot shifts to a tile beside it. A chasm under one spot is spanned (a gap of up to ${MAGLEV.gap} tiles). The preview rings each spot: green is a pylon, blue is over a road, yellow is shifted a tile, red is blocked (with the reason beside it). A far end on a road or building snaps to a valid tile beside it. A line can bend at up to ${MAGLEV.bends} pylons (tap a spot on the way, then <b>Bend here</b>; each stretch ${MAGLEV.seg} to ${MAGLEV.max} tiles, ${MAGLEV.maxBent} in all, turning ${MAGLEV.turn}° at most), and where no straight line can go (or it's over ${MAGLEV.max} tiles) the tool offers <b>Route with a bend</b>, else a <b>Route via a hub</b>: two lines through a new Terminal on the way. Pods slow down at sharp bends. It costs ${costText(magLineCost(1))} a tile (and the far Terminal its own cost when it's new), paid from storage as the goods come in; a Worker standing at the near Terminal builds it out, pylon by pylon, the far Terminal last. ` +
+    `Order Maglev Pods on a Terminal's panel (4 Alloy, 2 Chips each, ${MAGLEV.perLine} to a line): ${BOTS.magpod.carry} goods a trip, several kinds, both ways, at three times a Freight Train's speed, with a Generator within ${BDEFS.generator.burner.radius} tiles of each Terminal (without, or in a solar flare, they crawl). Pylons can be shot down (a Wall's toughness): the line is cut until a Worker rebuilds it. A Terminal joins up to ${MAGLEV.hub} lines (a <b>hub</b>): tap one already on a line to join the new line to it, and pods carry goods through it without stopping (${MAGLEV.perLine} pods for each line of the network). Terminals of two lines side by side also pass freight by conveyor. If a Terminal is destroyed, its lines stop until you rebuild it on the same tile (half a Terminal's cost from its panel; the guideway is free).`,
 };
 
 /**
@@ -7302,15 +7302,15 @@ function enterPlaceMode(type, moveFrom) {
   showBanner(type === 'maglev' ? `Tap one of your finished <b>Maglev Terminals</b> (highlighted) for the line's near end. Then tap the far end, ${MAGLEV.min} to ${MAGLEV.max} tiles away. ${costInline(magLineCost(1), have)} a tile, paid from storage as the goods come in.`
     : type === 'ropeway' ? `Tap a highlighted spot for the Ropeway's <b>near station</b>, where your roads are. Then tap the far end. ${costInline(BDEFS.ropeway.cost, have)}`
     : type === 'viaduct' ? `Tap a highlighted spot ${S.ocean ? 'at the edge of a trench' : 'on a clifftop'} for the Viaduct's <b>near end</b>, where your roads are. Then tap the far end, across the ${S.ocean ? 'trench' : 'valley'}. ${costInline(BDEFS.viaduct.cost, have)} a tile spanned, paid from storage as the goods come in.`
-    : moveFrom && BDEFS[type].mega ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's put together there for free, slowly (${MEGA_MOVE.time === 1.5 ? 'half again' : MEGA_MOVE.time + ' times'} its build time), and the old one is shut down until then.`
-    : moveFrom ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's put together there for free (it takes its build time), and the old one keeps working until then.`
+    : moveFrom && BDEFS[type].mega ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's built there for free, slowly (${MEGA_MOVE.time === 1.5 ? '1.5 times' : MEGA_MOVE.time + ' times'} its build time), and the old one is shut down until then.`
+    : moveFrom ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's built there for free (in its normal build time), and the old one keeps working until then.`
     : `Tap a highlighted spot to place ${/^[AEIOU]/i.test(BDEFS[type].name) ? 'an' : 'a'} <b>${BDEFS[type].name}</b>${S.ocean ? seaCardNote(type) : ''}.`, null, 'Cancel');
   if (BDEFS[type] && BDEFS[type].long) mdTurnBanner();
   if (BDEFS[type] && BDEFS[type].lift) liftTurnBanner();
   if (type === 'maglev' && !R.overlay.valid.some((v) => v)) { showBanner(`<span class="err">No Maglev Terminal to start a line from: build one first (Build → Move → <b>Maglev Terminal</b>, <kbd>G</kbd>; ${costText(BDEFS.magterm.cost)}), finished, with a line to spare (a hub joins ${MAGLEV.hub}).</span>`, null, 'Close'); return; }
   if (!R.overlay.valid.some((v) => v)) {
     const near = BDEFS[type].gather ? ' near the right resource' : BDEFS[type].farm ? ' near fertile soil' : BDEFS[type].pump ? ' on an oil seep' : '';
-    const how = DEFENCE_TYPES.has(type) || BDEFS[type].barracks ? `inside your border${near}. ${BDEFS[type].barracks ? 'A Barracks goes' : 'Defences only go'} on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Lay a road out toward where you want it.`;
+    const how = DEFENCE_TYPES.has(type) || BDEFS[type].barracks ? `inside your border${near}. ${BDEFS[type].barracks ? 'A Barracks goes' : 'Defenses only go'} on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Build a road toward where you want it.`;
     const shut = BDEFS[type].adv && !moveFrom ? advBlocked(type) : ''; // (not the spots: the hour)
     const sea = S.ocean ? seaNoSpot(type) : ''; // (The Gray Sound: a factory needs a whole dome: js/ocean-ui.js)
     showBanner(`<span class="err">${shut || sea || `There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}`}</span>`, null, 'Close');
@@ -7360,9 +7360,9 @@ function showArmyBanner(note) {
   if (UI.armyCmd) { showArmyCmdBanner(note); return; }
   const out = warbotsOut(ME), k = S.players[ME].keepW ?? 0;
   showBanner('Tap a <b>rival building</b> to attack it with warbots or missiles, or tap open ground to send warbots there to <b>hold the area</b>.' +
-    (out ? ` ${out} warbot${out > 1 ? 's are' : ' is'} out in the field: <b>Recall all</b> brings them home.` : '') +
+    (out ? ` ${out} warbot${out > 1 ? 's are' : ' is'} in the field: <b>Recall all</b> sends them back to their garrisons.` : '') +
     `<span class="keep-all">Every Outpost keeps <span class="seg">${[0, 1, 2, 5].map((v) => `<button data-k="${v}" class="${v === k ? 'on' : ''}">${v}</button>`).join('')}</span> warbot${k === 1 ? '' : 's'}, sent from your Command Base</span>`,
-    out ? (recallArmed() ? `Tap again: ${out} come home` : 'Recall all') : null, 'Cancel');
+    out ? (recallArmed() ? `Tap again: recall ${out}` : 'Recall all') : null, 'Cancel');
   $('banner-ok').classList.toggle('danger', !!(out && recallArmed()));
   for (const btn of $('banner-text').querySelectorAll('[data-k]')) btn.onclick = (e) => { e.stopPropagation(); setKeepAll(+btn.dataset.k); showArmyBanner(); };
 }
@@ -7432,7 +7432,7 @@ function confirmBanner() {
     act('magRebend', [A.id, to, UI.ropeBends.map((q) => q.slice())], (res) => {
       if (!res.ok) { sfx('error'); maglevEditShow(`<span class="err">${res.reason}</span>`); return; }
       sfx('place'); haptic('order');
-      toast(res.id ? 'New bends planned: a Worker builds them from the Terminal; the line runs as it is until they\'re done.' : 'The line\'s bends are changed.', 'good');
+      toast(res.id ? 'New bends planned: a Worker builds them from the Terminal. The line keeps running until they\'re done.' : 'The line\'s bends are changed.', 'good');
       UI.magEdit = null;
       setMode('normal');
     });
@@ -7445,7 +7445,7 @@ function confirmBanner() {
       if (!res.ok) { sfx('error'); showBanner(`<span class="err">${res.reason}</span>`, null, 'Cancel'); return; }
       sfx('place'); haptic('order');
       addFx('ring', A.i + 0.5, A.j + 0.5, { color: PLAYER_COLORS[ME] });
-      toast(E.via ? 'Maglev route planned via a hub: the first line goes up from the near Terminal, the second from the hub once it stands.' : E.rebuild ? 'The lost Terminal will be rebuilt: the guideway joins it again when it stands.' : 'Maglev line planned: a Worker builds it out from the near Terminal, paid from storage as the goods come in.', 'good');
+      toast(E.via ? 'Maglev route planned via a hub: the first line is built from the near Terminal, the second from the hub once it is finished.' : E.rebuild ? 'The lost Terminal will be rebuilt. The line works again when it is finished.' : 'Maglev line planned: a Worker builds it out from the near Terminal, paid from storage as the goods come in.', 'good');
       if (UI.planKept) { setMode('road'); showRoadBanner('Maglev line placed. Your plan is still here: tap Build for it.', true); } else setMode('normal');
     });
     return;
@@ -7468,7 +7468,7 @@ function confirmBanner() {
   const ax = BDEFS[type].long ? [UI.mdAxis || 'ew'] : BDEFS[type].lift ? [liftDirOf(UI.liftDir)] : []; // (a Mass Driver: which way its two tiles lie; an Orbital Lift: its fall line)
   act(from ? 'moveBuilding' : 'place', from ? [from.id, x, y, ...ax] : [type, x, y, ...ax], (res) => {
     if (!res.ok) { sfx('error'); showBanner(`<span class="err">${res.reason}</span>`, null, 'Cancel'); return; }
-    if (from) toast(BDEFS[type].mega ? `Moving the ${BDEFS[type].name}: workers put it together here, slowly (no goods needed). The old one is packed up, shut down, until it's ready.` : `Moving the ${BDEFS[type].name}: workers put it together here (no goods needed), and the old one keeps working until it's ready.`, 'good');
+    if (from) toast(BDEFS[type].mega ? `Moving the ${BDEFS[type].name}: workers build it here, slowly (no goods needed). The old one is shut down until it's ready.` : `Moving the ${BDEFS[type].name}: workers build it here (no goods needed). The old one keeps working until it's ready.`, 'good');
     else noteSiteUndo(res.id);
     UI.moveFrom = 0;
     sfx('place'); haptic('order');
@@ -7612,11 +7612,11 @@ function onMapTap(i, j, wx, wy) {
     if (!t) { let bd = 0.5; for (const v of S.bots) { if (v.dead || !foes(v.owner, ME) || v.inside || BOTS[v.type].air) continue; const d = dist2(v.x, v.y, wx, wy); if (d < bd) { bd = d; t = v; } } }
     // A Viaduct's deck: the bomb falls on the tile tapped and counts against the span. A Ropeway's cable: its nearer station.
     if (!t) { const c = crossingAtTap(i, j, wx, wy); if (c && foes(c.owner, ME)) { t = c; if (BDEFS[c.type].viaduct) deck = { i, j }; } }
-    if (!t) { sfx('error'); strikeBanner('<span class="err">Tap an enemy building or Viaduct deck, or an enemy vehicle or robot out in the open (or switch to Napalm for any ground).</span>'); return; }
+    if (!t) { sfx('error'); strikeBanner('<span class="err">Tap an enemy building or Viaduct deck, or an enemy vehicle or robot in the open (or switch to Napalm for any ground).</span>'); return; }
     // Under a finger the target is picked first (ringed on the map) and the banner's Strike sends the bomber; a mouse click sends it at once.
     if (!INPUT.mouse) {
-      pickTarget(t, deck ? `Strike the deck of the ${playerName(t.owner)} <b>Viaduct</b>? The bomb falls where you tapped, and two bring the span down.`
-        : `Strike ${BDEFS[t.type] ? `the ${playerName(t.owner)} <b>${BDEFS[t.type].name}</b>` : `this <b>${BOTS[t.type].name}</b>`}? The bomber loads up and takes off.`, 'Strike', deck);
+      pickTarget(t, deck ? `Strike the deck of the ${playerName(t.owner)} <b>Viaduct</b>? The bomb hits where you tapped. Two bombs destroy the span.`
+        : `Strike ${BDEFS[t.type] ? `the ${playerName(t.owner)} <b>${BDEFS[t.type].name}</b>` : `this <b>${BOTS[t.type].name}</b>`}? The bomber loads and takes off.`, 'Strike', deck);
       return;
     }
     strikePicked(t, deck);
@@ -7628,7 +7628,7 @@ function onMapTap(i, j, wx, wy) {
     act('navy', [ids, 'patrol', 0, i, j], (n) => {
       if (!n) { sfx('error'); showBanner('<span class="err">Tap open water the Destroyer can reach.</span>', null, 'Cancel'); return; }
       sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' }); setMode('normal');
-      toast(`On patrol: ${n === 1 ? 'the Destroyer sails' : `${n} Destroyers sail`} between there and where ${n === 1 ? 'it is' : 'they are'}, turning aside for enemy ships.`, 'info');
+      toast(`On patrol: ${n === 1 ? 'the Destroyer sails' : `${n} Destroyers sail`} between there and where ${n === 1 ? 'it is' : 'they are'}, and attack enemy ships on the way.`, 'info');
     });
     return;
   }
@@ -7692,7 +7692,7 @@ function onMapTap(i, j, wx, wy) {
       if (def.burner && !def.burner.heat) {
         let n = 0;
         for (const c of S.buildings) if (!c.dead && c.owner === ME && (BDEFS[c.type].work || BDEFS[c.type].t3pow) && dist2(c.x, c.y, i, j) <= def.burner.radius * def.burner.radius) n++;
-        extra = n ? ` <span class="ok">It would power ${n} building${n === 1 ? '' : 's'} in reach.</span>` : ' <span class="err">Nothing in reach to power: put it among your factories.</span>';
+        extra = n ? ` <span class="ok">It would power ${n} building${n === 1 ? '' : 's'} in range.</span>` : ' <span class="err">Nothing in range to power: put it near your factories.</span>';
       }
       showBanner(`Place the <b>${def.name}</b> here?${extra}`, 'Build here', 'Cancel');
     } else {
@@ -7714,7 +7714,7 @@ function onMapTap(i, j, wx, wy) {
         if (r.why) { sfx('error'); showRoadBanner(r.why); return; }
         sfx(r.on ? 'place' : 'click');
         if (r.on) addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
-        showRoadBanner(r.on ? 'Signal up: the track is two sections here, so a train can follow another this far behind.' : 'Signal taken down: its Alloy is back.', true);
+        showRoadBanner(r.on ? 'Signal up: the track is two sections here, so a train can follow another this far behind.' : 'Signal removed: its Alloy is refunded.', true);
       });
       return;
     }
@@ -7724,14 +7724,14 @@ function onMapTap(i, j, wx, wy) {
       act('junction', [i, j], (r) => {
         switch (r.what) {
           case 'notYours': sfx('error'); showRoadBanner('That junction isn\'t yours: you can only change junctions in your own land.'); return;
-          case 'overDown': sfx('click'); showRoadBanner('Overpass taken down: its Cement and Alloy are back.', true); return;
-          case 'overOff': sfx('click'); showRoadBanner(`Planned overpass called off (nothing was spent on it yet)${r.lit ? '; the light is taken down and its Alloy is back' : ''}.`, true); return;
-          case 'lightDown': sfx('click'); showRoadBanner(`${r.lit === false ? 'Planned light called off' : 'Light taken down (its Alloy is back)'}. ${r.why}`, true); return;
-          case 'overUp': sfx('place'); addFx('ring', i + 0.5, j + 0.5, { color: '#ffd166' }); showRoadBanner('Overpass built: both roads run straight through without stopping. Nobody turns here now: bots that need to turn use another junction.', true); return;
-          case 'overPlanned': { const P = junPlanAt(t); sfx('place'); showRoadBanner(`Overpass planned: it goes up once its ${P ? costText(junPlanCost(t, P)) : 'cost'} is paid for from storage (oldest plans first)${r.lit ? '; the light keeps working meanwhile' : ''}.`, true); return; }
+          case 'overDown': sfx('click'); showRoadBanner('Overpass removed: its Cement and Alloy are refunded.', true); return;
+          case 'overOff': sfx('click'); showRoadBanner(`Planned overpass canceled (nothing was spent on it yet)${r.lit ? '. The light is removed and its Alloy is refunded' : ''}.`, true); return;
+          case 'lightDown': sfx('click'); showRoadBanner(`${r.lit === false ? 'Planned light canceled' : 'Light removed (its Alloy is refunded)'}. ${r.why}`, true); return;
+          case 'overUp': sfx('place'); addFx('ring', i + 0.5, j + 0.5, { color: '#ffd166' }); showRoadBanner('Overpass built: both roads run straight through without stopping. Bots can\'t turn here now. Those that need to turn use another junction.', true); return;
+          case 'overPlanned': { const P = junPlanAt(t); sfx('place'); showRoadBanner(`Overpass planned: it is built once its ${P ? costText(junPlanCost(t, P)) : 'cost'} is paid for from storage (oldest plans first)${r.lit ? '. The light keeps working until then' : ''}.`, true); return; }
           case 'error': sfx('error'); showRoadBanner(r.why); return;
           case 'lightUp': sfx('place'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' }); showRoadBanner(); return;
-          case 'lightPlanned': sfx('place'); showRoadBanner(`Traffic light planned: it goes up once its ${costText(LIGHT_COST)} is paid for from storage (oldest plans first).`, true); return;
+          case 'lightPlanned': sfx('place'); showRoadBanner(`Traffic light planned: it is built once its ${costText(LIGHT_COST)} is paid for from storage (oldest plans first).`, true); return;
           default: return;
         }
       });
@@ -7739,7 +7739,7 @@ function onMapTap(i, j, wx, wy) {
     }
     if (UI.roadMode === 'pave') {
       // Mark a road for asphalt, or clear its mark.
-      if (!paveMarkable(t)) { sfx('error'); showRoadBanner(S.road[t] ? 'That road isn\'t yours to mark: a rival\'s road stays theirs on their own land. You can mark your own roads, any road on land you hold, and an enemy\'s out on no-one\'s land (marking it makes it yours).' : 'Mark your own roads (or planned roads) for asphalt.'); return; }
+      if (!paveMarkable(t)) { sfx('error'); showRoadBanner(S.road[t] ? 'You can\'t mark a rival\'s road on their own land. You can mark your own roads, any road on land you hold, and an enemy road on unclaimed land (marking it makes it yours).' : 'Mark your own roads (or planned roads) for asphalt.'); return; }
       const take = paveTakes(t);
       act('paveMark', [i, j, take || !S.paveMark[t]], () => showRoadBanner(take ? 'That road was a rival\'s outside its land: marked for asphalt, it\'s yours now.' : undefined, take || undefined));
       sfx('click');
@@ -7861,13 +7861,13 @@ function onMapTap(i, j, wx, wy) {
     if (d.addSet.has(t)) draftOp(stroke, t, 'unadd');
     else if (d.del.has(t)) draftOp(stroke, t, 'undel');
     else if (S.road[t] && !roadOwnedBy(ME, t) && !planBy(t, ME)) { sfx('error'); showRoadBanner('That road isn\'t yours: you can only take up your own roads, or ones on land you hold.'); return; }
-    else if (S.road[t] || planBy(t, ME)) { draftOp(stroke, t, 'del'); note = !S.road[t] ? 'Planned tile marked to call off.' : 'Road marked to take up: its Cement comes back when you tap Build.'; }
+    else if (S.road[t] || planBy(t, ME)) { draftOp(stroke, t, 'del'); note = !S.road[t] ? 'Planned tile marked to cancel.' : 'Road marked for removal: its Cement is refunded when you tap Build.'; }
     else if (canRoad(ME, i, j) || draftBridge(t)) {
       draftOp(stroke, t, 'add');
-      if (crossTile(t)) note = `${CROSS[S.terrain[t]].name} tile: ${costText(crossCost(t, ME))}${bridgeMul(t) > 1 ? ' (far from shore: bridges cost more out here)' : ''}.`;
+      if (crossTile(t)) note = `${CROSS[S.terrain[t]].name} tile: ${costText(crossCost(t, ME))}${bridgeMul(t) > 1 ? ' (far from shore: bridges cost more here)' : ''}.`;
       else if (roadClears(t)) note = `Workers will clear the ${resName(S.res[t]).toLowerCase()} (${ROAD_CLEAR}× Cement).`;
-      else if (S.res[t] === R_OIL) note = 'The oil seep stays underground, under the road: take the road up later and you can still pump it.';
-    } else { sfx('error'); showRoadBanner(S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.forest && woodKeepWhy(t) ? woodKeepWhy(t) : S.geode && gemKeepWhy(t) ? gemKeepWhy(t) : S.ocean ? seaKeepWhy(t) || (crossTile(t) ? SEA_NO_ROAD : 'Your bots can\'t reach there yet.') : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
+      else if (S.res[t] === R_OIL) note = 'The oil seep stays under the road. Remove the road later and you can still pump it.';
+    } else { sfx('error'); showRoadBanner(S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that land. You can only build roads on your own or unclaimed land.' : S.forest && woodKeepWhy(t) ? woodKeepWhy(t) : S.geode && gemKeepWhy(t) ? gemKeepWhy(t) : S.ocean ? seaKeepWhy(t) || (crossTile(t) ? SEA_NO_ROAD : 'Your bots can\'t reach there yet.') : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
     if (stroke.length) d.strokes.push(stroke);
     sfx('click');
     showRoadBanner(note, true);
@@ -8212,14 +8212,14 @@ function commitDraft() {
   const plan = { del: [...d.del], railDel: [...d.railDel], ramps: [...d.ramps], walls: [...d.walls], add: [...d.add], rail: [...d.rail], pipeDel: [...d.pipeDel], pipe: [...d.pipe], express: [...d.express], clearDel: [...d.clearDel], clear: [...d.clear] };
   // (no order holds more: the sketch stays, and the panel says so, for it lies over the messages)
   const n = orderLoad(plan);
-  if (n > ORDER_TILES) { sfx('error'); showRoadBanner(`This plan is too big for one go: it has ${n.toLocaleString()} tiles, and ${ORDER_TILES.toLocaleString()} is the most. Press Undo to take back what you drew last, then Build.`); return; }
+  if (n > ORDER_TILES) { sfx('error'); showRoadBanner(`This plan is too big: it has ${n.toLocaleString()} tiles, and ${ORDER_TILES.toLocaleString()} is the most. Press Undo to remove what you drew last, then Build.`); return; }
   draftReset();
   act('paths', [plan], (r) => draftDone(r));
 }
 
 /** What the plan made in Paths came to (ORDERS.paths' counts): the messages, and back to the map if it all went down. */
 function draftDone(r) {
-  if (!r) { sfx('error'); toast('That plan couldn\'t be carried out: nothing of it was planned.', 'warn'); return; }
+  if (!r) { sfx('error'); toast('That plan couldn\'t be carried out. Nothing was planned.', 'warn'); return; }
   const { removed, laid, ramps, walls, gates, why, wallWhy, rampWhy, rails, railsUp, railWhy, pipes, pipesUp, lanes } = r;
   const wp = plansWaiting(ME), owedN = wp.tiles + wp.track + wp.pipes + wp.sites;
   // Built: Paths closes, straight back to the map (unless something went wrong, to fix it).
@@ -8231,13 +8231,13 @@ function draftDone(r) {
     const said = ((laid ? `Planned ${laid} road tile${laid === 1 ? '' : 's'}: free workers will pave them.` : '') + (lanes ? ` ${lanes} Express lane tile${lanes === 1 ? '' : 's'} marked: a Roadworks' Paver lays the surface (1 Asphalt and a quarter Alloy a tile).` : '') + (ramps ? ` ${ramps} Ramp site${ramps === 1 ? '' : 's'} started.` : '') + wallText + (removed ? ` Took up ${removed} tile${removed === 1 ? '' : 's'}.` : '')).trim();
     if (said) toast(said, 'info');
   }
-  if (wallWhy) toast(`Some of the wall couldn't go up: ${wallWhy}`, 'warn');
-  if (rampWhy) toast(`A Ramp couldn't be planned: ${rampWhy} The road or track there won't climb the cliff until one is.`, 'warn');
+  if (wallWhy) toast(`Some of the wall couldn't be planned: ${wallWhy}`, 'warn');
+  if (rampWhy) toast(`A Ramp couldn't be planned: ${rampWhy} The road or track there can't climb the cliff without one.`, 'warn');
   if (rails || railsUp) toast(`${rails ? `Planned ${rails} tile${rails === 1 ? '' : 's'} of track.` : ''}${railsUp ? ` Took up ${railsUp} tile${railsUp === 1 ? '' : 's'} of track.` : ''}`, 'info');
   if (pipes || pipesUp) toast(`${pipes ? `Laid ${pipes} tile${pipes === 1 ? '' : 's'} of pipe: Crude flows along it as soon as it's paid for.` : ''}${pipesUp ? ` Took up ${pipesUp} tile${pipesUp === 1 ? '' : 's'} of pipe.` : ''}`, 'info');
   if (owedN) toast(`Waiting for goods: ${costText(wp.owed)} more. It's paid from storage as the goods come in, oldest plans first, and built as it's paid for.`, 'info');
-  if (railWhy) toast(`Some track couldn't go down: ${railWhy}`, 'warn');
-  if (r.cleared || r.unclear) toast(`${r.cleared ? `${r.cleared} tile${r.cleared === 1 ? '' : 's'} marked to clear: free Workers clear ${r.cleared === 1 ? 'it' : 'them'} (the resources are lost).` : ''}${r.unclear ? ` ${r.unclear} mark${r.unclear === 1 ? '' : 's'} called off.` : ''}`, 'info');
+  if (railWhy) toast(`Some track couldn't be laid: ${railWhy}`, 'warn');
+  if (r.cleared || r.unclear) toast(`${r.cleared ? `${r.cleared} tile${r.cleared === 1 ? '' : 's'} marked to clear: free Workers clear ${r.cleared === 1 ? 'it' : 'them'} (the resources are lost).` : ''}${r.unclear ? ` ${r.unclear} mark${r.unclear === 1 ? '' : 's'} canceled.` : ''}`, 'info');
   if (r.clearWhy) toast(`Some ground couldn't be marked to clear: ${r.clearWhy}`, 'warn');
   if (why) showRoadBanner();
 }
@@ -8246,7 +8246,7 @@ function draftDone(r) {
 function dropDraft() {
   if (draftEmpty()) { if (UI.draft) UI.draft.strokes.length = 0; return; } // (arrows turned in Arrows stay turned: only their Undo goes)
   draftReset();
-  toast('Road plan dropped: nothing was spent.', 'info');
+  toast('Road plan canceled: nothing was spent.', 'info');
 }
 
 /**
@@ -8764,7 +8764,7 @@ function paintTiles(line, clear) {
 function paintBanner(lead) {
   const pave = UI.roadMode === 'pave', wall = UI.roadMode === 'wall', rail = UI.roadMode === 'rail', arrows = UI.roadMode === 'arrows';
   lead = lead ? lead + ' ' : '';
-  if (pave) { showRoadBanner(UI.paveTook ? 'The drag took rival roads outside their land: marked for asphalt, they\'re yours now.' : undefined, UI.paveTook || undefined); return; }
+  if (pave) { showRoadBanner(UI.paveTook ? 'The drag marked rival roads outside their land for asphalt. They\'re yours now.' : undefined, UI.paveTook || undefined); return; }
   if (UI.roadMode === 'express') {
     const n = UI.xpath ? UI.xpath.length : 0, bad = UI.xbad || new Map();
     // (What can't be laid, in red on the map: why, the commonest reason first.)
@@ -8775,39 +8775,39 @@ function paintBanner(lead) {
     const whys = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).map((w) => WHY[w] || w);
     showRoadBanner(lead + [n && n < EXPRESS.minLen ? `Only ${n} tile${n === 1 ? '' : 's'} long: too short to pay (trucks gain under a second on less than ${EXPRESS.minLen}), but you can lay it.` : '',
       bad.size ? `<span class="err">${bad.size} tile${bad.size === 1 ? '' : 's'} in red can't be laid: ${whys.join('; ')}.</span> The rest is planned; try a different line there.` : '',
-      UI.xramps ? `${UI.xramps} <b>Ramp${UI.xramps === 1 ? '' : 's'}</b> planned where the lane climbs a cliff${UI.xSingleDrag ? '' : ' (two side by side for the pair)'}: the lane goes on up ${UI.xramps === 1 ? 'it' : 'them'} once built.` : '',
+      UI.xramps ? `${UI.xramps} <b>Ramp${UI.xramps === 1 ? '' : 's'}</b> planned where the lane climbs a cliff${UI.xSingleDrag ? '' : ' (two side by side for the pair)'}: the lane continues over ${UI.xramps === 1 ? 'it' : 'them'} once built.` : '',
       UI.xnarrow ? `Through ${UI.xnarrow} tile${UI.xnarrow === 1 ? '' : 's'} with room for one lane only, the pair runs as a <b>single lane</b> (traffic the other way crawls through it).` : '',
       UI.paintBridge || UI.paintTunnel ? 'Over water or rock a lane is a bridge or tunnel first (their usual cost), surfaced once it\'s built.' : ''].filter(Boolean).join(' '), true);
     return;
   }
   if (UI.paintErase) {
     const n = UI.paintErased || 0, what = rail ? 'track' : 'road';
-    showRoadBanner(n ? `${n} planned ${what} tile${n === 1 ? '' : 's'} called off along the drag (ones only sketched drop out; ones waiting for workers go when you tap <b>Build</b>, their cost back). <b>Undo</b> puts ${n === 1 ? 'it' : 'them'} back.` : '', true);
+    showRoadBanner(n ? `${n} planned ${what} tile${n === 1 ? '' : 's'} canceled along the drag (ones only sketched are removed now; ones waiting for workers are removed when you tap <b>Build</b>, and their cost is refunded). <b>Undo</b> restores ${n === 1 ? 'it' : 'them'}.` : '', true);
     return;
   }
   if (wall) { showRoadBanner(UI.paintSkipped ? 'The wall skips tiles it can\'t go on (outside your border, resources, cliffs, or right beside your Command Base).' : '', true); return; }
   const what = rail ? 'Track' : 'A road';
-  const cliffNote = UI.paintSteep ? `${what} can't climb a cliff two levels high, and no Ramp can: go round it to a one-level step (or bridge the valley with a Viaduct).`
-    : UI.paintCliff ? `${what} climbs a level only over a <b>Ramp</b>, and there's no room for one where you crossed this cliff (resources, a building, or it would block the only way through): try a tile or two along it.`
+  const cliffNote = UI.paintSteep ? `${what} can't climb a cliff two levels high, and no Ramp can: go around to a one-level cliff (or bridge the valley with a Viaduct).`
+    : UI.paintCliff ? `${what} climbs a level only over a <b>Ramp</b>, and there's no room for one where you crossed this cliff (resources, a building, or it would block the only way through): try a tile or two to either side.`
       : '';
   if (rail) {
     const crossNote = [UI.paintBridge ? `Over the ${UI.paintBridge === 'chasm' ? 'chasm' : 'water'} it's a <b>rail bridge</b> (${costText(RAIL_BRIDGE_COST)} a tile).` : '', UI.paintTunnel ? `Through the rock it's a <b>rail tunnel</b> (${costText(RAIL_TUNNEL_COST)} a tile).` : ''].filter(Boolean).join(' ');
-    showRoadBanner(lead + (cliffNote || [UI.paintRamp ? 'A <b>Ramp</b> is planned where the track climbs the cliff: workers build it, paid from storage, and the track on it goes down when it\'s done.' : '', crossNote,
+    showRoadBanner(lead + (cliffNote || [UI.paintRamp ? 'A <b>Ramp</b> is planned where the track climbs the cliff: workers build it, paid from storage, and the track on it is laid when it\'s done.' : '', crossNote,
       UI.paintSkipped ? 'Track skips tiles it can\'t go on: outside your border, resources or buildings.' : ''].filter(Boolean).join(' ')), true);
     return;
   }
   if (arrows) {
     // Say what the drag has done once it has turned something (and each time it turns more), with Undo beside it.
     const n = new Set(UI.stroke.map((o) => o.t)).size;
-    if (n && n !== UI.dirShown) showRoadBanner(`${n} road tile${n === 1 ? '' : 's'} made one-way: <b>Undo</b> puts ${n === 1 ? 'it' : 'them'} back.`, true);
+    if (n && n !== UI.dirShown) showRoadBanner(`${n} road tile${n === 1 ? '' : 's'} made one-way: <b>Undo</b> restores ${n === 1 ? 'it' : 'them'}.`, true);
     UI.dirShown = n;
   } else {
-    showRoadBanner(lead + (cliffNote || (UI.paintRamp ? 'A <b>Ramp</b> is planned where the road climbs the cliff: workers cut it, paid from storage, and it carries the road up when it\'s done.'
-      : UI.paintBridge || UI.paintTunnel ? [UI.paintBridge === 'chasm' ? `The road crosses the chasm as a <b>bridge</b>: ${costText(crossPrice(T_CHASM))} a tile, built out from the edge.` : UI.paintBridge ? `The road crosses the water as a <b>bridge</b>: ${costText(crossPrice(T_WATER))} a tile, built out from the shore${navalMap() ? ' (more a tile out past ' + BRIDGE_NEAR + ' tiles from shore: a Port and ships are the way across wide water)' : ''}.` : '',
+    showRoadBanner(lead + (cliffNote || (UI.paintRamp ? 'A <b>Ramp</b> is planned where the road climbs the cliff: workers build it, paid from storage, and the road runs over it when it\'s done.'
+      : UI.paintBridge || UI.paintTunnel ? [UI.paintBridge === 'chasm' ? `The road crosses the chasm as a <b>bridge</b>: ${costText(crossPrice(T_CHASM))} a tile, built out from the edge.` : UI.paintBridge ? `The road crosses the water as a <b>bridge</b>: ${costText(crossPrice(T_WATER))} a tile, built out from the shore${navalMap() ? ' (it costs more past ' + BRIDGE_NEAR + ' tiles from shore: use a Port and ships to cross wide water)' : ''}.` : '',
         UI.paintTunnel ? `The road goes through the rock as a <b>tunnel</b>: ${costText(crossPrice(T_ROCK))} a tile, dug in from the rock face.` : ''].filter(Boolean).join(' ')
       : UI.paintCross ? (S.ocean ? SEA_NO_ROAD : `A road stops at your border: only a bridge can reach out past it, over ${typeof dlAt === 'function' && dlAt() ? 'water or a chasm' : 'water'}.`)
-        : UI.paintSolid ? 'No road goes through the rock down here: draw it round.'
-        : UI.paintSkipped ? 'Dragging goes round resources: tap a boulder, grove, ore or crystal tile to clear it for a road.' : '')), !(S.ocean && UI.paintCross));
+        : UI.paintSolid ? 'Roads can\'t go through this rock. Draw around it.'
+        : UI.paintSkipped ? 'Dragging goes around resources: tap a boulder, grove, ore or crystal tile to clear it for a road.' : '')), !(S.ocean && UI.paintCross));
   }
 }
 
@@ -8932,7 +8932,7 @@ function routeNote(r, rail) {
   const along = r.tiles.length - n - ramps;
   if (!n && !ramps) return `<b>Route:</b> your ${rail ? 'track' : 'roads'} already ${rail ? 'run' : 'go'} there.`;
   return `<b>Route:</b> ${n} new ${rail ? 'track' : 'road'} tile${n === 1 ? '' : 's'}${ramps ? ` and ${ramps} Ramp${ramps === 1 ? '' : 's'}` : ''}` +
-    (along > 1 ? `, joining ${along} tiles of your ${rail ? 'track' : 'roads'}` : '') + '. Tap Build to keep it, or tap somewhere else to try another spot.';
+    (along > 1 ? `, joining ${along} tiles of your ${rail ? 'track' : 'roads'}` : '') + '. Tap Build to confirm, or tap another spot.';
 }
 
 /*
@@ -9036,7 +9036,7 @@ function pipeDrag(i, j, first) {
   UI.stroke.length = 0;
   const a = UI.pipeFrom, b = tIdx(i, j);
   let route = a === b ? (pipeBlocked(ME, a) ? null : [a]) : pipeRoute(ME, a, (t) => t === b, 400);
-  UI.pipeWhy = route ? '' : pipeBlocked(ME, b) || pipeBlocked(ME, a) || 'No way to run pipe there: round buildings and water, on your own land or no-one\'s.';
+  UI.pipeWhy = route ? '' : pipeBlocked(ME, b) || pipeBlocked(ME, a) || 'No route for pipe there on your own or unclaimed land.';
   if (route && route.length > 1) {
     // Up to the buildings at either end, not under them.
     if (S.bAt[route[0]]) route = route.slice(1);
@@ -9046,7 +9046,7 @@ function pipeDrag(i, j, first) {
   UI.lastPaint = { i, j };
   // Crossing water or rock: say so, with what it costs.
   const wet = UI.stroke.some((s) => bridgeable(s.t) && !S.road[s.t]), rock = UI.stroke.some((s) => S.terrain[s.t] === T_ROCK && !S.road[s.t] && !(S.rail && S.rail[s.t]));
-  const cross = wet || rock ? `The pipe ${[wet ? 'crosses the water on stilts' : '', rock ? 'is bored through the rock' : ''].filter(Boolean).join(' and ')}: ${costText(PIPE_CROSS_COST)} a tile there.` : '';
+  const cross = wet || rock ? `The pipe ${[wet ? 'crosses the water' : '', rock ? 'goes through the rock' : ''].filter(Boolean).join(' and ')}: ${costText(PIPE_CROSS_COST)} a tile there.` : '';
   showRoadBanner(UI.pipeWhy || cross, !UI.pipeWhy);
 }
 
@@ -9077,7 +9077,7 @@ function showRoadBanner(problem, info) {
   if (!UI.draft) draftReset();
   const have = playerGoods(ME);
   let line, how;
-  const pipeHow = `Pipelines carry Crude and Fuel. Every second each line moves up to ${PIPE_RATE} Crude from its Oil Pumps to the Refineries (and Asphalt Plants) on it, then into any storage on it; storage on a line feeds its Refineries too. And up to ${PIPE_RATE} Fuel from its Refineries and Bio Farms to what burns Fuel on it (Fuel Stations, Generators, Flame Towers, the Missile Factory), then into storage; storage on a line feeds them too. A pump on a pipeline never waits for a Tanker, and nothing on a line with Fuel to give waits for one to bring it. Pipe goes anywhere inside your border: over roads and track, under buildings, up cliffs, across water on stilts and bored through rock (those tiles cost more, so a drag goes round a small pond); a pipe joins every building it runs beside or under. Raiders and missiles can break it: broken pipe is relaid as soon as it's paid for again.`;
+  const pipeHow = `Pipelines carry Crude and Fuel. Every second each line moves up to ${PIPE_RATE} Crude from its Oil Pumps to the Refineries (and Asphalt Plants) on it, then into any storage on it; storage on a line feeds its Refineries too. And up to ${PIPE_RATE} Fuel from its Refineries and Bio Farms to the buildings on it that use Fuel (Fuel Stations, Generators, Flame Towers, the Missile Factory), then into storage; storage on a line feeds them too. A pump on a pipeline never waits for a Tanker, and buildings on a line with Fuel don't need one to bring it. Pipe goes anywhere inside your border: over roads and track, under buildings, up cliffs, over water and through rock (those tiles cost more, so a drag goes around a small pond). A pipe joins every building it runs beside or under. Raiders and missiles can break it. Broken pipe is rebuilt as soon as it's paid for again.`;
   if (mode === 'pipe' && !UI.draft.pipe.size && !UI.draft.pipeDel.size) {
     let unpiped = 0;
     const joined = refineryPipes(ME);
@@ -9087,18 +9087,18 @@ function showRoadBanner(problem, info) {
     how = pipeHow;
   } else if (mode === 'rail' && routeOn() && trackFromStation() && !UI.draft.rail.size && !UI.draft.railDel.size) {
     const fb = trackFromStation();
-    line = `<b>Lay track to…</b> ${INPUT.mouse ? 'click' : 'tap'} another of your <b>Rail Stations</b> and the best track route from this one (at ${fb.x}, ${fb.y}) is planned, starting and ending beside each station: round buildings and fields, up one-level cliffs over a Ramp, over water or through rock only where that saves a long way.${INPUT.mouse ? ' Point at a station to see the way (dashed, a yellow tile each Ramp it adds).' : ''} Nothing is spent until you tap <b>Build</b>; <b>Esc</b> or another tool ends it.`;
-    how = 'Lay track to uses Route to: the cheapest way for track on ground you hold or no-one does, using track you already have where it helps, with a Ramp at each one-level cliff (it costs as much as several tiles of track). It won\'t climb a cliff two levels high: a Viaduct crosses those. Once built, order a Freight Train at either station\'s rail yard. The Rail network map (Shift+L) shows which stations your track joins.';
+    line = `<b>Lay track to…</b> ${INPUT.mouse ? 'click' : 'tap'} another of your <b>Rail Stations</b> and the best track route from this one (at ${fb.x}, ${fb.y}) is planned, starting and ending beside each station. It goes around buildings and fields, up one-level cliffs over a Ramp, and over water or through rock only where that saves a long detour.${INPUT.mouse ? ' Point at a station to see the way (dashed, a yellow tile each Ramp it adds).' : ''} Nothing is spent until you tap <b>Build</b>; <b>Esc</b> or another tool ends it.`;
+    how = 'Lay track to uses Route to: the cheapest way for track on your land or unclaimed land, using track you already have where it helps, with a Ramp at each one-level cliff (it costs as much as several tiles of track). It won\'t climb a cliff two levels high: a Viaduct crosses those. Once built, order a Freight Train at either station\'s rail yard. The Rail network map (Shift+L) shows which stations your track joins.';
   } else if (mode === 'rail' && routeOn() && !UI.draft.rail.size && !UI.draft.railDel.size) {
-    line = `<b>Route to:</b> tap where the track should go and the best way there from your track (or a Rail Station) is planned: round buildings and fields, up one-level cliffs over a Ramp, with few bends.${INPUT.mouse ? ' The dashed line shows the way to the pointer, a yellow tile each Ramp it adds.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
-    how = 'Route to finds the cheapest way for track on ground you hold or no-one does, using track you already have where it helps; a Ramp is planned at each one-level cliff it climbs (it costs as much as several tiles of track, so it goes round small rises). It won\'t climb a cliff two levels high: a Viaduct crosses those. Put a Rail Station at each end and order a Freight Train at its rail yard.';
+    line = `<b>Route to:</b> tap where the track should go and the best way there from your track (or a Rail Station) is planned: around buildings and fields, up one-level cliffs over a Ramp, with few bends.${INPUT.mouse ? ' The dashed line shows the way to the pointer, a yellow tile each Ramp it adds.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
+    how = 'Route to finds the cheapest way for track on your land or unclaimed land, using track you already have where it helps; a Ramp is planned at each one-level cliff it climbs (it costs as much as several tiles of track, so it goes around small rises). It won\'t climb a cliff two levels high: a Viaduct crosses those. Put a Rail Station at each end and order a Freight Train at its rail yard.';
   } else if (mode === 'rail' && !UI.draft.rail.size && !UI.draft.railDel.size) {
     line = `<b>Lay railway track</b> by dragging (${costText(RAIL_COST)} a tile, laid when you tap Build if you have the goods, otherwise as they come in). Tap a tile to add or drop it, or tap track to take it up. Put a <b>Rail Station</b> (Build menu) at each end, before or after (drag from one station to the other and the track ends beside each), and order a <b>Freight Train</b> at a station's rail yard (tap the station).`;
-    how = 'Freight Trains carry 56 goods between Rail Stations on the same track, fast and with no traffic to wait for, and never need charging. They keep a station\'s supply orders filled from the other stations on the line, and a far station sends its spare goods home to the station nearest your Command Base. Track goes on open ground you hold or no-one does. It climbs a level at a time over a Ramp (a natural slope, or one you build in Paths), like a road, with trains slowing on the grade; over water it\'s a rail bridge, through rock a rail tunnel (a drag carries straight on into both), and across a valley it runs over a Viaduct. It can cross a road: the crossing is a traffic light with barriers, and road traffic waits at red while a train goes by. One train to a section of track (sections end at junctions, platforms and Signals): drag track beside track for a passing loop or double track, where trains keep right and pass. Paths → Signals (Shift+N) splits long sections.';
+    how = 'Freight Trains carry 56 goods between Rail Stations on the same track, fast and without traffic, and never need charging. They fill a station\'s supply orders from the other stations on the line, and a far station sends its spare goods to the station nearest your Command Base. Track goes on open ground you hold or that is unclaimed. It climbs one level at a time over a Ramp (a natural slope, or one you build in Paths), like a road, and trains slow down on the slope; over water it\'s a rail bridge, through rock a rail tunnel (a drag carries straight on into both), and across a valley it runs over a Viaduct. It can cross a road: the crossing is a traffic light with barriers, and road traffic waits at red while a train passes. Only one train can be on a section of track (sections end at junctions, platforms and Signals). Drag track beside track for a passing loop or double track, where trains keep right and pass. Paths → Signals (Shift+N) splits long sections.';
   } else if (mode === 'wall' && !UI.draft.walls.size) {
-    line = `<b>Sketch a wall</b> by dragging (${costText(BDEFS.wall.cost)} a tile); where it crosses a road or track a <b>Gate</b> goes (${costText(BDEFS.gate.cost)}). Tap a planned Wall to make it a Gate, again to drop it. Nothing is spent until you tap <b>Build</b>.`;
-    how = `Walls stop every bot. Enemy warbots go round if there is a short way, or stand and shoot their way through: a Wall takes ${BDEFS.wall.armor} hits (a Gate ${BDEFS.gate.armor}, a Missile does ${BDEFS.silo.missile.damage}), and every shot costs them Ammo, so turrets behind a wall pick them off while they work. ` +
-      'Your own bots drive through your Gates, so leave one wherever your roads or workers need to cross. Walls are paid straight from storage (no Hauler or road needed): what you have goes in when you tap Build, the rest as it comes in, and free workers build them. Repair a damaged Wall from its panel.';
+    line = `<b>Sketch a wall</b> by dragging (${costText(BDEFS.wall.cost)} a tile). A <b>Gate</b> (${costText(BDEFS.gate.cost)}) is placed where it crosses a road or track. Tap a planned Wall to make it a Gate, again to drop it. Nothing is spent until you tap <b>Build</b>.`;
+    how = `Walls stop every bot. Enemy warbots go around if there is a short way, or shoot through it. A Wall takes ${BDEFS.wall.armor} hits (a Gate ${BDEFS.gate.armor}, a Missile does ${BDEFS.silo.missile.damage}), and every shot costs them Ammo. Turrets behind a wall can shoot them while they break it. ` +
+      'Your own bots drive through your Gates, so leave one wherever your roads or workers need to cross. Walls are paid straight from storage (no Hauler or road needed): what you have is used when you tap Build, the rest is paid as it comes in, and free workers build them. Repair a damaged Wall from its panel.';
   } else if (mode === 'ramp' && draftEmpty()) {
     line = `Tap a highlighted spot at the top or foot of a one-level cliff to plan a <b>Ramp</b> (${costText(BDEFS.ramp.cost)}). To get down from high ground, plan it on the cliff top. You rarely need this tool: dragging a road or track up a cliff plans one for you. Nothing is spent until you tap <b>Build</b>.`;
     how = 'Workers cut a sloped road into the cliff; once it is done it is part of your road network, so haulers drive straight up it, and track can run over it. Ramps are paid straight from storage (as the goods come in) and don\'t count against the construction-site limit. A Ramp can\'t go on resources or a building, or where it would block the only way through a pass, and no Ramp can climb a cliff two levels high.';
@@ -9109,15 +9109,15 @@ function showRoadBanner(problem, info) {
     line = `Drag along roads to mark them for <b>asphalt</b>; drag over marked road to clear it. Marked: <b>${c.marked}</b> tile${c.marked === 1 ? '' : 's'}` +
       (c.marked ? ` (${c.fresh} asphalt, ${c.worn} worn, ${c.todo} to pave)` : '') + '.' +
       (works ? '' : ' <span class="err">Build a Roadworks to pave them.</span>');
-    how = `Asphalt is the fastest surface (${PAVE[2].speed}× speed, and Freight Trucks need it to run flat out). A Roadworks' Paver lays it on the marked roads joined to it, nearest first, using 1 Asphalt for every ${ASPHALT_TILES} tiles. ` +
-      'Asphalt <b>wears</b> as traffic drives over it, heavy Freight Trucks three times as fast: worn asphalt fades, cracks and slows bots a little, and worn right through it drops back to plain road. ' +
+    how = `Asphalt is the fastest surface (${PAVE[2].speed}× speed, and Freight Trucks need it for full speed). A Roadworks' Paver lays it on the marked roads joined to it, nearest first, using 1 Asphalt for every ${ASPHALT_TILES} tiles. ` +
+      'Asphalt <b>wears</b> as traffic drives over it, heavy Freight Trucks three times as fast: worn asphalt slows bots a little, and fully worn asphalt becomes plain road again. ' +
       'The Paver resurfaces marked roads once they are half worn, so a Roadworks near your busiest roads keeps them fast. A marked road shows as the asphalt it will be, its edges lit amber, and worn asphalt shows red. ' +
-      'A rival\'s road only stays theirs on their own land: mark one on land you hold, or an enemy\'s out on no-one\'s land, and it becomes yours to pave. ' +
+      'You can also mark a rival\'s road on land you hold, or an enemy road on unclaimed land. It becomes yours. ' +
       `Marking is free; you have ${works} Roadworks.`;
   } else if (mode === 'express' && draftEmpty()) {
     let works = 0;
     for (const b of S.buildings) if (!b.dead && b.owner === ME && b.type === 'roadworks') works++;
-    line = `<b>Drag</b> to lay a <b>pair of Express lanes</b>, one out (the way you drag) and one back beside it; ${INPUT.mouse ? '<kbd>Shift</kbd> and drag, or ' : ''}<b>Single lane</b>, lays one. It finds its own way between the points you drag through, as Route to does: round cliffs and through passes, a <b>Ramp</b> at each one-level step (two side by side for a pair), bridges and tunnels where it must, one lane only where there's room for no more; what it can't lay shows <span class="err">red</span>. Over your own roads it upgrades them in place; elsewhere the base is a road (${costText(roadCost())} a tile). The lanes are for <b>trucks</b>; Workers, Haulers and Agribots use the <b>service path</b> along its edge, so no ordinary road is needed beside it. <button class="btn${UI.xSingle ? ' on' : ''}" id="x-single">Single lane${UI.xSingle ? ': on' : ''}</button>` +
+    line = `<b>Drag</b> to lay a <b>pair of Express lanes</b>, one out (the way you drag) and one back beside it; ${INPUT.mouse ? '<kbd>Shift</kbd> and drag, or ' : ''}<b>Single lane</b>, lays one. It finds its own way between the points you drag through, as Route to does: around cliffs and through passes, a <b>Ramp</b> at each one-level step (two side by side for a pair), bridges and tunnels where needed, and one lane where there's no room for two. What it can't lay shows <span class="err">red</span>. Over your own roads it upgrades them in place; elsewhere the base is a road (${costText(roadCost())} a tile). The lanes are for <b>trucks</b>; Workers, Haulers and Agribots use the <b>service path</b> along its edge, so no ordinary road is needed beside it. <button class="btn${UI.xSingle ? ' on' : ''}" id="x-single">Single lane${UI.xSingle ? ': on' : ''}</button>` +
       (works ? '' : ' <span class="err">Build a Roadworks: its Paver lays the surface.</span>');
     how = expressHow();
   } else if (mode === 'clear') {
@@ -9127,17 +9127,17 @@ function showRoadBanner(problem, info) {
       line = `<b>Drag over resources</b> to mark them to clear (${INPUT.mouse ? '<kbd>Shift</kbd> and drag, or ' : ''}<b>Box</b>, for every one in a box), or tap one. Free Workers clear each tile so a building or Wall can go there. <b>The resource is lost</b>: nothing comes back.${boxBtn}`;
     } else {
       const L = clearLoss(d.clear);
-      line = `Plan: ${d.clear.size ? `<b>${d.clear.size}</b> tile${d.clear.size === 1 ? '' : 's'} to clear: ${clearLossText(L)}` : ''}${d.clear.size && d.clearDel.size ? '; ' : ''}${d.clearDel.size ? `<b>${d.clearDel.size}</b> mark${d.clearDel.size === 1 ? '' : 's'} to call off` : ''}. Costs nothing.${boxBtn}`;
+      line = `Plan: ${d.clear.size ? `<b>${d.clear.size}</b> tile${d.clear.size === 1 ? '' : 's'} to clear: ${clearLossText(L)}` : ''}${d.clear.size && d.clearDel.size ? '; ' : ''}${d.clearDel.size ? `<b>${d.clearDel.size}</b> mark${d.clearDel.size === 1 ? '' : 's'} to cancel` : ''}. Costs nothing.${boxBtn}`;
     }
-    how = `Clear ground takes resources off tiles on your land or no-one's (never a rival's, a Trade Post's or a neutral site's): Stalk groves, boulders, Ore, Crystal, oil seeps, Uranium and Bloom veins. Free Workers walk out and clear each tile in ${CLEAR.time} seconds, after planned road, within your <b>Road crew</b>; on the Workforce panel it's the <b>Paving and clearing</b> row. ` +
-      `<b>Whatever was there is destroyed</b>: no Stone, Fiber or Ore comes back (mining it is always the better deal), and tiles over Ore, Crystal, oil or Uranium are outlined in red. Tap a marked tile here to call it off. A Bio Farm's crops and a Seed Mast's beds aren't cleared. ` +
+    how = `Clear ground takes resources off tiles on your own or unclaimed land (never a rival's, a Trade Post's or a neutral site's): Stalk groves, boulders, Ore, Crystal, oil seeps, Uranium and Bloom veins. Free Workers walk out and clear each tile in ${CLEAR.time} seconds, after planned road, within your <b>Road crew</b>; on the Workforce panel it's the <b>Paving and clearing</b> row. ` +
+      `<b>Whatever was there is destroyed</b>: no Stone, Fiber or Ore comes back (mining it is always the better deal), and tiles over Ore, Crystal, oil or Uranium are outlined in red. Tap a marked tile here to cancel it. A Bio Farm's crops and a Seed Mast's beds aren't cleared. ` +
       `Ground no Worker can get to waits ${CLEAR.retry} seconds before they try again.${marked ? ` <b>${marked}</b> tile${marked === 1 ? '' : 's'} marked now.` : ''}`;
   } else if (mode === 'signal') {
     const mine = Object.keys(S.sig || {}).filter((k) => S.sig[k] === ME).length;
-    line = `Tap your <b>track</b> to put up a <b>Signal</b> (${costText(SIGNAL_COST)}), tap it again to take it down. A Signal splits a long section of track in two, so trains running the same way can follow each other closer.`;
-    how = `<b>One train to a section.</b> The track is cut into sections at every junction and at each Rail Station's platform, with signals of their own (red while a train is on the section ahead or coming onto it, green otherwise), and at your Signals. A train waits at a red signal; on a single line it also waits for any train coming the other way, so two never meet head-on, and if two do end up nose to nose one backs into a loop or a station of yours and lets the other by. ` +
+    line = `Tap your <b>track</b> to place a <b>Signal</b> (${costText(SIGNAL_COST)}). Tap it again to remove it. A Signal splits a long section of track in two, so trains running the same way can follow each other closer.`;
+    how = `<b>One train to a section.</b> The track is cut into sections at every junction and at each Rail Station's platform, with signals of their own (red while a train is on the section ahead or coming onto it, green otherwise), and at your Signals. A train waits at a red signal; on a single line it also waits for any train coming the other way, so two never meet head-on. If two do block each other, one backs into a loop or a station of yours to let the other pass. ` +
       `<b>Double track and passing loops:</b> drag track beside track (in Rail) and it runs alongside as a second line, joined to the first only at its two ends: a short one is a <b>passing loop</b>, a long one <b>double track</b>. Trains keep to the right-hand line and pass in loops. To let trains change lines part way, leave a one-tile gap in one line: each end at the gap joins the other line (a crossover). ` +
-      `<b>Level crossings</b> where track crosses a road are traffic lights with barriers: red and down while a train comes through, green otherwise; robots and vehicles wait at red. Anything left standing on the track when a train comes is destroyed, and the train is damaged (a little by a Worker, badly by a Freight Truck, worse by a Road Train or Crawler, which stops it; armour takes less). You have ${mine} Signal${mine === 1 ? '' : 's'}.`;
+      `<b>Level crossings</b> where track crosses a road are traffic lights with barriers: red while a train passes, green otherwise; robots and vehicles wait at red. Anything left standing on the track when a train comes is destroyed, and the train is damaged (a little by a Worker, badly by a Freight Truck, worse by a Road Train or Crawler, which stops it; armor reduces the damage). You have ${mine} Signal${mine === 1 ? '' : 's'}.`;
   } else if (mode === 'arrows') {
     line = 'Drag along a road to make it <b>one-way</b> the way you drag (a drag that starts off your roads moves the map). Tap a road to turn its arrow. <b>Undo</b> puts arrows back.';
     how = 'One-way traffic never meets head-on, so a loop of one-way roads (one lane out, one back) keeps busy routes flowing.';
@@ -9149,16 +9149,16 @@ function showRoadBanner(problem, info) {
     for (let t = 0; t < S.W * mapRows(); t++) if (net.junc[t] && wayOwner(t) === ME) junctions++;
     line = `Tap a <b>junction</b> for a traffic light (${costText(LIGHT_COST)}), tap the light for an <b>overpass</b> (${costText(OVERPASS_COST)}, only where four roads cross), tap again to clear it.`;
     const jp = plansWaiting(ME).junctions;
-    how = `A light lets one direction through at a time: it pays where two busy roads cross (50 to 85% more goods through), and costs a little on a quiet crossing. An overpass lifts one road over the other: both run straight through without stopping, but <b>nobody turns there</b>, so bots that need to turn go round by another junction. Best on a jammed crossing of two through roads (more than twice the goods through); a T-junction takes only a light. Short of Alloy? Tap anyway: the light or overpass is planned (a dashed orange marker) and goes up once it's paid for from storage, oldest plans first${jp ? ` (<b>${jp}</b> waiting now)` : ''}. You have ${lights} light${lights === 1 ? '' : 's'}, ${overs} overpass${overs === 1 ? '' : 'es'} and ${junctions} junction${junctions === 1 ? '' : 's'}.`;
+    how = `A light lets one direction through at a time. It helps where two busy roads cross (50 to 85% more goods through), and slows traffic a little on a quiet crossing. An overpass lifts one road over the other: both run straight through without stopping, but <b>bots can't turn there</b>, so those that need to turn use another junction. Best on a congested crossing of two through roads (more than twice the goods through); a T-junction takes only a light. Short of Alloy? Tap anyway: the light or overpass is planned (a dashed orange marker) and built once it's paid for from storage, oldest plans first${jp ? ` (<b>${jp}</b> waiting now)` : ''}. You have ${lights} light${lights === 1 ? '' : 's'}, ${overs} overpass${overs === 1 ? '' : 'es'} and ${junctions} junction${junctions === 1 ? '' : 's'}.`;
   } else {
     const sm = draftSummary();
     if (draftEmpty() && routeOn()) {
-      line = `<b>Route to:</b> tap a spot and the cheapest road there from your road network is planned: round fields where it can, up one-level cliffs with a Ramp, over water as a bridge (or through rock as a tunnel) only when that saves a long way round.${INPUT.mouse ? ' The dashed line shows the way to the pointer, a yellow tile each Ramp it adds.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
+      line = `<b>Route to:</b> tap a spot and the cheapest road there from your road network is planned: around fields where it can, up one-level cliffs with a Ramp, over water as a bridge (or through rock as a tunnel) only when that saves a long detour.${INPUT.mouse ? ' The dashed line shows the way to the pointer, a yellow tile each Ramp it adds.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
     } else if (draftEmpty()) {
       // (On a touch screen a one-finger drag sketches here, so say how to move the map.)
       const fingers = !INPUT.mouse && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? ' Two fingers move the map.' : '';
       line = mode === 'bridge'
-        ? `<b>Sketch</b> a road across water (bridge, ${costText(crossPrice(T_WATER))} a tile${navalMap() ? ' near the shore, more further out' : ''}) or through rock (tunnel, ${costText(crossPrice(T_ROCK))}). Nothing is spent until you tap <b>Build</b>.${fingers}`
+        ? `<b>Sketch</b> a road across water (bridge, ${costText(crossPrice(T_WATER))} a tile${navalMap() ? ' near the shore, more farther out' : ''}) or through rock (tunnel, ${costText(crossPrice(T_ROCK))}). Nothing is spent until you tap <b>Build</b>.${fingers}`
         : `<b>Sketch</b> roads by dragging; tap a tile to add or drop it, or tap a road to take it up. Nothing is spent until you tap <b>Build</b>.${fingers}`;
     } else {
       const parts = [];
@@ -9173,7 +9173,7 @@ function showRoadBanner(problem, info) {
       if (sm.pipeDel) parts.push(`<b>${sm.pipeDel}</b> of pipe to take up`);
       if (sm.express) parts.push(`<b>${sm.express}</b> Express lane tile${sm.express === 1 ? '' : 's'} (${UI.xSingleDrag ? 'a single lane' : 'a pair'}; the surface, ${costText(PAVE[3].cost)} a tile, is laid by your Roadworks)`);
       if (sm.clearN) parts.push(`<b>${sm.clearN}</b> tile${sm.clearN === 1 ? '' : 's'} to clear (${clearLossText(sm.lost)})`);
-      if (sm.clearDel) parts.push(`<b>${sm.clearDel}</b> clear mark${sm.clearDel === 1 ? '' : 's'} to call off`);
+      if (sm.clearDel) parts.push(`<b>${sm.clearDel}</b> clear mark${sm.clearDel === 1 ? '' : 's'} to cancel`);
       if (sm.over) parts.push(`<b>${sm.over}</b> overpass${sm.over === 1 ? '' : 'es'} where a road crosses a lane`);
       const cost = Object.keys(sm.net).length && Object.values(sm.net).some((v) => v > 0) ? `costs <b>${costText(sm.net)}</b>` : 'costs nothing';
       line = `Plan: ${parts.join(', ')}; ${cost}` + (!sm.short.length ? '.' : `. <span class="ok">Short of ${sm.short.map((g) => GOOD[g].name).join(' and ')} for now: what you can't pay for waits and is paid from storage as the goods come in, oldest plans first.</span>`);
@@ -9182,11 +9182,11 @@ function showRoadBanner(problem, info) {
     const owedText = owedN ? ` <b>Waiting for goods now:</b> ${[wp.tiles ? `${wp.tiles} road tile${wp.tiles === 1 ? '' : 's'}` : '', wp.track ? `${wp.track} of track` : '', wp.pipes ? `${wp.pipes} of pipe` : '', wp.sites ? `${wp.sites} site${wp.sites === 1 ? '' : 's'}` : '', wp.gates ? `${wp.gates} Wall${wp.gates === 1 ? '' : 's'} to become ${wp.gates === 1 ? 'a Gate' : 'Gates'}` : ''].filter(Boolean).join(', ')} (${costText(wp.owed)} to go).` : '';
     if (mode === 'pipe') how = pipeHow + owedText;
     else if (mode === 'express') how = expressHow() + owedText;
-    else if (mode === 'wall') how = 'Walls and Gates are paid straight from storage, no Hauler needed: what you have now goes in when you tap Build, the rest as the goods come in (oldest plans first), and free workers put each piece up as far as its goods go. Enemy warbots have to go round or shoot through; your bots pass your Gates.' + owedText;
-    else if (mode === 'rail') how = 'Track you can pay for goes down when you tap Build; the rest goes down as the goods come in (oldest plans first). Where the track climbs a one-level cliff, a Ramp is planned for it (paid from storage, no road needed) and the track on it goes down once workers finish the Ramp. Rail Stations stand beside the track (build them first if you like, and drag from one to the other); Freight Trains run between stations on the same stretch of track.' + owedText;
+    else if (mode === 'wall') how = 'Walls and Gates are paid straight from storage, no Hauler needed: what you have now is used when you tap Build, the rest is paid as the goods come in (oldest plans first). Free workers build each piece as its goods are paid. Enemy warbots have to go around or shoot through. Your bots pass through your Gates.' + owedText;
+    else if (mode === 'rail') how = 'Track you can pay for is laid when you tap Build. The rest is laid as the goods come in (oldest plans first). Where the track climbs a one-level cliff, a Ramp is planned for it (paid from storage, no road needed) and the track on it is laid once workers finish the Ramp. Rail Stations go beside the track (you can build them first and drag from one to the other). Freight Trains run between stations on the same stretch of track.' + owedText;
     else how = `<b>Haulers only drive on roads</b>, so every building needs a road to storage. 1 Cement paves ${Math.round(1 / roadCost(ME).cement)} tiles (${ROAD_CLEAR}× through resources); you have ${have.cement || 0} Cement` +
-      (mode === 'bridge' ? ` and ${have.alloy || 0} Alloy. Workers build bridges and tunnels out from the shore or rock face, and they join land on any level.` : S.ocean ? '. No road crosses a trench on its own: take it over a natural bridge, or build a <b>Viaduct</b>.' : `. Drag a road out over water and it carries on as a bridge (${costText(crossPrice(T_WATER))} a tile), and through rock as a tunnel (${costText(crossPrice(T_ROCK))}).`) +
-      ` After you tap Build, free Workers pave the road a tile at a time${waiting ? ` (<b>${waiting}</b> tile${waiting === 1 ? '' : 's'} waiting now)` : ''}: no more than your <b>Road crew</b> at once (${roadCrew(ME) || 'no limit'}), so the rest stay free for building, and a Worker on the road leaves it for a construction site nearby that needs a builder. A Roadworks' two <b>Pavers</b> lay road too, twice as fast, before they lay asphalt, and don't count. A long road grows from both ends where its far end touches your roads or a finished building. Short of Cement or Alloy? Plan it anyway: tiles you can't pay for yet wait (an orange outline) and are paid from storage as the goods come in, oldest plans first.` + owedText;
+      (mode === 'bridge' ? ` and ${have.alloy || 0} Alloy. Workers build bridges and tunnels out from the shore or rock face, and they join land on any level.` : S.ocean ? '. No road crosses a trench on its own: take it over a natural bridge, or build a <b>Viaduct</b>.' : `. Drag a road over water and it continues as a bridge (${costText(crossPrice(T_WATER))} a tile), and through rock as a tunnel (${costText(crossPrice(T_ROCK))}).`) +
+      ` After you tap Build, free Workers pave the road a tile at a time${waiting ? ` (<b>${waiting}</b> tile${waiting === 1 ? '' : 's'} waiting now)` : ''}. At most your <b>Road crew</b> works at once (${roadCrew(ME) || 'no limit'}), so the rest stay free for building. A Worker paving a road leaves it for a nearby construction site that needs a builder. A Roadworks' two <b>Pavers</b> lay road too, twice as fast, before they lay asphalt, and don't count. A long road is built from both ends where its far end touches your roads or a finished building. Short of Cement or Alloy? Plan it anyway: tiles you can't pay for yet wait (an orange outline) and are paid from storage as the goods come in, oldest plans first.` + owedText;
   }
   if (S.ocean) { line = seaWays(line); how = seaWays(how); } // (no cliffs, water or tunnels: js/ocean-ui.js)
   // (The line is cut to three lines where the banner is docked across the bottom of a phone: what went wrong, or
@@ -9214,7 +9214,7 @@ function showRoadBanner(problem, info) {
       : sm.rail ? `Build ${sm.rail} track tile${sm.rail === 1 ? '' : 's'}` : sm.pipe ? `Lay ${sm.pipe} pipe tile${sm.pipe === 1 ? '' : 's'}` : sm.express ? `Lay ${sm.express} lane tile${sm.express === 1 ? '' : 's'}` : 'Take up';
     if (sm.express && sm.add) $('banner-ok').textContent = `Lay ${sm.express} lane tile${sm.express === 1 ? '' : 's'}`;
     const others = sm.add || sm.ramps || wl || sm.rail || sm.pipe || sm.express || sm.del || sm.railDel || sm.pipeDel;
-    if (!others && (sm.clearN || sm.clearDel)) $('banner-ok').textContent = sm.clearN ? `Clear ${sm.clearN} tile${sm.clearN === 1 ? '' : 's'}` : `Call off ${sm.clearDel}`;
+    if (!others && (sm.clearN || sm.clearDel)) $('banner-ok').textContent = sm.clearN ? `Clear ${sm.clearN} tile${sm.clearN === 1 ? '' : 's'}` : `Cancel ${sm.clearDel}`;
     $('banner-ok').disabled = !sm.can;
     $('banner-clear').onclick = () => { draftReset(); sfx('click'); showRoadBanner(); };
   }
@@ -9268,9 +9268,9 @@ function setRoadCrew(v) {
 
 /** How Express lanes work: the Express tool's How it works. */
 function expressHow() {
-  return `An <b>Express lane</b> is a road tier above asphalt: a one-way motorway lane a tile wide. <b>Freight Trucks and Tankers</b> run on it at ${EXPRESS.truck}× (asphalt: ${PAVE[2].speed}×), <b>Road Trains</b> at ${EXPRESS.train}×, warbots at asphalt speed; <b>Haulers</b>, Workers, Agribots and Crawlers keep out of the lane: they go along its <b>service path</b>, a walkway on its outer edge, either way at asphalt speed, out of the trucks' way (no road needed beside it). ` +
-    `Workers lay the base as a road; then a <b>Roadworks</b>' Paver lays the surface, nearest first, for ${costText(PAVE[3].cost)} a tile from its stock (Alloy only when it first goes up). A lane wears like asphalt (resurfaced at half worn, marked as it is); worn through it drops to asphalt and its lights go out. ` +
-    `Where an ordinary road touches a lane's side it's a <b>ramp</b> (a junction: bots give way); where a lane ends on a road, an end. An ordinary road <b>crosses</b> a lane only on an <b>overpass</b> (${costText(OVERPASS_COST)}, planned for you), and lanes never cross each other. Bends are 90°. Under ${EXPRESS.minLen} tiles a lane barely pays: trucks keep their acceleration.`;
+  return `An <b>Express lane</b> is a road tier above asphalt: a one-way highway lane a tile wide. <b>Freight Trucks and Tankers</b> run on it at ${EXPRESS.truck}× (asphalt: ${PAVE[2].speed}×), <b>Road Trains</b> at ${EXPRESS.train}×, warbots at asphalt speed; <b>Haulers</b>, Workers, Agribots and Crawlers don't use the lane. They use its <b>service path</b>, a walkway on its outer edge, in either direction at asphalt speed (no road needed beside it). ` +
+    `Workers lay the base as a road; then a <b>Roadworks</b>' Paver lays the surface, nearest first, for ${costText(PAVE[3].cost)} a tile from its stock (Alloy only the first time). A lane wears like asphalt and is resurfaced at half worn. If it wears out completely, it becomes asphalt and its lights go out. ` +
+    `Where an ordinary road touches a lane's side it's a <b>ramp</b> (a junction: bots give way); where a lane ends on a road, an end. An ordinary road <b>crosses</b> a lane only on an <b>overpass</b> (${costText(OVERPASS_COST)}, planned for you), and lanes never cross each other. Bends are 90°. A lane under ${EXPRESS.minLen} tiles saves almost no time, because trucks accelerate as slowly as on a road.`;
 }
 
 /** Paths' maps over the roads, one at a time: 'traffic' (the Traffic map), 'goods' (the Goods flow map), 'rail' (the Rail network map) or '' (none). */
@@ -9295,7 +9295,7 @@ function railNetKey() {
   if (none) parts.push(`<span class="err">${none} station${none === 1 ? '' : 's'} with no track at ${none === 1 ? 'its' : 'their'} platform (ringed red)</span>`);
   const split = I.stations.filter((s) => s.comps.length > 1).length;
   if (split) parts.push(`${split} station${split === 1 ? '' : 's'} touching two separate stretches`);
-  return `Same colour = joined. ${parts.join(' · ')}`;
+  return `Same color = joined. ${parts.join(' · ')}`;
 }
 
 /**
@@ -9308,8 +9308,8 @@ function goodsFlowKey() {
   list.sort((a, c) => c[1] - a[1]);
   let starved = 0;
   for (const b of S.buildings) if (b.owner === ME && flowStarved(b)) starved++;
-  const goods = list.length ? list.slice(0, 6).map(([g]) => `<span class="fk-g"><i class="gi ${g}"></i>${GOOD[g].name}</span>`).join(' ') : 'nothing carried on your roads yet';
-  return `<b>Goods flow</b>, last minute: ${goods}. The wider, the more (widest: ${GFLOW_STEPS[3]}+ a minute). ` +
+  const goods = list.length ? list.slice(0, 6).map(([g]) => `<span class="fk-g"><i class="gi ${g}"></i>${GOOD[g].name}</span>`).join(' ') : 'no goods carried on your roads yet';
+  return `<b>Goods flow</b>, last minute: ${goods}. A wider line means more goods (widest: ${GFLOW_STEPS[3]}+ a minute). ` +
     `<i class="fk-ring"></i>waiting for that good (${starved}), <i class="fk-jam"></i>a jam.`;
 }
 
@@ -9400,18 +9400,18 @@ function bannerMissionHint() {
 /** A Rail Station's or Depot's line traffic in words (lineStats, LINE): goods a minute, and how busy its vehicles are. */
 function lineText(b) {
   const L = lineStats(b), by = BDEFS[b.type].station ? 'train or truck' : 'Road Train or truck';
-  if (!L || L.secs < 30 || (!L.perMin && !L.busy && !L.wait)) return `Line traffic: nothing carried here by ${by} in the last ${LINE.mins} minutes.`;
+  if (!L || L.secs < 30 || (!L.perMin && !L.busy && !L.wait)) return `Line traffic: no goods carried here by ${by} in the last ${LINE.mins} minutes.`;
   const m = L.perMin >= 10 ? Math.round(L.perMin) : Math.round(L.perMin * 10) / 10, pc = Math.round(L.busy * 100);
   const span = L.secs >= 90 ? `last ${Math.round(L.secs / 60)} minutes` : 'last minute';
   const wq = Math.round(L.wait * 100), st = !!BDEFS[b.type].station, rq = Math.round((L.road || 0) * 100), sq = Math.round((L.sig || 0) * 100);
   // (At a Rail Station "busy" is its line's trains' share of their time at work, red signals apart; trucks and Tankers
   // coming and going are counted apart too.)
-  return `Line traffic (${span}): ${m} goods a minute by ${by}, ` + (st ? `its line's Freight Trains at work ${pc}% of their time` + (sq ? `, waiting at red signals ${sq}%` : '') : `a vehicle at work on it ${pc}% of the time`) +
-    (st && rq ? ` (trucks or Tankers at work on it ${rq}% of the time)` : '') +
+  return `Line traffic (${span}): ${m} goods a minute by ${by}, ` + (st ? `its line's Freight Trains busy ${pc}% of the time` + (sq ? `, waiting at red signals ${sq}%` : '') : `a vehicle working on it ${pc}% of the time`) +
+    (st && rq ? ` (trucks or Tankers working on it ${rq}% of the time)` : '') +
     (wq ? `; short of a good it keeps with none on the way ${wq}% of the time.` : '.') +
     (st && sq >= 25 ? ' Its trains wait for each other: a passing loop or double track, and Signals, would carry more than another train.'
       : pc >= 85 ? ` Busy nearly all the time: another ${st ? 'Freight Train' : 'vehicle'} would carry more.` : pc <= 15 && L.secs >= 120 ? (st ? ' Its trains are mostly idle.' : ' Mostly idle.') : '') +
-    (L.boxed > 0 ? ` ${Math.round(L.boxed * 100)}% of it came through in boxes.` : pc >= 50 && !b.cy ? ' A busy line: a container yard here (and at its other end) turns its vehicles round faster.' : '');
+    (L.boxed > 0 ? ` ${Math.round(L.boxed * 100)}% of it came through in boxes.` : pc >= 50 && !b.cy ? ' A busy line: a container yard here (and at its other end) loads and unloads its vehicles faster.' : '');
 }
 
 function railStatusText(b) {
@@ -9421,10 +9421,10 @@ function railStatusText(b) {
   const conv = stationLinks(b);
   const role = !linked.length ? 'No other station on its track yet.'
     : !trains ? `On a line with ${linked.length} other station${linked.length > 1 ? 's' : ''}, but no Freight Train runs on it: order one at a rail yard.`
-      : farStation(b) ? `A far station: ${trains} train${trains > 1 ? 's' : ''} on its line bring${trains > 1 ? '' : 's'} what it stocks, and take${trains > 1 ? '' : 's'} its spare goods home.`
-        : 'The home station of its line (nearest your Command Base): it keeps what the far stations want, ready to load.';
+      : farStation(b) ? `A far station: ${trains} train${trains > 1 ? 's' : ''} on its line bring${trains > 1 ? '' : 's'} what it stocks, and take${trains > 1 ? '' : 's'} its spare goods toward your Command Base.`
+        : 'The home station of its line (nearest your Command Base): it keeps what the far stations need, ready to load.';
   const served = S.buildings.filter((c) => !c.dead && c.railBy === b.id).length;
-  return role + (served ? ` It serves ${served} building${served > 1 ? 's' : ''} round it.` : '') +
+  return role + (served ? ` It serves ${served} building${served > 1 ? 's' : ''} around it.` : '') +
     (b.autoOff ? ' Auto supply is off.' : auto ? `<div class="goodlist">${auto}</div>` : '') +
     (conv.length ? `<div class="kv"><span>Conveyors</span><span>${conv.map((l) => BDEFS[l.c.type].name).join(', ')}</span></div>` : '');
 }
@@ -9434,11 +9434,11 @@ function depotAutoText(b) {
   const P = S.players[b.owner], hub = getE(P.lander);
   if (!hub || hub.dead || !farApart(b, hub)) return `Near your Command Base: it stocks nothing by itself (a Depot ${TRUCK_MIN_DIST} or more tiles out does).`;
   if (b.autoOff) return 'Auto supply is off: only the supply orders below stock it.';
-  if (!roadTrainFor(b.owner, b) || !truckLinked(b, hub)) return 'Once a Road Train can drive here from your Command Base (order one at the Bot Foundry), this Depot keeps what the buildings round it need, and the Road Train brings it.';
-  if (!b.auto) return `Nothing round it needs a Road Train load yet (${TRAIN_MIN_LOAD} goods or more): Freight Trucks and Haulers serve the buildings here as usual.`;
+  if (!roadTrainFor(b.owner, b) || !truckLinked(b, hub)) return 'Once a Road Train can drive here from your Command Base (order one at the Bot Foundry), this Depot keeps what the buildings around it need, and the Road Train brings it.';
+  if (!b.auto) return `The buildings around it don't need a Road Train load yet (${TRAIN_MIN_LOAD} goods or more). Freight Trucks and Haulers serve them as usual.`;
   const served = S.buildings.filter((c) => !c.dead && c.railBy === b.id && needsOf(c).some(([g]) => b.auto[g])).length;
   const list = Object.entries(b.auto).map(([g, n]) => goodTag(g, `${Math.min(b.stock[g] || 0, n)}/${n} ${GOOD[g].name}`, (b.stock[g] || 0) < n / 3)).join(' ');
-  return `It keeps what the ${served} building${served === 1 ? '' : 's'} round it need${served === 1 ? 's' : ''}, brought by Road Train, several goods a trip:<div class="goodlist">${list}</div>`;
+  return `It keeps what the ${served} building${served === 1 ? '' : 's'} around it need${served === 1 ? 's' : ''}, brought by Road Train, several goods a trip:<div class="goodlist">${list}</div>`;
 }
 
 /** Traffic map legend plus how busy the haulers and trucks are. */
@@ -9453,7 +9453,7 @@ function trafficSummary() {
   if (HEAT.jam) for (let t = 0; t < S.W * mapRows(); t++) if (HEAT.jam[t] > TRAFFIC_JAM && wayOwner(t) === ME) jams++;
   return `<b>Traffic map:</b> <i class="tk q"></i>quiet <i class="tk b"></i>busy <i class="tk p"></i>packed; pulsing rings mark jams (${jams} now). `
     + `Haulers ${n.hauler[1]} of ${n.hauler[0]} busy` + (n.truck[0] ? `, Freight Trucks ${n.truck[1]} of ${n.truck[0]}` : '') + (n.tanker[0] ? `, Tankers ${n.tanker[1]} of ${n.tanker[0]}` : '') + '. '
-    + `Colour: time lost to traffic (green none, red ${TDELAY.red} s a minute a tile); tags: your worst spots. Click a road for its fixes. ${logisticsLine()}`;
+    + `Color: time lost to traffic (green none, red ${TDELAY.red} s a minute a tile). Tags: your worst spots. Click a road for ways to fix it. ${logisticsLine()}`;
 }
 
 /** Logistics, over the last few minutes (trafficTotals): your Haulers' average trip and the road time lost to traffic. */
@@ -9770,12 +9770,12 @@ function renderTrade(b) {
   const liq = r && isLiquid(r.get), tankerNear = S.bots.some((u) => !u.dead && u.owner === ME && BOTS[u.type].tanker && botLinked(u, b));
   const hit = b.convoyHit !== undefined && S.time - b.convoyHit < 30;
   $('sh-trade-hint').innerHTML = (!trainNear && !railNear ? '<span class="err">No Road Train can reach it, and no Freight Train runs to it: order a Road Train at the Bot Foundry and lay a road here (or lay track beside it from a Rail Station).</span> ' : '') +
-    (liq && !tankerNear && !b.pipedFuel ? `<span class="err">No Tanker can reach it to take the ${GOOD[r.get].name} home: order one at the Bot Foundry${r.get === 'fuel' ? ' (or pipe the Terminal to storage)' : ''}.</span> ` : '') +
-    `The Trade Post's ledger takes one run from each Terminal every ${Math.round(TERMINAL.every / 60)} minutes: a convoy (a Road Train, or a Freight Train on track beside it) takes ${TERMINAL.lot} of the good out and brings what they bought home${liq ? ` (${GOOD[r.get].name} goes by Tanker${r.get === 'fuel' ? ', or by pipeline to storage' : ''})` : ''}. ` +
-    `Raw goods sell for about a third of their worth and cost three-quarters of it; made goods sell for a little over half and cost their worth; Fuel costs half as much again. No raw good for another raw good. ` +
-    'The board is one for every colony: a run anyone sells eases that good\'s price for all, a run anyone buys raises its cost a little, and both drift back.' +
-    (bonus ? ` This Terminal pays +${bonus}% for standing this far out.` : ` One further than ${TERMINAL.minDist} tiles from your Command Base pays more.`) +
-    ' Only the colony holding the Post trades: guard it, the Terminal and the convoys.';
+    (liq && !tankerNear && !b.pipedFuel ? `<span class="err">No Tanker can reach it to collect the ${GOOD[r.get].name}: order one at the Bot Foundry${r.get === 'fuel' ? ' (or pipe the Terminal to storage)' : ''}.</span> ` : '') +
+    `Each Terminal can send one run every ${Math.round(TERMINAL.every / 60)} minutes. A convoy (a Road Train, or a Freight Train on track beside it) takes ${TERMINAL.lot} of the good there and brings back what it bought${liq ? ` (${GOOD[r.get].name} goes by Tanker${r.get === 'fuel' ? ', or by pipeline to storage' : ''})` : ''}. ` +
+    `Raw goods sell for about a third of their value and cost three-quarters of it. Made goods sell for a little over half and cost their full value. Fuel costs 1.5 times its value. You can't trade a raw good for another raw good. ` +
+    'All colonies share the market board. When anyone sells a good, its price drops for everyone. When anyone buys a good, its cost rises a little. Both return to normal over time.' +
+    (bonus ? ` This Terminal pays +${bonus}% because it is far from your Command Base.` : ` One farther than ${TERMINAL.minDist} tiles from your Command Base pays more.`) +
+    ' Only the colony holding the Post can trade. Defend the Post, the Terminal and the convoys.';
   const goods = (side) => (side === 'give' ? tradeSends() : tradeGets());
   const fmt = (x) => (x >= 10 ? String(Math.round(x)) : (Math.round(x * 10) / 10).toString());
   renderBoard($('sh-market'));
@@ -9791,15 +9791,15 @@ function renderTrade(b) {
   const same = r && pk.give === r.give && pk.get === r.get;
   el.innerHTML = `<div class="trade-cur${r ? ' on' : ''}"><span>${r ? `Send <b>${cur.lot}</b> <i class="gi ${r.give}"></i>${goodN(r.give, cur.lot)} → bring back about <b>${fmt(cur.pay)}</b> <i class="gi ${r.get}"></i>${goodN(r.get, 2)}` +
       `<small>A run every ${Math.round(TERMINAL.every / 60)} minutes${b.runs ? ` · ${b.runs} run${b.runs > 1 ? 's' : ''} so far` : ''}${last}</small>` : 'No route yet<small>Pick a good to send and one to bring back, then Start route.</small>'}` +
-      `${hit ? '<small class="err">A convoy was hit on the road just now.</small>' : ''}` +
-      `${open ? '' : `<small class="err">${holder >= 0 ? `The post is held by ${esc(playerName(holder, true))}` : 'No one holds the post'}: no runs until you take it. Armed warbots by its pad for ${MEGA.cap} s, with no enemy ones there, take it (Army, <kbd>Q</kbd> → Hold ground).</small>`}</span></div>` +
+      `${hit ? '<small class="err">A convoy was just attacked.</small>' : ''}` +
+      `${open ? '' : `<small class="err">${holder >= 0 ? `The post is held by ${esc(playerName(holder, true))}` : 'No one holds the post'}: no runs until you take it. Keep armed warbots by its pad for ${MEGA.cap} s, with no enemy ones there, to take it (Army, <kbd>Q</kbd> → Hold ground).</small>`}</span></div>` +
     `<div class="trade-side">Send</div><div class="goodlist" id="sh-tgive">${row('give')}</div>` +
     `<div class="trade-side">Bring back</div><div class="goodlist" id="sh-tget">${row('get')}</div>` +
     `<p class="hint" id="sh-tpreview">${!pk.give || !pk.get ? 'Tap a good in each row.' : why ? `<span class="err">${why}</span>` : `${run.lot} ${goodN(pk.give, run.lot)} → about ${fmt(run.pay)} ${goodN(pk.get, 2)} a run, at today's prices.`}</p>` +
     `<div class="actions"><button class="btn primary" id="sh-tgo" ${run && !same ? '' : 'disabled'}>${r ? 'Change route' : 'Start route'}</button>` +
     `<button class="btn" id="sh-tstop" ${r ? '' : 'disabled'}>Stop route</button>` +
     `<button class="btn${b.escort ? ' primary' : ''}" id="sh-escort" aria-pressed="${b.escort ? 'true' : 'false'}">Escort: ${b.escort ? 'on' : 'off'}</button></div>` +
-    `<p class="hint">Escort: ${TERMINAL.escort} warbots from the nearest garrison ride along with each convoy and walk back once it's home.</p>`;
+    `<p class="hint">Escort: ${TERMINAL.escort} warbots from the nearest garrison go with each convoy and return to their garrison afterward.</p>`;
   for (const btn of el.querySelectorAll('button.tpick')) btn.onclick = () => {
     const side = btn.dataset.side, g = btn.dataset.g;
     pk[side] = pk[side] === g ? null : g;
@@ -9836,16 +9836,16 @@ function renderBoard(el) {
   const n = (x) => Math.max(1, Math.round(x * 20));
   const rows = TRADE_BOARD.filter((g) => gets.includes(g)).map((g) => {
     const sat = M.sat[g] ?? 1, dem = M.dem[g] ?? 1, off = Math.round((1 - sat) * 100), up = Math.round((dem - 1) * 100);
-    const st = recent(g, 'give') ? '<b class="trend down" title="Sold just now: its price fell for everyone">▼</b>' : off >= 1 ? '<b class="trend up" title="Coming back up toward its full price">▲</b>' : '<b class="trend"></b>';
-    const bt = recent(g, 'get') ? '<b class="trend down" title="Bought just now: it costs more for everyone">▲</b>' : up >= 1 ? '<b class="trend up" title="Easing back down toward its usual cost">▼</b>' : '<b class="trend"></b>';
+    const st = recent(g, 'give') ? '<b class="trend down" title="Just sold: its price fell for everyone">▼</b>' : off >= 1 ? '<b class="trend up" title="Rising back to its full price">▲</b>' : '<b class="trend"></b>';
+    const bt = recent(g, 'get') ? '<b class="trend down" title="Just bought: it costs more for everyone">▲</b>' : up >= 1 ? '<b class="trend up" title="Falling back to its normal cost">▼</b>' : '<b class="trend"></b>';
     return `<div class="board-row${tradeRaw(g) ? ' raw' : ''}"><span><i class="gi ${g}"></i>${goodN(g, 2)}<small>${tradeRaw(g) ? 'raw' : 'made'}</small></span>` +
-      `<span${off >= 1 ? ` class="eased" title="Sold a lot of lately, by any colony: −${off}% for a while"` : ''}>${sends.includes(g) ? n(sellPrice(g)) + (off >= 1 ? `<small>−${off}%</small>` : '') + st : '—'}</span>` +
-      `<span${up >= 1 ? ` class="eased" title="Bought a lot of lately, by any colony: +${up}% for a while"` : ''}>${n(buyPrice(g))}${up >= 1 ? `<small>+${up}%</small>` : ''}${bt}</span></div>`;
+      `<span${off >= 1 ? ` class="eased" title="Colonies sold a lot of it recently: −${off}% for a while"` : ''}>${sends.includes(g) ? n(sellPrice(g)) + (off >= 1 ? `<small>−${off}%</small>` : '') + st : '—'}</span>` +
+      `<span${up >= 1 ? ` class="eased" title="Colonies bought a lot of it recently: +${up}% for a while"` : ''}>${n(buyPrice(g))}${up >= 1 ? `<small>+${up}%</small>` : ''}${bt}</span></div>`;
   }).join('');
   const who = (p) => (p === ME ? 'You' : esc(playerName(p, true)));
   const log = M.log.slice(-4).reverse().map((e) => `<div class="board-log"><span>${who(e.p)} sold ${e.n} ${goodN(e.give, e.n)}${e.pay > 0 ? `, bought ${e.pay} ${goodN(e.get, e.pay)}` : ''}</span><small>${fmtClock(Math.max(0, now - e.t))} ago</small></div>`).join('');
   el.innerHTML = '<div class="board-row board-head"><span>Good</span><span>Sells for</span><span>Costs</span></div>' + rows +
-    `<div class="board-lately">Lately on the board</div>${log || '<div class="board-log"><span>No runs yet</span></div>'}`;
+    `<div class="board-lately">Recent trades</div>${log || '<div class="board-log"><span>No runs yet</span></div>'}`;
 }
 
 /** A Port's shipyard or a Rail Station's rail yard: each kind it builds, how many are ordered, +1, +5 (+3 at a Barracks, its bay's size) and Clear. */
@@ -9862,7 +9862,7 @@ function renderYard(b) {
   }
   for (const k of kinds) {
     const n = (b.yard && b.yard[k]) || 0, parts = (b.yardParts && b.yardParts[k]) || 0, partsIn = parts ? ` · ${parts} of ${BOTS[k].parts} parts in` : '';
-    if (BDEFS[b.type].airfield && BOTS[k].airship) $('sh-y-' + k).textContent = (n ? `${n} ordered${partsIn}` : 'none ordered') + ' · no hangar spot: each flies off to its line';
+    if (BDEFS[b.type].airfield && BOTS[k].airship) $('sh-y-' + k).textContent = (n ? `${n} ordered${partsIn}` : 'none ordered') + ' · needs no hangar space: each flies to its line';
     else if (BDEFS[b.type].airfield) {
       // Its spots in the hangar, and orders past them as spares (built when one is lost).
       const h = hangarCount(b, k);
@@ -9884,7 +9884,7 @@ function carrierHomeAt(c, i, j) { return !!c.home && inMap(i, j) && S.bAt[tIdx(i
 function carrierHomeAct(c) {
   const n = ferryAboard(c).length, R = c.trip ? rideById(c.trip) : null, g = R && R.g ? agById(R.g) : null;
   act('tcHome', [c.id], (why) => {
-    if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast(!n ? 'The Troop Carrier drives home to its Barracks.' : g ? `The Troop Carrier drives home. The ${g.name}'s robots get out here and walk on.` : `The Troop Carrier drives home with the ${n} aboard.`, 'info'); }
+    if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast(!n ? 'The Troop Carrier returns to its Barracks.' : g ? `The Troop Carrier returns to its Barracks. The ${g.name}'s robots get out here and continue on foot.` : `The Troop Carrier returns to its Barracks with the ${n} aboard.`, 'info'); }
     refreshSheet();
   });
 }
@@ -9951,14 +9951,14 @@ function ownedText(type) {
   if (BDEFS[type].city && worldBan(type)) return 'Not on the moon';
   if (BDEFS[type].city && !cityOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(CITY.at / 60)}:00`;
   if (BDEFS[type].adv && !advOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(ADV.at / 60)}:00`;
-  if (BDEFS[type].lift && worldBan(type)) return 'No sky down here';
+  if (BDEFS[type].lift && worldBan(type)) return 'Not on this map';
   if (BDEFS[type].deepcore && !deepOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(DEEP.at / 60)}:00`;
-  if ((BDEFS[type].rsv || BDEFS[type].lvl) && worldBan(type)) return biome() === 'lunar' ? 'Not on the moon' : 'Not down here';
+  if ((BDEFS[type].rsv || BDEFS[type].lvl) && worldBan(type)) return biome() === 'lunar' ? 'Not on the moon' : 'Not on this map';
   if (BDEFS[type].rsv && !rsvOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(RSV.at / 60)}:00`;
   if (BDEFS[type].lvl && !lvlOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(LVL.at / 60)}:00`;
-  if (BDEFS[type].atmos && worldBan(type)) return biome() === 'lunar' ? 'No air on the moon' : 'No sky down here';
+  if (BDEFS[type].atmos && worldBan(type)) return biome() === 'lunar' ? 'No air on the moon' : 'Not on this map';
   if (BDEFS[type].atmos && !atmosOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(ATMOS.at / 60)}:00`;
-  if (worldBan(type)) return BDEFS[type].airfield || BDEFS[type].mast ? 'No aircraft underground' : BDEFS[type].terminal ? 'No Trade Posts down here' : (type === 'munitions' || BDEFS[type].missile || BDEFS[type].nukeSilo) ? 'No missiles underground' : BDEFS[type].mdriver || BDEFS[type].catcher ? 'Nothing flies underground' : 'Nothing grows down here'; // (the Hollow: see worldBan)
+  if (worldBan(type)) return BDEFS[type].airfield || BDEFS[type].mast ? 'No aircraft on this map' : BDEFS[type].terminal ? 'No Trade Posts here' : (type === 'munitions' || BDEFS[type].missile || BDEFS[type].nukeSilo) ? 'No missiles on this map' : BDEFS[type].mdriver || BDEFS[type].catcher ? 'Not on this map' : 'No crops on this map'; // (the Hollow: see worldBan)
   const { built, sites } = ownedCount(type);
   if (type === 'ramp') return sites ? `${sites} being built` : '';
   if (!built && !sites) return S.ocean && SEA_DRY.has(type) ? 'Needs a dome or sea cave' : 'None yet';
@@ -9989,12 +9989,12 @@ function refreshDepotCrew(b) {
   $('sh-wk-n').textContent = n;
   $('sh-wk-minus').disabled = !n;
   $('sh-wk-plus').disabled = n >= crewMost(b);
-  const bits = [work && `${work} working`, here && `${here} free here`, charge && `${charge} charging`, out && `${out} walking out`].filter(Boolean);
+  const bits = [work && `${work} working`, here && `${here} free here`, charge && `${charge} charging`, out && `${out} on the way`].filter(Boolean);
   $('sh-wk-have').textContent = n || us.length ? `${us.length} of ${n}${bits.length ? ': ' + bits.join(', ') : ''}` : 'None';
   const ch = depotCharger(b);
-  $('sh-wk-hint').innerHTML = !n ? `${crewMost(b) === 1 ? `<b>+</b> bases a Worker here (one at most): it waits in this ${BDEFS[b.type].name} when free, takes the jobs within ${DEPOT_CREW.reach} tiles of it first and comes back after, so it doesn't trek from your Command Base. The nearest free Worker walks out; a lost one is replaced. 0 sends it back to the pool.` : `Set a number to base Workers here: they wait in this ${BDEFS[b.type].name}, take the jobs within ${DEPOT_CREW.reach} tiles of it first (sites, repairs, running buildings, roads, clearing) and come back after, ${b.type === 'lander' ? 'so home always keeps a crew, however far the rest are sent' : 'so they don\'t trek from your Command Base'}. The nearest free Workers walk out; a lost one is replaced. 0 sends them back to the pool.`}`
-    : (us.length < n ? `<b>${n - us.length} more to come:</b> the next free Worker on this ground walks out (make more at a Bot Foundry if none is free). ` : '') +
-      (ch ? `They charge at the Fuel Station nearby, and take jobs within ${DEPOT_CREW.reach} tiles of this ${BDEFS[b.type].name}; only an urgent job (a repair, or a High-priority site) that no other Worker could do takes one farther.`
+  $('sh-wk-hint').innerHTML = !n ? `${crewMost(b) === 1 ? `<b>+</b> bases a Worker here (one at most): it waits in this ${BDEFS[b.type].name} when free, takes jobs within ${DEPOT_CREW.reach} tiles of it first and then comes back, so it doesn't have to walk from your Command Base. The nearest free Worker is sent. A lost one is replaced. 0 makes it a free Worker again.` : `Set a number to base Workers here: they wait in this ${BDEFS[b.type].name}, take the jobs within ${DEPOT_CREW.reach} tiles of it first (sites, repairs, running buildings, roads, clearing) and then come back, ${b.type === 'lander' ? 'so your Command Base always has Workers, even when the rest are sent far away' : 'so they don\'t have to walk from your Command Base'}. The nearest free Workers are sent. A lost one is replaced. 0 makes them free Workers again.`}`
+    : (us.length < n ? `<b>${n - us.length} more to come:</b> the next free Worker that can reach it is sent (order more at a Bot Foundry if none is free). ` : '') +
+      (ch ? `They charge at the Fuel Station nearby, and take jobs within ${DEPOT_CREW.reach} tiles of this ${BDEFS[b.type].name}. They only go farther for an urgent job (a repair, or a High-priority site) that no other Worker can do.`
         : `<b>No Fuel Station near: build one</b> within ${DEPOT_CREW.reach} tiles, or they walk back to charge. They take jobs within ${DEPOT_CREW.reach} tiles of this ${BDEFS[b.type].name}.`);
 }
 
@@ -10016,13 +10016,13 @@ function refreshDepotHaul(b) {
   $('sh-hl-n').textContent = n;
   $('sh-hl-minus').disabled = !n;
   $('sh-hl-plus').disabled = n >= HAUL_BASE.most;
-  const bits = [work && `${work} carrying`, here && `${here} free here`, charge && `${charge} charging`, ride && `${ride} riding out by train`, out && `${out} on the way`].filter(Boolean);
+  const bits = [work && `${work} carrying`, here && `${here} free here`, charge && `${charge} charging`, ride && `${ride} on the way by train`, out && `${out} on the way`].filter(Boolean);
   $('sh-hl-have').textContent = n || us.length ? `${us.length} of ${n}${bits.length ? ': ' + bits.join(', ') : ''}` : 'None';
   const ch = depotCharger(b, HAUL_BASE.reach), nm = BDEFS[b.type].name, share = n ? haulShares(b.owner).get(b) ?? n : 0; // (its share with too few to go round)
-  $('sh-hl-hint').innerHTML = !n ? `<b>+</b> bases a Hauler here (up to ${HAUL_BASE.most}): it lives in this ${nm}, carries only goods picked up and set down within ${HAUL_BASE.reach} tiles of it, and waits inside when free. The nearest free Haulers go out (by Troop Car${S.ocean ? '' : ' or Airship'} when no road joins this ${nm} to theirs); a lost one is replaced. 0 sends them back to the pool.`
-    : (us.length < n && share < n ? `<b>${share ? 'Only ' + share + ' for now' : 'None for now'}:</b> with too few Haulers to go round, a few stay home and the bases nearest the Command Base get theirs first (make more at a Bot Foundry). `
-      : us.length < n ? `<b>${n - us.length} more to come:</b> the next free Hauler whose roads reach here (or that can ride a Troop Car out) goes. ` : '') +
-      (ch ? `They charge at the Fuel Station nearby and carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.` : `<b>No Fuel Station near: build one</b> within ${HAUL_BASE.reach} tiles, or they run flat. They carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.`);
+  $('sh-hl-hint').innerHTML = !n ? `<b>+</b> bases a Hauler here (up to ${HAUL_BASE.most}): it stays at this ${nm}, only carries goods picked up and delivered within ${HAUL_BASE.reach} tiles of it, and waits inside when free. The nearest free Haulers are sent (by Troop Car${S.ocean ? '' : ' or Airship'} when no road joins this ${nm} to theirs). A lost one is replaced. 0 makes them free Haulers again.`
+    : (us.length < n && share < n ? `<b>${share ? 'Only ' + share + ' for now' : 'None for now'}:</b> you don't have enough Haulers. A few stay at the Command Base, and the bases nearest it get theirs first (order more at a Bot Foundry). `
+      : us.length < n ? `<b>${n - us.length} more to come:</b> the next free Hauler that can get here by road or Troop Car is sent. ` : '') +
+      (ch ? `They charge at the Fuel Station nearby and carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.` : `<b>No Fuel Station near: build one</b> within ${HAUL_BASE.reach} tiles, or they run out of charge. They carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.`);
 }
 
 /** A Depot's or Rail Station's "Freight Trucks based here" and "Tankers based here" (b.keepTk, b.keepTn; crewDepots, sim.js). */
@@ -10032,9 +10032,9 @@ function refreshDepotVans(b) {
     $(`sh-${k}-n`).textContent = n;
     $(`sh-${k}-minus`).disabled = !n;
     $(`sh-${k}-plus`).disabled = n >= HAUL_BASE.vans;
-    $(`sh-${k}-have`).textContent = n || us.length ? `${us.length} of ${n} here${ride ? `, ${ride} riding out by train` : ''}` : `0 to ${HAUL_BASE.vans}`;
+    $(`sh-${k}-have`).textContent = n || us.length ? `${us.length} of ${n} here${ride ? `, ${ride} on the way by train` : ''}` : `0 to ${HAUL_BASE.vans}`;
   }
-  $('sh-van-hint').innerHTML = `A based Freight Truck or Tanker takes only runs picked up and set down within ${HAUL_BASE.vanReach} tiles of this ${BDEFS[b.type].name}, waits inside when free and refuels near it. When no road joins it to this ${BDEFS[b.type].name}, it rides a Troop Car out (four seats). A lost one is replaced.`;
+  $('sh-van-hint').innerHTML = `A based Freight Truck or Tanker only takes runs picked up and delivered within ${HAUL_BASE.vanReach} tiles of this ${BDEFS[b.type].name}, waits inside when free and refuels near it. When no road joins it to this ${BDEFS[b.type].name}, it gets there by Troop Car (four seats). A lost one is replaced.`;
 }
 
 /* ------------------------------------------------------------------ a container yard (CONTAINER) */
@@ -10064,12 +10064,12 @@ function refreshYardSection(b) {
     const have = playerGoods(ME), short = Object.keys(C.cost).filter((g) => (have[g] || 0) < C.cost[g]);
     if (btn) btn.disabled = short.length > 0;
     hint.innerHTML = (short.length ? `<b>Short of ${short.map((g) => GOOD[g].name).join(' and ')}.</b> ` : '') +
-      `A gantry crane on this ${BDEFS[b.type].name}'s own ground. ${who} loading here take their goods in boxes of ${C.box} of one kind, and the crane lifts each box on or off in a moment: ${yardFaster()} faster than loose goods by hand. Paid from storage now, working ${C.build} s later. Best at both ends of a short, busy line or a hub.`;
+      `A gantry crane on this ${BDEFS[b.type].name}. ${who} loading here take their goods in boxes of ${C.box} of one kind, and the crane loads and unloads the boxes ${yardFaster()} faster than loose goods. Paid from storage now, ready in ${C.build} s. Best at both ends of a short, busy line or at a hub.`;
     return;
   }
   const left = (b.cyAt || 0) - S.time, n = b.cyN || 0;
-  st.innerHTML = left > 0 ? `Going up: its crane works in <b>${Math.ceil(left)} s</b>.` : `<b>Working</b>: ${n} box${n === 1 ? '' : 'es'} handled so far.`;
-  hint.textContent = `Loads leaving here go in boxes of ${C.box} of one kind: a Freight Truck takes ${bx('truck')}, a Road Train ${bx('roadtrain')}, a Freight Train ${fr}. Its crane lifts each box on or off in ${C.lift} s, against ${C.loose} s a good by hand: turnaround ${yardFaster()} faster. Boxes reaching an end with no yard are unpacked by hand. Haulers and Tankers don't use it.`;
+  st.innerHTML = left > 0 ? `Under construction: ready in <b>${Math.ceil(left)} s</b>.` : `<b>Working</b>: ${n} box${n === 1 ? '' : 'es'} handled so far.`;
+  hint.textContent = `Loads leaving here go in boxes of ${C.box} of one kind: a Freight Truck takes ${bx('truck')}, a Road Train ${bx('roadtrain')}, a Freight Train ${fr}. Its crane loads or unloads a box in ${C.lift} s, compared with ${C.loose} s a good without it, so vehicles leave ${yardFaster()} sooner. Boxes that arrive where there is no yard are unloaded without a crane. Haulers and Tankers don't use it.`;
 }
 
 /*
@@ -10100,21 +10100,21 @@ function openBuildingSheet(b) {
   let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : spaceMap() && b.type === 'dropost' ? SPACE_DROPOST : b.type === 'mine' && advOn() ? TI_MINE : def.desc;
   const style = !mine && b.type === 'lander' && S.players[b.owner] && S.players[b.owner].ai && isDoctrine(S.players[b.owner].style) && S.players[b.owner].style;
   if (style && S.mode !== 'colony' && !S.mission) desc += ` <b>${docLabel(style)}:</b> it ${PERSONALITIES[style].desc}.`;
-  if (!mine && b.type === 'lander' && S.mission && captureLocked(b, ME)) desc += ' <b>Finish your other goals first:</b> until then it holds at 1 armor.';
+  if (!mine && b.type === 'lander' && S.mission && captureLocked(b, ME)) desc += ' <b>Finish your other goals first.</b> Until then it can\'t drop below 1 armor.';
   // A fallen ally's Command Base (FALLEN): whose it is and how it comes back.
   const fallenP = b.type === 'lander' && typeof fallenBaseOf === 'function' ? fallenBaseOf(b) : -1;
   if (fallenP >= 0) desc = S.horde
-    ? `<b>Fallen:</b> ${esc(playerName(fallenP, true))} ${fallenP === ME ? 'are' : 'is'} down and watching. A partner's armed warbots holding it ${FALLEN.retake.secs} seconds, with no Murmur within ${FALLEN.retake.r} tiles, retake it${b.hRet > 0 ? ` (<b>${Math.floor(b.hRet)} of ${FALLEN.retake.secs} s</b>)` : ''}.`
-    : `<b>${esc(playerName(fallenP))}'s fallen Command Base</b>, held by ${esc(playerName(b.owner, true))}. ${allies(fallenP, ME) || fallenP === ME ? `Capture it back and ${fallenP === ME ? 'you\'re' : 'they\'re'} back in the game, with everything of theirs still standing.` : 'If their team captures it back, they\'re back in the game.'}`;
+    ? `<b>Captured:</b> ${esc(playerName(fallenP, true))} ${fallenP === ME ? 'are' : 'is'} out of the game and watching. A partner can retake it by keeping armed warbots there for ${FALLEN.retake.secs} seconds with no Murmur within ${FALLEN.retake.r} tiles${b.hRet > 0 ? ` (<b>${Math.floor(b.hRet)} of ${FALLEN.retake.secs} s</b>)` : ''}.`
+    : `<b>${esc(playerName(fallenP))}'s captured Command Base</b>, held by ${esc(playerName(b.owner, true))}. ${allies(fallenP, ME) || fallenP === ME ? `Capture it back and ${fallenP === ME ? 'you\'re' : 'they\'re'} back in the game, with all their remaining buildings.` : 'If their team captures it back, they\'re back in the game.'}`;
   if (def.burrow) {
     // A tunnel exit: what it is (its description), whose network, and how to deal with it.
     const nest = getE(b.nest), up = S.bots.filter((u) => !u.dead && u.exit === b.id && u.task && u.task.night).length;
     const mt = localT(b.x, b.y); // (Moving night: its own hour)
-    desc += ` <b>${murmurNight(mt) ? (alwaysNightMap() ? 'A surge is on' : 'Night') + `: ${up ? `${up} of the Murmur came up here` : 'the Murmur are up'}.` : `${alwaysNightMap() ? 'Between surges' : 'Day'}: quiet until ${alwaysNightMap() ? 'the next surge' : S.mn ? 'night reaches it' : 'nightfall'} (${fmtClock(murmurNextNight(mt))}).`}</b>` +
-      ` Its nest is ${nest ? dirText(b, nest) + ' of here' : 'gone'}. <b>To deal with it:</b> Army → Attack, then tap it (by day 4 armed warbots are plenty; at night bring more), or send warbots below.`;
+    desc += ` <b>${murmurNight(mt) ? (alwaysNightMap() ? 'A surge is on' : 'Night') + `: ${up ? `${up} of the Murmur came up here` : 'the Murmur are out'}.` : `${alwaysNightMap() ? 'Between surges' : 'Day'}: quiet until ${alwaysNightMap() ? 'the next surge' : S.mn ? 'night here' : 'nightfall'} (${fmtClock(murmurNextNight(mt))}).`}</b>` +
+      ` Its nest is ${nest ? dirText(b, nest) + ' of here' : 'destroyed'}. <b>To destroy it:</b> Army → Attack, then tap it (4 armed warbots are enough by day; bring more at night), or send warbots below.`;
   } else if (def.wild) {
     const n = S.bots.filter((u) => !u.dead && u.nest === b.id).length;
-    desc += ` <b>Level ${b.level || 1} of 3</b>, ${n} of the Murmur out and about. Hoarded: ${Object.keys(b.stock).filter((g) => b.stock[g] > 0).map((g) => `${b.stock[g]} ${GOOD[g].name}`).join(', ') || 'nothing'}.`;
+    desc += ` <b>Level ${b.level || 1} of 3</b>, ${n} of the Murmur outside. Goods in the nest: ${Object.keys(b.stock).filter((g) => b.stock[g] > 0).map((g) => `${b.stock[g]} ${GOOD[g].name}`).join(', ') || 'nothing'}.`;
   }
   // With no road to storage yet, that warning and its Lay road button lead the panel: in view at half height.
   const roadFirst = mine && b.unlinked && needsRoad(b);
@@ -10134,11 +10134,11 @@ function openBuildingSheet(b) {
     if (def.gup && b.built) html += '<div class="section-label">Transmission</div><div id="sh-gup"></div>';
     if (def.mandate && b.built) html += '<div class="section-label">Command override</div><div id="sh-mnd"></div>';
     if (def.yard && b.built && mine && def.barracks) html += `<div class="section-label">Vehicle bay</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div><div id="sh-bay"></div>
-      <p class="hint">Troop Carriers are built here, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s, ${BOTS.carrier.parts} rounds each; Haulers bring the parts. The bay holds ${TROOP.bay}, and keeps ${TROOP.fuel} Fuel for them. They work on their own: when an army (or robots called home, or a Worker off to a far job) has a long way ahead and riding is clearly quicker, free carriers from the nearest Barracks drive out, take ${BOTS.carrier.seats} each aboard, drive them as near as is safe, let them out to walk the rest, and come home. They never drive into enemy guns or warbots.</p>`;
+      <p class="hint">Troop Carriers are built here, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s, ${BOTS.carrier.parts} rounds each; Haulers bring the parts. The bay holds ${TROOP.bay}, and keeps ${TROOP.fuel} Fuel for them. They work automatically. When an army, recalled robots or a Worker has a long way to go and riding is clearly quicker, free carriers from the nearest Barracks pick them up (${BOTS.carrier.seats} each), drive them as close as is safe, let them out to walk the rest, and return. They never drive into enemy guns or warbots.</p>`;
     else if (def.yard && b.built && mine) html += `<div class="section-label">${def.port ? 'Shipyard' : def.airfield ? 'Hangar' : def.pad ? 'Yard' : def.magterm ? 'Pod bay' : 'Rail yard'}</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div>${def.station ? '<div class="actions" id="sh-yard-here"></div><button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
-      ${def.sea && def.pad ? `<p class="hint">${subYardText(def)}</p>` : def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip${def.port ? '; a Destroyer\'s 2 Alloy, 1 Chip and 1 Fuel' : ''}) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
+      ${def.sea && def.pad ? `<p class="hint">${subYardText(def)}</p>` : def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip${def.port ? '; a Destroyer\'s 2 Alloy, 1 Chip and 1 Fuel' : ''}) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one starts from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship needs no space: it flies to a line between two Mooring Masts.` : 'Each one starts on this station\'s track, so the Bot Foundry doesn\'t need a railway.'}</p>`;
     if (def.terminal && b.built) html += '<div class="section-label">Trade route <span class="label-note" id="sh-trade-next"></span></div><div id="sh-trade"></div>' +
-      '<div class="section-label">Market board <span class="label-note">one for every colony: what each good sells for and costs</span></div><div class="board" id="sh-market"></div><p class="hint" id="sh-trade-hint"></p>';
+      '<div class="section-label">Market board <span class="label-note">shared by all colonies: what each good sells for and costs</span></div><div class="board" id="sh-market"></div><p class="hint" id="sh-trade-hint"></p>';
     // A Rail Station: its line, what it stocks automatically, and its conveyors.
     if (def.station && !def.terminal && b.built && mine) {
       html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div>${S.ug ? '' : trackToBtn}<p class="hint line-stats" id="sh-line"></p>
@@ -10156,7 +10156,7 @@ function openBuildingSheet(b) {
     }
     // Keep N Workers here (ORDERS.keepWk, crewDepots in sim.js): Workers based at this Depot, Port or Rail Station (one) for the jobs round it.
     if (crewHome(b) && b.built && mine) {
-      html += `<div class="section-label">Workers based here <span class="label-note">for the jobs round it</span></div>
+      html += `<div class="section-label">Workers based here <span class="label-note">for jobs nearby</span></div>
         <div class="stepper"><button class="btn" id="sh-wk-minus" aria-label="Fewer Workers based here">−</button><span class="n" id="sh-wk-n">0</span>
         <button class="btn" id="sh-wk-plus" aria-label="More Workers based here">+</button><span class="hint" style="flex:1;margin:0 0 0 8px">${crewMost(b) === 1 ? 'Keep a Worker here (0 or 1)' : 'Keep N Workers here'}</span></div>
         <div class="kv"><span>Based here</span><span id="sh-wk-have"></span></div>
@@ -10164,7 +10164,7 @@ function openBuildingSheet(b) {
     }
     // Haulers based here (ORDERS.keepHl, crewDepots in sim.js): Haulers living at this Depot or Rail Station for the runs round it.
     if (haulHome(b) && b.built && mine) {
-      html += `<div class="section-label">Haulers based here <span class="label-note">for the runs round it</span></div>
+      html += `<div class="section-label">Haulers based here <span class="label-note">for runs nearby</span></div>
         <div class="stepper"><button class="btn" id="sh-hl-minus" aria-label="Fewer Haulers based here">−</button><span class="n" id="sh-hl-n">0</span>
         <button class="btn" id="sh-hl-plus" aria-label="More Haulers based here">+</button><span class="hint" style="flex:1;margin:0 0 0 8px">Keep N Haulers here (0 to ${HAUL_BASE.most})</span></div>
         <div class="kv"><span>Based here</span><span id="sh-hl-have"></span></div>
@@ -10187,7 +10187,7 @@ function openBuildingSheet(b) {
         // of Fuel and Crude to keep in it, the owner's ask, Nov 21 2026.)
         const main = def.tank ? ['fuel', 'crude'] : ['cement', 'fiber', 'stone', 'alloy', 'fuel'].concat(warOn() ? ['ammo'] : [], warOn() && advOn() && b.type === 'depot' ? ['plate'] : []); // (Plate: robots put it on at a Depot, js/plate.js)
         const goods = def.tank ? main : main.concat(liveGoods().filter((g) => !main.includes(g))).filter((g) => seaGood(g) && (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)) && (UI.keepAll || main.includes(g) || (b.keep && b.keep[g])));
-        html += `<div class="section-label">${def.tank ? 'Keep at least' : 'Supply orders'} <span class="label-note">${def.tank ? 'Tankers top it up' : 'stock it from home'}</span></div>
+        html += `<div class="section-label">${def.tank ? 'Keep at least' : 'Supply orders'} <span class="label-note">${def.tank ? 'Tankers top it up' : 'brought from storage'}</span></div>
           <div class="keep-list" id="sh-keep">${goods.map((g) => `<div class="keep-cell" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name}</span><b class="n">–</b>
             <button class="btn" data-d="-5" aria-label="Less ${GOOD[g].name}">−5</button><button class="btn" data-d="5" aria-label="More ${GOOD[g].name}">+5</button></div>`).join('')}</div>
           ${def.tank ? '' : `<button class="btn small ghost" id="sh-keep-all">${UI.keepAll ? 'Fewer goods' : 'More goods'}</button>`}
@@ -10221,7 +10221,7 @@ function openBuildingSheet(b) {
     }
     // Keep staffed (the Workforce panel's pin, for one building): its worker is never moved off by the game.
     if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew) {
-      html += `<button class="btn${b.keepStaff ? ' primary' : ''}" id="sh-keepstaff" aria-pressed="${!!b.keepStaff}">${b.keepStaff ? 'Keep staffed: on' : 'Keep staffed'}</button><p class="hint">${b.keepStaff ? 'Its worker stays, even when the game would send it where a good is short or when this can\'t work for a while. At its stock limit it goes, and one comes back first once there\'s room.' : 'Keep its worker here: the game never moves it off for a shortage, or because this can\'t work for a while (at its stock limit it goes, and comes back first).'}</p>`;
+      html += `<button class="btn${b.keepStaff ? ' primary' : ''}" id="sh-keepstaff" aria-pressed="${!!b.keepStaff}">${b.keepStaff ? 'Keep staffed: on' : 'Keep staffed'}</button><p class="hint">${b.keepStaff ? 'Its worker stays, even when another building needs one more or when this can\'t work for a while. At its stock limit the worker leaves, and this building gets one back first once there\'s room.' : 'Keep its worker here: the game never moves it to another building, even when this can\'t work for a while (at its stock limit the worker leaves, and this building gets one back first).'}</p>`;
     }
     // Call a builder: a construction site of yours with its goods in and nobody building it.
     if (b.owner === ME && !b.built && !b.builder && siteReady(b)) {
@@ -10236,27 +10236,27 @@ function openBuildingSheet(b) {
     if (b.type !== 'lander' && !(b.built && BDEFS[b.type].barrier)) {
       html += `<div class="section-label">Priority</div><div class="seg" id="sh-prio">
         <button data-v="low">Low</button><button data-v="normal">Normal</button><button data-v="high">High</button></div>
-        <p class="hint">${b.built ? 'High-priority buildings get workers and goods first (Haulers, trucks, trains and ' + (S.ocean ? 'Cargo Subs' : 'Cargo Planes') + ' bring theirs before anyone else\'s); low ones last, and lose their worker first when workers run short.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
+        <p class="hint">${b.built ? 'High-priority buildings get workers and goods first (Haulers, trucks, trains and ' + (S.ocean ? 'Cargo Subs' : 'Cargo Planes') + ' bring theirs before anyone else\'s). Low ones get them last, and lose their worker first when there aren\'t enough workers.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
     }
     if (advOn()) html += advButtons(b); // (Titanium's parts: advButtons)
     html += airSupplySection(b);
     if (def.mil && b.built && warOn()) {
       html += `<div class="section-label">Warbots</div>
         <div class="seg" id="sh-gprio"><button data-v="low">Low</button><button data-v="normal">Normal</button><button data-v="high">High</button></div>
-        <p class="hint">Garrison priority: new warbots from the Foundry, and ones called back from a rally flag, fill High garrisons first and Low ones last.</p>
+        <p class="hint">Garrison priority: new warbots from the Foundry, and ones recalled from a rally flag, fill High garrisons first and Low ones last.</p>
         <div class="stepper"><button class="btn" id="sh-st-minus" aria-label="Fewer">−</button><span class="n" id="sh-st-n">0</span>
         <button class="btn" id="sh-st-plus" aria-label="More">+</button><button class="btn primary" id="sh-st-send" style="flex:1">Station here</button></div>
         <p class="hint" id="sh-st-hint"></p>` +
         (b.type === 'lander' ? '<p class="hint" id="sh-posted"></p>' : `<div class="kv"><span>Stationed here</span><span id="sh-posted"></span></div>
         <button class="btn small ghost" id="sh-unpost">Send them back to the Command Base</button>`) +
         `<button class="btn" id="sh-selgar">Select garrison</button>
-        <p class="hint">${onTouch() ? 'Selects every warbot stationed here, inside and out, ready for orders.' : 'Selects every warbot stationed here, inside and out (Shift+click: only those inside), ready for orders: right-click where they go and those inside come out.'}</p>` +
+        <p class="hint">${onTouch() ? 'Selects every warbot stationed here, inside and out, ready for orders.' : 'Selects every warbot stationed here, inside and out (Shift+click: only those inside), ready for orders. Right-click where to send them, and those inside come out.'}</p>` +
         (b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' ? `<div class="section-label">Rally point</div>
         <button class="btn" id="sh-rallypost"></button>
-        <p class="hint">Every new warbot from the Bot Foundry is stationed here instead of at the Command Base, and comes back here after its orders. Ones that don't fit wait beside it. One Outpost, Keep or Barracks at a time.</p>` : '') +
+        <p class="hint">Every new warbot from the Bot Foundry is stationed here instead of at the Command Base, and comes back here after its orders. Ones that don't fit wait beside it. Only one Outpost, Keep or Barracks can be the rally point.</p>` : '') +
         (def.bunker ? '' : `<div class="section-label">Keep here</div>
         <div class="seg" id="sh-keepw"><button data-v="auto">Auto (${b.type === 'lander' ? 1 : S.players[ME].keepW ?? 0})</button>${[...new Set([0, 1, 2, 5, def.garrison])].filter((n) => n <= def.garrison).sort((x, y) => x - y).map((n) => `<button data-v="${n}">${n}</button>`).join('')}</div>
-        <p class="hint">${b.type === 'lander' ? 'Warbots the Command Base always keeps at home: attacks, rallies and stationing never take the last of them.'
+        <p class="hint">${b.type === 'lander' ? 'Warbots that always stay at the Command Base. Attacks, rallies and stationing never take them.'
           : 'Warbots stationed here: your Command Base sends them, and replaces any that are lost. Attacks and rally flags use them once the Command Base has none to spare, and they come back here when you call them back (or after defending it). <i>Auto</i> follows the setting for every Outpost in Army.'}</p>`) +
         // Whether its warbots go out by themselves against enemies close by (a Bunker's and a Keep's fire from cover instead).
         (def.bunker || def.keep ? '' : `<div class="section-label">When enemies come near</div>
@@ -10285,7 +10285,7 @@ function openBuildingSheet(b) {
       html += `<div class="section-label">Paves and maintains</div>
         <div class="seg" id="sh-pmode"><button data-v="marked">Marked roads</button><button data-v="all">Every joined road</button></div>
         <button class="btn" id="sh-pmark">Mark roads to pave</button>
-        <p class="hint">Its two Pavers lay your planned roads first, twice as fast as a Worker (they don't count toward the road crew in Paths). Then they surface: mark roads in Paths (Pave) and they keep just those surfaced, resurfacing them as traffic wears them down: put the Roadworks near the roads that matter. <i>Every joined road</i> paves everything it can reach.</p>`;
+        <p class="hint">Its two Pavers lay your planned roads first, twice as fast as a Worker (they don't count toward the road crew in Paths). Then they surface roads. Mark roads in Paths (Pave) and they surface only those, and resurface them as traffic wears them down. Put the Roadworks near your busiest roads. <i>Every joined road</i> paves everything it can reach.</p>`;
     }
     if (def.pump && b.built && b.owner === ME) {
       html += '<div id="sh-pipe-offer" hidden><button class="btn" id="sh-pipe">Lay a pipeline</button>' +
@@ -10294,7 +10294,7 @@ function openBuildingSheet(b) {
     if (fuelUser(def) && b.built && b.owner === ME) {
       const pr = pipeToFuel(ME, b);
       if (!pr.why && pr.tiles.length <= 40) html += `<button class="btn" id="sh-pipefuel">Pipe Fuel to it: ${pr.tiles.length} tile${pr.tiles.length === 1 ? '' : 's'}, ${costText(pr.cost)}</button>
-        <p class="hint">A pipeline from storage, a Refinery or a Bio Farm keeps it topped up with Fuel every second, with no Tanker trips. It runs over roads and track; raiders can break it.</p>`;
+        <p class="hint">A pipeline from storage, a Refinery or a Bio Farm keeps it supplied with Fuel without Tanker trips. It runs over roads and track. Raiders can break it.</p>`;
     }
     if (def.nukeSilo && b.built) {
       html += `<button class="btn primary big danger-glow" id="sh-aim">Aim nuclear missile</button>
@@ -10307,7 +10307,7 @@ function openBuildingSheet(b) {
     }
     if (def.sunder && b.built && b.owner === ME) {
       html += `<div class="actions"><button class="btn primary big danger-glow" id="sh-sdeep">Strike the Deep</button><button class="btn primary big danger-glow" id="sh-squake">Quake</button></div>
-        <p class="hint" id="sh-saim-hint"></p><button class="btn" id="sh-sstop" hidden>Stand down (the blow is lost)</button>
+        <p class="hint" id="sh-saim-hint"></p><button class="btn" id="sh-sstop" hidden>Stand down (the charge is lost)</button>
         <button class="btn" id="sh-suser" aria-pressed="false">Use Reactor: Off</button><p class="hint" id="sh-suser-hint"></p>`;
     }
     if (def.t4 && b.built && b.owner === ME && typeof t4Buttons === 'function') html += t4Buttons(b); // (the Sluice's Open, the Sap Head's Plan sap: js/terraform4.js)
@@ -10334,10 +10334,10 @@ function openBuildingSheet(b) {
     html += '<div class="actions">';
     if (pausable(b) && b.built) html += `<button class="btn" id="sh-pause"></button>`;
     if (b.owner === ME && def.mega && b.built && !b.moving && !movable(b)) html += `<button class="btn" id="sh-move" disabled>Move</button><p class="hint" id="sh-move-hint">${megaMoveWhy(b) || 'It can\'t be moved now.'}</p>`; // (a megastructure busy: MEGA_MOVE)
-    else if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? (def.mega ? 'Packed up: its new site is going up, slowly, and it does no work meanwhile. When it\'s finished, what it has built up moves over and this one comes down. Cancel move puts it back to work here.' : 'Its new site is going up: when it\'s finished, everything here moves over and this one comes down.') : def.mega ? `Put it somewhere else, slowly: no goods needed, but ${MEGA_MOVE.time === 1.5 ? 'half again' : MEGA_MOVE.time + ' times'} its build time (about ${fmtSecs(Math.round(def.buildTime * MEGA_MOVE.time))} of a Worker's time), and it is shut down until the new one is ready. Its stage, stock and settings go with it.` : 'Put it somewhere else: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
+    else if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? (def.mega ? 'Packed up: its new site is being built, slowly, and it does no work until then. When it\'s finished, its progress moves over and this one is removed. Cancel move puts it back to work here.' : 'Its new site is being built. When it\'s finished, everything here moves over and this one is removed.') : def.mega ? `Move it to another spot, slowly: no goods needed, but ${MEGA_MOVE.time === 1.5 ? '1.5 times' : MEGA_MOVE.time + ' times'} its build time (about ${fmtSecs(Math.round(def.buildTime * MEGA_MOVE.time))} of a Worker's time), and it is shut down until the new one is ready. Its stage, stock and settings go with it.` : 'Move it to another spot: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
     if (b.owner === ME && b.type === 'wall' && b.built) {
-      if (gateQueued(b)) { const gc = gateUpgradeCost(), have = spendable(ME), lack = Object.keys(gc).filter((g) => (have[g] || 0) < gc[g]).map((g) => GOOD[g].name).join(' and '); html += `<button class="btn" id="sh-gate" data-off="1">Cancel Gate</button><p class="hint">Waiting for goods: it becomes a Gate as soon as ${costText(gateUpgradeCost())} is in storage${lack ? ` (short of ${lack} now)` : ''}, in turn with your other plans waiting for goods. Nothing is paid until then.</p>`; }
-      else html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage. Short of it? It waits and converts once the goods come in.</p>`;
+      if (gateQueued(b)) { const gc = gateUpgradeCost(), have = spendable(ME), lack = Object.keys(gc).filter((g) => (have[g] || 0) < gc[g]).map((g) => GOOD[g].name).join(' and '); html += `<button class="btn" id="sh-gate" data-off="1">Cancel Gate</button><p class="hint">Waiting for goods: it becomes a Gate as soon as ${costText(gateUpgradeCost())} is in storage${lack ? ` (short of ${lack} now)` : ''}, after older plans waiting for goods. Nothing is paid until then.</p>`; }
+      else html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage. If you are short, it waits and converts once the goods come in.</p>`;
     }
     if (BDEFS[b.type].mobile) html += '<button class="btn primary" id="sh-pack">Pack up to move</button>';
     else if (b.type !== 'lander' && !(def.city && b.built)) html += `<button class="btn danger" id="sh-demolish">${b.built ? 'Dismantle' : 'Cancel site'}</button>`; // (Arrival City can't be taken down: only captured)
@@ -10383,18 +10383,18 @@ function openBuildingSheet(b) {
     if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.onclick = () => set('omode', btn.dataset.v);
     if ($('sh-pause')) $('sh-pause').onclick = () => set('pause', !b.paused);
     if ($('sh-move')) $('sh-move').onclick = () => {
-      if (b.moving) { act('cancelMove', [b.id], () => { toast(`Move cancelled: the ${def.name} stays where it is.`, 'info'); if (!b.dead) openBuildingSheet(b); }); sfx('click'); return; }
+      if (b.moving) { act('cancelMove', [b.id], () => { toast(`Move canceled: the ${def.name} stays where it is.`, 'info'); if (!b.dead) openBuildingSheet(b); }); sfx('click'); return; }
       sfx('click'); enterPlaceMode(b.type, b.id);
     };
     if ($('sh-pack')) $('sh-pack').onclick = () => {
       const btn = $('sh-pack');
-      if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = 'Tap again: its land goes, and buildings only it covers are lost'; return; }
+      if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = 'Tap again: you lose its land and buildings only it covers'; return; }
       sfx('order');
       act('pack', [b.id], (uid) => { const u = uid ? getE(uid) : null; if (u) openBotSheet(u); else closeSheet(); });
     };
     if ($('sh-gate')) $('sh-gate').onclick = () => act('gate', [b.id, !!$('sh-gate').dataset.off], (why) => {
       if (why === 'wait') { sfx('click'); toast(`Not enough ${missingGoods(ME, gateUpgradeCost())} in storage yet: the Wall becomes a Gate as soon as ${costText(gateUpgradeCost())} comes in.`, 'info'); if (!b.dead) openBuildingSheet(b); return; }
-      if (why === 'off') { sfx('click'); toast('Gate called off: it stays a Wall.', 'info'); if (!b.dead) openBuildingSheet(b); return; }
+      if (why === 'off') { sfx('click'); toast('Gate canceled: it stays a Wall.', 'info'); if (!b.dead) openBuildingSheet(b); return; }
       if (why) { sfx('error'); toast(why, 'warn'); return; }
       sfx('place'); toast('The Wall is now a Gate: your bots can pass through it.', 'good'); if (!b.dead) openBuildingSheet(b);
     });
@@ -10404,7 +10404,7 @@ function openBuildingSheet(b) {
     if ($('sh-alltrains')) $('sh-alltrains').onclick = () => { sfx('click'); openTrainsSheet(); }; // (a Rail Station's: the Trains panel, Shift+U)
     if ($('sh-cyard')) $('sh-cyard').onclick = () => act('yardAdd', [b.id], (why) => {
       if (why) { sfx('error'); toast(why, 'warn'); return; }
-      sfx('place'); toast(`Container yard going up on the ${def.name}: its crane works in ${CONTAINER.build} s.`, 'good'); if (!b.dead) openBuildingSheet(b);
+      sfx('place'); toast(`Container yard being built at the ${def.name}: ready in ${CONTAINER.build} s.`, 'good'); if (!b.dead) openBuildingSheet(b);
     });
     if ($('sh-sdeep')) $('sh-sdeep').onclick = () => { sfx('click'); startAim(b, 'deep'); };
     if ($('sh-squake')) $('sh-squake').onclick = () => { sfx('click'); startAim(b, 'quake'); };
@@ -10412,11 +10412,11 @@ function openBuildingSheet(b) {
     if (typeof t4Bind === 'function') t4Bind(b); // (stage 4: js/terraform4.js)
     if (BDEFS[b.type].portal && typeof tunBind === 'function') tunBind(b); // (a tunnel's portal: js/tunnel.js)
     if (typeof t5Bind === 'function') t5Bind(b); // (stage 5: js/terraform5.js)
-    if ($('sh-stormoff')) $('sh-stormoff').onclick = () => { sfx('click'); act('atmosStormOff', [b.id], () => { toast('The storm front breaks up: the sky over there clears.', 'info'); refreshSheet(); }); };
-    if ($('sh-sstop')) $('sh-sstop').onclick = () => { sfx('click'); act('sunderStop', [b.id], () => { toast('The Sundering Ray stands down: the blow is lost.', 'info'); refreshSheet(); }); };
-    if ($('sh-suser')) $('sh-suser').onclick = () => { sfx('click'); const on = !b.sUseR; act('sunderReactor', [b.id, on], () => { toast(on ? `Use Reactor on: with a Reactor in reach the Ray winds up on it (${SUNDER.reactorCharge} s, ${SUNDER.uranium} Uranium or an Enriched Uranium a blow).` : 'Use Reactor off: with Generators in reach the Ray winds up on them and leaves the Uranium alone.', 'info'); refreshSheet(); }); };
+    if ($('sh-stormoff')) $('sh-stormoff').onclick = () => { sfx('click'); act('atmosStormOff', [b.id], () => { toast('Storm Front canceled.', 'info'); refreshSheet(); }); };
+    if ($('sh-sstop')) $('sh-sstop').onclick = () => { sfx('click'); act('sunderStop', [b.id], () => { toast('The Sundering Ray stands down: the attack is lost.', 'info'); refreshSheet(); }); };
+    if ($('sh-suser')) $('sh-suser').onclick = () => { sfx('click'); const on = !b.sUseR; act('sunderReactor', [b.id, on], () => { toast(on ? `Use Reactor on: with a Reactor in range the Ray winds up on it (${SUNDER.reactorCharge} s, ${SUNDER.uranium} Uranium or an Enriched Uranium an attack).` : 'Use Reactor off: with Generators in range the Ray winds up on them and uses no Uranium.', 'info'); refreshSheet(); }); };
     if ($('sh-lstop')) $('sh-lstop').onclick = () => { sfx('click'); act('lanceStop', [b.id], () => { toast('The Lance stands down: its charge is lost.', 'info'); refreshSheet(); }); };
-    if ($('sh-luser')) $('sh-luser').onclick = () => { sfx('click'); const on = !b.lUseR; act('lanceReactor', [b.id, on], () => { toast(on ? `Use Reactor on: with a Reactor in reach the Lance charges on it (${LANCE.reactorCharge} s, ${LANCE.uranium} Uranium or an Enriched Uranium a shot).` : 'Use Reactor off: with Generators in reach the Lance charges on them and leaves the Uranium alone.', 'info'); refreshSheet(); }); };
+    if ($('sh-luser')) $('sh-luser').onclick = () => { sfx('click'); const on = !b.lUseR; act('lanceReactor', [b.id, on], () => { toast(on ? `Use Reactor on: with a Reactor in range the Lance charges on it (${LANCE.reactorCharge} s, ${LANCE.uranium} Uranium or an Enriched Uranium a shot).` : 'Use Reactor off: with Generators in range the Lance charges on them and uses no Uranium.', 'info'); refreshSheet(); }); };
     for (const btn of document.querySelectorAll('#sh-ferry button[data-to]')) btn.onclick = () => {
       const to = +btn.dataset.to;
       act('ferryLine', [b.id, to], (why) => {
@@ -10464,7 +10464,7 @@ function openBuildingSheet(b) {
     if ($('sh-sortie')) $('sh-sortie').onclick = () => {
       sfx('click');
       act('sortie', [b.id], (n) => {
-        toast(n ? `${n} warbot${n === 1 ? '' : 's'} going out to fight: they come back in once it's clear.` : 'No warbots with Ammo inside to send out.', n ? 'good' : 'warn');
+        toast(n ? `${n} warbot${n === 1 ? '' : 's'} going out to fight. They come back in once there are no enemies near.` : 'No warbots with Ammo inside to send out.', n ? 'good' : 'warn');
         refreshSheet();
       });
     };
@@ -10518,8 +10518,8 @@ function openBuildingSheet(b) {
         if (!out) return;
         const mats = Object.keys(out.cost).length ? costText(out.cost) : '';
         if (built) toast(`${def.name} dismantled: ` + (mats ? `its materials (${mats})` : 'it') + (out.inside ? ` and the ${out.inside} good${out.inside === 1 ? '' : 's'} inside` : '') +
-          ` ${mats || out.inside ? 'are left in crates for your haulers to bring back' : 'is gone'}.`, 'info', bx, by);
-        else if (out.crates) toast(`${def.name} site cancelled: the ${out.crates} good${out.crates === 1 ? '' : 's'} delivered for it ${out.crates === 1 ? 'is' : 'are'} left in crates for your haulers to bring back.`, 'info', bx, by);
+          ` ${mats || out.inside ? 'are left in crates for your haulers to bring back' : 'is lost'}.`, 'info', bx, by);
+        else if (out.crates) toast(`${def.name} site canceled: the ${out.crates} good${out.crates === 1 ? '' : 's'} delivered for it ${out.crates === 1 ? 'is' : 'are'} left in crates for your haulers to bring back.`, 'info', bx, by);
       });
     };
   } else if ($('sh-send')) {
@@ -10534,15 +10534,15 @@ function openBuildingSheet(b) {
       }
     });
     if ($('sh-fire')) $('sh-fire').onclick = () => act('fireMissile', [b.id], (ok) => {
-      if (ok) { toast(`Missile away: it will hit the ${def.name} in a few seconds.`, 'info'); refreshSheet(); }
+      if (ok) { toast(`Missile launched. It will hit the ${def.name} in a few seconds.`, 'info'); refreshSheet(); }
       else sfx('error');
     });
-    if ($('sh-napalm')) $('sh-napalm').onclick = () => napalmFromPanel(b.x, b.y, `the ground round the ${def.name}`);
+    if ($('sh-napalm')) $('sh-napalm').onclick = () => napalmFromPanel(b.x, b.y, `the ground around the ${def.name}`);
     if ($('sh-mwreck')) $('sh-mwreck').onclick = () => {
       const on = !megaWrecking(b, ME);
       act('megaWreck', [b.id, on], (why) => {
         if (why) { sfx('error'); toast(why, 'warn'); return; }
-        sfx('click'); toast(on ? `Your warbots will demolish the ${def.name}: they shoot it on past 0 until it's destroyed.` : `Your warbots will seize the ${def.name}: knocked out, they hold it ${MEGA.cap} s and it's yours.`, 'info');
+        sfx('click'); toast(on ? `Your warbots will demolish the ${def.name}: they keep shooting after it reaches 0 armor, until it's destroyed.` : `Your warbots will seize the ${def.name}: they knock it out, then hold it for ${MEGA.cap} s to make it yours.`, 'info');
         refreshSheet();
       });
     };
@@ -10552,7 +10552,7 @@ function openBuildingSheet(b) {
       act('strike', [u.id, b.id], (why) => {
         if (why) { sfx('error'); toast(why, 'warn'); return; }
         const wait = sortieWait(u, ...strikeAim(b), false, true);
-        sfx('order'); toast(`Strike ordered on the ${def.name}: a bomber loads up and takes off.${wait}`, wait ? 'warn' : 'good'); refreshSheet();
+        sfx('order'); toast(`Strike ordered on the ${def.name}: a bomber loads and takes off.${wait}`, wait ? 'warn' : 'good'); refreshSheet();
       });
     };
   }
@@ -10567,11 +10567,11 @@ function megaParts(b, parts) {
   if (b.mDown) {
     const own = b.owner === ME, bar = b.mCap > 0 && b.mBy >= 0
       ? `<div class="kv"><span>Being seized</span><span>by ${b.mBy === ME ? 'you' : playerName(b.mBy)}: ${fmtSecs(MEGA.cap - b.mCap)} left</span></div><div class="bar"><div style="width:${Math.round((b.mCap / MEGA.cap) * 100)}%;background:${PLAYER_COLORS[b.mBy]}"></div></div>` : '';
-    parts.push(`<div class="kv"><span>Knocked out</span><span><b class="err">Dark</b>, no use to anyone; ${own ? 'your Workers can\'t repair it' : 'its owner can\'t repair it'}</span></div>`);
-    parts.push(`<div class="kv"><span>Seize it</span><span>Armed warbots within ${MEGA.reach} tiles for ${MEGA.cap} s, none of a foe's near${own ? ' (Army → Hold ground beside it)' : ''}</span></div>${bar}`);
+    parts.push(`<div class="kv"><span>Knocked out</span><span><b class="err">Not working</b>; ${own ? 'your Workers can\'t repair it' : 'its owner can\'t repair it'}</span></div>`);
+    parts.push(`<div class="kv"><span>Seize it</span><span>Keep armed warbots within ${MEGA.reach} tiles for ${MEGA.cap} s with no enemy warbots near${own ? ' (Army → Hold ground beside it)' : ''}</span></div>${bar}`);
   } else if (b.mOff) {
     const need = b.mNeed ? Object.keys(b.mNeed).map((g) => goodTag(g, b.mNeed[g], true)).join(' ') : '';
-    parts.push(`<div class="kv"><span>Bring it online</span><span>${b.mNeed ? 'Needs a quarter of its cost, still to come (below: your Haulers carry it here), then a Worker' : b.fixer ? 'Paid: a Worker is bringing it online' : 'Paid: waiting for a free Worker to bring it online'}</span></div>${need ? `<div class="goodlist">${need}</div>` : ''}`);
+    parts.push(`<div class="kv"><span>Bring it online</span><span>${b.mNeed ? 'Needs a quarter of its cost (below; your Haulers bring it), then a Worker' : b.fixer ? 'Paid: a Worker is bringing it online' : 'Paid: waiting for a free Worker to bring it online'}</span></div>${need ? `<div class="goodlist">${need}</div>` : ''}`);
   }
 }
 
@@ -10610,7 +10610,7 @@ function refreshRoadLink(b) {
   // shortest road to storage says, so its Lay road is there at once.)
   const unlinked = b.unlinked ?? (planning() && ((r) => !r || r.length > 0 || r.pending > 0)(roadRouteTo(ME, b)));
   if (!unlinked) {
-    el.innerHTML = S.ocean && b.airSupply && !onHomeNet(b) ? '<div class="kv"><span>Road</span><span>none to home: a Cargo Sub supplies it</span></div>' : '<div class="kv"><span>Road</span><span class="ok">Linked to storage</span></div>';
+    el.innerHTML = S.ocean && b.airSupply && !onHomeNet(b) ? '<div class="kv"><span>Road</span><span>none to storage: a Cargo Sub supplies it</span></div>' : '<div class="kv"><span>Road</span><span class="ok">Linked to storage</span></div>';
     return;
   }
   const route = roadRouteTo(ME, b);
@@ -10630,7 +10630,7 @@ function refreshRoadLink(b) {
     return;
   }
   if (!route) {
-    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${S.uc && ucRow(b.y) ? esc(ucRoadWhy(ME, S.tunnels.find((o) => o.deep && o.by === ME) || ucWays()[0]).replace(/^No road can reach it(?: yet)?: /, '').replace(/^./, (c) => c.toUpperCase())) : ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : S.ocean ? iceWords('Lay a road to it over a natural bridge or a Viaduct, or supply it by sub.') : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
+    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${S.uc && ucRow(b.y) ? esc(ucRoadWhy(ME, S.tunnels.find((o) => o.deep && o.by === ME) || ucWays()[0]).replace(/^No road can reach it(?: yet)?: /, '').replace(/^./, (c) => c.toUpperCase())) : ugRow(b.y) ? 'Your tunnel is the only way up: tap the tunnel\'s portal and <b>Lay road</b> there first.' : S.ocean ? iceWords('Lay a road to it over a natural bridge or a Viaduct, or supply it by sub.') : 'Lay a road to it (around cliffs, or with a Ramp).'}</div>`;
     return;
   }
   R.routePreview = route;
@@ -10671,13 +10671,13 @@ function refreshBuildingSheet(b) {
   const gun = mine && b.underFire && !BDEFS[b.type].war ? gunOver(ME, b.x, b.y) : null;
   const foes = mine && !gun && !BDEFS[b.type].war && !(def.staff && b.staff) && !noHand(b) && foesAt(b); // (a staffed building says so itself, and one on Machine Parts)
   const ufNow = mine && braveB(b) && (gun || foes || b.underFire);
-  if ($('sh-uf-hint')) $('sh-uf-hint').textContent = b.uf ? (ufNow ? 'Working under fire: Workers and Haulers come and keep at it though enemies are about. They can be destroyed doing it.' : 'On: when enemies come, Workers and Haulers keep building, repairing, running and supplying this instead of keeping clear (they can be destroyed doing it).')
-    : S.players[ME].uf ? 'Work under fire: everywhere is on in the Workforce panel, so this is worked under fire already.' : 'Workers and Haulers keep clear of enemies. Turn this on to have them build, repair, run and supply this anyway, under attack (they can be destroyed doing it).';
-  $('sh-status').textContent = ufNow ? (gun ? `Working under fire: an enemy ${BDEFS[gun.type].name} covers it, but you set Work under fire, so your robots keep at it.` : 'Working under fire: enemies are about, but you set Work under fire, so your workers and haulers keep at it.')
-    : gun ? `Under enemy fire: an enemy ${BDEFS[gun.type].name} covers it, so your robots keep clear until the gun is destroyed or runs dry (or turn on Work under fire, U).`
-    : foes ? `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : S.wildlife ? 'Enemies (warbots or the Murmur) are' : 'Enemy warbots'} about: your workers and haulers keep clear of it until they've gone${S.wildlife && S.mode === 'colony' ? '' : ' (send warbots to drive them off)'}, or turn on Work under fire (U).`
-    : mine && S.time - (b.noSafe ?? -99) < NOSAFE_WAIT * 2 ? 'No safe route: enemy defences in the way. Your carriers wait until the way is clear (destroy the guns, or build a road round them).'
-    : mine && murmurShy(b) && (b.gshyN || 0) > (b.shyN || 0) ? `Workers turning back: the Murmur are where they go out to gather. Each turn-back in a row doubles the wait before the next trip (now ${Math.round(shyRoadWait(b.gshyN))}s, up to ${SHY_ROAD.max}s); send warbots to clear them.`
+  if ($('sh-uf-hint')) $('sh-uf-hint').textContent = b.uf ? (ufNow ? 'Working under fire: Workers and Haulers keep working here with enemies near. They can be destroyed.' : 'On: when enemies come near, Workers and Haulers keep building, repairing, running and supplying this instead of staying away (they can be destroyed).')
+    : S.players[ME].uf ? 'Work under fire: everywhere is on in the Workforce panel, so it already applies here.' : 'Workers and Haulers stay away from enemies. Turn this on to make them build, repair, run and supply this even under attack (they can be destroyed).';
+  $('sh-status').textContent = ufNow ? (gun ? `Working under fire: an enemy ${BDEFS[gun.type].name} covers it. Your robots keep working because Work under fire is on.` : 'Working under fire: enemies are near. Your workers and haulers keep working because Work under fire is on.')
+    : gun ? `Under enemy fire: an enemy ${BDEFS[gun.type].name} covers it, so your robots stay away until the gun is destroyed or out of Ammo (or turn on Work under fire, U).`
+    : foes ? `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : S.wildlife ? 'Enemies (warbots or the Murmur) are' : 'Enemy warbots'} near: your workers and haulers stay away until they're gone${S.wildlife && S.mode === 'colony' ? '' : ' (send warbots against them)'}, or turn on Work under fire (U).`
+    : mine && S.time - (b.noSafe ?? -99) < NOSAFE_WAIT * 2 ? 'No safe route: enemy defenses are in the way. Your haulers wait until the way is clear (destroy the guns, or build a road around them).'
+    : mine && murmurShy(b) && (b.gshyN || 0) > (b.shyN || 0) ? `Workers turning back: the Murmur are at their gathering spot. Each turn-back in a row doubles the wait before the next trip (now ${Math.round(shyRoadWait(b.gshyN))}s, up to ${SHY_ROAD.max}s); send warbots to clear them.`
     : mine && murmurShy(b) ? `Haulers turning back: Murmur near the road. Each turn-back in a row doubles the wait before the next is sent (now ${Math.round(shyRoadWait(b.shyN))}s, up to ${SHY_ROAD.max}s); send warbots to clear the road.`
     : mine ? (S.ocean ? seaWords(b.status) : b.status) || '' : (b.built ? '' : 'Construction site');
   if ($('sh-why')) refreshWhy(b); // why it isn't making anything, down the supply chain (js/insight.js)
@@ -10686,19 +10686,19 @@ function refreshBuildingSheet(b) {
     parts.push('<div class="section-label">Materials delivered</div><div class="goodlist">' +
       Object.keys(siteCost(b)).map((g) => goodTag(g, `${b.stock[g] || 0}/${siteCost(b)[g]}`, (b.stock[g] || 0) < siteCost(b)[g])).join('') + '</div>');
   } else {
-    parts.push(`<div class="kv"><span>Armor</span><span>${Math.ceil(Math.max(0, b.armor))} / ${armorMax(b)}${refitTiers(b) ? ` <span class="label-note">(Defences ${REFIT_MK[refitTiers(b) - 1]})</span>` : ''}</span></div>
+    parts.push(`<div class="kv"><span>Armor</span><span>${Math.ceil(Math.max(0, b.armor))} / ${armorMax(b)}${refitTiers(b) ? ` <span class="label-note">(Defenses ${REFIT_MK[refitTiers(b) - 1]})</span>` : ''}</span></div>
       <div class="bar armor"><div style="width:${Math.max(0, (b.armor / armorMax(b)) * 100)}%"></div></div>`);
     if (def.mega) megaParts(b, parts);
-    if (mine && stormOverB(b)) parts.push(`<div class="kv"><span>Storm</span><span><b class="err">Under a rival's storm front</b>: robots slow, sites go up slower, guns reach less. Destroy its Atmosphere Engine, or build your own: its circle is calm</span></div>`);
+    if (mine && stormOverB(b)) parts.push(`<div class="kv"><span>Storm</span><span><b class="err">Under a rival's Storm Front</b>: robots are slower, sites build slower and guns have less range. Destroy the rival's Atmosphere Engine, or build your own (no storm in its circle)</span></div>`);
     if (mine && def.staff) {
       const op = getE(b.staff);
       if (def.crews > 1) {
         // (A Roadworks takes two Pavers: how many it has, and how many are out working.)
         const crew = S.bots.filter((u) => !u.dead && u.task && u.task.type === 'staff' && u.task.bld === b.id);
         const out = crew.filter((u) => u.task.phase !== 'go' && u.inside !== b.id).length, coming = crew.filter((u) => u.task.phase === 'go').length;
-        parts.push(`<div class="kv"><span>${BOTS[def.crew].plural}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : `${crew.length - coming} of ${def.crews}${out ? `, ${out} out working` : ''}${coming ? `, ${coming} on the way` : ''}`}</span></div>`);
+        parts.push(`<div class="kv"><span>${BOTS[def.crew].plural}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : `${crew.length - coming} of ${def.crews}${out ? `, ${out} working outside` : ''}${coming ? `, ${coming} on the way` : ''}`}</span></div>`);
       } else if (noHand(b) && !b.sunk) parts.push(partsRow(b)); // (it runs by itself: js/parts.js)
-      else parts.push(`<div class="kv"><span>${def.crew ? BOTS[def.crew].name : 'Worker'}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : op ? (op.inside === b.id ? 'Inside' : 'Out working') : b.staffInc ? 'On the way' : 'None yet'}</span></div>`);
+      else parts.push(`<div class="kv"><span>${def.crew ? BOTS[def.crew].name : 'Worker'}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : op ? (op.inside === b.id ? 'Inside' : 'Working outside') : b.staffInc ? 'On the way' : 'None yet'}</span></div>`);
     }
     if (def.roadworks) {
       // Everything on the road network joined to the Roadworks is in reach (or just the marked roads).
@@ -10714,7 +10714,7 @@ function refreshBuildingSheet(b) {
       if (mine) parts.push(`<div class="kv"><span>Asphalt</span><span>${goodTag('asphalt', `${b.stock.asphalt || 0}/3`, !(b.stock.asphalt > 0) && !(b.charges > 0))} + ${b.charges || 0} tiles in the hopper</span></div>`);
     }
     if (def.ammoStock && mine && warOn()) {
-      parts.push(b.type === 'lander' ? `<div class="kv"><span>Ammo for its guards</span><span>${goodTag('ammo', `${b.stock.ammo || 0}${landerAmmoKeep(b) ? '/' + landerAmmoKeep(b) + ' kept' : ''}`, !(b.stock.ammo > 0) && b.garrison.length > 0)}${guardsShort(b) ? ' · guards low: Ammo coming first' : ''}</span></div>`
+      parts.push(b.type === 'lander' ? `<div class="kv"><span>Ammo for its guards</span><span>${goodTag('ammo', `${b.stock.ammo || 0}${landerAmmoKeep(b) ? '/' + landerAmmoKeep(b) + ' kept' : ''}`, !(b.stock.ammo > 0) && b.garrison.length > 0)}${guardsShort(b) ? ' · guards low on Ammo: delivered here first' : ''}</span></div>`
         : `<div class="kv"><span>Ammo for warbots</span><span>${goodTag('ammo', `${b.stock.ammo || 0}/${Math.max(def.ammoStock, garKeep(b, 'ammo'))}`, !(b.stock.ammo > 0))}</span></div>`);
     }
     // Salvage warbots carried here (doLoot: b.loot), waiting for haulers to take it on to storage.
@@ -10729,7 +10729,7 @@ function refreshBuildingSheet(b) {
     }
     if ((def.gather || def.farm) && mine && b.depleted) {
       const shut = advOn() ? tiShut(b) : '';
-      parts.push(shut ? `<p class="desc err"><b>The Titanium in reach lies ${shut}.</b> Nothing of yours digs there. Drive them off and this Mine digs on.</p>` : `<p class="desc err"><b>Nothing left to ${def.farm ? 'farm' : 'gather'} in reach.</b> Dismantle it (below): its materials and anything still in it are left in crates for your haulers to bring back. Then build a new ${def.name} ${def.farm ? 'beside open fertile soil' : `by a fresh field of ${resPlural(gatherRes(b.type)).toLowerCase()}`}.</p>`);
+      parts.push(shut ? `<p class="desc err"><b>The Titanium in range is ${shut}.</b> This Mine can't dig there. Clear them out and it starts again.</p>` : `<p class="desc err"><b>Nothing left to ${def.farm ? 'farm' : 'gather'} in reach.</b> Dismantle it (below): its materials and anything still in it are left in crates for your haulers to bring back. Then build a new ${def.name} ${def.farm ? 'beside open fertile soil' : `by a fresh field of ${resPlural(gatherRes(b.type)).toLowerCase()}`}.</p>`);
     }
     if (def.gather) {
       const gr = gatherRes(b.type), g = RES[gr].good;
@@ -10751,14 +10751,14 @@ function refreshBuildingSheet(b) {
       if (mine) parts.push(`<div class="kv"><span>Waiting for pickup</span><span>${goodTag('fuel', `${b.stock.fuel || 0}/${def.out.fuel}`)}</span></div>`);
     }
     if (def.pump) {
-      if (mine && pumpDry(b)) parts.push('<p class="desc err"><b>This seep has run dry.</b> Dismantle the pump (below): its materials and any Crude still in it are left in crates for your haulers to bring back. Then build a new Oil Pump on another oil seep.</p>');
+      if (mine && pumpDry(b)) parts.push('<p class="desc err"><b>This seep is empty.</b> Dismantle the pump (below): its materials and any Crude still in it are left in crates for your haulers to bring back. Then build a new Oil Pump on another oil seep.</p>');
       parts.push(`<div class="kv"><span>Crude left in the seep</span><span>${oilAround(b.x, b.y)}</span></div>`);
       if (mine) parts.push(`<div class="kv"><span>Waiting for pickup</span><span>${goodTag('crude', `${b.stock.crude || 0}/${def.out.crude}`)}</span></div>`);
       if (mine) {
         const joined = refineryPipes(ME), ns = buildingPipes(b);
         const direct = feedTargets(b).some(({ c, goods }) => (c.type === 'refinery' || BDEFS[c.type].tank) && goods.includes('crude'));
-        const link = direct ? 'Direct feed to a neighbour' : pumpFeedsNextDoor(b) ? 'Direct feed when the neighbour is built'
-          : ns.some((c) => joined.has(c)) ? 'to a Refinery' : b.piped ? 'to storage' : ns.length ? 'goes nowhere yet' : 'none: a Tanker collects';
+        const link = direct ? 'Direct feed to a neighbor' : pumpFeedsNextDoor(b) ? 'Direct feed when the neighbor is built'
+          : ns.some((c) => joined.has(c)) ? 'to a Refinery' : b.piped ? 'to storage' : ns.length ? 'not connected yet' : 'none: a Tanker collects';
         parts.push(`<div class="kv"><span>Crude delivery</span><span>${link}</span></div>`);
       }
       // (the bar stays while it waits, empty: the panel doesn't jump each time it starts and stops)
@@ -10767,9 +10767,9 @@ function refreshBuildingSheet(b) {
     if (mine && b.built && fuelUser(def)) {
       const fp = fuelPipes(ME), ns = buildingPipes(b);
       const nd = !b.fuelByPipe && fuelFedNextDoor(b); // (a Bio Farm or Refinery next door: no pipe needed, so none is offered)
-      parts.push(`<div class="kv"><span>Fuel comes</span><span>${b.fuelByPipe ? 'by pipe' : ns.some((c) => fp.has(c)) ? 'by pipe (none to give just now)' : nd ? `by conveyor from the ${BDEFS[nd.type].name} next door, Tankers topping it up` : 'by Tanker'}</span></div>`);
+      parts.push(`<div class="kv"><span>Fuel comes</span><span>${b.fuelByPipe ? 'by pipe' : ns.some((c) => fp.has(c)) ? 'by pipe (none available now)' : nd ? `by conveyor from the ${BDEFS[nd.type].name} beside it, and by Tanker` : 'by Tanker'}</span></div>`);
     } else if (mine && b.built && fuelMaker(def) && buildingPipes(b).length) {
-      parts.push(`<div class="kv"><span>Fuel goes</span><span>${b.pipedFuel ? 'by pipe, to storage and what burns it' : 'by pipe to what burns it; a Tanker takes the rest'}</span></div>`);
+      parts.push(`<div class="kv"><span>Fuel goes</span><span>${b.pipedFuel ? 'by pipe, to storage and buildings that use it' : 'by pipe to buildings that use it; a Tanker takes the rest'}</span></div>`);
     }
     if (def.inp && mine && !def.pump && !def.compost) {
       const ins = Object.keys(def.inp).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.hopper || INPUT_CAP}`, !(b.stock[g] > 0))).join(''); // (what it keeps on hand: a Smelter keeps 6)
@@ -10808,7 +10808,7 @@ function refreshBuildingSheet(b) {
       const held = liquidIn(b), full = Math.min(1, held / def.tank), B = BLAST.fueltank, r = B.r0 + B.r1 * full;
       parts.push(`<div class="kv"><span>Crude and Fuel</span><span>${held} / ${def.tank} (${b.stock.crude || 0} Crude, ${b.stock.fuel || 0} Fuel)</span></div>`);
       parts.push(`<div class="bar"><div style="width:${Math.round(full * 100)}%;background:#ff9a3c"></div></div>`);
-      if (mine) parts.push(`<div class="kv"><span>If it's destroyed now</span><span${full > 0.5 ? ' class="err"' : ''}>a blast ${Math.round(r * 10) / 10} tiles round, setting off Refineries, Fuel Tanks and loaded Tankers in it</span></div>`);
+      if (mine) parts.push(`<div class="kv"><span>If it's destroyed now</span><span${full > 0.5 ? ' class="err"' : ''}>explodes within ${Math.round(r * 10) / 10} tiles, and sets off Refineries, Fuel Tanks and loaded Tankers in range</span></div>`);
     }
     if (def.store && mine && !def.terminal && !def.tank) {
       let idle = 0;
@@ -10824,7 +10824,7 @@ function refreshBuildingSheet(b) {
       // (beaten to 0: its capture clock, SIEGE)
       const secs = siegeSecs(b), left = Math.max(0, Math.ceil(secs - b.sgT)), us = b.sgBy === ME;
       parts.push(`<div class="kv"><span>${b.armor <= 0.01 ? 'Being captured' : 'Capture clock'}</span><span><b class="err">${us ? 'by you' : 'by ' + playerName(b.sgBy)}</b>: ${left} s left${b.armor <= 0.01 ? '' : ', running back'}</span></div><div class="bar"><div style="width:${Math.round((b.sgT / secs) * 100)}%;background:${PLAYER_COLORS[b.sgBy]}"></div></div>`);
-      parts.push(`<div class="kv"><span>Stop it</span><span>${mine ? `Armed robots of yours within ${SIEGE.reach} tiles stop the clock; drive the attackers off and it runs back. No repairs take until it has.` : `It's taken when armed robots of one side hold it ${secs} s with none of its owner's within ${SIEGE.reach} tiles.`}</span></div>`);
+      parts.push(`<div class="kv"><span>Stop it</span><span>${mine ? `Bring your armed robots within ${SIEGE.reach} tiles to stop the clock. Clear the attackers and it runs back. It can't be repaired until then.` : `It's captured when armed robots of one side hold it for ${secs} s with none of its owner's within ${SIEGE.reach} tiles.`}</span></div>`);
     }
     if (landFort(def) && mine) parts.push(`<div class="kv"><span>Territory radius</span><span>${def.terr} tiles</span></div>`);
     if (def.barracks) parts.push('<div class="kv"><span>Land and guns</span><span>none: it claims no land and has no guns</span></div>');
@@ -10834,7 +10834,7 @@ function refreshBuildingSheet(b) {
       const walls = near.filter((c) => BDEFS[c.type].barrier && keepOver(c) === b).length, guns = near.filter((c) => ['turret', 'minigun', 'bunker', 'mortar', 'flak', 'disruptor'].includes(c.type)).length;
       parts.push(`<div class="kv"><span>Warbots fire at</span><span>enemy robots within ${KEEP.fire} tiles</span></div>`);
       parts.push(`<div class="kv"><span>Roof cannon</span><span>${def.range} tiles, ${goodTag('crystal', `${b.shots + (b.stock.crystal || 0) * shotsPer(b)} shots`, !(b.shots > 0 || b.stock.crystal > 0))}</span></div>`);
-      parts.push(`<div class="kv"><span>Aura (${KEEP.aura} tiles)</span><span>${walls} Wall${walls === 1 ? '' : 's'} and Gate${walls === 1 ? '' : 's'} toughened, ${guns} defence${guns === 1 ? '' : 's'} sharpened</span></div>`);
+      parts.push(`<div class="kv"><span>Aura (${KEEP.aura} tiles)</span><span>${walls} Wall${walls === 1 ? '' : 's'} and Gate${walls === 1 ? '' : 's'} stronger, ${guns} defense${guns === 1 ? '' : 's'} with more range and faster fire</span></div>`);
     }
     if (def.disrupt && mine) {
       parts.push(`<div class="kv"><span>Fuel</span><span>${goodTag('fuel', `${b.stock.fuel || 0}/${def.ammoCap}`, !(b.stock.fuel > 0))} + ${b.pulses || 0} pulse${b.pulses === 1 ? '' : 's'} charged</span></div>`);
@@ -10846,7 +10846,7 @@ function refreshBuildingSheet(b) {
     }
     if (def.minigun && mine) {
       parts.push(`<div class="kv"><span>Rounds</span><span>${(b.rounds || 0) + (b.stock.ammo || 0) * def.minigun.rounds} (${goodTag('ammo', `${b.stock.ammo || 0}/${def.ammoCap}`, !(b.stock.ammo > 0))})</span></div>`);
-      parts.push(`<div class="kv"><span>Fire</span><span>${def.minigun.rate} rounds a second, ${def.minigun.damage} damage each, out to ${def.range} tiles; pins what it hits</span></div>`);
+      parts.push(`<div class="kv"><span>Fire</span><span>${def.minigun.rate} rounds a second, ${def.minigun.damage} damage each, up to ${def.range} tiles; slows what it hits</span></div>`);
     }
     if (def.torp && mine) parts.push(`<div class="kv"><span>Torpedoes</span><span>${(b.rounds || 0) + (b.stock.ammo || 0) * SUB.turret.shots}</span></div>`);
     if (def.ammo && mine && !def.missile && !def.disrupt && !def.mortar && !def.minigun && !def.flak && !def.dome && !def.torp) parts.push(`<div class="kv"><span>Ammo</span><span>${b.shots + (b.stock.crystal || 0) * shotsPer(b)} shots</span></div>`);
@@ -10871,62 +10871,62 @@ function refreshBuildingSheet(b) {
     }
     if (def.sunder) {
       const pw = sunderPower(b), gens = megaGens(b, SUNDER.reach).length, rx = sunderReactor(b), T = sunderTime(b);
-      if (b.sOn) parts.push(`<div class="kv"><span>Winding up</span><span>${b.sMode === 'deep' ? 'Strike the Deep' : 'Quake'}: ${Math.floor((b.sCharge / T) * 100)}%, fires in ${fmtSecs(T - b.sCharge)}${sunderLocked(b) ? ' (the ring is showing: aim fixed)' : ''}</span></div><div class="bar"><div style="width:${Math.round((b.sCharge / T) * 100)}%;background:#ff9a3a"></div></div>`);
+      if (b.sOn) parts.push(`<div class="kv"><span>Winding up</span><span>${b.sMode === 'deep' ? 'Strike the Deep' : 'Quake'}: ${Math.floor((b.sCharge / T) * 100)}%, fires in ${fmtSecs(T - b.sCharge)}${sunderLocked(b) ? ' (aim fixed: the ring is showing)' : ''}</span></div><div class="bar"><div style="width:${Math.round((b.sCharge / T) * 100)}%;background:#ff9a3a"></div></div>`);
       if (mine) {
         const src = b.sOn ? b.sSrc : pw;
-        parts.push(`<div class="kv"><span>Power</span><span>${src === 'reactor' ? `Reactor, ${b.sOn ? 'its Uranium in' : `${SUNDER.uranium} Uranium a blow`}, ${SUNDER.reactorCharge} s wind-up, ${Math.round(SUNDER.reactorReload / 60)} min reload`
+        parts.push(`<div class="kv"><span>Power</span><span>${src === 'reactor' ? `Reactor, ${b.sOn ? 'its Uranium in' : `${SUNDER.uranium} Uranium an attack`}, ${SUNDER.reactorCharge} s wind-up, ${Math.round(SUNDER.reactorReload / 60)} min reload`
           : src === 'gen' ? `${gens} Generator${gens === 1 ? '' : 's'}, extra Fuel while it winds up, ${SUNDER.charge} s wind-up, ${Math.round(SUNDER.reload / 60)} min reload`
-          : `<b>None</b>: ${gens} of ${SUNDER.gens} Generators with Fuel${rx ? '' : ', and no Reactor with Uranium in reach'}`}</span></div>`);
+          : `<b>None</b>: ${gens} of ${SUNDER.gens} Generators with Fuel${rx ? '' : ', and no Reactor with Uranium in range'}`}</span></div>`);
         parts.push(`<div class="kv"><span>Reload</span><span>${b.sReload > 0 ? fmtSecs(b.sReload) : 'Ready'}</span></div>`);
         parts.push(`<div class="kv"><span>Reach</span><span>Strike the Deep: anywhere, a ${SUNDER.deep}-tile circle · Quake: ${SUNDER.range} tiles, a ${SUNDER.quake}-tile circle</span></div>`);
       }
-      if (b.sLure && wildOn() && b.sLure >= murmurNights(localT(b.x, b.y))) parts.push(`<div class="kv"><span>The Murmur</span><span><b>They heard it</b>: ${murmurNight(localT(b.x, b.y)) && b.sLure === murmurNights(localT(b.x, b.y)) ? 'tonight' : 'the next night'} the nests within ${SUNDER.lure} tiles come for it first</span></div>`);
+      if (b.sLure && wildOn() && b.sLure >= murmurNights(localT(b.x, b.y))) parts.push(`<div class="kv"><span>The Murmur</span><span><b>Attracted</b>: ${murmurNight(localT(b.x, b.y)) && b.sLure === murmurNights(localT(b.x, b.y)) ? 'tonight' : 'the next night'} the nests within ${SUNDER.lure} tiles attack it first</span></div>`);
     }
     if (def.dome) {
       const st = b.dDown ? `Down: back in ${fmtSecs(b.dDown - S.time)}` : b.dUp ? 'Up' : 'Down';
       parts.push(`<div class="kv"><span>Shield</span><span>${st}, ${Math.floor(b.dStr ?? DOME.max)} of ${DOME.max} strength</span></div><div class="bar"><div style="width:${Math.round(((b.dStr ?? DOME.max) / DOME.max) * 100)}%;background:#5ab8ff"></div></div>`);
       if (mine) {
         parts.push(`<div class="kv"><span>Crystal</span><span>${goodTag('crystal', `${b.stock.crystal || 0}/${def.ammoCap}`, !(b.stock.crystal > 0))} (one every ${DOME.crystal} s while up)</span></div>`);
-        parts.push(`<div class="kv"><span>Power</span><span>${domePowered(b) ? 'A Generator with Fuel in reach' : `<b>None</b>: it needs a Generator with Fuel within ${DOME.reach} tiles`}</span></div>`);
-        parts.push(`<div class="kv"><span>Covers · hits</span><span>${DOME.radius} tiles round it · Missile ${DOME.cost.missile}, bomb ${DOME.cost.bomb}, shell ${DOME.cost.shell}</span></div>`);
+        parts.push(`<div class="kv"><span>Power</span><span>${domePowered(b) ? 'A Generator with Fuel in range' : `<b>None</b>: it needs a Generator with Fuel within ${DOME.reach} tiles`}</span></div>`);
+        parts.push(`<div class="kv"><span>Covers · hits</span><span>${DOME.radius} tiles around it · Missile ${DOME.cost.missile}, bomb ${DOME.cost.bomb}, shell ${DOME.cost.shell}</span></div>`);
       }
     }
     if (def.lift && b.built) {
       const c = b.lfMove === 1 ? 'coming down' : b.lfMove === 2 ? 'going up' : 'at the anchor';
-      parts.push(`<div class="kv"><span>Fall line</span><span>${liftLen()} tiles ${LIFT_DIR_NAMES[b.lfDir || 0]} (drawn on the map): if an enemy destroys it, the cable comes down there${b.armor < def.armor * LIFT.weak ? ': <b class="err">cable unstable</b>' : ''}</span></div>`);
+      parts.push(`<div class="kv"><span>Fall line</span><span>${liftLen()} tiles ${LIFT_DIR_NAMES[b.lfDir || 0]} (drawn on the map): if an enemy destroys it, the cable falls there${b.armor < def.armor * LIFT.weak ? ': <b class="err">cable unstable</b>' : ''}</span></div>`);
       if (b.owner !== ME) parts.push(`<div class="kv"><span>Climber</span><span>${c}${b.lfMove === 1 && b.lfPaid ? `: lands in ${fmtSecs(Math.max(0, LIFT.climb - (b.lfT || 0)))}` : ''}</span></div>`);
     }
     if (def.deepcore && b.built) {
       // Its depth gauge: three lamps (the stages), and how far down the shaft is toward the next.
       const st = b.dcStage || 1, T = b.dcT || 0, lamps = [1, 2, 3].map((k) => `<span class="dc-lamp${k <= st ? ' on' : ''}" title="Stage ${k}: ${DEEP_STAGE_NAMES[k - 1]}"></span>`).join('');
       const nx = st < 3 ? DEEP.stages[st] : 0, f = st < 3 ? (T - DEEP.stages[st - 1]) / (nx - DEEP.stages[st - 1]) : 1;
-      parts.push(`<div class="kv"><span>Depth</span><span>${lamps} Stage ${st}, ${DEEP_STAGE_NAMES[st - 1]}${st < 3 ? `: stage ${st + 1} after ${fmtSecs(nx - T)} more of power` : ': at its deepest'}</span></div><div class="bar"><div style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%;background:#a77cff"></div></div>`);
+      parts.push(`<div class="kv"><span>Depth</span><span>${lamps} Stage ${st}, ${DEEP_STAGE_NAMES[st - 1]}${st < 3 ? `: stage ${st + 1} after ${fmtSecs(nx - T)} more with power` : ': at full depth'}</span></div><div class="bar"><div style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%;background:#a77cff"></div></div>`);
       const R = deepRates(b), out = Object.keys(R).map((g) => g === 'uranium' ? `a Uranium every ${Math.round(1 / R[g])} min` : `${R[g]} ${GOOD[g].name} a minute`).join(', ');
-      parts.push(`<div class="kv"><span>Brings up</span><span>${out}${b.armor < def.armor * DEEP.weak ? ' (<b class="err">half</b>: it is damaged, and goes no deeper)' : ''}</span></div>`);
+      parts.push(`<div class="kv"><span>Produces</span><span>${out}${b.armor < def.armor * DEEP.weak ? ' (<b class="err">half</b>: it is damaged and can\'t dig deeper)' : ''}</span></div>`);
       if (mine) {
-        parts.push(`<div class="kv"><span>Hoppers</span><span>${['ore', 'crystal', 'uranium'].map((g) => goodTag(g, `${Math.floor(b.stock[g] || 0)}/${DEEP.cap}`, (b.stock[g] || 0) >= DEEP.cap)).join(' ')} (Haulers carry them off)</span></div>`);
-        parts.push(`<div class="kv"><span>Power</span><span>${b.dcSrc === 'reactor' ? 'A Nuclear Reactor in reach (no Uranium used)' : b.dcSrc === 'gen' ? `A Generator in reach: a Fuel every ${Math.round(DEEP.genFuel / 60)} minute` : `<b>None</b>: a Generator with Fuel within ${DEEP.reach} tiles, or a Nuclear Reactor`}</span></div>`);
+        parts.push(`<div class="kv"><span>Hoppers</span><span>${['ore', 'crystal', 'uranium'].map((g) => goodTag(g, `${Math.floor(b.stock[g] || 0)}/${DEEP.cap}`, (b.stock[g] || 0) >= DEEP.cap)).join(' ')} (Haulers collect them)</span></div>`);
+        parts.push(`<div class="kv"><span>Power</span><span>${b.dcSrc === 'reactor' ? 'A Nuclear Reactor in range (no Uranium used)' : b.dcSrc === 'gen' ? `A Generator in range: a Fuel every ${Math.round(DEEP.genFuel / 60)} minute` : `<b>None</b>: a Generator with Fuel within ${DEEP.reach} tiles, or a Nuclear Reactor`}</span></div>`);
       }
-      if (b.dcCall && murmurCfg()) parts.push(`<div class="kv"><span>Heard below</span><span><b class="err">${b.dcCall >= 3 ? 'The next night the Deep answers: Brutes, and a new tunnel exit by it' : 'The next night a bigger raid comes for it'}</b></span></div>`);
+      if (b.dcCall && murmurCfg()) parts.push(`<div class="kv"><span>The Murmur</span><span><b class="err">${b.dcCall >= 3 ? 'The next night Brutes attack it, and a new tunnel exit opens beside it' : 'The next night a bigger raid attacks it'}</b></span></div>`);
     }
     if (def.atmos && b.built) {
       // Its four stages as lamps (Calm, Rain, Green, Garden), how far its change has spread, and the time to the next.
       const st = b.aeStage || 1, T = b.aeT || 0, lamps = [1, 2, 3, 4].map((k) => `<span class="ae-lamp ae-l${k}${k <= st ? ' on' : ''}" title="Stage ${k}: ${ATMOS_STAGE_NAMES[k - 1]}, ${ATMOS.r[k - 1]} tiles"></span>`).join('');
       const nx = st < 4 ? ATMOS.stages[st] : 0, f = st < 4 ? (T - ATMOS.stages[st - 1]) / (nx - ATMOS.stages[st - 1]) : 1;
-      parts.push(`<div class="kv"><span>Stage</span><span>${lamps} ${st}, ${ATMOS_STAGE_NAMES[st - 1]}${st < 4 ? `: ${ATMOS_STAGE_NAMES[st]} after ${fmtSecs(nx - T)} more of power` : ': the last'}</span></div><div class="bar"><div style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%;background:#7ee08a"></div></div>`);
-      const what = ['no dust storm', 'rain at night, barren ground fertile, the Bloom held back', 'grass, crops a quarter faster, the Bloom withering', 'groves seeding themselves, no Bloom and no Murmur exit'];
-      parts.push(`<div class="kv"><span>Its circle</span><span>${Math.round(atmosReach(b))} of ${ATMOS.r[st - 1]} tiles round it: ${what.slice(0, st).join('; ')}${st >= 2 ? `; enemy robots in it wade through mud at ${Math.round(ATMOS.mud * 100)}% speed, and while it has power enemy Torches can't burn there` : ''}. The calm${st >= 3 ? ' and the faster crops are' : ' is'} its owner's and allies' only</span></div>`);
-      if (b.aeStorm && st >= 2) parts.push(`<div class="kv"><span>Storm Front</span><span>${atmosStormOn(b) ? `Over the ground at ${b.aeStorm[0]}, ${b.aeStorm[1]}, ${STORM.r} tiles round${st >= 4 ? ', lightning about once a minute' : ''}` : 'Gone while it has no power: it comes back where it was'}</span></div>`);
-      if (mine) parts.push(`<div class="kv"><span>Power</span><span>${b.aeSrc === 'reactor' ? `A Nuclear Reactor in reach: a Uranium every ${Math.round(ATMOS.uEvery / 60)} minutes` : b.aeSrc === 'gen' ? `${ATMOS.gens} Generators in reach: a Fuel a minute from each` : `<b>None</b>: ${ATMOS.gens} Generators with Fuel within ${ATMOS.reach} tiles, or a Nuclear Reactor. Its land stays as it is`}</span></div>`);
-      if (b.aeCall && murmurCfg()) parts.push(`<div class="kv"><span>The Bloom</span><span><b class="err">Fights back the next night: ${ATMOS.sappers[b.aeCall - 1]} Sapper${ATMOS.sappers[b.aeCall - 1] === 1 ? '' : 's'} will dig in under it</b></span></div>`);
-      else if (murmurCfg()) parts.push(`<div class="kv"><span>The Murmur</span><span>Their first target every night</span></div>`);
+      parts.push(`<div class="kv"><span>Stage</span><span>${lamps} ${st}, ${ATMOS_STAGE_NAMES[st - 1]}${st < 4 ? `: ${ATMOS_STAGE_NAMES[st]} after ${fmtSecs(nx - T)} more with power` : ' (final stage)'}</span></div><div class="bar"><div style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%;background:#7ee08a"></div></div>`);
+      const what = ['no dust storms', 'rain at night, barren ground becomes fertile, the Bloom stops spreading', 'grass, crops grow a quarter faster, the Bloom shrinks', 'new groves grow, no Bloom and no Murmur exits'];
+      parts.push(`<div class="kv"><span>Its circle</span><span>${Math.round(atmosReach(b))} of ${ATMOS.r[st - 1]} tiles around it: ${what.slice(0, st).join('; ')}${st >= 2 ? `; enemy robots in it move at ${Math.round(ATMOS.mud * 100)}% speed (mud), and while it has power enemy Torches can't burn there` : ''}. Protection from dust storms${st >= 3 ? ' and the faster crops are' : ' is'} only for its owner and allies</span></div>`);
+      if (b.aeStorm && st >= 2) parts.push(`<div class="kv"><span>Storm Front</span><span>${atmosStormOn(b) ? `Centered on ${b.aeStorm[0]}, ${b.aeStorm[1]}, ${STORM.r} tiles around${st >= 4 ? ', lightning about once a minute' : ''}` : 'Off while the Engine has no power. It returns to the same place'}</span></div>`);
+      if (mine) parts.push(`<div class="kv"><span>Power</span><span>${b.aeSrc === 'reactor' ? `A Nuclear Reactor in range: a Uranium every ${Math.round(ATMOS.uEvery / 60)} minutes` : b.aeSrc === 'gen' ? `${ATMOS.gens} Generators in range: a Fuel a minute from each` : `<b>None</b>: ${ATMOS.gens} Generators with Fuel within ${ATMOS.reach} tiles, or a Nuclear Reactor. Its land doesn't change until then`}</span></div>`);
+      if (b.aeCall && murmurCfg()) parts.push(`<div class="kv"><span>The Bloom</span><span><b class="err">The next night ${ATMOS.sappers[b.aeCall - 1]} Sapper${ATMOS.sappers[b.aeCall - 1] === 1 ? '' : 's'} will tunnel under it</b></span></div>`);
+      else if (murmurCfg()) parts.push(`<div class="kv"><span>The Murmur</span><span>They attack it first every night</span></div>`);
     }
     if (def.city && b.built) {
       const m = bCentre(b), mineNear = S.buildings.filter((e) => !e.dead && e.built && e.owner === b.owner && e !== b && (BDEFS[e.type].staff || BDEFS[e.type].inp) && dist2(e.x + 0.5, e.y + 0.5, m.x, m.y) <= CITY.reach * CITY.reach).length;
       const pct = Math.round(CITY.boost * 100 * (b.cDry ? CITY.dark : 1));
       parts.push(`<div class="kv"><span>Arrival drive</span><span>${b.cDown ? `<b>Off</b>: it is ${b.mDown ? 'knocked out' : 'offline'}` : `+${pct}% work`} within ${CITY.reach} tiles: ${mineNear} building${mineNear === 1 ? '' : 's'} of ${b.owner === ME ? 'yours' : 'theirs'}, and Workers building there</span></div>`);
-      parts.push(`<div class="kv"><span>Land</span><span>${CITY.land} tiles round its middle; it counts twice for Domination</span></div>`);
-      if (mine) parts.push(`<div class="kv"><span>Lights</span><span>${goodTag('fuel', `${b.stock.fuel || 0}/${def.fuelCap}`, !(b.stock.fuel > 0))} (a Fuel a minute at night)${b.cDry ? ': <b>dark</b>, its bonus halved' : ''}</span></div>`);
+      parts.push(`<div class="kv"><span>Land</span><span>${CITY.land} tiles around its center; it counts twice for Domination</span></div>`);
+      if (mine) parts.push(`<div class="kv"><span>Lights</span><span>${goodTag('fuel', `${b.stock.fuel || 0}/${def.fuelCap}`, !(b.stock.fuel > 0))} (a Fuel a minute at night)${b.cDry ? ': <b>out of Fuel</b>, its bonus is halved' : ''}</span></div>`);
     }
     if (def.nukeSilo && mine) {
       parts.push(`<div class="section-label">Nuclear missile parts</div><div class="goodlist">${Object.keys(NUKE.parts).map((g) =>
@@ -10969,30 +10969,30 @@ function refreshBuildingSheet(b) {
     const why = b.lOn ? '' : lanceBlocked(b);
     $('sh-aim').disabled = !!why;
     $('sh-aim').textContent = b.lOn ? 'Change the aim' : 'Aim the Lance';
-    $('sh-aim-hint').textContent = why || (b.lOn ? 'Charging: tap Change the aim to turn it onto another line before it fires.' : `Tap Aim, then any spot: it charges for ${lanceTime(b)} s, then fires a beam from the gun through that spot right across the map. Everything its 2-tile core touches is destroyed, yours too; the edge either side is scorched to half armor.`);
+    $('sh-aim-hint').textContent = why || (b.lOn ? 'Charging: tap Change the aim to pick another line before it fires.' : `Tap Aim, then any spot. It charges for ${lanceTime(b)} s, then fires a beam from the gun through that spot and across the whole map. Everything in its 2-tile core is destroyed, including your own. Targets in the edge on either side lose half their armor.`);
     if ($('sh-lstop')) $('sh-lstop').hidden = !b.lOn;
     if ($('sh-luser')) {
       $('sh-luser').textContent = `Use Reactor: ${b.lUseR ? 'On' : 'Off'}`; $('sh-luser').setAttribute('aria-pressed', b.lUseR ? 'true' : 'false'); $('sh-luser').classList.toggle('on', !!b.lUseR);
-      $('sh-luser-hint').textContent = `With Generators and a Reactor both in reach: On charges on the Reactor (${LANCE.reactorCharge} s, reload ${Math.round(LANCE.reactorReload / 60)} min, ${LANCE.uranium} Uranium or an Enriched Uranium a shot); Off uses the Generators (${LANCE.charge} s, reload ${Math.round(LANCE.reload / 60)} min) and saves the Uranium for a nuke. A Reactor alone is always used.`;
+      $('sh-luser-hint').textContent = `With Generators and a Reactor both in reach: On charges on the Reactor (${LANCE.reactorCharge} s, reload ${Math.round(LANCE.reactorReload / 60)} min, ${LANCE.uranium} Uranium or an Enriched Uranium a shot); Off uses the Generators (${LANCE.charge} s, reload ${Math.round(LANCE.reload / 60)} min) and saves the Uranium for a nuclear missile. A Reactor alone is always used.`;
     }
   } else if (def.sunder && $('sh-sdeep')) {
     const why = b.sOn ? (sunderLocked(b) ? 'The ring is showing: the aim is fixed now.' : '') : sunderBlocked(b), deepWhy = sunderDeepOn() ? '' : 'No Murmur in this game.';
     $('sh-sdeep').disabled = !!why || !!deepWhy; $('sh-squake').disabled = !!why;
     $('sh-sdeep').textContent = b.sOn && b.sMode === 'deep' ? 'Move the Strike' : 'Strike the Deep';
     $('sh-squake').textContent = b.sOn && b.sMode === 'quake' ? 'Move the Quake' : 'Quake';
-    $('sh-saim-hint').textContent = why || (b.sOn ? 'Winding up: tap either to turn it onto another spot before it fires (a Quake\'s aim is fixed once its ring shows).'
+    $('sh-saim-hint').textContent = why || (b.sOn ? 'Winding up: tap either to pick another spot before it fires (a Quake\'s aim is fixed once its ring shows).'
       : `${deepWhy ? deepWhy + ' ' : `Strike the Deep: anywhere, a ${SUNDER.deep}-tile circle where the Murmur's tunnels cave in. `}Quake: within ${SUNDER.range} tiles, a ${SUNDER.quake}-tile circle; buildings lose ${Math.round(SUNDER.dmg * 100)}% of their armor and crack. It winds up for ${sunderTime(b)} s.`);
     if ($('sh-sstop')) $('sh-sstop').hidden = !b.sOn;
     if ($('sh-suser')) {
       $('sh-suser').textContent = `Use Reactor: ${b.sUseR ? 'On' : 'Off'}`; $('sh-suser').setAttribute('aria-pressed', b.sUseR ? 'true' : 'false'); $('sh-suser').classList.toggle('on', !!b.sUseR);
-      $('sh-suser-hint').textContent = `With Generators and a Reactor both in reach: On winds up on the Reactor (${SUNDER.reactorCharge} s, reload ${Math.round(SUNDER.reactorReload / 60)} min, ${SUNDER.uranium} Uranium a blow); Off uses the Generators (${SUNDER.charge} s, reload ${Math.round(SUNDER.reload / 60)} min). A Reactor alone is always used.`;
+      $('sh-suser-hint').textContent = `With Generators and a Reactor both in range: On winds up on the Reactor (${SUNDER.reactorCharge} s, reload ${Math.round(SUNDER.reactorReload / 60)} min, ${SUNDER.uranium} Uranium an attack); Off uses the Generators (${SUNDER.charge} s, reload ${Math.round(SUNDER.reload / 60)} min). A Reactor alone is always used.`;
     }
   } else if (def.atmos && $('sh-storm')) {
     const left = Math.ceil(STORM.cd - (S.time - (b.aeStormT ?? -1e9))), st = b.aeStage || 1;
-    const why = st < 2 ? `Comes with stage 2, Rain: ${fmtSecs(Math.max(1, Math.ceil(ATMOS.stages[1] - (b.aeT || 0))))} more of power.` : !b.aeSrc ? 'No power: no storm. Feed its Generators.' : left > 0 ? `The sky is still turning: it can be moved again in ${fmtSecs(left)}.` : '';
+    const why = st < 2 ? `Unlocks at stage 2, Rain: ${fmtSecs(Math.max(1, Math.ceil(ATMOS.stages[1] - (b.aeT || 0))))} more with power.` : !b.aeSrc ? 'No power, so no storm. Its Generators need Fuel.' : left > 0 ? `The storm can be moved again in ${fmtSecs(left)}.` : '';
     $('sh-storm').disabled = !!why;
     $('sh-storm').textContent = b.aeStorm ? 'Move the storm' : 'Storm Front';
-    $('sh-storm-hint').textContent = why || `Tap Storm Front, then a spot anywhere on the map (not within ${ATMOS.r[st - 1] + STORM.r} tiles of the Engine, nor in another Engine's circle): a ${STORM.r}-tile storm sits there while the Engine has power. Under it enemy robots move at ${Math.round(STORM.slow * 100)}% speed, their sites go up at ${Math.round(STORM.build * 100)}% and their guns reach ${Math.round(STORM.range * 100)}% as far${st >= 3 ? '; their crops stop growing and wither after ' + Math.round(STORM.drought / 60) + ' minutes' : ' (from Green, their crops wither too)'}${st >= 4 ? '; lightning strikes one of their buildings about once a minute' : ' (at the Garden, lightning)'}. A minute before it can be moved again.`;
+    $('sh-storm-hint').textContent = why || `Tap Storm Front, then a spot anywhere on the map (not within ${ATMOS.r[st - 1] + STORM.r} tiles of the Engine, nor in another Engine's circle): a ${STORM.r}-tile storm stays there while the Engine has power. In it, enemy robots move at ${Math.round(STORM.slow * 100)}% speed, their sites build at ${Math.round(STORM.build * 100)}% speed and their guns have ${Math.round(STORM.range * 100)}% range${st >= 3 ? '; their crops stop growing and die after ' + Math.round(STORM.drought / 60) + ' minutes' : ' (from stage Green, their crops die too)'}${st >= 4 ? '; lightning hits one of their buildings about once a minute' : ' (from stage Garden, lightning too)'}. You can move it again after a minute.`;
     if ($('sh-stormoff')) $('sh-stormoff').hidden = !b.aeStorm;
   } else if ($('sh-aim') && def.nukeSilo) {
     $('sh-aim').disabled = !b.armed;
@@ -11010,18 +11010,18 @@ function refreshBuildingSheet(b) {
   if (S.geode) refreshGemPit(b);
   if ($('sh-focus-txt')) {
     const t = b.focus ? getE(b.focus) : null, R2 = focusReach(b);
-    $('sh-focus-txt').innerHTML = t && !t.dead ? `<b>${focusName(t)}</b>${b.focusOut !== undefined ? ' (out of reach)' : ''}` : 'Auto: its own pick';
+    $('sh-focus-txt').innerHTML = t && !t.dead ? `<b>${focusName(t)}</b>${b.focusOut !== undefined ? ' (out of range)' : ''}` : 'Auto: it picks its own target';
     $('sh-focus-clear').disabled = !b.focus;
     const reach = `${R2.min ? `${R2.min} to ${Math.round(R2.max * 10) / 10}` : `within ${Math.round(R2.max * 10) / 10}`} tiles`;
-    $('sh-focus-hint').textContent = (onTouch() ? `Tap Aim, then an enemy ${focusKinds(b)} ${reach}: it fires at that one alone while it's in reach.`
-      : `Right-click an enemy ${focusKinds(b)} ${reach} (or Aim, then click it): it fires at that one alone while it's in reach. Shift+right-click aims every defence that reaches it.`) +
-      ` It goes back to its own pick when the enemy falls, or ${FOCUS_GRACE} s after it slips out of reach.`;
+    $('sh-focus-hint').textContent = (onTouch() ? `Tap Aim, then an enemy ${focusKinds(b)} ${reach}. It fires only at that one while it's in range.`
+      : `Right-click an enemy ${focusKinds(b)} ${reach} (or Aim, then click it). It fires only at that one while it's in range. Shift+right-click aims every defense in range of it.`) +
+      ` It picks its own targets again when that enemy is destroyed, or ${FOCUS_GRACE} s after it leaves range.`;
   }
   if ($('sh-hold')) {
     for (const btn of $('sh-hold').children) btn.classList.toggle('on', (btn.dataset.v === '1') === !!b.hold);
     $('sh-hold-hint').textContent = b.hold
-      ? 'Holding: its warbots stay inside whatever comes near, until you send them out with the button below (if it falls, they scramble out). Attack orders and rally flags can still take them.'
-      : `Its warbots go out by themselves to fight ${S.wildlife ? 'enemy warbots and the Murmur' : 'enemy warbots'} that come near, and come back in once it's clear (every one of them when it's about to fall).`;
+      ? 'Holding: its warbots stay inside until you send them out with the button below (if it is destroyed, they come out). Attack orders and rally flags can still take them.'
+      : `Its warbots automatically go out to fight ${S.wildlife ? 'enemy warbots and the Murmur' : 'enemy warbots'} that come near, and return once there are none left. If it is about to be destroyed, all of them go out.`;
     const armed = armedIn(b), foe = sortieTarget(b), sb = $('sh-sortie');
     sb.disabled = !armed || !foe;
     sb.textContent = !armed ? 'Send them out to fight (no armed warbots inside)' : !foe ? 'Send them out to fight (no enemies near it)' : `Send ${armed} out to fight`;
@@ -11057,7 +11057,7 @@ function refreshBuildingSheet(b) {
     $('sh-lim').textContent = lim === Infinity ? '∞' : lim;
     $('sh-lim-off').textContent = lim === Infinity ? 'Set a limit' : 'No limit';
     $('sh-lim-hint').textContent = lim === Infinity
-      ? `No limit: it keeps going while it has inputs. You have ${have}${held}.`
+      ? `No limit: it works while it has inputs. You have ${have}${held}.`
       : `You have ${have}${held}. ${have >= lim ? 'Stopped: it starts again when you drop below the limit.' : 'It stops (and takes no more inputs) when you reach the limit.'}`;
   }
   if ($('sh-pause')) $('sh-pause').hidden = !!b.sunk; // (flooded: nothing to pause)
@@ -11071,7 +11071,7 @@ function refreshBuildingSheet(b) {
     $('sh-smode-hint').textContent = {
       normal: 'Finished goods go to whichever storage is closest.',
       fill: 'Haulers bring finished goods here before any other storage, even if another is closer.',
-      empty: 'Takes nothing new and sends what it holds to your other storage. Good before dismantling it.',
+      empty: 'Takes no new goods and sends what it holds to your other storage. Use it before dismantling the building.',
     }[m];
   }
   if ($('sh-accept')) for (const btn of $('sh-accept').children) {
@@ -11100,8 +11100,8 @@ function refreshBuildingSheet(b) {
     const sig = bs.map((u) => u.id + ':' + planeStatus(u) + ':' + Math.round(u.bat ?? 100)).join('|');
     if (el.dataset.sig !== sig && !pressIn(el)) {
       el.dataset.sig = sig;
-      el.innerHTML = bs.length ? bs.map((u, k) => `<div class="kv trade-row"><span>Bomber ${k + 1}<small>${planeStatus(u)} · Fuel tank ${Math.round(u.bat ?? 100)}%</small>${fuelGauge(u)}</span>${strikeWaiting(u) ? `<button class="btn small" data-cancel="${u.id}" title="Call the strike off: the bomb's Ammo goes back into the Airfield">Cancel strike</button>` : `<button class="btn small primary" data-b="${u.id}" ${u.mission || u.flight ? 'disabled' : ''}>Strike</button>`}</div>`).join('') +
-        `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it, or a pipeline joined to the Airfield): it can't take off without both. Back on the ground a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> calls a sortie off (any Ammo it loaded comes back). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil for good. Or open a rival building and tap <b>Drop bomb</b> or <b>Drop napalm</b>.</p>`
+      el.innerHTML = bs.length ? bs.map((u, k) => `<div class="kv trade-row"><span>Bomber ${k + 1}<small>${planeStatus(u)} · Fuel tank ${Math.round(u.bat ?? 100)}%</small>${fuelGauge(u)}</span>${strikeWaiting(u) ? `<button class="btn small" data-cancel="${u.id}" title="Cancel the strike: the bomb's Ammo goes back into the Airfield">Cancel strike</button>` : `<button class="btn small primary" data-b="${u.id}" ${u.mission || u.flight ? 'disabled' : ''}>Strike</button>`}</div>`).join('') +
+        `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it, or a pipeline joined to the Airfield). It can't take off without both. After landing, a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> cancels a sortie (any Ammo it loaded is refunded). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil for good. Or open a rival building and tap <b>Drop bomb</b> or <b>Drop napalm</b>.</p>`
         : '<p class="hint">None based here: order Vulcan Bombers in the hangar below (two fit).</p>';
       for (const btn of el.querySelectorAll('button[data-b]')) btn.onclick = () => { const u = getE(+btn.dataset.b); if (u && !u.dead) { sfx('click'); startStrike(u); } };
       for (const btn of el.querySelectorAll('button[data-cancel]')) btn.onclick = () => callOffStrike(+btn.dataset.cancel);
@@ -11117,7 +11117,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-dauto-status')) {
     for (const btn of $('sh-auto').children) btn.classList.toggle('on', (btn.dataset.v === '1') === !b.autoOff);
     $('sh-dauto-status').innerHTML = depotAutoText(b);
-    $('sh-dauto-hint').textContent = `Auto supply: a Depot ${TRUCK_MIN_DIST} or more tiles from your Command Base keeps what the factories, garrisons and building sites round it need (twice what a factory holds, what a site still lacks, never what they make), and a Road Train brings it from home once that makes a load (${TRAIN_MIN_LOAD} or more), several goods a trip, taking the Depot's spare goods home. Haulers do the short hop to each building. Supply orders you set below come on top.`;
+    $('sh-dauto-hint').textContent = `Auto supply: a Depot ${TRUCK_MIN_DIST} or more tiles from your Command Base keeps what the factories, garrisons and building sites around it need (twice what a factory holds, what a site still needs, never what they make). A Road Train brings it from your main storage once that makes a load (${TRAIN_MIN_LOAD} or more), several goods a trip, and takes the Depot's spare goods back. Haulers carry goods from here to each building. Supply orders you set below are added to this.`;
   }
   if ($('sh-mast')) {
     for (const btn of $('sh-auto').children) btn.classList.toggle('on', (btn.dataset.v === '1') === !b.autoOff);
@@ -11135,7 +11135,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-rail-status')) {
     for (const btn of $('sh-auto').children) btn.classList.toggle('on', (btn.dataset.v === '1') === !b.autoOff);
     $('sh-rail-status').innerHTML = railStatusText(b);
-    $('sh-rail-hint').textContent = 'Auto supply: a far station stocks what the buildings round it need, and the station nearest your Command Base keeps what the far stations want, so Freight Trains run the line on their own, several goods a trip. Buildings, a Command Base or a Depot touching a station are joined to it by conveyor: no Hauler needed. Supply orders you set below come on top.';
+    $('sh-rail-hint').textContent = 'Auto supply: a far station stocks what the buildings around it need, and the station nearest your Command Base keeps what the far stations need. Freight Trains run the line automatically, several goods a trip. Buildings, a Command Base or a Depot touching a station are joined to it by conveyor and need no Hauler. Supply orders you set below are added to this.';
   }
   if ($('sh-keep')) {
     let want = 0, short = 0;
@@ -11148,22 +11148,22 @@ function refreshBuildingSheet(b) {
     }
     let trucks = 0;
     for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker && !BOTS[u.type].troop) trucks++; // Road Trains only run to far Depots
-    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''}${garrisonKeep(b).plate ? ' and Plate' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
+    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''}${garrisonKeep(b).plate ? ' and Plate' : ''} to keep here, even before it has warbots. Haulers bring it from storage, and its warbots reload from it in a fight.`
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Stocked'}. Haulers bring it from storage; set it to High priority to have it filled first.`;
-    else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
-      : `${short ? 'Topping it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
-      ? 'Set how much of each good to keep here, and haulers and Freight Trucks bring it from your other storage. Buildings and roads near here then draw on it.'
+    else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank. Tankers and Haulers bring more from your other storage whenever it drops below that, and never take it below that for other storage.'
+      : `${short ? 'Filling it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
+      ? 'Set how much of each good to keep here. Haulers and Freight Trucks bring it from your other storage, and buildings and roads near here use it.'
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Fully stocked'}. ` + (b.airSupply && !onHomeNet(b) ? (S.ocean ? `A Cargo Sub brings them, ${BOTS.cargosub.carry} goods a run (see Supply by sub).` : `A ${spaceMap() ? `Shuttle flies them in, ${BOTS.shuttle.carry}` : `Cargo Plane flies them in, ${BOTS.cargoplane.carry}`} goods a flight (see Supply by air).`)
-        : b.mdFar && mdFed(b) ? 'Its Mass Driver throws them in by canister, with what the buildings round it need.'
-        : trucks ? `${trucks} Freight Truck${trucks > 1 ? 's' : ''} take the runs; haulers help when they're busy.` : 'Haulers bring it two at a time: order Freight Trucks at the Bot Foundry to carry eight.');
+        : b.mdFar && mdFed(b) ? 'Its Mass Driver sends them here by canister, along with what the buildings around it need.'
+        : trucks ? `${trucks} Freight Truck${trucks > 1 ? 's' : ''} carry them. Haulers help when the trucks are busy.` : 'Haulers bring it two at a time: order Freight Trucks at the Bot Foundry to carry eight.');
   }
   if ($('sh-ammokeep')) {
     const k = landerAmmoKeep(b), have = b.stock.ammo || 0, cell = $('sh-ammokeep').firstElementChild;
     cell.querySelector('.n').textContent = k ? `${Math.min(have, k)}/${k}` : '–';
     cell.classList.toggle('on', k > 0);
     cell.classList.toggle('short', k > 0 && have < k);
-    $('sh-ammokeep-hint').textContent = !k ? `None kept: its guards reload from whatever Ammo is here, and other buildings may take it. If its guards run low with too little here, Ammo is brought for them before anything else (two a guard, up to ${BDEFS.lander.ammoStock}). Set an amount to hold that much here for them: Haulers bring it, and no supply order, ${S.ocean ? 'Sub Pen' : 'Airfield'} or other storage takes it.`
-      : `${have < k ? 'Filling it' : 'Stocked'}: held for its guards, and no supply order, ${S.ocean ? 'Sub Pen' : 'Airfield'} or other storage takes it (a stock limit doesn't count it). Set it back to 0 to let it go.`;
+    $('sh-ammokeep-hint').textContent = !k ? `None kept: its guards reload from any Ammo here, and other buildings may take it. If its guards run low and there is too little here, Ammo is brought for them before anything else (two a guard, up to ${BDEFS.lander.ammoStock}). Set an amount to keep here for them. Haulers bring it, and no supply order, ${S.ocean ? 'Sub Pen' : 'Airfield'} or other storage takes it.`
+      : `${have < k ? 'Filling it' : 'Stocked'}: kept for its guards. No supply order, ${S.ocean ? 'Sub Pen' : 'Airfield'} or other storage takes it (a stock limit doesn't count it). Set it to 0 to stop keeping it.`;
   }
   if ($('sh-cap')) {
     let n = 0;
@@ -11174,8 +11174,8 @@ function refreshBuildingSheet(b) {
       cell.classList.toggle('short', c !== undefined && have > storeCap(b, g));
       if (c !== undefined) n++;
     }
-    $('sh-cap-hint').textContent = n ? `${n} good${n > 1 ? 's' : ''} capped: past the cap nothing more comes here, and what is over goes on to your other storage. A cap never goes below this store's own supply order. + past ${CAP_STEPS[CAP_STEPS.length - 1]}: no cap.`
-      : 'No caps: it takes all it is given (∞). − sets a cap, so one store doesn\'t hoard a good: past it the goods go to your other storage.';
+    $('sh-cap-hint').textContent = n ? `${n} good${n > 1 ? 's' : ''} capped: no more is brought here past the cap, and any extra goes to your other storage. A cap can't go below this building's own supply order. + past ${CAP_STEPS[CAP_STEPS.length - 1]}: no cap.`
+      : 'No caps: it takes any amount (∞). − sets a cap. Past the cap, the goods go to your other storage.';
   }
   if ($('sh-line')) $('sh-line').textContent = lineText(b);
   if ($('sh-wk-n')) refreshDepotCrew(b);
@@ -11211,15 +11211,15 @@ function refreshBuildingSheet(b) {
     $('sh-n').textContent = UI.attackN;
     $('sh-send').disabled = avail === 0;
     $('sh-attack').innerHTML = avail
-      ? `<p class="desc">${avail} armed warbot${avail > 1 ? 's' : ''} can reach this from your garrisons (each garrison keeps its Keep at home).</p>`
+      ? `<p class="desc">${avail} armed warbot${avail > 1 ? 's' : ''} can reach this from your garrisons (each garrison keeps the number you set).</p>`
       : `<p class="desc">No armed warbots in range. Warbots attack from Outposts or your Command Base within ${ATTACK_RANGE} tiles, and only ones with Ammo go. Build an Outpost closer, and an Ammo Plant to keep garrisons stocked.</p>`;
   }
   if ($('sh-mwreck')) {
     const w = megaWrecking(b, ME);
     $('sh-mwreck').textContent = w ? 'Seize it instead' : 'Demolish it';
     $('sh-mwreck').classList.toggle('danger', !w);
-    $('sh-mwreck-hint').textContent = w ? `Ordered demolished: your warbots shoot it on past 0 until it's destroyed, and part of its goods spill out in crates.`
-      : `Beaten to 0 by your warbots it is knocked out, not destroyed: hold it ${MEGA.cap} s and it's yours, then bring it online for a quarter of its cost. Demolish it to destroy it instead.`;
+    $('sh-mwreck-hint').textContent = w ? `Ordered demolished: your warbots keep shooting after it reaches 0 armor, until it's destroyed. Part of its goods are left in crates.`
+      : `At 0 armor it is knocked out, not destroyed. Hold it for ${MEGA.cap} s and it's yours, then bring it online for a quarter of its cost. Demolish it to destroy it instead.`;
   }
 }
 
@@ -11235,7 +11235,7 @@ function refreshResearch() {
     el.dataset.key = key;
     el.innerHTML = (r
       ? `<div class="research-now"><div class="kv"><span>Researching <b>${TECHS[r.key].name}</b></span><button class="btn small ghost" id="sh-rcancel">Cancel</button></div><div class="bar"><div id="sh-rbar"></div></div></div>`
-      : '<p class="hint">Pick an upgrade: its cost comes out of storage now, and a worker in the Lab researches it. Every upgrade lasts the whole game.</p>') +
+      : '<p class="hint">Pick an upgrade: its cost is paid from storage now, and a worker in the Lab researches it. Every upgrade lasts the whole game.</p>') +
       `<div class="tech-list">${labTechs().map((k) => {
         const d = TECHS[k], done = tech(ME, k), now = r && r.key === k;
         return `<div class="tech${done ? ' done' : ''}${now ? ' now' : ''}"><div class="tech-head"><b>${d.name}</b><span>${done ? 'Done ✓' : `${d.time} s`}</span></div><p>${S.ocean ? seaDesc(d.desc) : d.desc}</p>` +
@@ -11249,7 +11249,7 @@ function refreshResearch() {
     });
     if ($('sh-rcancel')) $('sh-rcancel').onclick = () => {
       act('cancelResearch', [], () => { el.dataset.key = ''; refreshSheet(); });
-      sfx('click'); toast('Research called off: its cost is back in your Command Base.', 'info');
+      sfx('click'); toast('Research canceled: its cost is refunded to your Command Base.', 'info');
     };
   }
   if (r && $('sh-rbar')) $('sh-rbar').style.width = `${Math.min(100, (100 * r.t) / TECHS[r.key].time)}%`;
@@ -11279,13 +11279,13 @@ function refitWire(el) {
   };
   for (const btn of el.querySelectorAll('.rf-cancel')) btn.onclick = () => {
     act('cancelRefit', [], () => { el.dataset.key = ''; UI.upgSig = ''; refreshSheet(); });
-    sfx('click'); toast('Refit called off: its cost is back in your Command Base.', 'info');
+    sfx('click'); toast('Refit canceled: its cost is refunded to your Command Base.', 'info');
   };
 }
 /** The refit under way, with its bar and Cancel (or a hint when there is none). */
 function refitNowHTML(r) {
   return r ? `<div class="research-now"><div class="kv"><span>Refitting <b>${refitName(r.key)}</b> to ${REFIT_MK[refitLv(ME, r.key)]}</span><button class="btn small ghost rf-cancel">Cancel</button></div><div class="bar"><div class="rf-bar"></div></div></div>`
-    : '<p class="hint">Pick a refit: its cost comes out of storage now (all of it back on Cancel), and a worker in the Works fits it. When it is done every robot (or defence) of that kind you have, and every one built after, has it. One refit at a time; a second Works is twice as fast.</p>';
+    : '<p class="hint">Pick a refit: its cost is paid from storage now (Cancel refunds all of it), and a worker in the Works fits it. When it is done, every robot (or defense) of that kind has it, including new ones. One refit at a time. A second Works makes it twice as fast.</p>';
 }
 /** How far the refit under way is, 0 to 1. */
 function refitFrac(r) { return r ? Math.min(1, r.t / REFITS[r.key].mk[refitLv(ME, r.key)].time) : 0; }
@@ -11310,7 +11310,7 @@ function openUpgrades() {
   if (!UI.inGame || UI.watch || !S || !S.players[ME]) return false;
   setMode('normal');
   openSheet('upg', 0, `<div class="sheet-title"><div><h3>Upgrades</h3></div></div>
-    <p class="desc">What your colony has upgraded, and what is under way. The Research Lab's upgrades hold for the whole colony, the Refit Works' refits for every robot of a kind; train upgrades are fitted train by train.</p>
+    <p class="desc">What your colony has upgraded, and what is in progress. The Research Lab's upgrades apply to the whole colony. The Refit Works' refits apply to every robot of a kind. Train upgrades are fitted one train at a time.</p>
     <div id="upg-body"></div>`);
   $('upg-body').onclick = (e) => {
     const go = e.target.closest('[data-go]'); if (!go) return;
@@ -11345,12 +11345,12 @@ function refreshUpgrades() {
     h += `<div class="section-label">Refit Works <span class="label-note">${REFIT_ORDER.reduce((n, k) => n + refitLv(ME, k), 0)} of ${REFIT_ORDER.reduce((n, k) => n + REFITS[k].mk.length, 0)} refits done</span></div>`;
     if (!refitOn()) h += `<p class="hint">${S.mission ? 'No refits in this mission.' : 'Refits are only with Upgrades on Full (game setup: Upgrades).'}</p>`;
     else {
-      if (!hasB('works')) h += '<p class="hint">Build a <b>Refit Works</b> (Build → Defend) to refit your army, Workers, Haulers, vehicles and defences, one kind at a time.</p>';
+      if (!hasB('works')) h += '<p class="hint">Build a <b>Refit Works</b> (Build → Defend) to refit your army, Workers, Haulers, vehicles and defenses, one kind at a time.</p>';
       h += `<div id="upg-refit">${hasB('works') || f ? refitNowHTML(f) : ''}${hasB('works') ? refitListHTML(have, f) : `<div class="goodlist upg-tags">${REFIT_ORDER.filter((k) => refitShown(k) || refitLv(ME, k)).map((k) => `<span class="upg-tag${refitLv(ME, k) ? ' on' : ''}">${refitName(k)}: ${refitLv(ME, k) ? REFIT_MK[refitLv(ME, k) - 1] : 'stock'}</span>`).join('')}</div>`}</div>`;
     }
     // Trains
     h += `<div class="section-label">Train upgrades <span class="label-note">${upTrains} of ${trains.length} Freight Train${trains.length === 1 ? '' : 's'} upgraded</span></div>
-      <p class="hint">Armor, the Streamliner, the Long Train and the cars are fitted train by train, on a train's own panel or in the Trains panel.</p>
+      <p class="hint">Armor, the Streamliner, the Long Train and the cars are fitted one train at a time, on a train's own panel or in the Trains panel.</p>
       <button class="btn small ghost" data-go="trains">Trains panel (⇧U) ›</button>`;
     el.innerHTML = h;
     if ($('upg-refit')) refitWire($('upg-refit'));
@@ -11427,14 +11427,14 @@ function unitMoveRows(u) {
 /** What a creature of the Murmur is doing (botActivity). */
 function murmurActivity(u) {
   const t = u.task || {};
-  if (u.under) return 'Tunnelling underground';
+  if (u.under) return 'Tunneling underground';
   if (u.fight) return 'Fighting';
-  if (BOTS[u.type].behemoth) return 'Walking at a colony: the ground breaks under it';
+  if (BOTS[u.type].behemoth) return 'Walking toward a colony: the ground breaks under it';
   if (t.type === 'guard') return 'Guarding its nest';
-  if (t.type === 'avenge') return 'Hunting whatever attacked its nest';
-  if (t.type === 'raid' || t.type === 'rally') return t.night ? 'Out on a night raid' : 'Out on a raid';
+  if (t.type === 'avenge') return 'Chasing whatever attacked its nest';
+  if (t.type === 'raid' || t.type === 'rally') return t.night ? 'On a night raid' : 'On a raid';
   if (t.type === 'home' || t.type === 'back') return 'Going back to its nest';
-  if (t.type === 'flee') return t.ice ? 'Getting out from under the ice' : 'Fleeing';
+  if (t.type === 'flee') return t.ice ? 'Moving away from falling ice' : 'Fleeing';
   return 'Prowling';
 }
 
@@ -11461,17 +11461,17 @@ function botActivity(u) {
   const nm = (id) => { const b = getE(id); return b ? BDEFS[b.type].name : 'a building'; };
   if (recyclingNow(u)) return `Being taken apart at the Bot Foundry (${Math.max(1, Math.ceil(recycleTime(u.type) - t.t))} s)`;
   if (t && t.type === 'recycle') return 'Going to be recycled at the Bot Foundry';
-  if (u.recycleTo) return 'Going to be recycled: taking cover from enemy warbots first, then on to the Bot Foundry';
+  if (u.recycleTo) return 'Going to be recycled: taking cover from enemy warbots first, then going to the Bot Foundry';
   if (isArmy(u)) {
     const p = u.owner === ME && usesPosts(ME) ? postOf(u) : null;
     const where = u.owner !== ME ? '' : p ? ` (stationed at the ${BDEFS[p.type].name})` : ' (belongs to the Command Base)';
     const what = (() => {
       if (u.fight) return 'In combat';
-      if (!t) return u.inside ? 'Standing guard inside' : 'Waiting for orders: no garrison with room';
+      if (!t) return u.inside ? 'Guarding from inside' : 'Waiting for orders: no garrison with room';
       if (t.type === 'garrison') return `Marching to the ${nm(t.bld)}`;
       if (t.type === 'stand') return t.target ? `Holding its ground, firing at the rival ${nm(t.target)}` : 'Holding its ground (Hold)';
       if (t.type === 'tideburn' && t.ice) return t.on ? 'Cutting through the ice wall' : 'Going to cut through the ice wall'; // (js/ocean-ice.js)
-      if (t.type === 'scorch') return t.spray > 0 ? 'Scorching the earth: burning a patch of farmland for good' : 'Off to scorch a patch of farmland';
+      if (t.type === 'scorch') return t.spray > 0 ? 'Scorching the earth: burning a patch of farmland for good' : 'Going to scorch a patch of farmland';
       if (t.wait > S.time) return 'Waiting to set off with its squad'; // (staggered departure: paceSquad)
       if (t.type === 'attack' && t.reload) return u.type === 'torch' ? 'Tank empty: refilling it, then back to the attack' : 'Out of Ammo: reloading, then back to the attack';
       if (t.type === 'attack') return `Attacking the rival ${nm(t.target)}`;
@@ -11479,26 +11479,26 @@ function botActivity(u) {
       if (t.type === 'defend' && t.ax !== undefined) return `Defending a building near the ${nm(t.home)}`; // (area defence: garrisonDefense)
       if (t.type === 'defend') return `Defending the ${nm(t.home)}`;
       if (t.type === 'hold') return t.phase === 'recharge' ? 'Battery empty: going to recharge' : t.target ? `Attacking the rival ${nm(t.target)}` : u.grp && agById(u.grp) && agById(u.grp).flag === t.rally ? `The ${agById(u.grp).name}: ${agDoing(agById(u.grp)).replace(/^Paused: under your orders$/, 'holding (paused)')}` : 'Holding the rally point';
-      if (t.type === 'repair') return u.retreat ? 'Badly hurt: pulling out of the fight for repairs' + (u.resume ? ', then back to it' : '') : 'Going for repairs';
+      if (t.type === 'repair') return u.retreat ? 'Badly damaged: leaving the fight for repairs' + (u.resume ? ', then back to it' : '') : 'Going for repairs';
       if (t.type === 'topup') return 'Recharging its battery';
       if (t.type === 'refill' && t.plate) return `Going to put on Plate at the ${nm(t.bld)}, then back`; // (js/plate.js)
       if (t.type === 'refill') return `Tank empty: going to refill it with Fuel at the ${nm(t.bld)}` + (u.resume ? ', then back to it' : '');
-      if (t.type === 'loot' && t.scrap) return t.phase === 'home' ? 'Carrying salvaged Alloy home from the wrecks' : t.left !== undefined ? 'Cutting an Alloy out of the wrecks' : 'Going to salvage the wrecks';
-      if (t.type === 'loot') return t.phase === 'home' ? 'Carrying a crate of loot home' : 'Going to pick up loot';
-      if (t.type === 'escort') { const c = getE(t.bot); return c && !c.dead && c.inside ? 'Escorting a trade convoy: waiting with it at the Trade Post' : c && !c.dead && dist2(c.x, c.y, u.x, u.y) <= 2.6 ? 'Escorting a trade convoy: riding along' : 'Escorting a trade convoy: catching up with it'; }
+      if (t.type === 'loot' && t.scrap) return t.phase === 'home' ? 'Bringing salvaged Alloy back from the wrecks' : t.left !== undefined ? 'Cutting Alloy from the wrecks' : 'Going to salvage the wrecks';
+      if (t.type === 'loot') return t.phase === 'home' ? 'Bringing back a crate of loot' : 'Going to pick up loot';
+      if (t.type === 'escort') { const c = getE(t.bot); return c && !c.dead && c.inside ? 'Escorting a trade convoy: waiting with it at the Trade Post' : c && !c.dead && dist2(c.x, c.y, u.x, u.y) <= 2.6 ? 'Escorting a trade convoy' : 'Escorting a trade convoy: catching up with it'; }
       return 'On patrol';
     })();
     return what + where;
   }
   if (BOTS[u.type].rail && ((u.armorOrder && !u.armorOrder.owe) || (u.streamOrder && !u.streamOrder.owe) || u.strip)) {
     const st = u.inside ? getE(u.inside) : null, up = u.strip ? trainUpName(u.strip.k) : '';
-    const what = u.strip ? `${up[0].toUpperCase() + up.slice(1)} being removed` : u.armorOrder ? 'Armor being fitted' : 'Streamliner refit under way';
+    const what = u.strip ? `${up[0].toUpperCase() + up.slice(1)} being removed` : u.armorOrder ? 'Armor being fitted' : 'Streamliner refit in progress';
     if (st && BDEFS[st.type].station) return `${what} at the ${BDEFS[st.type].name}`;
     if (!t) return `Heading to a Rail Station for ${u.strip ? `${up} removal` : u.armorOrder ? 'armor fitting' : 'a Streamliner refit'}`;
   }
   if (u.shyUntil > S.time && gunShy(u) && !(t && t.type === 'staff')) {
     const who = u.shyOf === 'wild' ? 'the Murmur' : 'enemy warbots';
-    return t && t.type === 'home' ? `Keeping clear of ${who}: taking cover in storage` : `Keeping clear of ${who}: waiting for them to go`;
+    return t && t.type === 'home' ? `Avoiding ${who}: taking cover in storage` : `Avoiding ${who}: waiting for them to leave`;
   }
   if (BOTS[u.type].grader) { const g = graderActivity(u, nm); if (g) return g; } // (where it rests, and your orders: GRADER_HAND)
   if (BOTS[u.type].tunneler && typeof tunActivity === 'function') return tunActivity(u); // (js/tunnel.js)
@@ -11506,12 +11506,12 @@ function botActivity(u) {
   if (t && t.type === 'charge') return u.inside ? 'Recharging its battery' : 'Going to recharge its battery';
   if (t && t.type === 'refuel') return 'Going to fill up with Fuel';
   if (t && t.type === 'staff' && (t.phase === 'toCharge' || t.phase === 'charging')) return t.phase === 'charging' ? 'Recharging its battery' : 'Going to recharge its battery';
-  if (!t && !u.carry && u.fillT > S.time - 2) return `Low on ${BOTS[u.type].truck ? 'Fuel: enemies are on the road to more' : 'charge: enemies are on the road to a charger'}, waiting for them to go`; // (fillBarred)
+  if (!t && !u.carry && u.fillT > S.time - 2) return `Low on ${BOTS[u.type].truck ? 'Fuel: enemies are on the road to more' : 'charge: enemies are on the road to a charger'}, waiting for them to leave`; // (fillBarred)
   if (!t) return u.carry ? `Looking for somewhere to store ${GOOD[u.carry].name}` : u.inside ? 'Resting in storage' : 'Waiting for a job';
   if (t.type === 'home') return 'Heading back to storage';
-  if (t.type === 'dock') return 'Trade convoy: waiting at the Trade Post for the ledger to take its run';
-  if (t.type === 'haul' && u.trade) return t.dst === u.trade ? (t.phase === 'toSrc' ? `Trade convoy: loading ${GOOD[t.good].name} at the ${nm(t.src)}` : `Trade convoy: taking ${GOOD[t.good].name} out to the Trade Terminal`) : t.phase === 'toSrc' ? `Trade convoy: going to the Trade Post for its ${GOOD[t.good].name}` : `Trade convoy: bringing ${GOOD[t.good].name} home from the Trade Post`;
-  if (t.type === 'salvage') return t.phase === 'cut' ? (t.field ? 'Salvaging the battlefield: cutting up scrap out in the field for Alloy' : 'Salvaging scrap: cutting it up for Alloy') : t.phase === 'field' ? 'Driving off the road to scrap out in the field' : 'Driving out to salvage scrap';
+  if (t.type === 'dock') return 'Trade convoy: waiting at the Trade Post for its turn to trade';
+  if (t.type === 'haul' && u.trade) return t.dst === u.trade ? (t.phase === 'toSrc' ? `Trade convoy: loading ${GOOD[t.good].name} at the ${nm(t.src)}` : `Trade convoy: taking ${GOOD[t.good].name} to the Trade Terminal`) : t.phase === 'toSrc' ? `Trade convoy: going to the Trade Post for its ${GOOD[t.good].name}` : `Trade convoy: bringing ${GOOD[t.good].name} back from the Trade Post`;
+  if (t.type === 'salvage') return t.phase === 'cut' ? (t.field ? 'Salvaging the battlefield: cutting up scrap for Alloy' : 'Salvaging scrap: cutting it up for Alloy') : t.phase === 'field' ? 'Driving off the road to salvage scrap' : 'Driving to salvage scrap';
   if (t.type === 'dammend') return t.phase === 'go' ? 'Walking to reinforce the dam' : 'Reinforcing the dam';
   if (t.type === 'strip') { const r = townById(t.r), nm = r ? TOWN_KINDS[r.k].name.replace(/^The /, 'the ').toLowerCase() : 'a building'; return t.phase === 'go' ? `Walking to strip ${/^the /.test(nm) ? nm : aOrAn(nm)}` : `Stripping ${/^the /.test(nm) ? nm : aOrAn(nm)} for salvage`; }
   if (t.type === 'haul' && t.hT !== undefined) return handlingText(u, t);
@@ -11521,11 +11521,11 @@ function botActivity(u) {
     const b = getE(t.bld), def = b ? BDEFS[b.type] : {};
     if (t.phase === 'go') return `Walking to its job at the ${nm(t.bld)}`;
     if (def.farm && (t.phase === 'toNode' || t.phase === 'work')) {
-      return t.act === 'harvest' ? (t.phase === 'work' ? 'Harvesting an energy crop' : 'Heading out to harvest a crop') : (t.phase === 'work' ? 'Planting an energy crop' : 'Heading out to plant a crop');
+      return t.act === 'harvest' ? (t.phase === 'work' ? 'Harvesting an energy crop' : 'Going to harvest a crop') : (t.phase === 'work' ? 'Planting an energy crop' : 'Going to plant a crop');
     }
-    if (def.roadworks && t.lay >= 0 && (t.phase === 'toNode' || t.phase === 'work')) return t.phase === 'work' ? 'Laying new road' : 'Heading out to lay new road';
-    if (def.roadworks && (t.phase === 'toNode' || t.phase === 'work')) return t.phase === 'work' ? 'Laying asphalt' : 'Heading to a path to surface';
-    if (t.phase === 'toNode') return def.plant ? 'Heading out to plant a grove' : `Heading out to gather ${def.gather ? GOOD[RES[t.gtype || def.gather].good].name : ''}`;
+    if (def.roadworks && t.lay >= 0 && (t.phase === 'toNode' || t.phase === 'work')) return t.phase === 'work' ? 'Laying new road' : 'Going to lay new road';
+    if (def.roadworks && (t.phase === 'toNode' || t.phase === 'work')) return t.phase === 'work' ? 'Laying asphalt' : 'Going to a path to surface it';
+    if (t.phase === 'toNode') return def.plant ? 'Going to plant a grove' : `Going to gather ${def.gather ? GOOD[RES[t.gtype || def.gather].good].name : ''}`;
     if (t.phase === 'work') return def.plant ? `Planting ${S.ocean ? 'kelp' : 'a stalk grove'}` : `Harvesting ${def.gather ? resName(t.gtype || def.gather).toLowerCase() : ''}`;
     if (t.phase === 'back') return u.carry ? `Bringing ${GOOD[u.carry].name} back` : `Walking back to the ${nm(t.bld)}`;
     return `Working at the ${nm(t.bld)}`;
@@ -11544,7 +11544,7 @@ function graderActivity(u, nm) {
   if (charging) return u.inside ? `Recharging in the ${nm(u.inside)}${after}` : `Going to recharge its battery${after}`;
   if (t && t.type === 'gpark') return 'Driving to the spot you gave it';
   if (t && t.type === 'build' && job && t.site === job.id) return `${t.phase === 'go' ? 'Driving to' : 'Working'} the ${jobName} site you gave it`;
-  if (!t && u.gPost) return u.inside ? `In the ${nm(u.inside)}: going back to the spot you gave it` : 'Waiting where you sent it: no jobs till you give it one or press Back to automatic';
+  if (!t && u.gPost) return u.inside ? `In the ${nm(u.inside)}: going back to the spot you gave it` : 'Waiting where you sent it: it takes no jobs until you give it one or press Back to automatic';
   if (!t && job) return (job.tf ? tfReady(job) : siteReady(job)) ? `Setting off for the ${jobName} site you gave it` : `Waiting for the goods for the ${jobName} site you gave it${u.inside ? ` (in the ${nm(u.inside)})` : ''}`;
   if (!t && u.inside) return `Resting in the ${nm(u.inside)}`;
   if (t && t.type === 'home') return `Heading to rest in the ${nm(t.bld)}`;
@@ -11559,7 +11559,7 @@ function handlingText(u, t) {
   const at = getE(t.hAt === 'src' ? t.src : t.dst), name = at ? BDEFS[at.type].name : 'store', k = boxesAboard(u);
   const left = ` (${t.hT >= 9.95 ? Math.ceil(t.hT) : (Math.max(0.1, t.hT)).toFixed(1)} s left)`, bx = `${k} box${k === 1 ? '' : 'es'}`;
   if (t.hAt === 'src') return (k && yardOn(at) ? `Loading ${bx} by crane at the ${name}` : `Loading by hand at the ${name}`) + left;
-  return (k && yardOn(at) ? `Unloading ${bx} by crane at the ${name}` : k ? `Unpacking ${bx} by hand at the ${name}: no yard here` : `Unloading by hand at the ${name}`) + left;
+  return (k && yardOn(at) ? `Unloading ${bx} by crane at the ${name}` : k ? `Unloading ${bx} by hand at the ${name}: no yard here` : `Unloading by hand at the ${name}`) + left;
 }
 
 /** The Drop bomb button on an enemy building's or unit's panel: enabled when a Vulcan Bomber is ready that can reach t. */
@@ -11567,15 +11567,15 @@ function refreshBombButton(t) {
   if (!$('sh-bomb')) return;
   const u = readyBomber(t), any = myBombers(), bot = !BDEFS[t.type];
   $('sh-bomb').disabled = !u;
-  $('sh-bomb-hint').textContent = u ? (bot ? `A Vulcan Bomber is ready: it flies out, leads it if it's moving and drops one bomb (a direct hit does ${BOMBER.botDamage * 2}; ${BOMBER.ammo} Ammo and ${BOMBER.fuel} Fuel a sortie). Flak Guns can shoot it down.`
+  $('sh-bomb-hint').textContent = u ? (bot ? `A Vulcan Bomber is ready: it aims ahead of a moving target and drops one bomb (a direct hit does ${BOMBER.botDamage * 2}; ${BOMBER.ammo} Ammo and ${BOMBER.fuel} Fuel a sortie). Flak Guns can shoot it down.`
       : `A Vulcan Bomber is ready: it drops one bomb (${BOMBER.damage} off the target; ${BOMBER.ammo} Ammo and ${BOMBER.fuel} Fuel a sortie). Flak Guns can shoot it down.`)
-    : bot && (t.inside || t.dropping) ? 'It\'s under cover: bombers only hit vehicles and robots out in the open.'
-      : any.some((v) => v.mission || v.flight) ? 'Your bombers are out on sorties.' : any.some((v) => v.rearmUntil > S.time) ? 'Your bombers are rearming.' : 'Out of your bombers\' reach.';
+    : bot && (t.inside || t.dropping) ? 'It\'s under cover. Bombers only hit vehicles and robots in the open.'
+      : any.some((v) => v.mission || v.flight) ? 'Your bombers are out on sorties.' : any.some((v) => v.rearmUntil > S.time) ? 'Your bombers are rearming.' : 'Out of your bombers\' range.';
   if (u) $('sh-bomb-hint').textContent += sortieWait(u, ...strikeAim(t), false, true).replace('so it waits', 'so it would wait');
   if ($('sh-napalm') && BDEFS[t.type]) {
     const n = napalmSoil(t.x, t.y);
     $('sh-napalm').disabled = !readyNapalm(t.x, t.y);
-    if (!$('sh-napalm').disabled) $('sh-bomb-hint').textContent += ` Or Napalm: ${BOMBER.fuel + NAPALM.fuel} Fuel and no Ammo; the ground round it burns for ${NAPALM.burn} s${n ? `, and ${n} patch${n === 1 ? '' : 'es'} of fertile soil there for good` : ''}.`;
+    if (!$('sh-napalm').disabled) $('sh-bomb-hint').textContent += ` Or Napalm: ${BOMBER.fuel + NAPALM.fuel} Fuel and no Ammo; the ground around it burns for ${NAPALM.burn} s${n ? `, and ${n} patch${n === 1 ? '' : 'es'} of fertile soil there for good` : ''}.`;
   }
 }
 
@@ -11591,12 +11591,12 @@ function trainWhyLine(id, whys) {
 }
 
 /** An upgrade order still owed goods, in a train's panel: what's owed, and that it keeps working until it's paid. */
-function trainOweText(o, yard) { return `<b>On order, waiting for goods:</b> still owed ${costText(o.owe)}, paid as it comes into storage. The train keeps working until it's paid for; then it stops at a Rail Station, where ${yard}. Remove → Cancel calls it off with what was paid back.`; }
+function trainOweText(o, yard) { return `<b>On order, waiting for goods:</b> still owed ${costText(o.owe)}, paid as it comes into storage. The train keeps working until it's paid for. Then it stops at a Rail Station, where ${yard}. Remove → Cancel cancels it and refunds what was paid.`; }
 /** ' Storage is short…' when your storage can't pay `cost` now ('' when it can). */
 function trainShortText(cost) {
   const have = playerGoods(ME), short = {};
   for (const g in cost) if ((have[g] || 0) < cost[g]) short[g] = cost[g] - Math.floor(have[g] || 0);
-  return Object.keys(short).length ? ` Storage is ${costText(short)} short: order it all the same and it is paid as the goods come in, while the train keeps working.` : '';
+  return Object.keys(short).length ? ` Storage is ${costText(short)} short. You can still order it: it is paid as the goods come in, while the train keeps working.` : '';
 }
 /** The Armor section of one of your Freight Trains' panels (see TRAIN_ARMOR). */
 function refreshTrainArmor(u) {
@@ -11605,7 +11605,7 @@ function refreshTrainArmor(u) {
   if (u.stream || u.streamOrder) { btn.hidden = true; hint.textContent = 'A Streamliner is built light for speed and takes no armor (remove the Streamliner refit first).'; return; }
   if (u.armored) {
     btn.hidden = true;
-    hint.innerHTML = `<b>Armored.</b> Its plating gives it ${A.hp} more hit points and it takes ${less}% less damage. A pulse cannon on the locomotive shoots enemy robots and vehicles within ${A.pulse.range} tiles, and a flak gun on the last wagon enemy aircraft within ${A.flak.range}. Both run off the engine: no ammo to bring.`;
+    hint.innerHTML = `<b>Armored.</b> Its plating gives it ${A.hp} more hit points and it takes ${less}% less damage. A pulse cannon on the locomotive shoots enemy robots and vehicles within ${A.pulse.range} tiles, and a flak gun on the last wagon shoots enemy aircraft within ${A.flak.range}. They need no Ammo.`;
     return;
   }
   if (u.armorOrder && u.armorOrder.owe) { btn.hidden = true; hint.innerHTML = trainOweText(u.armorOrder, 'the yard fits the armor and guns'); return; }
@@ -11631,8 +11631,8 @@ function refreshTrainAssault(u) {
   const label = on ? 'Call off the run' : 'Assault run';
   if (btn.textContent !== label) btn.textContent = label;
   btn.disabled = !!why;
-  const h = on ? `<b>${assaultText(u)}.</b> Call it off and it lets out whoever is still aboard where it stands and backs out to its station.`
-    : `Select the warbots to ride, then pick <b>Assault run</b> and click a track tile for the drop: your track, track on land you hold, or an enemy's joined to this line. They board at its station (up to ${A.gather} s for them to get there; or it goes with whoever is aboard), then it drives straight there, past enemy guns, while up to ${A.guns} of them fire from the windows at enemy robots within ${KEEP.fire} tiles. It stops on the track, lets them out over about ${A.drop} s at the nearest enemy, and holds there with its guns until it's below ${Math.round(A.back * 100)}% health or no enemy has come within ${A.near} tiles for ${A.quiet} s; then it backs out home. Raiders tearing up the track ahead stop it short.`;
+  const h = on ? `<b>${assaultText(u)}.</b> If you cancel it, everyone still aboard gets out where the train is, and it backs up to its station.`
+    : `Select the warbots to ride, then pick <b>Assault run</b> and click a track tile for the drop: your track, track on land you hold, or an enemy's joined to this line. They board at its station (it waits up to ${A.gather} s for them, then leaves with whoever is aboard). It drives straight there, past enemy guns, while up to ${A.guns} of them fire from it at enemy robots within ${KEEP.fire} tiles. It stops on the track, lets them out over about ${A.drop} s to attack the nearest enemy, and stays there with its guns until it's below ${Math.round(A.back * 100)}% health or no enemy has come within ${A.near} tiles for ${A.quiet} s. Then it backs up to its station. If raiders destroy the track ahead, it stops there.`;
   if (hint.innerHTML !== h) hint.innerHTML = h;
   trainWhyLine('sh-tassault-why', why);
 }
@@ -11643,7 +11643,7 @@ function startAssaultPick(u) {
   const why = trainActWhy(ME, u, 'assault');
   if (why) { sfx('error'); toast(why, 'warn'); return; }
   const n = assaultRiders().length, aboard = ferryAboard(u).length;
-  if (!n && !aboard) { sfx('error'); toast('Select the warbots to ride it first (drag a box round them, then open the train\'s panel), or have some aboard.', 'warn'); return; }
+  if (!n && !aboard) { sfx('error'); toast('Select the warbots to ride it first (drag a box around them, then open the train\'s panel), or have some aboard.', 'warn'); return; }
   sfx('click');
   setMode('assault');
   UI.assaultTrain = u.id; UI.assaultIds = assaultRiders();
@@ -11658,7 +11658,7 @@ function assaultPickAt(i, j) {
     if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Click another track tile, or right-click to cancel.`, null, 'Cancel'); return; }
     sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#ff5a6e' });
     setMode('normal');
-    toast(ids.length ? `Assault run ordered: ${ids.length} warbot${ids.length === 1 ? '' : 's'} board at its station, then it runs for the drop.` : 'Assault run ordered: it runs for the drop with those aboard.', 'info');
+    toast(ids.length ? `Assault run ordered: ${ids.length} warbot${ids.length === 1 ? '' : 's'} board at its station, then it drives to the drop.` : 'Assault run ordered: it drives to the drop with those aboard.', 'info');
     refreshSheet();
   });
 }
@@ -11668,7 +11668,7 @@ function refreshTrainStream(u) {
   const C = TRAIN_STREAM, btn = $('sh-tstream'), hint = $('sh-tstream-hint'), st = u.inside ? getE(u.inside) : null;
   const fast = Math.round(trainSpeed({ stream: 1 }) * 10) / 10, slow = Math.round(trainSpeed(null) * 10) / 10, hp = BOTS.freight.hp;
   let h, why = '';
-  if (u.stream) { btn.hidden = true; h = `<b>Streamliner.</b> About ${fast} tiles a second (a Freight Train ${slow}), quick to start and stop; two goods wagons and ${hp - C.hp} hit points, no armor, one car at most. With a Troop Car, warbots and Workers take it on much shorter trips than a plain train.`; }
+  if (u.stream) { btn.hidden = true; h = `<b>Streamliner.</b> About ${fast} tiles a second (a Freight Train ${slow}), quick to start and stop; two goods wagons and ${hp - C.hp} hit points, no armor, one car at most. With a Troop Car, warbots and Workers ride it even for much shorter trips than they would a plain train.`; }
   else if (u.streamOrder && u.streamOrder.owe) { btn.hidden = true; h = trainOweText(u.streamOrder, 'the yard refits it'); }
   else if (u.streamOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Being refitted at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(trainFit('stream', ME) - (u.streamOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard refits it.'; }
   else {
@@ -11676,7 +11676,7 @@ function refreshTrainStream(u) {
     btn.hidden = false; btn.disabled = !!why;
     const label = `Refit as Streamliner (${costText(trainUpCost('stream', ME))})`;
     if (btn.textContent !== label) btn.textContent = label;
-    h = `A refit for speed, paid from storage and done at a Rail Station (${trainFit('stream', ME)}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.` + trainShortText(C.cost);
+    h = `A refit for speed, paid from storage and done at a Rail Station (${trainFit('stream', ME)}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It loses two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.` + trainShortText(C.cost);
   }
   if (hint.innerHTML !== h) hint.innerHTML = h;
   trainWhyLine('sh-tstream-why', why);
@@ -11686,7 +11686,7 @@ function refreshTrainStream(u) {
 function refreshTrainLong(u) {
   const C = TRAIN_LONG, btn = $('sh-tlong'), hint = $('sh-tlong-hint'), st = u.inside ? getE(u.inside) : null;
   let h, why = '';
-  if (u.long) { btn.hidden = true; h = `<b>Long Train.</b> Eight wagons: ${botCarry(u)} goods${u.cars ? ', its cars coupled double' : ''}${u.cars && u.cars.troop ? ` (${trainSeats(u)} seats)` : ''}${u.cars && u.cars.tank ? ` (${trainTank(u)} Crude or Fuel)` : ''}. Same top speed, a little slower to start and stop; it fills ${C.tail} tiles of track behind its locomotive, so it needs longer passing loops.`; }
+  if (u.long) { btn.hidden = true; h = `<b>Long Train.</b> Eight wagons: ${botCarry(u)} goods${u.cars ? ', its cars doubled' : ''}${u.cars && u.cars.troop ? ` (${trainSeats(u)} seats)` : ''}${u.cars && u.cars.tank ? ` (${trainTank(u)} Crude or Fuel)` : ''}. Same top speed, a little slower to start and stop; it fills ${C.tail} tiles of track behind its locomotive, so it needs longer passing loops.`; }
   else if (u.longOrder && u.longOrder.owe) { btn.hidden = true; h = trainOweText(u.longOrder, 'the yard couples the wagons on'); }
   else if (u.longOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Wagons being coupled on at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(trainFit('long', ME) - (u.longOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard couples the wagons on.'; }
   else {
@@ -11694,7 +11694,7 @@ function refreshTrainLong(u) {
     btn.hidden = false; btn.disabled = !!why;
     const label = `Refit as Long Train (${costText(trainUpCost('long', ME))})`;
     if (btn.textContent !== label) btn.textContent = label;
-    h = `Twice the length, done at a Rail Station (${trainFit('long', ME)}s): twice the goods (${botCarry(u) * C.mul} instead of ${botCarry(u)}), and every car coupled double: a Troop Car seats ${TRAIN_CARS.troop.seats * C.mul}, a Tank Car holds ${TRAIN_CARS.tank.hold * C.mul}, a Track Layer's hopper twice as much. Same top speed, a little slower to start and stop, and it takes more track (longer passing loops). Armor is fine; not with the Streamliner.`;
+    h = `Twice the length, done at a Rail Station (${trainFit('long', ME)}s): twice the goods (${botCarry(u) * C.mul} instead of ${botCarry(u)}), and every car doubled: a Troop Car seats ${TRAIN_CARS.troop.seats * C.mul}, a Tank Car holds ${TRAIN_CARS.tank.hold * C.mul}, a Track Layer's hopper twice as much. Same top speed, a little slower to start and stop, and it takes more track (longer passing loops). It can have armor, but not the Streamliner refit.`;
   }
   if (hint.innerHTML !== h) hint.innerHTML = h;
   trainWhyLine('sh-tlong-why', why);
@@ -11711,13 +11711,13 @@ function refreshTrainStrip(u) {
     btn.hidden = !on || !!u.strip; btn.disabled = !!why;
     whys.push(why);
     const back = {}; for (const g in trainUpCost(k, ME)) { const n = ord ? trainUpCost(k, ME)[g] - ((ord.owe && ord.owe[g]) || 0) : Math.floor(trainUpCost(k, ME)[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
-    const label = ord ? `Cancel the ${trainUpName(k)} order${Object.keys(back).length ? ` (${costText(back)} back)` : ''}` : `Remove the ${trainUpName(k)} (${costText(back)} back)`;
+    const label = ord ? `Cancel the ${trainUpName(k)} order${Object.keys(back).length ? ` (${costText(back)} refunded)` : ''}` : `Remove the ${trainUpName(k)} (${costText(back)} refunded)`;
     if (btn.textContent !== label) btn.textContent = label;
   }
   $('sh-toff-label').hidden = $('sh-toff-hint').hidden = !any && !u.strip;
   const st = u.inside ? getE(u.inside) : null;
   const h = u.strip ? (st && BDEFS[st.type].station && !cargoCount(u) ? `The yard at the ${BDEFS[st.type].name} is removing the ${trainUpName(u.strip.k)}: ${Math.max(1, Math.ceil(TRAIN_STRIP.t - (u.strip.t || 0)))}s to go.` : `The ${trainUpName(u.strip.k)} is removed at the next Rail Station it stops in, once its load and riders are off.`)
-    : `Switch the train back: at the next Rail Station it stops in, the yard removes the upgrade in ${TRAIN_STRIP.t}s and half its cost goes back to the storage nearest.`;
+    : `At the next Rail Station it stops in, the yard removes the upgrade in ${TRAIN_STRIP.t}s and refunds half its cost to the nearest storage.`;
   if ($('sh-toff-hint').innerHTML !== h) $('sh-toff-hint').innerHTML = h;
   trainWhyLine('sh-toff-why', whys);
 }
@@ -11746,13 +11746,13 @@ function refreshTrainCars(u) {
   const bits = [];
   if (o && o.owe) bits.push(`<b>${CAR_NAME[o.k]}:</b> ` + trainOweText(o, 'the yard couples it on'));
   else if (o) bits.push(st && BDEFS[st.type].station && !cargoCount(u) ? `<b>${CAR_NAME[o.k]}:</b> being coupled on at the ${BDEFS[st.type].name}, ${Math.max(1, Math.ceil(trainFit(o.k, ME) - (o.t || 0)))}s to go.` : `<b>${CAR_NAME[o.k]}</b> paid for: it finishes its run and stops at a Rail Station, where the yard couples it on.`);
-  if (u.cars && u.cars.troop) bits.push(`<b>Troop Car:</b> ${trainSeats(u)} seats. Warbots and Workers going far take the train when it's clearly quicker: they walk to a station, it comes for them and takes them to the station nearest where they're going. It stops short of enemy guns and warbots and lets them out. A train lost with riders takes them with it.`);
+  if (u.cars && u.cars.troop) bits.push(`<b>Troop Car:</b> ${trainSeats(u)} seats. Warbots and Workers going far take the train when it's clearly quicker. They walk to a station, and it picks them up and takes them to the station nearest where they're going. It stops before it reaches enemy guns and warbots and lets them out. If the train is destroyed, its riders are lost.`);
   else if (!(o && o.k === 'troop')) bits.push(`<b>Troop Car</b> (${costText(trainUpCost('troop', ME))}): ${C.troop.seats} seats for warbots and Workers on long trips, in place of a goods wagon.`);
-  if (u.cars && u.cars.tank) bits.push(`<b>Tank Car:</b> ${trainTank(u)} Crude or Fuel beside its goods. Its line's far station keeps Fuel and Crude for the buildings round it, and sends spare Crude and Fuel home. Destroyed with a load, it explodes.`);
+  if (u.cars && u.cars.tank) bits.push(`<b>Tank Car:</b> ${trainTank(u)} Crude or Fuel beside its goods. Its line's far station keeps Fuel and Crude for the buildings around it, and sends spare Crude and Fuel toward your Command Base. If it is destroyed with a load, it explodes.`);
   else if (!(o && o.k === 'tank')) bits.push(`<b>Tank Car</b> (${costText(trainUpCost('tank', ME))}): ${C.tank.hold} Crude or Fuel between your Rail Stations, in place of a goods wagon.`);
-  if (!(u.cars && u.cars.layer) && !(o && o.k === 'layer')) bits.push(`<b>Track Layer</b> (${costText(trainUpCost('layer', ME))}): lays the track you plan on from the end of its line, from Cement and Alloy it carries (see Track Layer below).`);
+  if (!(u.cars && u.cars.layer) && !(o && o.k === 'layer')) bits.push(`<b>Track Layer</b> (${costText(trainUpCost('layer', ME))}): lays track you plan from the end of its line, using Cement and Alloy it carries (see Track Layer below).`);
   bits.push(`Each car takes a goods wagon's place: this train carries ${botCarry(u)} goods.` + (u.stream || u.streamOrder ? ` A Streamliner takes ${TRAIN_STREAM.cars} car at most.` : ''));
-  if (!o) { const sh = CAR_KINDS.filter((k) => !(u.cars && u.cars[k]) && trainShortText(trainUpCost(k, ME))); if (sh.length) bits.push(`Storage is short of what ${sh.length > 1 ? 'a car costs' : `a ${CAR_NAME[sh[0]]} costs`}: order it all the same and it is paid as the goods come in, while the train keeps working.`); }
+  if (!o) { const sh = CAR_KINDS.filter((k) => !(u.cars && u.cars[k]) && trainShortText(trainUpCost(k, ME))); if (sh.length) bits.push(`Storage is short of what ${sh.length > 1 ? 'a car costs' : `a ${CAR_NAME[sh[0]]} costs`}. You can still order it: it is paid as the goods come in, while the train keeps working.`); }
   const html = bits.join(' ');
   if ($('sh-tcars-hint').innerHTML !== html) $('sh-tcars-hint').innerHTML = html;
   trainWhyLine('sh-tcars-why', whys);
@@ -11773,9 +11773,9 @@ function refreshTrainLay(u) {
   const label = lay ? 'Stop laying' : u.layOff ? 'Lay track (it is off)' : 'Lay track';
   if (btn.textContent !== label) btn.textContent = label;
   btn.disabled = !!why;
-  const doing = layText(u) || (u.layOff ? 'Not laying: Lay track sets it off again' : 'Freight runs: it lays track when there is track planned on from its line');
+  const doing = layText(u) || (u.layOff ? 'Not laying: press Lay track to start again' : 'Freight runs: it lays track when track is planned from the end of its line');
   if ($('sh-tlay-doing').textContent !== doing) $('sh-tlay-doing').textContent = doing;
-  const h = `Track planned on from the end of its line (<b>Paths</b> → <b>Rail</b>) is left for this train: it lays it tile by tile (${C.rate}s each) from its hopper, loaded at its station. It builds the Ramps on it (${costText(BDEFS.ramp.cost)} each, ${C.ramp}s) and the rail bridges over water and canyons from that load too: no Workers, no road. <b>Deploy station</b> (<kbd>H</kbd>), then click its track: it puts up a Rail Station there itself (${costText(BDEFS.station.cost)}). Exposed out there: armor helps.`;
+  const h = `This train lays any track planned from the end of its line (<b>Paths</b> → <b>Rail</b>), tile by tile (${C.rate}s each), from goods it loads at its station. It also builds the Ramps (${costText(BDEFS.ramp.cost)} each, ${C.ramp}s) and the rail bridges over water and canyons from that load, with no Workers and no road. <b>Deploy station</b> (<kbd>H</kbd>), then click its track, and it builds a Rail Station there itself (${costText(BDEFS.station.cost)}). Enemies can attack it out there: armor helps.`;
   if ($('sh-tlay-hint').innerHTML !== h) $('sh-tlay-hint').innerHTML = h;
   trainWhyLine('sh-tlay-why', why);
 }
@@ -11788,7 +11788,7 @@ function startDeployPick(u) {
   sfx('click');
   setMode('deploy');
   UI.deployTrain = u.id;
-  showBanner(`<b>Deploy station</b>: click track on this train's line (the end of what it laid, say) or a tile right beside it. It carries ${costText(BDEFS.station.cost)} out and puts up a Rail Station there. Right-click or <kbd>Esc</kbd> cancels.`, null, 'Cancel');
+  showBanner(`<b>Deploy station</b>: click track on this train's line (for example the end of what it laid) or a tile right beside it. It carries ${costText(BDEFS.station.cost)} there and builds a Rail Station. Right-click or <kbd>Esc</kbd> cancels.`, null, 'Cancel');
 }
 /** The spot clicked at (i, j) for the station being deployed. */
 function deployPickAt(i, j) {
@@ -11798,7 +11798,7 @@ function deployPickAt(i, j) {
     if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Click another tile, or right-click to cancel.`, null, 'Cancel'); return; }
     sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: PLAYER_COLORS[ME] });
     setMode('normal');
-    toast('Deploy station ordered: the train loads the goods if it must, runs out and puts up a Rail Station there.', 'info');
+    toast('Deploy station ordered: the train loads the goods it needs, drives there and builds a Rail Station.', 'info');
     refreshSheet();
   });
 }
@@ -11821,8 +11821,8 @@ function refreshRecycle(u) {
   const btn = $('sh-recycle'), hint = $('sh-recycle-hint'), got = recycleText(u.type);
   const on = recycling(u), why = on ? '' : recycleWhy(u);
   const label = on ? 'Keep this unit' : 'Recycle this unit';
-  const text = on ? `${recyclingNow(u) ? 'Being taken apart at the Bot Foundry' : 'On its way to the Bot Foundry, to be taken apart'} for ${got}. Keep this unit calls it off (so does any other order).`
-    : why || `It goes to the nearest Bot Foundry and is taken apart there (${recycleTime(u.type)} s): ${got} (half of what it took to make) goes into the Foundry's stock, and its place under the robot limit (${botCap(ME)}) is free again.`;
+  const text = on ? `${recyclingNow(u) ? 'Being taken apart at the Bot Foundry' : 'On its way to the Bot Foundry, to be taken apart'} for ${got}. Keep this unit cancels it (so does any other order).`
+    : why || `It goes to the nearest Bot Foundry and is taken apart there (${recycleTime(u.type)} s): ${got} (half of what it cost) goes into the Foundry's stock, and it no longer counts toward the robot limit (${botCap(ME)}).`;
   if (btn.textContent !== label) btn.textContent = label;
   btn.disabled = !!why;
   btn.classList.toggle('danger', !on);
@@ -11835,7 +11835,7 @@ function openBotSheet(u) {
     <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div>${S.ocean && BOTS[u.type].sub ? subPicture(u.type, u.owner, 'sub-pic big') : ''}</div>
     <p class="desc">${S.ocean ? seaDesc(BOTS[u.type].desc) : BOTS[u.type].desc}</p>
     <div class="status" id="sh-status"></div><div id="sh-dyn"></div><div id="sh-move"></div>
-    ${u.owner !== ME || BOTS[u.type].wild ? `<p class="hint">${BOTS[u.type].wild ? 'A creature of the Murmur' : allies(u.owner, ME) ? 'Your ally\'s' : 'A rival\'s'}: you can't give it orders. Its panel says what it is and what it's doing; <b>Follow</b> keeps the camera on it.</p>` : ''}
+    ${u.owner !== ME || BOTS[u.type].wild ? `<p class="hint">${BOTS[u.type].wild ? 'A creature of the Murmur' : allies(u.owner, ME) ? 'Your ally\'s' : 'A rival\'s'}: you can't give it orders. Its panel shows what it is and what it's doing. <b>Follow</b> keeps the camera on it.</p>` : ''}
     <div class="actions"><button class="btn ghost" id="sh-follow" aria-pressed="false" title="The camera follows it until you move the map (Esc stops)">Follow</button><button class="btn ghost" id="sh-home" hidden></button></div>
     ${u.owner === ME && isArmy(u) ? '<button class="btn big" id="sh-recall" hidden>Call back this warbot</button>' : ''}
     ${u.owner === ME && BOTS[u.type].bomber ? '<button class="btn primary big" id="sh-strike">Pick a target</button>' : ''}
@@ -11847,10 +11847,10 @@ function openBotSheet(u) {
       <div class="actions"><button class="btn primary" id="sh-fsail">Sail somewhere</button><button class="btn" id="sh-fhome">Back to its line</button></div>
       <div class="actions"><button class="btn" id="sh-fembark">Take warbots aboard</button><button class="btn" id="sh-fland">Put them ashore</button></div>
       <button class="btn" id="sh-found">Found a Port on another shore</button>
-      <p class="hint"><b>Sail out of the Port</b>: tied up, it sails out to wait just off the Port, where you can tap it on the map. <b>Sail somewhere</b>: it sails to the spot you tap (open water, or right up to a shore) and waits there for your orders; with a mouse, right-click the water while its panel is open. <b>Take warbots aboard</b> loads your warbots standing within ${Math.floor(FERRY_REACH)} tiles of it (with a mouse, select warbots and right-click the Ferry: they walk to the shore beside it and board). <b>Put them ashore</b> lands them on the shore beside it, and it heads home. <b>Found a Port</b>: it loads ${costText(PORT_FOUND.cost)} at its Port and up to ${PORT_FOUND.workers} Workers, and puts up a Port on an empty shore that claims the land round it.</p>` : ''}
+      <p class="hint"><b>Sail out of the Port</b>: it leaves the Port and waits just outside, where you can tap it on the map. <b>Sail somewhere</b>: it sails to the spot you tap (open water, or right up to a shore) and waits there for your orders. With a mouse, right-click the water while its panel is open. <b>Take warbots aboard</b> loads your warbots standing within ${Math.floor(FERRY_REACH)} tiles of it (with a mouse, select warbots and right-click the Ferry: they walk to the shore beside it and board). <b>Put them ashore</b> lands them on the shore beside it, and it returns to its line. <b>Found a Port</b>: it loads ${costText(PORT_FOUND.cost)} at its Port and up to ${PORT_FOUND.workers} Workers, and builds a Port on an empty shore. The new Port claims the land around it.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].destroyer ? `<div class="section-label">Orders</div>
       <div class="actions"><button class="btn primary" id="sh-dsel">Select it</button><button class="btn" id="sh-dpatrol">Patrol</button><button class="btn" id="sh-dhold">Hold here</button><button class="btn" id="sh-dhome">To a Port</button></div>
-      <p class="hint">Select it (click it, or drag a box round your ships), then <b>right-click</b>: water to sail there and hold, an enemy ship, robot or building to attack it, one of your own ships to <b>escort</b> it (it keeps close and goes after enemy ships that come near), one of your Ports to tie up there. <b>Patrol</b>: tap a point and it sails between there and where it is, turning aside for enemy ships. <b>Hold here</b> stops it where it is. It fires on what comes in reach whatever it's doing, and its laser shoots down enemy Missiles and aircraft within ${DESTROYER.laser.range} tiles. Badly hurt, low on Fuel or out of shells, it heads for a Port by itself and picks its order up again once it's ready.</p>` : ''}
+      <p class="hint">Select it (click it, or drag a box around your ships), then <b>right-click</b>: water to sail there and hold, an enemy ship, robot or building to attack it, one of your own ships to <b>escort</b> it (it stays close and attacks enemy ships that come near), one of your Ports to dock there. <b>Patrol</b>: tap a point and it sails between there and where it is, and attacks enemy ships it meets. <b>Hold here</b> stops it where it is. It always fires at enemies in range, and its laser shoots down enemy Missiles and aircraft within ${DESTROYER.laser.range} tiles. When badly damaged, low on Fuel or out of shells, it goes to a Port by itself and continues its order once it's ready.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].craft ? craftButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div><div class="section-label">Deploy a Mooring Mast</div><p class="hint" id="sh-smast-hint"></p><button class="btn big" id="sh-smast">Deploy a Mooring Mast</button>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
@@ -11863,11 +11863,11 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-toff-label">Remove</div><p class="hint" id="sh-toff-hint"></p><div class="actions"><button class="btn" id="sh-toff-stream" hidden></button><button class="btn" id="sh-toff-long" hidden></button><button class="btn" id="sh-toff-armor" hidden></button><button class="btn" id="sh-toff-troop" hidden></button><button class="btn" id="sh-toff-tank" hidden></button><button class="btn" id="sh-toff-layer" hidden></button></div><p class="hint err tr-why" id="sh-toff-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].grader ? `<div class="section-label">Orders</div><div class="kv"><span>Mode</span><span id="sh-gmode"></span></div>
       <div class="actions"><button class="btn primary" id="sh-gsel">Select it</button><button class="btn" id="sh-gauto" hidden>Back to automatic</button><button class="btn ghost" id="sh-gnext">Next Grader<kbd>⇧J</kbd></button></div>
-      <p class="hint">Graders work on their own. To take one in hand, select it (click it, or <b>Shift+J</b> for each of your Graders in turn, even one resting in a building), then <b>right-click</b> ground: it drives there and waits, and no job takes it. <b>Right-click</b> one of your unbuilt Earthworks or Ramp sites: it goes and works that one, and when it's done it's back on the automatic pick. It still goes to charge when it must, then back. <b>Back to automatic</b> lets it pick its own jobs again.</p>` : ''}
+      <p class="hint">Graders work automatically. To control one yourself, select it (click it, or <b>Shift+J</b> for each of your Graders in turn, even one resting in a building), then <b>right-click</b> ground: it drives there and waits, and takes no other jobs. <b>Right-click</b> one of your unbuilt Earthworks or Ramp sites: it works on that one, then is automatic again. It still goes to charge when it needs to, then returns. <b>Back to automatic</b> lets it pick its own jobs again.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].tunneler && typeof tunBotButtons === 'function' ? tunBotButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tcarmy">Fill with warbots</button><button class="btn" id="sh-tcwk">Take Workers aboard</button><button class="btn" id="sh-tcout" hidden>Let them out here</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
-      <p class="hint">It works on its own: your armies take it for long marches, and Workers for far jobs (after the train), when riding is quicker (an army's panel can keep it walking). By hand, if you like: <b>Fill with warbots</b> takes them from its Barracks (out on the map, those near it), <b>Take Workers aboard</b> your Workers within ${TROOP.reach} tiles of it (${BOTS.carrier.seats} aboard at most); or select robots and right-click the carrier. Then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Let out, warbots hold there and Workers are free for work there. Your orders come first: <b>Home</b> or <b>Drive somewhere</b> takes it off a ride of its own, and whoever is aboard goes along. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
+      <p class="hint">It works automatically: your armies ride it on long marches, and Workers ride it to far jobs (if no train does), when riding is quicker (an army's panel can keep it walking). You can also control it yourself. <b>Fill with warbots</b> takes them from its Barracks (away from it, those near the carrier), <b>Take Workers aboard</b> your Workers within ${TROOP.reach} tiles of it (${BOTS.carrier.seats} aboard at most); or select robots and right-click the carrier. Then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Once out, warbots hold there and Workers take jobs there. Your orders come first: <b>Home to its Barracks</b> or <b>Drive somewhere</b> replaces an automatic ride, and everyone aboard goes along. It never drives into enemy guns or warbots. It stops before them and lets everyone out.</p>` : ''}
     ${u.owner === ME && recycleOffered(u) ? '<div class="section-label">Recycle</div><p class="hint" id="sh-recycle-hint"></p><button class="btn big" id="sh-recycle">Recycle this unit</button>' : ''}`;
   openSheet('bot', u.id, html + flavorLine(u.type));
   $('sh-follow').onclick = () => { sfx('click'); followToggle(getE(u.id)); };
@@ -11878,13 +11878,13 @@ function openBotSheet(u) {
     const nv = (kind, ok) => act('navy', [[u.id], kind, 0, 0, 0], (n) => { if (!n) { sfx('error'); toast('That Destroyer can\'t take that order now.', 'warn'); return; } sfx('order'); toast(ok, 'info'); refreshSheet(); });
     $('sh-dsel').onclick = () => { sfx('click'); selectBots([u.id], false); toast('Destroyer selected: right-click water to sail there, an enemy to attack it, or one of your ships to escort it.', 'info'); refreshSheet(); };
     $('sh-dpatrol').onclick = () => { sfx('click'); closeSheet(); UI.navy = [u.id]; setMode('npatrol'); UI.navy = [u.id]; showBanner('Tap the far end of the <b>Destroyer</b>\'s patrol: it sails between there and where it is now.', null, 'Cancel'); };
-    $('sh-dhold').onclick = () => nv('hold', 'The Destroyer holds where it is, firing on what comes in reach.');
-    $('sh-dhome').onclick = () => nv('home', 'The Destroyer heads for the nearest Port.');
+    $('sh-dhold').onclick = () => nv('hold', 'The Destroyer holds its position and fires at enemies in range.');
+    $('sh-dhome').onclick = () => nv('home', 'The Destroyer is going to the nearest Port.');
   }
   if (BOTS[u.type].tunneler && u.owner === ME && typeof tunBotBind === 'function') tunBotBind(u); // (js/tunnel.js)
   if ($('sh-gauto')) $('sh-gauto').onclick = () => act('grader', [[u.id], { auto: 1 }], (r) => {
     if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That Grader is gone.', 'warn'); return; }
-    sfx('order'); toast('The Grader is back on the automatic pick: it takes Earthworks and Ramp jobs itself.', 'info'); refreshSheet(); refreshSelection();
+    sfx('order'); toast('The Grader is automatic again: it picks its own Earthworks and Ramp jobs.', 'info'); refreshSheet(); refreshSelection();
   });
   for (const [id, k] of [['sh-ttroop', 'troop'], ['sh-ttank', 'tank'], ['sh-tlayer', 'layer']]) if ($(id)) $(id).onclick = () => act('trainCar', [u.id, k], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${CAR_NAME[k]} paid for: the train finishes its run, stops at a Rail Station and the yard couples it on.`, 'info'); }
@@ -11893,7 +11893,7 @@ function openBotSheet(u) {
   if ($('sh-tdeploy')) $('sh-tdeploy').onclick = () => startDeployPick(getE(u.id));
   if ($('sh-smast')) $('sh-smast').onclick = () => shipMastButton(getE(u.id));
   if ($('sh-tlay')) $('sh-tlay').onclick = () => { const v = getE(u.id), on = !(v && v.task && v.task.type === 'lay'); act('trainLay', [u.id, on ? 1 : 0], (r) => {
-    if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(on ? (v && v.task && v.task.type === 'lay' ? 'The Track Layer runs to the end of its line and lays the track you planned on from it.' : 'It lays the track planned on from its line once its run is done.') : 'It stops laying: the track planned on from its line is paid from storage again. Lay track sets it off again.', 'info'); }
+    if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(on ? (v && v.task && v.task.type === 'lay' ? 'The Track Layer drives to the end of its line and lays the track you planned from there.' : 'It lays the track planned from its line once its run is done.') : 'It stops laying. The track planned from its line is paid from storage again. Press Lay track to start again.', 'info'); }
     refreshSheet();
   }); };
   if ($('sh-tstream')) $('sh-tstream').onclick = () => act('trainStream', [u.id], (r) => {
@@ -11905,12 +11905,12 @@ function openBotSheet(u) {
     refreshSheet();
   });
   for (const k of ['stream', 'long', 'armor', 'troop', 'tank', 'layer']) if ($('sh-toff-' + k)) $('sh-toff-' + k).onclick = () => act('trainStrip', [u.id, k], (r) => {
-    if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`The ${trainUpName(k)} is removed at the next Rail Station: half its cost goes back to storage.`, 'info'); }
+    if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`The ${trainUpName(k)} is removed at the next Rail Station: half its cost is refunded.`, 'info'); }
     refreshSheet();
   });
   if ($('sh-alltrains')) $('sh-alltrains').onclick = () => { sfx('click'); openTrainsSheet(); };
   if ($('sh-tassault')) $('sh-tassault').onclick = () => {
-    if (onAssault(u)) { act('trainAssaultOff', [u.id], (r) => { if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast('The assault run is called off: the train backs out to its station.', 'info'); } refreshSheet(); }); return; }
+    if (onAssault(u)) { act('trainAssaultOff', [u.id], (r) => { if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast('Assault run canceled: the train backs up to its station.', 'info'); } refreshSheet(); }); return; }
     startAssaultPick(u);
   };
   if ($('sh-tarmor')) $('sh-tarmor').onclick = () => act('trainArmor', [u.id], (r) => {
@@ -11923,10 +11923,10 @@ function openBotSheet(u) {
     act('strike', [v.id, u.id], (why) => {
       if (why) { sfx('error'); toast(why, 'warn'); return; }
       const wait = sortieWait(v, ...strikeAim(u), false, true);
-      sfx('order'); toast(`Strike ordered on the ${BOTS[u.type].name}: a bomber loads up, takes off and hunts it down.${wait}`, wait ? 'warn' : 'good'); refreshSheet();
+      sfx('order'); toast(`Strike ordered on the ${BOTS[u.type].name}: a bomber loads, takes off and goes after it.${wait}`, wait ? 'warn' : 'good'); refreshSheet();
     });
   };
-  if ($('sh-strike')) $('sh-strike').onclick = () => { if (strikeWaiting(u)) { callOffStrike(u.id); return; } const why = u.mission || u.flight ? 'It\'s already out on a sortie.' : ''; if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click'); startStrike(u); };
+  if ($('sh-strike')) $('sh-strike').onclick = () => { if (strikeWaiting(u)) { callOffStrike(u.id); return; } const why = u.mission || u.flight ? 'It\'s already on a sortie.' : ''; if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click'); startStrike(u); };
   if (S.forest) bindWoodTorch(u);
   if (S.geode) bindGemBot(u);
   if ($('sh-scorch')) $('sh-scorch').onclick = () => {
@@ -11937,28 +11937,28 @@ function openBotSheet(u) {
   if ($('sh-fsail')) {
     const done = (r, ok) => { if (typeof r === 'string' && r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); if (ok) toast(ok, 'info'); } refreshSheet(); };
     $('sh-fsail').onclick = () => { sfx('click'); closeSheet(); setMode('fsail'); UI.ferry = u.id; showBanner('Tap where the <b>Ferry</b> should sail: open water, a spot on the shore (it comes right up to it), or one of your Ports.', null, 'Cancel'); };
-    $('sh-fhome').onclick = () => act('ferryBack', [u.id], () => done('', 'The Ferry is heading back to its Port and its line.'));
-    $('sh-fout').onclick = () => act('sailOut', [u.id], (r) => done(r, 'The Ferry is sailing out to wait just off the Port: tap it on the map (or right-click the water with its panel open) to send it somewhere.'));
-    $('sh-fembark').onclick = () => act('embark', [u.id], (r) => done(r, typeof r === 'number' ? `${r} warbot${r === 1 ? '' : 's'} came aboard.` : ''));
-    $('sh-fland').onclick = () => act('disembark', [u.id], (r) => done(r, 'Put ashore: they hold the beach, and the Ferry heads home.'));
+    $('sh-fhome').onclick = () => act('ferryBack', [u.id], () => done('', 'The Ferry is returning to its Port and its line.'));
+    $('sh-fout').onclick = () => act('sailOut', [u.id], (r) => done(r, 'The Ferry is sailing out to wait just outside the Port: tap it on the map (or right-click the water with its panel open) to send it somewhere.'));
+    $('sh-fembark').onclick = () => act('embark', [u.id], (r) => done(r, typeof r === 'number' ? `${r} warbot${r === 1 ? '' : 's'} boarded.` : ''));
+    $('sh-fland').onclick = () => act('disembark', [u.id], (r) => done(r, 'Landed: they hold the beach, and the Ferry returns to its line.'));
     $('sh-found').onclick = () => { sfx('click'); startLanding(u, 0, 'port'); };
   }
-  if ($('sh-crawl')) $('sh-crawl').onclick = () => { sfx('click'); UI.crawler = u.id; setMode('crawl'); UI.crawler = u.id; showBanner('Tap where the <b>Crawler</b> should go: it rolls there (no road needed, but it can\'t climb cliffs or cross water) and deploys when it arrives.', null, 'Cancel'); };
+  if ($('sh-crawl')) $('sh-crawl').onclick = () => { sfx('click'); UI.crawler = u.id; setMode('crawl'); UI.crawler = u.id; showBanner('Tap where the <b>Crawler</b> should go. It drives there (no road needed, but it can\'t climb cliffs or cross water) and deploys when it arrives.', null, 'Cancel'); };
   if ($('sh-deploy')) $('sh-deploy').onclick = () => act('deploy', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else closeSheet(); });
-  if ($('sh-tcgo')) $('sh-tcgo').onclick = () => { sfx('click'); UI.carrier = u.id; setMode('tcgo'); UI.carrier = u.id; showBanner('Tap where the <b>Troop Carrier</b> should drive: anyone aboard gets out there (short of any danger), and it waits.', null, 'Cancel'); };
-  if ($('sh-tcwk')) $('sh-tcwk').onclick = () => act('tcWorkers', [u.id], (r) => { if (typeof r === 'string') { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${r} Worker${r === 1 ? '' : 's'} climbing aboard the Troop Carrier: right-click (its panel open) where to take them.`, 'info'); } refreshSheet(); });
-  if ($('sh-tcarmy')) $('sh-tcarmy').onclick = () => act('tcArmy', [u.id], (r) => { if (typeof r === 'string') { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${r} warbot${r === 1 ? '' : 's'} climbing aboard the Troop Carrier: right-click (its panel open) where to take them.`, 'info'); } refreshSheet(); });
+  if ($('sh-tcgo')) $('sh-tcgo').onclick = () => { sfx('click'); UI.carrier = u.id; setMode('tcgo'); UI.carrier = u.id; showBanner('Tap where the <b>Troop Carrier</b> should drive. Everyone aboard gets out there (or before any enemies on the way), and it waits.', null, 'Cancel'); };
+  if ($('sh-tcwk')) $('sh-tcwk').onclick = () => act('tcWorkers', [u.id], (r) => { if (typeof r === 'string') { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${r} Worker${r === 1 ? '' : 's'} boarding the Troop Carrier: right-click (its panel open) where to take them.`, 'info'); } refreshSheet(); });
+  if ($('sh-tcarmy')) $('sh-tcarmy').onclick = () => act('tcArmy', [u.id], (r) => { if (typeof r === 'string') { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${r} warbot${r === 1 ? '' : 's'} boarding the Troop Carrier: right-click (its panel open) where to take them.`, 'info'); } refreshSheet(); });
   if ($('sh-tcout')) $('sh-tcout').onclick = () => act('tcOut', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else sfx('order'); refreshSheet(); });
   if ($('sh-tchome')) $('sh-tchome').onclick = () => carrierHomeAct(u);
   if ($('sh-recycle')) $('sh-recycle').onclick = () => {
     const name = BOTS[u.type].name;
     if (recycling(u)) {
-      act('unrecycle', [u.id], (ok) => { sfx('click'); if (ok) toast(`The ${name} stays: it stops where it is.`, 'info'); refreshSheet(); });
+      act('unrecycle', [u.id], (ok) => { sfx('click'); if (ok) toast(`Recycling canceled: the ${name} stops where it is.`, 'info'); refreshSheet(); });
       return;
     }
     act('recycle', [[u.id]], (r) => {
       if (typeof r === 'string') { sfx('error'); toast(r, 'warn'); }
-      else { sfx('order'); toast(`The ${name} is on its way to the Bot Foundry to be taken apart for ${recycleText(u.type)}. Keep this unit (on its panel) calls it off.`, 'info'); }
+      else { sfx('order'); toast(`The ${name} is on its way to the Bot Foundry to be taken apart for ${recycleText(u.type)}. Keep this unit (on its panel) cancels it.`, 'info'); }
       refreshSheet();
     });
   };
@@ -11974,7 +11974,7 @@ function openBotSheet(u) {
 function openMoveSheet(i, j) {
   R.selected = 0; R.selTile = tIdx(i, j); UI.selBot = 0;
   const html = `<div class="sheet-title"><div><h3>Send warbots here</h3></div></div>
-    <p class="desc">They plant a rally flag and hold the area: they fight enemy bots that come close and attack enemy buildings within 3 tiles, until you tap the flag and call them back.</p>
+    <p class="desc">They place a rally flag and hold the area. They fight enemy bots that come close and attack enemy buildings within 3 tiles, until you tap the flag and call them back.</p>
     <div id="mv-info"></div>
     <div class="stepper"><button class="btn" id="mv-minus">−</button><span class="n" id="mv-n">0</span>
       <button class="btn" id="mv-plus">+</button><button class="btn primary" id="mv-send" style="flex:1">Send warbots</button></div>`;
@@ -11993,11 +11993,11 @@ function openRallySheet(r) {
   if (r.grp && agById(r.grp)) { openAgSheet(agById(r.grp)); return; } // (an Army Group's flag: the group's panel)
   R.selected = 0; R.selTile = tIdx(Math.floor(r.x), Math.floor(r.y)); UI.selBot = 0;
   const html = `<div class="sheet-title"><div><h3>Rally point</h3></div></div>
-    <p class="desc">Warbots here hold the area until you call them back. Ones with a flat battery walk to the nearest garrison to recharge, then return.</p>
+    <p class="desc">Warbots here hold the area until you call them back. Ones with an empty battery walk to the nearest garrison to recharge, then return.</p>
     <div id="rl-info"></div>
     <button class="btn big" id="rl-recall">Call them back</button>
     <button class="btn${S.players[ME].ufc ? ' primary' : ''}" id="rl-ufc" aria-pressed="${!!S.players[ME].ufc}">${S.players[ME].ufc ? 'Collect crates under fire: on' : 'Collect crates under fire'}</button>
-    <p class="hint">${S.players[ME].ufc ? 'On: up to half the warbots on a flag carry crates near it home in the middle of a fight, one each, and Haulers fetch crates with enemies about. For every flag.' : 'Warbots on a flag carry crates near it home only once no enemy is near. Turn this on to have up to half of them grab crates mid-fight (one each; the rest fight on), and Haulers fetch crates with enemies about. For every flag.'}</p>
+    <p class="hint">${S.players[ME].ufc ? 'On: up to half the warbots at a flag bring crates near it back during a fight, one each, and Haulers collect crates with enemies near. Applies to every flag.' : 'Warbots at a flag bring crates near it back only when no enemy is near. Turn this on to have up to half of them collect crates during a fight (one each; the rest keep fighting), and Haulers collect crates with enemies near. Applies to every flag.'}</p>
     <div class="section-label">Send more</div>
     <div class="stepper"><button class="btn" id="mv-minus">−</button><span class="n" id="mv-n">0</span>
       <button class="btn" id="mv-plus">+</button><button class="btn primary" id="mv-send" style="flex:1">Send warbots</button></div>`;
@@ -12029,13 +12029,13 @@ function openResourceSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const type = S.res[t], info = RES[type];
   const by = Object.keys(BDEFS).find((k) => gatherRes(k) === type);
-  const desc = type === R_URANIUM ? 'Scarce and radioactive. An Ore Mine within 4 tiles digs it (before any ore); a Nuclear Reactor enriches it, and 12 Uranium make one nuclear missile. There are only a few deposits on the planet: whoever holds them wins the race.'
+  const desc = type === R_URANIUM ? 'Scarce and radioactive. An Ore Mine within 4 tiles digs it (before any ore); a Nuclear Reactor enriches it, and 12 Uranium make one nuclear missile. There are only a few deposits on the map.'
     : type === R_CROP ? 'Planted by a Bio Farm on fertile soil. Once ripe, its worker harvests it into Fuel and plants a new one.'
-    : type === R_OIL ? 'Build an Oil Pump right on top of the seep to pump Crude (it also draws from seep tiles next to it). A Refinery turns Crude into Fuel.'
+    : type === R_OIL ? 'Build an Oil Pump right on top of the seep to pump Crude (it also pumps from seep tiles next to it). A Refinery turns Crude into Fuel.'
     : type === R_TITANIUM ? tiText(t)
-    : type === R_VEIN ? `The Bloom's violet veins, breaking through the cavern floor. A Harvester within ${BDEFS.harvester.radius} tiles cuts them into Fiber; cut down, a vein grows back in about ${Math.round(VEIN.regrow / 60 * 2) / 2} minutes. Cutting them draws the Murmur.`
-    : `Gives ${GOOD[info.good].name}. Gathered by a ${BDEFS[by].name} within ${BDEFS[by].radius} tiles.${type === R_STALK ? ' A Grove Planter can grow more.' : ' It runs out eventually, so expand to find more.'}`;
-  const rich = richRes(t) ? '<p class="desc"><b>Rich deposit:</b> it holds far more than the ones near your base. The frontier pays.</p>' : '';
+    : type === R_VEIN ? `Violet Bloom veins in the cavern floor. A Harvester within ${BDEFS.harvester.radius} tiles cuts them into Fiber. A cut vein grows back in about ${Math.round(VEIN.regrow / 60 * 2) / 2} minutes. Cutting them attracts the Murmur.`
+    : `Gives ${GOOD[info.good].name}. Gathered by a ${BDEFS[by].name} within ${BDEFS[by].radius} tiles.${type === R_STALK ? ' A Grove Planter can grow more.' : ' It runs out, so expand to find more.'}`;
+  const rich = richRes(t) ? '<p class="desc"><b>Rich deposit:</b> it holds far more than the ones near your base.</p>' : '';
   const nm = resName(type), html = `<div class="sheet-title"><div><h3>${richRes(t) ? 'Rich ' + nm.toLowerCase() : nm}</h3></div>${type === R_STALK && S.ocean ? '<canvas id="sh-kelp"></canvas>' : ''}</div>
     <p class="desc">${desc}</p>${rich}
     <div id="sh-dyn"></div>${type === R_CROP ? napalmSection(t) : ''}`;
@@ -12093,9 +12093,9 @@ function refreshRoadSheet(t) {
     `<div class="kv"><span>Speed</span><span>${Math.round(speed * 100) / 100}× off-road${lane ? ` for trucks (Road Trains ${Math.round(expressSpeed(BOTS.roadtrain, S.wear[t]) * 100) / 100}×; Workers, Haulers and Agribots ${PAVE[2].speed}× on its service path, either way)` : ''}</span></div>` +
     (asphalt ? `<div class="kv"><span>Wear</span><span>${w}%${S.wear[t] >= REPAVE_AT ? ' (due for resurfacing)' : ''}</span></div>
       <div class="bar"><div style="width:${w}%;background:${w >= 75 ? '#ff4d4d' : w >= 50 ? '#ffb347' : '#7ee08a'}"></div></div>` : '') +
-    (take ? `<p class="desc"><b>${esc(colonyName(wayOwner(t)))}'s road</b>, outside their own land: mark it for asphalt and it becomes yours (their mark on it goes), for your Roadworks to pave. Roads on a rival's own land stay theirs.</p>` : '') +
+    (take ? `<p class="desc"><b>${esc(colonyName(wayOwner(t)))}'s road</b>, outside their own land. Mark it for asphalt and it becomes yours, for your Roadworks to pave (their mark on it is removed). Roads on a rival's own land stay theirs.</p>` : '') +
     `<p class="desc">${take ? '' : S.paveMark[t] === 2 ? 'Marked as an Express lane: a Roadworks joined to it lays the surface and resurfaces it as it wears.' : S.paveMark[t] ? 'Marked for asphalt: a Roadworks joined to it paves it and resurfaces it as it wears.'
-      : asphalt ? `Not marked: once it wears through it drops back to ${lane ? 'asphalt' : 'plain road'}. Mark it to have a Roadworks maintain it.`
+      : asphalt ? `Not marked: once it wears out it becomes ${lane ? 'asphalt' : 'plain road'} again. Mark it to have a Roadworks maintain it.`
       : 'Mark it for asphalt and a Roadworks joined to it will pave it (2¾× speed).'} Busy roads wear fastest, and Freight Trucks wear them three times as fast as other bots.</p>` + (lane ? flavorLine('express') : '');
   const tr = take ? '' : roadTrafficHTML(t);
   liveHtml($('rd-traffic'), tr);
@@ -12108,31 +12108,31 @@ function roadTrafficHTML(t) {
   const r = (c) => tdelRate(t, c), spot = tdelSpot(t), f = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
   const st = roadStretch(t, ME), net = roadNet(), j = net.junc[t], fixes = [];
   const btn = (k, label, save, why) => fixes.push(`<button class="btn${save >= 1 ? ' primary' : ''}" data-fix="${k}"${why ? ` title="${why}"` : ''}>${label}${save > 0.05 ? ` · saves ~${f(save)} s/min` : ''}</button>`);
-  if (j && !S.lights[t] && !S.over[t] && !junPlanAt(t)) btn('light', `Add light (${costText(LIGHT_COST)})`, r(1), 'No more crawling across: one way across at a time.');
-  if (j === 4 && !S.over[t] && !(junPlanAt(t) && junPlanAt(t).kind === 'over')) btn('over', `Overpass (${costText(OVERPASS_COST)})`, r(1) + r(2), 'Both roads run straight through without stopping; nobody turns here.');
+  if (j && !S.lights[t] && !S.over[t] && !junPlanAt(t)) btn('light', `Add light (${costText(LIGHT_COST)})`, r(1), 'Traffic crosses in one direction at a time, without slowing down.');
+  if (j === 4 && !S.over[t] && !(junPlanAt(t) && junPlanAt(t).kind === 'over')) btn('over', `Overpass (${costText(OVERPASS_COST)})`, r(1) + r(2), 'Both roads go straight through without stopping. No turning here.');
   if (st.axis >= 0 && S.road[t] === 1) {
     const onc = st.tiles.reduce((a, u) => a + tdelRate(u, 3), 0), pair = roadPairOf(st, ME);
     const [fw, bk] = st.axis ? ['↓', '↑'] : ['→', '←'];
     if (pair) btn('pair', `Make one-way pair (${fw} here, ${bk} beside)`, onc + pair.reduce((a, u) => a + tdelRate(u, 3), 0), 'This stretch one way, the road beside it the other: no oncoming traffic on either.');
-    btn('ow+', `Make one-way ${fw}`, pair ? 0 : onc, 'No oncoming traffic; robots going the other way drive round (or against it at half speed).');
+    btn('ow+', `Make one-way ${fw}`, pair ? 0 : onc, 'No oncoming traffic; robots going the other way take another road (or drive against it at half speed).');
     btn('ow-', `Make one-way ${bk}`, 0, '');
   }
   const rw = S.buildings.some((b) => !b.dead && b.built && b.owner === ME && b.type === 'roadworks');
   const plain = st.tiles.filter((u) => S.pave[u] < 2 && !S.paveMark[u]);
   if (rw && plain.length && HEAT.of === S) btn('pave', `Pave to asphalt (${plain.length} tile${plain.length === 1 ? '' : 's'})`, plain.reduce((a, u) => a + HEAT.flow[u], 0) * (1 - PAVE[1].speed / PAVE[2].speed), 'A Roadworks lays it: robots drive faster on asphalt.');
-  const parts = [[r(1), 'crawling over the junction'], [r(2), 'waiting to cross'], [r(3), 'oncoming traffic'], [Math.max(0, r(0) - r(1) - r(2) - r(3)), 'queues']].filter((p) => p[0] >= 0.1);
-  return `<div class="section-label">Traffic</div><p class="desc">${spot >= 0.5 ? `This spot costs your robots <b>${f(spot)} s</b> of driving a minute${parts.length ? `; on this tile: ${parts.map((p) => `${f(p[0])} s ${p[1]}`).join(', ')}` : ''}.` : 'Traffic flows freely here.'}${S.lights[t] ? ' It has a traffic light.' : S.over[t] ? ' It has an overpass.' : ''}</p>${fixes.length ? `<div class="btn-row rd-fix">${fixes.join('')}</div>` : ''}`;
+  const parts = [[r(1), 'slowing down at the junction'], [r(2), 'waiting to cross'], [r(3), 'oncoming traffic'], [Math.max(0, r(0) - r(1) - r(2) - r(3)), 'queues']].filter((p) => p[0] >= 0.1);
+  return `<div class="section-label">Traffic</div><p class="desc">${spot >= 0.5 ? `This spot costs your robots <b>${f(spot)} s</b> of driving a minute${parts.length ? `; on this tile: ${parts.map((p) => `${f(p[0])} s ${p[1]}`).join(', ')}` : ''}.` : 'No delays here.'}${S.lights[t] ? ' It has a traffic light.' : S.over[t] ? ' It has an overpass.' : ''}</p>${fixes.length ? `<div class="btn-row rd-fix">${fixes.join('')}</div>` : ''}`;
 }
 /** One-click fixes from a road's panel, sent as the Paths tools' own orders: a light or an overpass (junction), one-way (roadDir), asphalt (paveMark). */
 function roadFix(t, k) {
   const i = t % S.W, j = (t / S.W) | 0, st = roadStretch(t, ME), d = st.axis ? 3 : 2; // (ROAD_DIRS: 2 east, 3 south, 4 west, 5 north)
   sfx('place');
-  if (k === 'light') act('junction', [i, j], (r) => { toast(r.what === 'error' ? r.why : r.what === 'lightPlanned' ? `Traffic light planned: it goes up once its ${costText(LIGHT_COST)} is paid for.` : 'Traffic light up.', r.what === 'error' ? 'bad' : 'good'); refreshSheet(); });
-  else if (k === 'over') { if (!S.lights[t] && !junPlanAt(t)) act('junction', [i, j]); act('junction', [i, j], (r) => { toast(r.why || (r.what === 'overPlanned' ? `Overpass planned: it goes up once its ${costText(OVERPASS_COST)} is paid for.` : 'Overpass built.'), r.why ? 'bad' : 'good'); refreshSheet(); }); }
+  if (k === 'light') act('junction', [i, j], (r) => { toast(r.what === 'error' ? r.why : r.what === 'lightPlanned' ? `Traffic light planned: it is built once its ${costText(LIGHT_COST)} is paid for.` : 'Traffic light built.', r.what === 'error' ? 'bad' : 'good'); refreshSheet(); });
+  else if (k === 'over') { if (!S.lights[t] && !junPlanAt(t)) act('junction', [i, j]); act('junction', [i, j], (r) => { toast(r.why || (r.what === 'overPlanned' ? `Overpass planned: it is built once its ${costText(OVERPASS_COST)} is paid for.` : 'Overpass built.'), r.why ? 'bad' : 'good'); refreshSheet(); }); }
   else if (k === 'ow+' || k === 'ow-' || k === 'pair') {
     for (const u of st.tiles) act('roadDir', [u % S.W, (u / S.W) | 0, k === 'ow-' ? d + 2 : d]);
     if (k === 'pair') for (const u of roadPairOf(st, ME) || []) act('roadDir', [u % S.W, (u / S.W) | 0, d + 2]);
-    toast(k === 'pair' ? 'A one-way pair: this stretch one way, the road beside it the other. Arrows in Paths turn them back.' : 'One-way now. The Arrows tool in Paths turns it back.', 'good');
+    toast(k === 'pair' ? 'One-way pair: this stretch goes one way, the road beside it the other. The Arrows tool in Paths undoes it.' : 'One-way now. The Arrows tool in Paths undoes it.', 'good');
     setTimeout(refreshSheet, 50);
   } else if (k === 'pave') { for (const u of st.tiles) if (S.pave[u] < 2 && !S.paveMark[u]) act('paveMark', [u % S.W, (u / S.W) | 0, true]); toast('Marked for asphalt: your Roadworks paves it.', 'good'); setTimeout(refreshSheet, 50); }
 }
@@ -12143,9 +12143,9 @@ function openPostSheet(post) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const named = S.landmarks && typeof lmPostName === 'function' ? lmPostName(post) : null; // (one the atlas names: Ledger Post, Spring Market)
   const html = `<div class="sheet-title"><div><h3>${named ? esc(named.name) : 'Trade Post'}</h3><div class="sub" id="sh-post-sub"></div></div></div>${named ? `<p class="flavor">${esc(named.line)}</p>` : ''}
-    <p class="desc">A Pathfinder exchange, older than any colony here: its ledger still keeps the Accord's rates, and it deals with whoever stands by its pad. ${warOn() ? `Only the colony holding it trades: armed warbots within ${MEGA.reach} tiles of the pad for ${MEGA.cap} seconds, with no enemy armed robots there, take it, and it stays theirs until an enemy does the same. ` : ''}Dock a <b>Trade Terminal</b> beside it (Build, Move, ${TRADE_POST.dock} tiles from its centre) and lay a road or track out to it: your Terminal runs one standing trade route, a Road Train or Freight Train convoy every 2 minutes. The Post itself can't be harmed; Terminals and convoys can.</p>
+    <p class="desc">A neutral trading post: sell goods you have too many of and buy ones you need. ${warOn() ? `Only the colony holding it can trade. To take it, keep armed warbots within ${MEGA.reach} tiles of the pad for ${MEGA.cap} seconds with no enemy armed robots there. It stays yours until an enemy does the same. ` : ''}Dock a <b>Trade Terminal</b> beside it (Build, Move, ${TRADE_POST.dock} tiles from its center) and lay a road or track to it. Your Terminal runs one trade route: a Road Train or Freight Train convoy every 2 minutes. The Post can't be damaged. Terminals and convoys can.</p>
     <div id="sh-dyn"></div>
-    <div class="section-label">Market board <span class="label-note">one for every colony</span></div><div class="board" id="sh-market"></div>
+    <div class="section-label">Market board <span class="label-note">shared by all colonies</span></div><div class="board" id="sh-market"></div>
     <div class="btn-row"><button class="btn primary" id="sh-dock">Dock a Trade Terminal here</button></div>${flavorLine('post')}`;
   openSheet('post', t, html);
   $('sh-dock').onclick = () => { sfx('click'); enterPlaceMode('terminal'); };
@@ -12158,7 +12158,7 @@ function openPostSheet(post) {
  */
 function uplinkRule() {
   const on = `${UPLINK.online / 60} minutes in`;
-  if (S.summit && S.victory !== 'uplinks') return `Once it's online (${on}), whoever holds it has its Carrier send ${PEAK.feed.say} down the line to its Command Base for every minute it holds it.`;
+  if (S.summit && S.victory !== 'uplinks') return `Once it's online (${on}), your Carrier sends ${PEAK.feed.say} to your Command Base for every minute you hold it.`;
   if (S.summit) return `Once it's online (${on}), your clock runs while you hold it; a total of ${upHoldFor() / 60} minutes wins.`;
   return `Once they're online (${on}), hold ${uplinkGoal()} and your clock runs; a total of ${UPLINK.hold / 60} minutes wins.`;
 }
@@ -12168,7 +12168,7 @@ function openUplinkSheet(u) {
   const t = tIdx(u.x, u.y);
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const html = `<div class="sheet-title"><div><h3>Uplink</h3><div class="sub">A neutral relay tower</div></div></div>
-    <p class="desc">It belongs to whoever's land it stands in: build an Outpost or a Keep near it (a Drop Outpost will do, or a Port across the water) and it's yours while your land covers it. Armed enemy warbots within ${UPLINK.jam} tiles of it jam it: then it counts for no one. ${S.summit ? 'High Relay has only this one. ' : ''}${uplinkRule()}</p>
+    <p class="desc">The colony whose land covers it holds it. Build an Outpost, a Drop Outpost or a Keep near it (or a Port across the water) to take it. Armed enemy warbots within ${UPLINK.jam} tiles jam it, and then it counts for no one. ${S.summit ? 'High Relay has only this one. ' : ''}${uplinkRule()}</p>
     <div id="sh-dyn"></div>
     <div class="btn-row"><button class="btn" id="sh-up-guard">Hold with warbots</button></div>${flavorLine('uplink')}`;
   openSheet('uplink', t, html);
@@ -12189,9 +12189,9 @@ function openBridgeSheet(k) {
   const B = S.orb.br[k], t = tIdx(B.x0 + ((B.x1 - B.x0) >> 1), B.y0 + ((B.y1 - B.y0) >> 1));
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const html = `<div class="sheet-title"><div><h3>${orbName(k)} bridge</h3><div class="sub">A drawbridge between two station decks</div></div></div>
-    <p class="desc">Hold one of its two control boxes, with armed robots beside it or with your land round it, and you can Raise or Lower it. A bridge goes up only when no robot is on it, after a ${ORBITAL.warn} second warning (cross or clear it in time); a raised bridge is void: nothing walks across, but aircraft, Airships and Missiles still fly over. Each box is held by the colony with the most armed robots within ${ORBITAL.reach} tiles of it, else by the colony whose land it stands in.</p>
+    <p class="desc">Hold one of its two control boxes, with armed robots beside it or with your land around it, and you can Raise or Lower it. A bridge is raised only when no robot is on it, after a ${ORBITAL.warn} second warning. Robots can't cross a raised bridge, but aircraft, Airships and Missiles still fly over it. Each box is held by the colony with the most armed robots within ${ORBITAL.reach} tiles of it, else by the colony whose land it stands in.</p>
     <div id="sh-dyn"></div>
-    <div class="btn-row"><button class="btn primary" id="sh-br-up" data-info="Raise the bridge: nothing can walk across it until it is lowered again. It can't go up while a robot is on it.">Raise the bridge</button><button class="btn primary" id="sh-br-dn" data-info="Lower the bridge: after a few seconds it is a walkable deck again.">Lower the bridge</button></div>
+    <div class="btn-row"><button class="btn primary" id="sh-br-up" data-info="Raise the bridge: no robot can cross it until it is lowered again. It can't be raised while a robot is on it.">Raise the bridge</button><button class="btn primary" id="sh-br-dn" data-info="Lower the bridge: after a few seconds robots can cross it again.">Lower the bridge</button></div>
     <div class="btn-row"><button class="btn" id="sh-br-guard" data-info="Send armed warbots to stand beside a control box and hold it.">Hold a box with warbots</button></div>${flavorLine('bridge')}`;
   openSheet('bridge', k, html);
   const go = (up) => act('bridgeSet', [k, up], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else sfx('order'); refreshSheet(); });
@@ -12205,7 +12205,7 @@ function openSoilSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const i = t % S.W, j = (t / S.W) | 0;
   const html = `<div class="sheet-title"><div><h3>Fertile soil</h3></div></div>
-    <p class="desc">Dark, rich ground. A Bio Farm within ${BDEFS.farm.radius} tiles plants energy crops here and harvests them into Fuel for your Fuel Stations. Paths and buildings on it leave less room to farm. Burned (by napalm, or a Torch's Scorch the earth), it's lost for good.</p>` +
+    <p class="desc">A Bio Farm within ${BDEFS.farm.radius} tiles plants energy crops here and harvests them into Fuel for your Fuel Stations. Paths and buildings on it leave less room to farm. Burned (by napalm, or a Torch's Scorch the earth), it's lost for good.</p>` +
     napalmSection(t);
   openSheet('soil', t, html);
   if ($('sh-napalm')) { $('sh-napalm').onclick = () => napalmFromPanel(i, j, 'the farmland'); refreshNapalmSection(t); }
@@ -12215,7 +12215,7 @@ function openSoilSheet(t) {
 function openBurntSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   openSheet('soil', t, `<div class="sheet-title"><div><h3>Burned farmland</h3></div></div>
-    <p class="desc">This was fertile soil until napalm or a Torch burned it. Nothing grows here again: no Bio Farm can plant energy crops on it. Roads and buildings can still go on it.</p>`);
+    <p class="desc">This was fertile soil until napalm or a Torch burned it. Bio Farms can never plant energy crops on it again. You can still build roads and buildings on it.</p>`);
 }
 
 /** Crude left in the oil seep tiles around (i, j) that an Oil Pump there would draw from. */
@@ -12326,10 +12326,10 @@ function refreshArmyTab() {
       <button class="btn primary" id="ar-attack" data-act="cmd" data-c="attack">Attack</button>
       <button class="btn" id="ar-hold" data-act="cmd" data-c="hold">Hold ground</button>
       <button class="btn" id="ar-station" data-act="cmd" data-c="station">Station</button>
-      <button class="btn${field && recallArmed() ? ' danger' : ''}" id="ar-recall" data-act="recall"${field ? '' : ' disabled'}>${field && recallArmed() ? `Tap again: ${field} come home` : 'Recall all'}</button>
+      <button class="btn${field && recallArmed() ? ' danger' : ''}" id="ar-recall" data-act="recall"${field ? '' : ' disabled'}>${field && recallArmed() ? `Tap again: recall ${field}` : 'Recall all'}</button>
       <button class="btn ghost" id="ar-select" data-act="select">Select all warbots</button>
     </div></div>${spec.length ? `<div class="army-cmds" id="ar-kinds"><span class="label-note">Select only</span>${['warbot', ...spec.map(([k]) => k)].filter((k) => wb.some((u) => u.type === k)).map((k) => `<button class="btn small ghost" id="ar-sel-${k}" data-act="selectkind" data-k="${k}">${BOTS[k].plural}</button>`).join('')}</div>` : ''}
-    <p class="hint"><b>Attack</b>: tap a rival building and a group of ${armyNText()} goes for it. <b>Hold ground</b>: tap open ground and they plant a rally flag and hold it. <b>Station</b>: tap an Outpost, Keep or Bunker of yours and they move in for good. Each tap sends another group, until you tap Done. Warbots come from your garrisons in reach (each keeps its own).</p>`;
+    <p class="hint"><b>Attack</b>: tap a rival building and a group of ${armyNText()} attacks it. <b>Hold ground</b>: tap open ground and they place a rally flag and hold it. <b>Station</b>: tap an Outpost, Keep or Bunker of yours and they are stationed there. Each tap sends another group, until you tap Done. Warbots come from your garrisons in range (each keeps the number you set).</p>`;
   if (flags.length || atk.size) {
     h += '<div class="section-label">In the field</div>';
     for (const f of flags) h += `<div class="kv army-row"><span><b>${f.n}</b> holding a flag ${where(f.r.x, f.r.y)}</span><span><button class="btn small ghost" data-act="showflag" data-id="${f.r.id}">Show</button><button class="btn small" data-act="more" data-id="${f.r.id}">+${UI.armyN === 'all' ? 'All' : UI.armyN}</button><button class="btn small ghost" data-act="recallflag" data-id="${f.r.id}">Recall</button></span></div>`;
@@ -12338,9 +12338,9 @@ function refreshArmyTab() {
   const ags = agMine();
   h += `<div class="section-label">Armies <span class="label-note">${ags.length} of ${AGROUP.max}</span></div>
     <div class="army-cmds">${ags.length < AGROUP.max ? '<button class="btn" id="ar-agnew" data-act="agnew">New army</button>' : ''}${ags.map((g) => `<button class="btn small ghost ag-open" data-act="agopen" data-n="${g.n}"><span class="ag-badge" style="--agc:${agColor(g)}">${g.n}</span>${g.name}</button>`).join('')}</div>
-    <p class="hint">Each has a job of its own (a commander's goal, or an order you give it) and a size: new robots from the Bot Foundry fill them, by priority; the rest are in no army${rallyPostOf(ME) ? ' and wait at the rally point' : ''}. Their cards are at the top right: select robots, then <b>New army</b> there, or <b>Add</b> on a card. <kbd>F</kbd> steps through them.</p>`;
+    <p class="hint">Each army has its own job (a commander's goal, or an order you give it) and a size. New robots from the Bot Foundry fill armies by priority. The rest are in no army${rallyPostOf(ME) ? ' and wait at the rally point' : ''}. Their cards are at the top right: select robots, then <b>New army</b> there, or <b>Add</b> on a card. <kbd>F</kbd> steps through them.</p>`;
   h += `<div class="section-label">Every Outpost keeps</div><div class="seg" id="ar-keep">${[0, 1, 2, 5].map((v) => `<button data-act="keep" data-k="${v}" class="${v === k ? 'on' : ''}">${v}</button>`).join('')}</div>
-    <p class="hint">Warbots each Outpost keeps at home, sent from your Command Base (and replaced if lost). Set one Outpost on its own in its panel.</p>`;
+    <p class="hint">Warbots each Outpost always keeps, sent from your Command Base (and replaced if lost). Set one Outpost on its own in its panel.</p>`;
   $('ar-body').innerHTML = h;
 }
 
@@ -12364,8 +12364,8 @@ function refreshAirTab() {
   }
   if (warOn()) {
     h += '<div class="section-label">Vulcan Bombers</div>';
-    h += bombers.length ? bombers.map((u) => `<div class="kv army-row"><span>${planeStatus(u)}</span><span>${strikeWaiting(u) ? `<button class="btn small" data-act="unstrike" data-id="${u.id}" title="Call the strike off: the bomb's Ammo goes back into the Airfield">Cancel strike</button>` : `<button class="btn small" data-act="strike" data-id="${u.id}"${!u.mission && !u.flight && planeBase(u) && u.inside === planeBase(u).id ? '' : ' disabled'}>Strike</button>`}<button class="btn small ghost" data-act="showbot" data-id="${u.id}">Show</button></span></div>`).join('')
-      : '<p class="hint">None yet: order one in an Airfield\'s hangar (+ Vulcan Bomber above). It bombs any enemy building but a Keep or Command Base, or a vehicle or robot out in the open.</p>';
+    h += bombers.length ? bombers.map((u) => `<div class="kv army-row"><span>${planeStatus(u)}</span><span>${strikeWaiting(u) ? `<button class="btn small" data-act="unstrike" data-id="${u.id}" title="Cancel the strike: the bomb's Ammo goes back into the Airfield">Cancel strike</button>` : `<button class="btn small" data-act="strike" data-id="${u.id}"${!u.mission && !u.flight && planeBase(u) && u.inside === planeBase(u).id ? '' : ' disabled'}>Strike</button>`}<button class="btn small ghost" data-act="showbot" data-id="${u.id}">Show</button></span></div>`).join('')
+      : '<p class="hint">None yet: order one in an Airfield\'s hangar (+ Vulcan Bomber above). It bombs any enemy building but a Keep or Command Base, or a vehicle or robot in the open.</p>';
   }
   h += '<div class="section-label">Cargo Planes <span class="label-note">air drops by parachute</span></div>';
   h += cargo.length ? cargo.map((u) => {
@@ -12394,7 +12394,7 @@ function armyButton(btn) {
     case 'showflag': if (e) { centerOn(e.x, e.y); openRallySheet(e); } return;
     case 'showbld': if (e) { centerOn(e.x + 0.5, e.y + 0.5); openBuildingSheet(e); } return;
     case 'showbot': if (e) { const inB = e.inside ? getE(e.inside) : null; centerOn(inB ? inB.x + 0.5 : e.x, inB ? inB.y + 0.5 : e.y); openBotSheet(e); } return;
-    case 'more': if (e) act('rally', [Math.floor(e.x), Math.floor(e.y), armyWant()], (res) => { if (res.sent) { sfx('order'); toast(`${res.sent} more warbot${res.sent > 1 ? 's are' : ' is'} on the way to the flag.`, 'info'); } else { sfx('error'); toast('No spare warbots in reach of that flag.', 'warn'); } UI.armySig = ''; }); return;
+    case 'more': if (e) act('rally', [Math.floor(e.x), Math.floor(e.y), armyWant()], (res) => { if (res.sent) { sfx('order'); toast(`${res.sent} more warbot${res.sent > 1 ? 's are' : ' is'} on the way to the flag.`, 'info'); } else { sfx('error'); toast('No spare warbots can reach that flag.', 'warn'); } UI.armySig = ''; }); return;
     case 'recallflag': if (e) act('recallRally', [id], (n) => { toast(`${n} warbot${n !== 1 ? 's' : ''} called back.`, 'info'); UI.armySig = ''; }); return;
     case 'callback': act('callBack', [id], (n) => { toast(`${n} warbot${n !== 1 ? 's' : ''} called back to their garrisons.`, 'info'); UI.armySig = ''; }); return;
     case 'strikeany': { const u = readyBomber(); if (u) startStrike(u, true); else { sfx('error'); toast('No Vulcan Bomber is ready on the ground.', 'warn'); } return; }
@@ -12406,7 +12406,7 @@ function armyButton(btn) {
       if (e) {
       const k = btn.dataset.k, h = hangarCount(e, k), full = h.have + h.making >= h.cap;
       act('yard', [e.id, k, 1]);
-      toast(full ? `${BOTS[k].name} ordered as a spare: this Airfield has room for ${h.cap}, so it's built if one is lost.` : `${BOTS[k].name} ordered: the Airfield's hangar builds it from Alloy and Chips.`, 'info');
+      toast(full ? `${BOTS[k].name} ordered as a spare: this Airfield has room for ${h.cap}, so it's built only if one is lost.` : `${BOTS[k].name} ordered: the Airfield's hangar builds it from Alloy and Chips.`, 'info');
       UI.armySig = ''; refreshArmySheet();
     } return;
   }
@@ -12446,7 +12446,7 @@ function armyTap(cmd, i, j, b) {
       const name = BOTS[foe.type].name;
       act('hunt', [foe.id, armyWant()], (res) => {
         if (!res.sent) return fail('No armed warbots can get there: they need Ammo, and a way to walk there.');
-        sfx('order'); haptic('order'); showArmyCmdBanner(`${res.sent} warbot${res.sent > 1 ? 's are' : ' is'} going after the rival's ${name}.`);
+        sfx('order'); haptic('order'); showArmyCmdBanner(`${res.sent} warbot${res.sent > 1 ? 's are' : ' is'} attacking the rival's ${name}.`);
       });
       return;
     }
@@ -12454,7 +12454,7 @@ function armyTap(cmd, i, j, b) {
     const name = BDEFS[b.type].name;
     act('assault', [b.id, armyWant()], (sent) => {
       if (!sent) return fail('No armed warbots can get there: they need Ammo, and a way to walk there.');
-      sfx('order'); haptic('order'); showArmyCmdBanner(`${sent} warbot${sent > 1 ? 's are' : ' is'} going for the ${name}.`);
+      sfx('order'); haptic('order'); showArmyCmdBanner(`${sent} warbot${sent > 1 ? 's are' : ' is'} attacking the ${name}.`);
     });
     return;
   }
@@ -12510,7 +12510,7 @@ function trainWhere(u) {
   if (t && t.type === 'pass') { const R = trideById(t.ride), a = R && getE(R.a), b = R && getE(R.b); if (a && b) return R.ph === 'meet' ? `On the line to ${trainPlace(a)}` : `Between ${trainPlace(a)} and ${trainPlace(b)}`; }
   if (t && t.type === 'haul') { const a = getE(t.src), b = getE(t.dst); return t.phase === 'toSrc' ? `On the line to ${trainPlace(a)}` : `Between ${trainPlace(a)} and ${trainPlace(b)}`; }
   if (t && (t.bld || t.dst)) return `On the line to ${trainPlace(getE(t.bld || t.dst))}`;
-  return onTrack(u) ? 'Out on the track' : 'Off the track';
+  return onTrack(u) ? 'On the track' : 'Off the track';
 }
 /** Train u's line: the network of track it runs on, numbered and coloured as on the Rail network map (Shift+L). */
 function trainLine(u) {
@@ -12536,7 +12536,7 @@ function trainUpTags(u) {
   for (const k of TRAIN_UPS) {
     const name = k === 'stream' ? 'Streamliner' : k === 'long' ? 'Long Train' : k === 'armor' ? 'Armored' : trainUpName(k);
     if (trainHas(u, k)) out.push(`<span class="gtag tr-up${u.strip && u.strip.k === k ? ' off' : ''}">${name}${u.strip && u.strip.k === k ? ' <small>being removed</small>' : ''}</span>`);
-    else if (trainOrderOf(u, k)) out.push(`<span class="gtag tr-up dim">${name} <small>${trainOrderOf(u, k).owe ? `waiting for ${costText(trainOrderOf(u, k).owe)}` : 'on order'}</small></span>`);
+    else if (trainOrderOf(u, k)) out.push(`<span class="gtag tr-up dim">${name} <small>${trainOrderOf(u, k).owe ? `waiting for ${costText(trainOrderOf(u, k).owe)}` : 'ordered'}</small></span>`);
   }
   return out.join(' ') || '<span class="tr-none">Plain: no upgrades</span>';
 }
@@ -12576,7 +12576,7 @@ function toggleTrainsSheet() {
 function openTrainsSheet() {
   UI.trSel = UI.trSel || new Set();
   openSheet('trains', 0, `<div class="sheet-title"><div><h3>Trains</h3></div></div>
-    <p class="desc">Every Freight Train you have, wherever it is: its line, where it is, what it carries and its upgrades. Order a refit for one, or tick several and order them all at once: each pays from storage as on its own panel.</p>
+    <p class="desc">Every Freight Train you have, wherever it is: its line, where it is, what it carries and its upgrades. Order a refit for one, or tick several and order them all at once. Each refit is paid from storage, as on the train's own panel.</p>
     <div id="tr-body"></div>`);
   $('tr-body').onclick = (e) => { const el = e.target.closest('[data-act]'); if (el && !el.disabled) trainsButton(el, e); };
   UI.trSig = '';
@@ -12616,12 +12616,12 @@ function refreshTrainsSheet() {
         <div class="army-cmds"><button class="btn ghost" id="tr-all" data-act="all"${picked.length === us.length ? ' disabled' : ''}>Select all</button><button class="btn ghost" id="tr-none" data-act="none"${picked.length ? '' : ' disabled'}>Clear</button></div>
         <div class="army-cmds" id="tr-acts">${bulk.slice(0, TRAIN_ACTS.length).map((b) => `<button class="btn" id="tr-b-${b.what === 'car' ? b.k : b.what}" data-act="bulk" data-w="${b.what}" data-k="${b.k}" title="${picked.length ? (b.w.why ? trEsc(b.w.why) : '') : 'Tick some trains first'}"${picked.length ? '' : ' disabled'}>${b.label}${picked.length ? ` <small>${b.w.n} of ${picked.length}</small>` : ''}</button>`).join('')}</div>
         ${trBulkWhy(bulk.slice(0, TRAIN_ACTS.length), picked.length)}
-        <div class="section-label">Remove <span class="label-note">half the cost back · an order not yet fitted: called off, all paid back</span></div>
+        <div class="section-label">Remove <span class="label-note">refunds half the cost · an order not yet fitted is canceled and fully refunded</span></div>
         <div class="army-cmds" id="tr-offs">${bulk.slice(TRAIN_ACTS.length).map((b) => `<button class="btn ghost" id="tr-b-strip-${b.k}" data-act="bulk" data-w="strip" data-k="${b.k}" title="${picked.length ? (b.w.why ? trEsc(b.w.why) : '') : 'Tick some trains first'}"${picked.some((u) => trainHas(u, b.k) || trainOrderOf(u, b.k)) ? '' : ' disabled'}>${b.label}${picked.length ? ` <small>${b.w.n} of ${picked.length}</small>` : ''}</button>`).join('')}</div>
         ${trBulkWhy(bulk.slice(TRAIN_ACTS.length).filter((b) => picked.some((u) => trainHas(u, b.k) || trainOrderOf(u, b.k))), picked.length)}
-        <p class="hint">Each train pays as on its own panel: what storage has now, and the rest as the goods come in, while it keeps working: Streamliner ${cost('stream')}, Long Train ${cost('long')}, armor ${cost('armor')}, a Troop Car ${cost('car', 'troop')}, a Tank Car ${cost('car', 'tank')}. A number on a button is how many of the ticked trains would take it now; the rest say why not. The yard does the work at the next Rail Station each one stops in.</p>
+        <p class="hint">Each refit is paid from what storage has now, and the rest as the goods come in, while the train keeps working. Costs: Streamliner ${cost('stream')}, Long Train ${cost('long')}, armor ${cost('armor')}, a Troop Car ${cost('car', 'troop')}, a Tank Car ${cost('car', 'tank')}. A number on a button shows how many of the ticked trains can take it now. The reasons for the others are listed. The yard does the work at the next Rail Station each one stops in.</p>
         ${UI.trLast ? `<p class="hint tr-last" id="tr-last">${UI.trLast}</p>` : ''}</div>`;
-      h += `<div class="section-label">Your trains <span class="label-note">places from your Command Base · lines as on the Rail network map (⇧L)</span></div>`;
+      h += `<div class="section-label">Your trains <span class="label-note">directions are from your Command Base · line colors match the Rail network map (⇧L)</span></div>`;
       for (const r of rows) {
         const u = r.u, on = sel.has(u.id);
         h += `<div class="tr-row${on ? ' on' : ''}" data-id="${u.id}">
@@ -12632,7 +12632,7 @@ function refreshTrainsSheet() {
           <div class="tr-doing" data-f="doing"></div>
           <div class="goodlist tr-load" data-f="load"></div>
           <div class="goodlist tr-ups">${r.tags}</div>
-          <div class="tr-btns"><button class="btn small primary" data-act="show" data-id="${u.id}" title="Take the view to it">Show</button><button class="btn small ghost" data-act="open" data-id="${u.id}" title="Its own panel">Panel ›</button>${r.acts.map(([what, k, label, why]) => `<button class="btn small${what === 'strip' ? ' ghost' : ''}${why ? ' dim' : ''}" data-act="one" data-id="${u.id}" data-w="${what}" data-k="${k}" title="${trEsc(why || (what === 'strip' ? `Removed at the next Rail Station, half its cost back` : what === 'assault' ? 'Pick the drop on the map: the warbots selected now ride' : cost(what, k)))}">${label}</button>`).join('')}</div>
+          <div class="tr-btns"><button class="btn small primary" data-act="show" data-id="${u.id}" title="Move the camera to it">Show</button><button class="btn small ghost" data-act="open" data-id="${u.id}" title="Its own panel">Panel ›</button>${r.acts.map(([what, k, label, why]) => `<button class="btn small${what === 'strip' ? ' ghost' : ''}${why ? ' dim' : ''}" data-act="one" data-id="${u.id}" data-w="${what}" data-k="${k}" title="${trEsc(why || (what === 'strip' ? `Removed at the next Rail Station, half its cost refunded` : what === 'assault' ? 'Pick the drop on the map. The warbots you have selected ride' : cost(what, k)))}">${label}</button>`).join('')}</div>
           ${r.acts.some((a) => a[3]) ? `<div class="tr-why">${r.acts.filter((a) => a[3]).map(([, , label, why]) => `<span><b>${label.replace(/^\+ /, '')}:</b> ${trEsc(why)}</span>`).join('')}</div>` : ''}
         </div>`;
       }
@@ -12654,7 +12654,7 @@ function refreshTrainsSheet() {
 /** Under the Trains panel's buttons for the ticked trains: for each the ticked can't all take, the first refusal (in the order's own words). */
 function trBulkWhy(bs, n) {
   const rows = n ? bs.filter((b) => b.w.why && b.w.n < n) : [];
-  return rows.length ? `<div class="tr-why">${rows.map((b) => `<span><b>${b.label}</b> (${n - b.w.n} of ${n} would refuse): ${trEsc(b.w.why)}</span>`).join('')}</div>` : '';
+  return rows.length ? `<div class="tr-why">${rows.map((b) => `<span><b>${b.label}</b> (${n - b.w.n} of ${n} can't): ${trEsc(b.w.why)}</span>`).join('')}</div>` : '';
 }
 
 /** A button (or tick) on the Trains panel. */
@@ -12669,7 +12669,7 @@ function trainsButton(el, e) {
   const w = el.dataset.w, k = el.dataset.k || '';
   if (w === 'assault') { // (an assault run: the drop is picked on the map, with the warbots selected now as its riders)
     if (!u || u.dead) return;
-    if (onAssault(u)) { act('trainAssaultOff', [u.id], (r) => { if (r) { sfx('error'); toast(r, 'warn'); } else toast('The assault run is called off: the train backs out to its station.', 'info'); UI.trSig = ''; refreshTrainsSheet(); }); return; }
+    if (onAssault(u)) { act('trainAssaultOff', [u.id], (r) => { if (r) { sfx('error'); toast(r, 'warn'); } else toast('Assault run canceled: the train backs up to its station.', 'info'); UI.trSig = ''; refreshTrainsSheet(); }); return; }
     closeSheet(); startAssaultPick(u); return;
   }
   const ids = what === 'one' ? [id] : trainsPicked().map((t) => t.id);
@@ -12683,14 +12683,14 @@ function trainsOrder(ids, what, k) {
   act('trains', [ids, what, k], (r) => {
     if (!r) return;
     const name = what === 'stream' ? 'the Streamliner refit' : what === 'long' ? 'the Long Train refit' : what === 'armor' ? 'armor' : what === 'car' ? `a ${trainUpName(k)}` : `removing the ${trainUpName(k)}`;
-    const done = what === 'strip' ? 'the yard removes it at the next Rail Station, half its cost back' : 'paid for: the yard fits it at the next Rail Station';
+    const done = what === 'strip' ? 'the yard removes it at the next Rail Station, half its cost refunded' : 'paid for: the yard fits it at the next Rail Station';
     // (refusals grouped by reason, the trains named by their numbers)
     const by = new Map();
     for (const [tid, why] of r.why) { if (!by.has(why)) by.set(why, []); by.get(why).push(nums.get(tid) || '?'); }
     const refused = [...by].map(([why, ns]) => `Train${ns.length > 1 ? 's' : ''} ${ns.join(', ')}: ${why}`);
     let msg;
-    if (ids.length === 1) msg = r.n ? `Train ${nums.get(ids[0]) || ''}: ${name}, ${done}.` : refused[0] || 'It refused.';
-    else msg = `${r.n} of ${ids.length} trains took ${name}${r.n ? ` (${done})` : ''}.` + (refused.length ? ` ${ids.length - r.n} refused: ${refused.join(' ')}` : '');
+    if (ids.length === 1) msg = r.n ? `Train ${nums.get(ids[0]) || ''}: ${name}, ${done}.` : refused[0] || 'It can\'t.';
+    else msg = `${r.n} of ${ids.length} trains accepted ${name}${r.n ? ` (${done})` : ''}.` + (refused.length ? ` ${ids.length - r.n} can't: ${refused.join(' ')}` : '');
     sfx(r.n ? 'order' : 'error');
     toast(msg, r.n ? (r.why.length ? 'warn' : 'info') : 'warn');
     UI.trLast = `<b>Last order:</b> ${trEsc(msg)}`;
@@ -12757,27 +12757,27 @@ function refreshPopSheet() {
     const g = warbotGroups();
     wb = '<div class="section-label">Where your warbots are</div>' + WARBOT_PLACES.filter(([k]) => g[k].length).map(([k, label]) =>
       `<div class="kv pop-row"><span>${label}</span><span><b>${g[k].length}</b> <button class="btn small ghost" data-wb="${k}">Show</button></span></div>`).join('') +
-      '<p class="hint">Show takes you to each in turn. Warbots stationed at an Outpost come back to it after a fight; every other one belongs to the Command Base.</p>';
+      '<p class="hint">Show moves the camera to each in turn. Warbots stationed at an Outpost return to it after a fight. All others belong to the Command Base.</p>';
   }
   const wv = `<div class="section-label">Where your workers are</div>
     <div class="actions"><button class="btn${R.workerView ? ' primary' : ''}" id="sh-wview">${R.workerView ? 'Hide workers on the map' : 'Show workers on the map'}</button><button class="btn" id="sh-wf">Workforce<kbd>⇧K</kbd></button></div>
-    <p class="hint">Rings every Worker on the map (and dots it on the minimap) in the colour of what it's doing, with a line to where it's going: ${Object.values(WORKER_VIEW).map(([c, l]) => `<span style="color:${c}">●</span> ${l}`).join(', ')}. Workers inside a building show as a count on it.</p>`;
+    <p class="hint">Rings every Worker on the map (and dots it on the minimap) in the color of what it's doing, with a line to where it's going: ${Object.values(WORKER_VIEW).map(([c, l]) => `<span style="color:${c}">●</span> ${l}`).join(', ')}. Workers inside a building show as a count on it.</p>`;
   // Spare Workers: those past one for each building that takes a Worker and a few free for building (workersWanted),
   // offered for recycling at a Bot Foundry while there are any.
   const want = workersWanted(ME), sp = spareBots(ME, 'worker', want), nw = (n.worker && n.worker.total) || 0, away = (n.worker && n.worker.recycling) || 0;
   const self = advOn() ? partsRunning(ME) : 0, back = self ? partsReserve(ME) : 0; // (buildings on Machine Parts take none, but one Worker is kept for every few of them)
-  const free = MIN_FREE_WORKERS + RECYCLE_KEEP, takes = want - free - back, can = sp.list.length, kept = self ? `, ${back} ${back === 1 ? 'is' : 'are'} kept back for the ${self} that run${self === 1 ? 's' : ''} on Machine Parts` : '';
+  const free = MIN_FREE_WORKERS + RECYCLE_KEEP, takes = want - free - back, can = sp.list.length, kept = self ? `, ${back} ${back === 1 ? 'is' : 'are'} reserved for the ${self} that run${self === 1 ? 's' : ''} on Machine Parts` : '';
   const why = !sp.over ? '' : !S.buildings.some((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].bots) ? 'Spare Workers are taken apart at a Bot Foundry: build one first.'
     : !can ? 'None of them can get to a Bot Foundry from where they are.' : can < sp.over ? `${sp.over - can} of them can't get to a Bot Foundry from where they are.` : '';
   const spare = `<div class="section-label">Spare Workers</div>` + (sp.over
     ? `<p class="hint">${nw - away} Workers: ${takes} building${takes === 1 ? ' takes' : 's take'} one${kept}${kept ? ',' : ''} and ${free} stay free for building, so <b>${sp.over}</b> ${sp.over === 1 ? 'is' : 'are'} spare.` +
-      ` Each fills a place under the robot limit: recycled at a Bot Foundry, it gives back ${recycleText('worker')} and its place.${away ? ` (${away} already on the way.)` : ''}${why ? ` <span class="err">${why}</span>` : ''}</p>` +
+      ` Each counts toward the robot limit. Recycling one at a Bot Foundry refunds ${recycleText('worker')} and frees its place.${away ? ` (${away} already on the way.)` : ''}${why ? ` <span class="err">${why}</span>` : ''}</p>` +
       `<button class="btn danger" id="pop-recycle"${can ? '' : ' disabled'}>Recycle ${can || sp.over} spare Worker${(can || sp.over) === 1 ? '' : 's'}</button>`
     : `<p class="hint">None spare: ${takes} building${takes === 1 ? ' takes' : 's take'} a Worker${kept}${kept ? ',' : ''} and ${free} stay free for building${away ? ` (${away} on the way to be recycled)` : ''}.</p>`);
   const nTr = (n.freight && n.freight.total) || 0;
   const trains = nTr ? `<div class="section-label">Your trains</div><div class="actions"><button class="btn" id="pop-trains">Trains<kbd>⇧U</kbd></button></div>
     <p class="hint">Your ${nTr} Freight Train${nTr === 1 ? '' : 's'} in one list: where each one is, what it carries, its upgrades, and refits for several at once.</p>` : '';
-  const el = $('sh-pop'), html = '<p class="hint">Click a kind of robot to list each one, where it is and what it\'s doing; <b>Show</b> takes you to it.</p>' + rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + wv + wb;
+  const el = $('sh-pop'), html = '<p class="hint">Click a kind of robot to list each one, where it is and what it\'s doing. <b>Show</b> moves the camera to it.</p>' + rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + wv + wb;
   if (!liveHtml(el, html)) return;
   $('sh-wview').onclick = () => { R.workerView = !R.workerView; sfx('click'); refreshPopSheet(); };
   $('sh-wf').onclick = () => { sfx('click'); openWorkforce(); };
@@ -12785,7 +12785,7 @@ function refreshPopSheet() {
   if ($('pop-recycle')) $('pop-recycle').onclick = () => act('recycleSpare', [], (k) => {
     if (!k) { sfx('error'); toast('No spare Workers to recycle.', 'warn'); return; }
     sfx('order');
-    toast(`${k} spare Worker${k === 1 ? ' is' : 's are'} on the way to the Bot Foundry to be taken apart: ${recycleText('worker')} back for each, and room under the robot limit.`, 'info');
+    toast(`${k} spare Worker${k === 1 ? ' is' : 's are'} on the way to the Bot Foundry to be taken apart: ${recycleText('worker')} refunded for each, and more room under the robot limit.`, 'info');
     refreshSheet(); // (whichever panel is open by the time the order comes back)
   });
   for (const btn of $('sh-pop').querySelectorAll('[data-wb]')) btn.onclick = () => showWarbots(btn.dataset.wb);
@@ -12814,7 +12814,7 @@ function popKindList(k) {
     return `<div class="kv pop-row pop-unit"><span>${BOTS[k].name} ${i + 1}${mine}${where}</span><span>${esc(doing)} <button class="btn small ghost" data-show="${u.id}">Show</button></span></div>`;
   }).join('');
   const more = list.length > POP_LIST ? `<p class="hint pop-unit">and ${list.length - POP_LIST} more.</p>` : '';
-  const tip = BOTS[k].grader ? '<p class="hint pop-unit">Show (or <b>Shift+J</b>, each in turn) takes you to it, even inside a building, and selects it: right-click ground to send it there and wait, or one of your unbuilt Earthworks or Ramp sites to put it on that job.</p>' : '';
+  const tip = BOTS[k].grader ? '<p class="hint pop-unit">Show (or <b>Shift+J</b>, each in turn) moves the camera to it, even inside a building, and selects it. Right-click ground to send it there and wait, or one of your unbuilt Earthworks or Ramp sites to put it on that job.</p>' : '';
   return `<div class="pop-list">${rows}${more}${tip}</div>`;
 }
 /** Show in Your robots: the camera goes to robot `id` (to the building, for one inside), its panel opens, and one you can give orders to is selected. */
@@ -12822,7 +12822,7 @@ function popKindList(k) {
 function vetRows(u) {
   if (!isArmy(u) || BOTS[u.type].special) return ''; // (a special unit has no gun to earn a rank with)
   const r = u.vet || 0, top = VET.at.length - 1, xp = Math.floor(u.xp || 0);
-  if (r >= top) return `<div class="kv"><span>Rank</span><span>${VET.names[r]} (top rank): it mends itself between fights</span></div>`;
+  if (r >= top) return `<div class="kv"><span>Rank</span><span>${VET.names[r]} (top rank): it repairs itself between fights</span></div>`;
   const lo = VET.at[r], hi = VET.at[r + 1], pct = Math.round((100 * (xp - lo)) / (hi - lo));
   return `<div class="kv"><span>Rank</span><span>${r ? VET.names[r] : 'No rank yet'} · ${xp} / ${hi} experience to ${VET.names[r + 1]}</span></div>` +
     `<div class="bar vet"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:#f2c14e"></div></div>`;
@@ -12840,8 +12840,8 @@ function showBot(id) {
   openBotSheet(u);
 }
 
-const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts, Barracks and Bunkers'], ['home', 'Heading back to a garrison'], ['attack', 'Attacking'],
-  ['hold', 'Holding a rally flag'], ['defend', 'Out guarding a garrison'], ['escort', 'Escorting trade convoys'], ['fix', 'Being repaired or recharging'], ['loot', 'Carrying loot home'],
+const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts, Barracks and Bunkers'], ['home', 'Returning to a garrison'], ['attack', 'Attacking'],
+  ['hold', 'Holding a rally flag'], ['defend', 'Guarding near a garrison'], ['escort', 'Escorting trade convoys'], ['fix', 'Being repaired or recharging'], ['loot', 'Bringing back loot'],
   ['idle', 'Standing in the field (no garrison with room)']];
 
 /** Your warbots sorted by where they are and what they're doing (WARBOT_PLACES). */
@@ -12891,7 +12891,7 @@ function myGraders() { return S.bots.filter((u) => !u.dead && u.owner === ME && 
 function nextGrader(id) {
   if (!UI.inGame || uiFrozen()) return false;
   const list = myGraders();
-  if (!list.length) { sfx('error'); toast(S.ocean ? 'No Graders on The Gray Sound: nothing is terraformed under the sea.' : 'You have no Graders: order one at the Bot Foundry.', 'info'); return true; }
+  if (!list.length) { sfx('error'); toast(S.ocean ? 'No Graders on The Gray Sound: you can\'t terraform on this map.' : 'You have no Graders: order one at the Bot Foundry.', 'info'); return true; }
   let k = id ? list.findIndex((u) => u.id === id) : -1;
   if (k < 0) { const last = list.findIndex((u) => u.id === UI.grLast); k = (last + 1) % list.length; }
   const u = list[k], inB = u.inside ? getE(u.inside) : null;
@@ -12940,10 +12940,10 @@ function refreshSheet() {
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
       BOTS[u.type].wild || BOTS[u.type].special ? '' : // (the Murmur: no battery)
-      `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (flat: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
+      `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (empty: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
-      (BOTS[u.type].destroyer ? `<div class="kv"><span>Magazine</span><span>${dMag(u)} / ${DESTROYER.mag} shells${dMag(u) <= 0 ? ' (empty: heading for a Port to rearm)' : ''}</span></div>` : '') +
+      (BOTS[u.type].destroyer ? `<div class="kv"><span>Magazine</span><span>${dMag(u)} / ${DESTROYER.mag} shells${dMag(u) <= 0 ? ' (empty: going to a Port to rearm)' : ''}</span></div>` : '') +
       (BOTS[u.type].shield ? shieldRows(u) : '') + (BOTS[u.type].special && typeof contUnitRows === 'function' ? contUnitRows(u) : '') +
       (BOTS[u.type].flame ? `<div class="kv"><span>Flame tank</span><span>${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} / ${refitVal(u.owner, 'torch', 'tank')} seconds of fire${(u.gel ?? refitVal(u.owner, 'torch', 'tank')) <= 0.05 ? ' (empty: going to refill with Fuel)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
@@ -12988,8 +12988,8 @@ function refreshSheet() {
     const t = UI.sheetFor, i = t % S.W, j = (t / S.W) | 0;
     const avail = refreshMoveStepper(i, j);
     $('mv-info').innerHTML = `<p class="desc">${avail
-      ? `${avail} armed warbot${avail > 1 ? 's' : ''} available in your garrisons (each keeps its Keep at home).`
-      : S.zone[t] !== homeZone(ME) ? 'Your warbots cannot walk there from your garrisons.' : 'No armed warbots available. Make some at the Bot Foundry, and keep your garrisons stocked with Ammo: warbots without it can\'t fight.'}</p>`;
+      ? `${avail} armed warbot${avail > 1 ? 's' : ''} available in your garrisons (each garrison keeps the number you set).`
+      : S.zone[t] !== homeZone(ME) ? 'Your warbots cannot walk there from your garrisons.' : 'No armed warbots available. Make some at the Bot Foundry, and keep your garrisons stocked with Ammo. Warbots without Ammo can\'t fight.'}</p>`;
   } else if (UI.sheetKind === 'rally') {
     const r = rallyById(UI.sheetFor);
     if (!r) { closeSheet(); return; }
@@ -13021,7 +13021,7 @@ function refreshSheet() {
     if (!B) { closeSheet(); return; }
     const who = (o) => (o < 0 ? 'No one' : o === ME ? 'You' : playerName(o));
     const boxes = S.orb.bx.filter((b) => b.br === k).sort((a, b) => a.end - b.end);
-    const state = B.mv === 1 ? `Raising in ${Math.max(1, Math.ceil(ORBITAL.warn - (S.time - B.t0)))} s: get off it` : B.mv === 2 ? 'Rising' : B.mv === 3 ? 'Lowering' : B.up ? 'Raised: nothing can cross' : 'Down: open to cross';
+    const state = B.mv === 1 ? `Raising in ${Math.max(1, Math.ceil(ORBITAL.warn - (S.time - B.t0)))} s: move your robots off it` : B.mv === 2 ? 'Rising' : B.mv === 3 ? 'Lowering' : B.up ? 'Raised: robots can\'t cross' : 'Down: open to cross';
     $('sh-dyn').innerHTML = `<div class="kv"><span>The bridge</span><span>${state}</span></div>` +
       boxes.map((b) => `<div class="kv"><span>Box on the ${orbDeckName(b.end ? B.b : B.a)} deck</span><span>${who(b.owner)}</span></div>`).join('') +
       (S.time < B.cd && !B.mv ? `<div class="kv"><span>Resting</span><span>${Math.ceil(B.cd - S.time)} s</span></div>` : '') +
@@ -13042,7 +13042,7 @@ function refreshSheet() {
       (warOn() && cap > 0 && post.by >= 0 ? `<div class="kv"><span>Being taken by</span><span>${name(post.by)}: ${Math.floor(cap)} of ${MEGA.cap} s</span></div><div class="post-cap"><i style="width:${Math.round((cap / MEGA.cap) * 100)}%;background:${PLAYER_COLORS[post.by]}"></i></div>` : '') +
       `<div class="kv"><span>Docked here</span><span>${who}</span></div>` +
       (L ? `<div class="kv"><span>From your Command Base</span><span>${dirText(L, post)}</span></div>` : '') +
-      (holder >= 0 ? `<div class="kv"><span>Land round it</span><span>${holder === ME ? 'Yours' : playerName(holder) + '\'s'}</span></div>` : '');
+      (holder >= 0 ? `<div class="kv"><span>Land around it</span><span>${holder === ME ? 'Yours' : playerName(holder) + '\'s'}</span></div>` : '');
     renderBoard($('sh-market'));
     const mine = docks.some((b) => b.owner === ME);
     $('sh-dock').hidden = mine;
@@ -13060,12 +13060,12 @@ function refreshSheet() {
 /* ------------------------------------------------------------------ HUD */
 
 const OBJECTIVES = [
-  { text: 'Robots run on batteries, and your Command Base can\'t charge them. Tap <b>Build</b> and place a <b>Fuel Station</b> beside the road ring round your base: it runs on the Fuel you landed with.', build: ['charger'], done: () => hasBuilt('charger') || hasAny('charger') },
-  { get text() { return hollowOn() ? 'Nothing grows in the Hollow. Tap <b>Build</b> and place a <b>Harvester</b> beside the violet <b>Bloom veins</b>: it cuts Fiber from them.' : S.ocean ? 'Tap <b>Build</b> and place a <b>Harvester</b> beside the <b>Lantern Kelp</b>: it cuts Fiber from it.' : 'Tap <b>Build</b> and place a <b>Harvester</b> beside the teal stalk groves.'; },
+  { text: 'Robots run on batteries, and your Command Base can\'t charge them. Tap <b>Build</b> and place a <b>Fuel Station</b> beside the road around your base. It runs on the Fuel you start with.', build: ['charger'], done: () => hasBuilt('charger') || hasAny('charger') },
+  { get text() { return hollowOn() ? 'No stalk groves on this map. Tap <b>Build</b> and place a <b>Harvester</b> beside the violet <b>Bloom veins</b>: it cuts Fiber from them.' : S.ocean ? 'Tap <b>Build</b> and place a <b>Harvester</b> beside the <b>Lantern Kelp</b>: it cuts Fiber from it.' : 'Tap <b>Build</b> and place a <b>Harvester</b> beside the teal stalk groves.'; },
     build: ['harvester'], done: () => hasBuilt('harvester') || hasAny('harvester') },
-  { text: '<b>Haulers only drive on roads.</b> Tap <b>Paths</b>, sketch a road from the ring round your Command Base to the Harvester site and tap <b>Build</b> (or tap the site and choose <b>Lay road</b>). Free workers pave it.', done: () => hasBuilt('harvester') || S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'harvester' && !b.unlinked) },
-  { text: 'Build a <b>Quarry</b> near the grey boulders to get Stone.', build: ['quarry'], done: () => hasBuilt('quarry') },
-  { get text() { return S.ocean ? 'Build a <b>Cement Works</b> under the glass dome round your Command Base: it bakes Stone into <b>Cement</b>, which nearly every building and every road is made of. Factories work only under whole glass or in a sea cave.' : 'Build a <b>Cement Works</b> near your Command Base: it bakes Stone into <b>Cement</b>, which nearly every building and every road is made of.'; }, build: ['kiln'], done: () => hasBuilt('kiln') },
+  { text: '<b>Haulers only drive on roads.</b> Tap <b>Paths</b>, sketch a road from the one around your Command Base to the Harvester site and tap <b>Build</b> (or tap the site and choose <b>Lay road</b>). Free workers pave it.', done: () => hasBuilt('harvester') || S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'harvester' && !b.unlinked) },
+  { text: 'Build a <b>Quarry</b> near the gray boulders to get Stone.', build: ['quarry'], done: () => hasBuilt('quarry') },
+  { get text() { return S.ocean ? 'Build a <b>Cement Works</b> under the glass dome around your Command Base. It turns Stone into <b>Cement</b>, which nearly every building and every road needs. Factories only work under an unbroken dome or in a sea cave.' : 'Build a <b>Cement Works</b> near your Command Base. It turns Stone into <b>Cement</b>, which nearly every building and every road needs.'; }, build: ['kiln'], done: () => hasBuilt('kiln') },
   { get text() { return `Build an <b>Ore Mine</b> by the ${S.ocean ? 'orange ore' : 'dark ore veins'} and a <b>Crystal Tap</b> by the violet crystals.`; }, build: ['mine', 'tap'], done: () => hasBuilt('mine') && hasBuilt('tap') },
   { text: 'Build a <b>Smelter</b>: it turns Ore and Fiber into Alloy.', build: ['smelter'], done: () => hasBuilt('smelter') },
   { text: 'Build a <b>Chip Fab</b>: it turns Crystal and Alloy into Chips.', build: ['fab'], done: () => hasBuilt('fab') },
@@ -13073,10 +13073,10 @@ const OBJECTIVES = [
   { text: 'Tap your <b>Bot Foundry</b> and order some <b>Workers</b>: it only builds the bots you ask for.', done: () => S.players[ME].stats.bots > S.players[ME].stats.startBots || S.buildings.some((b) => !b.dead && b.owner === ME && hasOrders(b)) },
   { text: 'Build an <b>Outpost</b> near your border to claim more land.', build: ['outpost'], done: () => hasBuilt('outpost') },
   // (The Hollow: no farms underground; Fuel is refined from the oil seep by the base.)
-  { get text() { return hollowOn() ? 'Fuel Stations burn <b>Fuel</b>, and nothing grows down here. Build an <b>Oil Pump</b> on the dark oil seep and a <b>Refinery</b> to turn its Crude into Fuel.' : 'Fuel Stations burn <b>Fuel</b>. Build a <b>Bio Farm</b> beside the dark fertile soil to grow it (your Agribot runs it).'; },
+  { get text() { return hollowOn() ? 'Fuel Stations burn <b>Fuel</b>, and there are no crops on this map. Build an <b>Oil Pump</b> on the dark oil seep and a <b>Refinery</b> to turn its Crude into Fuel.' : 'Fuel Stations burn <b>Fuel</b>. Build a <b>Bio Farm</b> beside the dark fertile soil to grow it (your Agribot runs it).'; },
     get build() { return hollowOn() ? ['pump', 'refinery'] : ['farm']; }, done: () => hasBuilt('farm') || hasBuilt('refinery') || playerGoods(ME).fuel >= 20 },
-  { text: 'Busy crossings jam up. In <b>Paths</b>, choose <b>Junctions</b> and put a traffic light on a junction where three or four roads meet.', done: () => Object.keys(S.lights).some((k) => S.lights[k].owner === ME) || !ownJunction() },
-  { text: 'Warbots need <b>Ammo</b>. Build an <b>Ammo Plant</b>: haulers stock your Command Base and Outposts and warbots reload there.', build: ['armory'], done: () => S.mode === 'colony' || hasBuilt('armory') },
+  { text: 'Busy crossings slow down traffic. In <b>Paths</b>, choose <b>Junctions</b> and put a traffic light on a junction where three or four roads meet.', done: () => Object.keys(S.lights).some((k) => S.lights[k].owner === ME) || !ownJunction() },
+  { text: 'Warbots need <b>Ammo</b>. Build an <b>Ammo Plant</b>. Haulers bring Ammo to your Command Base and Outposts, and warbots reload there.', build: ['armory'], done: () => S.mode === 'colony' || hasBuilt('armory') },
 ];
 
 function ownJunction() {
@@ -13141,8 +13141,8 @@ function objectiveText() {
       ? `Colonize the planet: <b>${pct}%</b> claimed. Next milestone at ${Math.round(next * 100)}%.`
       : `<b>${pct}%</b> of the planet colonized. Every milestone reached.`;
   }
-  if (fallenGoalLine()) return fallenGoalLine() + 'Take the enemy team\'s Command Bases to win.';
-  return nColonies() > 2 ? 'Gather warbots in Outposts near a rival, then tap its <b>Command Base</b> and send them in. Take every rival Command Base to win.'
+  if (fallenGoalLine()) return fallenGoalLine() + 'Capture the enemy team\'s Command Bases to win.';
+  return nColonies() > 2 ? 'Gather warbots in Outposts near a rival, then tap its <b>Command Base</b> and send them in. Capture every rival Command Base to win.'
     : 'Gather warbots in Outposts near the rival, then tap the <b>rival Command Base</b> and send them in to capture it.';
 }
 
@@ -13289,7 +13289,7 @@ function updateSeasonChip() {
   if (el.innerHTML !== html) el.innerHTML = html;
   el.classList.toggle('winter', !!F.w);
   el.classList.toggle('soon', soon);
-  el.title = F.w ? 'Winter: the rivers are frozen and any robot can walk across. At the thaw, robots still on the ice are thrown ashore, badly hurt.' : 'Summer: the rivers are open water; cross at the fords or by bridge. In winter they freeze over.';
+  el.title = F.w ? 'Winter: the rivers are frozen and any robot can walk across. When the ice melts, robots still on it are badly damaged and moved to the shore.' : 'Summer: the rivers are open water. Cross at the fords or by bridge. In winter they freeze over.';
   el.hidden = false;
 }
 
@@ -13303,15 +13303,15 @@ function updateEventCard() {
     el.className = 'event-card' + (E.type === 'trader' ? ' trader' : '');
     const name = def.html || def.name; // (the Wren in italics)
     let html = `<div class="ev-head"><span class="ev-dot" style="background:${def.color};color:${def.color}"></span><b>${soon ? name + ' coming' : name}</b><span class="ev-time"></span></div>`;
-    if (E.type !== 'trader') html += `<div class="ev-desc">${E.endless ? 'Bots move at two-thirds speed and Missiles are grounded for the rest of the game: this storm never blows over.' : def.desc}</div>`;
+    if (E.type !== 'trader') html += `<div class="ev-desc">${E.endless ? 'Robots move at two-thirds speed and Missiles can\'t launch. This storm lasts for the rest of the game.' : def.desc}</div>`;
     else if (!E.started) html += '';
-    else if (!o) html += '<div class="ev-desc">It wants nothing you have spare.</div>';
+    else if (!o) html += '<div class="ev-desc">You have no spare goods it wants.</div>';
     else if (o.done) html += `<div class="ev-desc">Deal done: ${o.m} ${goodN(o.get, o.m)} delivered to your Command Base.</div>`;
     else {
       html += `<div class="ev-deal"><span>Give <b>${o.n}</b> <i class="gi ${o.give}"></i> ${goodN(o.give, o.n)}, get <b>${o.m}</b> <i class="gi ${o.get}"></i> ${goodN(o.get, o.m)}</span>` +
         '<button class="btn small primary" id="ev-trade">Trade</button></div>';
       // (now and then the Wren brings the raw good the land is running out of, not a finished one: see traderOffer)
-      html += `<div class="ev-desc">${o.raw ? `This time it brings ${GOOD[o.get].name}: your land is running lowest on it.` : `You are shortest of ${GOOD[o.get].name}.`}</div>`;
+      html += `<div class="ev-desc">${o.raw ? `It brings ${GOOD[o.get].name} because your land has the least of it left.` : `You are shortest of ${GOOD[o.get].name}.`}</div>`;
     }
     // The Wren's cargo list, 31 years out of date (LORE.md): goods for a colony that hasn't come.
     if (E.type === 'trader' && E.started) html += `<div class="ev-cargo">Cargo list, 31 years old: ${wrenCargo(E.n)}.</div>`;
@@ -13323,7 +13323,7 @@ function updateEventCard() {
     });
   }
   const left = Math.max(0, Math.ceil((soon ? E.t0 : E.t1) - S.time));
-  el.querySelector('.ev-time').textContent = soon ? `in ${left}s` : E.endless ? 'for good' : `${left}s`;
+  el.querySelector('.ev-time').textContent = soon ? `in ${left}s` : E.endless ? 'all game' : `${left}s`;
   el.hidden = false;
 }
 
@@ -13383,9 +13383,9 @@ function mandateCard() {
   for (const b of locks) {
     const sp = mandateSpeed(b.mnTo), left = fmtClock((MANDATE.lock - (b.mnT || 0)) / sp), tag = b.mnJam ? '<span class="gup-tag">JAMMED</span>' : !b.mnPow ? '<span class="gup-tag">STALLED</span>' : '';
     const c = PLAYER_COLORS[b.owner] || col;
-    html += `<div class="gup-row" style="--c:${c}"><span class="ev-dot" style="background:${c};color:${c}"></span><span><b>${b.owner === ME && !S.watch ? 'You are' : esc(callsign(b.owner))}</b> locking onto ${nm(b.mnTo)} · taken in</span><span class="ev-time">${left}</span>${tag}</div>` +
+    html += `<div class="gup-row" style="--c:${c}"><span class="ev-dot" style="background:${c};color:${c}"></span><span><b>${b.owner === ME && !S.watch ? 'You are' : esc(callsign(b.owner))}</b> locking onto ${nm(b.mnTo)} · captured in</span><span class="ev-time">${left}</span>${tag}</div>` +
       `<div class="gup-bar" style="--c:${c}"><i style="width:${Math.min(100, ((b.mnT || 0) / MANDATE.lock) * 100).toFixed(1)}%"></i></div>`;
-    if (!label) { const L = getE(S.players[b.mnTo].lander) || b; label = `${callsign(b.owner)} locking onto ${callsign(b.mnTo)}'s command channel: taken in ${left}`; x = L.x; y = L.y; col = c; }
+    if (!label) { const L = getE(S.players[b.mnTo].lander) || b; label = `${callsign(b.owner)} locking onto ${callsign(b.mnTo)}'s command channel: captured in ${left}`; x = L.x; y = L.y; col = c; }
   }
   if (W) {
     const c = PLAYER_COLORS[W.p] || col, left = fmtClock((W.n || MANDATE.settle) - W.t);
@@ -13441,11 +13441,11 @@ function updateUplinkCard() {
   el.classList.toggle('theirs', lead >= 0 && lead !== ME);
   const dot = el.querySelector('.ev-dot'), col = lead >= 0 ? PLAYER_COLORS[lead] : '#dfefff';
   dot.style.background = col; dot.style.color = col;
-  el.querySelector('.wc-head').textContent = S.grave ? (pre ? 'The Arbiter comes online in' : lead < 0 ? 'The Arbiter: no one holds it' : lead === ME ? 'You hold the Arbiter' : `${playerName(lead)} holds the Arbiter`) : S.summit ? (pre ? 'The peak\'s Uplink comes online in' : lead < 0 ? 'The peak\'s Uplink: no one holds it' : lead === ME ? 'You hold the peak\'s Uplink' : `${playerName(lead)} holds the peak's Uplink`) : pre ? 'Uplinks come online in' : lead < 0 ? `Uplinks: hold ${need} of ${U.length}${U.length % 2 ? '' : ' (the most)'}` : lead === ME ? `You hold ${held[ME]} of ${U.length} Uplinks` : `${playerName(lead)} holds ${held[lead]} of ${U.length}`;
+  el.querySelector('.wc-head').textContent = S.grave ? (pre ? 'The Arbiter comes online in' : lead < 0 ? 'The Arbiter: no one holds it' : lead === ME ? 'You hold the Arbiter' : `${playerName(lead)} holds the Arbiter`) : S.summit ? (pre ? 'The peak\'s Uplink comes online in' : lead < 0 ? 'The peak\'s Uplink: no one holds it' : lead === ME ? 'You hold the peak\'s Uplink' : `${playerName(lead)} holds the peak's Uplink`) : pre ? 'Uplinks come online in' : lead < 0 ? `Uplinks: hold ${need} of ${U.length}${U.length % 2 ? '' : ' (and the most)'}` : lead === ME ? `You hold ${held[ME]} of ${U.length} Uplinks` : `${playerName(lead)} holds ${held[lead]} of ${U.length}`;
   el.querySelector('.ev-time').textContent = pre ? fmtClock(UPLINK.online - S.time) : lead >= 0 ? fmtClock(upHoldFor() - clock[lead]) : '';
   liveHtml(el.querySelector('.up-dots'), U.map((u) => `<i title="Uplink ${u.id}" style="--c:${u.jam ? '#ff4030' : u.owner >= 0 ? PLAYER_COLORS[u.owner] : 'transparent'}" class="${u.jam ? 'jam' : u.owner < 0 ? 'free' : ''}"></i>`).join(''));
   liveHtml(el.querySelector('.win-rows'), live.map((P) => `<span class="wn">${playerName(P.id)}</span><span class="win-bar" style="--c:${PLAYER_COLORS[P.id]}"><i style="width:${Math.min(100, ((clock[P.id] || 0) / upHoldFor()) * 100).toFixed(1)}%"></i></span><span class="wp">${fmtClock(upHoldFor() - (clock[P.id] || 0))}</span>`).join(''));
-  el.querySelector('.win-note').textContent = S.summit ? (pre ? `Claim it now: the Uplink on the peak is yours while your land covers it. Once it's online, your clock runs while you hold it; ${upHoldFor() / 60} minutes in all wins. Tap to look at it.` : `Bars: time held so far, of ${upHoldFor() / 60} minutes. The peak's Uplink is yours while your land covers it; enemy warbots beside it jam it. Tap to look at it.`) : S.grave ? (pre ? `Claim it now: the Arbiter is yours while your land covers its relay. Once it's online, your clock runs while you hold it; ${upHoldFor() / 60} minutes in all wins. Tap to look at it.` : `Bars: time held so far, of ${upHoldFor() / 60} minutes. The Arbiter is yours while your land covers its relay; enemy warbots by it jam it. Tap to look at it.`) : pre ? `Claim them now: an Uplink is yours while your land covers it. Once they're online, hold ${uplinkGoal()} and your clock runs; ${upHoldFor() / 60} minutes in all wins. Tap to look at each.`
+  el.querySelector('.win-note').textContent = S.summit ? (pre ? `Claim it now: the Uplink on the peak is yours while your land covers it. Once it's online, your clock runs while you hold it. A total of ${upHoldFor() / 60} minutes wins. Tap to look at it.` : `Bars: time held so far, of ${upHoldFor() / 60} minutes. The peak's Uplink is yours while your land covers it; enemy warbots beside it jam it. Tap to look at it.`) : S.grave ? (pre ? `Claim it now: the Arbiter is yours while your land covers its relay. Once it's online, your clock runs while you hold it. A total of ${upHoldFor() / 60} minutes wins. Tap to look at it.` : `Bars: time held so far, of ${upHoldFor() / 60} minutes. The Arbiter is yours while your land covers its relay; enemy warbots by it jam it. Tap to look at it.`) : pre ? `Claim them now: an Uplink is yours while your land covers it. Once they're online, hold ${uplinkGoal()} and your clock runs. A total of ${upHoldFor() / 60} minutes wins. Tap to look at each.`
     : `Bars: time held so far, of ${upHoldFor() / 60} minutes. An Uplink is yours while your land covers it; enemy warbots beside it jam it. Tap to look at each.`;
   // Folded under the Goal chip (tap it): the card hides, and the chip shows a dot per Uplink and the time.
   UI.winMini = ` <span class="win-mini">${U.map((u) => `<i class="${u.owner < 0 && !u.jam ? 'free' : ''}" style="background:${u.jam ? '#ff4030' : u.owner >= 0 ? PLAYER_COLORS[u.owner] : 'transparent'}"></i>`).join('')}` +
@@ -13478,7 +13478,7 @@ function updateNukeCard() {
       const mx = Math.floor(m.x1), my = Math.floor(m.y1);
       act('evac', [], (n) => {
         sfx(n ? 'click' : 'error');
-        toast(n ? `Evacuating: ${n} robot${n === 1 ? '' : 's'} leaving the blast ring.` : 'The blast ring is clear: robots will keep out until it lands.', 'warn', mx, my);
+        toast(n ? `Evacuating: ${n} robot${n === 1 ? '' : 's'} leaving the blast ring.` : 'The blast ring is clear. Robots stay out until it lands.', 'warn', mx, my);
         updateNukeCard();
       });
     };
@@ -13486,7 +13486,7 @@ function updateNukeCard() {
   }
   el.querySelector('.ev-time').textContent = `${Math.max(0, Math.ceil(m.dur - m.t))}s`;
   el.querySelector('.nk-text').textContent = done
-    ? (fleeing ? `Evacuating: ${fleeing} robot${fleeing === 1 ? '' : 's'} clearing the red ring.` : 'The red ring is clear. Robots keep out until it lands.')
+    ? (fleeing ? `Evacuating: ${fleeing} robot${fleeing === 1 ? '' : 's'} leaving the red ring.` : 'The red ring is clear. Robots stay out until it lands.')
     : `${inRing} of your robots ${inRing === 1 ? 'is' : 'are'} in the red ring (garrisons too).`;
   el.hidden = false;
 }
@@ -13654,7 +13654,7 @@ function expressFootLine() {
   if (S.mission || UI.watch || topPave() < 3 || (S.lore && S.lore['xfoot.' + ME] !== undefined)) return;
   for (let t = 0; t < S.W * mapRows(); t++) {
     if (S.pave[t] !== 3 || !S.road[t] || wayOwner(t) !== ME) continue;
-    if (loreDue('xfoot.' + ME)) postMsg(ME, 'Express lane open: Freight Trucks, Tankers and Road Trains speed along it. Workers, Haulers and Agribots take the service path along its edge, at asphalt speed, out of the trucks\' way.', t % S.W, (t / S.W) | 0, 'info');
+    if (loreDue('xfoot.' + ME)) postMsg(ME, 'Express lane open: Freight Trucks, Tankers and Road Trains drive faster on it. Workers, Haulers and Agribots use the service path along its edge, at asphalt speed.', t % S.W, (t / S.W) | 0, 'info');
     return;
   }
 }
@@ -13835,7 +13835,7 @@ function agNewGroup(ids) {
     if (typeof r !== 'number') { sfx('error'); toast(r || 'No new army.', 'warn'); return; }
     sfx('order');
     const g = agById(r), n = agMembers(g).length;
-    toast(n ? `${robotsWord(n)} are the ${g.name} now. Give it a commander on its card, or right-click the map to lead it yourself.`.replace('1 robot are', '1 robot is') : `A new army, the ${g.name}, with nobody in it yet: it waits for ${g.size} new robots from your Bot Foundry. Or select some and press Add on its card.`, 'good');
+    toast(n ? `${robotsWord(n)} are the ${g.name} now. Give it a commander on its card, or right-click the map to lead it yourself.`.replace('1 robot are', '1 robot is') : `A new army, the ${g.name}, is empty: it waits for ${g.size} new robots from your Bot Foundry. Or select some and press Add on its card.`, 'good');
     if (UI.sheetKind === 'agsel') closeSheet();
     AGK.at = g.n; armyFlash(g.n);
     selectBots(agMembers(g).map((u) => u.id), false); if (UI.sel.length) frontMark();
@@ -13850,21 +13850,21 @@ function openAgSelSheet() {
   const gs = agMine(), inG = ids.filter((id) => getE(id).grp).length;
   let h = `<div class="sheet-title"><div><h3>Put them in an army</h3></div></div><p class="desc">${robotsWord(ids.length)} selected${inG ? `, ${inG} in an army` : ''}. A robot is in one army at a time.</p><div class="ag-list">`;
   for (const g of gs) { const s = agStats(g); h += `<button class="btn ag-pickg" id="ag-add-${g.n}" data-g="${g.n}" style="--agc:${agColor(g)}"><span class="ag-badge">${g.n}</span>Add to the ${g.name} <span class="label-note">${robotsWord(s.n)}</span></button>`; }
-  h += `</div><div class="army-cmds">${gs.length < AGROUP.max ? '<button class="btn primary" id="ag-new-sel">New army of these</button>' : `<span class="hint">${AGROUP.max} armies is the most: disband one for a new one.</span>`}${inG ? '<button class="btn ghost" id="ag-leave">Take them out of their armies</button>' : ''}</div>`;
+  h += `</div><div class="army-cmds">${gs.length < AGROUP.max ? '<button class="btn primary" id="ag-new-sel">New army of these</button>' : `<span class="hint">You can have at most ${AGROUP.max} armies. Disband one to make a new one.</span>`}${inG ? '<button class="btn ghost" id="ag-leave">Take them out of their armies</button>' : ''}</div>`;
   openSheet('agsel', 0, h);
   for (const b of document.querySelectorAll('.ag-pickg')) b.onclick = () => {
     const g = agByN(+b.dataset.g); if (!g) return;
     closeSheet(); armyAdd(g, ids);
   };
   if ($('ag-new-sel')) $('ag-new-sel').onclick = () => agNewGroup(ids);
-  if ($('ag-leave')) $('ag-leave').onclick = () => act('agLeave', [ids], (n) => { sfx('click'); toast(`${robotsWord(n)} out of their armies.`, 'info'); closeSheet(); refreshAgCards(); });
+  if ($('ag-leave')) $('ag-leave').onclick = () => act('agLeave', [ids], (n) => { sfx('click'); toast(`${robotsWord(n)} removed from their armies.`, 'info'); closeSheet(); refreshAgCards(); });
 }
 
 const AG_STANCE_NAMES = { agg: 'Aggressive', def: 'Defensive', hold: 'Hold fire' };
 const AG_STANCE_HOW = {
-  agg: 'Aggressive: they chase what they see well past the order\'s area, and hit buildings further off.',
-  def: 'Defensive: they take on what comes within reach of the order\'s area, then come back to it.',
-  hold: 'Hold fire: they move and stand without shooting, until one of them is shot at; then the whole group fires back for a few seconds. (On a Raid they still hit its targets.)',
+  agg: 'Aggressive: they chase enemies far outside the order\'s area, and attack buildings farther away.',
+  def: 'Defensive: they attack enemies in or near the order\'s area, then return to it.',
+  hold: 'Hold fire: they don\'t shoot until one of them is attacked. Then the whole group fires back for a few seconds. (On a Raid they still attack its targets.)',
 };
 
 /** Group g's panel: rename, target size, priority, its order (with the map picks), home, select, go to, disband. */
@@ -13892,7 +13892,7 @@ function openAgSheet(g) {
     <div class="ag-row" id="ag-reps"><span class="label-note">After a raid:</span><button class="btn small" id="ag-rep-1" data-v="1">Repeat</button><button class="btn small" id="ag-rep-0" data-v="0">Once, then hold</button></div>
     <div id="ag-opt"></div>
     <p class="hint" id="ag-how"></p>
-    <div class="section-label">Behaviours <span class="label-note">how its units fight, whatever the order</span></div>
+    <div class="section-label">Behaviors <span class="label-note">how its units fight under any order</span></div>
     <div class="ag-row ag-beh" id="ag-rets"><span class="label-note">Retreat when weak:</span>${AGROUP.rets.map((v) => `<button class="btn small" id="ag-ret-${v}" data-v="${v}">${v ? v + '%' : 'Off'}</button>`).join('')}</div>
     <div class="ag-row ag-beh" id="ag-rels"><span class="label-note">Reload rotation:</span><button class="btn small" id="ag-rel-1" data-v="1">On</button><button class="btn small" id="ag-rel-0" data-v="0">Off</button></div>
     <div class="ag-row ag-beh" id="ag-sts"><span class="label-note">Stance:</span>${AGROUP.stances.map((v) => `<button class="btn small" id="ag-st-${v}" data-v="${v}">${AG_STANCE_NAMES[v]}</button>`).join('')}</div>
@@ -13907,7 +13907,7 @@ function openAgSheet(g) {
   $('ag-up').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, -1], () => { refreshAgSheet(); refreshAgCards(); }); } };
   $('ag-down').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, 1], () => { refreshAgSheet(); refreshAgCards(); }); } };
   for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agRide', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} rides Troop Carriers and trains with a Troop Car on long marches when that's quicker.` : `The ${q.name} always walks.`, 'info'); refreshAgSheet(); }); };
-  for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agReinf', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} takes new ${S.ocean ? 'Pikes' : `Gunships${S.space ? '' : ' (on a space map)'}`} and new warbots before your other armies.` : `The ${q.name} no longer asks for reinforcements first.`, 'info'); refreshAgSheet(); }); };
+  for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agReinf', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} takes new ${S.ocean ? 'Pikes' : `Gunships${S.space ? '' : ' (on a space map)'}`} and new warbots before your other armies.` : `The ${q.name} no longer gets reinforcements first.`, 'info'); refreshAgSheet(); }); };
   for (const b of $('ag-orders').children) b.onclick = () => agOrderButton(G(), b.dataset.k);
   for (const b of $('ag-rads').querySelectorAll('[data-r]')) b.onclick = () => {
     const q = G(); if (!q) return;
@@ -13923,7 +13923,7 @@ function openAgSheet(g) {
     refreshAgSheet();
   };
   const beh = (args, say) => { const q = G(); if (!q) return; sfx('click'); act('agBeh', [q.id, ...args], (b) => { if (b && say) toast(say(q, b), 'info'); refreshAgSheet(); refreshAgCards(); }); };
-  for (const b of $('ag-rets').querySelectorAll('[data-v]')) b.onclick = () => beh([+b.dataset.v, null, null], (q, B) => (B.ret ? `The ${q.name}'s units pull out for repairs below ${B.ret}% health.` : `The ${q.name}'s units fight on, however damaged.`));
+  for (const b of $('ag-rets').querySelectorAll('[data-v]')) b.onclick = () => beh([+b.dataset.v, null, null], (q, B) => (B.ret ? `The ${q.name}'s units go for repairs below ${B.ret}% health.` : `The ${q.name}'s units keep fighting even when badly damaged.`));
   for (const b of $('ag-rels').querySelectorAll('[data-v]')) b.onclick = () => beh([null, +b.dataset.v, null], (q, B) => (B.rel ? `The ${q.name} restocks Ammo a few at a time.` : `The ${q.name}'s units each go for Ammo when they run out.`));
   for (const b of $('ag-sts').querySelectorAll('[data-v]')) b.onclick = () => beh([null, null, b.dataset.v], (q, B) => `The ${q.name}: ${AG_STANCE_NAMES[B.st]}.`);
   $('ag-resume').onclick = () => { const q = G(); if (q) { sfx('order'); act('agResume', [q.id], () => { toast(`The ${q.name} is back on its order.`, 'info'); refreshAgSheet(); }); } };
@@ -13970,12 +13970,12 @@ function refreshAgSheet() {
   for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === (g.reinf ? 1 : 0));
   for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === (g.walk ? 0 : 1));
   { const riding = agMembers(g).filter((u) => u.ferryWait && u.ferryWait.car).length, nc = S.bots.filter((u) => !u.dead && u.owner === g.owner && BOTS[u.type].troop).length;
-    set('ag-ride-how', g.walk ? 'Off: it always walks, however far.' : riding ? `On: ${riding} of it riding Troop Carriers now.` : nc ? `On: on a long march (${TROOP.min} tiles or more) free Troop Carriers from your nearest Barracks drive it there when that is clearly quicker, and let it out short of any danger.` : 'On, but you have no Troop Carriers: order them in a Barracks\' vehicle bay.'); }
+    set('ag-ride-how', g.walk ? 'Off: it always walks, at any distance.' : riding ? `On: ${riding} of it riding Troop Carriers now.` : nc ? `On: on a long march (${TROOP.min} tiles or more) free Troop Carriers from your nearest Barracks drive it there when that is clearly quicker, and let it out before any enemies on the way.` : 'On, but you have no Troop Carriers: order them in a Barracks\' vehicle bay.'); }
   set('ag-reinf-how', S.ocean ? (g.reinf ? 'On: new Pikes from your Sub Pens join this army while it is under its size, and new warbots fill it before your other armies.' : 'Off: new warbots fill your armies in priority order; new Pikes stay in their pen.') : g.reinf ? `On: new Gunships from your Launch Pads join this army while it is under its size (not your Flagship's wing), and new warbots fill it before your other armies.` : 'Off: new warbots fill your armies in priority order; new Gunships stay on their pad (or join your Flagship\'s wing).');
   for (const b of $('ag-rels').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === B.rel);
   for (const b of $('ag-sts').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === B.st);
   const noRep = !S.buildings.some((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].repair);
-  set('ag-beh-how', cmdOn(g) ? (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station, then back to where the commander gathers. ` : 'Retreat off: they fight on, however damaged. ') + 'The rest (reloading, when to shoot, when to pull back) is up to the commander.' : (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station and comes back mended${noRep ? ' (you have none yet: build one, or they fight on)' : ''}. ` : 'Retreat off: they fight on, however damaged. ') +
+  set('ag-beh-how', cmdOn(g) ? (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station, then back to the commander's gathering point. ` : 'Retreat off: they keep fighting even when badly damaged. ') + 'The rest (reloading, when to shoot, when to pull back) is up to the commander.' : (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station and comes back repaired${noRep ? ' (you have none yet: build one, or they keep fighting)' : ''}. ` : 'Retreat off: they keep fighting even when badly damaged. ') +
     (B.rel ? 'Reload rotation: low on Ammo, they restock a few at a time, never more than a third at once. ' : 'Reload rotation off: each goes for Ammo when it runs out. ') + AG_STANCE_HOW[B.st]);
   $('ag-resume').hidden = !g.paused;
   const arm = UI.agDisbandArm && performance.now() - UI.agDisbandArm < 3000;
@@ -13991,13 +13991,13 @@ function refreshAgSheet() {
     for (const b of o.querySelectorAll('.ag-fol')) b.onclick = () => { const q = agByN(+b.dataset.g), me = agById(g.id); if (!q || !me) return; act('agOrder', [me.id, 'follow', [], 0, q.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('order'); UI.agOpt = ''; toast(`The ${me.name} follows the ${q.name}.`, 'info'); refreshAgSheet(); }); };
   }
   const how = {
-    hold: 'Hold: they stand guard at home, take on what comes near, and come back.',
-    defend: `Defend area: they take on any enemy robot inside a ${g.ord.r || UI.agRad}-tile circle (round home, or a spot you tap), then come back to its middle.`,
-    patrol: 'Patrol: they walk a loop of 2 or 3 points you tap, fighting what they meet, pausing a few seconds at each.',
-    attack: 'Attack: they fight their way along up to 5 waypoints you tap, clearing each before the next, and hold the last.',
-    follow: 'Follow: they shadow another of your armies, a couple of tiles behind it.',
+    hold: 'Hold: they guard their home, attack enemies that come near, and return.',
+    defend: `Defend area: they attack any enemy robot inside a ${g.ord.r || UI.agRad}-tile circle (around their home, or a spot you tap), then return to its center.`,
+    patrol: 'Patrol: they walk a loop of 2 or 3 points you tap, attack enemies they meet, and pause a few seconds at each point.',
+    attack: 'Attack: they attack along up to 5 waypoints you tap. They clear each one before the next, and hold the last.',
+    follow: 'Follow: they follow another of your armies, a couple of tiles behind it.',
     cmd: 'Under a commander. Any of these orders dismisses it and gives the army that order instead.',
-    raid: `Raid: they go for the enemy's economy in a ${g.ord.r || UI.agRad}-tile circle you tap (Haulers, trucks, mines, factories, Depots, roads; never defences), round the guns both ways, and pull out when it turns costly. ${(g.ord.rep ?? 1) ? 'Then they mend and go again.' : 'Then they hold at home.'}`,
+    raid: `Raid: they attack the enemy's economy in a ${g.ord.r || UI.agRad}-tile circle you tap (Haulers, trucks, mines, factories, Depots, roads; never defenses). They avoid enemy guns on the way there and back, and retreat when the losses are too high. ${(g.ord.rep ?? 1) ? 'Then they repair and raid again.' : 'Then they hold at home.'}`,
   }[g.ord.k] || '';
   set('ag-how', how + (g.paused ? ' Paused: some were given orders of yours. Back to order puts them all back on it.' : '') + (r && !s.n ? ' No units yet: new ones from the Bot Foundry fill it.' : ''));
   markSheetKeys();
@@ -14029,8 +14029,8 @@ function agPickBanner(note) {
   if (!g) { setMode('normal'); return; }
   const O = AG_ORDERS[P.k], n = P.pts.length;
   const text = P.k === 'home' ? `Tap the <b>${g.name}</b>'s new home: one of your Outposts or Keeps, your Command Base, or open ground.`
-    : P.k === 'defend' ? `Tap the middle of the area the <b>${g.name}</b> defends (a ${P.r}-tile circle), or <b>Around home</b>.`
-    : P.k === 'raid' ? `Tap the middle of the enemy ground the <b>${g.name}</b> raids (a ${P.r}-tile circle): it hits their economy there, keeping out of their guns.`
+    : P.k === 'defend' ? `Tap the center of the area the <b>${g.name}</b> defends (a ${P.r}-tile circle), or <b>Around home</b>.`
+    : P.k === 'raid' ? `Tap the center of the enemy ground the <b>${g.name}</b> raids (a ${P.r}-tile circle). It attacks their economy there and avoids their guns.`
     : P.k === 'patrol' ? `Tap ${n ? 'the next point' : '2 or 3 points'} of the <b>${g.name}</b>'s patrol loop (${n} of 3).${n >= 2 ? ' <b>Done</b> to start.' : ''}`
     : `Tap the <b>${g.name}</b>'s waypoints, up to 5: it holds at the last (${n} of 5).${n ? ' <b>Done</b> to send it.' : ''}`;
   showBanner((note ? note + ' ' : '') + text, P.k === 'defend' ? 'Around home' : P.k === 'home' || P.k === 'raid' ? null : 'Done', 'Cancel');
@@ -14055,7 +14055,7 @@ function agPickTap(i, j, wx, wy) {
   let t = [i, j];
   if (b || !inMap(i, j) || !walkable(tIdx(i, j))) { const s = agSpot(b ? b.x : i, b ? b.y : j, b ? 1 : 0); if (!s) return fail('Tap ground your units can walk to.'); t = s; }
   if (P.k === 'defend') { act('agOrder', [g.id, 'defend', [t], P.r], (why) => (why ? fail(why) : agPickEnd(`The ${g.name} defends the area there.`))); return; }
-  if (P.k === 'raid') { act('agOrder', [g.id, 'raid', [t], P.r, 0, UI.agRep ?? 1], (why) => (why ? fail(why) : agPickEnd(`The ${g.name} raids there${(UI.agRep ?? 1) ? ', again and again' : ', once'}.`))); return; }
+  if (P.k === 'raid') { act('agOrder', [g.id, 'raid', [t], P.r, 0, UI.agRep ?? 1], (why) => (why ? fail(why) : agPickEnd(`The ${g.name} raids there${(UI.agRep ?? 1) ? ', repeatedly' : ', once'}.`))); return; }
   P.pts.push(t);
   sfx('click');
   const max = AG_ORDERS[P.k].pts[1];
@@ -14068,7 +14068,7 @@ function agPickDone() {
   if (UI.agPick && UI.agPick.cmd) { cmdPickDone(); return; } // (js/armies.js)
   const P = UI.agPick, g = P && agById(P.g);
   if (!g) { setMode('normal'); return; }
-  if (P.k === 'defend') { act('agOrder', [g.id, 'defend', [], P.r], (why) => (why ? agPickBanner(`<span class="err">${why}</span>`) : agPickEnd(`The ${g.name} defends the area round its home.`))); return; }
+  if (P.k === 'defend') { act('agOrder', [g.id, 'defend', [], P.r], (why) => (why ? agPickBanner(`<span class="err">${why}</span>`) : agPickEnd(`The ${g.name} defends the area around its home.`))); return; }
   if (P.k === 'home') return;
   act('agOrder', [g.id, P.k, P.pts.map((p) => p.slice())], (why) => {
     if (why) { sfx('error'); agPickBanner(`<span class="err">${why}</span>`); return; }
@@ -14109,10 +14109,10 @@ function hordeUpCount() { let n = 0; for (const u of S.bots) if (!u.dead && u.hw
 /** The landing message for a Horde game: where the Maw is, the first wave, the goal. */
 function hordeBriefing() {
   const H = S.horde, L = getE(S.players[ME].lander), maw = getE(H.maw);
-  const goal = hordeEndless() ? `Endless${H.lv === 'warlord' ? ' (Warlord)' : ''}: the waves never stop; how far you get is your score (best here: ${hordeBests()[H.lv] ? 'wave ' + hordeBests()[H.lv] : 'none yet'}).` : `Survive ${H.of} waves to win.`;
+  const goal = hordeEndless() ? `Endless${H.lv === 'warlord' ? ' (Warlord)' : ''}: the waves never stop. Your score is the number of waves you clear (best here: ${hordeBests()[H.lv] ? 'wave ' + hordeBests()[H.lv] : 'none yet'}).` : `Survive ${H.of} waves to win.`;
   const mate = H.pair ? hordeCols().find((p) => p !== ME) : undefined;
-  if (mate !== undefined) return `Your bots have landed at the south end of ${HORDE.pair.shape}, beside ${playerName(mate)}'s colony: allies, holding one line. At the far end${L && maw ? ' (' + dirText(L, maw).replace(/^\d+ tiles? /, '') + ')' : ''} lies the Maw, the Murmur's great mound, and every few minutes a wave pours out of it and down the map at you both, half its lanes at each colony, ${HORDE.pair.mul} times as big as a lone colony faces; a boss wave sends a Harrow at each. Wave 1 in ${fmtClock(H.at - S.time)}: ${hordeWaveText(1)}. Build guns, Walls and warbots in front of your Command Bases, and help each other: if either Command Base falls, the line is lost. ${goal} Destroy the Maw and you win.`;
-  return `Your bots have landed at one end of Long haul. At the far end${L && maw ? ' (' + dirText(L, maw).replace(/^\d+ tiles? /, '') + ')' : ''} lies the Maw, the Murmur's great mound, and every few minutes a wave pours out of its tunnel mouths and marches down the map at you, bigger each time. Wave 1 in ${fmtClock(H.at - S.time)}: ${hordeWaveText(1)}. Build guns (Pulse Turrets, Minigun Nests, Mortar Pits), Walls and warbots across the map in front of your Command Base. ${goal} Destroy the Maw and you win; lose your Command Base and it's over.`;
+  if (mate !== undefined) return `Your bots have landed at the south end of ${HORDE.pair.shape}, beside your ally ${playerName(mate)}'s colony. At the far end${L && maw ? ' (' + dirText(L, maw).replace(/^\d+ tiles? /, '') + ')' : ''} is the Maw, the Murmur's huge nest. Every few minutes a wave leaves it and attacks you both, half at each colony. Waves are ${HORDE.pair.mul} times as big as in a one-player game, and a boss wave sends a Harrow at each colony. Wave 1 in ${fmtClock(H.at - S.time)}: ${hordeWaveText(1)}. Build guns, Walls and warbots in front of your Command Bases, and help each other. If one Command Base is destroyed, the other player can retake it. If both are destroyed, you lose. ${goal} Destroying the Maw also wins.`;
+  return `Your bots have landed at one end of Long haul. At the far end${L && maw ? ' (' + dirText(L, maw).replace(/^\d+ tiles? /, '') + ')' : ''} is the Maw, the Murmur's huge nest. Every few minutes a wave comes out of its tunnels and attacks you, bigger each time. Wave 1 in ${fmtClock(H.at - S.time)}: ${hordeWaveText(1)}. Build guns (Pulse Turrets, Minigun Nests, Mortar Pits), Walls and warbots across the map in front of your Command Base. ${goal} Destroying the Maw also wins. If you lose your Command Base, you lose the game.`;
 }
 
 /**
@@ -14125,10 +14125,10 @@ function fallenGoalLine() {
   for (const Q of S.players) {
     if (!Q.down || !(Q.id === ME || allies(Q.id, ME))) continue;
     const L = getE(Q.lander), clock = L && L.hRet > 0 ? `: <b>${Math.floor(L.hRet)} of ${K.secs} s</b>` : '';
-    if (Q.id === ME) out.push(S.horde ? `<span class="err">Your Command Base has fallen.</span> You watch until your partner holds the ruin${clock}.`
-      : `<span class="err">Your Command Base has fallen${L && L.owner !== ME ? ` to ${esc(playerName(L.owner))}` : ''}.</span> You watch until a teammate captures it back.`);
-    else out.push(S.horde ? `<span class="err">${esc(playerName(Q.id))}'s Command Base has fallen.</span> Hold its ruin with armed warbots ${K.secs} s, no Murmur within ${K.r} tiles${clock}, to bring them back.`
-      : `<span class="err">${esc(playerName(Q.id))}'s Command Base has fallen${L ? ` to ${esc(playerName(L.owner))}` : ''}.</span> Capture it back to bring them back in.`);
+    if (Q.id === ME) out.push(S.horde ? `<span class="err">Your Command Base is destroyed.</span> You watch until your partner holds its ruin${clock}.`
+      : `<span class="err">Your Command Base was captured${L && L.owner !== ME ? ` by ${esc(playerName(L.owner))}` : ''}.</span> You watch until a teammate captures it back.`);
+    else out.push(S.horde ? `<span class="err">${esc(playerName(Q.id))}'s Command Base is destroyed.</span> Hold its ruin with armed warbots for ${K.secs} s with no Murmur within ${K.r} tiles${clock} to bring them back.`
+      : `<span class="err">${esc(playerName(Q.id))}'s Command Base was captured${L ? ` by ${esc(playerName(L.owner))}` : ''}.</span> Capture it back to bring them back in.`);
   }
   return out.length ? out.join('<br>') + '<br>' : '';
 }
@@ -14138,7 +14138,7 @@ function hordeTopLine() {
   const H = S.horde, up = hordeUpCount();
   if (H.pair && S.winner < 0 && hordeCols().some((c) => S.players[c].down)) {
     const c = hordeCols().find((q) => S.players[q].down);
-    return `${c === ME ? 'You are' : `${playerName(c)} is`} down · wave ${H.n + 1} in ${fmtClock(H.at - S.time)}`;
+    return `${c === ME ? 'You are' : `${playerName(c)} is`} out · wave ${H.n + 1} in ${fmtClock(H.at - S.time)}`;
   }
   if (!hordeEndless() && H.n >= H.of) return `Wave ${H.n} of ${H.of} · ${up + H.q.length + hordeHeld()} left`;
   return `Wave ${H.n + 1} in ${fmtClock(H.at - S.time)}${up ? ` · ${up} up` : ''}`;
@@ -14147,8 +14147,8 @@ function hordeTopLine() {
 /** The Goal card in Horde: the next wave and what's in it (what's new), how many cleared, the best kept. */
 function hordeObjective() {
   const H = S.horde, n = H.n + 1, nk = hordeNewKinds(n), best = hordeBests()[H.lv];
-  const head = !hordeEndless() && H.n >= H.of ? `<b>The last wave</b> is out: clear it to win. ${hordeUpCount() + H.q.length + hordeHeld()} Murmur left.`
-    : `Hold the line. <b>${n % HORDE.boss.every === 0 ? 'Boss wave' : 'Wave'} ${n}</b> in ${fmtClock(H.at - S.time)}: ${hordeWaveText(n)}${nk.length ? ` <span class="err">New: ${nk.join(', ')}.</span>` : '.'}`;
+  const head = !hordeEndless() && H.n >= H.of ? `<b>The last wave</b> has started: clear it to win. ${hordeUpCount() + H.q.length + hordeHeld()} Murmur left.`
+    : `Defend your base. <b>${n % HORDE.boss.every === 0 ? 'Boss wave' : 'Wave'} ${n}</b> in ${fmtClock(H.at - S.time)}: ${hordeWaveText(n)}${nk.length ? ` <span class="err">New: ${nk.join(', ')}.</span>` : '.'}`;
   return `${head}<br>Cleared ${H.cleared || 0}${hordeEndless() ? '' : ` of ${H.of}`}${hordeEndless() && best ? ` · best wave ${best}` : ''} · ${H.kills || 0} Murmur killed.`;
 }
 
@@ -14162,8 +14162,8 @@ function showHordeOver() {
   $('o-log').hidden = false;
   sfx(won ? 'win' : 'lose');
   $('o-text').textContent = won
-    ? (H.won === 'maw' ? `You destroyed the Maw${reached ? ` after ${reached} wave${reached === 1 ? '' : 's'}` : ''}: its mouths cave in and the waves are over.` : `You survived all ${H.of} waves on ${DIFFICULTY[H.lv].label}. The Murmur fall back into the dark.`)
-    : `The Murmur broke ${H.lostP !== undefined && H.lostP !== ME ? `${playerName(H.lostP)}'s` : 'your'} Command Base ${H.n ? `during wave ${H.n}` : 'before the first wave'}. You cleared ${reached} wave${reached === 1 ? '' : 's'}${endless ? (isBest ? ': a new best on this level.' : ` (your best on ${DIFFICULTY[H.lv].label}: wave ${best}).`) : '.'}`;
+    ? (H.won === 'maw' ? `You destroyed the Maw${reached ? ` after ${reached} wave${reached === 1 ? '' : 's'}` : ''}. The waves are over.` : `You survived all ${H.of} waves on ${DIFFICULTY[H.lv].label}.`)
+    : `The Murmur destroyed ${H.lostP !== undefined && H.lostP !== ME ? `${playerName(H.lostP)}'s` : 'your'} Command Base ${H.n ? `during wave ${H.n}` : 'before the first wave'}. You cleared ${reached} wave${reached === 1 ? '' : 's'}${endless ? (isBest ? ': a new best on this level.' : ` (your best on ${DIFFICULTY[H.lv].label}: wave ${best}).`) : '.'}`;
   const st = S.players[ME].stats;
   $('o-stats').innerHTML = [
     ['Mode', `Horde · ${DIFFICULTY[H.lv].label} · ${endless ? 'Endless' : `${H.of} waves`}${H.pair ? ' · co-op, side by side' : S.crew ? ' · co-op' : ''}`], ['Waves survived', reached], ['Last wave', H.n], ['Murmur killed', H.kills || 0],
@@ -14175,7 +14175,7 @@ function showHordeOver() {
   $('o-keep').hidden = true;
   metaGameOver(); // (Horde's achievements and records: js/goals.js)
   syncRematch();
-  overFlare(won ? (H.won === 'maw' ? 'Victory' : 'Held') : 'Overrun', won ? (H.won === 'maw' ? 'The Maw has fallen' : `The line held · ${H.of} waves`)
+  overFlare(won ? (H.won === 'maw' ? 'Victory' : 'Held') : 'Overrun', won ? (H.won === 'maw' ? 'The Maw is destroyed' : `All ${H.of} waves survived`)
     : H.n ? `Wave ${H.n} · ${reached} cleared` : 'Before the first wave', won ? 'win' : 'loss');
 }
 

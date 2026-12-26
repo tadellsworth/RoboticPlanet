@@ -154,10 +154,10 @@ function help() {
   const p = go('plate'), m = go('refill');
   check(`a commander sets off at once without the four off for Plate (${p.after} s, ${p.off} away)`, p.went && p.after < 2 && p.off === 4 && p.n0 === 8, p);
   check('and they put it on and come after it', p.home === 4 && p.worn === 4, p);
-  check('for four away to refill it waits, as it always has', !m.went && m.says.includes('mend'), m);
+  check('for four away to refill it waits, as it always has', !m.went && /repairing/i.test(m.says), m);
   const q = go('plate', 'push', true), l = go('plate', 'adv'), l2 = go('refill', 'adv');
-  check(`gathering, it waits for those coming up, not for those off for Plate, nor calls them mending (${q.after} s, ${q.off} away)`, q.went && q.after > 2 && q.off >= 1 && q.n0 >= 7 && !q.says.includes('mend'), q);
-  check(`the same for a push to a line (${l.after} s, ${l.off} away)`, l.went && l.after < 10 && l.off >= 1 && !l.says.includes('mend') && !l2.went && l2.says.includes('mend'), [l, l2]);
+  check(`gathering, it waits for those coming up, not for those off for Plate, nor calls them mending (${q.after} s, ${q.off} away)`, q.went && q.after > 2 && q.off >= 1 && q.n0 >= 7 && !/repairing/i.test(q.says), q);
+  check(`the same for a push to a line (${l.after} s, ${l.off} away)`, l.went && l.after < 10 && l.off >= 1 && !/repairing/i.test(l.says) && !l2.went && /repairing/i.test(l2.says), [l, l2]);
   // Its own care: hurt robots away, it waits, and meanwhile the bare ones go for Plate; at a line held no more than a third.
   const c = run(mk(), `const o = {}; field(); const D = build('depot', F[0] - 7, F[1], { plate: 40 }), O = build('outpost', F[0], F[1], { ammo: 400 }), Q = build('repair', F[0] - 3, F[1] - 3, { alloy: 200 }), foe = build('outpost', T[0], T[1], {}, 1), us = put(0, 12, F[0] + 2, F[1] + 2), g = army(us, F[0] + 2, F[1] + 2);
     put(1, 10, T[0], T[1]).forEach((u) => { u.task = { type: 'stand', i: Math.floor(u.x), j: Math.floor(u.y) }; }); for (const u of us) u.hurtT = S.time - 6; sec(1); for (const u of us.slice(0, 4)) u.hp = 3;

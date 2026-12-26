@@ -157,7 +157,7 @@ const pr = JSON.parse(run(mk(), `
   out.save = hashState() === h0 && getE(Cd.id).mdTo === B.id && getE(B.id).mdTo === Cd.id;
   return JSON.stringify(out);
 `));
-check('pairing: a Driver can\'t aim at itself or a Driver still going up; aimed at a free Driver, both are aimed at each other', /another of your Mass Drivers/.test(pr.self) && /still going up/.test(pr.site) && pr.pair === '' && pr.both, pr);
+check('pairing: a Driver can\'t aim at itself or a Driver still going up; aimed at a free Driver, both are aimed at each other', /another of your Mass Drivers/.test(pr.self) && /still being built/.test(pr.site) && pr.pair === '' && pr.both, pr);
 check('pairing: a third Driver into an existing pair is refused with a clear reason, from either end', /already in a line/.test(pr.third) && /already in a line/.test(pr.third2) && !pr.thirdTo, pr);
 check('pairing: Stand down on either end breaks the pair for both; aiming one elsewhere breaks its old pair too', pr.off === '' && !pr.offA && !pr.offB && pr.re === '' && pr.reA && !pr.reB && /already in a line/.test(pr.busy) && pr.free === '' && pr.freeBoth && pr.save, pr);
 

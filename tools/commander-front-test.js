@@ -84,7 +84,7 @@ if (want(1)) {
     r = run(c, `flat(); if (${lava}) S.lava = 1; paint(18, 30, 30, 40, 'water'); ready(); const o = {}; o.F = cmdFit(0, [[8, 35], [42, 35]], 20); o.in = cmdFit(0, [[20, 33], [28, 38]], 20).why; delete S.lava; return o;`);
     const op = r.F.parts.filter((p) => p.open), cl = r.F.parts.filter((p) => !p.open);
     check(`${lava ? 'lava' : 'a lake'}: two stretches with it between them`, op.length === 2 && cl.length === 1 && Math.abs(op[0].pts[op[0].pts.length - 1][0] - 17.5) < 0.1 && Math.abs(op[1].pts[0][0] - 30.5) < 0.1 && r.F.open < 25 && r.F.all > 32, r.F);
-    check('...and nothing to hold in the middle of it', /Nobody can walk across there/.test(r.in), r.in);
+    check('...and nothing to hold in the middle of it', /No robot can cross there/.test(r.in), r.in);
   }
 
   r = run(c, `flat(); paint(0, 36, 49, 69, 'high'); paint(24, 36, 25, 36, 'ramp'); ready(); return { F: cmdFit(0, [[14, 33], [36, 39]], 20) };`);
@@ -132,14 +132,14 @@ if (want(3)) {
     o.near = us.map((u) => [at(u), Math.round(dist(u.x, u.y, o.gates[at(u)][0] + 0.5, o.gates[at(u)][1] + 0.5) * 10) / 10, u.type, u.y > 41, S.road[tIdx(Math.floor(u.task.cx), Math.floor(u.task.cy))], S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] >= 0]); o.place = Math.max(...us.map((u) => dist(u.x, u.y, u.task.cx, u.task.cy)));
     // (an attack through the left one)
     const en = put(1, 7, 13, 24), eg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [eg, 'attack', [[24, 47]]]); let most = 0, left = 99, met = ''; const past = new Set();
-    o.dead = sec(120, () => { if (/Meeting/.test(agDoing(g))) { met = agDoing(g); most = Math.max(most, us.filter((u) => u.task && u.task.go).length); left = Math.min(left, us.filter((u) => !u.dead && u.x > 28 && u.y > 40).length); } for (const u of live(en)) if (u.y > 44) past.add(u.id); return !live(en).length; });
+    o.dead = sec(120, () => { if (/Fighting off/.test(agDoing(g))) { met = agDoing(g); most = Math.max(most, us.filter((u) => u.task && u.task.go).length); left = Math.min(left, us.filter((u) => !u.dead && u.x > 28 && u.y > 40).length); } for (const u of live(en)) if (u.y > 44) past.add(u.id); return !live(en).length; });
     o.met = met; o.most = most; o.left = left; o.past = past.size; o.stood = !O.dead && O.owner === 0; o.lost = us.length - live(us).length; o.hi = g.ord.hi; sec(40); o.after = agDoing(g); o.off = live(us).map((u) => u.task && u.task.cx !== undefined ? dist(u.x, u.y, u.task.cx, u.task.cy) : 0).filter((d) => d > 1).length; o.w = g.ord.ln.p; return o;`);
   const by = [0, 1].map((k) => r.near.filter((q) => q[0] === k && q[1] < 4.5).length);
   check('two passes in the crags: a way in each, known the moment it is ordered', r.fit0 && r.fit0.gates.length === 2 && r.gates.length === 2, r);
   check(`robots at both (${by.join(' and ')} of 20), all on our side, none on the road, the rest between them`, by[0] >= 5 && by[1] >= 5 && by[0] + by[1] >= 15 && by[0] + by[1] < 20 && r.near.every((q) => q[3] && !q[4] && q[1] < 13) && r.place < 1.2, r);
   const lg = r.near.filter((q) => q[2] === 'railgunner' && q[1] < 4.5), sh = r.near.filter((q) => q[2] === 'bulwark');
   check('Bulwarks nearest the way in, Railgunners behind', sh.every((q) => q[1] < 1.9) && lg.every((q) => q[1] > 2.1), { sh, lg });
-  check(`an attack through one: ${r.most} go to meet it, never all, the other is not left empty (${r.left})`, r.dead && /^Meeting an attack/.test(r.met) && r.most >= 10 && r.most < 20 && r.left >= 1, r);
+  check(`an attack through one: ${r.most} go to meet it, never all, the other is not left empty (${r.left})`, r.dead && /^Fighting off an attack/.test(r.met) && r.most >= 10 && r.most < 20 && r.left >= 1, r);
   check(`it is stopped at the pass (${r.past} of 7 got a few tiles past it; ${r.lost} of ours lost); they go back to their places`, r.past <= 2 && r.stood && r.lost <= 3 && r.after === 'Holding the line' && r.off <= 4, r);
   check('it remembers where the attack came', r.hi && r.hi.length === 1 && Math.abs(r.hi[0][0] - 13) <= 2, r.hi);
   // (enemies who only stand about off the open end of a line draw nobody off it; once they come round it they are met on their way)
@@ -162,7 +162,7 @@ if (want(5)) {
     // (land won in front of it: it moves up, but not at once)
     const N = addBuilding(0, 'outpost', 24, 36, true); N.stock.ammo = 100; ready(); const t0 = S.time; let moves = 0, last = c0; sec(60, () => { const c = g.ord.ln.c.join(); if (c !== last) { moves++; last = c; if (moves === 1) o.when = S.time - t0; } }); o.moves = moves; o.y1 = mid(g.ord.fit.parts.find((p) => p.open))[1]; sec(20); o.up = us.map((u) => off(g.ord.fit.parts, u.x, u.y));
     // (lost again while they fight: it stays till it is quiet)
-    const en = put(1, 3, 24, 22), eg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [eg, 'attack', [[24, 40]]]); sec(40, () => /Meeting/.test(agDoing(g))); N.dead = true; S.bAt[tIdx(N.x, N.y)] = 0; S.buildings = S.buildings.filter((b) => b !== N); ready(); const c2 = g.ord.ln.c.join(); let moved = false; sec(200, () => { if (/Meeting/.test(agDoing(g)) && g.ord.ln.c.join() !== c2) moved = true; return !live(en).length; }); o.fight = moved; sec(60); o.y2 = mid(g.ord.fit.parts.find((p) => p.open))[1];
+    const en = put(1, 3, 24, 22), eg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [eg, 'attack', [[24, 40]]]); sec(40, () => /Fighting off/.test(agDoing(g))); N.dead = true; S.bAt[tIdx(N.x, N.y)] = 0; S.buildings = S.buildings.filter((b) => b !== N); ready(); const c2 = g.ord.ln.c.join(); let moved = false; sec(200, () => { if (/Fighting off/.test(agDoing(g)) && g.ord.ln.c.join() !== c2) moved = true; return !live(en).length; }); o.fight = moved; sec(60); o.y2 = mid(g.ord.fit.parts.find((p) => p.open))[1];
     // (no border left at all: it stays where it stands)
     const c3 = g.ord.ln.c.join(); O.dead = true; S.bAt[tIdx(O.x, O.y)] = 0; S.buildings = S.buildings.filter((b) => b !== O); ready(); sec(60); o.gone = [g.ord.ln.c.join() === c3, mid(g.ord.fit.parts.find((p) => p.open))[1], agDoing(g)]; return o;`);
   check('the front near a click: along the border, on the enemy\'s side of it', r.far && r.far.why === '' && r.far.parts.length > 0 && r.on.every((d) => d < 3) && r.far.pts.every((p) => p[1] < 44) && r.same, r);
@@ -176,7 +176,7 @@ if (want(5)) {
 
   r = run(c, `flat(); paint(0, 34, 49, 36, 'water'); paint(20, 34, 21, 36, 'ground'); ready(); const F = cmdFrontAt(0, 21, 33, 10), G = cmdFrontAt(0, 24, 30, 10); paint(20, 34, 21, 36, 'water'); ready(); return { F, G, shut: cmdFrontAt(0, 21, 33, 10), no: ord('cmdSet', 0, ids(put(0, 4, 24, 50)), 'front', [[21, 33]], 0, 1) };`);
   check('no border there yet: across the way he must come, at its narrowest', r.F && r.F.gates.length === 1 && r.F.gates[0][2] === 2 && Math.abs(r.F.gates[0][0] - 20.5) < 0.6, r);
-  check('no way there on foot for him: no front, and the order says so', r.shut === null && /no enemy can come/.test(r.no), r);
+  check('no way there on foot for him: no front, and the order says so', r.shut === null && /no enemy robot can come/.test(r.no), r);
   r = run(c, `flat(); return { F: cmdFrontAt(0, E.x, E.y + 2, 10), no: ord('cmdSet', 0, ids(put(0, 4, 24, 50)), 'front', [[E.x, E.y + 2]], 0, 1) };`);
   check('at the enemy\'s own base: no front of ours, and the order says why', r.F === null && /enemy's land/.test(r.no), r);
 
@@ -234,7 +234,7 @@ if (want(6)) for (const [goal, P] of [['line', [[14, 44], [34, 44]]], ['front', 
 if (want(7)) {
   const r = run(mk(), `flat(); paint(0, 38, 49, 40, 'rock'); paint(12, 38, 14, 40, 'ground'); paint(34, 38, 36, 40, 'ground'); ready(); const O = addBuilding(0, 'outpost', 24, 50, true); O.stock.ammo = 400; ready(); const us = put(0, 14, 24, 46, MIX), two = put(0, 6, 30, 46), id = ord('cmdSet', 0, ids(us), 'line', [[6, 37], [42, 37]], 0, 0), G = () => agById(id), id2 = ord('cmdSet', 0, ids(two), 'front', [[24, 44]], 0, 1); const o = { bad: {}, on: {} };
     const twin = (name, s) => { const save = serializeGame(), h = hash(); sec(s); const a = hash(); deserializeGame(save); const same = hash() === h; sec(s); o.on[name] = [same, a === hash()]; };
-    sec(30); twin('line', 25); const en = put(1, 9, 13, 26), eg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [eg, 'attack', [[24, 47]]]); sec(40, () => /Meeting/.test(agDoing(G()))); twin('fight', 20);
+    sec(30); twin('line', 25); const en = put(1, 9, 13, 26), eg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [eg, 'attack', [[24, 47]]]); sec(40, () => /Fighting off/.test(agDoing(G()))); twin('fight', 20);
     const e2 = put(1, 34, 13, 30), g2 = applyOrder(1, 'agNew', [ids(e2)]); applyOrder(1, 'agOrder', [g2, 'attack', [[24, 47]]]); sec(90, () => G().ord.ph === 'back'); o.ph = G().ord.ph; twin('back', 15);
     const save = serializeGame(); const x0 = JSON.parse(save), k = x0.agroups.findIndex((g) => g.id === id);
     const tryIt = (n, f) => { const x = JSON.parse(save); f(x.agroups[k].ord, x); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; };

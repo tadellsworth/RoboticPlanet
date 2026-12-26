@@ -223,12 +223,12 @@ function damSheet(k) {
   const at = S.bots.filter((u) => !u.dead && !u.inside && u.owner === p && isArmy(u) && botArmed(u) && damDist(d, u.x, u.y) <= DAM.reach).length;
   const pct = Math.round((d.hp / DAM.hp) * 100);
   let state;
-  if (broke) state = `<b>Burst${d.brokeBy >= 0 ? ` by ${d.brokeBy === p ? 'you' : esc(playerName(d.brokeBy, true))}` : ''}.</b> The lake has flooded ${whose} valley and drained to a muddy bed, with Ore and Crystal in the mud; the river it left is shallows robots wade (Haulers and trucks need a bridge), and the breach is a way up to the lakebed.`;
+  if (broke) state = `<b>Burst${d.brokeBy >= 0 ? ` by ${d.brokeBy === p ? 'you' : esc(playerName(d.brokeBy, true))}` : ''}.</b> The lake has flooded ${whose} valley and drained. There is Ore and Crystal in the muddy lakebed, and the breach is a way up to it. A shallow river remains: robots can wade it, but Haulers and trucks need a bridge.`;
   else {
     state = `Strength <b>${Math.ceil(d.hp)} of ${DAM.hp}</b> (${pct}%). It holds the lake over ${whose} valley. `;
-    if (wreck) state += at ? `<b>Demolishing it:</b> ${at} of your armed robots in reach, each taking ${DAM.hit} a second off it.` : `<b>Ordered demolished:</b> select warbots and tap the dam to send them; armed robots within ${DAM.reach} tiles of it shoot it.`;
-    else if (mend) state += crew ? `<b>Being reinforced:</b> ${crew} of your Workers on it (up to ${DAM.crew}), each mending ${DAM.mend} a second.` : S.time - d.hitT < DAM.calm ? '<b>Ordered reinforced:</b> your Workers go once nothing has hit it for a few seconds.' : '<b>Ordered reinforced:</b> your next free Workers go to it.';
-    else state += d.k === p ? 'If it breaks, the flood sweeps your robots, damages your buildings down the valley (those in the river\'s path are destroyed) and washes out the roads there. Guard it from the shelf and the gorge: a rival\'s Missile takes ' + DAM.missile + ' off it.' : `Demolish it and the lake floods ${whose} valley. A Missile aimed at it (your Silo's Aim missile) takes ${DAM.missile} off it.`;
+    if (wreck) state += at ? `<b>Demolishing it:</b> ${at} of your armed robots within reach, each doing ${DAM.hit} damage a second.` : `<b>Demolition ordered:</b> select warbots and tap the dam to send them. Armed robots within ${DAM.reach} tiles of it shoot it.`;
+    else if (mend) state += crew ? `<b>Being reinforced:</b> ${crew} of your Workers on it (up to ${DAM.crew}), each repairing ${DAM.mend} a second.` : S.time - d.hitT < DAM.calm ? '<b>Repair ordered:</b> your Workers go once nothing has hit the dam for a few seconds.' : '<b>Repair ordered:</b> your next free Workers go to it.';
+    else state += d.k === p ? 'If it breaks, the flood damages your robots and buildings in the valley, destroys the buildings in the river\'s path and washes out the roads. Defend it from the shelf and the gorge. A rival\'s Missile does ' + DAM.missile + ' damage to it.' : `Demolish it to flood ${whose} valley. A Missile aimed at it (Aim missile, on your Silo) does ${DAM.missile} damage to it.`;
   }
   const btn = broke ? '' : (wreck ? '<button class="btn" id="sh-damstop">Stop demolishing</button>' : '<button class="btn primary" id="sh-damwreck">Demolish the dam</button>')
     + (mend ? '<button class="btn" id="sh-damunmend">Stop reinforcing</button>' : `<button class="btn" id="sh-dammend"${d.hp >= DAM.hp ? ' disabled' : ''}>Reinforce the dam</button>`);
@@ -237,7 +237,7 @@ function damSheet(k) {
     <p class="desc">${state}</p>
     ${btn ? `<div class="btn-row">${btn}</div>` : ''}`;
   openSheet('dam', k, html);
-  const go = (what, on) => { sfx('click'); act('damOrder', [k, what, on], (why) => { if (why) toast(why, 'warn'); else toast(what === 'wreck' ? (on ? 'Dam ordered demolished: select warbots and tap it to send them.' : 'Demolishing called off.') : (on ? 'Your free Workers are on their way to shore it up.' : 'Shoring up called off.'), 'info'); damSheet(k); }); };
+  const go = (what, on) => { sfx('click'); act('damOrder', [k, what, on], (why) => { if (why) toast(why, 'warn'); else toast(what === 'wreck' ? (on ? 'Demolition ordered. Select warbots and tap the dam to send them.' : 'Demolishing called off.') : (on ? 'Your free Workers are on their way to reinforce the dam.' : 'Reinforcing called off.'), 'info'); damSheet(k); }); };
   if ($('sh-damwreck')) $('sh-damwreck').onclick = () => go('wreck', true);
   if ($('sh-damstop')) $('sh-damstop').onclick = () => go('wreck', false);
   if ($('sh-dammend')) $('sh-dammend').onclick = () => go('mend', true);

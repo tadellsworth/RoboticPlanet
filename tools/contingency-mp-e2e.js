@@ -399,7 +399,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await A.click('[data-x="m-ready"]'); await until(B, () => /Everyone is ready/.test(document.querySelector('.cg-start').textContent));
       await B.click('[data-x="m-start"]');
       check('it goes on where it stopped, each at their own', await until(A, planning) && await until(B, planning) && await A.evaluate(() => [CGP.G.base.turn, CGP.G.base.sides.map((x) => x.cs).join()].join('|')) === was && await A.evaluate(() => contMe(CG.run) === 0) && await B.evaluate(() => contMe(CG.run) === 1), await at());
-      check('the one who isn\'t here is covered', await until(B, () => /Cy.*Away: ground held/.test(document.getElementById('cg-people').textContent)), await txt(B, '#cg-people'));
+      check('the one who isn\'t here is covered', await until(B, () => /Cy.*Away: computer plays/.test(document.getElementById('cg-people').textContent)), await txt(B, '#cg-people'));
       check('and the year turns without them', await year([A, B]) && await same(A, B), await at());
       // Cy comes late, by the code
       await C.evaluate((c) => openMulti(c), code); await C.click('#mp-join');
@@ -408,7 +408,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       // and leaves for good
       await C.evaluate(() => { if (CG.sheet) cgSheet(null); document.getElementById('cg-exit').click(); }); await C.click('[data-x="m-quit"]');
       check('Leave for good asks twice', await C.evaluate(() => cgmOn() && /Press again/.test(document.querySelector('[data-x="m-quit"]').textContent)));
-      const told = until(A, () => !CGP.G.base.sides[2].human && /the computer's from here on/.test(document.getElementById('cg-orders').textContent), null, 40000); // (said for five seconds: watched for from before the press)
+      const told = until(A, () => !CGP.G.base.sides[2].human && /is played by the computer from now on/.test(document.getElementById('cg-orders').textContent), null, 40000); // (said for five seconds: watched for from before the press)
       await C.click('[data-x="m-quit"]');
       check('gone for good: the computer plays it, and it\'s off their list', await until(C, () => !CG.on && contSlots().list.length === 0) && await told, [await at(), await txt(A, '#cg-orders')]);
       check('the year goes on', await year([A, B]) && await same(A, B), await at());
@@ -577,7 +577,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await B.evaluate(() => { if (CG.sheet) cgSheet(null); }); await B.click('#cg-exit');
   check('leaving asks once', await B.evaluate(() => CG.on && !!CGP.G && CG.sheet === 'leave'), await txt(B, '#cg-sheet-box'));
   await B.click('[data-x="m-leave"]');
-  check('Leave for now leaves; the computer holds the ground', await until(B, () => !CG.on && !CGP.G) && await until(A, () => /Riley.*Away: ground held/.test(document.getElementById('cg-people').textContent)), await txt(A, '#cg-people'));
+  check('Leave for now leaves; the computer holds the ground', await until(B, () => !CG.on && !CGP.G) && await until(A, () => /Riley.*Away: computer plays/.test(document.getElementById('cg-people').textContent)), await txt(A, '#cg-people'));
   await year([A]);
   await B.evaluate(() => document.getElementById('m-rejoin').click());
   check('back again, a year later', await until(B, () => cgmOn()) && await until(A, () => /Riley, VIRIDIANPlanning/.test(document.getElementById('cg-people').textContent)) && await same(), [await txt(A, '#cg-people'), await B.evaluate(() => [CG.sheet, NET.state, NET.code, netRejoinInfo(), CGP.note, [...document.querySelectorAll('.screen')].filter((e) => !e.hidden).map((e) => e.id), ['mp-msg', 'mp-joinmsg', 'm-msg'].map((i) => (document.getElementById(i) || {}).textContent)])]);

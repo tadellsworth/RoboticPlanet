@@ -42,7 +42,7 @@ function woodAimTap(A, i, j, wx, wy) {
   }
   if (A.act === 'cut') {
     const a = woodWay(A.k, wx, wy);
-    if (a < 0) { no('Tap further from the trunk.'); return; }
+    if (a < 0) { no('Tap farther from the trunk.'); return; }
     const k = A.k, bare = F.bare[k];
     act('treeCut', [A.ids, k, a], (r) => sent(r, (n) => `${n === 1 ? 'The Torch goes' : `${n} Torches go`} to cut the tree down: ${woodSecs(k, n)} of cutting, then it falls.${bare ? ' It has burned, so it cuts faster.' : ''}`));
     return;
@@ -167,7 +167,7 @@ function bindWoodMortar(b) {
 }
 function refreshWoodMortar(b) {
   const el = $('sh-tree-hint'); if (!el) return;
-  const on = b.iceT !== undefined, says = on ? 'Shooting a tree down: it fires at nothing else till the tree falls.' : `The tree falls away from this Mortar Pit. Reach ${BDEFS.mortar.minRange} to ${Math.round((BDEFS.mortar.range + auraRange(b)) * 10) / 10} tiles.`;
+  const on = b.iceT !== undefined, says = on ? 'Shooting a tree down. It fires at nothing else until the tree falls.' : `The tree falls away from this Mortar Pit. Reach ${BDEFS.mortar.minRange} to ${Math.round((BDEFS.mortar.range + auraRange(b)) * 10) / 10} tiles.`;
   $('sh-tree-stop').disabled = !on; if (el.textContent !== says) el.textContent = says;
 }
 
@@ -185,7 +185,7 @@ function openWoodSheet(k, t) {
   const F = S.forest, span = k < 0 && woodSpan(t);
   openSheet('wood', k < 0 ? -1 - t : k, `<div class="sheet-title"><div><h3>${k < 0 ? (span ? 'Trunk bridge' : 'Fallen trunk') : F.bare[k] ? 'Burned tree' : 'Giant tree'}</h3></div></div>
     <p class="desc">${k < 0 ? (span ? 'Robots cross the ravine on it. Trucks and roads can\'t.' : `It blocks robots and roads. A Torch cuts a gap in it, and a Worker clears it away for ${FOREST.stalk} Stalks.`)
-    : F.bare[k] ? 'It hides nobody. Torches cut it down in half the time.' : `Its treetop hides robots and buildings from enemies more than ${FOREST.sight} tiles away. Planes and Mortar Pits can't aim at what is under it. Bio Farms and Stalks grow at half speed in its shade.`}</p>
+    : F.bare[k] ? 'It hides nothing. Torches cut it down in half the time.' : `Its treetop hides robots and buildings from enemies more than ${FOREST.sight} tiles away. Planes and Mortar Pits can't aim at what is under it. Bio Farms and Stalks grow at half speed in its shade.`}</p>
     <div class="status" id="sh-status"></div><div id="sh-dyn"></div>
     <div class="actions">${k < 0 ? `<button class="btn" id="wd-gap">Cut a Gap</button><button class="btn" id="wd-clear">Clear the Trunk</button>` : `<button class="btn" id="wd-cut">Cut Tree</button><button class="btn" id="wd-burn">Burn Tree</button><button class="btn" id="wd-shoot">Shoot It Down</button>`}</div><p class="hint" id="wd-hint"></p>`);
   const on = (id, f) => { if ($(id)) $(id).onclick = f; }, at = () => (k < 0 ? [(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5] : F.trees[k]);
@@ -229,5 +229,5 @@ function woodTip(i, j, wx, wy) {
   if (k < 0) return null;
   if (F.st[k] === 1) return ['tree' + k, 'Tree about to fall', 'Keep out of the marked strip'];
   if (F.fire[k]) return ['tree' + k, 'Tree on fire', `${Math.max(1, Math.ceil(FOREST.burn - (S.time - F.fire[k])))} seconds left. It damages robots under it`];
-  return ['tree' + k, F.bare[k] ? 'Burned tree' : 'Giant tree', F.bare[k] ? 'It hides nobody' : F.hp[k] < FOREST.hp ? `Health ${Math.ceil(F.hp[k])}/${FOREST.hp}` : `Hides what is under it from more than ${FOREST.sight} tiles`];
+  return ['tree' + k, F.bare[k] ? 'Burned tree' : 'Giant tree', F.bare[k] ? 'It hides nothing' : F.hp[k] < FOREST.hp ? `Health ${Math.ceil(F.hp[k])}/${FOREST.hp}` : `Hides what is under it from more than ${FOREST.sight} tiles`];
 }

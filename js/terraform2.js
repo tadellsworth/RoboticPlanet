@@ -57,7 +57,7 @@ function t2PlaceText(type, i, j) {
   if (type === 'nursery') { const n = t2GroveRoom(i, j, ME); return n ? ` <span class="ok">Room for ${n} grove${n === 1 ? '' : 's'}, with lanes left open.</span>` : ' <span class="err">No open ground in reach to plant.</span>'; }
   if (type === 'wpump') {
     const p = t2PipesAt(i, j);
-    return p ? ' <span class="ok">It joins your pipe: the water goes along it, and a sprinkler waters round its end.</span>' : ' It waters round itself. Join pipe to it (Paths → Pipe) or dig a canal from its water to send the water further.';
+    return p ? ' <span class="ok">It joins your pipe: the pipe carries the water, and a sprinkler waters the ground around its end.</span>' : ' It waters the ground around it. Join pipe to it (Paths → Pipe) or dig a canal from its water to send the water farther.';
   }
   return '';
 }
@@ -76,7 +76,7 @@ function t2Panel(b, mine) {
     out.push(`<div class="kv"><span>Soil in reach</span><span>${rich} rich · ${imp} improving · ${n - rich - imp} barren</span></div>`);
     out.push(`<div class="kv"><span>A batch</span><span>1 Fiber + 1 Stone, every ${SOIL.every} s · ${b.batches || 0} so far</span></div>`);
     if (mine) out.push(`<div class="section-label">Hopper</div><div class="goodlist">${Object.keys(SOIL.batch).map((g) => goodTag(g, `${b.stock[g] || 0}/${SOIL.hopper}`, !(b.stock[g] > 0))).join('')}</div>`);
-    out.push('<p class="hint">Rich soil is farmland: Bio Farms plant on it, and crops on richer soil grow faster and give more Fuel. Groves, water and rich soil together slowly change the land itself.</p>');
+    out.push('<p class="hint">Rich soil is farmland: Bio Farms plant on it, and crops on richer soil grow faster and give more Fuel. Groves, water and rich soil together slowly change the ground to a greener region.</p>');
   } else if (def.nursery) {
     const st = [0, 0, 0, 0], R0 = GROVE.reach, r2 = R0 * R0 + 0.3;
     let ripe = 0;
@@ -89,10 +89,10 @@ function t2Panel(b, mine) {
     out.push(`<div class="kv"><span>Groves</span><span>${st[1]} saplings · ${st[2]} young · ${st[3]} mature (up to ${GROVE.most})</span></div>`);
     if (st[3]) out.push(`<div class="kv"><span>Fiber ready to gather</span><span>${ripe} grove${ripe === 1 ? '' : 's'}</span></div>`);
     if (mine) out.push(`<div class="kv"><span>Waiting for pickup</span><span>${goodTag('fiber', `${b.stock.fiber || 0}/${def.out.fiber}`)}</span></div>`);
-    out.push(`<p class="hint">Saplings grow young in ${Math.round(GROVE.young * GROVE.step / 60 * 10) / 10} minutes and mature in ${Math.round(GROVE.mature * GROVE.step / 60)}; a mature grove bears a Fiber every ${Math.round(GROVE.fiberEvery * GROVE.step)} s. Enemy robots crawl through your groves. They burn, and Reclaim (Build → Terraform) clears burned ground for planting again.</p>`);
+    out.push(`<p class="hint">Saplings grow young in ${Math.round(GROVE.young * GROVE.step / 60 * 10) / 10} minutes and mature in ${Math.round(GROVE.mature * GROVE.step / 60)}; a mature grove bears a Fiber every ${Math.round(GROVE.fiberEvery * GROVE.step)} s. Enemy robots move slowly through your groves. Groves can burn: Reclaim (Build → Terraform) clears burned ground for planting again.</p>`);
   } else if (def.wpump) {
-    out.push(`<div class="kv"><span>Water reaches</span><span>${b.wpN ? `${b.wpN} tile${b.wpN === 1 ? '' : 's'} of pipe and canal` : 'round itself only'} (up to ${IRR.reach})</span></div>`);
-    out.push('<p class="hint">Wet ground turns green: Bio Farms plant crops on it even in desert, and they grow faster. Pipe joined to the pump carries the water (Paths → Pipe), a sprinkler waters round each open end, and a canal the Grader digs from its water (Dig channel) carries it too.</p>');
+    out.push(`<div class="kv"><span>Water reaches</span><span>${b.wpN ? `${b.wpN} tile${b.wpN === 1 ? '' : 's'} of pipe and canal` : 'around it only'} (up to ${IRR.reach})</span></div>`);
+    out.push('<p class="hint">Wet ground turns green: Bio Farms plant crops on it even in desert, and they grow faster. Pipe joined to the pump carries the water (Paths → Pipe), a sprinkler waters the ground around each open end, and a canal the Grader digs from its water (Dig channel) carries it too.</p>');
   }
   return out;
 }

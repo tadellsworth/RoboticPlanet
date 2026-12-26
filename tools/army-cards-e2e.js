@@ -101,7 +101,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await map(front, 'hover');
   check('the front under the mouse lights up, with its length in words', /^The front here: \d+ tiles?/.test(await banner()) && await page.evaluate(() => !!UI.agPick.near), await banner());
   await map(front);
-  check('one click: Done, or more clicks', /^The front here: \d+ tiles?.*Done \(Enter, or the same spot again\), or more clicks/.test(await banner()), await banner());
+  check('one click: Done, or more clicks', /^The front here: \d+ tiles?.*Done \(Enter, or the same spot again\), or click more points/.test(await banner()), await banner());
   await page.screenshot({ path: `${out}/army-cards-4-front.png` });
   await page.click('#banner-ok');
   s = await state();

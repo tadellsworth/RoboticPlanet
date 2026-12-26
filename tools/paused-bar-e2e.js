@@ -108,7 +108,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     for (const sheet of ['', 'build', 'army', 'upg', 'msgs', 'base']) {
       await page.evaluate((q) => { scene({ msgs: 0, sheet: q === 'msgs' ? '' : q }); if (q === 'msgs') openMsgSheet(); placeMinimap(); refreshAgCards(); }, sheet); await page.waitForTimeout(280);
       const r = await page.evaluate(() => {
-        const M = [['Enemy Graders have dug out one of your Ramps: the cliff there is a wall again. Plan a new Ramp in Paths (Ramps) to climb it.', 'bad'], ['An enemy tunnel broke out near your base! Shoot the exit down, or cave it in with a Grader (Build, 6, Cave in).', 'bad'],
+        const M = [['Enemy Graders have removed one of your Ramps: robots can\'t climb the cliff there now. Plan a new Ramp in Paths (Ramps).', 'bad'], ['An enemy tunnel broke out near your base! Shoot the exit down, or cave it in with a Grader (Build, 6, Cave in).', 'bad'],
           ['Enemy fire is burning your groves. Reclaim the scorched ground (Build → Terraform) and the Nursery plants it again.', 'lost'], ['Your Smelter has had no Ore for a minute.', 'warn'], ['Your Outpost to the north-east was destroyed.', 'lost'], ['The dust comes down on the ridge again. Nobody has walked there since the landing.', 'narr']];
         const box = document.getElementById('toasts'), bar = document.getElementById('plan-banner'), B = getE(S.players[0].lander), bad = [], sets = []; let n = 0;
         for (let k = 1; k < 1 << M.length; k++) { const L = M.filter((m, q) => k >> q & 1); if (L.length < 4) sets.push(L); }

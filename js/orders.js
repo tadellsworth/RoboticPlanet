@@ -160,7 +160,7 @@ const ORDERS = {
     const b = ownB(p, id);
     if (!b) return { ok: false, reason: 'That Maglev Terminal is gone.' };
     if (hx != null && hy != null) return placeMagRoute(p, b, bi | 0, bj | 0, hx | 0, hy | 0);
-    if (bends != null && !(Array.isArray(bends) && bends.length <= MAGLEV.bends && bends.every((q) => Array.isArray(q) && q.length === 2))) return { ok: false, reason: 'Those bends can\'t be had.' };
+    if (bends != null && !(Array.isArray(bends) && bends.length <= MAGLEV.bends && bends.every((q) => Array.isArray(q) && q.length === 2))) return { ok: false, reason: 'Those bends aren\'t possible.' };
     return placeMagLine(p, b, bi | 0, bj | 0, (bends || []).map((q) => [q[0] | 0, q[1] | 0]));
   },
   /**
@@ -171,7 +171,7 @@ const ORDERS = {
   magRebend(p, id, to, bends) {
     const b = ownB(p, id), o = ownB(p, to);
     if (!b || !o) return { ok: false, reason: 'That Maglev Terminal is gone.' };
-    if (!(Array.isArray(bends) && bends.length <= MAGLEV.bends && bends.every((q) => Array.isArray(q) && q.length === 2))) return { ok: false, reason: 'Those bends can\'t be had.' };
+    if (!(Array.isArray(bends) && bends.length <= MAGLEV.bends && bends.every((q) => Array.isArray(q) && q.length === 2))) return { ok: false, reason: 'Those bends aren\'t possible.' };
     return placeMagRebend(p, b, o, bends.map((q) => [q[0] | 0, q[1] | 0]));
   },
   /** Link Mooring Mast `id` to Mast `to` (an Airship line), or (to 0) unlink it. '' or why not. */
@@ -203,7 +203,7 @@ const ORDERS = {
    */
   focus(p, ids, tid) {
     const all = [...new Set(Array.isArray(ids) ? ids.slice(0, 64) : [ids])].map((id) => ownB(p, id)).filter((b) => b), bs = all.filter((b) => canFocus(BDEFS[b.type]));
-    if (!bs.length) return { n: 0, why: all.length ? focusWhy(all[0], null) : 'That defence is gone.' };
+    if (!bs.length) return { n: 0, why: all.length ? focusWhy(all[0], null) : 'That defense is gone.' };
     if (!tid) { for (const b of bs) clearFocus(b); return { n: bs.length, why: '' }; }
     const t = liveE(tid);
     let n = 0, why = '';
@@ -807,9 +807,9 @@ const ORDERS = {
   /** Call Atmosphere Engine `id`'s Storm Front off. */
   atmosStormOff(p, id) { const b = ownB(p, id); if (b && BDEFS[b.type].atmos) atmosStormOff(b); },
   /** Terraforming stage 5: aim Leveller `id` at the hill under tile t (setLevelAim). '' or why not. */
-  levelAim(p, id, t) { const b = ownB(p, id); return b && BDEFS[b.type].lvl ? setLevelAim(b, Number.isInteger(t) ? t : -1) : 'That Leveller is gone.'; },
+  levelAim(p, id, t) { const b = ownB(p, id); return b && BDEFS[b.type].lvl ? setLevelAim(b, Number.isInteger(t) ? t : -1) : 'That Leveler is gone.'; },
   /** Terraforming stage 5: Leveller `id` raises a ridge along `line` (tile indices, each beside the last: setLevelRidge). '' or why not. */
-  levelRidge(p, id, line) { const b = ownB(p, id); return b && BDEFS[b.type].lvl ? setLevelRidge(b, Array.isArray(line) && line.length <= LVL.ridgeMost ? line.slice() : line) : 'That Leveller is gone.'; },
+  levelRidge(p, id, line) { const b = ownB(p, id); return b && BDEFS[b.type].lvl ? setLevelRidge(b, Array.isArray(line) && line.length <= LVL.ridgeMost ? line.slice() : line) : 'That Leveler is gone.'; },
   /** Call Leveller `id` off its hill or its ridge. */
   levelStop(p, id) { const b = ownB(p, id); if (b && BDEFS[b.type].lvl) levelStop(b); },
   /** Call off Lance `id`'s charge (the charge is lost). */

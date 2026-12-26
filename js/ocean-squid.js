@@ -78,9 +78,9 @@ function squidTick(dt) {
     if (q.ph === 'sink') { if (q.t >= SQUID.sink) { q.ph = ''; q.tgt = 0; } } else if (q.ph === 'rise') {
       const lost = !live || u.quiet;
       if (!lost && q.t < SQUID.warn) continue;
-      if (lost || trenchAt(u.x, u.y) !== Q.indexOf(q) + 1) { if (live) postMsg(u.owner, u.quiet ? 'The giant squid lost the sound of it and sank away. Press Engines on to sail on.' : 'The giant squid came up too late and sank away.', Math.floor(u.x), Math.floor(u.y), 'info'); squidSink(q); continue; }
+      if (lost || trenchAt(u.x, u.y) !== Q.indexOf(q) + 1) { if (live) postMsg(u.owner, u.quiet ? 'The giant squid can\'t hear it any more and sank away. Press Engines on to move again.' : 'The giant squid came up too late and sank away.', Math.floor(u.x), Math.floor(u.y), 'info'); squidSink(q); continue; }
       q.ph = 'hold'; q.t = 0; q.hp = SQUID.hp; q.x = u.x; q.y = u.y; u.vel = 0;
-      postMsg(u.owner, `The giant squid has your ${BOTS[u.type].name}! Torpedoes drive it off: Pikes and Torpedo Turrets near by.`, Math.floor(u.x), Math.floor(u.y), 'bad');
+      postMsg(u.owner, `The giant squid has your ${BOTS[u.type].name}! Shoot the squid with torpedoes, from Pikes or nearby Torpedo Turrets.`, Math.floor(u.x), Math.floor(u.y), 'bad');
       if (isMe(u.owner)) sfx('alert');
       sfx('squidgrip', q.x, q.y);
     } else if (!live) squidSink(q);

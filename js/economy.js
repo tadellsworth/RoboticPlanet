@@ -64,7 +64,7 @@ function ecState(b) {
   const def = BDEFS[b.type], st = b.status || '';
   if (b.sunk) return { k: 'off', s: 'Flooded' };
   if (b.paused) return { k: 'off', s: 'Paused' };
-  if (b.cut) return { k: 'off', s: 'Cut off on a rival\'s ground' };
+  if (b.cut) return { k: 'off', s: 'Cut off inside a rival\'s land' };
   if (b.unlinked && needsRoad(b)) return { k: 'road', s: 'No road to storage' };
   const m = /^Waiting for ([A-Za-z ]+)/.exec(st), why = stallWhy(b);
   const g = m ? insGood(m[1].trim()) : /^Waiting for /.test(why) ? insGood(why.slice(12)) : null;
@@ -73,7 +73,7 @@ function ecState(b) {
   if (def.staff && !b.staff && !b.staffInc && wantsStaff(b)) return { k: 'staff', s: `No ${def.crew ? BOTS[def.crew].name : 'Worker'}` };
   if (why) return { k: 'off', s: why };
   if (atLimit(b)) return { k: 'off', s: 'Stopped at its stock limit' };
-  if (pumpDry(b) || b.depleted) return { k: 'off', s: advOn() && tiShut(b) ? `Its Titanium lies ${tiShut(b)}` : 'Ran dry' };
+  if (pumpDry(b) || b.depleted) return { k: 'off', s: advOn() && tiShut(b) ? `Its Titanium is ${tiShut(b)}` : 'Nothing left to gather' };
   if (def.staff && !b.staff && !noHand(b)) return { k: b.staffInc ? 'idle' : 'off', s: b.staffInc ? `Its ${def.crew ? BOTS[def.crew].name : 'Worker'} is on the way` : st || 'Idle' };
   if (insWorking(b)) return { k: 'work', s: st || 'Working' };
   // (a gun or a Fuel Station with its goods in is doing its job)
@@ -303,14 +303,14 @@ function ecProblems(d, mine) {
       const a = {};
       if (row && row !== top) a.prio = row;
       else if (t && insCanBuild(t) && siteCount(ME) < MAX_SITES && !D.makers.some((b) => d.st.get(b.id)?.k !== 'work')) a.build = t;
-      const want = D.sites.length ? `; ${D.sites.length} site${D.sites.length === 1 ? '' : 's'} still owed it` : '';
+      const want = D.sites.length ? `; ${D.sites.length} site${D.sites.length === 1 ? '' : 's'} waiting for it` : '';
       out.push({ g, s: `<b>${GOOD[g].name}: making ${ecFmt(D.made)}/min, using ${ecFmt(D.used)}/min</b>, empty in ${ecEmptyIn(D.have, D.net)}${want}${idle.length ? `: ${ecEsc(ecPl(idle[0].type, idle.length))} unstaffed` : ''}`, at: (idle[0] || D.makers[0] || {}).id || 0, acts: a, w: 5 + 12 / Math.max(0.5, D.have / -D.net) });
     }
     // 5. Makers of a good the colony is short of standing without a Worker (and nothing above said so).
     const unst = D.makers.filter((b) => d.st.get(b.id)?.k === 'staff');
     if (unst.length && (cons.length === 0) && (D.have < WANT_LOW || D.net < 0) && !out.some((p) => p.g === g)) {
       const row = wfRowOf(unst[0].type);
-      out.push({ g, s: `<b>${ecEsc(ecPl(unst[0].type, unst.length))} unstaffed</b>: ${GOOD[g].name} ${D.have < 1 ? 'is out' : 'runs low'}. ${wfFree().idle ? 'A free Worker goes where the ladder says.' : 'No Worker is free.'}`, at: unst[0].id, acts: row && row !== top ? { prio: row } : {}, w: 4 * unst.length });
+      out.push({ g, s: `<b>${ecEsc(ecPl(unst[0].type, unst.length))} unstaffed</b>: ${GOOD[g].name} ${D.have < 1 ? 'is out' : 'runs low'}. ${wfFree().idle ? 'A free Worker goes to the top job on the priority ladder.' : 'No Worker is free.'}`, at: unst[0].id, acts: row && row !== top ? { prio: row } : {}, w: 4 * unst.length });
     }
   }
   // (the colony's worst shortage, the one its goods-bar chip is ringed for, leads: insightColony, insight.js)
@@ -528,7 +528,7 @@ function ecProbHTML(p, here) {
   }
   const btns = (a.join && !here ? `<button type="button" class="btn small" data-qa="join" data-v="${a.join}">Join the roads</button>` : '') +
     (a.haul ? `<button type="button" class="btn small" data-qa="haul" data-v="${a.haul}">Make more Haulers</button>` : '') +
-    (a.prio ? `<button type="button" class="btn small" data-qa="prio" data-v="${a.prio}">Prioritise this</button>` : '') +
+    (a.prio ? `<button type="button" class="btn small" data-qa="prio" data-v="${a.prio}">Prioritize this</button>` : '') +
     (a.build ? `<button type="button" class="btn small" data-qa="build" data-v="${a.build}">Build ${aOrAn(BDEFS[a.build].name)}</button>` : '');
   return `<div class="ec-pr" style="--c:${GOOD[p.g].color}"><button type="button" class="ec-prt"${p.at ? ` data-at="${p.at}"` : ''}><i class="gi ${p.g}"></i><span>${p.s}${p.chain && p.chain.length > 2 ? `<small class="ec-chain">${p.chain.map(ecEsc).join(' ← ')}</small>` : ''}${note ? `<small class="ec-chain ec-gap">${ecEsc(note)}</small>` : ''}</span></button>${btns ? `<div class="ec-qa">${btns}</div>` : ''}</div>`;
 }
@@ -657,12 +657,12 @@ function refreshEconomy(now) {
   for (const b of $('ec-side').children) { b.classList.toggle('on', b.dataset.v === side); b.textContent = `${b.dataset.v === 'make' ? 'Made by' : 'Used by'} ${b.dataset.v === 'make' ? D.makers.length : D.users.length + (D.sites.length ? 1 : 0)}`; }
   const rows = (side === 'make' ? D.makers : D.users).slice().sort((a, c) => EC_BAD[d.st.get(a.id)?.k || 'idle'] - EC_BAD[d.st.get(c.id)?.k || 'idle'] || a.id - c.id);
   const page = innerHeight <= 760 ? 6 : 8, lines = [];
-  if (side === 'use' && D.sites.length) lines.push(`<button type="button" class="wf-li" data-at="${D.sites[0].id}" style="--c:#ffb24a"><i></i><span><b>${D.sites.length} building site${D.sites.length === 1 ? '' : 's'}</b> still owed ${G.name}${D.have < 1 ? ', none on hand' : ''}</span></button>`);
+  if (side === 'use' && D.sites.length) lines.push(`<button type="button" class="wf-li" data-at="${D.sites[0].id}" style="--c:#ffb24a"><i></i><span><b>${D.sites.length} building site${D.sites.length === 1 ? '' : 's'}</b> waiting for ${G.name}${D.have < 1 ? ', none on hand' : ''}</span></button>`);
   for (const b of rows) { const q = d.st.get(b.id) || { k: 'idle', s: '' }; lines.push(`<button type="button" class="wf-li" data-at="${b.id}" style="--c:${EC_ST[q.k][1]}"><i></i><span><b>${BDEFS[b.type].name}</b> ${ecEsc(q.s)}</span></button>`); }
   const pages = Math.max(1, Math.ceil(lines.length / page));
   EC.pg = Math.max(0, Math.min(pages - 1, EC.pg));
   const part = lines.slice(EC.pg * page, EC.pg * page + page);
-  const none = side === 'make' ? `Nothing of yours makes ${G.name}${insMakers(g).length ? `: build ${aOrAn(insMakerName(MAIN_MAKER[g] && insMakers(g).includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : insMakers(g)[0], g))}` : ''}.` : `Nothing of yours uses ${G.name} yet.`;
+  const none = side === 'make' ? `None of your buildings makes ${G.name}${insMakers(g).length ? `: build ${aOrAn(insMakerName(MAIN_MAKER[g] && insMakers(g).includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : insMakers(g)[0], g))}` : ''}.` : `None of your buildings uses ${G.name} yet.`;
   set('ec-list', part.length ? part.join('') : `<p class="hint">${none}</p>`);
   set('ec-pager', pages > 1 ? `<button type="button" class="btn small ghost" data-pg="-1"${EC.pg ? '' : ' disabled'} aria-label="Earlier">◀</button><span>${EC.pg * page + 1}–${Math.min(lines.length, EC.pg * page + page)} of ${lines.length}</span><button type="button" class="btn small ghost" data-pg="1"${EC.pg < pages - 1 ? '' : ' disabled'} aria-label="Later">▶</button>`
     : `<span>${lines.length ? 'Tap one to go to it' : ''}</span>`);
@@ -680,7 +680,7 @@ function ecSalvage(g) {
   const L = EC.salv && EC.salv.S === S ? EC.salv : (EC.salv = { S, at: [] }), last = L.at[L.at.length - 1];
   if (!last || S.time - last.t >= 5) { L.at.push({ t: S.time, n }); while (L.at.length > 2 && S.time - L.at[0].t > 300) L.at.shift(); }
   const a = L.at[0], rate = S.time - a.t >= 20 ? (n - a.n) / ((S.time - a.t) / 60) : 0, field = st.salvField || 0, bots = st.salvBots || 0;
-  const from = [field && `${field} from no-man's land`, bots && `${bots} carried by warbots`].filter(Boolean).join(', ');
+  const from = [field && `${field} from unclaimed land`, bots && `${bots} carried by warbots`].filter(Boolean).join(', ');
   return `<div class="kv"><span>Salvaged from scrap</span><span>${rate > 0.05 ? `+${ecFmt(rate)} / min · ` : ''}${n} in all${from ? ` (${from})` : ''}</span></div>`;
 }
 
@@ -714,7 +714,7 @@ function ecLinesHTML() {
     const m = st.perMin >= 10 ? Math.round(st.perMin) : Math.round(st.perMin * 10) / 10;
     const wq = Math.round((st.wait || 0) * 100), stn = !!BDEFS[b.type].station, rq = Math.round((st.road || 0) * 100), sq = Math.round((st.sig || 0) * 100); // (a Rail Station: busy is its line's trains', red signals and trucks apart)
     const c = pc >= 85 || (stn && sq >= 25) ? '#ff5a5a' : st.perMin > 0 ? '#5dd88a' : '#8a8f9e';
-    const bx = Math.round((st.boxed || 0) * 100), tags = [far && 'far', b.cy && (S.time >= (b.cyAt || 0) ? 'container yard' : 'yard going up')].filter(Boolean); // (containers: CONTAINER)
+    const bx = Math.round((st.boxed || 0) * 100), tags = [far && 'far', b.cy && (S.time >= (b.cyAt || 0) ? 'container yard' : 'yard being built')].filter(Boolean); // (containers: CONTAINER)
     return `<button type="button" class="wf-li" data-at="${b.id}" style="--c:${c}"><i></i><span><b>${BDEFS[b.type].name}</b>${tags.length ? ` (${tags.join(', ')})` : ''} ${m} goods a minute${bx ? ` (${bx}% boxed)` : ''} · ${stn ? 'trains busy' : 'busy'} ${pc}%${stn && sq ? ` · at red ${sq}%` : ''}${stn && rq ? ` · trucks ${rq}%` : ''}${wq ? ` · waiting ${wq}%` : ''}${stn && sq >= 25 ? ': a passing loop or double track would carry more' : pc >= 85 ? `: another ${stn ? 'train' : 'vehicle'} would carry more` : ''}</span></button>`;
   }).join('');
 }

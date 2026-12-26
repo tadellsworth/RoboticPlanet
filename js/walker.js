@@ -422,20 +422,20 @@ function walkerSheet() {
   if (typeof UI !== 'undefined') UI.selBot = 0;
   const crew = walkerCrew(), mine = crew[ME] || 0, theirs = crew.reduce((n, c, p) => n + (p !== ME && foes(p, ME) ? c : 0), 0);
   let state;
-  if (w.hot) state = '<b>Contested:</b> robots of two sides are aboard. Nothing changes and its line stops until one side is gone.';
-  else if (w.owner === ME) state = w.prog < 1 ? `<b>Yours, but enemy robots took your hold down to ${Math.round(w.prog * 100)}%.</b>` : `<b>Yours.</b> Its next Warbot in ${Math.ceil(w.t)} s (${w.kids.filter((id) => { const u = getE(id); return u && !u.dead && u.owner === ME; }).length} of ${WALKER.kids} of its Warbots out at most).`;
-  else if (w.owner >= 0) state = `<b>Held by ${esc(playerName(w.owner))}</b>${w.prog < 1 ? `: their hold is down to ${Math.round(w.prog * 100)}%` : ''}. Board it with armed robots to take their hold down, then claim it.`;
-  else if (w.cap >= 0 && w.prog > 0) state = `<b>${w.cap === ME ? 'Your claim' : esc(playerName(w.cap)) + '\'s claim'}: ${Math.round(w.prog * 100)}%.</b> Robots aboard alone finish it.`;
-  else if (S.time < walkerWakeAt()) state = `<b>Warming up:</b> it can be claimed in ${Math.ceil(walkerWakeAt() - S.time)} s. Robots aboard before then count for nothing yet.`;
-  else state = w.ph === 0 ? '<b>Dormant in its cradle.</b> Armed robots aboard alone claim it, and it wakes.' : '<b>No one holds it.</b> Armed robots aboard alone claim it.';
+  if (w.hot) state = '<b>Contested:</b> robots of two sides are aboard. No one can claim it and it builds nothing until one side is gone.';
+  else if (w.owner === ME) state = w.prog < 1 ? `<b>Yours, but enemy robots have reduced your hold to ${Math.round(w.prog * 100)}%.</b>` : `<b>Yours.</b> Its next Warbot in ${Math.ceil(w.t)} s (${w.kids.filter((id) => { const u = getE(id); return u && !u.dead && u.owner === ME; }).length} of its Warbots in play, ${WALKER.kids} at most).`;
+  else if (w.owner >= 0) state = `<b>Held by ${esc(playerName(w.owner))}</b>${w.prog < 1 ? `: their hold is down to ${Math.round(w.prog * 100)}%` : ''}. Send armed robots aboard to end their hold, then claim it.`;
+  else if (w.cap >= 0 && w.prog > 0) state = `<b>${w.cap === ME ? 'Your claim' : esc(playerName(w.cap)) + '\'s claim'}: ${Math.round(w.prog * 100)}%.</b> It continues while no other side's robots are aboard.`;
+  else if (S.time < walkerWakeAt()) state = `<b>Warming up:</b> it can be claimed in ${Math.ceil(walkerWakeAt() - S.time)} s. Robots aboard before then have no effect.`;
+  else state = w.ph === 0 ? '<b>Shut down.</b> Armed robots claim and start it if no enemy is aboard.' : '<b>No one holds it.</b> Armed robots claim it if no enemy is aboard.';
   const html = `<div class="sheet-title"><div><h3>The Walking Factory</h3><div class="sub">Accord Mobile Works</div></div></div>
     <p class="flavor">${esc(WALKER_LINE)}</p>
     <p class="desc">${state}</p>
-    <p class="desc">Aboard: <b>${mine}</b> of yours${theirs ? `, <b>${theirs}</b> enemy` : ''}. Armed robots on its deck (inside the ring) count; alone aboard, one claims it in ${WALKER.capture} s, more faster. Held, it builds you a Warbot every ${WALKER.every} s and recharges and reloads your robots aboard. Robots sent onto its deck walk with it.</p>
+    <p class="desc">Aboard: <b>${mine}</b> of yours${theirs ? `, <b>${theirs}</b> enemy` : ''}. Only armed robots on its deck (inside the ring) count. With no enemy aboard, one claims it in ${WALKER.capture} s, and more are faster. While you hold it, it builds you a Warbot every ${WALKER.every} s and recharges and reloads your robots aboard. Robots on its deck move with it.</p>
     <div class="btn-row"><button class="btn primary" id="sh-board">Send warbots aboard</button></div>`;
   openSheet('walker', 1, html);
   const b = $('sh-board');
-  if (b) b.onclick = () => { sfx('click'); act('rally', [Math.floor(w.x), Math.floor(w.y), 4], (r) => { const n = r && r.sent; toast(n ? `${n} warbot${n > 1 ? 's are' : ' is'} on the way aboard the Walking Factory.` : 'No warbots free to send: build more, or select some and tap its deck.', n ? 'info' : 'warn'); walkerSheet(); }); };
+  if (b) b.onclick = () => { sfx('click'); act('rally', [Math.floor(w.x), Math.floor(w.y), 4], (r) => { const n = r && r.sent; toast(n ? `${n} warbot${n > 1 ? 's are' : ' is'} on the way to the Walking Factory.` : 'No free warbots to send. Build more, or select some and tap its deck.', n ? 'info' : 'warn'); walkerSheet(); }); };
 }
 
 /** A few times a second (the interface): its open panel kept current. */

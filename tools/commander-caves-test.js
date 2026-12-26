@@ -169,7 +169,7 @@ if (want(10)) {
   check('over the surface by the side it was drawn, down the opening, and on through the cave', r.both.dw === 1 && r.both.by[0] && r.both.by[2] >= 1 && r.both.t === true && r.both.low >= 8 && r.both.dw2 === 1, r);
   check('drawn in the cave alone: they come to it from above', r.cave.dw === 1 && r.cave.t === true && r.cave.low >= 8, r.cave);
   check('saved on it and loaded, the same', r.both.same && r.cave.same, r);
-  check('through a cave you do not know: refused with words', typeof r.dark.id === 'string' && /do not know that cave/.test(r.dark.id), r.dark);
+  check('through a cave you do not know: refused with words', typeof r.dark.id === 'string' && /have not found that cave/.test(r.dark.id), r.dark);
 }
 
 // 11. The path you drew round a lake, guns on the far bank.

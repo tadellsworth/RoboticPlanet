@@ -597,7 +597,7 @@ Where it differs from the spec, and why:
 **The owner's calls (Dec 12 2026):** a slow Tunneler from the Bot Foundry digs about 20 s a tile through soil, 35 s
 through rock or under water, 1 Fuel a tile, no length limit; robots walk through, Workers lay road or rail inside;
 portals on the surface are the weak points (shot down, or a stretch caved in by Graders, heavy bombs or Missiles);
-the side being dug under hears it ("Drilling heard beneath your land", within 6 tiles of its buildings); it **replaces
+the side being dug under hears it ("Drilling detected under your land", within 6 tiles of its buildings); it **replaces
 the Sap Head** (old saves keep their saps); the rival tunnels for supply and for raids. The view: a faint dashed line
 and lit portals in the normal view, and an **Underground view** toggle (U) that fades the surface to a grey third and
 lights the tunnels. **Art: option A, "Auger"** (a squat armoured tank on wide treads with a conical spiral auger, deck
@@ -2791,7 +2791,7 @@ Alloy), only by what a building is worth. Rivals leading their marches with a co
 owner said yes on Dec 22 2026 if the bench passed it, and it didn't ("Rivals led by a commander" above).
 
 Open from the armies at the top right, the orders drawn on the map, Defend a front and Push to a line (Dec 23 2026): a line on open ground
-one to three tiles below a cliff can be refused ("Nobody can walk across there"); on lava and among cliffs a fitted line holds little better
+one to three tiles below a cliff can be refused ("No robot can cross there"); on lava and among cliffs a fitted line holds little better
 than one as drawn; at even strength Push to a line still fails about one time in five; an ally's orders are not drawn; a commander's
 request leaves out robots holding a rally flag (the owner to say); an army that joins another's front can move the front they share (the
 picture shows it before the click); on a phone the cards are only the badge and the count; a line drawn 3 or 4 tiles past a river is held at the river

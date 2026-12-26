@@ -528,9 +528,9 @@ function tiVersion() {
 /* ------------------------------------------------------------------ keeping it, digging it */
 
 /** Why no road, track, pylon, clearing or earthworks go on a Titanium tile (canRoad, railBlocked, clearWhy, tfWhere). */
-const TI_KEEP = 'Titanium: too rare to pave over.';
+const TI_KEEP = 'Nothing can be built over Titanium, and it can\'t be cleared.';
 /** Why no building goes on one (canPlace). */
-const TI_BUILD = `Titanium: too rare to build over. An Ore Mine within ${TITANIUM.mine} tiles digs it.`;
+const TI_BUILD = `You can't build on Titanium. An Ore Mine within ${TITANIUM.mine} tiles digs it.`;
 
 /** What an Ore Mine is, first thing on its panel: its description in js/defs.js, and this metal. */
 const TI_MINE = 'A worker digs Ore from nearby veins, two at a time. With Titanium in reach it digs that first.';
@@ -557,8 +557,8 @@ function tiWait(b) {
   b.rest = rest ? 1 : 0; // (stallWhy: its Worker is spared for other work)
   b.status = rest ? `Resting: you have ${Math.floor(tickTotal(b.owner, 'titanium'))} Titanium (it digs more below ${TITANIUM.rest})`
     : taken ? 'Another Mine is digging this Titanium.'
-    : foe ? 'This Titanium is inside a rival\'s border: nothing of yours digs there.'
-    : `This Titanium is under enemy guns: ${noHand(b) ? 'its machines wait' : 'its worker waits'}.`;
+    : foe ? 'This Titanium is inside a rival\'s border: your Ore Mines can\'t dig there.'
+    : `This Titanium is in range of enemy guns: ${noHand(b) ? 'its machines wait' : 'its worker waits'}.`;
   noteStall(b, true);
   return true;
 }
@@ -570,7 +570,7 @@ function tiWait(b) {
 function tiShut(b) {
   if (b.type !== 'mine' || !advOn()) return '';
   const T = tiReach(b.x, b.y);
-  return !T.ts.length ? '' : T.ts.every((t) => S.owner[t] >= 0 && S.owner[t] !== b.owner) ? 'inside a rival\'s border' : 'under enemy guns';
+  return !T.ts.length ? '' : T.ts.every((t) => S.owner[t] >= 0 && S.owner[t] !== b.owner) ? 'inside a rival\'s border' : 'in range of enemy guns';
 }
 
 /** (The deposits are in S.res and S.amt, which hashState counts: here only whose turn it is, tiTurns.) */
@@ -654,8 +654,8 @@ function tiPlaceText(i, j) {
 function tiText(t) {
   const o = tiOther([t], null), foe = S.owner[t] >= 0 && S.owner[t] !== ME;
   return `<b>${S.amt[t]} Titanium</b> left here. ` +
-    (o && o.owner === ME && o.built ? '<span class="ok">Your Ore Mine reaches it.</span> ' : foe ? '<span class="err">It lies inside a rival\'s border: nothing of yours digs there until that border is gone.</span> ' : `An Ore Mine within ${TITANIUM.mine} tiles digs it, before any Ore. `) +
-    'A Plate Mill makes Plate of it for your warbots, a Machine Shop Machine Parts for your buildings. Rare: a few spots on the whole planet, and gone once dug out. No road, track or earthworks go over it.';
+    (o && o.owner === ME && o.built ? '<span class="ok">Your Ore Mine reaches it.</span> ' : foe ? '<span class="err">It is inside a rival\'s border: your Ore Mines can\'t dig it until that border is gone.</span> ' : `An Ore Mine within ${TITANIUM.mine} tiles digs it, before any Ore. `) +
+    'A Plate Mill turns it into Plate for your warbots, a Machine Shop turns it into Machine Parts for your buildings. There are only a few deposits on the planet, and they never refill. No road, track or earthworks can go over it.';
 }
 
 /** An Ore Mine's rows on its panel ([html]): the Titanium in reach, and what waits for a Hauler. */

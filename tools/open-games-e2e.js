@@ -274,7 +274,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('press: Ready, and nothing changed: Ready it stays', await until(b, () => mpMe().ready && !ON.again) && (await b.waitForTimeout(1000), await b.evaluate(() => mpMe().ready)));
     const other = await a.evaluate(() => SHAPE_PRESETS.findIndex((s, k) => k !== UI.menu.shape && maxPlayers(k) >= 2 && shapeLive(k)));
     await a.evaluate((k) => { UI.menu.shape = k; mpSendSettings(); renderLobby(); }, other);
-    check('press: the host changes the map: Ready goes off, and the guest is told why', await until(b, () => !mpMe().ready && /The game has changed: look it over, then tap Ready again/.test(document.getElementById('mp-lmsg').textContent)) && await until(a, () => !NET.seats[1].ready && !/All commanders ready/.test(document.getElementById('screen-mp').innerText)), await txt(b, '#mp-lmsg'));
+    check('press: the host changes the map: Ready goes off, and the guest is told why', await until(b, () => !mpMe().ready && /The game has changed: look it over, then tap Ready again/.test(document.getElementById('mp-lmsg').textContent)) && await until(a, () => !NET.seats[1].ready && !/Everyone is ready/.test(document.getElementById('screen-mp').innerText)), await txt(b, '#mp-lmsg'));
     await shot(b, 'changed-1600');
     await b.click('#mp-ready'); check('press: ...and Ready again', await until(a, () => NET.seats[1].ready) && await until(b, () => !/has changed/.test(document.getElementById('mp-lmsg').textContent)), await txt(b, '#mp-lmsg'));
     await a.evaluate(() => { UI.menu.mode = 'colony'; mpSendSettings(); renderLobby(); });
@@ -352,7 +352,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await a.evaluate(() => { UI.menu.shape = 0; mpSendSettings(); renderLobby(); document.getElementById('mp-start').click(); }); await a.waitForTimeout(1500);
     check('line: Start straight after a change waits for the others, whose Ready was for the game before it', !W.room(code).started && /isn't ready yet|Waiting for Bo to be ready/.test(await said(a)), await said(a));
     if (W.room(code).started) throw new Error('started: the rest of this part needs the lobby');
-    await b.click('#mp-ready'); check('line: ...and Ready again, it is as ever', await until(a, () => NET.seats[1].ready && /All commanders ready/.test(document.getElementById('mp-lmsg').textContent)), await said(a));
+    await b.click('#mp-ready'); check('line: ...and Ready again, it is as ever', await until(a, () => NET.seats[1].ready && /Everyone is ready/.test(document.getElementById('mp-lmsg').textContent)), await said(a));
     // Private again: the code lets nobody in, and Share doesn't give it out.
     await a.click('#mp-vis button[data-v="0"]'); await until(a, () => NET.shut);
     const cut = () => a.evaluate(() => { const s = document.getElementById('mp-scen'); return [s.scrollHeight - s.clientHeight, !!document.getElementById('mp-left').offsetParent]; }), under2 = await cut();
@@ -460,7 +460,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await a.evaluate(() => { window.mpFrame0 = mpFrame; mpFrame = () => {}; }); // (no frames there: the game stands still, the line is fine)
     check('twice: she looks at another tab: the computer has her colony', await until(b, () => mpAINow(1 - MP.me), null, 240000), await b.evaluate(() => [MP.turn, MP.waitFor, MP.stalled]));
     await b.evaluate(() => { window.toasts = []; const was = toast; toast = (t, ...x) => { toasts.push(t); return was(t, ...x); }; mpRollAsk(serializeGame(), S.time); });
-    check('twice: asking to go back says why it can\'t be just now', await until(b, () => toasts.some((t) => /can’t go back just now/.test(t)), null, 15000) && await b.evaluate(() => !MP.vote && MP.epoch === 0), await b.evaluate(() => [toasts, !!MP.vote, MP.epoch]));
+    check('twice: asking to go back says why it can\'t be just now', await until(b, () => toasts.some((t) => /can’t go back right now/.test(t)), null, 15000) && await b.evaluate(() => !MP.vote && MP.epoch === 0), await b.evaluate(() => [toasts, !!MP.vote, MP.epoch]));
     // The line to the list goes quiet, and nobody says so.
     const c = await page('Cy', small); await open(c); await until(c, () => ON.got); c.deaf = true; const t0 = Date.now();
     await c.evaluate(() => { ON.pingAt -= 20e3; });

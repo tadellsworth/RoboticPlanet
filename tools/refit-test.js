@@ -99,7 +99,7 @@ check(t.botMag('warbot', 0) === 15 && t.addBot(0, 'warbot', bx, by).ammo === 15 
 check(t.gunBld(wb) === 1, 'Warbot Mk III does not yet hit buildings harder');
 tierUp('warbot');
 check(t.gunBld(wb) === 1.25 && t.botMag('warbot', 1) === 10, 'Warbot Mk IV: hits buildings 25% harder; the other colony\'s are stock');
-check(t.applyOrder(0, 'refit', ['warbot']) === 'Warbots are refitted all the way.', 'no tier past the Mk IV');
+check(t.applyOrder(0, 'refit', ['warbot']) === 'Warbots are fully refitted.', 'no tier past the Mk IV');
 // Bulwark
 const bw = t.addBot(0, 'bulwark', bx, by);
 check(bw.sh === 40, 'a stock Bulwark: shield 40');

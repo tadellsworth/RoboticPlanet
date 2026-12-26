@@ -253,35 +253,35 @@ function seaDrawBuilding(ctx, type, cx, cy, s, owner, b) {
 function subStatus(u) {
   const M = u.mission, F = u.sf, t = u.task, sq = squidStatus(u); // (js/ocean-squid-ui.js)
   if (sq) return sq;
-  if (u.quiet) return S.time - u.quiet <= SUB.hush ? 'engines off: hanging still, guns lose it in a moment' : seaCurrent(u.x) ? 'engines off: going with the current, and guns can\'t hear it' : 'engines off: hanging still, and guns can\'t hear it';
+  if (u.quiet) return S.time - u.quiet <= SUB.hush ? 'engines off: stopped, guns will lose it in a moment' : seaCurrent(u.x) ? 'engines off: drifting with the current, and guns can\'t hear it' : 'engines off: stopped, and guns can\'t hear it';
   if (u.type === 'pike') {
     const g = gunshipGoal(u), what = g ? (g.ent === 'b' ? `the enemy ${BDEFS[g.type].name}` : `an enemy ${BOTS[g.type].name}`) : '', n = u.torp ?? SUB.pike.tubes, pen = F ? null : craftPad(u);
     if (pen && n < SUB.pike.tubes && (pen.stock.ammo || 0) - (pen.res.ammo || 0) < 1) return n > 0 ? `in its pen with ${n} of ${SUB.pike.tubes} torpedoes: no Ammo here to load more` : `in its pen, out of torpedoes: waiting for Ammo${t ? ', then off' : ''}`;
-    if (!F) return n < SUB.pike.tubes ? `in its pen, loading torpedoes (${n} of ${SUB.pike.tubes})${t ? ', then off' : ''}` : u.bat < SPACE.low + 20 || u.hp < u.maxHp * (SPACE.hurt + 0.3) ? 'in its pen, refuelling and mending' : t ? 'casting off' : 'on guard in its pen: it goes out after enemy submarines near it';
-    if (u.rl) return t ? 'heading home to load, then off again' : `heading home to ${n <= 0 ? 'load torpedoes' : 'refuel and mend'}`;
-    if (t && (t.type === 'attack' || t.type === 'hunt') && g) return t.guard ? `out after ${what} near its pen` : `attacking ${what}`;
+    if (!F) return n < SUB.pike.tubes ? `in its pen, loading torpedoes (${n} of ${SUB.pike.tubes})${t ? ', then off' : ''}` : u.bat < SPACE.low + 20 || u.hp < u.maxHp * (SPACE.hurt + 0.3) ? 'in its pen, refueling and repairing' : t ? 'leaving its pen' : 'on guard in its pen: it attacks enemy submarines that come near';
+    if (u.rl) return t ? 'heading home to load, then off again' : `heading home to ${n <= 0 ? 'load torpedoes' : 'refuel and repair'}`;
+    if (t && (t.type === 'attack' || t.type === 'hunt') && g) return t.guard ? `attacking ${what} near its pen` : `attacking ${what}`;
     if (t && t.type === 'ice') return iceWallAt(t.t) || t.line ? 'shooting through the ice wall' : 'shooting the ice';
     if (t && t.type === 'hold') return 'holding its spot, firing at enemies in reach';
     return 'heading home';
   }
-  if (F && F.ph === 'ground' && F.wait) return 'down on the floor: it heads for a Sub Pen with room once there is one';
+  if (F && F.ph === 'ground' && F.wait) return 'landed on the sea floor: it heads for a Sub Pen once one has room';
   if (!M) return F ? 'heading home' : u.inside ? 'in its pen' : 'heading for a Sub Pen';
   const n = ferryAboard(u).length;
   if (M.kind === 'supply') return M.phase === 'load' ? 'loading supplies' : F && F.ph === 'ground' ? 'unloading' : M.phase === 'back' ? 'heading home' : 'taking supplies out';
-  if (M.kind === 'outpost') return M.phase === 'load' ? 'loading a Drop Outpost kit' : F && F.ph === 'ground' ? 'down: unfolding the Drop Outpost' : M.done ? 'heading home' : 'taking a Drop Outpost out';
-  if (M.kind === 'fetch') return M.phase === 'back' ? `bringing ${n} home` : F && F.ph === 'ground' ? `down beside them: ${n} aboard` : 'on its way to fetch them';
+  if (M.kind === 'outpost') return M.phase === 'load' ? 'loading a Drop Outpost kit' : F && F.ph === 'ground' ? 'landed: setting up the Drop Outpost' : M.done ? 'heading home' : 'taking a Drop Outpost out';
+  if (M.kind === 'fetch') return M.phase === 'back' ? `bringing ${n} home` : F && F.ph === 'ground' ? `landed beside them: ${n} aboard` : 'on its way to fetch them';
   if (M.phase === 'load') return `boarding: ${n} of ${M.n} aboard`;
-  if (F && F.ph === 'ground') return u.ramp < 1 ? 'down: lowering its ramp' : `letting its squad out (${n} still aboard)`;
+  if (F && F.ph === 'ground') return u.ramp < 1 ? 'landed: lowering its ramp' : `letting its squad out (${n} still aboard)`;
   return `taking ${n} robot${n === 1 ? '' : 's'} out`;
 }
 
 /** The extra rows on a submarine's panel: craftRows. */
 function subRows(u) {
   const P = craftPad(u), K = SUB.pike;
-  return `<div class="kv"><span>Fuel use</span><span>${SUB.burn}% of the tank a second under way, nothing with its engines off; it fills up in its pen, one Fuel ${SPACE.fill}%</span></div>` +
+  return `<div class="kv"><span>Fuel use</span><span>${SUB.burn}% of the tank a second when moving, nothing with its engines off. It refuels in its pen: each Fuel fills ${SPACE.fill}%</span></div>` +
     (u.type === 'troopsub' ? `<div class="kv"><span>Seats</span><span>${ferryAboard(u).length} of ${BOTS.troopsub.seats} taken</span></div>` : '') +
     (u.type === 'cargosub' ? `<div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS.cargosub.carry} goods</span></div>` : '') +
-    (u.type === 'pike' ? `<div class="kv"><span>Torpedoes</span><span class="${u.torp > 0 || u.torp === undefined ? 'ok' : 'bad'}">${u.torp ?? K.tubes} of ${K.tubes}</span></div><div class="kv"><span>Each does</span><span>${K.dome} to a dome's glass, ${K.sub} to a submarine or a building, ${K.bot} to a robot; one every ${K.reload} s, out to ${K.range} tiles</span></div>` : '') +
+    (u.type === 'pike' ? `<div class="kv"><span>Torpedoes</span><span class="${u.torp > 0 || u.torp === undefined ? 'ok' : 'bad'}">${u.torp ?? K.tubes} of ${K.tubes}</span></div><div class="kv"><span>Damage each</span><span>${K.dome} to a dome's glass, ${K.sub} to a submarine or a building, ${K.bot} to a robot; one every ${K.reload} s, out to ${K.range} tiles</span></div>` : '') +
     `<div class="kv"><span>Base</span><span>${P ? 'the Sub Pen ' + dirText(getE(S.players[u.owner].lander) || P, P) + ' from the Command Base' : 'no Sub Pen'}</span></div>`;
 }
 
@@ -289,19 +289,19 @@ function subRows(u) {
 const SEA_CARGO_SAYS = 'Cargo Subs work by themselves, between your Sub Pens and the places on Supply by sub. To set down a Drop Outpost, open one\'s panel.';
 function seaSelHint(ids) {
   const us = ids.map(getE), all = (k) => us.length > 0 && us.every((u) => u && BOTS[u.type].sub && (!k || u.type === k));
-  return !all() ? '' : iceWords(all('cargosub') ? SEA_CARGO_SAYS : all('troopsub') ? 'Shift-click the robots to carry as well (or Shift-drag a box round them), then right-click where to land them.'
-    : 'Right-click a rival building, dome or submarine and Pikes attack it; open floor or a trench, and they hold there.') + ' Right-click a Sub Pen of yours to send them home to load and mend. Esc clears.';
+  return !all() ? '' : iceWords(all('cargosub') ? SEA_CARGO_SAYS : all('troopsub') ? 'Shift-click the robots to carry as well (or Shift-drag a box around them), then right-click where to land them.'
+    : 'Right-click a rival building, dome or submarine and Pikes attack it. Right-click open floor or a trench and they hold there.') + ' Right-click one of your Sub Pens to send them there to load torpedoes and repair. Esc clears.';
 }
-const SEA_PIKE_HINT = 'Select a <b>Pike</b> and right-click this. While a dome\'s glass is whole over a building, the glass takes the hits: break it first. Command Bases and Keeps can\'t be taken by torpedoes: robots have to.';
+const SEA_PIKE_HINT = 'Select a <b>Pike</b> and right-click this. While a dome\'s glass is whole over a building, the glass takes the hits, so break it first. Torpedoes can\'t capture Command Bases or Keeps. Only robots can.';
 /** Can sub u's engines be turned off now (it is under way), or on again? */
 function subQuietable(u) { return !!(u.sf && (u.quiet || u.sf.ph === 'go' || u.sf.ph === 'hold')); }
 /** A submarine's buttons on its panel (yours): craftButtons. bindCraftButtons wires those a spacecraft has too, bindSubButtons the rest. */
 function subButtons(u) {
   const q = `<button class="btn" id="sh-sub-quiet"${subQuietable(u) ? '' : ' disabled title="Once it is under way"'}>${u.quiet ? 'Engines on' : 'Engines off'}</button>`;
-  const qHint = `<b>Engines off</b>: under way, it hangs still and burns no Fuel, and after ${SUB.hush} seconds guns and enemy submarines lose it unless they are within ${SUB.near} tiles. It can't fire till they are on again; any order starts them.`;
+  const qHint = `<b>Engines off</b>: the submarine stops and uses no Fuel. After ${SUB.hush} seconds guns and enemy submarines lose it unless they are within ${SUB.near} tiles. It can't fire until its engines are on again. Any order starts them.`;
   if (u.type === 'cargosub') return `<div class="actions"><button class="btn primary" id="sh-sp-post">Set down a Drop Outpost</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint"><b>Set down a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open floor nobody holds. It also keeps places you switch to <b>Supply by sub</b> stocked by itself. ${qHint}</p>`;
   if (u.type === 'troopsub') { const n = fetchSel().length, seats = BOTS.troopsub.seats; return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${squadSays(u, 'warbot')}</button><button class="btn" id="sh-sp-sq-k">Land ${squadSays(u, 'worker')}</button></div><div class="actions"><button class="btn" id="sh-sp-fetch"${n ? '' : ' disabled'}>Fetch the selected${n ? ` (${Math.min(n, seats)})` : ''}</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint">Then tap where: open floor, never in a sea cave or under a dome. With a mouse, select robots with this Troop Sub and right-click there. ${qHint}</p>`; }
-  return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${S.ice ? '<button class="btn" id="sh-ice">Shoot the Ice</button>' : ''}${q}<p class="hint">Tap an enemy building, dome or submarine: it fires at nothing on the way, and then at the next enemy building close by. Tap open floor to hold there and fire at enemies in reach, or its Sub Pen to come home. With a mouse, select it and right-click, as for warbots. It heads home by itself to load, refuel and mend. ${qHint}</p>`;
+  return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${S.ice ? '<button class="btn" id="sh-ice">Shoot the Ice</button>' : ''}${q}<p class="hint">Tap an enemy building, dome or submarine. It fires at nothing on the way, and afterward it attacks the next enemy building nearby. Tap open floor to hold there and fire at enemies in reach, or its Sub Pen to come home. With a mouse, select it and right-click, as for warbots. It returns by itself to load torpedoes, refuel and repair. ${qHint}</p>`;
 }
 /** Turn the engines of your subs `ids` off, or on (`off` false), and say so. */
 function subQuietAct(ids, off) {
@@ -325,14 +325,14 @@ function refreshSubSel() {
   el.hidden = !us.length || !!UI.watch;
   if (!us.length) return;
   const off = us.some((u) => !u.quiet);
-  el.textContent = off ? 'Engines off' : 'Engines on'; el.title = off ? `They hang still, burn no Fuel and can't fire; after ${SUB.hush} seconds guns lose them` : 'Under way again';
+  el.textContent = off ? 'Engines off' : 'Engines on'; el.title = off ? `They stop, use no Fuel and can't fire. After ${SUB.hush} seconds guns lose them` : 'They move again';
   el.onclick = () => subQuietAct(us.map((u) => u.id), off);
 }
 
 /** A Sub Pen's own section on its panel: its subs (renderPad fills them in). */
 function subPenSection() {
   return `<div class="section-label">Submarines <span class="label-note">${SPACE.holds} to a pen</span></div><div id="sh-pad"></div>` +
-    `<p class="hint">Order them in its yard below. In here they refuel (it keeps ${SPACE.padFuel} Fuel: Tankers bring it), load torpedoes (an Ammo each: Haulers bring it) and mend. Cargo Subs take goods to the places you switch to <b>Supply by sub</b>; Troop Subs land squads; Pikes attack. Tap one's row to open its panel.</p>`;
+    `<p class="hint">Order them in its yard below. In the pen they refuel (it stores ${SPACE.padFuel} Fuel: Tankers bring it), load torpedoes (an Ammo each: Haulers bring it) and are repaired. Cargo Subs take goods to the places you switch to <b>Supply by sub</b>; Troop Subs land squads; Pikes attack. Tap one's row to open its panel.</p>`;
 }
 function subYardText(def) { return `Submarines are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Pike's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based in this pen, ${SPACE.holds} to a pen; orders past that wait until there is room.`; }
 /** The Supply by sub switch's hint: airSupplyHint. */
@@ -362,7 +362,7 @@ function refreshSubTab() {
       : none('None yet: order one at a Sub Pen (+ Pike above). Its torpedoes crack domes and sink submarines; Torpedo Turrets counter it.'));
   }
   const T = of('troopsub'), C = of('cargosub');
-  h += '<div class="section-label">Troop Subs <span class="label-note">squads over the trenches</span></div>' + (T.length ? T.map((u) => row(u, at(u) ? `${warOn() ? `<button class="btn small" data-act="spsquad" data-k="warbot" data-id="${u.id}">${squadSays(u, 'warbot')}</button>` : ''}<button class="btn small" data-act="spsquad" data-k="worker" data-id="${u.id}">${squadSays(u, 'worker')}</button>` : '')).join('') : none(`None yet: order one at a Sub Pen (+ Troop Sub above). It lands up to ${seats} robots on open floor anywhere.`));
+  h += '<div class="section-label">Troop Subs <span class="label-note">carry squads over the trenches</span></div>' + (T.length ? T.map((u) => row(u, at(u) ? `${warOn() ? `<button class="btn small" data-act="spsquad" data-k="warbot" data-id="${u.id}">${squadSays(u, 'warbot')}</button>` : ''}<button class="btn small" data-act="spsquad" data-k="worker" data-id="${u.id}">${squadSays(u, 'worker')}</button>` : '')).join('') : none(`None yet: order one at a Sub Pen (+ Troop Sub above). It lands up to ${seats} robots on open floor anywhere.`));
   h += '<div class="section-label">Cargo Subs <span class="label-note">goods and Drop Outposts</span></div>' + (C.length ? C.map((u) => row(u, at(u) ? `<button class="btn small" data-act="sppost" data-id="${u.id}">Drop Outpost</button>` : '')).join('') : none(`None yet: order one at a Sub Pen (+ Cargo Sub above). It keeps the places you switch to Supply by sub stocked, ${BOTS.cargosub.carry} goods a run.`));
   $('ar-body').innerHTML = iceWords(h);
 }

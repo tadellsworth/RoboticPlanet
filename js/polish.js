@@ -300,7 +300,7 @@ function syncRematch() {
   const L = UI.lastGame, b = $('o-rematch');
   const ok = !!L && L.s === S && !MP.on && !UI.watch && (!L.mission || (S.winner === ME && L.mission[0] + 1 < MISSIONS.length));
   b.hidden = !ok;
-  b.title = ok ? 'The same planet, mode, rivals and rules again, from the landing' : '';
+  b.title = ok ? 'The same planet, mode, rivals and rules again, from the start' : '';
 }
 function rematch() {
   const L = UI.lastGame;

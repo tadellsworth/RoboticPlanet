@@ -96,7 +96,7 @@ function stage(name, now, fn) {
     f.at = now;
     if (f.n < STAGE_FAILS || !UI.inGame || UI.saveHold) return;
     UI.saveHold = true; // (autoSave, Save and quit and Download save file check it; a new or loaded game clears it)
-    toast('Something in the game keeps going wrong. Saving is paused so your last save stays as it was: reload the page to carry on from it.', 'bad');
+    toast('Something in the game keeps going wrong. Saving is paused so your last save stays as it was: reload the page to continue from it.', 'bad');
   }
 }
 

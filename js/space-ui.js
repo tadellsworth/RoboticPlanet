@@ -23,19 +23,19 @@ function craftStatus(u) {
   const M = u.mission, F = u.sf, t = u.task;
   if (BOTS[u.type].gunship) {
     const g = typeof gunshipGoal === 'function' ? gunshipGoal(u) : null, what = g ? (g.ent === 'b' ? `the enemy ${BDEFS[g.type].name}` : `an enemy ${BOTS[g.type].name}`) : '';
-    if (!F) return t ? 'taking off' : u.bat < SPACE.low + 20 || u.hp < u.maxHp * (SPACE.hurt + 0.3) ? 'on its pad, refuelling and mending' : 'on guard on its pad: it takes off at enemy craft or warbots near it';
-    if (F.ph === 'ground') return 'down in the field: it flies to a Launch Pad with room once there is one';
-    if (t && (t.type === 'attack' || t.type === 'hunt') && g) return t.guard ? `up after ${what} near its pad` : `attacking ${what}`;
+    if (!F) return t ? 'taking off' : u.bat < SPACE.low + 20 || u.hp < u.maxHp * (SPACE.hurt + 0.3) ? 'on its pad, refueling and repairing' : 'on guard on its pad: it attacks enemy craft and warbots that come near';
+    if (F.ph === 'ground') return 'landed away from a pad: it flies to a Launch Pad once one has room';
+    if (t && (t.type === 'attack' || t.type === 'hunt') && g) return t.guard ? `attacking ${what} near its pad` : `attacking ${what}`;
     if (t && t.type === 'hold') return 'holding its spot in the air, firing at anything in reach';
     return 'flying home';
   }
-  if (F && F.ph === 'ground' && F.wait) return 'down in the field: it flies to a Launch Pad with room once there is one';
+  if (F && F.ph === 'ground' && F.wait) return 'landed away from a pad: it flies to a Launch Pad once one has room';
   if (!M) return F ? 'flying home' : u.inside ? 'parked on its pad' : 'flying to a Launch Pad';
   const n = ferryAboard(u).length;
   if (M.kind === 'supply') return M.phase === 'load' ? 'loading supplies' : F && F.ph === 'ground' ? 'unloading' : M.phase === 'back' ? 'flying home' : 'flying supplies out';
   const what = (rockById(M.rock) || {}).k === 'salvage' ? 'a piece of salvage' : 'an asteroid';
-  if (M.kind === 'tow') return M.phase === 'load' ? `off to tow ${what}` : M.phase === 'tow' ? `towing ${what} home` : `flying out to ${what}`;
-  if (M.kind === 'outpost') return M.phase === 'load' ? 'loading a Drop Outpost kit' : F && F.ph === 'ground' ? 'down: unfolding the Drop Outpost' : M.done ? 'flying home' : 'flying a Drop Outpost out';
+  if (M.kind === 'tow') return M.phase === 'load' ? `leaving to tow ${what}` : M.phase === 'tow' ? `towing ${what} to its pad` : `flying out to ${what}`;
+  if (M.kind === 'outpost') return M.phase === 'load' ? 'loading a Drop Outpost kit' : F && F.ph === 'ground' ? 'landed: setting up the Drop Outpost' : M.done ? 'flying home' : 'flying a Drop Outpost out';
   if (M.phase === 'load') return `boarding: ${n} of ${M.n} aboard`;
   if (F && F.ph === 'ground') return u.ramp < 1 ? 'landed: lowering its ramp' : `letting its squad out (${n} still aboard)`;
   return `flying ${n} robot${n === 1 ? '' : 's'} out`;
@@ -46,24 +46,24 @@ function craftRows(u) {
   if (BOTS[u.type].capital) return capRows(u);
   if (BOTS[u.type].sub) return subRows(u);
   const P = craftPad(u), wf = u.wing ? wingOf(u) : null;
-  return `<div class="kv"><span>Fuel</span><span>fills up on its Launch Pad, one Fuel ${SPACE.fill}% of the tank; it burns ${SPACE.burn}% a second in the air</span></div>` +
+  return `<div class="kv"><span>Fuel</span><span>refuels on its Launch Pad: each Fuel fills ${SPACE.fill}% of the tank. It uses ${SPACE.burn}% a second in flight</span></div>` +
     (u.type === 'dropship' ? `<div class="kv"><span>Seats</span><span>${ferryAboard(u).length} of ${BOTS.dropship.seats} taken</span></div>` : '') +
     (u.type === 'shuttle' ? `<div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS.shuttle.carry} goods${dockHeld(u.owner) ? '; a Docking Ring of yours makes it faster' : ''}</span></div>` : '') +
-    (BOTS[u.type].gunship ? `<div class="kv"><span>Lasers</span><span>a bolt every ${GUNSHIP.reload} s out to ${GUNSHIP.range} tiles: ${GUNSHIP.craft} off a craft, ${GUNSHIP.bot} off a robot, ${GUNSHIP.bld} off a building</span></div>` : '') +
-    `<div class="kv"><span>Base</span><span>${wf ? 'your Flagship: it flies as its wing, mended and refuelled beside it' : P ? 'the Launch Pad ' + dirText(getE(S.players[u.owner].lander) || P, P) + ' from the Command Base' : 'no Launch Pad'}</span></div>`;
+    (BOTS[u.type].gunship ? `<div class="kv"><span>Lasers</span><span>a shot every ${GUNSHIP.reload} s out to ${GUNSHIP.range} tiles. Damage: ${GUNSHIP.craft} to a craft, ${GUNSHIP.bot} to a robot, ${GUNSHIP.bld} to a building</span></div>` : '') +
+    `<div class="kv"><span>Base</span><span>${wf ? 'your Flagship: it flies in its wing, and is repaired and refueled beside it' : P ? 'the Launch Pad ' + dirText(getE(S.players[u.owner].lander) || P, P) + ' from the Command Base' : 'no Launch Pad'}</span></div>`;
 }
 
 /** A craft's buttons on its panel (yours). */
 function craftButtons(u) {
   if (BOTS[u.type].capital) return capButtons(u);
   if (BOTS[u.type].sub) return subButtons(u);
-  if (u.type === 'shuttle') return `<div class="actions"><button class="btn primary" id="sh-sp-tow">${S.grave ? 'Tow salvage' : 'Tow an asteroid'}</button><button class="btn" id="sh-sp-post">Land a Drop Outpost</button></div><button class="btn" id="sh-sp-home">Call off</button><p class="hint">${S.grave ? '<b>Tow salvage</b>: tap salvage drifting through the void; it flies out, hooks it and tows it home to its pad, where it is broken down for ' + costText(DRIFT.salvage) + '.' : '<b>Tow an asteroid</b>: tap an Ore or Crystal rock drifting through the void; it flies out, hooks it and tows it home to its pad, where it is broken up into a field beside the pad to mine.'} <b>Land a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open ground on a deck or hulk nobody holds; it lands the kit there and it unfolds, claiming the land round it. Supplies: switch on <b>Supply by air</b> in a Depot\'s or Outpost\'s panel, and it keeps that place stocked by itself.</p>`;
-  if (u.type === 'dropship') { const sel = fetchSel(); return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${squadSays(u, 'warbot')}</button><button class="btn" id="sh-sp-sq-k">Land ${squadSays(u, 'worker')}</button></div><button class="btn" id="sh-sp-fetch"${sel.length ? '' : ' disabled'}>Fetch the selected${sel.length ? ` (${Math.min(sel.length, BOTS.dropship.seats)})` : ''}</button><button class="btn" id="sh-sp-home">Call off</button><p class="hint">Then tap where: any flat, free ground, a deck behind a raised drawbridge or a rock no bridge reaches. They board at its pad (Warbots from your garrisons, idle Workers), it flies straight over the void, lands and they walk out down its ramp. With a mouse, select robots and the Dropship together and right-click where to land them. <b>Fetch the selected</b>: warbots you have selected out on ground no walk from its pad reaches (a band stranded on a far hulk); it flies out, lands beside them, they climb aboard, and it lands them where you tap, or tap its Launch Pad to bring them home.</p>`; }
+  if (u.type === 'shuttle') return `<div class="actions"><button class="btn primary" id="sh-sp-tow">${S.grave ? 'Tow salvage' : 'Tow an asteroid'}</button><button class="btn" id="sh-sp-post">Land a Drop Outpost</button></div><button class="btn" id="sh-sp-home">Call off</button><p class="hint">${S.grave ? '<b>Tow salvage</b>: tap a piece of drifting salvage. The Shuttle tows it to its pad, where it is broken down for ' + costText(DRIFT.salvage) + '.' : '<b>Tow an asteroid</b>: tap a drifting Ore or Crystal asteroid. The Shuttle tows it to its pad and breaks it up into a field beside the pad that you can mine.'} <b>Land a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open ground on a deck or hulk nobody holds. The Shuttle sets the outpost up there, and it claims the land around it. To send supplies, switch on <b>Supply by air</b> in a Depot\'s or Outpost\'s panel. The Shuttle then keeps that place stocked by itself.</p>`;
+  if (u.type === 'dropship') { const sel = fetchSel(); return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${squadSays(u, 'warbot')}</button><button class="btn" id="sh-sp-sq-k">Land ${squadSays(u, 'worker')}</button></div><button class="btn" id="sh-sp-fetch"${sel.length ? '' : ' disabled'}>Fetch the selected${sel.length ? ` (${Math.min(sel.length, BOTS.dropship.seats)})` : ''}</button><button class="btn" id="sh-sp-home">Call off</button><p class="hint">Then tap where: any flat, free ground, even a deck behind a raised drawbridge or an asteroid no bridge reaches. The robots board at its pad (Warbots from your garrisons, idle Workers), and it flies them straight there. With a mouse, select robots and the Dropship together and right-click where to land them. <b>Fetch the selected</b> picks up selected warbots that can't walk to its pad, for example on a distant hulk. Then tap where to land them, or tap its Launch Pad to bring them back.</p>`; }
   if (BOTS[u.type].gunship) {
     const F = flagshipOf(u.owner), inWing = !!(u.wing && wingOf(u)), room = F ? CAPITAL.flagship.wing - wingCraft(F).length : 0;
     const wing = !F ? '' : inWing ? '<button class="btn" id="sh-sp-unwing">Leave the wing</button>'
       : `<button class="btn" id="sh-sp-wing"${room > 0 ? '' : ' disabled'}>Join the Flagship's wing${room > 0 ? '' : ' (full)'}</button>`;
-    return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${wing}<p class="hint">Tap an enemy building, robot or craft to attack it, open space or ground to hold there, or ${inWing ? 'your Flagship' : 'its Launch Pad'} to come home. With a mouse, select it and right-click, as for warbots. It flies home by itself to refuel and mend.${F ? ` <b>Join the Flagship's wing</b> (or right-click your Flagship with Gunships selected): it flies with it, guarding it, mended and refuelled beside it (${CAPITAL.flagship.wing} at most). New Gunships from your Launch Pads join the wing by themselves while it has room, unless an Army Group is set to Reinforce.` : ''}</p>`;
+    return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${wing}<p class="hint">Tap an enemy building, robot or craft to attack it, open space or ground to hold there, or ${inWing ? 'your Flagship' : 'its Launch Pad'} to come home. With a mouse, select it and right-click, as for warbots. It returns by itself to refuel and repair.${F ? ` <b>Join the Flagship's wing</b> (or right-click your Flagship with Gunships selected): it guards the Flagship and is repaired and refueled beside it (${CAPITAL.flagship.wing} at most). New Gunships from your Launch Pads join the wing by themselves while it has room, unless an Army Group is set to Reinforce.` : ''}</p>`;
   }
   return '';
 }
@@ -99,24 +99,24 @@ function refreshSquadPick() {
 function startSquad(u, kind) {
   const b = craftPad(u);
   if (!b || u.inside !== b.id || u.mission) { sfx('error'); toast(squadBlocked(ME, u, -1, -1), 'warn'); return; }
-  if (!squadReady(u, kind)) { sfx('error'); toast(kind === 'warbot' ? 'No armed warbots to spare that can get to its Launch Pad.' : 'No idle Workers that can get to its Launch Pad.', 'warn'); return; }
+  if (!squadReady(u, kind)) { sfx('error'); toast(kind === 'warbot' ? 'No free armed warbots can reach its Launch Pad.' : 'No idle Workers can reach its Launch Pad.', 'warn'); return; }
   sfx('click'); startSpaceMode('squad', u.id, { sub: kind });
 }
 /** What a right-click does with nothing but spacecraft selected (refreshSelection); '' for any other selection. */
 function spaceSelHint(ids) {
   const us = ids.map(getE), all = (...ks) => us.every((u) => ks.includes(u.type)), F = flagshipOf(ME);
   if (!us.length || !us.every((u) => u && BOTS[u.type].craft)) return '';
-  const fight = (who) => `Right-click an enemy building, robot or craft and ${who} attack it; open space or ground, and they hold there.`;
+  const fight = (who) => `Right-click an enemy building, robot or craft and ${who} attack it. Right-click open space or ground and they hold there.`;
   // (a Gunship of the Flagship's wing has no pad to go home to: called home, it goes back to the Flagship: craftHome)
   return (all('gunship') ? `${fight('Gunships')} Right-click a Launch Pad of yours to ${us.every((u) => wingOf(u)) ? 'call them back to your Flagship: they fly in its wing' : `send them home${F && wingCraft(F).length < CAPITAL.flagship.wing ? ', or your Flagship to join its wing' : ''}`}.`
     : all('line') ? `${fight('Line Ships')}${F ? ' Right-click your Flagship to escort it.' : ''}`
-    : all('flagship') ? 'Right-click open space or ground and your Flagship goes there: anywhere, over the void or a deck.'
+    : all('flagship') ? 'Right-click open space or ground and your Flagship goes there: anywhere, over space or a deck.'
     : all('shuttle') ? `Shuttles work by themselves, between your Launch Pads and the places on Supply by air. To ${S.space ? `tow ${S.grave ? 'salvage' : 'an asteroid'} or ` : ''}land a Drop Outpost, open one's panel.`
-    : all('dropship', 'shuttle') ? 'Shift-click the robots to carry as well (or Shift-drag a box round them), then right-click where to land them.'
-    : `${fight('Gunships and Line Ships')}${us.some((u) => u.type === 'flagship') ? ' Your Flagship flies to the spot or building you click: leave it out of the selection to keep it back.' : ''}`) + ' Esc clears.';
+    : all('dropship', 'shuttle') ? 'Shift-click the robots to carry as well (or Shift-drag a box around them), then right-click where to land them.'
+    : `${fight('Gunships and Line Ships')}${us.some((u) => u.type === 'flagship') ? ' Your Flagship flies to the spot or building you click: leave it out of the selection if it should stay.' : ''}`) + ' Esc clears.';
 }
 /** What a Drop Outpost is out in space, on its panel: a Shuttle lands it, for nothing flies on wings there (openBuildingSheet; the ocean floor's words are SEA_DESC's). */
-const SPACE_DROPOST = 'A small outpost a Shuttle lands on open ground nobody holds: a foothold across the void or far from home. It claims a little land, holds two warbots, stores goods and charges two bots from the Fuel stored in it. Your Shuttles keep it supplied (Supply by air) until a road reaches it.';
+const SPACE_DROPOST = 'A small outpost a Shuttle lands on open ground nobody holds. Use it to claim land across space or far from your base. It claims a little land, holds two warbots, stores goods and charges two bots from the Fuel stored in it. Your Shuttles keep it supplied (Supply by air) until a road reaches it.';
 
 /** Wire a craft's buttons. */
 function bindCraftButtons(u) {
@@ -137,7 +137,7 @@ function bindCraftButtons(u) {
 function padSection(b) {
   if (S.ocean) return subPenSection(); // (a Sub Pen: js/ocean-subs-ui.js)
   return '<div class="section-label">Spacecraft <span class="label-note">' + SPACE.holds + ' to a pad</span></div><div id="sh-pad"></div>' +
-    `<p class="hint">Order craft in its yard below. Parked here they refuel from the pad's Fuel (it keeps ${SPACE.padFuel}: Tankers bring it) and mend. Shuttles fly goods to the places you switch to <b>Supply by air</b>; Dropships land squads; Gunships fight. Tap a craft's row to open its panel.</p>`;
+    `<p class="hint">Order craft in its yard below. Craft parked here are repaired, and refueled from the pad's Fuel (it stores ${SPACE.padFuel}: Tankers bring it). Shuttles fly goods to the places you switch to <b>Supply by air</b>; Dropships land squads; Gunships fight. Tap a craft's row to open its panel.</p>`;
 }
 function renderPad(b) {
   const el = $('sh-pad');
@@ -166,7 +166,7 @@ function showSpaceBanner(problem) {
   if (A.kind === 'ice') { iceBanner(err); return; } // (Shoot the Ice: js/ocean-ice-ui.js)
   if (A.kind === 'wood') { woodBanner(err); return; } // (Cut Tree, Burn Tree: js/forest-orders-ui.js)
   if (capBanner(A, err)) return; // (a capital ship's pick: js/fleet.js)
-  if (A.kind === 'tow') { showBanner(err + (S.grave ? 'Tap <b>salvage</b> drifting through the void: the Shuttle tows it home to its pad, where it is broken down for Alloy and Chips.' : 'Tap an <b>Ore or Crystal asteroid</b> drifting through the void: the Shuttle tows it home to its pad.'), null, 'Cancel'); return; }
+  if (A.kind === 'tow') { showBanner(err + (S.grave ? 'Tap drifting <b>salvage</b>. The Shuttle tows it to its pad, where it is broken down for Alloy and Chips.' : 'Tap a drifting <b>Ore or Crystal asteroid</b>. The Shuttle tows it to its pad.'), null, 'Cancel'); return; }
   if (A.kind === 'post') { showBanner(err + (R.spaceAt ? 'Land the Drop Outpost here?' : `Tap where the Shuttle lands a <b>Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): open ground on a deck or hulk nobody holds.`), R.spaceAt ? 'Land' : null, 'Cancel'); return; }
   if (A.kind === 'gun') { showBanner(err + 'Tap an <b>enemy</b> to attack, <b>open space or ground</b> to hold there, or its <b>Launch Pad</b> to come home.', null, 'Cancel'); return; }
   const what = A.ids ? `${A.ids.length} robot${A.ids.length === 1 ? '' : 's'}` : `<span id="sp-sq-n">${squadSays(u, A.sub)}</span>`; // (kept up to date: refreshSquadPick)
@@ -223,7 +223,7 @@ function spaceTap(i, j, wx, wy) {
     if (!r) { sfx('error'); showSpaceBanner('No asteroid there.'); return; }
     act('tow', [u.id, r.id], (why) => {
       if (why) { sfx('error'); showSpaceBanner(why); return; }
-      sfx('order'); setMode('normal'); toast('The Shuttle is off to tow it home.', 'info');
+      sfx('order'); setMode('normal'); toast('The Shuttle is on its way to tow it in.', 'info');
     });
     return;
   }
@@ -236,7 +236,7 @@ function spaceTap(i, j, wx, wy) {
     act('gunships', [[u.id], ...args], (n) => {
       if (!n) { sfx('error'); showSpaceBanner('It can\'t take that order.'); return; }
       sfx('order'); setMode('normal'); addFx('ring', (b ? b.x + 0.5 : foe ? foe.x : i + 0.5), (b ? b.y + 0.5 : foe ? foe.y : j + 0.5), { color: args[0] === 'attack' || args[0] === 'hunt' ? '#ff5a6e' : '#7dffa0' });
-      toast(args[0] === 'attack' ? `The Gunship is going after the ${BDEFS[b.type].name}.` : args[0] === 'hunt' ? `The Gunship is going after the ${BOTS[foe.type].name}.` : args[0] === 'home' ? 'The Gunship is coming home.' : 'The Gunship holds that spot.', 'info');
+      toast(args[0] === 'attack' ? `The Gunship is attacking the ${BDEFS[b.type].name}.` : args[0] === 'hunt' ? `The Gunship is attacking the ${BOTS[foe.type].name}.` : args[0] === 'home' ? 'The Gunship is coming home.' : 'The Gunship holds that spot.', 'info');
     });
     return;
   }
@@ -254,7 +254,7 @@ function spaceConfirm() {
     act('outpost', [u.id, at.i, at.j], (why) => {
       if (why) { sfx('error'); R.spaceAt = null; showSpaceBanner(why); return; }
       sfx('order'); addFx('ring', at.i + 0.5, at.j + 0.5, { color: '#d9c8ff' }); setMode('normal');
-      toast('The Shuttle is loading the Drop Outpost kit: it lands it there and it unfolds.', 'info');
+      toast('The Shuttle is loading the Drop Outpost kit. It will set it up there.', 'info');
     });
     return;
   }
@@ -280,30 +280,30 @@ function openRockSheet(r) {
   if (r.k === 'salvage' || r.k === 'junk') { openSalvageSheet(r); return; }
   const good = r.k === 'plain' ? '' : r.k === 'ore' ? 'Ore' : 'Crystal';
   const sh = S.bots.find((u) => !u.dead && u.owner === ME && u.type === 'shuttle' && !u.mission && craftPad(u) && u.inside === craftPad(u).id);
-  openSheet('space', r.id, `<div class="sheet-title"><div><h3>${ROCK_NAMES[r.k]}</h3><div class="owner">drifting through the void</div></div></div>
-    <p class="desc">${r.k === 'plain' ? 'A loose rock of the Ring, drifting slowly on its orbit through the void, never over a deck or a rock. Nothing to mine: a craft that clips one takes a little damage.' : `A rock of the Ring with ${good} in it, drifting slowly on its orbit through the void. A ${r.k === 'ore' ? 'Mine' : 'Crystal Tap'} within ${DRIFT.reach} tiles of where it passes mines it as it goes, or a Shuttle tows it home to its Launch Pad, where it is broken up into a field to mine. Towed away or mined out, another drifts in on its orbit ${Math.round(DRIFT.respawn / 60)} minutes later.`}</p>
+  openSheet('space', r.id, `<div class="sheet-title"><div><h3>${ROCK_NAMES[r.k]}</h3><div class="owner">drifting in space</div></div></div>
+    <p class="desc">${r.k === 'plain' ? 'A slowly drifting asteroid with nothing to mine. A craft that hits one takes a little damage.' : `A slowly drifting asteroid with ${good} in it. A ${r.k === 'ore' ? 'Mine' : 'Crystal Tap'} within ${DRIFT.reach} tiles of its path mines it as it passes. A Shuttle can also tow it to its Launch Pad, where it is broken up into a field you can mine. After it is towed away or mined out, another one arrives ${Math.round(DRIFT.respawn / 60)} minutes later.`}</p>
     ${r.k !== 'plain' ? `<div class="kv"><span>${good}</span><span>${Math.floor(r.amt)} left</span></div>` : ''}
     ${r.k !== 'plain' && sh ? '<button class="btn primary big" id="sh-rock-tow">Tow it home</button>' : ''}`);
-  if ($('sh-rock-tow')) $('sh-rock-tow').onclick = () => act('tow', [sh.id, r.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast('A Shuttle is off to tow it home.', 'info'); closeSheet(); } });
+  if ($('sh-rock-tow')) $('sh-rock-tow').onclick = () => act('tow', [sh.id, r.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast('A Shuttle is on its way to tow it in.', 'info'); closeSheet(); } });
 }
 /** The Graveyard: a salvage wreck's or a debris lane's panel. */
 function openSalvageSheet(r) {
   const sh = r.k === 'salvage' && S.bots.find((u) => !u.dead && u.owner === ME && u.type === 'shuttle' && !u.mission && craftPad(u) && u.inside === craftPad(u).id);
-  openSheet('space', r.id, `<div class="sheet-title"><div><h3>${ROCK_NAMES[r.k]}</h3><div class="owner">drifting through the Graveyard</div></div></div>
-    <p class="desc">${r.k === 'salvage' ? `Salvage from the old fight: a torn-off engine bell, hull plates round a cargo pod. A Shuttle tows it home to its Launch Pad, where it is broken down for ${costText(DRIFT.salvage)}. Towed away, another drifts in on its orbit ${Math.round(DRIFT.salvageBack / 60 * 10) / 10} minutes later.` : `Loose shards of hull and beam, drifting on a lane through the void. Too many and too small to tow: a craft that flies through them is clipped (${SPACE.bump} damage, once every ${SPACE.bumpGap} s). Fly round, or take the hits.`}</p>
+  openSheet('space', r.id, `<div class="sheet-title"><div><h3>${ROCK_NAMES[r.k]}</h3><div class="owner">drifting in space</div></div></div>
+    <p class="desc">${r.k === 'salvage' ? `Wreckage of an old ship. A Shuttle can tow it to its Launch Pad, where it is broken down for ${costText(DRIFT.salvage)}. After it is towed away, another piece arrives ${Math.round(DRIFT.salvageBack / 60 * 10) / 10} minutes later.` : `Small pieces of wreckage drifting along a lane. They can't be towed. A craft that flies through them takes ${SPACE.bump} damage, once every ${SPACE.bumpGap} s. Fly around the lane to avoid it.`}</p>
     ${sh ? '<button class="btn primary big" id="sh-rock-tow">Tow it home</button>' : ''}`);
-  if ($('sh-rock-tow')) $('sh-rock-tow').onclick = () => act('tow', [sh.id, r.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast('A Shuttle is off to tow it home.', 'info'); closeSheet(); } });
+  if ($('sh-rock-tow')) $('sh-rock-tow').onclick = () => act('tow', [sh.id, r.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast('A Shuttle is on its way to tow it in.', 'info'); closeSheet(); } });
 }
 const MOD_TEXT = {
-  solar: () => `An Accord station's solar wing, adrift off the deck. Held, it powers its holder's buildings within ${DERELICT.solar.reach} tiles as a Generator does, with no Fuel: factories, Bot Foundries, Oil Pumps and Refineries there work a third faster, and a Maglev Terminal or Mass Driver there has power.`,
-  dock: () => `A docking ring off a Pathfinder-era station. Held, it guides its holder's Shuttles in: they fly ${Math.round((SPACE.dock - 1) * 100)}% faster.`,
-  hulk: () => `The stripped hull of an Accord transport. The first colony to hold it salvages it once: ${costText(DERELICT.hulk.haul)}, brought into its Command Base.`,
+  solar: () => `A solar wing from an Accord station. It powers its holder's buildings within ${DERELICT.solar.reach} tiles like a Generator, with no Fuel: factories, Bot Foundries, Oil Pumps and Refineries there work a third faster, and a Maglev Terminal or Mass Driver there has power.`,
+  dock: () => `A docking ring from an old station. Its holder's Shuttles fly ${Math.round((SPACE.dock - 1) * 100)}% faster.`,
+  hulk: () => `The hull of an Accord transport. The first colony to hold it salvages it, once: ${costText(DERELICT.hulk.haul)}, delivered to its Command Base.`,
 };
 function openModSheet(m) {
   const held = modHolder(m), who = held >= 0 ? (held === ME ? 'yours' : playerName(held)) : m.jam ? 'jammed: no one holds it' : 'derelict: no one holds it';
   openSheet('space', 1000 + m.id, `<div class="sheet-title"><div><h3>${MOD_NAMES[m.k]}</h3><div class="owner">${held >= 0 ? `<span class="dot" style="background:${PLAYER_COLORS[held]}"></span> ` : ''}${who}</div></div></div>
     <p class="desc">${MOD_TEXT[m.k]()}${m.k === 'hulk' && m.done ? ` Stripped: ${m.by === ME ? 'you' : playerName(m.by)} salvaged it.` : ''}</p>
-    <p class="hint">A derelict module is held, like an Uplink, by the colony whose land reaches out over it (build an Outpost on the deck beside it), unless another colony's armed robots stand within ${DERELICT.jam} tiles of it: they jam it, and no one holds it.</p>`);
+    <p class="hint">A colony holds a derelict module, like an Uplink, while its land covers it: build an Outpost on the deck beside it. If another colony's armed robots stand within ${DERELICT.jam} tiles of it, they jam it and no one holds it.</p>`);
 }
 
 /* -- the Army panel's Space tab */
@@ -327,16 +327,16 @@ function refreshSpaceTab() {
   if (warOn()) {
     h += '<div class="section-label">Gunships <span class="label-note">purple lasers</span></div>';
     h += guns.length ? guns.map((u) => row(u, `<button class="btn small" data-act="spgun" data-id="${u.id}">Attack</button><button class="btn small" data-act="sphome" data-id="${u.id}">Home</button>`)).join('') + `<div class="army-cmds"><button class="btn ghost" data-act="spselgun">Select all Gunships</button></div>`
-      : '<p class="hint">None yet: order one at a Launch Pad (+ Gunship above). It hovers and shoots purple lasers at enemy robots, buildings and craft; a Point-Defence Turret counters it.</p>';
+      : '<p class="hint">None yet: order one at a Launch Pad (+ Gunship above). It hovers and shoots purple lasers at enemy robots, buildings and craft. Point-Defense Turrets shoot it down.</p>';
   }
   const drops = craft.filter((u) => u.type === 'dropship');
-  h += '<div class="section-label">Dropships <span class="label-note">squads over the void</span></div>';
+  h += '<div class="section-label">Dropships <span class="label-note">land squads anywhere</span></div>';
   h += drops.length ? drops.map((u) => row(u, parked(u) ? `${warOn() ? `<button class="btn small" data-act="spsquad" data-k="warbot" data-id="${u.id}">${squadSays(u, 'warbot')}</button>` : ''}<button class="btn small" data-act="spsquad" data-k="worker" data-id="${u.id}">${squadSays(u, 'worker')}</button>` : '')).join('')
-    : `<p class="hint">None yet: order one at a Launch Pad (+ Dropship above). It lands up to ${BOTS.dropship.seats} robots on any flat, free ground: over a raised drawbridge, onto a rock no bridge reaches.</p>`;
+    : `<p class="hint">None yet: order one at a Launch Pad (+ Dropship above). It lands up to ${BOTS.dropship.seats} robots on any flat, free ground, even past a raised drawbridge or on an asteroid no bridge reaches.</p>`;
   const shs = craft.filter((u) => u.type === 'shuttle');
   h += '<div class="section-label">Shuttles <span class="label-note">goods and towing</span></div>';
   h += shs.length ? shs.map((u) => row(u, parked(u) ? `<button class="btn small" data-act="sptow" data-id="${u.id}">Tow</button><button class="btn small" data-act="sppost" data-id="${u.id}">Drop Outpost</button>` : '')).join('')
-    : `<p class="hint">None yet: order one at a Launch Pad (+ Shuttle above). It keeps the places you switch to Supply by air stocked, ${BOTS.shuttle.carry} goods a flight, and tows drifting Ore and Crystal rocks home.</p>`;
+    : `<p class="hint">None yet: order one at a Launch Pad (+ Shuttle above). It keeps the places you switch to Supply by air stocked, ${BOTS.shuttle.carry} goods a flight, and tows in drifting Ore and Crystal asteroids.</p>`;
   $('ar-body').innerHTML = h;
 }
 /** A Space tab button (from armyButton). True if it was one. */

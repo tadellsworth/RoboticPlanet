@@ -81,7 +81,7 @@ function gemAimDraw(ctx, ox, oy, z) {
       if (A.act === 'turn') G.gems.forEach(([x, y, , kind], k) => { if ((kind === 'turn' || kind === 'heart') && !G.gone[k]) ring(x, y - 0.2, GEODE.foot[kind] + 0.35, 'rgba(255,214,120,0.8)'); });
       const c = P ? gemNear(P[0], P[1]) : -1;
       if (c >= 0) {
-        const [x, y, r] = gemPlace(c), pit = A.act === 'shoot' ? getE(A.ids[0]) : null, why = A.act === 'turn' ? (c >= 100 ? 'It can\'t be turned' : gemTurnWhy(c, G.a[c] === 0 ? 1 : 0)) : !gemBreaks(c) ? (gemHeart(c) ? 'Nothing breaks the Heart' : 'It can\'t be broken') : pit && pit.ent === 'b' ? gemPitWhy(pit, c) : '';
+        const [x, y, r] = gemPlace(c), pit = A.act === 'shoot' ? getE(A.ids[0]) : null, why = A.act === 'turn' ? (c >= 100 ? 'It can\'t be turned' : gemTurnWhy(c, G.a[c] === 0 ? 1 : 0)) : !gemBreaks(c) ? (gemHeart(c) ? 'The Heart can\'t be broken' : 'It can\'t be broken') : pit && pit.ent === 'b' ? gemPitWhy(pit, c) : '';
         ring(x, y, A.act === 'shoot' && !why ? GEODE.reach + r : r + 0.4, why ? '#ff6b6b' : A.act === 'shoot' ? '#ff8a5a' : '#ffd678', why ? '' : A.act === 'shoot' ? 'rgba(255,120,60,0.14)' : 'rgba(255,214,120,0.12)');
         text(why || (A.act === 'shoot' ? `Blast: ${GEODE.hurt} damage in the ring` : gemHeart(c) ? 'The Heart' : 'Turn this one'), X(x), Y(y - r - 0.9), why ? '#ff9a9a' : '#fff0c8');
       }
@@ -180,7 +180,7 @@ function bindGemPit(b) {
 }
 function refreshGemPit(b) {
   const el = $('sh-gem-hint'); if (!el) return;
-  const on = b.iceT !== undefined, says = on ? 'Shooting a crystal: it fires at nothing else till that blows up.' : `Reach ${BDEFS.mortar.minRange} to ${Math.round((BDEFS.mortar.range + auraRange(b)) * 10) / 10} tiles.`;
+  const on = b.iceT !== undefined, says = on ? 'Shooting a crystal. It fires at nothing else until the crystal blows up.' : `Reach ${BDEFS.mortar.minRange} to ${Math.round((BDEFS.mortar.range + auraRange(b)) * 10) / 10} tiles.`;
   $('sh-gem-stop').disabled = !on; if (el.textContent !== says) el.textContent = says;
 }
 /** What a building's panel says about the light on it ('' if none): [text, 'good' | 'bad']. */
@@ -205,7 +205,7 @@ function openGemSheet(c) {
   openSheet('gem', c + 1, `<div class="sheet-title"><div><h3>${{ heap: 'Orange heap', turn: 'Big crystal', heart: 'The Heart', src: 'Roof crystal', wall: 'Wall crystal' }[kind]}</h3></div></div>
     <p class="desc">${{ heap: `Shoot it and it blows up: ${GEODE.hurt} damage within ${GEODE.reach} tiles. It leaves a gap that robots and light can pass.`,
     turn: 'It sends the light where it points. A Worker or a Warbot of any side can turn it.',
-    heart: 'Two beams reach it, so whatever it points at burns. Any Worker or Warbot can turn it. Nothing breaks it.',
+    heart: 'Two beams reach it, so whatever it points at burns. Any Worker or Warbot can turn it. It can\'t be broken.',
     src: 'Daylight falls on it from the roof, and it sends out a beam. It can\'t be turned or broken.', wall: 'It sends the light on. It can\'t be turned or broken.' }[kind]}</p>
     <div class="status" id="sh-status"></div><div id="sh-dyn"></div>
     <div class="actions">${turns ? '<button class="btn" id="gm-turn">Turn Crystal</button>' : ''}${kind === 'heart' ? '<button class="btn" id="gm-roof">Point at the Roof</button>' : ''}${kind === 'turn' || kind === 'heap' ? '<button class="btn" id="gm-shoot">Shoot Crystal</button>' : ''}</div><p class="hint" id="gm-hint"></p>`);

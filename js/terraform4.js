@@ -34,14 +34,14 @@ function t4Types() { return T4_TYPES; }
 
 // The Grader's stage 4 tools (TF_TOOLS in sim.js): their cards and the Terraform banner's rows (js/terraform.js).
 Object.assign(TF_TOOLS_UI, {
-  bank: { card: 'Stops vehicles, slows robots, cover.', key: 'k', name: 'Earth Bank', glyph: '⌒',
-    how: `Drag a line: a bank of heaped earth, ${EW.kinds.bank.cost.stone} Stone a tile. Vehicles and heavy robots can't cross it, other robots climb over slowly, and yours behind it take less fire. Drag over a worn one to repair it.` },
+  bank: { card: 'Stops vehicles, slows robots, gives cover.', key: 'k', name: 'Earth Bank', glyph: '⌒',
+    how: `Drag a line: a bank of earth, ${EW.kinds.bank.cost.stone} Stone a tile. Vehicles and heavy robots can't cross it, other robots climb over slowly, and yours behind it take less damage. Drag over a damaged one to repair it.` },
   trench: { card: 'Slows crossing; cover inside.', key: 'x', name: 'Fire Trench', glyph: '⊔',
-    how: `Drag a line: a revetted trench, ${EW.kinds.trench.cost.stone} Stone a tile. Everyone crossing it slows down; your robots in it take half the fire. Drag over a worn one to repair it.` },
+    how: `Drag a line: a trench, ${EW.kinds.trench.cost.stone} Stone a tile. Everyone crossing it slows down; your robots in it take half damage. Drag over a damaged one to repair it.` },
   teeth: { card: 'Stops vehicles; robots pass.', key: 'z', name: 'Dragon\'s Teeth', glyph: '⩓',
-    how: `Drag a line: concrete pyramids, ${EW.kinds.teeth.cost.cement} Cement and ${EW.kinds.teeth.cost.alloy} Alloy a tile. Vehicles and heavy robots can't pass; small robots go between them. Drag over a worn one to repair it.` },
+    how: `Drag a line: concrete pyramids, ${EW.kinds.teeth.cost.cement} Cement and ${EW.kinds.teeth.cost.alloy} Alloy a tile. Vehicles and heavy robots can't pass; small robots go between them. Drag over a damaged one to repair it.` },
   cave: { card: 'Collapse a Murmur tunnel.', key: 'v', name: 'Cave in', glyph: '✕',
-    how: 'Tap a Murmur tunnel (the raised ridge with the veins): the Grader caves it in for a stretch, the Murmur can never dig through there again, and the exits it cuts off from their nest cave in. Or tap beside a tunnel exit, or an enemy Sap Exit, to collapse it.' },
+    how: 'Tap a Murmur tunnel (the raised ridge with the veins): the Grader collapses a stretch of it. The Murmur can never dig there again, and exits cut off from their nest collapse too. Or tap beside a tunnel exit, or an enemy Sap Exit, to collapse it.' },
 });
 
 /** The earthworks' names by kind (1 bank, 2 trench, 3 teeth). */
@@ -116,21 +116,21 @@ function t4Panel(b, mine) {
     out.push(`<div class="kv"><span>Water behind it</span><span>${sluiceWater(b)} tiles</span></div>`);
     if (F) out.push(`<div class="kv"><span>Its flood</span><span>${F.n} tiles · ${wet} under water now</span></div>`);
     else if (b.built) out.push(`<div class="kv"><span>Opened, it floods</span><span>about ${sluiceFloodPlan(b).length} tiles</span></div>`);
-    out.push(`<p class="hint">Opened, the water pours out over the low ground beyond it (pouring, spreading, under water), stands about ${SLUICE.stay} s and goes down the far end first (wet mud, then dried silt, part of it fertile). Nobody walks under water and mud slows everyone; buildings the water reaches lose a third of their strength and are knocked out while it stands, robots are knocked about. It refills for ${Math.round(SLUICE.refill / 60)} minutes after it shuts.</p>`);
+    out.push(`<p class="hint">Open it and the water floods the low ground beyond it. The water stays about ${SLUICE.stay} s, then drains from the far end first and leaves mud, then dry silt, some of it fertile. Nobody can walk through the water, and mud slows everyone. Buildings the water reaches lose a third of their armor and don't work while it stands. Robots in it are damaged. After it shuts it refills for ${Math.round(SLUICE.refill / 60)} minutes.</p>`);
   } else if (def.saphead) {
     const A = b.sap;
     if (A && mine) out.push(`<div class="kv"><span>Sap</span><span>${A.exit ? (sapExitOf(b) ? 'open: robots go through' : 'its exit was lost') : `${A.dug} of ${A.route.length} tiles dug`}</span></div>`);
-    out.push(`<p class="hint">Plan a route from it a tile at a time (up to ${SAP.most} tiles): it digs a tile every ${SAP.dig} s under ground, roads, buildings and Walls. Only you see the route; a rival feels a tremor when it passes under something of theirs. At its end an exit opens, and your robots go through the sap between here and there. The enemy can shoot the exit down or cave it in; then plan it again.</p>`);
+    out.push(`<p class="hint">Plan a route from it a tile at a time (up to ${SAP.most} tiles): it digs a tile every ${SAP.dig} s under ground, roads, buildings and Walls. Only you see the route; a rival gets a warning when it passes under one of their buildings. At its end an exit opens, and your robots can go through the sap both ways. The enemy can destroy the exit or cave it in; then plan the sap again.</p>`);
   } else if (def.sapexit) {
-    out.push(`<p class="hint">${b.owner === ME ? 'Your sap comes up here: your robots go through between it and its Sap Head.' : 'An enemy sap comes up here. Shoot it down, or cave it in with a Grader (Build, 6, Cave in: tap beside it).'}</p>`);
+    out.push(`<p class="hint">${b.owner === ME ? 'Your sap\'s exit: your robots go through the sap between here and its Sap Head.' : 'The exit of an enemy sap. Destroy it, or cave it in with a Grader (Build, 6, Cave in: tap beside it).'}</p>`);
   }
   return out;
 }
 
 /** A stage 4 building's buttons on its panel (yours, built): the Sluice's Open or Shut, the Sap Head's Plan sap. */
 function t4Buttons(b) {
-  if (BDEFS[b.type].sluice) return `<button class="btn primary big" id="sh-sluice">${b.slOpen ? 'Shut the Sluice' : 'Open the Sluice'}</button><p class="hint" id="sh-sluice-hint">${b.slOpen ? 'The water is pouring out: shut it to stop the front where it is.' : sluiceCan(b) || 'Open the gates: the water floods the low ground beyond it.'}</p>`;
-  if (BDEFS[b.type].saphead) return `<button class="btn primary big" id="sh-sap">${b.sap ? 'Plan the sap again' : 'Plan sap'}</button><p class="hint">Drag out from the Sap Head a tile at a time, then Dig.${b.sap ? ' Planning again starts the dig over and closes the old sap.' : ''}</p>`;
+  if (BDEFS[b.type].sluice) return `<button class="btn primary big" id="sh-sluice">${b.slOpen ? 'Shut the Sluice' : 'Open the Sluice'}</button><p class="hint" id="sh-sluice-hint">${b.slOpen ? 'The water is flooding out: shut it to stop the flood from spreading.' : sluiceCan(b) || 'Open the gates: the water floods the low ground beyond it.'}</p>`;
+  if (BDEFS[b.type].saphead) return `<button class="btn primary big" id="sh-sap">${b.sap ? 'Plan the sap again' : 'Plan sap'}</button><p class="hint">Drag out from the Sap Head a tile at a time, then Dig.${b.sap ? ' Planning again closes the old sap and starts a new dig.' : ''}</p>`;
   return '';
 }
 /** Bind those buttons (buildingSheet, after it's drawn). */
@@ -138,7 +138,7 @@ function t4Bind(b) {
   const sl = $('sh-sluice');
   if (sl) {
     sl.disabled = !b.slOpen && !!sluiceCan(b);
-    sl.onclick = () => { sfx('click'); act('sluice', [b.id, !b.slOpen], (r) => { if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; } sfx('order'); toast(b.slOpen ? 'Sluice open: the water is pouring out.' : 'Sluice shut: the front stops where it is.', 'info'); refreshSheet(); }); };
+    sl.onclick = () => { sfx('click'); act('sluice', [b.id, !b.slOpen], (r) => { if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; } sfx('order'); toast(b.slOpen ? 'Sluice open: the water is flooding out.' : 'Sluice shut: the flood stops spreading.', 'info'); refreshSheet(); }); };
   }
   const sp = $('sh-sap');
   if (sp) sp.onclick = () => sapStart(b);
@@ -190,8 +190,8 @@ function sapBanner() {
   if (!h) { setMode('normal'); return; }
   const n = F.list.length, why = n ? sapWhy(ME, h, F.list) : '';
   F.prev = { rows: [], plan: new Map(), why };
-  const sum = n ? `<b>${n}</b> tile${n === 1 ? '' : 's'} · about <b>${fmtClock(n * SAP.dig)}</b> to dig` : 'Drag out from the Sap Head (the ringed tile) a tile at a time, round corners as you like.';
-  showBanner(`<div class="tf-how"><b>Plan sap</b>: the route of the tunnel, under anything but water and rock. Only you see it; a rival feels a tremor as it passes under their buildings. It breaks out at the end.</div><div class="tf-sum">${sum}${why ? ` <span class="err">${why}</span>` : ''}</div>`, 'Dig', 'Done');
+  const sum = n ? `<b>${n}</b> tile${n === 1 ? '' : 's'} · about <b>${fmtClock(n * SAP.dig)}</b> to dig` : 'Drag out from the Sap Head (the ringed tile) a tile at a time. It can turn corners.';
+  showBanner(`<div class="tf-how"><b>Plan sap</b>: the route of the tunnel, under anything but water and rock. Only you see it; a rival gets a warning when it passes under their buildings. An exit opens at the end.</div><div class="tf-sum">${sum}${why ? ` <span class="err">${why}</span>` : ''}</div>`, 'Dig', 'Done');
   $('banner-ok').disabled = !n || !!why;
   if (typeof bannerMissionHint === 'function') bannerMissionHint();
 }

@@ -282,7 +282,7 @@ function iceShafts(ctx, ox, oy, z) {
 function iceTip(t) {
   if (iceWallAt(t)) return ['icewall', 'Ice wall', 'Explosions and Torches open it']; // (nothing passes it but submarines)
   const k = S.ocean.ice.plate[t], I = S.ice; if (S.cave[t]) return null;
-  if (!k) return S.res[t] ? null : ['lead', 'Open water', 'No ice overhead: daylight, and nothing falls here'];
+  if (!k) return S.res[t] ? null : ['lead', 'Open water', 'No ice overhead. Daylight comes in and nothing can fall here'];
   if (I.st[k] === 1) return ['icedue', 'The ice is about to fall', `In ${Math.max(1, Math.ceil(I.t[k] - S.time))} seconds`];
   if (I.st[k] === 2) return I.melt[k] > S.time ? ['iceslab', 'Broken ice', `Robots cross it at half speed; it melts in ${Math.ceil(I.melt[k] - S.time)} seconds`] : S.res[t] ? null : ['icehole', 'Hole in the ice', `Daylight; it freezes over in ${iceClock(I.t[k] - S.time)}`];
   return S.res[t] ? null : ['ice' + k, ['', 'Thin ice overhead', 'Ice overhead', 'Thick ice overhead'][I.th[k]], iceLeft(k)];
@@ -348,7 +348,7 @@ function bindIceMortar(b) {
 }
 function refreshIceMortar(b) {
   const el = $('sh-ice-hint'); if (!el) return;
-  const on = b.iceT !== undefined, says = on ? 'Shooting the ice: it fires at nothing else till it is down.' : `Its shells crack the ice overhead: a shell counts as ${ICE.aimed} explosions. Reach ${BDEFS.mortar.minRange} to ${Math.round((BDEFS.mortar.range + auraRange(b)) * 10) / 10} tiles.`;
+  const on = b.iceT !== undefined, says = on ? 'Shooting the ice. It fires at nothing else until the ice falls.' : `Its shells crack the ice overhead: a shell counts as ${ICE.aimed} explosions. Reach ${BDEFS.mortar.minRange} to ${Math.round((BDEFS.mortar.range + auraRange(b)) * 10) / 10} tiles.`;
   $('sh-ice-stop').disabled = !on; if (el.textContent !== says) el.textContent = says;
 }
 

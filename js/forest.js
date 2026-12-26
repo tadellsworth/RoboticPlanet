@@ -225,7 +225,7 @@ function leafRoof(e) { return e.khT !== undefined; }
 /** Why gun b can't aim at e for the trees ('' if it can): focusWhy. */
 function leafWhy(b, e) {
   if (BDEFS[b.type].mortar && leafRoof(e)) return 'It\'s under the trees: a Mortar Pit can\'t aim there.';
-  return leafMiss(e, b.x + 0.5, b.y + 0.5) ? `It's under the trees: nothing further than ${FOREST.sight} tiles off can hit it.` : '';
+  return leafMiss(e, b.x + 0.5, b.y + 0.5) ? `It's under the trees: only robots and guns within ${FOREST.sight} tiles can hit it.` : '';
 }
 
 /* ------------------------------------------------------------------ the mushrooms */
@@ -401,7 +401,7 @@ function woodLight(k, by) {
     const at = S.bots.some((u) => u.owner === P.id && !u.dead && !u.inside && dist2(u.x, u.y, T[0], T[1]) <= T[2] * T[2]) || S.buildings.some((b) => b.owner === P.id && !b.dead && dist2(b.x + 0.5, b.y + 0.5, T[0], T[1]) <= T[2] * T[2]);
     if (!at) continue;
     P.woodFireT = S.time;
-    postMsg(P.id, 'The trees over your robots are on fire: get them out from under.', T[0], T[1], 'bad');
+    postMsg(P.id, 'The trees over your robots are on fire. Move the robots out.', T[0], T[1], 'bad');
     if (isMe(P.id)) sfx('alert');
   }
   return true;

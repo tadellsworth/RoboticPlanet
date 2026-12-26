@@ -29,11 +29,11 @@ const WATCH_KEY = 'terrafall.watch';
 const WATCH_INPUT = { onTap: (i, j, wx, wy) => watchTap(i, j, wx, wy), onPaint: null, onBox: null, onCommand: null, onGrab: null, canBox: () => false, canPaint: () => false };
 /** What a colony of each doctrine is about early on, before it has plans to report (the scout report's opening lines). */
 const WATCH_OPENING = {
-  balanced: 'is building up steadily, an army beside it',
-  turtle: 'is digging in behind turrets and walls',
-  raider: 'is readying warbots to raid the roads',
-  rusher: 'is pouring everything into warbots',
-  tycoon: 'is building a big economy first',
+  balanced: 'is building its colony and an army at the same time',
+  turtle: 'is building turrets and Walls first',
+  raider: 'is building warbots to raid the roads',
+  rusher: 'is spending everything on warbots',
+  tycoon: 'is building a large economy first',
 };
 const WATCH = { setup: null };
 
@@ -51,12 +51,12 @@ function syncWatchMore() {
 const WATCH_MODS = MOD_ORDER.filter((k) => k !== 'noturret');
 /** The computer's level, for every colony (DIFFICULTY; Custom Game's DIFF_INFO speaks of one rival against you). */
 const WATCH_DIFF_INFO = {
-  easy: 'Settler: every colony plays slow and forgiving, building up and attacking late.',
+  easy: 'Settler: every colony builds slowly and attacks late.',
   medium: 'Pioneer: between Settler and Colonist: later attacks, smaller armies, fewer raids.',
   normal: 'Colonist: every colony expands, raids the roads and attacks in force.',
   hard: 'Commander: every colony lands with extra goods and attacks early and often.',
   warlord: 'Warlord: every colony works much faster, lands with twice the extra goods and attacks within two minutes.',
-  sovereign: `Sovereign: Warlord, and every colony gets its bonuses: more income (${Math.round((SOVEREIGN.from - 1) * 100)}% to ${Math.round((SOVEREIGN.to - 1) * 100)}%), a robot limit ${SOVEREIGN.bots} higher, a cheaper, faster-built army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% to ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% tougher and harder-hitting.`,
+  sovereign: `Sovereign: Warlord, and every colony gets its bonuses: more income (${Math.round((SOVEREIGN.from - 1) * 100)}% to ${Math.round((SOVEREIGN.to - 1) * 100)}%), a robot limit ${SOVEREIGN.bots} higher, a cheaper, faster-built army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% to ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% stronger in health and damage.`,
 };
 
 /**
@@ -508,16 +508,16 @@ function watchDoing(P, army) {
   const p = P.id, The = watchThe(p, true), Thes = watchThes(p, true), d = rivalPlans(P, army)[0];
   const t = (() => {
     switch (d.kind) {
-      case 'storm': return d.go ? `${The} is storming ${watchThes(d.foe)} Command Base!` : `${The} is forming up to storm ${watchThes(d.foe)} Command Base.`;
-      case 'march': return `${The} has ${d.n || 'its'} warbots on the march` + (d.b ? ` against ${watchThes(d.b.owner)} ${BDEFS[d.b.type].name}.` : '.');
-      case 'home': return `${The} is under attack at home, and keeps its warbots back to hold its base.`;
+      case 'storm': return d.go ? `${The} is attacking ${watchThes(d.foe)} Command Base!` : `${The} is gathering warbots to attack ${watchThes(d.foe)} Command Base.`;
+      case 'march': return `${The} has sent ${d.n || 'its'} warbots to attack` + (d.b ? ` ${watchThes(d.b.owner)} ${BDEFS[d.b.type].name}.` : '.');
+      case 'home': return `${The} is under attack at its base, and keeps its warbots there to defend it.`;
       case 'fire': return `${The} ${d.shots ? 'is firing Missiles' : 'has bombers out'}${d.foe >= 0 && d.foe !== p ? ` at ${watchThe(d.foe)}` : ''}.`;
       case 'raid': {
         const dir = d.foe >= 0 ? watchDir(d.foe, d.tx, d.ty) : '', road = d.foe >= 0 ? `${watchThes(d.foe)} ${dir ? dir + ' road' : 'roads by its base'}` : 'the roads';
-        return d.forming ? `${Thes} band is slipping out to raid ${road}.` : `${Thes} band is raiding ${road}.`;
+        return d.forming ? `${Thes} raiders are leaving to raid ${road}.` : `${Thes} raiders are attacking ${road}.`;
       }
-      case 'push': return `${The} is on its big push: every warbot it can spare will go.`;
-      case 'mass': return `${The} is massing for a push${d.b ? ` on ${watchThes(d.b.owner)} ${BDEFS[d.b.type].name}` : ''} (${d.army} of ${d.need} warbots).`;
+      case 'push': return `${The} is starting its main attack with every warbot it can spare.`;
+      case 'mass': return `${The} is gathering warbots to attack${d.b ? ` ${watchThes(d.b.owner)} ${BDEFS[d.b.type].name}` : ''} (${d.army} of ${d.need} warbots).`;
       case 'opening': return `${The} ${WATCH_OPENING[P.style] || WATCH_OPENING.balanced}.`;
       default: return `${The} is building up: ${d.built} buildings and ${d.workers} workers.`;
     }
@@ -563,14 +563,14 @@ function watchEvents(w) {
     if (P.absent || !P.out || w.out[P.id] !== undefined) continue;
     w.out[P.id] = S.time;
     const L = getE(P.lander), by = L && !L.dead ? L.owner : -1;
-    if (P.giveUp >= SURRENDER.hold && by >= 0) watchEvent(w, `${watchThe(P.id, true)} has surrendered to ${watchThe(by)}, and all it built is theirs now.`, L.x, L.y);
+    if (P.giveUp >= SURRENDER.hold && by >= 0) watchEvent(w, `${watchThe(P.id, true)} has surrendered to ${watchThe(by)}, who now owns everything it built.`, L.x, L.y);
     else if (by >= 0) watchEvent(w, `${watchThe(by, true)} has taken ${watchThes(P.id)} Command Base! ${watchThe(P.id, true)} is out.`, L.x, L.y);
     else watchEvent(w, `${watchThes(P.id, true)} Command Base is gone: ${watchThe(P.id)} is out.`);
   }
   // The Murmur (with them on): nightfall and dawn, and a nest wrecked, and by whom.
   if (S.wildlife) {
     const night = S.mn ? !!(S.mur && S.mur.night) : murmurNight(S.time); // (Moving night: over some of the nests)
-    if (w.night !== null && night !== w.night) watchEvent(w, night ? (alwaysNightMap() ? 'A surge: the Murmur are coming up out of the deep.' : 'Night falls, and the Murmur are coming up out of their nests.') : (alwaysNightMap() ? 'The surge ebbs: the Murmur go back down.' : 'Dawn: the Murmur go back down.'));
+    if (w.night !== null && night !== w.night) watchEvent(w, night ? (alwaysNightMap() ? 'A Murmur surge has started: they are coming out of their tunnels.' : 'Night: the Murmur are coming out of their nests.') : (alwaysNightMap() ? 'The Murmur surge is over: they go back underground.' : 'Dawn: the Murmur go back underground.'));
     w.night = night;
     // (A nest gone since the last frame: whoever has the most warbots round it wrecked it. The Deep's mound too.)
     const live = new Map();
@@ -588,12 +588,12 @@ function watchEvents(w) {
   // Domination and the Uplinks (the Victory picked): who leads, and whose clock runs. (The game's own word goes to a
   // colony's player, and is dropped here.)
   const lead = S.victory === 'domination' ? (S.dom ? S.dom.lead : -1) : S.victory === 'uplinks' ? S.upLead ?? -1 : S.terr ? terrLeader() : -1;
-  if (S.victory === 'uplinks' && S.upOnline && !w.upOnline) { w.upOnline = true; watchEvent(w, `The Uplinks are online: the colony holding most of them runs its clock, and ${UPLINK.hold / 60} minutes in all wins.`); }
+  if (S.victory === 'uplinks' && S.upOnline && !w.upOnline) { w.upOnline = true; watchEvent(w, `The Uplinks are online: time counts for the colony that holds most of them, and ${UPLINK.hold / 60} minutes in all wins.`); }
   if (w.lead !== undefined && lead !== w.lead) {
     const Side = (p) => (S.teams ? `${callsign(p, true)}'s team` : watchThe(p, true));
-    if (S.terr) { if (lead >= 0) watchEvent(w, `${Side(lead)} holds ${ttyCounts()[teamOf(lead)]} of the ${S.terr.m.length} territories: ${fmtClock(TERR.hold - S.terr.clk[teamOf(lead)])} more wins.`); else if (S.players[w.lead] && !S.players[w.lead].out) watchEvent(w, `${Side(w.lead)} no longer holds enough territories: its clock runs back.`); }
-    else if (lead >= 0) watchEvent(w, S.victory === 'domination' ? `${watchThe(lead, true)} holds most of the land: ${DOM.hold / 60} minutes of it wins by Domination.` : `${watchThe(lead, true)} leads on the Uplinks, and its clock is running.`);
-    else if (w.lead >= 0 && S.players[w.lead] && !S.players[w.lead].out) watchEvent(w, S.victory === 'domination' ? `${watchThe(w.lead, true)} no longer holds most of the land.` : `${watchThe(w.lead, true)} no longer leads on the Uplinks.`);
+    if (S.terr) { if (lead >= 0) watchEvent(w, `${Side(lead)} holds ${ttyCounts()[teamOf(lead)]} of the ${S.terr.m.length} territories: ${fmtClock(TERR.hold - S.terr.clk[teamOf(lead)])} more wins.`); else if (S.players[w.lead] && !S.players[w.lead].out) watchEvent(w, `${Side(w.lead)} no longer holds enough territories: it is losing progress.`); }
+    else if (lead >= 0) watchEvent(w, S.victory === 'domination' ? `${watchThe(lead, true)} holds most of the land: ${DOM.hold / 60} minutes of it wins by Domination.` : `${watchThe(lead, true)} holds the most Uplinks: it is gaining progress toward the win.`);
+    else if (w.lead >= 0 && S.players[w.lead] && !S.players[w.lead].out) watchEvent(w, S.victory === 'domination' ? `${watchThe(w.lead, true)} no longer holds most of the land.` : `${watchThe(w.lead, true)} no longer holds the most Uplinks.`);
   }
   w.lead = lead;
   // (Supply lines: a colony with more territories out of supply than a moment ago)

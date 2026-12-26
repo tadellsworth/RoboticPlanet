@@ -49,12 +49,12 @@ Ithaca I is a coral-red world with a bright ring, circling a restless orange sta
 
 When the orbital survey found it, most of it was bare rock. Much of the rest was violet with the Bloom, and small native life held on where it could. The Pathfinder, a robot lander, and the four vanguards after it burned the Bloom back, sowed Earth's grass and trees in the ash and let Earth's animals loose on them. What lives there now is a mixture of the two, and the mix is different in every region (see Native and sown). The plan stopped half done when the Accord fell and the war began again. The colonies carry it on, one field at a time, each for itself (see The Pathfinder's garden). The planet then and now: `art/lore/ithaca-then-now.webp`.
 
-The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. Ithaca I ranked first, which is why every Sponsor sent a vanguard here. The "I" is its place on that list, not its place round its star. The vanguards sent to Ithaca II and beyond have not reported.
+The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. Ithaca I ranked first, which is why every Sponsor sent a vanguard here. The "I" is its place on that list, not its place around its star. The vanguards sent to Ithaca II and beyond have not reported.
 
 The owner's call, Dec 23, 2026: the game says plainly that the planet is being terraformed, and never numbers it after its star where a player can see it. ("Corvane IV", its old label on the menu and in the Lore guide, read as the name of another planet.) It is Ithaca I, and its star is Corvane.
 
 - **The Ring.** What's left of a moon that broke apart long before the probe arrived. Its pieces still fall in showers the robots call *ringfall*.
-- **Argos.** Ithaca I's surviving moon, still circling, still keeping watch. Its twin broke apart to form the Ring. Argos is a grey, airless field of craters, and the Accord counted it as claimable land, so the Carriers drop Command Bases there too. No Murmur live there: it is the only silent ground the robots have.
+- **Argos.** Ithaca I's surviving moon, still circling, still keeping watch. Its twin broke apart to form the Ring. Argos is a gray, airless field of craters, and the Accord counted it as claimable land, so the Carriers drop Command Bases there too. No Murmur live there: it is the only silent ground the robots have.
 - **Why Ithaca I was chosen.** Ringfall keeps restocking the surface with Ore and Crystal, so the planet never mines out. To the Sponsors it was a self-refilling quarry.
 - **Why the faces differ.** The largest strikes cracked the crust into volcanic zones and left craters in every region. The rest is ordinary climate, from equator to pole, and what has been sown there since (see The Pathfinder's garden).
 - **Crystal.** Ring Crystal is slightly weightless. Rock rich in it floats, which is where the sky islands over the canyons come from.
@@ -77,7 +77,7 @@ The owner's call, Dec 23, 2026: the game says plainly that the planet is being t
 
 ### The atlas
 
-The owner approved this map on Nov 21, 2026, and its new drawing (coastlines, mountains and colours; the same regions,
+The owner approved this map on Nov 21, 2026, and its new drawing (coastlines, mountains and colors; the same regions,
 territories and names) on Dec 22, 2026. It is the one map of the planet, used by both campaigns, the menu planet and
 the Lore guide.
 
@@ -88,7 +88,7 @@ the Lore guide.
 ![Ithaca I, the atlas](art/lore/atlas.webp)
 
 - **Size.** About 1.1 times Earth's width, so its gravity is a little heavier than Earth's.
-- **Land and sea.** 65% land and 35% water, ice caps included. Earth is the other way round.
+- **Land and sea.** 65% land and 35% water, ice caps included. Earth is the other way around.
 - **Three continents with narrow seas between them:**
   - **The western continent, the old Accord heartland:** the Rust (the largest region on the planet), Greenreach and
     Emberwood. The first landings came down here.
@@ -162,7 +162,7 @@ Everything neutral on Ithaca I predates the war here. It all comes from the Path
 
 ## The Pathfinder's garden
 
-The Pathfinder carried more than relays. Its seed vaults held Earth: grasses, trees, bees, birds, deer, fish, frozen and catalogued for a world that would need them before its people came. It sowed them in the five years before the vanguards landed, and the garden took.
+The Pathfinder carried more than relays. Its seed vaults held Earth: grasses, trees, bees, birds, deer, fish, frozen and cataloged for a world that would need them before its people came. It sowed them in the five years before the vanguards landed, and the garden took.
 
 Seventy years on, Earth's animals thrive on a world made ready for people who never came. They are the only colonists that arrived.
 
@@ -205,7 +205,7 @@ The owner's call, Dec 26, 2026: Earth's plants and animals were brought here, bu
 - **The Stalk.** The one native plant the plan had a use for: cut, it makes good Fiber. It grows in nearly every region, and Grove Planters set out more of it.
 - **They have got used to each other.** Earth's bees work the ember flowers. Crows and lizards that nobody released in Cinderlands live on ash beetles there. The survey has no heading for a place that is both, so each valley is still filed as one or the other.
 - **What the orders say.** Earth's animals are on the robots' lists as colony stock. Native life is on no list. No vanguard harms it on purpose, and no order says to spare it.
-- **Most of it isn't the Murmur's.** The Bloom, and what lives in the Bloom and the Hollow, goes with the Murmur. The Stalk, the lichens and the beetles were only ever neighbours.
+- **Most of it isn't the Murmur's.** The Bloom, and what lives in the Bloom and the Hollow, goes with the Murmur. The Stalk, the lichens and the beetles were only ever neighbors.
 
 ### The garden now
 
@@ -397,7 +397,7 @@ Every system keeps working exactly as it does now; the lore only explains it.
 | Bot Foundry | Builds robots and vehicles from Alloy and Chips. The colonies were designed to grow themselves. |
 | Bio Farms, oil wells, refineries | Two fuel paths: VIRIDIAN's farm designs and the older drilling kit. |
 | Uranium and nuclear missiles | Enrichment was meant for the colonists' reactors. The contingency orders added the warheads, the same kind the Sponsors were aiming at each other back home. |
-| Titanium | Reserved under the Accord for the arks: hull repairs, after the crossing. The reservation has never been cancelled. |
+| Titanium | Reserved under the Accord for the arks: hull repairs, after the crossing. The reservation has never been canceled. |
 | Plate Mill and Plate | A rolling mill for the passengers' shelters: wall panels, to passenger standard. The contingency orders kept the thickness and changed the shape. Now the warbots wear them. |
 | Machine Shop and Machine Parts | Spares and controls for the day the colonists took over the machines and wanted an evening off. Fitted, a mine or a factory runs with nobody in it. |
 | Workers, Agribots, Pavers | Construction and farming crews, built to get land ready for people. |
@@ -423,7 +423,7 @@ Short lines for tooltips, loading screens and event banners. Same voice througho
 
 - **Worker:** "Accord-standard construction unit. Tireless, literal, never asks why."
 - **Hauler:** "Certified for paved roads. Will not go anywhere else. Do not ask."
-- **Freight Truck:** "Twelve tonnes, one destination, no opinions."
+- **Freight Truck:** "Twelve tons, one destination, no opinions."
 - **Paver:** "Every road built to passenger standard. No passengers yet."
 - **Agribot:** "Plants for a harvest nobody has scheduled."
 - **Warbot:** "Designed to protect colonists. Reassigned by the contingency orders."
@@ -465,7 +465,7 @@ Short lines for tooltips, loading screens and event banners. Same voice througho
 
 ## The question of Earth
 
-The owner's call (Dec 23 2026; it replaces the one of Nov 19, which leaned towards Earth being gone): the war ravaged
+The owner's call (Dec 23 2026; it replaces the one of Nov 19, which leaned toward Earth being gone): the war ravaged
 Earth, and the game says so. Whether Earth survived it, or mankind did, is never said, and nobody on Ithaca I knows. The
 door stays open for a future expansion.
 
@@ -535,7 +535,7 @@ of its own (Nov 2026), always night, under its own name in every text: Command B
 daylight in the cavern roof; Ringfall falls only through them), Harvesters cut
 **Bloom veins** for Fiber (which draws the Murmur), the richest Crystal hangs over the chasms as **floating Crystal**,
 **tremors** shake dust and rock from the roof, smooth **stone pillars** stand in the caverns, robot parts lie in rows in
-**side chambers**, and **the Deep's mound** stands in the cathedral at the centre (its tendril star stirs over it; the
+**side chambers**, and **the Deep's mound** stands in the cathedral at the center (its tendril star stirs over it; the
 Deep itself is never shown). No aircraft or missiles fly there, and there are no Trade Posts or Uplinks (the Pathfinder never mapped it). The mission *Into the Hollow* teaches it. Planned: a campaign
 mode built around the Murmur.
 
@@ -570,7 +570,7 @@ colony's power (Fuel Stations, Generators, streetlamps, the robots charging) and
 **Spitter** spits conductive slurry that shorts the guns out for a moment; the **Sapper** tunnels under Walls and
 comes up inside, and its tunnel stays. The mission *What Comes Up* meets them.
 
-The Airship (the owner's decision, Nov 17 2026; built): an armoured freight airship, built in an Airfield's hangar,
+The Airship (the owner's decision, Nov 17 2026; built): an armored freight airship, built in an Airfield's hangar,
 that shuttles goods and robots back and forth between two Mooring Masts, over water, cliffs and rock alike. Plain
 lifting gas in its envelope keeps it up: nothing of the planet's own. Shot down, it settles burning and its wreck
 stays where it fell, as every downed aircraft's does.
@@ -580,7 +580,7 @@ volume that nobody opened: transit for the colonists, to be built when the roads
 for thirty years. Now a colony builds it, to the standard: pale concrete pylons with hammerhead caps, a slim guideway
 lit along its edges at night, round glass-sided Terminals with platforms to passenger standard, a shelter and a
 timetable board at the door glowing blank, and pods with a band of lit windows and the seats folded inside. The pods
-run full of Ore. Flavour: the Terminal, "Phase 2 transit. Platforms to passenger standard. Departures on time; the seats
+run full of Ore. Flavor: the Terminal, "Phase 2 transit. Platforms to passenger standard. Departures on time; the seats
 stay folded"; the pod, "Twelve seats, folded. Forty crates"; the pylon, "Phase 2, structure type 4. Built to the
 standard, thirty years late." The line draws its power from the colony's Generators, so the Murmur hear it as they hear
 a Generator, and a pylon shot down cuts it until a Worker rides out and rebuilds it. No one rides it.
@@ -598,7 +598,7 @@ other. COBALT wrote it, for coastal cities that were already losing their coasts
 first arterial on Ithaca I runs from a Smelter to a Depot. The trucks keep to the limit. In the game: a pair of one-way
 lanes with a median barrier, the street lamps between them and cat's-eyes down every lane, laid by the Roadworks' Paver
 over a road base; freight only (Haulers are not certified for it), and in the Hollow's dark a lit pair is the main
-light, which the Murmur cut as they cut the roads'. Flavour: the lane, "Arterial, built to the standard. Speed limit
+light, which the Murmur cut as they cut the roads'. Flavor: the lane, "Arterial, built to the standard. Speed limit
 posted. Nobody reads it"; the Roadworks laying one, "Arterial online. Passenger standard, freight only"; a gantry,
 should one be drawn, "Destinations left blank. The towns were to be named on arrival."
 

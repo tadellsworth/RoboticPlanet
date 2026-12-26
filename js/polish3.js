@@ -128,7 +128,7 @@ function dailyOver(won) {
       rec.wins = (rec.wins || 0) + 1;
       if (was == null || t < was) rec.best = t;
       line = was == null ? `Daily Planet won in ${fmtTime(t)}: your time for today.` : t < was ? `Daily Planet: a new best for today, ${fmtTime(t)} (was ${fmtTime(was)}).` : `Daily Planet won in ${fmtTime(t)}; your best today is ${fmtTime(was)}.`;
-    } else line = `Daily Planet: not this time (${rec.tries} ${rec.tries > 1 ? 'tries' : 'try'} today). Rematch plays it again.`;
+    } else line = `Daily Planet lost (${rec.tries} ${rec.tries > 1 ? 'tries' : 'try'} today). Rematch plays it again.`;
     rec.at = Date.now();
     all[D.date] = rec;
     dailySave(all);
@@ -203,7 +203,7 @@ function renderPrefs() {
   }
   if (sw.dataset.h !== html) { sw.innerHTML = html; sw.dataset.h = html; }
   for (const b of sw.children) b.onclick = () => { const c = +b.dataset.c; sfx('click'); netLobbySend({ t: 'prefs', color: mine === c ? -1 : c }); };
-  $('mp-colors-hint').textContent = coop.includes(NET.seat) ? 'You share the host\'s colony: it wears the host\'s colour.' : mine < 0 ? 'Pick one, or leave it to the host.' : '';
+  $('mp-colors-hint').textContent = coop.includes(NET.seat) ? 'You share the host\'s colony, so you have the host\'s color.' : mine < 0 ? 'Pick one, or leave it to the host.' : '';
   const rb = $('mp-ready'), host = NET.seat === NET.host, ready = !!(me && me.ready);
   rb.hidden = host;
   rb.classList.toggle('on', ready);
@@ -268,7 +268,7 @@ function chatSend(text) {
   if (!text || !at) return false;
   const now = performance.now();
   P3.sent = (P3.sent || []).filter((t) => now - t < 5000);
-  if (P3.sent.length >= 5) { chatAdd({ sys: true, text: 'Easy on the chat: wait a moment.' }); return false; }
+  if (P3.sent.length >= 5) { chatAdd({ sys: true, text: 'Too many messages. Wait a moment.' }); return false; }
   P3.sent.push(now);
   const id = NET.seat + '.' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const G = chatCamp(), game = NET.state === 'game', team = game && P3.team && chatTeamOk();
@@ -355,7 +355,7 @@ function syncChat() {
   $('btn-chat').hidden = at !== 'game';
   const teamOk = chatTeamOk(), team = P3.team && teamOk, mute = chatMuted(), camp = !!chatCamp() && !!at;
   // (allies no more: said, so that nothing meant for them goes to everyone unseen)
-  if (camp && P3.team && !teamOk) { P3.team = false; chatAdd({ sys: true, text: 'You have no ally to talk to alone any more: your lines go to everyone.' }); }
+  if (camp && P3.team && !teamOk) { P3.team = false; chatAdd({ sys: true, text: 'You have no ally anymore: your messages go to everyone.' }); }
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text; }; // (every frame: only what's new is written)
   for (const id of ['chat-n', 'cg-chat-n']) { $(id).hidden = !P3.missed || !mute; put($(id), P3.missed > 99 ? '99+' : String(P3.missed || '')); }
   for (const id of ['chat-to', 'cg-chat-to']) {
@@ -379,7 +379,7 @@ function syncCgChat(at, recent, team, mute) {
   if (box.hidden) return;
   box.classList.toggle('open', open);
   box.classList.toggle('side', side);
-  const who = mute ? `the others' lines are hidden${P3.missed ? ` (${P3.missed} so far)` : ''}` : at === 'room' ? 'everyone in the room' : team ? `to ${cgmNames(chatMates())} only` : 'everyone in the campaign';
+  const who = mute ? `the others' messages are hidden${P3.missed ? ` (${P3.missed} so far)` : ''}` : at === 'room' ? 'everyone in the room' : team ? `to ${cgmNames(chatMates())} only` : 'everyone in the campaign';
   if ($('cg-chat-who').textContent !== who) $('cg-chat-who').textContent = who;
 }
 /**

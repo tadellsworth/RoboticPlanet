@@ -1633,8 +1633,8 @@ function goRefuel(u) {
     const ship = !!BOTS[u.type].sea, k = ship ? 'lastShipFuelMsg' : 'lastTruckFuelMsg';
     if (S.time - (P[k] || -99) > 90) {
       P[k] = S.time;
-      postMsg(u.owner, ship ? 'Your ships are running on empty: none of your Ports on their water holds any Fuel. They crawl at half speed until some is brought to a Port.'
-        : 'Your trucks are running on empty: there\'s no Fuel in storage they can reach. They crawl at half speed until a Tanker brings some.', Math.floor(u.x), Math.floor(u.y), 'warn');
+      postMsg(u.owner, ship ? 'Your ships are out of Fuel, and none of your Ports on their water has any. They move at half speed until Fuel reaches a Port.'
+        : 'Your trucks are out of Fuel, and there\'s none in storage they can reach. They move at half speed until a Tanker brings some.', Math.floor(u.x), Math.floor(u.y), 'warn');
     }
     return false;
   }
@@ -1651,7 +1651,7 @@ function goCharge(u, maxWalk) {
     const P = S.players[u.owner];
     if (S.time - (P.lastChargeMsg || -99) > 90) {
       P.lastChargeMsg = S.time;
-      postMsg(u.owner, 'Bots are running flat with no charger they can reach. Build a Fuel Station nearby.', Math.floor(u.x), Math.floor(u.y), 'warn');
+      postMsg(u.owner, 'Some robots are out of charge and can\'t reach a charger. Build a Fuel Station nearby.', Math.floor(u.x), Math.floor(u.y), 'warn');
     }
     return false;
   }
@@ -2203,7 +2203,7 @@ function placeOverpass(owner, i, j) {
 }
 
 /** Why a T-junction takes no overpass (the Junctions tool says so, and a light is the fix there). */
-const OVER_T_WHY = 'An overpass needs four roads crossing: on a T-junction one road would end under it. A traffic light suits it.';
+const OVER_T_WHY = 'An overpass needs four roads crossing: on a T-junction one road would end under it. Use a traffic light there.';
 
 /**
  * An overpass went up or came down on tile t: which roads meet changes (roadNet, findPath, the zones), so routes are
@@ -4110,7 +4110,7 @@ function updateRepairStation(b, def, dt) {
   const hurt = [];
   for (const u of S.bots) if (u.inside === b.id && !u.dead && u.hp < u.maxHp) hurt.push(u);
   if (!hurt.length) {
-    b.status = repairDry(b) ? 'Out of Alloy: it can\'t repair robots' : 'Ready: damaged robots come here to be fixed';
+    b.status = repairDry(b) ? 'Out of Alloy: it can\'t repair robots' : 'Ready: damaged robots come here for repairs';
     return;
   }
   const share = Math.min(1, slots / hurt.length);
@@ -4233,7 +4233,7 @@ function landerSalvage(p, dt) {
     if (S.time - ((P.salvageMsg || {})[g] || -999) > 180) {
       P.salvageMsg = P.salvageMsg || {};
       P.salvageMsg[g] = S.time;
-      postMsg(p, `Out of ${GOOD[g].name}: your Command Base's crew is salvaging a little from its own stores. Build ${aOrAn(BDEFS[type].name)} by ${type === 'quarry' ? 'boulders' : 'stalk groves'}, or expand with an Outpost to reach some.`, L.x, L.y, 'warn');
+      postMsg(p, `Out of ${GOOD[g].name}: your Command Base is producing a small amount by itself. Build ${aOrAn(BDEFS[type].name)} by ${type === 'quarry' ? 'boulders' : 'stalk groves'}, or expand with an Outpost to reach some.`, L.x, L.y, 'warn');
     }
   }
 }
@@ -4570,10 +4570,10 @@ function clearWhy(p, t) {
   if (r === R_CROP) return 'A Bio Farm\'s crop: the farm harvests and replants it.';
   if (S.sbed && S.sbed[t]) return 'A Seed Mast\'s Crystal bed: it is tended, not cleared.';
   if (r === R_TITANIUM) return TI_KEEP;
-  if (S.owner[t] >= 0 && S.owner[t] !== p) return 'A rival holds that ground: clear your own land or no-one\'s.';
-  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return 'A Trade Post\'s ground: it stays as it is.';
+  if (S.owner[t] >= 0 && S.owner[t] !== p) return 'A rival holds that ground. You can only clear your own land or unclaimed land.';
+  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return 'That is a Trade Post\'s ground: it can\'t be changed.';
   if (uplinkAt(t) || orbTile(t) || (S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) || (S.dam && typeof damAt === 'function' && damAt(t)) ||
-    (S.town && typeof townRuinAt === 'function' && townRuinAt(t)) || (S.walker && typeof walkerYard === 'function' && walkerYard(i, j))) return 'Neutral ground: it stays as it is.';
+    (S.town && typeof townRuinAt === 'function' && townRuinAt(t)) || (S.walker && typeof walkerYard === 'function' && walkerYard(i, j))) return 'That is neutral ground: it can\'t be changed.';
   if (S.bAt[t]) return 'A building stands on it.';
   if (S.road[t] || planBy(t, p) || (S.rail && S.rail[t])) return 'A road or track runs over it.'; // (planned track of its own waits for the clearing: queueRail) // (another colony's plan is no road: PLAN_X)
   if (!buildZones(p).has(S.zone[t])) return 'Your Workers can\'t reach there yet.';
@@ -5069,7 +5069,7 @@ function callWorker(owner, b) {
   const cur = b.staff ? getE(b.staff) : null;
   if (cur && !cur.dead) return { why: 'It already has its worker.' };
   if (b.depleted) return { why: 'There\'s nothing left in its reach to gather: build one beside a fresh field.' };
-  if (noHand(b)) return { why: 'It runs by itself on Machine Parts: turn those off for it first, further down here.' };
+  if (noHand(b)) return { why: 'It runs by itself on Machine Parts: turn those off for it first, lower on this panel.' };
   if (b.sunk) return { why: `${b.status || 'It is flooded'}.` }; // (The Gray Sound)
   if (b.paused) return { why: 'It\'s paused: unpause it first.' };
   if (b.cut) return { why: 'It\'s cut off by a rival\'s border: take the land back first.' };
@@ -5797,16 +5797,16 @@ function tfSides(t) {
 function tfWhere(owner, t, plan, ewOk) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (!inMap(i, j)) return 'Outside the map.';
-  if (S.ewK && S.ewK[t] && !ewOk) return 'An earthwork stands here (stage 4): a Grader works round it.';
-  if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds this ground: terraform your own land or no-one\'s.';
-  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return 'A Trade Post\'s ground: it stays as it is.';
+  if (S.ewK && S.ewK[t] && !ewOk) return 'An earthwork stands here (stage 4): Graders can\'t change the ground under it.';
+  if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds this ground: you can only terraform your own land or unclaimed land.';
+  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return 'That is a Trade Post\'s ground: it can\'t be changed.';
   if (uplinkAt(t)) return 'A neutral Uplink stands here.';
-  if (orbTile(t)) return 'A drawbridge: it stays as it is.';
+  if (orbTile(t)) return 'That is a drawbridge: it can\'t be changed.';
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return lw; }
-  if (S.uc && ucRim(t)) return 'Too close to a way down: it stays open to everyone.'; // (js/deep.js)
+  if (S.uc && ucRim(t)) return 'Too close to a way down, which has to stay open to everyone.'; // (js/deep.js)
   if (S.dam && damAt(t)) return 'The dam stands here.';
   if (S.town && townRuinAt(t)) return 'A building of Passenger Town stands here.';
-  if (S.walker && walkerYard(i, j)) return 'The Walking Factory\'s yard: it walks here.';
+  if (S.walker && walkerYard(i, j)) return 'The Walking Factory walks here: this ground can\'t be changed.';
   const s = S.bAt[t] ? getE(S.bAt[t]) : null;
   if (s && s.tf && !s.built && s.owner === owner) return 'Already planned here.';
   if (s) return 'A building stands here.';
@@ -5815,7 +5815,7 @@ function tfWhere(owner, t, plan, ewOk) {
   if ((S.rail && S.rail[t]) || (S.railPlan && wayPlanBy('railPlan', t, owner))) return 'Railway track runs here.';
   if ((S.pipe && S.pipe[t]) || (S.pipePlan && wayPlanBy('pipePlan', t, owner))) return 'A pipe runs here.';
   if (S.res[t]) return S.res[t] === R_TITANIUM ? TI_KEEP : 'Resources lie here: gather them first.';
-  if (S.ramp[t]) return 'A slope: it stays as it is.';
+  if (S.ramp[t]) return 'That is a slope: it can\'t be changed.';
   if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t])) return 'This ground can\'t be worked.';
   if (S.terrain[t] === T_ROCK || S.terrain[t] === T_CHASM) return 'Rock and chasms can\'t be worked (a Quarry cuts rock).';
   if (liftWreckAt(t)) return LIFT_WRECK_WHY;
@@ -5842,7 +5842,7 @@ function tfJob(owner, tool, t, target, plan) {
   // Stage 2 (SOIL): Spread soil on open ground, and Reclaim a crater, scorched ground or a grove back to usable ground.
   if (tool === 'soil' || tool === 'reclaim') {
     if (tfLevel(t) === null) return { why: S.terrain[t] === T_WATER ? 'Water: Fill shallows first.' : 'Only open ground.' };
-    if (tool === 'soil' && S.soil && S.soil[t] >= SOIL.max) return { why: 'The soil here is as rich as it gets.', same: true };
+    if (tool === 'soil' && S.soil && S.soil[t] >= SOIL.max) return { why: 'The soil here is already at its richest.', same: true };
     if (tool === 'reclaim' && !t2Scarred(t)) return { why: 'Reclaim: only craters, scorched or burned ground, or a grove to clear.', same: true };
     return tool === 'soil' ? { k: 'soil', to: S.elev[t], n: 1, cost: { ...SOIL.spread }, yieldN: 0, time: SOIL.spreadTime }
       : { k: 'clear', to: S.elev[t], n: 1, cost: {}, yieldN: 0, time: SOIL.reclaimTime };
@@ -5878,7 +5878,7 @@ function tfJob(owner, tool, t, target, plan) {
     for (const u of sides) {
       const v = tfLevel(u, plan);
       if (v === null || S.terrain[u] !== T_GROUND) continue;
-      if (Math.abs(to - v) > Math.max(1, Math.abs(e - S.elev[u]))) return { why: 'Too steep: the ground beside it would be more than a level away (work round it first).' };
+      if (Math.abs(to - v) > Math.max(1, Math.abs(e - S.elev[u]))) return { why: 'Too steep: the ground beside it would be more than a level away (change that ground first).' };
     }
     k = to > e ? 'up' : 'down';
   }
@@ -5946,13 +5946,13 @@ function rampBreakJob(owner, t) {
   if (!inMap(i, j)) return { why: 'Outside the map.' };
   if (!S.ramp[t]) return { why: 'Break Ramp: only a Ramp (a slope up a cliff).' };
   if (rampBreakAt(t)) return { why: rampBreakAt(t).owner === owner ? 'Already planned here.' : 'Another colony\'s Grader is set to break this Ramp already.' };
-  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return { why: 'A Trade Post\'s ground: it stays as it is.' };
-  if (orbTile(t) || uplinkAt(t)) return { why: 'This slope stays as it is.' };
+  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return { why: 'That is a Trade Post\'s ground: it can\'t be changed.' };
+  if (orbTile(t) || uplinkAt(t)) return { why: 'This slope can\'t be changed.' };
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return { why: lw }; }
   if (S.dam && damAt(t)) return { why: 'The dam stands here.' };
   if (S.bAt[t]) return { why: 'A building stands here.' };
   const o = rampOwner(t);
-  if (o >= 0 && o !== owner && !foes(owner, o)) return { why: 'An ally\'s Ramp: leave it be.' };
+  if (o >= 0 && o !== owner && !foes(owner, o)) return { why: 'That Ramp belongs to an ally.' };
   if ((S.rail && S.rail[t] && wayOwner(t) === owner) || (S.railPlan && wayPlanBy('railPlan', t, owner))) return { why: 'Your track runs over this Ramp: take it up first (Paths → Rail).' };
   // A Grader breaks it from beside it, on ground its owner's robots can walk to.
   const zones = buildZones(owner);
@@ -6002,7 +6002,7 @@ function rampBreak(t, by) {
   if (victim >= 0 && victim !== by && S.players[victim]) {
     const Q = S.players[victim];
     Q.stats.rampLost = (Q.stats.rampLost || 0) + 1;
-    postMsg(victim, 'Enemy Graders have dug out one of your Ramps: the cliff there is a wall again. Plan a new Ramp in Paths (Ramps) to climb it.', i, j, 'bad');
+    postMsg(victim, 'Enemy Graders have removed one of your Ramps: robots can\'t climb the cliff there now. Plan a new Ramp in Paths (Ramps).', i, j, 'bad');
     if (isMe(victim)) sfx('alert');
   }
   return true;
@@ -6265,7 +6265,7 @@ function completeEarthwork(b) {
     const at = gt >= 0 && gt !== t && S.terrain[gt] === T_GROUND ? gt : tfSides(t).find((u) => S.terrain[u] === T_GROUND && !S.bAt[u]) ?? -1;
     if (at >= 0) addLoot(at % S.W, (at / S.W) | 0, { stone: TERRA.dug }, false, b.owner);
     if (P) P.stats.tfunramp = (P.stats.tfunramp || 0) + 1;
-    postMsg(b.owner, 'Ramp broken: the cliff there is a wall again.', b.x, b.y, 'good');
+    postMsg(b.owner, 'Ramp broken: robots can\'t climb the cliff there now.', b.x, b.y, 'good');
     if (!S.buildings.some((e) => !e.dead && e.owner === b.owner && e.tf && !e.built)) postMsg(b.owner, 'Terraforming done: the Graders have finished every job.', b.x, b.y, 'good');
     return;
   }
@@ -6588,7 +6588,7 @@ function t2Shift() {
       // The new biome's own scenery takes root on open ground now and then (drawn with its art: drawPlant).
       if (S.decor && !S.decor[t] && !S.res[t] && !S.bAt[t] && !S.road[t] && !S.ramp[t] && !(S.grove && S.grove[t]) && hash2(i, j, 4401) < (BIOMES[t2TileBiome(t)]?.plants || 0.1) * 0.8) S.decor[t] = 1 + Math.floor(hash2(i, j, 4403) * PLANT_KINDS);
       markDirty(i, j);
-      if (!S.shiftMsg || S.time - S.shiftMsg > 120) { S.shiftMsg = S.time; const o = soilHolder(t); if (o >= 0) postMsg(o, `The land is changing: the ground round your groves and fields has become ${BIOMES[t2TileBiome(t)].name}.`, i, j, 'good'); }
+      if (!S.shiftMsg || S.time - S.shiftMsg > 120) { S.shiftMsg = S.time; const o = soilHolder(t); if (o >= 0) postMsg(o, `The ground around your groves and fields has become ${BIOMES[t2TileBiome(t)].name}.`, i, j, 'good'); }
     } else {
       tf[t] = v;
       if (((was * 8) / SHIFT.full | 0) !== ((v * 8) / SHIFT.full | 0)) markDirty(t % S.W, (t / S.W) | 0); // (drawn a step further along every eighth)
@@ -6600,7 +6600,7 @@ function t2Shift() {
 function updateWpump(b) {
   if (!wpumpWater(b)) { b.status = biomeAt(tIdx(b.x, b.y)) === 'volcanic' ? 'Nothing to pump: the lakes here are lava' : 'No water beside it: it has to stand right beside water'; return; }
   b.working = true;
-  b.status = b.wpN ? `Pumping: water along ${b.wpN} tile${b.wpN === 1 ? '' : 's'} of pipe and canal` : 'Pumping: only round itself. Join pipe to it (Paths → Pipe), or dig a canal from the water beside it, to water further';
+  b.status = b.wpN ? `Pumping: water along ${b.wpN} tile${b.wpN === 1 ? '' : 's'} of pipe and canal` : 'Pumping: only around itself. Join pipe to it (Paths → Pipe), or dig a canal from the water beside it, to water farther';
 }
 
 /** Is a stage 2 layer or building in this game (anything for t2Tick to do)? */
@@ -6751,8 +6751,8 @@ function updateSeamDrill(b, dt) {
   const full = s && (b.stock[s.g] || 0) >= SEAM.cap;
   b.t3want = !!(s && !full) || b.svR < SEAM.survey[1];
   if (!t3Powered(b)) {
-    b.status = murmurCutOn(b) ? 'Dark: the Murmur cut its power. It comes back at dawn.'
-      : `No power: a Generator with Fuel or a Thermal Plant within ${BDEFS.generator.burner.radius} tiles runs it` + (s ? ` (its ${GOOD[s.g].name} seam waits)` : '');
+    b.status = murmurCutOn(b) ? 'No power: the Murmur cut it. It comes back at dawn.'
+      : `No power: a Generator with Fuel or a Thermal Plant within ${BDEFS.generator.burner.radius} tiles runs it` + (s ? ` (${GOOD[s.g].name} seam found)` : '');
     return;
   }
   // deeper surveys while powered: a tile further out every SEAM.surveyEvery s, out to the farthest
@@ -6760,7 +6760,7 @@ function updateSeamDrill(b, dt) {
     b.svT = (b.svT || 0) + dt;
     if (b.svT >= SEAM.surveyEvery) { b.svT = 0; b.svR++; seamSurvey(b); }
   }
-  if (!s) { b.status = b.svR < SEAM.survey[1] ? `Surveying: no seam found within ${b.svR} tiles yet (it reaches further, out to ${SEAM.survey[1]})` : `No seam left within ${SEAM.survey[1]} tiles: dismantle it and drill somewhere else`; b.working = b.svR < SEAM.survey[1]; return; }
+  if (!s) { b.status = b.svR < SEAM.survey[1] ? `Surveying: no seam found within ${b.svR} tiles yet (it is still searching farther out, up to ${SEAM.survey[1]})` : `No seam left within ${SEAM.survey[1]} tiles: dismantle it and drill somewhere else`; b.working = b.svR < SEAM.survey[1]; return; }
   if (full) { b.status = `Full of ${GOOD[s.g].name}: Haulers take it`; return; }
   b.working = true;
   b.sdAcc = (b.sdAcc || 0) + (SEAM.rate[s.g] / 60) * dt;
@@ -6841,8 +6841,8 @@ function updateSeedMast(b, dt) {
   const on = t3Powered(b), sv = on ? 0 : 1;
   for (const t of beds) if ((S.sbS ? S.sbS[t] : 0) !== sv) { t3Layer('sbS')[t] = sv; markDirty(t % S.W, (t / S.W) | 0); }
   if (!on) {
-    b.status = murmurCutOn(b) ? 'Dark: the Murmur cut its power, and its beds are starving. It comes back at dawn.'
-      : beds.length ? `Starved: no power, so its ${beds.length} bed${beds.length === 1 ? '' : 's'} stopped growing (a Generator with Fuel or a Thermal Plant within ${BDEFS.generator.burner.radius} tiles)`
+    b.status = murmurCutOn(b) ? 'No power: the Murmur cut it, so its beds stopped growing. It comes back at dawn.'
+      : beds.length ? `No power: its ${beds.length} bed${beds.length === 1 ? '' : 's'} stopped growing (a Generator with Fuel or a Thermal Plant within ${BDEFS.generator.burner.radius} tiles)`
       : `No power: a Generator with Fuel or a Thermal Plant within ${BDEFS.generator.burner.radius} tiles runs it`;
     return;
   }
@@ -7154,12 +7154,12 @@ function t4TunReach(k, root) {
 function t4CaveIn(p, t) {
   const tg = t4CaveTarget(p, t);
   if (S.tunnels && tunCaveAt(p, t) && tg < 0) return; // (a Tunneler's tunnel under it: TUNNEL)
-  if (tg < 0) { postMsg(p, S.tunnels || S.drills ? 'The ground settled: no tunnel under there.' : 'Nothing left to cave in there.', t % S.W, (t / S.W) | 0, 'info'); return; }
+  if (tg < 0) { postMsg(p, S.tunnels || S.drills ? 'There is no tunnel under there.' : 'Nothing left to cave in there.', t % S.W, (t / S.W) | 0, 'info'); return; }
   const e = S.bAt[tg] ? getE(S.bAt[tg]) : null;
   const P = S.players[p];
   if (P) P.stats.caveIn = (P.stats.caveIn || 0) + 1;
   addFx('dustcloud', (tg % S.W) + 0.5, ((tg / S.W) | 0) + 0.5, { r: 1.2 });
-  if (e && BDEFS[e.type].sapexit) { sapExitLost(e, p); destroyBuilding(e, false); postMsg(p, 'You caved in the enemy\'s sap: its exit is gone.', e.x, e.y, 'good'); return; }
+  if (e && BDEFS[e.type].sapexit) { sapExitLost(e, p); destroyBuilding(e, false); postMsg(p, 'You caved in the exit of the enemy\'s sap.', e.x, e.y, 'good'); return; }
   if (e && BDEFS[e.type].burrow) {
     if (S.tun && S.tun[tg]) t4Groove([tg]);
     collapseExit(e, p);
@@ -7192,7 +7192,7 @@ function t4CaveIn(p, t) {
       if (!reach.has(tIdx(x.x, x.y))) { collapseExit(x, p); cut++; }
     }
   }
-  postMsg(p, `Tunnel caved in: ${gone.length} tiles of it slumped to a groove the Murmur can't dig through${cut ? `, and ${cut} exit${cut === 1 ? '' : 's'} cut off from the nest caved in` : ''}.`, t % W, (t / W) | 0, 'good');
+  postMsg(p, `Tunnel caved in: ${gone.length} tiles of it collapsed, and the Murmur can't dig there again${cut ? `, and ${cut} exit${cut === 1 ? '' : 's'} cut off from the nest caved in` : ''}.`, t % W, (t / W) | 0, 'good');
 }
 /** Tunnel tiles `ts` cave in: no tunnel there now, and a groove (S.caveIn) the Murmur never dig through again. */
 function t4Groove(ts) {
@@ -7218,7 +7218,7 @@ function sluiceWhy(i, j, axis) {
   const sd = sluiceSides(i, j, axis);
   if (!sd) return 'A Sluice goes on the bank, right beside water (a lake, a river or a canal) along one of its long sides (R turns it).';
   const lv = S.elev[tIdx(i, j)], dry = sd[1].filter((t) => S.terrain[t] === T_GROUND && S.elev[t] <= lv && !(S.tidal && S.tidal[t]) && !(S.lava && S.lava[t]));
-  if (!dry.length) return 'Its other side has to be open ground no higher than it, for the water to run out over.';
+  if (!dry.length) return 'Its other side has to be open ground no higher than it, so the water can flow out.';
   return '';
 }
 /** The water behind Sluice b (connected water tiles from its water side, up to 600): how much it can let out. */
@@ -7260,7 +7260,7 @@ function sluiceCan(b) {
   if (b.slOpen) return 'It is open.';
   if (b.slReady > S.time) return `Refilling: ready in ${Math.ceil(b.slReady - S.time)} s.`;
   if (b.fl) return 'Its last flood is still going down.';
-  if (!sluiceSides(b.x, b.y, b.mdAxis)) return 'No water behind it any more.';
+  if (!sluiceSides(b.x, b.y, b.mdAxis)) return 'No water behind it anymore.';
   return '';
 }
 /** Colony p opens (on) or shuts Sluice b (ORDERS.sluice). '' or why not. */
@@ -7270,15 +7270,15 @@ function sluiceOrder(p, b, on) {
     const why = sluiceCan(b);
     if (why) return why;
     const plan = sluiceFloodPlan(b);
-    if (!plan.length) return 'There is no lower ground beyond it for the water to run out over.';
+    if (!plan.length) return 'There is no lower ground beyond it for the water to flood.';
     b.fl = { t0: S.time, ts: plan.map((e) => e.t), d: plan.map((e) => e.d), top: plan[plan.length - 1].d, n: plan.length, rs: S.time + SLUICE.stay, st: plan.map(() => 0) };
     b.slOpen = 1;
     t4Layer('fld');
     const c = bCentre(b);
     if (isMe(p)) sfx('rumble', c.x, c.y);
     const P = S.players[p];
-    postMsg(p, `Sluice open: the water is pouring out over ${plan.length} tiles of low ground.`, b.x, b.y, 'info');
-    for (const Q of S.players) if (!Q.absent && Q.id !== p && foes(Q.id, p) && !isWild(Q.id) && plan.some((e) => S.owner[e.t] === Q.id || (S.bAt[e.t] && getE(S.bAt[e.t])?.owner === Q.id))) postMsg(Q.id, `${playerName(p)} opened a Sluice: a flood is coming down onto your land. Get your robots to high ground.`, plan[0].t % S.W, (plan[0].t / S.W) | 0, 'bad');
+    postMsg(p, `Sluice open: the water is flooding ${plan.length} tiles of low ground.`, b.x, b.y, 'info');
+    for (const Q of S.players) if (!Q.absent && Q.id !== p && foes(Q.id, p) && !isWild(Q.id) && plan.some((e) => S.owner[e.t] === Q.id || (S.bAt[e.t] && getE(S.bAt[e.t])?.owner === Q.id))) postMsg(Q.id, `${playerName(p)} opened a Sluice: a flood is about to cover part of your land. Move your robots to high ground.`, plan[0].t % S.W, (plan[0].t / S.W) | 0, 'bad');
     if (P) P.stats.sluiceOpen = (P.stats.sluiceOpen || 0) + 1;
     return '';
   }
@@ -7362,15 +7362,15 @@ function sluiceReach(b, ts) {
     if (!u.dead) { u.path = null; u.vel = 0; }
   }
   for (const [p, n] of lost) postMsg(p, `The flood destroyed ${n} of your building${n === 1 ? '' : 's'}.`, b.x, b.y, 'lost');
-  for (const [p, n] of swept) postMsg(p, `The flood knocked ${n} of your robot${n === 1 ? '' : 's'} off their feet.`, ts[0] % S.W, (ts[0] / S.W) | 0, 'bad');
+  for (const [p, n] of swept) postMsg(p, `The flood hit and damaged ${n} of your robot${n === 1 ? '' : 's'}.`, ts[0] % S.W, (ts[0] / S.W) | 0, 'bad');
 }
 /** Sluice b's status line (from updateBuilding). */
 function updateSluice(b) {
   const F = b.fl;
-  if (b.slOpen) b.status = `Open: the water is pouring out (${F ? F.n : 0} tiles)`;
+  if (b.slOpen) b.status = `Open: the water is flooding out (${F ? F.n : 0} tiles)`;
   else if (F) b.status = `Shut: the flood is ${S.time < F.rs ? 'standing' : 'going down'}${b.slReady > S.time ? `; refilled in ${Math.ceil(b.slReady - S.time)} s` : ''}`;
   else if (b.slReady > S.time) b.status = `Shut, refilling: ready in ${Math.ceil(b.slReady - S.time)} s`;
-  else b.status = sluiceSides(b.x, b.y, b.mdAxis) ? 'Shut, holding the water back: ready to open' : 'Shut: no water behind it';
+  else b.status = sluiceSides(b.x, b.y, b.mdAxis) ? 'Shut: ready to open' : 'Shut: no water behind it';
 }
 
 /* -------- the Sap Head (SAP) */
@@ -7384,10 +7384,10 @@ function sapWhy(p, b, list) {
   let prev = tIdx(b.x, b.y);
   const seen = new Set();
   for (const t of list) {
-    if (!Number.isInteger(t) || t < 0 || t >= S.W * mapRows() || seen.has(t) || t === tIdx(b.x, b.y)) return 'That route doesn\'t hold together.';
+    if (!Number.isInteger(t) || t < 0 || t >= S.W * mapRows() || seen.has(t) || t === tIdx(b.x, b.y)) return 'That route has a gap in it.';
     seen.add(t);
     const dx = Math.abs((t % S.W) - (prev % S.W)), dy = Math.abs(((t / S.W) | 0) - ((prev / S.W) | 0));
-    if (dx + dy !== 1) return 'A sap runs a tile at a time, straight or round corners (no diagonals).';
+    if (dx + dy !== 1) return 'Each tile of a sap has to share a side with the last one (no diagonals).';
     if (!tunnelable(t)) return 'A sap can\'t run under water, rock, chasms, lava or the tide.';
     if (dist(t % S.W, (t / S.W) | 0, b.x, b.y) > SAP.reach) return `A sap reaches ${SAP.reach} tiles from its Sap Head at most.`;
     prev = t;
@@ -7446,7 +7446,7 @@ function sapTremor(b, t) {
     A.heard[q] = S.time;
     const fx = clamp(i + Math.round((hash2(t, q, 6011) - 0.5) * 2 * SAP.tremorFuzz), 0, S.W - 1), fy = clamp(j + Math.round((hash2(t, q, 6013) - 0.5) * 2 * SAP.tremorFuzz), 0, mapRows() - 1);
     (S.tremors = S.tremors || []).push({ x: fx + 0.5, y: fy + 0.5, p: q, t: S.time });
-    postMsg(q, `A tremor under your ${BDEFS[e.type].name}: something is digging down there. Guard the ground round it.`, fx, fy, 'warn');
+    postMsg(q, `An enemy is digging a tunnel under your ${BDEFS[e.type].name}. Guard the ground around it.`, fx, fy, 'warn');
     P.tremor = { x: fx, y: fy, t: S.time };
     if (P.stats) P.stats.tremors = (P.stats.tremors || 0) + 1;
     // (a rival sends its nearest guard: forts near by answer, as when its buildings are hit: garrisonDefense)
@@ -7614,7 +7614,7 @@ function tunEndWhy(t) {
   if (S.terrain[t] !== T_GROUND || S.ramp[t]) return 'A portal goes on open, level ground (not water, rock or a slope).';
   if (S.bAt[t]) return 'A building stands there.';
   if (S.res[t] || S.road[t] || (S.rail && S.rail[t])) return 'A portal goes on open ground: no road, track or resources there.';
-  if ((S.fld && S.fld[t]) || (S.tidal && S.tidal[t])) return 'Not where the water comes.';
+  if ((S.fld && S.fld[t]) || (S.tidal && S.tidal[t])) return 'Not on ground that floods.';
   if (postAt(t) || padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5)) return 'Not on a Trade Post\'s ground.';
   return '';
 }
@@ -7638,13 +7638,13 @@ function boreWhy(p, u, list) {
     seen.add(t);
     if (k > 0) {
       const a = ugFold(list[k - 1]), f = ugFold(t), dx = Math.abs((f % W) - (a % W)), dy = Math.abs(((f / W) | 0) - ((a / W) | 0));
-      if (Math.max(dx, dy) !== 1) return 'The route has to hold together a tile at a time.';
+      if (Math.max(dx, dy) !== 1) return 'Each tile of the route has to be right beside the last one.';
     }
     if (k > 0 && k < list.length - 1 && !tunUnder(t)) return 'A tunnel can\'t run under a chasm or lava.';
   }
   const s = list[0], why = tunEndWhy(s);
   if (why) return 'Its entrance: ' + why;
-  if (S.owner[s] >= 0 && S.owner[s] !== p) return 'Its entrance goes on your land or no-one\'s.';
+  if (S.owner[s] >= 0 && S.owner[s] !== p) return 'Its entrance goes on your land or unclaimed land.';
   if (S.uc && ucHole(s)) return 'Its entrance: a way down lies there, or one is being dug.';
   if (S.zone[s] !== botZone(u)) return 'Your Tunneler can\'t drive to that entrance.';
   const x = list[list.length - 1], cw = S.ug && ugRow((x / W) | 0) ? ugBoreWhy(p, x) : null; // (into a cave: one p knows of; '' for a patch only surveyed, whose floor nobody has seen)
@@ -7765,7 +7765,7 @@ function boreStep(u, t, dt) {
   // At the face.
   if (!tunEnd(T, e)) {
     const s = T.p[e ? T.p.length - 1 : 0];
-    postMsg(u.owner, 'Your tunnel\'s portal behind the Tunneler was lost: it stopped cutting and came up. Build a Tunnel Portal there and give it Bore on the tunnel again.', s % S.W, (s / S.W) | 0, 'bad');
+    postMsg(u.owner, 'Your tunnel\'s portal behind the Tunneler was lost: it stopped cutting and came back to the surface. Build a Tunnel Portal there and order Bore on the tunnel again.', s % S.W, (s / S.W) | 0, 'bad');
     tunSurfaceTunneler(u, T, e);
     u.task = null;
     return;
@@ -7931,7 +7931,7 @@ function tunHear(T, t) {
     const n = (T.sp || 0) + q * 7;
     const fx = clamp(i + Math.round((hash2(t, n, 7411) - 0.5) * 2 * TUNNEL.fuzz), 0, S.W - 1), fy = clamp(j + Math.round((hash2(t, n, 7413) - 0.5) * 2 * TUNNEL.fuzz), 0, S.H - 1);
     (S.drills = S.drills || []).push({ x: fx + 0.5, y: fy + 0.5, p: q, t: S.time });
-    postMsg(q, 'Drilling heard beneath your land: an enemy tunnel is being cut near here. Guard the ground, or cave it in with a Grader (Build, 6, Cave in).', fx, fy, 'warn');
+    postMsg(q, 'Drilling detected under your land: an enemy is cutting a tunnel near here. Guard the ground, or cave it in with a Grader (Build, 6, Cave in).', fx, fy, 'warn');
     if (P.stats) P.stats.drills = (P.stats.drills || 0) + 1;
     // (a rival sends its nearest guard, as when its buildings are hit: garrisonDefense; and it notes the mark: aiTunnel)
     if (P.ai) { const Rd = P.raided || (P.raided = {}); Rd.x = fx + 0.5; Rd.y = fy + 0.5; Rd.t = S.time; }
@@ -8016,7 +8016,7 @@ function tunCaveIn(T, k, by, what) {
   const c = T.p[k] ?? T.p[0], cx = c % S.W, cy = (c / S.W) | 0;
   addFx('dustcloud', cx + 0.5, cy + 0.5, { r: 1.2 });
   postMsg(T.o, `A stretch of your tunnel caved in${what ? ` (${what})` : ''}${lost ? `: ${lost} robot${lost === 1 ? '' : 's'} inside lost` : ''}. It is shut until a Tunneler bores it out again (Bore, then click one of its portals).`, cx, cy, 'bad');
-  if (by >= 0 && by !== T.o && S.players[by]) { postMsg(by, `You caved in an enemy tunnel${lost ? `: ${lost} of theirs lost inside` : ''}.`, cx, cy, 'good'); S.players[by].stats.tunCaved = (S.players[by].stats.tunCaved || 0) + 1; }
+  if (by >= 0 && by !== T.o && S.players[by]) { postMsg(by, `You caved in an enemy tunnel${lost ? `. Enemy robots lost inside: ${lost}` : ''}.`, cx, cy, 'good'); S.players[by].stats.tunCaved = (S.players[by].stats.tunCaved || 0) + 1; }
   tunChanged();
 }
 /** A Missile or heavy bomb landed at (x, y) (colony `by`'s): a tunnel under it (TUNNEL.blast) caves in there. */
@@ -8518,10 +8518,10 @@ function digPick(b, t) {
     if (node < 0) { b.qRock = 2; b.status = 'No boulders left: digging Stone out of the ground (slow; it never runs out)'; t.phase = 'dig'; t.timer = def.bedrock.dig; return -1; }
     t.face = true; b.qRock = 1;
     b.status = 'No boulders left: cutting Stone from the rock face (it never runs out)';
-  } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid drifting past' : 'Waiting for an asteroid to drift into reach'; t.wait = 1; return -1; }
+  } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid' : 'Waiting for an asteroid to come into reach'; t.wait = 1; return -1; }
   else if (node < 0 && advOn() && tiWait(b)) { t.wait = 3; return -1; } // (resting, or the Titanium in reach is another Mine's just now: b.status says)
   else if (node < 0) { const gr = gatherRes(b.type); b.status = (gr === R_VEIN || gr === R_STALK) && canGather(b) ? `The ${gr === R_VEIN ? 'Bloom vein' : RES[gr].name.toLowerCase()}s in reach are growing back` : `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[gr].name.toLowerCase() + 's'} left in reach`; t.wait = 3; return -1; }
-  else b.status = t.tide ? 'Cutting back the Bloom tide, for Fiber' : 'Gathering ' + GOOD[RES[t.gtype].good].name;
+  else b.status = t.tide ? 'Cutting the Bloom tide for Fiber' : 'Gathering ' + GOOD[RES[t.gtype].good].name;
   return node;
 }
 
@@ -8595,7 +8595,7 @@ function doStaff(u, t, dt) {
         t.wait = 3;
       }
       if (!def.gather && !def.plant && !def.farm && !def.roadworks && !def.nursery) return; // production happens in updateBuilding
-      if (foesAt(b)) { b.status = `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : 'Enemies are'} about: its worker waits inside until they've gone`; t.wait = 1; return; }
+      if (foesAt(b)) { b.status = `${S.wildlife && S.mode === 'colony' ? 'Murmur' : 'Enemies'} nearby: its worker waits inside until they leave`; t.wait = 1; return; }
       if (b.gatherWait > S.time) { // (it turned back on its way out a moment ago: see GATHER_SHY)
         b.status = `Its worker turned back from ${b.gshyWild ? 'the Murmur' : 'enemy warbots'} on the way out: it tries again in ${Math.ceil(b.gatherWait - S.time)}s`;
         t.wait = Math.min(1, b.gatherWait - S.time); return;
@@ -8623,7 +8623,7 @@ function doStaff(u, t, dt) {
         t.act = node >= 0 ? 'gather' : 'plant';
         const have = grovesOf(b);
         if (node < 0 && have < GROVE.most) node = groveNode(b, 'plant');
-        if (node < 0) { b.status = have ? `${have} grove${have === 1 ? '' : 's'} growing: it gathers their Fiber as they bear it` : 'No open ground in reach to plant'; t.wait = 3; return; }
+        if (node < 0) { b.status = have ? `${have} grove${have === 1 ? '' : 's'} growing: it gathers their Fiber when it is ready` : 'No open ground in reach to plant'; t.wait = 3; return; }
         b.status = t.act === 'gather' ? 'Gathering Fiber from the groves' : 'Planting a grove';
       } else if (def.roadworks) {
         // New road first: planned tiles (paid for already, and no use to anyone until they're down), then asphalt.
@@ -8806,7 +8806,7 @@ function t5Blocked(t) {
   if (S.ewK && S.ewK[t]) return 'an earthwork';
   if (postAt(t) || padAt(i + 0.5, j + 0.5) || uplinkAt(t)) return 'neutral ground';
   if (S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) return 'a landmark';
-  if ((S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || liftWreckAt(t) || runwayAt(t)) return 'something that stays';
+  if ((S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || liftWreckAt(t) || runwayAt(t)) return 'something that can\'t be moved';
   return '';
 }
 
@@ -8839,7 +8839,7 @@ function rsvBasin(owner, i, j) {
       if (q.length > RSV.max && !bad) bad = `The low ground here runs on too far (more than ${RSV.max} tiles): a Reservoir fills a closed basin.`;
       for (const u of tfSides(q[h])) {
         if (seen[u] || S.terrain[u] !== T_GROUND || (S.lava && S.lava[u]) || (S.tidal && S.tidal[u]) || S.elev[u] > lv) continue; // (higher ground, rock, chasms and water close it in)
-        if (S.elev[u] < lv) { if (!bad) bad = 'The water would run out: the ground beyond this basin goes down further.'; continue; }
+        if (S.elev[u] < lv) { if (!bad) bad = 'The water would drain away: the ground beyond this basin is lower.'; continue; }
         seen[u] = 1; q.push(u);
       }
     }
@@ -8910,10 +8910,10 @@ function updateReservoir(b, dt) {
     b.rsvS = (b.rsvS || 0) + dt;
     if (b.rsvS >= RSV.soilEvery) { b.rsvS -= RSV.soilEvery; rsvSoil(b); }
   }
-  if (R.st >= 3) { b.status = `Full: ${R.ts.length} tiles of lake. Its banks grow richer, toward farmland`; b.working = true; return; }
+  if (R.st >= 3) { b.status = `Full: ${R.ts.length} tiles of lake. The soil on its banks is improving, up to farmland`; b.working = true; return; }
   if (!t5Power(b, dt, RSV.gens, RSV.reach, RSV.genFuel, 'rsvFuel', 'rsvGens')) {
-    b.status = murmurCutOn(b) ? 'Dark: the Murmur cut its power. It comes back at dawn, its water kept.'
-      : `Waiting, its water kept: no power (${RSV.gens} Generators with Fuel within ${RSV.reach} tiles)`;
+    b.status = murmurCutOn(b) ? 'No power: the Murmur cut it. It comes back at dawn. The water already made is kept.'
+      : `No power: it makes no water, but keeps what it has (needs ${RSV.gens} Generators with Fuel within ${RSV.reach} tiles)`;
     return;
   }
   b.working = true;
@@ -8960,9 +8960,9 @@ function rsvStage(b, st) {
   if (P) P.stats.lakeTiles = (P.stats.lakeTiles || 0) + made.length;
   addFx('ring', c.x, c.y, { color: '#0ad5d8', r: 2.4 });
   logEvent({ t: S.time, k: 'rsv', p: b.owner, g: st });
-  postMsg(b.owner, st === 1 ? 'Your Reservoir\'s basin is puddling: the first water stands in its deepest ground.'
-    : st === 2 ? 'Your Reservoir\'s basin is half full. Its banks are turning green.'
-      : `Your Reservoir\'s basin is full: a lake of ${made.length} tiles. A Port can go on its shore, and its banks grow toward farmland.`, c.x, c.y, 'good');
+  postMsg(b.owner, st === 1 ? 'Your Reservoir has started to fill: there is water in the deepest part of its basin.'
+    : st === 2 ? 'Your Reservoir\'s basin is half full. The soil on its banks is improving.'
+      : `Your Reservoir\'s basin is full: a lake of ${made.length} tiles. You can build a Port on its shore, and the soil on its banks keeps improving, up to farmland.`, c.x, c.y, 'good');
 }
 
 /** Mark Reservoir b's banks (RSV.bank tiles of ground round its lake, none of it a rival's) as its owner's. */
@@ -8998,8 +8998,8 @@ function rsvSoil(b) {
 function lvlHill(b, t0) {
   if (!Number.isInteger(t0) || t0 < 0 || t0 >= S.W * mapRows()) return { why: 'Outside the map.' };
   const base = S.elev[tIdx(b.x, b.y)], reach = (t) => footDist(b, (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5) <= LVL.reach;
-  if (!reach(t0)) return { why: `Out of reach: the Leveller cuts ground within ${LVL.reach} tiles of it.` };
-  if (S.terrain[t0] !== T_GROUND || S.elev[t0] <= base) return { why: 'Pick ground higher than the Leveller\'s own: a hill or mesa within reach.' };
+  if (!reach(t0)) return { why: `Out of reach: the Leveler cuts ground within ${LVL.reach} tiles of it.` };
+  if (S.terrain[t0] !== T_GROUND || S.elev[t0] <= base) return { why: 'Pick ground higher than the Leveler\'s own: a hill or mesa within reach.' };
   if (S.owner[t0] >= 0 && S.owner[t0] !== b.owner) return { why: 'A rival holds that ground.' };
   const seen = new Set([t0]), q = [t0];
   for (let h = 0; h < q.length; h++) for (const u of tfSides(q[h])) {
@@ -9035,7 +9035,7 @@ function lvlPick(b) {
 
 /** Aim Leveller b at the hill under tile t (an order: levelAim). '' or why not. */
 function setLevelAim(b, t) {
-  if (!b || b.dead || !BDEFS[b.type].lvl) return 'That Leveller is gone.';
+  if (!b || b.dead || !BDEFS[b.type].lvl) return 'That Leveler is gone.';
   if (!b.built) return 'It isn\'t built yet.';
   if (megaPacked(b)) return MEGA_PACKED;
   const H = lvlHill(b, t | 0);
@@ -9066,7 +9066,7 @@ function updateLeveller(b, dt) {
   if (room <= 0) { if (b.lvN) lvlCommit(b); b.status = 'Its STONE hopper is full: Haulers carry the Stone off'; return; }
   if (!t5Power(b, dt, 1, LVL.powReach, LVL.genFuel, 'lvFuel', 'lvGens')) {
     if (b.lvN) lvlCommit(b);
-    b.status = murmurCutOn(b) ? 'Dark: the Murmur cut its power. It comes back at dawn.' : `Stopped: no power (a Generator with Fuel within ${LVL.powReach} tiles)`;
+    b.status = murmurCutOn(b) ? 'No power: the Murmur cut it. It comes back at dawn.' : `Stopped: no power (a Generator with Fuel within ${LVL.powReach} tiles)`;
     return;
   }
   b.working = true;
@@ -9109,7 +9109,7 @@ function lvlCommit(b) {
   if (lvlPick(b) < 0) {
     b.lvDone = 1; b.lvAim = undefined; b.lvTs = undefined; b.lvAcc = 0;
     const c = bCentre(b);
-    postMsg(b.owner, 'Your Leveller has cut the hill down: the ground is graded to standard.', c.x, c.y, 'good');
+    postMsg(b.owner, 'Your Leveler has finished cutting the hill: the ground is level.', c.x, c.y, 'good');
   }
 }
 
@@ -9188,7 +9188,7 @@ function ridgePlan(b, line) {
 
 /** Raise Leveller b's ridge along `line` (an order: levelRidge). '' or why not. */
 function setLevelRidge(b, line) {
-  if (!b || b.dead || !BDEFS[b.type].lvl) return 'That Leveller is gone.';
+  if (!b || b.dead || !BDEFS[b.type].lvl) return 'That Leveler is gone.';
   if (!b.built) return 'It isn\'t built yet.';
   if (megaPacked(b)) return MEGA_PACKED;
   const P = ridgePlan(b, line);
@@ -9241,7 +9241,7 @@ function updateRidge(b, dt) {
   }
   if (!t5Power(b, dt, 1, LVL.powReach, LVL.genFuel, 'lvFuel', 'lvGens')) {
     if (b.lvN) ridgeCommit(b);
-    b.status = murmurCutOn(b) ? 'Dark: the Murmur cut its power. It comes back at dawn.' : `Stopped: no power (a Generator with Fuel within ${LVL.powReach} tiles)`;
+    b.status = murmurCutOn(b) ? 'No power: the Murmur cut it. It comes back at dawn.' : `Stopped: no power (a Generator with Fuel within ${LVL.powReach} tiles)`;
     return;
   }
   b.working = true;
@@ -9295,7 +9295,7 @@ function ridgeCommit(b) {
     const all = !ridgeLeft(b), c = bCentre(b);
     ridgeEnd(b);
     b.rgDone = 1;
-    postMsg(b.owner, all ? 'Your Leveller has raised its ridge: routes go round it now.' : 'Your Leveller has raised its ridge as far as it can: something stands in the way of the rest.', c.x, c.y, 'good');
+    postMsg(b.owner, all ? 'Your Leveler has raised its ridge: robots go around it now.' : 'Your Leveler has raised its ridge as far as it can: something blocks the rest.', c.x, c.y, 'good');
   }
 }
 /** Leveller b leaves its ridge (finished or called off): Stone it took for a level not yet piled goes into its hopper. */
@@ -9414,13 +9414,13 @@ function updateBuilding(b, dt) {
   if (def.mandate) updateMandate(b, dt); // (the same: cut off or paused, its lock runs back and its hold starves)
   if (b.cut) { crumble(b, dt); return; }
   if (b.fldT > S.time && !def.sluice) { b.status = 'Flooded: knocked out until the water goes down'; return; } // (stage 4: a Sluice's flood round it)
-  if (S.uc && ucBroken(b)) { b.working = false; b.chg = 0; b.status = 'Broken: it stands still until it is mended, then it goes on by itself'; return; } // (a drill far under the caves, beaten to its last armor: js/deep.js)
+  if (S.uc && ucBroken(b)) { b.working = false; b.chg = 0; b.status = 'Broken: it stops until it is repaired, then starts again by itself'; return; } // (a drill far under the caves, beaten to its last armor: js/deep.js)
   if (S.ocean && seaIdle(b)) return; // (The Gray Sound: a flooded factory, an Airlock)
   if (b.paused) {
     if (def.dome) b.dUp = 0;
     if (def.deepcore) { deepHeld(b); deepWarn(b); } // (turned off, a raid it has already called still comes)
-    b.status = def.burner ? 'Off: burning no Fuel (nothing round it is boosted)' : def.mortar || def.minigun ? 'Off: not firing, and saving its Ammo'
-      : def.deepcore ? 'Off: not digging and burning no Fuel, its depth kept (the Murmur aren\'t drawn to it while it\'s off)'
+    b.status = def.burner ? 'Off: burning no Fuel (it boosts nothing around it)' : def.mortar || def.minigun ? 'Off: not firing, and saving its Ammo'
+      : def.deepcore ? 'Off: not digging and burning no Fuel, its depth kept (it doesn\'t attract the Murmur while it\'s off)'
       : def.rsv ? 'Off: not condensing and burning no Fuel, its water kept' : def.lvl ? 'Off: not cutting, and burning no Fuel'
       : def.seamdrill ? 'Off: not drilling, and drawing no power' : def.seedmast ? 'Off: drawing no power, and its beds have stopped growing'
       : def.dome ? `Off: the dome is down and saves its Crystal (turned on, it takes ${DOME.warm} s to come up)`
@@ -9436,7 +9436,7 @@ function updateBuilding(b, dt) {
   else if (def.pad) { if (!b.status || S.tick % 15 === b.id % 15) b.status = padStatus(b); } // (space: a Launch Pad)
   else if (def.store && !def.magterm && !def.mdriver && !def.catcher) b.status = def.station && !def.terminal && !railPlatforms(b.x, b.y).length ? 'No track beside it yet: Lay track to… (T) on this panel, then click another station' : 'Storing goods';
   else if (def.gate) b.status = 'Open to your bots; enemies have to break it down';
-  else if (def.barrier) b.status = 'Holding the line: enemies have to go round or break through';
+  else if (def.barrier) b.status = 'Blocking the way: enemies have to go around or break through';
   else if (def.ropeway) b.status = b.link ? 'Carrying bots across' : 'Waiting for its far station';
   else if (def.viaduct) b.status = 'Open to traffic';
   if (b.crack && b.armor >= def.armor - 0.01) b.crack = 0; // (a Quake's cracked foundations: mended once repaired to full)
@@ -9468,7 +9468,7 @@ function updateBuilding(b, dt) {
   else if (def.ammo && !def.dome) updateTurret(b, def, dt);
   if (def.missile && b.reload > 0) b.reload = Math.max(0, b.reload - dt);
   if (def.charger && !def.store) {
-    if (murmurCutOn(b)) b.status = 'Dark: the Murmur cut its power. It comes back at dawn.';
+    if (murmurCutOn(b)) b.status = 'No power: the Murmur cut it. It comes back at dawn.';
     else if (chargerDry(b)) {
       b.status = 'Out of Fuel: bots can\'t charge here';
       const P = S.players[b.owner];
@@ -9530,9 +9530,9 @@ function updateDepleted(b, def) {
     if (b.depleted && !b.dryMsg && S.time - b.born > 20) {
       b.dryMsg = 1;
       const shut = def.gather && !none && typeof tiShut === 'function' ? tiShut(b) : ''; // (Titanium it will dig again: not to be dismantled)
-      postMsg(b.owner, shut ? `Your ${def.name} has stopped: the Titanium in its reach lies ${shut}. Drive them off and it digs on.` : def.gather
-        ? `Your ${def.name} has no ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a fresh field.`
-        : burntIn(b.x, b.y, def.radius) ? 'Your Bio Farm has no fertile soil left in reach: its fields were burned, and nothing grows there again. Dismantle it and build one beside open fertile soil.'
+      postMsg(b.owner, shut ? `Your ${def.name} has stopped: the Titanium in its reach lies ${shut}. It starts digging again when that changes.` : def.gather
+        ? `Your ${def.name} has no ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a new deposit.`
+        : burntIn(b.x, b.y, def.radius) ? 'Your Bio Farm has no fertile soil left in reach: its fields were burned, and crops can\'t grow there again. Dismantle it and build one beside open fertile soil.'
           : 'Your Bio Farm has no fertile soil left in reach. Dismantle it and build one beside open fertile soil.', b.x, b.y, 'warn');
     }
     if (!b.depleted) b.dryMsg = 0;
@@ -9540,7 +9540,7 @@ function updateDepleted(b, def) {
   }
   if (!b.depleted) return false;
   const shut = b.noGather !== undefined && typeof tiShut === 'function' ? tiShut(b) : '';
-  b.status = shut ? `Stopped: the Titanium in reach lies ${shut}. It digs on once that is gone` : def.gather ? `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach: dismantle it` : 'No fertile soil left in reach: dismantle it';
+  b.status = shut ? `Stopped: the Titanium in reach lies ${shut}. It starts again when that changes` : def.gather ? `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach: dismantle it` : 'No fertile soil left in reach: dismantle it';
   if (b.staff || b.staffInc) unstaff(b);
   return true;
 }
@@ -9554,7 +9554,7 @@ function tracksUse(def) { return !!(def.staff || (def.charger && !def.store) || 
  */
 function updateGenerator(b, def) {
   if ((S.tick + b.id) % 30) { if (b.powered > S.time) b.working = true; return; }
-  if (murmurCutOn(b)) { b.status = 'Dark: the Murmur cut its power. It comes back at dawn.'; return; }
+  if (murmurCutOn(b)) { b.status = 'No power: the Murmur cut it. It comes back at dawn.'; return; }
   const G = def.burner, step = 30 * SIM_STEP, r2 = G.radius * G.radius, near = [];
   let busy = 0;
   for (const c of S.buildings) {
@@ -9567,7 +9567,7 @@ function updateGenerator(b, def) {
   if (core && !busy) { b.powered = S.time + step + 0.1; b.working = true; b.status = `Feeding ${core}: a Fuel every ${Math.round(DEEP.genFuel / 60)} minute`; return; }
   if (!near.length) { b.status = 'Nothing in reach to power: build it among your factories'; return; }
   if (!busy) { b.status = `Idle: nothing in reach is working (${near.length} building${near.length === 1 ? '' : 's'} in reach)`; return; }
-  if (G.heat && !thermalHot(b)) { b.status = 'Cold: no lava or hot water beside it any more'; return; } // (a Thermal Plant: no Fuel, THERMAL)
+  if (G.heat && !thermalHot(b)) { b.status = 'Cold: no lava or hot water beside it anymore'; return; } // (a Thermal Plant: no Fuel, THERMAL)
   if (!G.heat && !((b.energy || 0) > 0)) {
     if (!(b.stock.fuel > 0)) { b.status = 'Out of Fuel: a Tanker brings it'; return; }
     bump(b.stock, 'fuel', -1); usedGood(b.owner, 'fuel', 1);
@@ -9576,18 +9576,18 @@ function updateGenerator(b, def) {
   if (!G.heat) b.energy -= step;
   b.powered = S.time + step + 0.1;
   b.working = true;
-  b.status = `Powering ${busy} working building${busy === 1 ? '' : 's'} (${near.length} in reach)` + (G.heat ? ', on the heat below: no Fuel' : '');
+  b.status = `Powering ${busy} working building${busy === 1 ? '' : 's'} (${near.length} in reach)` + (G.heat ? ', on heat from the ground: no Fuel needed' : '');
   for (const c of near) c.boostUntil = S.time + step + 0.15;
 }
 
 function produce(b, def, dt) {
   if (def.pump && pumpSeep(b) < 0) {
     // Dry for good: free its worker, and tell the player once.
-    b.status = 'The oil seep has run dry: dismantle this pump';
+    b.status = 'The oil seep is empty: dismantle this pump';
     if (b.staff || b.staffInc) unstaff(b);
     if (!b.dryMsg) {
       b.dryMsg = 1;
-      postMsg(b.owner, 'An Oil Pump has run dry. Dismantle it (your haulers bring back all its materials) and pump another seep.', b.x, b.y, 'warn');
+      postMsg(b.owner, 'An Oil Pump\'s seep is empty. Dismantle the pump (your haulers bring back all its materials) and build one on another seep.', b.x, b.y, 'warn');
     }
     return;
   }
@@ -10161,7 +10161,7 @@ function focusDist(b, t) {
 /** Why defence b can't aim at t now (a short sentence for the player), or '' if it can. */
 function focusWhy(b, t) {
   const def = BDEFS[b.type], nm = def.name;
-  if (!canFocus(def)) return def.disrupt ? `A ${nm} pulses at everything in reach: it has no aim.` : `A ${nm} can't aim at anything.`;
+  if (!canFocus(def)) return def.disrupt ? `A ${nm} hits everything in reach: it can't be aimed.` : `A ${nm} can't aim at anything.`;
   if (!b.built) return `The ${nm} isn't built yet.`;
   if (!t || t.dead || (BDEFS[t.type] ? !S.buildings.includes(t) : !BOTS[t.type] || !S.bots.includes(t))) return 'That target is gone.';
   if (!foes(t.owner, b.owner) || t.owner < 0) return 'That isn\'t an enemy.';
@@ -10171,12 +10171,12 @@ function focusWhy(b, t) {
   } else {
     const bt = BOTS[t.type], flying = !!(bt.air && t.flight && planeAlt(t) >= 0.15);
     if (def.torp && !subUp(t)) return 'A Torpedo Turret only hits submarines under way.';
-    if (def.torp && !subHeard(t, b.x + 0.5, b.y + 0.5)) return 'Its engines are off: the Torpedo Turret can\'t hear it.';
+    if (def.torp && !subHeard(t, b.x + 0.5, b.y + 0.5)) return 'Its engines are off: the Torpedo Turret can\'t detect it.';
     if (def.flak && !bt.air) return 'A Flak Gun only hits aircraft: pick a plane or an Airship.';
     if (def.flak && !flying) return 'A Flak Gun only hits aircraft in the air.';
-    if (!def.flak && bt.air) return `A ${nm} can't hit aircraft: that's what a Flak Gun is for.`;
+    if (!def.flak && bt.air) return `A ${nm} can't hit aircraft: use a Flak Gun.`;
     if (def.mortar && bt.rail) return 'A Mortar Pit can\'t hit a train.';
-    if (def.coast && !bt.sea && focusDist(b, t) > def.coast.land) return `A Coastal Battery fires on robots only on the shore within ${def.coast.land} tiles: ships it reaches further.`;
+    if (def.coast && !bt.sea && focusDist(b, t) > def.coast.land) return `A Coastal Battery fires on robots only on the shore within ${def.coast.land} tiles. It reaches ships farther away.`;
     if (t.inside || t.under || t.dropping) return 'It\'s out of reach (indoors or underground).';
     if (S.ocean && seaMiss(t)) return seaMissWhy(t);
   }
@@ -10256,7 +10256,7 @@ function updateDisruptor(b, def, dt) {
   const hit = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !(S.forest && leafMiss(u, cx, cy)) && !BOTS[u.type].wild && !BOTS[u.type].rail && (BOTS[u.type].capital ? hullDist(u, cx, cy) <= rr && u.cs > 0 : !aloft(u) && dist2(u.x, u.y, cx, cy) <= r2)); // (what's up in the air is out of its reach, as of a turret's, but for a capital ship's shield: it drains that)
   if (!hit.length) { b.status = (b.pulses || 0) + (b.stock.fuel || 0) > 0 ? 'Watching for enemy robots' : 'No Fuel: a Tanker brings it from storage'; b.cd = 0.5; return; }
   if (!(b.pulses > 0)) {
-    if (!((b.stock.fuel || 0) > 0)) { b.status = 'No Fuel to pulse with: a Tanker brings it from storage'; b.cd = 1; return; }
+    if (!((b.stock.fuel || 0) > 0)) { b.status = 'No Fuel for its pulse: a Tanker brings it from storage'; b.cd = 1; return; }
     bump(b.stock, 'fuel', -1);
     usedGood(b.owner, 'fuel', 1);
     b.pulses = d.perFuel;
@@ -10802,7 +10802,7 @@ function arcFire(u, foe, power, bld) {
   if (isMe(u.owner) || S.time - (u.arcSnd || 0) > 0.5) { u.arcSnd = S.time; sfx('arc', u.x, u.y); }
   if (u.gel <= 0 && isMe(u.owner)) {
     const P = S.players[ME];
-    if (S.time - (P.lastArcMsg || -999) > 90) { P.lastArcMsg = S.time; postMsg(ME, 'An Arc Caster has spent all its bolts: it goes back to recharge them (Crystal from your Command Base or a Depot).', Math.floor(u.x), Math.floor(u.y), 'warn'); }
+    if (S.time - (P.lastArcMsg || -999) > 90) { P.lastArcMsg = S.time; postMsg(ME, 'An Arc Caster is out of bolts: it goes back to recharge (Crystal from your Command Base or a Depot).', Math.floor(u.x), Math.floor(u.y), 'warn'); }
   }
 }
 
@@ -10927,7 +10927,7 @@ function scorchSoil(t, by, quiet) {
   if (P) { P.stats.scorched = (P.stats.scorched || 0) + 1; if (foe) P.stats.scorchedFoe = (P.stats.scorchedFoe || 0) + 1; }
   if (!quiet && foe) {
     const Q = S.players[who];
-    if (S.time - (Q.burnMsg ?? -999) > 30) { Q.burnMsg = S.time; postMsg(who, 'Enemy Torches are burning your farmland for good: nothing will grow there again.', i, j, 'lost'); }
+    if (S.time - (Q.burnMsg ?? -999) > 30) { Q.burnMsg = S.time; postMsg(who, 'Enemy Torches are burning your farmland. Crops can never grow on burned soil again.', i, j, 'lost'); }
   }
   return true;
 }
@@ -10938,10 +10938,10 @@ function scorchSoil(t, by, quiet) {
  */
 function scorchTileWhy(t, by) {
   if (!(t >= 0 && t < S.W * mapRows())) return 'Outside the map.';
-  if (burntSoil(t)) return 'That soil is burned already.';
+  if (burntSoil(t)) return 'That soil is already burned.';
   if (!S.fert[t] || S.terrain[t] !== T_GROUND) return 'Pick fertile soil: the dark farmland Bio Farms grow crops on.';
   if (S.bAt[t]) return 'A building stands on it.';
-  if (S.ocean && by >= 0 && seaFoes(by, t)) return 'It is under whole glass: break the dome first.';
+  if (S.ocean && by >= 0 && seaFoes(by, t)) return 'It is under an unbroken dome: break the dome first.';
   if (by !== undefined && by >= 0 && atmosRainAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, by)) return 'It is raining there: an Atmosphere Engine\'s rain puts the fire out. Cut its power first.';
   return '';
 }
@@ -11215,7 +11215,7 @@ function vetUp(u) {
   if (isMe(u.owner) && P && S.time - (P.lastVetMsg ?? -999) >= VET.msgGap) {
     P.lastVetMsg = S.time;
     const who = aOrAn(BOTS[u.type].name);
-    postMsg(ME, `${who[0].toUpperCase() + who.slice(1)} has made ${VET.names[r]}: ${r === 3 ? 'tougher, quicker to fire, and it mends itself between fights' : 'tougher and quicker to fire'}.`, Math.floor(u.x), Math.floor(u.y));
+    postMsg(ME, `${who[0].toUpperCase() + who.slice(1)} reached ${VET.names[r]} rank: ${r === 3 ? 'more health, faster fire, and it repairs itself between fights' : 'more health and faster fire'}.`, Math.floor(u.x), Math.floor(u.y));
   }
 }
 
@@ -11336,7 +11336,7 @@ function siegeStep(b, dt) {
     if (by !== b.sgBy) { b.sgBy = by; b.sgT = 0; b.sgW = 0; siegeNews(b, by); } // (another foe at it: their clock, from nothing)
     b.armor = 0;
     b.sgT += dt;
-    if (!b.sgW && secs - b.sgT <= SIEGE.warn) { b.sgW = 1; postMsg(b.owner, `Your ${BDEFS[b.type].name} falls in ${SIEGE.warn} seconds!`, b.x, b.y, 'bad'); if (isMe(b.owner)) sfx('alert'); }
+    if (!b.sgW && secs - b.sgT <= SIEGE.warn) { b.sgW = 1; postMsg(b.owner, `Your ${BDEFS[b.type].name} will be captured in ${SIEGE.warn} seconds!`, b.x, b.y, 'bad'); if (isMe(b.owner)) sfx('alert'); }
     if (b.sgT >= secs) { siegeEnd(b); captureBuilding(b, by); return true; }
     return false;
   }
@@ -11366,7 +11366,7 @@ function siegeSide(b) {
 function siegeStatus(b) {
   if (!b.sg) return '';
   const left = Math.max(0, Math.ceil(siegeSecs(b) - b.sgT));
-  return b.armor <= 0.01 ? `Being captured by ${playerName(b.sgBy)}: ${left} s left unless your armed robots get to it` : `Capture clock running back: ${left} s`;
+  return b.armor <= 0.01 ? `Being captured by ${playerName(b.sgBy)}: ${left} s left unless your armed robots get to it` : `Capture clock resetting: ${left} s`;
 }
 
 /**
@@ -11440,8 +11440,8 @@ function captureBuilding(b, by) {
     if (def.explodes) burnLiquids(b); // a Refinery's Crude and Fuel go up with it
     if (def.mega) for (const g in def.cost || {}) bump(b.stock, g, Math.floor(def.cost[g] * MEGA.salvage)); // (a wrecked megastructure: part of what it was built of, in crates)
     const n = dropLoot(b);
-    postMsg(by, `Your warbots destroyed the enemy ${name}.` + (n ? ` ${n} good${n === 1 ? '' : 's'} spilled out in crates: your warbots carry them home, one each.` : ''), b.x, b.y, 'good');
-    postMsg(old, `Enemy warbots destroyed your ${name}.` + (n ? ' What was inside spilled out in crates: your haulers collect them once the enemy has gone, unless the raiders carry them off first.' : ''), b.x, b.y, 'lost');
+    postMsg(by, `Your warbots destroyed the enemy ${name}.` + (n ? ` ${n} good${n === 1 ? '' : 's'} dropped in crates: your warbots carry them back, one each.` : ''), b.x, b.y, 'good');
+    postMsg(old, `Enemy warbots destroyed your ${name}.` + (n ? ' Its goods lie there in crates: your haulers collect them once the enemy has gone, unless enemy warbots take them first.' : ''), b.x, b.y, 'lost');
     destroyBuilding(b, true);
   }
 }
@@ -11712,7 +11712,7 @@ function noSafeRoute(u, goal) {
   if (isMe(u.owner) && P && S.time - (P.safeMsgAt ?? -999) > 45) {
     P.safeMsgAt = S.time;
     const what = b && b.owner === u.owner ? ` to your ${BDEFS[b.type].name}${b.built ? '' : ' site'}` : '';
-    postMsg(ME, `No safe route${what}: enemy defences are in the way. Your ${BOTS[u.type].plural} wait rather than drive into their fire: destroy the guns, or build a road round them.`, goal % S.W, (goal / S.W) | 0, 'warn');
+    postMsg(ME, `No safe route${what}: enemy defenses are in the way. Your ${BOTS[u.type].plural} wait where they are. Destroy the guns, or build a road around them.`, goal % S.W, (goal / S.W) | 0, 'warn');
     sfx('alert');
   }
 }
@@ -12032,7 +12032,7 @@ function dangerSweep() {
       const gun = gunOver(b.owner, b.x, b.y), P = S.players[b.owner];
       if (isMe(b.owner) && gun && !brave && !BDEFS[b.type].war && S.time - (P.gunMsgAt || -999) > 45) {
         P.gunMsgAt = S.time;
-        postMsg(ME, `An enemy ${BDEFS[gun.type].name} covers your ${BDEFS[b.type].name}: your robots keep clear of it until the gun is destroyed or runs dry.`, b.x, b.y, 'warn');
+        postMsg(ME, `An enemy ${BDEFS[gun.type].name} covers your ${BDEFS[b.type].name}: your robots keep clear of it until the gun is destroyed or runs out of ammo.`, b.x, b.y, 'warn');
         sfx('alert');
       }
     } else if (!hot && b.underFire) b.underFire = 0;
@@ -12103,8 +12103,8 @@ function takeCover(u, caught) {
     P.foeMsgAt = S.time;
     const fx = foe ? Math.floor(foe.x) : Math.floor(u.x), fy = foe ? Math.floor(foe.y) : Math.floor(u.y);
     const uf = ' To work on anyway, turn on Work under fire (U) on a building\'s panel, or for everything in the Workforce panel.';
-    postMsg(ME, (u.shyOf === 'wild' ? 'The Murmur are about: your workers and haulers keep clear of them, and go back to work once they\'ve gone.'
-      : 'Enemy warbots about: your workers and haulers keep clear of them, and go back to work once they\'ve gone (or your warbots drive them off).') + uf, fx, fy, 'warn');
+    postMsg(ME, (u.shyOf === 'wild' ? 'Murmur nearby: your workers and haulers stay away from them, and go back to work once they leave.'
+      : 'Enemy warbots nearby: your workers and haulers stay away from them, and go back to work once they leave or are destroyed.') + uf, fx, fy, 'warn');
   }
   if (t && t.type === 'staff' && t.phase !== 'go') {
     const b = getE(t.bld);
@@ -12628,7 +12628,7 @@ function eliminate(old, by, how) {
     else if (!isMe(by)) postMsg(ME, `A nuclear missile from ${playerName(by)} destroyed ${playerName(old, true)}'s Command Base.`, x, y, 'warn');
   } else if (down) {
     postMsg(by, `Your warbots captured ${playerName(old, true)}'s Command Base. Everything ${playerName(old, true)} built is yours, unless their team takes that base back.`, x, y, 'good');
-    postMsg(old, `${playerName(by)} captured your Command Base. You're down, not out: you watch until a teammate captures it back, and then you're back in the game.`, x, y, 'lost');
+    postMsg(old, `${playerName(by)} captured your Command Base. You are out for now: you watch until a teammate captures it back, then you play again.`, x, y, 'lost');
     for (const Q of S.players) if (Q.id !== old && Q.id !== by && !Q.absent && !Q.out && !isWild(Q.id)) {
       postMsg(Q.id, allies(Q.id, old) ? `${playerName(by)} captured ${playerName(old, true)}'s Command Base: ${playerName(old, true)} is down and watches until it's retaken. Capture that base back to bring them back in.`
         : `${playerName(by)} captured ${playerName(old, true)}'s Command Base. ${playerName(old, true)} is down, but back in the game if their team retakes it.`, x, y, allies(Q.id, old) ? 'lost' : 'warn');
@@ -12697,7 +12697,7 @@ function teamFallen(p) {
   if (!S.teams || teamStands(p)) return;
   for (const Q of S.players) if (Q.down && Q.id !== p && teamOf(Q.id) === teamOf(p)) {
     delete Q.down; delete Q.help;
-    postMsg(Q.id, 'Your last teammate has fallen too: your colony is out of the game.', undefined, undefined, 'lost');
+    postMsg(Q.id, 'Your last teammate\'s Command Base is lost too: your colony is out of the game.', undefined, undefined, 'lost');
   }
 }
 
@@ -12742,7 +12742,7 @@ function reinstate(p, by) {
   addFx('ring', L.x + 0.5, L.y + 0.5, { color: PLAYER_COLORS[p], r: 3, life: 1.5 });
   sfx('capture', L.x + 0.5, L.y + 0.5);
   logEvent({ t: S.time, k: 'back', p, q: by });
-  const crew = S.horde ? ' Reinforcements stepped out of the base, with goods in its store.' : ` ${n} of your buildings came back with it, and a fresh crew stepped out of the base with goods in its store.`;
+  const crew = S.horde ? ' It has new robots, and goods in its store.' : ` ${n} of your buildings came back with it. The base has new robots, and goods in its store.`;
   postMsg(p, `${playerName(by)} took your Command Base back: you're back in the game!${crew}`, L.x, L.y, 'good');
   for (const Q of S.players) if (Q.id !== p && !Q.absent && !isWild(Q.id)) {
     postMsg(Q.id, Q.id === by ? `You took ${playerName(p, true)}'s Command Base back: ${playerName(p, true)} is back in the game.` : allies(Q.id, p) ? `${playerName(by)} took ${playerName(p, true)}'s Command Base back: ${playerName(p, true)} is back in the game.` : `${playerName(p, true)}'s team took their Command Base back: ${playerName(p, true)} is back in the game.`, L.x, L.y, allies(Q.id, p) ? 'good' : 'warn');
@@ -12886,7 +12886,7 @@ function updateDomination() {
   for (const w of [60, 20]) {
     if (left > w || D.warned <= w) continue;
     D.warned = w;
-    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} to Domination: hold on to your land.` : `${playerName(lead)} wins by Domination in ${w === 60 ? 'one minute' : '20 seconds'}: break its hold on the land!`, undefined, undefined, lead === ME ? 'good' : 'bad');
+    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} to your Domination win: keep your land.` : `${playerName(lead)} wins by Domination in ${w === 60 ? 'one minute' : '20 seconds'}: take land from it now!`, undefined, undefined, lead === ME ? 'good' : 'bad');
   }
 }
 
@@ -13159,7 +13159,7 @@ function warbotAct(u, dt) {
       const P = S.players[u.owner];
       if (S.time - (P.lastRetreatMsg || -99) > 45) {
         P.lastRetreatMsg = S.time;
-        postMsg(u.owner, 'A badly damaged warbot is pulling out of the fight for repairs. It goes back once it\'s fixed.', Math.floor(u.x), Math.floor(u.y), 'warn');
+        postMsg(u.owner, 'A badly damaged warbot is leaving the fight for repairs. It goes back once it\'s repaired.', Math.floor(u.x), Math.floor(u.y), 'warn');
       }
       return;
     }
@@ -14253,7 +14253,7 @@ function squadBreach(us, i, j, attack) {
 /** squadBreach after an order, with a warning to the player who gave it when the squad can't shoot its way through. Returns it. */
 function breachCheck(owner, us, i, j, attack) {
   const r = squadBreach(us, i, j, attack);
-  if (r.need > r.shots) postMsg(owner, `These warbots carry ${r.shots} shots between them${r.reload ? ', with a reload' : ''}: not enough to break through the enemy defences in their way (${r.need} to shoot through). Send more (Torches burn through fastest)${S.ocean ? '' : ', or open the wall with a Missile first'}.`, i, j, 'warn');
+  if (r.need > r.shots) postMsg(owner, `These warbots carry ${r.shots} shots between them${r.reload ? ', with a reload' : ''}: not enough to break through the enemy defenses in their way (${r.need} to shoot through). Send more (Torches burn through fastest)${S.ocean ? '' : ', or open the wall with a Missile first'}.`, i, j, 'warn');
   return r;
 }
 /**
@@ -15081,14 +15081,14 @@ function agFallen() {
     const at = g.dx; delete g.dx;
     if (agMembers(g).some((u) => !u.grpNew)) continue;
     const n = g.dl[0], what = g.paused ? '' : agAtWork(g); delete g.dl;
-    postMsg(g.owner, `The ${g.name} is lost: ${n} robot${n === 1 ? '' : 's'}${what ? `, ${what}` : ''}. It waits for new robots.`, at[0], at[1], 'bad');
+    postMsg(g.owner, `The ${g.name} was destroyed: ${n} robot${n === 1 ? '' : 's'} lost${what ? ` ${what}` : ''}. It waits for new robots.`, at[0], at[1], 'bad');
   }
 }
 /** What group g is at, in a few words after its name ("defending the front"), or ''. */
 function agAtWork(g) {
   const o = g.ord, b = o.tb ? getE(o.tb) : null;
   if (!cmdOn(g)) return { attack: 'attacking', raid: 'on a raid', patrol: 'on patrol' }[o.k] || '';
-  return o.goal === 'push' && o.done ? 'holding what it took' : o.goal === 'push' ? `pushing at ${b && !b.dead ? `the ${BDEFS[b.type].name}` : 'its target'}` : { front: 'defending the front', line: 'defending your line', adv: o.ph === 'line' ? 'holding your line' : 'pushing to your line', harass: 'raiding', terr: 'keeping your territories' }[o.goal] || '';
+  return o.goal === 'push' && o.done ? 'holding its captured target' : o.goal === 'push' ? `attacking ${b && !b.dead ? `the ${BDEFS[b.type].name}` : 'its target'}` : { front: 'defending the front', line: 'defending your line', adv: o.ph === 'line' ? 'holding your line' : 'pushing to your line', harass: 'raiding', terr: 'keeping your territories' }[o.goal] || '';
 }
 
 /** Three times a second: each group's home kept, its flag moved by its order, its units kept on it, its recruits sent on. */
@@ -15102,7 +15102,7 @@ function agTick() {
     if (g.home.b && !agHomeB(g)) {
       const b = getE(g.home.b);
       g.home = b ? { x: b.x, y: b.y } : { x: Math.floor(rallyById(g.flag)?.x ?? 0), y: Math.floor(rallyById(g.flag)?.y ?? 0) };
-      postMsg(g.owner, `The ${g.name} lost its home: it keeps the spot where it stood.`, g.home.x, g.home.y, 'warn');
+      postMsg(g.owner, `The ${g.name} lost the building it was based at: its home is now the spot where that stood.`, g.home.x, g.home.y, 'warn');
     }
     const r = agFlag(g), us = agMembers(g);
     if (!g.paused) {
@@ -15313,10 +15313,10 @@ function agDoing(g) {
   if (g.ord.k === 'attack' && g.ord.done) return 'Holding where the attack ended';
   if (g.ord.k === 'raid') {
     const o = g.ord;
-    if (o.done) return 'Home from the raid, holding';
-    if (o.at === 1) return 'Pulling out of the raid';
+    if (o.done) return 'Back from the raid, holding';
+    if (o.at === 1) return 'Leaving the raid';
     if (o.at === 2) return o.why === 'none' ? 'Resting: no target in the area' : 'Resting before the next raid';
-    if (!o.tk) return o.why === 'none' ? 'Raid: no target in the area clear of guns' : 'Raiding';
+    if (!o.tk) return o.why === 'none' ? 'Raid: every target in the area is covered by guns' : 'Raiding';
     const e = o.tk === 'road' ? null : getE(o.tg), what = o.tk === 'road' ? 'a road' : e ? (e.ent === 'b' ? `a ${BDEFS[e.type].name}` : `a ${BOTS[e.type].name}`) : 'a target';
     return o.sx !== undefined ? 'Raid: forming up' : o.t ? `Raiding ${what}` : `Raid: going for ${what}`;
   }
@@ -15340,7 +15340,7 @@ function agDoing(g) {
  * 7, Depots 6, mines 5, carriers 5, Workers 3, roads 2, junctions 3), less for armor, distance and armed foes near.
  */
 const AG_RAID_WHY = { losses: 'it lost too many', outnumbered: 'enemy reinforcements outnumber it', damage: 'it is badly damaged', ammo: 'it is out of Ammo',
-  time: 'it has been there long enough', done: 'nothing left to hit there', none: 'no target in the area clear of guns', called: 'you called it home' };
+  time: 'it has been there long enough', done: 'nothing left to hit there', none: 'every target in the area is covered by guns', called: 'you recalled it' };
 
 /** Group g's behaviours (Retreat when weak, Reload rotation, Stance): its own, or the defaults (AGROUP.beh). */
 function agBeh(g) { return (g && g.beh) || AGROUP.beh; }
@@ -15468,7 +15468,7 @@ function agRaidOut(g, r, why) {
   o.at = 1; o.t = S.time; o.why = why; delete o.tk; delete o.tg; delete o.sx; delete o.sy;
   delete r.target; delete r.follow; delete r.raid;
   for (const u of rallyMembers(r.id)) { u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; }
-  if (isMe(g.owner) && why !== 'none') postMsg(g.owner, `The ${g.name} pulls out of the raid: ${AG_RAID_WHY[why] || why}.${o.hits ? ` (${o.hits} hit.)` : ''}`, Math.floor(r.x), Math.floor(r.y), why === 'losses' || why === 'outnumbered' ? 'warn' : 'info');
+  if (isMe(g.owner) && why !== 'none') postMsg(g.owner, `The ${g.name} is leaving the raid: ${AG_RAID_WHY[why] || why}.${o.hits ? ` (${o.hits} hit.)` : ''}`, Math.floor(r.x), Math.floor(r.y), why === 'losses' || why === 'outnumbered' ? 'warn' : 'info');
 }
 
 /** Raid: where group g's flag goes (its aim, see AG_ORDERS), and the raid moved on from going in, to striking, home, resting. */
@@ -15660,41 +15660,41 @@ function cmdSay(o, say, a = 0, b = 0) { o.say = say; o.sa = Math.round(a); o.sb 
 /** The commander's words, for the card and the panel: (o, group) => text. */
 const CMD_SAYS = {
   gather: (o) => `Gathering ${o.sa} of ${o.sb}`,
-  mend: (o) => `Mending and reloading: ${o.sa} of ${o.sb} ready`,
+  mend: (o) => `Repairing and reloading: ${o.sa} of ${o.sb} ready`,
   more: (o) => `Waiting for more robots: ${o.sa} against ${o.sb}`,
-  gun: (o) => { const n = cmdGunMore(o); return n < 0 ? 'Far too few for the guns there: more than one army can be' : n ? `Too few for the guns there: about ${n} more robot${n === 1 ? '' : 's'} would do` : 'Mending and reloading before it takes on the guns there'; },
-  noway: () => 'No way there on foot',
-  storm: () => 'Waiting for a storm to blow over',
+  gun: (o) => { const n = cmdGunMore(o); return n < 0 ? 'Far too few for the enemy guns there: even a full army would be too small' : n ? `Too few for the enemy guns there: it needs about ${n} more robot${n === 1 ? '' : 's'}` : 'Repairing and reloading before it attacks the enemy guns there'; },
+  noway: () => 'No ground route there',
+  storm: () => 'Waiting for a storm to end',
   go: () => 'Going straight in',
-  round: (o) => `Going round the ${CMD_DIRS[o.sa] || 'far'} side`,
+  round: (o) => `Going around the ${CMD_DIRS[o.sa] || 'far'} side`,
   path: () => 'Following your path',
   strike: (o) => (o.sb ? `Attacking: ${o.sa} against ${o.sb}` : 'Attacking'),
   guns: (o) => `Knocking out the guns: ${o.sa} left in the way`,
-  siege: () => 'Shelling the guns from out of their reach',
+  siege: () => 'Shelling the guns from beyond their range',
   back: (o) => `Falling back: outnumbered ${o.sb} to ${o.sa}`,
   hurt: () => 'Falling back: losing the fight',
-  dry: () => 'Falling back to mend and reload',
+  dry: () => 'Falling back to repair and reload',
   keep: () => 'Target taken: holding it',
   line: (o) => (o.goal === 'front' ? 'Holding the front' : o.goal === 'adv' ? 'Line reached: holding it' : 'Holding the line'),
-  nohold: () => 'Nobody can come that way: nothing to hold there',
-  low: () => 'Lying low for a while',
+  nohold: () => 'No enemy can come that way: nothing to defend there',
+  low: () => 'Waiting before the next raid',
   few: (o) => `Too few to raid: ${o.sa} left`,
-  meet: (o) => `Meeting an attack: ${o.sa} against ${o.sb}`,
+  meet: (o) => `Fighting off an attack: ${o.sa} against ${o.sb}`,
   none: () => 'No robots left: waiting for new ones',
   // (Push to a line)
   step: (o) => (o.sa > 0 ? `Pushing forward: ${o.sa} tile${o.sa === 1 ? '' : 's'} to go` : 'Taking the line'),
-  form: (o) => `Closing up to attack: ${o.sa} robots`,
-  level: () => 'Waiting for the others to come level',
-  yield: () => 'Falling back: they are too strong here',
+  form: (o) => `Grouping up to attack: ${o.sa} robots`,
+  level: () => 'Waiting for the others to catch up',
+  yield: () => 'Falling back: the enemy is too strong here',
   // (Harass)
   quiet: () => 'Waiting: everything there is guarded',
   gone: () => 'Nothing left there to raid',
   seek: () => 'Looking for a way in',
-  prowl: (o) => `Off to raid ${cmdPreyWords(o)}`,
+  prowl: (o) => `On the way to raid ${cmdPreyWords(o)}`,
   raid: (o) => `Raiding ${cmdPreyWords(o)}`,
-  leave: (o) => `Leaving: ${o.sb} coming`,
-  shot: () => 'Leaving: guns there',
-  home: () => 'Going home to mend and re-arm',
+  leave: (o) => `Leaving: ${o.sb} enemies coming`,
+  shot: () => 'Leaving: enemy guns there',
+  home: () => 'Going home to repair and reload',
 };
 const CMD_DIRS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
 /** About how many more robots the army on order o needs for the guns where it is going (o.say 'gun': o.sb is what stands there), counted as cmdNeed does; 0: it has enough once they are mended; -1: more than an army can be. For words only. */
@@ -16040,7 +16040,7 @@ function cmdGoesBy(g, w, X) {
 function cmdOnPath(g, w, X) {
   const o = g.ord, was = o.dw; if (!o.dr) return;
   o.dw = w.drawn ? 1 : 2;
-  if (o.dw === 2) { if (was !== 2) cmdTell(g, 'lost', 'your path can\'t be walked now, so they pick their own way.', X ? X.x : o.pts[0][0], X ? X.y : o.pts[0][1], 'warn'); return; }
+  if (o.dw === 2) { if (was !== 2) cmdTell(g, 'lost', 'your path is blocked now, so they choose their own way.', X ? X.x : o.pts[0][0], X ? X.y : o.pts[0][1], 'warn'); return; }
   if (!X || was !== 1) return;
   // (one on the path, not on the way to it)
   const T = cmdAim(g), P = o.dr.map(agPt).concat([[T.x, T.y]]); let d = P.length === 1 ? dist2(X.x, X.y, P[0][0], P[0][1]) : Infinity;
@@ -16049,7 +16049,7 @@ function cmdOnPath(g, w, X) {
   if (cmdGoesBy(g, w, X)) { if (X.wall >= 0) cmdTell(g, 'wall', 'there is a wall across your path now. They break through it.', X.x, X.y, 'warn'); return; }
   // (do they come back onto it before the target, by one of its markers further on?)
   const back = o.way.slice(X.at).some((p) => dist(p[0] + 0.5, p[1] + 0.5, T.x, T.y) > CMD.stage[0] && w.walk.some((t) => cmdPlanDist(t, tIdx(p[0], p[1])) <= 2.5));
-  cmdTell(g, 'shut', `your path is blocked at one spot now. They go round it${back ? ', then back onto your path' : ' by another way'}.`, X.x, X.y, 'warn');
+  cmdTell(g, 'shut', `your path is blocked at one spot now. They go around it${back ? ', then back onto your path' : ' by another way'}.`, X.x, X.y, 'warn');
 }
 /** The way commander g means to go once it sets off (w: cmdWayIn; null: none), as things stand: the map draws it while it gathers. */
 function cmdMean(g, w) {
@@ -16245,7 +16245,7 @@ function cmdPush(g, r, us) {
     o.n = Math.min(99, (o.n || 0) + 1); o.n0 = here.length; o.p0 = Math.round(mine * 10) / 10;
     for (const u of here) u.task.go = 1;
     cmdTakeWay(g, w);
-    cmdTell(g, 'go', w.drawn ? `${here.length} robots set off along your path.` : w.round ? `${here.length} robots set off, round the ${CMD_DIRS[w.d8]} side.` : `${here.length} robots set off.`, M[0], M[1]);
+    cmdTell(g, 'go', w.drawn ? `${here.length} robots set off along your path.` : w.round ? `${here.length} robots set off, around the ${CMD_DIRS[w.d8]} side.` : `${here.length} robots set off.`, M[0], M[1]);
   }
   const go = on.filter((u) => u.task.go), gone = us.filter((u) => u.task && u.task.type === 'hold' && u.task.rally === r.id && u.task.go);
   if (o.ph === 'back') {
@@ -16377,7 +16377,7 @@ function cmdBack(g, r, us, say, a, b) {
   else if (o.ph === 'go' && o.dw === 1) o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); // (stopped on the path drawn: more of them next time, and what guards the path is counted then: cmdWaySteps)
   cmdPhase(g, 'back'); cmdSay(o, say, a, b); o.tg = 0;
   for (const u of us) { if (!u.task || u.task.type !== 'hold' || u.task.rally !== r.id || !u.task.go) continue; delete u.task.go; u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; u.rc = 0; }
-  cmdTell(g, 'back', say === 'dry' ? 'they fall back to mend and reload before the next go.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to regroup.` : 'losing the fight. They fall back to regroup.', M[0], M[1], say === 'dry' ? 'info' : 'warn');
+  cmdTell(g, 'back', say === 'dry' ? 'they fall back to repair and reload before the next attack.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to regroup.` : 'losing the fight. They fall back to regroup.', M[0], M[1], say === 'dry' ? 'info' : 'warn');
 }
 
 /* Hold: the line */
@@ -16663,7 +16663,7 @@ function cmdFitLine(owner, P, hi, near = CMD.hold.near, sure, land) {
       queue[v] = undefined;
     }
     const next = new Map(); for (const [c, v] of goal) if (d[c] < 1e9) next.set(c, d[c] + v);
-    if (!next.size) return 'That line can\'t be fitted to the ground.';
+    if (!next.size) return 'That line doesn\'t fit the ground there.';
     legs.push({ d, from, start: cost }); cost = next;
   }
   let at = -1, bv = 1e9; for (const [c, v] of cost) if (v < bv || (v === bv && c < at)) { bv = v; at = c; }
@@ -16675,7 +16675,7 @@ function cmdFitLine(owner, P, hi, near = CMD.hold.near, sure, land) {
   for (const k of dirs) { x += CUT_X[k]; y += CUT_Y[k]; const c = y * (W + 1) + x; if (seen.has(c)) { const n = seen.get(c); for (const [q, v] of seen) if (v > n) seen.delete(q); walk.length = n; } else { walk.push(k); seen.set(c, walk.length); } }
   let c = [sx, sy, walk.map((k) => String.fromCharCode(97 + k)).join('')], st = cmdSteps(m, c);
   // Closed ground past the ends drawn is no part of it.
-  if (!st.some((s) => s.open)) return near === H.near ? cmdFitLine(owner, drawn, hi, H.tight, sure, land) : 'Nobody can walk across there: there is nothing to hold.'; // (settled on a cliff or a shore close by, closed all along: once more, close to where it was drawn)
+  if (!st.some((s) => s.open)) return near === H.near ? cmdFitLine(owner, drawn, hi, H.tight, sure, land) : 'No robot can cross there: there is nothing to defend.'; // (settled on a cliff or a shore close by, closed all along: once more, close to where it was drawn)
   const past = (s) => { // (nearest to one of its ends, and not close to that)
     const x = (s.x0 + s.x1) / 2, y = (s.y0 + s.y1) / 2; let d = 2.25; for (let k = 0; k + 1 < P0.length; k++) d = Math.min(d, cmdSegDist2(x, y, P0[k][0], P0[k][1], P0[k + 1][0], P0[k + 1][1]));
     const beyond = (p, q) => (x - p[0]) * (p[0] - q[0]) + (y - p[1]) * (p[1] - q[1]) > 0.7 * dist(p[0], p[1], q[0], q[1]), n = P0.length;
@@ -17081,7 +17081,7 @@ function cmdTakeUp(g) {
   if (join) {
     lk = join[0].ord.lk; L = cmdGoes(join[0].ord);
     if (front) { const T = cmdShared(join[0], join[1], P, n, g.id); L = T.L; o.fa = T.fa; for (const q of T.all) { q.ord.ln = L; q.ord.fa = o.fa; q.ord.mb = ''; q.ord.fd = undefined; } } else if (o.goal === 'line') { const T = cmdLonger(join[0], o.pts); if (T) { L = T.L; for (const q of agList(g.owner)) if (q !== g && cmdOn(q) && q.ord.lk === lk && cmdHolds(q.ord)) { q.ord.ln = L; q.ord.mb = ''; q.ord.fd = undefined; if (q.ord.goal === 'line') q.ord.pts = T.pts; } o.pts = T.pts; } }
-  } else if (front) { if (!F0) return 'There is no front there: no enemy can come that way on foot.'; L = F0.L; o.fa = [Math.floor(P[0][0]), Math.floor(P[0][1])]; } else { L = D; const why = cmdLong(P, L); if (typeof L === 'string') return why; }
+  } else if (front) { if (!F0) return 'There is no front there: no enemy robot can come that way.'; L = F0.L; o.fa = [Math.floor(P[0][0]), Math.floor(P[0][1])]; } else { L = D; const why = cmdLong(P, L); if (typeof L === 'string') return why; }
   o.ln = L; o.lk = lk; o.lkT = S.time; delete o.rr; delete o.mb; delete o.sg;
   const F = cmdShow(L); o.fit = { parts: F.parts, gates: F.gates };
   if (join) cmdDeal(g, true); // (each its own stretch from the start)
@@ -17780,7 +17780,7 @@ function cmdAdvBack(g, r, us, say, a, b) {
   const F = cmdAdvSpots(o, o.rem), f = F[0]; o.m = cmdTile(g.owner, f.x, f.y, c.z, false, 4) || o.m;
   cmdAdvForm(g, on); o.fd = 'l';
   for (const u of on) { u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; u.rc = 0; }
-  cmdTell(g, 'back', say === 'dry' ? 'they fall back a little to mend and reload.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to the last line they can hold.` : say === 'yield' ? 'the enemy there is too strong. They fall back to the last line they can hold.' : 'losing the fight. They fall back to the last line they can hold.', f.x, f.y, say === 'dry' ? 'info' : 'warn');
+  cmdTell(g, 'back', say === 'dry' ? 'they fall back a little to repair and reload.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to the last line they can hold.` : say === 'yield' ? 'the enemy there is too strong. They fall back to the last line they can hold.' : 'losing the fight. They fall back to the last line they can hold.', f.x, f.y, say === 'dry' ? 'info' : 'warn');
   return [f.x, f.y];
 }
 
@@ -18006,7 +18006,7 @@ function cmdHarass(g, r, us) {
   if (!stand && S.time - (o.ev || -99) > 8) cmdCare(g, r, us.filter((u) => !inPack.has(u.id)), us.length, K.mend, 0.7);
   const ready = stand ? [] : pool.filter((u) => botHolds(u) && u.hp >= u.maxHp * K.mend * 0.9 && dist2(u.x, u.y, M[0], M[1]) <= 36);
   if (us.length < H.min) { cmdNeed(us, H.pack, null, 0, 'few'); if (!o.pk.length && !stand) cmdSay(o, 'few', us.length); }
-  if (!G) { for (const p of o.pk) if (p.ph !== 'home') cmdPackHome(g, p, p.us.map((id) => byId.get(id)), 'gone'); if (!o.pk.length) { cmdSay(o, 'gone'); if (!o.done) { o.done = 1; cmdTell(g, 'done', 'there is nobody left there to raid. Give it a new goal.', M[0], M[1], 'good'); } } }
+  if (!G) { for (const p of o.pk) if (p.ph !== 'home') cmdPackHome(g, p, p.us.map((id) => byId.get(id)), 'gone'); if (!o.pk.length) { cmdSay(o, 'gone'); if (!o.done) { o.done = 1; cmdTell(g, 'done', 'there is nothing left there to raid. Give it a new goal.', M[0], M[1], 'good'); } } }
   else if ((o.lookT || 0) <= S.time && ready.length >= H.min && o.pk.filter((p) => p.ph !== 'home').length < H.packs) {
     // (the fast ones first; slow ones only where there are too few of those: they couldn't get away)
     const fast = ready.filter((u) => BOTS[u.type].speed >= H.fast), home = us.filter((u) => !inPack.has(u.id) && !BOTS[u.type].special && !(u.task && u.task.plate)), quick = home.filter((u) => BOTS[u.type].speed >= H.fast).length;
@@ -18213,12 +18213,12 @@ function cmdAskWords(g) {
   const say = q.k === 'ammo' ? `${q.a} of ${q.b} are nearly out of Ammo and no garrison they can walk to has any.`
     : q.k === 'mend' ? `${q.a} of ${q.b} are damaged and there is no Repair Station they can walk to with Alloy in it.`
     : q.k === 'few' ? (q.a ? `only ${robots(q.a)} left.` : 'no robots left.')
-    : q.k === 'gun' ? `the guns there are too much for ${robots(q.a)}.`
-    : `${q.k === 'line' ? `the ${g.ord.goal === 'front' ? 'front' : 'line'} is ` : ''}${q.b > q.a ? `outnumbered ${q.b} to ${q.a}` : q.k === 'line' ? `hard pressed, ${q.b} against ${q.a}` : `${robots(q.a)} against ${q.b} is not enough`}.`;
+    : q.k === 'gun' ? `the guns there are too strong for ${robots(q.a)}.`
+    : `${q.k === 'line' ? `the ${g.ord.goal === 'front' ? 'front' : 'line'} is ` : ''}${q.b > q.a ? `outnumbered ${q.b} to ${q.a}` : q.k === 'line' ? `under heavy attack, ${q.b} against ${q.a}` : `${robots(q.a)} against ${q.b} is not enough`}.`;
   if (q.k === 'ammo') return { say, ask: 'Get Ammo to an Outpost near them.', send: 0 };
   if (q.k === 'mend') return { say, ask: 'A Repair Station near them would help.', send: 0 };
   const L = cmdLend(g, q.n, q.k), from = new Map();
-  if (!L.length) return { say, ask: q.k === 'gun' ? 'It needs Railgunners for them, and none can be spared: make some at your Bot Foundry. Bombs on the guns would help too.' : `None can be spared: make ${q.n} more at your Bot Foundry.`, send: 0 };
+  if (!L.length) return { say, ask: q.k === 'gun' ? 'It needs Railgunners for them, and none can be spared: make some at your Bot Foundry. Bombing the guns also helps.' : `None can be spared: make ${q.n} more at your Bot Foundry.`, send: 0 };
   for (const e of L) from.set(e.g, (from.get(e.g) || 0) + 1);
   const src = [...from].map(([id, n]) => `${from.size > 1 ? n + ' ' : ''}from ${id ? `the ${agById(id).name}` : 'those in no army'}`), types = new Set(L.map((e) => e.u.type)), one = types.size === 1 ? BOTS[L[0].u.type] : null;
   const what = one ? (L.length === 1 ? one.name : one.plural) : 'robots';
@@ -18276,7 +18276,7 @@ const CMD_GOALS = {
   line: { name: 'Hold a line', pts: [2, 5], phs: ['', 'line', 'back'], think: (g, r, us) => cmdLine(g, r, us), set: (g) => cmdTakeUp(g),
     check: (g, pts) => (pts.length < 2 ? 'The line needs 2 points at least.' : cmdFit(g.owner, pts, cmdMen(g)).why) },
   front: { name: 'Defend a front', pts: [1, 1], phs: ['', 'line', 'back'], think: (g, r, us) => cmdLine(g, r, us), set: (g) => cmdTakeUp(g),
-    check: (g, pts) => (!pts.length ? 'Pick a place on your border.' : cmdFrontAt(g.owner, pts[0][0], pts[0][1], cmdMen(g)) ? '' : cmdTheirs(g.owner, pts[0][0], pts[0][1]) ? 'That is the enemy\'s land: pick a place on your border.' : 'There is no front there: no enemy can come that way on foot.') },
+    check: (g, pts) => (!pts.length ? 'Pick a place on your border.' : cmdFrontAt(g.owner, pts[0][0], pts[0][1], cmdMen(g)) ? '' : cmdTheirs(g.owner, pts[0][0], pts[0][1]) ? 'That is the enemy\'s land: pick a place on your border.' : 'There is no front there: no enemy robot can come that way.') },
   adv: { name: 'Push to a line', pts: [2, 5], phs: ['', 'gather', 'adv', 'back', 'line'], think: (g, r, us) => cmdAdv(g, r, us), set: (g) => cmdAdvTake(g),
     check: (g, pts) => (pts.length < 2 ? 'The line needs 2 points at least.' : cmdFit(g.owner, pts, cmdMen(g)).why) },
   harass: { name: 'Harass', pts: [1, 1], one: true, phs: ['', 'gather', 'strike'], think: (g, r, us) => cmdHarass(g, r, us),
@@ -18434,16 +18434,16 @@ function cmdSet(g, goal, pts, tb, st, dr) {
   if (!G) return 'Unknown goal.';
   pts = (Array.isArray(pts) ? pts : []).filter((p) => Array.isArray(p) && inMap(p[0] | 0, p[1] | 0)).map((p) => [p[0] | 0, p[1] | 0]).slice(0, G.pts[1]);
   let b = tb ? getE(tb) : null;
-  if (G.one && b && !b.dead && b.ent === 'b' && b.owner >= 0 && !foes(b.owner, g.owner)) return 'That one is not an enemy\'s.';
+  if (G.one && b && !b.dead && b.ent === 'b' && b.owner >= 0 && !foes(b.owner, g.owner)) return 'That building is not an enemy\'s.';
   if (b && (b.dead || b.ent !== 'b' || !foes(b.owner, g.owner))) b = null;
   if (b && G.one) pts = [[b.x, b.y]];
   if (pts.some((p) => cmdRock(p[1]))) return 'That is off the map.';
   if (pts.some((p) => cmdNowhere(p[0], p[1]))) return cmdBlack();
   const why = G.check(g, pts, b);
   if (why) return why;
-  if (dr != null && (goal !== 'push' || !cmdDrawnOk(dr))) return 'That is no path to follow.';
-  if (dr != null && cmdDrawnLen(dr) > CMD.drawn.far) return 'That path is too long for one march: robots would run out of charge. Draw a shorter one.';
-  if (dr != null && S.ug && dr.some((p) => ugHides(g.owner, tIdx(p[0], p[1])))) return 'You do not know that cave yet.';
+  if (dr != null && (goal !== 'push' || !cmdDrawnOk(dr))) return 'That path can\'t be used.';
+  if (dr != null && cmdDrawnLen(dr) > CMD.drawn.far) return 'That path is too long: robots would run out of charge on the way. Draw a shorter one.';
+  if (dr != null && S.ug && dr.some((p) => ugHides(g.owner, tIdx(p[0], p[1])))) return 'You have not found that cave yet.';
   const was = cmdOn(g) ? g.ord : null;
   if (!was) { g.sz0 = g.size; g.size = AGROUP.maxSize; }
   g.ord = { k: 'cmd', goal, pts, at: 0, tb: b ? b.id : 0, st: CMD_STYLES[st] ? st : was ? was.st : 1, sh: was ? was.sh : cmdShareStart(g.owner), ph: '' };
@@ -18778,7 +18778,7 @@ function rideShort(R, why) {
   if (isMe(R.owner) && P && S.time - (P.tcShortMsg ?? -99) > 30) {
     P.tcShortMsg = S.time;
     const c = getE(R.cs[0]);
-    postMsg(R.owner, `${why === 'here' ? 'Enemies came up on the Troop Carriers' : 'Danger ahead of the Troop Carriers'}: they let ${g ? 'the ' + g.name : 'their riders'} out and drive home. ${g ? 'It walks on from there.' : R.man ? 'They hold there.' : 'They walk on from there.'}`, c ? Math.floor(c.x) : R.dx, c ? Math.floor(c.y) : R.dy, 'warn');
+    postMsg(R.owner, `${why === 'here' ? 'Enemies are close to the Troop Carriers' : 'Danger ahead of the Troop Carriers'}: they let ${g ? 'the ' + g.name : 'their riders'} out and drive home. ${g ? 'It walks on from there.' : R.man ? 'They hold there.' : 'They walk on from there.'}`, c ? Math.floor(c.x) : R.dx, c ? Math.floor(c.y) : R.dy, 'warn');
   }
   rideEnd(R);
 }
@@ -18965,7 +18965,7 @@ function carrierTake(owner, c) {
 function orderBoardCarrier(owner, ids, c) {
   if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
   const vs = ids.map(getE).filter((u) => { if (!u || !carrierRider(u) || u.owner !== owner) return false; const h = u.inside ? getE(u.inside) : null; return S.zone[h ? tIdx(h.x, h.y) : tIdx(Math.floor(u.x), Math.floor(u.y))] === botZone(c); });
-  if (ids.length && ids.every((id) => { const u = getE(id); return u && BOTS[u.type].special; })) return 'It rides in no Troop Carrier: right-click where you want it, and it drives there.';
+  if (ids.length && ids.every((id) => { const u = getE(id); return u && BOTS[u.type].special; })) return 'It can\'t ride in a Troop Carrier: right-click where you want it, and it drives there.';
   if (!vs.length) return 'Only army robots and Workers can ride it (and only ones that can get to it).';
   const room = BOTS[c.type].seats - ferryAboard(c).length;
   if (room <= 0) return 'That Troop Carrier is full.';
@@ -19089,13 +19089,13 @@ function orderCarrierOut(owner, c) {
 /** What carrier c is doing, in a few words (its panel). */
 function carrierDoing(c) {
   const R = c.trip ? rideById(c.trip) : null, n = ferryAboard(c).length, g = R && R.g ? agById(R.g) : null, who = g ? ` for the ${g.name}` : '';
-  if (R && R.ph === 'meet') return n ? `Taking on riders${who}: ${n} of ${BOTS[c.type].seats} aboard${R.man && R.dx >= 0 ? ', then off where you sent it' : ''}` : c.tripAt ? `Waiting for riders${who}` : `Driving out to pick up riders${who}`;
+  if (R && R.ph === 'meet') return n ? `Taking on riders${who}: ${n} of ${BOTS[c.type].seats} aboard${R.man && R.dx >= 0 ? ', then it drives where you sent it' : ''}` : c.tripAt ? `Waiting for riders${who}` : `Driving out to pick up riders${who}`;
   if (R && R.ph === 'man') return R.home ? `Bringing ${n} home to its Barracks` : R.dx >= 0 ? `Carrying ${n}: driving where you sent it` : `Carrying ${n}: right-click where to take them (its panel open)`;
   if (R) return `Carrying ${n}${who}`;
   if (c.task && c.task.type === 'drive') return 'Driving where you sent it';
   if (c.task && c.task.type === 'wait') return 'Waiting where you sent it';
-  if (c.task && c.task.type === 'refuel') return 'Off to fill up with Fuel';
-  if (c.inside && c.inside === c.home) return (c.bat ?? 100) < TROOP.go ? 'Parked: low on Fuel' : c.hp < c.maxHp * 0.5 ? 'Parked: being mended' : 'Parked in its Barracks\' bay';
+  if (c.task && c.task.type === 'refuel') return 'On the way to refuel';
+  if (c.inside && c.inside === c.home) return (c.bat ?? 100) < TROOP.go ? 'Parked: low on Fuel' : c.hp < c.maxHp * 0.5 ? 'Parked: being repaired' : 'Parked in its Barracks\' bay';
   return c.home ? 'Driving home to its Barracks' : 'No Barracks with room: build one';
 }
 
@@ -19156,12 +19156,12 @@ function missileBotAt(owner, i, j) {
 }
 
 /** Can this silo fire at tile (i, j) now? '' if so, otherwise why not. */
-const CAVE_ROOF = 'The roof is in the way: no Missile, bomb or aircraft reaches inside the caves.';
+const CAVE_ROOF = 'No Missile, bomb or aircraft can reach inside the caves.';
 function missileBlocked(silo, i, j) {
   if (!silo || silo.dead || !silo.built) return 'That Silo is gone.';
   if (!(silo.stock.warhead > 0)) return 'This Silo has no Missiles: haulers bring them from a Missile Factory.';
   if (silo.reload > 0) return `Reloading: ready in ${Math.ceil(silo.reload)}s.`;
-  if (eventNow('dust')) return S.event.endless ? 'A dust storm grounds every Missile, and this one never blows over.' : `A dust storm grounds every Missile: ${Math.ceil(S.event.t1 - S.time)}s until it blows over.`;
+  if (eventNow('dust')) return S.event.endless ? 'A dust storm grounds every Missile, and this one lasts for the rest of the game.' : `A dust storm grounds every Missile: ${Math.ceil(S.event.t1 - S.time)}s until it ends.`;
   if (S.ls) { const w = stormMissile(silo.x + 0.5, silo.y + 0.5, i + 0.5, j + 0.5); if (w) return w; }
   if (dist(silo.x, silo.y, i, j) > BDEFS[silo.type].missile.range) return `Out of range: Missiles reach ${BDEFS[silo.type].missile.range} tiles.`;
   if (caveAt(i + 0.5, j + 0.5)) return CAVE_ROOF;
@@ -19341,7 +19341,7 @@ function nukeBlocked(silo, i, j) {
   if (!silo.armed) return 'No nuclear missile yet: it needs 6 Enriched Uranium, 4 Alloy and 2 Chips, then a minute to assemble.';
   if (!inMap(i, j)) return 'Off the map.';
   if (dist(silo.x, silo.y, i, j) > NUKE.range) return `Out of range: nuclear missiles reach ${NUKE.range} tiles.`;
-  if (eventNow('dust')) return S.event.endless ? 'A dust storm grounds every missile, and this one never blows over.' : `A dust storm grounds every missile: ${Math.ceil(S.event.t1 - S.time)}s until it blows over.`;
+  if (eventNow('dust')) return S.event.endless ? 'A dust storm grounds every missile, and this one lasts for the rest of the game.' : `A dust storm grounds every missile: ${Math.ceil(S.event.t1 - S.time)}s until it ends.`;
   if (S.ls) { const w = stormMissile(silo.x + 0.5, silo.y + 0.5, i + 0.5, j + 0.5); if (w) return w; }
   if (caveAt(i + 0.5, j + 0.5)) return CAVE_ROOF;
   return '';
@@ -19497,7 +19497,7 @@ function evacCraft(u) {
   const b = u.inside ? getE(u.inside) : null, x = b ? bCentre(b).x : u.x, y = b ? bCentre(b).y : u.y, M = u.mission;
   if (!inEvac(u.owner, x, y)) return 0;
   if (!u.sf) {
-    if (M) craftAbort(u, M.kind === 'supply' ? '' : `The blast ring is being cleared: the ${BOTS[u.type].name}'s job is called off.`); // (still loading)
+    if (M) craftAbort(u, M.kind === 'supply' ? '' : `Robots are leaving the blast ring: the ${BOTS[u.type].name}'s job is called off.`); // (still loading)
     craftLaunch(u, x, y, true);
     u.sf.pad = isPad(b) ? b.id : 0;
   } else if (u.sf.ph === 'ground') {
@@ -19566,11 +19566,11 @@ function evacAfter(cx, cy) {
         else if (at[0] !== M.x || at[1] !== M.y) { M.x = at[0]; M.y = at[1]; if (M.kind !== 'fetch') M.flag = 0; }
       }
       if (lost) {
-        const why = `Fallout where the ${name} was to land, and nowhere clear of it close by: ${F ? 'it flies home' : 'the flight is called off'}.`;
+        const why = `Fallout where the ${name} was to land, and no safe spot nearby: ${F ? 'it flies home' : 'the flight is called off'}.`;
         if (F) { postMsg(u.owner, why, M.x, M.y, 'warn'); M.phase = 'back'; craftHome(u); } else craftAbort(u, why);
         continue;
       }
-      if (moved) postMsg(u.owner, `Fallout where the ${name} was to land: it will come down clear of it.`, moved[0], moved[1], 'warn');
+      if (moved) postMsg(u.owner, `Fallout where the ${name} was to land: it will land outside the fallout.`, moved[0], moved[1], 'warn');
     }
     if (!F || !F.land || (F.pad ? isPad(getE(F.pad)) : !hot(F.tx, F.ty, 0) || (M && M.phase === 'out'))) continue; // (goods or an Outpost kit still go down in it: a few seconds, then it is away)
     craftHome(u);
@@ -19656,7 +19656,7 @@ function nukeImpact(m) {
     postMsg(p, mine ? `Nuclear strike: ${theirs} rival building${theirs === 1 ? '' : 's'} destroyed.` + (lost[p] ? ` You lost ${lost[p]} of your own.` : '')
       : `A nuclear strike destroyed ${lost[p]} of your buildings.`, ci, cj, mine ? 'good' : 'lost');
   }
-  postMsg(ME, `Fallout: radiation lingers ${RAD.nuke.r} tiles round the blast for about ${Math.round(RAD.nuke.life / 60)} minutes. Robots in it sicken, work there slows and nothing can be built.`, ci, cj, 'warn');
+  postMsg(ME, `Fallout: radiation stays for ${RAD.nuke.r} tiles around the blast for about ${Math.round(RAD.nuke.life / 60)} minutes. Robots in it lose health, work there slows and nothing can be built.`, ci, cj, 'warn');
   // A Command Base hit squarely is gone, and its colony with it: what's left of it goes to the colony that fired
   // (as when a Command Base is captured), and the base itself is rubble.
   for (const b of direct) {
@@ -19765,7 +19765,7 @@ function radClearIn(i, j) {
 function radWhy(i, j) {
   if (!radAt(i + 0.5, j + 0.5)) return '';
   const n = radClearIn(i, j);
-  return `Radiation: this ground is too hot to build on${n > 0 ? ` for about ${n >= 90 ? Math.round(n / 60) + ' more minutes' : n + ' more seconds'}` : ''}. The zone shrinks as it cools.`;
+  return `Radiation: nothing can be built on this ground${n > 0 ? ` for about ${n >= 90 ? Math.round(n / 60) + ' more minutes' : n + ' more seconds'}` : ''}. The zone shrinks over time.`;
 }
 
 /**
@@ -19783,8 +19783,8 @@ function reactorDown(b) {
   const mins = Math.round(RAD.reactor.life / 60);
   for (const Q of S.players) {
     if (Q.absent || Q.out || isWild(Q.id)) continue;
-    postMsg(Q.id, Q.id === b.owner ? `Reactor core breached: your Nuclear Reactor is destroyed, and radiation spreads ${RAD.reactor.r} tiles round it for about ${mins} minutes. Robots in it sicken, work there slows and nothing can be built.`
-      : `${playerName(b.owner, true)}'s Nuclear Reactor is breached: a radiation zone ${RAD.reactor.r} tiles round it for about ${mins} minutes.`, b.x, b.y, Q.id === b.owner ? 'lost' : 'warn');
+    postMsg(Q.id, Q.id === b.owner ? `Reactor core breached: your Nuclear Reactor is destroyed, and radiation spreads ${RAD.reactor.r} tiles around it for about ${mins} minutes. Robots in it lose health, work there slows and nothing can be built.`
+      : `${playerName(b.owner, true)}'s Nuclear Reactor is breached: a radiation zone ${RAD.reactor.r} tiles around it for about ${mins} minutes.`, b.x, b.y, Q.id === b.owner ? 'lost' : 'warn');
   }
   logEvent({ t: S.time, k: 'reactorDown', p: b.owner, q: by });
 }
@@ -19951,7 +19951,7 @@ function settlePlans() {
       const cost = gateUpgradeCost();
       if (Object.keys(cost).some((g) => sh.has(g))) { keep.push(it); continue; }
       if (!canAffordRoad(o, cost)) { for (const g in cost) if (!canAffordRoad(o, { [g]: cost[g] })) sh.add(g); keep.push(it); continue; }
-      if (!wallToGate(o, b)) postMsg(o, 'The goods are in: a Wall is now a Gate. Your bots can pass through it.', b.x + 0.5, b.y + 0.5, 'good');
+      if (!wallToGate(o, b)) postMsg(o, 'The goods have arrived: a Wall is now a Gate. Your bots can pass through it.', b.x + 0.5, b.y + 0.5, 'good');
       continue;
     }
     if (kind === 'b') {
@@ -20111,7 +20111,7 @@ function refundRoad(owner, cost, i, j, mul) {
 function buildRoad(owner, i, j, queue) {
   const t = tIdx(i, j);
   if (S.road[t] || planBy(t, owner)) return ''; // (another colony's plan here is no road: both may plan it, PLAN_X)
-  if (!canRoad(owner, i, j)) return S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== owner ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : 'Your bots can\'t reach there to lay a road.';
+  if (!canRoad(owner, i, j)) return S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== owner ? 'A rival holds that ground: roads only go on your land or unclaimed land.' : 'Your bots can\'t reach there to lay a road.';
   // Planned from Paths: it joins the queue and is paid for as the goods come in (settlePlans).
   if (queue) { addWayPlan('plan', t, owner, 1); queuePlan('r', t, owner); return ''; }
   const cost = roadTileCost(t, owner), c = CROSS[S.terrain[t]];
@@ -20186,10 +20186,10 @@ function crumble(b, dt) {
   const def = BDEFS[b.type];
   b.working = false;
   b.armor -= (def.armor / CUT_CRUMBLE) * dt;
-  b.status = 'Cut off: a rival holds this ground. It has stopped working and is crumbling: take the land back (an Outpost or Keep nearer than theirs) to save it.';
+  b.status = 'Cut off: a rival holds this ground. It has stopped working and is losing armor: take the land back (an Outpost or Keep nearer than theirs) to save it.';
   if (b.armor > 0) return;
   const n = dropLoot(b);
-  postMsg(b.owner, `${def.name} crumbled away, cut off on a rival's ground.` + (n ? ' What was inside spilled out.' : ''), b.x, b.y, 'lost');
+  postMsg(b.owner, `${def.name} was lost: it was cut off on a rival's ground.` + (n ? ' Its goods lie there in crates.' : ''), b.x, b.y, 'lost');
   destroyBuilding(b, false);
 }
 
@@ -20645,7 +20645,7 @@ function megaMoveWhy(b) {
   if (b.mDown) return 'It is knocked out: take it back first.';
   if (b.mOff) return 'It is offline: bring it online first.';
   if (def.lance && b.lOn) return 'Not while it charges: call off the charge first.';
-  if (def.sunder && b.sOn) return 'Not while it winds up: call off the blow first.';
+  if (def.sunder && b.sOn) return 'Not while it winds up: call off the attack first.';
   if (def.gup && b.gOn) return 'Not while it transmits: a move would end the transmission. Stand it down first (its progress is lost).';
   if (def.mandate && ((b.mnTo ?? -1) >= 0 || (b.mnHold ?? -1) >= 0)) return 'Not while it locks or holds a colony: stand it down first.';
   if (def.lift && b.lfMove) return 'Not while a climber is on its cable: move it once the climber is back at the Carrier.';
@@ -20711,7 +20711,7 @@ function megaPackStep(b, dt) {
   if (def.deepcore) { deepHeld(b); deepWarn(b); } // (a raid it has already called still comes: to the new one, once it stands)
   if (def.atmos) atmosWarn(b);
   const s = getE(b.moving);
-  b.status = `Packed up to move: shut down until its new site is finished (${Math.floor(100 * ((s && s.progress) || 0))}% built). What it has built up goes with it`;
+  b.status = `Packed up to move: shut down until its new site is finished (${Math.floor(100 * ((s && s.progress) || 0))}% built). Its goods and progress move with it`;
 }
 
 /** Call off building b's move: the site at the new spot comes down (nothing was spent on it). */
@@ -20995,7 +20995,7 @@ function updateTremor() {
   for (const p of spots) {
     T.rock.push({ x: p.x, y: p.y, at });
     const o = S.owner[tIdx(p.x, p.y)];
-    if (o >= 0 && !S.players[o].ai) postMsg(o, `Rock is shaking loose from the roof: dust is trickling down here, and it falls in ${TREMOR.warn}s. Get your robots clear!`, p.x, p.y, 'warn');
+    if (o >= 0 && !S.players[o].ai) postMsg(o, `Rockfall in ${TREMOR.warn}s: part of the cave roof will fall here. Move your robots away!`, p.x, p.y, 'warn');
   }
   if (spots.some((p) => S.owner[tIdx(p.x, p.y)] === ME)) sfx('alert');
 }
@@ -21066,8 +21066,8 @@ function updateSeason() {
   const F = S.sn;
   if (!F.warned && S.time >= F.next - FROST.warn) {
     F.warned = 1;
-    if (F.w) { postMsg(ME, `The thaw is coming: the river ice breaks up in ${FROST.warn}s. Get your robots off it: whatever is still out there is thrown ashore, badly hurt.`, undefined, undefined, 'warn'); sfx('alert'); }
-    else postMsg(ME, `The rivers are freezing: in ${FROST.warn}s the ice bears robots, and every bank can be crossed.`, undefined, undefined, 'warn');
+    if (F.w) { postMsg(ME, `The river ice breaks up in ${FROST.warn}s. Move your robots off it: any still on it are badly damaged.`, undefined, undefined, 'warn'); sfx('alert'); }
+    else postMsg(ME, `The rivers are freezing: in ${FROST.warn}s robots can cross them anywhere on the ice.`, undefined, undefined, 'warn');
   }
   if (F.w && !F.cl && S.time >= F.next - FROST.closing) { F.cl = 1; iceClosing(); }
   if (S.time < F.next) return;
@@ -21076,7 +21076,7 @@ function updateSeason() {
   F.warned = 0; F.cl = 0;
   F.next = S.time + seasonLen(F.n, F.w);
   setFrozen(!!F.w);
-  postMsg(ME, F.w ? 'The rivers are frozen: robots walk across the ice anywhere. Nothing can be built on it.' : 'The thaw: the rivers are open water again. Only the fords and bridges cross them.', undefined, undefined, 'info');
+  postMsg(ME, F.w ? 'The rivers are frozen: robots can cross the ice anywhere. Nothing can be built on it.' : 'The river ice has melted. Robots can only cross at fords and bridges again.', undefined, undefined, 'info');
 }
 
 /** Is tile t river ice (The Hard Crossing in winter)? */
@@ -21200,9 +21200,9 @@ function paintWhy(t, tool) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.bAt[t]) return 'A building stands here.';
   if (S.ewK && S.ewK[t]) return 'An earthwork stands here.';
-  if (postAt(t) || padAt(i + 0.5, j + 0.5) || uplinkAt(t) || orbTile(t) || (S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || runwayAt(t) || liftWreckAt(t)) return 'This ground stays as it is.';
+  if (postAt(t) || padAt(i + 0.5, j + 0.5) || uplinkAt(t) || orbTile(t) || (S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || runwayAt(t) || liftWreckAt(t)) return 'This ground can\'t be changed.';
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return lw; }
-  if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.cave && S.cave[t] === 2) || (S.uc && (ucHard(t) || ucHole(t)))) return 'This ground stays as it is.';
+  if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.cave && S.cave[t] === 2) || (S.uc && (ucHard(t) || ucHole(t)))) return 'This ground can\'t be changed.';
   if ((S.road[t] && !(tool === 'unramp' && S.ramp[t])) || (S.rail && S.rail[t] && tool !== 'unramp') || (S.pipe && S.pipe[t])) return 'A road, track or pipe runs here.';
   return '';
 }
@@ -21288,7 +21288,7 @@ function updateVolcano(dt) {
   if (!V.erupting) {
     if (!V.warned && S.time >= V.next - ERUPTION.warn) {
       V.warned = true;
-      postMsg(ME, `The volcano is rumbling: it erupts in ${ERUPTION.warn}s. Get clear of its slopes!`, Math.floor(V.x), Math.floor(V.y), 'warn');
+      postMsg(ME, `The volcano is rumbling: it erupts in ${ERUPTION.warn}s. Move your robots off its slopes!`, Math.floor(V.x), Math.floor(V.y), 'warn');
       sfx('rumble', V.x, V.y);
       addFx('quake', V.x, V.y, { life: ERUPTION.warn, amp: 1.2 });
     }
@@ -21332,7 +21332,7 @@ function startEruption(V) {
   addFx('boom', V.x, V.y - 0.3, { r: 2.4 });
   addFx('quake', V.x, V.y, { life: ERUPTION.dur, amp: 2.2 });
   sfx('eruption', V.x, V.y);
-  postMsg(ME, 'The volcano is erupting! Lava bombs are raining on its slopes.', Math.floor(V.x), Math.floor(V.y), 'bad');
+  postMsg(ME, 'The volcano is erupting! Lava bombs are hitting its slopes.', Math.floor(V.x), Math.floor(V.y), 'bad');
 }
 
 /** A lava bomb lands: a burst of fire, a scorch mark, buildings dented (never wrecked) and bots hurt. */
@@ -21356,7 +21356,7 @@ function updateQuake() {
   const Q = S.quake;
   if (Q.warned < 1 && S.time >= Q.at - QUAKE.warn[0]) {
     Q.warned = 1;
-    postMsg(ME, 'Seismic readings are rising along the fault line: it could open within two minutes. Anything on the scar will fall in.', undefined, undefined, 'warn');
+    postMsg(ME, 'Seismic readings are rising along the fault line: it could open within two minutes. Anything on the fault line will fall in.', undefined, undefined, 'warn');
     sfx('alert');
   }
   if (Q.warned < 2 && S.time >= Q.at - QUAKE.warn[1]) {
@@ -21458,7 +21458,7 @@ function damStands(d) {
 function damOrder(p, k, what, on) {
   const d = damByK(k);
   if (!d) return 'No dam there.';
-  if (what !== 'wreck' && what !== 'mend') return 'Demolish it or shore it up.';
+  if (what !== 'wreck' && what !== 'mend') return 'Choose to demolish it or reinforce it.';
   if (on && d.broke >= 0) return 'This dam has already burst.';
   const bit = 1 << p;
   if (what === 'wreck') { if (on) { d.by |= bit; d.mend &= ~bit; } else d.by &= ~bit; }
@@ -21519,7 +21519,7 @@ function damHurt(d, k, dmg, by, kind) {
   d.hitT = S.time; d.hitBy = top;
   const now = d.hp / DAM.hp;
   for (const f of [0.5, 0.25]) if (was > f && now <= f && now > 0) {
-    for (const P of S.players) if (!P.absent) postMsg(P.id, `The dam over ${damWhose(d, P.id)} valley is cracking: ${Math.round(now * 100)}% left.`, Math.floor(c.x), Math.floor(c.y), P.id === d.k ? 'bad' : 'warn');
+    for (const P of S.players) if (!P.absent) postMsg(P.id, `The dam over ${damWhose(d, P.id)} valley is badly damaged: ${Math.round(now * 100)}% left.`, Math.floor(c.x), Math.floor(c.y), P.id === d.k ? 'bad' : 'warn');
     if (isMe(d.k)) sfx('alert');
   }
   if (d.hp <= 0) { damBreak(d, k, top); return true; }
@@ -21700,7 +21700,7 @@ function damFloodReach(d, reach, ch, changed) {
     else { damageBot(u, DAM.botHit, undefined, undefined, true); if (!u.dead && !isArmy(u)) dropPath(u); }
   }
   for (const [p, n] of lost) postMsg(p, `The flood destroyed ${n} of your building${n === 1 ? '' : 's'}.`, d.x0, d.y0, 'lost');
-  for (const [p, n] of swept) postMsg(p, `The flood swept ${n} of your robot${n === 1 ? '' : 's'} off their feet.`, d.x0, d.y0, 'bad');
+  for (const [p, n] of swept) postMsg(p, `The flood hit and damaged ${n} of your robot${n === 1 ? '' : 's'}.`, d.x0, d.y0, 'bad');
 }
 /** Tiles `changed` (a Set) by a flood or a draining lake: the map's areas again, routes over them dropped, redrawn. */
 function damChanged(changed) {
@@ -21750,13 +21750,13 @@ function updateEvents() {
   if (endless) S.event.endless = 1;
   if (type === 'meteor') { S.event.hits = meteorPlan(rng, t0, dur); S.event.dir = rng() < 0.5 ? -1 : 1; S.event.cratered = {}; S.event.relaid = {}; }
   if (def.warn) {
-    postMsg(ME, endless ? `A dust storm is blowing in (${EVENT_WARN}s), and this one will not blow over: bots will slow down and Missiles will be grounded for the rest of the game.`
-      : type === 'dust' ? `A dust storm is blowing in (${EVENT_WARN}s): bots will slow down and Missiles will be grounded.`
-      : type === 'meteor' ? (S.hollow ? `Ringfall in ${EVENT_WARN}s! It falls through the breaches: pieces of the Ring will crater roads under the shafts of daylight, and leave rich Ore and Crystal there.`
-        : S.orb ? `Ringfall in ${EVENT_WARN}s! Pieces of the Ring are streaking in past the decks: those that hit will crater roads (never a drawbridge) and leave rich Ore and Crystal; the rest burn up in the void.`
-        : ringShape() ? `Ringfall in ${EVENT_WARN}s! The Ring is shedding pieces among its rocks: those that hit will crater roads and leave rich Ore and Crystal; the rest burn up in the void.`
+    postMsg(ME, endless ? `Dust storm in ${EVENT_WARN}s, and this one lasts for the rest of the game: bots will slow down and Missiles will be grounded.`
+      : type === 'dust' ? `Dust storm in ${EVENT_WARN}s: bots will slow down and Missiles will be grounded.`
+      : type === 'meteor' ? (S.hollow ? `Ringfall in ${EVENT_WARN}s! Pieces of the Ring will fall through the openings in the roof, where the daylight comes in. They will crater roads there and leave rich Ore and Crystal.`
+        : S.orb ? `Ringfall in ${EVENT_WARN}s! Pieces of the Ring that hit a deck will crater roads (never a drawbridge) and leave rich Ore and Crystal.`
+        : ringShape() ? `Ringfall in ${EVENT_WARN}s! Pieces of the Ring that hit the ground will crater roads and leave rich Ore and Crystal.`
         : `Ringfall in ${EVENT_WARN}s! Pieces of the Ring will crater roads, but leave rich Ore and Crystal where they land.`)
-        : `Solar flare in ${EVENT_WARN}s: bot batteries will drain twice as fast. Keep your Fuel Stations fuelled.`, undefined, undefined, 'warn');
+        : `Solar flare in ${EVENT_WARN}s: bot batteries will drain twice as fast. Keep your Fuel Stations supplied with Fuel.`, undefined, undefined, 'warn');
     sfx('alert');
   }
 }
@@ -21778,9 +21778,9 @@ function startEvent(E) {
     const o = E.offers[ME];
     for (const P of S.players) narrate(P.id, 'wren', undefined, undefined, 1); // (each visit; not in missions)
     postMsg(ME, o ? `The Wren is in orbit for ${Math.round(E.t1 - E.t0)}s: it offers ${o.m} ${goodN(o.get, o.m)} (${o.raw ? 'your land is running lowest on it' : 'you are shortest of it'}) for ${o.n} of your ${goodN(o.give, o.n)}. Tap Trade to take it.`
-      : 'The Wren is in orbit, but it wants nothing you have spare.', undefined, undefined, 'info');
+      : 'The Wren is in orbit, but it will not trade for anything you can spare.', undefined, undefined, 'info');
     sfx('order');
-  } else if (E.type === 'dust') postMsg(ME, E.endless ? 'The dust storm is here, for good: bots crawl and Missiles are grounded.' : 'The dust storm is here: bots crawl and Missiles are grounded until it blows over.', undefined, undefined, 'warn');
+  } else if (E.type === 'dust') postMsg(ME, E.endless ? 'The dust storm is here for the rest of the game: bots move slowly and Missiles are grounded.' : 'The dust storm is here: bots move slowly and Missiles are grounded until it ends.', undefined, undefined, 'warn');
   else if (E.type === 'flare') postMsg(ME, 'Solar flare: bot batteries are draining twice as fast.', undefined, undefined, 'warn');
 }
 
@@ -21789,14 +21789,14 @@ function endEvent(E) {
   S.event = null;
   const rng = makeRng(((S.seed ^ 0x3c1f) + E.n * 104729) >>> 0), gap = S.mission ? MISSION_EVENT_GAP : EVENT_GAP;
   S.nextEvent = S.time + gap[0] + rng() * (gap[1] - gap[0]);
-  if (E.type === 'dust') postMsg(ME, 'The dust storm has blown over.', undefined, undefined, 'info');
+  if (E.type === 'dust') postMsg(ME, 'The dust storm has ended.', undefined, undefined, 'info');
   else if (E.type === 'flare') postMsg(ME, 'The solar flare has passed.', undefined, undefined, 'info');
-  else if (E.type === 'trader') postMsg(ME, 'The Wren has left orbit, on schedule.', undefined, undefined, 'info');
+  else if (E.type === 'trader') postMsg(ME, 'The Wren has left orbit.', undefined, undefined, 'info');
   else if (E.type === 'meteor') {
     // (LORE.md's line; its last words only where the Murmur are in the game: never on the moon, in Versus or in a
     // mission without them)
     const n = E.cratered[ME] || 0, k = E.relaid[ME] || 0;
-    postMsg(ME, 'Ringfall over. Fresh Ore and Crystal in the strike zones.' + (wildOn() && murmurGround(S.settings && S.settings.biome) ? ' Listen for the Murmur.' : '') +
+    postMsg(ME, 'Ringfall over. Fresh Ore and Crystal in the strike zones.' +
       (n ? ` ${n} road tile${n > 1 ? 's were' : ' was'} cratered${k === n ? ': your workers will re-lay them.' : k ? `: ${k} planned again, the rest need Cement.` : ': re-lay them when you have the Cement.'}` : ''), undefined, undefined, 'info');
   }
 }
@@ -21845,7 +21845,7 @@ function tideTick() {
   const B = S.bt;
   if (!B.warned && S.time >= B.next - BLOOM_TIDE.warn) {
     B.warned = 1;
-    postMsg(ME, `The Bloom is rising (${BLOOM_TIDE.warn}s): violet growth will heave up over open ground by your buildings. Roads under it close. Torches burn it back; Harvesters cut it for Fiber.`, undefined, undefined, 'warn');
+    postMsg(ME, `The Bloom is rising (${BLOOM_TIDE.warn}s): violet growth will cover open ground by your buildings. Roads under it close. Torches burn it away; Harvesters cut it for Fiber.`, undefined, undefined, 'warn');
     sfx('alert');
   }
   if (S.time >= B.next) tideRise();
@@ -21925,7 +21925,7 @@ function tideRise() {
   if (ch.size) tideChanged(ch);
   const mineSpots = got.get(ME);
   if (mineSpots && mineSpots.length) {
-    postMsg(ME, `The Bloom tide is in: ${mineSpots.length} patch${mineSpots.length === 1 ? '' : 'es'} of violet growth by your buildings. Roads and track under it are closed and nothing builds there. Torches burn it back (select them, right-click it); Harvesters cut it for Fiber. Left alone it spreads.`,
+    postMsg(ME, `The Bloom tide is in: ${mineSpots.length} patch${mineSpots.length === 1 ? '' : 'es'} of violet growth by your buildings. Roads and track under it are closed and nothing can be built there. Torches burn it away (select them, right-click it); Harvesters cut it for Fiber. It spreads until you clear it.`,
       mineSpots[0][0] + 0.5, mineSpots[0][1] + 0.5, 'warn');
     sfx('alert');
   }
@@ -22464,9 +22464,9 @@ function cdTick() {
   if (!C.pod && S.time >= C.next - D.warn) {
     const n = C.n + 1, at = Math.max(C.next, S.time + 5), spot = cdSpot(n);
     C.n = n; C.next = at + cdGap(n);
-    if (!spot) { postMsg(ME, 'A Carrier pod broke up on its way down: no ground lay fair to every colony.', undefined, undefined, 'info'); return; } // (Twin Valleys for four: the mountain between the valleys)
+    if (!spot) { postMsg(ME, 'No Carrier drop this time: there was no landing spot fair to every colony.', undefined, undefined, 'info'); return; } // (Twin Valleys for four: the mountain between the valleys)
     C.pod = { x: spot.x, y: spot.y, at, n, down: 0 };
-    postMsg(ME, `Carrier drop in ${Math.round(at - S.time)}s: one of the Carriers' last reserves, falling off course. ${D.goods.alloy} Alloy, ${D.goods.chip} Chips and ${D.goods.ammo} Ammo for the first colony with a robot on it (no armed enemy within ${D.block} tiles).`, spot.x, spot.y, 'warn');
+    postMsg(ME, `Carrier drop in ${Math.round(at - S.time)}s: ${D.goods.alloy} Alloy, ${D.goods.chip} Chips and ${D.goods.ammo} Ammo for the first colony with a robot on it (no armed enemy within ${D.block} tiles).`, spot.x, spot.y, 'warn');
     sfx('alert');
     return;
   }
@@ -22556,7 +22556,7 @@ function eclTick() {
     E.t0 = E.t1 = 0; E.dark = 0;
     for (const id of E.pack) { const u = getE(id); if (u && !u.dead && isWildBot(u)) { u.task = { type: 'home' }; u.path = null; } }
     E.pack = [];
-    postMsg(ME, 'The Ring\'s shadow has passed: daylight again, and the Bio Farms grow on.', undefined, undefined, 'info');
+    postMsg(ME, 'The Ring\'s shadow has passed: it is day again, and Bio Farms grow crops again.', undefined, undefined, 'info');
     return;
   }
   if (E.t1 > 0) {
@@ -22567,7 +22567,7 @@ function eclTick() {
   if (S.time < at - D.warn) return;
   E.n++; E.t0 = at; E.t1 = at + D.dur; E.dark = 0; E.next = at + eclGap(E.n);
   const L = getE(S.players[ME] ? S.players[ME].lander : 0);
-  postMsg(ME, `Shadow of the Ring (${Math.round(at - S.time)}s): the Ring will pass in front of Corvane, and for a minute it will be night at midday. Bio Farms will stop growing${wildOn() ? ', and the Murmur stir in the dark' : ''}.`, L ? L.x : undefined, L ? L.y : undefined, 'warn');
+  postMsg(ME, `Shadow of the Ring (${Math.round(at - S.time)}s): the Ring will block the sun, and it will be night for a minute. Bio Farms will stop growing${wildOn() ? ', and the Murmur can attack' : ''}.`, L ? L.x : undefined, L ? L.y : undefined, 'warn');
   sfx('alert');
 }
 /**
@@ -22576,7 +22576,7 @@ function eclTick() {
  */
 function eclDarkFalls(E) {
   const L = getE(S.players[ME] ? S.players[ME].lander : 0);
-  postMsg(ME, 'Night at midday: the Ring\'s shadow is over the land.', L ? L.x : undefined, L ? L.y : undefined, 'warn');
+  postMsg(ME, 'The Ring is blocking the sun: it is night for a minute.', L ? L.x : undefined, L ? L.y : undefined, 'warn');
   if (!wildOn() || !murmurCfg()) return;
   const nests = S.buildings.filter((b) => !b.dead && isNestB(b));
   if (!nests.length) return;
@@ -22594,7 +22594,7 @@ function eclDarkFalls(E) {
       E.pack.push(u.id);
     }
     addFx('dust', nest.x + 0.5, nest.y + 0.5, { r: 0.8 });
-    postMsg(P.id, `The Murmur stir in the false dark: ${size} came up out of a nest near you.`, nest.x, nest.y, 'bad');
+    postMsg(P.id, `The Murmur are attacking during the Ring\'s shadow: ${size} came out of a nest near you.`, nest.x, nest.y, 'bad');
   }
 }
 
@@ -22704,14 +22704,14 @@ function fsTick() {
       if (to >= 0) moveOff(u, to, 0);
     }
     const near = fsMine(ME);
-    postMsg(ME, `The water is over its banks: low ground beside it is flooded for ${D.dur}s. Robots wade at half speed, roads and track there are shut, fords can't be crossed and nothing can be built on it.`, near ? near.x : undefined, near ? near.y : undefined, 'warn');
+    postMsg(ME, `Flood: low ground by the water is flooded for ${D.dur}s. Robots move through it at half speed, roads and track there are closed, fords can't be crossed and nothing can be built on it.`, near ? near.x : undefined, near ? near.y : undefined, 'warn');
     return;
   }
   if (S.time < F.next - D.warn) return;
   F.n++; F.t0 = Math.max(F.next, S.time + 5); F.t1 = F.t0 + D.dur; F.next = F.t0 + fsGap(F.n);
   F.tiles = fsPlan(); F.v++;
   const near = fsMine(ME);
-  postMsg(ME, `The water is rising (${Math.round(F.t0 - S.time)}s): low ground by the rivers and lakes will flood for ${D.dur}s. Robots will wade, roads and fords there will close.`, near ? near.x : undefined, near ? near.y : undefined, 'warn');
+  postMsg(ME, `The water is rising (${Math.round(F.t0 - S.time)}s): low ground by the rivers and lakes will flood for ${D.dur}s. Robots will move slowly through it, and roads and fords there will close.`, near ? near.x : undefined, near ? near.y : undefined, 'warn');
   sfx('alert');
 }
 /** The flooded (or soon flooded) tile nearest player p's Command Base, for its message's jump: { x, y } or null. */
@@ -22793,7 +22793,7 @@ function acceptTrade(p) {
   bump(store.stock, o.get, o.m);
   madeGood(p, o.get, o.m);
   o.done = true;
-  if (isMe(p)) postMsg(ME, `Deal done: ${o.m} ${goodN(o.get, o.m)} are in your Command Base.`, store.x, store.y, 'good');
+  if (isMe(p)) postMsg(ME, `Trade complete: ${o.m} ${goodN(o.get, o.m)} are in your Command Base.`, store.x, store.y, 'good');
   return '';
 }
 
@@ -22829,7 +22829,7 @@ function startResearch(p, k) {
   const P = S.players[p], def = TECHS[k];
   if (!def) return 'Unknown upgrade.';
   if (tech(p, k)) return 'Already researched.';
-  if (!labTechs().includes(k)) return `${def.name} is the Refit Works' in this game: Defences Mk II.`;
+  if (!labTechs().includes(k)) return `${def.name} is done at the Refit Works in this game: Defenses Mk II.`;
   if (P.research) return `Already researching ${TECHS[P.research.key].name}.`;
   if (!S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'lab' && b.built)) return 'Build a Research Lab first.';
   if (!canPay(p, def.cost)) return `Not enough ${missingGoods(p, def.cost)} in storage.`;
@@ -22892,7 +22892,7 @@ function startRefit(p, k) {
   if (!R) return 'Unknown refit.';
   if (!refitOn()) return 'Refits are only with Upgrades on Full.';
   const n = refitLv(p, k);
-  if (n >= R.mk.length) return `${refitName(k)} are refitted all the way.`;
+  if (n >= R.mk.length) return `${refitName(k)} are fully refitted.`;
   if (P.refit) return `Already refitting ${refitName(P.refit.key)} to ${REFIT_MK[refitLv(p, P.refit.key)]}.`;
   if (!S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'works' && b.built)) return 'Build a Refit Works first.';
   const cost = R.mk[n].cost;
@@ -23746,7 +23746,7 @@ function uplinkHolds() {
     if (jam && !u.jam && isMe(u.owner)) postMsg(ME, `${jam - 1 !== ME ? 'Warbots from ' + playerName(jam - 1) : 'Your warbots'} are jamming your Uplink: drive them off!`, u.x, u.y, 'bad');
     u.jam = jam;
     if (u.owner !== was) {
-      if (isMe(u.owner)) postMsg(ME, 'An Uplink is yours: it stands in your land.', u.x, u.y, 'good');
+      if (isMe(u.owner)) postMsg(ME, 'You hold an Uplink: it is on your land.', u.x, u.y, 'good');
       else if (was === ME) postMsg(ME, `${u.owner >= 0 ? who(u.owner) + ' took' : 'You lost'} an Uplink.`, u.x, u.y, 'bad');
       narrate(u.owner, 'uplink', u.x, u.y); // (the first one a colony takes)
     }
@@ -23795,7 +23795,7 @@ function updateUplinks() {
   for (const w of [60, 20]) {
     if (left > w || (S.upWarned ?? 999) <= w) continue;
     S.upWarned = w;
-    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} more on the Uplinks and the planet is yours.` : `${who(lead)} wins on the Uplinks in ${w === 60 ? 'one minute' : '20 seconds'}: ${S.summit ? 'take or jam it' : 'take or jam one'}!`, undefined, undefined, lead === ME ? 'good' : 'bad');
+    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} more on the Uplinks and you win.` : `${who(lead)} wins on the Uplinks in ${w === 60 ? 'one minute' : '20 seconds'}: ${S.summit ? 'take or jam it' : 'take or jam one'}!`, undefined, undefined, lead === ME ? 'good' : 'bad');
   }
 }
 
@@ -23810,7 +23810,7 @@ function peakFeed() {
   if (S.time < UPLINK.online || !u) return;
   if (!S.upOnline) {
     S.upOnline = true;
-    postMsg(ME, `The Uplink on the peak is online: whoever holds it has its Carrier send stock down the line, ${PEAK.feed.say} a minute.`, u.x, u.y, 'info');
+    postMsg(ME, `The Uplink on the peak is online: the colony that holds it gets ${PEAK.feed.say} a minute from its Carrier.`, u.x, u.y, 'info');
   }
   const F = S.peakFeed || (S.peakFeed = { by: -1, t: 0 }), by = u.owner >= 0 && !u.jam ? u.owner : -1;
   if (by !== F.by) { F.by = by; F.t = 0; }
@@ -23819,7 +23819,7 @@ function peakFeed() {
   const L = getE(S.players[by].lander);
   if (!L || L.dead || !L.stock) return;
   for (const g in PEAK.feed.goods) L.stock[g] = (L.stock[g] || 0) + PEAK.feed.goods[g];
-  if (isMe(by)) postMsg(ME, `Down the Uplink: your Carrier sent ${PEAK.feed.say} to your Command Base.`, L.x, L.y, 'good');
+  if (isMe(by)) postMsg(ME, `Uplink delivery: your Carrier sent ${PEAK.feed.say} to your Command Base.`, L.x, L.y, 'good');
 }
 
 /* ------------------------------------------------------------------ Orbital platforms: the drawbridges and their control boxes */
@@ -23877,10 +23877,10 @@ function orbWhy(p, k, up) {
   if (!O) return 'There are no bridges on this map.';
   const B = O.br[k];
   if (!B) return 'That bridge is gone.';
-  if (!orbHolds(p, k)) return 'Hold one of its control boxes first: armed robots beside it, or your land round it.';
+  if (!orbHolds(p, k)) return 'Hold one of its control boxes first: armed robots beside it, or your land around it.';
   if (B.mv) return 'The bridge is moving.';
   if (up ? B.up : !B.up) return up ? 'It is already up.' : 'It is already down.';
-  if (S.time < B.cd) return `The bridge is resting: ${Math.ceil(B.cd - S.time)} s.`;
+  if (S.time < B.cd) return `The bridge can't move again yet: ${Math.ceil(B.cd - S.time)} s.`;
   if (up && orbOccupied(k)) return 'Robots are on the bridge: it can\'t be raised.';
   return '';
 }
@@ -24047,7 +24047,7 @@ function deepLastStand(b) {
   }
   addFx('ring', c.x, c.y, { color: '#d797ff', r: 4, life: 1.6 });
   sfx('deepsurge', c.x, c.y, DEEP_SURGES.length + 1);
-  for (const P of S.players) if (!P.absent && !isWild(P.id)) postMsg(P.id, 'The Deep\'s mound is splitting open, and the Deep is making its last stand: a great wave of Murmur pours out of the mound and its tunnels. Hold, then finish it.', b.x, b.y, 'warn');
+  for (const P of S.players) if (!P.absent && !isWild(P.id)) postMsg(P.id, 'The Deep\'s mound is close to destruction. A large final wave of Murmur is coming out of it and its tunnels. Defeat the wave, then destroy the mound.', b.x, b.y, 'warn');
   if (!S.players[ME] || !S.players[ME].absent) sfx('alert');
 }
 
@@ -24144,7 +24144,7 @@ function nestAlarm(b, src) {
   if (!(b.alT > S.time) && S.time - (b.alMsg ?? -1e9) >= A.tell) {
     b.alMsg = S.time;
     const what = BDEFS[e.type] ? BDEFS[e.type].name : BOTS[e.type].name;
-    postMsg(e.owner, `Your ${what} stirred up a Murmur nest: its Murmur are coming out for it!`, Math.floor(c.x), Math.floor(c.y), 'warn');
+    postMsg(e.owner, `Your ${what} provoked a Murmur nest: its Murmur are coming to attack it!`, Math.floor(c.x), Math.floor(c.y), 'warn');
   }
   b.alId = e.id; b.alT = S.time + A.last;
 }
@@ -24487,13 +24487,13 @@ function clearNest(b, by) {
   if (b.type === 'maw') { hordeMawDown(b, by); return; } // (Horde: the Maw wrecked wins the game)
   const n = dropLoot(b);
   const exits = S.buildings.filter((e) => !e.dead && e.type === 'burrow' && e.nest === b.id);
-  const back = exits.length ? ` Its tunnels die back and its ${exits.length} exit${exits.length > 1 ? 's close' : ' closes'}.` : '';
+  const back = exits.length ? ` Its tunnels collapse and its ${exits.length} exit${exits.length > 1 ? 's close' : ' closes'}.` : '';
   if (b.type === 'mound') {
     // The Deep's mound: every other nest in the Hollow falls back to its first level (and starts growing again).
     for (const e of S.buildings) if (!e.dead && e !== b && BDEFS[e.type].wild && !BDEFS[e.type].burrow) { e.level = 1; e.born = S.time; }
-    for (const P of S.players) if (!P.absent) postMsg(P.id, P.id === by ? `The Deep's mound is destroyed!${n ? ` Its hoard of ${n} goods spilled out for your warbots.` : ''} Every nest in the Hollow falls back to its first level.${back}`
+    for (const P of S.players) if (!P.absent) postMsg(P.id, P.id === by ? `The Deep's mound is destroyed!${n ? ` It dropped ${n} goods in crates for your warbots to collect.` : ''} Every nest in the Hollow falls back to its first level.${back}`
       : 'The Deep\'s mound has been destroyed: every nest in the Hollow falls back to its first level.', b.x, b.y, P.id === by ? 'good' : 'info');
-  } else postMsg(by, `Nest cleared!${n ? ` ${n} goods spilled out: your warbots carry them home, one each.` : ''} The land around it is free to build on.${back}`, b.x, b.y, 'good');
+  } else postMsg(by, `Nest cleared!${n ? ` It dropped ${n} goods in crates: your warbots carry them back, one each.` : ''} The land around it is free to build on.${back}`, b.x, b.y, 'good');
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: '#c77dff', r: 2.4 });
   if (isMe(by)) sfx('capture');
   if (S.players[by]) S.players[by].stats.captured++;
@@ -24527,9 +24527,9 @@ function murmurNightTick(C) {
   // (No nest left standing, or none ever found ground: nothing comes up, so no warning that something will.)
   if (!night && x >= NIGHT_FROM - MURMUR.warn && x < NIGHT_FROM && M.warned !== n + 1 && (M.nests || []).some((id) => { const b = getE(id); return b && !b.dead && mzIn(b); })) {
     M.warned = n + 1;
-    if (MZ) mnWarn(); else for (const P of S.players) if (!P.absent && !P.out) postMsg(P.id, surge ? 'The ground has gone silent. A surge is coming: the Murmur will be up through their tunnels in a minute.'
-      : S.uc && S.uc.open ? 'On the surface the Murmur are stirring: night falls soon, and they come up through their tunnels. Bring your bots in close and man the guns.'
-      : 'The Murmur are stirring: night falls soon, and they come up through their tunnels. Bring your bots in close and man the guns.', undefined, undefined, 'warn');
+    if (MZ) mnWarn(); else for (const P of S.players) if (!P.absent && !P.out) postMsg(P.id, surge ? 'A Murmur surge comes in a minute: they will come out of their tunnel exits. Bring your bots in close and get your guns ready.'
+      : S.uc && S.uc.open ? 'Night falls soon on the surface, and the Murmur will come out of their tunnel exits. Bring your bots in close and get your guns ready.'
+      : 'Night falls soon, and the Murmur will come out of their tunnel exits. Bring your bots in close and get your guns ready.', undefined, undefined, 'warn');
     if (!MZ && (!S.players[ME] || !S.players[ME].absent)) sfx('alert');
     if (murmurSmart()) murmurDusk(n + 1); // (Active: tonight's plans, and the watchers)
     harrowRoll(n + 1); // (a long game on Active: the Harrow's one roll)
@@ -24596,10 +24596,10 @@ function murmurNightfall(n) {
     b.exitsDue = deepExitsDue(b, n, C); // (the Deep's mound, nearer death: more: DEEP_SURGES)
     b.exitAt = S.time + 35 + hash2(b.id, n, 23) * 10;
   }
-  if (alwaysNightMap()) for (const P of S.players) if (!P.absent && !P.out) postMsg(P.id, 'A surge: the Murmur are coming up through their tunnels.', undefined, undefined, 'warn');
+  if (alwaysNightMap()) for (const P of S.players) if (!P.absent && !P.out) postMsg(P.id, 'Murmur surge: they are coming out of their tunnel exits.', undefined, undefined, 'warn');
   harrowNight(n); // (the rolled Harrow, on its night)
   // A Sundering Ray they heard: its owner is told they come for it tonight.
-  for (const b of S.buildings) if (!b.dead && b.built && BDEFS[b.type].sunder && b.sLure === n) postMsg(b.owner, 'The Murmur heard the Sundering Ray. Tonight the nests near it come for it first, in bigger packs: guard it.', b.x + 1, b.y + 1, 'warn');
+  for (const b of S.buildings) if (!b.dead && b.built && BDEFS[b.type].sunder && b.sLure === n) postMsg(b.owner, 'The Sundering Ray attracted the Murmur. Tonight the nests near it attack it first, in bigger packs: guard it.', b.x + 1, b.y + 1, 'warn');
 }
 
 /**
@@ -24855,7 +24855,7 @@ function murmurWave(n, C) {
   }
   for (const p in told) {
     const T = told[p];
-    postMsg(+p, `The Murmur are up: ${T.n} of them came out of their tunnels near you${brutes ? ', Brutes among them' : ''}!`, T.x, T.y, 'bad');
+    postMsg(+p, `Murmur attack: ${T.n} of them came out of their tunnels near you${brutes ? ', Brutes among them' : ''}!`, T.x, T.y, 'bad');
     if (isMe(+p)) sfx('alert');
   }
 }
@@ -25140,7 +25140,7 @@ function murmurDusk(n) {
     u.face = datan2(pl.ty - pl.wy, pl.tx - pl.wx);
     addFx('dust', u.x, u.y, { r: 0.4 });
     const tb = getE(pl.tb);
-    postMsg(P.id, `Contact at the edge of sensor range, out past your ${tb ? BDEFS[tb.type].name : 'buildings'}. Stationary. Facing the colony.`, pl.wx, pl.wy, 'warn');
+    postMsg(P.id, `A Murmur scout is watching your ${tb ? BDEFS[tb.type].name : 'buildings'} from the edge of your land. Expect an attack there tonight.`, pl.wx, pl.wy, 'warn');
   }
 }
 
@@ -25286,9 +25286,9 @@ function murmurCraftWave(n, C, wave) {
     const among = (brutes ? ['Brutes'] : []).concat((T.forms || []).map((f) => `a ${f}`));
     if (T.fed && !S.players[p].industryMurmur) {
       S.players[p].industryMurmur = true;
-      postMsg(+p, 'Survey log: larger packs surfaced near active machinery. The ground is drawing down our surplus charge.', T.fed.x, T.fed.y, 'narr');
+      postMsg(+p, 'Bigger Murmur packs came up near your working machines. Tunnel exits near working buildings send out more Murmur.', T.fed.x, T.fed.y, 'narr');
     }
-    postMsg(+p, `The Murmur are up: ${T.n} of them came out of their tunnels near you${among.length ? `, ${among.join(', ')} among them` : ''}!`, T.x, T.y, 'bad');
+    postMsg(+p, `Murmur attack: ${T.n} of them came out of their tunnels near you${among.length ? `, ${among.join(', ')} among them` : ''}!`, T.x, T.y, 'bad');
     if (isMe(+p)) sfx('alert');
   }
 }
@@ -25351,7 +25351,7 @@ function murmurLaunch(pl, main, drawn) {
     u.path = null; u.fight = 0;
   }
   if (!cutters.length) pl.released = 1;
-  if (drawn && tb) postMsg(pl.p, `Second contact, far side, at your ${BDEFS[tb.type].name}. The first group drew your warbots off.`, pl.tx, pl.ty, 'bad');
+  if (drawn && tb) postMsg(pl.p, `A second Murmur group is attacking your ${BDEFS[tb.type].name}. The first attack was a diversion.`, pl.tx, pl.ty, 'bad');
 }
 
 function murmurCutReady(pl, c) {
@@ -25378,10 +25378,10 @@ function murmurCut(pl, c) {
     const P = S.players[b.owner];
     if (P && P.ai) P.murCut = { x: b.x, y: b.y, t: S.time }; // (a computer rival answers: a gun there, aiMurCut)
     murmurRemember('fed', b.x + 0.5, b.y + 0.5, 1);
-    if (!pl.cutMsg) { pl.cutMsg = 1; postMsg(b.owner, `Power lost at your ${BDEFS[b.type].name}. The street lights round it are going out.`, b.x, b.y, 'bad'); if (isMe(b.owner)) sfx('alert'); }
+    if (!pl.cutMsg) { pl.cutMsg = 1; postMsg(b.owner, `Power lost at your ${BDEFS[b.type].name}. The street lights around it are going out.`, b.x, b.y, 'bad'); if (isMe(b.owner)) sfx('alert'); }
   } else {
     M.dark.push({ x: c[2], y: c[3], r: K.lampDark, until: end });
-    if (!pl.cutMsg) { pl.cutMsg = 1; postMsg(pl.p, 'Street lights failing, one by one. Something is at the lamps.', c[2], c[3], 'bad'); if (isMe(pl.p)) sfx('alert'); }
+    if (!pl.cutMsg) { pl.cutMsg = 1; postMsg(pl.p, 'The Murmur are cutting the power to your street lights.', c[2], c[3], 'bad'); if (isMe(pl.p)) sfx('alert'); }
   }
   M.ver++;
   pl.cutDone = 1;
@@ -25394,7 +25394,7 @@ function murmurPowerBack(b) {
   if (S.mur) S.mur.ver++;
   const P = S.players[b.owner];
   if (P) P.stats.powerBack = (P.stats.powerBack || 0) + 1;
-  postMsg(b.owner, `Power back at your ${BDEFS[b.type].name}. Street lighting restored round it.`, b.x, b.y, 'good');
+  postMsg(b.owner, `Power is back at your ${BDEFS[b.type].name}, and the street lights around it work again.`, b.x, b.y, 'good');
 }
 
 /** Has the Murmur's cut put building b in the dark (until dawn)? */
@@ -25436,7 +25436,7 @@ function murmurPullBack(pl, fighters) {
   for (const u of fighters) murmurBack(u);
   pl.again = NIGHT_TO - dayClock(murT()) > K.againLeft ? S.time + K.again : 0;
   const tb = getE(pl.tb);
-  postMsg(pl.p, `Contact withdrawing underground${tb ? ` at your ${BDEFS[tb.type].name}` : ''}. The night isn't over.`, pl.tx, pl.ty, 'info');
+  postMsg(pl.p, `The Murmur are retreating into their tunnels${tb ? ` at your ${BDEFS[tb.type].name}` : ''}. They may attack again tonight.`, pl.tx, pl.ty, 'info');
 }
 
 /** Those that went back come up again: at the exit nearest the rally point, gathering at a new one. */
@@ -25459,7 +25459,7 @@ function murmurAgain(pl) {
   addFx('dust', ex.x + 0.5, ex.y + 0.5, { r: 0.8 });
   pl.phase = 1; pl.at = S.time; pl.first = 0; pl.home = 0; pl.homeB = 0;
   pl.released = 0; pl.cutDone = 0; pl.redirected = 0; pl.feintAt = 0;
-  postMsg(pl.p, `The Murmur are up again: ${n} of them, near your ${(getE(pl.tb) && BDEFS[getE(pl.tb).type].name) || 'colony'}.`, ex.x, ex.y, 'bad');
+  postMsg(pl.p, `The Murmur are attacking again: ${n} of them, near your ${(getE(pl.tb) && BDEFS[getE(pl.tb).type].name) || 'colony'}.`, ex.x, ex.y, 'bad');
 }
 
 /** Give a cut-off pack one new rally point. If its objective is gone or sealed, it withdraws. */
@@ -25950,7 +25950,7 @@ function murmurHunt(n) {
     }
     if (teams && P.murHunt !== n) {
       P.murHunt = n;
-      postMsg(P.id, `Contacts at ${teams > 1 ? `${teams} points` : 'a point'} round the colony at once, each at something unguarded. The tunnel exits near the colony are their way in.`, undefined, undefined, 'bad');
+      postMsg(P.id, `The Murmur are attacking unguarded buildings at ${teams > 1 ? `${teams} places` : 'one place'} around your colony. They come out of the tunnel exits near it: collapse those.`, undefined, undefined, 'bad');
       if (isMe(P.id)) sfx('alert');
     }
   }
@@ -26003,7 +26003,7 @@ function murmurHorde(n) {
     }
     pl.n0 = (pl.n0 || 0) + k; up += k;
     addFx('dust', ex.x + 0.5, ex.y + 0.5, { r: 0.8 });
-    if (!pl.hordeMsg) { pl.hordeMsg = 1; postMsg(pl.p, `Contacts still surfacing at your ${BDEFS[tb.type].name}, more every half minute. The exit near it is feeding them.`, ex.x, ex.y, 'bad'); if (isMe(pl.p)) sfx('alert'); }
+    if (!pl.hordeMsg) { pl.hordeMsg = 1; postMsg(pl.p, `More Murmur come up at your ${BDEFS[tb.type].name} every half minute, from the tunnel exit near it. Collapse that exit to stop them.`, ex.x, ex.y, 'bad'); if (isMe(pl.p)) sfx('alert'); }
   }
 }
 
@@ -26070,11 +26070,11 @@ function murmurSpitHit(b) {
     b.shortT = S.time + F.short;
     const P = S.players[b.owner];
     if (P && P.ai) P.murCut = { x: b.x, y: b.y, t: S.time }; // (a computer rival answers: another gun there, aiMurCut)
-    if (P && S.time - (b.spatMsg || -99) > 30) { b.spatMsg = S.time; postMsg(b.owner, `A Spitter shorted out your ${def.name}. It's dead for a few seconds.`, b.x, b.y, 'bad'); }
+    if (P && S.time - (b.spatMsg || -99) > 30) { b.spatMsg = S.time; postMsg(b.owner, `A Spitter shorted out your ${def.name}. It can't fire for a few seconds.`, b.x, b.y, 'bad'); }
   }
 }
 /** What the panel of a gun that is shorted out says. */
-function shortWhy(b) { return S.uc && ucMute(b) ? 'Broken: it is silent until it is mended' : 'Shorted out by a Spitter: back in a moment'; }
+function shortWhy(b) { return S.uc && ucMute(b) ? 'Broken: it can\'t fire until it is repaired' : 'Shorted out by a Spitter: it fires again in a few seconds'; }
 /** Is gun b shorted out by a Spitter just now (it doesn't fire), or broken, far under the caves (js/deep.js)? */
 function shorted(b) { return !!(b && ((b.shortT && b.shortT > S.time) || (S.uc && ucMute(b)))); } // (render.js asks too: one copy, here)
 
@@ -26178,8 +26178,8 @@ function spawnHarrow(x, y, p, o = {}) {
   }
   if (!o.quiet) for (const P of S.players) {
     if (P.absent || P.out || isWild(P.id)) continue;
-    postMsg(P.id, P.id === p ? 'A Harrow has broken out of the ground and is coming for your colony! The biggest of the Murmur: small arms barely scratch it. Gather a real army in the open, spread out, with Railgunners and Torches.'
-      : `A Harrow has broken out of the ground, heading for ${playerName(p)}.`, i, j, P.id === p ? 'lost' : 'warn');
+    postMsg(P.id, P.id === p ? 'A Harrow, the biggest of the Murmur, is attacking your colony! Small arms do little damage to it. Meet it in the open with a large, spread-out army that has Railgunners and Torches.'
+      : `A Harrow has come out of the ground and is heading for ${playerName(p)}.`, i, j, P.id === p ? 'lost' : 'warn');
   }
   return u;
 }
@@ -26272,7 +26272,7 @@ function harrowBatter(u, b) {
     }
   } else if (S.time - (b.lastAlert || -99) > 12) {
     b.lastAlert = S.time;
-    postMsg(b.owner, `A Harrow is battering your ${BDEFS[b.type].name}!`, b.x, b.y, 'bad');
+    postMsg(b.owner, `A Harrow is attacking your ${BDEFS[b.type].name}!`, b.x, b.y, 'bad');
     if (isMe(b.owner)) sfx('alert');
   }
 }
@@ -26361,7 +26361,7 @@ function harrowDied(u) {
   let by = -1, bd = 100; // (the colony whose army stood nearest: its kill)
   for (const v of S.bots) if (!v.dead && isArmy(v) && v.owner >= 0 && !isWild(v.owner)) { const d = dist2(v.x, v.y, u.x, u.y); if (d < bd) { bd = d; by = v.owner; } }
   if (by >= 0 && S.players[by]) S.players[by].stats.harrows = (S.players[by].stats.harrows || 0) + 1;
-  for (const P of S.players) if (!P.absent && !P.out && !isWild(P.id)) postMsg(P.id, P.id === by ? 'The Harrow is down. Its Crystal hoard lies where it fell: send a Worker for it.' : 'The Harrow is down.', Math.floor(u.x), Math.floor(u.y), P.id === by ? 'good' : 'info');
+  for (const P of S.players) if (!P.absent && !P.out && !isWild(P.id)) postMsg(P.id, P.id === by ? 'The Harrow is destroyed. It left Crystal where it fell: send a Worker for it.' : 'The Harrow is destroyed.', Math.floor(u.x), Math.floor(u.y), P.id === by ? 'good' : 'info');
 }
 
 /** One Harrow's turn (from updateCritter): coming up, then on at its colony, battering, slamming and tearing up the ground. */
@@ -26399,7 +26399,7 @@ function harrowTick(u, dt) {
   let b = t.tb ? getE(t.tb) : null;
   if (!b || !harrowFoe(b) || (harrowSpares(b) && b.armor <= harrowFloor(b)) || S.time >= (t.re || 0)) {
     const nb = harrowTarget(u);
-    if (!nb) { harrowDown(u, 'The Harrow found nothing left to break, and went back down into the ground.'); return; }
+    if (!nb) { harrowDown(u, 'The Harrow found nothing left to attack, and went back down into the ground.'); return; }
     if (!b || nb.id !== b.id) t.path = null;
     b = nb; t.tb = nb.id; t.re = S.time + H.repath;
   }
@@ -26513,7 +26513,7 @@ function murmurSapStep(u, t, dt) {
     u.x = st.x + 0.5; u.y = st.y + 0.5; u.under = 0; t.ph = 2;
     murmurPose(u, 'up'); addFx('dust', u.x, u.y, { r: 0.9 });
     const pl = murmurPlanBy(u.plan), tb = pl && getE(pl.tb);
-    if (pl && tb) postMsg(pl.p, `Something heaved up out of the ground by your ${BDEFS[tb.type].name}.`, st.x, st.y, 'bad');
+    if (pl && tb) postMsg(pl.p, `A Sapper has come out of the ground by your ${BDEFS[tb.type].name}.`, st.x, st.y, 'bad');
     return;
   }
   // Coming up: open to a strike, not yet striking back; then it fights as a Brute does.
@@ -26589,8 +26589,8 @@ function murmurDawn() {
   const dead = (M.dead || []).filter((d) => mzIn(d)); // (Moving night: this band's)
   for (const d of dead) addFx('dust', d.x, d.y, { r: 0.5 });
   M.dead = MZ ? (M.dead || []).filter((d) => !dead.includes(d)) : []; M.dark = [];
-  for (const P of S.players) if (!P.absent && !P.out && (!MZ || mzIn(getE(P.lander) || { x: -99, y: 0 }))) postMsg(P.id, alwaysNightMap() ? 'The surge ebbs: the Murmur go back down their tunnels.'
-    : `Dawn: the Murmur go back down their tunnels${n ? '' : ' (none came up near anyone)'}. Their nests and exits are still out there: strike them by day.`, undefined, undefined, 'info');
+  for (const P of S.players) if (!P.absent && !P.out && (!MZ || mzIn(getE(P.lander) || { x: -99, y: 0 }))) postMsg(P.id, alwaysNightMap() ? 'The Murmur surge is over: they go back down their tunnels.'
+    : `Dawn: the Murmur go back down their tunnels${n ? '' : ' (none came up near anyone)'}. Their nests and tunnel exits remain: attack them during the day.`, undefined, undefined, 'info');
 }
 
 /**
@@ -26628,7 +26628,7 @@ function murmurDieback() {
 function collapseExit(b, by) {
   if (b.maw || b.side) { // (Horde: a mouth of the Maw, dug open again at the next wave; a side tunnel, shut for good)
     addFx('dust', b.x + 0.5, b.y + 0.5, { r: 1.2 });
-    if (by >= 0 && S.players[by]) { S.players[by].stats.collapsed = (S.players[by].stats.collapsed || 0) + 1; postMsg(by, b.maw ? 'You caved in one of the Maw\'s mouths: the next wave comes up through the others (it digs it open again when the wave sets out).' : 'Side tunnel collapsed: the waves come only from the Maw again (until another opens).', b.x, b.y, 'good'); }
+    if (by >= 0 && S.players[by]) { S.players[by].stats.collapsed = (S.players[by].stats.collapsed || 0) + 1; postMsg(by, b.maw ? 'You caved in one of the Maw\'s mouths: the next wave comes out of the others (this one opens again when that wave starts).' : 'Side tunnel collapsed: the waves come only from the Maw again (until another opens).', b.x, b.y, 'good'); }
     if (isMe(by)) sfx('capture');
     destroyBuilding(b, false);
     return;
@@ -26639,7 +26639,7 @@ function collapseExit(b, by) {
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: WILD_COLOR, r: 1.4 });
   if (by >= 0 && S.players[by]) {
     S.players[by].stats.collapsed = (S.players[by].stats.collapsed || 0) + 1;
-    postMsg(by, `Tunnel exit collapsed. It stays shut for ${Math.round(MURMUR.shut / 60)} minutes. Destroy its nest and the whole network dies back.`, b.x, b.y, 'good');
+    postMsg(by, `Tunnel exit collapsed. It stays shut for ${Math.round(MURMUR.shut / 60)} minutes. Destroy its nest and all its tunnels collapse.`, b.x, b.y, 'good');
   }
   if (isMe(by)) sfx('capture');
   destroyBuilding(b, false);
@@ -26948,11 +26948,11 @@ function launchFromYard(b, kind) {
   if (BOTS[kind].craft) { u.bat = 100; parkCraft(u, b); } // (space: it is based on the pad it was built at)
   const joined = BOTS[kind].gunship ? gunshipNew(u) : ''; // (its Flagship's wing while it has room, else a group set to Reinforce)
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner], r: 1.8 });
-  if (BOTS[kind].airship) postMsg(b.owner, shipLine(u) ? 'An Airship rolled out of the hangar: it flies to its line.' : 'An Airship rolled out of the hangar. Link two Mooring Masts (a Mast\'s panel: Link) and it flies to the line.', b.x, b.y, 'good');
+  if (BOTS[kind].airship) postMsg(b.owner, shipLine(u) ? 'An Airship is ready: it flies to its line.' : 'An Airship is ready. Link two Mooring Masts (a Mast\'s panel: Link) and it flies to the line.', b.x, b.y, 'good');
   else if (BOTS[kind].magpod) postMsg(b.owner, 'A Maglev Pod is on the line.', b.x, b.y, 'good');
-  else if (BOTS[kind].troop) postMsg(b.owner, 'A Troop Carrier is parked in the Barracks\' bay: your armies take it on long marches.', b.x, b.y, 'good');
+  else if (BOTS[kind].troop) postMsg(b.owner, 'A Troop Carrier is parked in the Barracks\' bay: your armies ride it on long trips.', b.x, b.y, 'good');
   else if (BOTS[kind].craft) postMsg(b.owner, joined ? `A ${BOTS[kind].name} lifted off the Launch Pad: it ${joined}.` : `A ${BOTS[kind].name} stands ready on the Launch Pad.`, b.x, b.y, 'good');
-  else postMsg(b.owner, BOTS[kind].sea ? `A ${BOTS[kind].name} was launched at the Port.` : BOTS[kind].air ? `A ${BOTS[kind].name} rolled out of the hangar.` : `A ${BOTS[kind].name} rolled out of the rail yard.`, b.x, b.y, 'good');
+  else postMsg(b.owner, BOTS[kind].sea ? `A ${BOTS[kind].name} was launched at the Port.` : BOTS[kind].air ? `A ${BOTS[kind].name} is ready at the hangar.` : `A ${BOTS[kind].name} is ready at the rail yard.`, b.x, b.y, 'good');
   if (isMe(b.owner)) sfx('complete');
 }
 
@@ -27043,7 +27043,7 @@ function tradePairWhy(give, get) {
   if (give === get) return 'Pick two different goods.';
   if (!tradeSends().includes(give)) return isLiquid(give) ? `Convoys don't carry ${GOOD[give].name}: it can only be bought.` : `The ledger isn't buying ${GOOD[give].name} now.`;
   if (!tradeGets().includes(get)) return `The ledger isn't selling ${GOOD[get].name} now.`;
-  if (tradeRaw(give) && tradeRaw(get)) return 'No raw good for another raw good: the ledger only swaps raw goods for made ones.';
+  if (tradeRaw(give) && tradeRaw(get)) return 'You can\'t trade one raw good for another: the ledger only trades raw goods for made ones.';
   if ((TRADE_MADE_FROM[give] || []).includes(get)) return `${GOOD[give].name} is made from ${GOOD[get].name}: the ledger won't trade it back for it.`;
   if (give === 'cement' && !TRADE_MADE.includes(get)) return 'Cement only buys made goods: Alloy, Chips, Ammo or Fuel.';
   return '';
@@ -27276,8 +27276,8 @@ function postTaken(post, by) {
   if (P) P.stats.posts = (P.stats.posts || 0) + 1;
   addFx('ring', post.x + 0.5, post.y + 0.5, { color: PLAYER_COLORS[by], r: 2.4 });
   sfx('capture', post.x + 0.5, post.y + 0.5);
-  postMsg(by, 'Your warbots hold the Trade Post: your Trade Terminals there make their runs now. Hold it: an enemy takes it as you did.', post.x, post.y, 'good');
-  if (old >= 0) { postMsg(old, `${playerName(by, true)} took the Trade Post: your Terminals there stand idle until you take it back.`, post.x, post.y, 'lost'); if (isMe(old)) sfx('alert'); }
+  postMsg(by, 'Your warbots hold the Trade Post: your Trade Terminals there trade now. Guard it: an enemy can take it the same way.', post.x, post.y, 'good');
+  if (old >= 0) { postMsg(old, `${playerName(by, true)} took the Trade Post: your Terminals there stop trading until you take it back.`, post.x, post.y, 'lost'); if (isMe(old)) sfx('alert'); }
   for (const b of S.buildings) if (!b.dead && BDEFS[b.type].terminal && nearPost(b.x, b.y) === post) syncTerminalOrders(b);
 }
 
@@ -27313,7 +27313,7 @@ function convoyLost(u) {
   const n = cargoCount(u), b = convoyOf(u), st = S.players[u.owner].stats;
   st.convoysLost = (st.convoysLost || 0) + 1;
   if (b) { b.convoyHit = S.time; b.lostN = (b.lostN || 0) + 1; } // (how many of its convoys were lost: a rival stands a deadly route down, see aiTrade)
-  postMsg(u.owner, `Your trade convoy was destroyed${n ? `: its ${n} goods lie in crates on the road for whoever gets there first` : ''}.`, Math.floor(u.x), Math.floor(u.y), 'lost');
+  postMsg(u.owner, `Your trade convoy was destroyed${n ? `: its ${n} goods lie in crates on the road, and anyone can take them` : ''}.`, Math.floor(u.x), Math.floor(u.y), 'lost');
 }
 
 /** The nearest trade convoy of `owner`'s enemies out in the open within r tiles of (x, y), or null. */
@@ -27626,7 +27626,7 @@ function deployCrawler(u) {
   removeBot(u);
   computeTerritory();
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner], r: 2.5 });
-  postMsg(b.owner, 'The Crawler is deployed: storage, charging and an Outpost\'s land, right here.', b.x, b.y, 'good');
+  postMsg(b.owner, 'The Crawler is deployed: it now gives storage, charging and an Outpost\'s land here.', b.x, b.y, 'good');
   if (isMe(b.owner)) sfx('complete');
   return '';
 }
@@ -27958,7 +27958,7 @@ function pumpFeedsNextDoor(b) {
  * joined to one. Returns { tiles (the new pipe to lay), cost } or { why } when there's no way (or no Refinery).
  */
 function pipeToRefinery(owner, b) {
-  if (pumpFeedsNextDoor(b)) return { why: 'A neighbouring Refinery or Fuel Tank takes Crude directly.' };
+  if (pumpFeedsNextDoor(b)) return { why: 'A Refinery or Fuel Tank next to it takes Crude directly.' };
   const refs = S.buildings.filter((r) => !r.dead && r.owner === owner && BDEFS[r.type].explodes);
   if (!refs.length) return { why: 'Build a Refinery or a Fuel Tank first: the pipe runs from the pump to it.' };
   return pipeToward(owner, b, refs, refineryPipes(owner), 'This pump is already piped to a Refinery or Fuel Tank.', 'No way to run pipe from here to a Refinery or Fuel Tank (water, rock or a rival\'s land in the way?).');
@@ -27993,7 +27993,7 @@ function fuelFedNextDoor(b) {
  */
 function pipeToFuel(owner, b) {
   const nd = fuelFedNextDoor(b);
-  if (nd) return { why: `The ${BDEFS[nd.type].name} next door already feeds it Fuel by conveyor.` };
+  if (nd) return { why: `The ${BDEFS[nd.type].name} beside it already feeds it Fuel by conveyor.` };
   const srcs = fuelSources(owner).filter((r) => r !== b);
   if (!srcs.length) return { why: 'There\'s nowhere with Fuel to pipe it from.' };
   return pipeToward(owner, b, srcs, fuelPipes(owner), 'It\'s already piped to Fuel.', 'No way to run pipe from here to storage, a Refinery or a Bio Farm (water, rock or a rival\'s land in the way?).');
@@ -28783,7 +28783,7 @@ function trideShort(R, why) {
   if (P && P.stats) P.stats.trShort = (P.stats.trShort || 0) + 1;
   if (isMe(R.owner) && P && T && ferryAboard(T).length && S.time - (P.trShortMsg ?? -99) > 30) {
     P.trShortMsg = S.time;
-    postMsg(R.owner, `${why === 'here' ? 'Enemies came up on the train' : why === 'way' ? 'The train found no way on' : 'Danger on the line ahead'}: it stops and lets ${g ? 'the ' + g.name : 'its riders'} out. ${g ? 'It walks' : 'They walk'} on from there.`, Math.floor(T.x), Math.floor(T.y), 'warn');
+    postMsg(R.owner, `${why === 'here' ? 'Enemies are close to the train' : why === 'way' ? 'The train found no way on' : 'Danger on the line ahead'}: it stops and lets ${g ? 'the ' + g.name : 'its riders'} out. ${g ? 'It walks' : 'They walk'} on from there.`, Math.floor(T.x), Math.floor(T.y), 'warn');
   }
   trideEnd(R);
 }
@@ -29064,7 +29064,7 @@ function layEnd(u, why) {
 function layWait(u, t, why, cost) {
   if (t.why === why) return;
   t.why = why;
-  postMsg(u.owner, why === 'bridge' ? 'A Track Layer stops at the water: that span is too long for its hopper, so it is paid from storage, then it lays on.'
+  postMsg(u.owner, why === 'bridge' ? 'A Track Layer stops at the water: that span is too long for its hopper, so it is paid from storage, then it goes on laying track.'
     : `A Track Layer waits at its station for ${costText(cost || trainHopper(u))} to lay track with: it has too little for the next job.`, Math.floor(u.x), Math.floor(u.y), 'warn');
 }
 /** A train laying track (task 'lay'): see the note above. */
@@ -29196,7 +29196,7 @@ function deployWhy(owner, u, i, j, out) {
   if (S.rail[t]) {
     if (!comps.includes(net[t])) return 'That track isn\'t joined to this train\'s line.';
     at = t; to = stationSpot(owner, t);
-    if (to < 0) return 'No room for a station beside that track: open ground of yours or no-one\'s, clear of buildings, roads and track.';
+    if (to < 0) return 'No room for a station beside that track: it needs open ground, yours or unclaimed, with no buildings, roads or track.';
   } else {
     at = sideTiles(t).find((x) => S.rail[x] && comps.includes(net[x])) ?? -1;
     if (at < 0) return 'Click track on its line, or a tile right beside it.';
@@ -29616,7 +29616,7 @@ function deliverShip(u) {
   const name = BOTS[u.type].name;
   if (!st) {
     const P = S.players[u.owner];
-    if (S.time - (P.shipMsg || -999) > 90) { P.shipMsg = S.time; postMsg(u.owner, `A ${name} is waiting at the Foundry: build a Port on the shore and it puts to sea there.`, Math.floor(u.x), Math.floor(u.y), 'warn'); }
+    if (S.time - (P.shipMsg || -999) > 90) { P.shipMsg = S.time; postMsg(u.owner, `A ${name} is waiting at the Foundry: build a Port on the shore and it launches there.`, Math.floor(u.x), Math.floor(u.y), 'warn'); }
     return;
   }
   exitBuilding(u);
@@ -29968,7 +29968,7 @@ function foundPortBlocked(owner, f, i, j) {
   const t = tIdx(i, j);
   if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.road[t] || S.plan[t] || S.ramp[t] || (S.rail && S.rail[t]) || scorched(t) || runwayAt(t)) return 'Pick open, empty ground on the shore (no road, deposit or building).';
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'Not on land someone else holds.';
-  if (ringOverRival(owner, i, j, PORT_FOUND.claim)) return `Too close to a rival's buildings: the Port's land (${PORT_FOUND.claim} tiles round it) would cut them off.`;
+  if (ringOverRival(owner, i, j, PORT_FOUND.claim)) return `Too close to a rival's buildings: the Port's land (${PORT_FOUND.claim} tiles around it) would cut them off.`;
   if (S.wildlife && S.buildings.some((e) => !e.dead && isNestB(e) && Math.max(Math.abs(e.x - i), Math.abs(e.y - j)) <= WILD.clear)) return 'Too close to a Murmur nest.';
   const docks = portDocks(i, j), comps = shipComps(f), comp = seaNet().comp;
   if (!docks.length) return 'A Port goes right at the water\'s edge, beside open water wide enough for ships.';
@@ -30103,7 +30103,7 @@ function doLanding(u, dt) {
     for (const v of ferryAboard(u)) { v.ferryWait = null; v.inside = 0; v.x = ox; v.y = oy; v.path = null; v.vel = 0; v.task = null; n++; }
     u.aboard = []; u.landing = null; u.path = null;
     if (b) {
-      postMsg(u.owner, `The Ferry founded a Port on the shore${n ? ` and landed ${n} Worker${n === 1 ? '' : 's'}` : ''}: you can build on the land round it.`, L.x, L.y, 'good');
+      postMsg(u.owner, `The Ferry founded a Port on the shore${n ? ` and landed ${n} Worker${n === 1 ? '' : 's'}` : ''}: you can build on the land around it.`, L.x, L.y, 'good');
       if (isMe(u.owner)) sfx('complete');
       // Home again, running a ferry line to the new Port if its own Port has none.
       const home = getE(L.from) || getE(u.home);
@@ -30353,7 +30353,7 @@ function updateDestroyer(u, dt) {
       u.task = t = { type: 'nhome', ...(arm ? { port: arm.id } : {}), ...(t && t.type !== 'nhome' && navalValid(u, t) ? { re: t } : {}) };
       u.navT = undefined;
       const P = S.players[u.owner];
-      if (P && S.time - (P.navLowMsg ?? -99) > 30) { P.navLowMsg = S.time; postMsg(u.owner, `A Destroyer is heading for a Port to ${dMag(u) <= 0 ? 'rearm' : (u.bat ?? 100) < D.fuel ? 'refuel' : 'mend'}.`, Math.floor(u.x), Math.floor(u.y), 'info'); }
+      if (P && S.time - (P.navLowMsg ?? -99) > 30) { P.navLowMsg = S.time; postMsg(u.owner, `A Destroyer is heading for a Port to ${dMag(u) <= 0 ? 'rearm' : (u.bat ?? 100) < D.fuel ? 'refuel' : 'repair'}.`, Math.floor(u.x), Math.floor(u.y), 'info'); }
     }
   }
   if (t && !navalValid(u, t)) { u.task = t = t.type === 'nhome' || u.inside ? null : { type: 'nhold', i: Math.floor(u.x), j: Math.floor(u.y) }; navalStop(u); }
@@ -30502,9 +30502,9 @@ function destroyerLaser(u, dt) {
 function navalStatus(u) {
   const t = u.task, e = t && t.target ? getE(t.target) : null, nm = (x) => (x ? (x.ent === 'b' ? BDEFS[x.type].name : BOTS[x.type].name) : '');
   const sh = `${dMag(u)} shells`;
-  if (u.inside) return t && t.type === 'nhome' ? `In Port: ${u.hp < u.maxHp * DESTROYER.ready.hp ? 'mending' : (u.bat ?? 100) < DESTROYER.ready.fuel ? 'refuelling' : 'rearming'} (${sh})` : `Tied up in Port (${sh})`;
+  if (u.inside) return t && t.type === 'nhome' ? `In Port: ${u.hp < u.maxHp * DESTROYER.ready.hp ? 'repairing' : (u.bat ?? 100) < DESTROYER.ready.fuel ? 'refueling' : 'rearming'} (${sh})` : `Tied up in Port (${sh})`;
   if (!t) return `Holding (${sh})`;
-  if (t.type === 'nhome') return `Heading for a Port to mend, refuel and rearm (${sh})`;
+  if (t.type === 'nhome') return `Heading for a Port to repair, refuel and rearm (${sh})`;
   if (t.type === 'nmove') return `Under way (${sh})`;
   if (t.type === 'nhold') return u.tgt ? `Holding, firing (${sh})` : `Holding (${sh})`;
   if (t.type === 'nattack') return `Attacking the enemy ${nm(e)} (${sh})`;
@@ -31430,7 +31430,7 @@ function flyStep(u, dt) {
   u.vel = Math.max(0, (u.vel || 0) - bt.brake * dt * 0.6);
   u.alt = Math.max(0, (u.alt || 0) - dt / PLANE_CLIMB);
   movePlane(u, dt);
-  if (!u.alt && !u.vel) { u.flight = null; postMsg(u.owner, 'A Cargo Plane with no Airfield to go back to came down in the field: build an Airfield and it flies there.', Math.floor(u.x), Math.floor(u.y), 'warn'); }
+  if (!u.alt && !u.vel) { u.flight = null; postMsg(u.owner, 'A Cargo Plane had no Airfield to return to and landed in the open: build an Airfield and it flies there.', Math.floor(u.x), Math.floor(u.y), 'warn'); }
   return null;
 }
 
@@ -31472,7 +31472,7 @@ function airdropBlocked(owner, u, kind, i, j) {
   if (u.mission) return 'That plane is already on a flight.';
   if (!inMap(i, j)) return 'Outside the map.';
   const t = tIdx(i, j);
-  if (caveTile(t)) return 'The roof is in the way: nothing is dropped into the caves. Drop it out on the surface, by an entrance.';
+  if (caveTile(t)) return 'Nothing can be dropped into the caves. Drop it on the surface, by an entrance.';
   if (kind === 'outpost') {
     if (S.terrain[t] !== T_GROUND || orbTile(t) || S.bAt[t] || S.road[t] || S.plan[t] || S.res[t] || S.ramp[t] || (S.rail && S.rail[t]) || scorched(t) || runwayAt(t)) return 'Drop it on open, empty ground (no road, track, runway or deposit).';
     if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'Not on land someone else holds.';
@@ -31935,8 +31935,8 @@ function napalmImpact(m) {
   (S.fires || (S.fires = [])).push({ i: ci, j: cj, owner: m.owner, until: S.time + NAPALM.burn, next: S.time });
   const P = S.players[m.owner];
   if (P) P.stats.napalm = (P.stats.napalm || 0) + 1;
-  if (n) postMsg(m.owner, `Napalm scorched ${n} patch${n === 1 ? '' : 'es'} of farmland for good: no Bio Farm will grow anything there again.`, ci, cj, 'good');
-  for (const [who, k] of lost) if (foes(who, m.owner)) postMsg(who, `Enemy napalm burned ${k} patch${k === 1 ? '' : 'es'} of your farmland for good: nothing will grow there again.`, ci, cj, 'lost');
+  if (n) postMsg(m.owner, `Napalm burned ${n} patch${n === 1 ? '' : 'es'} of farmland. Crops can never grow there again.`, ci, cj, 'good');
+  for (const [who, k] of lost) if (foes(who, m.owner)) postMsg(who, `Enemy napalm burned ${k} patch${k === 1 ? '' : 'es'} of your farmland. Crops can never grow there again.`, ci, cj, 'lost');
 }
 
 /** The burning napalm (S.fires): every NAPALM.tick s it hurts enemy robots and buildings on its tiles, until it burns out. */
@@ -32267,7 +32267,7 @@ function mastDropWhy(owner, u, i, j, paid) {
   const from = shipDropFrom(u);
   if (!from) return 'The Airship must be at a Mooring Mast or an Airfield, or on its way to one.';
   if (!inMap(i, j)) return 'Outside the map.';
-  if (caveTile(tIdx(i, j))) return 'The roof is in the way: no Airship gets into the caves. Put it out on the surface.';
+  if (caveTile(tIdx(i, j))) return 'Airships can\'t enter the caves. Place it on the surface.';
   const ban = modNoBuild('mast');
   if (ban) return ban;
   const pl = canPlace(owner, 'mast', i, j);
@@ -32297,7 +32297,7 @@ function orderMastDrop(owner, u, i, j) {
 function mastDropOff(owner, u, why) {
   const D = u && u.mastDrop;
   if (!D || u.owner !== owner) return '';
-  if (D.px !== undefined) return 'It\'s on its way: the Mast goes up when it gets there.';
+  if (D.px !== undefined) return 'It\'s on its way: the Mast is built when it gets there.';
   refundRoad(owner, BDEFS.mast.cost, Math.floor(u.x), Math.floor(u.y));
   u.mastDrop = null; u.noFuel = 0;
   if (why) postMsg(owner, why, D.x, D.y, 'warn');
@@ -32346,7 +32346,7 @@ function mastDropLand(u) {
   }
   if (at < 0) {
     refundRoad(owner, BDEFS.mast.cost, D.x, D.y);
-    postMsg(owner, 'The Mooring Mast couldn\'t go up there any more: its goods went back into storage.', D.x, D.y, 'warn');
+    postMsg(owner, 'The Mooring Mast can\'t be built there anymore: its goods went back into storage.', D.x, D.y, 'warn');
     u.flight.drop = 0; u.flight.to = 0; // (it flies on to its line, or the nearest Mast: see flyShip)
     return;
   }
@@ -32365,7 +32365,7 @@ function mastDropLand(u) {
   if (!link || link.dead || !link.built || link.owner !== owner || mastLineWhy(owner, b, link)) link = dropLinkMast(owner, u, x, y, null);
   if (link && !setMastLine(owner, b, link)) {
     u.home = b.id; airChanged();
-    postMsg(owner, `A Mooring Mast is up, linked to your Mast ${Math.round(dist(b.x, b.y, link.x, link.y))} tiles away: the Airship that brought it serves the line, and the buildings round it are supplied by air.`, x, y, 'good');
+    postMsg(owner, `A Mooring Mast is up, linked to your Mast ${Math.round(dist(b.x, b.y, link.x, link.y))} tiles away: the Airship that brought it serves the line, and the buildings around it are supplied by air.`, x, y, 'good');
   } else postMsg(owner, 'A Mooring Mast is up, but no free Mast of yours could be linked to it: link it on its panel.', x, y, 'warn');
   S.players[owner].railT = undefined;
   const p = shipMooring(u, b);
@@ -32809,7 +32809,7 @@ function magSpotWhy(owner, t, own) {
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'a rival holds the ground where a pylon must go';
   if (S.ramp[t]) return 'a slope is where a pylon must go';
   if (S.res[t] === R_OIL && !b) return 'an oil seep is where a pylon must go';
-  if (S.res[t] === R_TITANIUM) return 'Titanium, too rare to pave over, is where a pylon must go';
+  if (S.res[t] === R_TITANIUM) return 'a Titanium deposit is where a pylon must go';
   if (S.res[t] && !b && S.resRes && S.resRes[t]) return 'a robot is working the resources where a pylon must go'; // (other resource nodes go: a pylon's foot clears them, see magClearSpot)
   if (typeof runwayAt === 'function' && runwayAt(t)) return 'an Airfield\'s runway is where a pylon must go';
   if (typeof postAt === 'function' && postAt(t)) return 'a Trade Post is where a pylon must go';
@@ -32927,9 +32927,9 @@ function magBendsWhy(A, bi, bj, bends) {
 function magLineCheck(owner, A, bi, bj, bends) {
   const out = { why: '', spots: [], far: null, key: 0, miss: null, bends: [], L: 0 };
   if (!A || A.dead || A.owner !== owner || !BDEFS[A.type].magterm) { out.why = 'Tap one of your Maglev Terminals first.'; return out; }
-  if (!A.built) { out.why = 'That Terminal is still going up: the line starts from a finished one.'; return out; }
-  if (magPending(A)) { out.why = 'That Terminal\'s line is still going up.'; return out; }
-  if (A.magFrom) { out.why = 'A line is still going up to that Terminal.'; return out; }
+  if (!A.built) { out.why = 'That Terminal is still being built: the line starts from a finished one.'; return out; }
+  if (magPending(A)) { out.why = 'That Terminal\'s line is still being built.'; return out; }
+  if (A.magFrom) { out.why = 'A line to that Terminal is still being built.'; return out; }
   if (!inMap(bi, bj)) { out.why = 'Outside the map.'; return out; }
   if (bi === A.x && bj === A.y) { out.why = `Tap the far end: another spot, ${MAGLEV.min} to ${MAGLEV.max} tiles away.`; return out; }
   const miss = magMiss(A).find((m) => m.x === bi && m.y === bj) || null;
@@ -32950,7 +32950,7 @@ function magLineCheck(owner, A, bi, bj, bends) {
   const t = tIdx(bi, bj), far = S.bAt[t] ? getE(S.bAt[t]) : null;
   if (far) {
     if (far.owner !== owner || !BDEFS[far.type].magterm) { out.why = `There is ${aOrAn(BDEFS[far.type].name)} at the far end: pick a clear spot, or a Maglev Terminal of yours.`; return out; }
-    if (magPending(far) || far.magFrom) { out.why = 'A line is going up to or from that Terminal already.'; return out; }
+    if (magPending(far) || far.magFrom) { out.why = 'A line to or from that Terminal is already being built.'; return out; }
     if (magLinkIds(far).includes(A.id)) { out.why = 'Those two Terminals are joined already.'; return out; }
     if (magSlots(far) >= MAGLEV.hub) { out.why = `That Terminal is on ${MAGLEV.hub} lines already: a hub joins ${MAGLEV.hub} at most.`; return out; }
     out.far = far;
@@ -33373,7 +33373,7 @@ function magPylonDown(p) {
     const toFar = u.magTo === B.id;
     if ((toFar && s < d) || (!toFar && s > d)) podReverse(u);
   }
-  postMsg(A.owner, 'A Maglev pylon is down: the line is cut. A Worker from the nearer Terminal rides out to rebuild it.', p.x, p.y, 'bad');
+  postMsg(A.owner, 'A Maglev pylon is down: the line is cut. A Worker from the nearer Terminal comes to rebuild it.', p.x, p.y, 'bad');
   if (isMe(A.owner)) sfx('alert');
   computeZones();
 }
@@ -33632,7 +33632,7 @@ function updateMagTerm(b, dt) {
   b.working = false;
   if (!ps.length) {
     const s = magPending(b), lost = magMiss(b).length;
-    b.status = lost ? 'Maglev service suspended: rebuild the missing Terminal' : s ? `Maglev line going up: ${Math.round(s.progress * 100)}% (a Worker builds it out from here)` : b.magFrom ? 'A Maglev line is coming to it' : 'Not on a line yet: Paths (Maglev), tap this Terminal, then the far end';
+    b.status = lost ? 'Maglev service suspended: rebuild the missing Terminal' : s ? `Maglev line being built: ${Math.round(s.progress * 100)}% (a Worker builds it out from here)` : b.magFrom ? 'A Maglev line to it is being built' : 'Not on a line yet: Paths (Maglev), tap this Terminal, then the far end';
     return;
   }
   const pods = linePods(b), running = pods.some((u) => u.magTo && (u.magTo === b.id || u.magFrom === b.id));
@@ -33646,7 +33646,7 @@ function updateMagTerm(b, dt) {
   const cutTo = ps.find((o) => magPairCut(b, o)), hub = ps.length > 1 ? `Hub of ${ps.length} lines. ` : '', lost = magMiss(b).length ? ' (a line suspended: rebuild its lost Terminal)' : '';
   if (cutTo) { const K = magKey(b, cutTo); b.status = hub + (K.magFix && K.magFix.u ? 'Line cut: a Worker is rebuilding the pylon' : K.magFix && !K.magFix.paid ? `Line cut: waiting for ${costText(magLineCost(MAGLEV.spacing))} to rebuild the pylon` : 'Line cut: a pylon is down'); }
   else if (!pods.length) b.status = hub + 'On a line, no pods yet: order them below (4 Alloy, 2 Chips each)';
-  else if (!magLinePowered(b)) b.status = hub + (flareOn() ? 'Solar flare: the pods crawl' : !magPowered(b) ? `No power: build a Generator (with Fuel) within ${BDEFS.generator.burner.radius} tiles, or a Thermal Plant within ${THERMAL.radius}; the pods crawl` : 'No power at the other end: the pods crawl');
+  else if (!magLinePowered(b)) b.status = hub + (flareOn() ? 'Solar flare: the pods run slowly' : !magPowered(b) ? `No power: build a Generator (with Fuel) within ${BDEFS.generator.burner.radius} tiles, or a Thermal Plant within ${THERMAL.radius}; the pods run slowly` : 'No power at the other end: the pods run slowly');
   else { const n = pods.filter((u) => u.magTo).length; b.status = hub + (running || n ? `Line running: ${n} pod${n === 1 ? '' : 's'} on the way` : 'Line powered: pods loading'); }
   b.status += lost;
 }
@@ -33686,7 +33686,7 @@ function doMagFix(u, t, dt) {
     const p = addBuilding(A.owner, 'magpylon', i, j, true);
     p.k = F.k; p.line = A.id;
     addFx('ring', i + 0.5, j + 0.5, { color: PLAYER_COLORS[A.owner], r: 0.8 });
-    postMsg(A.owner, 'The Maglev pylon is rebuilt: the line is whole again.', i, j, 'good');
+    postMsg(A.owner, 'The Maglev pylon is rebuilt: the line is connected again.', i, j, 'good');
     if (isMe(A.owner)) sfx('complete');
   }
   A.magFix = null;
@@ -33853,7 +33853,7 @@ function magEditApply(K, O, bends, layout, s) {
   if (K.magFix) { const w = getE(K.magFix.u); if (w && !w.dead && w.task && w.task.type === 'magfix') cancelTask(w); K.magFix = null; }
   for (const u of S.bots) if (!u.dead && BOTS[u.type].magpod && u.magTo && podOnLine(u, K, O)) u.magS = magPathProject(magLinePts(getE(u.magFrom), getE(u.magTo)), u.x, u.y); // (none should be: they're held)
   computeZones();
-  postMsg(owner, 'The Maglev line\'s new bends are built: the guideway runs the new way.' + (Object.keys(crates).length ? ' What it no longer uses lies in crates by the Terminal.' : ''), K.x, K.y, 'good');
+  postMsg(owner, 'The Maglev line\'s new bends are built: the guideway runs the new way.' + (Object.keys(crates).length ? ' The parts it no longer uses lie in crates by the Terminal.' : ''), K.x, K.y, 'good');
 }
 
 /* ------------------------------------------------------------------ flak */
@@ -34559,11 +34559,11 @@ function mdPlan(p) {
 function mdAimWhy(owner, b, c) {
   const M = MASSDRIVER;
   if (!b || b.dead || b.owner !== owner || !BDEFS[b.type].mdriver) return 'Pick one of your Mass Drivers.';
-  if (!b.built) return 'That Mass Driver is still going up.';
+  if (!b.built) return 'That Mass Driver is still being built.';
   if (!c || c.dead || c === b || !mdEnd(c)) return 'Tap one of your Catchers, or another of your Mass Drivers.';
   if (c.owner !== owner) return `That ${BDEFS[c.type].name} isn't yours: tap one of your own.`;
-  if (BDEFS[c.type].mdriver && !c.built) return 'That Mass Driver is still going up: aim at it once it stands.';
-  if (caveAt(c.x + 0.5, c.y + 0.5)) return 'Nothing flies down into the caves: a canister cannot land there.';
+  if (BDEFS[c.type].mdriver && !c.built) return 'That Mass Driver is still being built: aim at it once it is finished.';
+  if (caveAt(c.x + 0.5, c.y + 0.5)) return 'A canister can\'t land in the caves.';
   const d = dist(b.x, b.y, c.x, c.y);
   if (d < M.min) return `Too close: that ${BDEFS[c.type].name} is ${Math.round(d)} tiles away. A Mass Driver throws ${M.min} to ${M.max} tiles.`;
   if (d > M.max) return `Too far: that ${BDEFS[c.type].name} is ${Math.round(d)} tiles away. A Mass Driver throws ${M.min} to ${M.max} tiles.`;
@@ -34611,7 +34611,7 @@ function mdKitLoaded(b) { const c = BDEFS.catcher.cost; return !!b.mdKit && Obje
 function mdKitWhy(owner, b, i, j) {
   const M = MASSDRIVER, cost = BDEFS.catcher.cost;
   if (!b || b.dead || b.owner !== owner || !BDEFS[b.type].mdriver) return 'Pick one of your Mass Drivers.';
-  if (!b.built) return 'That Mass Driver is still going up.';
+  if (!b.built) return 'That Mass Driver is still being built.';
   if (worldBan('catcher')) return 'No Catchers here.';
   if (b.mdKit || (S.cans || []).some((m) => m.kit && m.from === b.id && !m.gone)) return 'That Mass Driver already has a Catcher kit on the way.';
   if (!inMap(i, j)) return 'Outside the map.';
@@ -34621,7 +34621,7 @@ function mdKitWhy(owner, b, i, j) {
   if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t] || S.plan[t] || S.res[t] || S.ramp[t] || (S.rail && S.rail[t]) || scorched(t) || runwayAt(t)) return 'Throw it onto open, empty ground (no water, road, track, runway or deposit).';
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'Not on land someone else holds.';
   if ((S.posts || []).some((q) => Math.max(Math.abs(q.x - i), Math.abs(q.y - j)) <= r + 1)) return 'Not on a Trade Post\'s ground.';
-  if (ringOverRival(owner, i, j, r)) return `Too close to a rival's buildings: the Catcher's land (${r} tiles round it) would cut them off.`;
+  if (ringOverRival(owner, i, j, r)) return `Too close to a rival's buildings: the Catcher's land (${r} tiles around it) would cut them off.`;
   if (!mdKitGround(owner, i, j)) return 'Too close to a Murmur nest.';
   void cost;
   return '';
@@ -34692,7 +34692,7 @@ function mdKitLand(m) {
   if (aim) setMdAim(m.owner, D, c);
   addFx('puff', x + 0.5, y + 0.5, { r: 0.7, life: 1.1 });
   sfx('mdcatch', x + 0.5, y + 0.5);
-  postMsg(m.owner, `A Catcher kit is down: it assembles itself in ${MASSDRIVER.kitBuild} s and claims the land ${MASSDRIVER.kitClaim} tiles round it.${aim ? '' : ' Aim a Mass Driver at it to supply it.'}`, x, y, 'good');
+  postMsg(m.owner, `A Catcher kit is down: it assembles itself in ${MASSDRIVER.kitBuild} s and claims the land ${MASSDRIVER.kitClaim} tiles around it.${aim ? '' : ' Aim a Mass Driver at it to supply it.'}`, x, y, 'good');
 }
 
 /** Send good g from Mass Driver b (on), or stop sending it: its goods list, which overrides automatic supply. '' or why not. */
@@ -34875,7 +34875,7 @@ function updateMassDriver(b, dt) {
     else {
       const c0 = b.mdTo ? getE(b.mdTo) : null;
       const t = mdTarget(b);
-      b.status = !b.mdTo ? 'Not aimed: tap Aim below' : c0 && !c0.dead && c0.owner === b.owner && !c0.built ? `Its ${BDEFS[c0.type].name} is still going up`
+      b.status = !b.mdTo ? 'Not aimed: tap Aim below' : c0 && !c0.dead && c0.owner === b.owner && !c0.built ? `Its ${BDEFS[c0.type].name} is still being built`
         : t && BDEFS[t.type].catcher ? `Its Catcher already takes ${M.drivers} Mass Drivers, the most one can: aim at another`
           : t ? 'The Mass Driver it is aimed at is in another line: aim again' : 'Its far end is gone: aim at another';
     }
@@ -34906,7 +34906,7 @@ function updateMassDriver(b, dt) {
   } else if (!best && ps.some((o) => mdFullGoods(b, o).length)) {
     const full = [...new Set(ps.flatMap((o) => mdFullGoods(b, o)))];
     b.status = `Far end full: nothing there collects its ${full.map((g) => GOOD[g].name).join(', ')}, so no more is sent`;
-  } else b.status = best ? `Loading: ${Math.min(best, M.load)} of ${M.load} goods for the next canister` : !b.mdSend && !b.mdAuto ? (b.mdFar ? (mdFed(b) ? 'Nothing needed here, nothing spare to send home' : 'Nothing spare to send home') : 'Nothing needed at the far end yet') : 'Waiting for goods to send';
+  } else b.status = best ? `Loading: ${Math.min(best, M.load)} of ${M.load} goods for the next canister` : !b.mdSend && !b.mdAuto ? (b.mdFar ? (mdFed(b) ? 'Nothing needed here, nothing spare to send back' : 'Nothing spare to send back') : 'Nothing needed at the far end yet') : 'Waiting for goods to send';
 }
 
 /** End b's coils are charged: a canister of up to MASSDRIVER.load goods flies to the end it charged for (b.mdAt). */
@@ -35009,11 +35009,11 @@ function canDown(m, p, by) {
     blastFx(p.x, p.y, 0.5, { small: true });
     sfx('mdburst', p.x, p.y);
     postMsg(m.owner, m.kit ? 'A Catcher kit was shot down: its goods fell as crates.' : 'A Mass Driver canister was shot down: its goods fell as crates.', i, j, 'bad');
-    if (by >= 0 && foes(by, m.owner)) postMsg(by, 'Your flak burst an enemy canister: its goods fell as crates.', i, j, 'good');
+    if (by >= 0 && foes(by, m.owner)) postMsg(by, 'Your flak shot down an enemy canister: its goods fell as crates.', i, j, 'good');
   } else {
     addFx('puff', p.x, p.y, { r: 0.5, life: 0.9 });
     sfx('mdthud', p.x, p.y);
-    postMsg(m.owner, 'A canister landed with nothing there to catch it: its goods lie there in crates.', i, j, 'warn');
+    postMsg(m.owner, 'A canister landed where there is no Catcher: its goods lie there in crates.', i, j, 'warn');
   }
 }
 
@@ -35143,7 +35143,7 @@ function lanceStart(b) {
   } else b.lReactor = 0;
   const c = bCentre(b);
   sfx('lancecharge', c.x, c.y);
-  postMsg(b.owner, `The Lance of Corvane is charging${src === 'reactor' ? ' on Reactor power' : ''}: it fires in ${b.lTime} seconds. Your lights dim and your factories slow meanwhile.`, b.x + 1, b.y + 1, 'info');
+  postMsg(b.owner, `The Lance of Corvane is charging${src === 'reactor' ? ' on Reactor power' : ''}: it fires in ${b.lTime} seconds. Your factories run slower until then.`, b.x + 1, b.y + 1, 'info');
   for (const P of S.players) if (P.id !== b.owner && !P.absent && !P.out && !isWild(P.id)) postMsg(P.id, `${playerName(b.owner, true)} is charging the Lance of Corvane! It fires in ${b.lTime} seconds, in a line across the whole map.`, b.x + 1, b.y + 1, 'bad');
   logEvent({ t: S.time, k: 'lance', p: b.owner });
 }
@@ -35199,7 +35199,7 @@ function updateLance(b, dt) {
     }
     if (b.lCharge < T) return;
   }
-  if (eventNow('dust') || (S.ls && stormHere(b.x + 1, b.y + 1) === 'dust')) { b.status = 'Charged, holding: a dust storm scatters the beam. It fires when it blows over'; return; }
+  if (eventNow('dust') || (S.ls && stormHere(b.x + 1, b.y + 1) === 'dust')) { b.status = 'Charged, waiting: it can\'t fire in a dust storm. It fires when the storm ends'; return; }
   if (!b.lAim) { b.status = 'Charged: tap Aim, then a spot on the map'; return; }
   lanceFire(b);
 }
@@ -35347,9 +35347,9 @@ function lanceFire(b) {
   for (const Q of S.players) {
     const p = Q.id;
     if (Q.absent || Q.out || isWild(p)) continue;
-    if (p === owner) postMsg(p, L.dome ? `The Lance fired: a Shield Dome took the shot. ${theirs} building${theirs === 1 ? '' : 's'} hit short of it.` : `The Lance fired across the map: ${theirs} rival building${theirs === 1 ? '' : 's'} destroyed${mine ? `, and ${mine} of your own` : ''}${singed ? `; ${singed} more scorched along its edge` : ''}.`, b.x + 1, b.y + 1, 'good');
-    else postMsg(p, lost[p] || bots[p] ? `The Lance of Corvane fired: you lost ${lost[p]} building${lost[p] === 1 ? '' : 's'} and ${bots[p]} robot${bots[p] === 1 ? '' : 's'}${hurt[p] ? `, and ${hurt[p]} more were scorched` : ''}.`
-      : hurt[p] ? `The Lance of Corvane fired: ${hurt[p]} of your building${hurt[p] === 1 ? '' : 's'} scorched along its edge.` : `${playerName(owner, true)}'s Lance of Corvane fired across the map.`, Math.floor(L.x1), Math.floor(L.y1), lost[p] || bots[p] ? 'lost' : 'bad');
+    if (p === owner) postMsg(p, L.dome ? `The Lance fired: a Shield Dome stopped the shot. ${theirs} building${theirs === 1 ? '' : 's'} hit in front of it.` : `The Lance fired across the map: ${theirs} rival building${theirs === 1 ? '' : 's'} destroyed${mine ? `, and ${mine} of your own` : ''}${singed ? `; ${singed} more damaged at the edge of the beam` : ''}.`, b.x + 1, b.y + 1, 'good');
+    else postMsg(p, lost[p] || bots[p] ? `The Lance of Corvane fired: you lost ${lost[p]} building${lost[p] === 1 ? '' : 's'} and ${bots[p]} robot${bots[p] === 1 ? '' : 's'}${hurt[p] ? `, and ${hurt[p]} more were damaged` : ''}.`
+      : hurt[p] ? `The Lance of Corvane fired: ${hurt[p]} of your building${hurt[p] === 1 ? '' : 's'} damaged at the edge of the beam.` : `${playerName(owner, true)}'s Lance of Corvane fired across the map.`, Math.floor(L.x1), Math.floor(L.y1), lost[p] || bots[p] ? 'lost' : 'bad');
   }
   if (P && P.ai) for (const Q of S.players) if (Q.id !== owner && lost[Q.id]) doctrineVoice(owner, Q.id, 'missile', Math.floor(L.x1), Math.floor(L.y1), 90);
   logEvent({ t: S.time, k: 'lanceFire', p: owner });
@@ -35405,7 +35405,7 @@ function updateDome(b, dt) {
   b.dCry = (b.dCry || 0) - dt;
   if (b.dCry <= 0 && (b.stock.crystal || 0) > 0) { bump(b.stock, 'crystal', -1); usedGood(b.owner, 'crystal', 1); b.dCry += DOME.crystal; }
   if (S.time - (b.dHit ?? -99) >= DOME.quiet && b.dStr < DOME.max) b.dStr = Math.min(DOME.max, b.dStr + DOME.regen * dt);
-  b.status = `Up: ${Math.floor(b.dStr)} of ${DOME.max} strength` + (b.dStr < DOME.max ? (S.time - (b.dHit ?? -99) < DOME.quiet ? ' (hit: it recharges once left alone)' : ', recharging') : '');
+  b.status = `Up: ${Math.floor(b.dStr)} of ${DOME.max} strength` + (b.dStr < DOME.max ? (S.time - (b.dHit ?? -99) < DOME.quiet ? ' (hit: it recharges once the attacks stop)' : ', recharging') : '');
 }
 
 /**
@@ -35448,14 +35448,14 @@ function domeHit(d, kind, x, y, by) {
     addFx('smoke', c.x, c.y, { r: 1.6, life: 4 });
     sfx('domefall', c.x, c.y); sfx('boom', c.x, c.y); sfx('rumble', c.x, c.y);
     destroyBuilding(d, true);
-    postMsg(d.owner, 'Your Shield Dome took a nuclear missile and blew apart. Everything under it was saved.', d.x, d.y, 'lost');
-    if (by >= 0 && foes(by, d.owner)) postMsg(by, 'Your nuclear missile hit an enemy Shield Dome: the Dome blew apart, but the base under it was saved.', d.x, d.y, 'good');
+    postMsg(d.owner, 'Your Shield Dome stopped a nuclear missile and was destroyed. Everything under it was protected.', d.x, d.y, 'lost');
+    if (by >= 0 && foes(by, d.owner)) postMsg(by, 'Your nuclear missile hit an enemy Shield Dome: the Dome was destroyed, but the base under it was protected.', d.x, d.y, 'good');
     return;
   }
   addFx('domefall', c.x, c.y, { life: 1.6, dome: d.id });
   sfx('domefall', c.x, c.y);
-  postMsg(d.owner, `Your Shield Dome dropped${kind === 'lance' ? ': it took a Lance shot' : ''}. It comes back in ${DOME.down} seconds.`, d.x, d.y, 'lost');
-  if (by >= 0 && foes(by, d.owner)) postMsg(by, 'An enemy Shield Dome dropped: its base is open for a minute.', d.x, d.y, 'good');
+  postMsg(d.owner, `Your Shield Dome is down${kind === 'lance' ? ': a Lance shot hit it' : ''}. It comes back in ${DOME.down} seconds.`, d.x, d.y, 'lost');
+  if (by >= 0 && foes(by, d.owner)) postMsg(by, 'An enemy Shield Dome is down: its base is unprotected for a minute.', d.x, d.y, 'good');
 }
 
 /*
@@ -35515,13 +35515,13 @@ function updateCity(b, dt) {
         if (b.cDry) { b.cDry = 0; markDirty(b.x, b.y); }
       } else {
         b.cFuel = 0;
-        if (!b.cDry) { b.cDry = 1; markDirty(b.x, b.y); if (S.time - (b.dryT || -999) > 240) { b.dryT = S.time; postMsg(b.owner, 'Arrival City is dark: it has no Fuel for its lights, so its bonus is halved tonight. A Tanker brings it.', b.x, b.y, 'warn'); } }
+        if (!b.cDry) { b.cDry = 1; markDirty(b.x, b.y); if (S.time - (b.dryT || -999) > 240) { b.dryT = S.time; postMsg(b.owner, 'Arrival City has no Fuel for its lights, so its bonus is halved tonight. A Tanker brings Fuel.', b.x, b.y, 'warn'); } }
       }
     }
     b.working = !b.cDry;
   }
   const pct = Math.round(CITY.boost * 100 * (b.cDry ? CITY.dark : 1));
-  b.status = b.cDry ? `Dark: no Fuel for its lights, so its robots work only ${pct}% faster tonight`
+  b.status = b.cDry ? `Lights off: no Fuel, so its robots work only ${pct}% faster tonight`
     : `Lit${night ? '' : ' at dusk'}: your work within ${CITY.reach} tiles goes ${pct}% faster`;
 }
 
@@ -35586,7 +35586,7 @@ function megaDown(b, by) {
   const c = bCentre(b), name = def.name;
   addFx('smoke', c.x, c.y, { r: (def.foot || 2) * 0.45 });
   sfx('boom', c.x, c.y);
-  postMsg(b.owner, `Your ${name} is knocked out: dark, and no use to you. Hold it with armed warbots for ${MEGA.cap} seconds, with none of theirs near, to take it back.`, b.x, b.y, 'lost');
+  postMsg(b.owner, `Your ${name} is knocked out and has stopped working. Hold it with armed warbots for ${MEGA.cap} seconds, with no enemy robots near, to take it back.`, b.x, b.y, 'lost');
   if (by >= 0 && foes(by, b.owner)) postMsg(by, `The enemy ${name} is knocked out. Hold it with armed warbots for ${MEGA.cap} seconds to seize it.`, b.x, b.y, 'good');
   if (isMe(b.owner)) sfx('alert');
   logEvent({ t: S.time, k: def.city ? 'cityDown' : 'megaDown', p: b.owner, q: by, b: b.type });
@@ -35685,7 +35685,7 @@ function megaDarkStep(b, dt) {
     megaSeize(b, dt);
     if (b.dead || !b.mDown) return;
     b.status = b.mCap > 0 && b.mBy >= 0 ? `Knocked out, being seized by ${playerName(b.mBy)}: ${fmtSecs(MEGA.cap - b.mCap)} left`
-      : `Knocked out: dark, and no use to anyone. Armed warbots holding it ${MEGA.cap} seconds, with none of a foe's near, seize it`;
+      : `Knocked out: it does nothing. Armed warbots that hold it for ${MEGA.cap} seconds, with no enemy robots near, seize it`;
     return;
   }
   megaCommission(b);
@@ -35736,7 +35736,7 @@ function liftDropOf(load, mul) {
 /** Why Lift b can't call a climber down with `load` now ('' if it can). */
 function liftCallWhy(b, load) {
   if (!b || b.dead || !BDEFS[b.type].lift) return 'That Orbital Lift is gone.';
-  if (!b.built) return 'The Orbital Lift is still going up.';
+  if (!b.built) return 'The Orbital Lift is still being built.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
   if (megaPacked(b)) return MEGA_PACKED;
   if (!ownKey(LIFT.drops, load)) return 'Pick a load: a Security detail, a Work crew, Alloy or Chips.';
@@ -35757,7 +35757,7 @@ function liftCall(b, load) {
 }
 /** Turn Lift site b's fall line to d (an order: liftDir): only while it's a site, and only onto a line that will do. '' or why not. */
 function setLiftDir(b, d) {
-  if (b.built) return 'Its fall line was set when it was placed: the cable is up now.';
+  if (b.built) return 'Its fall line can only be set when it is placed: the cable is up now.';
   const why = liftLineWhy(b.owner, b.x, b.y, d);
   if (why) return why;
   b.lfDir = d;
@@ -35918,7 +35918,7 @@ function liftWeak(b) {
   for (const t of L) if (t >= 0 && S.owner[t] >= 0) told.add(S.owner[t]);
   for (const u of S.bots) if (!u.dead && u.owner >= 0 && set.has(tIdx(Math.floor(u.x), Math.floor(u.y)))) told.add(u.owner);
   told.add(b.owner);
-  for (const p of told) if (S.players[p] && !isWild(p)) { postMsg(p, `Lift cable unstable: ${p === b.owner ? 'your' : `${playerName(b.owner)}'s`} Orbital Lift is badly hurt, and if it is destroyed its cable falls along the line flashing red.`, b.x + 1, b.y + 1, 'warn'); if (isMe(p)) sfx('liftgroan', b.x + 1.5, b.y + 1.5); }
+  for (const p of told) if (S.players[p] && !isWild(p)) { postMsg(p, `Lift cable unstable: ${p === b.owner ? 'your' : `${playerName(b.owner)}'s`} Orbital Lift is badly damaged. If it is destroyed, its cable falls along the line flashing red.`, b.x + 1, b.y + 1, 'warn'); if (isMe(p)) sfx('liftgroan', b.x + 1.5, b.y + 1.5); }
 }
 
 /** Who brought Lift b down: the foe who hit its colony last, just now (-1: none; its own side's doing, or the ground's). */
@@ -35939,7 +35939,7 @@ function liftDown(b, burn) {
   b.lfMove = 0;
   const by = burn ? liftKiller(b) : -1;
   if (by >= 0) liftFall(b, by);
-  else if (burn) postMsg(b.owner, 'Your Orbital Lift is gone; its cable was reeled in safely.', b.x + 1, b.y + 1, 'lost');
+  else if (burn) postMsg(b.owner, 'Your Orbital Lift is gone. Its cable was removed safely.', b.x + 1, b.y + 1, 'lost');
 }
 
 /** Lift b, destroyed by `by`, lets its cable go: LIFT.creak s of creaking, then it comes down along its line (updateLiftFalls). */
@@ -36001,7 +36001,7 @@ function liftCrush(f, k) {
     else {
       e.armor -= LIFT.crush;
       if (e.armor <= 0) {
-        postMsg(e.owner, `The falling cable flattened your ${def.name}.`, i, j, 'lost');
+        postMsg(e.owner, `The falling cable destroyed your ${def.name}.`, i, j, 'lost');
         fortTaken(e, by);
         destroyBuilding(e, true);
       }
@@ -36418,7 +36418,7 @@ function salvageRun(p, idle) {
     haulers.splice(best, 1); nets.splice(best, 1);
     idle.splice(idle.indexOf(u), 1);
     const P = S.players[p];
-    if (field && wild && !P.ai && !P.salvMsg) { P.salvMsg = 1; postMsg(p, 'Your Haulers are salvaging the battlefield: they drive off the road a little way to cut up the scrap in no-man\'s land, while no enemy is near.', si, sj, 'good'); }
+    if (field && wild && !P.ai && !P.salvMsg) { P.salvMsg = 1; postMsg(p, 'Your Haulers are salvaging the battlefield: they drive off the road a little way to collect scrap from unclaimed land, while no enemy is near.', si, sj, 'good'); }
   }
 }
 
@@ -36609,7 +36609,7 @@ function gupBlocked(b) {
   if (megaPacked(b)) return MEGA_PACKED;
   if (b.gOn) return 'It is transmitting already.';
   if (!gupWinOn()) return 'The Great Uplink win is off in this game.';
-  if (S.endless || S.winner >= 0) return 'This game is already won: nothing more is won by contact.';
+  if (S.endless || S.winner >= 0) return 'This game is already won.';
   if (!gupOpen()) return `Transmissions open ${GUP.at / 60} minutes into a game: in ${fmtSecs(GUP.at - S.time)}.`;
   if (!gupPowered(b)) return `No power: it needs ${GUP.gens} Generators with Fuel within ${GUP.reach} tiles, or a Nuclear Reactor with Uranium and ${GUP.rGens} Generator there.`;
   return '';
@@ -36638,7 +36638,7 @@ function gupAlert(b, w) {
   const c = bCentre(b), when = w >= GUP.hold / 2 ? 'halfway' : w >= 60 ? `${w / 60} minutes from contact` : `${w} seconds from contact`;
   for (const Q of S.players) {
     if (Q.absent || Q.out || isWild(Q.id)) continue;
-    if (Q.id === b.owner) postMsg(Q.id, `Your Great Uplink's transmission is ${when}: hold on.`, c.x, c.y, 'good');
+    if (Q.id === b.owner) postMsg(Q.id, `Your Great Uplink's transmission is ${when}: keep guarding it.`, c.x, c.y, 'good');
     else if (allies(Q.id, b.owner)) postMsg(Q.id, `${playerName(b.owner)}'s transmission is ${when}.`, c.x, c.y, 'good');
     else postMsg(Q.id, `${playerName(b.owner)}'s Great Uplink is ${when}: jam it or destroy it!`, c.x, c.y, 'bad');
   }
@@ -36649,7 +36649,7 @@ function updateGup(b, dt) {
   if (b.gOn && (b.gBy !== b.owner || S.endless)) { b.gOn = 0; b.gT = 0; b.gJam = 0; b.gWarn = 0; } // (taken by another colony: the transmission is lost; played on past a victory, nothing is won by contact)
   if (!b.gOn) {
     b.working = false;
-    b.status = !gupWinOn() ? 'Silent: the Great Uplink win is off in this game' : S.endless ? 'Silent: this game is already won'
+    b.status = !gupWinOn() ? 'Idle: the Great Uplink win is off in this game' : S.endless ? 'Idle: this game is already won'
       : !gupOpen() ? `Transmissions open in ${fmtSecs(GUP.at - S.time)}` : gupPowered(b) ? 'Ready: Begin transmission on its panel'
       : `No power: ${GUP.gens} Generators with Fuel within ${GUP.reach} tiles, or a Reactor with Uranium and a Generator`;
     return;
@@ -36659,15 +36659,15 @@ function updateGup(b, dt) {
   const pow = src && (src !== 'reactor' || jam || gupBurnUranium(b, dt)) ? 1 : 0;
   b.gSrc = pow ? src : '';
   if (jam && !b.gJam) {
-    postMsg(b.owner, `${playerName(jam - 1)}'s warbots are jamming your Great Uplink: drive them off! Its clock is running back.`, c.x, c.y, 'bad');
-    postMsg(jam - 1, `Your warbots are jamming ${playerName(b.owner, true)}'s Great Uplink: its clock is running back.`, c.x, c.y, 'good');
+    postMsg(b.owner, `${playerName(jam - 1)}'s warbots are jamming your Great Uplink: drive them off! It is losing progress.`, c.x, c.y, 'bad');
+    postMsg(jam - 1, `Your warbots are jamming ${playerName(b.owner, true)}'s Great Uplink: it is losing progress.`, c.x, c.y, 'good');
   }
-  if (!pow && b.gPow && !jam) postMsg(b.owner, 'Your Great Uplink lost its power (its Generators are destroyed or out of Fuel): its clock is running back.', c.x, c.y, 'bad');
+  if (!pow && b.gPow && !jam) postMsg(b.owner, 'Your Great Uplink lost its power (its Generators are destroyed or out of Fuel): it is losing progress.', c.x, c.y, 'bad');
   b.gJam = jam; b.gPow = pow;
   if (jam || !pow) {
     b.gT = Math.max(0, (b.gT || 0) - dt * GUP.back);
     b.working = false;
-    b.status = `${jam ? `Jammed by ${playerName(jam - 1)}` : 'No power'}: its clock runs back (contact in ${fmtClock(GUP.hold - b.gT)})`;
+    b.status = `${jam ? `Jammed by ${playerName(jam - 1)}` : 'No power'}: it is losing progress (contact in ${fmtClock(GUP.hold - b.gT)})`;
     return;
   }
   b.working = true;
@@ -36728,10 +36728,10 @@ function mandateOf(t) { const id = S.hjA && S.hjA[t]; const b = id ? getE(id) : 
 /** Why Mandate Array b (or colony p, with no Array: the panel's list) can't lock onto colony t ('' if it can). */
 function mandateWhyNot(b, t, p = b ? b.owner : -1) {
   const Q = S.players[t];
-  if (!Q || t === p || isWild(t) || Q.absent) return 'That is no colony to take.';
+  if (!Q || t === p || isWild(t) || Q.absent) return 'That colony can\'t be taken.';
   if (Q.out) return `${playerName(t)} is out of the game.`;
   if (!foes(p, t)) return hjHeld(t) ? `${playerName(t)} is held already.` : `${playerName(t)} is on your side.`;
-  if (hjHeld(t)) return `${playerName(t)} is held by ${playerName(S.hj[t])} already: free it first (destroy or starve that Array).`;
+  if (hjHeld(t)) return `${playerName(t)} is held by ${playerName(S.hj[t])} already: free it first (destroy that Array, or cut its power or upkeep).`;
   if (!getE(Q.lander) || getE(Q.lander).owner !== t) return `${playerName(t)} has no Command Base to override.`;
   if (S.hjImm && S.hjImm[t] > S.time) return `${playerName(t)} has just broken free: its channel can't be taken for ${fmtSecs(S.hjImm[t] - S.time)}.`;
   return '';
@@ -36829,7 +36829,7 @@ function mandateAim(b, t) {
   if (P) P.stats.mdLock = (P.stats.mdLock || 0) + 1;
   for (const Q of S.players) {
     if (Q.absent || Q.out || isWild(Q.id)) continue;
-    if (Q.id === b.owner) postMsg(Q.id, `Your Mandate Array is locking onto ${playerName(t, true)}'s command channel: about ${left} to take it. Keep its Generators fuelled and its Crystal and Chips stocked.`, c.x, c.y, 'good');
+    if (Q.id === b.owner) postMsg(Q.id, `Your Mandate Array is locking onto ${playerName(t, true)}'s command channel: about ${left} to take it. Keep its Generators supplied with Fuel, and the Array with Crystal and Chips.`, c.x, c.y, 'good');
     else if (Q.id === t) postMsg(Q.id, `${playerName(b.owner)}'s Mandate Array is locking onto your command channel! Jam it or destroy it within ${left}, or your colony is theirs. Disruptor Towers by your Command Base slow it.`, L ? L.x : c.x, L ? L.y : c.y, 'bad');
     else postMsg(Q.id, `${playerName(b.owner)}'s Mandate Array is locking onto ${playerName(t, true)}'s command channel.`, c.x, c.y, allies(Q.id, b.owner) ? 'good' : 'warn');
   }
@@ -36850,7 +36850,7 @@ function mandateStop(b, quiet) {
   b.mnTo = -1; b.mnT = 0; b.mnJam = 0; b.mnWarn = 0; b.mnStarve = 0; b.mnAcc = {}; b.working = false;
   if (!quiet) {
     postMsg(b.owner, `Your Mandate Array stood down: its lock on ${playerName(t, true)} is lost.`, c.x, c.y, 'warn');
-    postMsg(t, `${playerName(b.owner)}'s Mandate Array let go of your command channel.`, c.x, c.y, 'good');
+    postMsg(t, `${playerName(b.owner)}'s Mandate Array released your command channel.`, c.x, c.y, 'good');
   }
   return '';
 }
@@ -36883,9 +36883,9 @@ function mandateTake(b, t) {
   const human = mandatePerson(t);
   for (const Q of S.players) {
     if (Q.absent || Q.out || isWild(Q.id)) continue;
-    if (Q.id === by) postMsg(Q.id, human ? `Your Mandate Array holds ${playerName(t, true)}: they are forced onto your side while it stands and is paid for. They keep their robots, and can slip it by standing armed robots at it.`
-      : `Your Mandate Array holds ${playerName(t, true)}: its army (${n}) is yours to command, and its colony is on your side while the Array stands and is paid for.`, x, y, 'good');
-    else if (Q.id === t) postMsg(Q.id, human ? `${playerName(by)}'s Mandate Array has overridden your command channel: you are on their side until it falls, runs dry, or your armed robots stand at it for ${MANDATE.slip} seconds.`
+    if (Q.id === by) postMsg(Q.id, human ? `Your Mandate Array holds ${playerName(t, true)}: they are forced onto your side while it stands and its upkeep is paid. They keep their robots, and can break free by putting armed robots beside it.`
+      : `Your Mandate Array holds ${playerName(t, true)}: its army (${n}) is yours to command, and its colony is on your side while the Array stands and its upkeep is paid.`, x, y, 'good');
+    else if (Q.id === t) postMsg(Q.id, human ? `${playerName(by)}'s Mandate Array has overridden your command channel: you are on their side until it is destroyed, runs out of power or upkeep, or your armed robots stay beside it for ${MANDATE.slip} seconds.`
       : `${playerName(by)} has taken your command channel.`, x, y, 'lost');
     else postMsg(Q.id, `${playerName(by)}'s Mandate Array has taken ${playerName(t, true)}: that colony and its army are on ${playerName(by, true)}'s side now.`, x, y, allies(Q.id, by) ? 'good' : 'bad');
   }
@@ -36908,11 +36908,11 @@ function mandateFree(t, why) {
   if (!S.hj.some((h) => h >= 0)) { delete S.hj; delete S.hjA; }
   if (S.hjWin) delete S.hjWin;
   computeTerritory();
-  const how = { gone: 'its Mandate Array is gone', dark: 'its Mandate Array went dark', starved: 'its Mandate Array ran out of power or upkeep', slipped: 'its own robots slipped the signal', released: 'it was let go', chain: 'its holder was taken itself', out: 'its holder is out' }[why] || 'the signal broke';
+  const how = { gone: 'its Mandate Array is gone', dark: 'its Mandate Array was shut down', starved: 'its Mandate Array ran out of power or upkeep', slipped: 'its robots broke the hold', released: 'it was released', chain: 'its holder was taken by another Mandate Array', out: 'its holder is out of the game' }[why] || 'the hold ended';
   for (const Q of S.players) {
     if (Q.absent || isWild(Q.id)) continue;
-    if (Q.id === by) postMsg(Q.id, `${playerName(t)} has broken free (${how})${n ? `: its ${n} robots answer to it again and turn on you` : ''}. No Array can take it for ${MANDATE.immune / 60} minutes.`, x, y, why === 'released' ? 'warn' : 'bad');
-    else if (Q.id === t) postMsg(Q.id, `Your command channel is your own again (${how}).`, x, y, 'good');
+    if (Q.id === by) postMsg(Q.id, `${playerName(t)} has broken free (${how})${n ? `: its ${n} robots are back under its command and will attack you` : ''}. No Array can take it for ${MANDATE.immune / 60} minutes.`, x, y, why === 'released' ? 'warn' : 'bad');
+    else if (Q.id === t) postMsg(Q.id, `You control your own colony again (${how}).`, x, y, 'good');
     else if (!Q.out) postMsg(Q.id, `${playerName(t)} has broken free of ${playerName(by, true)}'s Mandate Array.`, x, y, 'info');
   }
   narrate(by, 'mandateLost', x, y, 1);
@@ -36937,13 +36937,13 @@ function updateMandate(b, dt) {
     // (a person held keeps their robots: standing them at the Array slips it)
     if (mandatePerson(t)) {
       const slip = mandateSlipping(b, t);
-      if (slip && !b.mnSlip) postMsg(b.owner, `${playerName(t)}'s robots are at your Mandate Array, slipping its signal!`, c.x, c.y, 'bad');
+      if (slip && !b.mnSlip) postMsg(b.owner, `${playerName(t)}'s robots are at your Mandate Array, breaking its hold! Drive them off.`, c.x, c.y, 'bad');
       b.mnSlip = slip ? (b.mnSlip || 0) + dt : Math.max(0, (b.mnSlip || 0) - dt * MANDATE.back);
       if (b.mnSlip >= MANDATE.slip) { mandateFree(t, 'slipped'); return; }
     }
     if (b.mnStarve >= MANDATE.starve) { mandateFree(t, 'starved'); return; }
     b.working = paid;
-    b.status = b.mnStarve ? `Starved: ${playerName(t, true)} breaks free in ${fmtSecs(MANDATE.starve - b.mnStarve)}` : `Holding ${playerName(t, true)} (${fmtClock(b.mnH)})`;
+    b.status = b.mnStarve ? `No power or upkeep: ${playerName(t, true)} breaks free in ${fmtSecs(MANDATE.starve - b.mnStarve)}` : `Holding ${playerName(t, true)} (${fmtClock(b.mnH)})`;
     return;
   }
   if ((b.mnTo ?? -1) < 0) {
@@ -36956,15 +36956,15 @@ function updateMandate(b, dt) {
   if (gone || hjHeld(b.owner)) { mandateStop(b, true); postMsg(b.owner, `Your Mandate Array's lock is lost: ${gone || 'your own channel is overridden.'}`, c.x, c.y, 'warn'); return; }
   const jam = mandateJammer(b), pow = !b.cut && !b.paused && mandatePowered(b), paid = pow && !jam && mandatePay(b, dt);
   if (jam && !b.mnJam) {
-    postMsg(b.owner, `${playerName(jam - 1)}'s warbots are jamming your Mandate Array: drive them off! Its lock is running back.`, c.x, c.y, 'bad');
-    postMsg(jam - 1, `Your warbots are jamming ${playerName(b.owner, true)}'s Mandate Array: its lock is running back.`, c.x, c.y, 'good');
+    postMsg(b.owner, `${playerName(jam - 1)}'s warbots are jamming your Mandate Array: drive them off! Its lock is losing progress.`, c.x, c.y, 'bad');
+    postMsg(jam - 1, `Your warbots are jamming ${playerName(b.owner, true)}'s Mandate Array: its lock is losing progress.`, c.x, c.y, 'good');
   }
-  if (!paid && b.mnPow && !jam) postMsg(b.owner, pow ? 'Your Mandate Array is out of Crystal or Chips: its lock is running back.' : 'Your Mandate Array lost its power (its Generators are destroyed or out of Fuel): its lock is running back.', c.x, c.y, 'bad');
+  if (!paid && b.mnPow && !jam) postMsg(b.owner, pow ? 'Your Mandate Array is out of Crystal or Chips: its lock is losing progress.' : 'Your Mandate Array lost its power (its Generators are destroyed or out of Fuel): its lock is losing progress.', c.x, c.y, 'bad');
   b.mnJam = jam; b.mnPow = paid ? 1 : 0;
   if (jam || !paid) {
     b.mnT = Math.max(0, (b.mnT || 0) - dt * MANDATE.back);
     b.working = false;
-    b.status = `${jam ? `Jammed by ${playerName(jam - 1)}` : pow ? 'Out of upkeep' : 'No power'}: its lock on ${playerName(t, true)} runs back`;
+    b.status = `${jam ? `Jammed by ${playerName(jam - 1)}` : pow ? 'Out of upkeep' : 'No power'}: its lock on ${playerName(t, true)} is losing progress`;
     return;
   }
   b.working = true;
@@ -37012,7 +37012,7 @@ function mandateTick() {
   if (win < 0) { delete S.hjWin; return; }
   if (!S.hjWin || S.hjWin.p !== win || S.hjWin.n !== need) {
     S.hjWin = { p: win, t: 0, n: need };
-    for (const Q of left) postMsg(Q.id, Q.id === win || (allies(Q.id, win) && !hjHeld(Q.id)) ? `Every rival colony is held: hold them ${need / 60} minutes more and ${Q.id === win ? 'you win' : `${playerName(win)} wins`}.` : `${playerName(win)} holds every rival colony: break a hold within ${need / 60} minutes or they win${mandatePerson(Q.id) && hjHeld(Q.id) ? ` (stand armed robots at their Mandate Array for ${MANDATE.slip} seconds)` : ''}.`, undefined, undefined, Q.id === win ? 'good' : 'warn');
+    for (const Q of left) postMsg(Q.id, Q.id === win || (allies(Q.id, win) && !hjHeld(Q.id)) ? `Every rival colony is held: hold them ${need / 60} minutes more and ${Q.id === win ? 'you win' : `${playerName(win)} wins`}.` : `${playerName(win)} holds every rival colony: break a hold within ${need / 60} minutes or they win${mandatePerson(Q.id) && hjHeld(Q.id) ? ` (keep armed robots beside their Mandate Array for ${MANDATE.slip} seconds)` : ''}.`, undefined, undefined, Q.id === win ? 'good' : 'warn');
   }
   S.hjWin.t += 1;
   if (S.hjWin.t >= need) { logEvent({ t: S.time, k: 'mdWin', p: win }); S.winner = win; S.endHow = 'mandate'; }
@@ -37082,7 +37082,7 @@ function sunderAimBlocked(b, i, j, mode) {
   if (mode === 'deep') return sunderDeepOn() ? '' : 'No Murmur in this game: Strike the Deep has nothing to strike. A Quake still works.';
   const c = bCentre(b);
   if (dist(c.x, c.y, i + 0.5, j + 0.5) > SUNDER.range) return `Too far: a Quake reaches ${SUNDER.range} tiles from the Ray.`;
-  if (caveAt(i + 0.5, j + 0.5)) return 'The roof is in the way: the Ray cannot reach the caves.';
+  if (caveAt(i + 0.5, j + 0.5)) return 'The Ray can\'t reach the caves.';
   return '';
 }
 
@@ -37096,7 +37096,7 @@ function sunderLocked(b) { return !!(b.sOn && b.sMode === 'quake' && b.sAim && s
 function setSunderAim(b, i, j, mode) {
   const why = sunderAimBlocked(b, i, j, mode);
   if (why) return why;
-  if (sunderLocked(b)) return 'The ring is showing: the aim is fixed now.';
+  if (sunderLocked(b)) return 'The target ring is on the ground: the aim can\'t be changed now.';
   if (!b.sOn) {
     const no = sunderBlocked(b);
     if (no) return no;
@@ -37119,8 +37119,8 @@ function sunderStart(b) {
   } else b.sReactor = 0;
   const c = bCentre(b), what = b.sMode === 'deep' ? 'Strike the Deep' : 'a Quake';
   sfx('sundercharge', c.x, c.y);
-  postMsg(b.owner, `The Sundering Ray is winding up${src === 'reactor' ? ' on Reactor power' : ''} for ${what}: it fires in ${b.sTime} seconds. The Murmur will hear it.`, b.x + 1, b.y + 1, 'info');
-  for (const P of S.players) if (P.id !== b.owner && !P.absent && !P.out && !isWild(P.id)) postMsg(P.id, `${playerName(b.owner, true)} is winding up the Sundering Ray! A deep thudding: it fires in ${b.sTime} seconds.`, b.x + 1, b.y + 1, 'bad');
+  postMsg(b.owner, `The Sundering Ray is winding up${src === 'reactor' ? ' on Reactor power' : ''} for ${what}: it fires in ${b.sTime} seconds. It will attract the Murmur.`, b.x + 1, b.y + 1, 'info');
+  for (const P of S.players) if (P.id !== b.owner && !P.absent && !P.out && !isWild(P.id)) postMsg(P.id, `${playerName(b.owner, true)} is winding up the Sundering Ray! It fires in ${b.sTime} seconds.`, b.x + 1, b.y + 1, 'bad');
   logEvent({ t: S.time, k: 'sunder', p: b.owner });
 }
 
@@ -37148,8 +37148,8 @@ function updateSunder(b, dt) {
     return;
   }
   if (!sunderStillPowered(b)) {
-    sunderStop(b, b.sSrc === 'reactor' ? 'The Sundering Ray lost its Reactor: the blow is lost.' : 'The Sundering Ray lost its power (its Generators are destroyed or out of Fuel): the blow is lost.');
-    b.status = 'Blow lost: no power';
+    sunderStop(b, b.sSrc === 'reactor' ? 'The Sundering Ray lost its Reactor: the attack is lost.' : 'The Sundering Ray lost its power (its Generators are destroyed or out of Fuel): the attack is lost.');
+    b.status = 'Attack lost: no power';
     return;
   }
   b.working = true;
@@ -37166,8 +37166,8 @@ function updateSunder(b, dt) {
       for (const P of S.players) {
         if (P.absent || P.out || isWild(P.id)) continue;
         const hit = S.buildings.some((e) => !e.dead && e.owner === P.id && dist2(e.x + 0.5, e.y + 0.5, b.sAim[0] + 0.5, b.sAim[1] + 0.5) <= sq(SUNDER.quake + 1));
-        if (P.id === b.owner) postMsg(P.id, `The Quake's ring is on the ground: it lands in ${SUNDER.warn} seconds.`, b.sAim[0], b.sAim[1], 'info');
-        else if (hit) { postMsg(P.id, `A Sundering Ray's Quake is coming down on your colony in ${SUNDER.warn} seconds! Get your robots out of the ring.`, b.sAim[0], b.sAim[1], 'bad'); if (isMe(P.id)) sfx('alert'); }
+        if (P.id === b.owner) postMsg(P.id, `Your Quake hits the marked ring in ${SUNDER.warn} seconds.`, b.sAim[0], b.sAim[1], 'info');
+        else if (hit) { postMsg(P.id, `A Sundering Ray's Quake hits your colony in ${SUNDER.warn} seconds! Move your robots out of the ring.`, b.sAim[0], b.sAim[1], 'bad'); if (isMe(P.id)) sfx('alert'); }
       }
     }
     return;
@@ -37338,13 +37338,13 @@ function sunderLand(w) {
     const p = Q.id;
     if (Q.absent || Q.out || isWild(p)) continue;
     if (p === by) {
-      postMsg(p, deep ? `Strike the Deep: ${caved} tunnel tile${caved === 1 ? '' : 's'} caved in, ${exits} exit${exits === 1 ? '' : 's'} sealed for ${SUNDER.sealNights} nights${nests ? `, ${nests} nest${nests === 1 ? '' : 's'} shaken (no raid from ${nests === 1 ? 'it' : 'them'} tomorrow night)` : ''}${sappers ? `, ${sappers} Sapper${sappers === 1 ? '' : 's'} crushed` : ''}. The Murmur heard it: the next night they come for the Ray.`
+      postMsg(p, deep ? `Strike the Deep: ${caved} tunnel tile${caved === 1 ? '' : 's'} caved in, ${exits} exit${exits === 1 ? '' : 's'} sealed for ${SUNDER.sealNights} nights${nests ? `, ${nests} nest${nests === 1 ? '' : 's'} shaken (no raid from ${nests === 1 ? 'it' : 'them'} tomorrow night)` : ''}${sappers ? `, ${sappers} Sapper${sappers === 1 ? '' : 's'} crushed` : ''}. It attracted the Murmur: they attack the Ray the next night.`
         : `The Quake landed: ${hurt.reduce((a, n, q) => a + (q === p ? 0 : n), 0)} rival building${hurt.reduce((a, n, q) => a + (q === p ? 0 : n), 0) === 1 ? '' : 's'} cracked${hurt[p] ? `, and ${hurt[p]} of your own` : ''}${roads ? `; ${roads} tiles of road and track cracked` : ''}.`, at[0], at[1], 'good');
     } else if (!deep && (hurt[p] || stunned[p])) {
-      postMsg(p, `A Quake hit your colony: ${hurt[p]} building${hurt[p] === 1 ? '' : 's'} cracked (half speed until repaired to full), roads cracked until your Workers mend them.`, at[0], at[1], 'lost');
+      postMsg(p, `A Quake hit your colony: ${hurt[p]} building${hurt[p] === 1 ? '' : 's'} cracked (half speed until repaired to full), roads cracked until your Workers repair them.`, at[0], at[1], 'lost');
       if (isMe(p)) sfx('alert');
     } else if (deep && S.owner[tIdx(Math.min(S.W - 1, Math.max(0, at[0])), Math.min(mapRows() - 1, Math.max(0, at[1])))] === p) {
-      postMsg(p, `${playerName(by, true)} struck the deep under your land: the Murmur's tunnels there caved in.`, at[0], at[1], 'info');
+      postMsg(p, `${playerName(by, true)} used Strike the Deep under your land: the Murmur's tunnels there caved in.`, at[0], at[1], 'info');
     }
   }
   logEvent({ t: S.time, k: 'sunderLand', p: by, m: w.m });
@@ -37467,7 +37467,7 @@ function updateDeep(b, dt) {
   b.dcSrc = src;
   b.working = false;
   if (!src) {
-    b.status = murmurCutOn(b) ? 'Dark: the Murmur cut its power. It comes back at dawn, its depth kept.'
+    b.status = murmurCutOn(b) ? 'No power: the Murmur cut it. It comes back at dawn. Its depth is kept.'
       : `Stopped, its depth kept: no power (a Generator with Fuel within ${DEEP.reach} tiles, or a Nuclear Reactor)`;
     return;
   }
@@ -37517,8 +37517,8 @@ function deepDeeper(b, st) {
   if (heard) { b.dcCall = st; b.dcCallN = murmurNights(localT(b.x, b.y)) + 1; b.dcWarn = 0; }
   const lunar = biome() === 'lunar';
   postMsg(b.owner, st === 2
-    ? `Your Deep Core reached the buried ringfall (stage 2): ${lunar ? 'more Ore' : 'Crystal comes up with the Ore'} now.${heard ? ' Something below heard it: the next night a bigger raid comes for it.' : ''}`
-    : `Your Deep Core struck the deep seam (stage 3): a Uranium every 4 minutes now.${heard ? ' The next night, the Deep answers: Brutes, and a new tunnel exit near it.' : ''}`, c.x, c.y, heard ? 'warn' : 'good');
+    ? `Your Deep Core reached the buried ringfall (stage 2): ${lunar ? 'more Ore' : 'Crystal comes up with the Ore'} now.${heard ? ' It attracted the Murmur: a bigger raid attacks it the next night.' : ''}`
+    : `Your Deep Core struck the deep seam (stage 3): a Uranium every 4 minutes now.${heard ? ' It attracted the Murmur: the next night Brutes attack it, and a new tunnel exit opens near it.' : ''}`, c.x, c.y, heard ? 'warn' : 'good');
 }
 
 /** At dusk before Deep Core b's call: its owner is told that tonight they come for it. */
@@ -37526,7 +37526,7 @@ function deepWarn(b) {
   if (!b.dcCall || b.dcWarn || !murmurCfg() || murmurNight(localT(b.x, b.y))) return;
   if (murmurNights(localT(b.x, b.y)) + 1 < (b.dcCallN || 0) || dayClock(localT(b.x, b.y)) < NIGHT_FROM - MURMUR.warn) return;
   b.dcWarn = 1;
-  postMsg(b.owner, b.dcCall >= 3 ? 'Tonight the Deep answers your Deep Core. Guard it: Brutes are coming, and a new exit will open near it.' : 'Tonight the Murmur come for your Deep Core, more of them than a night\'s pack. Guard it.', b.x + 1, b.y + 1, 'warn');
+  postMsg(b.owner, b.dcCall >= 3 ? 'Tonight the Murmur attack your Deep Core with Brutes, and a new tunnel exit opens near it. Guard it.' : 'Tonight a bigger Murmur pack than usual attacks your Deep Core. Guard it.', b.x + 1, b.y + 1, 'warn');
 }
 
 /** Dawn after the night a call came up for Deep Core b: still standing, it held (a mission counts it). */
@@ -37535,7 +37535,7 @@ function deepHeld(b) {
   b.dcHeldN = 0;
   const P = S.players[b.owner];
   if (P) P.stats.deepHeld = (P.stats.deepHeld || 0) + 1;
-  postMsg(b.owner, 'Dawn: your Deep Core stood through the night.', b.x + 1, b.y + 1, 'good');
+  postMsg(b.owner, 'Dawn: your Deep Core survived the night\'s attack.', b.x + 1, b.y + 1, 'good');
 }
 
 /**
@@ -37566,7 +37566,7 @@ function deepCalls(n, C) {
     addFx('dust', from.x + 0.5, from.y + 0.5, { r: 0.9 });
     b.dcHeldN = n;
     logEvent({ t: S.time, k: 'deepCall', p: b.owner, g: st });
-    postMsg(b.owner, `The Murmur are up for your Deep Core: ${size + (st >= 3 ? DEEP.breakers * k : 0)} of them${brutes ? ', Brutes among them' : ''}!`, from.x, from.y, 'bad');
+    postMsg(b.owner, `The Murmur are attacking your Deep Core: ${size + (st >= 3 ? DEEP.breakers * k : 0)} of them${brutes ? ', Brutes among them' : ''}!`, from.x, from.y, 'bad');
     if (isMe(b.owner)) sfx('alert');
   }
 }
@@ -37592,7 +37592,7 @@ function deepExit(b, nest, n) {
   const e = addBuilding(wildOwner(), 'burrow', best % S.W, (best / S.W) | 0, true);
   e.nest = nest.id; e.armor = MURMUR.exitArmor;
   addFx('dust', e.x + 0.5, e.y + 0.5, { r: 1 });
-  postMsg(b.owner, 'Something below answered your Deep Core: a new tunnel exit opened beside it. Send warbots to collapse it.', e.x, e.y, 'warn');
+  postMsg(b.owner, 'The Murmur opened a new tunnel exit beside your Deep Core. Send warbots to collapse it.', e.x, e.y, 'warn');
   return e;
 }
 
@@ -37606,13 +37606,13 @@ function deepShaft(b) {
   if (murmurCfg() && S.mur) for (const id of S.mur.nests || []) { const e = getE(id); if (e && !e.dead) { const d = dist2(e.x, e.y, c.x, c.y); if (d < bd) { bd = d; nest = e; } } }
   logEvent({ t: S.time, k: 'deepLost', p: b.owner, g: b.dcStage || 1 });
   if (!nest || !inMap(i, j) || S.bAt[tIdx(i, j)] || S.terrain[tIdx(i, j)] !== T_GROUND) {
-    if (P) postMsg(b.owner, 'Your Deep Core is gone, and its depth with it: a new one starts at bedrock.', i, j, 'lost');
+    if (P) postMsg(b.owner, 'Your Deep Core is gone. Its depth is lost: a new one starts at bedrock.', i, j, 'lost');
     return;
   }
   const e = addBuilding(wildOwner(), 'burrow', i, j, true);
   e.nest = nest.id; e.armor = MURMUR.exitArmor; e.shaft = b.owner;
   addFx('dust', i + 0.5, j + 0.5, { r: 1.4 });
-  if (P) postMsg(b.owner, `Your Deep Core is gone, its depth with it, and its open shaft is a way up for the Murmur. A Worker caps it (${DEEP.capCement} Cement), or warbots cave it in.`, i, j, 'lost');
+  if (P) postMsg(b.owner, `Your Deep Core is gone and its depth is lost. The Murmur can come up through its open shaft. Have a Worker cap it (${DEEP.capCement} Cement), or have warbots cave it in.`, i, j, 'lost');
 }
 
 /** The open shafts of fallen Deep Cores that colony p's Workers cap: theirs, not yet being capped by someone alive. */
@@ -37653,7 +37653,7 @@ function doCap(u, t, dt) {
   destroyBuilding(e, false, true);
   addFx('ring', e.x + 0.5, e.y + 0.5, { color: '#7ee08a' });
   addFx('dust', e.x + 0.5, e.y + 0.5, { r: 0.8 });
-  postMsg(p, 'The Deep Core\'s old shaft is capped: the Murmur can\'t come up through it any more.', e.x, e.y, 'good');
+  postMsg(p, 'The Deep Core\'s old shaft is capped: the Murmur can\'t come up through it anymore.', e.x, e.y, 'good');
   u.task = null; u.idleT = 0;
 }
 
@@ -37725,8 +37725,8 @@ function updateAtmos(b, dt) {
   b.working = false;
   const reach = Math.round(atmosReach(b)), name = ATMOS_STAGE_NAMES[b.aeStage - 1];
   if (!src) {
-    b.status = murmurCutOn(b) ? `Dark: the Murmur cut its power. ${name}, ${reach} tiles round it, kept; it grows again at dawn.`
-      : `Stopped (${name}, ${reach} tiles round it, kept): no power. ${ATMOS.gens} Generators with Fuel within ${ATMOS.reach} tiles, or a Nuclear Reactor`;
+    b.status = murmurCutOn(b) ? `No power: the Murmur cut it. ${name}, ${reach} tiles around it, is kept; it grows again at dawn.`
+      : `Stopped (${name}, ${reach} tiles around it, is kept): no power. ${ATMOS.gens} Generators with Fuel within ${ATMOS.reach} tiles, or a Nuclear Reactor`;
     return;
   }
   if (src === 'gen') {
@@ -37767,7 +37767,7 @@ function updateAtmos(b, dt) {
     if (b.aeBolt >= STORM.boltEvery) { b.aeBolt -= STORM.boltEvery; stormBolt(b); }
   }
   const next = b.aeStage < 4 ? ATMOS.stages[b.aeStage] - b.aeT : 0;
-  b.status = `${ATMOS_STAGE_NAMES[b.aeStage - 1]}, ${Math.round(atmosReach(b))} of ${R} tiles round it` + (src === 'reactor' ? ', on Reactor power' : '') +
+  b.status = `${ATMOS_STAGE_NAMES[b.aeStage - 1]}, ${Math.round(atmosReach(b))} of ${R} tiles around it` + (src === 'reactor' ? ', on Reactor power' : '') +
     (b.aeStage < 4 ? `: ${ATMOS_STAGE_NAMES[b.aeStage]} in ${fmtSecs(next)}` : ': the garden is growing') + (b.aeStorm && b.aeStage >= 2 ? '. Its storm front is out' : '');
 }
 
@@ -37781,9 +37781,9 @@ function atmosStage(b, st) {
   sfx('atmosstage', c.x, c.y);
   const heard = !!murmurCfg() && !!(S.mur && (S.mur.nests || []).some((id) => { const n = getE(id); return n && !n.dead; })) && ATMOS.sappers[st - 1] > 0;
   if (heard) { b.aeCall = st; b.aeCallN = murmurNights(localT(b.x, b.y)) + 1; b.aeWarn = 0; }
-  const what = st === 2 ? 'It rains round it at night, the barren ground there is fertile now (Bio Farms work anywhere in it), and the Bloom stops spreading.'
-    : st === 3 ? 'Grass spreads, crops there grow a quarter faster, and the Bloom withers back.' : 'Groves seed themselves, the Bloom is gone, and no Murmur exit can open in it.';
-  postMsg(b.owner, `Your Atmosphere Engine reached stage ${st}, ${ATMOS_STAGE_NAMES[st - 1]} (${ATMOS.r[st - 1]} tiles): ${what}${heard ? ' The Bloom will fight back: the next night Sappers dig in under it.' : ''}`, c.x, c.y, heard ? 'warn' : 'good');
+  const what = st === 2 ? 'It rains around it at night, barren ground there is now fertile (Bio Farms work anywhere in it), and the Bloom stops spreading.'
+    : st === 3 ? 'Grass spreads, crops there grow a quarter faster, and the Bloom shrinks.' : 'New groves grow by themselves, the Bloom is gone, and no Murmur exit can open in it.';
+  postMsg(b.owner, `Your Atmosphere Engine reached stage ${st}, ${ATMOS_STAGE_NAMES[st - 1]} (${ATMOS.r[st - 1]} tiles): ${what}${heard ? ' It attracted the Murmur: the next night Sappers attack it from below.' : ''}`, c.x, c.y, heard ? 'warn' : 'good');
 }
 
 /** At dusk before Engine b's call: its owner is told that tonight Sappers come for it. */
@@ -37791,7 +37791,7 @@ function atmosWarn(b) {
   if (!b.aeCall || b.aeWarn || !murmurCfg() || murmurNight(localT(b.x, b.y))) return;
   if (murmurNights(localT(b.x, b.y)) + 1 < (b.aeCallN || 0) || dayClock(localT(b.x, b.y)) < NIGHT_FROM - MURMUR.warn) return;
   b.aeWarn = 1;
-  postMsg(b.owner, 'Tonight the Bloom fights back: Sappers will dig in under your Atmosphere Engine. Guard it.', b.x + 2, b.y + 2, 'warn');
+  postMsg(b.owner, 'Tonight Murmur Sappers attack your Atmosphere Engine from below. Guard it.', b.x + 2, b.y + 2, 'warn');
 }
 
 /** The Sappers of every Engine's call, each tick of a night (from murmurTick): a minute in, from the exit nearest it. */
@@ -37814,7 +37814,7 @@ function atmosCalls(n) {
     }
     addFx('dust', from.x + 0.5, from.y + 0.5, { r: 0.9 });
     logEvent({ t: S.time, k: 'atmosCall', p: b.owner, g: st });
-    postMsg(b.owner, `The Bloom fights back: ${k === 1 ? 'a Sapper is' : `${k} Sappers are`} digging in under your Atmosphere Engine!`, from.x, from.y, 'bad');
+    postMsg(b.owner, `Murmur attack: ${k === 1 ? 'a Sapper is' : `${k} Sappers are`} digging toward your Atmosphere Engine!`, from.x, from.y, 'bad');
     if (isMe(b.owner)) sfx('alert');
   }
 }
@@ -37899,11 +37899,11 @@ function atmosGone(b) {
   if (R > 0 && b.aeStage) (S.aeFade = S.aeFade || []).push({ x: c.x, y: c.y, r: R, st: b.aeStage, t0: S.time, p: b.owner });
   logEvent({ t: S.time, k: 'atmosLost', p: b.owner, g: b.aeStage || 1 });
   const P = S.players[b.owner];
-  if (P && !b.gone) postMsg(b.owner, `Your Atmosphere Engine is gone${b.aeStorm ? ', and its storm front with it' : ''}. The land it changed stays green, but the storms and the Bloom will come back in at its edges.`, c.x, c.y, 'lost');
+  if (P && !b.gone) postMsg(b.owner, `Your Atmosphere Engine is gone${b.aeStorm ? ', and so is its storm front' : ''}. The land it changed stays green, but storms and the Bloom can come back from its edges.`, c.x, c.y, 'lost');
   // Its storm front ends at once: the colonies under it are told.
   if (b.aeStorm && (b.aeStage || 0) >= 2) for (const Q of S.players) {
     if (Q.out || isWild(Q.id) || !foes(Q.id, b.owner) || !S.buildings.some((e) => !e.dead && e.owner === Q.id && dist2(e.x + 0.5, e.y + 0.5, b.aeStorm[0] + 0.5, b.aeStorm[1] + 0.5) <= sq(STORM.r + 1))) continue;
-    postMsg(Q.id, 'The storm over your colony breaks up: the Atmosphere Engine that held it is gone.', b.aeStorm[0], b.aeStorm[1], 'good');
+    postMsg(Q.id, 'The storm over your colony has ended: the Atmosphere Engine that made it is gone.', b.aeStorm[0], b.aeStorm[1], 'good');
   }
   b.aeStorm = null;
 }
@@ -38024,13 +38024,13 @@ function atmosStormBlocked(b, i, j) {
   if (!b.aeSrc) return `It has no power: ${ATMOS.gens} Generators with Fuel within ${ATMOS.reach} tiles, or a Nuclear Reactor.`;
   if (!Number.isInteger(i) || !Number.isInteger(j) || !inMap(i, j)) return 'Pick a spot on the map.';
   const left = STORM.cd - (S.time - (b.aeStormT ?? -1e9));
-  if (left > 0) return `The sky is still turning: the storm can be moved again in ${fmtSecs(Math.ceil(left))}.`;
+  if (left > 0) return `The storm was moved a moment ago: it can be moved again in ${fmtSecs(Math.ceil(left))}.`;
   const c = bCentre(b), x = i + 0.5, y = j + 0.5, R = ATMOS.r[(b.aeStage || 1) - 1];
-  if (dist(c.x, c.y, x, y) < R + STORM.r) return `Too close to its own circle: the storm must stay clear of the ${R} tiles round the Engine (${R + STORM.r} from its middle).`;
+  if (dist(c.x, c.y, x, y) < R + STORM.r) return `Too close to its own circle: the storm must stay clear of the ${R} tiles around the Engine (${R + STORM.r} from its center).`;
   for (const e of S.buildings) {
     if (e === b || e.dead || !e.built || !BDEFS[e.type].atmos || !e.aeStage) continue;
     const ec = bCentre(e), r = atmosReach(e);
-    if (r > 0 && dist2(ec.x, ec.y, x, y) <= r * r) return 'Another Atmosphere Engine holds the sky there: its circle stays calm.';
+    if (r > 0 && dist2(ec.x, ec.y, x, y) <= r * r) return 'Another Atmosphere Engine protects that area: no storm can go there.';
   }
   return '';
 }
@@ -38048,7 +38048,7 @@ function setAtmosStorm(b, i, j) {
     if (Q.out || isWild(Q.id) || !foes(Q.id, b.owner) || S.time - (Q.stormMsg ?? -999) < 60) continue;
     if (!S.buildings.some((e) => !e.dead && e.owner === Q.id && dist2(e.x + 0.5, e.y + 0.5, i + 0.5, j + 0.5) <= sq(STORM.r + 1))) continue;
     Q.stormMsg = S.time;
-    postMsg(Q.id, `A storm front from ${playerName(b.owner)}'s Atmosphere Engine has settled over your colony: your robots slow, your sites go up slower and your guns reach less under it. Destroy the Engine, or calm the sky with one of your own.`, i, j, 'bad');
+    postMsg(Q.id, `A storm front from ${playerName(b.owner)}'s Atmosphere Engine is over your colony. Under it your robots are slower, your sites are built more slowly and your guns have less range. Destroy that Engine, or build one of your own: storms have no effect in the area around it.`, i, j, 'bad');
     if (isMe(Q.id)) sfx('alert');
   }
   return '';
@@ -38074,7 +38074,7 @@ function atmosDrought() {
       D[t] = (old[t] || 0) + 1;
       if (D[t] === 1) {
         const Q = S.players[who];
-        if (Q && S.time - (Q.droughtMsg ?? -999) > 120) { Q.droughtMsg = S.time; postMsg(who, `A rival's storm sits over your fields: the crops under it have stopped growing, and wither in ${Math.round(STORM.drought / 60)} minutes.`, i, j, 'bad'); }
+        if (Q && S.time - (Q.droughtMsg ?? -999) > 120) { Q.droughtMsg = S.time; postMsg(who, `A rival's storm is over your fields: the crops under it have stopped growing, and die in ${Math.round(STORM.drought / 60)} minutes.`, i, j, 'bad'); }
       }
       if (D[t] >= STORM.drought) {
         delete D[t];
@@ -38189,7 +38189,7 @@ function townLeft(r) { return (r.g.cement || 0) + (r.g.alloy || 0) + (r.g.chip |
 /** Can colony p strip building r ('' yes, else why not)? */
 function townWhyNot(p, r) {
   if (!r || r.gone) return 'That building is gone: its lot is open ground.';
-  if (r.sen > 0) return 'An old Accord sentry is still on duty here. Clear it with warbots first.';
+  if (r.sen > 0) return 'An old Accord sentry guards this building. Destroy it with warbots first.';
   return '';
 }
 /** Colony p orders building `id` stripped (on) or called off. Returns '' or why not. */
@@ -38297,7 +38297,7 @@ function townFall(r, p) {
     const goods = { ...TOWN.caches[r.cache - 1] };
     addLoot(cx, cy, goods, true, p);
     const l = S.loot.find((q) => q.x === cx && q.y === cy); if (l) l.town = 1;
-    postMsg(p, `A cache in the ${D.name.replace(/^The /, '').toLowerCase()}: ${Object.keys(goods).map((g) => goods[g] + ' ' + GOOD[g].name + (g === 'chip' && goods[g] !== 1 ? 's' : '')).join(', ')}, left in the cupboards for the colonists.`, cx, cy, 'good');
+    postMsg(p, `Supplies found in the ${D.name.replace(/^The /, '').toLowerCase()}: ${Object.keys(goods).map((g) => goods[g] + ' ' + GOOD[g].name + (g === 'chip' && goods[g] !== 1 ? 's' : '')).join(', ')}.`, cx, cy, 'good');
   }
   if (r.k !== 'car') postMsg(p, `${D.name.replace(/^the /i, 'The ')} stripped: its lot is open ground, a new way through the town.`, cx, cy, 'info');
 }
@@ -38333,7 +38333,7 @@ function townTick(dt) {
         addFx('boom', at.x, at.y - r.hgt / 10 + 0.1, { r: 0.6 });
         if ([...hitters].some(isMe)) sfx('boom', at.x, at.y);
         for (const p of hitters) S.players[p].stats.sentries = (S.players[p].stats.sentries || 0) + 1;
-        for (const p of hitters) postMsg(p, `Sentry down at the ${TOWN_KINDS[r.k].name.replace(/^The /, '').toLowerCase()}. Its last log: "Position held." It can be stripped now.`, Math.floor(at.x), Math.floor(at.y), 'good');
+        for (const p of hitters) postMsg(p, `Sentry destroyed at the ${TOWN_KINDS[r.k].name.replace(/^The /, '').toLowerCase()}. The building can be stripped now.`, Math.floor(at.x), Math.floor(at.y), 'good');
       }
     }
   }
@@ -38476,7 +38476,7 @@ function walkerTaken(w, p) {
 function walkerLost(w, by) {
   const was = w.owner;
   w.owner = -1; w.prog = 0; w.cap = by; w.hot = 0;
-  postMsg(was, 'The Walking Factory is lost: enemy robots aboard took down your claim. Its line has stopped.', Math.floor(w.x), Math.floor(w.y), 'bad');
+  postMsg(was, 'You lost the Walking Factory: enemy robots aboard ended your control of it. It builds no more Warbots for you.', Math.floor(w.x), Math.floor(w.y), 'bad');
   if (isMe(was)) sfx('alert');
 }
 
@@ -38496,7 +38496,7 @@ function walkerBuild(w) {
   P.stats.walkerBots = (P.stats.walkerBots || 0) + 1;
   P.madeBots.warbot = (P.madeBots.warbot || 0) + 1;
   addFx('spark', w.x, w.y, { color: PLAYER_COLORS[p] });
-  if (P.stats.walkerBots === 1) postMsg(p, 'The Walking Factory\'s first Warbot is off its line. It stands guard on the deck with your robots there.', i, j, 'good');
+  if (P.stats.walkerBots === 1) postMsg(p, 'The Walking Factory has built its first Warbot. It guards the deck with your robots there.', i, j, 'good');
 }
 
 /* ------------------------------------------------------------------ Horde mode (HORDE) */
@@ -38652,7 +38652,7 @@ function hordeSide(n) {
     if (k && !S.tun[tIdx(at.x, at.y)]) { S.tun[tIdx(at.x, at.y)] = k; S.mur.ver++; }
     H.sides = (H.sides || 0) + 1;
     addFx('dust', at.x + 0.5, at.y + 0.5, { r: 1.1 });
-    hordeSay(`The ground has split open on the ${left ? 'west' : 'east'} flank, partway down the map: a side tunnel. Part of every wave comes up through it now. Send warbots to collapse it.`, at.x, at.y, 'warn');
+    hordeSay(`A side tunnel has opened on the ${left ? 'west' : 'east'} side, partway down the map. Part of every wave now comes out of it. Send warbots to collapse it.`, at.x, at.y, 'warn');
     return e;
   }
   return null;
@@ -38663,7 +38663,7 @@ function hordeLaunch(n) {
   const H = S.horde, maw = getE(H.maw);
   if (!maw) return;
   H.n = n;
-  if (hordeMouths(maw)) hordeSay('The Maw has dug its caved-in mouths open again.', maw.x, maw.y, 'info');
+  if (hordeMouths(maw)) hordeSay('The Maw\'s collapsed mouths are open again.', maw.x, maw.y, 'info');
   if (n >= HORDE.side.from && (n - HORDE.side.from) % HORDE.side.every === 0) hordeSide(n);
   const w = hordeWaveNow(n), sides = S.buildings.some((e) => !e.dead && e.type === 'burrow' && e.side), cols = hordeCols();
   let k = 0;
@@ -38722,7 +38722,7 @@ function hordeCritter(e, from, maw) {
   const H = S.horde, lane = H.lanes[e.l % H.lanes.length] || [], p = hordeLaneP(e.l);
   if (e.t === 'harrow') {
     const u = spawnHarrow(from.x + 0.5, from.y + 0.5, p, { nest: maw.id, quiet: true });
-    if (u) { u.hw = e.n; u.hp = u.maxHp = Math.round(BOTS.harrow.hp * hordeHarrowHp(e.n) * (H.hmul || 1)); postMsg(p, 'A Harrow leads this wave down the map: the biggest of the Murmur. Small arms barely scratch it: meet it in the open with Railgunners, Mortars, Torches and Missiles.', u.x, u.y, 'lost'); } // (H.hmul: a co-op scenario's smaller Harrows, js/scenarios.js)
+    if (u) { u.hw = e.n; u.hp = u.maxHp = Math.round(BOTS.harrow.hp * hordeHarrowHp(e.n) * (H.hmul || 1)); postMsg(p, 'A Harrow, the biggest of the Murmur, leads this wave. Small arms do little damage to it: meet it in the open with Railgunners, Mortars, Torches and Missiles.', u.x, u.y, 'lost'); } // (H.hmul: a co-op scenario's smaller Harrows, js/scenarios.js)
     return;
   }
   // (from a side tunnel: on from the first waypoint past it)
@@ -38798,7 +38798,7 @@ function hordeLeech(u, t, dt) {
   u.face = datan2(b.y + 0.5 - u.y, b.x + 0.5 - u.x);
   if (!murmurCutOn(b)) {
     b.armor = Math.max(1, b.armor - 1);
-    if (S.time - (b.leechMsg || -99) > 30) { b.leechMsg = S.time; postMsg(b.owner, `A Leech is drinking the power of your ${BDEFS[b.type].name}: kill it to bring the lights back.`, b.x, b.y, 'bad'); if (isMe(b.owner)) sfx('alert'); }
+    if (S.time - (b.leechMsg || -99) > 30) { b.leechMsg = S.time; postMsg(b.owner, `A Leech is draining the power of your ${BDEFS[b.type].name}: destroy it to restore the power.`, b.x, b.y, 'bad'); if (isMe(b.owner)) sfx('alert'); }
   }
   b.murCut = S.time + 20;
   u.charge = Math.min(1, (u.charge || 0) + F.rate * dt);
@@ -38841,7 +38841,7 @@ function hordeSalvageAt(p, n) {
   for (const g in goods) if (!goods[g]) delete goods[g];
   addLoot(at.x, at.y, goods);
   const total = Object.values(goods).reduce((a, b) => a + b, 0);
-  postMsg(p, `Wave ${n} cleared. ${total} goods of salvage lie by your front line: your Haulers bring them in.`, at.x, at.y, 'good');
+  postMsg(p, `Wave ${n} cleared. ${total} goods of salvage lie by your front line: your Haulers collect them.`, at.x, at.y, 'good');
 }
 
 /** Once a second (from murmurTick): the countdown, the warning, a wave out, the waves cleared, the end. */
@@ -38860,7 +38860,7 @@ function hordeTick() {
     S.winner = wildOwner(); S.endHow = 'horde';
     const both = hordeCols().some((o) => o !== c && S.players[o].down);
     for (const o of hordeCols()) delete S.players[o].down; // (out for good, all of them)
-    if (B) { postMsg(c, both ? 'The Murmur have broken your Command Base too. Both colonies are down: the line is lost.' : 'The Murmur have broken your Command Base. The colony is overrun.', B.x, B.y, 'lost'); for (const o of hordeCols()) if (o !== c) postMsg(o, `The Murmur have broken ${playerName(c)}'s Command Base${both ? ' too: both colonies are down' : ''}. The line is lost.`, B.x, B.y, 'lost'); }
+    if (B) { postMsg(c, both ? 'The Murmur have destroyed your Command Base too. Both colonies are down: you have lost.' : 'The Murmur have destroyed your Command Base. You have lost.', B.x, B.y, 'lost'); for (const o of hordeCols()) if (o !== c) postMsg(o, `The Murmur have destroyed ${playerName(c)}'s Command Base${both ? ' too: both colonies are down' : ''}. You have lost.`, B.x, B.y, 'lost'); }
     return;
   }
   for (const c of hordeCols()) if (S.players[c].down) hordeRetake(c); // (a partner holding the ruin brings it back)
@@ -38873,7 +38873,7 @@ function hordeTick() {
     H.open.splice(H.open.indexOf(n), 1);
     H.cleared = Math.max(H.cleared || 0, n);
     hordeSalvage(n);
-    if (!hordeEndless() && n >= H.of) { H.won = 'waves'; S.winner = H.p; S.endHow = 'horde'; hordeSay(`Wave ${n} cleared: you held the line against all ${H.of} waves.`, L.x, L.y, 'good'); return; }
+    if (!hordeEndless() && n >= H.of) { H.won = 'waves'; S.winner = H.p; S.endHow = 'horde'; hordeSay(`Wave ${n} cleared: you defeated all ${H.of} waves.`, L.x, L.y, 'good'); return; }
   }
   // (a Fixed game: no more waves after the last one)
   if (!hordeEndless() && H.n >= H.of) return;
@@ -38904,8 +38904,8 @@ function hordeFall(c) {
   logEvent({ t: S.time, k: 'out', p: c, q: wildOwner(), how: 'horde' });
   const mates = hordeCols().filter((o) => o !== c && !S.players[o].out);
   addFx('ring', B.x + 0.5, B.y + 0.5, { color: '#c77dff', r: 3, life: 1.5 });
-  postMsg(c, `The Murmur have battered your Command Base down: your colony is down, not lost. You watch until ${mates.length ? playerName(mates[0]) : 'your partner'} retakes it: armed warbots holding the ruin ${K.secs} seconds, no Murmur within ${K.r} tiles.`, B.x, B.y, 'lost');
-  for (const o of mates) postMsg(o, `${playerName(c)}'s Command Base has fallen: they watch until it's retaken. Hold the ruin with armed warbots for ${K.secs} seconds, no Murmur within ${K.r} tiles of it, to bring them back. If your base falls too, the line is lost.`, B.x, B.y, 'lost');
+  postMsg(c, `The Murmur have destroyed your Command Base. You are out for now: you watch until ${mates.length ? playerName(mates[0]) : 'your partner'} retakes it by holding the ruin with armed warbots for ${K.secs} seconds, with no Murmur within ${K.r} tiles.`, B.x, B.y, 'lost');
+  for (const o of mates) postMsg(o, `${playerName(c)}'s Command Base was destroyed: they watch until it's retaken. Hold the ruin with armed warbots for ${K.secs} seconds, no Murmur within ${K.r} tiles of it, to bring them back. If your base falls too, you lose the game.`, B.x, B.y, 'lost');
   if (hordeCols().some(isMe)) sfx('alert');
 }
 
@@ -39148,7 +39148,7 @@ function craftBumps(u) {
     u.bumpT = S.time;
     addFx('spark', u.x, u.y, { life: 0.4, color: '#ffd9a0' });
     craftHit(u, SPACE.bump, -1);
-    if (!u.dead && isMe(u.owner)) postMsg(u.owner, `Your ${BOTS[u.type].name} clipped a drifting asteroid.`, Math.floor(u.x), Math.floor(u.y), 'warn');
+    if (!u.dead && isMe(u.owner)) postMsg(u.owner, `Your ${BOTS[u.type].name} was damaged by a drifting asteroid.`, Math.floor(u.x), Math.floor(u.y), 'warn');
     return;
   }
 }
@@ -39225,7 +39225,7 @@ function updateCraft(u, dt) {
   if (M.phase !== 'load') return;
   if (M.kind === 'fetch') { // (off at once to the robots it fetches: orderFetch)
     const t = craftLandSpot(u, M.px, M.py, 2);
-    if (t < 0) { craftAbort(u, 'There is nowhere flat and free to land beside those robots any more: the flight is called off.'); return; }
+    if (t < 0) { craftAbort(u, 'There is no flat, free ground to land on beside those robots anymore: the flight is canceled.'); return; }
     M.phase = 'out'; M.pad = base.id;
     craftLaunch(u, (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, true);
     return;
@@ -39245,7 +39245,7 @@ function updateCraft(u, dt) {
   let tx = M.x + 0.5, ty = M.y + 0.5, land = true;
   if (M.kind === 'supply') { const c = getE(M.to); if (!c || c.dead) { craftAbort(u); return; } const t = craftLandSpot(u, c.x, c.y, 2); if (t >= 0) { tx = (t % S.W) + 0.5; ty = ((t / S.W) | 0) + 0.5; } else { tx = c.x + 0.5; ty = c.y + 0.5; land = false; } }
   else if (M.kind === 'tow') { const r = rockById(M.rock); if (!r || r.gone || r.tow) { u.mission = null; return; } const p = rockPos(r); tx = p.x; ty = p.y; land = false; }
-  else { const t = craftLandSpot(u, M.x, M.y, 3); if (t < 0) { craftAbort(u, 'There is nowhere flat and free to land there any more: the landing is called off.'); return; } tx = (t % S.W) + 0.5; ty = ((t / S.W) | 0) + 0.5; }
+  else { const t = craftLandSpot(u, M.x, M.y, 3); if (t < 0) { craftAbort(u, 'There is no flat, free ground to land on there anymore: the landing is canceled.'); return; } tx = (t % S.W) + 0.5; ty = ((t / S.W) | 0) + 0.5; }
   M.phase = 'out';
   craftLaunch(u, tx, ty, land);
 }
@@ -39397,8 +39397,8 @@ function orderTow(owner, u, rid) {
   if (u.mission) return 'That Shuttle is already on a job.';
   const r = rockById(rid);
   if (!r || r.gone) return 'That asteroid is gone.';
-  if (r.k === 'plain') return 'A plain rock holds nothing worth towing: pick an Ore or Crystal one.';
-  if (r.k === 'junk') return 'Loose debris: too many shards, too small to tow. Pick a piece of salvage.';
+  if (r.k === 'plain') return 'That asteroid has no Ore or Crystal: pick one that does.';
+  if (r.k === 'junk') return 'Loose debris is too small to tow. Pick a piece of salvage.';
   if (r.tow || S.bots.some((v) => !v.dead && v.mission && v.mission.kind === 'tow' && v.mission.rock === r.id)) return 'Another Shuttle is already after that asteroid.';
   u.mission = { kind: 'tow', rock: r.id, phase: 'load', since: S.time - SPACE.load + 0.5 };
   return '';
@@ -39615,7 +39615,7 @@ function updateGunship(u, dt) {
   // In the air (or come down somewhere with no pad).
   if (u.sf.ph === 'ground') { if (S.tick % 30 === u.id % 30 && (wf || freePad(u))) craftHome(u); return; }
   const low = u.bat < SPACE.low || u.hp < u.maxHp * SPACE.hurt;
-  if (low && t) { u.task = null; if (isMe(u.owner) && S.time - (u.lowMsg ?? -99) > 30) { u.lowMsg = S.time; postMsg(u.owner, `A Gunship is flying home to ${u.bat < SPACE.low ? 'refuel' : 'mend'}.`, Math.floor(u.x), Math.floor(u.y), 'info'); } }
+  if (low && t) { u.task = null; if (isMe(u.owner) && S.time - (u.lowMsg ?? -99) > 30) { u.lowMsg = S.time; postMsg(u.owner, `A Gunship is flying home to ${u.bat < SPACE.low ? 'refuel' : 'repair'}.`, Math.floor(u.x), Math.floor(u.y), 'info'); } }
   let goal = gunshipGoal(u);
   if (u.task && (u.task.type === 'attack' || u.task.type === 'hunt') && !goal) {
     // Its target is gone: the next enemy building close by, else it holds where it is (or a guard goes home).
@@ -40547,8 +40547,8 @@ function flagshipLost(p, by, x, y) {
     for (const Q of S.players) if (!Q.absent && !Q.out && Q.id !== p && foes(Q.id, p) && !isWild(Q.id)) { by = Q.id; break; }
     if (by < 0) return;
   }
-  postMsg(by, `You destroyed ${playerName(p, true)}'s Flagship. Without its tender the colony is finished: everything it had is yours.`, x, y, 'good');
-  if (isMe(p)) postMsg(ME, `Your Flagship was destroyed by ${playerName(by)}. Without its tender the colony cannot hold.`, x, y, 'lost');
+  postMsg(by, `You destroyed ${playerName(p, true)}'s Flagship, so that colony is out of the game. Everything it had is yours.`, x, y, 'good');
+  if (isMe(p)) postMsg(ME, `${playerName(by)} destroyed your Flagship: your colony is out of the game.`, x, y, 'lost');
   else if (!isMe(by)) postMsg(ME, `${playerName(by)} destroyed ${playerName(p, true)}'s Flagship.`, x, y, 'warn');
   eliminate(p, by, 'flagship');
 }
