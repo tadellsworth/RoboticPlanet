@@ -36,10 +36,10 @@ const LAND = {
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
   moon: [0.12, 0.13, 0.17, 0.22], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth (landMoon)
   slope: 0.50,   // how much light or shade a ramp's slope has for the way it faces
-  way: 0.5, worn: [0.80, 0.92], // a ramp: how far its trodden way runs out past its tile, and how strong its earth and its wheel tracks are over the ground (in a look's way: [earth, tracks, 1 where its earth is paler than the ground, -1 where it is darker])
+  way: 0.5, worn: [0.87, 0.93], // a ramp: how far its trodden way runs out past its tile, and how strong its earth and its wheel tracks are over the ground (in a look's way: [earth, tracks, 1 where its earth is paler than the ground, -1 where it is darker])
   look: {
     desert: { flat: [[152, 106, 72], [200, 150, 106], [86, 55, 36]], drift: 0.85, dark: '62,30,14', step: [0, 0.27, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.18, pale: 'rgba(255,236,208,0.09)', deep: [0.34, 0.32], shade: [38, 16, 8], shadeA: 0.52, sun: [255, 226, 184], sunA: 0.34,
-      wet: [74, 44, 26], wetA: 0.62, shoal: [150, 128, 96], shoalA: 0.62, abyss: [6, 34, 46], abyssA: 0.24, rag: 0.42, chip: 0.42, rugged: 0.55, bits: 1, rim: '255,226,186', way: [[237, 196, 152], [170, 132, 86], 1], vary: [[232, 192, 142, 0.13], [122, 50, 28, 0.13]],
+      wet: [74, 44, 26], wetA: 0.62, shoal: [150, 128, 96], shoalA: 0.62, abyss: [6, 34, 46], abyssA: 0.24, rag: 0.42, chip: 0.42, rugged: 0.55, bits: 1, rim: '255,226,186', way: [[248, 207, 163], [165, 127, 81], 1], vary: [[232, 192, 142, 0.13], [122, 50, 28, 0.13]],
       bed: { 2: [[224, 202, 166], 0.50, '#d8c6a8', 0.55], 3: [[36, 24, 20], 0.40, '#2a2220', 0.62, 0.10], 4: [[70, 42, 48], 0.46, '#57434f', 0.42] } },
     jungle: { flat: [[114, 94, 64], [158, 136, 98], [56, 45, 30]], drift: 0.7, dark: '16,30,10', step: [0, 0.25, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.19, pale: 'rgba(238,255,206,0.07)', deep: [0.34, 0.32], shade: [10, 18, 10], shadeA: 0.50, sun: [240, 250, 190], sunA: 0.26,
       wet: [44, 40, 22], wetA: 0.60, shoal: [104, 122, 88], shoalA: 0.52, abyss: [6, 26, 34], abyssA: 0.24, rag: 0.45, chip: 0.36, rugged: 0.5, bits: 1, rim: '226,236,186', way: [[188, 158, 116], [138, 108, 65], 1], vary: [[164, 142, 66, 0.30], [10, 46, 28, 0.26]],
@@ -1072,7 +1072,7 @@ function landRampPic(k, l, r, e, v, px, road, moon) {
       }
       // (washed and slumped across the climb, never in bars)
       H[q] = -0.034 * lane + 0.012 * lip + 0.030 * no(soft, a * 0.45 + 60, b * 1.5) * calm + 0.012 * s0 + 0.008 * g0;
-      U[q] = lane; A[q] = Math.max(earth * clamp(0.86 + 0.22 * s1, 0, 1), 0.9 * lane);
+      U[q] = lane; A[q] = Math.max(earth * clamp(0.92 + 0.22 * s1, 0, 1), 0.9 * lane);
     }
     const c = landCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), o = im.data, [W0, W1] = L.way;
     for (let y = 0, q = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, q++, p += 4) {
