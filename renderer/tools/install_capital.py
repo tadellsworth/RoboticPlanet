@@ -1,4 +1,5 @@
-"""Writes the capital ships' art (space expansion, phase 3: The Void Fleet) into the game's art folder as WebP, from the
+"""(Dec 26 2026: the ships, craft, modules, wreckage, relay, Launch Pad and Point-Defence are made by terrain/space_things.py now; this would put the older pictures back.)
+Writes the capital ships' art (space expansion, phase 3: The Void Fleet) into the game's art folder as WebP, from the
 finished renders tools/render_capital.sh makes. Run from renderer/:
     python3 tools/install_capital.py [<game>/art]
 

@@ -48,7 +48,7 @@ function litSrc(key, w) {
 function litLight(key, s, n) {
   const id = key + '|' + s.w + '|' + n; let L = SLIT.light.get(id); if (L) { L.seen = SLIT.tick; return L; }
   const { w, h, form } = s, N = w * h, a = n / SPACE_LIT.turns * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), [X, Y, Z] = SPACE_LIT.sun, lx = X * c + Y * sn, ly = -X * sn + Y * c;
-  const l = Math.hypot(lx, ly), ux = lx / l, uy = ly / l, fall = Z / l, hz = Z + 1, r = Math.hypot(lx, ly, hz), d = new Uint8Array(N * 3), T = s.tall / 255, soft = 1 / Math.max(1, w * 0.012), steps = [];
+  const l = Math.hypot(lx, ly), ux = lx / l, uy = ly / l, fall = Z / l, hz = Z + 1, r = Math.hypot(lx, ly, hz), d = new Uint8Array(N * 3), T = s.tall / 255, slack = Math.max(0.35, T * 1.3), soft = 1 / Math.max(1, w * 0.012), steps = [];
   for (let t = 1.2; t * fall < s.tall + 1; t *= t > 4 ? 1.28 : 1.5) steps.push([Math.round(ux * t), Math.round(uy * t), t * fall]);
   for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) {
     if (s.paint[o * 4 + 3] < 4) continue;
@@ -56,7 +56,7 @@ function litLight(key, s, n) {
     let dif = (nx * lx + ny * ly + nz * Z) / Z, sh = 0;
     if (dif > 0) {
       for (let k = 0; k < steps.length; k++) { const q = steps[k], i = x + q[0], j = y + q[1]; if (i < 0 || j < 0 || i >= w || j >= h) break; const over = form[N * 2 + j * w + i] * T - q[2] - H; if (over > sh) sh = over; }
-      sh = clamp(sh * soft * 1.4, 0, 1); dif *= 1 - sh;
+      sh = clamp((sh - slack) * soft * 1.4, 0, 1); dif *= 1 - sh;
     } else dif = 0;
     const g = Math.max(0, (nx * lx + ny * ly + nz * hz) / r), g4 = g * g * g * g, sp = g4 * g4 * g4 * g4 * g4 * g * g * (1 - sh), back = Math.max(0, -(nx * lx + ny * ly));
     d[o * 3] = Math.min(255, dif * 110); d[o * 3 + 1] = sp * 255; d[o * 3 + 2] = (0.66 * (0.75 + 0.25 * nz) + 0.22 * back) * 255;

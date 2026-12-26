@@ -59,15 +59,10 @@ for (const t of [0, 1]) TOD_KEYS.push(`freight-car-troop@${t}`, `freight-car-tan
 for (const t of [0, 1]) TOD_KEYS.push(...['stream-loco', 'stream-wagon', 'stream-car-troop', 'stream-car-tank'].map((k) => `${k}@${t}`));
 // The Track Layer car (renderer/tools/install_layer.py): its three fill levels, its gantry and its rails, both sets.
 for (const s of ['freight', 'stream']) { for (const t of [0, 1]) TOD_KEYS.push(...['', '-half', '-empty', '-arm'].map((r) => `${s}-car-layer${r}@${t}`)); TOD_KEYS.push(`${s}-car-layer-rails`); }
-// Space (renderer/tools/install_space.py): the spacecraft, the Launch Pad, Point-Defence at its 8 headings, the drifting asteroids and the derelict modules
-// (loaded with the rest of the space art, only on a space map: see ensureSpaceArt and todSpaceAdd).
+// Space: the Launch Pad and Point-Defence at its 8 headings (renderer/terrain/space_things.py), loaded with the rest of the space art, only on a space map: see ensureSpaceArt and
+// todSpaceAdd. The ships, craft, modules, wreckage and rocks have none: js/space-lit.js and spRockSheet light them.
 const SPACE_TOD_KEYS = [];
-for (const t of [0, 1]) SPACE_TOD_KEYS.push(...['shuttle', 'shuttle-park', 'dropship', 'dropship-park', 'dropship-ramp1', 'dropship-ramp2', 'gunship', 'gunship-park', 'launchpad', 'pdturret', 'mod-solar', 'mod-dock', 'mod-hulk'].map((k) => `${k}@${t}`), ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `pdturret-${k}@${t}`));
-SPACE_TOD_KEYS.push('rock-plain', 'rock-ore', 'rock-crystal', 'rock-ore-tow', 'rock-crystal-tow', 'mod-solar', 'mod-dock', 'mod-hulk');
-// The Graveyard (renderer/tools/install_grave.py): the salvage, a debris lane's shards and the Arbiter's relay (its eclipse at night).
-// The Void Fleet (renderer/tools/install_capital.py): the capital ships.
-for (const t of [0, 1]) SPACE_TOD_KEYS.push(...['flagship', 'flagship-launch', 'line', 'line-fireL', 'line-fireR'].map((k) => `${k}@${t}`));
-SPACE_TOD_KEYS.push('grave-salvage-0', 'grave-salvage-1', 'grave-salvage-0-tow', 'grave-salvage-1-tow', 'grave-junk', 'grave-arb', 'grave-arb@0', 'grave-arb@1');
+for (const t of [0, 1]) SPACE_TOD_KEYS.push(`launchpad@${t}`, `pdturret@${t}`, ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `pdturret-${k}@${t}`));
 // Titanium's buildings (loaded with the rest of its art, only in a game with Titanium on: see ensureAdvArt and todAdvAdd).
 const ADV_TOD_KEYS = ['machineshop@0', 'machineshop@1', 'machineshop-base@0', 'machineshop-base@1', 'machineshop-work-1', 'machineshop-work-2', 'machineshop-work-3', 'machineshop-work-4', 'machineshop-work-5', 'machineshop-work-6', 'machineshop-work-7', 'machineshop-work-8', 'machineshop-work-9', 'machineshop-work-10', 'machineshop-work-11'];
 ADV_TOD_KEYS.push('platemill@0', 'platemill@1', 'platemill-bed@0', 'platemill-bed@1', 'platemill-die', 'platemill-ram'); // (the Plate Mill: renderer/tools/install_platemill.py)

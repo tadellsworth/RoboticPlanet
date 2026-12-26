@@ -3,10 +3,11 @@
  * Terrafall — space expansion phase 1: its look (the rules in js/sim.js: SPACE, GUNSHIP, PDT, DRIFT, DERELICT in js/defs.js).
  * Looks only: nothing here reads or changes anything the game decides, so it may use Math.random and the real clock.
  *
- *   - The spacecraft (art: renderer/b/ships.js, tools/render_space.sh, installed by tools/install_space.py; straight down,
- *     nose east): the Shuttle (Frame Tug), the Dropship (Clamshell) and the Gunship (Lancet). Flying, the lit sprite, a
- *     slow hover bob and its thrusters' glow pulsing; parked or landed, the gear-down sprite; the Dropship's stern ramp in
- *     two frames as it lowers. Each throws a shadow down-sun, further off the higher it flies. Parked craft are drawn on
+ *   - The spacecraft (art: renderer/b/ships.js, terrain/space_things.py, straight down, nose east; lit as they turn by
+ *     js/space-lit.js): the Shuttle (Frame Tug), the Dropship (Clamshell) and the Gunship (Lancet). Flying, a slow hover
+ *     bob, a small glow under each lift thruster, a flame at the main engines, longer the faster it goes; parked or landed,
+ *     the gear-down picture; the Dropship's stern ramp in two steps as it lowers. Each throws a shadow down-sun on the
+ *     plates and rock under it, further off the higher it flies. Parked craft are drawn on
  *     their Launch Pad with it (spaceDrawBuilding); the rest over everything (spaceDrawAir), as aircraft are.
  *   - The Launch Pad (Cradle Ring, accent pad lilac) and the Point-Defence Turret (Twin Rotary, accent orchid: its guns in
  *     8 headings, the nearest to its aim).
@@ -20,8 +21,8 @@
 
 /*
  * The space art (the craft, the Launch Pad, Point-Defence, the drifting rocks, the derelict modules and the Graveyard's
- * salvage, shards and Arbiter relay, and their re-lit
- * sets for the time of day: SPACE_TOD_KEYS) loads only on a space map (ensureSpaceArt, from applyBiome), as the
+ * salvage, shards and Arbiter relay, and the two buildings'
+ * re-lit sets for the time of day: SPACE_TOD_KEYS) loads only on a space map (ensureSpaceArt, from applyBiome), as the
  * landmarks' and the Murmur's do. In a single-file copy it's a bundle beside the page (space-art.js: the day art and
  * each time's set). Until it's in, everything here is drawn plainly in code.
  */
