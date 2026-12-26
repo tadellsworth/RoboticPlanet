@@ -147,18 +147,20 @@ function titaniumSet(b) {
 }
 
 /**
- * The realistic Stone, Ore and Crystal (js/landres.js; renderer/b/land_deposits.js): three of each on the biomes that have them,
- * beside the old ones: <key>-<v>-<biome> and its light at night, <key>-<v>-glow-<biome>. Behind the switch window.NEWLAND, set
- * before the page loads: without it none of them is listed, so none is loaded and all is as it was.
+ * The realistic Stone, Ore and Crystal (js/landres.js; renderer/b/land_deposits.js): three of each on every biome on land, beside
+ * the old ones: <key>-<v>-<biome>, its light at night, <key>-<v>-glow-<biome> (the Stone's only where RES_GLOWS has one), and the
+ * glints of a rich Ore or Crystal, <key>-<v>-rich-<biome>. Behind the switch window.NEWLAND, set before the page loads:
+ * without it none of them is listed, so none is loaded and all is as it was.
  */
-const LAND_RES = ['desert', 'jungle', 'polar'];
+const LAND_RES = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'volcanic', 'lunar', 'alien', 'hollow'];
 function landResSet() {
   const out = {};
   if (typeof window === 'undefined' || !window.NEWLAND) return out;
   for (const b of LAND_RES) for (const v of [1, 2, 3]) for (const k of ['boulder', 'ore', 'crystal']) {
     const f = `${b === 'desert' ? 'resources' : 'biomes/' + b}/${k}-${v}`;
     out[`${k}-${v}-${b}`] = f + '.webp';
-    if (k !== 'boulder') out[`${k}-${v}-glow-${b}`] = f + '-glow.webp';
+    if (k !== 'boulder') out[`${k}-${v}-rich-${b}`] = f + '-rich.webp';
+    if ((RES_GLOWS[b] || ['ore', 'crystal']).includes(k)) out[`${k}-${v}-glow-${b}`] = f + '-glow.webp';
   }
   return out;
 }

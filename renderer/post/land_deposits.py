@@ -1,8 +1,10 @@
 """Finish the land's Stone, Ore and Crystal (b/land_deposits.js): python3 post/land_deposits.py <dir> <name ...>
-   names: boulder-desert-1 ... crystal-polar-3, each with <name>.beauty.png (the day) and, for Ore and Crystal, <name>.light.png (only what
-   glows and what its light falls on), 1024 px a tile.
+   names: boulder-desert-1 ... crystal-hollow-3, each with <name>.beauty.png (the day), for
+   Ore and Crystal, <name>.rich.png (only the glints of a rich one), and,
+   for Ore, Crystal and the Stone of the Bloom and the Hollow, <name>.light.png (only what glows and what its light falls on), 1024 px a tile.
   <name>.webp        256 px, one tile: the day's picture, brought down in linear light and a touch sharpened
   <name>-glow.webp   256 px: the light alone with its soft halo, RGB its colour and alpha its strength; the game adds it at night
+  <name>-rich.webp   256 px: the glints of an Ore or a Crystal, the same way; the game adds them on a rich one
 Nothing reaches the tile's edge: the ground of the next tile is painted over it (`faint`, RIM)."""
 import sys
 import numpy as np
@@ -10,8 +12,9 @@ from PIL import Image
 from scipy import ndimage as nd
 
 d, names = sys.argv[1], sys.argv[2:]
-HALO = {'ore': (.10, .16), 'crystal': (.08, .20)}      # the near and the wide halo's strength
-GAIN = {'ore': .70, 'crystal': .78}                    # (as strong as the game adds it at midnight)
+HALO = {'ore': (.10, .16), 'crystal': (.05, .13), 'boulder': (.10, .22)}   # the near and the wide halo's strength
+GAIN = {'ore': .92, 'crystal': 1.0, 'boulder': .9}                         # (as strong as the game adds it at midnight)
+LIT = ('alien', 'hollow')                                                  # (whose Stone has a light of its own)
 
 
 def lin(a): return np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
@@ -52,8 +55,12 @@ for n in names:
     a = a * faint(a, .55, .85, 34)
     out = (np.concatenate([c, a * RIM], -1) * 255 + .5).astype(np.uint8)
     Image.fromarray(out, 'RGBA').save(f'{d}/{n}.webp', quality=90, method=6)
-    k = n.split('-')[0]
-    if k not in HALO:
+    k, bio = n.split('-')[:2]
+    if k != 'boulder':
+        r = enc(np.clip(down(lin(np.asarray(Image.open(f'{d}/{n}.rich.png').convert('RGB')).astype(np.float32) / 255)), 0, 1)) * RIM
+        ra = r.max(-1, keepdims=True)
+        Image.fromarray((np.concatenate([np.where(ra > .02, r / np.maximum(ra, 1e-3), 1), np.where(ra > .02, ra, 0)], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{d}/{n}-rich.webp', quality=80, method=6)
+    if k == 'boulder' and bio not in LIT:
         print('finished', n)
         continue
     g = lin(np.asarray(Image.open(f'{d}/{n}.light.png').convert('RGB')).astype(np.float32) / 255)

@@ -1,8 +1,9 @@
 'use strict';
 /*
- * The realistic Stone, Ore and Crystal of the Rust, Greenreach and the Polar Caps (renderer/b/land_deposits.js; landResSet in
- * art/art-manifest.js), behind the switch window.NEWLAND: without it their pictures aren't listed, so nothing here does anything
- * and every deposit is drawn as before. Looks only: which picture lies on a tile comes from where the tile is.
+ * The realistic Stone, Ore and Crystal of every biome on land (renderer/b/land_deposits.js; landResSet in art/art-manifest.js),
+ * behind the switch window.NEWLAND: without it their pictures aren't listed, so nothing here does anything and every deposit is
+ * drawn as before. Looks only: which picture lies on a tile comes from where the tile is. Argos has its own set here, in the
+ * Stone's and the Ore's own warm colours, which the maps out in space draw too (they are its biome).
  */
 const LAND_DEP = { col: [], row: [], in: false };
 
@@ -10,7 +11,7 @@ const LAND_DEP = { col: [], row: [], in: false };
  * The Desert's own load when a game is played there (biomeRegion): its art isn't a set that waits for its biome, as the others'
  * is (LAZY_BIOMES), and no other biome draws these.
  */
-const landArtKey = (key) => /^(boulder|ore|crystal)-[123](-glow)?-desert$/.test(key);
+const landArtKey = (key) => /^(boulder|ore|crystal)-[123](-glow|-rich)?-desert$/.test(key);
 function ensureLandArt(b) {
   if (b !== 'desert' || LAND_DEP.in || !window.NEWLAND) return;
   LAND_DEP.in = true;
@@ -26,6 +27,9 @@ function landVariant(i, j) {
   return (run(LAND_DEP.col, i, 1) + run(LAND_DEP.row, j, 2)) % 3;
 }
 
+/** Is what lies on tile (i, j) one of these? */
+function landIs(type, i, j) { return !!window.NEWLAND && (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL) && i != null && inMap(i, j) && LAND_RES.includes(renderBiomeAt(tIdx(i, j))); }
+
 /**
  * The picture for resource `k` ('boulder', 'ore', 'crystal') of biome b on tile (i, j); with `glow`, its light at night (null: it
  * has none). Without a tile (a sign, an icon) the first of the three. Undefined: this biome has none, or it isn't in yet, and the
@@ -37,8 +41,29 @@ function landDeposit(k, b, i, j, glow) {
   return ART[`${k}-${v}-${b}`] ? (glow ? ART[`${k}-${v}-glow-${b}`] || null : ART[`${k}-${v}-${b}`]) : undefined;
 }
 
-/** Its own size on tile (i, j), 0.97 to 1.03, so that a field isn't a grid of one size (resArtScale); 1 for what has no such pictures. */
+/** Its own size on tile (i, j), so that a field isn't a grid of one size, and a rich one the biggest (resArtScale); 1 for what has no such pictures. */
 function landSize(type, i, j) {
-  if (!window.NEWLAND || (type !== R_BOULDER && type !== R_ORE && type !== R_CRYSTAL) || i == null || !inMap(i, j) || !LAND_RES.includes(renderBiomeAt(tIdx(i, j)))) return 1;
-  return 0.97 + 0.02 * Math.floor(hash2(i, j, 6172) * 4);
+  if (!landIs(type, i, j)) return 1;
+  return richRes(tIdx(i, j)) ? 1.05 : 0.93 + 0.02 * Math.floor(hash2(i, j, 6172) * 4);
+}
+
+/**
+ * What tells a rich one (drawGlint, painted into the map with it): one or two smaller pieces of the same behind it, and on
+ * Ore and Crystal true glints where the sun strikes one off their faces (their own picture, laid over it as light; stone has none).
+ * False: not one of these, the old stars are drawn.
+ */
+function landGlint(ctx, x, y, i, j) {
+  const t = tIdx(i, j), type = S.res[t];
+  if (!landIs(type, i, j)) return false;
+  const k = RES[type].key, b = renderBiomeAt(t), v = landVariant(i, j), at = typeof landShift === 'function' ? landShift(type, i, j) : null, cx = x + TP * (0.5 + (at ? at[0] : 0)), cy = y + TP * (0.5 + (at ? at[1] : 0));
+  if (!ART[`${k}-${v + 1}-${b}`]) return false; // (not in yet)
+  const g = ART[`${k}-${v + 1}-rich-${b}`], own = ART[`${k}-${v + 1}-${b}`], p = ART[`${k}-${(v + 1) % 3 + 1}-${b}`], q = ART[`${k}-${(v + 2) % 3 + 1}-${b}`];
+  if (p && q) { // (behind it, in the corners its own picture leaves open; then itself again over them. An Ore has one: with both filled it was a square block)
+    const side = type !== R_ORE ? 0 : v === 1 || (!v && hash2(i, j, 6179) < 0.5) ? 1 : 2, more = side ? 0.06 : 0;
+    if (side !== 2) drawArtRaw(ctx, p, x + TP * (0.20 + more / 2 + 0.04 * hash2(i, j, 6173)), y + TP * (0.25 + 0.05 * hash2(i, j, 6174)), TP * (0.38 + more + 0.05 * hash2(i, j, 6175)));
+    if (side !== 1) drawArtRaw(ctx, q, x + TP * (0.78 - more / 2 + 0.03 * hash2(i, j, 6176)), y + TP * (0.24 + 0.06 * hash2(i, j, 6177)), TP * (0.36 + more + 0.05 * hash2(i, j, 6178)));
+    drawArtRaw(ctx, own, cx, cy, TP * resArtScale(type, S.amt[t], S.grow[t], i, j));
+  }
+  if (g) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawArtRaw(ctx, g, cx, cy, TP * resArtScale(type, S.amt[t], S.grow[t], i, j)); ctx.restore(); }
+  return true;
 }

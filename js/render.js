@@ -2050,6 +2050,7 @@ function drawGrain(ctx, i, j, x, y) {
 
 /** A rich deposit sparkles: two little four-pointed stars. */
 function drawGlint(ctx, x, y, i, j) {
+  if (typeof landGlint === 'function' && landGlint(ctx, x, y, i, j)) return; // (window.NEWLAND: js/landres.js)
   ctx.fillStyle = 'rgba(255,250,215,0.95)';
   for (let k = 0; k < 2; k++) {
     const cx = x + 6 + hash2(i, j, 70 + k) * (TP - 12), cy = y + 5 + hash2(j, i, 80 + k) * (TP - 14), r = k ? 2.5 : 3.5;
