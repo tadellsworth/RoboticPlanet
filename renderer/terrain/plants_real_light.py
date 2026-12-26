@@ -155,7 +155,7 @@ class Stage:
             a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
             if np.einsum('ij,ij->i', a - V.mean(0), np.cross(b - V.mean(0), c - V.mean(0))).sum() < 0:
                 F, N = F[:, ::-1], -N
-        self.parts.append((V.astype(np.float32), N.astype(np.float32), np.clip(a3(col), 0, 0.97), np.clip(a3(thru), 0, 0.9), a3(emit), a1(spec), a1(rough),
+        self.parts.append((V.astype(np.float32), N.astype(np.float32), np.clip(a3(col), 0, 0.97), np.clip(a3(thru), 0, 1.0 if mat == SOLID else 0.9), a3(emit), a1(spec), a1(rough),
                            (F + self.nv).astype(np.int32), mat, mfp, deep))
         self.nv += n
 
@@ -229,17 +229,23 @@ def develop(x):
     return np.clip(y, 0, 1) ** (1 / 2.2)
 
 
-def day_picture(out, E, expose=1.0, blur=0.9, contrast=0.0):
-    """The plant by day, its shadow round it as a dark see-through veil: RGBA, 0..1."""
+def day_picture(out, E, expose=1.0, blur=0.9, contrast=0.0, side=0.0, weight=1.0):
+    """The plant by day, its shadow round it as a dark see-through veil: RGBA, 0..1.
+    side: how much stronger the light is on the side toward the sun than on the far one (the share by which each differs from the middle), so a low plant still has a light side and
+    a dark one from far off. weight: how heavy its shadow is, 1 as the region's others."""
     cov = out[..., 0:1]
     lum = np.array([0.3, 0.55, 0.15])
     k = expose / (((E['sky'] + E['low']) * 0.5 + E['sun'] * SUN[2] / np.linalg.norm(SUN)) @ lum)
-    rgb = develop(out[..., 1:4] / np.maximum(cov, 1e-4) * k)
+    n = len(out)
+    on = cov[..., 0] > 0.5
+    Y, X = np.mgrid[:n, :n].astype(float)
+    way = -((X - X[on].mean()) + 0.85 * (Y - Y[on].mean())) / 1.31
+    way = way / np.percentile(np.abs(way[on]), 90)
+    rgb = develop(out[..., 1:4] / np.maximum(cov, 1e-4) * k * (1 + side * np.tanh(way))[..., None])
     if contrast:
         rgb = np.clip(rgb + contrast * (rgb - 0.4) * rgb * (1 - rgb) * 4, 0, 1)
     sh = np.stack([ndimage.gaussian_filter(out[..., 7 + c], blur) for c in range(3)], -1)
-    a = np.clip(1 - sh @ lum, 0, 1) * E['deep']
-    n = len(a)
+    a = np.clip((1 - sh @ lum) * weight, 0, 1) * E['deep']
     e = np.minimum(np.arange(n), np.arange(n)[::-1]).astype(float)
     a = np.clip(a - 0.012, 0, None) / 0.988 * smooth(0, 22, e)[:, None] * smooth(0, 22, e)[None, :]    # (gone at the edge, so the square never shows)
     a = a[..., None] * (1 - cov)
