@@ -470,7 +470,7 @@ host's Change settings) is a page with two tabs, **Classic** (terrain only, any 
 new map is one entry in `SHAPE_PRESETS`: `kind` (`MAP_KINDS`: its tab), `group` (`MAP_GROUPS`: its heading), `line` (at most 60
 characters; about 40 for a Classic map, two lines of its card), and for a special one `pic` (`art/maps/<pic>.webp`, taken by `tools/map-cards.js`) and `added` (the day it went live: marked
 New for two weeks, `mapNew`). Classic maps stand in the list's order, Special ones newest first; groups of a few share a row. Maps that don't take the players asked for (`ctx.want`,
-`playersFit`) are dimmed, last in their group, and say who they are for; picking one still works. **Random** (`shapeRnd`: 0 a map, 1 any, 2 a
+`mapFits`), or in 2 vs 2 the free-for-all ones (`noTeams`), are dimmed, last in their group, and say who they are for; picking one still works. **Random** (`shapeRnd`: 0 a map, 1 any, 2 a
 Classic, 3 a Special; `randomShape(want, rnd)`) stands at the end of the tabs: Any leaves out the maps marked `noRandom`, a Special takes them too, and
 neither gives Ithaca I. A map is still stored as its index everywhere. The pictures load when the picker opens, from `dist/maps-art.js` in the
 one-file build. `tools/map-picker-e2e.js` checks it in a browser.

@@ -158,7 +158,7 @@ function watchSummary(w) {
 /** The map type and biome pickers (openPicker, in js/ui.js), picking for this setup. */
 function watchPickCtx() {
   const w = WATCH.setup;
-  return { shape: w.shape, shapeRnd: w.shapeRnd, biome: w.biome, biomeRnd: w.biomeRnd, want: watchCount(w), pick: (kind, v) => {
+  return { shape: w.shape, shapeRnd: w.shapeRnd, biome: w.biome, biomeRnd: w.biomeRnd, want: watchCount(w), teams: !!w.teams, pick: (kind, v) => {
     const rnd = pickedRnd(v);
     if (kind === 'shape') { w.shapeRnd = rnd; if (!rnd) w.shape = +v; } else { w.biomeRnd = rnd ? 1 : 0; if (!rnd) w.biome = +v; }
     if (kind === 'shape' && !rnd) {
@@ -331,7 +331,7 @@ function watchStart(setup) {
   closePicker(false);
   $('screen-over').hidden = true;
   // Random map type and biome: picked now (a map type with room for the colonies asked for).
-  const shape = setup.shapeRnd ? randomShape(clamp(setup.n, 2, 4), setup.shapeRnd) : setup.shape;
+  const shape = setup.shapeRnd ? randomShape(clamp(setup.n, 2, 4), setup.shapeRnd, !!setup.teams) : setup.shape;
   const n = watchCount(setup, shape);
   // Random: a doctrine no other colony has (they may repeat only once all five are taken).
   const docs = setup.docs.slice(0, n).map((k) => (isDoctrine(k) ? k : null));

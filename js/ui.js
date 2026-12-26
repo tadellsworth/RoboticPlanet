@@ -1511,7 +1511,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
 
 /**
  * The map type or biome picker. `ctx` says what it picks for: { shape, shapeRnd, biome, biomeRnd, want (players; 0: any
- * map will do), pick(kind, v) } (v a number, or 'rnd', and for maps 'rnd2' or 'rnd3': RND_MAPS); Custom Game's by default
+ * map will do), teams (2 vs 2), here (people in the lobby), pick(kind, v) } (v a number, or 'rnd', and for maps 'rnd2' or 'rnd3': RND_MAPS); Custom Game's by default
  * (Observer mode passes its own: js/watch.js).
  */
 function openPicker(kind, ctx = menuPickCtx()) {
@@ -1560,6 +1560,8 @@ const rndMapsOk = (v) => (v === 2 || v === 3 ? v : v ? 1 : 0);
 const pickedRnd = (v) => (String(v).startsWith('rnd') ? +String(v).slice(3) || 1 : 0);
 function mapTabPref() { try { const v = localStorage.getItem(MAP_TAB_KEY); return MAP_KINDS[v] ? v : 'classic'; } catch (e) { return UI.mapTab || 'classic'; } }
 
+/** Does map type i take the game as it is set: `want` players (0: any map does), in 2 vs 2 (`teams`) or not? */
+const mapFits = (i, want, teams) => !want || (playersFit(i, want) && !(teams && want === 4 && SHAPE_PRESETS[i].noTeams));
 /** How many players map type i takes: '2 players', '2–4 players'. */
 function mapPlayers(i) {
   const P = SHAPE_PRESETS[i], a = minPlayers(i), b = maxPlayers(i);
@@ -1568,11 +1570,11 @@ function mapPlayers(i) {
 
 function mapPages() {
   const ctx = UI.picker.ctx, live = SHAPE_PRESETS.map((_, i) => i).filter(shapeLive), kindOf = (i) => (MAP_KINDS[SHAPE_PRESETS[i].kind] ? SHAPE_PRESETS[i].kind : 'classic');
-  const fits = (i) => !ctx.want || playersFit(i, ctx.want), src = (pic) => (window.MAP_PICS && window.MAP_PICS[pic]) || (window.MAPS_BUNDLE ? '' : `art/maps/${pic}.webp`);
+  const fits = (i) => mapFits(i, ctx.want, ctx.teams), src = (pic) => (window.MAP_PICS && window.MAP_PICS[pic]) || (window.MAPS_BUNDLE ? '' : `art/maps/${pic}.webp`);
   const card = (i) => {
     const P = SHAPE_PRESETS[i], ok = fits(i), on = !ctx.shapeRnd && i === (ctx.shape || 0), special = kindOf(i) === 'special';
-    const who = ok ? mapPlayers(i) + (P.naval && !P.river && !special ? ' · Naval' : '') : `${mapPlayers(i)} only`;
-    const tip = (ok ? '' : `${who}: picking it changes Players. `) + (P.blurb || ''), mark = mapNew(i) ? '<span class="mk-new">New</span>' : '';
+    const who = ok ? mapPlayers(i) + (P.naval && !P.river && !special ? ' · Naval' : '') : playersFit(i, ctx.want) ? 'No 2 vs 2' : `${P.v12 ? '2 or 3 players' : mapPlayers(i)} only`;
+    const tip = (ok ? '' : `${who}: ${ctx.here > maxPlayers(i) ? 'too few places for everyone in the lobby' : playersFit(i, ctx.want) ? 'picking it makes the game a free-for-all' : 'picking it changes Players'}. `) + (P.blurb || ''), mark = mapNew(i) ? '<span class="mk-new">New</span>' : '';
     const name = `<span class="pc-name">${P.name}</span>`, says = `<span class="mk-who">${who}</span>`, line = `<span class="mk-line">${P.line || P.blurb || ''}</span>`;
     return special ? pickCard(i, on, `<img class="mk-pic" alt="" draggable="false" decoding="async" data-pic="${P.pic || ''}"><span class="mk-top">${mark}${says}</span><span class="mk-w">${name}${line}</span>`, 'mk-big' + (ok ? '' : ' off'), tip)
       : pickCard(i, on, `<canvas class="pc-thumb" aria-hidden="true"></canvas><span class="mk-w"><span class="mk-t">${name}${mark}</span>${says}${line}</span>`, 'mk-small' + (ok ? '' : ' off'), tip);
@@ -1621,7 +1623,7 @@ function drawPickerArt() {
 /** Custom Game's picker context (see openPicker). */
 function menuPickCtx() {
   const m = UI.menu, here = UI.mpSetup ? NET.seats.filter((s) => s.on && !mpCoopSeats().includes(s.seat)).length : 0; // (everyone in the lobby plays, a colony each unless they share the host's)
-  return { shape: m.shape || 0, shapeRnd: m.shapeRnd, biome: m.biome || 0, biomeRnd: m.biomeRnd, want: m.mode === 'versus' ? clamp(Math.max(Math.round(m.players) || 2, here), 2, 4) : 0, pick: choosePicked }; // (a Colony has any map to itself)
+  return { shape: m.shape || 0, shapeRnd: m.shapeRnd, biome: m.biome || 0, biomeRnd: m.biomeRnd, want: m.mode === 'versus' ? clamp(Math.max(Math.round(m.players) || 2, here), 2, 4) : 0, teams: m.mode === 'versus' && !!m.teams, here, pick: choosePicked }; // (a Colony has any map to itself)
 }
 function choosePicked(kind, v) {
   const m = UI.menu, rnd = pickedRnd(v);
@@ -1689,11 +1691,11 @@ function pickerKey(e) {
 /**
  * A map type at random with room for `want` players (Random, in Custom Game and Observer mode): any of them, or a Classic or a
  * Special (`rnd`: RND_MAPS). Any leaves out the few so unlike the rest that they are only had by asking (noRandom); a Special
- * has them all but Ithaca I.
+ * has them all but Ithaca I. In 2 vs 2 (`teams`) the free-for-all maps (noTeams) are out of it.
  */
-function randomShape(want, rnd = 1) {
+function randomShape(want, rnd = 1, teams = false) {
   const kind = (RND_MAPS[rnd] || RND_MAPS[1]).kind;
-  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && (kind ? SHAPE_PRESETS[i].kind === kind && !SHAPE_PRESETS[i].world : !SHAPE_PRESETS[i].noRandom) && playersFit(i, want) && !(want === 3 && SHAPE_PRESETS[i].v12)); // (a random free-for-all is never Long haul's 1 vs 2)
+  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && (kind ? SHAPE_PRESETS[i].kind === kind && !SHAPE_PRESETS[i].world : !SHAPE_PRESETS[i].noRandom) && mapFits(i, want, teams) && !(want === 3 && SHAPE_PRESETS[i].v12)); // (a random free-for-all is never Long haul's 1 vs 2)
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
 }
 function randomBiomeFor(shape, needsMurmur = false) {
@@ -1704,7 +1706,7 @@ function randomBiomeFor(shape, needsMurmur = false) {
 /** Random map type and biome: a concrete pick for the game about to start (3 players: map types with room for three). */
 function resolveRandom() {
   const m = UI.menu, out = { shape: m.shape || 0, biome: m.biome || 0 };
-  if (m.shapeRnd) out.shape = randomShape(m.mode === 'versus' ? clamp(Math.round(m.players) || 2, 2, 4) : 2, m.shapeRnd);
+  if (m.shapeRnd) out.shape = randomShape(m.mode === 'versus' ? clamp(Math.round(m.players) || 2, 2, 4) : 2, m.shapeRnd, m.mode === 'versus' && !!m.teams);
   if (m.biomeRnd) out.biome = BIOME_ORDER.indexOf(randomBiomeFor(out.shape));
   else if (!biomeAllowed(BIOME_ORDER[out.biome], out.shape)) out.biome = 0;
   return out;
