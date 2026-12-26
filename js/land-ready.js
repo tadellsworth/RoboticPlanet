@@ -63,7 +63,8 @@ function landBundle(file, b, go) {
 function landFetch(key, src) {
   if (LANDR.sent.has(key)) return; LANDR.sent.add(key);
   if (!window.BIOME_BUNDLE) { loadArtKey(key, { src }); return; }
-  if (/^ground-nl-(?!desert)/.test(key)) { ensureBiomeArt(key.slice(10)); return; } // (with its plants: the swatch in the menus is these)
+  if (key === 'ground-nl-desert') return; // (the Desert's ground comes with the rest at boot: art-other.js)
+  if (/^ground-nl-/.test(key)) { ensureBiomeArt(key.slice(10)); return; } // (with its plants: the swatch in the menus is these)
   const m = /^biomes\/([a-z]+)\//.exec(src), b = m ? m[1] : 'desert', D = LANDR.data || (LANDR.data = {}), q = D[b] || (D[b] = { q: [], in: false });
   const one = ([k, f]) => { const d = window.LAND_DATA && window.LAND_DATA[b]; if (d && d[f]) loadArtKey(k, { src: d[f] }); else landLost(k); };
   if (q.in) { one([key, src]); return; }
