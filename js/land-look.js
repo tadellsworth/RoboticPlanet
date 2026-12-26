@@ -17,7 +17,7 @@ const LAND = {
   pic: ['ground', 'drifts', 'rock', 'cliff', 'bits'],
   Q: 16, D: 2,   // samples a tile (the relief's); the outlines use every D-th
   inn: 0.12,     // how far to either side of an edge it's looked what lies there
-  reach: 0.8, reachRock: 0.6, core: 0.26, coreHard: 0.03, thin: 0.12, // (thin: of what is one tile wide)
+  reach: 0.8, reachRock: 0.6, core: 0.26, coreHard: 0.03, thin: 0.12, stair: 0.56, // (thin: of what is one tile wide; stair: how wide a corner is rounded in an edge that goes down tile by tile, slantwise, so that it has room to wander: it would run as straight as a ruler)
   wander: 0.40, sway: [0.40, 0.46], // how far a long edge wanders, slowly; and how far all its unevenness may carry it (of levels and shores, of rock): short of LAND.core
   step: 0.42,    // how high a level stands, for the shade (tiles)
   crag: 0.5,     // how high rock stands over its ground (tiles)
@@ -237,7 +237,7 @@ function landSoft(f, M, rock, A, amps) {
     const ampB = rock ? 1.3 * amps.rugged : amps.chip, ampA = amps.rag, bx = (i0 + i) * Q, by = (j0 + j) * Q;
     // How near the closest tile of the other kind is: beyond LAND.core from it (LAND.coreHard where one of the two is a building) a point is what its tile is. (Rock stands close along a ramp's side: no ditch between the two.)
     const o9 = (u) => (u >= 0 && u < M.length && M[u] !== own ? (Hd[q] === 1 || Hd[u] === 1 ? LAND.coreHard : rock && own && A.Rp[u] ? 0.06 : LAND.core) : -9), n9 = o9(q - mw), e9 = o9(q + 1), s9 = o9(q + mw), w9 = o9(q - 1), tv = n9 > 0 && s9 > 0 ? LAND.thin : 1, th = e9 > 0 && w9 > 0 ? LAND.thin : 1, sn = Math.min(n9, tv), ss = Math.min(s9, tv), se = Math.min(e9, th), sw = Math.min(w9, th), dne = sn < 0 && se < 0 ? o9(q - mw + 1) : -9, dse = ss < 0 && se < 0 ? o9(q + mw + 1) : -9, dsw = ss < 0 && sw < 0 ? o9(q + mw - 1) : -9, dnw = sn < 0 && sw < 0 ? o9(q - mw - 1) : -9;
-    const hard = Hd[q] === 1 || Hd[q - 1] === 1 || Hd[q + 1] === 1 || Hd[q - mw] === 1 || Hd[q + mw] === 1, rd = Hd[q] === 1 ? 0.08 : 0.34, edge = j === h || i === w; // (the last row and column belong to the next tile over: worked out as that tile's first)
+    const hard = Hd[q] === 1 || Hd[q - 1] === 1 || Hd[q + 1] === 1 || Hd[q - mw] === 1 || Hd[q + mw] === 1, same = (u) => M[u] === own, stair = !rock && !hard && ((((sn > 0 && se > 0) || (ss > 0 && sw > 0)) && same(q - mw - 1) && same(q + mw + 1)) || (((sn > 0 && sw > 0) || (ss > 0 && se > 0)) && same(q - mw + 1) && same(q + mw - 1))), rd = Hd[q] === 1 ? 0.08 : stair ? LAND.stair : 0.34, edge = j === h || i === w; // (the last row and column belong to the next tile over: worked out as that tile's first)
     // Rock that touches rock at a corner alone is joined there by a low neck (nobody gets through between them).
     let neck = 0; if (rock) for (const [z, a, b, c] of [[1, -1, -mw, -mw - 1], [2, 1, -mw, 1 - mw], [4, -1, mw, mw - 1], [8, 1, mw, mw + 1]]) { const at = (u) => (q + u >= 0 && q + u < M.length ? M[q + u] : own); if (own ? !at(a) && !at(b) && at(c) : at(a) && at(b) && !at(c)) neck |= z; }
     const even = rock ? 0.4 : wet ? 0.26 : 0, rest = rock ? 0.6 : wet ? 0.52 : 0.9, loose = hard ? 0 : 0.13, rough = own === 1 && !rock && !Hd[q] && s8 <= 4 ? 0.10 : 0; // (what is a tile or two wide has nothing but its own rounding: it is chipped too)
@@ -247,7 +247,8 @@ function landSoft(f, M, rock, A, amps) {
     // so corners are worn round. (1: an outer corner, -1: an inner one; not the ends of what is a tile wide, which would come to a point)
     const nook = (d, v) => {
       const z = own + at(q + d) + at(q + v) + at(q + d + v); if (z !== 1 && z !== 3) return 0;
-      const k = z === 1 ? 1 : 0, a = own === k || at(q + v) === k ? 0 : 1, b = own === k || at(q + d) === k ? 0 : 1, t = q + a * d + b * v;
+      const k = z === 1 ? 1 : 0, a = own === k || at(q + v) === k ? 0 : 1, b = own === k || at(q + d) === k ? 0 : 1, t = q + a * d + b * v, D = a ? -d : d, V = b ? -v : v;
+      if (!rock && at(t + D - V) === k && at(t - D + V) === k && !(Hd[q] || Hd[q + d] || Hd[q + v] || Hd[q + d + v])) return 0; // (one of many, in an edge that goes down tile by tile: held back at each it couldn't wander at all)
       return at(t + (a ? d : -d)) === k && at(t + (b ? v : -v)) === k ? 2 * k - 1 : 0;
     };
     const cnw = nook(-1, -mw), cne = nook(1, -mw), csw = nook(-1, mw), cse = nook(1, mw), nooks = cnw || cne || csw || cse, hw = Q / 2, BW = ww.bend;
