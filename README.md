@@ -13,8 +13,8 @@ how goods move.
   their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12 more of
   every good; `diffAtLeast(k)` counts it as Hard wherever the code asks for Hard or Normal and up, raids every 90 s
   in `RAID_GAP`). `sovereign`, the sixth (the owner's calls, Dec 17 2026, after beating every Warlord by turtling, and
-  the turtle analysis of their own games), is the one level given advantages, and says so in the setup (**+bonuses** on
-  its button, its tooltip, "(+bonuses)" in the summary, the pause menu's "Sovereign (given bonuses)"): a Warlord's
+  the turtle analysis of their own games), is the one level given advantages, and says so in the setup (the
+  text about it, its tooltip, "(+bonuses)" in the summary, the pause menu's "Sovereign (given bonuses)"): a Warlord's
   numbers and rules (`diffAtLeast('warlord')` counts it) and `SOVEREIGN` in defs.js, only for a player with `P.boon`
   (set by newGame for computer colonies at Sovereign and by the pause menu's `rivalDifficulty`, never a person's):
   **income** 1.25 times at the start, growing evenly to twice by 40 minutes (`incomeMul(p)`, from `S.time` alone),
@@ -8177,7 +8177,7 @@ clouds' drift (`natureCloudTime`).
   2026: "make it look nice and simple but the advanced settings menu lets you see all the advanced tweaks to be made"). The
   **first screen** (`#m-first`): the planet (`#m-pv`; seed, New planet, Save, saved planets) and the choices most people make each
   time: Mode, Players (2, 3, 4 and 2 vs 2 in one row: `#m-players`, and `#m-teams` beside it, whose Free-for-all is hidden), Rival (each
-  button has a line under its name: `data-sub`, `DIFF_SUB`, `HORDE_SUB`), Map, Biome, Size; a Goal in Colony and Horde, the
+  button has one word under its name: `data-sub`, `DIFF_SUB`, `HORDE_SUB`), Map, Biome, Size; a Goal in Colony and Horde, the
   landing sites in Global War (its map and facts in the planet's place: `drawStartMap`, `gwarFacts`). **Advanced** (`#m-adv-body`,
   by `#m-adv-toggle`; `UI.setupView` 'adv') takes its place: every other setting at once in four columns of two groups (Victory,
   Rivals; The land, Building and research; Events, Murmur, night and storms; Challenge, Looks), each a switch (`.tchip`) or a row of
