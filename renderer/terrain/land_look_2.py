@@ -1,5 +1,5 @@
 """The natural ground of Blackwater (swamp), the Cinderlands (volcanic), Argos (lunar), the Bloom (alien) and the Hollow
-(hollow): the same six pictures as land_look.py makes for the Rust and Greenreach, at the same sizes and with the same tools
+(hollow): the same five pictures as land_look.py makes for the Rust and Greenreach, at the same sizes and with the same tools
 (js/land-look.js paints with them; each biome's numbers are in js/land-looks.js). Each biome's rock, cliff and litter are its own:
 
   swamp     dark wet mud and peat under mats of moss, puddles, reed litter; drowned round boulders; banks of peat bound by roots.
@@ -10,6 +10,9 @@
 
 Where a biome's ground lights up at night (ground-glow.webp, kept as it is), its cracks or threads are laid into the new ground
 at the very same places, so the light comes out of something.
+
+The ground picture repeats every four tiles, so it stays quiet: calm() holds every size of mark in it to a small share of its
+brightness (CALM). The large uneven marks come from the drift picture and from `vary` in js/land-looks.js, which never repeats.
 
 Run from renderer/:  PYTHONPATH=terrain python3 terrain/land_look_2.py <out> [swamp volcanic lunar alien hollow] [ground drift crag cliff bits]
 """
@@ -83,6 +86,11 @@ def shade(H, k, el=45, sh_el=34, sh_n=34, sh_soft=1.0, dark=0.34):
     return lit, sh, lit * (dark + (1 - dark) * sh), N
 
 
+def bend(a, wx, wy):
+    """Field a pushed about by wx, wy pixels, joined up."""
+    n = a.shape[0]; ys, xs = np.mgrid[0:n, 0:n].astype(float); return ndimage.map_coordinates(a, [ys + wy, xs + wx], order=1, mode='grid-wrap')
+
+
 def gloss(N, power=26):
     return spec(N, power, 225, 40)
 
@@ -90,6 +98,22 @@ def gloss(N, power=26):
 def squash(o, m):
     """Drift offsets round 0, evened out and kept within m of mid grey."""
     o = o - o.mean((0, 1)); return np.clip(0.5 + m * np.tanh(o / m), 0.02, 0.98)
+
+
+# how strong the marks of each size may be in a ground picture, against its own brightness: (tiles across a wave, share). Marks of
+# 0.1 to 0.5 of a tile, all alike and evenly spread, read as snake skin from far out; the Rust's ground has hardly any.
+CALM = ((1.0, 0.008), (0.5, 0.016), (0.35, 0.020), (0.18, 0.030), (0.09, 0.046), (0.045, 0.062))
+
+
+def calm(img, k=1.0):
+    """The ground picture with every size of mark held to CALM (times k); what is fainter already stays as it is."""
+    n = img.shape[0]; c = img[..., :3]; g = c.mean(-1); m = g.mean(); f = np.fft.fftfreq(n) * n; r = np.hypot(*np.meshgrid(f, f)) / 4      # (waves a tile)
+    P = np.abs(np.fft.fft2(g - m) / g.size) ** 2; at, gain = [], []
+    for w, share in CALM:
+        on = (r >= 0.7071 / w) & (r < 1.4142 / w); at.append(np.log(1 / w)); gain.append(min(1.0, share * k * m / (np.sqrt(P[on].sum()) + 1e-9)))
+    G = np.interp(np.log(np.maximum(r, 1e-3)), at, gain); o = img.copy()
+    for q in range(3): o[..., q] = np.real(np.fft.ifft2(np.fft.fft2(c[..., q]) * np.where(r == 0, 1, G)))
+    return np.clip(o, 0, 1)
 
 
 # ------------------------------------------------------------------ ground: 512 px over 4 x 4 tiles
@@ -121,10 +145,10 @@ def ground(b):
         lit, _, l, Nn = shade(H, 0.55, 50, 40, 10); col = col * (0.62 + 0.40 * l)[..., None]
         wet = ss_(0.4, 1.6, -blur_wrap(H, 2) / H.std()) * (1 - m) * 0.8
         col = over(col, C('#23231a'), wet * 0.45) + (wet * gloss(normals_from_height(blur_wrap(H, 1) * 0.7), 14) * 0.22)[..., None] * C('#b9c4a8')
-        img = rgba(col); strew(img, s + 9, 20, ['#7d7445', '#6b6136', '#8d8350', '#4a3d22', '#5f5a30', '#93924f'], (4, 9), (0.10, 0.26)); return img[..., :3]
+        img = rgba(col); strew(img, s + 9, 20, ['#7d7445', '#6b6136', '#8d8350', '#4a3d22', '#5f5a30', '#93924f'], (4, 9), (0.10, 0.26)); return calm(img, 1.3)[..., :3]
     if b == 'volcanic':
         z1, z2, z3 = f(1, 14, 140, 1.6), f(2, 14, 160, 1.6), f(3, 70, 256, 0.9)
-        col = mix(C('#3b3634'), C('#59524d'), ss_(-1.7, 1.7, z1)); col = over(col, C('#756d66'), ss_(0.5, 2.2, z2) * 0.5)
+        col = mix(C('#423c3a'), C('#625a55'), ss_(-1.7, 1.7, z1)); col = over(col, C('#7f766f'), ss_(0.5, 2.2, z2) * 0.5)
         H = 0.55 * z1 + 0.22 * z3 + 0.3 * f(4, 26, 110, 1.4)
         # the old lava under the ash: pocked, with gas holes
         F1, _, ID, _, _ = cells(N, N, 60, 60, s + 5, 0.95); rng = np.random.default_rng(s); big = rng.uniform(0, 1, 3600)[ID]
@@ -132,7 +156,7 @@ def ground(b):
         g = glow(b, N); wide = np.clip(ndimage.gaussian_filter(g, 2.2, mode='wrap') * 3.2, 0, 1); H = H - 2.6 * wide
         lit, _, l, Nn = shade(H, 0.55, 50, 40, 10); col = col * (0.58 + 0.44 * l)[..., None] * (1 - 0.35 * pit)[..., None]
         img = rgba(over(col, C('#171110'), wide * 0.8))
-        strew(img, s + 9, 24, ['#2a2625', '#1f1c1b', '#5b4038', '#6d4636', '#8b827a', '#3a3533', '#4d4642'], (1.8, 3.6), (0.7, 1.0), 0.4)
+        strew(img, s + 9, 24, ['#2a2625', '#1f1c1b', '#5b4038', '#6d4636', '#8b827a', '#3a3533', '#4d4642'], (1.8, 3.6), (0.7, 1.0), 0.4); img = calm(img)
         return over(img[..., :3], C('#a8421c'), np.clip(g * 1.5, 0, 1) * 0.75)                # (the old light's own cracks, a dull red by day)
     if b == 'lunar':
         z1, z2, z3 = f(1, 14, 90, 1.6), f(2, 16, 160, 1.5), f(3, 80, 256, 0.7)
@@ -144,7 +168,7 @@ def ground(b):
             for a in range(F):
                 for q in range(F): crater(H, (a + rng.uniform(0, 1)) * N / F, (q + rng.uniform(0, 1)) * N / F, rng.uniform(r0, r1), rng.uniform(0.35, 0.95) * (0.7 if r1 > 8 else 1))
         l = shade(H, 0.42, 38, 30, 8)[2]; col = col * (0.52 + 0.50 * l)[..., None]
-        img = rgba(col); strew(img, s + 9, 15, ['#a5a6aa', '#5a5b60', '#8f9094', '#b8b9bd'], (1.5, 2.8), (0.7, 1.0), 0.6); return img[..., :3]
+        img = rgba(col); strew(img, s + 9, 15, ['#a5a6aa', '#5a5b60', '#8f9094', '#b8b9bd'], (1.5, 2.8), (0.7, 1.0), 0.6); return calm(img, 1.1)[..., :3]
     if b == 'alien':
         z1, z2, z3 = f(1, 14, 100, 1.8), f(2, 14, 160, 1.6), f(3, 70, 256, 0.8)
         soil = mix(C('#3c2f4b'), C('#544267'), ss_(-1.7, 1.7, z1)); m = ss_(-1.9, 0.9, f(5, 13, 80, 1.5) + 0.2 * z3)
@@ -155,7 +179,7 @@ def ground(b):
         col = over(soil, moss, m * 0.92); col = over(col, C('#a487c4'), ss_(1.5, 2.6, z3 + 0.6 * cu) * m * 0.45)
         g = glow(b, N); core = np.clip(g * 1.5, 0, 1); body = np.clip(ndimage.gaussian_filter(g, 1.6, mode='wrap') * 2.4, 0, 1); H = H + 2.2 * body
         lit, _, l, Nn = shade(H, 0.55, 50, 40, 10); col = col * (0.60 + 0.42 * l)[..., None]
-        img = rgba(col); strew(img, s + 9, 16, ['#6a4a86', '#38284a', '#9a7ab8', '#58406e'], (2.5, 5), (0.4, 0.8), 0.3)
+        img = rgba(col); strew(img, s + 9, 16, ['#6a4a86', '#38284a', '#9a7ab8', '#58406e'], (2.5, 5), (0.4, 0.8), 0.3); img = calm(img, 1.3)
         return over(over(img[..., :3], C('#7d3f86'), body * 0.42), C('#c98ad0'), core * 0.42)
     # the Hollow
     z1, z2, z3 = f(1, 14, 90, 2.0), f(2, 14, 160, 1.9), f(3, 70, 256, 0.8)
@@ -166,7 +190,7 @@ def ground(b):
     g = glow(b, N); core = np.clip(g * 2.0, 0, 1); body = np.clip(ndimage.gaussian_filter(g, 2.4, mode='wrap') * 4.0, 0, 1); H = H + 1.5 * body
     lit, _, l, Nn = shade(H, 0.55, 48, 40, 10); col = col * (0.58 + 0.44 * l)[..., None] * (1 - 0.30 * cr)[..., None]
     col = col + (gloss(normals_from_height(blur_wrap(H, 1.2) * 0.9), 18) * 0.16 * ss_(-0.6, 1.2, -z2))[..., None] * C('#c9c6e8')     # wet
-    moss = mix(C('#4b3470'), C('#8762bd'), np.clip(0.5 + 0.3 * z3, 0, 1)) * (0.6 + 0.5 * l)[..., None]
+    col = calm(col, 1.15); moss = mix(C('#4b3470'), C('#8762bd'), np.clip(0.5 + 0.3 * z3, 0, 1)) * (0.6 + 0.5 * l)[..., None]
     col = over(col, moss, np.clip(body * 0.9 + ss_(1.3, 2.2, f(10, 13, 120, 1.4)) * 0.6, 0, 1)); return over(col, C('#a981e6'), core * 0.5)
 
 
@@ -183,29 +207,29 @@ def crater(H, cx, cy, R, amp, rim=0.30):
 def drift(b):
     n = 1024; s = SEED[b] + 100; f = lambda k, lo, hi, beta=1.7, **o: fbm(n, s + k, lo, hi, beta=beta, **o); V = lambda *c: np.array(c, float)
     if b == 'swamp':
-        a, p = f(1, 3, 40, 1.6), f(2, 3, 50, 1.6); fine = f(3, 60, 300, 0.9)
-        mat = ss_(-0.6, 1.5, a + 0.14 * fine); peat = ss_(0.0, 1.9, p + 0.10 * fine) * (1 - 0.7 * mat)
-        o = 0.045 * f(4, 2, 12)[..., None] * V(1, 1, 1) + mat[..., None] * V(0.010, 0.075, -0.030) + peat[..., None] * V(-0.075, -0.155, -0.085)
-        # puddles: small, dark and still, the sky in them, mud banked round them
-        w = f(5, 7, 40, 2.0) + 0.05 * fine + 0.35 * np.clip(p, -1, 1.2); pool = ss_(1.62, 1.95, w); bank = ss_(0.8, 1.6, w) * (1 - pool)
-        H = 2.6 * f(7, 3, 24, 1.8) + 1.4 * mat + 0.5 * mat * fine - 3.4 * ss_(1.1, 1.9, w)
+        a, p = f(1, 3, 40, 1.6) + 0.45 * f(12, 7, 60, 1.7), f(2, 3, 50, 1.6); fine = f(3, 60, 300, 0.9)
+        mat = ss_(-0.5, 1.3, a + 0.16 * fine); peat = ss_(0.0, 1.9, p + 0.10 * fine) * (1 - 0.7 * mat)
+        o = 0.045 * f(4, 2, 12)[..., None] * V(1, 1, 1) + mat[..., None] * V(0.015, 0.095, -0.040) + peat[..., None] * V(-0.075, -0.155, -0.085)
+        # bare wet mud where the moss gives out, and puddles standing in it: dark and still, the sky in them, mud banked round them
+        w = f(5, 6, 34, 2.0) + 0.05 * fine + 0.45 * np.clip(p, -1, 1.4) - 0.25 * np.clip(a, 0, 1.5); pool = ss_(1.55, 1.86, w); bank = ss_(0.40, 1.50, w) * (1 - pool)
+        H = 2.6 * f(7, 3, 24, 1.8) + (1.6 * mat + 0.6 * mat * fine) * (1 - bank) + bank * (0.9 * f(13, 20, 120, 1.5)) - 2.8 * ss_(0.8, 1.75, w)
         l = relief(normals_from_height(blur_wrap(H, 0.8) * 0.8), 225, 46) - 1
-        o = o + (0.24 * l * (1 - pool))[..., None] + bank[..., None] * V(-0.085, -0.125, -0.08)
-        o = over(o, V(-0.215, -0.245, -0.09), pool * 0.92) + (pool * ss_(-0.4, 1.6, f(8, 6, 40, 1.6, aniso=(0.5, 1.6))) * 0.17)[..., None] * V(0.8, 0.9, 1.3)
+        o = o * (1 - 0.6 * bank)[..., None] + (0.24 * l * (1 - pool))[..., None] + bank[..., None] * V(-0.055, -0.135, -0.080)
+        o = over(o, V(-0.250, -0.255, -0.120), pool * 0.92) + (pool * ss_(-0.4, 1.6, f(8, 6, 40, 1.6, aniso=(0.5, 1.6))) * 0.20)[..., None] * V(0.75, 0.9, 1.45)
         straw = ss_(1.1, 2.4, f(9, 30, 200, 0.8, aniso=(1, 5), angle=0.7) + f(10, 30, 200, 0.8, aniso=(1, 5), angle=-0.5)) * ss_(0.2, 1.4, f(11, 3, 16)) * (1 - pool)
         o = o + straw[..., None] * V(0.12, 0.085, 0.01); return squash(o, 0.36)
     if b == 'volcanic':
-        # ropy lava: tongues of it that cooled as they crept, their skin dragged into curved ropes
-        wx, wy = f(1, 3, 9, 1.8), f(2, 3, 9, 1.8); ys, xs = np.mgrid[0:n, 0:n].astype(float)
-        ang = 0.5; u = (xs * np.cos(ang) + ys * np.sin(ang)); ph, a = ripple_field(n, s + 3, 16 / 0.31, ang, 0.55, 9.0)
-        ph = ph + 3.0 * wx + 1.4 * wy + 0.5 * f(4, 14, 50, 1.6); rope = np.abs(np.sin(ph / 2)) ** 0.8
-        lobe = f(5, 3, 26, 1.7); m = ss_(0.62, 0.90, lobe); edge = ss_(0.30, 0.66, lobe) * (1 - m)
-        H = m * (2.4 + 2.6 * rope * np.clip(a, 0.35, 1.4)) + 1.1 * f(6, 4, 40, 1.6) + 0.25 * f(7, 60, 300, 0.8)
-        l = relief(normals_from_height(blur_wrap(H, 0.9) * 0.9), 225, 46) - 1
-        o = (0.23 * np.clip(l, -0.9, 1.1))[..., None] + m[..., None] * V(-0.085, -0.080, -0.068) - edge[..., None] * 0.030
-        ash = ss_(0.3, 1.7, f(8, 3, 40, 1.6, aniso=(0.8, 1.9), angle=-0.42) + 0.16 * f(9, 40, 200, 0.9)) * (1 - 0.75 * m)      # pale ash, blown one way
-        rust = ss_(0.9, 2.1, f(10, 4, 40, 1.6)) * (1 - ash); o = o + ash[..., None] * V(0.170, 0.160, 0.150) + rust[..., None] * V(0.075, -0.005, -0.040)
-        cin = ss_(1.0, 2.0, f(11, 80, 400, 0.6)) * ss_(0.0, 1.2, f(12, 3, 18)) ; return squash(o - (0.10 * cin)[..., None], 0.34)
+        # ash, blown one way: long pale banks, soft where the wind comes from and steeper behind, fine streaks along them
+        W_ = 0.42; blown = lambda k, lo, hi, beta, x=0.55, y=1.75: f(k, lo, hi, beta, aniso=(x, y), angle=-W_); fine = f(9, 60, 340, 0.8)
+        z = bend(blown(8, 3, 26, 1.7), 34 * f(20, 2, 6, 1.8), 34 * f(21, 2, 6, 1.8)) + 0.17 * blown(16, 10, 70, 1.5, 0.45, 2.0) + 0.05 * fine; lee = np.roll(z, (-5, 10), (0, 1)); ash = ss_(-0.45, 1.75, z); film = ss_(-0.9, 0.8, blown(17, 2, 14, 1.8))
+        # old lava showing through, the ash swept off it: tongues that cooled as they crept, their skin dragged into ropes
+        ph, a = ripple_field(n, s + 3, 16 / 0.42, 0.5, 0.75, 7.0); ph = ph + 4.0 * f(1, 3, 9, 1.8) + 2.0 * f(4, 10, 40, 1.6)
+        lobe = f(5, 3, 26, 1.7) - 0.75 * z; m = ss_(0.75, 1.30, lobe); rope = np.abs(np.sin(ph / 2)) ** 0.8 * ss_(-0.4, 1.0, f(2, 4, 20))
+        H = 3.0 * ash + 0.7 * ss_(0.2, 1.0, lee) + 1.3 * f(6, 3, 24, 1.8) + m * (0.8 + 1.5 * rope * np.clip(a, 0.3, 1.3)) + 0.20 * f(7, 50, 260, 1.0)
+        l = relief(normals_from_height(blur_wrap(H, 0.9) * 0.8), 225, 46) - 1
+        o = (0.20 * np.clip(l, -0.9, 1.1))[..., None] + (ash * (0.86 + 0.10 * blown(18, 20, 160, 0.9, 0.35, 2.6)))[..., None] * V(0.300, 0.286, 0.270) + (film * 0.05)[..., None] * V(1, 0.97, 0.94) + m[..., None] * V(-0.105, -0.100, -0.085)
+        rust = ss_(0.8, 2.1, f(10, 4, 40, 1.6)) * (1 - ash); o = o + rust[..., None] * V(0.085, -0.005, -0.040)
+        cin = ss_(1.0, 2.0, f(11, 90, 400, 0.6)) * ss_(0.0, 1.2, f(12, 3, 18)) * (1 - 0.6 * ash); return squash(o - (0.09 * cin)[..., None], 0.42)
     if b == 'lunar':
         rng = np.random.default_rng(s); H = 4.0 * f(1, 2, 10, 1.9) + 0.25 * f(2, 20, 120, 1.4); bright = 0.35 * f(3, 2, 14)
         rs = []
@@ -237,8 +261,8 @@ def drift(b):
         o = o - (0.10 * np.clip(ndimage.gaussian_filter(r, 5, mode='wrap') - r, 0, 1))[..., None]
         blush = ss_(1.1, 2.0, f(6, 4, 50, 1.6) + 0.2 * fine) * (1 - bare); return squash(o + blush[..., None] * V(0.105, -0.02, 0.015), 0.36)
     # the Hollow: low terraces of flowstone, each with a thin raised lip, still water lying in some
-    z = f(1, 3, 14, 2.0) + 0.05 * f(2, 20, 90, 1.6); st = z * 2.1; k = np.floor(st); fr = st - k
-    lip = np.exp(-((fr - 0.05) / 0.055) ** 2); on = ss_(-0.3, 0.7, f(3, 3, 12)); H = on * (2.6 * (k + ss_(0.0, 0.08, fr)) + 2.2 * lip) + 2.2 * f(4, 3, 30, 1.8) + 0.3 * f(5, 40, 200, 1.0)
+    z = f(1, 3, 14, 2.0) + 0.10 * f(2, 14, 90, 1.7); st = z * 1.25; k = np.floor(st); fr = st - k
+    lip = np.exp(-((fr - 0.04) / 0.036) ** 2); on = ss_(-0.3, 0.7, f(3, 3, 12)); H = on * (2.6 * (k + ss_(0.0, 0.05, fr)) + 2.0 * lip) + 2.2 * f(4, 3, 30, 1.8) + 0.3 * f(5, 40, 200, 1.0)
     l = relief(normals_from_height(blur_wrap(H, 0.9) * 0.85), 225, 46) - 1
     wet = on * ss_(0.12, 0.5, fr) * ss_(0.5, 1.4, f(6, 3, 14)); silt = ss_(0.2, 1.5, f(7, 3, 40, 1.6))
     o = (0.24 * np.clip(l, -0.9, 1.2))[..., None] + (on * lip * 0.07)[..., None] * V(1, 1, 1) + silt[..., None] * V(0.055, 0.045, 0.035)
@@ -266,15 +290,20 @@ def crag(b):
         col = base * (0.20 + 0.92 * l)[..., None] * (1 - 0.78 * ao)[..., None]; low = ss_(0.45, 1.0, ao) * (1 - rt)
         return over(col, C('#0f130d'), low * 0.6) + (low * gloss(normals_from_height(f(12, 8, 40, 1.6) * 1.5), 10) * 0.05)[..., None]
     if b == 'volcanic':
-        # the tops of basalt columns, each broken at its own height, with clinker lying over a good part of them
-        W = (3.2 * f(1, 5, 40), 3.2 * f(2, 5, 40)); gx = 30; a1, a2, ia, dx, dy = cells(n, n, gx, gx, s + 3, 0.62, W); e = a2 - a1
-        slow = f(4, 3, 12, 1.9); py, px = np.divmod(np.arange(gx * gx), gx); hc = 26 * slow[(py * n // gx + 17) % n, (px * n // gx + 17) % n] + rng.normal(0, 9.0, gx * gx); hc = np.round(hc / 9) * 9 + rng.normal(0, 1.2, gx * gx)
-        t = rng.normal(0, 1, (gx * gx, 2)); colH = hc[ia] + 7.0 * (t[ia, 0] * dx + t[ia, 1] * dy) - 5.5 * (1 - ss_(0.02, 0.16, e)) - 1.5 * a1 ** 2 * 6
-        c, ec, _ = facets(n, n, 26, 26, s + 5, 26, 10, (5 * f(6, 8, 60), 5 * f(7, 8, 60))); d, ed, _ = facets(n, n, 60, 60, s + 8, 12, 4.4, (4 * f(6, 8, 60), 4 * f(7, 8, 60)))
-        cl = 14 * slow + c + d + 4.5 * np.abs(f(9, 30, 200, 1.0)) + 1.5 * f(10, 70, 400, 0.8) + 5; mk = ss_(-0.45, 0.10, f(11, 3, 22, 1.7) + 0.25 * f(12, 20, 90))
-        H = colH * (1 - mk) + cl * mk + 0.5 * f(13, 80, 400, 0.7); H = blur_wrap(H, 0.75)
+        # the tops of basalt columns, thin ones here and thick ones there, each snapped at its own height and many of them shattered;
+        # a skin of smooth lava still lying over some, clinker over a good part of the rest
+        W = (4.5 * f(1, 5, 40), 4.5 * f(2, 5, 40)); slow = f(4, 3, 12, 1.9)
+        def cols(g, seed, jit, up):
+            a1, a2, ia, dx, dy = cells(n, n, g, g, seed, jit, W); r = np.random.default_rng(seed); py, px = np.divmod(np.arange(g * g), g); hc = 24 * slow[(py * n // g + 17) % n, (px * n // g + 17) % n] + r.normal(0, up, g * g); hc = np.round(hc / up) * up + r.normal(0, 1.2, g * g)
+            t = r.normal(0, 1, (g * g, 2)); w = 30 / g; H = hc[ia] + 8.0 * w * (t[ia, 0] * dx + t[ia, 1] * dy) - 5.0 * (1 - ss_(0.02 / w, 0.15 / w, a2 - a1)) - 9 * w * a1 ** 2; return H, r.uniform(0, 1, g * g)[ia]
+        A, va = cols(34, s + 3, 0.80, 7.0); B, vb = cols(19, s + 40, 0.95, 10.0); size = f(41, 3, 14, 1.7) + 0.35 * f(42, 10, 40) > 0.1
+        colH, v = np.where(size, B, A), np.where(size, vb, va); c, ec, _ = facets(n, n, 26, 26, s + 5, 26, 10, (5 * f(6, 8, 60), 5 * f(7, 8, 60))); d, ed, _ = facets(n, n, 60, 60, s + 8, 12, 4.4, (4 * f(6, 8, 60), 4 * f(7, 8, 60)))
+        rough = c + d + 4.5 * np.abs(f(9, 30, 200, 1.0)) + 1.5 * f(10, 70, 400, 0.8); colH = colH + ((v > 0.60) * (rough * 0.75 - 7)) + 1.1 * f(43, 40, 240, 1.1)                 # (shattered tops)
+        cl = 14 * slow + rough + 5; mk = ss_(-0.50, 0.25, f(11, 3, 22, 1.7) + 0.35 * f(12, 20, 90)); ph, _ = ripple_field(n, s + 44, 8 / 0.24, 0.9, 0.8, 7.0)
+        skin = ss_(0.95, 1.35, f(45, 3, 18, 1.7) + 0.25 * f(46, 14, 60)); lava = 14 * slow + 13 + 5.0 * f(47, 5, 30, 1.8) + 2.6 * np.abs(np.sin((ph + 5 * f(48, 3, 12, 1.8) + 2 * f(49, 14, 60, 1.6)) / 2)) ** 0.8 - 10 * (1 - ss_(0.0, 0.05, ec)) * ss_(0.0, 1.0, f(50, 5, 24))
+        H = colH * (1 - mk) + cl * mk; H = H * (1 - skin) + lava * skin + 0.5 * f(13, 80, 400, 0.7); H = blur_wrap(H, 0.75); mk = np.maximum(mk, skin)
         lit, sh, l, Nn = shade(H, 0.46, 44, 34, 40); ao = np.clip(occlusion(H, 9, 0.06) + occlusion(H, 3, 0.12), 0, 1)
-        base = mix(C('#363231'), C('#5a5350'), ss_(-1.5, 1.5, f(14, 5, 60))) * (0.82 + 0.34 * rng.uniform(0, 1, gx * gx)[ia] * (1 - mk) + 0.10 * mk)[..., None]
+        base = mix(C('#363231'), C('#5a5350'), ss_(-1.5, 1.5, f(14, 5, 60))) * (0.84 + 0.30 * v * (1 - mk) + 0.10 * mk)[..., None]
         base = over(base, C('#5a3a2e'), ss_(0.8, 1.9, f(15, 6, 60)) * 0.45 * mk); base = over(base, C('#8b837b'), ss_(0.62, 0.97, blur_wrap(Nn[..., 2], 1.5)) * ss_(0.1, 1.5, f(16, 5, 60)) * 0.36)     # ash lying on the flats
         col = base * (0.20 + 1.0 * l)[..., None] * (1 - 0.72 * ao)[..., None]; return col + (gloss(Nn, 40) * 0.10 * mk * sh)[..., None]
     if b == 'lunar':
@@ -305,7 +334,7 @@ def crag(b):
     for g, h, k in ((7, 74, 4), (17, 34, 5), (40, 11, 6)):
         a1, a2, ia, _, _ = cells(n, n, g, g, s + k, 0.85, W); v = rng.uniform(0.35, 1.1, g * g)[ia]; d = np.clip(1 - a1 / 0.95, 0, 1); H = H + h * v * (0.72 * d ** 1.25 + 0.28 * np.floor(d * 7 + 0.35 * f(20 + k, 20, 90)) / 7)
     H = H + 1.0 * f(8, 50, 300, 1.0); H = blur_wrap(H, 1.0); lit, sh, l, Nn = shade(H, 0.42, 45, 34, 40); ao = np.clip(occlusion(H, 11, 0.05) + occlusion(H, 3, 0.10), 0, 1)
-    base = mix(C('#17141d'), C('#2b2734'), ss_(-1.5, 1.5, f(9, 5, 60))); m = ss_(0.7, 1.5, f(10, 5, 60) + 0.15 * f(11, 60, 300, 0.8)); base = over(base, mix(C('#2c1f49'), C('#523a80'), ss_(-1.6, 1.8, f(11, 60, 300, 0.8))), m * 0.70)
+    base = mix(C('#1b1822'), C('#342f3f'), ss_(-1.5, 1.5, f(9, 5, 60))); m = ss_(0.7, 1.5, f(10, 5, 60) + 0.15 * f(11, 60, 300, 0.8)); base = over(base, mix(C('#2c1f49'), C('#523a80'), ss_(-1.6, 1.8, f(11, 60, 300, 0.8))), m * 0.70)
     col = base * (0.20 + 0.92 * l)[..., None] * (1 - 0.74 * ao)[..., None]; return col + (gloss(Nn, 34) * sh * 0.11)[..., None] * C('#cdc8f0')   # (kept near black: down there the rock is what the light doesn't reach)
 
 
