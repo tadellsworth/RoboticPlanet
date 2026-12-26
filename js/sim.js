@@ -3154,7 +3154,7 @@ function dispatch(p) {
         if (bt.rail && src && (dst ? !haulPickupComps(u, src, dst).length : !trainAt(u, src))) continue;
         if (need === 'tank' && !trainTank(u)) continue;
         if (bt.roadOnly && src && (dst ? !haulRoadConnected(u, src, dst) : !botLinked(u, src))) continue;
-        if ((!bt.haul || (S.region && !bt.rail && !bt.sea)) && src && zoneAt(u.x, u.y) >= 0 && zoneAt(src.x, src.y) >= 0 && zoneAt(u.x, u.y) !== zoneAt(src.x, src.y)) continue; // (a worker carrying by hand: only goods it can walk to; Ithaca I: the same for Haulers and trucks, or one left on a far shore had its whole island looked over for a way to every building at home, each pass)
+        if ((!bt.haul || ((S.region || (S.uc && S.uc.open)) && !bt.rail && !bt.sea)) && src && zoneAt(u.x, u.y) >= 0 && zoneAt(src.x, src.y) >= 0 && zoneAt(u.x, u.y) !== zoneAt(src.x, src.y)) continue; // (a worker carrying by hand: only goods it can walk to; Ithaca I: the same for Haulers and trucks, or one left on a far shore had its whole island looked over for a way to every building at home, each pass; and one below ground whose way up is gone, the whole of the Underway)
         if (u.base && !(baseLets(u, src ? src.x + 0.5 : x + 0.5, src ? src.y + 0.5 : y + 0.5) && (!dst || baseLets(u, dst.x + 0.5, dst.y + 0.5)))) continue; // (based at a Depot: only near it, crewDepots)
       } else if (role === 'build' ? !bt.build : role === 'staff' ? !bt.staff : bt.crew !== role) continue;
       else if (zs && zoneAt(u.x, u.y) >= 0 && zs.indexOf(zoneAt(u.x, u.y)) < 0) continue;

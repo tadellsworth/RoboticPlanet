@@ -989,6 +989,14 @@ function ucHum(p) {
 
 /* ------------------------------------------------------------------ saves and hashes */
 
+/**
+ * This file's code and numbers, as text: part of the game's version (gameVersion, js/net.js), so that devices whose
+ * Underway differs refuse to pair. All of its functions, by name (those of js/deep-ui.js, ucx..., are screens only).
+ */
+function ucVersion() {
+  const all = Object.getOwnPropertyNames(globalThis).filter((n) => /^uc[A-Z]/.test(n) && typeof globalThis[n] === 'function').sort();
+  return all.map((n) => String(globalThis[n])).join('|') + JSON.stringify(UC);
+}
 /** Its part of hashState. */
 function ucHash(int, num) {
   const q = S.uc, ph = ['calm', 'loud', 'hush', 'wake', 'rest'];

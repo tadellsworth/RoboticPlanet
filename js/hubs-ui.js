@@ -567,14 +567,14 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     // Over the cave, or under it where a tunnel of yours comes in at the top (far out, the name would lie on it).
     let at = worldToScreen((s.x0 + s.x1) / 2, below ? s.y0 - 0.55 : s.y0 - k - 0.2), py = at.y - f * 1.25;
     if (below && z < 24 && ways.some((l) => l.some((t) => { const [x, y] = linkXY(t, 1); return y < s.y0 + 0.5 && Math.abs((x - (s.x0 + s.x1) / 2) * z) < f * 5 && (s.y0 - y) * z < f * 3; }))) { at = worldToScreen((s.x0 + s.x1) / 2, s.y1 + 0.4); py = at.y + f * 1.25; }
-    if (c.deep && below) { const a = Math.max(0, worldToScreen(s.x0, 0).x), b = Math.min(R.w, worldToScreen(s.x1, 0).x), e = Math.min(b, R.linkEnd || R.w), w = f * 5 + 6; at = { x: e - a > w ? Math.min((a + e) / 2, (R.linkEnd || R.w) - w) : (a + b) / 2, y: at.y }; } // (so wide that its middle is often out of the picture: over the middle of what shows, clear of the cards at the right)
+    if (c.deep && below) { const a = Math.max(0, worldToScreen(s.x0, 0).x), b = Math.min(R.w, worldToScreen(s.x1, 0).x), e = Math.min(b, R.linkEnd || R.w), w = Math.max(f * 5, half) + 6; at = { x: e - a > w ? Math.min((a + e) / 2, (R.linkEnd || R.w) - w) : (a + b) / 2, y: at.y }; } // (so wide that its middle is often out of the picture: over the middle of what shows, clear of the cards at the right)
     const foot = worldToScreen(0, s.y1 + (below ? 0 : -k)).y, clear = () => { // (moved down on its cave, while enough of that shows)
       let low = Math.max(py, f + 4); for (const q of R.linkTop || []) if (low + f > q.top && low - f < q.bottom && at.x + half > q.left && at.x - half < q.right) low = q.bottom + f + 4;
       if (foot > low + f * 2) py = low;
     };
     clear();
     // (and beside the mound, never on it: something else at the top may lie over it there)
-    if (c.deep && below && DL.D) { const m = DL.D.mound, a = worldToScreen(DL.D.x0 + m.x - 1, DL.D.y0 + m.y - 3), b = worldToScreen(DL.D.x0 + m.x + m.w + 1, DL.D.y0 + m.y + m.h + 1), w = f * 5; if (py + f > a.y && py - f < b.y && at.x + w > a.x && at.x - w < b.x) { at.x = a.x > R.w - b.x ? a.x - w : b.x + w; clear(); } }
+    if (c.deep && below && DL.D) { const m = DL.D.mound, a = worldToScreen(DL.D.x0 + m.x - 1, DL.D.y0 + m.y - 3), b = worldToScreen(DL.D.x0 + m.x + m.w + 1, DL.D.y0 + m.y + m.h + 1), w = Math.max(f * 5, half); if (py + f > a.y && py - f < b.y && at.x + w > a.x && at.x - w < b.x) { at.x = a.x > R.w - b.x ? a.x - w : b.x + w; clear(); } }
     linkPill(ctx, { c }, at.x, py, f, mark, word, !!F && (c.id === F.cave || pick));
   }
   if (below && !F) ucxWayTags(ctx, z, v0, v1); // (the ways down to the deep cavern: js/deep-ui.js)
