@@ -84,7 +84,7 @@ function craftArt(u) { return artFor(craftKey(u), u.owner) || artFor(u.type, u.o
 /** Craft u at (sx, sy) on screen (the ground under it), tile size s. */
 function drawCraft(ctx, u, sx, sy, s) {
   const alt = u.alt || 0, f = u.rface ?? u.face ?? 0, F = s * (SPACE_LOOK.frame[u.type] || 1.6) * (1 + 0.08 * alt);
-  const bob = alt > 0.05 ? Math.sin((R.time || 0) * 2.2 + u.id) * SPACE_LOOK.bob * s * alt : 0, y = sy - alt * s * 0.35 + bob;
+  const bob = alt > 0.05 ? Math.sin(spaceTime() * 2.2 + u.id) * SPACE_LOOK.bob * s * alt : 0, y = sy - alt * s * 0.35 + bob;
   // its shadow, down-sun, further off the higher it is
   const off = s * (0.08 + 0.75 * alt), art = craftArt(u);
   const key = craftKey(u), space = !!R.void && SPACE_NEW.rock;
@@ -175,7 +175,7 @@ function drawRock(ctx, r, ox, oy, z) {
     if (art) { spaceShadow(ctx, art, x, y, d * SPACE_LOOK.towFrame, a, d * 0.25, d * 0.36, 0.3); drawArt(ctx, art, x, y, d * SPACE_LOOK.towFrame, a); return; }
   }
   const art = ART['rock-' + r.k];
-  const spin = (R.time || 0) * 0.05 * (r.id % 2 ? 1 : -1) + r.id * 1.7;
+  const spin = spaceTime() * 0.05 * (r.id % 2 ? 1 : -1) + r.id * 1.7;
   if (spaceRock(ctx, r.k, x, y, d * SPACE_LOOK.rockFrame, spin)) return; // (no shadow: there is nothing under it to fall on)
   // its shadow on the void below, faint: its own shape
   spaceShadow(ctx, art, x, y, d * SPACE_LOOK.rockFrame, spin, d * 0.25, d * 0.36, 0.3);
@@ -199,7 +199,7 @@ function spaceShadow(ctx, art, x, y, size, angle, dx, dy, alpha) {
 
 /** A derelict module adrift off a deck: as it was left (no one holds it) or lit in its holder's colour, a slow bob; jammed, its lights flicker. */
 function drawSpaceMod(ctx, m, ox, oy, z) {
-  const held = modHolder(m), bob = Math.sin((R.time || 0) * 0.6 + m.id) * 0.04 * z;
+  const held = modHolder(m), bob = Math.sin(spaceTime() * 0.6 + m.id) * 0.04 * z;
   const x = ox + (m.x + 1) * z, y = oy + (m.y + 1) * z + bob, F = SPACE_LOOK.modFrame * z;
   const art = held >= 0 ? artFor('mod-' + m.k, held) : ART['mod-' + m.k];
   const turn = m.k === 'dock' ? 0 : m.tw % 2 ? Math.PI : 0;
@@ -210,7 +210,7 @@ function drawSpaceMod(ctx, m, ox, oy, z) {
   if (R.clean) return;
   // its holder's ring, and a jammed one's warning
   const col = held >= 0 ? PLAYER_COLORS[held] : m.jam ? '#ff5a6e' : '#ffcf7a';
-  ctx.strokeStyle = col; ctx.globalAlpha = held >= 0 ? 0.55 : m.jam && Math.sin((R.time || 0) * 10) > 0 ? 0.9 : 0.35;
+  ctx.strokeStyle = col; ctx.globalAlpha = held >= 0 ? 0.55 : m.jam && Math.sin(spaceTime() * 10) > 0 ? 0.9 : 0.35;
   ctx.lineWidth = Math.max(1, z * 0.03); ctx.setLineDash([z * 0.18, z * 0.12]);
   ctx.beginPath(); ctx.ellipse(x, y, F * 0.48, F * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]); ctx.globalAlpha = 1;

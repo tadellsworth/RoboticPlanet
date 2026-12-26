@@ -1,5 +1,5 @@
 'use strict';
-/* global R, S, ART, LESS_MOTION, PLAYER_COLORS, TOD, T_CHASM, artMip, artShadow, clamp, drawArtRaw, gfxStep, inMap, natStill, tIdx, todNow */
+/* global R, S, ART, PLAYER_COLORS, TOD, T_CHASM, artMip, artShadow, clamp, drawArtRaw, gfxStep, inMap, natStill, tIdx, todNow */
 /*
  * What floats and flies on the space maps, lit as it turns (ART_GUIDE.md, "Space: what floats and flies"): ships, craft, modules,
  * wreckage. A picture with its light painted on it takes its shadows round with it; these keep Corvane's light where it is, at every
@@ -26,6 +26,9 @@ const SPACE_LIT = {
 };
 const SLIT = { src: new Map(), light: new Map(), pics: new Map(), spent: 0, resets: 0, tick: 0 };
 
+/** The clock for what only sways, turns or blinks: stopped for someone who wants less motion. */
+function spaceTime() { return natStill() ? 0 : R.time || 0; }
+
 /** Once a frame (spaceDrawAir): a new frame's allowance; everything let go when the graphics chip was reset or there's too much. */
 function litFrame() {
   SLIT.spent = 0; SLIT.tick++;
@@ -48,8 +51,8 @@ function litSrc(key, w) {
 function litLight(key, s, n) {
   const id = key + '|' + s.w + '|' + n; let L = SLIT.light.get(id); if (L) { L.seen = SLIT.tick; return L; }
   const { w, h, form } = s, N = w * h, a = n / SPACE_LIT.turns * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), [X, Y, Z] = SPACE_LIT.sun, lx = X * c + Y * sn, ly = -X * sn + Y * c;
-  const l = Math.hypot(lx, ly), ux = lx / l, uy = ly / l, fall = Z / l, hz = Z + 1, r = Math.hypot(lx, ly, hz), d = new Uint8Array(N * 3), T = s.tall / 255, slack = Math.max(0.35, T * 1.3), soft = 1 / Math.max(1, w * 0.012), steps = [];
-  for (let t = 1.2; t * fall < s.tall + 1; t *= t > 4 ? 1.28 : 1.5) steps.push([Math.round(ux * t), Math.round(uy * t), t * fall]);
+  const l = Math.hypot(lx, ly), ux = lx / l, uy = ly / l, fall = Z / l, hz = Z + 1, r = Math.hypot(lx, ly, hz), d = new Uint8Array(N * 3), T = s.tall / 255, slack = Math.max(0.35, T * 1.3), soft = 1 / Math.max(1, w * 0.012), gap = Math.max(1.3, w * 0.005), steps = []; // (gap: no thin strut may fall between two steps)
+  for (let t = 1.2; t * fall < s.tall + 1; t += Math.min(t * (t > 4 ? 0.28 : 0.5), gap)) steps.push([Math.round(ux * t), Math.round(uy * t), t * fall]);
   for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) {
     if (s.paint[o * 4 + 3] < 4) continue;
     const nx = (form[o] - 127.5) / 127.5, ny = (form[N + o] - 127.5) / 127.5, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), H = form[N * 2 + o] * T;
@@ -72,7 +75,7 @@ function litHour() {
 /** Picture s of `key` at heading n in the light H, its team's lamps in `col` ([r, g, b] of 255; null: dead). */
 function litMake(key, s, n, col, H) {
   const { w, h, paint, form } = s, N = w * h, d = litLight(key, s, n).d, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'), im = g.createImageData(w, h), q = im.data, k = H[6], spill = k * 4.6, small = /^(shuttle|dropship|gunship)/.test(key), M = small ? SPACE_LIT.small : /^(flagship|line)/.test(key) ? [1, 0] : SPACE_LIT.stands, more = M[0] + (k - 0.62) * M[1], own = (0.80 + 0.35 * k) * (small ? 1.12 : 1), W = [255, 199, 128], C = col || [0, 0, 0];
+  const g = c.getContext('2d'), im = g.createImageData(w, h), q = im.data, k = H[6], small = /^(shuttle|dropship|gunship)/.test(key), spill = k * (small ? 7.5 : 4.6), M = small ? SPACE_LIT.small : /^(flagship|line)/.test(key) ? [1, 0] : SPACE_LIT.stands, more = M[0] + (k - 0.62) * M[1], own = (0.80 + 0.35 * k) * (small ? 1.12 : 1), W = [255, 199, 128], C = col || [0, 0, 0];
   for (let o = 0, p = 0, e = 0; o < N; o++, p += 4, e += 3) {
     const a = paint[p + 3]; if (a < 4) continue;
     const dif = d[e] * 0.60 / 110, sp = d[e + 1] * 0.10 / 255, am = d[e + 2] / 255, t = col ? form[N * 3 + o] : 0, m = form[N * 4 + o];
@@ -144,6 +147,6 @@ function spFlame() {
 }
 /** The flame of an engine whose nozzle's mouth is at (x, y), its ship heading `a`: `len` long, `wid` across, `k` strong; it flickers, but not with reduced motion. */
 function spaceFlame(ctx, x, y, a, len, wid, k, seed) {
-  const still = natStill() || (LESS_MOTION && LESS_MOTION.matches), t = R.time || 0, f = still ? 1 : 0.9 + 0.07 * Math.sin(t * 41 + seed * 2.1) + 0.05 * Math.sin(t * 67 + seed);
+  const t = R.time || 0, f = natStill() ? 1 : 0.9 + 0.07 * Math.sin(t * 41 + seed * 2.1) + 0.05 * Math.sin(t * 67 + seed);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= clamp(k, 0, 1); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(spFlame(), -len * f, -wid / 2, len * f, wid); ctx.restore();
 }

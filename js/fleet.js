@@ -63,7 +63,7 @@ function capPt(u, sx, sy, F, fx, fy) {
 /** Capital ship u at (sx, sy) on screen (its middle), tile size z. */
 function drawCapital(ctx, u, sx, sy, z) {
   const F = z * FLEET_LOOK.frame[u.type], f = u.face || 0, art = capArt(u), H = FLEET_LOOK.hull[u.type], key = capKey(u);
-  const bob = Math.sin((R.time || 0) * 0.9 + u.id) * 0.03 * z, y = sy - z * 0.35 + bob;
+  const bob = Math.sin(spaceTime() * 0.9 + u.id) * 0.03 * z, y = sy - z * 0.35 + bob;
   // Its shadow, on whatever deck or rock is under it (nothing is under it over the void).
   spaceCast(ctx, key, art, u.x, u.y, 0.9, sx - u.x * z, sy - u.y * z, z, F, f, 0.46);
   // The engines: a glow in each nozzle, a flame behind it as it gets under way.
@@ -290,7 +290,7 @@ function drawCapDie(ctx, f, ox, oy, z) {
   }
   ctx.globalCompositeOperation = 'lighter';
   for (let q = 0; q < 6; q++) {
-    const l = F * (0.36 - 0.14 * q) * (q % 2 ? 1 : -0.8), w = F * 0.05 * Math.sin(q * 2.3), c = Math.cos(f.face), sn = Math.sin(f.face), px = x + c * l - sn * w, py = y + sn * l + c * w, rr = z * (0.22 + 0.3 * Math.abs(Math.sin(R.time * 9 + q)));
+    const l = F * (0.36 - 0.14 * q) * (q % 2 ? 1 : -0.8), w = F * 0.05 * Math.sin(q * 2.3), c = Math.cos(f.face), sn = Math.sin(f.face), px = x + c * l - sn * w, py = y + sn * l + c * w, rr = z * (0.22 + 0.3 * Math.abs(Math.sin(spaceTime() * 9 + q)));
     ctx.drawImage(spPool([255, 160, 80]), px - rr, py - rr, 2 * rr, 2 * rr); ctx.drawImage(spPool([255, 236, 200]), px - rr * 0.4, py - rr * 0.4, rr * 0.8, rr * 0.8);
   }
   ctx.restore();

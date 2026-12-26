@@ -162,7 +162,7 @@ function drawArb(ctx, cx, cy, z) {
     ctx.strokeStyle = held >= 0 ? PLAYER_COLORS[held] : '#8c8a84'; ctx.lineWidth = Math.max(1, z * 0.08); ctx.stroke();
   }
   // its beacon, still answering: a slow pulse (brighter, in the holder's colour, once held)
-  const pulse = 0.5 + 0.5 * Math.sin((R.time || 0) * (held >= 0 ? 2.4 : 1.1));
+  const pulse = 0.5 + 0.5 * Math.sin(spaceTime() * (held >= 0 ? 2.4 : 1.1));
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const bc = held >= 0 ? PLAYER_COLORS[held] : GRAVE_LOOK.beacon, br = z * (0.42 + 0.2 * pulse), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, br); // (on its own lamp, amidships)
   g.addColorStop(0, `rgba(255,248,230,${0.5 + 0.4 * pulse})`); g.addColorStop(0.3, hexA(bc, 0.45 * pulse)); g.addColorStop(1, hexA(bc, 0));
@@ -172,7 +172,7 @@ function drawArb(ctx, cx, cy, z) {
   // the holder's ring round the core, dashed (red, flashing, while jammed)
   const C = A.core, w = (C.x1 - C.x0 + 1) * z, h = (C.y1 - C.y0 + 1) * z;
   const col = held >= 0 ? PLAYER_COLORS[held] : A.jam ? '#ff5a6e' : '#ffcf7a';
-  ctx.strokeStyle = col; ctx.globalAlpha = held >= 0 ? 0.6 : A.jam && Math.sin((R.time || 0) * 10) > 0 ? 0.95 : 0.4;
+  ctx.strokeStyle = col; ctx.globalAlpha = held >= 0 ? 0.6 : A.jam && Math.sin(spaceTime() * 10) > 0 ? 0.95 : 0.4;
   ctx.lineWidth = Math.max(1, z * 0.04); ctx.setLineDash([z * 0.22, z * 0.14]);
   ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.78, h * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]); ctx.globalAlpha = 1;
@@ -183,7 +183,7 @@ function drawGraveRock(ctx, r, ox, oy, z) {
   if (r.k !== 'salvage' && r.k !== 'junk') return false;
   const p = rockPos(r), x = ox + p.x * z, y = oy + p.y * z, d = 2 * DRIFT.r[r.k] * z;
   const tow = r.tow && ART['grave-salvage-' + (r.id % 2) + '-tow'], art = tow || (r.k === 'salvage' ? ART['grave-salvage-' + (r.id % 2)] : ART['grave-junk']);
-  let a = (R.time || 0) * (r.k === 'junk' ? 0.03 : 0.06) * (r.id % 2 ? 1 : -1) + r.id * 1.7;
+  let a = spaceTime() * (r.k === 'junk' ? 0.03 : 0.06) * (r.id % 2 ? 1 : -1) + r.id * 1.7;
   if (r.tow) {
     const u = getE(r.tow);
     a = u ? Math.atan2(u.y - p.y, u.x - p.x) + Math.PI : 0;
