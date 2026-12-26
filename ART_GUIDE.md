@@ -4342,7 +4342,8 @@ The ground is always quieter than what stands on it.
 
 **A biome's entry** (`js/land-looks.js`): `lift` (brightness; pale ground clips to white much above 0.2), `vary` (two faint tints in very large
 patches, under a quarter strength), `flat` (wet sand: damp, drying, wet through), `foam` (the shore line by day and night), `mass` (how solid the
-rock reads), `rockGain` (1.6 at most), `way` (ramps), `bed` (the disturbed ground under a deposit) and, where it needs its own, `moon`.
+rock reads), `rockGain` (1.6 at most), `way` (ramps), `bed` (the disturbed ground under a deposit) and, where they need their own, `moon` and `sea` (its water on the
+small map).
 
 | What | Made by (from `renderer/`, `PYTHONPATH=terrain python3 …`) |
 | --- | --- |
@@ -4363,6 +4364,20 @@ Hollow, the Bloom, Cinderlands (glow), Argos, the Polar Caps and Emberwood (fros
 Snow is painted a little darker than it should look and `lift` brightens it; small flecks of blue on it read as open water. Each biome's rock is a
 shape of its own, not a recolour: frost-split plates, worn blocks, heaped boulders, pitted limestone, stacked travertine, drowned boulders, basalt
 columns, dripstone.
+
+**Water** must be taken for water at a glance, at 20 px a tile, at every hour and on the small map: darker and cooler than the ground beside it, with the
+sky on it. A dry land's water is no exception (the Long Grass: dark blue-grey waterholes with a damp bank, never olive or straw).
+- A pond of up to six tiles (`LAND.pond`) has an outline of its own (`landPondCut`): a pool for each tile, each side reaching out by chance, joined softly,
+  with a bay to one side of the smallest, a damp bank and a dark middle. It covers most of each of its tiles, for they are blocked, and higher ground
+  stands back from it.
+- The foam and the bright rim run along the shore as it is drawn (`landShore`), swell and die away, and never end hard or cross themselves.
+- What floats (`land-float`) fits whole inside its cell of the picture, clear of the sides, or it is cut off straight (`floe` in `land_water.py`). On Ithaca I
+  weed and lilies keep to rivers and ponds, off the open sea.
+- A ford takes its stones and gravel from its region (`LAND.ford`: two colours a look; of `ford.webp` only the light and dark are used), lighter than the
+  water, and its sides wander and thin out. Over lava the crust has closed (`landFlow`) and slabs lie on it.
+- Flood season's water (`lakeSpate`) is the region's own water with silt in it. It joins the river, ends in a bent line on open ground and stops at rock and
+  higher ground. Its warning has the same shape.
+- Dry tidal flats lie a little paler than the marsh and the water at night (the last number of `moon`), for they are often the only way across.
 
 **Ramps** have no picture. A ramp is the ground itself, worn into a slope: half-clear earth, two uneven tracks that fade out, crumbling sides, loose
 stones at the head. `way` is `[earth, track, 1 or -1]`; -1 where worn earth is darker than the ground (Polar Caps, Shoals, Steamwells). Take the earth
