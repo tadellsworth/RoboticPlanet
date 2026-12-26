@@ -417,7 +417,8 @@ const LM_BODY = {
  * in front: lmDraw). Roads, tracks and oil show through it, and a deposit it would cover is drawn again on top. Looks only.
  */
 function lmApron(ctx, ox, oy, z, inView) {
-  for (const L of S.landmarks) {
+  const own = pathfinderHull(); // (Seed Vault, Pathfinder salvage)
+  for (const L of [...(S.landmarks || []), ...(own ? [{ id: 'hull', x: own.x, y: own.y }] : [])]) {
     const wreck = LANDMARKS[L.id].wreck, art = lmArt(wreck ? 'lm-wreck-' + wreck : 'lm-hull');
     if ((!wreck && L.id !== 'hull' && L.id !== 'breach') || !inView(L.x, L.y, 8)) continue;
     skyAt(L.x + 0.5, L.y + 0.5); // (Moving night: the time it is there)
@@ -478,7 +479,7 @@ function lmDraw(ctx, e, ox, oy, z) {
   if (e.part === 'falls') { lmFalls(ctx, L, ox, oy, z, art); return; }
   if (e.part === 'geyser') { if (art) drawArt(ctx, art, cx, cy, z); else lmBox(ctx, cx, cy, z, 1.4, 0.3, '#e9dcc0', '#c8a868'); lmGeyserPlume(ctx, L, cx, cy, z); return; }
   if (e.part === 'hull' && !art && typeof drawPathfinderHull === 'function') { lmBox(ctx, cx, cy - z * 0.5, z, 4.6, 1.0, '#e8e4da', '#9a948a'); return; }
-  if (art && LM_BODY[key] && S.landmarks && S.landmarks.includes(L)) { // (the craft alone: the rest lies under what walks there, lmApron; a mission's hull is drawn whole)
+  if (art && LM_BODY[key]) { // (the craft alone: the rest lies under what walks there, lmApron)
     const P = LM_BODY[key], y = cy - z * 0.5;
     ctx.save(); ctx.beginPath(); for (let k = 0; k < P.length; k += 2) ctx.lineTo(cx + P[k] * z, y + P[k + 1] * z);
     ctx.clip(); drawArt(ctx, art, cx, y, z); ctx.restore();

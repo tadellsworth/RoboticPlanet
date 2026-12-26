@@ -11069,7 +11069,7 @@ function render(dtReal) {
   }, 3, SKY.mixed ? lavaBox(v0, v1) : undefined);
   lava();
   if (!ug && S.dam && typeof damLow === 'function') damLow(ctx, ox, oy, z, inView); // (the rocks, pools and foam at the dams' feet: js/dam.js)
-  if (!ug && S.landmarks && S.landmarks.length && typeof lmApron === 'function') lmApron(ctx, ox, oy, z, inView); // (the earth and sand round the wrecks and the hull, the Breach Fields' shafts: js/landmarks.js)
+  if (!ug && ((S.landmarks && S.landmarks.length) || pathfinderHull()) && typeof lmApron === 'function') lmApron(ctx, ox, oy, z, inView); // (the earth and sand round the wrecks and the hull, the Breach Fields' shafts: js/landmarks.js)
   if (SKY.mixed) skyGlowMap(ctx, ox, oy, z); else if (!ug) drawBiomeGlow(ctx, ox, oy, z);
   drawResGlow(ctx, ox, oy, z, v0, v1); // (ore, crystals and the rest: at the screen's sharpness, each by the night where it lies)
   drawPlantGlow(ctx, ox, oy, z, v0, v1); // (and zoomed in, the glowing plants, the same)
