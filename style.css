@@ -3829,6 +3829,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   --accent: #ff6b4a; --accent-ink: #2a0d06; --text: #fff1ec; --muted: #b4b9c9; --panel: var(--mpan); --panel-2: rgba(30, 36, 58, 0.96);
   --gx: clamp(16px, 4.4vw, 64px);
 }
+#screen-menu { --dockh: clamp(96px, 16.5vh, 148px); --dockb: clamp(16px, 4.4vh, 40px); --wnew: clamp(98px, min(15.6vh, 10vw), 204px); } /* (the dock's height and place, and What's new on top of it) */
 #screen-menu { padding: 0; display: block; overflow: hidden; background: radial-gradient(ellipse at 60% 40%, rgba(13, 19, 34, 0.25), rgba(8, 12, 22, 0.8)); }
 #screen-menu.has-planet { background: #070b18; }
 /* (the edges shaded so the title, the dock and the rail read over the planet or the demo game: under them, never over them) */
@@ -3885,12 +3886,35 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu .m-games { flex-direction: row; align-items: flex-start; gap: 16px; width: min(776px, calc(100vw - 2 * var(--gx) - 264px)); }
   #screen-menu :is(.m-solo, .m-mpgames) { flex: 0 1 380px; min-width: 0; }
   #screen-menu :is(.m-solo, .m-mpgames):not(:has(> :not([hidden]))) { display: none; }
+  /* (over the Planet background the second column lies on the planet, its rings or the moon: dark under each thing in it; the restore points' plate is below) */
+  #screen-menu.has-planet .m-mpgames .m-cont { background: linear-gradient(rgba(255, 107, 74, 0.16) 0 0), rgba(6, 9, 17, 0.86); }
+  #screen-menu.has-planet .m-mpresume .hint { margin: 0; padding: 6px 10px; background: rgba(6, 9, 17, 0.86); }
 }
-#screen-menu .m-msg { position: absolute; left: var(--gx); bottom: calc(clamp(96px, 16.5vh, 148px) + clamp(16px, 4.4vh, 40px) + 12px); max-width: 520px; margin: 0; text-align: left; color: #ffd9cc; }
+/* (Recent restore points on such a screen, 1000 px wide or more: beside your own games too, level with Saved games, its words over it, or, with a game to rejoin
+   there, under that and its words under it; What's new keeps its place. With a multiplayer restore point there as well, seldom: under Saved games.) */
+@media (min-width: 1000px) and (min-aspect-ratio: 23/20) and (max-height: 999px) {
+  #screen-menu .m-games:has(.m-solo > button:not([hidden])):has(#m-checkpoint-row:not([hidden])):not(:has(#m-mpresume:not([hidden]))) {
+    position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 380px)); align-items: start; gap: 0 16px;
+    & :is(.m-solo, .m-mpgames) { display: contents; }
+    & :is(.m-cont, .m-saves, #m-checkpoint-row) { width: 100%; }
+    & #m-continue { grid-area: 1 / 1; } & #m-saves { grid-area: 2 / 1; } & #m-rejoin { grid-area: 1 / 2; }
+    & #m-checkpoint-row { grid-area: 1 / 2 / 3; align-self: end; margin: 0; }
+    & #m-checkpoint-game { font-size: 13px; line-height: 18px; margin: 0 0 4px; }
+    &:has(#m-rejoin:not([hidden])) #m-checkpoint-row { grid-area: 2 / 2; align-self: start; margin: 8px 0 0; display: flex; flex-direction: column-reverse; }
+    &:has(#m-rejoin:not([hidden])) #m-checkpoint-game { margin: 4px 0 0; }
+    .has-planet & #m-checkpoint-row { box-sizing: border-box; padding: 6px 9px 9px; background: rgba(6, 9, 17, 0.86); border: 1px solid rgba(241, 228, 211, 0.16); }
+    & #m-checkpoint { font-size: clamp(13px, 1.25vw, 16px); } & #m-checkpoint-restore { min-width: 84px; }
+  }
+  /* (over the colony the title's dark panel takes a step to the right with it, as wide as the second column: the city is too bright to read on) */
+  #screen-menu.has-colony .m-games:has(.m-solo > button:not([hidden])):has(#m-checkpoint-row:not([hidden])):not(:has(#m-mpresume:not([hidden])))::before {
+    content: ''; position: absolute; z-index: -1; left: calc(min(560px, 46vw) - clamp(14px, 2vw, 24px) - 1px); right: calc(-1 * clamp(14px, 2vw, 24px)); top: 2px; bottom: calc(-1 * clamp(12px, 2.2vh, 22px) - 1px);
+    background: rgba(6, 9, 17, 0.88); border: 1px solid rgba(241, 228, 211, 0.12); border-left: 0; box-sizing: border-box; }
+}
+#screen-menu .m-msg { position: absolute; left: var(--gx); bottom: calc(var(--dockh) + var(--dockb) + 12px); max-width: 520px; margin: 0; text-align: left; color: #ffd9cc; }
 
 /* the dock: Play (coral) and the three big choices */
 #screen-menu .m-home-foot { display: contents; }
-#screen-menu .m-dock { position: absolute; left: var(--gx); right: calc(var(--gx) + 248px); bottom: clamp(16px, 4.4vh, 40px); height: clamp(96px, 16.5vh, 148px);
+#screen-menu .m-dock { position: absolute; left: var(--gx); right: calc(var(--gx) + 248px); bottom: var(--dockb); height: var(--dockh);
   display: grid; grid-template-columns: 1.55fr 1fr 1fr 1fr; z-index: 1; }
 #screen-menu .m-dock .m-tiles { display: contents; }
 #screen-menu .m-dock > .m-go { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 24px; background: var(--mc); color: #2a0d06; }
@@ -3920,6 +3944,80 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .m-dock .mt-ro { display: flex; align-items: center; gap: 8px; font: 400 11px/1 var(--mmono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mi); }
 #screen-menu .m-dock .mt-ro::before { content: ''; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--mamb); box-shadow: 0 0 8px rgba(255, 196, 87, 0.6); }
 #screen-menu .m-dock .mt-sub + .mt-ro { margin-top: -2px; }
+
+/* What's new (js/whatsnew.js; the owner's pick, look B, Dec 26 2026): the newest big additions, a row of pictures on top of the dock and in its
+   columns, one console with it: the newest over Play, the next over Campaigns, the older ones over the rest. --wnew is its height (wnewFit). */
+#screen-menu .wnew { position: absolute; z-index: 1; left: var(--gx); right: calc(var(--gx) + 248px); bottom: calc(var(--dockb) + var(--dockh)); height: var(--wnew); box-sizing: border-box;
+  display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) repeat(3, minmax(0, 0.66667fr)); background: var(--mpan); border: 1px solid var(--mline); border-bottom: 0;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.45); clip-path: inset(-60px -60px 0 -60px); }
+#screen-menu .wnew[hidden] { display: none; }
+#screen-menu .wnew[data-n="4"] { grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr)); } /* (fewer than five: the first one wider) */
+#screen-menu .wnew[data-n="3"] { grid-template-columns: minmax(0, 2.55fr) repeat(2, minmax(0, 1fr)); }
+#screen-menu .wnew[data-n="2"] { grid-template-columns: minmax(0, 3.55fr) minmax(0, 1fr); }
+#screen-menu .wnew[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+/* (one frame round both: the brackets of its upper corners, and only the lower ones of the dock's) */
+#screen-menu .wnew::before { content: ''; position: absolute; inset: -1px -1px 0; pointer-events: none; z-index: 5; --b: var(--mc);
+  background: linear-gradient(var(--b), var(--b)) left top / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) right top / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) right top / 2px 14px no-repeat; }
+#screen-menu .m-dock:has(+ .wnew:not([hidden]))::before { -webkit-clip-path: inset(50% 0 0 0); clip-path: inset(50% 0 0 0); }
+#screen-menu .wnew-h { position: absolute; z-index: 4; left: 24px; top: 15px; margin: 0; pointer-events: none; font: 600 clamp(12px, 0.72vw, 16px)/1.2 var(--mdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mc); }
+/* a tile: its picture fills it (--at: the part a narrow tile keeps), a shade in the corner the name stands in, navy till the picture is there */
+#screen-menu .wnew-t { position: relative; display: block; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-left: 1px solid rgba(12, 17, 30, 0.9); border-radius: 0; background: #0e1424; box-shadow: none;
+  color: var(--mi); text-align: left; overflow: hidden; cursor: pointer; transform: none; }
+#screen-menu .wnew-p { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--at, 60% 50%); transition: filter 0.16s; animation: wnew-in 0.3s; }
+@keyframes wnew-in { from { opacity: 0; } }
+#screen-menu .wnew-t::before, #screen-menu .wnew-t::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#screen-menu .wnew-t::before { background: radial-gradient(130% 105% at 0 0, rgba(10, 14, 26, 0.86) 0, rgba(10, 14, 26, 0.6) 38%, rgba(10, 14, 26, 0) 74%); }
+#screen-menu .wnew-w { position: absolute; z-index: 2; left: 14px; right: 10px; top: 13px; }
+#screen-menu .wnew-n { display: block; font: 700 clamp(13px, 1vw, 18px)/1.2 var(--mdisp); letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(8, 11, 20, 0.9); text-wrap: balance; }
+#screen-menu .wnew-n span { white-space: nowrap; }
+#screen-menu .wnew-dot { display: none; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 0 2px rgba(10, 14, 26, 0.55), 0 0 8px rgba(255, 107, 74, 0.9); vertical-align: 0.14em; }
+#screen-menu .wnew-t.new .wnew-dot { display: inline-block; }
+#screen-menu .wnew-l { display: block; margin-top: 5px; max-width: 12.5em; font: 400 clamp(12px, 0.82vw, 15px)/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; color: #eceef4;
+  text-shadow: 0 1px 2px rgba(8, 11, 20, 0.95), 0 0 6px rgba(8, 11, 20, 0.9); text-wrap: balance; opacity: 0; transition: opacity 0.16s; }
+#screen-menu .wnew-t:not(.lead) .wnew-l span { display: none; }
+/* the newest, over Play (its name a little smaller than Play, always): its picture comes out of the navy, its line is always there */
+#screen-menu .wnew-t.lead { border-left: 0; }
+#screen-menu .lead .wnew-p { left: auto; width: min(61%, calc(var(--wnew) * 2.4)); -webkit-mask-image: linear-gradient(90deg, transparent, #000 36%); mask-image: linear-gradient(90deg, transparent, #000 36%); }
+#screen-menu .lead::before { display: none; }
+#screen-menu .lead .wnew-w { left: 24px; top: 34px; right: auto; width: 56%; }
+#screen-menu .lead .wnew-n { font-size: clamp(20px, 1.75vw, 28px); line-height: 1.15; letter-spacing: 0.1em; white-space: nowrap; }
+#screen-menu .lead .wnew-l { max-width: 17em; opacity: 1; }
+/* under the mouse, or focused: the picture lights up, brackets close round it, its line comes on a shade of its own */
+#screen-menu .wnew-t:is(:hover, :focus-visible) .wnew-p { filter: saturate(1.1) brightness(1.2); }
+#screen-menu .wnew-t:is(:hover, :focus-visible) .wnew-l { opacity: 1; }
+#screen-menu .wnew-t::after { opacity: 0; transition: opacity 0.16s; --b: var(--mc);
+  background: linear-gradient(var(--b), var(--b)) left top / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) right top / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) right top / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) left bottom / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) left bottom / 2px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) right bottom / 14px 2px no-repeat, linear-gradient(var(--b), var(--b)) right bottom / 2px 14px no-repeat, var(--sh, none); }
+#screen-menu .wnew-t:not(.lead)::after { --sh: linear-gradient(180deg, rgba(10, 14, 26, 0.35) 0, rgba(10, 14, 26, 0.74) 24%, rgba(10, 14, 26, 0.74) 56%, rgba(10, 14, 26, 0) 88%); }
+@media (min-width: 1181px) { #screen-menu .wnew-t:nth-of-type(2)::after { --sh: linear-gradient(90deg, rgba(10, 14, 26, 0.62) 0, rgba(10, 14, 26, 0.5) 45%, rgba(10, 14, 26, 0) 72%); } } /* (the wide one: its picture stays lit beside the words) */
+#screen-menu .wnew-t:is(:hover, :focus-visible)::after { opacity: 1; }
+#screen-menu .wnew-t:focus-visible { outline: none; }
+#screen-menu .wnew-t:focus-visible::after { box-shadow: inset 0 0 0 1px rgba(10, 14, 26, 0.9), inset 0 0 0 3px #fff; } /* (drawn over the picture) */
+/* the line about a save that would not load stands on it, one line as wide as the dock */
+#screen-menu:has(.wnew:not([hidden])) .m-msg { bottom: calc(var(--dockh) + var(--dockb) + var(--wnew) + 8px); max-width: calc(100vw - 2 * var(--gx) - 248px); }
+/* a big screen: the words a little further in and apart; a smaller one: a line less, closer; a narrow one: the newest four, one to a column of the dock */
+@media (min-width: 1900px) and (min-height: 1000px) { #screen-menu .wnew-h { top: 18px; } #screen-menu .wnew-w { left: 18px; top: 16px; } #screen-menu .lead .wnew-w { top: 42px; } }
+@media (max-width: 1500px) { #screen-menu .wnew-l span { display: none; } #screen-menu .lead .wnew-l { max-width: 11.5em; } #screen-menu .lead .wnew-n { letter-spacing: 0.07em; } }
+@media (max-width: 1279px) { #screen-menu .wnew-w { left: 10px; right: 6px; } #screen-menu .wnew-n { letter-spacing: 0.03em; } #screen-menu .lead .wnew-n { letter-spacing: 0.04em; } #screen-menu .wnew-t:not(.lead) .wnew-dot { margin-left: 6px; } }
+@media (max-width: 1180px) {
+  #screen-menu .wnew[data-n="5"] { grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr)); } #screen-menu .wnew-t:nth-of-type(5) { display: none; }
+  #screen-menu .lead .wnew-n { font-size: calc(14px + (100vw - 900px) * 0.025); } #screen-menu .lead .wnew-p { width: 50%; }
+}
+/* less height (a low window, or many buttons under the title: wnewFit): the words closer; then a band of names, no lines; then one row of them */
+#screen-menu .wnew.tight .wnew-h { top: 10px; } #screen-menu .wnew.tight .wnew-w { top: 9px; } #screen-menu .wnew.tight .lead .wnew-w { top: 24px; }
+#screen-menu .wnew.tight .wnew-l { margin-top: 3px; } #screen-menu .wnew.tight .wnew-l span { display: none; }
+#screen-menu .wnew.low .wnew-l { display: none; } #screen-menu .wnew.low .lead .wnew-w { top: 26px; } #screen-menu .wnew.low .lead .wnew-n { font-size: min(20px, calc(14px + (100vw - 900px) * 0.03)); } #screen-menu .wnew.low .wnew-t:not(.lead) .wnew-n { font-size: 12px; }
+#screen-menu .wnew.slim .wnew-h { top: 0; bottom: 0; display: flex; align-items: center; }
+#screen-menu .wnew.slim .wnew-w { top: 50%; transform: translateY(-50%); } #screen-menu .wnew.slim .lead .wnew-w { top: 50%; left: 142px; } #screen-menu .wnew.slim .lead .wnew-n { font-size: 14px; }
+@media (max-width: 1279px) { #screen-menu .wnew.slim .wnew-h { display: none; } #screen-menu .wnew.slim .lead .wnew-w { left: 24px; } } /* (no room for both: the name is worth more) */
+/* (the Planet background: the planet's name and its pointer stand where the row does, so they go; a tall screen has room for both) */
+@media (max-height: 1250px) { #screen-menu.is-home:has(.wnew:not([hidden])) :is(.m-lead, .m-pin, .m-callout) { display: none; } }
+/* a phone: the menu as it was */
+@media (max-width: 899px), (max-aspect-ratio: 23/20) { #screen-menu .wnew { display: none; } }
+@media (prefers-reduced-motion: reduce) { #screen-menu .wnew *, #screen-menu .wnew *::after { transition: none; animation: none; } }
 
 /* the rail */
 #screen-menu .m-rail { position: absolute; right: var(--gx); top: clamp(16px, 8vh, 72px); bottom: clamp(16px, 4.4vh, 40px); width: 224px; z-index: 1;
@@ -5466,6 +5564,8 @@ body.deck .help-toc .ht-group a:is(:hover, :focus-visible) { border-left-color: 
 #screen-about .nw h3 { margin: 2px 0 8px; font: 700 19px/1.2 var(--mdisp, system-ui); color: #fff1ec; }
 .nw ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
 .nw li { font-size: 14.5px; line-height: 1.45; color: #c9cfda; } .nw li b { color: #fff; font-weight: 650; } .nw li b::after { content: '.'; }
+.nw li.nw-at { margin-left: -10px; padding: 6px 10px; outline: none; background: rgba(255, 107, 74, 0.14); box-shadow: inset 2px 0 0 #ff6b4a; animation: nw-lit 4s 1.5s forwards; } /* (the line a tile of What's new opened: newsShow) */
+@keyframes nw-lit { to { background: rgba(255, 107, 74, 0); box-shadow: inset 2px 0 0 rgba(255, 107, 74, 0); } }
 @media (max-width: 760px) { .about-news { max-height: none; overflow: visible; padding-right: 0; } }
 #screen-welcome:not(#z) .welcome-card { width: min(100%, 820px); text-align: left; } #screen-welcome:not(#z) #wl-line { margin: 14px 0 18px; font-size: 16px; }
 #screen-welcome:not(#z) .wl-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
@@ -5564,6 +5664,40 @@ body.photo .mm-orders { display: none; }
 .lk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #8ff0a0; box-shadow: 0 0 6px #8ff0a0; }
 .lk-to.cut .lk-dot { background: #ffb347; box-shadow: 0 0 6px #ffb347; }
 .lk-ok { color: #8ff0a0; }
+
+/* The deep cavern (js/deep-ui.js): its card at the top left, the hum's bar, its part of the switch by the minimap. */
+.event-card.uc-card { background: #14101f; border-color: rgba(176, 124, 255, 0.5); color: #efe7ff; width: min(100%, 380px); }
+.event-card.uc-card.amber { border-color: rgba(255, 179, 71, 0.75); }
+.event-card.uc-card.red { background: #1d0d1c; border-color: #ff5f8f; box-shadow: 0 0 18px rgba(255, 70, 130, 0.35); }
+.uc-card.red .ev-head b { color: #ffd3e2; }
+.uc-hum { display: flex; align-items: center; gap: 9px; margin: 7px 0 8px; }
+.uc-hum small { flex: none; min-width: 34px; font: 600 11px/1 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #b9a6de; }
+.uc-bar { position: relative; flex: 1; height: 7px; border-radius: 4px; background: rgba(200, 170, 255, 0.16); overflow: hidden; }
+.uc-bar.dig { flex: none; margin: 7px 0 8px; }
+#sh-uc .ev-head { display: flex; justify-content: space-between; gap: 10px; }
+#sh-linkinfo:empty, #sh-uc:empty { display: none; }
+.uc-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #7a43e0, #c48bff); }
+.uc-bar.dig i { background: #ffd36b; }
+.uc-bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.55); }
+.uc-hum.loud .uc-bar i { background: linear-gradient(90deg, #a24be0, #ff9a5c); }
+.uc-hum.dead .uc-bar { background: rgba(255, 95, 143, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 95, 143, 0.4); }
+.uc-say { margin: 5px 0 7px; }
+.uc-card .lk-price, #sh-uc .lk-price { margin: 0 0 8px; }
+.uc-card .lk-foot.uc-many, .uc-box .lk-foot.uc-many { flex-wrap: wrap; justify-content: flex-end; }
+.uc-card .lk-foot.uc-many .ev-desc, .uc-box .lk-foot.uc-many .ev-desc { flex: 1 0 100%; }
+.uc-card .btn:disabled, #sh-uc .btn:disabled { opacity: 0.45; }
+#sh-uc:not(:empty) { margin-bottom: 12px; }
+.uc-box { margin: 0 0 10px; padding: 9px 11px; border: 1px solid rgba(176, 124, 255, 0.35); border-radius: 6px; background: rgba(120, 70, 220, 0.1); }
+.uc-box .uc-hum:first-child { margin-top: 2px; }
+.uc-box.amber { border-color: rgba(255, 179, 71, 0.6); }
+.uc-box.red { border-color: rgba(255, 95, 143, 0.7); background: rgba(255, 60, 120, 0.09); }
+.mm-under.two.three:not([hidden]) { display: grid; grid-template-columns: auto auto; }
+.mm-under.three span { text-align: center; }
+.mm-under.three span.uc-t { grid-column: 1 / 3; border-left: 0; border-top: 1px solid rgba(255, 154, 60, 0.5); }
+.mm-under.three.low span:last-child { color: #d9c2ff; background: rgba(120, 70, 220, 0.22); }
+.mm-under.three.low span.uc-t:hover { color: #12091f; background: #b98aff; }
+.mm-under.three.low span:nth-child(2) { color: #0b0c10; background: #ff9a3c; }
+.uc-waybtn { flex-wrap: wrap; }
 
 /* ---- Titanium, a place for each part's own rules (js/titanium.js) ---- */
 

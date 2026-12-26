@@ -42,7 +42,7 @@ function rhlKind(k) { return RHL_KINDS.find((d) => d.k === k) || null; }
 /** Each tile of kind `d` that the player can see, on the level in view (caves under the map: those it knows): calls f(t, amount). */
 function rhlEach(d, f) {
   const N = S.W * S.H, below = ugOn();
-  if (below) { if (d.res) for (let t = N; t < S.res.length; t++) if (S.res[t] === d.res && S.amt[t] > 0 && ugKnownAt(t % S.W, (t / S.W) | 0)) f(t, S.amt[t]); return; }
+  if (below) { if (d.res) for (let t = N; t < S.res.length; t++) if (S.res[t] === d.res && S.amt[t] > 0 && ugKnownAt(t % S.W, (t / S.W) | 0) && ucxSaw(t)) f(t, S.amt[t]); return; } // (in the great cavern: what has been seen of it)
   if (d.res) { for (let t = 0; t < N; t++) if (S.res[t] === d.res && S.amt[t] > 0) f(t, S.amt[t]); }
   else if (d.fert) { if (S.fert) for (let t = 0; t < N; t++) if (S.fert[t] && S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]) f(t, 1); }
   else if (d.scrap) { for (const s of S.scrap || []) if (s && s.n > 0) { const i = Math.floor(s.x), j = Math.floor(s.y); if (inMap(i, j)) f(tIdx(i, j), s.n); } }
@@ -143,20 +143,27 @@ function rhlEsc() {
 
 /* ------------------------------------------------------------------ drawing: the minimap */
 
+/** Over the great cavern the minimap has a scale and a corner of its own (ucxMini, js/deep-ui.js) and shows nothing of the caves: that, else null. */
+function rhlDeep() { return ugOn() && dlAt() ? ucxMini() : null; }
+
 /** Over the minimap's layer (minimapOverlay, MM_OVER_HZ a second): the rest veiled, the picked kind bright and big. */
 function rhlMini(ctx, sx, sy) {
-  const D = rhlData(), d = rhlKind(RHL.on);
+  const D = rhlData(), d = rhlKind(RHL.on), M = rhlDeep(), at = (F) => !M || F.y0 >= dlTop();
   if (!D || !d) return;
   ctx.save();
   ctx.fillStyle = 'rgba(4,6,10,0.62)'; ctx.fillRect(0, 0, MM.w, MM.h);
-  if (ugOn()) ctx.translate(0, -S.ug.k * sy);
-  const W = S.W, s = Math.max(2.2, sx * 1.7), pulse = LESS_MOTION && LESS_MOTION.matches ? 0.75 : 0.55 + 0.45 * Math.sin(R.time * 4);
+  if (M) ctx.translate(-M.x * sx, -M.y * sy); else if (ugOn()) ctx.translate(0, -S.ug.k * sy);
+  const W = S.W, l = D.fields.filter(at), s = Math.max(2.2, sx * 1.7), pulse = LESS_MOTION && LESS_MOTION.matches ? 0.75 : 0.55 + 0.45 * Math.sin(R.time * 4);
+  if (M) { // (there each field is one smooth patch, as on the map under it)
+    ctx.save(); ctx.scale(sx, sy); ctx.lineJoin = 'round'; ctx.fillStyle = d.col; const P = l.map((F) => ugPathOf(ugTrace(new Set(F.tiles), W, 0)));
+    for (const [c, w] of [['rgba(0,0,0,0.75)', 2.6], [d.col, 1.2]]) { ctx.strokeStyle = c; ctx.lineWidth = w / sx; for (const p of P) ctx.stroke(p); } for (const p of P) ctx.fill(p); ctx.restore();
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
-  for (const F of D.fields) for (const t of F.tiles) ctx.fillRect(((t % W) + 0.5) * sx - s / 2 - 0.6, (((t / W) | 0) + 0.5) * sy - s / 2 - 0.6, s + 1.2, s + 1.2);
+  if (!M) for (const F of l) for (const t of F.tiles) ctx.fillRect(((t % W) + 0.5) * sx - s / 2 - 0.6, (((t / W) | 0) + 0.5) * sy - s / 2 - 0.6, s + 1.2, s + 1.2);
   ctx.fillStyle = d.col;
-  for (const F of D.fields) for (const t of F.tiles) ctx.fillRect(((t % W) + 0.5) * sx - s / 2, (((t / W) | 0) + 0.5) * sy - s / 2, s, s);
+  if (!M) for (const F of l) for (const t of F.tiles) ctx.fillRect(((t % W) + 0.5) * sx - s / 2, (((t / W) | 0) + 0.5) * sy - s / 2, s, s);
   ctx.lineWidth = 1.2;
-  for (const F of D.fields) {
+  for (const F of l) {
     const r = Math.max(3.5, Math.hypot((F.x1 - F.x0 + 1) * sx, (F.y1 - F.y0 + 1) * sy) / 2 + 2);
     ctx.strokeStyle = F.rival ? RHL_FOE : d.col; ctx.globalAlpha = F.rival ? 0.9 : 0.35 + 0.5 * pulse;
     ctx.beginPath(); ctx.arc(F.x * sx, F.y * sy, r, 0, Math.PI * 2); ctx.stroke();
@@ -168,10 +175,11 @@ function rhlMini(ctx, sx, sy) {
 function rhlMiniField(x, y) {
   const D = RHL.on ? rhlData() : null;
   if (!D || !MM.w) return null;
-  const sx = MM.w / S.W, sy = MM.h / S.H;
-  if (ugOn()) y += S.ug.k * sy;
+  const M = rhlDeep(), sx = M ? M.s : MM.w / S.W, sy = M ? M.s : MM.h / S.H;
+  if (M) { x += M.x * sx; y += M.y * sy; } else if (ugOn()) y += S.ug.k * sy;
   let best = null, bd = 64; // (8 px)
   for (const F of D.fields) {
+    if (M && F.y0 < dlTop()) continue;
     const dx = Math.max(F.x0 * sx - x, 0, x - (F.x1 + 1) * sx), dy = Math.max(F.y0 * sy - y, 0, y - (F.y1 + 1) * sy), dd = dx * dx + dy * dy;
     if (dd < bd || (dd === 0 && bd === 0 && (F.x * sx - x) ** 2 + (F.y * sy - y) ** 2 < (best.x * sx - x) ** 2 + (best.y * sy - y) ** 2)) { bd = dd; best = F; }
   }

@@ -8,6 +8,9 @@
 //   ?view=top (default)  straight down, orthographic, head to the right, 12 units across (the fish is 10 long), transparent
 //   ?view=hero           a shoal turning through the lamps of a Dry Suit warbot (b/rob_deep.js v=b), the big fish near us
 //   ?roll=  degrees the top view's fish is banked over (default: each kind's own);  ?hs= hero scale;  ?ns= soft light passes
+//   ?amp= &turn= &sag= how far it swings in its stroke and how it is bent (a dead one hangs limp);  &out=1 its lights are out
+//   ?who=bones | bigbones   what is left of look a's small and look b's small fish, and of look a's big one: a skeleton on its
+//   side (tools/render_scars.sh), &s= which one: a few bones gone here and there
 // Render with tod=day (it only keeps lib.js from adding its own night lamps): the scene brings its own light, and writes its
 // own passes, all square-root coded: hdr (colour 0..8), alpha, depth (distance/120 in R + G/255), vol (the beams), cam.
 // post/ocean/fish_hero.py, fish_top.py and fish_map.py turn them into the pictures.
@@ -219,7 +222,7 @@ function hatchet(ph, o = {}) {
   for (const s of [1, -1]) B.add(eyeM(), ball([3.66, 0.66, s * 0.345], [0.40, 0.40, 0.21], { dir: [0.22, 0.38, s], ring: eyeRing('#5f7f70', 0.98, 1.22), w: 20, h: 14 }));
   // the lights: three lamps a side in silver cups (behind the eye, on the flank, before the tail), and under the keel short
   // upright bars in clusters, as a real hatchetfish has them, dimmer and smaller toward the head
-  const lamp = once('pearl', () => lit(PEARL, (o.lk ?? 3.4))), dim = once('pearldim', () => lit('#a9dcc4', (o.lk ?? 3.4) * 0.30)), cup = once('cup', () => phys({ color: '#8fa4a6', metalness: 0.9, roughness: 0.25, env: 1.4 })), big = [], sm = [], cups = [];
+  const lk = Q.get('out') ? 0.03 : o.lk ?? 3.4, lamp = once('pearl', () => lit(PEARL, lk)), dim = once('pearldim', () => lit('#a9dcc4', lk * 0.30)), cup = once('cup', () => phys({ color: '#8fa4a6', metalness: 0.9, roughness: 0.25, env: 1.4 })), big = [], sm = [], cups = [];
   const LAMPS = [[3.02, 0.30, 0.13, 0.10], [0.35, 0.475, 0.20, 0.155], [-2.75, 0.50, 0.155, 0.11]], COMB = [[2.55, 2, 0.62], [1.62, 3, 0.9], [0.52, 3, 1], [-1.0, 3, 0.85], [-2.05, 2, 0.7]];
   for (const s of [1, -1]) { for (const [x, a, r, h] of LAMPS) { const p = pt(x, s * PI * a, 1.0); big.push(ball(p, [r, h, 0.07], { w: 14, h: 10 })); cups.push(ball(pt(x, s * PI * a, 0.985), [r * 1.42, h * 1.5, 0.055], { w: 14, h: 10 })); }
     COMB.forEach(([x, n, k], c) => { for (let i = 0; i < n; i++) { const X = x - i * 0.155, p = pt(X, s * PI * (0.872 + 0.022 * (c % 2) - 0.004 * i), 1.0); sm.push(ball(p, [0.036 * k, 0.115 * k, 0.045], { w: 7, h: 6 })); } }); }
@@ -381,6 +384,39 @@ function glider(ph, o = {}) {
   return B.done(sw);
 }
 // ==================================================================================================== light and passes
+// ==================================================================================================== what is left of them
+// A skeleton lying as the fish did, its flank up: skull with its eye's hollow, jaw and gill cover, the spine's joints, ribs
+// round where the belly was, the spines over and under it, the tail's rays. p: the fish's outline (st, as its body's loft).
+function bones(kind) {
+  const P = { a: { st: [[-3.75, 0.30, 0.30], [-2.2, 0.52, 0.52], [-1.0, 0.84, 0.84], [0.4, 1.14, 1.16], [1.7, 1.24, 1.30], [2.8, 1.12, 1.20], [3.7, 0.86, 0.95], [4.4, 0.55, 0.64], [5.0, 0.10, 0.12]], r: 0.15, n: 13, ribs: [1.9, -0.9], tail: [2.1, 1.75], skull: 2.45, eye: [3.72, 0.24, 0.42] },
+    b: { st: [[-3.85, 0.30, 0.28], [-2.2, 0.50, 0.50], [-1.5, 0.66, 0.66], [-0.75, 1.02, 1.15], [0.0, 1.42, 2.15], [0.9, 1.62, 2.70], [2.0, 1.56, 2.80], [3.0, 1.30, 2.40], [3.8, 0.98, 1.80], [4.4, 0.66, 1.10], [4.92, 0.10, 0.2]], r: 0.14, n: 12, ribs: [1.9, -0.7], tail: [1.6, 1.4], skull: 2.4, eye: [3.6, 0.55, 0.48] },
+    big: { st: [[-5.0, 0.10, 0.10], [-4.35, 0.24, 0.24], [-3.0, 0.76, 0.72], [-2.0, 0.98, 0.90], [-0.8, 1.19, 1.05], [0.4, 1.30, 1.14], [1.5, 1.28, 1.14], [2.4, 1.16, 1.06], [3.2, 0.98, 0.92], [3.9, 0.76, 0.74], [4.45, 0.52, 0.54], [5.0, 0.12, 0.14]], r: 0.10, n: 24, ribs: [1.7, -1.7], tail: [0.75, 1.15], skull: 1.9, eye: [3.62, 0.36, 0.30], fins: true } }[kind];
+  const T = table(P.st), B = body(), sd = num('s', 1), big = kind === 'big'; seed(811 + sd * 97 + (big ? 5 : kind === 'b' ? 3 : 0));
+  const M = once('fishbone', () => { const h = shellHeight({ lumps: 500, pores: 5000, s: 0.6, rings: 10, cracks: 60, pits: 200 }), c = pelt(512, 512, (u, v) => { const n = n2(u, v, 5), m = n2(u, v, 17, 4); return mix3(mix3([206, 206, 188], [240, 238, 224], sst(0.3, 0.7, n)), [128, 138, 116], 0.42 * sst(0.5, 0.75, m)); }); return phys({ map: toTex(c), color: '#c3c5b4', ...nmap(toNormal(h, 2.4), 2, 2, 1.0), roughness: 0.66, clearcoat: 0.1, env: 0.55 }); }), D = once('hollow', () => phys({ color: '#0c1416', roughness: 0.9, env: 0.1 }));
+  const gone = (q) => rnd() < q, col = (t) => { const k = 0.72 + 0.28 * sst(1, 0.2, t); return [k, k, k]; }, stick = (a, b, r, bow = [0, 0, 0], tip = 0.35) => tube((t) => add3(add3(a, add3(b, a, -1), t), bow, t * (1 - t) * 4), (t) => r * lerp(1, tip, t), { n: 9, m: 7, col });
+  const x1 = P.skull, x0 = P.st[0][0] + 0.1, sp = (x) => 0.10 + 0.05 * sin(x * 0.9 + sd), J = [];
+  J.push(tube((t) => { const x = lerp(x1 + 0.3, x0, t); return [x, sp(x), 0]; }, (t) => P.r * lerp(0.95, 0.5, t), { n: 40, m: 8 }));
+  for (let i = 0; i < P.n; i++) { const t = (i + 0.5) / P.n, x = lerp(x1, x0, t), k = P.r * lerp(1.75, 0.95, t), y = sp(x), q = T(x), back = -(0.35 + 0.5 * t); J.push(ball([x, y, 0], [k * 0.82, k, k], { w: 10, h: 8 }));
+    if (!gone(0.10)) J.push(stick([x, y + k * 0.6, 0], [x + back * q[1] * 0.75, max(y + k * 1.4, q[1] * 0.86), 0], P.r * 0.60));
+    if (x > P.ribs[1] && x < P.ribs[0] + 0.3) { for (const s of [1, -1]) if (!gone(s > 0 ? 0.08 : 0.22)) { const w = 0.62 * q[2] * (0.9 + 0.2 * rnd()); J.push(stick([x, y - k * 0.3, s * k * 0.7], [x - 0.62 - 0.25 * rnd(), -q[2] * (0.80 + 0.14 * rnd()), s * 0.10], P.r * (s > 0 ? 0.70 : 0.55), [0.06, 0.05, s * w * 0.7], 0.5)); } } // (its ribs, bowed out round the belly)
+    else if (x <= P.ribs[1] && !gone(0.10)) J.push(stick([x, y - k * 0.6, 0], [x + back * q[2] * 0.75, min(y - k * 1.4, -q[2] * 0.86), 0], P.r * 0.60)); }
+  // the tail's rays
+  const nt = big ? 15 : 9; for (let i = 0; i < nt; i++) { if (gone(0.12)) continue; const u = 1 - 2 * i / (nt - 1), l = P.tail[0] * (big ? 1 - 0.3 * u * u : 0.62 + 0.38 * abs(u)); J.push(stick([x0 + 0.12, sp(x0) + u * P.r * 1.6, 0], [x0 - l, sp(x0) + u * P.tail[1], R(-0.08, 0.08)], P.r * 0.62, [0, u * 0.12, 0], 0.4)); }
+  // the back fin's, and under the belly's end; the big one's limbs keep their fans
+  const fan = (x, y, dx, dy, n, l) => { for (let i = 0; i < n; i++) if (!gone(0.15)) { const u = i / (n - 1), a = [x - u * 0.9, y, 0]; J.push(stick(a, [a[0] + dx * l - u * 0.2, y + dy * l * (1 - 0.45 * u), R(-0.1, 0.1)], P.r * 0.48)); } };
+  { const q = T(0.6); fan(1.0, q[1] * 0.74, -0.7, 0.85, big ? 8 : 4, big ? 1.2 : 0.95); if (!big) fan(-0.9, -T(-1.2)[2] * 0.72, -0.7, -0.6, 3, 0.8); }
+  if (big) for (const [x, y, dx, dy] of [[1.4, -1.0, -0.35, -0.9], [-0.7, -1.0, -0.5, -0.85], [-1.7, 0.95, -0.55, 0.8], [-1.9, -0.85, -0.55, -0.8]]) { const e = [x + dx * 0.55, y + dy * 0.55, 0]; J.push(stick([x, y * 0.7, 0], e, P.r * 1.3, [0, 0, 0], 0.8)); for (let i = 0; i < 8; i++) { if (gone(0.15)) continue; const a = atan2(dy, dx) + (i / 7 - 0.5) * 1.9; J.push(stick(e, [e[0] + cos(a) * 0.95, e[1] + sin(a) * 0.95, 0.05], P.r * 0.42)); } }
+  // the skull: a bony dome open below, its jaw dropped, the gill cover behind; the eye's hollow
+  const sk = P.st.filter(([x]) => x > x1 - 0.35).map(([x, a, b]) => [x, a * 0.96, b * (x > 3.4 ? 0.30 : 0.50), 0.42 * (big ? 1.3 : 1) * sst(5.3, 3.2, x) + 0.06]); { const q = T(x1); sk.unshift([x1 - 0.62, 0.10, 0.10, 0.08], [x1 - 0.45, q[1] * 0.42, q[2] * 0.20, 0.24], [x1 - 0.15, q[1] * 0.74, q[2] * 0.38, 0.34]); }
+  B.add(M, loft(sk, { nx: 40, na: 32, p: 2.2, bump: (x, a) => { const y = cos(a), u = x - x1; return -0.22 * exp(-(((u - 0.42 - 0.25 * y) / 0.09) ** 2)) - 0.12 * exp(-((y / 0.16) ** 2)) * sst(-0.3, 0.1, u) * sst(0.9, 0.5, u) - 0.14 * exp(-(((y - 0.62) / 0.12) ** 2)) * sst(0.5, 0.9, u) + 0.05 * sin(x * 9) * sst(0.2, 0.7, y); } }));
+  { const jy = -T(x1 + 0.7)[2] * 0.46, je = [4.72, -T(4.4)[2] * (kind === 'b' ? 0.95 : 0.85) - 0.12, 0]; J.push(stick([x1 + 0.45, jy + 0.12, 0.16], je, P.r * 1.7, [0, -0.10, 0], 0.55), stick([x1 + 0.45, jy, -0.10], add3(je, [-0.1, -0.1, -0.1]), P.r * 1.5, [0, -0.12, 0], 0.5)); }
+  if (!gone(0.3)) { const q = T(x1 - 0.1); J.push(...[0, 1, 2].map((i) => tube((t) => { const a = lerp(0.75, -0.95, t); return [x1 + 0.35 - 0.62 * cos(a) - i * 0.16, sin(a) * q[2] * 0.72 - 0.05, 0.26 - i * 0.06]; }, (t) => P.r * 0.62 * sin(PI * lerp(0.12, 0.88, t)), { n: 12, m: 6, col: () => [0.86, 0.86, 0.86] }))); }
+  B.add(M, ...J); { const [ex, ey, er] = P.eye; for (const s of [1, -1]) B.add(D, ball([ex, ey, s * 0.30 * (big ? 1.3 : 1)], [er, er, 0.20], { w: 18, h: 12 })); B.add(M, ...[1, -1].map((s) => tube((t) => [ex + cos(t * TAU) * er * 1.05, ey + sin(t * TAU) * er * 1.05, s * 0.40 * (big ? 1.25 : 1)], () => P.r * 0.42, { n: 24, m: 6 }))); }
+  return B.done(null);
+}
+
+// (a body lying on its side, bent along the floor: k up at both its ends)
+const sag = (parts, k) => { if (k) for (const [g] of parts) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + k * ((P.getX(i) + 0.5) ** 2 / 10 - 0.8)); } return parts; };
 const SMALL = { a: silverling, b: typeof hatchet === 'function' ? hatchet : silverling, c: typeof trisail === 'function' ? trisail : silverling }, BIG = { a: coelacanth, b: typeof angler === 'function' ? angler : coelacanth, c: typeof glider === 'function' ? glider : coelacanth };
 const ROLL = { a: 42, b: 38, c: 0 }, ROLLB = { a: 6, b: 8, c: 0 };
 function waterEnv(k = 1) { // what wet skin mirrors: dark water, a pale patch overhead, the lamps' glare to the sides
@@ -416,7 +452,7 @@ export default async function (L0) {
   L = L0; const sc = L.getScene(), PH = FR / 8 * TAU; sc.environment = waterEnv(); const lights = [], dir = (c, i, p, cast) => { const l = new THREE.DirectionalLight(c, i); l.position.set(...p.map((v) => v * 3)); if (cast) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); const q = l.shadow.camera; q.left = q.bottom = -7; q.right = q.top = 7; q.near = 1; q.far = 90; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; l.shadow.radius = 3; } sc.add(l, l.target); lights.push(l); return l; };
   const pt = (c, i, p, d) => { const l = new THREE.PointLight(c, i, d, 1.7); l.position.set(...p); sc.add(l); lights.push(l); return l; };
   if (!HERO) {
-    const big = WHO === 'big', W = num('w', 12), g = place((big ? BIG : SMALL)[V](PH, { hi: big ? 1 : 2, h: num('h', 0.05), top: true }), { webShadow: big }); g.rotation.x = num('roll', (big ? ROLLB : ROLL)[V]) * PI / 180; sc.add(g);
+    const big = WHO === 'big', dead = /bones/.test(WHO), W = num('w', 12), g = place(sag(dead ? bones(WHO === 'bigbones' ? 'big' : V) : (big ? BIG : SMALL)[V](PH, { hi: big ? 1 : 2, h: num('h', 0.05), top: true, ...(Q.get('amp') ? { amp: num('amp') } : {}), turn: num('turn', 0) }), num('sag', 0)), { webShadow: big }); g.rotation.x = num('roll', dead ? 90 : (big ? ROLLB : ROLL)[V]) * PI / 180; sc.add(g);
     if (Q.get('side')) { g.rotation.x = -PI / 2; }   // (a look at the flank, for judging the modelling)
     const cam = new THREE.OrthographicCamera(-W / 2, W / 2, W / 2, -W / 2, 0.1, 60); cam.position.set(num('cx', 0), 30, num('cz', 0)); cam.up.set(0, 0, -1); cam.lookAt(num('cx', 0), 0, num('cz', 0)); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
     dir('#fff4e4', 3.0, [-6, 11, -8], true); dir('#62bccb', 1.5, [7, 2.6, 9]); dir('#9ad9e2', 0.8, [-9, 2, 3]); for (const p of GLOWS) pt(...p);

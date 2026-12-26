@@ -330,8 +330,15 @@ function seaScars(ctx, i, j, x, y, t) {
   const m = ctx.getTransform(), X = Math.floor(m.a * (x - TP / 2) + m.e), Y = Math.floor(m.d * (y - TP / 2) + m.f), w = Math.ceil(2 * TP * m.a) + 1, h = Math.ceil(2 * TP * m.d) + 1;
   const T = SEA_BED.scar || (SEA_BED.scar = [0, 1].map(() => document.createElement('canvas').getContext('2d'))), [g, o] = T;
   for (const c of T) { if (c.canvas.width !== w || c.canvas.height !== h) { c.canvas.width = w; c.canvas.height = h; } else { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); } }
+  if (!rock) { // the scorched ground: the silt darker, its own grain still showing
+    g.save(); g.setTransform(m.a, 0, 0, m.d, m.e - X, m.f - Y); paintScarGround(g, i, j, x, y); g.restore();
+    if ('filter' in o) o.filter = 'saturate(0.2) brightness(2.4)';
+    o.drawImage(g.canvas, 0, 0); if ('filter' in o) o.filter = 'none';
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); if ('filter' in o) ctx.globalCompositeOperation = 'multiply'; else ctx.globalAlpha = 0.5; ctx.drawImage(o.canvas, X, Y); ctx.restore();
+    for (const c of T) c.clearRect(0, 0, w, h);
+  }
   g.save(); g.setTransform(m.a, 0, 0, m.d, m.e - X, m.f - Y);
-  if (!rock) paintScars(g, i, j, x, y, t);
+  if (!rock) { g.holes = true; paintScars(g, i, j, x, y, t); g.holes = false; }
   else { g.beginPath(); g.rect(x, y, TP, TP); g.clip(); for (const [C, u] of near) scarBigCrater(g, C.x * TP, C.y * TP, C.r * TP, u); }
   g.restore();
   if ('filter' in o) o.filter = 'saturate(0.16) brightness(1.12)';

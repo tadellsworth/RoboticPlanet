@@ -2211,6 +2211,43 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 74: the cavern far under the caves, "Rivers of root" (installed; ground, light and water drawn in code)
+
+The owner's pick of Dec 23 2026 from three looks: **A, Rivers of root**. One vast cavern lies under each map's caves (`js/deep.js`; its
+name is `UC.name`). Pitch dark but for the Bloom: thick roots run from every side to the mound in the middle, and light runs down them.
+Black stone underfoot, black lakes with the hanging Crystal mirrored in them, chasms, stone pillars, old robot parts laid out in rows.
+The game draws it in `js/deep-look.js` from the layout the rules give it (its colours: `UG_LOOKS.deep`), so no two maps have the same.
+
+**What must stay as it is** (canon, `LORE.md`): nothing shows or hints what is inside the mound, what the pillars are for, or who laid
+out the parts; nothing human, no bones. The mound is a closed heap of roots and earth: no opening, no eye, no light from within.
+
+`art/deep/<piece>.webp` (key `cave-deep-<piece>`), 1.6 MB, loaded only once a Survey has heard the cavern (`ensureCaveArt`; in the
+one-file build `cave-deep.js`). Rendered standing pieces are lit from the top left; every `-glow` is added over the dark after the light.
+
+| Piece | Size | What |
+|---|---|---|
+| `ground` | 512, seamless, 4 x 4 tiles | Black stone worn by water: broad slabs, polished tops, fine old cracks. In day values; the game lays the light over it, and in broad patches the same picture again, a little larger and turned over (`DK.turned`), so that its cracks don't come round every four tiles |
+| `mat` | 768, seamless, 6 x 6 tiles | The Bloom's finest roots grown into the stone, with their own alpha: shown only along the veins |
+| `rock` | 512, seamless, 4 x 4 tiles | The rock's top, folded black crag. It fades to nothing a few tiles in |
+| `wall` | 1024 x 384, seamless left to right, 8 x 3 tiles | A face: broken upright blocks and dark ledges. The cavern's far walls, the raised middle's step and the walls going down in a chasm |
+| `mound`, `mound-foot` (+ `-glow`) | 1640 x 1280 | The mound, 1.95 times as wide as its ground (`MOUND_W`); `-foot` is what lies on the floor round it, painted into the ground |
+| `pillar-1` to `-4` (`-2`, `-3` + `-glow`), `pillar-N-foot` | 480 x 870, 480 x 315 | A turned stone pillar going up into the dark, its top faded out; the rubble at its foot, painted into the ground. Fades where a robot or a building stands behind it |
+| `crystal-1`, `crystal-2` (+ `-glow`) | 759, 621 | A great mass of Crystal hanging in the air: drawn over everything, and faded over a robot, a building or the pointer |
+| `heap` | 480, 3 tiles | Broken stone: what falls from the roof and lies there (a boulder's tile). The foot of a way down is the Tunneler's own `portal-<n/s/w>` (looking east: the west one turned over, for the east one has the sun's shadow on its ramp): the back of its gate stands at the rock's edge and all of its ramp lies out on the floor (`dlMouthAt`), its heap of red earth is made the cavern's dark stone in code and lost in the rock behind (`dlMouthArt`), and its own lamps are laid on it after the rock's dark, so that no edge of light runs through it (`dlMouthLit`) |
+| `parts` | 1120 x 160, 7 of 160 | Old robot parts from above (wheels, arms, plates, motors), one kind a row |
+
+**Made by** `renderer/terrain/terrain_deep.py` (ground, mat, rock, wall: from `renderer/`, `python3 terrain/terrain_deep.py ../art/deep`)
+and `renderer/deep/pieces.py` (the standing pieces, with two small C renderers, `march.c` and `relief.c`: build those first, as their
+first lines say).
+
+**Drawn in code**, a piece of 8 x 8 tiles at a time over several frames (`dlWork`): the floor's outlines from the tile grid, the far
+walls and the chasms' depths, the roots themselves (each a bundle of fibres with its own light and shadow), the lakes and their shores.
+The haze along the roots is painted in too. Drawn every frame: the light (a layer the picture is multiplied by, half size or less, laid from one
+ready-made picture of the whole cavern), the light running down the roots, the Crystal's reflections, the ripples, the dust, the outermost
+roots at the mound's foot, which stir. Standing pieces are drawn from copies shrunk once to about the size they show at and cut to what is in
+them (`DK.fit`: a sheet's empty border costs nothing), and a pillar with its light and glow already in it (`DK.shaft`). When the hum stops every root goes dark but the
+one they come along. `node tools/deep-scene.js out` photographs all of it in a running game (its first lines say how).
+
 ### Batch 73: the caves under the map, three looks (installed)
 
 The owner's pick of Dec 23 2026: all three looks, by biome. A cave takes the look of the ground above its middle, and its natural
@@ -4079,6 +4116,28 @@ order: the Command Base on the red ground, a Worker and a dashed route to a glow
 sprites. Both are made by `python3 tools/menu_icons.py . art/menu` (the owner asked for them, Nov 23 2026); the Main
 Campaign's picture is unchanged.
 
+### The What's new pictures (`art/news/`)
+
+The row of pictures over Play on the main menu (js/whatsnew.js) shows the newest five big additions, one 720×450 WebP
+each, 70 KB at most, the same file for the large tile and the small ones. Each belongs to a card in js/news.js, whose
+header says how a card is added, and is made from any screenshot of the game, photo mode's best (1400 px wide or more):
+
+`node tools/news-card.js shot.png caves 60,45,1.5`
+
+cuts it so that what matters (here 60% across and 45% down the screenshot, seen 1.5 times nearer) lies a little right of and
+below the middle, writes `art/news/caves.webp`, and draws the menu's row with it as the newest, the second and an older
+picture in `dist/news-card.jpg`. Look at that before you commit. What works:
+
+- One subject, large: a building, a creature, one move of an army. A whole base turns to crumbs in a tile 180 px wide.
+- Dark and calm at the top left, where the name stands (the tile shades it a little too). At night or at dusk reads best,
+  with the lamps and the glow on the subject.
+- The real game as it looks on High, at that moment: no interface, no lettering, no frame, nothing that isn't in it. (A few percent of light
+  or colour more or less, so five stand well side by side, is fine: the first five have that.)
+- Unlike its neighbours in colour, so the five tell apart at a glance.
+- A narrow tile keeps the part a little right of the middle; `focus: '90% 50%'` on the card moves that.
+
+`tools/help-coverage-test.js` checks each picture's size and weight, and names an old one to delete.
+
 ### The Colony at night menu background (`art/menu/colony-night.webp`)
 
 The main menu's default backdrop (js/menucolony.js) is one 3840×2160 WebP (650 KB): the core of a big
@@ -4506,6 +4565,24 @@ the pictures). They are lit once, in the deep's own light, never by the time of 
 `renderer/tools/render_life.sh ../art/sea` (about forty minutes: the shark takes over a minute a picture), which ends with
 `renderer/tools/install_life.py`.
 
+### The Grey Sound: War scars (installed, Dec 25 2026)
+
+The same fish and kelp as above, dead and torn: models `renderer/b/sea_fish.js` (`amp`, `turn`, `sag`, `out`; `who=bones` and `who=bigbones`) and
+`renderer/b/kelp.js` (`torn=1`, `torn=2`).
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `life-silver-dead`, `life-lantern-dead` | 256×128, alpha | A dead small fish rolling over, eight pictures of 64 px, four by two; the fifth is it on its side. The lantern fish's lights are out. |
+| `life-big-dead` | 640×480, alpha | The big one, twelve pictures of 160 px; the tenth is it on its side. |
+| `sea-bones-a1`…`a4`, `b1`, `b2` | 112×112, alpha | Skeletons of the silver and the lantern fish, lying flat. |
+| `sea-bones-g1`, `g2` | 256×256, alpha | The big one's. |
+| `kelp-<0, 1, 2>-<2, 3, 3a, 3b>t` | as the kelp | Torn by a blast: stalks snapped, leaves shredded, lanterns gone or out, bits on the floor. With `-shade`. |
+| `kelp-…r` | as the kelp | Coming back: green, shorter, a few small lanterns. With `-shade`, and `-light` where it gives any. |
+
+`js/ocean-scars-ui.js` draws the fish and bones and says which kelp is torn; `js/ocean-kelp-ui.js` draws the kelp, one picture growing into the
+other. The torn kelp is sent for at the first blast. In all about 328 KB. To make them again: `renderer/tools/render_scars.sh ../art/sea`
+(about two minutes), which ends with `renderer/tools/install_scars.py`.
+
 ### The Grey Sound: the Airlock (installed, Dec 24 2026)
 
 The small building in the middle of a built Pressure Dome, in the dome's own style (model `renderer/b/airlock.js`): a ring with eight
@@ -4613,7 +4690,7 @@ Pressure Dome use the same pictures at their own sizes (radius 4 and 3.2 tiles).
 
 What stands under whole glass uses its day picture, warmed (`TOD_TIMES.dome`); a flooded factory is drawn dark and blue
 (`TOD_TIMES.drowned`), both in `seaLight`. The breaking (falling shards, then a wall of foam closing in) is drawn in code
-(`seaBreakFx`). Loaded only for this map (`ensureSeaArt`), what a game starts with first (`SEA_FIRST`); in the one-file build `dist/sea-art.js`. To make them again:
+(`seaBreakFx`). Loaded only for this map (`ensureSeaArt`), what a game starts with first (`SEA_FIRST`), and all of it ahead of the rest of the game's pictures (`tools/sea-first-e2e.js`); in the one-file build `dist/sea-art.js`. To make them again:
 `renderer/tools/render_pdome.sh` (about three minutes).
 
 ### The Grey Sound: the sea bed and its light (installed, Dec 24 2026)

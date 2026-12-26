@@ -8214,7 +8214,7 @@ function aiRoads(p, me) {
     if (BDEFS[b.type].ramp) {
       // A Ramp cut for another site waits for the Ramp before it on the way (its road follows once that stands).
       if (!route && P.rampWait && Object.keys(P.rampWait).some((k) => P.rampWait[k].until > S.time && P.rampWait[k].ids.includes(b.id))) continue;
-    } else if ((!route || route.length >= AI_RAMP_MIN) && !(P.rampNo && P.rampNo[b.id] > S.time)) {
+    } else if ((!route || route.length >= AI_RAMP_MIN) && !(P.rampNo && P.rampNo[b.id] > S.time) && !(S.uc && ucRow(b.y))) { // (the floor of the great cavern has no slopes for a Ramp to cut)
       // (a building no Ramp helps is looked at again AI_RAMP_RETRY s on, not every think: each look is a search from
       // its whole road network, Dec 8 2026)
       if (aiRampCut(p, b, route, M)) { M = {}; continue; }

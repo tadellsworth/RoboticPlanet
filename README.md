@@ -159,7 +159,7 @@ how goods move.
   and Easy, Normal and Hard levels, that teach the game one idea at a time in seven chapters, in order: **First Steps**
   (a building and its road, Stone and Cement, batteries, the first Alloy), **Growing the Colony** (ending with *Rain*, an Atmosphere Engine), **Roads and
   Traffic** (including **Arterial**, an Express pair with on-ramps and Freight Truck deliveries), **Industry and Trade**, **Sea and Sky** (all Colony games, so the economy is learned in peace), then
-  **First Contact** (the Murmur's nests, a cave found, bored into, mined and linked by rail (*Hollow Ground*), their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
+  **First Contact** (the Murmur's nests, a cave found, bored into, mined and linked by rail (*Hollow Ground*), the great cavern under it (*What Lies Under*), their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
   repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **Survey Lines** (`masts`), just before **Final Descent**, is a
   Territories game that teaches the masts, supply lines (the rival starts with a chain of three to cut), the commander's goal for them and the winning clock. **King of the Hill**, before it,
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
@@ -1390,6 +1390,7 @@ Capture and drops the Endless dust storm. The biome is its own (`BIOMES.seafloor
   kelp. Art: `art/sea`, loaded for this map alone (`ensureSeaArt`), in the owner's picks: the Geodesic dome, Dry Suit robots, the Pike, the Barge
   (Cargo Sub) and the Sledge (Troop Sub), the Slipway (Sub Pen), the Twin Tube (Torpedo Turret), Lantern Kelp, the Red Giant squid, silver shoals with
   some lantern fish, and two lantern sharks (animals are only drawn: no rule knows of them). ART_GUIDE.md, The Grey Sound.
+- **War scars down here** (js/ocean-scars-ui.js): fish die, kelp is torn, torpedoes leave shell holes. See War scars, On The Grey Sound.
 
 **Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
@@ -1486,6 +1487,44 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **Saves and hashes:** `S.ug` and the longer layers go in both, checked by `ugCheckSave`; a save holds the rows below as runs (`o.ugl`: `ugPack`, `ugUnpack`), as they are nearly all rock, so it is some 5% bigger, not twice the size. A game without caves hashes as before.
 - **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/cave-hubs-test.js [sections]` (cave hubs: links from nothing to the first goods, refusals, calling off, losses, openings, supply lines, saves, lockstep and a replay), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-saves-test.js` (a save on every map type and with every victory), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
   reloading, and a replay), `node tools/caves-e2e.js [OUTDIR]` (the screen: the switch, Survey, Bore, planning from below, Observer, replays), `node tools/cave-hubs-e2e.js [OUTDIR]` (Link by rail with real clicks: the plan, the price, the card, calling off, a cut and its repair, the hints, a supply line below ground).
+
+**The Underway, the great cavern far under the caves** (Dec 23 2026, the owner's idea, look and name; `UC` in `js/deep.js`, part of the simulation; its look and screen in `js/deep-look.js` and
+`js/deep-ui.js`; How to play and the mission *What Lies Under*). One to a map with caves: a payoff for a long game, and a base to dig in and defend. Its name stands in `UC.name` and nowhere
+else in the code: the guide and the page take it from there.
+- **Made** by `ucLayout(seed, W, H, n)` from its own dice: a list of rows and what stands where, the same on every device. `ucSize`: 80 by 58 tiles at most, on smaller maps the map's width less 4 (Small 26 by 36, Medium 36 by 38, Large 46 by 48,
+  Huge 56 by 58). A mound in the middle, pillars on an even grid, two Crystal masses, parts in rows, eight main roots from the walls to the mound (one opening in the wall is by each), black lakes round four of them, chasms, a way in for each colony
+  (`necks`, opposite each other) with Crystal within 14 tiles of it, and the big fields and the Uranium cut off by water or a chasm no more than 8 tiles across. With two colonies one half is the other turned round. Every try is checked for all of
+  that (up to 60 tries, nearly always the first does); about 10 to 40 ms of processor time, made in pieces while the dig runs (`ucWarm`). A game keeps the seed and `UC.v`, not the rows: **a layout that is out never changes**, a new one gets a new `v`.
+- **Where it lies.** Under the caves' rows of the grid: `UC.pad` 8 of rock, then its own, added when the first dig is through (`ucGrow`, `ugGrow`: every layer grows, `S.ug.rows` with it). It is a cave like the others then (`S.ug.c`, `deep: 1`,
+  natural and open), so walking, mining, building, paving, rail, fighting, who knows of it and what is hidden all work as they do in those. `ugFold` gives the map's last row for its tiles, `ugD` measures it as lying as far south of the map as its rows do.
+  Pillars, mound and walls stay (`ucHard`, `ucKeep`): no building, road, rail, earthwork or Quarry takes them, and no ships go on its lakes. No Bore starts or ends there.
+- **Finding it.** The first robot of a colony in any cave gets a line about a low hum (`ucHumLine`); a **Survey** made down in a cave hears it (`ucHeard`, which makes `S.uc`); from the surface nothing does.
+- **The dig** (**Dig down**, G on the Tunneler's panel, or the card's button; `ORDERS.ucDig`, `ucDigStep`): `UC.digSecs` 720 s from the cave's floor, a step of 30 s at a time, each paid as it begins (2 Fuel, 1 Cement: 48 and 24 in all). It waits when storage is short, keeps what is dug when stopped (`boreStop`) or when the Tunneler
+  is lost, and any Tunneler of the colony's goes on with it in that cave; in another cave it starts from nothing (`ucDigPlan().anew` says so first). Two colonies never dig on one tile (`ucDigOk(t, p)`), nothing is built and no Bore comes up on a dig, and one whose tile was taken all the same opens right beside it (`ucDigNear`). Then its way is a natural opening for good (`ucBreak`: a tunnel with `deep`, `len` 24, `by`), a colony one each, all into the same cavern; the Tunneler drives two tiles aside (`ucAside`). The ground at a dig or an open way, either end and a tile round it, can't be raised, lowered, banked or trenched (`ucRim`). `ucDigPlan` is what the button shows: it only reads the game. `ORDERS.ucRoad` (**Lay road** on the way's own panel) plans road from its foot to the colony's roads (`ucRoadPlan`) and on to each Outpost of the colony's down there, built or not, that no road reaches (`ucBare`: the nearest twelve; one no road can get to is left out), one list of tiles at one price; when none can get down, `ucRoadWhy` says what is wrong with the tunnel above (no road in it, a portal gone, caved in, none at all). A colony that has fallen leaves no dig behind. A Tunneler lost down in a cave is told of (`ucLost`).
+- **Roads, bridges and carriers there** (Dec 24 2026, what two testers found). With the cavern open: a Worker takes over a tile that another is on its way to pave only on that tile's own level (`nextPaveTile`, and `stepRoads` when it hands the tile out, `ugSame`; each of two on two levels saw the other as far off by the grid, and they took the last tiles off each other for good); a road or track drawn over a lake or a chasm may
+  land on the ground beyond, where no robot gets to yet, and go on from there (`ucLanding`, `railBlocked`); a warbot cut off from every garrison stays where it is and searches no
+  way to them (`goGarrison`); and with every Hauler down below and the road up gone (the portal above shot down), the Workers at the base carry goods by hand, as with no Hauler at all, until one is back (`ucHaulersCut`, in `dispatch` and `haulWhy`): before, the new portal waited for good for materials nobody up there might carry. All four only with `S.uc.open`: every other game plays as it did. The rest are the rules of every game, and only how far it is differs: a carrier too low for the jobs that wait fills up first, and not past enemies (`carrierWaits`, `fillBarred`: a dry Fuel Station down there gets its Fuel
+  from the surface by a lone Tanker with 53 left); a Worker reckons its way back to a charger (`paveShort`) by the nearest way down (`cmdLeg`), since the cavern doesn't lie under the map as a cave does: as on the plan (`ugD`) it came to 35 tiles for a walk of 97, or to 187 for one of 41; and an army sent there looks for its ways a few robots a step (`routeFull`), with the rows down
+  there counted in how big the map is.
+- **What is there.** Crystal `UC.crystal` 8 times a surface tile's (77 on Normal; 82 tiles and 6,300 on Huge and up, 20 and 1,500 on Small), Uranium 5 times (20; 16 and 320), in a Nuclear race alone.
+- **What has been seen** (the owner, Dec 24 2026: "so there's something to explore"). The minimap shows only the ground a colony or its allies have seen, black for the rest. `S.uc.seen` has a bit for each block of 2 by 2 tiles, a colony each, filled by `ucSight` twice a second: all within `UC.sight` 9.2 tiles of its robots, its finished buildings and the foot of its way down.
+  `ucSaw(p, t)` reads it, allies' share included; FIND, the panel's Deposits and where Link by rail puts a station go by it, and no rule does. What is yours or an ally's shows seen or not (robots, buildings, your border, your armies' fronts, arrows and targets), and so do the ways down you know of, the view's frame and the root the Murmur take. An enemy, the Murmur, a deposit or falling rock shows only on ground that has been seen. An Observer, a replay and a finished game show all of it.
+- **The hum** (`ucTick`, twice a second). `S.uc.stir`, 0 to 100: each drill at work (`UC.drills`: Crystal Tap, Ore Mine, Quarry; anyone's, and with Titanium on those that run on Machine Parts too: `ucWorks`) adds 1.5 a minute, and it falls by 3 all the time, so two never wake them, 4 do in 33 minutes, 6 in 17, 8 in 11, 12 in 7. From 75 it is *loud* (a warning),
+  at 100 comes the *hush*: 25 s of silence, then they are up (`wake`). `ORDERS.ucHush` stops all of one's drills there or starts them. (`S.uc.least`, a mission's: it never sinks below that until they have woken once.) Over, the meter is empty and stands still for 3 minutes.
+- **The waking.** `UC.waves` by the game's clock, sliding between: 14 Scuttlers and 3 Brutes at minute 30 or before, 22, 5 and 2 Spitters at 60, 32, 10 and 4 from 90 on; `UC.quiet` 0.6 of that on Quiet. They come up at the mound's foot over 8 s, along the root nearest the colony that dug most,
+  and go for drills, then guns, then the rest (Spitters for guns first), through a Wall if there is no way round (`ucStep`; creatures with `deep: 1`). Nothing there is ever torn down by them: a drill at its last armor is broken (`ucBroken`: it gives nothing, whatever is ordered; its Worker stays in until they are gone) and a gun silent (`ucMute`) until it is mended; then it goes on by itself. `ORDERS.ucMend` (**Mend all** on the card) mends all of one's own there, drills first, as far as the Cement goes. They sink back
+  after 3 minutes or when they are beaten, not because everything is broken already: leaving it so is no way out. Measured (4 fights each on Medium-Large maps, 6 drills at minute 30, 8 later): no guards, every drill stopped within a minute; 2 turrets and 4 warbots at 30 (16 fights) always win in under 40 seconds and lose no gun, up to all 4 warbots, and 1 to 6 of the 6 drills are broken, usually 3, mended for 10 Cement at most; 4 turrets, 12 warbots and 2 Bulwarks at 60 lose 2 to 9 warbots and the Bulwarks and keep the drills; 6, 20 and 4 at 90 lose 4 to 10 warbots, 3 or 4 Bulwarks and a drill at most; turrets alone keep 1 or 2 drills in 8 at 60.
+- **With the Murmur off** the same meter is the strain on the roof: at 100 it groans for 20 s with the spots marked (`S.uc.rocks`: by each drill at work, two elsewhere), then rock falls as in the Hollow (`rockfall`), half as hard on a drill that is stopped; what it breaks is broken in the same way.
+- **Rivals** never survey, dig or settle there. Each waking or fall of rock makes every colony know the cavern, its way in and the cave that starts in (`ucShake`); from then on they raid it or come in force as with any cave (`aiCaveSpots`, `aiCaveForce`): no rule of their own.
+- **Drawing it** (`js/deep-look.js`): the ground is painted once, in pieces of 8 by 8 tiles, a few milliseconds a frame, and a changed tile is painted again in its piece (`DP`). From halfway through the dig the pieces round the way in are painted ahead (`dpAhead`); the first look stays dark until all of what is in view is there, then the light comes up on it (`dlVeil`). Bridges of road and rail over its lakes and chasms are drawn into the pieces (`drawSpan`).
+- **Armies and commanders there** (`js/sim.js`). Three levels: `ugTier(y)` (0 the surface, 1 the caves, 2 the cavern once it is open), `ugSame`. A distance to the cavern or out of it goes by the nearest way down and counts its length (`cmdAway`; `cmdWalkLen` and `cmdDrawnLen` count
+  it in a walk), so Push, gathering, a drawn path (from a cave to the way's top and on from its foot) and Push to a line all plan with the 24 tiles of the climb. A line held there faces the mound's foot while the Murmur are on (`cmdMound`), else the way enemies come by. The black round the cavern, the rock over it and
+  a line begun on another level are refused in words (`cmdNowhere`, `cmdBlack`). A commander keeps to its goal when home is attacked, there as anywhere. On screen the place is a cave's (`frontWord`: "The Underway"); caves and cavern are one picture, so an order across the way has an arrow on each side of it, and nothing
+  is drawn on the black (`wmLevels`, `dlClip`). `node tools/deep-commander-test.js [sections]`, and part `army` of `tools/deep-e2e.js`.
+- **The card's next step** (`ucxNext` in `js/deep-ui.js`): an Outpost, the road, then, with track down there that ends in the cave above, that cave's own rail link home (`ucxRailOn`); each has its own Later. With an Outpost there and the way paved it comes back while that Outpost has no road (`posts` and `up` of `ucRoadPlan`). Whether you have been in yet, and so "You are through" or the next step, the page knows by the view (`ucxBeen`); in a game loaded since, by the game: anything of yours there, or more seen than the way's foot shows (`ucBeenIn`), or on this device that the view was down there before (`ucxLooked`, `terrafall.underway` in localStorage, the last such game; the save holds nothing of it). The cavern's name on the map, like a cave's, keeps clear of the messages, the cards and the goods (two rows of them on a narrower screen) at the top while they stand there, moved beside the mound too (`R.linkTop` in `linkTags`; how wide it is: `linkPillWide`). A way's own name lies under it, over it or beside it, where it covers the fewest buildings (`ucxWayTags`): right by a tunnel's portal it took the clicks meant for the portal. The third part of the switch goes down and up, **CAVES** goes up from the cavern too.
+- **What the screen reads:** `ucView`, `ucHum`, `ucSaw`, `ucDigOf`, `ucDigPlan`, `ucLay`, `ucCave`, `ucAt`; they write nothing.
+- **Saves and hashes:** `S.uc`, the cavern in `S.ug.c`, its ways and its creatures go in both, checked by `ucCheckSave` (a save from before `S.uc.seen` loads, and has it filled from where things stand). A game with caves in which nobody has surveyed down there holds nothing of it and hashes as before.
+- **Tests:** `node tools/deep-test.js [sections]` (every map size, finding, dig, ground, hum, fights, rocks, rivals, saves, older games, step time, the mission, what has been seen, and all that testers found), `node tools/deep-lockstep-test.js [pieces]` (two devices, one of them looking all the time: a dig, a waking, a reload in the middle of one, falling rock; and replays). `node tools/deep-e2e.js [OUTDIR|-] [part ...]` (the screen with real clicks and keys: `find`, `next`, `names`, `hum`, `off`, `ground`, `read`, `seen`, `army`, `small`, `two`, `mission`; `two` is a multiplayer game on two pages, one playing down there and the other looking on, some five minutes), `node tools/deep-scene.js OUTDIR [name ...]` (pictures of all of it). All can be had in pieces (their heads say which), for a busy computer. For a page of your own at the cavern without an hour of play load `tools/deep-setup.js` into it: it goes by the rules, only fast.
 
 **Challenge modifiers** (Challenge in Custom Game's Advanced, and the host's settings in multiplayer): switches mixed freely
 (`MODS`, `MOD_ORDER` in `js/defs.js`), remembered on the device with the other settings (`botfall.settings`, `mods`) and
@@ -1644,7 +1683,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   gathering for their building. **Haulers** move every good between buildings (except Crude and Fuel: see Tankers),
   two at a time, and **only drive on roads**. A factory less than a Hauler's load short of an input, with more than
   its next batch in hand or on the way, waits to be topped up (`dispatch`), so Haulers carry full loads instead of one
-  unit after every batch. If every Hauler is lost, workers carry goods slowly until the Foundry
+  unit after every batch. If every Hauler is lost (or down in the Underway with no road up), workers carry goods slowly until the Foundry
   makes more. **Agribots** run Bio Farms and Grove Planters, **Pavers** run the Roadworks (two each: they lay planned road and asphalt), **Graders** do Terraform plans and **Warbots** fight. You
   start with 10 Workers, 5 Haulers, a Tanker and an Agribot (plus 4 Warbots in Versus).
 - **Who gets a worker** (`dispatch` step 2, the same for rivals): player priority (`prioRank`) first; then a building
@@ -4443,7 +4482,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   round to be reached by one (`CMD.drawn.walk`). And the setting off is spread, on maps of `ROUTE_WORK.from` (9000) tiles
   or more (Immense, Planetary): once the ways looked for in a step come to `ROUTE_WORK.step` (40000) tiles, an army robot
   bound for over `ROUTE_WORK.far` (30) tiles off looks for its own the step after (`travel`, `routeFull`), and so does a commander's
-  next plan (`agTick`); each has one step in `ROUTE_WORK.wait` (60) in which it looks whatever the others have. The last
+  next plan (`agTick`; once a way down to the Underway is open, the caves' and the cavern's rows count as tiles of the map too, so on Large and Huge as well); each has one step in `ROUTE_WORK.wait` (60) in which it looks whatever the others have. The last
   of 60 is off 5 steps, a sixth of a second, later, and the order and the longest step after it come to 56 and 27 ms. A Warlord's squad of 15 setting off across Long haul: 42,000 tiles a step
   for five steps, not 210,000 in one. Tests: `node tools/army-far-order-test.js`.
 - **Sharp map:** the map is baked once at 32 px a tile for zoomed-out views; zoomed in, the part on screen is baked
@@ -8147,10 +8186,12 @@ clouds' drift (`natureCloudTime`).
   the Command Deck look in the app icon's coral (ART_GUIDE.md). **Home** fills the screen over the planet: the
   **TERRA/FALL** title top left (`.logo`, the coral gradient clipped to the text, a soft glow; a status line over it and
   the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply (on a wide
-  screen less than 1,000 px high, multiplayer's **Rejoin** and **Resume** stand beside Continue: `.m-games`);
+  screen less than 1,000 px high, multiplayer's **Rejoin** and **Resume** stand beside Continue, or the restore points beside
+  Saved games, on dark plates where they lie over the Planet background's planet: `.m-games`);
   one console docked along the bottom (`#m-dock`: **Play** `#m-new` in the coral cell with the setup summed up on it, the
   whole cell its button, then **Campaigns** `#m-campaigns` with the Missions progress (`syncCampaignTile`), **Custom**
-  `#m-customise` and **Multiplayer** `#m-multi`); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**
+  `#m-customise` and **Multiplayer** `#m-multi`), with **What's new**, the newest big additions as a row of pictures, on top
+  of it (`#m-wnew`, below under Recent updates); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**
   `#m-daily` and the **Weekly** `#m-weekly`, two halves of one amber card, then **How to play** `#m-help`, **Lore** `#m-lore`, **Settings** `#m-settings`, **Feedback**
   `#m-feedback` and **More** `#m-extras`, and at its foot, under the status line, the small **About · Credits** text link
   `#m-about`). Below 900 px wide the rail is a column of icons (the About link hides; More has an About row, `#m-about-row`); on an upright screen
@@ -8186,8 +8227,30 @@ clouds' drift (`natureCloudTime`).
   `NEWS` in js/news.js (its header says how to write an entry); it shows on the About screen's first tab (`#ab-news`;
   `newsHtml`, `aboutTab` in js/ui.js), opened by the **Recent updates** link (`#m-news`) at the foot of the main menu's
   rail, or the tab on About. A small dot on the link (`newsMark`) and a New mark on each entry show what has come since
-  this device last looked (`terrafall.news` in localStorage, the last entry's day). No popup. A change players will notice
+  this device last looked (`newsFresh`; `terrafall.news` in localStorage, the last entry's day and the names of the cards there
+  were, so a card that joins a day already looked at shows too). No popup. A change players will notice
   adds its line in the same commit; `tools/help-coverage-test.js` checks the list's shape.
+- **What's new** (`#m-wnew`, js/whatsnew.js; the owner's pick of three looks, Dec 26 2026, "as long as we have a way to keep
+  it up to date as we continue to develop things"): the newest five big additions as a row of pictures on top of the main
+  menu's dock, the newest large over Play with its line, the others with theirs under the mouse. A click opens Recent
+  updates at that very line, lit for a moment (`openAbout(from, line)`, `newsShow`); Back or Esc returns to the picture. The
+  coral dot means what the link's does: not seen on this device. No popup, nothing that moves by itself, nothing to close.
+  - **Keeping it current.** It has no list of its own: it shows the cards in `NEWS` (`newsCards`). Every item's third part is
+    its mark: `'small'`, or for a big addition a card, `{ card: 'caves', name: 'Caves', line: '...' }`, whose picture
+    `node tools/news-card.js <screenshot> caves 60,45,1.5` cuts from any screenshot of the game (ART_GUIDE.md, The What's new
+    pictures). A new card goes in at the top, the oldest of the five drops off, and its picture is deleted. Big news about a
+    thing already up there: its card moves to the new item and the older one becomes `'small'`.
+  - **It can't be forgotten.** `tools/help-coverage-test.js` fails, and says in a sentence what to do, when an item under any
+    day has no mark, a card has no picture or one of the wrong size or weight, its words don't fit the tiles (`NEWS_CARD`
+    holds the limits), item and line don't agree that it is an early version, two cards have one name or one picture, an old
+    picture is left behind, or a picture has no card (its item was lost in a join). The publishing workflow runs it too, so
+    the site doesn't publish until it is put right. What is big is for whoever writes the line to say: the check ends, passed
+    or not, with what the menu shows now and what has been marked small since.
+  - **Its place.** As tall as the space the buttons under the title leave (`wnewFit`, `--wnew`): in a low window its lines
+    go first, then it is one row of names, and with under 40 px left it stays away. In a window under 1,181 px wide it shows
+    four, and under 1,280 px that one row leaves out the words What's new; a tile too thin for its line says it under the
+    mouse. On a phone the row isn't there and its pictures aren't fetched. They are asked for once the row is on screen; a
+    tile is its name on navy until its picture is in, and stays that if it never comes.
 - **About · Credits** (`#screen-about`; `openAbout`, `closeAbout`, `initAbout` in js/ui.js). The title, a line from
   the setting, the build (index.html's `terrafall-build` tag, `dev` in the repository) and the credits: design and
   development, sound and music (made live in code with Web Audio, no recordings), art, type (Chakra Petch by Cadson
@@ -8388,6 +8451,16 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   blast are killed (`faunaKilled`: gone at once), the ground the game counts as heavily scarred (`scarDead`) is no
   habitat (`faunaBusy`), and the birdsong and insects thin out as the view fills with battlefield (`faunaScarred`, read by
   `biomeCall` and the drone in `js/audio.js`).
+- **On The Grey Sound** (`js/ocean-scars-ui.js`, looks only but for two things in the rules). In the rules: a blast leaves bones there too
+  (`scarFauna` lets the Sound through, though its biome is `silent`), and a torpedo scars the floor (`torpScar` in `js/ocean-subs.js`, reach
+  `SUB.pike.scar` 0.4: a shell hole on Full) where it hits a robot, a building outside a dome or nothing, not a submarine, the squid, a dome
+  or a trench. On screen: the fish a blast catches die (`seaKills`: a `boom` 1.3 times its size, a torpedo 0.75 tiles; `seaDie`), are thrown,
+  roll over, sink in 3 to 6 s, lie on the floor 45 to 85 s and fade; sharks only swim off. Where the rules left bones the nearest dead come
+  down on that spot, or others out of the dark (`seaBonesNew`), and the skeletons show as they go (`seaBones`: 2 to 5 small ones, now and then
+  a big one). A shoal starts to fill up 40 s after its last loss, one every 5 s from outside the view (`seaLifeBack`), and shoals keep off
+  heavily scarred ground. Kelp (`kelpHurt`) is torn and dark until its scars are a third healed (`warHeal`, or a light scorch fading), then
+  growing back until 80%, about nine minutes; a clump next to a torn one is battered. Its Fiber, and the hiding kelp, are untouched. The
+  scorched floor is darkened, not painted over, so the silt's grain shows (`seaScars`). Tests: `tools/ocean-test.js scars`, `tools/sea-scars-e2e.js`.
 - **The land healing and the war in the air** (`js/warfx.js`, looks only: display state in `R.wfx`, never in `S`, saves
   or the hash). Where no fighting has gone on in a 6-tile cell or the cells round it for `WARFX.heal.quiet` (150 s), its
   scars green again over `WARFX.heal.grow` (480 s, in 6 baked steps, `wfxHeal`): the scorch and ash fade back into the
@@ -8493,6 +8566,7 @@ js/ocean-kelp-ui.js       ...its Lantern Kelp (Fiber): how it's drawn and sways
 js/ocean-hide.js          ...its hiding kelp: who is out of sight (part of the simulation)
 js/ocean-hide-ui.js       ...and how it looks
 js/ocean-life-ui.js       ...its fish and sharks: how they swim and what they swim from (looks only)
+js/ocean-scars-ui.js      ...and its War scars: dead fish and their bones, torn kelp (looks only)
 js/ocean-bed-ui.js        ...and its sea bed: the silt, the crags' worn edges, the sea's own light with every lamp in it, marine snow
 js/ocean-deep-ui.js       ...and its deep places: the two trenches with their natural bridges, the dry sea caves, the hot vents
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
@@ -8502,11 +8576,14 @@ js/ocean-pen-ui.js        ...and its Sub Pen's and Torpedo Turret's pictures: th
 js/ocean-ai.js            ...and how its rivals play it (part of the simulation)
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
 js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
+js/deep.js                The great cavern far under the caves: its ground, the dig, the hum, what comes (part of the simulation)
 js/titanium.js            Titanium, off unless a game turns it on: where it lies and what keeps it there (part of the simulation)
 js/plate.js               ...Plate, the armor warbots put on: who, where, what it stops (part of the simulation)
 js/parts.js               ...Machine Parts: which buildings run with no Worker, and for how long (part of the simulation)
 js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap
 js/hubs-ui.js             Cave hubs' screen: Link by rail, the plan on both levels, the card, a cave's panel, the network drawn
+js/deep-look.js           The great cavern's look: ground, roots, lakes, chasms, light, what stands and hangs there (looks only)
+js/deep-ui.js             ...and its screen: the card, the Tunneler's Dig down, the cavern's own panel, its minimap (display and orders only)
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
 js/sunset.js              sunsets and sunrises: each biome's dusk palette, long light, glints, motes, shafts (looks only)
@@ -8514,6 +8591,8 @@ js/warfx.js               the war on the land: smoke columns, creeping fires, as
 js/ruins.js               buildings' ruins (S.bruin): their art among the buildings, the soot and rubble round them, smoke and embers (looks only)
 js/input.js               touch and mouse controls
 js/ui.js                  HUD, build menu, info panels, objectives
+js/news.js                Recent updates: what is new, newest first, and which of it has a card on the main menu (its header says how to add to it)
+js/whatsnew.js            What's new: those cards as a row of pictures on the main menu's dock
 js/audio.js               synthesized sound effects
 js/main.js                boot and main loop
 art/art-manifest.js       register custom art here
@@ -8522,6 +8601,7 @@ art/lore/                 the Lore guide's pictures (the planet, the atlas, the 
 art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
 art/contingency/          the four callsigns' emblems (renderer/post/contingency_emblems.py), 512 px and 128 px (-s) (inline in the one-file build)
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Missions, Contingency, Co-op scenarios; the rest 160 px crops of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
+art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
                           for that map
 tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
@@ -8571,10 +8651,16 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
-tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, rivals, saves (one part at a time if you like)
+tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, War scars, rivals, saves (one part at a time if you like)
+tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
+tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
-tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
+tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
+tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return; What's new: its pictures come from
+                          js/news.js, open the right line and are in nothing's way at any size (Playwright)
+tools/help-coverage-test.js  How to play names every building and robot; Recent updates and its What's new cards are in order (run it before pushing)
+tools/news-card.js        cuts the picture of a What's new card from a screenshot and shows it on the menu's row (dist/news-card.jpg; Playwright)
 tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
                           still, and can be read under a long goal card and beside the widest panels (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
@@ -8583,7 +8669,7 @@ tools/build-single.js     bundles the code into dist/terrafall.html, and every p
                           about 4 MB of code, stays far under its host's 16 MB a file): art-{buildings,bots,effects,other}.js
                           (loaded as the page starts: loadArt), biome-<b>.js (every biome's art but the Desert's, when
                           played: LAZY_BIOMES), biome-titanium.js (the Titanium deposit's, in a game with it), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
-                          day's re-lit set) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
+                          day's re-lit set), news-art.js (What's new's, once the menu is up) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
 relay/                    the multiplayer relay, the list of open games and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
 ```
@@ -9308,7 +9394,7 @@ node tools/orders-fuzz-test.js              # about 3 minutes; --only sea,fmode,
 Orders from a page that isn't honest: two copies of one game, given every order there is from both sides, first as an
 honest page sends it, then with each of its values replaced by wrong ones (another's building or robot, one that isn't
 there or is dead, `__proto__`, NaN, a fraction, a list, an object, nothing, far too much). In a Versus, Global War,
-caves, a sea map, The Void Fleet, one with Titanium and a Contingency battle nothing may throw, the copies must stay
+caves, a sea map, The Void Fleet, one with Titanium, a Contingency battle and the Underway with a base of each in it nothing may throw, the copies must stay
 alike, the game must save and load to the same fingerprint, and nobody's things change but the sender's; and no honest
 order is refused. Then a Bot Foundry told to build a robot there is none of, a factory supplied by air with what its
 Airfield, Launch Pad or Sub Pen keeps, a flood of heavy orders, what isn't an order at all (a name that is an object,
@@ -9663,7 +9749,7 @@ broken, out of reach or by a rival; waiting for Stone without burning Fuel; a sa
 hash, playing on the same; the same ridge twice the same.
 
 ```bash
-node tools/ocean-test.js [map|domes|subs|squid|hide|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
+node tools/ocean-test.js [map|domes|subs|squid|hide|scars|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
 node tools/ocean-lockstep-test.js [game minutes]   # the same map on two devices at once (6 by default; 4 take about a minute)
 ```
 
