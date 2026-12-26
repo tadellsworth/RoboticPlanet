@@ -9,6 +9,7 @@
 //   follow  the order Follow Trail
 //   break   the order Break the Crust: robots and Mortar Pits
 //   rivals  what a rival makes of it all (js/salt-ai.js)
+//   mission the mission The Salt Mirror, played through at every level
 //   saves   saves and the multiplayer check
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -107,6 +108,8 @@ part('break', () => {
   is(`start(); empty(); const s = flat(24, 48, 4)[0], [x, y] = mid(s), us = [0, 1, 2, 3].map((k) => one(0, 'warbot', x - 1.5 + k, y + 7)), t0 = S.time; const r = ORDERS.saltBreak(0, us.map((u) => u.id), s); say(r.n === 4, r.why); say(till(() => !walkable(s), 60), 'four Warbots never break it: ' + saltLoad(s)); console.log('   four Warbots break it in', (S.time - t0).toFixed(1), 's'); secs(1); say(us.every((u) => !u.task || !('salt' in u.task)), 'they go on'); say(us.every((u) => !u.saltT), 'one stands in it');`, 'Warbots');
   is(`start(); empty(); const s = flat(24, 46, 4)[0], [i, j] = xyOf(s), a = put(0, 'mortar', tIdx(i, j + 8)); a.stock.ammo = 9; let r = ORDERS.saltBreak(0, [a.id], s); say(r.n === 1 && a.iceT === s, r.why); const t0 = S.time; say(till(() => !walkable(s), 60), 'it never breaks: ' + saltLoad(s) + ' ' + a.status); console.log('   a Mortar Pit in', (S.time - t0).toFixed(1), 's, for', 9 - a.stock.ammo, 'Ammo'); say(a.stock.ammo >= 7, 'it took ' + (9 - a.stock.ammo) + ' Ammo'); secs(8); say(a.iceT === undefined, 'it goes on'); r = ORDERS.saltBreak(0, [a.id], tIdx(i, j - 8)); say(!r.n && r.why, 'too far'); r = ORDERS.saltBreak(0, [a.id], G().firm.indexOf(1)); say(!r.n && /firm/.test(r.why), r.why); r = ORDERS.saltBreak(0, [a.id], -4); say(!r.n && r.why, 'off the map'); r = ORDERS.saltBreak(1, [a.id], s); say(!r.n, 'a rival uses yours');`, 'A Mortar Pit');
   is(`start(); empty(); const s = flat(24, 48, 4)[0], [x, y] = mid(s), us = [0, 1, 2, 3].map((k) => one(0, 'warbot', x - 1.5 + k, y + 5)), es = [0, 1, 2].map((k) => still(one(1, 'warbot', x - 0.3 + k * 0.3, y))); es.forEach((u) => { u.ammo = 0; u.hp = u.maxHp = 9999; }); ORDERS.saltBreak(0, us.map((u) => u.id), s); say(till(() => es.every((u) => u.saltT), 60), 'nobody falls in');`, 'With robots of a rival standing on it');
+  is(`start(); empty(); const [t] = flat(20, 40, 2), f = flat(20, 45, 1)[0], [x, y] = xyOf(f), us = [0, 1, 2].map((k) => one(0, 'warbot', x + 0.3 + 0.2 * k, y + 0.5)); say(orderMove(0, us.map((u) => u.id), x, y) === 3, 'no flag'); secs(3); const flag = us[0].task.rally;
+    const r = saltBreakOrder(0, us.map((u) => u.id), t); say(r.n === 3, r.why); say(till(() => G().hole[t] !== undefined, 60), 'it holds'); secs(12); say(us.every((u) => u.task && u.task.type === 'hold' && u.task.rally === flag && dist2(u.x, u.y, x, y) < 9), 'they went off: ' + us.map((u) => JSON.stringify(u.task)));`, 'After Break the Crust they go back to their flag');
 });
 
 part('rivals', () => {
@@ -117,6 +120,20 @@ part('rivals', () => {
   is(`${R} for (const lv of ['normal', 'hard']) { const L = rival(lv); const s = flat(24, 28, 3)[0], [x, y] = mid(s), us = []; for (let k = 0; k < 8; k++) { const u = still(one(0, 'warbot', x + (k % 4) * 0.3, y + ((k / 4) | 0) * 0.3)); u.ammo = 0; u.hp = u.maxHp = 9999; us.push(u); } const S0 = S.owner.slice(), b = addBuilding(1, 'mortar', Math.floor(x) + 1, Math.floor(y) - 7, true); b.stock.ammo = 12; b.cd = 60; secs(0.5); think(); if (lv === 'normal') { say(b.iceT === undefined, 'an Overseer breaks it'); continue; } say(b.iceT !== undefined, 'it does not shoot at the crust: ' + b.status); b.cd = 0; say(till(() => { if (S.tick % 30 === 0) think(); return us.some((u) => u.saltT); }, 40), 'nobody falls in: ' + G().broke); }`, 'from Commander up a Mortar Pit breaks the crust under your army');
   is(`${R} const L = rival('sovereign', 900); const w = one(1, 'worker', L.x + 0.5, L.y + 2.5); say(saltAiFool(1, L), 'nobody goes'); say(w.task && w.task.lure === 1, 'no errand'); const far = () => dist(w.x, w.y, L.x, L.y); say(till(() => !w.task || !w.task.lure, 120), 'it never gets there'); say(far() > 8, 'it stays home: ' + far()); say(G().tr.filter((q) => q[2] === 1).length > 5, 'no trail'); const j = serializeGame(), h = hashState() >>> 0; deserializeGame(j); say(hashState() >>> 0 === h, 'opens as another');`, 'the hardest lays a false trail');
   is(`${R} rival('hard'); home('warbot', 12); const s = tIdx(27, 20), e = one(0, 'worker', ...mid(s)); saltWalkTick(); for (let k = 0; k < 11 && saltOpen(at(e) + S.W); k++) { e.y += 1; saltWalkTick(); } saltHideTick(); think(); say(!!M().job, 'no job'); const j = serializeGame(), h = hashState() >>> 0; deserializeGame(j); say(hashState() >>> 0 === h, 'opens as another'); let n = 0; for (const f of [(P) => { P.salt.job.r = 'x'; }, (P) => { P.salt.huntT = null; }, (P) => { P.salt = 3; }]) { n++; const o = JSON.parse(j); f(o.players[1]); try { deserializeGame(JSON.stringify(o)); say(false, 'opened broken save ' + n); } catch (e) { say(e.message === 'Unsupported save', n + ': ' + e.message); } }`, 'what a rival is at is kept in a save');
+});
+
+part('mission', () => {
+  for (let d = 0; d < 5; d++) is(`globalThis.UI = { sel: [] }; const k0 = MISSIONS.findIndex((m) => m.id === 'salt'), Q = MISSIONS[k0]; newGame(missionOptions(k0, ${d}));
+    const M = S.mission, met = (n) => goalState(Q.goals[n], M.diff).done, wb = () => S.bots.filter((u) => u.owner === 0 && !u.dead && !u.inside && u.type === 'warbot').map((u) => u.id), L = base(0), all = [0, 1, 2, 3], marked = () => (M.saltMark ? xyOf(M.saltMark[0]) : [-1, -1]);
+    secs(2); say(M.trail.length >= 8 && M.trail.every((t) => S.salt.tr.some((q) => q[0] === t && q[2] === 1)), 'trail ' + M.trail.length); say(wb().length >= 12, 'warbots ' + wb().length); say(all.every((n) => !met(n)), 'met at the start: ' + all.filter(met));
+    for (const g of Q.goals) { g.now && g.now(S); g.focus && g.focus(S); g.count(S.players[0], S); }
+    const r1 = ORDERS.saltFollow(0, wb(), ...marked()); say(r1.n >= 8, r1.why); say(till(() => met(0), 90), 'the raiders were not found'); secs(20);
+    const r2 = ORDERS.saltSpread(0, wb(), ...marked()); say(r2.n >= 8, 'left to cross: ' + r2.n + ' ' + r2.why); say(till(() => met(1), 90), 'on the island: ' + saltHere(S)); say(!S.salt.broke, 'the salt broke under them'); secs(1.2);
+    const go = tIdx(L.x, L.y - 3), pr = new Map([[go, -1]]), q = [go], add = []; let e = -1;
+    for (let h = 0; h < q.length && e < 0; h++) { if (M.isle.includes(q[h])) { e = q[h]; break; } for (const t of near4(q[h])) if (!pr.has(t) && canRoad(0, ...xyOf(t))) { pr.set(t, q[h]); q.push(t); } } for (; e >= 0; e = pr.get(e)) add.push(e);
+    applyOrder(0, 'paths', [{ add }]); say(till(() => met(2), 200), 'no road: ' + add.length); secs(1.2);
+    for (let n = 0; n < 8 && !met(3) && M.saltMark; n++) { const t = M.saltMark[0], r = ORDERS.saltBreak(0, wb(), t); say(r.n >= 1, r.why); say(till(() => S.salt.hole[t] !== undefined || met(3), 60), 'the salt holds at ' + xyOf(t)); secs(1.2); }
+    say(met(3), 'the column stands: ' + M.line.filter((v) => !v[2]).length); say(till(() => M.result === 'won', 5), 'not won: ' + M.result + ' ' + all.map(met));`, `the mission on level ${d}`);
 });
 
 part('saves', () => {

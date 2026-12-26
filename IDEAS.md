@@ -545,10 +545,11 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   (https://claude.ai/artifact/4bgaLMi9JPquinEB1msPF6), **A, Silk Moth** and **A, Glass Crab**. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Salt Mirror.** A white salt flat under an inch of water that reflects the sky and the Ring. Nothing to hide behind. Every robot leaves a
   trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
-  **Plan page made Dec 26 2026, waiting for the owner's yes** (https://claude.ai/artifact/Sb9r3nWVZ4PiGVgvWkzefr): a map that can be tried on the page, the
-  rules with starting numbers, three looks for the salt (Sky Mirror, White Crust, Rose Brine; model `renderer/b/salt.js`), new story lines and the
-  changes in shared files. The main rule there: a rival's robots more than 8 tiles from all of yours are hidden, and their trails are not. (Everywhere
-  else every robot is always in sight, so trails alone would tell a player nothing.) Two animals to pick later: wading birds, and shelled shrimp.
+  **Built, Dec 26 2026** ("Do sky mirror, and your recs for the rest", to the plan page, https://claude.ai/artifact/Sb9r3nWVZ4PiGVgvWkzefr). The rules as they are
+  now: README, *The Salt Mirror*, and How to play. The numbers are the plan's. The main rule: a rival's robots more than 8 tiles from all of yours are hidden,
+  and their trails are not. Its two animals are in too ("do salt flamingo
+  and salt shrimp", from https://claude.ai/artifact/RNot4Ec1qrZrHJFvma6bKw): flamingos that fly up when any robot comes near, even a hidden one, and shrimp in
+  the brine. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
 - **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and

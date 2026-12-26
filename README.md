@@ -451,7 +451,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -505,7 +505,7 @@ With Planetary events enabled, Immense Ringfall targets up to nine sites per col
 eleven (six at smaller sizes). On Immense and Planetary, rivals allow extra time for long marches. With a fixed map
 type and surface biome, the optional **Second biome** blends ground textures and plants along a winding transition.
 The primary biome covers about 65% of the land and sets weather and world rules. Argos and the Hollow use their own
-scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode has a look of its own, biome `geode`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
+scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode and The Salt Mirror have looks of their own, biomes `geode` and `salt`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
 Immense and seven at Planetary. Immense Four Isles has larger home and central islands. The Hollow has richer Ore
 and Oil deposits at the two largest sizes, and up to ten nest sites per side at Planetary. **More settings** (a collapsible section, its summary listing whatever isn't the default) holds the planet
 number, the **biome** (named for its region of Ithaca I, `BIOMES[k].name`, with its kind of ground under it, `kind`: the
@@ -1491,6 +1491,37 @@ buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way 
 - **Where it is played**: Versus and two people online (Capture, Domination), Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or
   Contingency. The mission The Geode (War) teaches it. Saves: `geodeCheckSave`; `geodeHash` is in `hashState` on this map alone.
   `node tools/geode-test.js [part] [share]`, and `node tools/geode-e2e.js` (the buttons, in a browser). Art: `art/geode`, loaded for this map alone (`ensureGeodeArt`), the owner's pick, Amethyst (ART_GUIDE.md).
+
+**The Salt Mirror** (`SHAPE_PRESETS` `salt`, under Open ground, two players, Medium or Large (`maxSize`), flat, `noMurmur`, `noRandom`, no caves; the owner's
+pick, rules and look (Sky Mirror), Dec 26 2026) is a salt flat under an inch of water: robots are hidden from a distance, every robot leaves a trail, and too
+much weight over one spot breaks the crust. js/salt.js (`SALT`, its numbers; asked behind `S.salt`) holds the map and the rules, js/salt-ai.js the rival
+(`AI_SALT`), js/salt-ui.js what is drawn, js/salt-orders-ui.js the buttons, panels and tips. `S.salt`: `firm` (a number a tile: 0 crust, 1 firm ground, 2 deep
+brine) never changes; `w` (what a tile carries: [load, when, 1 once cracked]), `hole` (when each closes), `tr` (the trails), `hunts` (the groups following one)
+and `broke` do.
+- **The map** (`saltMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn round. A base and its fields on firm ground, two islands a side and one in the
+  middle, and a firm ridge up each side from base to base. The Oil is out on the salt. Uplinks, planes and trains work as everywhere.
+- **The shimmer** (`u.kh`, as in the kelp of The Gray Sound: `seaUnseen`, `leafMiss`): a robot more than `sight` (8) tiles from everything of an enemy's is
+  hidden from it: not drawn, not shot at, not known to the rival. Buildings, trains and aircraft never are.
+- **Trails** (`saltWalkTick`): one piece for each step on open salt, seen by everyone, gone after `fades` (180) s. None on firm ground, roads or tracks.
+- **The crust** (`saltAdd`, `saltLoad`): a robot adds its `weight` (Worker 1, Warbot 2, truck 3, Bulwark 5, Crawler 6) to each tile it steps on, and a tile
+  loses `heal` (0.1) a second. At `crack` (10) it cracks, and routes go around it (`saltCost`). At `hold` (20) it breaks (`saltBreak`): the robots on it are
+  stuck for `stuck` (10) s (`u.saltT`), and the hole closes after `closes` (240) s. The salt beside firm ground, under a road, a track or a building never
+  breaks (`saltThin`). Explosions add `blast` (11), and big ones break the tiles at their middle at once (`saltBlast`).
+- **Follow Trail** (order `saltFollow` [ids, i, j]): the flag goes on along the trail as the group comes up to it (`saltHunt`), and onto the first robot of its
+  maker's within `sight`. **Spread Out** (`saltSpread` [ids, i, j]): each robot looks for a way of its own around what is due to cross each tile
+  (`saltWide`), `asks` (5) robots a tick. **Break the Crust** (`saltBreak` [ids, t]; a `tideburn` task with `salt`): robots with guns add `shot` (1) a shot from
+  1.7 to 4.2 tiles, then go back to their flag; Mortar Pits as `b.iceT`, two shells.
+- **The rival** plays under the same shimmer. Commander and up: its armies spread out, a party follows a fresh trail near its land (`saltAiHunt`), and its
+  Warbots and Mortar Pits break the salt in front of an army (`saltAiCrack`). Sovereign sends a Worker out and back to leave a false trail (`saltAiFool`).
+- **Its animals** (js/salt-life-ui.js, `SALT_LIFE`; looks only, not on Saver): salt flamingos, one flock of five to eight to 850 tiles of map, at places in the
+  shallow water that are the same on every screen (`saltLifePlaces`). They feed, look about, wade and sleep. Any robot within `near` (5) tiles of one, hidden or
+  not, or an explosion (`fear`), sends the whole flock up (`saltFlockScare`, the sound `flamingos`): it runs over the water into the air and comes down at
+  another place with no robot within `calm` (8) tiles, or leaves the map and comes back later. The places and which one a flock picks come from the seed, but
+  each screen moves its own birds, so two players can see a flock at different places. Salt shrimp swim in the deep brine and dart from explosions.
+  `node tools/salt-life-e2e.js`
+- **Where it is played**: Versus and two people online, Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or Contingency. The mission
+  The Salt Mirror (War) teaches it. Saves: `saltCheckSave`; `saltHash` is in `hashState` on this map alone. `node tools/salt-test.js [part] [share]`, and
+  `node tools/salt-e2e.js` (the buttons, in a browser). Art: `art/salt`, loaded for this map alone (`ensureSaltArt`), the owner's pick, Sky Mirror (ART_GUIDE.md).
 
 **Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
@@ -8685,6 +8716,11 @@ js/geode-ai.js            ...how a rival plays it (part of the simulation)
 js/geode-ui.js            ...and how it looks: the floor, the walls of crystal, the crystals and their beams, the light on the ground
 js/geode-orders-ui.js     ...its orders: Turn Crystal, Shoot Crystal, the ring of arrows, the panels of crystals and heaps, the tips
 js/geode-life-ui.js       ...and its own animals: silk moths in the beams, glass crabs at the crystals (looks only)
+js/salt.js                The Salt Mirror: the map, the shimmer, trails, the crust, following, spreading out and breaking (part of the simulation)
+js/salt-ai.js             ...how a rival plays it (part of the simulation)
+js/salt-life-ui.js        ...and its animals: flamingos that fly up when any robot comes near, shrimp in the brine (looks only)
+js/salt-ui.js             ...and how it looks: the salt, the sky in the water, trails, cracks and holes, reflections, its evening and night
+js/salt-orders-ui.js      ...its orders: Spread Out, Follow Trail, Break the Crust, the rows on robots' and Mortar Pits' panels, the tips
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
 js/ocean-robots-ui.js     ...its robots in their Dry Suits, their headlamps, silt and bubbles, their loads and tools, shots and blasts under water, wrecks on the floor and the Carrier's pod (looks only)
 js/ocean-freight-ui.js    ...and its Cargo Sub's and Troop Sub's pictures, and how a lost submarine sinks
@@ -8774,6 +8810,9 @@ tools/forest-e2e.js       The Giant Forest's buttons, clicked in the real game: 
 tools/geode-test.js       The Geode (js/geode.js): the map, its light, one beam, two, turning, blowing up, rivals, the mission, saves (the same way)
 tools/geode-e2e.js        The Geode's buttons, clicked in the real game: Turn Crystal, Shoot Crystal, the panels of a crystal and the Heart, a road onto a crystal
 tools/geode-life-e2e.js   ...and its moths and crabs: where they go, and that they never touch the game (Playwright)
+tools/salt-test.js        The Salt Mirror (js/salt.js): the map, hiding, trails, the crust, its three orders, rivals, the mission, saves (the same way)
+tools/salt-life-e2e.js    ...and its flamingos and shrimp: where they go, what sends them up, and that they never touch the game (Playwright)
+tools/salt-e2e.js         The Salt Mirror's buttons, clicked in the real game: Follow Trail, Spread Out, Break the Crust, a Mortar Pit's, the tips
 tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
 tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
 tools/ice-life-e2e.js     ...and Under the Ice's seals and jellyfish: where they go, and that they never touch the game (Playwright)
@@ -9873,7 +9912,7 @@ hash, playing on the same; the same ridge twice the same.
 
 ```bash
 node tools/ocean-test.js [map|domes|subs|squid|hide|scars|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
-node tools/ocean-lockstep-test.js [game minutes] [ice|forest|geode]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest; geode: The Geode
+node tools/ocean-lockstep-test.js [game minutes] [ice|forest|geode|salt]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest; geode: The Geode; salt: The Salt Mirror
 ```
 
 The Gray Sound: both halves alike at every size, the trenches, bridges, caves, vents, kelp and fields, and what can't be built (map);
@@ -9895,6 +9934,10 @@ with it all (rivals); the mission played through at every level (mission); saves
 The Geode (`node tools/geode-test.js [part] [share]`): both halves alike and the light at the start (map); where light goes and what stops it (light); what
 one beam does (beam) and two (burn); Turn Crystal (turn); heaps and crystals blown up, one setting off the next, and growing back (blow); what a rival does with
 it all (rivals); the mission played through at every level (mission); saves and the same game twice (saves).
+
+The Salt Mirror (`node tools/salt-test.js [part] [share]`): both halves alike and what can be walked to and built on (map); who the shimmer hides (hide); who
+leaves a trail and how long it lasts (trail); what the crust carries, cracks, breaks and closes (crust); robots in a hole (stuck); its orders (spread, follow,
+break); what a rival does with it all (rivals); the mission played through at every level (mission); saves and the same game twice (saves).
 
 ```bash
 node tools/smoke-test.js http://localhost:8000/ .

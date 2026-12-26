@@ -75,7 +75,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground liesunder hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound underice giantforest geode chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground liesunder hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound underice giantforest geode salt chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 // Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
@@ -175,6 +175,10 @@ const controls = [
   ['geode', 2, ['Warbot', 'Turn Crystal'], ['#btn-attack', '#sel-turn']],
   ['geode', 3, ['Warbots', 'Shoot Crystal'], ['#btn-attack', '#sel-shoot']],
   ['geode', 4, ['Warbots', 'Turn Crystal'], ['#btn-attack', '#sel-turn']],
+  ['salt', 1, ['Warbots', 'Follow Trail'], ['#btn-attack', '#sel-trail']],
+  ['salt', 2, ['Warbots', 'Spread Out'], ['#btn-attack', '#sel-spread']],
+  ['salt', 3, ['Paths (R)', 'Road'], ['#btn-road']],
+  ['salt', 4, ['Warbots', 'Break the Crust'], ['#btn-attack', '#sel-crust']],
 ];
 const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/armies.js') + read('js/territories-ui.js') + read('js/tunnel.js') + read('js/hubs-ui.js') + read('js/ocean-ui.js') + read('js/ocean-subs-ui.js') + read('js/ocean-squid-ui.js') + read('js/ocean-hide-ui.js') + read('js/forest-orders-ui.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
 // (Standing Orders' Raid and behaviour goals: the panel makes those buttons from lists, so their ids are checked here.)

@@ -377,6 +377,16 @@ function litWorks(S) { return S.buildings.filter((b) => !b.dead && b.owner === 0
 /** The Geode: where a goal points once a robot that can do it is selected and `act` ('turn', 'shoot') is being picked: the marked crystal or heap; or null. */
 function gemMarked(S, act) { const A = UI.spaceAct, c = S.mission.gemMark; if (!A || A.kind !== 'gem' || A.act !== act || A.k !== undefined || !(c >= 0)) return null; const [x, y] = gemPlace(c); return { e: { x: x - 0.5, y: y - 0.5 }, ui: '' }; }
 
+/** The Salt Mirror: player 0's Warbots on the marked island once they have been told to spread out; and is there a road from that island over the salt to other firm ground (1, or 0)? */
+function saltHere(S) { return S.players[0].stats.saltSpread ? S.bots.filter((u) => u.owner === 0 && !u.dead && !u.inside && u.type === 'warbot' && S.mission.isle.includes(tIdx(Math.floor(u.x), Math.floor(u.y)))).length : 0; }
+function saltPaved(S) {
+  const isle = S.mission.isle, q = isle.filter((t) => S.road[t]), seen = new Set(q);
+  for (let h = 0; h < q.length; h++) { const i = q[h] % S.W, j = (q[h] / S.W) | 0; if (S.salt.firm[q[h]] === 1 && !isle.includes(q[h])) return 1; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(i + a, j + b)) { const t = tIdx(i + a, j + b); if (S.road[t] && !seen.has(t)) { seen.add(t); q.push(t); } } }
+  return 0;
+}
+/** The Salt Mirror: where a goal points once `act` ('follow', 'spread', 'break') is being picked: the marked tile; or null. */
+function saltMarked(S, act) { const A = UI.spaceAct, q = S.mission.saltMark; return A && A.kind === 'salt' && A.act === act && q ? { e: { x: q[0] % S.W, y: (q[0] / S.W) | 0 }, ui: '' } : null; }
+
 /** Under the Ice: the plate nearest (x, y) with nothing but open floor under it, no dome and no building (`th`: only one this thick). */
 function icePlateBy(S, x, y, th) {
   let best = 0, bd = Infinity;
@@ -3512,6 +3522,84 @@ const MISSIONS = [
         now(S) { const k = S.geode.gems.length - 1; return S.geode.a[k] === 6 ? 'The Heart burns them: a Warbot lasts 4 seconds.' : S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.gem === 'turn' && u.task.k === k && u.task.on) ? 'Your robot is turning the Heart: 40 seconds. Keep it alive.' : ''; },
         hint: 'Select your <b>Warbots</b> → <b>Turn Crystal</b>, click <b>the Heart</b>, then the arrow that points up.',
         ui: '#btn-attack, #sel-turn' },
+    ],
+  },
+  // The Salt Mirror (js/salt.js): a trail followed, the salt crossed spread out, a road over it, and the crust broken under a
+  // rival column, against a rival that only defends itself. (setup: S.mission.foe, the raiders at the end of the trail; trail, the
+  // tiles it runs over, kept fresh till it is followed; isle, the marked island's tiles; line, the column: [robot, tile, stuck
+  // once]; saltMark, the tile the map marks and its name: js/salt-orders-ui.js.)
+  {
+    id: 'salt', name: 'The Salt Mirror', chapter: 'War',
+    brief: 'A rival colony shares a salt flat with you. Follow a trail to its raiders, cross the salt without breaking it, build a road over it, then break the salt under a rival column.',
+    intro: [
+      '<b>Robots more than 8 tiles away are hidden</b>: from you, and from your rival. Flamingos fly up when any robot comes within 5 tiles, even a hidden one.',
+      '<b>Every robot leaves a trail</b> on the salt for 3 minutes. <b>Follow Trail</b> sends Warbots along a rival\'s.',
+      '<b>One spot holds 20 weight.</b> A Warbot adds 2 as it crosses, and 1 wears off every 10 seconds. At 20 the salt breaks, and robots on it are stuck for 10 seconds.',
+      '<b>Spread Out</b> sends each robot a different way. The salt under a <b>road</b> or a building never breaks.',
+      '<b>Break the Crust</b>: robots with guns shoot a spot until it breaks. The hole closes after 4 minutes.',
+    ],
+    mode: 'versus', seed: 11, size: 1, rough: 1, rich: 3, biome: 'salt', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.salt),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 40],
+    setup(S, diff) {
+      kit(S, KIT8, 4);
+      const L = getE(S.players[0].lander), M = S.mission, G = S.salt, W = S.W, X = (t) => (t % W) + 0.5, Y = (t) => ((t / W) | 0) + 0.5;
+      const dry = (x, y) => nearestTile(tIdx(x, y), (t) => G.firm[t] === 1 && walkable(t) && !S.road[t] && !S.bAt[t] && !S.res[t]);
+      L.stock.stone += 40; L.stock.cement += 40; L.stock.alloy += mPick([30, 24, 18], diff); L.stock.fuel += 24; L.stock.ammo = (L.stock.ammo || 0) + 40;
+      // Warbots on a flag in front of the base.
+      const f = dry(L.x + 1, L.y - 5), r = { id: S.nextId++, owner: 0, x: X(f), y: Y(f) };
+      S.rallies.push(r);
+      for (let n = 0; n < 12; n++) { const u = addBot(0, 'warbot', X(f) - 0.4 + 0.27 * (n % 4), Y(f) - 0.3 + 0.3 * ((n / 4) | 0)); u.ammo = botMag('warbot', 0); u.task = { type: 'hold', rally: r.id, slot: n }; }
+      // The raiders on the island to the right, and the trail they left on the salt between it and the base.
+      const camp = dry(31, 50); M.foe = [];
+      for (let n = 0; n < mPick([1, 2, 3], diff); n++) { const u = addBot(1, 'warbot', X(camp) - 0.3 + 0.3 * n, Y(camp)); u.ammo = botMag('warbot', 1); u.task = { type: 'stand', i: camp % W, j: (camp / W) | 0 }; M.foe.push([u.id, camp]); }
+      const out = (x, y) => nearestTile(tIdx(x, y), (t) => saltThin(t) && walkable(t)), way = [out(19, 51)]; M.trail = [];
+      for (const to of [out(21, 46), out(27, 46), camp]) { const a = way[way.length - 1]; way.push(...(findPath(a % W, (a / W) | 0, to % W, (to / W) | 0) || []).filter((t, k) => k || t !== a)); }
+      for (let k = 0; k + 1 < way.length; k++) if (saltOpen(way[k]) && way[k] !== way[k + 1]) { M.trail.push(way[k]); G.tr.push([way[k], way[k + 1], 1, X(way[k]) * 32, Y(way[k]) * 32, X(way[k + 1]) * 32, Y(way[k + 1]) * 32, 0, 6]); }
+      saltIndex();
+      // The island in front of the base, and the column on the salt past it.
+      const mid = dry(15, 45), seen = new Set([mid]), go = [mid];
+      for (let h = 0; h < go.length; h++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = (go[h] % W) + a, j = ((go[h] / W) | 0) + b, t = tIdx(i, j); if (inMap(i, j) && !seen.has(t) && G.firm[t] === 1) { seen.add(t); go.push(t); } }
+      M.isle = go; M.mid = mid;
+      const at = tIdx(15, 34); M.line = []; // (open salt, clear of the firm ground on both sides)
+      for (let n = 0; n < mPick([3, 4, 5], diff); n++) { const u = addBot(1, 'warbot', X(at) - 0.25 + 0.25 * (n % 3), Y(at) - 0.15 + 0.3 * ((n / 3) | 0)); u.ammo = botMag('warbot', 1); u.task = { type: 'stand', i: at % W, j: (at / W) | 0 }; M.line.push([u.id, at, 0, at]); }
+      computeTerritory();
+      M.saltMark = null;
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    /** The raiders and the column stand where they were told to, the trail stays fresh till it has been followed, and what the map marks next. */
+    tick(S, M) {
+      const s = S.players[0].stats, up = (q) => { const u = getE(q[0]); return u && !u.dead ? u : null; };
+      for (const q of M.line) { const u = getE(q[0]); if (!u || u.dead || u.saltT) q[2] = 1; else { const t = tIdx(Math.floor(u.x), Math.floor(u.y)); q[3] = saltOpen(t) ? t : q[1]; } }
+      for (const q of [...M.foe, ...M.line]) { const u = up(q); if (u && !q[2] && !u.inside && (!u.task || u.task.type !== 'stand')) { u.path = null; u.task = { type: 'stand', i: q[1] % S.W, j: (q[1] / S.W) | 0 }; } }
+      const found = s.saltFound || !M.foe.some(up);
+      if (!found && S.tick % 60 === 0) for (const q of S.salt.tr) if (q[2] === 1 && M.trail.includes(q[0])) q[7] = Math.floor(S.time);
+      if (saltHere(S) >= 8) M.here = 1;
+      const road = saltPaved(S), left = M.line.find((q) => !q[2]);
+      M.saltMark = !found ? [M.trail[0], 'Rival trail'] : !M.here ? [M.mid, 'Marked island'] : !road ? [M.mid, 'Build a road to here'] : left ? [left[3], 'Rival column'] : null;
+    },
+    goals: [
+      { kind: 'salttrail', n: 1, text: 'Follow the rival trail to its raiders',
+        count: (P, S) => (P.stats.saltFound || !S.mission.foe.some(([id]) => { const u = getE(id); return u && !u.dead; }) ? 1 : 0),
+        focus: (S) => saltMarked(S, 'follow'),
+        now(S) { return S.salt.hunts.some((h) => h.p === 0) ? 'Your Warbots are on the trail. They attack when they are within 8 tiles of the raiders.' : ''; },
+        hint: 'Select your <b>Warbots</b> → <b>Follow Trail</b>, then click the marked trail.',
+        ui: '#btn-attack, #sel-trail' },
+      { kind: 'saltspread', n: 8, text: 'Spread out and bring {n} Warbots to the marked island',
+        count: (P, S) => saltHere(S),
+        focus: (S) => saltMarked(S, 'spread'),
+        now(S) { return S.bots.some((u) => u.owner === 0 && !u.dead && u.saltT) ? 'The salt broke. Robots on it are stuck for 10 seconds, then climb out.' : ''; },
+        hint: 'Select your <b>Warbots</b> → <b>Spread Out</b>, then click the marked island.',
+        ui: '#btn-attack, #sel-spread' },
+      { kind: 'saltroad', n: 1, text: 'Build a road over the salt to the marked island',
+        count: (P, S) => saltPaved(S),
+        hint: '<b>Paths</b> (<kbd>R</kbd>) → <b>Road</b>: drag from your base to the marked island. The salt under a road never breaks.',
+        ui: '#btn-road' },
+      { kind: 'saltline', n: [3, 4, 5], text: 'Break the salt under {n} Warbots of the rival column',
+        count: (P, S) => S.mission.line.filter((q) => q[2]).length,
+        focus: (S) => saltMarked(S, 'break'),
+        now(S) { return S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.type === 'tideburn' && u.task.salt !== undefined) ? 'They shoot the salt. It breaks at 20 weight.' : ''; },
+        hint: 'Select your <b>Warbots</b> → <b>Break the Crust</b>, then click the marked spot under the rival column.',
+        ui: '#btn-attack, #sel-crust' },
     ],
   },
   {
