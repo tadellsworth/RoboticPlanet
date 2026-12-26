@@ -2042,13 +2042,13 @@ function landDry(art) {
   if (!art || !/^plant-springs-\d$/.test(art.key || '')) return art; if (art.dry) return art.dry;
   const w = art.img.width, h = art.img.height, c = landCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(art.img, 0, 0);
   let im; try { im = g.getImageData(0, 0, w, h); } catch (e) { return (art.dry = art); } // (as it is, where a picture can't be read: a page opened from a file)
-  const d = im.data, [soft, grit] = landGrain(), T = LAND.dry, m = 256 / w, cell = 9, pt = (x, y, k) => (x + 0.15 + 0.7 * hash2(x, y, 6431 + k)) * cell;
+  const d = im.data, [soft, grit] = landGrain(), T = LAND.dry, m = 256 / w, cell = 9, pt = (u, v, k) => ((k ? v : u) + 0.15 + 0.7 * hash2(u, v, 6431 + k)) * cell;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const o = (y * w + x) * 4, r = d[o], wet = clamp((Math.max(d[o + 1], d[o + 2]) - r * 1.04) / 26, 0, 1); if (!d[o + 3] || !wet) continue;
     const X = (x * m) | 0, Y = (y * m) | 0, q = (Y & 255) * 256 + (X & 255), at = clamp((d[o + 1] - 96) / 110 + 0.16 * soft[q * 3 & 65535] + 0.10 * grit[q], 0, 1) * (T.length - 1), a = Math.min(T.length - 2, at | 0), f = at - a;
     // (the cracks: where two of the mud's plates are equally near)
-    const cx = Math.floor(X / cell), cy = Math.floor(Y / cell); let n1 = 1e9, n2 = 1e9; for (let v = cy - 1; v <= cy + 1; v++) for (let u = cx - 1; u <= cx + 1; u++) { const e = Math.hypot(X - pt(u, v, 0), Y - pt(u, v, 1)); if (e < n1) { n2 = n1; n1 = e; } else if (e < n2) n2 = e; }
-    const k = (1 + 0.10 * grit[q]) * (1 - 0.34 * clamp(1.3 - (n2 - n1), 0, 1)) * (1 + 0.05 * (hash2(cx, cy, 6433) - 0.5));
+    const cx = Math.floor(X / cell), cy = Math.floor(Y / cell); let n1 = 1e9, n2 = 1e9, plate = 0; for (let v = cy - 1; v <= cy + 1; v++) for (let u = cx - 1; u <= cx + 1; u++) { const e = Math.hypot(X - pt(u, v, 0), Y - pt(u, v, 1)); if (e < n1) { n2 = n1; n1 = e; plate = hash2(u, v, 6433); } else if (e < n2) n2 = e; }
+    const k = (1 + 0.10 * grit[q]) * (1 - 0.34 * clamp(1.3 - (n2 - n1), 0, 1)) * (1 + 0.10 * (plate - 0.5));
     for (let b = 0; b < 3; b++) d[o + b] += ((T[a][b] + (T[a + 1][b] - T[a][b]) * f) * k - d[o + b]) * wet;
   }
   g.putImageData(im, 0, 0);
