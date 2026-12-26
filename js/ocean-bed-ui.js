@@ -45,7 +45,7 @@ function seaDrifts(ctx, i, j, x, y) {
   if (S.terrain[tIdx(i, j)] === T_GROUND) for (let q = 0; q < 9; q++) if (q !== 4 && seaRockAt(i + (q % 3) - 1, j + ((q / 3) | 0) - 1)) { seaCrag(ctx, i, j, x, y, null); break; }
 }
 /** Is there a crag on tile (i, j) (none past the map's edge)? */
-function seaRockAt(i, j) { return inMap(i, j) && S.terrain[tIdx(i, j)] === T_ROCK; }
+function seaRockAt(i, j) { return inMap(i, j) && S.terrain[tIdx(i, j)] === T_ROCK && !(iceOn() && iceWallAt(tIdx(i, j))); } // (a heap of ice stands on the silt by itself: js/ocean-ice-ui.js)
 
 // The scattered bits' picture (bits.webp): eight across, four rows; how often each row comes up, and which of the last two are rarer.
 const SEA_BITS = { cols: 8, rows: 4, odds: [0.58, 0.8, 0.9, 1] };
@@ -536,6 +536,7 @@ function seaTint(o) {
 function seaBedLight(ctx, ox, oy, z, v0, v1) {
   const C = SEA_BED, beams = suitBeams(ox, oy, z, v0, v1);
   seaScrap(ctx, ox, oy, z, false); // (broken robots lie in the silt, and are lit with it)
+  if (iceOn()) iceFloor(ctx, ox, oy, z, v0, v1, false);
   if (gfxStep() === 'saver') { // (one flat teal, and the robots' beams in the water)
     C.flares = [];
     todGrade(ctx, 0, 0, R.w, R.h, C.amb.map((v) => v * 1.06), C.amb.map((v) => v * C.scatter), null); seaCavePlain(ctx, ox, oy, z, v0, v1);
@@ -548,6 +549,7 @@ function seaBedLight(ctx, ox, oy, z, v0, v1) {
   b.fillStyle = `rgb(${C.amb.map((v) => Math.round(v * 255)).join(',')})`; b.fillRect(0, 0, w, h);
   const dx = 1.4 * Math.sin(T * 0.11), dy = 1.1 * Math.sin(T * 0.083 + 1); // (the patches wander a little, as light through moving water)
   b.drawImage(P, x0 + (dx - E) * q, y0 + (dy - E) * q, P.width * q, P.height * q);
+  if (iceOn()) iceLight(b, x0, y0, q); // (what comes through the ice: js/ocean-ice-ui.js)
   b.globalCompositeOperation = 'screen'; // (lamps over one another brighten evenly, never past white in one colour first)
   const cone = seaCone();
   seaCaveLight(b, x0, y0, q, v0, v1); // (the dry caves', shut in by their rock)
@@ -566,6 +568,7 @@ function seaBedLight(ctx, ox, oy, z, v0, v1) {
   ctx.restore();
   // (what the water throws back is the same everywhere on Auto: half the work)
   suitHaze(ctx, beams, gfxStep() === 'auto' ? `rgb(${C.amb.map((v) => Math.round(v * C.scatter * 320)).join(',')})` : { c: B, w, h, q: k, k: C.scatter }, ox, oy, z, v0, v1);
+  if (iceOn()) iceFloor(ctx, ox, oy, z, v0, v1, true);
 }
 
 /* ------------------------------------------------------------------ marine snow */

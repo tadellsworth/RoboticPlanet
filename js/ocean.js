@@ -72,6 +72,7 @@ const OCEAN = {
 
 /** The Grey Sound (generateMap): what generateMap returns, with `cave` and `ocean`. */
 function oceanMap(seed, W, H, cfg) {
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ice) return iceMap(seed, W, H, cfg); // (Under the Ice: js/ocean-ice.js)
   const O = OCEAN, N = W * H, RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
   const terrain = new Uint8Array(N).fill(T_GROUND), res = new Uint8Array(N), amt = new Uint8Array(N), elev = new Uint8Array(N);
   const ramp = new Uint8Array(N), fert = new Uint8Array(N), grow = new Float32Array(N).fill(1), cave = new Uint8Array(N);

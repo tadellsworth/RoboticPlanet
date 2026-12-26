@@ -1668,7 +1668,7 @@ function paintTile(ctx, i, j, other, blend) {
     if (S.ocean) seaDeepTile(ctx, i, j, x, y); else drawChasm(ctx, i, j, x, y); // (The Grey Sound's trenches: js/ocean-deep-ui.js)
   } else if (terr === T_ROCK && !R.grave) { // (The Graveyard's crags are piles of wreckage: graveDeckPaint)
     if (S.ocean && S.cave[t]) { seaDrifts(ctx, i, j, x, y); seaDeepTile(ctx, i, j, x, y); } // (the rock of a sea cave: js/ocean-deep-ui.js)
-    else if (tex.rock && R.biome === 'seafloor') { seaDrifts(ctx, i, j, x, y); seaScars(ctx, i, j, x, y, t); seaCrag(ctx, i, j, x, y, tex.rock); } // (a crag worn and rounded, standing in the silt: js/ocean-bed-ui.js)
+    else if (tex.rock && R.biome === 'seafloor') { seaDrifts(ctx, i, j, x, y); seaScars(ctx, i, j, x, y, t); if (seaRockAt(i, j)) seaCrag(ctx, i, j, x, y, tex.rock); } // (a crag worn and rounded, standing in the silt: js/ocean-bed-ui.js)
     else if (tex.rock) {
       drawTexture(ctx, tex.rock, i, j, x, y);
       if (blend && other.tex.rock) blendTexture(ctx, other.tex.rock, blend, i, j, x, y);
@@ -11461,6 +11461,7 @@ function render(dtReal) {
   drawDomes(ctx, ox, oy, z, inView); // (Shield Domes over their bases)
   if (S.ocean && typeof drawSeaDomes === 'function') drawSeaDomes(ctx, ox, oy, z, inView); // (The Grey Sound's glass domes: js/ocean-ui.js)
   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 2); // (its fish and sharks: js/ocean-life-ui.js)
+  if (S.ocean && typeof iceOn === 'function' && iceOn()) iceShafts(ctx, ox, oy, z); // (Under the Ice: daylight down the holes, js/ocean-ice-ui.js)
   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
