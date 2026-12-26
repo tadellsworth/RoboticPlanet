@@ -267,7 +267,13 @@ function saltTrack(ctx, x0, y0, x1, y1, w, al, ox, oy, z, h) {
   const k = w < 4.5 ? 1 : w < 14 ? 2 : 3, e = saltPic('trail-' + k); if (!e || al < 0.02) return;
   const im = artMip(e, 4 * z * R.dpr), tall = k === 1 ? 1 : k === 2 ? 1.6 : 2.4, d = Math.hypot(x1 - x0, y1 - y0), l = Math.min(3.9, d + 0.14), u = h * (4 - l), s = im.width / 4;
   ctx.save(); ctx.translate(ox + x0 * z, oy + y0 * z); ctx.rotate(Math.atan2(y1 - y0, x1 - x0)); ctx.globalAlpha = Math.min(1, al);
-  ctx.drawImage(im, u * s, 0, l * s, im.height, -0.07 * z, -tall / 2 * z, l * z, tall * z); ctx.restore();
+  if (z * R.dpr >= 44 && d > 0.8 && d < 1.8) { // (up close: a whole step, its two ends soft, so that one runs into the next and a turn shows no corner)
+    const L = d > 1.2 ? 1.414 : 1, E = 0.3, v = Math.floor(h * 4), q = e.img.width / 4, c = saltMade(`trail-${k}-${L}-${v}`, Math.round((L + E) * q), e.img.height, (g, w1, h1) => {
+      g.drawImage(e.img, v / 4 * (4 - L - E) * q, 0, (L + E) * q, h1, 0, 0, w1, h1); const m = g.createLinearGradient(0, 0, w1, 0), f = E / (L + E);
+      m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(f, '#000'); m.addColorStop(1 - f, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m; g.fillRect(0, 0, w1, h1);
+    }), t = d / L; ctx.drawImage(c, -E / 2 * t * z, -tall / 2 * z, (L + E) * t * z, tall * z);
+  } else ctx.drawImage(im, u * s, 0, l * s, im.height, -0.07 * z, -tall / 2 * z, l * z, tall * z);
+  ctx.restore();
 }
 function saltUnder(ctx, ox, oy, z, v0, v1) {
   const V = saltFrame(), G = S.salt, W = S.W, U = SALT_UI, now = S.time, inV = (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
