@@ -5076,7 +5076,10 @@ under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (
 
 **The light's numbers** (`SPACE_NEW`): `amb` is what the pale ground is multiplied by at each hour (`high`: the same for the three maps
 out among the Ring's rocks, where no air reddens the low sun), `lamps` how strong the lamps are, `own` the white pool that keeps a
-deposit's colours. Everything that shines on the ground is drawn into the same quarter-size picture with `screen`. At dusk and dawn
+deposit's colours. Everything that shines on the ground is drawn into the same quarter-size picture with `screen`. The patches that
+lighten the ground follow the hour (`lit`), or at night they'd be grey daylight on a blue deck. In the dark every robot and building
+throws a pool of its own side's color (`side`) and its warm lamp is turned down for it (the two together are white): friend and foe
+must be told apart at a glance. At dusk and dawn
 the line between day and night sweeps over the land from east to west: `duskLineLight` (`js/sunset.js`) draws the night behind it
 into that picture before the lamps, so a lamp still opens the dark; what stands there gets a little of the same shade
 (`duskSky`). The sunset's other passes are not drawn on these maps.
