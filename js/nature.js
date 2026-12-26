@@ -399,10 +399,10 @@ function natWetGround(ctx, ox, oy, z, v0, v1, w) {
     const i0 = Math.max(0, Math.floor(v0.x)), i1 = Math.min(S.W - 1, Math.ceil(v1.x)), j0 = Math.max(0, Math.floor(v0.y)), j1 = Math.min(S.H - 1, Math.ceil(v1.y));
     const seed = S.seed | 0, road = new Path2D(), pud = new Path2D(), hi = new Path2D();
     let roads = 0, puds = 0;
-    const sc = Math.sqrt(w);
+    const sc = Math.sqrt(w), own = R.land ? [] : null; // (own: on the natural land the road's own surface shines, bends and ends and all, not its whole tile)
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const t = j * S.W + i;
-      if (S.road[t] && S.terrain[t] === T_GROUND && !S.bAt[t]) { road.rect(ox + i * z, oy + j * z, z, z); roads++; }
+      if (S.road[t] && S.terrain[t] === T_GROUND && !S.bAt[t]) { if (own && ART[R.roadPc.get(t)]) own.push(t); else { road.rect(ox + i * z, oy + j * z, z, z); roads++; } }
       const p = natPuddle(i, j, t, seed);
       if (!p) continue;
       const x = ox + p.x * z, y = oy + p.y * z, rx = p.rx * z * sc, ry = p.ry * z * sc;
@@ -410,6 +410,14 @@ function natWetGround(ctx, ox, oy, z, v0, v1, w) {
       pud.moveTo(x + rx, y); pud.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
       hi.moveTo(x + rx * 0.5, y - ry * 0.35); hi.ellipse(x - rx * 0.1, y - ry * 0.35, rx * 0.55, ry * 0.32, 0, 0, Math.PI * 2);
       puds++;
+    }
+    if (own && own.length) {
+      ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.2 * w;
+      for (const t of own) { // (the painted piece's own outline, kept by roadTint; set to whole pixels, so two pieces meet without a line between them)
+        const i = t % S.W, j = (t / S.W) | 0, x = Math.round(ox + i * z), y = Math.round(oy + j * z), c = roadTint(R.roadPc.get(t), 'rgb(150,170,196)', z * (R.dpr || 1));
+        ctx.drawImage(c, x, y, Math.round(ox + (i + 1) * z) - x, Math.round(oy + (j + 1) * z) - y);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
     if (roads) { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(150,170,196,${0.2 * w})`; ctx.fill(road); ctx.globalCompositeOperation = 'source-over'; }
     if (puds) {

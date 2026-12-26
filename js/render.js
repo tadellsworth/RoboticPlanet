@@ -1658,13 +1658,13 @@ function paintTile(ctx, i, j, other, blend) {
   else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) { if (!R.land) drawBurnt(ctx, i, j, x, y); } // (R.land: landGrown)
   if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
   if (R.biome === 'seafloor' && terr === T_GROUND && !ctx.over) { if (!S.ocean || !seaBare(t)) seaBits(ctx, i, j, x, y, t); if (S.ocean) seaDeepTile(ctx, i, j, x, y); } // (stones, shells and small things alive on the sea bed; a trench's rim, a bridge, a cave's floor)
-  if (R.meadow && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y);
+  if (R.meadow && !R.land && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y); // (R.land: landMeadow)
   if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
   if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
   const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Grey Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
   if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t) && !(R.land && !ctx.over && landScarred())) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
   if ((S.ewK || S.caveIn) && typeof t4PaintTile === 'function') t4PaintTile(ctx, i, j, x, y, t); // (an earthwork, a caved-in tunnel's groove: js/terraform4.js)
-  if (R.land) drawSeepTile(ctx, i, j, x, y, t, false); // (window.NEWLAND: the oil lies under everything that is built or grows there)
+  if (R.land) drawSeepTile(ctx, i, j, x, y, t, false); // (window.NEWLAND: under everything that is built or grows there; on open land it is in the ground's own picture already)
   if (S.ocean && (S.road[t] || (S.rail && S.rail[t]))) drawSeepTile(ctx, i, j, x, y, t, false, true); // (the crust round an oil seep, under the road or track: js/seep.js)
   if (S.road[t] && !(R.orbital && orbTile(t))) { if (S.ocean && seaBridge(t)) drawRoadArt(ctx, i, j, x, y, t); else if (rock) seaMouthRoad(ctx, rock, i, j, x, y); else if (terr === T_GROUND) drawRoad(ctx, i, j, x, y); else drawCrossing(ctx, i, j, x, y, t); } // (a bridge's own plating is its road; a natural bridge's its stone, with the end of a road running out on to it)
   if (S.rail && S.rail[t]) {
@@ -2985,7 +2985,7 @@ function railSoon(a, b) {
  */
 function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) {
   if (!ART[K.rail ? 'rail-straight-0' : 'road-straight-0']) return false;
-  const px = z * (R.dpr || 1), W = S.W, near = new Map();
+  const px = z * (R.dpr || 1), W = S.W, near = new Map(), lit = R.land ? withTod : (_, art, draw) => draw(art); // (on the natural land in the light of the hour, as the ground under it is: by night it shone in full daylight)
   ctx.save();
   R.sketch = K;
   try {
@@ -3001,7 +3001,10 @@ function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) 
     }
     if (!S.ocean) for (const [t] of near) { // (the end of the laid road, opening onto the sketch)
       const pc = at(t);
-      if (pc && (K.rail || R.roadPc.get(t) !== roadPcId(pc))) { ctx.globalAlpha = 0.9; ctx.drawImage(artMip(ART[pc.key], px), ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z); }
+      if (!pc || (!K.rail && R.roadPc.get(t) === roadPcId(pc))) continue;
+      const x = ox + (t % W) * z, y = oy + ((t / W) | 0) * z, on = R.land && !K.rail && TOD.active ? TOD.state.lights : 0;
+      ctx.globalAlpha = 0.9; lit(ctx, ART[pc.key], (a) => ctx.drawImage(artMip(a, px), x, y, z, z));
+      if (on > 0.01) { const o = wayOwner(t), line = roadTint(pc.mask + '-strip', (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', px); if (line) { ctx.globalAlpha = on * 0.7; ctx.drawImage(line, x, y, z, z); } } // (and its kerbs lit again, as drawRoadGlow lit them)
     }
     for (const t of S.ocean ? [...list, ...near.keys()] : list) { // (The Grey Sound: its floor is dark, a laid tile painted afresh shows as a pale square: just the sketch's own end, as far as the laid road)
       const i = t % W, j = (t / W) | 0;
@@ -3009,7 +3012,7 @@ function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) 
       const pc = at(t), x = ox + i * z, y = oy + j * z, by = near.get(t), c = typeof col === 'function' ? col(by ?? t) : col, end = S.ocean && by !== undefined && pc ? seaSketchEnd(pc, t, K, px) : null;
       if (!pc || (S.ocean && by !== undefined && !end)) continue;
       const as = (img) => (end ? end(img) : S.ocean && pc.nb ? seaRunOut(img, pc) : img);
-      ctx.globalAlpha = body * (crossTile(t) ? 0.6 : 1); ctx.drawImage(as(artMip(ART[pc.key], px)), x, y, z, z);
+      ctx.globalAlpha = body * (crossTile(t) ? 0.6 : 1); lit(ctx, ART[pc.key], (a) => ctx.drawImage(as(artMip(a, px)), x, y, z, z));
       const tint = K.rail ? railStripTint : roadTint, mk = K.rail ? pc.mask : pc.mask + '-strip', halo = as(tint(mk, c, px, 0.03));
       if (halo) { ctx.globalAlpha = edge * 0.9; ctx.drawImage(halo, x, y, z, z); }
       const line = as(tint(mk, c, px));
@@ -3656,6 +3659,24 @@ function bridgePiece(i, j, arms, lv) {
 const BRIDGE_ARMS = Array.from({ length: 16 }, (_, m) => 'nesw'.split('').filter((_c, k) => m & (1 << k)).join(''));
 
 /**
+ * (The natural land) The shadow of the bridge tile at (x, y), to the south-east: the deck's own line, sweeping round a bend with it and running on into the
+ * next tile's, with a soft edge (a few strokes, each a little narrower) and a rounded end where the deck comes down on to the land.
+ */
+function bridgeShade(ctx, i, j, x, y, arms, hw, deep) {
+  const c = TP / 2, to = ARM_DIRS.map(([di, dj], k) => (!arms[k] ? 0 : inMap(i + di, j + dj) && S.terrain[tIdx(i + di, j + dj)] === T_GROUND ? c - hw * 0.8 : c + 9)), n = arms.filter(Boolean).length;
+  ctx.save(); ctx.translate(x + c + (deep ? 5 : 2.5), y + c + (deep ? 6 : 5)); ctx.beginPath();
+  const k = n === 2 ? [0, 1, 2, 3].find((a) => arms[a] && arms[(a + 1) % 4]) : undefined;
+  if (k !== undefined) { // a bend: a quarter ring about the corner between its arms
+    const l = (k + 1) % 4, [ax, ay] = ARM_DIRS[k], [bx, by] = ARM_DIRS[l], u = to[k] < c ? 0.7 : 1, v = to[l] < c ? 0.7 : 1; // (short of the side that comes down on land)
+    const px = (ax + bx) * c, py = (ay + by) * c, a0 = Math.atan2(ay * c - py, ax * c - px), a1 = Math.atan2(by * c - py, bx * c - px), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), m = a0 + d / 2;
+    if (u === 1) ctx.moveTo(ax * (c + 9), ay * (c + 9)); ctx.arc(px, py, c, m - d / 2 * u, m + d / 2 * v, d < 0); if (v === 1) ctx.lineTo(bx * (c + 9), by * (c + 9));
+  } else ARM_DIRS.forEach(([dx, dy], a) => { if (arms[a]) { ctx.moveTo(0, 0); ctx.lineTo(dx * to[a], dy * to[a]); } });
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = deep ? 'rgba(0,0,0,0.12)' : 'rgba(0,16,26,0.13)';
+  for (let q = 0; q < 4; q++) { ctx.lineWidth = 2 * hw + 3.6 - 1.7 * q; ctx.stroke(); }
+  ctx.restore();
+}
+
+/**
  * A bridge tile, lit like the cliffs (from the top-left): a level deck at clifftop height with
  * railings on both edges, the deck slab and its girders showing along the south side, and the
  * bridge's shadow far below on a canyon floor (or close by on water). A rail bridge carries
@@ -3678,7 +3699,8 @@ function drawBridge(ctx, i, j, x, y, t, rail) {
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
   // Shadow: soft and far off to the south-east on a canyon floor, close by on water.
-  if (deep) { fill('rgba(0,0,0,0.22)', rects(hw + 3, 8, 16)); fill('rgba(0,0,0,0.22)', rects(hw, 8, 16)); }
+  if (R.land) bridgeShade(ctx, i, j, x, y, arms, hw, deep); // (window.NEWLAND: soft, and along the deck's own line)
+  else if (deep) { fill('rgba(0,0,0,0.22)', rects(hw + 3, 8, 16)); fill('rgba(0,0,0,0.22)', rects(hw, 8, 16)); }
   else fill('rgba(0,18,28,0.4)', rects(hw + 1, 2, 5));
   // The bridge art, for straight runs and their ends, bends and junctions (without it, drawn).
   // (Batch 65, "Curved deck": a bend or junction has a piece of its own for its arms, n e s w in that order)
@@ -18288,10 +18310,10 @@ function paintScars(ctx, i, j, x, y, t) {
 }
 
 /** Tile (i, j)'s `lo` shell holes (seven at most). */
-function scarHoles(ctx, i, j, x, y, lo) {
+function scarHoles(ctx, i, j, x, y, lo, art) {
   for (let n = 0, m = Math.min(lo, 7); n < m; n++) {
     const r = TP * (0.09 + 0.07 * hash2(i, j, 600 + n)), px = x + r + 2 + hash2(i, j, 610 + n) * (TP - 2 * r - 4), py = y + r + 2 + hash2(i, j, 620 + n) * (TP - 2 * r - 4);
-    scarHole(ctx, px, py, r);
+    scarHole(ctx, px, py, r, art);
   }
 }
 
@@ -18464,9 +18486,8 @@ function paintScarGround(ctx, i, j, x, y) {
   if (keep) { const c = document.createElement('canvas'); c.width = c.height = res; c.getContext('2d').drawImage(C.c, 0, 0); keep.set(kk, c); }
 }
 
-/** A shell hole of radius r (px) at (x, y): the lip, the bowl, its shadowed far side. */
-function scarHole(ctx, x, y, r) {
-  const art = ART['scar-hole'];
+/** A shell hole of radius r (px) at (x, y): the lip, the bowl, its shadowed far side (art: its sheet; the natural land has one in each biome's earth, landScarArt). */
+function scarHole(ctx, x, y, r, art = ART['scar-hole']) {
   if (art) { drawSheetFrame(ctx, art, Math.floor(hash2(Math.round(x * 3), Math.round(y * 3), 913) * art.frames), x, y, r * 2 / 0.32 * 1.15, 0, 0); return; }
   ctx.fillStyle = 'rgba(122,98,68,0.75)';
   ctx.beginPath(); ctx.ellipse(x - r * 0.1, y - r * 0.12, r * 1.3, r * 1.1, 0, 0, Math.PI * 2); ctx.fill();
@@ -18476,9 +18497,8 @@ function scarHole(ctx, x, y, r) {
   ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.12, r * 0.6, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
 }
 
-/** A big crater of radius r (px) at (x, y), seeded by its tile s: thrown earth round it in clods, a deep bowl, the shade. */
-function scarBigCrater(ctx, x, y, r, s) {
-  const art = ART['scar-crater'];
+/** A big crater of radius r (px) at (x, y), seeded by its tile s: thrown earth round it in clods, a deep bowl, the shade (art: as for scarHole). */
+function scarBigCrater(ctx, x, y, r, s, art = ART['scar-crater']) {
   if (art) { drawSheetFrame(ctx, art, s % art.frames, x, y, r * 2 / 0.3 * 1.08, 0, 0); return; } // (the rim at 0.3 of the frame)
   const h = (k) => hash2(s, k, 701);
   // the spray of earth thrown out, then the raised rim
