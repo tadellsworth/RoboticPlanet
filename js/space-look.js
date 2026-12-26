@@ -54,7 +54,7 @@ function spRubble(ctx, i0, j0, i1, j1) {
 
 /* ------------------------------------------------------------------ the light */
 
-const SPL = { buf: null, pat: null, pool: new Map(), at: null };
+const SPL = { buf: null, pat: null, pool: new Map(), side: {}, at: null };
 /** Broad patches over the whole map, a pixel a tile: [the lighter ones, a little warm; the darker ones, a little blue]. */
 function spPatches() {
   if (SPL.patFor === S) return SPL.pat;
@@ -110,10 +110,16 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   b.globalCompositeOperation = 'screen';
   const put = (x, y, r, a, c) => { if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) return; const s = r * q; b.globalAlpha = Math.min(1, a * lamp); b.drawImage(spPool(c), x0 + x * q - s, y0 + y * q - s, s * 2, s * 2); };
   for (const [x, y, r, a] of spFixed()) put(x, y, r, a, C.warm);
-  for (const o of S.buildings) if (!o.dead && o.done !== false) { const s = o.size || 1; put(o.x + s / 2, o.y + s / 2, 2.6 + s, 0.62, C.warm); }
+  // (in the dark each robot and building throws a small pool of its own side's color too, so friend and foe are told apart at a glance)
+  const dark = Math.min(1, (1 - lit) * 1.5), side = (p) => { const h = ownerColor(p); return SPL.side[h] || (SPL.side[h] = [1, 3, 5].map((n) => parseInt(h.slice(n, n + 2), 16))); };
+  for (const o of S.buildings) {
+    if (!buildingNightOn(o)) continue; // (not built yet, cut off or shorted: dark)
+    const s = BDEFS[o.type].foot || 1, c = bCentre(o), w = o.type === 'wall' ? 0.4 : 1;
+    put(c.x, c.y, (2.6 + s) * w, (0.62 - 0.44 * dark) * w, C.warm); if (dark > 0.05) put(c.x, c.y, (1.1 + s * 0.8) * w, dark, side(o.owner)); // (the warm light less in the dark: the two together are white)
+  }
   for (const u of S.bots) {
     if (u.dead || u.alt || u.x < v0.x - 4 || u.x > v1.x + 4 || u.y < v0.y - 4 || u.y > v1.y + 4) continue;
-    put(u.x, u.y, 1.5, 0.42, C.cool);
+    put(u.x, u.y, 1.5, 0.42, C.cool); if (dark > 0.05) put(u.x, u.y, 1.25, 0.9 * dark, side(u.owner));
     const a = u.rface === undefined ? u.face || 0 : u.rface, L = 3.4 * q; b.globalAlpha = Math.min(1, 0.72 * lamp); b.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), x0 + u.x * q, y0 + u.y * q); b.drawImage(spCone(), 0.2 * q, -L * 0.4, L, L * 0.8); b.setTransform(1, 0, 0, 1, 0, 0);
   }
   for (let j = Math.max(0, Math.floor(v0.y) - 2); j < Math.min(S.H, v1.y + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i < Math.min(S.W, v1.x + 2); i++) {
