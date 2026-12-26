@@ -288,7 +288,7 @@ function subRows(u) {
 const SEA_CARGO_SAYS = 'Cargo Subs work by themselves, between your Sub Pens and the places on Supply by sub. To set down a Drop Outpost, open one\'s panel.';
 function seaSelHint(ids) {
   const us = ids.map(getE), all = (k) => us.length > 0 && us.every((u) => u && BOTS[u.type].sub && (!k || u.type === k));
-  return !all() ? '' : (all('cargosub') ? SEA_CARGO_SAYS : all('troopsub') ? 'Select the robots to carry as well (Shift-click or a box), then right-click where to land them.'
+  return !all() ? '' : (all('cargosub') ? SEA_CARGO_SAYS : all('troopsub') ? 'Shift-click the robots to carry as well (or Shift-drag a box round them), then right-click where to land them.'
     : 'Right-click a rival building, dome or submarine and Pikes attack it; open floor or a trench, and they hold there.') + ' Right-click a Sub Pen of yours to send them home to load and mend. Esc clears.';
 }
 const SEA_PIKE_HINT = 'Select a <b>Pike</b> and right-click this. While a dome\'s glass is whole over a building, the glass takes the hits: break it first. Command Bases and Keeps can\'t be taken by torpedoes: robots have to.';
@@ -299,7 +299,7 @@ function subButtons(u) {
   const q = `<button class="btn" id="sh-sub-quiet"${subQuietable(u) ? '' : ' disabled title="Once it is under way"'}>${u.quiet ? 'Engines on' : 'Engines off'}</button>`;
   const qHint = `<b>Engines off</b>: under way, it hangs still and burns no Fuel, and after ${SUB.hush} seconds guns and enemy submarines lose it unless they are within ${SUB.near} tiles. It can't fire till they are on again; any order starts them.`;
   if (u.type === 'cargosub') return `<div class="actions"><button class="btn primary" id="sh-sp-post">Set down a Drop Outpost</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint"><b>Set down a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open floor nobody holds. It also keeps places you switch to <b>Supply by sub</b> stocked by itself. ${qHint}</p>`;
-  if (u.type === 'troopsub') { const n = fetchSel().length, seats = BOTS.troopsub.seats; return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${seats} Warbots</button><button class="btn" id="sh-sp-sq-k">Land ${seats} Workers</button></div><div class="actions"><button class="btn" id="sh-sp-fetch"${n ? '' : ' disabled'}>Fetch the selected${n ? ` (${Math.min(n, seats)})` : ''}</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint">Then tap where: open floor, never in a sea cave or under a dome. With a mouse, select robots with this Troop Sub and right-click there. ${qHint}</p>`; }
+  if (u.type === 'troopsub') { const n = fetchSel().length, seats = BOTS.troopsub.seats; return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${squadSays(u, 'warbot')}</button><button class="btn" id="sh-sp-sq-k">Land ${squadSays(u, 'worker')}</button></div><div class="actions"><button class="btn" id="sh-sp-fetch"${n ? '' : ' disabled'}>Fetch the selected${n ? ` (${Math.min(n, seats)})` : ''}</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint">Then tap where: open floor, never in a sea cave or under a dome. With a mouse, select robots with this Troop Sub and right-click there. ${qHint}</p>`; }
   return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${q}<p class="hint">Tap an enemy building, dome or submarine: it fires at nothing on the way, and then at the next enemy building close by. Tap open floor to hold there and fire at enemies in reach, or its Sub Pen to come home. With a mouse, select it and right-click, as for warbots. It heads home by itself to load, refuel and mend. ${qHint}</p>`;
 }
 /** Turn the engines of your subs `ids` off, or on (`off` false), and say so. */
@@ -341,7 +341,7 @@ function subSupplyHint(b, base) {
 /** The Army panel's Subs tab (refreshSpaceTab): every pen, and every submarine with its orders. */
 function refreshSubTab() {
   const pens = myPads(), subs = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].sub);
-  const sig = JSON.stringify([pens.map((b) => [b.id, b.yard]), subs.map((u) => [u.id, subStatus(u), u.torp, subQuietable(u)])]);
+  const sig = JSON.stringify([pens.map((b) => [b.id, b.yard]), subs.map((u) => [u.id, subStatus(u), u.torp, subQuietable(u), u.type === 'troopsub' ? [squadReady(u, 'warbot'), squadReady(u, 'worker')] : 0])]);
   if (sig === UI.armySig) return;
   UI.armySig = sig;
   const L = getE(S.players[ME].lander), at = (u) => u.inside && craftPad(u) && u.inside === craftPad(u).id && !u.mission;
@@ -358,7 +358,7 @@ function refreshSubTab() {
       : none('None yet: order one at a Sub Pen (+ Pike above). Its torpedoes crack domes and sink submarines; Torpedo Turrets counter it.'));
   }
   const T = of('troopsub'), C = of('cargosub');
-  h += '<div class="section-label">Troop Subs <span class="label-note">squads over the trenches</span></div>' + (T.length ? T.map((u) => row(u, at(u) ? `${warOn() ? `<button class="btn small" data-act="spsquad" data-k="warbot" data-id="${u.id}">${seats} Warbots</button>` : ''}<button class="btn small" data-act="spsquad" data-k="worker" data-id="${u.id}">${seats} Workers</button>` : '')).join('') : none(`None yet: order one at a Sub Pen (+ Troop Sub above). It lands up to ${seats} robots on open floor anywhere.`));
+  h += '<div class="section-label">Troop Subs <span class="label-note">squads over the trenches</span></div>' + (T.length ? T.map((u) => row(u, at(u) ? `${warOn() ? `<button class="btn small" data-act="spsquad" data-k="warbot" data-id="${u.id}">${squadSays(u, 'warbot')}</button>` : ''}<button class="btn small" data-act="spsquad" data-k="worker" data-id="${u.id}">${squadSays(u, 'worker')}</button>` : '')).join('') : none(`None yet: order one at a Sub Pen (+ Troop Sub above). It lands up to ${seats} robots on open floor anywhere.`));
   h += '<div class="section-label">Cargo Subs <span class="label-note">goods and Drop Outposts</span></div>' + (C.length ? C.map((u) => row(u, at(u) ? `<button class="btn small" data-act="sppost" data-id="${u.id}">Drop Outpost</button>` : '')).join('') : none(`None yet: order one at a Sub Pen (+ Cargo Sub above). It keeps the places you switch to Supply by sub stocked, ${BOTS.cargosub.carry} goods a run.`));
   $('ar-body').innerHTML = h;
 }

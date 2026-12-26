@@ -10,6 +10,10 @@
 //      after the Fuel for an empty Fuel Station: without that nothing moves.
 //   6. Plate goes to a store where robots can put it on, past a nearer one where they can't (a Rail Station); what lies in one
 //      goes on from there, but for its supply order. Set to fill first it gets the Plate all the same. A rival's and a person's.
+//   7. A Mill far out beside a Rail Station a train serves, on High and always full: its Plate goes into that Station, not
+//      65 tiles home by Hauler.
+//   8. No Haulers, and water between the Mill and the Command Base: its Workers take the Plate to the Station beside it, and
+//      never set out for the Command Base; on the same ground they do go there.
 // Usage: node tools/titanium-rivals-test.js
 'use strict';
 const { game, run } = require('./titanium-colony.js');
@@ -188,6 +192,58 @@ console.log('6. where Plate goes');
   check(other[0] === 'station' && other[1] === 'station' && other[2] === 'lander', 'other goods go to the nearest store, as ever', other);
   const only = run(c, `const { L, m, q } = scene(false); L.reject = { plate: true }; m.stock = { plate: 6 }; tiGo(60); return [L.stock.plate || 0, q.stock.plate || 0];`);
   check(only[0] === 0 && only[1] >= 5, 'with no such store to take it, to the nearest there is', only);
+}
+
+console.log('7. a far Mill by a railway, 8. no Haulers');
+{
+  const c = game();
+  run(c, `
+    /**
+     * A flat strip north of colony 0's Command Base (30, 77), a road up it, a Plate Mill on it that never lacks anything and a
+     * Rail Station beside that. 'rail': the Mill at the far end, a railway home with a Freight Train, three Haulers and three
+     * Smelters by the Command Base. Without: the Mill 6 tiles out, seven Workers, no Haulers; 'water': a strait between.
+     * 'secs' played: which way the Plate went (trips), what each store has.
+     */
+    globalThis.strip = (o) => {
+      newGame({ seed: 5, mode: 'colony', size: 3, rough: 0, rich: 3, events: false, murmur: 'off' });
+      S.settings.advanced = true; for (const P of S.players) { P.aiT = 1e9; P.mpOff = 1; }
+      for (const u of S.bots) if (u.owner === 0) u.dead = true;
+      const L = getE(S.players[0].lander), my = o.rail ? 14 : 71;
+      for (let j = 6; j <= 81; j++) for (let i = 24; i <= 44; i++) { const t = tIdx(i, j); if (S.bAt[t]) continue; S.terrain[t] = T_GROUND; for (const k of ['elev', 'ramp', 'res', 'amt', 'owner', 'road', 'rail']) S[k][t] = 0; }
+      if (o.water) for (let i = 0; i < S.W; i++) for (const j of [73, 74]) { const t = tIdx(i, j); S.terrain[t] = T_WATER; S.res[t] = S.ramp[t] = 0; }
+      computeZones();
+      for (let j = 8; j <= 78; j++) if (S.terrain[tIdx(32, j)] === T_GROUND) setRoad(32, j, true, 0);
+      setRoad(31, 77, true, 0);
+      if (o.rail) for (let j = 12; j <= 76; j++) setRail(tIdx(33, j), true, 0);
+      computeZones();
+      const bot = (type, x, y) => { const u = addBot(0, type, x + 0.5, y + 0.5); u.bat = 100; return u; };
+      const q = addBuilding(0, 'station', 33, o.rail ? 11 : my - 2, true), m = addBuilding(0, 'platemill', 31, my, true);
+      if (o.rail) { const A = addBuilding(0, 'station', 33, 77, true); enterBuilding(addBot(0, 'freight', A.x, A.y - 1), A); S.railVer = (S.railVer || 0) + 1; }
+      m.limit = -1; m.prio = 'high'; bot('worker', m.x, m.y);
+      const fs = [76, 50, 30, o.rail ? 16 : my - 5].map((y) => addBuilding(0, 'charger', 31, y, true));
+      if (o.rail) { for (const y of [70, 66, 62]) { addBuilding(0, 'smelter', 31, y, true).limit = -1; bot('worker', 31, y); } for (let k = 0; k < 3; k++) bot('hauler', 32, 40 + 6 * k); }
+      else for (const y of [my - 1, 76]) for (let k = 0; k < 3; k++) bot('worker', 32, y);
+      L.stock = { ore: 900, alloy: 300, fuel: 200, cement: 100 }; computeZones();
+      if (!o.rail && (S.zone[tIdx(m.x, m.y)] !== S.zone[tIdx(L.x, L.y)]) !== !!o.water) throw new Error('the ground is not as asked');
+      if (o.off) q.reject = { plate: true };
+      if (o.lies) { q.stock.plate = o.lies; m.paused = true; }
+      const trips = { base: 0, station: 0 }, was = new Map();
+      tiGo(o.secs, () => {
+        if (!m.paused) { m.stock.alloy = 3; m.stock.titanium = 4; }
+        for (const f of fs) { f.stock.fuel = 4; f.energy = 100; }
+        for (const u of S.bots) if (!u.dead && u.owner === 0 && u.task && u.task.type === 'haul' && u.task.good === 'plate' && was.get(u.id) !== u.task && !BOTS[u.type].rail) { was.set(u.id, u.task); if (getE(u.task.src) === m || o.lies) trips[u.task.dst === L.id ? 'base' : 'station']++; }
+      });
+      return { trips, base: L.stock.plate || 0, station: q.stock.plate || 0, mill: m.stock.plate || 0 };
+    };`);
+  const go = (o) => run(c, `return strip(${JSON.stringify(o)});`);
+  const far = go({ rail: 1, secs: 300 });
+  check(far.trips.base === 0 && far.trips.station >= 5, 'a far Mill on High: into the Rail Station beside it, for the train to take home', far);
+  const wet = go({ water: 1, secs: 150 });
+  check(wet.trips.base === 0 && wet.station >= 8, 'no Haulers, the Command Base across the water: into the Station beside the Mill', wet);
+  const none = [go({ water: 1, secs: 60, off: 1 }), go({ water: 1, secs: 60, lies: 6 })];
+  check(none.every((r) => r.trips.base + r.trips.station === 0) && none[1].station === 6, 'with no other store to take it, nobody sets out for one across the water', none);
+  const dry = go({ secs: 150 });
+  check(dry.trips.station === 0 && dry.base >= 5, 'on the same ground, to the Command Base', dry);
 }
 
 console.log(fails ? `${fails} FAILED (${Math.round((Date.now() - T0) / 1000)} s)` : `All passed (${Math.round((Date.now() - T0) / 1000)} s).`);

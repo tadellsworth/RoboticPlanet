@@ -1929,7 +1929,7 @@ const MISSIONS = [
       { kind: 'squad', n: [2, 3, 4], text: ['Land a Worker on the cut-off deck', 'Land {n} Workers on the cut-off deck'], at: 'launchpad',
         count: (P, S) => { const z = S.zone[S.mission.farT]; return S.bots.filter((u) => !u.dead && u.owner === 0 && !u.inside && !BOTS[u.type].craft && u.type === 'worker' && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === z).length; },
         focus: (S) => { const d = S.bots.find((u) => !u.dead && u.owner === 0 && u.type === 'dropship'); return d ? { e: d, ui: '#sh-sp-sq-k' } : null; },
-        hint: '<b>Launch Pad</b> → <b>Yard</b>: Dropships <b>+1</b>. Dropship → <b>Land 6 Workers</b>, then tap past the raised bridge twice.',
+        hint: '<b>Launch Pad</b> → <b>Yard</b>: Dropships <b>+1</b>. Dropship → <b>Land Workers</b>, then tap past the raised bridge twice.',
         ui: "#sh-yard .order-row[data-k='dropship'] [data-d='1'], #sh-sp-sq-k, #banner-ok" },
       { kind: 'derelict', n: 1, text: 'Take the derelict Solar Array',
         count: (P, S) => (S.space ? S.space.mods.filter((m) => modHolder(m) === 0).length : 0),

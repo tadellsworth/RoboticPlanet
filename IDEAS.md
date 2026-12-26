@@ -334,6 +334,16 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
    - A colony with its own spot and one Mine in the middle beats one with only its own in 70 of 100 at most. If more: 10 buildings, then a smaller middle.
    - The rival with it on wins no fewer games than with it off, and the leader of a free-for-all is no further ahead at 45 minutes.
    - With the Mine lost at the robot limit, no building stands empty for more than 3 minutes while Workers are left in reserve.
+   Measured Dec 25 2026 (nothing changed on it before the owner has said how the armor felt):
+   - *The fort*: 20 in Plate won 12 of 12 under a commander, 16 won 9, 20 bare won 8, 16 bare 3. Above the limits, but this fort (7 guns, 7 robots outside)
+     falls to bare robots too. On one that 20 bare can't take (7 guns, 14 outside, 4 in Bunkers, no new robots, under a commander): 20 in Plate 8 of 12, 16 none,
+     30 bare 10. Use that one from now on. If the owner finds armor too strong: Plate 6 to 5.
+   - *In the open*: 20 in Plate beat 20 bare in 44 of 48 (four mixed armies, both ways round).
+   - *The choice*: 25 in Plate against 31 bare is 50 to 50 in 100. But on the owner's own two saves Machine Parts freed 6, 8, 9 and 9 places, not 6: against
+     32 Plate won 15 of 40, against 34 only 10. If Machine Parts are always the better pick: 10 buildings at most instead of 12.
+   - *The rival* with it on won 20, with it off 18 (19 planets, both sides); armor was worn in 11 of those 38 games.
+   - *The Mine lost*: no building stood empty while Workers were in reserve, in 4 runs of 4 on those saves.
+   - Not measured: one Mine in the middle against none, and the leader of a free-for-all.
 4. **The Mission** *Titanium* is in the list, after *Motor Pool*.
 5. Co-op. (The Global War has its spots since Dec 25 2026.)
 
@@ -364,6 +374,11 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   three rivals 9.3% and 7.0% before, 3.4% and none now. Measured again by someone else: 3.5%, 4.8%, 2.5% and none; the mean of the four 2.5%, down from 7.6%.
   The aim was 3%, so it is still missed when four people use it. Its own code is about 1.3% now; most of the rest is
   more robots under way at a time (minute 40: 137 for 124): fetching Plate, carrying Titanium, and paving, by Workers whose building runs by itself.
+- **Plate goes to a Command Base or Depot however far** when no train serves the store beside the Mill: 66 tiles out, 4 Haulers spend 20 of 60 minutes on
+  it (10 before); over a Ferry line 13.5 (3.3 before), and a Container Ship there gets none. Before, it lay in that store. A limit, or as it is: their call.
+- **Six factories on High starve the Foundry and the guns** when Haulers are few (2 of them, boxes kept full by hand, no stock limit: 21 warbots for 48 in 12
+  minutes; three factories 42; with 6 Haulers no loss). At most half the Haulers for it, as for far factories on High, would mend it; not tried.
+- **A store with a good switched off and a supply order for the same good** is filled and emptied for ever (279 trips in 5 minutes). Any good, Titanium on or off.
 - **The Global War** has its spots since Dec 25 2026 (README, *In the Global War*). Three games between Warlords with it on, up to 40 minutes: all
   six sides started a Mine at their own spot, five of them by 24:00 and the sixth at 29:20; four finished it (13:00 to 30:40) and dug. Ash and steam
   cost both sides theirs: a Destroyer shot one unfinished Mine from the sea, and the other was given up, its road over ground its Workers wouldn't
