@@ -71,7 +71,7 @@ function landFetch(key, src) {
   q.q.push([key, src]); if (q.q.length === 1) landBundle(`land-${b}.js`, b, () => { q.in = true; q.q.forEach(one); });
 }
 /** (loadArtKey) Is this fetched ahead of the art that waits? */
-function landSoon(key) { return /-nl(-|$)/.test(key) || /^(boulder|ore|crystal)-[123]|^(uranium|titanium)-4-/.test(key) || /^(plant|fertile)-[a-z]+/.test(key); }
+function landSoon(key) { return /-nl(-|$)/.test(key) || /^(boulder|ore|crystal)-[123]|^(uranium|titanium)-\d-\d/.test(key) || /^(plant|fertile)-[a-z]+/.test(key); }
 /** Picture `key` of the natural land: is it in, or, if it never came, is there something to stand in for it (landImg, landWater, landIce, lakeLava)? */
 function landGot(key) {
   if (ART[key]) return true;
@@ -106,11 +106,11 @@ function swatchArt(b) {
 
 /* ------------------------------------------------------------------ sent for early */
 
-/** Biome b is about to be played: all the pictures its land needs (nuke, titan: its Uranium and Titanium too). */
+/** Biome b is about to be played: all the pictures its land needs (nuke, titan: its Uranium and Titanium too, as most maps start with them: three quarters, and whole). */
 function landWant(b, nuke, titan) {
   b = artBiome(b); if (!b || !window.NEWLAND || !LAND.look[b]) return;
   landArt(b); ensureLandArt(b); ensureBiomeArt(b);
-  if (nuke) loadLandMetal('uranium', b); if (titan) loadLandMetal('titanium', b);
+  if (nuke) loadLandMetal('uranium', b, 3); if (titan) loadLandMetal('titanium', b, 4);
 }
 /** The same for a game's options: { shape, biome, biome2, nuke, advanced } (a biome or a map type that isn't settled yet: null). */
 function landWantFor(o) {

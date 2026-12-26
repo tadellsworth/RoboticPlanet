@@ -40,8 +40,8 @@ const ART_GROUPS = ['buildings', 'bots', 'effects', 'other'];
 const artGroupOf = (src) => { const d = src.split('/')[0]; return ART_GROUPS.includes(d) ? d : 'other'; };
 // The natural land's pictures (js/land-look.js, js/land-water.js, js/landres.js) go in one bundle a biome, dist/land-<biome>.js: its ground,
 // rock, cliffs, pebbles, water and light, art/biomes/<biome>/land-*.webp, and its Stone, Ore and Crystal, each under its path in art/
-// (landFetch in js/land-ready.js). Its Uranium and its Titanium are one each, metal-<resource>-<biome>.js, and dug down to less than the
-// whole in another, metal-<resource>-<biome>-dug.js, loaded when the first is dug (js/landmetal.js). The old pictures they all replace are in
+// (landFetch in js/land-ready.js). Its Uranium and its Titanium are four each, metal-<resource>-<biome>-<quarters left>.js, one for how
+// far a deposit is dug down (4: whole), each loaded when the first deposit is that far (js/landmetal.js). The old pictures they all replace are in
 // biome-<biome>-old.js, loaded only by a map that keeps the old ground (landOld).
 const landDepOf = (key) => { const m = /^(?:boulder|ore|crystal)-[123](?:-glow|-rich)?-([a-z]+)$/.exec(key); return m && m[1]; }; // (as js/landres.js: LAND_DEP_KEY)
 const landOldOf = (key) => { const m = /^(?:ground|water|rock|cliff|(?:boulder|ore|crystal|uranium-[1-4])(?:-glow)?)-([a-z]+)$/.exec(key); return m && m[1] !== 'desert' && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/land-ready.js: LAND_SPARE)
@@ -74,9 +74,9 @@ for (const b of sandbox.LAND.LAND_RES) {
     else D[`biomes/${b}/${f}`] = webp(`biomes/${b}/${f}`);
   }
   write(`land-${b}.js`, `window.LAND_DATA = window.LAND_DATA || {};\nwindow.LAND_DATA[${JSON.stringify(b)}] = ${JSON.stringify(D)};\n`);
-  for (const k of ['uranium', 'titanium']) for (const dug of [false, true]) {
-    const data = {}, id = `${k}-${b}${dug ? '-dug' : ''}`;
-    for (const [key, src] of Object.entries(sandbox.LAND.LAND_METAL_ART)) if (key.startsWith(k + '-') && key.endsWith('-' + b) && key.startsWith(k + '-4') !== dug) data[key] = webp(src);
+  for (const k of ['uranium', 'titanium']) for (const left of [1, 2, 3, 4]) {
+    const data = {}, id = `${k}-${b}-${left}`;
+    for (const [key, src] of Object.entries(sandbox.LAND.LAND_METAL_ART)) if (key.startsWith(`${k}-${left}-`) && key.endsWith('-' + b)) data[key] = webp(src);
     write(`metal-${id}.js`, `window.METAL_DATA = window.METAL_DATA || {};\nwindow.METAL_DATA[${JSON.stringify(id)}] = ${JSON.stringify(data)};\n`);
   }
 }
