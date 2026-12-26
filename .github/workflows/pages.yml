@@ -28,7 +28,7 @@ jobs:
           node-version: 22
       - name: Lint
         run: node tools/lint.js
-      - name: How to play covers every building and robot
+      - name: How to play, Recent updates and What's new are current
         run: node tools/help-coverage-test.js
       - name: Mission data
         run: node tools/mission-data-test.js

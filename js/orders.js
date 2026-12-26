@@ -480,6 +480,14 @@ const ORDERS = {
   bore(p, uid, list) { const u = ownU(p, uid, 'tunneler'); return { why: u ? orderBore(p, u, Array.isArray(list) ? list.slice(0, TUNNEL.most + 1).map((t) => t | 0) : []) : 'That Tunneler is gone.' }; },
   /** Its Survey: hollow ground near where it stands (UG, js/caves.js). */
   survey(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ugSurveyOrder(p, u) : 'That Tunneler is gone.' }; },
+  /** Dig down from a cave to the great cavern far under it (js/deep.js), or on with a dig begun before; boreStop stops it. */
+  ucDig(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ucDigOrder(p, u.id) : 'That Tunneler is gone.' }; },
+  /** All of p's drills down there stopped (on) or started again. */
+  ucHush(p, on) { return { why: ucHushOrder(p, !!on) }; },
+  /** Road from the foot of way down `id` up to p's own roads: { laid, why }. */
+  ucRoad(p, id) { return ucRoadOrder(p, id | 0); },
+  /** Everything of theirs down there mended, the drills first: { why, n, cost, left }. */
+  ucMend(p) { return ucMendOrder(p); },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'), H = u && S.hubs ? hubOfBot(u) : null; return H ? !hubOff(p, H.id) : !!u && boreStop(u); }, // (at work on a rail link: that is called off, or it would be sent straight back)
   /** Link by rail: the tunnel, stations, track and train between tiles `from` and `to`, one of them in a cave at least, as hubPlan (js/hubs.js) plans it. { why, fix, id }. */
   hubLink(p, from, to) { return hubLink(p, from | 0, to | 0); },
@@ -1056,6 +1064,7 @@ const ORDER_ARGS = {
   trade: '', research: 'TECHS', cancelResearch: '', refit: 'REFITS', cancelRefit: '', evac: '',
   // building and paths
   place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles', survey: 'id', boreStop: 'id',
+  ucDig: 'id', ucHush: 'on', ucRoad: 'id', ucMend: '',
   hubLink: 'n n', hubOff: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
@@ -1107,7 +1116,7 @@ function orderFits(p, name, args) {
  * as long as you like.
  */
 const ORDER_WORK = { room: 900, turn: 25, tiles: ['paths', 'terraform', 'sap', 'bore', 'levelRidge'],
-  heavy: { rally: 60, hunt: 60, assault: 60, sendAttack: 60, allyCmd: 30, cmdSet: 20, hubLink: 20, ferryLine: 20, ferryBack: 10, agResume: 10, wfRebalance: 10, recallAll: 10, layRoad: 10, deploy: 10, pipeToRefinery: 5, pipeToFuel: 5 } };
+  heavy: { rally: 60, hunt: 60, assault: 60, sendAttack: 60, allyCmd: 30, cmdSet: 20, hubLink: 20, ucRoad: 20, ferryLine: 20, ferryBack: 10, agResume: 10, wfRebalance: 10, recallAll: 10, layRoad: 10, deploy: 10, pipeToRefinery: 5, pipeToFuel: 5 } };
 /** How many things a list holds, or an object's lists together (Paths' plan). */
 function orderLoad(v) { return Array.isArray(v) ? v.length : isObj(v) ? Object.values(v).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0; }
 /** What order `name` costs, by what it holds alone: the same on every page, its sender's too. */

@@ -10,7 +10,7 @@
  *    of them, within FRONT.clusterR of each other) make a front of their own. At most FRONT.max fronts, and Home.
  *  - Named by the compass from your Command Base and the rival faced: "East front (RUBICON)".
  *  - Robots down in a cave (maps with caves: js/caves.js) are in a place of their own, "Cave 2", and on no front of the
- *    surface over them. One riding a Troop Carrier or a train counts where that is (agWhere), one in a building at its door.
+ *    surface over them; those in the great cavern under them (js/deep.js) in "The Underway". One riding a Troop Carrier or a train counts where that is (agWhere), one in a building at its door.
  *  - Stable: worked out again every FRONT.every seconds of game time, and a unit changes front only when it is clearly
  *    on another (FRONT.hyst tiles of slack). A front keeps its number and name while it lasts; two fronts whose armies
  *    meet (FRONT.mergeD) become one, and part of a merged front that breaks off far enough (FRONT.splitD) is its own again.
@@ -79,11 +79,13 @@ function frontDir(x0, y0, x1, y1) {
   return FRONT.dirs[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
 }
 
-/** A front's compass word: "North front", and "North front 2" for the second on that side; a cave's name for the robots down there: "Cave 2". */
-function frontWord(f) { return f.kind === 'cave' ? `Cave ${f.cave}` : `${f.dir} front${f.no > 1 ? ' ' + f.no : ''}`; }
+/** A front's compass word: "North front", and "North front 2" for the second on that side; a cave's name for the robots down there: "Cave 2", "The Underway". */
+function frontWord(f) { return f.kind === 'cave' ? (frontDeep(f) ? UC.name : `Cave ${f.cave}`) : `${f.dir} front${f.no > 1 ? ' ' + f.no : ''}`; }
 /** Front f in a sentence: "the North front (RUBICON)", "Cave 2"; and being there: "on the North front (RUBICON)", "in Cave 2". */
-function frontThe(f) { return f.kind === 'cave' && !f.custom ? frontName(f) : `the ${frontName(f)}`; }
+function frontThe(f) { return f.kind === 'cave' && !f.custom ? (frontDeep(f) ? ucThe() : frontName(f)) : `the ${frontName(f)}`; }
 function frontOn(f) { return `${f.kind === 'cave' ? 'in' : 'on'} ${frontThe(f)}`; }
+/** Is it the great cavern under the caves (js/deep.js)? */
+function frontDeep(f) { const c = f.kind === 'cave' && S.uc && S.uc.open ? ucCave() : null; return !!c && c.id === f.cave; }
 /** A front's name: yours if you gave one, else its compass word and the rivals it faces. */
 function frontName(f) {
   if (f.custom) return f.custom;
@@ -244,10 +246,11 @@ function frontsCompute(me) {
   }
   return FR.list;
 }
-/** The number of the cave (x, y) is in; between caves, in a tunnel, of the one nearest. */
+/** The number of the cave (x, y) is in; between caves, in a tunnel, of the one nearest (the great cavern is no cave's neighbour). */
 function frontCave(x, y) {
+  if (ugTier(y) === 2) return ucCave().id;
   const c = ugCaveAt(tIdx(Math.floor(x), Math.floor(y))); if (c) return c.id;
-  let best = 0, bd = Infinity; for (const q of S.ug.c) { const d = dist2(q.x, q.y + S.ug.k, x, y); if (d < bd) { bd = d; best = q.id; } }
+  let best = 0, bd = Infinity; for (const q of S.ug.c) { if (q.deep) continue; const d = dist2(q.x, q.y + S.ug.k, x, y); if (d < bd) { bd = d; best = q.id; } }
   return best;
 }
 
@@ -260,7 +263,7 @@ function frontFoes(me, f) {
     if (u.dead || u.inside || !foes(me, u.owner) || (S.ocean && seaHid(u))) continue;
     const bt = BOTS[u.type];
     if (!bt || !(bt.army || bt.wild)) continue;
-    if (dist2(u.x, u.y, f.cx, f.cy) > r2) continue;
+    if (dist2(u.x, u.y, f.cx, f.cy) > r2 || !ugSame(u.y, f.cy)) continue;
     out.n++; out.hp += u.hp; if (bt.wild) out.wild++;
   }
   return out;
@@ -522,13 +525,15 @@ function frontNameAt(f, x, y, r, bw) {
 function drawFrontsCmd(ctx, ox, oy, z) {
   FR.tags = []; // (where the names are: a click on one opens its menu, and the armies' banners keep clear of them, js/render.js)
   if (!frontsOn()) return;
+  const c = FRONT.homeColor, deep = S.ug && dlOn();
   ctx.save();
-  const c = FRONT.homeColor;
   for (const f of FR.list) {
     if (f.cx === undefined || ugRow(f.cy) !== ugOn()) continue; // (only those on the level in view)
     const x = ox + f.cx * z, y = oy + f.cy * z, r = Math.max(18, ((f.pin ? f.pin.r : f.r) + 2.5) * z);
+    if (deep) { ctx.save(); ctx.translate(ox, oy); ctx.scale(z, z); dlClip(ctx); ctx.scale(1 / z, 1 / z); ctx.translate(-ox, -oy); } // (on the great cavern's floor, never on the black round it)
     ctx.globalAlpha = 0.07; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 0.6; ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.setLineDash(f.pin ? [] : [10, 7]); ctx.stroke(); ctx.setLineDash([]);
+    if (deep) ctx.restore();
     ctx.globalAlpha = 1;
     const label = frontName(f);
     ctx.font = "600 13px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

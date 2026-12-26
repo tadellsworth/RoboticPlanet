@@ -252,7 +252,7 @@ function _noise(dur, vol, o) {
   src.stop(t0 + dur + 0.05);
 }
 
-const SFX_GAP = { survey: 0.8, breakin: 2, rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 0.5, ratchet: 0.4, press: 0.6, drill: 0.35, pumpthump: 0.3, beeps: 0.3, chop: 0.2, honkfar: 1.5,
+const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucwake: 5, ucgroan: 5, rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 0.5, ratchet: 0.4, press: 0.6, drill: 0.35, pumpthump: 0.3, beeps: 0.3, chop: 0.2, honkfar: 1.5,
   touchdown: 0.4, approach: 0.8, planetakeoff: 0.8, trainhorn: 1.2, xinghorn: 2.5, brakes: 1, airhiss: 1, couple: 0.6, clack: 0.05, streamchime: 1.2, streamxing: 2.5, regen: 1, streamsigh: 1, whoosh: 1.2, sclack: 0.04, shiphorn: 2.5, bubble: 0.15, cricket: 0.1,
   launch: 0.3, drizzle: 0.8, mdcharge: 0.8, mdlaunch: 0.4, mdcatch: 0.3, mdburst: 0.2, mdthud: 0.3, takeoff: 1.5, chute: 0.4, flakfire: 0.25, flak: 0.12, boom: 0.12, shellhit: 0.09, missilehit: 0.2, laser: 0.08, pulse: 0.14, hit: 0.07, produce: 0.25, alert: 1.5, complete: 0.3, order: 0.15,
   deepsurge: 0.8, weld: 0.25, scrape: 0.3, hiss: 0.6, airbrake: 1.8, honk: 2.5, passby: 0.35, beepback: 0.9, toot: 1, chirp: 0.15, servo: 0.25, nuke: 2, siren: 4, klaxon: 2.5, nukelaunch: 3,
@@ -278,6 +278,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, rumble: 2.5, eruption: 3, clank: 0.12
  */
 const BLAST_SIZE = {
   survey: 0.8, breakin: 1.6, // (a Tunneler's Survey on screen; its bore breaking into a cave, near by)
+  ucheard: 1.6, ucopen: 3, uchush: 3, ucwake: 3, ucgroan: 3, // (the deep cavern: what a Survey hears of it, near by; broken into, gone silent, awake, its roof groaning: wherever you look)
   rumble: 2.4, eruption: 2.8, launch: 1.6, takeoff: 0.8, chute: 0.7, hit: 0.7, clank: 0.5, produce: 0.4, // (a gun not listed is 1)
   capture: 3, alert: 3, // (news, not noises: heard wherever you look)
   shot: 0.9, mortar: 1.2, // (a warship's gun; a Coastal Battery's, heard further off screen)
@@ -707,6 +708,36 @@ function sfx(name, dest, y, dur) {
       _noise(0.5, 0.2, { type: 'lowpass', freq: 900, to: 140, attack: 0.004, dest: D }); _tone(70, 0.5, 'sine', 0.16, 34, 0, D);
       for (let k = 0; k < 9; k++) _noise(0.05 + Math.random() * 0.06, 0.05, { type: 'bandpass', freq: 500 + Math.random() * 900, q: 1.4, attack: 0.002, delay: 0.25 + Math.random() * 1.1, dest: D });
       _noise(3.4, 0.06, { type: 'bandpass', freq: 420, to: 150, q: 0.9, attack: 0.9, delay: 0.5, dest: D });
+      break;
+    // The deep cavern (js/deep.js). A Survey hears it: the knock goes down, and a long while after something very large answers, lower than any cave.
+    case 'ucheard':
+      _tone(95, 0.22, 'sine', 0.14, 42, 0, D);
+      [[47, 0.15, 0], [47.6, 0.11, 0.1], [94.6, 0.05, 0.15], [142, 0.022, 0.3], [189, 0.01, 0.4]].forEach(([f, v, d]) => _swell(f, 4.6, v, f * 0.94, 0.75 + d, D));
+      _noise(4, 0.03, { type: 'bandpass', freq: 240, to: 110, q: 0.8, attack: 1.4, delay: 0.8, dest: D });
+      break;
+    // Dug down to: the last of the floor goes, falls for a long time, and a breath comes up out of the dark with the hum in it.
+    case 'ucopen':
+      _noise(0.9, 0.24, { type: 'lowpass', freq: 1000, to: 110, attack: 0.004, dest: D }); _tone(74, 0.8, 'sine', 0.18, 30, 0, D);
+      for (let k = 0; k < 14; k++) { const u = k / 14; _noise(0.05 + Math.random() * 0.07, 0.06 * (1 - 0.75 * u), { type: 'bandpass', freq: (900 - 560 * u) * (0.8 + Math.random() * 0.4), q: 1.5, attack: 0.002, delay: 0.3 + u * u * 3.2, dest: D }); }
+      _noise(5.5, 0.07, { type: 'bandpass', freq: 330, to: 95, q: 0.9, attack: 1.6, delay: 0.7, dest: D });
+      [[46, 0.13], [46.5, 0.1], [92.6, 0.045], [139, 0.02]].forEach(([f, v]) => _swell(f, 6, v, f * 1.03, 1.6, D));
+      duckMusic(0.4, 5);
+      break;
+    // The hum stops dead. One dull knock, as of a door, and then nothing at all (ucxHumBed keeps everything down there silent).
+    case 'uchush': _tone(66, 0.42, 'sine', 0.2, 27, 0, D); _noise(0.16, 0.09, { type: 'lowpass', freq: 420, to: 70, attack: 0.002, dest: D }); _tone(131, 0.16, 'triangle', 0.035, 64, 0, D); duckMusic(0.08, 6); break;
+    // They come up at the mound's foot: earth heaving and bursting, breath, and a deep throat under it.
+    case 'ucwake':
+      _noise(2.8, 0.26, { freq: 190, to: 60, attack: 0.35, dest: D }); _tone(36, 2.4, 'sine', 0.2, 54, 0.05, D);
+      for (let k = 0; k < 5; k++) { const at = 0.25 + k * 0.33 + Math.random() * 0.16; _noise(0.34, 0.12, { type: 'lowpass', freq: 760, to: 120, attack: 0.006, delay: at, dest: D }); _tone(82 - k * 5, 0.3, 'sine', 0.09, 38, at, D); }
+      for (let k = 0; k < 3; k++) _noise(0.9, 0.055, { type: 'bandpass', freq: 250 + k * 70, to: 130, q: 3.2, attack: 0.22, delay: 0.8 + k * 0.7, dest: D });
+      duckMusic(0.5, 3);
+      break;
+    // With no Murmur: the roof groans under its own weight, a crack runs through it, and the first small stones come down.
+    case 'ucgroan':
+      [[88, 58, 0.07, 0], [131.5, 90, 0.035, 0.15], [61, 43, 0.12, 0.1]].forEach(([a, b, v, d]) => _swell(a, 2.9, v, b, d, D));
+      _noise(2.6, 0.08, { type: 'bandpass', freq: 300, to: 120, q: 2.4, attack: 0.9, dest: D });
+      _noise(0.07, 0.16, { type: 'highpass', freq: 1300, attack: 0.001, delay: 1.7, dest: D }); _noise(0.5, 0.1, { type: 'lowpass', freq: 900, to: 160, attack: 0.002, delay: 1.72, dest: D });
+      for (let k = 0; k < 8; k++) _noise(0.04 + Math.random() * 0.05, 0.045, { type: 'bandpass', freq: 700 + Math.random() * 1100, q: 1.5, attack: 0.002, delay: 1.9 + Math.random() * 1.6, dest: D });
       break;
     case 'rumble':
       _noise(3.2, 0.26, { freq: 160, to: 60, attack: 0.9, dest: D });
@@ -2083,13 +2114,14 @@ function updateBeds(live, dt) {
     B.bp.Q.value = wind[1];
   }
   const sway = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1);
-  const windLevel = live ? wind[2] * (sway + 0.5) * Math.max(0.3, 1 + storm * wk) : 0;
+  const windLevel = live && !(below && UCHUM.hush) ? wind[2] * (sway + 0.5) * Math.max(0.3, 1 + storm * wk) : 0;
   B.wg.gain.setTargetAtTime(Math.min(0.09, windLevel), t, 0.8);
   // How wild the view is (WORLD.wildT, from the ground on screen), eased so it doesn't jump as you scroll.
   WORLD.wild = (WORLD.wild || 0) + ((live ? WORLD.wildT || 0 : 0) - (WORLD.wild || 0)) * Math.min(1, dt * 0.8);
   natureBeds(live, dt, zl, b, sway, wx);
   nightSounds(live, dt, b, wx, zl);
-  if (live && below) caveSounds(dt, zl);
+  ucxHumBed(live, dt, zl);
+  if (live && below && !UCHUM.hush) caveSounds(dt, zl);
   if (live && b === 'seafloor') seaSounds(dt, zl);
   if (live && BIOME_CALLS[b]) {
     B.chirp -= dt;
@@ -2400,6 +2432,53 @@ function caveSounds(dt, zl) {
     for (let k = 0; k < 4; k++) _tone(f * (1 + 0.01 * k), 0.09, 'sine', 0.035 * Math.pow(0.42, k), f * 1.7, k * 0.21, d);
   } else if (look === 'sandstone') _noise(1.4 + Math.random(), 0.012, { type: 'bandpass', freq: 3600, to: 1900, q: 0.9, attack: 0.25, dest: D() });
   else { const d = D(), f = 620 * [1, 1.125, 1.335, 1.5, 1.78][Math.floor(Math.random() * 5)]; _tone(f, 3.2, 'sine', 0.011, null, 0, d); _tone(f * 2.005, 2.4, 'sine', 0.006, null, 0.05, d); }
+}
+
+/** A tone that swells up and dies away again, from f to `to` (the deep cavern's sounds: nothing down there begins at once). */
+function _swell(f, dur, vol, to, delay, dest) {
+  const ac = AUDIO.ctx, t0 = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(to || f, t0 + dur);
+  g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.32); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(dest || AUDIO.fxBus); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+
+/**
+ * The hum of the deep cavern (ucHum in js/deep.js: 0 to 1, 0 in the silence before they come). Low voices a hair apart, so it breathes; the more drills at work, the louder,
+ * the higher and the quicker. Loudest at the mound; heard faintly round a way down in the caves above, and fainter still through the floor of any cave of yours
+ * before it is found; on the surface not at all. In the silence it stops dead, and so does all else down there: no wind, no drops, the music held down.
+ * With no Murmur there is no hum: the roof ticks and trickles instead, more of it the more it is strained.
+ */
+const UCHUM = { bed: null, hush: false, t: 2, near: 0 };
+/** How near the view is to it, 0 to 1. */
+function ucxNear() {
+  if (typeof ucHum !== 'function' || !S || !S.ug || !ugOn()) return 0;
+  const x = R.cam.x, y = R.cam.y;
+  if (dlAt()) { const D = DL.D, d = Math.hypot(x - D.x0 - D.mound.cx, y - D.y0 - D.mound.cy); return clamp(1.05 - d / 62, 0.3, 1); }
+  let k = 0;
+  if (dlKnown()) for (const T of dlWays()) { const a = dlEnds(T).a; k = Math.max(k, 0.42 * clamp(1 - Math.hypot(x - (a % S.W), y - ((a / S.W) | 0)) / 26, 0, 1)); }
+  else for (const c of S.ug.c) if (ugView(c) >= 3) k = Math.max(k, 0.5 * clamp(1.2 - Math.hypot(x - c.x, y - c.y - S.ug.k) / (c.r + 9), 0, 1));
+  return k;
+}
+function ucxHumBed(live, dt, zl) {
+  const H = UCHUM, near = live ? ucxNear() : 0, wild = typeof wildOn === 'function' && wildOn(), v = near && S.uc && S.uc.open ? ucxNow() : null;
+  H.hush = !!(v && v.known && wild && v.ph === 'hush' && dlAt()); H.near = near;
+  if (!near && !H.bed) return;
+  const ac = AUDIO.ctx, t = ac.currentTime;
+  if (!H.bed) {
+    const lp = ac.createBiquadFilter(), g = ac.createGain(), n = ac.createBufferSource(), nb = ac.createBiquadFilter(), ng = ac.createGain(), trem = ac.createGain(), lfo = ac.createOscillator(), depth = ac.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 160; lp.Q.value = 0.8; g.gain.value = 0; trem.gain.value = 0.8; lfo.frequency.value = 0.4; depth.gain.value = 0.2; lfo.connect(depth).connect(trem.gain); lfo.start();
+    const os = [[46.2, 'sine', 0.55], [46.9, 'sine', 0.5], [92.9, 'triangle', 0.3], [139.4, 'sine', 0.13], [186.6, 'triangle', 0.05]].map(([f, type, vol]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = f; og.gain.value = vol; o.connect(og).connect(lp); o.start(); return { o, f }; });
+    n.buffer = AUDIO.noise; n.loop = true; nb.type = 'bandpass'; nb.frequency.value = 190; nb.Q.value = 2.6; ng.gain.value = 0.16; n.connect(nb).connect(ng).connect(lp); n.start(); // (a breath in it)
+    lp.connect(trem).connect(g).connect(AUDIO.natureBus); H.bed = { lp, g, os, nb, lfo, depth };
+  }
+  const B = H.bed, h = !near || !wild ? 0 : clamp(ucHum(ME), 0, 1), dead = h <= 0 && near > 0 && !!v, up = 1 + 0.34 * h * h;
+  B.g.gain.setTargetAtTime(0.17 * near * (0.25 * Math.min(1, h * 8) + 0.75 * h) * (0.75 + 0.25 * zl), t, dead ? 0.03 : 0.7); // (it stops dead; it never starts at once)
+  if (h > 0) { for (const q of B.os) q.o.frequency.setTargetAtTime(q.f * up, t, 2); B.lp.frequency.setTargetAtTime((120 + 520 * h * h) * (dlAt() ? 1 : 0.6), t, 1.2); B.nb.frequency.setTargetAtTime(170 + 190 * h, t, 1.5); B.lfo.frequency.setTargetAtTime(0.32 + 2.6 * h * h, t, 1.5); B.depth.gain.setTargetAtTime(0.14 + 0.2 * h, t, 1.5); }
+  if (H.hush) duckMusic(0.08, 1.2);
+  if (v && !wild && dlAt() && natureReady()) { // (the strained roof: a tick, a trickle, a stone that lets go)
+    H.t -= dt; if (H.t > 0) return; const s = clamp((v.stir || 0) / 100, 0, 1); H.t = (1.2 + Math.random() * 5) * (1.25 - s);
+    const d = aroundVoice(0.9, 0.55 + 0.45 * s, AUDIO.natureBus); if (Math.random() < 0.55) for (let k = 0, n = 1 + Math.floor(Math.random() * (2 + 4 * s)); k < n; k++) _noise(0.05 + 0.05 * Math.random(), 0.03 * (0.6 + s), { type: 'bandpass', freq: 600 + Math.random() * 1300, q: 1.5, attack: 0.002, delay: k * (0.07 + Math.random() * 0.12), dest: d }); else _swell(74 + Math.random() * 20, 1.6, 0.02 + 0.04 * s, 56, 0, d);
+  }
 }
 
 /**

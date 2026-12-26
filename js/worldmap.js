@@ -151,6 +151,11 @@ function worldStart(v) {
   }));
   return { a: P[0][0], b: P[1][0], ta: P[0][1], tb: P[1][1] };
 }
+/** The two tiles this game's Command Bases came down on, or would have (Colony: the other site stays empty), as worldMap picked them. In a new game only. */
+function worldSeats() {
+  const A = worldLayout(), P = worldStart(S.settings.landing) || A.pairs.find((q) => [q.a, q.b].every((n) => S.world.home.includes(A.list[n].k)));
+  return P ? [P.ta, P.tb] : [];
+}
 /**
  * The homes: pairs of territories on different continents with nothing between them by land, by how even they are: as many territories nearer
  * to one as to the other, as far to the free ones each takes first, as far to the coast and to the middle ground both want. The fairest PLANET.home.pairs of them.

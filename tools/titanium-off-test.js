@@ -3,11 +3,12 @@
 // have the same fingerprint (hashState) all the way and the same save to the last byte.
 //
 // Every map type in turn, its size, biome, number of colonies and settings going round with it; then Unlimited resources
-// (the player's colony, run by the computer here), Colony, Horde, and a full game against a rival until somebody wins.
+// (the player's colony, run by the computer here), Colony, Horde, the Global War as its button starts it (Territories,
+// moving night, storms, events, landing sites picked and not), and a full game against a rival until somebody wins.
 // The fingerprint is compared at every step for the first 10 seconds, then once a second; at the end the saves are.
 //
-// Run: node tools/titanium-off-test.js                 (short, a minute or two: every map as it is made and its first 4 s,
-//                                                       and three games of a minute and a half)
+// Run: node tools/titanium-off-test.js                 (short, some minutes: every map as it is made and its first 4 s,
+//                                                       and seven games of a minute and a half)
 //      node tools/titanium-off-test.js long [part=1/3] (10 minutes on each map and one whole game: a few hours; in parts)
 //      node tools/titanium-off-test.js "Lakes" min=10  (one map type, or whichever have the word in their name)
 //      base=4ae612f6 (default) is the commit compared with. Once a newer main is merged in, name that one: its own changes
@@ -79,6 +80,9 @@ const mins = LONG ? 10 : 1.5;
 jobs.push(['Unlimited resources', { shape: 0, seed: 5, players: 2, humans: [0], mode: 'versus', difficulty: 'hard', unlimited: true, nuke: true, mega: true, upgrades: 'full', murmur: 'off' }, mins, own]);
 jobs.push(['Colony', { shape: 0, seed: 9, players: 1, humans: [0], mode: 'colony', upgrades: 'eco', murmur: 'active' }, mins, own]);
 jobs.push(['Horde', { shape: 1, seed: 3, players: 1, humans: [0], mode: 'horde', murmur: 'active' }, mins, own]);
+const world = maps.find((m) => m.world);
+for (const v of LONG ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6] : [0, 1, -3, 6]) jobs.push([`The Global War, ${v ? `landing sites ${v}` : 'landing sites not picked'}`, { shape: world.k, size: 5, seed: 60 + v, players: 2, humans: [], mode: 'versus', difficulty: 'warlord', murmur: 'off', victory: 'territories',
+  supply: true, movingNight: true, localStorms: true, events: true, nuke: true, mega: true, caves: true, ...(v ? { landing: v } : {}) }, mins]);
 if (LONG) jobs.push(['A whole game against a rival', { shape: 0, seed: 23, players: 2, humans: [], mode: 'versus', difficulty: 'warlord', upgrades: 'full', nuke: true, mega: true, murmur: 'quiet' }, 60]);
 jobs.forEach(([name, opts, m, after], i) => { if (i % OF === PART - 1 && (!WORD || name.toLowerCase().includes(WORD))) game(name, opts, m, after); });
 

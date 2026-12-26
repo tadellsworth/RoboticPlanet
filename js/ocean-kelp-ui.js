@@ -26,6 +26,7 @@ const KELP = {
   over: 0.3,              // how solid the fronds in front of a robot in it are
   mini: [226, 206, 84],   // its dots on the minimap
   bits: ['150,166,70', '92,116,52', '236,214,96'], // what flies off as it's cut (REED_BITS is the cane's)
+  own: /^kelp-(h|\d-\d[ab]?(-|$))/, // its own pictures (not the ones torn by a blast: js/ocean-scars-ui.js sends for those)
   pics: new Map(), left: 0, at0: -1, swept: 0, of: null, asked: false,
 };
 
@@ -86,7 +87,7 @@ function kelpTick() {
   KELP.at0 = R.time; KELP.left = KELP.make;
   const now = performance.now();
   if (KELP.of !== S) { KELP.of = S; KELP.asked = false; }
-  if (!KELP.asked) { seaImg('kelp-0-3'); if (window.SEA_ART) { KELP.asked = true; for (const n in window.SEA_ART) if (n.startsWith('kelp-')) seaImg(n); } }
+  if (!KELP.asked) { seaImg('kelp-0-3'); if (window.SEA_ART) { KELP.asked = true; for (const n in window.SEA_ART) if (KELP.own.test(n)) seaImg(n); } }
   if (now - KELP.swept < 1000) return;
   KELP.swept = now;
   for (const [key, e] of KELP.pics) if (Math.abs(R.time - e.used) > 8) KELP.pics.delete(key);
@@ -123,14 +124,14 @@ function kelpStage(t) { const st = reedState(S.grow[t], S.amt[t]); return st.s <
 /** Is this picture on the list, and so worth asking for? */
 function kelpHas(name) { return !!(window.SEA_ART && window.SEA_ART[name]); }
 
-/** Call f(i, j, t, name, cx, cy, sw, k) for every clump that may show in tiles v0..v1, back to front. */
+/** Call f(i, j, t, name, cx, cy, sw, k, old, m, glow) for every clump that may show in tiles v0..v1, back to front. */
 function kelpEach(ox, oy, z, v0, v1, f) {
   const i0 = Math.max(0, Math.floor(v0.x) - 3), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1), j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 3);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * S.W + i;
     if (S.res[t] !== R_STALK) continue;
-    const V = kelpLook(i, j);
-    f(i, j, t, `kelp-${V.v}-${kelpStage(t)}`, ox + (i + 0.5 + KELP.at[0] + V.dx) * z, oy + (j + 0.5 + KELP.at[1] + V.dy) * z, kelpSwell(i, j), V.k);
+    const V = kelpLook(i, j), N = kelpNow(t, `kelp-${V.v}-${kelpStage(t)}`); // (torn by a blast, or growing back: js/ocean-scars-ui.js)
+    f(i, j, t, N.name, ox + (i + 0.5 + KELP.at[0] + V.dx) * z, oy + (j + 0.5 + KELP.at[1] + V.dy) * z, kelpSwell(i, j), V.k, N.old, N.m, N.glow);
   }
 }
 
@@ -151,32 +152,35 @@ function kelpPool() {
 /** The fields: every clump's shadow and the light it throws on the silt, then the clumps, then the light among their leaves. */
 function drawKelp(ctx, ox, oy, z, v0, v1) {
   if (z < 4) return;
-  kelpTick();
+  kelpTick(); kelpHurtTick(v0, v1);
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   ctx.globalAlpha = 0.66;
   if (z >= 12) kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy, sw, k) => { if (!reedUnder(t)) kelpPut(ctx, name + '-shade', cx, cy, z, sw, true, k); });
   ctx.globalCompositeOperation = 'screen';
   const lit = gfxStep() !== 'saver'; // (in the sea bed's own light, js/ocean-bed-ui.js; on Saver, which has none, laid over it)
-  kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy) => {
+  kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy, sw, big, old, m, glow) => {
     const crowd = (i > 0 && S.res[t - 1] === R_STALK) + (i + 1 < S.W && S.res[t + 1] === R_STALK) + (S.res[t - S.W] === R_STALK) + (S.res[t + S.W] === R_STALK);
     if (crowd > 1 && (i + j) % 2) return; // (in the thick of a field their pools run together: every other one does for both)
-    const k = reedUnder(t) ? 0 : KELP.throws[kelpStage(t)] * (crowd > 1 ? 1.5 : 1);
+    const k = reedUnder(t) ? 0 : KELP.throws[kelpStage(t)] * (crowd > 1 ? 1.5 : 1) * glow;
     if (k && lit) seaFlare(i + 0.75, j + 0.5, 3.1, KELP.gold, Math.min(1, 3.6 * k) * kelpBreath(i, j));
     else if (k) { ctx.globalAlpha = k * kelpBreath(i, j); ctx.drawImage(kelpPool(), cx - 1.2 * z, cy - 1.55 * z, 3.2 * z, 2.6 * z); }
   });
   ctx.globalCompositeOperation = 'source-over';
-  kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy, sw, k) => {
+  kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy, sw, k, old, m) => {
     ctx.globalAlpha = reedUnder(t) ? 0.4 : 1;
+    if (old && !reedUnder(t)) { ctx.globalAlpha = m < 0.6 ? 1 : (1 - m) / 0.4; kelpPut(ctx, old, cx, cy, z, sw, false, k); ctx.globalAlpha = Math.min(1, m / 0.6); } // (one grows into the other)
     if (!kelpPut(ctx, name, cx, cy, z, sw, false, k) && seaPicLost(name)) { const V = reedVariant(i, j); drawArt(ctx, reedArt(V.v, reedState(S.grow[t], S.amt[t]), 'art'), ox + (i + 0.5 + V.dx) * z, oy + (j + 0.5 + V.dy) * z, z); } // (its picture is lost: the cane)
   });
   ctx.globalCompositeOperation = 'screen';
-  kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy, sw, k) => {
-    if (reedUnder(t) || !kelpHas(name + '-light')) return;
-    ctx.globalAlpha = 0.74 * kelpBreath(i, j);
+  kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy, sw, k, old, m) => {
+    if (reedUnder(t)) return;
+    if (old && kelpHas(old + '-light')) { ctx.globalAlpha = 0.74 * (1 - m) * kelpBreath(i, j); kelpPut(ctx, old + '-light', cx, cy, z, sw, true, k); }
+    if (!kelpHas(name + '-light')) return;
+    ctx.globalAlpha = 0.74 * m * kelpBreath(i, j);
     kelpPut(ctx, name + '-light', cx, cy, z, sw, true, k);
   });
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over'; drawKelpBits(ctx, ox, oy, z); ctx.globalAlpha = 1;
   kelpEach(ox, oy, z, v0, v1, (i, j, t) => {
     if (z < 12 || reedUnder(t) || !richRes(t)) return;
     ctx.save(); ctx.translate(ox + i * z, oy + j * z); ctx.scale(z / TP, z / TP); drawGlint(ctx, 0, 0, i, j); ctx.restore(); // (a rich one sparkles, as every rich deposit does)
@@ -216,7 +220,7 @@ function kelpName(type) { return type === R_STALK && S.ocean ? 'Lantern kelp' : 
 /** The clump on tile t as it is now, lit, on the dark sea bed: the picture in its panel (drawn once more when its art is in). */
 function kelpPortrait(cv, t, n = 0) {
   cv.style.cssText = 'width:96px;height:72px;border-radius:8px;flex:none';
-  const { ctx, w, h } = fitCanvas(cv), i = t % S.W, j = (t / S.W) | 0, name = `kelp-${kelpLook(i, j).v}-${kelpStage(t)}`, g = ctx.createRadialGradient(w / 2, h * 0.6, 4, w / 2, h * 0.6, w * 0.6);
+  const { ctx, w, h } = fitCanvas(cv), i = t % S.W, j = (t / S.W) | 0, name = kelpNow(t, `kelp-${kelpLook(i, j).v}-${kelpStage(t)}`).name, g = ctx.createRadialGradient(w / 2, h * 0.6, 4, w / 2, h * 0.6, w * 0.6);
   g.addColorStop(0, '#2c4650'); g.addColorStop(1, '#0f1d26'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   const e = kelpPic(name, 64);
   if (!e) { if (n < 20) setTimeout(() => { if (cv.isConnected && S && S.ocean) kelpPortrait(cv, t, n + 1); }, 150); return; }

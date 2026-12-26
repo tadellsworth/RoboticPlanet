@@ -46,7 +46,7 @@ function tunTag() {
   el.hidden = !(typeof UI !== 'undefined' && UI.inGame && (mine || R.under));
   el.classList.toggle('on', tunView());
   el.setAttribute('aria-pressed', tunView() ? 'true' : 'false');
-  if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); tunToggleView(); };
+  if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); if (typeof ucxTagTap !== 'function' || !ucxTagTap(e)) tunToggleView(); }; // (three parts once you know the deep cavern: js/deep-ui.js)
 }
 if (typeof document !== 'undefined' && typeof setInterval === 'function') setInterval(() => { if (typeof S !== 'undefined' && S) tunTag(); }, 1000);
 
@@ -56,6 +56,7 @@ if (typeof document !== 'undefined' && typeof setInterval === 'function') setInt
 function tunActivity(u) {
   const t = u.task;
   if (u.tnF) return u.bStat || 'Cutting at the face';
+  if (typeof ucxDigging === 'function' && ucxDigging(u)) return u.bStat || `Digging down: ${ucDigOf(u.owner).pct}%`; // (to the deep cavern: js/deep-ui.js)
   if (t && t.type === 'bore') return t.ph === 1 ? 'Putting up the entrance portal' : 'Driving to the tunnel\'s entrance';
   if (u.tnI) return 'Driving through a tunnel';
   if (t && t.type === 'park') return 'Driving where you sent it';
@@ -68,16 +69,16 @@ function tunBotButtons(u) {
   const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
   const N = !u.tnF && !u.tnI ? tunNearest(ME, u) : null;
   const linked = typeof hubOfBot === 'function' && S.hubs && hubOfBot(u); // (at work on a rail link: Call off, on its line there, is its Stop)
-  return `<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' && !linked ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || ugRow(u.y) || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Listen for hollow ground: ${UG.survey} s where it stands, ${UG.reach} tiles round it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>${S.ug ? `<p class="hint" id="sh-svwhy"${ugRow(u.y) ? '' : ' hidden'}><b>Survey</b> works from the surface only: drive the Tunneler up out of the cave first.</p>` : ''}
-    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels when that's the way. Broken through on enemy land, it drives back through to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands and listens for ${UG.survey} s. Hollow ground within ${UG.reach} tiles then shows as a rough patch, to you alone. End a Bore on the patch to break into the cave.</p>` : ''}`;
+  return `${S.ug ? '<div id="sh-uc"></div>' : ''}<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' && !linked ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Listen for hollow ground: ${UG.survey} s where it stands, ${UG.reach} tiles round it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
+    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels when that's the way. Broken through on enemy land, it drives back through to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands and listens for ${UG.survey} s. Hollow ground within ${UG.reach} tiles then shows as a rough patch, to you alone. End a Bore on the patch to break into the cave. Down in a cave, it listens to what lies under that.</p>` : ''}`;
 }
 /** They follow what it does while the panel is open. */
 function tunBotSync(u) {
   const s = $('sh-bstop'), v = $('sh-survey');
   const linked = !!S.ug && typeof linkBotInfo === 'function' && linkBotInfo(u);
-  if (s) s.hidden = linked || !(u.task && u.task.type === 'bore');
-  if ($('sh-svwhy')) $('sh-svwhy').hidden = !ugRow(u.y);
-  if (v) v.disabled = !!(u.tnF || u.tnI || ugRow(u.y) || (u.task && u.task.type === 'survey'));
+  const deep = !!S.ug && typeof ucPanel === 'function' && ucPanel(u); // (the dig down to the deep cavern: js/deep-ui.js)
+  if (s) s.hidden = linked || deep || !(u.task && u.task.type === 'bore');
+  if (v) v.disabled = !!(u.tnF || u.tnI || deep || (u.task && u.task.type === 'survey'));
 }
 /** Bind those buttons (openBotSheet). */
 function tunBotBind(u) {
@@ -145,6 +146,7 @@ function boreTap(i, j) {
   const F = UI.bore, u = F && getE(F.u);
   if (!u || u.dead) { setMode('normal'); return; }
   if (!inMap(i, j)) return;
+  if (S.uc && ucRow(j)) { sfx('error'); toast('Too deep for a Bore: dig down from a cave.', 'warn'); return; } // (the great cavern: js/deep.js)
   const t = tIdx(i, j), on = F.pts.length ? -1 : boreResumable(ME, t) ? t : boreResumable(ME, ugFold(t)) ? ugFold(t) : -1; // (a portal above, clicked through the rock)
   if (on >= 0) {
     act('bore', [u.id, [on]], (r) => {
@@ -166,7 +168,7 @@ function boreUndo() {
   F.pts.pop(); sfx('click'); boreBanner();
 }
 /** The pointer over the map while planning: the run to it, previewed. */
-function boreHover(i, j) { if (UI.bore) UI.bore.hover = inMap(i, j) ? tIdx(i, j) : -1; }
+function boreHover(i, j) { if (UI.bore) UI.bore.hover = inMap(i, j) && !(S.uc && ucRow(j)) ? tIdx(i, j) : -1; }
 /** How long route `list` takes to dig, and its Fuel: { secs, fuel }. */
 function boreCost(list) {
   let s = 0;

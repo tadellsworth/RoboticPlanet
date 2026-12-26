@@ -75,7 +75,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground liesunder hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 // Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
@@ -137,6 +137,10 @@ const controls = [
   ['hollowground', 3, ['portal', 'Lay road'], ['#sh-tlroad']],
   ['hollowground', 4, ['U', 'Build (B)', 'Ore Mine', 'Lay road'], [".bcard[data-t='mine']", '#sh-layroad', '#banner-ok']],
   ['hollowground', 5, ['U', 'Link by rail (L)', 'Link (Enter)'], ['#sh-linkrail', '#banner-ok']],
+  ['liesunder', 1, ['U', 'Survey (V)'], ['#sh-survey']],
+  ['liesunder', 2, ['Dig on'], ['[data-ucdig]']],
+  ['liesunder', 3, ['U', 'Outpost', 'Crystal Taps', 'Lay road'], [".bcard[data-t='outpost']", ".bcard[data-t='tap']", '#sh-layroad']],
+  ['liesunder', 4, ['Build (B)', 'Pulse Turret', 'Army (Q)'], [".bcard[data-t='turret']"]],
   ['spacefall', 1, ['Move (3)', 'Launch Pad (L)', 'Lay road (R)'], [".bcard[data-t='launchpad']", '#sh-layroad']],
   ['spacefall', 2, ['Yard', 'Shuttles +1', 'Supply by air', 'On'], ["#sh-yard .order-row[data-k='shuttle'] [data-d='1']", "#sh-airsup [data-v='1']"]],
   ['spacefall', 3, ['Dropships +1', 'Land Workers'], ["#sh-yard .order-row[data-k='dropship'] [data-d='1']", '#sh-sp-sq-k']],

@@ -2040,11 +2040,18 @@ const ADV = { at: 720 };
  * (a Mine in reach of both would dig only one of them). A Mine finds room within `mine` tiles, an Outpost within `post`.
  * The Resources setting changes none of it, as for Uranium. `rest`: the Titanium in store at which Mines leave it and
  * dig what Ore they reach. `owe`: how much less than the others a factory can have had and still be owed it (tiHad).
+ * `world`: Ithaca I (tiWorld), where nothing is alike. A colony's own is about `walk` tiles' walk from home, or `share` of
+ * the way to a rival it can walk to, but at least `least` (`far` as the crow flies), and best `clear` times as far for
+ * the rival; `even`: how far apart the two walks may be (the first there is ground for, else as even as it allows).
+ * `spots` more for the taking, `apart` tiles from each other: `between` of them on the land that joins the two homes, if
+ * one does (`ground`: how even the walks there are; at least `home` tiles further than a colony's own), the others over
+ * the sea (`lean`: how much further one of them may be for one colony; together they favor neither).
  */
 const TITANIUM = {
   own: { tiles: 1, amount: 240, walk: [11, 15, 20, 25, 38, 55], share: 0.36, near: 0.25 },
   mid: { tiles: 2, amount: 240, sets: [0, 1, 1, 2, 2, 3], even: 0.125, apart: 9 },
   ore: 9, oreTight: 5, mine: 4, post: 6, rest: 40, owe: 8,
+  world: { walk: 30, share: 0.55, least: 20, far: 16, clear: 1.6, even: [0.06, 0.12], ground: 0.15, spots: 3, between: 1, apart: 22, home: 3, lean: 0.35 },
 };
 /**
  * Plate, the armor (js/plate.js). On a robot it takes the first `hp` damage (Skirmisher: `hpOf`), then it's gone. `who`

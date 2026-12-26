@@ -20,7 +20,7 @@ const { gunzipSync } = require('node:zlib');
 
 const ROOT = path.join(__dirname, '..'), only = process.argv[2] ? process.argv[2].split(',').map(Number) : null, want = (n) => !only || only.includes(n);
 const js = (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8');
-const FILES = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'territories', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'skies', 'caves', 'contingency-atlas', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units'];
+const FILES = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'territories', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'skies', 'caves', 'deep', 'contingency-atlas', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units'];
 const STUBS = `
   var UI = { inGame: true, sel: [], selSet: new Set(), watch: false }, R = { w: 1600, h: 1000, cam: { x: 0, y: 0, z: 20 } };
   function selectBots(ids) { UI.sel = ids.slice(); UI.selSet = new Set(UI.sel); }

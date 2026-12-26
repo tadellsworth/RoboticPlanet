@@ -20,7 +20,7 @@ const LINK = { gold: '#ffd36b', go: '#9dffb8', cut: '#ffb347', ok: '#8ff0a0', ba
 
 /** What a place is called: a cave by its number, the surface by what of yours is there ('your base', a territory, 'your station to the north'). */
 function linkName(cave, t) {
-  if (cave) return `Cave ${cave}`;
+  if (cave) return ucxIsDeep(cave) ? UCX_NAME() : `Cave ${cave}`; // (the deep cavern by its name: js/deep-ui.js)
   const L = S.players[ME] ? getE(S.players[ME].lander) : null, x = t % S.W, y = (t / S.W) | 0;
   if (!L || t < 0 || dist2(x, y, L.x, L.y) <= 14 * 14) return 'your base';
   const m = S.terr ? ttyOf(t) : null;
@@ -29,13 +29,14 @@ function linkName(cave, t) {
   return d ? `your ${d} station` : 'your station';
 }
 /** A cave tile's or a surface tile's place on level `ug` (1 below, 0 above): [x, y] in tiles, its middle. */
-function linkXY(t, ug) { const f = ugFold(t); return [(f % S.W) + 0.5, ((f / S.W) | 0) + (ug ? S.ug.k : 0) + 0.5]; }
+function linkXY(t, ug) { if (ucxDeepRow(t)) return [(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5]; const f = ugFold(t); return [(f % S.W) + 0.5, ((f / S.W) | 0) + (ug ? S.ug.k : 0) + 0.5]; }
 /** The tile a cave you know is asked for by: a Rail Station of yours in it (the nearest to `by`), else its middle, or its rough patch's. */
 function linkCaveTile(c, by) {
   let best = -1, bd = Infinity;
   const f = by >= 0 ? ugFold(by) : -1;
   for (const b of S.buildings) if (hubStationOf(ME, b) && b.y >= S.H && ugCaveAt(tIdx(b.x, b.y)) === c) { const d = f < 0 ? 0 : dist2(b.x, b.y - S.ug.k, f % S.W, (f / S.W) | 0); if (d < bd) { bd = d; best = tIdx(b.x, b.y); } }
   if (best >= 0) return best;
+  if (c.deep) { const T = dlWays()[0]; return T ? dlEnds(T).b : (c.y + S.ug.k) * S.W + c.x; } // (the foot of the way down: its middle is far across)
   const p = ugKnows(ME, c) === 1 ? ugPatch(c) : c;
   return (clamp(Math.floor(p.y), 1, S.H - 2) + S.ug.k) * S.W + clamp(Math.floor(p.x), 1, S.W - 2);
 }
@@ -140,8 +141,10 @@ function linkPlaces() {
     const cut = linked ? null : F.cave ? mine && mine.cuts.find((q) => q.lv === cave && q.name === name) : N.c[cave] && N.c[cave].cuts.find((q) => !q.lv && q.name === here);
     out.push({ t: cut && F.cave && cut.t >= 0 ? cut.t : t, cave, name: cap1(name), far: far(t), linked, live: l, cut: cut ? cut.why : '', need: !!m && !linked && supOn() && supState(m) > 0 && !!mine && mine.to.length > 0 });
   };
-  for (const c of S.ug.c) if (c.id !== F.cave && ugKnows(ME, c) && (!F.to || ugHolds(ME, c))) add(c.id, linkCaveTile(c, F.fix));
-  if (F.cave) for (const [t, m] of linkLands()) add(0, t, m);
+  // (What lies far under the caves is reached from the cave its way down starts in, and from nowhere else: only what can be linked is offered.)
+  const deep = ucxIsDeep(F.cave), joins = (a, b) => (S.tunnels || []).some((T) => T.deep && ugCaveAt(T.p[0]) === a && ugCaveAt(T.p[1]) === b);
+  for (const c of S.ug.c) if (c.id !== F.cave && ugKnows(ME, c) && (!F.to || ugHolds(ME, c)) && (deep ? joins(c, S.ug.c[F.cave - 1]) : !c.deep || (F.cave && joins(S.ug.c[F.cave - 1], c)))) add(c.id, linkCaveTile(c, F.fix));
+  if (F.cave && !deep) for (const [t, m] of linkLands()) add(0, t, m);
   if (mine) for (const q of mine.cuts) if (!q.lv && q.t >= 0 && !out.some((o) => !o.cave && o.name === cap1(q.name))) add(0, q.t, ttyOf(q.t));
   const rank = (q) => (q.cut ? 0 : q.need ? 1 : 2);
   return (F.l = out.sort((a, b) => rank(a) - rank(b) || a.far - b.far || a.cave - b.cave));
@@ -238,14 +241,14 @@ function linkFix(f) {
 /** What plan P builds, in words. */
 function linkDoes(P) {
   const n = (w) => (P.parts.find((q) => q.what === w) || { n: 0 }).n, dig = n('Bore'), track = n('Track in the tunnel') + n('Track'), st = n('Rail Station'), out = [];
-  if (P.via === 'bore') out.push(`a new tunnel of <b>${dig} tiles</b>`);
+  if (P.via === 'bore') out.push(`a new tunnel of <b>${dig} tile${dig > 1 ? 's' : ''}</b>`);
   else if (P.via === 'opening') out.push('down the <b>natural opening</b>');
   else if (P.via === 'tunnel') out.push(dig ? `your tunnel there, <b>${dig} tile${dig > 1 ? 's' : ''}</b> of it still to bore` : 'through <b>your tunnel</b> there');
   if (n('Tunnel Portal')) out.push(n('Tunnel Portal') > 1 ? 'both portals put up again' : 'a portal put up again');
-  if (track) out.push(`${track} tiles of track`);
+  if (track) out.push(`${track} tile${track > 1 ? 's' : ''} of track`);
   if (n('Ramp')) out.push(n('Ramp') > 1 ? `${n('Ramp')} Ramps` : 'a Ramp');
   if (st) out.push(st > 1 ? `${st} Rail Stations` : 'a Rail Station');
-  if (n('Road')) out.push(`${n('Road')} tiles of road`);
+  if (n('Road')) out.push(`${n('Road')} tile${n('Road') > 1 ? 's' : ''} of road`);
   if (n('Freight Train')) out.push('a Freight Train');
   return linkNames(out).replace(/^./, (c) => c.toUpperCase());
 }
@@ -258,13 +261,13 @@ function linkBanner() {
   const pn = at === 0 ? cap1(linkName(0, F.pick)) : '', on = (q) => F.pick >= 0 && (q.cave ? linkSame(q.t, F.pick) : q.name === pn), shown = open.slice(0, 5); // (what is linked already shows on the map)
   const picked = l.find(on) || (pn && F.cave ? { t: F.pick, cave: 0, name: pn, far: Math.round(ugD(F.pick % S.W, (F.pick / S.W) | 0, F.fix % S.W, (F.fix / S.W) | 0)) } : null);
   if (picked && !shown.includes(picked)) shown.splice(Math.min(4, shown.length), 1, picked);
-  const chips = shown.map((q) => `<button class="lk-chip${on(q) ? ' on' : ''}${q.cut || q.need ? ' ask' : ''}" data-t="${q.t}">${esc(q.name)}<small>${q.linked ? 'linked' : q.live ? 'being built' : q.cut ? 'cut off, mend it' : q.need ? 'out of supply' : `${q.far} tiles`}</small></button>`).join('');
+  const chips = shown.map((q) => `<button class="lk-chip${on(q) ? ' on' : ''}${q.cut || q.need ? ' ask' : ''}" data-t="${q.t}">${esc(q.name)}<small>${q.linked ? 'linked' : q.live ? 'being built' : q.cut ? 'cut off, mend it' : q.need ? 'out of supply' : `${q.far} tile${q.far === 1 ? '' : 's'}`}</small></button>`).join('');
   const fix = linkName(F.cave, F.fix);
   let h = `<div class="lk-row"><b>Link ${esc(fix)} by rail${chips ? (F.to ? ' from' : ' to') : ''}</b>${chips}</div>`;
   const none = !l.length ? `<div class="lk-why"><span class="err">You know no ${F.cave ? 'other ' : ''}cave${F.to ? ' of yours, and have no base to start from' : ' yet'}. A Survey with a Tunneler finds them.</span>${btn(hubFix(ME, true))}</div>` : '';
   if (none) h += none;
-  else if (!P) h += open.length ? `<div class="lk-does">Click a cave you know, or a Rail Station or land of yours.</div>`
-    : `<div class="lk-does">It is linked by rail with every place you know: ${esc(linkNames(l.filter((q) => q.linked || q.live).map((q) => q.name.replace(/^Your/, 'your'))))}.</div><div class="lk-why"><span>For more: ${F.cave ? 'click land of yours somewhere else to come up there, or ' : ''}Survey with a Tunneler from the surface to find another cave.</span>${btn(hubFix(ME, true))}</div>`;
+  else if (!P) h += open.length ? `<div class="lk-does">${ucxIsDeep(F.cave) ? 'Click the cave its way down starts in.' : 'Click a cave you know, or a Rail Station or land of yours.'}</div>`
+    : `<div class="lk-does">It is linked by rail with every place you know: ${esc(linkNames(l.filter((q) => q.linked || q.live).map((q) => q.name.replace(/^Your/, 'your'))))}.</div>${ucxIsDeep(F.cave) ? '' : `<div class="lk-why"><span>For more: ${F.cave ? 'click land of yours somewhere else to come up there, or ' : ''}Survey with a Tunneler from the surface to find another cave.</span>${btn(hubFix(ME, true))}</div>`}`;
   else {
     // (named, whether a button is lit for it or not)
     const to = at >= 0 && P.via ? `${F.to ? 'From' : 'To'} <b>${esc(linkName(at, F.pick))}</b>: ` : '', low = (t) => t.replace(/^./, (c) => c.toLowerCase());
@@ -278,7 +281,7 @@ function linkBanner() {
       if (no) h += `<div class="lk-why"><span>${esc(no)}</span></div>`;
       for (const m of linkMiss(P)) h += `<div class="lk-why"><span>${esc(m.text)}</span>${btn(m.fix)}</div>`;
     }
-    if (F.cave && !F.mine) h += '<div class="lk-hint">For another place, click its name, a cave, or any land of yours: the link comes up there.</div>';
+    if (F.cave && !F.mine && !ucxIsDeep(F.cave)) h += '<div class="lk-hint">For another place, click its name, a cave, or any land of yours: the link comes up there.</div>'; // (the deep cavern has just the one place to go: js/deep-ui.js)
   }
   const text = $('banner-text');
   if ($('banner').hidden || text.dataset.link !== h) {
@@ -408,19 +411,20 @@ function linkStationInfo(b) {
 function openCaveSheet(c) {
   R.selected = 0; R.selTile = -1; UI.selBot = 0;
   const L = S.players[ME] ? getE(S.players[ME].lander) : null, w = watchingOnly() || S.watch;
-  openSheet('cave', c.id, `<div class="sheet-title"><div class="lk-tt"><h3>${cap1(linkName(c.id))}</h3><div class="sub">${L && !w ? `${dirText(L, c)} of your Command Base` : 'Under the map'}</div></div></div>
+  openSheet('cave', c.id, `<div class="sheet-title"><div class="lk-tt"><h3>${cap1(linkName(c.id))}</h3><div class="sub">${c.deep ? 'Far below the caves' : L && !w ? `${dirText(L, c)} of your Command Base` : 'Under the map'}</div></div></div>
     <div id="sh-cave"></div><div id="sh-linkinfo"></div>${w ? '' : `<div class="actions"><button class="btn primary" id="sh-linkrail" title="Then click another cave, or a Rail Station or land of yours: the tunnel, the track and what else it takes are planned and built for you (L)">Link by rail</button></div>
-    <p class="hint">Linked caves carry Ore, Crystal and supplies between them by train, where no bomb reaches. A click plans the whole link and shows its price.</p>`}`);
+    <p class="hint">${c.deep ? ucxHint() : 'Linked caves carry Ore, Crystal and supplies between them by train, where no bomb reaches. A click plans the whole link and shows its price.'}</p>`}`);
   if ($('sh-linkrail')) $('sh-linkrail').onclick = () => linkStart(linkCaveTile(c, -1));
   refreshSheet();
   // (on a computer the panel stands over the right of the map: a cave that lies under it is brought out beside it)
   const r = $('sheet').getBoundingClientRect(), p = worldToScreen(c.x + 0.5, c.y + (ugOn() ? S.ug.k : 0) + 0.5), half = (c.r + 1) * R.cam.z;
-  if (isWide() && p.x + half > r.left && p.y - half < r.bottom) UI.glide = { x: R.cam.x + (p.x - r.left / 2) / R.cam.z, y: R.cam.y, t: 0.5 };
+  if (isWide() && !c.deep && p.x + half > r.left && p.y - half < r.bottom) UI.glide = { x: R.cam.x + (p.x - r.left / 2) / R.cam.z, y: R.cam.y, t: 0.5 };
 }
 /** The panel's live part (refreshSheet). */
 function refreshCaveSheet() {
   const c = S.ug && S.ug.c[UI.sheetFor - 1], k = c ? ugView(c) : 0;
   if (!k) { closeSheet(); return; }
+  if (c.deep) { ucxSheet(c); return; } // (the deep cavern's: js/deep-ui.js)
   const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`, Q = linkNet().c[c.id], res = {}, mine = {};
   let h = '';
   if (k >= 3) { for (const t of ugTiles(c)) if (S.res[t]) { const g = RES[S.res[t]].good; res[g] = (res[g] || 0) + S.amt[t]; } h += kv('Deposits', Object.keys(res).length ? ['ore', 'crystal', 'stone', 'uranium', ...Object.keys(res)].filter((g, i, a) => res[g] && a.indexOf(g) === i).map((g) => `${Math.round(res[g])} ${GOOD[g].name}`).join(', ') : 'nothing to mine'); }
@@ -542,11 +546,12 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
   const below = ugOn(), F = R.mode === 'hublink' ? UI.link : null;
   if (below && S.terr && supOn() && ttyWide()) linkSupply(ctx, z, F && F.l);
   if (R.clean) return; // (Observer mode: the supply lines only)
-  const k = S.ug.k, N = linkNet(), live = linkLive();
-  if (performance.now() - (R.linkTopAt || 0) > 1000) { // (what lies over the map at the top: no name half under it)
-    R.linkTopAt = performance.now();
+  const k = S.ug.k, N = linkNet(), live = linkLive(), msgs = document.getElementById('toasts'), msg = msgs && msgs.lastElementChild, body = document.body.className; // (the messages: a new one, or the last one gone, is looked at right away, and so is where they stand: higher as a pause ends, body.plan-paused)
+  if (performance.now() - (R.linkTopAt || 0) > 1000 || R.linkMsg !== msg || R.linkBody !== body) { // (what lies over the map at the top: no name half under it)
+    R.linkTopAt = performance.now(); R.linkMsg = msg; R.linkBody = body;
     const box = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);
-    R.linkTop = [...box('#topbar .toprow').map((q) => ({ left: 0, right: R.w, top: 0, bottom: q.bottom + 4 })), ...box('#objective, #btn-goals, #btn-msgs, .event-card')].sort((a, b) => a.top - b.top); // (the bar itself: as high as its buttons)
+    R.linkTop = [...box('#topbar .toprow, #topbar .goods').map((q) => ({ left: 0, right: R.w, top: 0, bottom: q.bottom + 4 })), ...box('#objective, #btn-goals, #btn-msgs, .event-card, #plan-banner, #toasts')].sort((a, b) => a.top - b.top); // (the bar itself: as high as its buttons, or its goods in two rows)
+    R.linkEnd = Math.min(R.w, ...box('#minimap, #agcards').filter((q) => q.left > R.w / 2).map((q) => q.left)); // (and at the right: the minimap, your armies' cards)
   }
   if (below && !S.watch) linkBreaks(ctx, ox, oy, z, v0, v1, N);
   const ways = below ? (S.tunnels || []).filter((T) => T.nat || (T.o === ME && !S.watch)).map((T) => T.p) : [];
@@ -558,14 +563,21 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     const s = ugShapes().list.find((q) => q.c === c);
     if (!s || s.x1 < v0.x - 2 || s.x0 > v1.x + 2 || s.y1 + (below ? 0 : -k) < v0.y - 2 || s.y0 + (below ? 0 : -k) > v1.y + 3) continue;
     const pick = !!F && !!F.P && c.id === (F.to ? F.P.from : F.P.to)?.cave, Q = N.c[c.id], mark = Q.cuts.length ? 'cut' : Q.to.length ? 'ok' : '', f = clamp(z * 0.4, 11, 15);
+    const word = pick && F.mine && !F.P.why && F.P.via ? 'click again to link' : mark === 'cut' ? (Q.to.length ? `cut off from ${Q.cuts[0].name}` : 'cut off') : '', half = linkPillWide(ctx, linkPillName({ c }), f, mark, word).w / 2;
     // Over the cave, or under it where a tunnel of yours comes in at the top (far out, the name would lie on it).
     let at = worldToScreen((s.x0 + s.x1) / 2, below ? s.y0 - 0.55 : s.y0 - k - 0.2), py = at.y - f * 1.25;
     if (below && z < 24 && ways.some((l) => l.some((t) => { const [x, y] = linkXY(t, 1); return y < s.y0 + 0.5 && Math.abs((x - (s.x0 + s.x1) / 2) * z) < f * 5 && (s.y0 - y) * z < f * 3; }))) { at = worldToScreen((s.x0 + s.x1) / 2, s.y1 + 0.4); py = at.y + f * 1.25; }
-    const foot = worldToScreen(0, s.y1 + (below ? 0 : -k)).y; let low = Math.max(py, f + 4); // (moved down on its cave, while enough of that shows)
-    for (const q of R.linkTop || []) if (low + f > q.top && low - f < q.bottom && at.x + f * 3.4 > q.left && at.x - f * 3.4 < q.right) low = q.bottom + f + 4;
-    if (foot > low + f * 2) py = low;
-    linkPill(ctx, { c }, at.x, py, f, mark, pick && F.mine && !F.P.why && F.P.via ? 'click again to link' : mark === 'cut' ? (Q.to.length ? `cut off from ${Q.cuts[0].name}` : 'cut off') : '', !!F && (c.id === F.cave || pick));
+    if (c.deep && below) { const a = Math.max(0, worldToScreen(s.x0, 0).x), b = Math.min(R.w, worldToScreen(s.x1, 0).x), e = Math.min(b, R.linkEnd || R.w), w = Math.max(f * 5, half) + 6; at = { x: e - a > w ? Math.min((a + e) / 2, (R.linkEnd || R.w) - w) : (a + b) / 2, y: at.y }; } // (so wide that its middle is often out of the picture: over the middle of what shows, clear of the cards at the right)
+    const foot = worldToScreen(0, s.y1 + (below ? 0 : -k)).y, clear = () => { // (moved down on its cave, while enough of that shows)
+      let low = Math.max(py, f + 4); for (const q of R.linkTop || []) if (low + f > q.top && low - f < q.bottom && at.x + half > q.left && at.x - half < q.right) low = q.bottom + f + 4;
+      if (foot > low + f * 2) py = low;
+    };
+    clear();
+    // (and beside the mound, never on it: something else at the top may lie over it there)
+    if (c.deep && below && DL.D) { const m = DL.D.mound, a = worldToScreen(DL.D.x0 + m.x - 1, DL.D.y0 + m.y - 3), b = worldToScreen(DL.D.x0 + m.x + m.w + 1, DL.D.y0 + m.y + m.h + 1), w = Math.max(f * 5, half); if (py + f > a.y && py - f < b.y && at.x + w > a.x && at.x - w < b.x) { at.x = a.x > R.w - b.x ? a.x - w : b.x + w; clear(); } }
+    linkPill(ctx, { c }, at.x, py, f, mark, word, !!F && (c.id === F.cave || pick));
   }
+  if (below && !F) ucxWayTags(ctx, z, v0, v1); // (the ways down to the deep cavern: js/deep-ui.js)
   // Where on the surface it can come up: your base, your stations, your territories, each with its name to click.
   if (F && F.cave) for (const q of F.l || []) {
     if (q.cave) continue;
@@ -591,19 +603,26 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     ctx.fillStyle = '#ffe9c4'; ctx.fillText(txt, q.x, at); ctx.restore();
   }
 }
+/** What stands on that tag (linkPill). */
+function linkPillName(at) { return at.way || !at.c ? at.name.toUpperCase() : at.c.deep ? UCX_NAME().toUpperCase() : `CAVE ${at.c.id}`; }
+/** How wide a tag with this name, mark and word is, letters f high: { a: its name alone, lead: the room for the mark, w: all of it }. */
+function linkPillWide(ctx, txt, f, mark, word) {
+  ctx.save(); ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`;
+  const a = ctx.measureText(txt).width, b = word ? ctx.measureText(word).width * 0.92 + f * 0.7 : 0, lead = mark ? f * 1.79 : 0; ctx.restore();
+  return { a, lead, w: a + b + lead + f * 1.3 };
+}
 /** The name of `at` (a cave: { c }, or a place of yours on the surface: { t, name }) on a dark tag, its state's mark before it; a click finds it (linkHitAt). */
 function linkPill(ctx, at, x, y, f, mark, word, lit) {
-  const c = at.c, txt = c ? `CAVE ${c.id}` : at.name.toUpperCase(), m = R.mouse, r = f * 0.62;
+  const c = at.c || at.way, txt = linkPillName(at), m = R.mouse, r = f * 0.62, { a, lead, w } = linkPillWide(ctx, txt, f, mark, word), h = f * 1.9, X = x - w / 2, Y = y - h / 2;
   ctx.save(); ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const a = ctx.measureText(txt).width, b = word ? ctx.measureText(word).width * 0.92 + f * 0.7 : 0, lead = mark ? r * 2 + f * 0.55 : 0, w = a + b + lead + f * 1.3, h = f * 1.9, X = x - w / 2, Y = y - h / 2;
-  const hot = m && INPUT.mouse && m.x >= X && m.x <= X + w && m.y >= Y && m.y <= Y + h, open = typeof UI !== 'undefined' && !!c && UI.sheetKind === 'cave' && UI.sheetFor === c.id;
+  const hot = m && INPUT.mouse && m.x >= X && m.x <= X + w && m.y >= Y && m.y <= Y + h, open = typeof UI !== 'undefined' && !!c && UI.sheetKind === (at.way ? 'ucway' : 'cave') && UI.sheetFor === c.id;
   ctx.fillStyle = c ? 'rgba(14,10,6,0.88)' : 'rgba(8,14,22,0.9)'; ctx.beginPath(); ctx.roundRect(X, Y, w, h, f * 0.4); ctx.fill();
   ctx.strokeStyle = lit || open ? LINK.gold : hot ? '#fff1d0' : c ? 'rgba(255,202,122,0.55)' : 'rgba(150,190,220,0.6)'; ctx.lineWidth = lit || open || hot ? 1.8 : 1; ctx.stroke();
   if (mark) linkMark(ctx, X + f * 0.65 + r, y, r, mark);
   ctx.fillStyle = hot || lit || open ? '#fff4dc' : c ? '#ffd99a' : '#dcebf7'; ctx.fillText(txt, X + f * 0.65 + lead, y + 1);
   if (word) { ctx.font = `600 ${f * 0.92}px 'Chakra Petch', system-ui, sans-serif`; ctx.fillStyle = mark === 'cut' ? LINK.cut : '#c9bda6'; ctx.fillText(word, X + f * 0.65 + lead + a + f * 0.6, y + 1); }
   ctx.restore();
-  R.linkHit.push({ c, t: at.t, name: at.name, x: X, y: Y, w, h });
+  R.linkHit.push({ c: at.c, way: at.way, up: at.up, t: at.t, name: at.name, x: X, y: Y, w, h });
 }
 /** The tag (a cave's name: { c }, or a place of yours up here: { t }) at world point (wx, wy) on the screen, or null. */
 function linkHitAt(wx, wy) {
@@ -615,6 +634,8 @@ function linkHitAt(wx, wy) {
 /** A click on a cave's name, or below ground anywhere on one nobody of yours has been in (onMapTap): its panel. True if there was one. */
 function linkNameTap(i, j, wx, wy) {
   const hit = linkHitAt(wx, wy), t = ugOn() && inMap(i, j) ? tIdx(i, j) : -1;
+  const way = hit ? hit.way && { T: hit.way, up: hit.up } : t >= 0 && !(UI.sel && UI.sel.length) && !S.bots.some((u) => !u.dead && !u.inside && dist2(u.x, u.y, wx, wy) < 0.16) ? ucxWayAt(t) : null;
+  if (way) { sfx('click'); ucxWaySheet(way.T, way.up); return true; }
   let c = hit && hit.c;
   if (!c && t >= 0 && ugRow(j)) { const q = ugCaveAt(t); c = q && ugView(q) === 2 ? q : !(q && ugView(q) === 3) && S.ug.c.find((o) => ugView(o) === 1 && linkOnPatch(o, ugFold(t))); }
   if (!c || (!ugOn() && inMap(i, j) && S.bAt[tIdx(i, j)])) return false;

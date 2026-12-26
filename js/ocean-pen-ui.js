@@ -288,7 +288,7 @@ const _seaIcons = new Map();
 function seaIcon(...names) {
   const id = names.join('+');
   if (_seaIcons.has(id)) return _seaIcons.get(id);
-  const pics = names.map((n) => seaImg(n, true));
+  const pics = names.map((n) => seaImg(n));
   if (!pics.every(Boolean)) return '';
   const dome = names.length > 1, w = dome ? 192 : pics[0].width, h = dome ? 192 : pics[0].height, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = w; c.height = h; g.imageSmoothingQuality = 'high';

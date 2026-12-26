@@ -45,19 +45,20 @@ def shade(n, tile, name):
     a, c = load(n + '.shadow', tile, 64, .3); s = a[..., 3]; s = blur1(s, 2.2)[::2, ::2].copy()
     save(np.zeros(s.shape + (3,)) + np.array([0, .02, .03]) * s[..., None], s, c, 32, name, 60)
 
-for v in (1, 2, 3):
-    for g in ('0', '1', '2', '3', '3a', '3b'):
-        n, name, t = f'k{v}-{g}', f'kelp-{v - 1}-{g}', TILE[g]
-        a, c = load(n + '.beauty', t, PX); save(a[..., :3], a[..., 3], c, PX, name)
-        l, c = load(n + '.glow', t, 64, 1); l = bloom(l[..., :3], 64)[::2, ::2]
-        if l.max() > .06: light(l, c, SOFT, name + '-light')
-        shade(n, t, name + '-shade')
-    n, name, t = f'h{v}', f'kelp-h{v - 1}', TILE['h']
-    dark, c = load(n + '.dark', t, PX); save(husk(dark), dark[..., 3], c, PX, name); shade(n, t, name + '-shade')
-    dark, c = load(n + '.dark', t, 72, .8)
-    for h in (0, 1):
-        lit, _ = load(f'{n}.lit{h}', t, 72, .8); d = (lit[..., :3] - dark[..., :3]).clip(0, 1); d[d.max(2) < .02] = 0
-        hot = d * np.clip((d.max(2, keepdims=True) - .3) * 4, 0, 1)
-        light(1 - (1 - d) * (1 - bloom(hot, 72, (.3, .5, .55)).clip(0, 1)), c, 72, f'{name}-lit{h}', 80)
-add(OUT, NEW)
-kb = {k: os.path.getsize(f'{OUT}/{k}.webp') / 1024 for k in NEW}; print({k: round(v, 1) for k, v in kb.items()}); print('KB in all:', round(sum(kb.values())))
+if __name__ == '__main__': # (tools/install_scars.py uses what is above)
+    for v in (1, 2, 3):
+        for g in ('0', '1', '2', '3', '3a', '3b'):
+            n, name, t = f'k{v}-{g}', f'kelp-{v - 1}-{g}', TILE[g]
+            a, c = load(n + '.beauty', t, PX); save(a[..., :3], a[..., 3], c, PX, name)
+            l, c = load(n + '.glow', t, 64, 1); l = bloom(l[..., :3], 64)[::2, ::2]
+            if l.max() > .06: light(l, c, SOFT, name + '-light')
+            shade(n, t, name + '-shade')
+        n, name, t = f'h{v}', f'kelp-h{v - 1}', TILE['h']
+        dark, c = load(n + '.dark', t, PX); save(husk(dark), dark[..., 3], c, PX, name); shade(n, t, name + '-shade')
+        dark, c = load(n + '.dark', t, 72, .8)
+        for h in (0, 1):
+            lit, _ = load(f'{n}.lit{h}', t, 72, .8); d = (lit[..., :3] - dark[..., :3]).clip(0, 1); d[d.max(2) < .02] = 0
+            hot = d * np.clip((d.max(2, keepdims=True) - .3) * 4, 0, 1)
+            light(1 - (1 - d) * (1 - bloom(hot, 72, (.3, .5, .55)).clip(0, 1)), c, 72, f'{name}-lit{h}', 80)
+    add(OUT, NEW)
+    kb = {k: os.path.getsize(f'{OUT}/{k}.webp') / 1024 for k in NEW}; print({k: round(v, 1) for k, v in kb.items()}); print('KB in all:', round(sum(kb.values())))

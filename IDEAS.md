@@ -12,11 +12,8 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
-**Next, in order (the owner, Dec 23 2026; the first of them, cave hubs, is in the game):**
-1. The deep, now called the Underway: the richest cavern, far under the caves, and what digging there wakes: being tested on its branch, not out yet (*Caves under the map*, *Next*).
-2. Leaderboards: on their branch, not out yet; the Weekly Planet is in the game (*Global leaderboards*, *Polish rounds 1 to 3*).
-
-Also on its way and not out yet: public games, which anyone can join.
+**Next, in order (the owner, Dec 23 2026; the first two of them, cave hubs and the Underway, are in the game, to be tuned after he has played them: *Caves under the map*, *Next*, and *The Underway*):**
+1. Leaderboards: on their branch, not out yet; the Weekly Planet is in the game (*Global leaderboards*, *Polish rounds 1 to 3*).
 
 Waiting: Global War for four players, until the owner has played the two-player one.
 
@@ -56,10 +53,10 @@ Waiting: Global War for four players, until the owner has played the two-player 
 
 **Units and buildings**
 - Titanium, Plate and Machine Parts are live as an early version behind a switch in Custom Game, off (Dec 24 2026): the owner plays it, then the balance
-  runs, the Global War, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
+  runs, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
-- Caves under the map are in, with Link by rail (Dec 23 2026): the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
+- Caves under the map are in, with Link by rail (Dec 23 2026): the Underway far under them too (*The Underway*); a few things to look at after the owner's playtest (*Caves under the map*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*). The armies' cards at the top right,
   their orders on the map, Defend a front, Push to a line and a push's way drawn by hand are in (Dec 23-24 2026, README *Armies*); what they left open: *Global war and commanders*.
@@ -297,8 +294,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   - *Calls made while building, the owner's to change:* goods short don't stop the order, it builds as they come; the link is done, and leaves the list, once its first train runs; one that breaks later isn't mended by itself, the same order mends it; the first train is part of the price;
     no Missile or bomb reaches a tunnel from cave to cave (a Grader's Cave in does); a Tunneler can put a lost portal up again from inside.
   - *To look at after he has played it:* a new cave station goes where it is nearest the mines there and the spot clicked, not where the most Ore is; the train only starts for home with 10 Ore, so the first takes two to four minutes, and up to nine with one Worker who goes up to charge (the cave's panel now says so and names the Fuel Station); Workers trapped in a sealed cave have no charger. On an Immense map the order for a far natural opening costs one step of about 140 ms, nearly all of it the ordinary track planner run twice over the long way on the surface.
-- **The deep** (the Underway; on its branch, not out yet)**:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
-  is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
+- **The deep** is built: see *The Underway* below.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
 ## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; live behind a switch since Dec 24 2026, off by default)
@@ -335,8 +331,18 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
    - A colony with its own spot and one Mine in the middle beats one with only its own in 70 of 100 at most. If more: 10 buildings, then a smaller middle.
    - The rival with it on wins no fewer games than with it off, and the leader of a free-for-all is no further ahead at 45 minutes.
    - With the Mine lost at the robot limit, no building stands empty for more than 3 minutes while Workers are left in reserve.
+   Measured Dec 25 2026 (nothing changed on it before the owner has said how the armor felt):
+   - *The fort*: 20 in Plate won 12 of 12 under a commander, 16 won 9, 20 bare won 8, 16 bare 3. Above the limits, but this fort (7 guns, 7 robots outside)
+     falls to bare robots too. On one that 20 bare can't take (7 guns, 14 outside, 4 in Bunkers, no new robots, under a commander): 20 in Plate 8 of 12, 16 none,
+     30 bare 10. Use that one from now on. If the owner finds armor too strong: Plate 6 to 5.
+   - *In the open*: 20 in Plate beat 20 bare in 44 of 48 (four mixed armies, both ways round).
+   - *The choice*: 25 in Plate against 31 bare is 50 to 50 in 100. But on the owner's own two saves Machine Parts freed 6, 8, 9 and 9 places, not 6: against
+     32 Plate won 15 of 40, against 34 only 10. If Machine Parts are always the better pick: 10 buildings at most instead of 12.
+   - *The rival* with it on won 20, with it off 18 (19 planets, both sides); armor was worn in 11 of those 38 games.
+   - *The Mine lost*: no building stood empty while Workers were in reserve, in 4 runs of 4 on those saves.
+   - Not measured: one Mine in the middle against none, and the leader of a free-for-all.
 4. **The Mission** *Titanium* is in the list, after *Motor Pool*.
-5. The Global War's spots, and co-op.
+5. Co-op. (The Global War has its spots since Dec 25 2026.)
 
 **Open:**
 - **Rivals and Machine Parts.** Rivals are to use Plate (Commander and up) but no Machine Parts at first: they are short of Chips, not of
@@ -370,8 +376,20 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - **Six factories on High starve the Foundry and the guns** when Haulers are few (2 of them, boxes kept full by hand, no stock limit: 21 warbots for 48 in 12
   minutes; three factories 42; with 6 Haulers no loss). At most half the Haulers for it, as for far factories on High, would mend it; not tried.
 - **A store with a good switched off and a supply order for the same good** is filled and emptied for ever (279 trips in 5 minutes). Any good, Titanium on or off.
-- **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
-  even walks, one near each landing.
+- **The Global War** has its spots since Dec 25 2026 (README, *In the Global War*). Three games between Warlords with it on, up to 40 minutes: all
+  six sides started a Mine at their own spot, five of them by 24:00 and the sixth at 29:20; four finished it (13:00 to 30:40) and dug. Ash and steam
+  cost both sides theirs: a Destroyer shot one unfinished Mine from the sea, and the other was given up, its road over ground its Workers wouldn't
+  pave with five enemy warbots by it. Two sides wore Plate (16:10 and 36:10). On The Long Sea both waited for a Mill's 8 Cement: one had it at
+  39:00, the other never had more than 5 at once. Nobody went for the three spots between or overseas: rivals only ever go for their own
+  (`aiTiSpot`), so those are a person's to take. (On 9 of 84 planets with the neck of land the Delta's could take the one on Palm Keys for its own, once a
+  road went over the channel, and end up with none; mended the same day.) Three games are too few to say which landing gains by it. A step takes as long as with the switch off
+  (the first 15 minutes of two of these games, five at a time: 4.1, 5.6 and 7.4 ms with it, 4.1, 5.7 and 7.4 without).
+- **The Global War, an ocean apart: the west can walk to the three rich spots** (70 to 200 tiles, over the neck at Tallpine), the east needs ships. Told in How to play, not weighed in the choice of spots; games would have to show whether it is an edge.
+- **The Global War, the road to one's own spot:** the walks are even, the Cement isn't (27% apart on average, 3 times as much at most, 230 maps). Evening that out too needs a search for the cheapest road for each pair of spots; not tried.
+- **A march that can't get there** (seen Dec 25 2026 in one of those games, in code Titanium doesn't touch): a rival sent 30 warbots at an Outpost on
+  Palm Keys, an island, on foot. Its choice of a target goes by `S.zone`, which counts any ferry line as a way across, whoever runs it; their searches
+  for a way failed one after the other (3 or 4 a step), and a step went from 11 to 33 ms in the game's last five minutes. `walkZones()` would tell. Not
+  mended here: that would change games without Titanium too.
 - **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
 - **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
@@ -3087,3 +3105,22 @@ What two testers with changed pages, bad lines and old versions found and wasn't
 ## Rail gun train (later)
 
 - **Rail gun train** (later, the owner's idea, Dec 7 2026): a train-mounted heavy gun, artillery on rails. For later: nothing is designed yet.
+
+## The Underway (Dec 23 2026): open questions
+
+The great cavern far under the caves, built as the owner picked and named it (look A, Rivers of root); how it works is in README.md, "The Underway".
+
+- **To tune by playing:** how long the dig is (`UC.digSecs`, 12 minutes), how much is down there (`UC.crystal`, `UC.uranium`), how fast drilling wakes them (`UC.add`, `UC.fall`), how many come (`UC.waves`). The fights were measured with
+  robots put in place by a test, not by people.
+- **Rivals** never dig down or settle there, by plan. Should a rival that raids it often keep the way in for itself?
+- **The minimap** shows only the ground a colony or its allies have seen, and black for the rest: decided by the owner on Dec 24 2026, "so there's something to explore" (the main view hides nothing). `UC.sight`, 9 tiles, is how far they see: to tune by playing.
+- **To check on real machines:** how smooth the view of it is on the owner's graphics card (so far it was only drawn without one), and its hum with someone's ears.
+- **Small things known and left:**
+  - Road down there goes slowly while no road leads down: the crew from above arrives with little charge and has to charge first, or is swapped for another on its way (in a test the tiles waiting down there went from 39 to 57 in 12 minutes: more were planned than paved). Rare (the card lays the road down first), and who paves is chosen the same way in every game (`stepRoads`).
+  - Haulers whose road passes a Murmur nest in a cave set off, turn back and set off again: goods for storage wait only 5 s after a scare (`SHY_WAIT`), on purpose, and the message says to clear the road. Longer would hold up every base that is shot at.
+  - *You are through* is not said again on the device it was read on; the same save loaded on another one, or after another game with the Underway, still says it once more (`ucxLooked`).
+- **For every game, at some later release:** with caves only (no Underway opened) a base whose Haulers are all below when the portal is lost still waits for good for the new portal's materials. `ucHaulersCut` is the mend; it only counts with `S.uc.open`, because games without the Underway were to play exactly as before.
+- **For every game, at some later release:** a commander's Torch with a full tank and a low battery goes to and fro between its place and the Fuel Station, 60 to 80 changes in three minutes (`cmdCare` sends it to refill, and the tank is full). Tried in a copy: `&& agAmmoFrac(u) < ammo` after `botTank(u.type, u.owner)` there, and it goes once and charges. Left because it has nothing to do with the Underway and changes every game with Torches.
+- **For every game, at some later release:** a road tile in an ordinary cave can go to and fro between a Worker at the cave's far end and those above by the tunnel (seen in a test: 60 times in half a minute, and then it was paved all the same). With the cavern open it can't (`nextPaveTile`, `stepRoads`: only one on the tile's own level takes it over). Taking `S.uc.open` out of those two lines mends it in caves too, but games with caves then play a little differently from before.
+- **For every game:** in a planning pause the Paused banner goes under a tall card at the top left (a storm's, the Underway's), but the messages stay where they were: it lies over the lower one (`syncPlanBanner`, `placeToasts`).
+- Left out by plan: anything to win or attack at the mound, salvage from the robot parts, more than one cavern a map.

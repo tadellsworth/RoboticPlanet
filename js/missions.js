@@ -22,7 +22,7 @@
  * Commander] (its level), rivalBonus (extra of every good in its Command Base), passive: [Settler, Colonist, Commander] (a rival that
  * never attacks), limit (minutes per difficulty, 0 none: Pioneer has Settler's, Warlord Commander's), nuke/war/lab/refit/events/mega/advanced (switch on what missions otherwise
  * leave out: a Nuclear race, warbots and defences in Colony, the Research Lab, the Refit Works, planet events, Megastructures, Titanium's two buildings: its layout puts the Titanium there), pressOn (the rival's
- * trade convoys keep to schedule, out of a besieged base and past raiders: convoysPress), caves (caves under the map: js/caves.js), murmur ('quiet' or
+ * trade convoys keep to schedule, out of a besieged base and past raiders: convoysPress), caves (caves under the map: js/caves.js), under(S) (its setup down in them, after setup: the caves are made last), murmur ('quiet' or
  * 'active': the Murmur, with their nests, tunnels and nights; the older wildlife: true is Active), layout(m, W) (edits the generated map), setup(S, diff) (after the landing; S.mission already exists), goals
  * (1 to 4, met in any order, shown one at a time as the next goal) }.
  * A goal: { kind, n (one number or [Settler, Colonist, Commander]), hint (how to do it, shown while it's the next goal: the
@@ -140,6 +140,38 @@ function madeReadyLand(S, L) {
   if (!S.bAt[up]) { S.terrain[up] = T_GROUND; S.res[up] = R_NONE; S.elev[up] = e0 + 1; S.ramp[up] = 1; }
   for (const r of [tIdx(Math.floor(BX), Math.floor(BY) - 6), tIdx(L.x + 5, L.y - 1)]) if (S.elev[r] === e0 + 1 && !S.bAt[r]) S.ramp[r] = 1; // (and up onto the ridge from the north and the south-west, so the shelf is not its only way up)
   terrainChanged();
+}
+
+/**
+ * What Lies Under's setup: the cave nearest the Command Base L as Hollow Ground left it. A tunnel of yours down into it, paved; road from its
+ * portals to the base and to a Depot and a Fuel Station down there; and a shaft someone sank from its floor, all but the last minute and a half of the dig to
+ * the great cavern (js/deep.js), whose hum is loud already. Returns the Depot.
+ */
+function deepFoothold(S, L) {
+  const W = S.W, near = (t) => { const f = ugFold(t); return dist2(f % W, (f / W) | 0, L.x, L.y); };
+  const C = S.ug.c.filter((c) => !c.nat).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0], ends = ugTiles(C).filter((t) => !tunEndWhy(t)).sort((a, b) => near(a) - near(b)), e = ends[0], f = ugFold(e), home = S.zone[tIdx(L.x + 1, L.y + 2)];
+  // The entrance: open ground of the base's own, a short way from there.
+  let s = -1, bd = Infinity;
+  for (let t = 0; t < W * S.H; t++) { if (S.zone[t] !== home || tunEndWhy(t)) continue; const d = dist2(t % W, (t / W) | 0, f % W, (f / W) | 0); if (d >= 16 && d + near(t) < bd) { bd = d + near(t); s = t; } }
+  const p = [s]; let x = s % W, y = (s / W) | 0;
+  while (x !== f % W || y !== ((f / W) | 0)) { x += Math.sign((f % W) - x); y += Math.sign(((f / W) | 0) - y); p.push(tIdx(x, y)); }
+  p[p.length - 1] = e;
+  S.tunnels = S.tunnels || []; S.tunN = (S.tunN || 0) + 1;
+  const T = { id: S.tunN, o: 0, p, d: p.length, acc: 0, fu: 0, a: 0, b: 0, op: 1, rd: p.length - 2, rl: 0, cv: null, u: 0, sp: 0, h: {} }, a = addBuilding(0, 'portal', s % W, (s / W) | 0, true), b = addBuilding(0, 'portal', e % W, (e / W) | 0, true);
+  a.tun = b.tun = T.id; a.end = 0; b.end = 1; T.a = a.id; T.b = b.id;
+  S.tunnels.push(T); C.op = 1; C.kn[0] = 3;
+  computeTerritory(); tunChanged();
+  for (const t of roadRouteTo(0, a) || []) setRoad(t % W, (t / W) | 0, true, 0);
+  const D = preBuild(0, 'depot', e % W, ((e / W) | 0) + 3, { road: true, reach: 6, stock: { cement: 40, alloy: 16, crystal: 24, fuel: 14, stone: 10 } });
+  if (D) preBuild(0, 'charger', D.x + 2, D.y, { road: true, reach: 6, stock: { fuel: 8 } }); // (so the Workers down there needn't go home to charge)
+  computeTerritory(); computeZones();
+  // The shaft, away from the road and the Depot.
+  const q = ucMake(), at = ends.filter((t) => ucDigOk(t) && !S.road[t] && dist2(t % W, (t / W) | 0, e % W, (e / W) | 0) >= 9), D0 = D || b;
+  at.sort((u, v) => dist2(u % W, (u / W) | 0, D0.x, D0.y) - dist2(v % W, (v / W) | 0, D0.x, D0.y));
+  const w = UC.digSecs - 90;
+  q.digs.push({ id: 1, o: 0, u: 0, f: at[0] ?? ends[ends.length - 1], w, pd: w / UC.digStep, st: 'stop', why: 'Stopped' });
+  q.stir = q.least = 94; // (loud from the start, and it stays so: four drills wake them in three minutes or so, however long the building took)
+  return D0;
 }
 
 function preBuild(owner, type, x, y, opts) {
@@ -2138,6 +2170,46 @@ const MISSIONS = [
         focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: '#sh-linkrail, #banner-ok' },
     ],
   },
+  // The great cavern under the caves (js/deep.js): heard, dug down to, mined, and what comes of it. The planet and the cave are Hollow Ground's.
+  {
+    id: 'liesunder', name: 'What Lies Under', chapter: 'First Contact',
+    brief: 'A low hum comes up through the floor of the cave you opened. Someone sank a shaft here once, and stopped short. Finish it, take the richest Crystal on the planet, and be ready for what your drilling wakes.',
+    intro: [
+      'Far under the caves lies one more, bigger than any of them. A <b>Survey</b> made down in a cave hears it, and the Tunneler\'s <b>Dig down</b> gets there: 12 minutes from a fresh start. This shaft is nearly through.',
+      'A tile of Crystal there holds eight times as much as on the surface. The way down can\'t be shut again; <b>road</b> over both its ends lets Haulers through. The minimap fills in as your robots see the ground.',
+      'The more drills work, the louder the hum. <b>Two</b> can work in peace. At its loudest it <b>stops dead</b>: 25 seconds later the Murmur come up at the mound, and the one root still lit is the way they take.',
+      'They beat drills and guns down until they break. <b>Mend all</b>, on the card, and they go on by themselves. <b>Stop drills</b> lets the hum sink again.',
+      'Turrets by the drills and warbots beside them hold the first waves. Later ones are bigger.',
+    ],
+    mode: 'colony', seed: 30, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, war: true, murmur: 'quiet', limit: [0, 0, 45],
+    setup(S) {
+      kit(S, KIT8, 5);
+      const L = getE(S.players[0].lander);
+      L.stock.cement += 80; L.stock.alloy += 40; L.stock.crystal = (L.stock.crystal || 0) + 30; L.stock.fuel = (L.stock.fuel || 0) + 40;
+    },
+    under(S) {
+      const D = deepFoothold(S, getE(S.players[0].lander)), by = (type, n) => { const l = ugTiles(ugCaveAt(tIdx(D.x, D.y))).filter((t) => S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]).sort((a, b) => dist2(a % S.W, (a / S.W) | 0, D.x, D.y) - dist2(b % S.W, (b / S.W) | 0, D.x, D.y)); for (let k = 0; k < n; k++) addBot(0, type, l[k % 12] % S.W, (l[k % 12] / S.W) | 0); };
+      by('tunneler', 1); by('worker', 7); by('hauler', 3); by('warbot', 6);
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    goals: [
+      { kind: 'deepHeard', n: 1, text: 'Survey for what hums under the cave', count: () => (S.uc && S.uc.heard[0] ? 1 : 0),
+        hint: 'Tap your <b>Tunneler</b>, down in the cave (<kbd>U</kbd> looks there) → <b>Survey</b> (<kbd>V</kbd>).',
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'tunneler'); return u ? { e: u, ui: '#sh-survey' } : null; }, ui: '#sh-survey' },
+      { kind: 'deepWay', n: 1, text: 'Dig down', count: (P) => P.stats.deepWays || 0,
+        hint: 'Tap your <b>Tunneler</b> → <b>Dig on</b>: a minute and a half to go. It uses 6 Fuel and 3 Cement.',
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'tunneler'); return u ? { e: u, ui: '[data-ucdig]' } : null; }, ui: '[data-ucdig]' },
+      { kind: 'deepTaps', n: 4, text: 'Have {n} Crystal Taps at work down there', count: () => (S.uc && S.uc.open ? ucDrills(0).filter((b) => b.type === 'tap' && ucWorks(b)).length : 0),
+        hint: '<kbd>U</kbd> looks below. The card leads you: an <b>Outpost</b>, <b>Crystal Taps</b> at the Crystal, <b>Lay road</b> on each.',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, .bcard[data-t='outpost'], .bcard[data-t='tap'], #sh-layroad, #banner-ok" },
+      { kind: 'deepGun', n: 2, text: 'Build {n} Pulse Turrets by them', count: () => (S.uc && S.uc.open ? ucHeld(0).filter((b) => b.built && b.type === 'turret').length : 0),
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Pulse Turret</b>, on the side of the mound. Send your warbots down too: <b>Army</b> (<kbd>Q</kbd>).',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, .bcard[data-t='turret'], #sh-layroad, #banner-ok" },
+      { kind: 'deepWoken', n: 1, text: 'Live through one waking', count: () => (S.uc && S.uc.open ? S.uc.wakes - (S.uc.ph === 'hush' || S.uc.ph === 'wake' ? 1 : 0) : 0),
+        hint: 'Four drills at work wake them in minutes. When the hum stops, have your guns and warbots by the drills.',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: '#btn-attack' },
+    ],
+  },
   // The Hollow (the Murmur's cavern lair: its own map). No raids yet: the Murmur's night system will bring them.
   {
     id: 'hollow', name: 'Into the Hollow', chapter: 'First Contact',
@@ -3686,7 +3758,7 @@ function missionOptions(k, diff) {
     // (A map shape, more players, the rival's doctrine and a Nuclear race, for the missions that teach them.)
     movingNight: !!def.movingNight, localStorms: !!def.localStorms, // (js/skies.js)
     shape: def.shape || 0, players: def.players, style: def.style, nuke: !!def.nuke, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, upWin: !!def.upWin,
-    layout: def.layout, caves: !!def.caves, // (caves under the map: js/caves.js)
+    layout: def.layout, caves: !!def.caves, under: def.under, // (caves under the map: js/caves.js; `under`: what a mission sets up in them)
     setup(S) {
       // Settler starts with more in the Command Base, Commander and Warlord with less.
       const L = getE(S.players[0].lander);

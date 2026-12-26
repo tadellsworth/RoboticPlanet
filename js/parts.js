@@ -56,9 +56,9 @@ function partsHere(b) { return selfRun(b) || partsRests(b); }
 /** Machine Parts waiting in building b that no Hauler was promised. */
 function partsIn(b) { return Math.max(0, (b.stock.mparts || 0) - ((b.res && b.res.mparts) || 0)); }
 
-/** Is building b stopped, so that a Part's clock stops too: off, cut off, flooded, at its stock limit, resting, or an enemy gun over it? */
+/** Is building b stopped, so that a Part's clock stops too: off, cut off, broken down in the Underway (js/deep.js), flooded, at its stock limit, resting, or an enemy gun over it? */
 function partsStill(b) {
-  if (b.paused || b.cut || b.fldT > S.time) return true;
+  if (b.paused || b.cut || (S.uc && ucBroken(b)) || b.fldT > S.time) return true;
   if (b.mpFull !== 0 && partsMayFill(b) && (b.mpFull === 1 || partsFull(b))) return true;
   return underGuns(b) && !braveB(b);
 }
@@ -147,7 +147,7 @@ function partsTick(b, dt, P, full, places) {
   const off = !!b.mpOff || !!P.mpOff || !!P.ai, dry = partsDry(b);
   if (off || dry) partsAsk(b); else partsLook(b);
   const still = !off && !dry && partsStill(b);
-  if (b.mpDig && (b.paused || b.cut || dry)) partsDigOff(b);
+  if (b.mpDig && (b.paused || b.cut || dry || (S.uc && ucBroken(b)))) partsDigOff(b);
   // Its place: given up at once when it is switched off or its ground is empty, and after a while when it stands still or
   // waits for a Part nobody has or can bring. With a Part in use it takes one back as soon as it can run and there is one.
   if (b.mpOn !== undefined) {
