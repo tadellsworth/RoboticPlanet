@@ -1,5 +1,5 @@
 'use strict';
-/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, hash2, inMap, landCanvas, natStill, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
+/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, gvArb, gvLamps, gvReady, gvTorn, hash2, inMap, landCanvas, natStill, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
 /*
  * The space maps' look (ART_GUIDE.md, "Space: the shared look"): worn plates that never repeat, a coaming round every deck, the
  * hull below it, rubble under what lies on the plates, one light over it all (Corvane's by day, lamps by night), dust and ice
@@ -11,7 +11,7 @@ const SPACE_NEW = {
   amb: { morning: [0.68, 0.57, 0.54], day: [0.62, 0.635, 0.67], evening: [0.64, 0.46, 0.38], night: [0.105, 0.145, 0.235] },
   lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.85, day: 0.95, evening: 0.7, night: 0.3 },
   hullLit: { morning: [0.95, 0.72, 0.62], day: [1, 1, 1], evening: [0.80, 0.52, 0.42], night: [0.20, 0.25, 0.38] },
-  warm: [255, 214, 160], cool: [150, 200, 255], crystal: [150, 120, 255],
+  warm: [255, 214, 160], cool: [150, 200, 255], amber: [255, 200, 96], crystal: [150, 120, 255],
   dust: { auto: 70, high: 110, ultra: 160 },
 };
 
@@ -23,11 +23,11 @@ function spPiece(ctx, art, u, v, w, h, x, y, dw, dh, px) {
   ctx.drawImage(m, u * W, v * H, w * W, h * H, x, y, dw, dh);
 }
 /** The plates of a deck's tile: a quarter of the sheet for each 8 x 8 tiles, never the one beside it, each row of them set over by half; then the wear, over 24 tiles. */
-function spDeck(ctx, i, j, x, y) {
+function spDeck(ctx, i, j, x, y, sheet = ART['orb-plate'], worn = 1) {
   const k = ctx.hdScale || 1, bj = j >> 3, a = i + (bj & 1) * 4, bi = a >> 3, n = (((bi + 2 * bj) % 4) + 4 + Math.floor(hash2(bj >> 1, 3, 77) * 4)) % 4;
-  spPiece(ctx, ART['orb-plate'], ((n & 1) * 8 + (a & 7)) / 16, ((n >> 1) * 8 + (j & 7)) / 16, 1 / 16, 1 / 16, x, y, TP, TP, 16 * TP * k);
+  spPiece(ctx, sheet, ((n & 1) * 8 + (a & 7)) / 16, ((n >> 1) * 8 + (j & 7)) / 16, 1 / 16, 1 / 16, x, y, TP, TP, 16 * TP * k);
   const w = ART['orb-wear']; if (!w) return;
-  ctx.save(); ctx.globalCompositeOperation = 'overlay'; spPiece(ctx, w, (((i * 1 + 7) % 24) + 24) % 24 / 24, (((j + 5) % 24) + 24) % 24 / 24, 1 / 24, 1 / 24, x, y, TP, TP, 24 * TP * k); ctx.restore();
+  ctx.save(); ctx.globalAlpha = worn; ctx.globalCompositeOperation = 'overlay'; spPiece(ctx, w, (((i * 1 + 7) % 24) + 24) % 24 / 24, (((j + 5) % 24) + 24) % 24 / 24, 1 / 24, 1 / 24, x, y, TP, TP, 24 * TP * k); ctx.restore();
 }
 /** The coaming along a deck tile's sides with space beyond them, and the block at each corner. */
 function spRim(ctx, i, j, x, y, open) {
@@ -46,9 +46,14 @@ function spRubble(ctx, i0, j0, i1, j1) {
   const A = ART['orb-rubble']; if (!A || !SPACE_NEW.deck) return;
   for (let j = Math.max(0, j0 - 1); j < Math.min(S.H, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) {
     const t = tIdx(i, j); if (!S.res[t] || S.terrain[t] !== T_GROUND) continue;
-    const n = Math.floor(hash2(i, j, 41) * 4), c = (i + 0.5) * TP, d = (j + 0.5) * TP;
-    ctx.save(); ctx.globalAlpha = 0.9; if (hash2(i, j, 42) < 0.5) { ctx.translate(2 * c, 0); ctx.scale(-1, 1); } spPiece(ctx, A, n / 4, 0, 1 / 4, 1, c - TP, d - TP, 2 * TP, 2 * TP, 8 * TP * (ctx.hdScale || 1)); ctx.restore();
+    spRubbleAt(ctx, A, i, j, (i + 0.5) * TP, (j + 0.5) * TP, ctx.hdScale || 1);
   }
+}
+
+/** The rubble of tile (i, j)'s deposit about (c, d), px. */
+function spRubbleAt(ctx, A, i, j, c, d, k) {
+  const n = Math.floor(hash2(i, j, 41) * 4);
+  ctx.save(); ctx.globalAlpha = 0.9; if (hash2(i, j, 42) < 0.5) { ctx.translate(2 * c, 0); ctx.scale(-1, 1); } spPiece(ctx, A, n / 4, 0, 1 / 4, 1, c - TP, d - TP, 2 * TP, 2 * TP, 8 * TP * k); ctx.restore();
 }
 
 /* ------------------------------------------------------------------ the light */
@@ -80,16 +85,21 @@ function spCone() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + 0.5) / W, v = ((y + 0.5) / H * 2 - 1) / (0.10 + 0.80 * u), o = (y * W + x) * 4; im.data[o] = 214; im.data[o + 1] = 232; im.data[o + 2] = 255; im.data[o + 3] = 255 * Math.max(0, 1 - v * v) ** 1.5 * Math.min(1, u * 9) * (1 - u) ** 1.25; }
   g.putImageData(im, 0, 0); return c;
 }
-/** The deck's own lamps, once a map: one at every outer corner of its coaming and every sixth tile of it, and the tiles of hull with lamps of their own. */
+/**
+ * The decks' own lamps, once a map: [x, y, how far, how bright, colour, how big its own point is drawn]: one at every outer corner of the coaming (Orbital
+ * platforms, the Fleet's stations, the Arbiter) and what still answers on The Graveyard (gvLamps, js/grave.js). With them the tiles of hull (SPL.hull: the
+ * station's; SPL.torn: the wrecks' torn sides, gvTorn).
+ */
 function spFixed() {
   if (SPL.at === S) return SPL.lamps;
-  SPL.at = S; const L = SPL.lamps = [], hull = SPL.hull = [], open = (i, j) => orbVoidAt(i, j), deck = (i, j) => inMap(i, j) && S.terrain[tIdx(i, j)] !== T_CHASM && !S.ramp[tIdx(i, j)];
-  if (!R.orbital && !R.vf) return L;
+  SPL.at = S; const L = SPL.lamps = [], hull = SPL.hull = [], torn = SPL.torn = [], open = (i, j) => orbVoidAt(i, j), deck = (i, j) => inMap(i, j) && S.terrain[tIdx(i, j)] !== T_CHASM && !S.ramp[tIdx(i, j)];
+  if (!R.orbital && !R.vf && !R.grave) return L;
   for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
     if (!deck(i, j) || (R.vf && !vfStationAt(i, j))) continue;
-    const n = open(i, j - 1), s = open(i, j + 1), w = open(i - 1, j), e = open(i + 1, j);
-    if ((n || s) && (w || e)) L.push([i + (w ? 0.15 : 0.85), j + (n ? 0.15 : 0.85), 3.1, 0.66]);
-    if (s) hull.push([i, j + 1]);
+    const n = open(i, j - 1), s = open(i, j + 1), w = open(i - 1, j), e = open(i + 1, j), whole = !R.grave || gvArb(i, j);
+    if (whole && (n || s) && (w || e)) L.push([i + (w ? 0.15 : 0.85), j + (n ? 0.15 : 0.85), 3.1, 0.66, R.grave ? SPACE_NEW.amber : SPACE_NEW.warm, 0.3]);
+    if (whole) { if (s) hull.push([i, j + 1]); } else gvTorn(torn, i, j, [n, s, w, e]);
+    if (R.grave) gvLamps(L, i, j, whole, [n, s, w, e]);
   }
   return L;
 }
@@ -104,7 +114,7 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   const P = spPatches(); b.drawImage(P, x0 - 4 * q, y0 - 4 * q, P.width * q, P.height * q);
   b.globalCompositeOperation = 'screen';
   const put = (x, y, r, a, c) => { if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) return; const s = r * q; b.globalAlpha = Math.min(1, a * lamp); b.drawImage(spPool(c), x0 + x * q - s, y0 + y * q - s, s * 2, s * 2); };
-  for (const [x, y, r, a] of spFixed()) put(x, y, r, a, C.warm);
+  for (const [x, y, r, a, c] of spFixed()) put(x, y, r, a, c);
   for (const o of S.buildings) if (!o.dead && o.done !== false) { const s = o.size || 1; put(o.x + s / 2, o.y + s / 2, 2.6 + s, 0.62, C.warm); }
   for (const u of S.bots) {
     if (u.dead || u.alt || u.x < v0.x - 4 || u.x > v1.x + 4 || u.y < v0.y - 4 || u.y > v1.y + 4) continue;
@@ -120,26 +130,45 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   if (lamp > 0.9 && gfxStep() !== 'auto') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = C.scatter * lamp; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); } // (a little of it back as haze round the lamps, not on Auto: a second pass over the whole screen)
   ctx.restore();
 }
-/** The hull under every south edge, before the map is laid over the sky: in the planet's light at this hour (its picture tinted once per change of light), its own lamps on it. */
-function spaceHull(ctx, ox, oy, z, v0, v1) {
-  const A = ART['hull-orb-face'], G = ART['hull-orb-lamps']; if (!SPACE_NEW.hull || !(R.orbital || R.vf) || !A || !G) return;
-  const st = TOD.active ? todNow() : { a: 'day', b: 'day', f: 0 }, C = SPACE_NEW, a = C.hullLit[st.a], b = C.hullLit[st.b], c = a.map((v, n) => Math.round((v + (b[n] - v) * st.f) * 32) * 8 - 1).map((v) => clamp(v, 0, 255)), k = Math.round((C.lamps[st.a] + (C.lamps[st.b] - C.lamps[st.a]) * st.f) * 16) / 16;
-  const m = artMip(A, 16 * z * (R.dpr || 1)), id = c.join() + k + '|' + m.width;
-  if (SPL.hullId !== id) {
-    SPL.hullId = id; const H = SPL.hullPic || (SPL.hullPic = document.createElement('canvas')); H.width = m.width; H.height = m.height; const g = H.getContext('2d');
+/** Picture `key` in the light of the hour (its own lamps, `lamps`, added), at the size nearest `px` across: tinted once per change of light. */
+function spTinted(key, lamps, px) {
+  const A = ART[key], G = lamps && ART[lamps], st = TOD.active ? todNow() : { a: 'day', b: 'day', f: 0 }, C = SPACE_NEW, a = C.hullLit[st.a], b = C.hullLit[st.b];
+  const c = a.map((v, n) => clamp(Math.round((v + (b[n] - v) * st.f) * 32) * 8 - 1, 0, 255)), k = Math.round((C.lamps[st.a] + (C.lamps[st.b] - C.lamps[st.a]) * st.f) * 16) / 16, m = artMip(A, px), id = c.join() + k + '|' + m.width + (G ? 1 : 0);
+  const all = SPL.tinted || (SPL.tinted = new Map()); let T = all.get(key); if (!T) all.set(key, T = { c: document.createElement('canvas') });
+  if (T.id !== id) {
+    T.id = id; const H = T.c; H.width = m.width; H.height = m.height; const g = H.getContext('2d');
     g.drawImage(m, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${c.join()})`; g.fillRect(0, 0, H.width, H.height);
-    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + 0.75 * k; g.drawImage(G.img, 0, 0, H.width, H.height); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-over';
+    if (G) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + 0.75 * k; g.drawImage(G.img, 0, 0, H.width, H.height); g.globalAlpha = 1; }
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-over';
   }
-  spFixed(); const H = SPL.hullPic, W = H.width / 16;
-  for (const [i, j] of SPL.hull) if (i > v0.x - 1 && i < v1.x && j > v0.y - 2 && j < v1.y) { const u = (((i + Math.floor(hash2(j - 1, 5, 97) * 16)) % 16) + 16) % 16, x = Math.round(ox + i * z), y = Math.round(oy + j * z); ctx.drawImage(H, u * W, 0, W, H.height, x, y, Math.round(ox + (i + 1) * z) - x, Math.round(oy + (j + 2) * z) - y); }
+  return T.c;
+}
+/** What hangs below the decks, before the map is laid over the sky: the hull under every south edge, and on The Graveyard the wrecks' frames standing out from under their other torn sides. */
+function spaceHull(ctx, ox, oy, z, v0, v1) {
+  if (!SPACE_NEW.hull || !(R.orbital || R.vf || R.grave) || !ART['hull-orb-face'] || !ART['hull-orb-lamps']) return;
+  spFixed(); const px = 16 * z * (R.dpr || 1), wreck = R.grave && gvReady(), at = (i, l, s) => (((i + Math.floor(hash2(l, 5, s) * 16)) % 16) + 16) % 16;
+  const H = SPL.hull.length ? spTinted('hull-orb-face', 'hull-orb-lamps', px) : null, W = H ? H.width / 16 : 0;
+  for (const [i, j] of SPL.hull) if (i > v0.x - 1 && i < v1.x && j > v0.y - 2 && j < v1.y) { const x = Math.round(ox + i * z), y = Math.round(oy + j * z); ctx.drawImage(H, at(i, j - 1, 97) * W, 0, W, H.height, x, y, Math.round(ox + (i + 1) * z) - x, Math.round(oy + (j + 2) * z) - y); }
+  if (!wreck || !SPL.torn.length) return;
+  const K = spTinted('grave-skirt', '', px), F = spTinted('hull-grave-face', 'hull-grave-lamps', px), q = K.width / 16, d = K.height / 3, u = F.width / 16, D = 0.95, I = 0.35;
+  const hang = (i, j, s, e) => { // (side s of tile (i, j), and as much of the strip past its low end as e: a corner's)
+    const x = Math.round(ox + i * z), y = Math.round(oy + j * z), x1 = Math.round(ox + (i + 1) * z), y1 = Math.round(oy + (j + 1) * z);
+    if (s === 1) ctx.drawImage(F, at(i, j + e, 97) * u, 0, u, F.height, x, y1 - I * z, x1 - x, (2 + I) * z);
+    else if (s === 0) ctx.drawImage(K, at(i, j + e, 98) * q, 0, q, d, x, y - (D - I) * z, x1 - x, D * z);
+    else { ctx.save(); ctx.transform(0, 1, 1, 0, s === 2 ? x - (D - I) * z : x1 - I * z, y); ctx.drawImage(K, at(j, i + e, 99) * q, (s - 1) * d, q, d, 0, 0, y1 - y, D * z); ctx.restore(); }
+  };
+  for (const [i, j, s, P, di, dj] of SPL.torn) {
+    if (i < v0.x - 2 || i > v1.x + 1 || j < v0.y - 3 || j > v1.y + 1) continue;
+    if (!P) { hang(i, j, s, 0); continue; }
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(P); ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); hang(i + di, j + dj, s, 0); ctx.restore();
+  }
 }
 /** What shines by itself on the coaming (drawn over the light, outside its clip). */
 function spaceLamps(ctx, ox, oy, z, v0, v1) {
   if (!SPACE_NEW.hull) return;
   const st = TOD.active ? todNow() : null, T = SPACE_NEW.lamps, k = st ? T[st.a] + (T[st.b] - T[st.a]) * st.f : T.day, L = spFixed();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const P = spPool(SPACE_NEW.warm);
-  for (const [x, y] of L) if (x > v0.x - 1 && x < v1.x + 1 && y > v0.y - 1 && y < v1.y + 1) { const s = 0.30 * z; ctx.globalAlpha = 0.25 + 0.7 * k; ctx.drawImage(P, ox + x * z - s, oy + y * z - s, 2 * s, 2 * s); }
+  for (const [x, y, , , c, d] of L) if (x > v0.x - 1 && x < v1.x + 1 && y > v0.y - 1 && y < v1.y + 1) { const s = d * z, P = spPool(c); ctx.globalAlpha = 0.25 + 0.7 * k; ctx.drawImage(P, ox + x * z - s, oy + y * z - s, 2 * s, 2 * s); }
   ctx.restore();
 }
 

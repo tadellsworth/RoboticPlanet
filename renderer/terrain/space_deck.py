@@ -1,6 +1,9 @@
 """The Accord station deck, straight down: the "Station panels" (ART_GUIDE Batch 68) as worn, welded, uneven steel.
 
-  python3 renderer/terrain/space_deck.py <out dir> [px a tile, 96]
+  python3 renderer/terrain/space_deck.py <out dir> [px a tile, 96] [arb]
+
+(arb: only arb-plate.webp, the Arbiter's deck on The Graveyard, the same way in the Accord's old white, its paint come off here
+and there)
 
 writes deck-plate.webp: 16 x 16 tiles in four blocks of 8 x 8, each block ending on a seam along its sides, so the game
 lays them in any order (orbDeckPaint, js/orbital.js) and no two neighbours are the same block. And deck-wear.webp: 1152 px
@@ -188,6 +191,14 @@ def stripes(C, bare, xx, yy, x0, y0, x1, y1, k, wear):
     C[m & s] = np.array([0.50, 0.38, 0.12]); C[m & ~s] = np.array([0.10, 0.105, 0.115]); bare[m] *= 0.3
 
 
+def flake(C, H, seed, T):
+    """The Arbiter's white paint, come off to the grey under it: most along the seams (where H dips) and in broad ragged patches."""
+    n, k = H.shape[0], T / 96
+    a = hf.fbm(n, n, 150 * k, seed + 50, 6, 0.62) + 0.22 * np.clip(-(H - hf.blur(H, 9 * k)) / (2 * k), 0, 1) - 0.10 * (hf.fbm(n, n, 520 * k, seed + 51, 3) - 0.5)
+    m = hf.smooth(0.70, 0.73, a); edge = np.clip(m - ndi.shift(m, (2 * k, 2 * k), order=1, mode='grid-wrap'), 0, 1)
+    return C * (1 - m[..., None]) + m[..., None] * np.array([0.47, 0.475, 0.475]) * (C.mean(2, keepdims=True) / 0.66), H - 1.3 * k * m, edge
+
+
 def finish(H, C, bare, dirt, seed, T):
     """Scratches, grain, bare metal and grime over the plates, then the light."""
     n, k, r = H.shape[0], T / 96, hf.rng(seed + 900)
@@ -241,13 +252,19 @@ def wear(n, tiles, seed):
 
 
 if __name__ == '__main__':
-    out = sys.argv[1]; T = int(sys.argv[2]) if len(sys.argv) > 2 else 96
+    out = sys.argv[1]; T = int(sys.argv[2]) if len(sys.argv) > 2 else 96; arb = 'arb' in sys.argv
     os.makedirs(out, exist_ok=True)
+    if arb:
+        BASE = np.array([0.700, 0.690, 0.655]); TONES = [(1, 1, 1), (0.94, 0.94, 0.95), (1.05, 1.05, 1.04), (0.97, 0.95, 0.91), (0.90, 0.91, 0.94), (1.02, 1.0, 0.96), (0.80, 0.82, 0.86), (1.08, 1.07, 1.05)]
     n = 8 * T; sheet = np.zeros((2 * n, 2 * n, 3), np.float32)
     parts = [np.zeros((2 * n, 2 * n) + s, np.float32) for s in ((), (3,), (), ())]
     for q in range(4):
-        for p, b in zip(parts, block(4100 + 17 * q, T)):
+        for p, b in zip(parts, block((6200 if arb else 4100) + 17 * q, T)):
             p[(q // 2) * n:(q // 2 + 1) * n, (q % 2) * n:(q % 2 + 1) * n] = b
+    if arb:
+        parts[1], parts[0], e = flake(parts[1], parts[0], 6277, T); parts[2] = np.maximum(parts[2], 0.4 * e); sheet = finish(*parts, 6277, T)
+        print('arb: mean', (sheet.mean((0, 1)) * 255).round(1), 'sd', round(float(sheet.mean(2).std() * 255), 1))
+        hf.save(os.path.join(out, 'arb-plate.webp'), sheet, q=74); sys.exit()
     sheet = finish(*parts, 4177, T)
     print('deck: mean', (sheet.mean((0, 1)) * 255).round(1), 'sd', round(float(sheet.mean(2).std() * 255), 1))
     hf.save(os.path.join(out, 'deck-plate.webp'), sheet, q=80)

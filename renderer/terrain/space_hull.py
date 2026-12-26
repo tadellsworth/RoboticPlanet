@@ -132,14 +132,19 @@ def hull(T, seed):
     slab(0, 2 * n, -10, 0.12 * T, 9, PALE * 0.8); tube(0.20 * T, 4.5, 4, STEEL * 1.1); tube(0.70 * T, 5.5, 5, STEEL * 0.9); tube(0.775 * T, 2.6, 6, np.array([0.42, 0.25, 0.13]))
     for _ in range(9):                                           # a small lamp under the lip here and there
         a = r.uniform(0, n); q = np.hypot(X(a), yy - 0.24 * T) < 3.6 * k; G[q] = np.array([1.0, 0.86, 0.62]); H[q] = 12 * k
+    return under(H, C, A, G, bare, dirt, seed, T)
+
+
+def under(H, C, A, G, bare, dirt, seed, T, dim=0.5, fog=0.42):
+    """What hangs under a south edge, in its light: none from the sun; from the open sky ahead, and warm from the planet below; darker the further under the deck."""
+    m, n = H.shape; k = T / 96; yy = np.mgrid[0:m, 0:n][0].astype(np.float32)
     mott = hf.fbm(m, n, 40 * k, seed + 1, 5); fine = hf.fbm(m, n, 5, seed + 2, 2); drip = ndi.gaussian_filter1d(hf.rng(seed + 3).random((m, n)).astype(np.float32), 16 * k, axis=0, mode='nearest'); drip = (drip - drip.mean()) / drip.std()
     C = C * (1 + 0.55 * (mott - 0.5) + 0.12 * (fine - 0.5) - 0.045 * np.clip(drip, 0, 3))[..., None] * (1 - 0.6 * dirt[..., None]) + (bare * hf.smooth(0.4, 0.6, mott))[..., None] * 0.12
-    # its light: none from the sun; from the open sky ahead, and warm from the planet below; darker the further under the deck
     gy, gx = np.gradient(ndi.gaussian_filter(H, 0.7)); nz = 1 / np.sqrt(1 + gx * gx + gy * gy); nx, ny = -gx * nz, -gy * nz
     ao = hf.occlusion(np.maximum(H, -34 * k), (3, 8, 20), wrap=False); side = np.clip(-0.55 * nx + 0.30 * nz + 0.1, 0, 1); below = np.clip(0.85 * ny + 0.35 * nz, 0, 1)
     down = yy / m; lip = hf.smooth(0.0, 0.30, down); L = side[..., None] * np.array([0.62, 0.72, 0.92]) * 1.1 + below[..., None] * np.array([0.62, 0.50, 0.42]) * 0.75 + 0.10
-    P = C * L * (ao * (0.30 + 0.70 * lip) * (1 - 0.5 * hf.smooth(0.35, 1.0, down)))[..., None] * 1.7
-    haze = 0.42 * hf.smooth(0.42, 1.0, down)[..., None]; P = P * (1 - haze) + np.array([0.075, 0.095, 0.14]) * haze
+    P = C * L * (ao * (0.30 + 0.70 * lip) * (1 - dim * hf.smooth(0.35, 1.0, down)))[..., None] * 1.7
+    haze = fog * hf.smooth(0.42, 1.0, down)[..., None]; P = P * (1 - haze) + np.array([0.075, 0.095, 0.14]) * haze
     glow = sum(ndi.gaussian_filter(G, (s, s, 0)) * a for s, a in ((0.8 * k, 1.0), (4 * k, 1.5), (13 * k, 3.2)))
     P = P + glow * 0.62
     return P, ndi.gaussian_filter(A, 0.6), np.clip(glow, 0, 1)
