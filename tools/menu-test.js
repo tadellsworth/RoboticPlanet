@@ -76,8 +76,8 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
       check('desktop: What\'s new shows the newest cards of NEWS in order, the first one large, each with its picture and, unseen, its dot', nw.want.length === 5 && String(nw.want) === String(nw.got) && nw.lines && nw.big && nw.pics && nw.dots === 5, nw);
       const dots = await p.evaluate(() => { localStorage.setItem('terrafall.news', '2026-12-23'); newsMark(); const r = WNEW.tiles.every((b, i) => b.classList.contains('new') === (WNEW.cards[i].at > '2026-12-23')); localStorage.removeItem('terrafall.news'); newsMark(); return r; });
       check('desktop: a dot only on what this device has not seen', dots);
-      const late = await p.evaluate(() => { // (a card added to a day already looked at: known by its name)
-        const all = WNEW.cards.map((c) => c.card), say = (v) => { localStorage.setItem('terrafall.news', [NEWS[0].at, ...v].join(' ')); newsMark(); return [WNEW.tiles.map((b) => b.classList.contains('new')).lastIndexOf(true), $('m-newdot').hidden, (newsHtml().match(/nw-new/g) || []).length]; };
+      const late = await p.evaluate(() => { // (a card added to a day already looked at: known by its name, as are those that have dropped off the row)
+        const all = newsCards(Infinity).map((c) => c.card), say = (v) => { localStorage.setItem('terrafall.news', [NEWS[0].at, ...v].join(' ')); newsMark(); return [WNEW.tiles.map((b) => b.classList.contains('new')).lastIndexOf(true), $('m-newdot').hidden, (newsHtml().match(/nw-new/g) || []).length]; };
         const r = [say(all.slice(1)), say(all), say([])]; localStorage.removeItem('terrafall.news'); newsMark(); return String(r);
       });
       check('desktop: ...and on a card that joined a day already looked at, with the link\'s dot and the day\'s New', late === '0,false,1,-1,true,0,-1,true,0', late);
