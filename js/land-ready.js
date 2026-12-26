@@ -29,8 +29,8 @@ const LANDR = {
   whole: 1000, // what is out of view is finished under the cover too, not only drafted, as long as the start hasn't taken this long
   say: 500,    // the cover's words come up after this long
   slice: 60,   // ms of painting a frame under the cover
-  late: 5, still: 16, // ms of a change-over a frame, while the game is played (at least: a quarter of the frame, where frames are slow) and while it stands still
-  gap: 15000,  // on a slow line: a change-over with what has come, no more often than this
+  late: 5, still: 16, // ms of a change-over a frame, while the game is played (where frames are slow a quarter of the frame, twice this at most) and while it stands still
+  gap: 15000,  // on a slow line: a change-over with what has come, no more often than this (Ithaca I: than twice this; its ten looks come one after another)
   hold: null,  // the start under way: { of: S, t0, near: its biomes, baked, done }
   change: null, // the change-over under way (landChangeStart)
   in: null,    // (that change-over, while its painting stands in the place of the one on the screen: landWith)
@@ -313,10 +313,10 @@ function landTick() {
   if (!window.NEWLAND) return; const t = performance.now(), gap = Math.min(200, t - (LANDR.tick || t)); LANDR.tick = t;
   if (!UI.inGame && t - LANDR.asked > 300) { LANDR.asked = t; try { landGuess(); } catch (e) { if (typeof frameError === 'function') frameError(e); } }
   if (LANDR.hold) { landHold(LANDR.hold); return; }
-  if (LANDR.change) { if (LANDR.far && !landWaits()) landFarNext(); landChangeStep(LANDR.change, t + Math.max(UI.inGame && !UI.paused ? LANDR.late : LANDR.still, gap / 4)); return; }
+  if (LANDR.change) { if (LANDR.far && !landWaits()) landFarNext(); const ms = UI.inGame && !UI.paused ? LANDR.late : LANDR.still; landChangeStep(LANDR.change, t + clamp(gap / 4, ms, 2 * ms)); return; }
   const due = LANDR.due && S && R.map && landNew();
   if (due && !R.land && !landWaits(true) && landNearIn()) { landChangeStart(); return; } // (begun with the old ground: its own, as soon as what the first view shows is in)
   if (LANDR.far && !landWaits()) landFarNext();
   if (!due) return;
-  if (LANDR.far || landWaits() ? t - LANDR.last > LANDR.gap && t - LANDR.came < 60000 : t - LANDR.came > 100) landChangeStart();
+  if (LANDR.far || landWaits() ? t - LANDR.last > (S.region ? 2 : 1) * LANDR.gap && t - LANDR.came < 60000 : t - LANDR.came > 100) landChangeStart();
 }
