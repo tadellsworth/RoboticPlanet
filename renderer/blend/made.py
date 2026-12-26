@@ -1073,13 +1073,13 @@ def town(small):
     def put(m, c, z):
         nonlocal col, a, h
         col, a, h = mix(col, c, m), np.maximum(a, m), h * (1 - m) + z * m
-    # the lawns gone rough: only a darker, taller growth here and there
+    # the lawns gone rough: only tufts of taller growth here and there, most of them along the road
     half = 3.4
     lawn = smooth(half + 0.1, half - 1.0, np.abs(y) + 0.8 * big) * smooth(4.4, 3.4, np.abs(x) + 0.7 * N(1.1, 3, 4)) * (y < 0.4 if small else 1)
-    tuft = 0.5 + 0.5 * noise(x * 46 + 7 * mid, y * 21, seed=161, octaves=3)
-    put(lawn * smooth(0.10, 0.85, 0.55 * big + 0.5 * mid + 0.5 * N(9, 4, 15)) * smooth(0.36, 0.62, tuft + 0.15 * fine) * 0.55, lin('#46602a') * (0.35 + 1.05 * tuft)[..., None], 0 * y)
+    tuft = 0.5 + 0.5 * noise(x * 26, y * 13, seed=161, octaves=2)
+    put(lawn * smooth(0.42, 0.95, 0.35 * big + 0.45 * mid + 0.6 * N(7, 3, 15) + 0.75 * smooth(1.5, 0.5, np.abs(y)) - 0.35) * smooth(0.30, 0.75, tuft + 0.2 * fine) * 0.42, lin('#4c6a2c') * (0.45 + 0.9 * tuft)[..., None], 0 * y)
     # the asphalt
-    ends = smooth(0.30, 0.52, smooth(4.45, 3.25, np.abs(x) + 0.55 * N(1.7, 5, 5)) + 0.34 * N(6, 5, 16) + 0.12 * N(20, 3, 17)) # (it goes to pieces over the last tile)
+    ends = smooth(0.30, 0.52, smooth(4.45, 3.25, np.abs(x) + 0.55 * N(1.7, 5, 5)) + 0.34 * N(6, 5, 16) + 0.12 * N(20, 3, 17)) * smooth(4.42, 4.30, np.abs(x) + 0.12 * N(6, 5, 16)) # (it goes to pieces over the last tile)
     road = smooth(0.375, 0.345, np.abs(y) + 0.05 * N(2.2, 5, 6)) * ends
     tar = lin('#6a675f') * (1 + 0.10 * big + 0.09 * mid + 0.07 * fine + 0.10 * N(45, 2, 7))[..., None]
     patch = smooth(0.02, 0, np.maximum(np.abs(x - 1.72) - 0.42, np.abs(y + 0.13) - 0.13) + 0.02 * mid) + smooth(0.02, 0, np.maximum(np.abs(x + 2.55) - 0.27, np.abs(y - 0.12) - 0.16) + 0.02 * mid)
