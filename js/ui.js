@@ -442,9 +442,9 @@ const HORDE_DIFF_INFO = {
   hard: 'Commander waves: big, fast-growing and close together, with two Harrows in the boss waves from wave 15.',
   warlord: 'Warlord waves: relentless and almost unsurvivable. Always Endless: huge waves that never stop growing, under a minute apart from wave 13 on.',
 };
-/** The line under each level's name on its button (data-sub): a rival's, and Horde's waves. */
-const DIFF_SUB = { easy: 'Gentle', medium: 'Easy going', normal: 'A fair fight', hard: 'Fast and early', warlord: 'Hardest fair one', sovereign: 'Given bonuses' };
-const HORDE_SUB = { easy: 'Small waves', medium: 'A little bigger', normal: 'A fair fight', hard: 'Big, close together', warlord: 'They never end' };
+/** The word under each level's name on its button (data-sub): a rival's, and Horde's waves. One word each (the owner, Dec 25 2026); that Sovereign is given bonuses is said by DIFF_INFO, the summary and the pause menu. */
+const DIFF_SUB = { easy: 'Timid', medium: 'Cautious', normal: 'Capable', hard: 'Aggressive', warlord: 'Relentless', sovereign: 'Unbound' };
+const HORDE_SUB = { easy: 'Light', medium: 'Steady', normal: 'Heavy', hard: 'Brutal', warlord: 'Endless' };
 /** What each Horde goal means (the Goal row). */
 const HORDE_GOAL_INFO = {
   fixed: `Fixed: survive ${HORDE.waves} waves (clear the last one) to win, or destroy the Maw.`,
