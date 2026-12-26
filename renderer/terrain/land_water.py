@@ -35,7 +35,7 @@ WATER = {
     'desert': dict(per=8, px=1024, seed=31000, col=('#1f6a7b', '#2c8194', '#7abcc4'), chop=1.0),
     'jungle': dict(per=8, px=1024, seed=31100, col=('#356866', '#457e7b', '#8fb9af'), chop=0.75),
     'autumn': dict(per=8, px=1024, seed=31200, col=('#2d586d', '#3d7088', '#88afbd'), chop=0.8),
-    'savanna': dict(per=8, px=1024, seed=31300, col=('#605e36', '#767144', '#ada678'), chop=0.7),
+    'savanna': dict(per=8, px=1024, seed=31300, col=('#2a4247', '#3a585d', '#a3babb'), chop=0.9),
     'tropical': dict(per=8, px=1024, seed=31400, col=('#178a9f', '#22a3b4', '#93e2de'), chop=0.9),
     'springs': dict(per=8, px=1024, seed=31500, col=('#239692', '#35ada6', '#a4e6d6'), chop=0.45),
     'swamp': dict(per=8, px=1024, seed=31600, col=('#2e3533', '#3f4743', '#8b9994'), chop=0.6),
@@ -78,7 +78,7 @@ def water(b):
     col = over(col, C(D['col'][2]), glint * 0.34 * D['chop'])
     # the water itself: hardly any difference, and none of it larger than half a tile
     tone = even(fbm(n, s + 30, per * 1.6, per * 9, beta=1.2), n / per * 0.8)
-    col = col * (1 + (0.030 if b != 'savanna' else 0.05) * np.clip(tone, -2, 2))[..., None]
+    col = col * (1 + 0.030 * np.clip(tone, -2, 2))[..., None]
     if b == 'swamp':    # a skin of dust, spores and rotting bits on still water
         bits = smoothstep(1.5, 2.3, even(fbm(n, s + 40, 40, 200, beta=0.6), 50)) * smoothstep(-0.4, 1.2, fbm(n, s + 41, per * 1.2, per * 6, beta=1.3))
         col = over(col, C('#7c7a4a'), bits * 0.30)
@@ -87,7 +87,7 @@ def water(b):
         col = over(col, C('#35325a'), smear * 0.20)
     if b == 'savanna':  # silt in the water, drawn out by the wind
         silt = even(warped(fbm(n, s + 44, per * 1.4, per * 8, beta=1.4, aniso=(1.0, 3.0)), s + 45, 26), n / per)
-        col = over(col, C('#8d8250'), smoothstep(0.0, 2.0, silt) * 0.22)
+        col = over(col, C('#6b6d52'), smoothstep(0.0, 2.0, silt) * 0.20)
     return col
 
 
@@ -228,7 +228,7 @@ def floe(R, seed, thick=1.0):
     x, y = (np.cos(th) * xs + np.sin(th) * ys) * st, (-np.sin(th) * xs + np.cos(th) * ys) / st
     d = np.full((Z, Z), -99.0)
     for q in a: d = np.maximum(d, np.cos(q) * x + np.sin(q) * y - R * rng.uniform(0.66, 0.98))
-    d = np.maximum(np.maximum(d, np.hypot(x, y) - R), np.maximum(np.abs(xs), np.abs(ys)) - 58)
+    d = np.maximum(d, np.hypot(x, y) - R)
     n1 = np.random.default_rng(seed + 1); no = zscore(ndimage.gaussian_filter(n1.normal(size=(Z, Z)), 7 * ss)); nf = zscore(ndimage.gaussian_filter(n1.normal(size=(Z, Z)), 1.6 * ss))
     d = d + 0.055 * R * no + 0.5 * nf
     m = smoothstep(0.5, -0.5, d); under = smoothstep(0.17 * R + 2, 0.0, ndimage.shift(d, (1.2 * ss, 1.2 * ss), mode='nearest'))
@@ -237,6 +237,8 @@ def floe(R, seed, thick=1.0):
     col = mix(C('#b9cfe0'), C('#eef4f9'), np.clip(0.66 + 0.18 * sn + 0.10 * no, 0, 1)); col = over(col, C('#8fb4cf'), smoothstep(-2.6, -0.2, d) * 0.5)
     col = col * (0.52 + 0.48 * np.clip(lit, 0, 1.25))[..., None]
     o = np.zeros((Z, Z, 4)); o[..., :3] = C('#3f86a8') * (1 - m[..., None]) + np.clip(col, 0, 1) * m[..., None]; o[..., 3] = under * 0.42 * (1 - m) + m
+    # (a long plate can reach past its cell, and would be cut off straight there: such a one is made smaller until all of it fits)
+    if max(o[:2 * ss, :, 3].max(), o[-2 * ss:, :, 3].max(), o[:, :2 * ss, 3].max(), o[:, -2 * ss:, 3].max()) > 0: return floe(R * 0.96, seed)
     return ds_rgba(o, ss)
 
 
