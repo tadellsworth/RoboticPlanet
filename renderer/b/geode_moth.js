@@ -63,11 +63,11 @@ vec4 wing(vec2 s, int w){
   float diff = max(dot(n, LD), 0.); col *= vec3(.34, .31, .40) + vec3(1.12, 1.06, .98) * diff + vec3(.16, .13, .18) * (1. - diff);
 #endif
 #ifdef LOOK_B
-  { float wr = fbm(p * vec2(5., 5.) + 3.), ed = w == 0 ? .13 + .20 * smoothstep(2.4, 3.6, ww) : .15; float dark = max(smoothstep(ed + .03, ed - .03, -d + .05 * (wr - .5)), smoothstep(.026, .012, v.x)); // the edge and the veins
+  { float wr = fbm(p * vec2(5., 5.) + 3.), ed = w == 0 ? .13 + .20 * smoothstep(2.4, 3.6, ww) : .15; float dark = max(smoothstep(ed + .03, ed - .03, -d + .05 * (wr - .5) + .02), smoothstep(.026, .012, v.x)); // the edge and the veins
     float cross = smoothstep(.022, .010, abs(length(p - (w == 0 ? vec2(.35, .0) : vec2(-.1, 0.))) - (w == 0 ? 1.95 : 1.05))) * step(.2, -d); dark = max(dark, cross * .8);
     n = normalize(n + vec3((wr - .5) * .7, 0., (vn(p * 3.1 + 5.) - .5) * .7) - vec3(perp.x, 0., perp.y * sg) * exp(-v.x * v.x / .006) * .30); vec3 r = reflect(vec3(0., -1., 0.), n); float f = .05 + .95 * pow(1. - max(n.y, 0.), 3.);
-    vec3 film = iris(wr * 1.5 + ww * .30 + float(w) * .3), glass = env(r) * (.30 + f) + film * .20; float sp = pow(max(dot(normalize(LD + vec3(0., 1., 0.)), n), 0.), 90.); glass += vec3(1., .97, .92) * sp * 1.1;
-    vec3 frame = mix(vec3(.100, .040, .150), vec3(.36, .15, .50), smoothstep(.55, .8, vn(p * 9.)) * .5 + .3 * smoothstep(.0, .06, -d) * smoothstep(.13, .05, -d)); frame *= .55 + 1.1 * max(dot(n, LD), 0.); float white = smoothstep(.09, .05, abs(-d - .055) ) * step(.62, vn(vec2(along * 4.5, 3.))) * smoothstep(.4, .7, u); frame = mix(frame, vec3(.92, .88, .95), white * .85);
+    vec3 film = iris(wr * 1.5 + ww * .30 + float(w) * .3), glass = env(r) * (.34 + f) + film * .30; float sp = pow(max(dot(normalize(LD + vec3(0., 1., 0.)), n), 0.), 90.); glass += vec3(1., .97, .92) * sp * 1.1;
+    vec3 frame = mix(vec3(.040, .014, .070), vec3(.17, .055, .28), smoothstep(.55, .8, vn(p * 9.)) * .5 + .3 * smoothstep(.0, .06, -d) * smoothstep(.13, .05, -d)); frame *= .55 + 1.1 * max(dot(n, LD), 0.); float white = smoothstep(.09, .05, abs(-d - .055) ) * step(.62, vn(vec2(along * 4.5, 3.))) * smoothstep(.4, .7, u); frame = mix(frame, vec3(.92, .88, .95), white * .85);
     col = mix(glass, frame, dark); al = mix(.24 + .30 * f + .45 * sp + .12 * film.g, .97, dark); }
 #endif
 #ifdef LOOK_C
@@ -76,7 +76,7 @@ vec4 wing(vec2 s, int w){
     float cut = floor((x + side * y * 1.25 + .22 * side) / (len * .26)), hh = h2(vec2(cut + 3., side * 2. + float(w) * 5. + 9.)), h3 = h2(vec2(cut * 3.7 + 1., side + float(w) * 3.)); float f1 = fract((x + side * y * 1.25 + .22 * side) / (len * .26));
     vec3 t = vec3(o.x, 0., o.y * sg) * side * (.26 + .22 * hh) + vec3(e.x, 0., e.y * sg) * (h3 - .5) * .62; float bev = smoothstep(.10, .07, -d); vec2 gd = vec2(edge(p + vec2(.01, 0.), w) - d, edge(p + vec2(0., .01), w) - d) / .01; n = normalize(n + t * (1. - bev) + vec3(gd.x, 0., gd.y * sg) * .9 * bev);
     vec3 r = reflect(vec3(0., -1., 0.), n); float f = .06 + .94 * pow(1. - max(n.y, 0.), 2.6), nl = max(dot(n, LD), 0.); float seam = max(smoothstep(.022, .006, abs(y)), smoothstep(.05, .015, min(f1, 1. - f1) * len * .26)) * (1. - bev);
-    vec3 rain = iris(hh * .55 + nl * .8 + x * .16 + float(w) * .25); vec3 body = mix(vec3(.72, .70, .90), rain, .52); col = body * (.26 + 1.05 * nl) + env(r) * (.18 + f); col += vec3(1., .97, .94) * (seam * .55 + bev * (.25 + .7 * nl)); col += pow(max(dot(normalize(LD + vec3(0., 1., 0.)), n), 0.), 60.) * vec3(1.2);
+    vec3 rain = iris(hh * .55 + nl * .8 + x * .16 + float(w) * .25); vec3 body = mix(vec3(.60, .58, .86), rain * rain * 1.15, .66); col = body * (.26 + 1.05 * nl) + env(r) * (.18 + f); col += vec3(1., .97, .94) * (seam * .55 + bev * (.25 + .7 * nl)); col += pow(max(dot(normalize(LD + vec3(0., 1., 0.)), n), 0.), 60.) * vec3(1.2);
     col += rain * smoothstep(.35, .0, abs(x / len - .72)) * .10; al = .60 + .25 * f + .35 * seam + .35 * bev; al = mix(al, .95, smoothstep(.6, .1, ww)); }
 #endif
   return vec4(col, al * smoothstep(aa, -aa, d)); }
@@ -92,7 +92,7 @@ float bodyH(vec2 p){ kind = 0;
   float t = dome(p, vec2(.40, 0.), vec2(.52, .27), .32), a = dome(p, vec2(-.86, .03 * sin(uPh)), vec2(1.20, .17), .19), h = dome(p, vec2(.98, 0.), vec2(.20, .19), .22); float r = smx(smx(t, a, .06), h, .04); kind = p.x < -.08 ? 1 : p.x > .86 ? 2 : 0; return r;
 #endif
 #ifdef LOOK_C
-  float r = -1.; for (int i = 0; i < 7; i++) { float k = float(i), x = .52 - .37 * k, w = .24 - .026 * k + (i == 0 ? .05 : 0.); vec2 e = abs(p - vec2(x, .02 * k * .3 * sin(uPh))); float d = max(e.x * .95 + e.y * .62, e.y * 1.05) ; float hh = (w + .06 - d) * 1.05; if (hh > r) { r = hh; kind = i == 0 ? 0 : 1; } }
+  float r = -1.; for (int i = 0; i < 7; i++) { float k = float(i), x = .52 - .315 * k, w = .25 - .022 * k + (i == 0 ? .05 : 0.); vec2 e = abs(p - vec2(x, .02 * k * .3 * sin(uPh))); float d = max(e.x * .95 + e.y * .62, e.y * 1.05) ; float hh = (w + .06 - d) * 1.05; if (hh > r) { r = hh; kind = i == 0 ? 0 : 1; } }
   { vec2 e = abs(p - vec2(.96, 0.)); float hh = .23 - max(e.x * .9 + e.y * .5, e.y); if (hh > r) { r = hh; kind = 2; } } return min(r, ${'.20'} + .3 * max(r - .2, 0.));
 #endif
 }
@@ -121,7 +121,7 @@ vec4 pic(vec2 s){
     for (int i = -1; i <= 1; i += 2) { float d = length(s - vec2(1.10, .19 * float(i))); A = lay(A, vec3(.012, .008, .02) + vec3(.9) * smoothstep(.04, .015, length(s - vec2(1.08, .19 * float(i) - .03))), smoothstep(.092, .075, d)); } }
 #endif
 #ifdef LOOK_B
-  { float fr = vn(vec2(s.x * 9., s.y * 50.)); float a = smoothstep(-.012, .012, hh + (fr - .5) * .03); vec2 e = vec2(.01, 0.); vec3 n = normalize(vec3(-(bodyH(s + e.xy) - bodyH(s - e.xy)) / .02, 1., -(bodyH(s + e.yx) - bodyH(s - e.yx)) / .02) + (vec3(fr, .5, vn(s * vec2(12., 40.))) - .5) * .5); vec3 c = vec3(.085, .040, .125); if (kd == 1) c = mix(c, vec3(.80, .75, .86), smoothstep(.30, .42, abs(fract(s.x * 3.6) - .5)) * .9); if (kd == 0) c = mix(c, vec3(.42, .22, .58), smoothstep(.09, .03, abs(abs(s.y) - .13)) * .8);
+  { float fr = vn(vec2(s.x * 9., s.y * 50.)); float a = smoothstep(-.012, .012, hh + (fr - .5) * .03); vec2 e = vec2(.01, 0.); vec3 n = normalize(vec3(-(bodyH(s + e.xy) - bodyH(s - e.xy)) / .02, 1., -(bodyH(s + e.yx) - bodyH(s - e.yx)) / .02) + (vec3(fr, .5, vn(s * vec2(12., 40.))) - .5) * .5); vec3 c = vec3(.040, .016, .065); if (kd == 1) c = mix(c, vec3(.80, .75, .86), smoothstep(.30, .42, abs(fract(s.x * 3.6) - .5)) * .9); if (kd == 0) c = mix(c, vec3(.26, .10, .40), smoothstep(.09, .03, abs(abs(s.y) - .13)) * .8);
     float nl = max(dot(n, LD), 0.); c = c * (vec3(.35, .32, .42) + vec3(1.2, 1.12, 1.02) * nl) + env(reflect(vec3(0., -1., 0.), n)) * .06 + vec3(1.) * pow(max(dot(normalize(LD + vec3(0., 1., 0.)), n), 0.), 60.) * .45; A = lay(vec4(A.rgb * (1. - .3 * smoothstep(-.25, 0., hh)), A.a), c, a);
     for (int i = -1; i <= 1; i += 2) { float d = length(s - vec2(1.03, .15 * float(i))); A = lay(A, vec3(.16, .05, .07) + vec3(.9) * smoothstep(.035, .012, length(s - vec2(1.01, .15 * float(i) - .03))), smoothstep(.088, .072, d)); } }
 #endif

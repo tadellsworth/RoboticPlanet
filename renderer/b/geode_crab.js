@@ -10,11 +10,11 @@ export const config = { pad: false, lights: false, w: PX, h: PX };
 export default async function (L) {
   const THREE = L.THREE, ph = REST ? 0 : F / 16 * 6.28318, C = []; // capsules: [ax, ay, az, ra, bx, by, bz, rb], what each is
   const cap = (a, ra, b, rb, k) => C.push([a, ra, b, rb, k]);
-  const K = { a: { hip: [.42, .40, 1.18], dx: .36, out: 2.05, knee: .95, up: .95, r: [.135, .115, .085, .018], yaw: [.62, .18, -.24, -.66], n: 4 }, b: { hip: [.62, .34, .92], dx: .34, out: 2.0, knee: .95, up: .80, r: [.17, .15, .11, .025], yaw: [.62, .16, -.34], n: 3 }, c: { hip: [.36, .55, .92], dx: .34, out: 2.75, knee: 1.30, up: 1.55, r: [.085, .075, .055, .012], yaw: [.66, .14, -.42], n: 3 } }[V];
+  const K = { a: { hip: [.42, .40, 1.18], dx: .36, out: 2.05, knee: .95, up: .95, r: [.135, .115, .085, .018], yaw: [.74, .30, -.12, -.52], n: 4 }, b: { hip: [.62, .34, .92], dx: .34, out: 2.0, knee: .95, up: .80, r: [.17, .15, .11, .025], yaw: [.72, .24, -.30], n: 3 }, c: { hip: [.36, .55, .92], dx: .34, out: 2.75, knee: 1.30, up: 1.55, r: [.085, .075, .055, .012], yaw: [.74, .20, -.38], n: 3 } }[V];
   for (const s of [1, -1]) {
     for (let i = 0; i < K.n; i++) {
       const p = ph + i * 3.14159 * .9 + (s < 0 ? 1.2 : 0), step = REST ? 0 : .20 * Math.cos(p), lift = REST ? 0 : .26 * Math.max(0, Math.sin(p)), y = K.yaw[i], d = [Math.sin(y), Math.cos(y)];
-      const h = [K.hip[0] - K.dx * i, K.hip[1], (K.hip[2] - .06 * Math.abs(i - 1)) * s], at = (o, yy) => [h[0] + d[0] * (o), yy, h[2] + s * (d[1] * o) + step * (o / K.out)], len = 1 - .08 * Math.abs(i - 1.2);
+      const h = [K.hip[0] - K.dx * i, K.hip[1], (K.hip[2] - .06 * Math.abs(i - 1)) * s], at = (o, yy) => [h[0] + d[0] * o + (.16 - .20 * i) * Math.sin(o / K.out * 3.14159) * .9 - .34 * (o / K.out) ** 2.4, yy, h[2] + s * (d[1] * o) + step * (o / K.out)], len = 1 - .08 * Math.abs(i - 1.2);
       const kn = at(K.knee * len, h[1] + K.up * .55 + lift), an = at(K.knee * 1.62 * len, h[1] + K.up * .28 + lift), ft = at(K.out * len, .02 + lift * .8);
       cap(h, K.r[0], kn, K.r[1], 1); cap(kn, K.r[1] * 1.02, an, K.r[2], 1); cap(an, K.r[2], ft, K.r[3], 2);
     }
@@ -56,7 +56,7 @@ float shell(vec3 p){
 #endif
 #ifdef LOOK_C
   vec3 b = p - vec3(-.02, .84, 0.); vec3 a = vec3(b.x, b.y, b.z * .86); float d = a.y - .34; float an = atan(a.z, a.x), r = length(a.xz); // cut like a gem: a flat top, two rows of faces, a row below
-  float s8 = .7854, a1 = mod(an + s8 * .5, s8) - s8 * .5, a2 = mod(an, s8) - s8 * .5; float c1 = r * cos(a1), c2 = r * cos(a2); d = max(d, c1 * .52 + a.y * .854 - .74); d = max(d, c2 * .80 + a.y * .60 - .905); d = max(d, c1 - 1.045); d = max(d, c2 * .70 - a.y * .714 - .78); return max(d, -a.y - .42);
+  float s8 = .7854, a1 = mod(an + s8 * .5, s8) - s8 * .5, a2 = mod(an, s8) - s8 * .5; float c1 = r * cos(a1), c2 = r * cos(a2); d = max(d, c1 * .52 + a.y * .854 - .74); d = max(d, c2 * .80 + a.y * .60 - .905); d = max(d, c1 - 1.045); d = max(d, c2 * .70 - a.y * .714 - .78); d = max(d, c2 * .60 - a.y * .80 - .56); return max(d, c1 * .72 - a.y * .694 - .70);
 #endif
 }
 float map(vec3 p){ float d = 9.; part = 0;
@@ -75,41 +75,43 @@ vec3 nsh(vec3 p, float e){ vec2 k = vec2(1,-1); return normalize(k.xyy*shell(p+k
 float shadow(vec3 p){ float t = .05, r = 1.; for (int i = 0; i < 18; i++) { float d = map(p + LD * t); r = min(r, 7. * d / t); t += clamp(d, .05, .3); if (r < .01 || t > 3.) break; } return clamp(r, 0., 1.); }
 float occ(vec3 p, vec3 n){ float a = 0., k = 1.; for (int i = 1; i < 5; i++) { float h = .10 * float(i); a += k * (h - map(p + n * h)); k *= .72; } return clamp(1. - 1.2 * a, 0., 1.); }
 vec3 env(vec3 d){ float u = d.y * .5 + .5; vec3 c = mix(vec3(.10,.07,.15), vec3(.72,.68,.80), smoothstep(.3, 1., u)); float s = max(dot(d, LD), 0.); return c + vec3(1.,.95,.86) * (pow(s, 60.) * 2.4 + pow(s, 6.) * .4); }
+/** Grains of crystal dust: how bright the nearest is, and how far its edge. */
+vec2 grain(vec3 p){ vec3 i = floor(p), f = fract(p); float a = 9., b = 9., id = 0.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 o = vec3(x, y, z), k = i + o; vec3 v = o + .15 + .7 * vec3(h1(k), h1(k + 17.), h1(k + 31.)) - f; float d = dot(v, v); if (d < a) { b = a; a = d; id = h1(k + 5.); } else if (d < b) b = d; } return vec2(id, sqrt(b) - sqrt(a)); }
 /** Looking into the glass shell from p along rd: how thick it is (w), and what is in it. */
 vec4 inside(vec3 p, vec3 rd, vec3 n){ vec3 r = refract(rd, n, 1. / 1.42); vec3 o = p + r * .02; float t = 0.; vec3 c = vec3(0.); float a = 0.;
 #ifdef LOOK_A
-  for (int i = 0; i < 46; i++) { vec3 g = o + r * t; if (shell(g) > 0.) break; float az = abs(g.z);
+  for (int i = 0; i < 62; i++) { vec3 g = o + r * t; if (shell(g) > 0.) break; float az = abs(g.z);
     float dust = ell(g - vec3(-.18, .50, 0.), vec3(.46, .24, .40)), gill = max(ell(g - vec3(-.02, .46, 0.) - vec3(0., 0., sign(g.z) * .80), vec3(.62, .20, .34)), .0 - .045 + abs(fract(g.x * 5.5 + az * 1.6) - .5) * .16), hrt = ell(g - vec3(-.62, .62, 0.), vec3(.17, .11, .24)), brn = ell(g - vec3(.62, .60, 0.), vec3(.20, .12, .34));
-    if (dust < 0.) { float sp = step(.74, h1(floor(g * 15.))); vec3 k = mix(vec3(.38, .16, .66), vec3(.95, .78, 1.) * 1.5, sp); float w = .30 * (1. - a); c += k * w; a += w; } if (gill < 0.) { float w = .22 * (1. - a); c += vec3(.92, .46, .50) * w; a += w; } if (hrt < 0.) { float w = .4 * (1. - a); c += vec3(.86, .20, .30) * w; a += w; } if (brn < 0.) { float w = .22 * (1. - a); c += vec3(.95, .80, .72) * w; a += w; } if (a > .97) break; t += .028; }
+    if (dust < .0) { vec2 gr = grain(vec3(g.x, dust * .6, g.z) * 13.); vec3 k = mix(vec3(.20, .06, .44), vec3(.86, .66, 1.), gr.x * gr.x) * (.55 + .45 * smoothstep(.02, .14, gr.y)) + vec3(.9, .8, 1.) * step(.90, gr.x) * .5; float w = .62 * smoothstep(.0, -.02, dust) * (1. - a); c += k * w; a += w; } if (gill < .01) { float w = .30 * smoothstep(.01, -.02, gill) * (1. - a); c += vec3(.90, .34, .42) * w; a += w; } if (hrt < 0.) { float w = .4 * (1. - a); c += vec3(.86, .20, .30) * w; a += w; } if (brn < 0.) { float w = .22 * (1. - a); c += vec3(.95, .80, .72) * w; a += w; } if (a > .97) break; t += .020; }
 #endif
 #ifdef LOOK_C
   for (int k = 0; k < 3; k++) { float s = .03; for (int i = 0; i < 40; i++) { float d = -shell(o + r * s); if (d < .002) break; s += max(d, .008); } t += s; vec3 g = o + r * s, m = -nsh(g, .01); float w = (k == 0 ? .52 : k == 1 ? .30 : .18); vec3 out1 = refract(r, m, 1.42); vec3 lit = dot(out1, out1) > .1 ? env(vec3(out1.x, abs(out1.y), out1.z)) * .85 + .10 : vec3(.0); c += (dot(out1, out1) > .1 ? lit : env(reflect(r, m)) * .9) * w; r = reflect(r, m); o = g + r * .02; }
-  { vec3 g = p + refract(rd, n, 1. / 1.42) * .45; float core = exp(-dot((g - vec3(-.05, .62, 0.)) * vec3(1.2, 1., 1.5), (g - vec3(-.05, .62, 0.)) * vec3(1.2, 1., 1.5)) / .11); c += vec3(1., .72, .30) * core * .8; }
+  { vec3 g = p + refract(rd, n, 1. / 1.42) * .45; float core = exp(-dot((g - vec3(-.05, .62, 0.)) * vec3(1.2, 1., 1.5), (g - vec3(-.05, .62, 0.)) * vec3(1.2, 1., 1.5)) / .05); c += vec3(1., .72, .30) * core * .30; }
 #endif
   return vec4(c, ${V === 'a' ? 'a' : 't'}); }
 vec4 pic(vec2 s){ vec3 ro = vec3(s.x, 2.6, s.y), rd = vec3(0., -1., 0.), p = ro; float t = 0.; bool hit = false; for (int i = 0; i < 90; i++) { p = ro + rd * t; float d = map(p); if (d < .002) { hit = true; break; } t += d * .85; if (t > 2.7) break; }
   if (!hit) return vec4(0.); int w = part; float sg = seen; vec3 n = nrm(p, .006), ng = nrm(p, .04); float ao = occ(p, ng), sh = shadow(p + ng * .03), nl = max(dot(n, LD), 0.); vec3 hv = normalize(LD - rd), r = reflect(rd, n), alb = vec3(.5); float al = 1., gl = .6, ro2 = 90.; vec3 c = vec3(0.);
 #ifdef LOOK_A
-  float f = .04 + .96 * pow(1. - max(n.y, 0.), 3.2); float mot = fbm(p * 5. + 2.); vec3 rose = mix(vec3(.93, .80, .84), vec3(.80, .52, .66), smoothstep(.40, .70, mot) * .55);
-  if (w == 0 || w == 7) { vec4 g = inside(p, rd, n); float edge = pow(1. - max(n.y, 0.), 1.3); vec3 glass = rose * (.42 + .75 * nl * mix(.4, 1., sh)) ; c = mix(glass * .62 + .05, g.rgb / max(g.w, .01) * (.55 + .55 * nl), g.w * .80); c = mix(c, vec3(.88, .56, .72) * (.5 + .7 * nl), edge * .62); c += vec3(.75, .45, .62) * smoothstep(.62, .75, vn(p * 13.)) * .10; al = .82 + .18 * max(edge, g.w); }
-  else { float joint = smoothstep(.12, .02, min(sg, 1. - sg)); vec3 k = w == 2 ? mix(rose, vec3(.56, .24, .46), sg) : w == 4 ? mix(rose, vec3(.46, .18, .42), sg * .8) : rose; k = mix(k, vec3(.60, .28, .48), joint * .5); c = k * (.30 + .85 * nl * mix(.25, 1., sh)) * (.45 + .55 * ao); c = mix(c, k * 1.15, .25 * pow(max(n.y, 0.), 6.)); al = w == 2 ? .94 : .90; }
+  float f = .04 + .96 * pow(1. - max(n.y, 0.), 3.2); float mot = fbm(p * 5. + 2.); vec3 rose = mix(vec3(.95, .70, .76), vec3(.78, .36, .54), smoothstep(.40, .70, mot) * .55);
+  if (w == 0 || w == 7) { vec4 g = inside(p, rd, n); float edge = pow(1. - max(n.y, 0.), 1.3); vec3 glass = rose * (.42 + .75 * nl * mix(.4, 1., sh)) ; c = mix(glass * .92 + vec3(.07, .02, .035), g.rgb / max(g.w, .01) * (.45 + .60 * nl), g.w * .86); c = mix(c, vec3(.90, .42, .58) * (.28 + .85 * nl), edge * .70); c += vec3(.75, .45, .62) * smoothstep(.62, .75, vn(p * 13.)) * .10; al = .80 + .20 * max(edge, g.w); }
+  else { float joint = smoothstep(.12, .02, min(sg, 1. - sg)); vec3 k = w == 2 ? mix(rose, vec3(.56, .24, .46), sg) : w == 4 ? mix(rose, vec3(.46, .18, .42), sg * .8) : rose; k = mix(k, vec3(.60, .28, .48), joint * .5); float rm = pow(1. - max(n.y, 0.), 1.2); c = mix(k, vec3(.72, .22, .42), rm * .75) * (.17 + .92 * nl * nl * mix(.25, 1., sh)) * (.45 + .55 * ao) + vec3(1., .85, .88) * .16 * pow(max(n.y, 0.), 14.); al = w == 2 ? .94 : .90; }
   if (w == 5) { c = sg > .55 ? vec3(.02, .01, .03) : rose * .6; al = 1.; } c += env(r) * f * .75 * (.4 + .6 * ao) + vec3(1., .97, .95) * (pow(max(dot(n, hv), 0.), 160.) * 1.7 * sh + pow(max(dot(n, hv), 0.), 18.) * .10);
 #endif
 #ifdef LOOK_B
   vec3 b = p - vec3(-.28, .50, 0.); float f = .03 + .5 * pow(1. - max(n.y, 0.), 4.);
   if (w == 0) { float cav = ell(b - vec3(.0, .78, 0.), vec3(1.08, .92, 1.06)) + .10 * (fbm(b * 3.1 + 9.) - .5), rough = fbm(b * 7.); alb = mix(vec3(.085, .075, .085), vec3(.30, .265, .275), smoothstep(.30, .70, rough)); alb = mix(alb, vec3(.40, .36, .34), smoothstep(.60, .75, fbm(b * 3. + 30.)) * .6); float k = cav + .03 * (vn(b * 8.) - .5);
     float band = smoothstep(.27, .22, k); vec3 ag = mix(vec3(.80, .77, .80), vec3(.38, .30, .46), smoothstep(.35, .65, .5 + .5 * sin(k * 62.))); ag = mix(ag, vec3(.62, .36, .22), smoothstep(.17, .20, k) * .75); ag = mix(ag, vec3(.42, .22, .72), smoothstep(.045, .01, k)); alb = mix(alb, ag, band); gl = .25 + band * .9; ro2 = 30. + band * 80.; n = normalize(n + (vec3(vn(p * 26.), .5, vn(p * 26. + 9.)) - .5) * .5 * (1. - band)); nl = max(dot(n, LD), 0.); }
-  else if (w == 6) { float hgt = smoothstep(.35, 1.15, p.y); alb = mix(vec3(.17, .055, .40), vec3(.62, .42, .92), hgt); gl = 2.6; ro2 = 120.; }
+  else if (w == 6) { float hgt = smoothstep(.35, 1.15, p.y); alb = mix(vec3(.070, .016, .21), vec3(.50, .27, .88), hgt * hgt); gl = 3.2; ro2 = 90.; }
   else if (w == 7) { alb = vec3(.20, .12, .22) * (.7 + .6 * fbm(p * 8.)); }
   else { float m = fbm(p * 6. + 3.); alb = mix(vec3(.245, .175, .275), vec3(.44, .36, .42), smoothstep(.4, .7, m)); alb = mix(alb, vec3(.68, .60, .66), smoothstep(.13, .03, min(sg, 1. - sg)) * .6); if (w == 2) alb = mix(alb, vec3(.13, .05, .22), sg * .9); if (w == 4) alb = mix(alb, vec3(.30, .13, .52), .35 + .5 * sg); if (w == 3) alb = mix(alb, vec3(.52, .44, .50), .35); alb *= .75 + .5 * vn(p * 24.); gl = .8; }
   if (w == 5) { alb = sg > .5 ? vec3(.015, .01, .02) : vec3(.35, .22, .40); gl = 2.; } c = alb * (vec3(.34, .30, .42) * (.25 + .75 * ao) + vec3(1.55, 1.46, 1.32) * nl * mix(.14, 1., sh)); c += env(r) * f * gl + vec3(1., .97, .94) * pow(max(dot(n, hv), 0.), ro2) * .45 * gl * sh;
-  if (w == 6) c += vec3(.34, .16, .62) * (.20 + .5 * pow(max(n.y, 0.), 3.)) * .7;
+  if (w == 6) c += vec3(.34, .14, .66) * (.06 + .30 * smoothstep(.55, 1.2, p.y));
 #endif
 #ifdef LOOK_C
   float f = .05 + .95 * pow(1. - max(n.y, 0.), 3.); vec3 amb = vec3(1., .56, .17);
-  if (w == 0) { vec4 g = inside(p, rd, n); vec3 tint = exp(-vec3(.10, .62, 1.75) * (.55 + g.w * .55)); c = g.rgb * tint * 1.75 + amb * .10; vec2 k = vec2(1., -1.) * .022; vec3 n2 = nsh(p + vec3(k.x, 0., 0.), .006), n3 = nsh(p + vec3(0., 0., k.x), .006); float ed = clamp(length(n2 - n) + length(n3 - n), 0., 1.); c += vec3(1., .84, .55) * ed * .42; c += env(r) * f * .9; al = .95; }
+  if (w == 0) { vec4 g = inside(p, rd, n); vec3 tint = exp(-vec3(.10, .62, 1.75) * (.55 + g.w * .55)); c = pow(g.rgb * tint * 1.55, vec3(1.25)) * (.42 + 1.05 * h1(floor(n * 5.3 + 20.))) + amb * .05; vec2 k = vec2(1., -1.) * .022; vec3 n2 = nsh(p + vec3(k.x, 0., 0.), .006), n3 = nsh(p + vec3(0., 0., k.x), .006); float ed = clamp(length(n2 - n) + length(n3 - n), 0., 1.); c += vec3(1., .80, .48) * ed * .30; c += env(r) * f * .9; al = .95; }
   else if (w == 7) { alb = vec3(.34, .13, .05); c = alb * (.3 + 1.1 * nl * mix(.2, 1., sh)) * (.4 + .6 * ao) + env(r) * f * .5; }
-  else { vec3 k = mix(vec3(.93, .74, .52), vec3(.80, .30, .06), w == 2 ? sg : w == 4 ? .35 + .6 * sg : .25 + .3 * smoothstep(.15, .0, min(sg, 1. - sg))); if (w == 2) k = mix(k, vec3(.24, .06, .02), smoothstep(.55, 1., sg)); c = k * (.34 + .95 * nl * mix(.25, 1., sh)) * (.5 + .5 * ao) + env(r) * f * .6; al = .95; }
+  else { vec3 k = mix(vec3(.93, .66, .40), vec3(.80, .26, .05), w == 2 ? sg : w == 4 ? .35 + .6 * sg : .25 + .3 * smoothstep(.15, .0, min(sg, 1. - sg))); if (w == 2) k = mix(k, vec3(.24, .06, .02), smoothstep(.55, 1., sg)); k *= vec3(1., .90, .78); float rm = pow(1. - max(n.y, 0.), 1.2); c = mix(k, vec3(.62, .20, .03), rm * .8) * (.15 + .95 * nl * nl * mix(.25, 1., sh)) * (.5 + .5 * ao) + env(r) * f * .5; al = .95; }
   if (w == 5) { c = sg > .5 ? vec3(.02, .008, .004) : vec3(.6, .28, .08); al = 1.; } c += vec3(1., .96, .90) * (pow(max(dot(n, hv), 0.), 110.) * 1.5 * sh);
 #endif
   return vec4(c * al, al); }
