@@ -451,7 +451,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Grey Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Grey Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -464,6 +464,11 @@ js/sim.js, `QUAKE`). `tools/removed-maps-test.js` checks it and the **map size**
 Planetary). On Standard, Huge is 60×84 tiles, Immense is 84×118, and Planetary is 120×168. Planetary supports up to
 two colonies, including solo Colony play. Long and wide shapes preserve their proportions within the 20,160-tile
 Planetary budget. Matches with three or four colonies can use Immense.
+**Tidal flats' sandbars** (the end of `generateMap`'s Tidal flats part) are laid between the islands like the cheapest set of
+links that joins them all. Where a crag stands in one's way, or one sets off slantwise from a corner of the shore, and that leaves
+no way at all between the two landing sites at low tide, sand about three tiles wide is laid where the least is missing, with its
+twin (before Dec 26 2026 that was one map in forty: 44 of 1800); every other map is as it was. `tools/winter-rivers-test.js`
+checks it on 43 maps.
 **Starter fields** (every map, Nov 27 2026): each colony's starter Ore field and starter Crystal field hold at least
 `HOME_FIELD` (4) tiles. The plain stamp (`field` in `generateMap`, a 1.3-tile radius) comes to one to five tiles, and on maps whose
 richer fields beyond lie over water, down a mesa or out of walking reach (Oases, Crossroads, Ring valley, Lakes, Passenger
@@ -500,7 +505,7 @@ With Planetary events enabled, Immense Ringfall targets up to nine sites per col
 eleven (six at smaller sizes). On Immense and Planetary, rivals allow extra time for long marches. With a fixed map
 type and surface biome, the optional **Second biome** blends ground textures and plants along a winding transition.
 The primary biome covers about 65% of the land and sets weather and world rules. Argos and the Hollow use their own
-scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Grey Sound and Under the Ice have a sea bed of their own). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
+scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Grey Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
 Immense and seven at Planetary. Immense Four Isles has larger home and central islands. The Hollow has richer Ore
 and Oil deposits at the two largest sizes, and up to ten nest sites per side at Planetary. **More settings** (a collapsible section, its summary listing whatever isn't the default) holds the planet
 number, the **biome** (named for its region of Ithaca I, `BIOMES[k].name`, with its kind of ground under it, `kind`: the
@@ -532,10 +537,14 @@ Players can cut additional ramps or build crossings through Paths.
   cross along the middle lines between the corner quarters (Standard's four-corner layout, `std4`), meeting in a pond.
   An arm winds a little (`mid`) and is about 5 to 6.4 tiles wide (`wide`, a little more on a bigger planet). Each has a
   ford two tiles wide halfway out (and a second at 0.82 of the way on an arm 30 tiles long or more), with open ground at
-  both ends. The river is the map's `tidal` layer (so nothing is ever built, mined, dropped or landed on it: every
-  rule the Tidal flats' sandbars have), the fords its `ford` layer (open all year). With two and four colonies a tile is
-  laid with its twins (exactly symmetric); with three, tile by tile round the planet. Not naval: no Ports or ships.
-  Flood season never comes (a `tidal` map).
+  both ends. Every ford leads on: where a lake or crags of the land underneath cut its end off from the ground that
+  side's colony walks to from its landing site, a neck of open ground about three tiles wide is laid between them,
+  through as little lake and rock as can be (before Dec 26 2026 one map in fifty had no way across on foot in summer,
+  one in nine of the Medium and Large ones for two, and one in nine a ford that led nowhere). The river is the map's
+  `tidal` layer (so nothing is ever built, mined, dropped or landed on it: every rule the Tidal flats' sandbars have),
+  the fords its `ford` layer (open all year). With two and four colonies a tile is laid with its twins (exactly
+  symmetric); with three, tile by tile round the planet. Not naval: no Ports or ships. Flood season never comes (a
+  `tidal` map).
 - **The seasons** (`FROST`, `S.sn` { w, next, n, warned, cl }, `updateSeason` in js/sim.js, started by
   `mapEventsStart`): summer until the first freeze, `FROST.first` (630 to 690 s) in, then winter (`FROST.winter`, 195
   to 225 s) and summer (`FROST.summer`, 400 to 440 s) by turns, each length from the seed and the change's number
@@ -553,8 +562,8 @@ Players can cut additional ramps or build crossings through Paths.
   js/planetev.js). A season card beside the clock (`updateSeasonChip`) shows summer or winter and the time to the change.
 - **Rivals** (`aiFrost` in js/ai.js): at the freeze, a rival with an army of its attack threshold or more pushes
   (`P.pushOn`, until the closing), so it uses the ice; in the last 30 s of winter its rally points on the ice move to the
-  nearest bank. `tools/winter-rivers-test.js` covers the map, the clock, a freeze and thaw (the throw ashore) and a save
-  made in winter.
+  nearest bank. `tools/winter-rivers-test.js` covers the map (every ford leading across, on 300 maps), the clock, a freeze
+  and thaw (the throw ashore) and a save made in winter.
 
 **The Redoubt** (`SHAPE_PRESETS` `fort`, under Heights and depths, two to four players, `minLevels` 3, `minSize` 1: Medium
 or bigger, its sizes 1.45 times Standard's each way; the owner's ask of Dec 18 2026, "king of the hill") puts player 0 on a
@@ -1417,9 +1426,41 @@ cracked it last, `melt`, `dug` the tiles of wall opened, `cut` those half cut, `
 - **The rival** (`AI_SEA.ice`): builds nothing under a plate 30% gone (`iceWeak`). Commander and up: raids on the ice (`seaIcePick`: what is under a plate
   against what the same raid would do with torpedoes; only with enough of them loaded, and none of its own under it) and a way through a wall that saves its
   army 3 tiles or more, clear of enemy guns (`seaBreach`), from minute 9 (Warlord 7, Sovereign 6).
+- **Its animals** (js/ocean-ice-life-ui.js, `ICE_LIFE`; looks only, not on Saver): ringed seals, one to 1,150 tiles of map, that swim after shoals under the ice, come
+  up in the nearest daylight every 38 to 70 s and float there 5 to 9 s; and moon lanterns, glowing jellyfish, one to 300 tiles, in groups of two to five in
+  the dark. Seals swim off from an explosion, jellyfish go dim.
 - **Its words:** `iceWords` turns The Grey Sound's lines about trenches, bridges and the squid into this map's.
 - **Where it is played:** as The Grey Sound. The mission Under the Ice (War) teaches it. Saves: `iceCheckSave`; `iceHash` is in `hashState` on this map alone.
   `node tools/ocean-ice-test.js [part] [share]`. Art: `art/sea/ice-*.webp`, the owner's pick, Blue Glacier (ART_GUIDE.md, Under the Ice).
+
+**The Giant Forest** (`SHAPE_PRESETS` `forest`, under Heights and depths, two players, Medium or bigger, flat, `noMurmur`, `noRandom`, no caves; the owner's
+pick and rules, Dec 26 2026) is a land map in Greenreach under trees that hide what is under them, and fall and burn. js/forest.js (`FOREST`, its numbers;
+asked behind `S.forest`) holds the map and the rules, js/forest-ai.js the rival (`AI_WOOD`), js/forest-ui.js what is drawn, js/forest-orders-ui.js the
+buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch` the ravine's tiles, `caps` and `glades` never change; `st` (0 stands,
+1 about to fall, 2 down), `bare`, `hp`, `cut`, `fire` (when it began), `log` (the trunk on each tile), `lit` and the rest do.
+- **The map** (`forestMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn round. A base at the left end of each side with no tree within reach of it; a
+  ravine across the middle with a natural crossing near each end; three glades a side. 40 to 50 trees at Medium, about 72 at Large, 114 at Huge, 312 at
+  Planetary. A trunk is two tiles by two (`T_ROCK`), a crown 4 to 5 tiles from it (`woodCov`).
+- **Hiding** (`leafMiss`, `leafRoof`): a robot or building under a crown can't be seen or shot from more than `sight` (5) tiles off, nor aimed at by Mortar
+  Pits and planes at all; one that fires shows for `show` (3) s. In the shade Stalks and crops grow at `shade` (half) speed.
+- **Mushrooms** (`caps`): one lights for `lit` (8) s when a robot moves within `near` (2) tiles, for everyone to see.
+- **Cutting** (order `treeCut` [ids, k, a], `a` in 64ths of a turn; a `tideburn` task with `wood`): `cut` (20) s for one Torch, half for two, half again for a
+  bare trunk. After 2 s everyone with a building where it would land is told (`woodWarn`). It creaks for `creak` (3) s (`woodClear` has idle robots and Workers
+  walk out), then `woodFall`: `hurt` (35) to every robot in a strip 10 × 3 and to each building the trunk lands on (`woodOn`), `graze` (4) to a
+  building beside it. Outposts, Keeps, Bunkers and Barracks stop at 1, a Command Base takes none.
+- **The trunk** (`woodLay`): rock on open ground (Torch: `trunkCut`, 6 s a gap; Worker: `trunkClear`, 20 s, leaves 8 Stalks); over the ravine, if it reaches
+  the far side, a bridge for robots only (`orbTile`). `loghp` (60) from explosions.
+- **Explosions** (`woodBlast`): 120 health a tree; it falls away from the last one. Mortar Pits: order `treeShoot` [ids, k].
+- **Fire** (`woodLight`, `woodIgnite`; order `treeBurn`, Napalm, nuclear missiles): `burn` (40) s, to every tree it touches (`woodTouch`) after `spread`
+  (12) s, 1 damage a second under it. It leaves a bare trunk (`bare`), which hides nobody.
+- **The rival**: its raids meet and its storms form up under the trees (`woodShade`); it doesn't count robots it can't see; a few go and look at mushrooms lit
+  near its buildings, or at Torches cutting a tree by them (`woodLook`); its Workers clear trunks in its way. Commander and up: ambushes under the trees
+  (`seaAmbush`), a tree dropped on guns (`woodDropPick`) or across the ravine (`woodBridgePick`, one bridge at a time), fire over a big army it has
+  seen there (`woodBurnPick`).
+- **What it draws**: roughly 1.3 to 2 times as long a frame as The Grey Sound (measured with slow software drawing).
+- **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. Not in Random, the Daily and Weekly Planets or
+  Contingency. The mission The Giant Forest (War) teaches it. Saves: `forestCheckSave`; `forestHash` is in `hashState` on this map alone.
+  `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
 
 **Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
@@ -1730,9 +1771,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   nobody to run it within the `MIN_FREE_WORKERS` kept free. Its building is `benched`: nobody is sent back while
   `stallWhy` still holds (`benchHolds`); its panel reads e.g. *Waiting for Chip (its worker went to help elsewhere; one
   comes back once it can work)*. Call a worker clears it. A site with its goods in and no builder has **Call a builder**
-  (`callBuilder`, through the same `callWorker` order). `siteReady` decides whether a site draws a builder: more than 1%
-  beyond what's built, or all its goods in and not finished (a Maglev Terminal at 99% with everything delivered once
-  never did). Measured on a player's save (27 min, 12 Workers for ~60
+  (`callBuilder`, through the same `callWorker` order). Both look for the way first (`wayFor`: the route the Worker would
+  take on the new job, `safeRoute` and Work under fire included) and only then take the one who goes off its job. Before
+  Dec 26 2026 the job went first: with an enemy gun over the only way in, one press took all 18 staffed Workers of a saved
+  game off their buildings and sent nobody. The answer now names the guns (`callGuns`; `node tools/call-builder-test.js`).
+  `siteReady` decides whether a site draws a builder: more than 1% beyond what's built, or all its goods in and not
+  finished (a Maglev Terminal at 99% with everything delivered once never did).
+  Measured on a player's save (27 min, 12 Workers for ~60
   staffed buildings, 7 of them parked in stalled buildings for up to 11 minutes; no Crystal Tap staffed, so the Chip
   Fab waited on Crystal for 7 minutes), the next 10 minutes made 41 Crystal (was 0), 33 Chips (was 7), 81 Alloy (78)
   and 22 Cement (28), and 28 Fiber instead of 93 more on top of 318 in store; the same sites finished.
@@ -8597,9 +8642,14 @@ js/ocean-hide-ui.js       ...and how it looks
 js/ocean-ice.js           Under the Ice, the second ocean floor map: the map, the ceiling, what falls, the ice walls, Shoot the Ice (part of the simulation)
 js/ocean-ice-ui.js        ...and how it looks: the light through the ice, cracks, falling ice, the walls, the aiming
 js/ocean-life-ui.js       ...its fish and sharks: how they swim and what they swim from (looks only)
+js/ocean-ice-life-ui.js   ...and Under the Ice's own animals: ringed seals and glowing jellyfish (looks only)
 js/ocean-scars-ui.js      ...and its War scars: dead fish and their bones, torn kelp (looks only)
 js/ocean-bed-ui.js        ...and its sea bed: the silt, the crags' worn edges, the sea's own light with every lamp in it, marine snow
 js/ocean-deep-ui.js       ...and its deep places: the two trenches with their natural bridges, the dry sea caves, the hot vents
+js/forest.js              The Giant Forest: the map, hiding under the treetops, mushrooms, falling trees, trunks, fire (part of the simulation)
+js/forest-ai.js           ...how a rival plays it (part of the simulation)
+js/forest-ui.js           ...and how it looks: treetops, mushrooms, falling and burning trees, moths
+js/forest-orders-ui.js    ...its orders: Cut Tree, Burn Tree, Shoot a Tree Down, the panels of trees and trunks, the tips
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
 js/ocean-robots-ui.js     ...its robots in their Dry Suits, their headlamps, silt and bubbles, their loads and tools, shots and blasts under water, wrecks on the floor and the Carrier's pod (looks only)
 js/ocean-freight-ui.js    ...and its Cargo Sub's and Troop Sub's pictures, and how a lost submarine sinks
@@ -8684,9 +8734,12 @@ tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
 tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, War scars, rivals, saves (one part at a time if you like)
 tools/ocean-ice-test.js   Under the Ice (js/ocean-ice.js): the map, the fall, the walls, Shoot the Ice, rivals, the mission, saves (the same way)
+tools/forest-test.js      The Giant Forest (js/forest.js): the map, hiding, mushrooms, cutting and falling, trunks, fire, rivals, the mission, saves (the same way)
+tools/forest-e2e.js       The Giant Forest's buttons, clicked in the real game: Cut Tree, Clear the Trunk, Burn Tree, Shoot a Tree Down, a road onto a tree
 tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
 tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
-tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid (or with `ice` Under the Ice's cracks, falls and walls), a reload halfway
+tools/ice-life-e2e.js     ...and Under the Ice's seals and jellyfish: where they go, and that they never touch the game (Playwright)
+tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid (or with `ice` Under the Ice's cracks, falls and walls, with `forest` The Giant Forest's trees), a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return; What's new: its pictures come from
@@ -9782,7 +9835,7 @@ hash, playing on the same; the same ridge twice the same.
 
 ```bash
 node tools/ocean-test.js [map|domes|subs|squid|hide|scars|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
-node tools/ocean-lockstep-test.js [game minutes] [ice]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice
+node tools/ocean-lockstep-test.js [game minutes] [ice|forest]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest
 ```
 
 The Grey Sound: both halves alike at every size, the trenches, bridges, caves, vents, kelp and fields, and what can't be built (map);
@@ -9796,6 +9849,10 @@ Under the Ice (`node tools/ocean-ice-test.js [part] [share]`): both halves alike
 explosions, the warning, what a fall does, the hole, daylight, who walks out (fall); explosions and Torches on the ice walls (walls); Pikes and
 Mortar Pits told to shoot the ice (shoot); a rival's building, raids on the ice and ways through a wall (rivals); the mission played through
 at every level (mission); saves and the same game twice (saves).
+
+The Giant Forest (`node tools/forest-test.js [part] [share]`): both halves alike at every size (map); who can be seen, shot and aimed at (hide); mushrooms
+(caps); cutting, what a fall does and who walks out (fall); trunks as walls and bridges (trunk); fire, its spread and gaps (fire); what a rival does
+with it all (rivals); the mission played through at every level (mission); saves and the same game twice (saves).
 
 ```bash
 node tools/smoke-test.js http://localhost:8000/ .

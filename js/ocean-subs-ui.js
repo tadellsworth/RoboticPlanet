@@ -318,6 +318,7 @@ function refreshSubButton(u) { const el = $('sh-sub-quiet'); if (!el) return; el
 /** The selection bar's Engines button: shown with submarines of yours under way in the selection. */
 function refreshSubSel() {
   refreshIceSel(); // (Under the Ice)
+  refreshWoodSel(); // (The Giant Forest)
   const el = $('sel-quiet'), us = S.ocean && UI.sel.length ? UI.sel.map(getE).filter((u) => u && !u.dead && u.owner === ME && BOTS[u.type].sub && subQuietable(u)) : [];
   if (!el) return;
   el.hidden = !us.length || !!UI.watch;

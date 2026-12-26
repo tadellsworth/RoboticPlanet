@@ -103,6 +103,8 @@ const watchTitan = (w) => !!w.titan && !(!w.shapeRnd && advWhyNot(w.shape || 0))
 const watchHollow = (w) => !w.shapeRnd && noSkyShape(w.shape); // (the Hollow, Hollowgate's caves, or The Grey Sound)
 /** The map type is The Grey Sound: no Nuclear race, Megastructures or planetary events there (oceanOpts, js/ocean.js). */
 const watchSea = (w) => !w.shapeRnd && !!SHAPE_PRESETS[w.shape].ocean;
+/** The map type is flat, whatever the Terrain setting: the sea bed, or The Giant Forest. */
+const watchFlat = (w) => watchSea(w) || (!w.shapeRnd && !!SHAPE_PRESETS[w.shape].forest);
 /** The challenge modifiers a game to observe will have (no dust storm under the sea). */
 const watchMods = (w) => (w.mods || []).filter((k) => k !== 'dust' || !watchSea(w));
 /** Can the setup have the Murmur? Not on Argos, nor a map type without room for nests (as menuMurmur). */
@@ -134,10 +136,10 @@ function watchSummary(w) {
   if (watchUpWin(w)) main.push('Great Uplink win');
   const size = watchSize(w, n), otherBiome = chosenSecondBiome(w, size);
   if (otherBiome) main.push(BIOMES[otherBiome].name);
-  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
+  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : mapLook(w.shapeRnd ? 0 : w.shape) === 'jungle' ? BIOMES.jungle.name : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
   const extra = [];
   if (w.seed !== null) extra.push(`Planet #${w.seed}`);
-  if (w.rough !== DEFAULT_ROUGH && !watchSea(w)) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');
+  if (w.rough !== DEFAULT_ROUGH && !watchFlat(w)) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');
   if (w.rich !== DEFAULT_RICH) extra.push(RESOURCE_PRESETS[w.rich].name + ' resources');
   if (!w.nuke || watchSea(w)) extra.push('no Nuclear race');
   if (!w.mega || watchSea(w)) extra.push('no Megastructures');
@@ -175,7 +177,7 @@ function watchPickCtx() {
 function buildWatch() {
   const w = () => WATCH.setup, set = (fn) => () => { fn(); watchKeepSetup(); syncWatch(); sfx('click'); };
   segChoice($('w-size'), SIZE_PRESETS.map((p) => p.name), () => watchSize(w()), (v) => set(() => { w().size = v; watchMapChanged(w()); })());
-  segChoice($('w-rough'), TERRAIN_PRESETS.map((p) => p.name), () => (watchSea(w()) ? 0 : w().rough), (v) => set(() => { w().rough = v; watchMapChanged(w()); })(), terrainInfo, true);
+  segChoice($('w-rough'), TERRAIN_PRESETS.map((p) => p.name), () => (watchFlat(w()) ? 0 : w().rough), (v) => set(() => { w().rough = v; watchMapChanged(w()); })(), terrainInfo, true);
   segChoice($('w-rich'), RESOURCE_PRESETS.map((p) => p.name), () => w().rich, (v) => set(() => { w().rich = v; watchMapChanged(w()); })(), resourceInfo, true);
   for (const b of $('w-diff').children) { b.dataset.info = WATCH_DIFF_INFO[b.dataset.v]; b.onclick = set(() => { w().diff = b.dataset.v; }); }
   for (const b of $('w-victory').children) { b.dataset.info = VICTORY[b.dataset.v].info.replace('a rival\'s', 'another colony\'s'); b.onclick = set(() => { w().victory = b.dataset.v; }); }
@@ -263,8 +265,8 @@ function syncWatch() {
   const dShape = w.shapeRnd ? 0 : w.shape, dims = mapDims({ size: watchSize(w, n), shape: dShape, players: n });
   syncSizeChoices($('w-size'), dShape, n, w.shapeRnd);
   $('w-size-v').textContent = `${w.shapeRnd ? '~' : ''}${dims.W}×${dims.H}`;
-  $('w-rough-v').textContent = TERRAIN_PRESETS[watchSea(w) ? 0 : w.rough].name; // (the sea bed is flat, whatever is picked)
-  for (const b of $('w-rough').children) b.disabled = watchSea(w);
+  $('w-rough-v').textContent = TERRAIN_PRESETS[watchFlat(w) ? 0 : w.rough].name; // (a flat map stays flat, whatever is picked)
+  for (const b of $('w-rough').children) b.disabled = watchFlat(w);
   $('w-rich-v').textContent = RESOURCE_PRESETS[w.rich].name;
   const saved = savedPlanets(), cur = w.seed === null || w.shapeRnd || w.biomeRnd ? -1 : saved.findIndex((q) => planetKey(q) === planetKey(watchPlanet(w)));
   if (w.seed !== null && cur < 0) w.seed = null; // (the saved planet is gone, or the settings moved off it)

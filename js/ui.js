@@ -770,7 +770,7 @@ function menuSummary() {
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuUpWin()) main.push('Great Uplink win');
   if (gwarOn()) main.push(m.start ? WORLD_STARTS[m.start - 1].name : 'Random landing sites');
-  else main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' ? [] : [own === 'sea' ? BIOMES.seafloor.kind : own ? BIOMES.lunar.name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
+  else main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' ? [] : [own === 'sea' ? BIOMES.seafloor.kind : own ? BIOMES[own === 'forest' ? 'jungle' : 'lunar'].name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
   const extra = [];
   if (!colony) {
     // The rivals' doctrines, unless every one is a Steward (the usual).
@@ -1105,7 +1105,7 @@ function advTweaks() {
     sw('m-upwin', 'upwin', 'Great Uplink win', 0, !vs ? 'Versus only' : sea ? on : !m.mega ? 'Needs Megastructures' : menuUpWinOk() ? '' : on),
     { row: 'm-style-row', v: menuDocAll(), def: 1, why: vs ? '' : 'No rivals here', say: (v) => (v === -1 ? 'Mixed doctrines' : `${v ? docNameOf(v) : 'Random'} rival${cpus.length > 1 ? 's' : ''}`), put: (v) => { m.style = v; m.styles = [null, null, null, null]; } },
     { row: 'm-seats-row', why: !vs ? 'No rivals here' : mps ? 'Set in the lobby' : cpus.length < 2 ? '3 or 4 players' : '' }, // (part of the doctrines: no default of its own)
-    { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: sea ? 'The sea bed is flat' : '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
+    { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: sea ? 'The sea bed is flat' : SH.forest ? 'The land here is flat' : '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
     { row: 'm-rich-row', v: m.rich, def: DEFAULT_RICH, why: '', say: (v) => RESOURCE_PRESETS[v].name + ' resources', put: (v) => { m.rich = v; } },
     sw('m-unlimited', 'unlimited', 'Unlimited resources', 0, mps ? 'Solo games only' : ''),
     { row: 'm-biome2-row', v: chosenSecondBiome(m, menuSize()), raw: m.biome2 || null, def: null, why: secondBiomeChoices(m, menuSize()).length ? '' : sea ? on : gwar ? 'Every biome is here' : rnd || m.biomeRnd ? 'Not with Random' : menuSize() < IMMENSE_SIZE ? 'Immense maps and up' : biomeForced(rnd, sh) ? on : 'Not on Argos', say: (v) => `${BIOMES[v].name} too`, put: (v) => { m.biome2 = v; } },
@@ -1457,9 +1457,9 @@ function shapePickRow(row, rnd, shape, np, when = 'when you land') {
   drawThumbOnce(row.querySelector('canvas'), 'shape:' + (rnd ? 'rnd' : shape), (cv) => drawShapeThumb(cv, rnd ? null : SH));
 }
 /** Does map type `shape` set its own look, whatever the biome picked? 'hollow' (The Hollow), 'ring' (The Ring: Argos's), 'orbital' (Orbital platforms: Argos's rules), 'sea' (The Grey Sound), or false. */
-function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape || 0]; return P ? (P.hollow ? 'hollow' : P.ocean ? 'sea' : P.asteroids ? 'ring' : P.orbital ? 'orbital' : P.graveyard ? 'grave' : P.vfleet ? 'vfleet' : P.world ? 'world' : false) : false; }
+function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape || 0]; return P ? (P.hollow ? 'hollow' : P.ocean ? 'sea' : P.asteroids ? 'ring' : P.orbital ? 'orbital' : P.graveyard ? 'grave' : P.vfleet ? 'vfleet' : P.world ? 'world' : P.forest ? 'forest' : false) : false; }
 /** The biome map type `shape` is drawn and named as, whatever the biome picked (biomeForced): the Hollow's own, the sea floor, Argos for the space maps; '' where the biome picked shows. */
-function mapLook(shape) { const own = biomeForced(false, shape); return !own || own === 'world' ? '' : own === 'hollow' ? 'hollow' : own === 'sea' ? 'seafloor' : 'lunar'; }
+function mapLook(shape) { const own = biomeForced(false, shape); return !own || own === 'world' ? '' : own === 'hollow' ? 'hollow' : own === 'sea' ? 'seafloor' : own === 'forest' ? 'jungle' : 'lunar'; }
 /** A Biome row (.m-pick), shared likewise: Random or BIOME_ORDER[biome] (`forced`: 'hollow' or 'ring', the map type sets its own look). */
 function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0) {
   if (forced === 'world') { // (Ithaca I: every region its own)
@@ -1470,9 +1470,10 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
     drawThumbOnce(row.querySelector('canvas'), 'biome:world:' + artCount(), drawGwarMap);
     return;
   }
-  const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', hollow = !!forced && !ring && !sea, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
+  const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', wood = forced === 'forest', hollow = !!forced && !ring && !sea && !wood, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
   if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
   if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
+  if (wood) { rnd = false; biome = BIOME_ORDER.indexOf('jungle'); ensureForestArt(); } // (The Giant Forest is Greenreach's; its pictures: js/forest-ui.js)
   if (sea) { rnd = false; ensureBiomeArt('seafloor'); }
   const bk = hollow ? 'hollow' : sea ? 'seafloor' : BIOME_ORDER[biome], seaP = sea && SHAPE_PRESETS[shape] || {}, name = rnd ? 'Random' : seaP.ice ? seaP.name : hollow || sea ? BIOMES[bk].name : biomeName(biome);
   row.querySelector('.m-pick-name').textContent = name;
@@ -1488,6 +1489,10 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
     ensureSeaArt(); // (its pictures are in by the time the game starts: js/ocean-ui.js)
     row.querySelector('.m-pick-meta').textContent = 'Set by the map: the sea floor';
     row.dataset.info = `${name} has its own look, whatever the biome: ${seaP.look || BIOMES.seafloor.desc} (The biome you pick here is for other maps.)`;
+  }
+  if (wood) {
+    row.querySelector('.m-pick-meta').textContent = 'Set by the map';
+    row.dataset.info = `${SHAPE_PRESETS[shape].look} (The biome you pick here is for other maps.)`;
   }
   // (The Ring is on Argos's ground, in space: its look and its rules.)
   if (ring) {
@@ -1810,6 +1815,8 @@ function drawShapeThumb(cv, P) {
     crags = 0;
   } else if (P.ocean) {
     seaThumb({ P, ctx, x0, y0, mw, mh, U, X, Y, blob, line, rnd }); crags = 0; // (The Grey Sound: js/ocean-bed-ui.js)
+  } else if (P.forest) {
+    forestThumb({ ctx, x0, y0, mw, mh, U, X, Y, line }); crags = 0; // (The Giant Forest: js/forest-ui.js)
   } else if (P.hollow) {
     // The Hollow: solid rock, caverns joined by passages, a chasm with its floating Crystal on each side, the Deep's
     // mound in the middle and the breaches' daylight (gold) over the bases and the flank caverns.
@@ -1846,7 +1853,8 @@ function drawShapeThumb(cv, P) {
     crags = 0;
   }
   // The maps made for three or four: their own layouts, with a base marker for each colony.
-  let marks = P.ice ? [ICE.base, ICE.base.map((a) => 1 - a)] : null; // (Under the Ice: its bases stand off to one side)
+  const off = P.ice ? ICE.base : P.forest ? FOREST.base : null; // (Under the Ice and The Giant Forest: their bases stand off to one side)
+  let marks = off ? [off, off.map((a) => 1 - a)] : null;
   const disc = (fill) => { ctx.fillStyle = THUMB.space; ctx.fillRect(x0, y0, mw, mh); ctx.beginPath(); ctx.arc(X(0.5), Y(0.5), U * 0.48, 0, 7); ctx.fillStyle = fill; ctx.fill(); };
   const polar = (a, r) => [0.5 + (Math.cos(a) * r * U) / mw, 0.5 + (Math.sin(a) * r * U) / mh];
   const third = (k) => Math.PI / 2 + (k * 2 * Math.PI) / 3; // (the bases: down, then round)
@@ -2294,6 +2302,7 @@ function renderPreview(cv, m, p) {
     }
   }
   oc.putImageData(img, 0, 0);
+  if (m.forest) forestPreview(oc, m, s); // (its trees: js/forest-ui.js)
   // The planet on its dark panel, with a soft shadow.
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
@@ -3379,7 +3388,7 @@ function initSelBar() {
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
     <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
-    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
+    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-cut" hidden>Cut Tree</button><button class="btn small" id="sel-burn" hidden>Burn Tree</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
@@ -3827,6 +3836,7 @@ function onMapCommand(i, j, wx, wy, done) {
   // hold the ground (ORDERS.command).
   const foe = !b ? enemyBotAtTap(i, j) : null;
   if (S.ice && !foe && !b && iceWallOrder(rest, i, j, done)) return; // (Under the Ice: Torches cut a way through an ice wall, Pikes shoot one)
+  if (S.forest && !foe && !b && woodCommand(rest, i, j, done)) return; // (The Giant Forest: Torches cut a tree down, or a gap in a fallen trunk)
   // The Bloom tide under the cursor (BLOOM_TIDE): the Torches in the selection go to burn it back; the rest take the order as always.
   const tideP = !foe && !b && S.bt && inMap(i, j) ? tideAt(tIdx(i, j)) : null;
   const tIds = tideP ? rest.filter((id) => { const v = getE(id); return v && v.owner === ME && BOTS[v.type] && BOTS[v.type].flame; }) : [];
@@ -4039,7 +4049,7 @@ function updateMapTip() {
   if (!b0) {
     let bd = 0.3;
     for (const u of S.bots) {
-      if (u.dead || u.inside || (u.under && !murmurInSight(u)) || (S.ocean && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight, nor a robot hidden in the kelp)
+      if (u.dead || u.inside || (u.under && !murmurInSight(u)) || (u.kh === 1 && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight, nor a robot hidden in the kelp)
       const d = dist2(u.x, u.y, w.x, w.y);
       if (d < bd) { bd = d; bot = u; }
     }
@@ -4057,6 +4067,10 @@ function updateMapTip() {
       `<em>Health ${Math.ceil(bot.hp)}/${bot.maxHp}${bot.owner === ME ? ` · ${S.ocean && BOTS[bot.type].sub ? 'Fuel' : 'battery'} ${Math.round(bot.bat ?? 100)}%` : ''}</em>`;
   } else if (S.ocean && inMap(i, j) && seaTip(tIdx(i, j))) {
     const [k, name, says] = seaTip(tIdx(i, j));
+    key = k;
+    html = `<b>${name}</b><em>${says}</em>`;
+  } else if (S.forest && inMap(i, j) && woodTip(i, j, w.x, w.y)) {
+    const [k, name, says] = woodTip(i, j, w.x, w.y);
     key = k;
     html = `<b>${name}</b><em>${says}</em>`;
   } else if (inMap(i, j) && S.res[tIdx(i, j)]) {
@@ -4678,6 +4692,7 @@ function continueGame() {
 /** Into the game in S: the HUD comes up and (unless `unsaved`: a save still being tried out) it's saved. */
 function enterGame(unsaved) {
   if (S.ocean) ensureSeaArt(); // (before anything else is sent for)
+  if (S.forest) ensureForestArt(); // (likewise: js/forest-ui.js)
   bakeMap();
   { const el = $('sea-alarm'); if (el) { el.hidden = true; el._sig = ''; } } // (a squid's alarm from the last game)
   UI.inGame = true; UI.paused = false; UI.plan = false; UI.overShown = false;
@@ -5158,7 +5173,7 @@ function missionMeta(def, diff) {
   // What the mission switches on that missions otherwise leave out.
   const extras = [def.victory && VICTORY[def.victory] && VICTORY[def.victory].name, def.mode === 'colony' && def.war && 'Warbots', (def.murmur || def.wildlife) && 'The Murmur', def.events && 'Planet events', def.nuke && 'Nuclear race', def.mega && 'Megastructures', def.lab && 'Research Lab'].filter(Boolean);
   const more = extras.length ? ` · ${extras.join(', ')}` : '';
-  const lie = (SHAPE_PRESETS[def.shape || 0] || {}).ocean ? '' : ` · ${terr}`; // (the sea bed is flat, whatever is set)
+  const lie = (SHAPE_PRESETS[def.shape || 0] || {}).ocean || (SHAPE_PRESETS[def.shape || 0] || {}).forest ? '' : ` · ${terr}`; // (the sea bed and The Giant Forest are flat, whatever is set)
   if (def.mode === 'colony') return `Colony · ${shape} · ${size}${lie}${more}${limit}`;
   const n = playerCount('versus', def.shape || 0, def.players) - 1, style = isDoctrine(def.style) ? ` ${PERSONALITIES[def.style].name}` : '';
   const rival = `${n > 1 ? n + ' ' : ''}${DIFFICULTY[mPick(def.rival, diff)].label}${style} rival${n > 1 ? 's' : ''}${def.style === 'random' ? ` (random doctrine${n > 1 ? 's' : ''})` : ''}${def.passive && mPick(def.passive, diff) ? ' (passive)' : ''}`;
@@ -6820,7 +6835,7 @@ function focusFoeAt(b, i, j, wx, wy) {
   const air = !!BDEFS[b.type].flak, x = wx ?? i + 0.5, y = wy ?? j + 0.5;
   let best = null, bd = 1.3 * 1.3, any = null, ad = 1.3 * 1.3;
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under || (S.ocean && seaUnseen(u))) continue;
+    if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under || (u.kh === 1 && seaUnseen(u))) continue;
     const d = dist2(u.x, u.y, x, y), flying = !!(BOTS[u.type].air && u.flight);
     if (flying === air && d < bd) { bd = d; best = u; }
     if (d < ad) { ad = d; any = u; }
@@ -7507,7 +7522,8 @@ function buildingAtTap(i, j, wx, wy) {
   }
   // A tall one's upper floors and roof (its picture above its tiles): it, when it stands in front of what's on the tile.
   const up = wx === undefined ? null : buildingUpperAt(wx, wy);
-  return up && (!at || bldSortY(up) > bldSortY(at)) ? up : at;
+  const b = up && (!at || bldSortY(up) > bldSortY(at)) ? up : at;
+  return b && b.kh === 1 && seaUnseen(b) ? null : b; // (The Giant Forest: nothing says that one is hidden there)
 }
 
 /** Where building b sorts among the robots and buildings as they're drawn (render.js's sortY): further down is in front. */
@@ -7522,7 +7538,7 @@ const UPPER_HEADS = new Set(['turret', 'mortar', 'keep', 'flak', 'minigun', 'lan
 function buildingUpperAt(wx, wy) {
   let best = null;
   for (const b of S.buildings) {
-    if (b.dead || !b.built || wy >= b.y || wy < b.y - 3 || wx < b.x || wx > b.x + 4) continue;
+    if (b.dead || !b.built || wy >= b.y || wy < b.y - 3 || wx < b.x || wx > b.x + 4 || (b.kh === 1 && seaUnseen(b))) continue;
     const d = BDEFS[b.type];
     if (!d || ['crawlerbase', 'wall', 'gate', 'magpylon', 'viaduct', 'ramp', 'city', 'lift', 'gup', 'sunder', 'deepcore', 'atmos', 'reservoir', 'leveller'].includes(b.type)) continue; // (drawn in code, or low)
     const w = d.foot || (d.long && b.mdAxis !== 'ns' ? 2 : 1);
@@ -7840,7 +7856,7 @@ function onMapTap(i, j, wx, wy) {
       if (crossTile(t)) note = `${CROSS[S.terrain[t]].name} tile: ${costText(crossCost(t, ME))}${bridgeMul(t) > 1 ? ' (far from shore: bridges cost more out here)' : ''}.`;
       else if (roadClears(t)) note = `Workers will clear the ${resName(S.res[t]).toLowerCase()} (${ROAD_CLEAR}× Cement).`;
       else if (S.res[t] === R_OIL) note = 'The oil seep stays underground, under the road: take the road up later and you can still pump it.';
-    } else { sfx('error'); showRoadBanner(S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.ocean ? seaKeepWhy(t) || (crossTile(t) ? SEA_NO_ROAD : 'Your bots can\'t reach there yet.') : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
+    } else { sfx('error'); showRoadBanner(S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.forest && woodKeepWhy(t) ? woodKeepWhy(t) : S.ocean ? seaKeepWhy(t) || (crossTile(t) ? SEA_NO_ROAD : 'Your bots can\'t reach there yet.') : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
     if (stroke.length) d.strokes.push(stroke);
     sfx('click');
     showRoadBanner(note, true);
@@ -7929,6 +7945,7 @@ function onMapTap(i, j, wx, wy) {
   if (inMap(i, j) && postAt(tIdx(i, j))) { sfx('click'); openPostSheet(postAt(tIdx(i, j))); return; }
   if (S.terr && inMap(i, j) && ttyMastAt(tIdx(i, j))) { sfx('click'); openTerrSheet(ttyMastAt(tIdx(i, j))); return; } // (a territory's relay mast: js/territories-ui.js)
   if (inMap(i, j) && uplinkAt(tIdx(i, j))) { sfx('click'); openUplinkSheet(uplinkAt(tIdx(i, j))); return; }
+  if (S.forest && woodTapped(i, j, wx, wy)) return; // (a giant tree or a fallen trunk: js/forest-orders-ui.js)
   if (inMap(i, j) && S.orb && orbTapped(i, j, wx, wy) >= 0) { sfx('click'); openBridgeSheet(orbTapped(i, j, wx, wy)); return; } // (a drawbridge or one of its control boxes: Orbital platforms)
   if (inMap(i, j) && typeof lmAt === 'function' && lmAt(tIdx(i, j))) { sfx('click'); lmSheet(lmAt(tIdx(i, j))); return; } // (a landmark: js/landmarks.js)
   if (inMap(i, j) && S.town && typeof townSheet === 'function' && townRuinAt(tIdx(i, j))) { sfx('click'); townSheet(townRuinAt(tIdx(i, j))); return; } // (a building of Passenger Town: js/city.js)
@@ -7970,7 +7987,7 @@ function tapStack(rally, b, wx, wy) {
   if (b) out.push({ kind: 'bld', e: b });
   const bots = [];
   for (const u of S.bots) {
-    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME)) || (S.ocean && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
+    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME)) || (u.kh === 1 && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
     // Inside a building: only where it's drawn there (a ship at its dock, a plane at the head of the runway, an Airship at
     // its Mast…: parkedSpot), after the building itself (it comes first in the stack).
     const at = !u.inside ? (BOTS[u.type].wild && typeof murmurDrawnAt === 'function' && murmurDrawnAt(u)) || u : parkedPick(u) ? u : parkedSpot(u); // (a Murmur creature: where its body is drawn, murmurGait)
@@ -9523,7 +9540,7 @@ function sheetCols() {
  */
 const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army', agsel: 'Command · Army', cmdnew: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
   econ: 'Command · Economy', green: 'Command · Greening', msgs: 'Command · Log', goals: 'Command · Goals', upg: 'Command · Upgrades', bp: 'Construction · Blueprints', ally: 'Command · Ally', bot: 'Unit', rally: 'Command · Army',
-  move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', terr: 'Territory', cave: 'Under the map', bridge: 'Orbital platforms', space: 'Neutral · Space' };
+  move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', terr: 'Territory', cave: 'Under the map', wood: 'The forest', bridge: 'Orbital platforms', space: 'Neutral · Space' };
 function sheetEyebrow(kind, id) {
   const head = $('sheet-body').querySelector('.sheet-title'), h3 = head && head.querySelector('h3');
   if (!h3 || head.querySelector('.sh-eye')) return;
@@ -9570,6 +9587,7 @@ function sheetSpot() {
   if (k === 'rally') { const r = rallyById(id); return r ? { x: r.x, y: r.y } : null; }
   if (k === 'agroup') { const g = agById(id), r = g && rallyById(g.flag); return r ? { x: r.x, y: r.y } : null; }
   if (k === 'move' || k === 'res' || k === 'road' || k === 'soil' || k === 'post' || k === 'uplink') return { x: (id % S.W) + 0.5, y: ((id / S.W) | 0) + 0.5 };
+  if (k === 'wood') { const T = S.forest && id >= 0 ? S.forest.trees[id] : null; return T ? { x: T[0], y: T[1] } : { x: ((-1 - id) % S.W) + 0.5, y: (((-1 - id) / S.W) | 0) + 0.5 }; } // (js/forest-orders-ui.js)
   if (k === 'terr') { const m = S.terr && S.terr.m[id - 1]; return m ? { x: m.x + 0.5, y: m.y + 0.5 } : null; }
   if (k === 'cave') { const c = S.ug && S.ug.c[id - 1]; return c ? { x: c.x + 0.5, y: c.y + (ugOn() ? S.ug.k : 0) + 0.5 } : null; } // (js/hubs-ui.js)
   if (k === 'ucway') { const T = (S.tunnels || []).find((o) => o.id === id), t = T ? T.p[UI.ucWay && !UI.ucWay.up ? 0 : 1] : -1; return t >= 0 ? { x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 } : null; } // (js/deep-ui.js)
@@ -10237,6 +10255,7 @@ function openBuildingSheet(b) {
     if (canFocus(def) && b.built) html += `<div class="section-label">Aim</div><div class="kv"><span>Aiming at</span><span id="sh-focus-txt"></span></div>
       <div class="btn-row"><button class="btn" id="sh-focus">Aim</button><button class="btn ghost" id="sh-focus-clear">Clear aim</button></div><p class="hint" id="sh-focus-hint"></p>`;
     if (S.ice && def.mortar && b.built) html += iceMortarSection();
+    if (S.forest && def.mortar && b.built) html += woodMortarSection();
     if (def.lab && b.built) html += '<div class="section-label">Research</div><div id="sh-research"></div>';
     if (def.works && b.built) html += '<div class="section-label">Refits</div><div id="sh-refit"></div>';
     if ((def.lab || def.works) && b.built && b.owner === ME) html += '<button class="btn ghost" id="sh-upgall">All upgrades (⇧I)</button>';
@@ -10425,6 +10444,7 @@ function openBuildingSheet(b) {
     if ($('sh-hold')) for (const btn of $('sh-hold').children) btn.onclick = () => set('hold', btn.dataset.v === '1');
     if ($('sh-focus')) $('sh-focus').onclick = () => startFocusAim(b);
     if (S.ice) bindIceMortar(b);
+    if (S.forest) bindWoodMortar(b);
     if ($('sh-focus-clear')) $('sh-focus-clear').onclick = () => act('focus', [[b.id], 0], () => { sfx('click'); toast(`The ${def.name} picks its own targets again.`, 'info'); refreshSheet(); });
     if ($('sh-sortie')) $('sh-sortie').onclick = () => {
       sfx('click');
@@ -10970,6 +10990,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-rallypost')) { const on = S.players[ME].rallyPost === b.id; $('sh-rallypost').textContent = on ? '⚑ Rally point for new warbots (tap to clear)' : 'Make this the rally point for new warbots'; $('sh-rallypost').classList.toggle('primary', on); }
   if ($('sh-keepw')) for (const btn of $('sh-keepw').children) btn.classList.toggle('on', btn.dataset.v === (b.keepW === undefined ? 'auto' : String(b.keepW)));
   if (S.ice) refreshIceMortar(b);
+  if (S.forest) refreshWoodMortar(b);
   if ($('sh-focus-txt')) {
     const t = b.focus ? getE(b.focus) : null, R2 = focusReach(b);
     $('sh-focus-txt').innerHTML = t && !t.dead ? `<b>${focusName(t)}</b>${b.focusOut !== undefined ? ' (out of reach)' : ''}` : 'Auto: its own pick';
@@ -11406,7 +11427,8 @@ function botActivity(u) {
   if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
-  if (S.ocean && typeof hideStatus === 'function' && hideStatus(u)) return hideStatus(u); // (The Grey Sound's hiding kelp: js/ocean-hide-ui.js)
+  if (S.forest && woodActivity(u, t)) return woodActivity(u, t); // (at a tree or a trunk: js/forest-orders-ui.js)
+  if ((S.ocean || S.forest) && typeof hideStatus === 'function' && hideStatus(u)) return hideStatus(u); // (The Grey Sound's hiding kelp, The Giant Forest's trees: js/ocean-hide-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].destroyer) return navalStatus(u); // (a warship: sim.js "Warships")
   if (BOTS[u.type].troop && !(u.task && u.task.type === 'recycle')) return carrierDoing(u); // (a Troop Carrier: sim.js)
@@ -11799,6 +11821,7 @@ function openBotSheet(u) {
     <div class="actions"><button class="btn ghost" id="sh-follow" aria-pressed="false" title="The camera follows it until you move the map (Esc stops)">Follow</button><button class="btn ghost" id="sh-home" hidden></button></div>
     ${u.owner === ME && isArmy(u) ? '<button class="btn big" id="sh-recall" hidden>Call back this warbot</button>' : ''}
     ${u.owner === ME && BOTS[u.type].bomber ? '<button class="btn primary big" id="sh-strike">Pick a target</button>' : ''}
+    ${S.forest && u.owner === ME && BOTS[u.type].flame ? woodTorchSection() : ''}
     ${u.owner === ME && BOTS[u.type].flame ? '<div class="section-label">Scorch the earth</div><p class="hint" id="sh-scorch-hint"></p><button class="btn big" id="sh-scorch">Scorch the earth</button>' : ''}
     ${foes(u.owner, ME) && u.owner >= 0 && !BOTS[u.type].wild && !BOTS[u.type].air && myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><button class="btn big" id="sh-bomb">Drop bomb</button>' : ''}
     ${u.owner === ME && BOTS[u.type].ferry ? `<button class="btn big" id="sh-fout"${u.inside && !u.landing ? '' : ' hidden'}>Sail out of the Port</button>
@@ -11885,6 +11908,7 @@ function openBotSheet(u) {
     });
   };
   if ($('sh-strike')) $('sh-strike').onclick = () => { if (strikeWaiting(u)) { callOffStrike(u.id); return; } const why = u.mission || u.flight ? 'It\'s already out on a sortie.' : ''; if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click'); startStrike(u); };
+  if (S.forest) bindWoodTorch(u);
   if ($('sh-scorch')) $('sh-scorch').onclick = () => {
     const us = scorchGroup(u).filter(scorchReady);
     if (!us.length) { sfx('error'); toast(`It takes a nearly full tank (${Math.round(TORCH.scorchMin * 100)}%): let it refill with Fuel first.`, 'warn'); return; }
@@ -12386,7 +12410,7 @@ function showArmyCmdBanner(note) {
 function enemyBotAtTap(i, j) {
   let best = null, bd = 1.3 * 1.3;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !foes(u.owner, ME) || u.owner < 0 || u.dropping || (BOTS[u.type].air && u.flight) || u.under || (S.ocean && seaUnseen(u))) continue; // (a Sapper underground: nothing reaches it)
+    if (u.dead || u.inside || !foes(u.owner, ME) || u.owner < 0 || u.dropping || (BOTS[u.type].air && u.flight) || u.under || (u.kh === 1 && seaUnseen(u))) continue; // (a Sapper underground: nothing reaches it)
     const d = dist2(u.x, u.y, i + 0.5, j + 0.5);
     if (d < bd) { bd = d; best = u; }
   }
@@ -12962,6 +12986,8 @@ function refreshSheet() {
       (u.jam ? `<div class="kv"><span>Jammed</span><span class="err">${u.jam - 1 === 0 ? 'by your warbots' : 'by ' + playerName(u.jam - 1, true) + '\'s warbots'}</span></div>` : '') +
       (S.time < UPLINK.online ? `<div class="kv"><span>Online in</span><span>${fmtClock(UPLINK.online - S.time)}</span></div>` : '') +
       (L ? `<div class="kv"><span>From your Command Base</span><span>${dirText(L, u)}</span></div>` : '');
+  } else if (UI.sheetKind === 'wood') {
+    refreshWoodSheet(UI.sheetFor); // (js/forest-orders-ui.js)
   } else if (UI.sheetKind === 'terr') {
     refreshTerrSheet(); // (js/territories-ui.js)
   } else if (UI.sheetKind === 'cave') {
@@ -13587,6 +13613,7 @@ function briefingTick() {
   if (!UI.inGame) { closeBriefing(); return; }
   const b = UI.briefing, now = performance.now();
   if (S.ocean && now - (b.at || (b.at = now)) < 6000 && !seaArtIn()) b.t0 = now; // (The Grey Sound: its time starts once the sea's first pictures are in, or after 6 s; a tap closes it as ever)
+  if (S.forest && now - (b.at || (b.at = now)) < 6000 && !forestArtIn()) b.t0 = now; // (The Giant Forest: likewise)
   const f = (now - b.t0) / 1000 / b.dur;
   if (f >= 1) { closeBriefing(); return; }
   $('br-fill').style.width = ((1 - f) * 100).toFixed(1) + '%';

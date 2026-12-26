@@ -18,11 +18,12 @@ const HIDE_LOOK = {
 function seaUnseen(u) { return u.kh === 1 && foes(u.owner, ME) && !(typeof UI !== 'undefined' && UI.watch) && S.winner < 0; }
 
 /** How much of your own hidden robot u is drawn (1: all of it, as of every other robot). */
-function hideAlpha(u) { return u.kh === 1 ? 0.55 : 1; }
+function hideAlpha(u) { return u.kh === 1 ? (S.forest ? 0.7 : 0.55) : 1; }
 
 /** What robot u is doing there, for its panel and the mouse's card ('' if it isn't in a patch). */
 function hideStatus(u) {
   if (u.khT === undefined) return '';
+  if (S.forest) return u.kh === 1 ? 'Hidden under the trees' : 'Under the trees: an enemy can see it';
   if (u.kh === 1) return isArmy(u) ? 'Hidden in the kelp: it holds its fire until an enemy is right beside it' : 'Hidden in the kelp';
   return '';
 }
@@ -117,7 +118,8 @@ function drawHideKelp(ctx, ox, oy, z, v0, v1, over) {
 /** An enemy's robot that goes out of sight takes its panel, and the camera following it, with it. */
 function hideLetGo() {
   if (typeof UI === 'undefined' || !UI.inGame) return;
-  const u = UI.selBot ? getE(UI.selBot) : null, f = typeof FOLLOW !== 'undefined' && FOLLOW.id ? getE(FOLLOW.id) : null;
+  const u = UI.selBot ? getE(UI.selBot) : null, b = UI.sheetKind === 'bld' ? getE(UI.sheetFor) : null, f = typeof FOLLOW !== 'undefined' && FOLLOW.id ? getE(FOLLOW.id) : null;
   if (f && f.ent !== 'b' && seaUnseen(f)) followStop();
   if (u && seaUnseen(u)) { if (UI.sheetKind === 'bot') closeSheet(); UI.selBot = 0; }
+  if (b && seaUnseen(b)) closeSheet();
 }

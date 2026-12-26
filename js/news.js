@@ -18,11 +18,17 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-26', when: 'December 26', title: 'Under the Ice', items: [
+  { at: '2026-12-26', when: 'December 26', title: 'The Giant Forest and Under the Ice', items: [
+    ['The Giant Forest', 'A new map for two, under giant trees that hide your robots and buildings. Mushrooms light up where robots move, for both sides to see.', { card: 'giant-forest', name: 'The Giant Forest', line: 'A new map, under trees you can cut down' }],
+    ['Cut Tree and Burn Tree', 'Torches cut a giant tree down the way you choose. It crushes what it lands on, blocks the way, or bridges the ravine. Fire goes from tree to tree.', 'small'],
+    ['A forest mission', 'The Giant Forest is also a new mission: hide an army, stop a fire, and drop a tree across a ravine and another on a Turret.', 'small'],
     ['Under the Ice', 'A new ocean map for two, under a ceiling of ice. Explosions crack it, and it falls on whatever is below: robots, buildings and glass domes.', { card: 'under-ice', name: 'Under the Ice', line: 'A new ocean map, under ice that falls' }],
     ['Shoot the Ice', 'Pikes and Mortar Pits have a Shoot the Ice button. Explosions open the walls of ice on the sea bed, and Torches cut through them.', 'small'],
     ['A mission for it', 'Under the Ice is also a new mission: cut through the ice wall, bring the ice down on two Mortar Pits, and take the base.', 'small'],
+    ['Seals and jellyfish', 'Ringed seals swim under the ice and come up in the daylight to breathe. Glowing jellyfish drift in the dark.', 'small'],
     ['Native and sown', 'The Lore guide now says which plants and animals came from Earth and which were on Ithaca I first. Every region has its own mixture.', 'small'],
+    ['A way across', 'On The Hard Crossing every ford now leads all the way across, and on Tidal flats there is always a way over at low tide. On some planets there was none.', 'small'],
+    ['No more black ground', 'On planets with caves, the land along the bottom edge no longer turns to black rock when something is built or cleared there.', 'small'],
   ] },
   { at: '2026-12-25', when: 'December 25', title: 'The Underway', items: [
     ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.', { card: 'underway', name: 'The Underway', line: 'A vast cavern under the caves, and it hums' }],

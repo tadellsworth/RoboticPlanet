@@ -249,7 +249,7 @@ function aiBlobFoe(p, lander) {
     for (const u of S.bots) {
       if (u.dead || u.owner !== q || !isArmy(u)) continue;
       n++; if (BOTS[u.type].shield) b++;
-      if (lander && !u.inside && dist2(u.x, u.y, lander.x, lander.y) <= AI_BLOB.reach * AI_BLOB.reach && !(S.ocean && seaHid(u))) { m++; sx += u.x; sy += u.y; }
+      if (lander && !u.inside && dist2(u.x, u.y, lander.x, lander.y) <= AI_BLOB.reach * AI_BLOB.reach && u.kh !== 1) { m++; sx += u.x; sy += u.y; }
     }
     if (n < AI_BLOB.army || (b < AI_BLOB.bulwarks && n < AI_BLOB.big)) continue;
     if (q !== R && m < AI_BLOB.near) continue;
@@ -287,7 +287,7 @@ function aiHomeFirst(p, lander) {
   for (const u of S.bots) {
     if (u.dead || !isArmy(u) || !botArmed(u)) continue;
     if (u.owner === p) { if (u.inside === lander.id || (!u.inside && dist2(u.x, u.y, cx, cy) <= H.home * H.home)) mine++; continue; }
-    if (u.inside || u.owner < 0 || isWild(u.owner) || !foes(u.owner, p) || dist2(u.x, u.y, cx, cy) > H.r * H.r || (S.ocean && seaHid(u))) continue;
+    if (u.inside || u.owner < 0 || isWild(u.owner) || !foes(u.owner, p) || dist2(u.x, u.y, cx, cy) > H.r * H.r || u.kh === 1) continue;
     per[u.owner] = (per[u.owner] || 0) + 1;
   }
   const top = Math.max(0, ...Object.values(per));
@@ -351,7 +351,7 @@ function aiMuster(p, lander) {
   // The band: each foe's armed robots in the open past half way, and whose is the biggest.
   const per = {};
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || !isArmy(u) || isWild(u.owner) || !foes(u.owner, p) || !botArmed(u) || aloft(u) || (S.ocean && seaHid(u))) continue;
+    if (u.dead || u.inside || u.owner < 0 || !isArmy(u) || isWild(u.owner) || !foes(u.owner, p) || !botArmed(u) || aloft(u) || u.kh === 1) continue;
     let e = per[u.owner];
     if (!e) { const F = getE(S.players[u.owner].lander); e = per[u.owner] = { q: u.owner, D: F ? dist(F.x, F.y, lander.x, lander.y) : 0, w: 0, us: [] }; }
     if (S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] !== z || !ugSame(u.y, cy)) continue; // (one that can't walk here, or down in a cave)
@@ -890,6 +890,7 @@ function aiThink(p) {
   aiPostHold(p, lander); // (the Trade Post: take it to trade, keep a foe from it)
   if (S.terr) ttyAi(p, lander); // (Territories: its bands at the relay masts, js/territories.js)
   if (S.ocean) seaAi(p, me, lander, lvl); // (The Grey Sound: its domes, its submarines, js/ocean-ai.js)
+  if (S.forest) woodAi(p, lander); // (The Giant Forest: its ambushes, its Torches at the trees, js/forest-ai.js)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
   // new is started but a missing link of the chain that makes bots (AI_CHAIN), the other open sites are called off
@@ -1992,7 +1993,7 @@ function aiThink(p) {
       them++;
       const h = u.inside ? getE(u.inside) : null, zi = h ? h.x : Math.floor(u.x), zj = h ? h.y : Math.floor(u.y);
       if (inMap(zi, zj) && S.zone[tIdx(zi, zj)] === hz) reach++;
-      if (!u.inside && dist2(u.x, u.y, lander.x + 0.5, lander.y + 0.5) <= 144 && !(S.ocean && seaHid(u))) near++; // (The Grey Sound: it knows of none hidden in the kelp)
+      if (!u.inside && dist2(u.x, u.y, lander.x + 0.5, lander.y + 0.5) <= 144 && u.kh !== 1) near++; // (it knows of none hidden in the kelp, or under the trees)
     }
     // (The Murmur biting at the base never call the army home: lastHit by them is wildHit too. See aiMurmur. Nor do a submarine's torpedoes: torpHit.)
     if (smart && (near >= 4 || (S.time - (lander.lastHit || -99) < 30 && lander.wildHit !== lander.lastHit && lander.torpHit !== lander.lastHit))) P.homeCall = S.time + 20;
@@ -2063,7 +2064,7 @@ function aiThink(p) {
       if (!siloReady(silo)) continue;
       let best = null, bs = -Infinity;
       for (const e of S.buildings) {
-        if (e.dead || e.owner !== enemy || !e.built) continue;
+        if (e.dead || e.owner !== enemy || !e.built || e.kh === 1) continue; // (The Giant Forest: none it can't see under the trees)
         const d = dist(silo.x, silo.y, e.x, e.y);
         if (d > BDEFS.silo.missile.range) continue;
         const left = e.armor - (coming.get(e.id) || 0);
@@ -5907,7 +5908,7 @@ function aiFire(g, shields) {
  */
 function guardsNear(b, shields) {
   let n = aiFire(aiGuards(b.owner, b.x, b.y, 2, b), shields);
-  for (const u of S.bots) if (!u.dead && !u.inside && u.owner === b.owner && isArmy(u) && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= 49 && !(S.ocean && seaHid(u))) n++;
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner === b.owner && isArmy(u) && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= 49 && u.kh !== 1) n++;
   return Math.ceil(n - 1e-9);
 }
 
@@ -5987,7 +5988,7 @@ function aiRaid(p, lvl) {
     if (band.length) {
       let cx = 0, cy = 0;
       for (const u of band) { cx += u.x / band.length; cy += u.y / band.length; }
-      for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 25 && !(S.ocean && seaHid(u))) them++;
+      for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 25 && u.kh !== 1) them++;
     }
     if (!r || S.time > P.raid.until || !band.length || them > band.length) {
       if (r) recallRally(P.raid.id);
@@ -6013,7 +6014,7 @@ function aiRaid(p, lvl) {
     if (r) guards.push({ x: b.x, y: b.y, r2: (r + 3.5) * (r + 3.5) });
     else if (BDEFS[b.type].mil && armedIn(b) >= (H ? 1 : 2)) guards.push({ x: b.x, y: b.y, r2: H ? 100 : 56 }); // (beyond where a garrison sorties)
   }
-  if (H) for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && !(S.ocean && seaHid(u))) guards.push({ x: u.x, y: u.y, r2: 64 });
+  if (H) for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && u.kh !== 1) guards.push({ x: u.x, y: u.y, r2: 64 });
   // (A Salvager counts what its band can wreck once the road is cut, too: half as much again for each of the enemy's
   // working buildings, Fuel Stations and Depots within 3 tiles.)
   const econ = H ? S.buildings.filter((b) => !b.dead && b.owner === enemy && b.built && !BDEFS[b.type].mil && (BDEFS[b.type].staff || BDEFS[b.type].charger || BDEFS[b.type].store)) : null;
@@ -6356,7 +6357,7 @@ function aiRaidStage(p, t, L) {
     if (!inMap(i, j)) continue;
     const u = tIdx(i, j);
     if (S.zone[u] !== z || !walkable(u) || S.bAt[u]) continue;
-    if (!rivalLandNear(p, i, j, 4)) return k < 3 ? -1 : u;
+    if (!rivalLandNear(p, i, j, 4)) return k < 3 ? -1 : S.forest ? woodShade(p, u) : u; // (The Giant Forest: it meets under the trees)
   }
   return -1;
 }
@@ -6593,7 +6594,7 @@ function aiRoutePrice(p, i, j) {
         }
       }
       let army = 0;
-      for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && !isWild(v.owner) && foes(v.owner, p) && isArmy(v) && botArmed(v) && near(v.x, v.y, AI_ROUTE.army) >= 0 && !(S.ocean && seaHid(v))) army++;
+      for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && !isWild(v.owner) && foes(v.owner, p) && isArmy(v) && botArmed(v) && near(v.x, v.y, AI_ROUTE.army) >= 0 && v.kh !== 1) army++;
       c = { guns, army, first: first ? first.id : 0 };
     }
     R.m[key] = { t: S.time, c };
@@ -6854,7 +6855,7 @@ function aiAnswerNeed(b, shields) {
   const R2 = sq(b.type === 'lander' && S.mode !== 'colony' && !navalMap() && diffAtLeast('warlord') ? AI_ANSWER.base : AI_ANSWER.r), cx = b.x + 0.5, cy = b.y + 0.5;
   let n = 0;
   for (const u of S.bots) {
-    if (u.dead || u.owner !== b.owner || !isArmy(u) || !botArmed(u) || (S.ocean && seaHid(u))) continue;
+    if (u.dead || u.owner !== b.owner || !isArmy(u) || !botArmed(u) || u.kh === 1) continue;
     const h = u.inside ? getE(u.inside) : null, x = h ? h.x + 0.5 : u.x, y = h ? h.y + 0.5 : u.y;
     if (dist2(x, y, cx, cy) <= R2) n++;
   }
@@ -7492,7 +7493,7 @@ function aiMarchLost(p, r) {
   if (!band.length) return true;
   let cx = 0, cy = 0, them = 0;
   for (const u of band) { cx += u.x / band.length; cy += u.y / band.length; }
-  for (const u of S.bots) if (!u.dead && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 81 && !(S.ocean && seaHid(u))) them++;
+  for (const u of S.bots) if (!u.dead && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 81 && u.kh !== 1) them++;
   return them >= band.length;
 }
 
@@ -7506,7 +7507,7 @@ const AI_LOOK = { margin: 1, look: 0.8, bat: 15, reach: 30, at: 25, by: 12, marc
 function aiStormShort(p, eb, band, stay) {
   let n = 0, sh = 0; for (const u of band) { if ((u.bat ?? 100) >= AI_LOOK.bat) n++; if (BOTS[u.type].shield) sh++; }
   let more = 0; // (`stay`: one that is in already counts whoever else stands there against it, a teammate's or a third colony's: aiAnswerNeed knows the owner's only)
-  if (stay) for (const u of S.bots) if (!u.dead && !u.inside && u.owner !== eb.owner && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && botArmed(u) && !(S.ocean && seaHid(u)) && dist2(u.x, u.y, eb.x + 0.5, eb.y + 0.5) <= AI_ANSWER.r * AI_ANSWER.r) more++;
+  if (stay) for (const u of S.bots) if (!u.dead && !u.inside && u.owner !== eb.owner && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && botArmed(u) && u.kh !== 1 && dist2(u.x, u.y, eb.x + 0.5, eb.y + 0.5) <= AI_ANSWER.r * AI_ANSWER.r) more++;
   return n < (aiTakeNeed(eb, aiLevel(p), sh) + more * AI_ANSWER.more + (S.players[p].stormOn && S.players[p].stormOn.lane || 0)) * AI_LOOK.look;
 }
 /**
@@ -7676,7 +7677,7 @@ function aiSides(p, b, sh) {
       const i = Math.round(b.x + cx * d), j = Math.round(b.y + cy * d);
       if (!free(i, j)) continue;
       let c = 0; for (const g of G) if (over(g, i + 0.5, j + 0.5, 3)) c++;
-      const sc = c * 8 + (d - AI_SIDE.from) * 0.5;
+      const sc = c * 8 + (d - AI_SIDE.from) * 0.5 - (S.forest && woodCov(tIdx(i, j)) ? 1.6 : 0); // (The Giant Forest: under the trees)
       if (sc < bs) { bs = sc; st = { i, j, c }; }
     }
     if (!st) continue;
@@ -7724,7 +7725,7 @@ function aiStage(p, b) {
     // formed up just outside a turret's reach was shot down piecemeal while it waited for the rest.)
     let cover = 0;
     for (const g of guns) if (dist2(g.b.x + 0.5, g.b.y + 0.5, i + 0.5, j + 0.5) <= (g.r + 3) * (g.r + 3)) cover++;
-    const sc = cover * 8 + Math.abs(d - 9) * 0.5 + (forts.some((e) => dist2(e.x, e.y, i, j) <= 49) ? 3 : 0) + (home ? (dist(i, j, home.x, home.y) - dh) * 0.4 : 0); // (on the side it comes from: not past the guns)
+    const sc = cover * 8 + Math.abs(d - 9) * 0.5 + (forts.some((e) => dist2(e.x, e.y, i, j) <= 49) ? 3 : 0) + (home ? (dist(i, j, home.x, home.y) - dh) * 0.4 : 0) - (S.forest && woodCov(t) ? 1.6 : 0); // (on the side it comes from: not past the guns; The Giant Forest: under the trees)
     if (sc < bs) { bs = sc; best = { i, j }; }
   }
   return best;
@@ -7873,7 +7874,7 @@ function aiCounterRaid(p) {
       const ally = S.players[owner];
       if (ally.out || ally.absent || ally.counters?.some((c) => c.enemy === r.id && rallyById(c.mine))) continue;
     }
-    const raiders = S.ocean ? seaSeen(r.id) : rallyMembers(r.id).length; // (The Grey Sound: it knows of none hidden in the kelp)
+    const raiders = rallyMembers(r.id).filter((u) => u.kh !== 1).length; // (it knows of none hidden in the kelp, or under the trees)
     // (Only with a third more warbots than the flag has, at least: fewer stay behind their walls. It used to send
     // whatever it had, one warbot as often as not.)
     if (!raiders || rallyAvailable(p, i, j) < Math.ceil(raiders * 1.3)) continue;
@@ -7889,7 +7890,7 @@ function aiCounterRaid(p) {
 function aiStrays(p) {
   const hz = homeZone(p);
   return S.bots.filter((u) => {
-    if (u.dead || !isArmy(u) || !foes(u.owner, p) || isWild(u.owner) || (S.ocean && seaHid(u)) || (u.task && (u.task.type === 'hold' || u.task.type === 'attack'))) return false;
+    if (u.dead || !isArmy(u) || !foes(u.owner, p) || isWild(u.owner) || u.kh === 1 || (u.task && (u.task.type === 'hold' || u.task.type === 'attack'))) return false;
     const t = tIdx(Math.floor(u.x), Math.floor(u.y));
     if (hz >= 0 && S.zone[t] === hz && homeZone(u.owner) !== hz) return true;
     return !u.inside && S.owner[t] === p;
@@ -7915,7 +7916,7 @@ function aiMissileWorth(p, e, lvl) {
  * (three or more, counting itself). {i, j} or null.
  */
 function aiMissileKnot(p, L, silo) {
-  const md = BDEFS.silo.missile, foesNear = S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, L.x, L.y) <= 144);
+  const md = BDEFS.silo.missile, foesNear = S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && u.kh !== 1 && dist2(u.x, u.y, L.x, L.y) <= 144);
   let best = null, bn = 2;
   for (const u of foesNear) {
     if (dist(silo.x, silo.y, u.x, u.y) > md.range) continue;
@@ -9297,7 +9298,7 @@ function aiRestart(p, me) {
 
 function aiSally(p, lvl, me, lander) {
   const P = S.players[p];
-  const foeArmy = (u) => !u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && !BOTS[u.type].air && !(S.ocean && seaHid(u));
+  const foeArmy = (u) => !u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && !BOTS[u.type].air && u.kh !== 1;
   if (P.sally) {
     const r = rallyById(P.sally.id), mine = r ? rallyMembers(P.sally.id) : [];
     let near = 0, close = null, cd = 64;
@@ -11592,7 +11593,7 @@ function aiWalkIn(p, me) {
   const P = S.players[p], A = AI_WALKIN, foe = [], own = [], pals = [];
   for (const u of S.bots) {
     if (u.dead || u.inside || u.under || u.dropping || u.owner < 0 || !isArmy(u) || BOTS[u.type].air) continue;
-    if (u.owner === p) own.push(u); else if (!isWild(u.owner) && allies(u.owner, p)) pals.push(u); else if (!isWild(u.owner) && foes(u.owner, p) && botArmed(u) && !(S.ocean && seaHid(u))) foe.push(u);
+    if (u.owner === p) own.push(u); else if (!isWild(u.owner) && allies(u.owner, p)) pals.push(u); else if (!isWild(u.owner) && foes(u.owner, p) && botArmed(u) && u.kh !== 1) foe.push(u);
   }
   delete P.overrun;
   if (foe.length < A.least) return;

@@ -1,8 +1,8 @@
-// GLOWCAPS: the glowing plants of the Giant Forest's floor (IDEAS.md; a concept, nothing is installed). A clump of
+// GLOWCAPS: the glowing plants of the Giant Forest's floor (tools/render_forest.sh; js/forest-ui.js draws them). A clump of
 // mushrooms with lit gills and rims among fern fronds. They light up as robots pass. Seen as the plants are (57 degrees).
-//   ?n=1..4   four clumps, 2.6 x 2.6 tiles of picture each      ?g=1  the ferns alone (dark ground cover)
+//   ?n=1..4   four clumps, 2.6 x 2.6 tiles of picture each   ?li=0.1  how much of their light is in the col pass      ?g=1  the ferns alone (dark ground cover)
 // Passes: col, mask, shade, light.
-const Q = new URLSearchParams(location.search), NO = +(Q.get('n') || 1), PPT = +(Q.get('ppt') || 160), G = +(Q.get('g') || 0);
+const Q = new URLSearchParams(location.search), NO = +(Q.get('n') || 1), PPT = +(Q.get('ppt') || 160), G = +(Q.get('g') || 0), LI = (+(Q.get('li') || 0.5)).toFixed(3);
 export const config = { pad: false, lights: false, w: Math.round(2.6 * PPT), h: Math.round(2.6 * PPT) };
 export default async function (L) {
   const THREE = L.THREE, w = Math.round(2.6 * PPT); L.seed(300 + NO * 17 + G * 5); const R = (a, b) => a + (b - a) * L.rnd(), f = (x) => { const s = x.toFixed(4); return s; };
@@ -28,7 +28,7 @@ void main(){ vec2 s = (q - .5) * 2.6; s.y = -s.y; s.y -= .12; vec3 rd = -normali
   else { alb = mix(vec3(.012, .038, .024), vec3(.032, .088, .040), c.x) * (.7 + .6 * vn(p * 30.)) * (.65 + .5 * c.z); alb = mix(alb, vec3(.11, .17, .07), smoothstep(.014, .004, c.w)); }
   if (uMode == 3) { gl_FragColor = vec4(li, 1.); return; }
   float dif = max(dot(n, SUN), 0.), sh = 1., st = .015; for (int i = 0; i < 30; i++) { float d = map(p + n * .006 + SUN * st); sh = min(sh, 9. * d / st); st += clamp(d, .012, .1); if (sh < .02 || st > 1.2) break; } sh = clamp(sh, 0., 1.);
-  float ao = clamp(map(p + n * .06) / .06, 0., 1.) * .6 + .4 * clamp(map(p + n * .16) / .16, 0., 1.); vec3 col = alb * (vec3(1., .93, .80) * 4.2 * dif * sh + mix(vec3(.13, .16, .11), vec3(.62, .82, .95), n.y * .5 + .5) * (.35 + .75 * ao)); col += pow(max(dot(n, normalize(SUN - rd)), 0.), 40.) * sh * (id < 1.5 ? .35 : .06); col += li * .5; col = col / (1. + col * .28); gl_FragColor = vec4(pow(col, vec3(1. / 2.2)), 1.); }` });
+  float ao = clamp(map(p + n * .06) / .06, 0., 1.) * .6 + .4 * clamp(map(p + n * .16) / .16, 0., 1.); vec3 col = alb * (vec3(1., .93, .80) * 4.2 * dif * sh + mix(vec3(.13, .16, .11), vec3(.62, .82, .95), n.y * .5 + .5) * (.35 + .75 * ao)); col += pow(max(dot(n, normalize(SUN - rd)), 0.), 40.) * sh * (id < 1.5 ? .35 : .06); col += li * ${LI}; col = col / (1. + col * .28); gl_FragColor = vec4(pow(col, vec3(1. / 2.2)), 1.); }` });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); quad.frustumCulled = false; L.getRoot().add(quad); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10); cam.position.z = 1; L.useCamera(cam); const r = L.getRenderer(), k = 6; r.autoClear = false; r.setScissorTest(true);
   for (const [name, m] of [['col', 0], ['mask', 1], ['shade', 2], ['light', 3]]) { mat.uniforms.uMode.value = m; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { r.setScissor(Math.floor(i * w / k), Math.floor(j * w / k), Math.ceil(w / k) + 1, Math.ceil(w / k) + 1); r.render(L.getScene(), cam); r.getContext().finish(); } L.extra[name] = r.domElement.toDataURL('image/png'); }
   quad.visible = false; r.setScissorTest(false);

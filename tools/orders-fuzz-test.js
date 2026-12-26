@@ -3,9 +3,9 @@
 // In a public game a stranger's page may send anything at all, and every page carries it out: so an order may stop no page,
 // spoil no save, and touch nothing that isn't its sender's.
 //
-// Two copies of one game (two pages, each with its own person at the screen), given the same orders from both sides, in nine
+// Two copies of one game (two pages, each with its own person at the screen), given the same orders from both sides, in ten
 // kinds of game: a Versus with a computer ally and everything built, Global War, caves under the map, a sea map, The Void
-// Fleet, one with Titanium, a Contingency battle between two people, Under the Ice, the great cavern under the caves with a base of each in it. First every order as an honest page sends it (HONEST: that table must
+// Fleet, one with Titanium, a Contingency battle between two people, Under the Ice, the Giant Forest, the great cavern under the caves with a base of each in it. First every order as an honest page sends it (HONEST: that table must
 // name every order there is), then each of its values in turn replaced by every wrong one (WRONG): somebody else's building
 // or robot, an id that isn't there, a dead one, "__proto__", NaN, a fraction, a list, an object, nothing, far too much...
 //  1. Nothing throws: no step of the game, and no order inside its handler either (one that throws half way is half done).
@@ -22,7 +22,7 @@
 // 11. The whole map asked for as building sites (`sites`): MAX_OPEN at once, and no slower for it.
 // 12. An Express lane marked in the second the game is paused in, and a device that comes back then (`pause`): both play on alike.
 //
-// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,ice,deep,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
+// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,ice,forest,deep,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
 //   (about 3 minutes; --js DIR: the js/ in DIR, another version of the game; --share N: each game does one wrong value in N,
 //   another one in each game: 6, so that the six games do them all between them; 1: every game does all; --slow: a save after
 //   every order, to say which one spoils it; --log: how far it is, and what the orders cost)
@@ -30,7 +30,7 @@
 const fs = require('fs'), path = require('path');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean), SHARE = +arg('share', 6), SLOW = process.argv.includes('--slow');
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 
 /* In each copy: the setting up, what an honest page sends, the wrong values, and the look at everybody else's things. */
 const LIB = `
@@ -77,6 +77,7 @@ const top_ = () => { // (goods and robots again, so that orders keep finding som
 {
   const mine = (p) => S.buildings.filter((b) => !b.dead && b.owner === p), bots = (p) => S.bots.filter((u) => !u.dead && u.owner === p), idOf = (l) => (l.length ? pick(l).id : 0), foe = (p) => S.players.find((P) => !P.out && !P.absent && !isWild(P.id) && foes(P.id, p)) || S.players[1 - p];
   const B = (p, f) => idOf(mine(p).filter((b) => !f || f(BDEFS[b.type], b))) || idOf(mine(p)), U = (p, f) => idOf(bots(p).filter((u) => f(BOTS[u.type], u))) || idOf(bots(p)), US = (p, f, n = 4) => { const l = bots(p).filter((u) => (f ? f(BOTS[u.type], u) : isArmy(u))), k = (rnd() * l.length) | 0; return l.slice(k).concat(l.slice(0, k)).slice(0, n).map((u) => u.id); };
+  const TREE = (p) => { if (!S.forest) return 0; const L = getE(S.players[p].lander), l = S.forest.trees.map((t, k) => [L ? dist2(t[0], t[1], L.x, L.y) : 0, k]).filter(([, k]) => !S.forest.st[k]).sort((a, b) => a[0] - b[0]); return l.length ? l[(rnd() * Math.min(8, l.length)) | 0][1] : 0; }, LOGT = () => (S.forest ? +(pick(Object.keys(S.forest.log)) || 0) : 0);
   const EB = (p) => idOf(S.buildings.filter((b) => !b.dead && b.owner >= 0 && foes(b.owner, p))), EU = (p) => idOf(S.bots.filter((u) => !u.dead && u.owner >= 0 && foes(u.owner, p)));
   const at = (p, r = 14) => { const L = getE(S.players[p].lander) || { x: S.W >> 1, y: S.H >> 1 }; return [clamp(L.x + ((rnd() * 2 - 1) * r | 0), 0, S.W - 1), clamp(L.y + ((rnd() * 2 - 1) * r | 0), 0, S.H - 1)]; };
   const T = (p, r) => { const [i, j] = at(p, r); return tIdx(i, j); }, road = (p) => { const l = []; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === p) l.push(t); return l.length ? pick(l) : T(p); }, xy = (t) => [t % S.W, (t / S.W) | 0];
@@ -104,6 +105,8 @@ const top_ = () => { // (goods and robots again, so that orders keep finding som
     tow: (p) => [U(p, (d) => d.craft), S.space && S.space.rocks.length ? S.space.rocks[0].id : 1], squad: (p) => [U(p, (d) => d.craft), ...at(p, 20), pick([null, US(p)]), pick(['warbot', 'worker', null]), 4], capital: (p) => { const k = pick(['attack', 'hunt', 'hold', 'move', 'home']); return [US(p, (d) => d.capital || d.flagship), k, k === 'hunt' ? EU(p) : EB(p), ...at(p, 20)]; }, fyard: (p) => [U(p, (d) => d.flagship), pick(CAPITAL.flagship.yard), 1], wing: (p) => [US(p, (d) => d.gunship), pick([0, U(p, (d) => d.flagship)])],
     gunships: (p) => { const k = pick(['attack', 'hunt', 'hold', 'home']); return [US(p, (d) => d.gunship), k, k === 'hunt' ? EU(p) : EB(p), ...at(p, 20)]; }, outpost: (p) => [U(p, (d) => d.craft), ...at(p, 25)], craftHome: (p) => [U(p, (d) => d.craft)], subQuiet: (p) => [US(p, (d) => d.sub), on()],
     iceShot: (p) => { const t = S.ice ? pick(rnd() < 0.3 ? S.ocean.ice.wall : iceTiles(1 + ((rnd() * (S.ice.st.length - 1)) | 0))) : 0; return [US(p, (d) => d.gunship), t % S.W, (t / S.W) | 0]; }, iceCut: (p) => { const t = S.ice ? pick(S.ocean.ice.wall) : 0; return [US(p, (d) => d.flame), t % S.W, (t / S.W) | 0]; },
+    treeCut: (p) => [US(p, (d) => d.flame), TREE(p), (rnd() * 64) | 0], treeBurn: (p) => [US(p, (d) => d.flame), TREE(p)], trunkCut: (p) => [US(p, (d) => d.flame), LOGT()], trunkClear: () => [LOGT()],
+    treeShoot: (p) => { const b = pick(mine(p).filter((q) => BDEFS[q.type].mortar)); return [b ? [b.id] : [], b && S.forest ? S.forest.trees.map((t, k) => [dist2(t[0], t[1], b.x + 1, b.y + 1), k]).sort((a, c) => a[0] - c[0])[(rnd() * 3) | 0][1] : 0]; },
     navy: (p) => { const k = pick(['move', 'hold', 'attack', 'escort', 'patrol', 'home']); return [US(p, (d) => d.destroyer), k, k === 'escort' ? U(p, (d) => d.sea) : pick([EB(p), EU(p)]), ...at(p, 25)]; },
     sail: (p) => [U(p, ferry), ...at(p, 25)], ferryBack: (p) => [U(p, ferry)], sailOut: (p) => [U(p, ferry)], embark: (p) => [U(p, ferry)], disembark: (p) => [U(p, ferry)], foundPort: (p) => [U(p, ferry), ...at(p, 30)], landing: (p) => [U(p, ferry), ...at(p, 30), 4], airdrop: (p) => { const m = on(); return [U(p, (d) => (m ? d.airship : d.air && !d.airship)), m ? 'mast' : pick(['outpost', 'warbot', 'worker']), ...at(p, 25)]; }, mastDropOff: (p) => [U(p, (d) => d.airship)],
     strike: (p) => [U(p, (d) => d.bomber), pick([EB(p), EU(p)]), ...pick([[], F(p)])], napalm: (p) => [U(p, (d) => d.bomber), ...F(p)], strikeCancel: (p) => [U(p, (d) => d.bomber)], scorch: (p) => [US(p, (d) => d.flame), ...at(p)], tideburn: (p) => [US(p, (d) => d.flame), ...at(p)], park: (p) => [US(p, (d) => !d.army), ...at(p)], grader: (p) => [US(p, (d) => d.grader), pick([{ i: at(p)[0], j: at(p)[1] }, { site: B(p, (d, b) => !b.built) }, { auto: 1 }])],
@@ -171,6 +174,8 @@ const GAMES = {
     newGame({ ...contBattleOptions(run, contNewBattle(run, t, 'assault', [0, side], side, { 0: [1], [side]: [2] }, {}), 2) }); for (const P of S.players) P.ai = false;`, `for (const p of PEOPLE) { const L = getE(S.players[p].lander); addBot(p, contUnitOf(p), L.x + 1, L.y + 2); }`],
   ice: [`newGame({ shape: SHAPE_PRESETS.findIndex((s) => s.ice), size: 1, seed: 11, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', upgrades: 'full' });`,
     `for (const p of PEOPLE) { const L = getE(S.players[p].lander); for (let k = 0; k < 2; k++) { addBot(p, 'torch', L.x, L.y).bat = 100; const u = addBot(p, 'pike', L.x + 1, L.y + 1); u.bat = 100; u.torp = 6; } preBuild(p, 'subpen', L.x, L.y, { reach: 20 }); preBuild(p, 'mortar', L.x, L.y, { reach: 20 }); } for (const b of S.buildings) if (BDEFS[b.type].glass && !b.gl) seaUp(b);`],
+  forest: [`newGame({ shape: SHAPE_PRESETS.findIndex((s) => s.forest), size: 1, seed: 11, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', upgrades: 'full' });`,
+    `for (const p of PEOPLE) { const L = getE(S.players[p].lander); for (let k = 0; k < 4; k++) { const u = addBot(p, 'torch', L.x, L.y); u.bat = 100; u.fuel = 100; } preBuild(p, 'mortar', L.x, L.y, { reach: 20 }); } [3, 8, 15].forEach((k) => { woodFell(k, 0.4 + k, 0); }); step(100);`],
   deep: [`newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'active', caves: true, upgrades: 'full', nuke: true });`, 'deepen();'],
 };
 
@@ -179,7 +184,7 @@ const make = new Function('sfx', 'console', 'WARN', `'use strict';\n${FILES.map(
 /* Orders that find nothing to do but in one kind of game: every wrong value there. */
 const HOME = {};
 const HOME_OF = (game) => Object.keys(HOME).filter((name) => HOME[name] === game);
-for (const [game, list] of Object.entries({ void: 'tow squad capital fyard wing gunships outpost craftHome', sea: 'sail ferryBack sailOut embark disembark foundPort landing navy ferryLine', caves: 'bore survey boreStop hubLink hubOff tunBack tunLay', deep: 'ucDig ucHush ucRoad ucMend', battle: 'contCard contQuit', ice: 'iceShot iceCut seaGlass seaMendAll subQuiet' })) for (const name of list.split(' ')) HOME[name] = game;
+for (const [game, list] of Object.entries({ void: 'tow squad capital fyard wing gunships outpost craftHome', sea: 'sail ferryBack sailOut embark disembark foundPort landing navy ferryLine', caves: 'bore survey boreStop hubLink hubOff tunBack tunLay', deep: 'ucDig ucHush ucRoad ucMend', battle: 'contCard contQuit', ice: 'iceShot iceCut seaGlass seaMendAll subQuiet', forest: 'treeCut treeBurn trunkCut treeShoot trunkClear' })) for (const name of list.split(' ')) HOME[name] = game;
 const JOIN = 'ME = PEOPLE[MY]; MP.on = true; MP.humans = PEOPLE.slice(); MP.ctl = new Map();'; // (each copy is one person's page in a multiplayer game)
 const mk = (me) => { const warn = [], c = make(() => {}, { log() {}, error() {}, warn(...a) { warn.push(a.join(' ')); } }, warn); c(`MY = ${me};`); return c; };
 const run = (c, code) => { const r = c(code); return r === undefined ? null : JSON.parse(JSON.stringify(r)); };

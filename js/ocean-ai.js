@@ -341,8 +341,9 @@ function seaStrike(p, us, b, a) {
 /* ------------------------------------------------------------------ its ambushes in the hiding kelp */
 
 const LAIR = { of: null, at: null }; // the patches as places to lie in, made from S.ocean (which stands still, so once for each game)
-/** The hiding patches: the tile a party's flag stands on (i, j; its middle x, y), the one with the most of the patch right round it, and `l`, its tiles. */
+/** The hiding patches: the tile a party's flag stands on (i, j; its middle x, y), the one with the most of the patch right round it, and `l`, its tiles. (The Giant Forest: the trees, js/forest-ai.js.) */
 function seaLairs() {
+  if (S.forest) return woodLairs();
   if (LAIR.of !== S.ocean) {
     LAIR.of = S.ocean;
     LAIR.at = S.ocean.hide.map((l) => {
@@ -359,8 +360,6 @@ function seaLairs() {
 }
 /** The enemies' robots on the floor that rival p can see (none hidden in the kelp). */
 function seaFoeBots(p) { return S.bots.filter((u) => !u.dead && !u.inside && !u.dropping && !u.under && u.owner >= 0 && foes(u.owner, p) && !BOTS[u.type].craft && !BOTS[u.type].air && !seaHid(u)); }
-/** How many of the robots on flag `id` someone else sees (aiCounterRaid: an enemy's flag gives away none that are hidden in the kelp). */
-function seaSeen(id) { return rallyMembers(id).filter((u) => !seaHid(u)).length; }
 
 /**
  * Where rival p's next party lies: the patch most worth it, by the enemies it has seen walk past (H.seen), their buildings
@@ -373,7 +372,7 @@ function seaLairPick(p, L, H, vs) {
   let best = null, bs = A.worth;
   seaLairs().forEach((q, k) => {
     const t = tIdx(q.i, q.j);
-    if (S.time < H.no[k] || !walkable(t) || S.zone[t] !== hz || q.l.some((c) => gunCovers(p, c))) return;
+    if (S.time < H.no[k] || !walkable(t) || S.zone[t] !== hz || (S.forest && (!woodCov(t) || woodDue(t))) || q.l.some((c) => gunCovers(p, c))) return;
     if (E && !E.dead && dist(q.i, q.j, L.x, L.y) > A.deep * dist(q.i, q.j, E.x, E.y)) return;
     if (vs.some((u) => isArmy(u) && dist2(u.x, u.y, q.x, q.y) <= A.reach * A.reach) || S.rallies.some((r) => r.owner === p && dist2(r.x, r.y, q.x, q.y) <= 16)) return; // (or where its own have something else to do)
     let n = 0;
@@ -413,7 +412,7 @@ function seaParty(p, i, j, n) {
 function seaAmbush(p, L) {
   const P = S.players[p], A = AI_SEA.hide, lv = S.difficulty, vs = seaFoeBots(p), Q = seaLairs();
   const H = P.seaHide || (P.seaHide = { seen: Q.map(() => 0), no: Q.map(() => 0), next: A.from[lv], last: -1, on: null });
-  Q.forEach((q, k) => { let n = 0; for (const u of vs) if (dist2(u.x, u.y, q.x, q.y) <= A.see * A.see && !seaIn(u)) n++; H.seen[k] = H.seen[k] * A.fade + n; });
+  Q.forEach((q, k) => { let n = 0; for (const u of vs) if (dist2(u.x, u.y, q.x, q.y) <= A.see * A.see && !(S.ocean && seaIn(u))) n++; H.seen[k] = H.seen[k] * A.fade + n; });
   if (H.on && !A.from[lv]) { if (rallyById(H.on.r)) recallRally(H.on.r); H.on = null; H.next = S.time + A.idle; } // (its level was lowered to one that lays none: they go home)
   if (H.on) { seaLie(p, H, vs, Q[H.on.k]); return; }
   if (!A.from[lv]) return;
@@ -449,8 +448,8 @@ function seaLie(p, H, vs, q) {
   if (!O.at && lie.length) O.at = S.time;
   // Who is near: their robots that fight, its own (the party, and any others of its army that fight beside it), and whether one is
   // close enough to spring on (none under whole glass, which no shot gets through).
-  const open = vs.filter((v) => !seaIn(v)), them = open.filter((v) => isArmy(v) && near(v)).length, ours = S.bots.filter((u) => !u.dead && !u.inside && u.owner === p && isArmy(u) && botArmed(u) && near(u)).length;
-  const by = open.some((v) => (O.go ? us : lie).some((u) => dist2(u.x, u.y, v.x, v.y) <= A.spring * A.spring && (O.go || seaCatch(u, v)))), found = lie.some((u) => u.khS > S.time);
+  const open = vs.filter((v) => !(S.ocean && seaIn(v))), them = open.filter((v) => isArmy(v) && near(v)).length, ours = S.bots.filter((u) => !u.dead && !u.inside && u.owner === p && isArmy(u) && botArmed(u) && near(u)).length;
+  const by = open.some((v) => (O.go ? us : lie).some((u) => dist2(u.x, u.y, v.x, v.y) <= A.spring * A.spring && (O.go || seaCatch(u, v)))), found = lie.some((u) => (S.forest ? u.kh === 0 && them > 0 : u.khS > S.time)); // (`found`: seen where they lie)
   if (P.homeCall > S.time || P.homeFirst > S.time || aiArmyOf(p) < A.short) { home(O.go > 0); return; }
   if (!O.go) {
     if (us.length < A.least || (!found && seaStorms(p))) { home(false); return; } // (one left alone is no ambush)
@@ -461,7 +460,7 @@ function seaLie(p, H, vs, q) {
   // Sprung: those in the kelp fight too, as if they had been found, till no enemy is near.
   if (them || by) O.foe = S.time;
   if (them > ours + A.more || S.time - O.foe > A.linger || S.time - O.go > A.fight) { home(true); return; }
-  for (const u of lie) u.khS = Math.max(u.khS || 0, S.time + HIDE.shot);
+  if (S.ocean) for (const u of lie) u.khS = Math.max(u.khS || 0, S.time + HIDE.shot);
 }
 
 /** Its part of the multiplayer check (hashState), and of a save's (deserializeGame). */
@@ -475,7 +474,7 @@ function ambushHash(int, num) {
   }
 }
 function ambushCheckSave(o, bad) {
-  const n = o.ocean.hide.length, num = (v) => Number.isFinite(v), list = (l) => Array.isArray(l) && l.length === n && l.every(num);
+  const n = o.ocean ? o.ocean.hide.length : o.forest.trees.length, num = (v) => Number.isFinite(v), list = (l) => Array.isArray(l) && l.length === n && l.every(num);
   for (const P of o.players) {
     const H = P && P.seaHide, O = H && H.on;
     if (H == null) continue;

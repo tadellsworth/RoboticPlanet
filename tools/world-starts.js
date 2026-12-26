@@ -5,7 +5,7 @@
 // Usage: node tools/world-starts.js [seeds] [json=FILE] [only=3,6] [try=id:x,y ...] (try: a Command Base's tile instead of the one written, to look for a better one)
 const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..'), args = process.argv.slice(2), opt = (k) => { const a = args.find((q) => q.startsWith(k + '=')); return a && a.slice(k.length + 1); };
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
 const src = files.map((n) => fs.readFileSync(path.join(root, 'js', n + '.js'), 'utf8')).join('\n');
 const seeds = +args[0] || 4, only = opt('only') ? opt('only').split(',').map(Number) : null;
 const moved = args.filter((a) => a.startsWith('try=')).map((a) => { const [id, at] = a.slice(4).split(':'); return [id, ...at.split(',').map(Number)]; });
