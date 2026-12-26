@@ -2797,10 +2797,10 @@ const SHEET_KEYS = {
   'sh-pack': ['m', 'Pack up to move'],
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
-  'sh-seaglass': ['g', 'The Grey Sound: Mend a dome\'s glass'],
-  'sh-searaise': ['g', 'The Grey Sound: Raise a broken dome'],
-  'sh-seadry': ['n', 'The Grey Sound: Mend the flooded factories'],
-  'sh-seafix': ['e', 'The Grey Sound: Mend a flooded factory'],
+  'sh-seaglass': ['g', 'Ocean floor: Mend a dome\'s glass'],
+  'sh-searaise': ['g', 'Ocean floor: Raise a broken dome'],
+  'sh-seadry': ['n', 'Ocean floor: Mend the flooded factories'],
+  'sh-seafix': ['e', 'Ocean floor: Mend a flooded factory'],
   'sh-uf': ['u', 'Work under fire (on or off)'],
   'ag-resume': ['b', 'Back to order (an army)'],
   'ag-order-hold': ['h', 'Hold (an army)'],
@@ -5257,7 +5257,7 @@ function renderMissions(msg) {
   UI.msChap = missionChapters().findIndex((h) => h.ks.includes(k)); // (All missions goes back to its chapter)
   const land = SHAPE_PRESETS[def.shape || 0] || SHAPE_PRESETS[0], look = mapLook(def.shape || 0) || def.biome, bio = BIOMES[look];
   body.innerHTML = `<div class="ms-brief"><aside class="ms-scan mp-pan"${regionVar(look)}><canvas id="ms-map" role="img" aria-label="A map of the planet this mission lands on"></canvas>
-      <div class="ms-land"><small>Landing scan</small><b>${bio ? bio.name : land.name}</b><span>${land.name} · ${SIZE_PRESETS[def.size].name}</span></div></aside>
+      <div class="ms-land"><small>Landing scan</small><b>${land.ice ? BIOMES.polar.name : bio ? bio.name : land.name}</b><span>${land.name} · ${SIZE_PRESETS[def.size].name}</span></div></aside>
     <div class="ms-orders"><p class="ms-kick">Mission ${k + 1} of ${MISSIONS.length}${def.chapter ? ` · ${def.chapter}` : ''}</p>
     <h3 class="ms-title">${def.name}</h3>
     <p class="desc">${def.brief}</p>
@@ -13551,7 +13551,7 @@ function openMsgSheet() {
  * The narrator's first words, for the briefing card of a free game or a multiplayer one (missions keep their own):
  * the terrafall, and the region it came down in (LORE.md's name for the biome).
  */
-function landingLog() { return S && !S.mission ? S.region ? worldLog() : `${NARRATOR.start} Landing site: ${regionName(S.settings.biome)}.` : ''; }
+function landingLog() { return S && !S.mission ? S.region ? worldLog() : `${NARRATOR.start} Landing site: ${S.ice ? 'the sea under the Polar Caps' : regionName(S.settings.biome)}.` : ''; }
 
 function showBriefing(log) {
   voiceOpening(); // (the Carrier's line as the lander comes down: js/voice.js)

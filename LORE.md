@@ -102,7 +102,9 @@ the Lore guide.
   - **the Grey Sound** in the south;
   - **the Cold Sea** in the north.
 
-  The Polar Caps cover both poles.
+  The Polar Caps cover both poles. The sea there is roofed with ice, and much of the Polar Caps' Ore lies under it. The
+  Pathfinder let seals go there, with the fish and the kelp. The Carriers drop Command Bases through one long crack that
+  has never closed.
 - **The ringfall belt.** The Ring is tilted, so its pieces fall along a band that swings from the Rust down to
   Cinderlands, and strike sites cluster under it. The Bloom still stands where the belt crosses the eastern continent,
   feeding on the fallen Crystal. The Shoals lie far from the belt.

@@ -110,6 +110,14 @@ const SCENARIOS = [
       const h = S.ocean.hide[0]; for (let k = 0; k < 3; k++) { const i = h[k] % S.W, j = (h[k] / S.W) | 0, u = addBot(0, 'warbot', i, j); u.bat = 100; u.task = { type: 'stand', i, j }; }
       seaHurt(L, 500, 1);`,
     at: [0.21, 1.93], fork: 0.21, on: 2, has: 'return S.tick > 999 ? "" : !S.buildings.some((b) => b.sunk) ? "nothing flooded" : !S.bots.some((u) => !u.dead && BOTS[u.type].sub) ? "no submarine" : S.bots.filter(seaHid).length < 3 ? "nobody hidden" : "";' },
+  // (Pikes shooting the ice, a Torch cutting a wall, one plate cracked and one about to fall.)
+  { name: 'Under the Ice (cracks, a fall, a wall cut)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.ice), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
+      const L = getE(S.players[0].lander), at = (x, y) => S.ocean.ice.plate[tIdx(x, y)], ps = [[L.x + 9, L.y - 4], [L.x + 15, L.y - 2]].map((q) => at(...q)); L.stock.fuel = 40; L.stock.ammo = 40;
+      for (let k = 0; k < 2; k++) { const u = addBot(0, 'pike', L.x + 5, L.y - 8 + k); u.bat = 100; u.torp = 6; }
+      iceCrack(tIdx(L.x + 9, L.y - 4), 11, 1); iceCrack(tIdx(L.x + 15, L.y - 2), 24, 1); const T = addBot(0, 'torch', L.x, L.y - 8); T.bat = 100;
+      const w = S.ocean.ice.wall.slice().sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y) || a - b)[0]; iceCutOrder(0, [T.id], w % S.W, (w / S.W) | 0);
+      iceShot(0, S.bots.filter((u) => u.type === 'pike').map((u) => u.id), L.x + 8, L.y - 12);`,
+    at: [0.05, 0.6, 1.93], fork: 0.05, on: 2, has: 'return S.tick < 300 ? S.ice.st.includes(1) || S.ice.st.includes(2) ? "" : "nothing falls" : S.ice.falls && S.ice.dug.length ? "" : "no fall or no way through: " + S.ice.falls + " " + S.ice.dug.length;' },
   { name: 'preBuild setup (as missions do)', start: `newGame({ seed: 52, mode: 'versus', size: 1, rough: 0, rich: 3, events: false, murmur: 'off' });
       const L0 = getE(S.players[0].lander); L0.stock.cement = 80; L0.stock.stone = 40;
       preBuild(0, 'keep', L0.x + 7, L0.y + 2, { road: true }); preBuild(0, 'depot', L0.x + 14, L0.y, { road: true }); addBot(0, 'truck', L0.x, L0.y + 1);`,

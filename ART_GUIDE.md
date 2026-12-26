@@ -4766,6 +4766,24 @@ in the dry caves all is as on land (`seaDryAt`). A new effect that burns or smok
 
 To make the art again: `sh renderer/tools/render_deep.sh` (about three minutes; needs SciPy). It also installs it.
 
+### Under the Ice: Blue Glacier (installed, Dec 26 2026)
+
+The owner's pick of three looks: **a, Blue Glacier**, old blue ice, clear at the edges, lit from inside. The rest of the map is The Grey Sound's art.
+
+| Picture (`art/sea/`) | Size | What it is |
+|---|---|---|
+| `ice-heap-1`…`6` | 480 px over 5 × 5 tiles, alpha | A heap of ice blocks. The ice walls and the loose heaps are these, laid over one another along the wall's tiles. |
+| `ice-slab-1`…`3` | 672 × 576 px over 7 × 6 tiles, alpha | A plate that has come down, broken in pieces. It melts away in 90 seconds. |
+| `ice-bits-1`…`4` | 192 px over 2 × 2 tiles, alpha | Small pieces: the lumps that sink first, and what an opened wall leaves. |
+| …`-core` of each | the same | The light inside the ice, added after the sea's own light, so the ice glows a little in the dark. |
+
+**How it is drawn** (`js/ocean-ice-ui.js`, `ICE_UI`). The camera looks down through the ceiling, so the ceiling itself is never drawn: you see it by the light
+it lets through. Each plate's light on the sea bed, its cracks (lines of light, more of them the nearer it is to falling) and the pool of daylight under a
+hole are laid into the sea's light (`iceSky`), made again only when a plate changes. Shafts of daylight slant down over what stands in a hole (`iceShafts`).
+An orange ring marks a plate about to fall.
+
+To make the art again: `sh renderer/tools/render_ice.sh ../art/sea` (about 15 minutes; the model is `renderer/b/seaice.js`, all three looks of it). It also installs it.
+
 ### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,

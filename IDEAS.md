@@ -518,16 +518,18 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
 
 **The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
 
-**Next map: Under the Ice (the owner picked it from three, Dec 26 2026: "let's do under the ice later on"; "Do your recs for all", the same day: being built).**
-A second underwater map: a dark sea beneath a frozen ceiling.
-- Blasts crack holes in the ice. A hole lets light in, and drops ice on whatever is below it.
-- So the ceiling changes how you fight: what you shoot, and what you build under, matters.
-- Open: how much a blast cracks, how long the warning is before ice falls, what it does to a dome's glass, whether a hole freezes
-  over again, and how rivals use it. Setting: LORE.md's Polar Caps cover both poles.
+**Under the Ice (the owner picked it from three, Dec 26 2026: "let's do under the ice later on", then "Do your recs for all" to the plan page,
+https://claude.ai/artifact/8ifaQYsATkAqa3VgezMnRj; built the same day).** The rules as they are now: README, *Under the Ice*, and How to play.
+Still open:
+- **Animals:** seals that breathe at the holes and jellyfish that glow, only to look at. The owner picks each from three looks first.
+- **What the practice games showed** (rival against rival, 24 to 26 minutes, Medium, one game each): a wall is opened in every game, a plate falls in most, and none ended
+  by minute 26. Commander shoots the ice least. A person's games would have to show whether the ice should fall sooner.
+- Rivals that lure an army under cracked ice, or cut kelp faster under a hole.
+- Random, the Daily and Weekly Planets, Contingency and four players: as for The Grey Sound.
 
-**Six more places for a map (Dec 26 2026, after the owner asked for other locales as striking as the undersea maps; none picked, none started: ask before building).**
+**Six more places for a map (Dec 26 2026, after the owner asked for other locales as striking as the undersea maps: "All sound good. Let's do giant forest first after this", after Under the Ice. None started: a plan to look at comes before building).**
 Each is dark or lit from within, with one big thing that changes how you fight. All numbers are open.
-- **The Giant Forest** (suggested first: the least like any map there is). Trees far taller than any building, glowing plants on a dark floor.
+- **The Giant Forest** (the owner's pick, first of the six). Trees far taller than any building, glowing plants on a dark floor.
   Treetops hide what stands under them from the other side. A tree cut or shot down falls the way it was hit: it crushes what is under it, blocks a
   road, or bridges a ravine. Fire goes from tree to tree. Felled ground is open to the sky, so guns and planes see it.
 - **The Geode.** The inside of a hollow crystal. Beams of light bounce off its walls; a building in a beam works faster, and turning or breaking a

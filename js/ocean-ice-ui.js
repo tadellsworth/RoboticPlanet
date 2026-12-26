@@ -18,17 +18,20 @@ const ICE_UI = {
   steps: 6,              // the cracks are drawn in this many steps
   fade: 1.4,             // seconds a hole's daylight takes to come in, or go
   sink: 1.5, crumb: 1.9, // seconds the plate takes to sink to the sea bed, and a lump off it before that
+  bake: { cell: 8, sizes: [16, 32, 64, 96], most: 3, room: 72, keep: 0.4, t: 0, put: new Map() }, // the walls' squares (iceHeaps): tiles across, pixels a tile, new ones a frame, how many are kept
   fixed: null, sky: null, geo: null, plates: new Map(),
 };
 function iceOn() { return !!(S && S.ice && S.ocean); }
 function iceImg(n) { return seaImg('ice-' + n); }
+/** The copy of an ice picture to draw about `px` wide (artMip). */
+function iceSized(n, px) { return iceImg(n) && artMip(_seaArt.img.get('ice-' + n), px); }
 /** The same in the sea's own light, for ice on its way down, which is drawn over that light and not under it. */
 function iceWet(n) {
   const M = ICE_UI.wet || (ICE_UI.wet = new Map()); let c = M.get(n); if (c) return c;
   const a = iceImg(n), b = iceImg(n + '-core'); if (!a) return null;
   c = document.createElement('canvas'); c.width = a.width; c.height = a.height; const g = c.getContext('2d');
   g.drawImage(a, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(12,66,92,0.42)'; g.fillRect(0, 0, c.width, c.height);
-  if (b) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; g.drawImage(b, 0, 0, c.width, c.height); M.set(n, c); }
+  if (b) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; g.drawImage(b, 0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1; g.drawImage(a, 0, 0, c.width, c.height); M.set(n, c); } // (the light's picture has a black ground: cut back to the ice)
   return c;
 }
 
@@ -170,10 +173,41 @@ function iceLight(b, x0, y0, q) {
   g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(K.hole, x0, y0, W, H);
   b.globalAlpha = 0.5 * f; b.drawImage(C, 0, 0); b.globalAlpha = 1;
 }
+/** One heap of ice (`h`, of iceGeo) into `g`, `q` pixels a tile, the map's corner at (x0, y0). False if its picture isn't in yet. */
+function iceHeap(g, h, x0, y0, q, core) {
+  const w = 5 * h.s * q, im = iceSized(`heap-${h.n}${core ? '-core' : ''}`, w), x = x0 + h.x * q, y = y0 + (h.y - 0.35) * q; if (!im) return false;
+  if (!h.f) g.drawImage(im, x - w / 2, y - w / 2, w, w); else { g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(im, -w / 2, -w / 2, w, w); g.restore(); }
+  return true;
+}
+/**
+ * The walls. Eighty big heaps lie over one another in one view, and each is drawn twice, so they are drawn once into
+ * squares of `cell` tiles and those are what each frame draws: at one of a few sizes, a few new squares a frame, made
+ * again only where a wall was opened. Very near, the few heaps in view are drawn themselves.
+ */
+function iceHeaps(ctx, ox, oy, z, v0, v1, core) {
+  const G = iceGeo(), K = ICE_UI.bake, C = K.cell, d = R.dpr || 1, base = core ? ICE_UI.core : 1, lv = K.sizes.find((v) => v >= z * d * 0.95), seen = (h) => h.x > v0.x - 3 && h.x < v1.x + 3 && h.y > v0.y - 3 && h.y < v1.y + 3;
+  ctx.globalAlpha = base;
+  if (!lv) { for (const h of G.heaps) if (seen(h)) iceHeap(ctx, h, ox, oy, z, core); return; }
+  if (!G.by) { G.by = new Map(); for (const h of G.heaps) { const r = 2.5 * h.s; for (let b = Math.floor((h.y - 0.35 - r) / C); b <= Math.floor((h.y - 0.35 + r) / C); b++) for (let a = Math.floor((h.x - r) / C); a <= Math.floor((h.x + r) / C); a++) { const k = a + ',' + b, L = G.by.get(k) || { a, b, l: [], sig: '' }; L.l.push(h); L.sig += `${h.n}${h.f ? '-' : '+'}${h.x.toFixed(2)},${h.y.toFixed(2)},${h.s.toFixed(2)};`; G.by.set(k, L); } } }
+  const at = (v, o) => Math.round((o + v * z) * d) / d, put = K.put; K.t++; let fresh = K.most;
+  for (const [k, L] of G.by) {
+    if ((L.a + 1) * C < v0.x || L.a * C > v1.x || (L.b + 1) * C < v0.y || L.b * C > v1.y) continue;
+    const id = `${k},${lv}${core ? 'c' : ''}`, X = at(L.a * C, ox), Y = at(L.b * C, oy), W = at((L.a + 1) * C, ox) - X, H = at((L.b + 1) * C, oy) - Y; let B = put.get(id);
+    if ((!B || B.sig !== L.sig) && fresh > 0) { // (a pixel more on every side, so that no line shows where two squares meet; the light in the ice brighter than it is used, to keep its fine steps)
+      const c = B ? B.c : document.createElement('canvas'), n = C * lv + 2; if (c.width !== n) c.width = c.height = n;
+      const g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, n, n); if (core) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = K.keep; }
+      let all = true; for (const h of L.l) all = iceHeap(g, h, 1 - L.a * C * lv, 1 - L.b * C * lv, lv, core) && all;
+      fresh--; if (all) put.set(id, B = { c, sig: L.sig, t: 0 });
+    }
+    if (B && B.sig === L.sig) { B.t = K.t; ctx.globalAlpha = core ? base / K.keep : 1; ctx.drawImage(B.c, 1, 1, C * lv, C * lv, X, Y, W, H); continue; }
+    ctx.save(); ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.clip(); ctx.globalAlpha = base; for (const h of L.l) iceHeap(ctx, h, ox, oy, z, core); ctx.restore(); // (its turn comes in the next frames)
+  }
+  if (put.size > K.room) for (const [id, B] of [...put].sort((a, b) => a[1].t - b[1].t).slice(0, put.size - K.room)) if (B.t < K.t - 2) put.delete(id);
+}
 /** The heaps, and the plates that have come down, on the ground before its light (`core`: the light inside them, after it). */
 function iceFloor(ctx, ox, oy, z, v0, v1, core) {
   const I = S.ice, base = core ? ICE_UI.core : 1;
-  const put = (n, x, y, w, h, s, f) => { if (x < v0.x - 4 || x > v1.x + 4 || y < v0.y - 4 || y > v1.y + 4) return; const im = iceImg(core ? n + '-core' : n); if (!im) return; w *= s * z; h *= s * z; x = ox + x * z; y = oy + y * z; if (!f) { ctx.drawImage(im, x - w / 2, y - h / 2, w, h); return; } ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore(); };
+  const put = (n, x, y, w, h, s, f) => { if (x < v0.x - 4 || x > v1.x + 4 || y < v0.y - 4 || y > v1.y + 4) return; const im = iceSized(core ? n + '-core' : n, w * s * z * (R.drawScale || 1)); if (!im) return; w *= s * z; h *= s * z; x = ox + x * z; y = oy + y * z; if (!f) { ctx.drawImage(im, x - w / 2, y - h / 2, w, h); return; } ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore(); };
   ctx.save(); if (core) ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = base;
   for (let k = 1; k < I.melt.length; k++) { // (a broken plate gets smaller as it melts, and is gone in its last seconds)
     const left = I.melt[k] - S.time; if (!(left > 0)) continue;
@@ -181,7 +215,7 @@ function iceFloor(ctx, ox, oy, z, v0, v1, core) {
     for (const p of iceBroken(k)) put(p.n, p.x, p.y, p.w, p.h, p.s * s, p.f);
   }
   ctx.globalAlpha = base;
-  for (const h of iceGeo().heaps) put(`heap-${h.n}`, h.x, h.y - 0.35, 5, 5, h.s, h.f);
+  iceHeaps(ctx, ox, oy, z, v0, v1, core);
   if (core) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; // (each crack's bright middle)
     for (const { P, w } of iceSky().show) { if (P[0][0] < v0.x - 5 || P[0][0] > v1.x + 5 || P[0][1] < v0.y - 5 || P[0][1] > v1.y + 5) continue; ctx.beginPath(); P.forEach(([x, y], i) => (i ? ctx.lineTo(ox + x * z, oy + y * z) : ctx.moveTo(ox + x * z, oy + y * z))); ctx.globalAlpha = 1; for (const [k, a] of [[0.075, 0.10], [0.024, 0.24]]) { ctx.strokeStyle = `rgba(190,246,255,${a})`; ctx.lineWidth = Math.max(0.7, k * w * z); ctx.stroke(); } }
