@@ -834,12 +834,17 @@ const ART_MANIFEST = {
 
   // The atlas landmarks in a Contingency battle (renderer/b/landmark.js, renderer/tools/install_landmarks.py; ART_GUIDE
   // Batch 32): loaded only in a battle with one (ensureLandmarkArt in js/landmarks.js). Scale and anchor from the renders.
+  // (The spire, pillars, falls, geyser, lake and crater: renderer/nature/landmarks.py.)
   'lm-hull': { src: 'landmarks/lm-hull.webp', scale: 7.9618, anchor: [0.5, 0.6] },
-  'lm-spire': { src: 'landmarks/lm-spire.webp', scale: 5.5432, anchor: [0.5, 0.8] },
-  'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 2.381, anchor: [0.5, 0.8] },
-  'lm-pillar-2': { src: 'landmarks/lm-pillar-2.webp', scale: 2.381, anchor: [0.5, 0.8] },
-  'lm-pillar-3': { src: 'landmarks/lm-pillar-3.webp', scale: 2.381, anchor: [0.5, 0.8] },
+  'lm-spire': { src: 'landmarks/lm-spire.webp', scale: 5.5432, anchor: [0.46, 0.66] },
+  'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-2': { src: 'landmarks/lm-pillar-2.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-3': { src: 'landmarks/lm-pillar-3.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-4': { src: 'landmarks/lm-pillar-4.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-5': { src: 'landmarks/lm-pillar-5.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-6': { src: 'landmarks/lm-pillar-6.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-falls': { src: 'landmarks/lm-falls.webp', scale: 4.3141, anchor: [0.5, 0.62] },
+  'lm-falls-flow': { src: 'landmarks/lm-falls-flow.webp', scale: 4.3141, anchor: [0.5, 0.62] }, // (a mask: where the water falls, for its moving threads)
   'lm-geyser': { src: 'landmarks/lm-geyser.webp', scale: 4.0193, anchor: [0.5, 0.58] },
   'lm-house-1': { src: 'landmarks/lm-house-1.webp', scale: 1.7241, anchor: [0.5, 0.68] },
   'lm-house-2': { src: 'landmarks/lm-house-2.webp', scale: 1.7241, anchor: [0.5, 0.68] },
@@ -863,7 +868,7 @@ const ART_MANIFEST = {
   'lm-pt-shade-s': { src: 'landmarks/lm-pt-shade-s.webp', scale: 13, anchor: [0.5, 0.5] },
   'lm-lake': { src: 'landmarks/lm-lake.webp', scale: 12, anchor: [0.5, 0.5] },
   'lm-crater': { src: 'landmarks/lm-crater.webp', scale: 8.0, anchor: [0.5, 0.5] },
-  'lm-spire-glow': { src: 'landmarks/lm-spire-glow.webp', scale: 5.5432, anchor: [0.5, 0.8] },
+  'lm-spire-glow': { src: 'landmarks/lm-spire-glow.webp', scale: 5.5432, anchor: [0.46, 0.66] },
   'lm-sign-glow': { src: 'landmarks/lm-sign-glow.webp', scale: 1.8182, anchor: [0.5, 0.68] },
   // Wildlife (renderer/b/fauna.js and fx/whaleblow.py, renderer/tools/render_fauna.sh and install_fauna.py; ART_GUIDE Batch 60):
   // one strip of square frames per kind and pose, facing right; `scale` is the frame's width in the kind's size (K.size x

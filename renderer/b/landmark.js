@@ -17,6 +17,8 @@
 //   ?c=wreck&w=kestrel|survey|halvard  a failed landing, half-buried: the Kestrel (a boxy cargo lander broken in the
 //                    Blackwater mud), the Ninth Survey (a slim survey craft, its antenna mast and dish, under ash) and the
 //                    Halvard (a relay tender nose-down, red-gold leaves in its open bay). 3 x 2 tiles, hatch toward you.
+// The spire, pillars, falls, geyser, lake and crater here are their first look, kept for reference: the game's come from
+// nature/landmarks.py.
 // The ground isn't drawn (the game's is under it): an invisible floor hides what's buried; soft stains blend the foot.
 const P = new URLSearchParams(location.search);
 const C = P.get('c') || 'hull', V = +(P.get('v') || 1), W = P.get('w') || 'kestrel';

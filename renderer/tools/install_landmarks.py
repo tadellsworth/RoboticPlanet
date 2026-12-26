@@ -5,7 +5,8 @@ tools/render_landmarks.sh makes. Run from renderer/:
 
   landmarks/<key>.webp            the day art (every key starts lm-: it loads only in a battle with a landmark)
   tod/<time>/landmarks/<key>.webp the standing pieces re-lit for morning, evening and night
-  landmarks/lm-spire-glow.webp, lm-sign-glow.webp   the night glow alone (the game adds it, breathing or flickering)
+  landmarks/lm-sign-glow.webp     the night glow alone (the game adds it, flickering)
+(The spire, pillars, falls, geyser, lake and crater are not here: nature/landmarks.py draws and installs them.)
 
 Each render is bloomed from its glow pass and taken down 2x (as compose.py does, at any size).
 """
@@ -19,13 +20,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'out', 'landmarks')
 # key: (render name, standing: re-lit for each time of day)
 PIECES = {
-    'lm-hull': ('hull', True), 'lm-spire': ('spire', True), 'lm-pillar-1': ('pillar-1', True), 'lm-pillar-2': ('pillar-2', True),
-    'lm-pillar-3': ('pillar-3', True), 'lm-falls': ('falls', True), 'lm-geyser': ('geyser', True), 'lm-house-1': ('house-1', True),
-    'lm-house-2': ('house-2', True), 'lm-house-3': ('house-3', True), 'lm-sign': ('sign', True), 'lm-shaft': ('shaft', True),
-    'lm-wreck-kestrel': ('wreck-kestrel', True), 'lm-wreck-survey': ('wreck-survey', True), 'lm-wreck-halvard': ('wreck-halvard', True),
-    'lm-town': ('town', False), 'lm-town-s': ('town-s', False), 'lm-lake': ('lake', False), 'lm-crater': ('crater', False),
+    'lm-hull': ('hull', True), 'lm-house-1': ('house-1', True), 'lm-house-2': ('house-2', True), 'lm-house-3': ('house-3', True),
+    'lm-sign': ('sign', True), 'lm-shaft': ('shaft', True), 'lm-wreck-kestrel': ('wreck-kestrel', True),
+    'lm-wreck-survey': ('wreck-survey', True), 'lm-wreck-halvard': ('wreck-halvard', True), 'lm-town': ('town', False), 'lm-town-s': ('town-s', False),
 }
-GLOWS = {'lm-spire-glow': 'spire', 'lm-sign-glow': 'sign'}
+GLOWS = {'lm-sign-glow': 'sign'}
 
 
 def load(p): return np.asarray(Image.open(p).convert('RGBA')).astype(np.float32) / 255

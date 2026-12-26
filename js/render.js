@@ -11258,6 +11258,7 @@ function render(dtReal) {
   if (typeof drawWarGround === 'function') drawWarGround(ctx, ox, oy, z, v0, v1); // (shockwaves and fires creeping over scorched grass: js/warfx.js)
   if (S.ocean && typeof drawSubFloor === 'function') drawSubFloor(ctx, ox, oy, z, inView); // (The Gray Sound's wrecks, and its Troop Subs' ramps under the robots walking off them: js/ocean-freight-ui.js)
   drawPostHold(ctx, ox, oy, z, inView);
+  if (S.landmarks && S.landmarks.length && typeof lmLow === 'function') lmLow(ctx, ox, oy, z, inView); // (the Clock Geyser's terraces, walked on: js/landmarks.js)
   if (typeof faunaGround === 'function') faunaGround(ctx, ox, oy, z, v0, v1); // the wildlife on the ground and in the trees (looks only: js/wildlife.js)
   const planRock = S.ocean && seaUnderRocks(ctx, ox, oy, z, v0, v1); // (The Gray Sound: what's planned goes in under the rock of a cave's mouth, as it will when it's laid)
   drawPlans(ctx, ox, oy, z, inView);
