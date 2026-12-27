@@ -61,26 +61,28 @@ function ringImg(name) {
 
 /**
  * Ithaca I's and the Ring's pictures for this time of day (day: rspDay) and the next one's, looked up 45 s ahead as the sprites' are
- * (todFrame); the other hours' are let go. Returns the hours to draw and how much of each: what of this hour is in, and till any of it is
- * (the first moments, or a jump in photo mode) what showed last.
+ * (todFrame; the night's too once the Ring's shadow is announced: ECLIPSE); the other hours' are let go (not under Moving night, where every
+ * place has its own hour). Returns the hours to draw and how much of each: what of this hour is in, and till any of it is (a jump in photo
+ * mode) what showed last.
  */
 function ringKeep(A, day) {
-  const both = (n) => ringImg('planet-' + n) && ringImg('ring-' + n), on = Object.keys(day).filter((n) => day[n] > 0.02 && A['planet-' + n]), want = new Set(on);
+  const want = new Set(Object.keys(day).filter((n) => day[n] > 0.02 && A['planet-' + n])), on = [...want], moving = typeof skyMoving === 'function' && skyMoving();
   if (typeof todMode === 'function' && S && todMode() === 'cycle' && !todHeld()) { const p = todAt((TOD.over != null ? TOD.over : S.time) + 45); want.add(p.a); want.add(p.b); }
+  if (S && S.ecl && S.ecl.t1 > 0) want.add('night');
+  const both = (n) => { const p = ringImg('planet-' + n), r = ringImg('ring-' + n); return p && r; }; // (both asked for at once)
   for (const n of want) if (A['planet-' + n]) both(n);
   const got = on.filter(both), out = {};
   if (!got.length) return RSP.shown || out;
   for (const n of got) out[n] = day[n];
-  for (const n of Object.keys(day)) if (!want.has(n)) for (const k of ['planet-' + n, 'ring-' + n]) { _ra.img.delete(k); RSP.fit.delete(k); }
+  if (!moving) for (const n of Object.keys(day)) if (!want.has(n)) for (const k of ['planet-' + n, 'ring-' + n]) { _ra.img.delete(k); RSP.fit.delete(k); }
   return (RSP.shown = out);
 }
 
-/** Picture `name` scaled once to w × h device px (smoothly, in halving steps), for drawing unscaled each frame. */
-function rspFit(name, w, h) {
+/** Picture `name` scaled once to w × h device px (smoothly, in halving steps), for drawing unscaled each frame; fx, fy (0..1): how far into its canvas's first px it starts. */
+function rspFit(name, w, h, fx = 0, fy = 0) {
   const img = ringImg(name);
   if (!img) return null;
-  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
-  const key = name + ':' + w + 'x' + h, hit = RSP.fit.get(name);
+  const cw = Math.max(1, Math.round(w + fx)), ch = Math.max(1, Math.round(h + fy)), key = [name, w, h, fx, fy].join(':'), hit = RSP.fit.get(name);
   if (hit && hit.key === key) return hit.c;
   let src = img, sw = img.width, sh = img.height;
   while (sw / 2 >= w * 1.05 && sh / 2 >= h * 1.05) { // (halving down first keeps a big picture sharp but not ragged)
@@ -88,8 +90,8 @@ function rspFit(name, w, h) {
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
     src = c; sw = c.width; sh = c.height;
   }
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, fx, fy, w, h);
   RSP.fit.set(name, { key, c });
   return c;
 }
@@ -200,7 +202,7 @@ function rspFar(A, day, W, H, d) {
   const sky = A.sky;
   if (ringImg('sky')) {
     const k = Math.max(cw / sky.w, ch / sky.h), sw = sky.w * k, sh = sky.h * k;
-    g.drawImage(rspFit('sky', sw * d, sh * d), (cw - sw) / 2, (ch - sh) / 2, sw, sh);
+    g.drawImage(rspFit('sky', Math.ceil(sw * d), Math.ceil(sh * d)), (cw - sw) / 2, (ch - sh) / 2, sw, sh);
   } else { g.fillStyle = '#070b17'; g.fillRect(0, 0, cw, ch); }
   // two layers of brighter stars drawn crisp at the screen's own pixels
   if (!RSP.tiles || RSP.tiles.d !== d) { RSP.tiles = [rspStarTile(23, 360, 56, 0.05, 0.9, d), rspStarTile(37, 448, 26, 0.16, 1, d)]; RSP.tiles.d = d; }
@@ -217,14 +219,17 @@ function rspFar(A, day, W, H, d) {
   if (cv) { const r = Lo.pr * A.layout.sunSize; g.globalAlpha = 1; g.drawImage(cv, Lo.sx - r, Lo.sy - r, r * 2, r * 2); }
   g.globalCompositeOperation = 'source-over';
   // Ithaca I: the Ring first, whole, and the planet over it with the part of the Ring that passes before it in its own picture; the time
-  // of day's crossfaded into the next (each laid on whole pixels of the screen, or it would go soft)
-  const at = (v) => Math.round((v + m) * d) / d - m;
+  // of day's crossfaded into the next. The planet lies on whole pixels of the screen (or it would go soft), the Ring round its middle to a part of one
+  if (!order.length) { g.fillStyle = '#070b14'; g.beginPath(); g.arc(Lo.px, Lo.py, Lo.pr, 0, Math.PI * 2); g.fill(); } // (the first moments, till they're in: its dark disc, so Corvane never shines through it)
+  const P0 = A['planet-day'], pk = (Lo.pr * d) / P0.r, mid = [[Lo.px, P0.cx], [Lo.py, P0.cy]].map(([v, c]) => Math.round((v + m) * d - c * pk) + c * pk); // (device px)
+  g.setTransform(1, 0, 0, 1, 0, 0);
   for (const kind of ['ring-', 'planet-']) order.forEach((n, i) => {
-    const Q = A[kind + n], k = Lo.pr / Q.r, pc = rspFit(kind + n, Q.w * k * d, Q.h * k * d);
+    const Q = A[kind + n], k = (Lo.pr * d) / Q.r, x = mid[0] - Q.cx * k, y = mid[1] - Q.cy * k, ix = Math.floor(x + 1e-6), iy = Math.floor(y + 1e-6), pc = rspFit(kind + n, Q.w * k, Q.h * k, Math.max(0, x - ix), Math.max(0, y - iy));
     if (!pc) return;
     g.globalAlpha = i === 0 ? 1 : show[n] / (show[n] + show[order[0]]);
-    g.drawImage(pc, at(Lo.px - Q.cx * k), at(Lo.py - Q.cy * k), pc.width / d, pc.height / d);
+    g.drawImage(pc, ix, iy);
   });
+  g.setTransform(d, 0, 0, d, m * d, m * d);
   // Argos, lit, or backlit as the rocks go into the planet's shadow
   const M = A['argos-day'], mk = Lo.mr / M.r, mw = M.w * mk, mh = M.h * mk, dark = day.night + 0.5 * (day.evening + day.morning);
   const ma = rspFit('argos-day', mw * d, mh * d), mb = A['argos-night'] && rspFit('argos-night', mw * d, mh * d);

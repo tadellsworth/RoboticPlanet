@@ -917,17 +917,18 @@ crosses with Viaducts (`aiBridge` → `aiViaductSpot`; the void is no sea to bri
 short enough (the longest span the sides' chain needs is 4 to 7 tiles, `RING.gap`). **The look** (js/ring.js, display only; ART_GUIDE.md, Batch 40): the space
 behind the map (`ringSpace`, drawn instead of the off-map land, `R.void`) is high orbit round Ithaca I, painted as pictures
 (`art/ring/`, made by `tools/ringsky/ringsky.py`): the deep sky (dark and quiet: the galaxy's band as faint cloud, the Ring's far rubble, a grain of far stars) with two
-tiles of brighter stars over it, Corvane with a small glare, Ithaca I with the Ring round it (its face the Contingency
-globe's under banks of cloud that throw shadows, its colonies' lights the atlas's), Argos, a few of the Ring's rocks drifting by, lightning in the planet's night and a streak of ringfall now and then.
+tiles of brighter stars over it, Corvane with a small glare, Ithaca I with the Ring round it (the true planet, spot for spot as on the
+Contingency globe, from over Greenreach: the Rust, the ice cap, Emberwood, the Shoals, under a little weather; its colonies' lights the atlas's; `python3 tools/planet-check.py`
+checks it), Argos, a few of the Ring's rocks drifting by, lightning in the planet's night and a streak of ringfall now and then.
 The backdrop follows the day (**Shadow pass**: the rocks go through the planet's shadow once a cycle): by day Corvane stands clear and
 the planet is lit gibbous; at dusk the star sinks to its limb and the planet thins to a crescent; at night Corvane is behind it, a
 dark disc edged with thin lit air and the colonies' lights, the Ring glowing with the light it lets through and the drifting rocks
-dark; at dawn the star comes out on the other limb. Each time of day has its picture of the planet (`planet-<time>`), crossfaded as
+dark; at dawn the star comes out on the other limb. Each time of day has its picture of the planet (`planet-<time>`) and of the Ring behind it (`ring-<time>`), crossfaded as
 the day turns (`rspDay`, from `todNow`). Cheap: the sky, stars, Corvane, planet and Argos are one far layer made again only when
 the view's size or the backdrop's day changes (in 1/24 steps of a crossfade: `rspFar`), each picture scaled once to the size it
 shows at (`rspFit`); a frame draws that layer once, slid a little against the pan (2 %, clamped to its margin, by whole pixels), then the lens
-streak and ghosts, up to seven rock sprites and the ringfall. The pictures (about 0.7 MB) load only for The Ring (`ensureRingArt`;
-`dist/ring-art.js` in the one-file build); till they're in, a plain deep sky. The asteroids stay put. The land is clipped
+streak and ghosts, up to seven rock sprites and the ringfall. The pictures (1.2 MB in all) load only for The Ring, The Graveyard and The Void Fleet (`ensureRingArt`;
+`dist/ring-art.js` in the one-file build), and of the planet and the Ring only this time of day's and those due in the next 45 s (`ringKeep`: 0.2 to 0.35 MB); till they're in, a plain deep sky and the planet's dark disc. The asteroids stay put. The land is clipped
 (`ringClipLand`) when its own light is laid over it (`spaceBedLight`, js/space-look.js; at dusk and dawn the line between day and night sweeps over it, `duskLineLight`), so the space keeps its own light. From dusk to morning every robot and building throws a pool of its side's color on the ground. A void tile is left clear in
 the map's bake (`drawVoidTile`) but for the canyon-wall art of Argos under an asteroid's southern rim, two tiles of it fading into
 the dark, and, drawn each frame below the map, the asteroid's own broken underside (`spKeels`, js/space-look.js: its outline let down step by step, lit

@@ -88,6 +88,7 @@ def fbm(p, freq, octaves, gain=0.55, seed=0):
         out = out + amp * nd.map_coordinates(_BOX, [q[..., k] for k in range(3)], order=1, mode='grid-wrap', output=np.float32); tot += amp; amp *= gain; freq *= 2.03
     return out / tot
 
+SKY = np.array([0.038, 0.042, 0.068])            # the deep sky where the Ring lies, in screen color (0..1)
 RHO0, RHO1, RN = 1.30, 2.16, 8192                # the Ring's profile, one line from its inner edge outward, RN samples
 
 def ring_profile():
@@ -132,7 +133,7 @@ def ring_light(x, y, vw, L, px):
 # the planet apart: its open seas, the empty middle of the Rust, thin fair-weather cloud over the forest
 FRONTS = [(-139, -44, 15, 5.5, -16, 1.0), (-100, -52, 20, 6, 10, 1.0), (-172, 14, 6, 17, 0, 0.8), (-176, 47, 10, 5, 30, 0.6), (-30, -14, 11, 7, 25, 0.95), (-52, -37, 15, 4.5, -18, 0.9),
           (-21, 49, 5, 13, -20, 0.8), (-8, 14, 15, 5, 35, 0.7), (-20, -34, 13, 9, 0, 0.8), (-41, 71, 6, 3.5, 0, 0.5)]
-WISPS = [(-108, -31, 15, 3.4, -8, 0.8), (-146, 41, 9, 2.2, 32, 0.45), (-60, 50, 12, 3.0, 12, 0.65), (-30, 34, 9, 4, 60, 0.7), (-160, -12, 5, 13, 8, 0.7)]
+WISPS = [(-108, -31, 15, 3.4, -8, 0.8), (-30, 34, 9, 4, 60, 0.7), (-160, -12, 5, 13, 8, 0.7)]
 PUFFS = [(-74, 40, 15, 7, 10, 1.0), (-86, 21, 8, 8, 0, 0.9), (-66, 27, 8, 7, 0, 0.8), (-58, -9, 9, 7, 0, 0.9), (-24, 22, 11, 10, 0, 0.9), (-98, 46, 8, 5, 0, 0.7)]
 STORMS = [(-100, -50, 13, -2.6), (-30, -15, 9, 2.4), (-52, -36, 7, -2.2)]           # (longitude, latitude, reach, turn): eyes the banks wind up round
 CLEAR = [(-118, 38, 17, 8, -28), (-92, 8, 5, 13, 14), (-62, 5, 12, 11, 0), (-48, 30, 5, 12, 0), (-70, 57, 13, 4, 0), (-95, 78, 60, 13, 0)]   # (kept clear: the snow ranges, the strait and the Shoals, the ice)
@@ -172,8 +173,12 @@ def weather(p, lon, lat):
     big = fbm(r, 8, 4, 0.55, 505); torn = fbm(r + 0.02 * e, 24, 7, 0.62, 571); lump = fbm(r, 70, 5, 0.62, 581)
     h = 1.10 * front + 0.75 * (big - 0.5) + 0.85 * (drawn - 0.5) + 0.75 * (torn - 0.5) - 0.50; bank = (1 - np.exp(-np.maximum(h, 0) * 3.2)) * (0.62 + 0.9 * (lump - 0.32)) * sstep(0.03, 0.2, front)
     sheet = 0.42 * sstep(0.0, 0.5, 0.75 * front + 1.0 * (drawn - 0.5) - 0.10) * sstep(0.04, 0.3, front)
-    veil = 0.62 * sstep(0.0, 0.5, 0.55 * wisp + 1.5 * (drawn - 0.5) + 0.35 * (big - 0.5) - 0.27) * sstep(0.04, 0.4, wisp)
-    c = fbm(p + 0.006 * e, 80, 5, 0.58, 591); puff = 0.80 * sstep(0.0, 0.20, c - 0.715 + 0.12 * flock + 0.42 * (fbm(p, 24, 3, 0.5, 597) - 0.5)) * sstep(0.10, 0.5, flock)
+    veil = np.zeros(len(p), np.float32); m = wisp > 0.05                               # (ice cloud, high up: thin bundles of threads drawn far out along the wind, the ground showing through)
+    if m.any():
+        t0 = p[m] + 0.010 * e[m]; t1, u, n, g = t0, v[m], 0.0, 0.0; fan = fbm(t0, 14, 3, 0.55, 603)
+        for j in range(13): w = 1 - (j / 13) ** 2; n = n + w * (fbm(t0, 115, 3, 0.6, 607) + fbm(t1, 115, 3, 0.6, 607)); g += 2 * w; t0 = unit(t0 + 0.0065 * u); t1 = unit(t1 - 0.0065 * u)
+        veil[m] = 0.36 * sstep(0.0, 0.75, 0.70 * wisp[m] + 1.7 * (fan - 0.5) + 0.8 * (drawn[m] - 0.5) - 0.18) * sstep(-0.18, 0.30, (n / g - 0.5) * 3.4 + 0.5 * (fan - 0.5)) * sstep(0.05, 0.35, wisp[m])
+    cell = fbm(p, 24, 3, 0.5, 597) - 0.5; c = fbm(p + 0.004 * e, 105, 5, 0.60, 591); puff = 0.72 * sstep(0.0, 0.22, c - 0.700 + 0.12 * flock + 0.50 * cell) * sstep(0.10, 0.5, flock)     # (fair-weather heaps, in flocks)
     out[k] = clamp(np.maximum(np.maximum(bank, sheet), np.maximum(veil, puff))); return out
 
 def cloud_light(h, L, R):
@@ -267,13 +272,14 @@ def planet_picture(R, L, vw, expo=0.5, low=True, lights=0.0, air=0.10, ring_glow
 
 def ring_picture(R, L, vw, glow=0.40, ss=3, pale=(1.0, 1.0, 1.0)):
     """The whole Ring round a planet R px in radius, to lie behind it (planet_picture has the part in front in it). Its ringlets are in the color; the
-    alpha is only the broad bands in 16 steps, which the color makes up for: a soft alpha of every ringlet would weigh four times as much."""
+    alpha is solid under the bands and falls off softly, in 16 steps, toward the edges and the gaps: a ringlet in it would weigh much and show its steps."""
     L = norm(L); W, H = int(R * 2.06) * 2, int(R * 0.86) * 2; O = np.zeros((H * ss, W * ss, 4), np.float32)
     for j in range(0, H * ss, 96):
         y, x = np.mgrid[j:min(H * ss, j + 96), 0:W * ss].astype(np.float64); l, a, _ = ring_light(((x + 0.5) / ss - W / 2) / R, ((y + 0.5) / ss - H / 2) / R, vw, L, 1 / (R * ss)); O[j:j + 96] = np.concatenate([l * glow * np.array(pale), a[..., None]], -1)
-    O = np.maximum(shrink(O, ss), 0); a = np.maximum(nd.gaussian_filter(clamp(O[..., 3]), 0.004 * R), O[..., :3].max(-1) * 1.02); a = np.ceil(clamp(a) * 16 - 0.05) / 16
-    y, x = np.mgrid[0:H, 0:W]; k = np.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) > 0.96 * R; O = O * k[..., None]; a = a * k     # (nothing where the planet will hide it)
-    return np.concatenate([clamp(premul_to_straight(O[..., :3], a)) ** (1 / 2.2), a[..., None]], -1), (W / 2, H / 2)
+    O = np.maximum(shrink(O, ss), 0); cover = clamp(O[..., 3]); seen = (O[..., :3] + (1 - cover)[..., None] * SKY ** 2.2) ** (1 / 2.2)     # (how it looks before the sky, mixed in light as the part before the planet is)
+    a = np.maximum(clamp(nd.gaussian_filter(cover, 0.010 * R) * 2.6), seen.max(-1) * 1.02); a = np.ceil(clamp(a) * 16 - 0.05) / 16 * (cover > 0.004)
+    y, x = np.mgrid[0:H, 0:W]; k = np.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) > 0.96 * R; a = a * k     # (nothing where the planet will hide it)
+    return np.concatenate([clamp(premul_to_straight(seen - (1 - a[..., None]) * SKY, a)) * (a > 0)[..., None], a[..., None]], -1), (W / 2, H / 2)     # (what the page must lay over the sky in screen color to get there)
 
 # ----------------------------------------------------------------------------------------------------------- Argos
 def moon_map(W=1024, seed=7717):
@@ -455,10 +461,10 @@ if LOOK == 'shadow':
     # lets through; at dawn the star comes out on the other limb.
     put('sky', sky(-0.52, -0.10, (0.12, 0.12)), q=93)
     planet({'lon': -90, 'lat': 26, 'roll': 7.9, 'tilt': -0.32, 'open': 0.22}, {
-        'day': dict(light=(-0.60, -0.44, 0.70), expo=0.42, low=False),
-        'evening': dict(light=(-0.88, -0.40, -0.12), expo=0.29, lights=0.30, ring=0.34),
-        'night': dict(light=(-0.30, -0.22, -0.93), expo=0.24, lights=0.24, ring=0.30),
-        'morning': dict(light=(0.90, 0.28, -0.15), expo=0.31, lights=0.28, ring=0.34)})
+        'day': dict(light=(-0.60, -0.44, 0.70), expo=0.42, low=False, ring=0.34),
+        'evening': dict(light=(-0.88, -0.40, -0.12), expo=0.29, lights=0.30, ring=0.28),
+        'night': dict(light=(-0.30, -0.22, -0.93), expo=0.24, lights=0.24, ring=0.25),
+        'morning': dict(light=(0.90, 0.28, -0.15), expo=0.31, lights=0.28, ring=0.28)})
     for tod, L, ps in [('day', (-0.66, -0.46, 0.50), 0.3), ('night', (0.3, 0.2, -0.93), 1.0)]:
         put('argos-' + tod, lambda: moon_layer(110, L, ps and 0.12, planetshine=ps), cx=112, cy=112, r=110)
     put('corvane', lambda: corvane_layer(384))
