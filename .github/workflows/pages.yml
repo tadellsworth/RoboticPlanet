@@ -51,6 +51,8 @@ jobs:
           BUILD="${GITHUB_SHA::7} $(date -u +%Y-%m-%d)"
           sed -i "s|<meta name=\"terrafall-build\" content=\"dev\">|<meta name=\"terrafall-build\" content=\"$BUILD\">|" index.html
           grep -q "content=\"$BUILD\"" index.html && echo "Build $BUILD" || echo "::warning::index.html has no terrafall-build tag to stamp"
+          # The same, for the relay to read (relay/src/leaders.js): a leaderboard takes times from the version being served, not older pages.
+          echo "$BUILD" > build.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

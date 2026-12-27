@@ -10,7 +10,10 @@
  *                                                                    → 200 { ok, rev, done: { key: rev },
  *                                                                        clash: { key: { v, t, rev } }, refused: { key: why } }
  *   POST   /account/signout  Authorization                          → 200 { ok: true } (this device's session ends)
- *   DELETE /account          Authorization                          → 200 { ok: true } (everything kept is deleted)
+ *   DELETE /account          Authorization                          → 200 { ok: true } (everything kept is deleted, their
+ *                                                                        name and times on the leaderboards too: leaders.js;
+ *                                                                        kept: true if the owner keeps them off those, for
+ *                                                                        which a scrambled number stays there)
  *   Any other answer is JSON { ok: false, why }: 401 { why: 'session' } (no session, or it ended: sign in again),
  *   400 { why: 'body' | 'token' | ... } (a bad request, or a Google token that didn't check: its why from google.js),
  *   413 { why: 'big' }, 429 { why: 'often' }, 403 { why: 'origin' }. OPTIONS answers the browser's CORS preflight.
@@ -36,7 +39,8 @@
  * browser always sends it on these cross-site calls, so a token is only ever used from the game's own pages.
  *
  * Storage: one Durable Object per account (Accounts, SQLite-backed: binding ACCOUNTS, migration v4 in wrangler.toml),
- * named 'google:' + sub, so no account's request ever reaches another's data.
+ * named 'google:' + sub, so no account's request ever reaches another's data. Only signing in makes one: asked of an
+ * account that isn't there (a made-up token, on /leaders too), an object writes nothing, and nothing of it stays.
  */
 
 import { corsFor } from './saves.js';
@@ -116,6 +120,19 @@ export async function handleAccount(request, env, verify = verifyGoogleToken) {
     if (body == null) return reply(413, { ok: false, why: 'big' }, cors);
   }
   const since = Math.max(0, Math.floor(+url.searchParams.get('since') || 0));
+  // Their leaderboard name and times go with the account: first, so a failure leaves something to try again from; and once
+  // more when the account is gone, as another device of theirs may have been joining at that very moment.
+  if (op === 'forget' && env.LEADERS) {
+    const who = await store(m[1]).fetch('https://account/who', { method: 'POST', headers });
+    if (who.status !== 200) return pass(who);
+    const leave = async () => { try { const r = await env.LEADERS.get(env.LEADERS.idFromName('leaders')).fetch('https://leaders/leave', { method: 'POST', headers: { 'x-sub': m[1] }, body: '{}' }); return r.status === 200 ? await r.json() : null; } catch (e) { return null; /* not now */ } };
+    const left = await leave();
+    if (!left) return reply(503, { ok: false, why: 'store' }, cors);
+    const r = await store(m[1]).fetch('https://account/forget', { method: 'POST', headers });
+    if (r.status !== 200) return pass(r);
+    await leave();
+    return reply(200, { ok: true, ...(left.kept ? { kept: true } : {}) }, cors);
+  }
   return pass(await store(m[1]).fetch(`https://account/${op}?since=${since}`, { method: 'POST', headers, body }));
 }
 
@@ -126,10 +143,13 @@ export class Accounts {
   constructor(state) {
     this.state = state;
     this.sql = state.storage.sql;
-    this.init();
+    // (is there an account at all? Not until somebody signs in: see fetch)
+    this.there = this.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").toArray().length > 0;
+    if (this.there) this.init();
   }
 
   init() {
+    this.there = true;
     this.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (keyhash TEXT PRIMARY KEY, at INTEGER NOT NULL, used INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS items (k TEXT PRIMARY KEY, v TEXT, t INTEGER NOT NULL, rev INTEGER NOT NULL, size INTEGER NOT NULL)');
@@ -153,6 +173,7 @@ export class Accounts {
     const url = new URL(request.url), op = url.pathname.slice(1), now = Date.now();
     if (op === 'signin') {
       const { sub, name } = await request.json();
+      if (!this.there) this.init();
       if (!this.count('signin', ACCT.signins, now)) return answer(429, { ok: false, why: 'often' });
       if (!this.meta('sub')) { this.setMeta('sub', sub); this.setMeta('created', now); this.setMeta('rev', 0); }
       this.setMeta('name', name || '');
@@ -164,6 +185,7 @@ export class Accounts {
       return answer(200, { ok: true, token: sub + '.' + key, name: name || '', expires: now + ACCT.sessionLife });
     }
     // Everything else needs a live session.
+    if (!this.there) return answer(401, { ok: false, why: 'session' });
     const keyhash = request.headers.get('x-key') || '';
     const s = keyhash && this.sql.exec('SELECT used FROM sessions WHERE keyhash = ?', keyhash).toArray()[0];
     if (!s || s.used + ACCT.sessionLife <= now) {
@@ -172,6 +194,7 @@ export class Accounts {
     }
     if (now - s.used > 3600e3) this.sql.exec('UPDATE sessions SET used = ? WHERE keyhash = ?', now, keyhash);
 
+    if (op === 'who') return answer(200, { ok: true }); // (leaders.js: is this session one of the account's?)
     if (op === 'signout') {
       this.sql.exec('DELETE FROM sessions WHERE keyhash = ?', keyhash);
       return answer(200, { ok: true });
@@ -179,7 +202,7 @@ export class Accounts {
     if (op === 'forget') {
       for (const t of ['items', 'sessions', 'meta', 'counts']) this.sql.exec(`DELETE FROM ${t}`);
       await this.state.storage.deleteAlarm();
-      if (typeof this.state.storage.deleteAll === 'function') { await this.state.storage.deleteAll(); this.init(); }
+      if (typeof this.state.storage.deleteAll === 'function') { await this.state.storage.deleteAll(); this.there = false; }
       return answer(200, { ok: true });
     }
     if (op === 'get') {
@@ -231,9 +254,10 @@ export class Accounts {
 
   /** An account unused for 400 days is deleted; one used since waits again. */
   async alarm() {
+    if (!this.there) return;
     const used = this.meta('used', 0), now = Date.now();
     if (used && used + ACCT.idle > now) { await this.state.storage.setAlarm(used + ACCT.idle); return; }
     for (const t of ['items', 'sessions', 'meta', 'counts']) this.sql.exec(`DELETE FROM ${t}`);
-    if (typeof this.state.storage.deleteAll === 'function') { await this.state.storage.deleteAll(); this.init(); }
+    if (typeof this.state.storage.deleteAll === 'function') { await this.state.storage.deleteAll(); this.there = false; }
   }
 }
