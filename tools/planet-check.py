@@ -77,7 +77,7 @@ def check(name, im, lon, lat, facing, sun, T, scale, night):
             else: say(False, n + ': not in view')
         if dp.sum() > 60 and sh.sum() > 60: v = np.median(alb[sh]) / np.median(alb[dp]); say(v >= lim['shallow'], 'the shallows against the deep: %.2f times as bright' % v)
     # do the coasts and ranges lie where they should: the picture against the globe laid under it, slid about
-    m = nd.binary_erosion(lit, iterations=6) if not night else nd.binary_erosion(see & (sun > .06), iterations=4)
+    m = nd.binary_erosion(see if night else lit, iterations=6)     # (in low light all the ground in view, the Ring's light shows it: the sunlit sliver alone is too little to go by)
     if m.sum() > 3000:
         s1, s2 = 1.6 * scale, 8 * scale; F = lambda a: nd.gaussian_filter(a, s1) - nd.gaussian_filter(a, s2); w = m.astype(np.float32); gp = np.nan_to_num(T.G.read('color', lo, la) / 255); pl, pab = lab(np.stack([nd.gaussian_filter(gp[..., k], s1) for k in range(3)], -1)); ql, qab = lab(np.stack([nd.gaussian_filter(im[..., k], s1) for k in range(3)], -1))
         A = [F(pl * w), F(pab[..., 0] * w), F(pab[..., 1] * w)]; B = [F(ql * w), F(qab[..., 0] * w), F(qab[..., 1] * w)]; r = max(1, int(round(scale))); R = 8
