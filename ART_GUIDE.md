@@ -3500,8 +3500,10 @@ python3 tools/planet-check.py orb-day orb-dusk orb-night orb-morning    # is it 
 Fixed seeds: the same command makes the same pictures. Paint all four hours after a change, or the clouds change shape as the day
 turns. `planet-check.py` must end in PASS: it holds each picture against the atlas (coasts, colors, snow, brightness).
 
-**Calm under the decks.** The planet stays darker than what stands on it: by day its average is about 50 of 255 and its brightest
-hundredth 106, at dusk and morning about 20, at night 12. The decks average about 60 by day.
+**Calm under the decks.** By day the planet's average is about 50 of 255 and its brightest hundredth 106, at dusk and morning about 20, at
+night 12. The decks average 60 to 70 by day and 35 at dusk and night, so nearly all of the ground is darker than what stands on it. Only the
+sunlit north of the Rust, beside the upper left platform, comes out a little brighter than bare plates (78 by day, 42 at dusk); there the decks
+stand out by their cool gray, their smooth plates and their bright rims. Don't light it more than this.
 
 | File | What | How it's drawn |
 |---|---|---|

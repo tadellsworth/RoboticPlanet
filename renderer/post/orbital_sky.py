@@ -40,7 +40,7 @@ STEEP = 1.25            # how steep a height of 1 over a degree looks (tools/atl
 # steep: how steep its heights look, and shade how dark their shadows (a low sun makes too much of both).
 LIGHT = dict(
     day=dict(sun=0.245, sky=0.031, air=0.185, cloud=0.228, ring=0.20, town=0.0, dark=0.0, steep=1.0, shade=.8, space=1.0),
-    dusk=dict(sun=0.19, sky=0.032, air=0.22, cloud=0.15, ring=0.19, town=0.20, dark=1.0, steep=.45, shade=.5, space=.7),
+    dusk=dict(sun=0.155, sky=0.032, air=0.22, cloud=0.15, ring=0.19, town=0.20, dark=1.0, steep=.45, shade=.5, space=.7),
     night=dict(sun=0.20, sky=0.020, air=0.24, cloud=0.20, ring=0.16, town=0.20, dark=1.1, steep=1.0, shade=.5, space=.5),
     morning=dict(sun=0.42, sky=0.050, air=0.30, cloud=0.26, ring=0.19, town=0.20, dark=1.0, steep=.48, shade=.5, space=.7))
 AIR = np.array([0.16, 0.36, 0.80])                      # the blue of the air (the menu planet's and the globe's halo)
