@@ -161,7 +161,7 @@ function valePlan(seed, W, H) {
     for (const q of patches(is)) if (!q.includes(main)) for (const t of q) zone[t] = VZ_RIDGE;
   }
   for (const q of patches((t) => zone[t] === VZ_RIDGE)) {
-    if (q.length > V.ridge * 4 || q.some((t) => t % W === 0 || t % W === W - 1)) continue;
+    if (q.length > V.ridge * 4) continue;
     let vale = 0, home = 0; for (const t of q) near(t, (u) => { if (zone[u] === VZ_VALE) vale++; else if (zone[u] !== VZ_RIDGE) home++; });
     if (!vale || !home) for (const t of q) zone[t] = vale ? VZ_VALE : VZ_HOME;
   }
