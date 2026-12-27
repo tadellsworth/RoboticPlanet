@@ -43,8 +43,8 @@ const RULES = [
   [new RegExp(`\\b((?:un|re|mis|out)?(?:${ONE_L}))l(ed|ing|ings|er|ers)\\b`, 'gi'), (m) => m[1] + m[2]],
   [new RegExp(`\\b((?:un|re|de|over|dis)?(?:${IZE}))is(e|es|ed|er|ers|ing|ation|ations|able)\\b`, 'gi'), (m) => m[1] + 'iz' + m[2]],
   [/\b((?:over|psycho)?(?:anal|paral|catal|electrol|hydrol))ys(e|es|ed|er|ers|ing)\b/gi, (m) => m[1] + 'yz' + m[2]],
-  // "round" for "around": before what it goes around, and in the usual sayings (a round town, a round of parts and "round the clock" are right)
-  [/(?<!\b(?:a|an|the|each|every|this|that|one|two|per|next|last|big|small|low|all the way|another|same|whole|dark|bright|other) )\bround (?=(?:it|them|you|us|him|her|me|your|their|its|our|his|the (?!clock\b)|an?|each|every|this|that|these|those|one|two|both|here|there|what|where|any|some|to|in|behind)\b)/gi, () => 'around '],
+  // "round" for "around": before what it goes around, and in the usual sayings (a round town, a round of parts and "round the clock" are right, and so is rounding a number)
+  [/(?<!\b(?:a|an|the|each|every|this|that|one|two|per|next|last|big|small|low|all the way|another|same|whole|dark|bright|other|to|not|don't|doesn't|never) )\bround (?=(?:it|them|you|us|him|her|me|your|their|its|our|his|the (?!clock\b)|an?|each|every|this|that|these|those|one|two|both|here|there|what|where|any|some|to|in|behind)\b)/gi, () => 'around '],
   [/\b(all|way|ways|half|turn|turns|turned|go|goes|going|gone|look|looks|walk|walks|move|moves|wrap|wraps|wrapped|swing|swings|other way|third of the way|right|left|come|comes|coming) round(?=[.,;:!?)<]|$| (?:and|or|on|from|by|at|with|again)\b)/gi, (m) => m[1] + ' around'],
   [/\bany more(?=[.,;:!?)<]|$)/gi, () => 'anymore'],
   [/\bround about\b/gi, () => 'around'],

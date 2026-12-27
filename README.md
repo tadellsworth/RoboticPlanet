@@ -1517,7 +1517,9 @@ and `broke` do.
   shallow water that are the same on every screen (`saltLifePlaces`). They feed, look about, wade and sleep. Any robot within `near` (5) tiles of one, hidden or
   not, or an explosion (`fear`), sends the whole flock up (`saltFlockScare`, the sound `flamingos`): it runs over the water into the air and comes down at
   another place with no robot within `calm` (8) tiles, or leaves the map and comes back later. The places and which one a flock picks come from the seed, but
-  each screen moves its own birds, so two players can see a flock at different places. Salt shrimp swim in the deep brine and dart from explosions.
+  each screen moves its own birds, so two players can see a flock at different places. Their voices (js/flamingo-voice.js, `FLAMINGO`; the owner's pick, clear
+  honks) are worked out sample by sample like a bird's throat, windpipe and bill, with a pitch that hardly moves: eight takeoffs (`seeds`), two always made
+  ahead between frames (`flamingoReady`). Don't round their numbers: it changes the sound. Salt shrimp swim in the deep brine and dart from explosions.
   `node tools/salt-life-e2e.js`
 - **Where it is played**: Versus and two people online, Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or Contingency. The mission
   The Salt Mirror (War) teaches it. Saves: `saltCheckSave`; `saltHash` is in `hashState` on this map alone. `node tools/salt-test.js [part] [share]`, and
@@ -8719,6 +8721,7 @@ js/geode-life-ui.js       ...and its own animals: silk moths in the beams, glass
 js/salt.js                The Salt Mirror: the map, the shimmer, trails, the crust, following, spreading out and breaking (part of the simulation)
 js/salt-ai.js             ...how a rival plays it (part of the simulation)
 js/salt-life-ui.js        ...and its animals: flamingos that fly up when any robot comes near, shrimp in the brine (looks only)
+js/flamingo-voice.js      ...and the flamingos' honks, feet and wings, worked out as they are needed (sound only)
 js/salt-ui.js             ...and how it looks: the salt, the sky in the water, trails, cracks and holes, reflections, its evening and night
 js/salt-orders-ui.js      ...its orders: Spread Out, Follow Trail, Break the Crust, the rows on robots' and Mortar Pits' panels, the tips
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire

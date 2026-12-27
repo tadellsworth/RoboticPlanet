@@ -1,7 +1,8 @@
 // The Salt Mirror's own animals (js/salt-life-ui.js), in the real game: node tools/salt-life-e2e.js
 // They are there; the flamingos keep to shallow water and the shrimp to the brine; they never touch the game itself; a robot within
 // 5 tiles sends a flock up, a hidden one too, and one farther off doesn't; so does an explosion; they come down clear of robots; with
-// a robot at every place they leave the map, and come back; none on Saver, and none on The Geode.
+// a robot at every place they leave the map, and come back; none on Saver, and none on The Geode. Their voices are ready before they are
+// needed, a little work at a time, all about as loud, and a flock that goes up is heard.
 'use strict';
 const path = require('node:path'), { chromium } = require('playwright');
 const PAGE = 'file://' + path.join(__dirname, '..', 'index.html');
@@ -21,6 +22,15 @@ let bad = 0; const say = (ok, what, more) => { if (!ok) bad++; console.log((ok ?
   await A.p.waitForFunction(() => SALT_LIFE.of === S && SALT_LIFE.t > 0 && ['life-stand', 'life-stand-far', 'life-go', 'life-go-far', 'life-fly', 'life-shade', 'life-shrimp', 'life-shrimp-shade'].every((n) => saltPic(n)));
   const n = await A.p.evaluate(() => [SALT_LIFE.flocks.length, SALT_LIFE.birds.length, SALT_LIFE.shrimp.length]);
   say(n[0] >= 3 && n[1] >= 15 && n[2] >= 6, 'flamingos and shrimp on The Salt Mirror, and their pictures', `${n[1]} in ${n[0]} flocks, and ${n[2]}`);
+  await A.p.waitForFunction(() => FLAMINGO.wait.length === FLAMINGO.keep, null, { timeout: 25000 }).then(() => say(true, 'two takeoffs are ready to be heard'), () => say(false, 'two takeoffs are ready to be heard'));
+  const v = await A.p.evaluate(() => {
+    UI.paused = true; const F = FLAMINGO, ms = [], loud = [], all = []; let top = 0, odd = 0;
+    for (const s of F.seeds) { const w = flamingoFlock(s); let q; do { const t = performance.now(); q = w.next(); ms.push(performance.now() - t); } while (!q.done); let e = 0; for (const x of q.value) { e += x * x; top = Math.max(top, Math.abs(x)); if (!Number.isFinite(x)) odd++; } loud.push(Math.sqrt(e / q.value.length)); all.push(q.value); }
+    ms.sort((a, b) => a - b); const again = F.wait[0].every((x, k) => x === all[0][k]), G = SALT_LIFE.flocks[0], next = F.wait[0]; AUDIO.last.flamingos = -9; centerOn(G.birds[0].x, G.birds[0].y); const on = sfxReady(); saltFlockScare(G, G.birds[0].x - 3, G.birds[0].y);
+    return { n: all.length, piece: ms[Math.floor(ms.length * 0.95)], top, odd, even: Math.max(...loud) / Math.min(...loud), again, on, heard: F.last === next };
+  });
+  say(v.odd === 0 && v.top < 1 && v.even < 1.45, `${v.n} takeoffs, none too loud and all about as loud`, `peak ${v.top.toFixed(2)}, the loudest ${v.even.toFixed(2)} times the softest`); say(v.again, 'and a takeoff is the same every time it is made');
+  say(v.piece < 12, 'made in short pieces between frames', `19 in 20 under ${v.piece.toFixed(1)} ms`); say(v.on && v.heard, 'a flock that goes up is heard');
   const r = await A.p.evaluate(() => {
     UI.paused = true; const L = SALT_LIFE, again = () => { LIFE.seed = 7; L.of = null; L.t = L.look = 0; saltLifeStart(1); }; again();
     const twin = L.places.filter(([x, y]) => L.places.some(([u, v]) => Math.abs(u - (S.W - x)) < 0.01 && Math.abs(v - (S.H - y)) < 0.01)).length, places = L.places.map(String).join(' ');
