@@ -1434,7 +1434,7 @@ It added nothing on The Ring (-0.0 +/- 0.9) and cost 1.6 +/- 0.9 Alloy on the ot
 | the turtler, 1.3 and 1.5 times its economy | Standard and Long haul | 40 won, 5 lost, 4 drawn: **42 of 49** | 89.5 of 96, what live has | failed, stopped there |
 
 On the 43 turtler games live has played too: 36.5 to live's 40.5 (11 games differ; 1.4 SE, so luck isn't ruled out). At minute 10 it stood 4 to 6 fighting robots ahead of live, at minute 15
-level or behind. It wins as many games by minute 20 (10 to live's 8 of the first 38) and fewer of the long ones. Twin Valleys gave no game: the bench places its sites for two colonies only.
+level or behind. It wins as many games by minute 20 (10 to live's 8 of the first 38) and fewer of the long ones. The code: `rival-experiments/faster-opening`. Twin Valleys gave no game: the bench places its sites for two colonies only.
 
 *Not a way out:* playing the opening only where Fiber is short. Within 9 tiles of the Command Base stand 16 to 62 Fiber on every map type of the set, and Standard and Long haul (16 to 30) are at
 the low end, not the high one.
