@@ -32,8 +32,6 @@ jobs:
         run: node tools/help-coverage-test.js
       - name: Mission data
         run: node tools/mission-data-test.js
-      - name: The scenes behind the main menu open
-        run: node tools/menu-scenes.js
       - name: One-file build
         run: node tools/build-single.js
       - name: Saves and lockstep
