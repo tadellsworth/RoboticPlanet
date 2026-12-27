@@ -1,6 +1,5 @@
-# Renders the Campaigns hub pictures art/menu/contingency.webp (Ithaca I from orbit, from art/globe) and
-# art/menu/missions.webp (the Command Base, a Worker and its first objective, from the game's own art) and
-# art/menu/coop.webp (two colonies' Command Bases joined by a shared supply line, a crate on the way).
+# Renders the Campaigns hub picture art/menu/contingency.webp (Ithaca I from orbit, from art/globe). The Missions' and the co-op
+# scenarios' cards are pictures of the game: node tools/retake-pictures.js menu.
 # Run: python3 tools/menu_icons.py . art/menu
 import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -55,58 +54,3 @@ mc = (0.55+0.25*(nz_-0.5))*np.clip((mnx*L[0]+(-mny)*L[1]+mnz*L[2])*1.1+0.05,0.03
 img = np.where(mi[...,None], mc[...,None]*np.array([1,0.98,0.95]), img)
 img = np.clip(img,0,1)
 Image.fromarray((img*255).astype(np.uint8)).resize((320,320), Image.LANCZOS).save(OUT+'/contingency.webp', quality=86)
-# ---------- Missions: a first order on the ground ----------
-g = Image.open(REPO+'/art/tiles/ground.webp').convert('RGB').resize((S,S))
-canvas = g.convert('RGBA')
-dr = ImageDraw.Draw(canvas, 'RGBA')
-# soft vignette
-v = Image.new('L',(S,S),0); vd = ImageDraw.Draw(v); vd.ellipse((S*0.0,S*0.0,S*1.0,S*1.0), fill=255); v = v.filter(ImageFilter.GaussianBlur(90))
-dark = Image.new('RGBA',(S,S),(10,12,20,200)); canvas = Image.composite(canvas, Image.alpha_composite(canvas, dark), v)
-dr = ImageDraw.Draw(canvas, 'RGBA')
-lander = Image.open(REPO+'/art/buildings/lander@0.webp').convert('RGBA').resize((360,360), Image.LANCZOS)
-canvas.alpha_composite(lander, (-110, 250))
-# objective: a glowing cyan target ring up-right, and a dashed route to it
-tx, ty = int(S*0.74), int(S*0.30)
-glow = Image.new('RGBA',(S,S),(0,0,0,0)); gd = ImageDraw.Draw(glow)
-for rr,a in ((62,60),(50,110)): gd.ellipse((tx-rr,ty-rr*0.62,tx+rr,ty+rr*0.62), outline=(56,212,255,a), width=10)
-glow = glow.filter(ImageFilter.GaussianBlur(8)); canvas.alpha_composite(glow)
-dr = ImageDraw.Draw(canvas, 'RGBA')
-dr.ellipse((tx-52,ty-32,tx+52,ty+32), outline=(120,230,255,255), width=6)
-dr.ellipse((tx-20,ty-12,tx+20,ty+12), fill=(56,212,255,200))
-# chevron above the ring
-dr.polygon([(tx-22,ty-92),(tx+22,ty-92),(tx,ty-56)], fill=(255,211,107,255))
-# dashed route from the worker to the ring
-wx, wy = int(S*0.50), int(S*0.60)
-pts = [(wx, wy), (int(S*0.62), int(S*0.44)), (tx-30, ty+30)]
-for (x0,y0),(x1,y1) in zip(pts, pts[1:]):
-    n = int(np.hypot(x1-x0,y1-y0)//18)
-    for k in range(n):
-        if k%2: continue
-        a0, a1 = k/n, min(1,(k+1)/n)
-        dr.line((x0+(x1-x0)*a0, y0+(y1-y0)*a0, x0+(x1-x0)*a1, y0+(y1-y0)*a1), fill=(56,212,255,230), width=7)
-worker = Image.open(REPO+'/art/bots/worker@0-f0.webp').convert('RGBA').resize((150,150), Image.LANCZOS).rotate(40, expand=True, resample=Image.BICUBIC)
-canvas.alpha_composite(worker, (wx-worker.width//2, wy-worker.height//2))
-canvas.convert('RGB').resize((320,320), Image.LANCZOS).save(OUT+'/missions.webp', quality=86)
-
-# ---------- Co-op scenarios: two Commands, one landing ----------
-g=Image.open(REPO+'/art/tiles/ground.webp').convert('RGB').resize((S,S)); canvas=g.convert('RGBA')
-v=Image.new('L',(S,S),0); ImageDraw.Draw(v).ellipse((0,0,S,S),fill=255); v=v.filter(ImageFilter.GaussianBlur(90))
-dark=Image.new('RGBA',(S,S),(10,12,20,200)); canvas=Image.composite(canvas, Image.alpha_composite(canvas,dark), v)
-a=Image.open(REPO+'/art/buildings/lander@0.webp').convert('RGBA').resize((270,270),Image.LANCZOS)
-b=Image.open(REPO+'/art/buildings/lander@1.webp').convert('RGBA').resize((270,270),Image.LANCZOS)
-ax,ay=180,455; bx,by=462,188   # centres
-# shared road: a lit dashed link between the two bases
-dr=ImageDraw.Draw(canvas,'RGBA')
-glow=Image.new('RGBA',(S,S),(0,0,0,0)); gd=ImageDraw.Draw(glow); gd.line((ax,ay,bx,by),fill=(255,211,107,140),width=26)
-canvas.alpha_composite(glow.filter(ImageFilter.GaussianBlur(12))); dr=ImageDraw.Draw(canvas,'RGBA')
-n=int(np.hypot(bx-ax,by-ay)//20)
-for k in range(0,n,2):
-    t0,t1=k/n,min(1,(k+1)/n)
-    dr.line((ax+(bx-ax)*t0,ay+(by-ay)*t0,ax+(bx-ax)*t1,ay+(by-ay)*t1),fill=(255,211,107,240),width=8)
-canvas.alpha_composite(b,(bx-135,by-135)); canvas.alpha_composite(a,(ax-135,ay-135))
-# a goods crate on the road, halfway
-cx,cy=(ax+bx)//2,(ay+by)//2
-dr=ImageDraw.Draw(canvas,'RGBA')
-dr.rounded_rectangle((cx-26,cy-26,cx+26,cy+26),radius=6,fill=(196,140,72,255),outline=(255,226,160,255),width=5)
-dr.line((cx-26,cy,cx+26,cy),fill=(120,80,36,255),width=4); dr.line((cx,cy-26,cx,cy+26),fill=(120,80,36,255),width=4)
-canvas.convert('RGB').resize((320,320),Image.LANCZOS).save(OUT+'/coop.webp',quality=86)

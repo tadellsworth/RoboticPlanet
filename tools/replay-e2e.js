@@ -50,7 +50,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('Replays lists the game', rows.length === 1 && /Planet #\d+/.test(rows[0]) && /3:00/.test(rows[0]), rows);
   await page.screenshot({ path: path.join(out, 'replays-screen.png') });
   await page.click('#rp-list .rp-row button[data-a="watch"]');
-  await page.waitForFunction(() => RP.on && UI.inGame && !RP.busy, null, { timeout: 180000 });
+  await page.waitForFunction(() => RP.on && UI.inGame && !RP.busy && !(typeof landHolds === 'function' && landHolds()), null, { timeout: 180000 }); // (landHolds: it stands still while its map is painted, under a cover)
   const t1 = await page.evaluate(() => S.tick);
   await page.waitForTimeout(1500);
   const t2 = await page.evaluate(() => ({ tick: S.tick, bar: !document.getElementById('replay-bar').hidden, me: ME, watching: document.body.classList.contains('replaying') }));

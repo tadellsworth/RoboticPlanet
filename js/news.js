@@ -18,7 +18,9 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-27', when: 'December 27', title: 'Leaderboards', items: [
+  { at: '2026-12-27', when: 'December 27', title: 'A new look for the land, and leaderboards', items: [
+    ['A new look for the land', 'All twelve regions are redrawn to look like real ground, with cliffs of layered rock, winding shores and new plants. Ore, Crystal and the other deposits look new too.', { card: 'land', name: 'The New Land', line: 'All twelve regions, with real-looking cliffs and shores' }],
+    ['New-look landmarks', 'The landmarks are redrawn to match: the Pathfinder\'s hull, the Ring Shard Spire, the Stone Forest, the Clock Geyser, the walls of The Dam and more.', 'small'],
     ['Leaderboards', 'The best times on the Daily and the Weekly Planet: today, yesterday, this week and last week. Sign in and pick a name, and your best win on each planet is added.', { card: 'leaderboards', name: 'Best times', line: 'Leaderboards, for the Daily and the Weekly Planet', focus: '85% 50%' }],
     ['Watch the winning games', 'When a day or a week is over, anyone can watch its ten best games from the board.', 'small'],
     ['A saved Daily counts', 'Save the Daily Planet and finish it later: the time counts for the day you started it.', 'small'],

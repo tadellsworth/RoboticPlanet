@@ -596,11 +596,12 @@ function duskResColour(ctx, ox, oy, z, a) {
       drawArt(ctx, reedArt(P.v, reedState(S.grow[t], S.amt[t]), 'art'), ox + (i + 0.5 + P.dx) * z, oy + (j + 0.5 + P.dy) * z, z);
       continue;
     }
-    const art = (biomeRes(r) ? resArt(r, i, j, false, S.amt[t]) : ART[RES[r].key]) || (r === R_VEIN ? ART['vein-hollow'] : null);
+    const art = (biomeRes(r) ? resArt(r, i, j, false, S.amt[t]) : r === R_CROP && landCropOn() ? landCrop(S.grow[t], i, j) : ART[RES[r].key]) || (r === R_VEIN ? ART['vein-hollow'] : null);
     if (!art) continue; // (a deposit drawn in code, while its art loads: it comes back once the art is in)
     // (as drawResource; a Boulder's pale sandstone at half: in full it came out salmon over the grey)
     ctx.globalAlpha = a * (under ? 0.4 : 1) * ((r === R_CROP || r === R_VEIN) && S.grow[t] < 1 ? 0.85 : 1) * (r === R_BOULDER ? 0.55 : 1);
-    drawArt(ctx, art, ox + (i + 0.5) * z, oy + (j + 0.5) * z, z * resArtScale(r, S.amt[t], S.grow[t], i, j));
+    const at = typeof landShift === 'function' ? landShift(r, i, j) : null; // (window.NEWLAND: where it lies on its tile)
+    drawArt(ctx, art, ox + (i + 0.5 + (at ? at[0] : 0)) * z, oy + (j + 0.5 + (at ? at[1] : 0)) * z, z * resArtScale(r, S.amt[t], S.grow[t], i, j));
   }
   ctx.restore();
 }
@@ -1024,7 +1025,7 @@ function duskSilBake(D) {
     c.width = S.W * px; c.height = S.H * px;
     const x = c.getContext('2d'), k = px / TP;
     x.setTransform(k, 0, 0, k, 0, 0);
-    x.hdScale = k;
+    x.hdScale = k; x.casts = true; // (casts: the natural land's flat things aren't in it, LAND_LOW in js/land-look.js)
     L = DUSK.sil = { c, ctx: x, row: 0, ready: false, of: S, occ: null };
   }
   if (L.ready) return;

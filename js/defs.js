@@ -65,9 +65,9 @@ const BIOMES = {
   lunar: { name: 'Argos', kind: 'Lunar: the moon', region: 'Argos, the moon', plants: 0.12, weights: [1, 1, 1, 1, 1, 0.12], silent: true, desc: 'Gray craters, ice pools and a few crashed probes. Occasional ring dust overhead. No Murmur on Argos.' },
   alien: { name: 'The Bloom', kind: 'Alien bloom', region: 'the Bloom', plants: 0.3, desc: 'Violet moss and alien plants that glow at night, with pink lakes. Occasional auroras.' },
   springs: { name: 'Steamwells', kind: 'Geothermal basin', region: 'Steamwells', plants: 0.13, weights: [1, 0.85, 0.63, 0.34, 1.15, 0.46],
-    desc: 'Turquoise and amber hot springs on limestone terraces, with steam vents and geysers.' },
+    desc: 'Turquoise lakes and dried-out mineral pools among pale limestone terraces, with steam vents and geysers.' },
   tropical: { name: 'The Shoals', kind: 'Tropical islands', region: 'the Shoals', plants: 0.30, groves: true, navalOnly: true,
-    desc: 'White coral sand, coconut palms and clear turquoise water over reefs. Naval maps only.' },
+    desc: 'Pale coral sand, coconut palms and clear turquoise water over reefs. Naval maps only.' },
   // The Hollow's own underground look: forced by its map type (SHAPE_PRESETS hollow), never offered by the biome picker
   // (it isn't in BIOME_ORDER). Its own art (art/biomes/hollow) loads only when it is played (LAZY_BIOMES in render.js).
   hollow: { name: 'The Hollow', kind: 'Underground caverns', region: 'the Hollow', plants: 0.1, desc: 'Underground caverns where it is always night, with violet Bloom on the walls, black lakes and chasms. Daylight only under the breach shafts. Occasional ceiling tremors.' },

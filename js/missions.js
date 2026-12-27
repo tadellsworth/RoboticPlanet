@@ -560,7 +560,7 @@ const MISSIONS = [
   },
   {
     id: 'groundwork', name: 'Groundwork', chapter: 'First Steps',
-    brief: 'Draw your first road in Paths, out to the gray boulders past your border. Then quarry their Stone and make Cement from it.',
+    brief: 'Draw your first road in Paths, out to the pale boulders past your border. Then quarry their Stone and make Cement from it.',
     intro: [
       'Nearly every building and every road needs Cement, which is made from Stone.',
       'The boulders are past your border. This time, draw the road first, in Paths (R), then build at its end.',
@@ -590,7 +590,7 @@ const MISSIONS = [
           }
           return 0;
         },
-        hint: '<b>Paths</b> (<kbd>R</kbd>): zoom out to see the gray boulders up and right, drag a road out to them, tap <b>Build</b>.',
+        hint: '<b>Paths</b> (<kbd>R</kbd>): zoom out to see the pale boulders up and right, drag a road out to them, tap <b>Build</b>.',
         ui: "#btn-road, #banner-seg [data-v='road'], #banner-ok" },
       { kind: 'placed', type: 'quarry', n: 1, text: 'Place a Quarry by the boulders',
         count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'quarry').length,
@@ -612,7 +612,7 @@ const MISSIONS = [
       'Low robots look for a Fuel Station; drained ones work at half speed.',
       'A job goes to the Worker with the shortest walk that can get there and back to a Fuel Station on its charge: put one near the work.',
       'Fuel is a liquid: your Tanker carries it to the Fuel Station, not the Haulers.',
-      'Then find Ore (dark veins) and Crystal (violet clusters). Later buildings and robots need them.',
+      'Then find Ore (orange veins) and Crystal (violet clusters). Later buildings and robots need them.',
       'The robot counter (U) shows what every robot is doing; Show workers marks them on the map.',
     ],
     mode: 'colony', seed: 1303, size: 0, rough: 1, rich: 3, biome: 'polar', shape: 0, limit: [0, 0, 12],
@@ -622,7 +622,7 @@ const MISSIONS = [
         hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Move</b> (<kbd>3</kbd>) → <b>Fuel Station</b> (<kbd>F</kbd>), touching a road near the work.',
         ui: "#btn-build, #build-tabs [data-g='move'], .bcard[data-t='charger']" },
       { kind: 'built', type: 'mine', n: 1,
-        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Ore Mine</b> (<kbd>R</kbd>) by the dark ore veins above your base, joined to your roads.',
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Ore Mine</b> (<kbd>R</kbd>) by the orange ore veins above your base, joined to your roads.',
         ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='mine']" },
       { kind: 'built', type: 'tap', n: 1,
         hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Crystal Tap</b> (<kbd>C</kbd>) by the violet crystals above your base, with a road.',
@@ -3008,7 +3008,7 @@ const MISSIONS = [
     id: 'titanium', name: 'Titanium', chapter: 'War',
     brief: 'The survey kept a little Titanium back for the arks. A rival Outpost stands on it. Take the spot, put Plate on your warbots and run factories without Workers.',
     intro: [
-      '<b>Titanium</b> is rare: silver slabs on dark rock, in a few rich spots far from any Command Base (on the minimap, a silver dot in a dark ring). It is never for sale.',
+      '<b>Titanium</b> is rare: broad slabs of pale silver, in a few rich spots far from any Command Base (on the minimap, a silver dot in a dark ring). It is never for sale.',
       'An <b>Ore Mine</b> within 4 tiles digs it, slowly, one Mine to a deposit. On enemy land the Mine stops, so hold the spot.',
       'A <b>Plate Mill</b> makes <b>Plate</b> from Alloy and Titanium: armor that takes the first 6 damage a warbot gets, then is gone.',
       'Warbots resting out in the open within 25 tiles of your Command Base, a Depot or a Barracks go and put Plate on by themselves. Those waiting in the Command Base put it on as you send them out; guards inside a fort wear none.',

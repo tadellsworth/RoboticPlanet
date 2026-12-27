@@ -460,7 +460,7 @@ function tfSiteGround(ctx, b, x, y, z, ox, oy, saver) {
     if (wl > 0.01) {
       const q = band(0, wl, w * 0.86), wt = R.tex && R.tex.water, H = R.tfWater || (R.tfWater = {});
       if (wt && H.img !== wt.img) { H.img = wt.img; H.pat = null; }
-      ctx.fillStyle = wt ? tfPattern(ctx, H, wt.img, ox, oy, z, 4) : '#2f7fa8';
+      ctx.fillStyle = wt ? tfPattern(ctx, H, wt.img, ox, oy, z, wt.wide || 4) : '#2f7fa8';
       ctx.fillRect(q[0], q[1], q[2] - q[0], q[3] - q[1]);
       const [hx, hy] = along(wl);
       const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, z * 0.28); g.addColorStop(0, 'rgba(150,98,62,0.7)'); g.addColorStop(1, 'rgba(150,98,62,0)');
