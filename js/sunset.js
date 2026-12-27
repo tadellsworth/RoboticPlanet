@@ -535,6 +535,53 @@ function duskShimmer(ctx, D, f = 1) {
   ctx.restore();
 }
 
+/** Where the line between day and night lies at clock time x, on D: `line` (its ends' x on screen) and `lineAt(y)`. */
+function duskLine(D, x, ox, oy, z) {
+  // Its place: across the map in a minute (dusk from 340 s, dawn from 700 s), east to west.
+  const sweep = D.dawn ? (((x - DUSK_TIMES.dawn[0] - 5) % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len : x - DUSK_TIMES.dusk[0] - 55;
+  const p = clamp(sweep / 60, 0, 1), line = ox + S.W * z * (1.12 - 1.24 * p);
+  // The line is bowed, as a shadow's edge on a round world is (the owner, Nov 21 2026): its middle (the map's middle
+  // row) leads by `bend`, its ends trail, an arc across the map's height.
+  const bend = S.H * z * 0.09, cy = oy + S.H * z / 2, hh = Math.max(1, S.H * z / 2);
+  D.line = line; D.lineAt = (y) => { const t = Math.max(-1.4, Math.min(1.4, (y - cy) / hh)); return line - bend * (1 - t * t); };
+}
+
+/**
+ * The same line on the space maps, for the frame (D: duskFrame, which duskGround isn't called there to work out): how it lies to the land in view. 0: there
+ * is none, or it hasn't come (or has gone) and the land is all in the light; 1: it's crossing; 2: it has gone over and all the land in view is on its night side.
+ */
+function duskLineOver(D, ox, oy, z) {
+  if (!D || !D.B.terminator || (typeof SKY !== 'undefined' && SKY.on)) return 0;
+  duskLine(D, duskClock(), ox, oy, z);
+  let x0 = Infinity, x1 = -Infinity; for (let y = 0; y <= R.h + 8; y += 8) { const x = D.lineAt(y); if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  const m = Math.max(4, z * 0.4) * 1.6, before = x1 + m < Math.max(0, ox - z), past = x0 - m > Math.min(R.w, ox + (S.W + 1) * z); // (before, past: it lies left or right of all the land in view, its soft edge with it)
+  return before ? (D.dawn ? 0 : 2) : past ? (D.dawn ? 2 : 0) : 1;
+}
+/** How much of the night's shade the line leaves behind it, and that shade's color. */
+function duskLineShade(D) { return [D.env / (D.dawn ? 0.62 : 1), duskRgb(D.pal.shade)]; }
+const DUSK_LINE_STEPS = 4; // (its soft edge: so many steps of shade, one over the other; past it they lie over all)
+
+/**
+ * The line crossing (duskLineOver: 1), drawn into the space maps' light picture `b` (a share k of the screen's size) before the lamps
+ * are put in it, so a lamp still opens the dark behind the line (spaceBedLight, js/space-look.js). Clipped to the land
+ * with the rest of that light.
+ */
+function duskLineLight(b, D, k) {
+  const [a, shade] = duskLineShade(D), soft = Math.max(4, R.cam.z * 0.4), steps = DUSK_LINE_STEPS;
+  b.save(); b.setTransform(k, 0, 0, k, 0, 0);
+  b.globalCompositeOperation = 'multiply'; b.fillStyle = shade;
+  for (let i = 0; i < steps; i++) { b.globalAlpha = (0.78 * a) / steps; duskNightPath(b, D, -soft + (2 * soft * (i + 0.5)) / steps); b.fill(); }
+  // the last light along it: low, warm from the planet's air it has come through
+  b.globalCompositeOperation = 'screen'; b.globalAlpha = 0.5 * a; b.strokeStyle = 'rgb(190,120,84)'; b.lineWidth = soft * 0.8;
+  b.beginPath(); for (let y = 0; y <= R.h + 8; y += 8) { const x = D.lineAt(y) + (D.dawn ? soft : -soft); if (y === 0) b.moveTo(x, y); else b.lineTo(x, y); } b.stroke();
+  b.restore();
+}
+/** The same once it has gone over (2): its shade (a, shade: duskLineShade) over all of the picture, w x h px. */
+function duskLinePast(b, a, shade, w, h) {
+  b.globalCompositeOperation = 'multiply'; b.fillStyle = shade; b.globalAlpha = (0.78 * a) / DUSK_LINE_STEPS; for (let i = 0; i < DUSK_LINE_STEPS; i++) b.fillRect(0, 0, w, h);
+  b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
+}
+
 /**
  * Argos at dusk and dawn: no air to redden the light, so the evening's warm cast is taken out (a cool, colourless grade),
  * and the line between day and night sweeps across the land from east to west, hard-edged, in about a minute.
@@ -546,14 +593,8 @@ function duskTerminator(ctx, ox, oy, z, D) {
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, R.w, R.h);
   duskResColour(ctx, ox, oy, z, 0.85 * a);
-  // The line's place: across the map in a minute (dusk from 340 s, dawn from 700 s), east to west.
-  const sweep = D.dawn ? (((x - DUSK_TIMES.dawn[0] - 5) % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len : x - DUSK_TIMES.dusk[0] - 55;
-  const p = clamp(sweep / 60, 0, 1), line = ox + S.W * z * (1.12 - 1.24 * p), soft = Math.max(2, z * 0.35);
-  const dark = duskRgb(D.pal.shade);
-  // The line is bowed, as a shadow's edge on a round world is (the owner, Nov 21 2026): its middle (the map's middle
-  // row) leads by `bend`, its ends trail, an arc across the map's height.
-  const bend = S.H * z * 0.09, cy = oy + S.H * z / 2, hh = Math.max(1, S.H * z / 2);
-  D.line = line; D.lineAt = (y) => { const t = Math.max(-1.4, Math.min(1.4, (y - cy) / hh)); return line - bend * (1 - t * t); };
+  duskLine(D, x, ox, oy, z);
+  const soft = Math.max(2, z * 0.35), dark = duskRgb(D.pal.shade);
   ctx.globalCompositeOperation = 'multiply';
   ctx.fillStyle = dark;
   const steps = 6; // (the soft edge: the night laid down in thin bands across the line, fading in)
@@ -624,9 +665,9 @@ function duskSky(ctx, ox, oy, z) {
   const D = DUSK.st, moving = typeof SKY !== 'undefined' && SKY.on;
   if (moving) skyOver(ctx, z); // (Moving night: the grade along the line)
   if (!D) return;
-  const a = D.env * D.mute * D.zf, P = D.pal;
+  const a = D.env * D.mute * D.zf, P = D.pal, space = R.void && SPACE_NEW.light; // (space: the maps in space have their own light, js/space-look.js; only what stands behind the night line is darkened here)
   ctx.save();
-  const L = D.saver || D.B.terminator || moving ? 0 : D.lite, full = L < 0.999 && !moving ? 1 - L : 0;
+  const L = D.saver || D.B.terminator || moving ? 0 : D.lite, full = L < 0.999 && !moving && !space ? 1 - L : 0;
   // The grade: soft light, so the buildings and robots keep their contrast and their colours.
   if (full) {
     ctx.globalCompositeOperation = 'soft-light';
@@ -648,7 +689,7 @@ function duskSky(ctx, ox, oy, z) {
   if (D.B.terminator && D.line != null && !moving) {
     // Argos: what stands on the night side of the terminator goes into its shadow too (a little: it has its own lights).
     ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.45 * D.env / (D.dawn ? 0.62 : 1);
+    ctx.globalAlpha = (space ? 0.22 : 0.45) * D.env / (D.dawn ? 0.62 : 1);
     ctx.fillStyle = duskRgb(P.shade);
     if (D.lineAt) {
       if (R.void && typeof ringClipLand === 'function') { ctx.save(); ringClipLand(ctx, ox, oy, z); } // (The Ring: on the asteroids only; the space has its own light, js/ring.js)

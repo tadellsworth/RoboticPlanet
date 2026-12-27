@@ -2,9 +2,9 @@
 # -180 at the left, north up, with every region, territory, sea and landmark named, the ringfall belt, a legend and Argos) and
 # art/lore/atlas-globe.webp (three sides of the globe). The planet itself is out/surface.png (paint.py), its lines lines.py's.
 # orbit() puts the Lore guide's Ithaca I from orbit (art/lore/ithaca.webp, and its crop art/menu/campaign.webp) together from the Ring
-# map's own sky, planet, star and moon (art/ring/, tools/ringsky/ringsky.py: run that first).
+# map's own sky, planet, star and moon in full daylight (out/orbit: GROUND=GROUND python3 tools/ringsky/ringsky.py lore tools/atlas/out/orbit, first).
 # Usage: python3 tools/atlas/make.py atlas (or orbit)
-import os, math, numpy as np
+import os, math, json, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import planet as P, shape as SH
 from lines import lines
@@ -102,13 +102,17 @@ def draw():
     for im, f, q in ((flat(), 'atlas.webp', 78), (globes(), 'atlas-globe.webp', 84)):
         fn = os.path.join(P.ROOT, 'art', 'lore', f); im.save(fn, quality=q, method=6); print(f, im.size, os.path.getsize(fn))
 def orbit():
-    A = lambda f: Image.open(os.path.join(P.ROOT, 'art', 'ring', f)).convert('RGBA'); w, h = 2560, 1440; X, Y = 1496, 744
+    D = os.path.join(P.OUT, 'orbit'); assert os.path.exists(D), 'first: GROUND=GROUND python3 tools/ringsky/ringsky.py lore ' + D     # (the Ring map's own planet, in full daylight)
+    A = lambda f: Image.open(os.path.join(D, f)).convert('RGBA'); w, h = 2560, 1440; X, Y = 1496, 744
     im = A('sky.webp').resize((w, w * 5 // 8), Image.LANCZOS).crop((0, 80, w, 80 + h)); s = A('corvane.webp').resize((1150, 1150), Image.LANCZOS); lay = Image.new('RGBA', (w, h), (0, 0, 0, 255)); lay.paste(s, (84 - 575, 110 - 575), s)
     im = Image.fromarray(np.clip(np.asarray(im, np.float32) + np.asarray(lay, np.float32) * [1, 1, 1, 0], 0, 255).astype(np.uint8), 'RGBA')
     f = Image.new('L', (w, h)); d = ImageDraw.Draw(f)           # (ringfall: a few pieces of the Ring coming down on the day side)
     for x, y, l in ((940, 250, 90), (1064, 196, 60), (1120, 268, 120), (1240, 214, 70), (1010, 356, 80)):
         for k in range(40): t = k / 40; d.line([x + l * .62 * t, y + l * t, x + l * .62 * (t + .03), y + l * (t + .03)], fill=int(235 * t ** 1.6), width=2 + (t > .8))
     im.paste((255, 226, 196), (0, 0), f.filter(ImageFilter.GaussianBlur(.9)))
-    p = A('planet-day.webp'); im.alpha_composite(p, (X - p.width // 2, Y - p.height // 2)); m = A('argos-day.webp').resize((136, 136), Image.LANCZOS); im.alpha_composite(m, (2200, 76))
+    art = json.loads(open(os.path.join(D, 'ring-art.js')).read().split('window.RING_ART = ', 1)[1].rstrip().rstrip(';'))
+    for n in ('ring-day', 'ithaca-day'):                        # (the Ring first, then the planet with the Ring's front over it; Ithaca I 420 px in radius)
+        q = art[n]; k = 420 / q['r']; p = A(n + '.webp').resize((round(q['w'] * k), round(q['h'] * k)), Image.LANCZOS); im.alpha_composite(p, (round(X - q['cx'] * k), round(Y - q['cy'] * k)))
+    m = A('argos-day.webp').resize((136, 136), Image.LANCZOS); im.alpha_composite(m, (2200, 76))
     im = im.convert('RGB').resize((1280, 720), Image.LANCZOS); c = im.crop((748 - 232, 372 - 232, 748 + 232, 372 + 232)).resize((160, 160), Image.LANCZOS)
     for o, f, q in ((im, 'lore/ithaca.webp', 86), (c, 'menu/campaign.webp', 84)): fn = os.path.join(P.ROOT, 'art', f); o.save(fn, quality=q, method=6); print(f, os.path.getsize(fn))

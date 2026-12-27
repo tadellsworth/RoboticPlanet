@@ -12,11 +12,11 @@
  *     two twin turrets, a spinal gun). Extra frames: the Flagship's launch rails lit (flagship-launch) while a Gunship goes
  *     up off its deck, the Line Ship's turrets trained to port or starboard and firing (line-fireL, line-fireR).
  *   - In code: the Flagship's main battery (two heavy turrets fore and aft, trained on what they fire at, a flash and smoke
- *     at the muzzles, the barrels kicking back: drawCapBattery), the engines' glow (brighter under way), the shadow far below, the shield (the Shield Dome's pale blue
- *     drawn round the hull: a faint fill, a crisp rim, a hexagon lattice with a shimmer over it; panels flash and a ring
- *     spreads where a shot lands; it flickers and breaks up as it fails; it draws back round from the stern as it
- *     recharges; a soft blue spill under it at night), the broadsides' muzzle flashes and shells, the launch rail's
- *     streak, the ship breaking up, the two bars over it (shield, then hull). With no art everything is drawn in code.
+ *     at the muzzles, the barrels kicking back: drawCapBattery), the engines' small flames (longer under way: spaceFlame), its
+ *     shadow on whatever plates or rock it flies over (spaceCast), the shield (a soft pale-blue bubble round the hull, clearer
+ *     in the middle, brighter toward the sun, no line: capSkin; the panels round the place a shot lands light up; it flickers
+ *     and breaks up as it fails; it draws back round from the stern as it recharges), the broadsides' muzzle flashes and
+ *     shells, the launch rail's streak, the ship breaking up, the two bars over it (shield, then hull). With no art everything is drawn in code.
  *   - The home stations' decks are painted as Orbital platforms' decks (orbDeckPaint), the rocks as The Ring's.
  *   - Panels: a capital ship's rows, buttons and orders (capRows, capButtons), the Flagship's deck (its yard), the Army
  *     panel's capital ships, the map pick (tapping its hull), the minimap's marks.
@@ -28,7 +28,7 @@ const FLEET_LOOK = {
   hull: { flagship: [3.05, 0.95], line: [2.25, 0.6] }, // (half length, half width in tiles: the shield is drawn round this)
   shield: '120,200,255', rim: '200,236,255',
   // the engines' nozzles, as fractions of the frame from its middle (nose east)
-  eng: { flagship: [[-0.455, -0.075], [-0.455, -0.025], [-0.455, 0.025], [-0.455, 0.075]], line: [[-0.455, -0.045], [-0.455, 0], [-0.455, 0.045]] },
+  eng: { flagship: [[-0.470, -0.049], [-0.470, -0.0163], [-0.470, 0.0163], [-0.470, 0.049]], line: [[-0.470, -0.0319], [-0.470, 0], [-0.470, 0.0319]] },
   // its turrets' muzzles (a broadside's flashes): fractions of the frame along it, and out to the side
   guns: { line: [[0.12, 0.06], [-0.05, 0.06], [0.3, 0.02]] },
   // the Flagship's main battery: its two turrets along its centreline (fractions of the frame: CAPITAL.flagship.battery.at
@@ -40,14 +40,13 @@ const FLEET_LOOK = {
   plume: '#ffc47a',
 };
 
-/** The sprite for capital ship u now: firing (a Line Ship's turrets trained), launching (the Flagship's rails lit), or plain. */
-function capArt(u) {
-  if (u.type === 'line') {
-    const f = capFxOf(u, 'broadside');
-    if (f) { const a = artFor(f.side > 0 ? 'line-fireR' : 'line-fireL', u.owner); if (a) return a; }
-  } else if (capFxOf(u, 'caplaunch')) { const a = artFor('flagship-launch', u.owner); if (a) return a; }
-  return artFor(u.type, u.owner);
+/** The picture for capital ship u now, by name: firing (a Line Ship's turrets trained), launching (the Flagship's rails lit), or plain. */
+function capKey(u) {
+  if (u.type === 'line') { const f = capFxOf(u, 'broadside'); if (f) return f.side > 0 ? 'line-fireR' : 'line-fireL'; } else if (capFxOf(u, 'caplaunch')) return 'flagship-launch';
+  return u.type;
 }
+/** The same as a finished sprite, by day, nose east (where js/space-lit.js can't light its own). */
+function capArt(u) { return artFor(capKey(u), u.owner) || artFor(u.type, u.owner); }
 /** The newest live effect of `type` on capital ship u (a hit, a launch, a broadside), or null. */
 function capFxOf(u, type) {
   let best = null;
@@ -63,38 +62,14 @@ function capPt(u, sx, sy, F, fx, fy) {
 
 /** Capital ship u at (sx, sy) on screen (its middle), tile size z. */
 function drawCapital(ctx, u, sx, sy, z) {
-  const F = z * FLEET_LOOK.frame[u.type], f = u.face || 0, art = capArt(u), H = FLEET_LOOK.hull[u.type];
-  const bob = Math.sin((R.time || 0) * 0.9 + u.id) * 0.03 * z, y = sy - z * 0.35 + bob;
-  // Its shadow, far below on the void (faint) or on a deck.
-  ctx.save();
-  ctx.globalAlpha *= 0.22 * (TOD.active ? 1 - 0.45 * (TOD.state.pools || 0) : 1);
-  ctx.translate(sx + z * 0.75, sy + z * 1.0); ctx.rotate(f);
-  const sil = art && typeof artShadow === 'function' ? artShadow(art) : null; // (its own silhouette, as the craft's)
-  if (sil) drawArtRaw(ctx, sil, 0, 0, F, 0);
-  else { ctx.fillStyle = 'rgba(4,8,14,1)'; ctx.beginPath(); ctx.ellipse(0, 0, H[0] * z, H[1] * z * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-  // At night its team lights, and its shield's soft blue spill, pool on the void under it (faint, under the hull).
-  if (TOD.active && TOD.state.pools > 0.05 && typeof drawLightPool === 'function') {
-    const ga = ctx.globalAlpha, frac = clamp((u.cs ?? 0) / CAPITAL[u.type].sh, 0, 1);
-    ctx.globalAlpha = ga * 0.35; drawLightPool(ctx, sx, sy, z * H[0] * 0.55, PLAYER_COLORS[u.owner] || '#ffffff');
-    if (frac > 0) { ctx.globalAlpha = ga * 0.25 * frac; drawLightPool(ctx, sx, sy, z * H[0] * 0.7, '#78c8ff'); }
-    ctx.globalAlpha = ga;
-  }
-  // The engines' glow, behind the hull: longer and brighter under way.
-  {
-    const go = clamp((u.vel || 0) / (BOTS[u.type].speed || 1), 0, 1), pulse = 0.85 + 0.15 * Math.sin((R.time || 0) * 23 + u.id);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const [ex, ey] of FLEET_LOOK.eng[u.type]) {
-      const [x0, y0] = capPt(u, sx, y, F, ex, ey), len = F * (0.03 + 0.07 * go) * pulse, r = F * 0.022 * (1 + 0.4 * go);
-      const tx = x0 - Math.cos(f) * len, ty = y0 - Math.sin(f) * len;
-      const g = ctx.createRadialGradient(x0, y0, 0, x0, y0, r * 2.4 + len * 0.5);
-      g.addColorStop(0, `rgba(255,244,224,${0.55 + 0.3 * go})`); g.addColorStop(0.35, `rgba(255,196,122,${0.35 + 0.25 * go})`); g.addColorStop(1, 'rgba(255,122,58,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x0, y0, r * 2.4 + len * 0.5, 0, Math.PI * 2); ctx.fill();
-      if (go > 0.05) { ctx.strokeStyle = `rgba(255,210,150,${0.35 * go})`; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(tx, ty); ctx.stroke(); }
-    }
-    ctx.restore();
-  }
-  if (art) drawArt(ctx, art, sx, y, F, f);
+  const F = z * FLEET_LOOK.frame[u.type], f = u.face || 0, art = capArt(u), H = FLEET_LOOK.hull[u.type], key = capKey(u);
+  const bob = Math.sin(spaceTime() * 0.9 + u.id) * 0.03 * z, y = sy - z * 0.35 + bob;
+  // Its shadow, on whatever deck or rock is under it (nothing is under it over the void).
+  spaceCast(ctx, key, art, u.x, u.y, 0.9, sx - u.x * z, sy - u.y * z, z, F, f, 0.46);
+  // The engines: a glow in each nozzle, a flame behind it as it gets under way.
+  const go = clamp((u.vel || 0) / (BOTS[u.type].speed || 1), 0, 1);
+  FLEET_LOOK.eng[u.type].forEach(([ex, ey], n) => { const [x0, y0] = capPt(u, sx, y, F, ex, ey); spaceFlame(ctx, x0, y0, f, F * (0.035 + 0.12 * go), F * (0.030 + 0.012 * go), 0.55 + 0.45 * go, u.id + n); });
+  if (drawLit(ctx, key, u.owner, sx, y, F, f)); else if (art) drawArt(ctx, art, sx, y, F, f);
   else capCodeHull(ctx, u, sx, y, z);
   // A Gunship going up off the Flagship's deck: a streak of light down its launch rail.
   const L = u.type === 'flagship' && capFxOf(u, 'caplaunch');
@@ -102,11 +77,10 @@ function drawCapital(ctx, u, sx, sy, z) {
     const k = L.t / L.life, Rl = FLEET_LOOK.rails, off = L.rail > 0 ? Rl.off[1] : Rl.off[0], q = clamp(k / 0.6, 0, 1);
     const [ax, ay] = capPt(u, sx, y, F, Rl.from, off), [bx, by] = capPt(u, sx, y, F, Rl.from + (Rl.to - Rl.from) * q, off);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    ctx.strokeStyle = PLAYER_COLORS[u.owner] || '#9fe8ff'; ctx.globalAlpha = 0.8 * (1 - k); ctx.lineWidth = Math.max(2, z * 0.12);
+    ctx.strokeStyle = PLAYER_COLORS[u.owner] || '#9fe8ff'; ctx.globalAlpha = 0.8 * (1 - k); ctx.lineWidth = Math.max(1.5, z * 0.08);
     ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, z * 0.04); ctx.stroke();
-    const g = ctx.createRadialGradient(bx, by, 0, bx, by, z * 0.5); g.addColorStop(0, `rgba(255,255,255,${0.8 * (1 - k)})`); g.addColorStop(1, 'rgba(160,230,255,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, z * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, z * 0.025); ctx.stroke();
+    ctx.globalAlpha = 0.8 * (1 - k); ctx.drawImage(spPool([214, 240, 255]), bx - z * 0.4, by - z * 0.4, z * 0.8, z * 0.8);
     ctx.restore();
   }
   // The Flagship's main battery: two heavy turrets, fore and aft, trained on what they fire at (forward when quiet), a flash
@@ -114,21 +88,7 @@ function drawCapital(ctx, u, sx, sy, z) {
   if (u.type === 'flagship') drawCapBattery(ctx, u, sx, y, z, F);
   // A broadside: flashes and smoke at the turrets on that side.
   const B = u.type === 'line' && capFxOf(u, 'broadside');
-  if (B) {
-    const k = B.t / B.life;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const [gx, gy] of FLEET_LOOK.guns.line) {
-      const [mx, my] = capPt(u, sx, y, F, gx, gy * B.side * 2.2), out = f + B.side * Math.PI / 2, r = z * (0.35 + 0.5 * k);
-      const px = mx + Math.cos(out) * z * 0.35 * (0.5 + k), py = my + Math.sin(out) * z * 0.35 * (0.5 + k);
-      const g = ctx.createRadialGradient(px, py, 0, px, py, r);
-      g.addColorStop(0, `rgba(255,250,230,${0.95 * (1 - k)})`); g.addColorStop(0.4, `rgba(255,174,74,${0.7 * (1 - k)})`); g.addColorStop(1, 'rgba(255,110,40,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-    ctx.save(); ctx.globalAlpha *= 0.35 * (1 - k); ctx.fillStyle = 'rgba(170,170,175,1)';
-    for (const [gx, gy] of FLEET_LOOK.guns.line) { const [mx, my] = capPt(u, sx, y, F, gx, gy * B.side * 2.2), out = f + B.side * Math.PI / 2; ctx.beginPath(); ctx.arc(mx + Math.cos(out) * z * (0.5 + 0.8 * k), my + Math.sin(out) * z * (0.5 + 0.8 * k), z * (0.18 + 0.35 * k), 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-  }
+  if (B) for (const [gx, gy] of FLEET_LOOK.guns.line) { const [mx, my] = capPt(u, sx, y, F, gx, gy * B.side * 2.2); capMuzzle(ctx, mx, my, f + B.side * Math.PI / 2, z, B.t / B.life); }
   drawCapShield(ctx, u, sx, y, z);
   if (R.clean) return;
   // Its two bars: the shield (pale blue) over the hull.
@@ -155,8 +115,8 @@ function drawCapBattery(ctx, u, sx, sy, z, F) {
   for (const at of CAPITAL.flagship.battery.at) {
     const [tx, ty] = capPt(u, sx, sy, F, (at * CAPITAL.r.flagship) / FLEET_LOOK.frame.flagship, 0), r = B.r * z;
     if (art) {
-      const gx = tx - Math.cos(aim) * kick * z, gy = ty - Math.sin(aim) * kick * z, lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
-      drawArt(ctx, art, gx, gy, G, aim);
+      const gx = tx - Math.cos(aim) * kick * z, gy = ty - Math.sin(aim) * kick * z, own = drawLit(ctx, 'flagship-gun', u.owner, gx, gy, G, aim), lit = !own && TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
+      if (!own) drawArt(ctx, art, gx, gy, G, aim);
       if (lit > 0.02) { // (at dusk and night its team ring still lit, as the code's was: the graded art goes dark)
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.7 * lit; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, z * 0.05);
         ctx.beginPath(); ctx.arc(gx, gy, B.ring * G, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -183,15 +143,11 @@ function drawCapBattery(ctx, u, sx, sy, z, F) {
 
 /** The battery's muzzle flash and smoke at (mx, my), fired toward aim, q from 0 (the shot) to 1 (gone): as the broadsides'. */
 function capMuzzle(ctx, mx, my, aim, z, q) {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const rr = z * (0.4 + 0.6 * q), px = mx + Math.cos(aim) * z * 0.3 * (0.5 + q), py = my + Math.sin(aim) * z * 0.3 * (0.5 + q);
-  const fg = ctx.createRadialGradient(px, py, 0, px, py, rr);
-  fg.addColorStop(0, `rgba(255,250,230,${0.95 * (1 - q)})`); fg.addColorStop(0.4, `rgba(255,174,74,${0.75 * (1 - q)})`); fg.addColorStop(1, 'rgba(255,110,40,0)');
-  ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  ctx.save(); ctx.globalAlpha *= 0.35 * (1 - q); ctx.fillStyle = 'rgba(170,170,175,1)';
-  ctx.beginPath(); ctx.arc(mx + Math.cos(aim) * z * (0.6 + 0.9 * q), my + Math.sin(aim) * z * (0.6 + 0.9 * q), z * (0.22 + 0.4 * q), 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  const c = Math.cos(aim), sn = Math.sin(aim), puff = spPool([150, 156, 168]), hot = spPool([255, 206, 140]), r = z * (0.30 + 0.25 * q), s = z * (0.28 + 0.55 * q);
+  ctx.save(); ctx.globalAlpha *= 0.42 * (1 - q); ctx.drawImage(puff, mx + c * z * (0.35 + 0.8 * q) - s, my + sn * z * (0.35 + 0.8 * q) - s, 2 * s, 2 * s); ctx.restore();
+  if (q > 0.55) return;
+  const k = 1 - q / 0.55; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(hot, mx + c * z * 0.12 - r, my + sn * z * 0.12 - r, 2 * r, 2 * r); ctx.restore();
+  spaceFlame(ctx, mx, my, aim + Math.PI, z * (0.5 + 0.5 * k), z * 0.34, k, 1); // (the flash, a tongue out of the muzzle)
 }
 
 /** Capital ship u drawn plainly in code (no art yet): a faceted hull in gunmetal, its team strips, deck or turrets. */
@@ -209,91 +165,89 @@ function capCodeHull(ctx, u, sx, sy, z) {
 
 /* -- the shield */
 
-/** The shield's hexagon lattice, in the unit disc (made once): cells of six points, a shimmer seed each. */
-let _capCells = null;
-function capCells() {
-  if (_capCells) return _capCells;
-  const out = [], r = 0.16, h = r * Math.sqrt(3);
-  for (let row = -8; row <= 8; row++) for (let col = -8; col <= 8; col++) {
-    const cx = col * r * 1.5, cy = row * h + (col % 2 ? h / 2 : 0);
-    if (cx * cx + cy * cy > 0.92) continue;
+/** The shield's hexagon panels round a `type` (made once): their middles and corners in shares of its half length and half width, a seed each. */
+const _capCells = {};
+function capCells(type) {
+  if (_capCells[type]) return _capCells[type];
+  const out = [], H = FLEET_LOOK.hull[type], a = H[0] + 0.75, b = H[1] + 0.75, r = 0.27, h = r * Math.sqrt(3);
+  for (let row = -9; row <= 9; row++) for (let col = -14; col <= 14; col++) {
+    const x = col * r * 1.5, y = row * h + (col % 2 ? h / 2 : 0), u = x / a, v = y / b;
+    if (u * u + v * v > 0.90) continue;
     const pts = [];
-    for (let k = 0; k < 6; k++) pts.push([cx + Math.cos((k * Math.PI) / 3) * r * 0.96, cy + Math.sin((k * Math.PI) / 3) * r * 0.96]);
-    out.push({ u: cx, v: cy, pts, n: hash2(col + 50, row + 50, 77) });
+    for (let k = 0; k < 6; k++) pts.push([(x + Math.cos((k * Math.PI) / 3) * r * 0.93) / a, (y + Math.sin((k * Math.PI) / 3) * r * 0.93) / b]);
+    out.push({ u, v, pts, n: hash2(col + 50, row + 50, 77) });
   }
-  return (_capCells = out);
+  return (_capCells[type] = out);
+}
+/** The shield's skin for a `type` at heading n of 24: a thin bubble seen from above, nearly clear over the ship, thicker toward its edge, brightest where it faces the sun, fading out with no line round it. Kept. */
+const _capSkin = new Map();
+function capSkin(type, n) {
+  const id = type + n + '|' + (R.gpuResets || 0); let c = _capSkin.get(id); if (c) return c;
+  const H = FLEET_LOOK.hull[type], a = H[0] + 0.75, b = H[1] + 0.75, W = 224, h = Math.round((W * b) / a), t = (n / 24) * Math.PI * 2, [X, Y] = SPACE_LIT.sun, l = Math.hypot(X, Y), lx = (X * Math.cos(t) + Y * Math.sin(t)) / l, ly = (-X * Math.sin(t) + Y * Math.cos(t)) / l;
+  c = document.createElement('canvas'); c.width = W; c.height = h; const g = c.getContext('2d'), im = g.createImageData(W, h), q = im.data;
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < W; x++, o += 4) {
+    const u = ((x + 0.5) / W) * 2 - 1, v = ((y + 0.5) / h) * 2 - 1, r = Math.hypot(u, v); if (r >= 1) continue;
+    const nx = u / a, ny = v / b, m = Math.hypot(nx, ny) || 1, s = Math.max(0, (nx * lx + ny * ly) / m), e = clamp((1 - r) / 0.085, 0, 1), skin = Math.pow(r, 6.5) * e * e * (3 - 2 * e), k = 0.014 + skin * (0.20 + 0.75 * s ** 2.5), w = clamp(s * s * skin * 0.9, 0, 0.6);
+    q[o] = 112 + 143 * w; q[o + 1] = 188 + 62 * w; q[o + 2] = 255; q[o + 3] = 255 * Math.min(0.8, k);
+  }
+  g.putImageData(im, 0, 0); if (_capSkin.size > 120) _capSkin.clear(); _capSkin.set(id, c); return c;
 }
 
 /**
- * Capital ship u's shield round its hull at (sx, sy): idle, barely there; hits flash a panel and spread a ring where they
- * land; failing (under a quarter), it flickers; down, nothing but a few sparks; recharging, it draws back round from the
- * stern; up again, a flash all over.
+ * Capital ship u's shield round its hull at (sx, sy): idle, a faint skin, brighter at the edge that faces the sun; a hit lights
+ * the panels round where it lands; failing (under a quarter), it flickers; down, nothing but a few sparks; recharging, it
+ * draws back round from the stern; up again, a flash all over.
  */
 function drawCapShield(ctx, u, sx, sy, z) {
-  const max = CAPITAL[u.type].sh, cs = u.cs ?? max, H = FLEET_LOOK.hull[u.type], a = (H[0] + 0.75) * z, b = (H[1] + 0.75) * z, f = u.face || 0, t = R.time || 0;
+  const max = CAPITAL[u.type].sh, cs = u.cs ?? max, H = FLEET_LOOK.hull[u.type], a = (H[0] + 0.75) * z, b = (H[1] + 0.75) * z, f = u.face || 0, t = natStill() ? 0 : R.time || 0;
   const hits = S.fx.filter((q) => q.u === u.id && q.t >= 0 && q.t < q.life && (q.type === 'caphit' || q.type === 'capfall' || q.type === 'capup'));
   const fall = hits.find((q) => q.type === 'capfall'), up = hits.find((q) => q.type === 'capup');
   const frac = clamp(cs / max, 0, 1), col = FLEET_LOOK.shield;
-  ctx.save(); ctx.translate(sx, sy); ctx.rotate(f);
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(f); ctx.globalCompositeOperation = 'lighter'; const ga = ctx.globalAlpha;
   if (cs <= 0 && !fall) {
     // Down: a few motes where it was.
-    ctx.globalCompositeOperation = 'lighter';
     for (let k = 0; k < 5; k++) { const q = (t * 0.3 + k * 0.37 + u.id * 0.1) % 1, an = k * 1.7 + u.id; ctx.fillStyle = `rgba(${col},${0.35 * (1 - q)})`; ctx.fillRect(Math.cos(an) * a * (0.9 + q * 0.3), Math.sin(an) * b * (0.9 + q * 0.3), 2, 2); }
     ctx.restore(); return;
   }
   // How much of it is there: recharging, it closes round from the stern (the arc's half-angle grows with its strength).
-  const recharging = cs < max && S.time - (u.csT ?? -99) >= CAPITAL.wait, arc = recharging ? Math.PI * clamp(frac * 1.15, 0.05, 1) : Math.PI;
+  const recharging = cs < max && S.time - (u.csT ?? -99) >= CAPITAL.wait, arc = recharging ? Math.PI * clamp(frac * 1.15, 0.05, 1) : Math.PI, whole = arc >= Math.PI - 1e-3;
   let alpha = 0.55 + 0.45 * frac;
   if (frac < 0.25 && !recharging) alpha *= 0.5 + 0.5 * (Math.sin(t * 17 + u.id) > -0.2 ? 1 : 0.2); // (failing: it flickers)
   if (fall) alpha *= Math.max(0, 1 - fall.t / fall.life) * (Math.sin(t * 40) > 0 ? 1 : 0.4);
-  if (up) alpha = Math.min(1, alpha + 0.6 * (1 - up.t / up.life));
-  const path = () => { ctx.beginPath(); if (arc >= Math.PI - 1e-3) ctx.ellipse(0, 0, a, b, 0, 0, Math.PI * 2); else { ctx.ellipse(0, 0, a, b, 0, Math.PI - arc, Math.PI + arc); } };
-  // The faint fill, brighter at the rim.
-  path();
-  if (arc >= Math.PI - 1e-3) {
-    const g = ctx.createRadialGradient(0, 0, Math.min(a, b) * 0.2, 0, 0, a);
-    g.addColorStop(0, `rgba(${col},${0.02 * alpha})`); g.addColorStop(0.75, `rgba(${col},${0.06 * alpha})`); g.addColorStop(1, `rgba(${col},${0.2 * alpha})`);
-    ctx.fillStyle = g; ctx.fill();
-  }
-  ctx.strokeStyle = `rgba(${FLEET_LOOK.rim},${0.6 * alpha})`; ctx.lineWidth = Math.max(1, z * 0.06); ctx.stroke();
-  ctx.globalCompositeOperation = 'lighter';
-  // The lattice: hexagon panels, a shimmer drifting along it (inside the arc that is there).
-  if (z >= 5) {
-    const cells = capCells(), buckets = [[], [], [], []];
-    for (const c of cells) {
-      if (Math.abs(Math.atan2(c.v * b, c.u * a) + (c.u < 0 ? 0 : 0)) < Math.PI - arc && arc < Math.PI) continue; // (not yet closed round there)
-      if (fall && c.n < fall.t / fall.life) continue; // (breaking up as it fails)
-      const sh = Math.pow(Math.max(0, Math.cos(c.u * 2.2 + c.v * 0.8 - t * 1.6)), 6);
-      buckets[Math.min(3, Math.floor(sh * 3 + c.n * 0.8))].push(c);
+  const flash = (up ? 1.2 * (1 - up.t / up.life) : 0) + hits.reduce((v, h) => Math.max(v, h.type === 'caphit' ? (h.drain ? 1.3 : 0.35) * (1 - h.t / h.life) : 0), 0);
+  // The skin (while it closes, only as far round as it has come).
+  const skin = capSkin(u.type, ((Math.round((f / (Math.PI * 2)) * 24) % 24) + 24) % 24), put = (k) => { ctx.globalAlpha = ga * Math.min(1, k); ctx.drawImage(skin, -a, -b, 2 * a, 2 * b); };
+  if (!whole) { ctx.save(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.ellipse(0, 0, a * 1.1, b * 1.1, 0, Math.PI - arc, Math.PI + arc); ctx.closePath(); ctx.clip(); }
+  put(alpha); if (flash > 0.02) put(alpha * flash);
+  // Its panels: a shimmer drifting along it, and those round a hit lit up (breaking off one by one as it fails).
+  if (z >= 12 && gfxStep() !== 'saver') {
+    const marks = hits.filter((h) => h.type === 'caphit' && !h.drain).map((h) => { const la = h.a - f; return [Math.cos(la) * 0.86, Math.sin(la) * 0.86, 1 - h.t / h.life]; }), lots = [[], [], [], []];
+    for (const c of capCells(u.type)) {
+      if (fall && c.n < fall.t / fall.life) continue;
+      let k = 0.05 * Math.pow(Math.max(0, Math.cos(c.u * 2.2 + c.v * 0.8 - t * 1.1)), 8) * (0.4 + c.n);
+      for (const [x, y, s] of marks) { const d = Math.hypot((c.u - x) * a, (c.v - y) * b) / (z * 1.15); if (d < 1) k += 0.6 * s * (1 - d) * (0.5 + 0.7 * c.n); }
+      if (k > 0.012) lots[k < 0.05 ? 0 : k < 0.14 ? 1 : k < 0.3 ? 2 : 3].push(c);
     }
-    for (let k = 0; k < 4; k++) {
-      if (!buckets[k].length) continue;
-      ctx.strokeStyle = `rgba(${col},${(0.05 + 0.07 * k) * alpha})`; ctx.lineWidth = Math.max(0.6, z * 0.03);
-      ctx.beginPath();
-      for (const c of buckets[k]) { ctx.moveTo(c.pts[0][0] * a, c.pts[0][1] * b); for (let q = 1; q < 6; q++) ctx.lineTo(c.pts[q][0] * a, c.pts[q][1] * b); ctx.closePath(); }
-      ctx.stroke();
-    }
+    lots.forEach((L, k) => { if (!L.length) return; ctx.globalAlpha = ga * alpha * [0.035, 0.08, 0.17, 0.30][k]; ctx.fillStyle = k > 2 ? `rgb(${FLEET_LOOK.rim})` : `rgb(${col})`; ctx.beginPath(); for (const c of L) { ctx.moveTo(c.pts[0][0] * a, c.pts[0][1] * b); for (let q = 1; q < 6; q++) ctx.lineTo(c.pts[q][0] * a, c.pts[q][1] * b); ctx.closePath(); } ctx.fill(); });
   }
-  // Where shots land: a panel flashes, a ring spreads (a Disruptor's drain: a blue crackle all round).
+  if (!whole) ctx.restore();
+  ctx.globalAlpha = ga;
+  // Where a shot lands: a small hot spot on the skin.
   for (const h of hits) {
-    if (h.type !== 'caphit') continue;
-    const k = h.t / h.life, la = h.a - f, px = Math.cos(la) * a, py = Math.sin(la) * b;
-    if (h.drain) { ctx.strokeStyle = `rgba(143,216,255,${0.7 * (1 - k)})`; ctx.lineWidth = Math.max(1, z * 0.08); ctx.beginPath(); ctx.ellipse(0, 0, a * (1 + 0.05 * k), b * (1 + 0.05 * k), 0, 0, Math.PI * 2); ctx.stroke(); continue; }
-    const g = ctx.createRadialGradient(px, py, 0, px, py, z * 0.7);
-    g.addColorStop(0, `rgba(235,248,255,${0.85 * (1 - k)})`); g.addColorStop(0.4, `rgba(${col},${0.5 * (1 - k)})`); g.addColorStop(1, `rgba(${col},0)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, z * 0.7, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = `rgba(${FLEET_LOOK.rim},${0.7 * (1 - k)})`; ctx.lineWidth = Math.max(1, z * 0.04);
-    ctx.beginPath(); ctx.arc(px, py, z * (0.2 + 0.9 * k), 0, Math.PI * 2); ctx.stroke();
+    if (h.type !== 'caphit' || h.drain) continue;
+    const k = h.t / h.life, la = h.a - f, px = Math.cos(la) * a * 0.9, py = Math.sin(la) * b * 0.9, r = z * (0.3 + 0.35 * k), g = ctx.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, `rgba(240,250,255,${0.9 * (1 - k)})`); g.addColorStop(0.35, `rgba(${col},${0.45 * (1 - k)})`); g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
   }
-  // Failing: shards flying off the rim.
+  // Failing: shards flying off it.
   if (fall) {
-    const k = fall.t / fall.life;
-    for (let q = 0; q < 14; q++) { const an = q * 0.45 + u.id, r = 1 + k * (0.4 + (q % 3) * 0.2); ctx.fillStyle = `rgba(${FLEET_LOOK.rim},${0.8 * (1 - k)})`; ctx.fillRect(Math.cos(an) * a * r - 1.5, Math.sin(an) * b * r - 1.5, 3, 3); }
+    const k = fall.t / fall.life; ctx.fillStyle = `rgba(${FLEET_LOOK.rim},${0.8 * (1 - k)})`;
+    for (let q = 0; q < 14; q++) { const an = q * 0.45 + u.id, r = 0.92 + k * (0.4 + (q % 3) * 0.2), w = z * (0.05 + 0.05 * (q % 3)); ctx.save(); ctx.translate(Math.cos(an) * a * r, Math.sin(an) * b * r); ctx.rotate(an * 3 + k * 4); ctx.fillRect(-w, -w * 0.35, w * 2, w * 0.7); ctx.restore(); }
   }
-  // Recharging: the leading edges glow.
-  if (recharging && arc < Math.PI - 1e-3) for (const s of [-1, 1]) {
-    const an = Math.PI + s * arc, px = Math.cos(an) * a, py = Math.sin(an) * b, g = ctx.createRadialGradient(px, py, 0, px, py, z * 0.45);
-    g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, z * 0.45, 0, Math.PI * 2); ctx.fill();
+  // Recharging: its leading edges glow.
+  if (!whole) for (const s of [-1, 1]) {
+    const an = Math.PI + s * arc, px = Math.cos(an) * a * 0.88, py = Math.sin(an) * b * 0.88, g = ctx.createRadialGradient(px, py, 0, px, py, z * 0.4);
+    g.addColorStop(0, 'rgba(225,244,255,0.85)'); g.addColorStop(0.35, `rgba(${col},0.35)`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, z * 0.4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
@@ -308,17 +262,18 @@ function drawCapShell(ctx, f, ox, oy, z) {
     const q = k / fly, hx = x0 + (x1 - x0) * q, hy = y0 + (y1 - y0) * q - Math.sin(q * Math.PI) * z * 0.3, len = Math.hypot(x1 - x0, y1 - y0) || 1, tl = Math.min(len * q, z * 0.9);
     const tx = hx - ((x1 - x0) / len) * tl, ty = hy - ((y1 - y0) / len) * tl;
     const big = f.big ? 1.5 : 1; // (the Flagship's battery: a heavier shell)
-    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(2, z * 0.14 * big); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.4; ctx.lineWidth = Math.max(2, z * 0.11 * big); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.strokeStyle = L.core; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, z * 0.05 * big); ctx.stroke();
   } else {
-    const q = (k - fly) / (1 - fly), r = z * (0.3 + 0.6 * q) * (f.big ? 1.4 : 1), g = ctx.createRadialGradient(x1, y1, 0, x1, y1, r);
-    g.addColorStop(0, `rgba(255,246,224,${1 - q})`); g.addColorStop(0.4, `rgba(255,174,74,${0.8 * (1 - q)})`); g.addColorStop(1, 'rgba(255,110,40,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.fill();
+    const q = (k - fly) / (1 - fly), r = z * (0.28 + 0.42 * q) * (f.big ? 1.4 : 1), P = spPool([255, 178, 92]), W = spPool([255, 244, 220]), h = r * 0.5;
+    ctx.globalAlpha = 1 - q; ctx.drawImage(P, x1 - r, y1 - r, 2 * r, 2 * r); ctx.globalAlpha = (1 - q) ** 2; ctx.drawImage(W, x1 - h, y1 - h, 2 * h, 2 * h);
+    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.9 * (1 - q); ctx.lineWidth = Math.max(1, z * 0.02); // (sparks off the plates)
+    ctx.beginPath(); for (let n = 0; n < 7; n++) { const a = n * 0.9 + f.x2 * 3, e = r * (0.5 + 0.9 * q) * (0.6 + 0.5 * ((n * 0.37) % 1)); ctx.moveTo(x1 + Math.cos(a) * e * 0.7, y1 + Math.sin(a) * e * 0.7); ctx.lineTo(x1 + Math.cos(a) * e, y1 + Math.sin(a) * e); } ctx.stroke();
   }
   ctx.restore();
 }
 
-/** A capital ship breaking up (fx 'capdie'): its hull drifting apart in two, dark and burning, fading out. */
+/** A capital ship breaking up (capDown's effect, which carries the ship's own type for its name): its hull drifting apart in two, dark and burning, fading out. */
 function drawCapDie(ctx, f, ox, oy, z) {
   const k = f.t / f.life, x = ox + f.x * z, y = oy + f.y * z - z * 0.35, F = z * FLEET_LOOK.frame[f.type], art = artFor(f.type, f.owner);
   ctx.save(); ctx.globalAlpha *= Math.max(0, 1 - k * k);
@@ -327,23 +282,23 @@ function drawCapDie(ctx, f, ox, oy, z) {
     const c = Math.cos(f.face), sn = Math.sin(f.face), n = z * 0.4 * k * s;
     ctx.translate(x + c * n, y + sn * n); ctx.rotate(f.face + s * 0.12 * k);
     ctx.beginPath(); ctx.rect(s > 0 ? 0 : -F, -F, F, F * 2); ctx.clip();
-    ctx.filter = 'brightness(0.55)';
-    if (art) drawArtRaw(ctx, art, 0, 0, F, 0); else { ctx.fillStyle = '#2a2d31'; ctx.fillRect(-F * 0.4, -F * 0.08, F * 0.8, F * 0.16); }
-    ctx.filter = 'none';
+    // (turned back by its own heading: the light on it stays where it is)
+    ctx.rotate(-f.face);
+    if (drawLit(ctx, f.type, -1, 0, 0, F, f.face)); else if (art) drawArtRaw(ctx, art, 0, 0, F, f.face); else { ctx.rotate(f.face); ctx.fillStyle = '#2a2d31'; ctx.fillRect(-F * 0.4, -F * 0.08, F * 0.8, F * 0.16); ctx.rotate(-f.face); }
+    ctx.globalAlpha *= 0.2 + 0.4 * k; litShadow(ctx, f.type, 0, 0, F, f.face); // (burnt dark)
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'lighter';
   for (let q = 0; q < 6; q++) {
-    const an = q * 1.3 + f.x, r = F * 0.3 * ((q * 0.37) % 1), px = x + Math.cos(an) * r, py = y + Math.sin(an) * r * 0.4, rr = z * (0.3 + 0.4 * Math.abs(Math.sin(R.time * 9 + q)));
-    const g = ctx.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, 'rgba(255,220,160,0.8)'); g.addColorStop(1, 'rgba(255,90,30,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.fill();
+    const l = F * (0.36 - 0.14 * q) * (q % 2 ? 1 : -0.8), w = F * 0.05 * Math.sin(q * 2.3), c = Math.cos(f.face), sn = Math.sin(f.face), px = x + c * l - sn * w, py = y + sn * l + c * w, rr = z * (0.22 + 0.3 * Math.abs(Math.sin(spaceTime() * 9 + q)));
+    ctx.drawImage(spPool([255, 160, 80]), px - rr, py - rr, 2 * rr, 2 * rr); ctx.drawImage(spPool([255, 236, 200]), px - rr * 0.4, py - rr * 0.4, rr * 0.8, rr * 0.8);
   }
   ctx.restore();
 }
 
 /** From spaceDrawAir (js/space.js), before the small craft: the capital ships in view, and their dying hulks. */
 function fleetDrawAir(ctx, ox, oy, z, inView) {
-  for (const f of S.fx) if (f.type === 'capdie' && f.t >= 0 && inView(f.x, f.y, 6)) drawCapDie(ctx, f, ox, oy, z);
+  for (const f of S.fx) if ((f.type === 'flagship' || f.type === 'line') && f.t >= 0 && inView(f.x, f.y, 6)) drawCapDie(ctx, f, ox, oy, z);
   for (const u of S.bots) if (!u.dead && BOTS[u.type].capital && inView(u.x, u.y, 6)) drawCapital(ctx, u, ox + u.x * z, oy + u.y * z, z);
 }
 /** From spaceDrawAir's effects: a Line Ship's shells. True if it drew `f`. */

@@ -491,6 +491,7 @@ function mpPlanet(st, places) {
   const own = known && !st.shapeRnd ? mapLook(st.shape) : ''; // (the map's look, whatever the biome picked)
   if (own === 'seafloor') ensureSeaArt();
   if (own === 'jungle') ensureForestArt(); // (The Giant Forest)
+  if (own === 'lunar') ensureSkyArt(SHAPE_PRESETS[st.shape]); // (the space maps' planet)
   if (own === 'geode') ensureGeodeArt();
   if (own === 'salt') ensureSaltArt();
   mpBackdrop(known && (own || !st.biomeRnd) && ownKey(BIOMES, own || st.biome) ? own || st.biome : ''); // (a region of the game's own, nothing else a host may send: it becomes a picture's address)

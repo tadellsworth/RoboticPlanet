@@ -4,56 +4,25 @@
  * Looks only: nothing here reads or changes anything the game decides, so it may use Math.random and the real clock.
  *
  *   - orbitalSky: what shows where there is no deck (drawn instead of the off-map land, the void tiles left clear over it): Ithaca I
- *     seen from the station, far below. Painted layers (art/orbital, renderer/post/orbital_sky.py; ART_GUIDE.md, Batch 39): the
- *     planet's curved limb and its thin blue air with the Ring arcing up out of the sky, the continents of the atlas (the Rust's
- *     coast, the archipelago, Greenreach) under two decks of cloud, one picture for each light: by day lit from the upper left
- *     (the game's key light); at dusk the terminator across it and Corvane on the limb (mirrored at morning, the sun rising on the
- *     other side); at night the colonies' lights. The game's time of day crossfades them. Over the picture: the stars above the
- *     limb (drawn in code, sharp at any size), a near deck of cloud drifting under the decks, and the decks' own shadow on the air
- *     below them (down and right, as every shadow falls). Slow parallax: the picture slides a little as the view pans (toward the
- *     north end of the map the sky opens, toward the south the planet fills the view), the near cloud more. The pictures load
- *     only for this map (ensureOrbArt: art/orbital/orbital-art.js, in the one-file build the bundle dist/orbital-art.js); till
- *     they're in, the sky is drawn in code (orbSkyCode: space, the limb, ocean and land, two layers of cloud).
- *   - orbDeckPaint (baked with the ground): Accord station plating in 2 × 2 tile panels, seams, rivets, a kerb and railing along
- *     every edge that has space beyond it (a bridge's head has none while the bridge is down), hazard plating on the bridges.
- *   - orbVoidPaint (baked): the station's hull showing under a deck's southern edge, fading into the dark, instead of rock.
+ *     seen from the station, far below: the true planet, its coasts, rivers, snow ranges and regions where the atlas has them (the Rust
+ *     on the left, the strait and the Shoals, Greenreach toward the limb), under its thin blue air, with the Ring rising past the limb.
+ *     Painted (art/orbital, renderer/post/orbital_sky.py; ART_GUIDE.md, Batch 39), one picture for each light: day, dusk, night with
+ *     the towns' lights, and morning; the game's time of day crossfades them. With the stars above the limb (drawn in code, sharp at
+ *     any size) they are one ready-made layer (orbFar), laid down once a frame by whole pixels; over it a few wisps of nearer cloud
+ *     and, in the dark, lightning far below (skyWeather). All of it darker and softer than the decks. Slow parallax: the layer slides a
+ *     little as the view pans, the wisps a little more. The pictures load only for this map, and only the ones the hour needs (orbKeep;
+ *     the list is art/orbital/orbital-art.js, in the one-file build the bundle dist/orbital-art.js). Till the next light's are in, the
+ *     last one stays; before the first, a dark sky with a dark limb.
+ *   - orbDeckPaint (baked with the ground): the station's worn plates and the coaming along every edge that has space beyond it (a
+ *     bridge's head has none while the bridge is down), by js/space-look.js; a lowered bridge's own deck (orb-ramp). In code till they're in.
+ *   - orbVoidPaint (baked): the hull below a deck's southern edge, in code, only till its pictures are in: then spaceHull (js/space-look.js) hangs it there.
  *   - orbitalBridges (every frame): the drawbridge leaves. A raised bridge stands up at its hinge; one being raised flashes amber
  *     (the warning), then the leaf swings up; one being lowered swings down; lamps at its corners show red (up or moving) or green.
  *   - drawOrbBox: a control box, a console lit in the colour of the colony that holds it.
- * Graphics Saver draws the picture and the stars only (no near cloud, no motion; in code, one cloud layer); reduced motion holds
- * everything still.
+ * Graphics Saver draws the picture and the stars only (no wisps, no lightning, no motion); reduced motion holds everything still.
  */
 
-const ORBV = { of: null, stars: null, tex: null, last: 0, t: 0, ver: -1, art: '', img: {}, tint: {}, dk: null, dkVer: -2, dkFor: null };
-
-/** A tileable noise texture (size × size): fbm of value noise whose lattice wraps, white-blue clouds over transparent (kind 'cloud') or colour patches (kind 'land'). */
-function orbTexture(kind, size, cells, seed) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d'), img = g.createImageData(size, size), d = img.data;
-  const lat = (a, b, per) => hash2(((a % per) + per) % per, ((b % per) + per) % per, seed);
-  const sm = (v) => v * v * (3 - 2 * v);
-  const noise = (x, y, per) => {
-    const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi);
-    const a = lat(xi, yi, per), b = lat(xi + 1, yi, per), cc = lat(xi, yi + 1, per), dd = lat(xi + 1, yi + 1, per);
-    return a + (b - a) * fx + (cc - a) * fy + (a - b - cc + dd) * fx * fy;
-  };
-  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-    let v = 0, amp = 0.5, tot = 0, per = cells;
-    for (let o = 0; o < 5; o++) { v += amp * noise((i / size) * per, (j / size) * per, per); tot += amp; amp *= 0.5; per *= 2; }
-    v /= tot;
-    const o = (j * size + i) * 4;
-    if (kind === 'cloud') {
-      const a = clamp((v - 0.5) * 3.4, 0, 1), sh = clamp((v - 0.56) * 4, 0, 1);
-      d[o] = 238 - 28 * sh; d[o + 1] = 244 - 22 * sh; d[o + 2] = 252 - 8 * sh; d[o + 3] = a * 235;
-    } else {
-      const a = clamp((v - 0.47) * 6, 0, 1), dry = clamp((v - 0.58) * 5, 0, 1);
-      d[o] = 64 + 90 * dry; d[o + 1] = 112 - 14 * dry; d[o + 2] = 60 + 4 * dry; d[o + 3] = a * 150;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  return c;
-}
+const ORBV = { of: null, last: 0, t: 0, ver: -1, art: '', img: {}, asked: {}, tint: {}, far: null, old: null, since: 0 };
 
 /** Called once a frame on an orbital map: the day's grading is clipped to the decks (ringClipLand), so its outline is made again when a bridge moves. */
 function orbitalFrame() {
@@ -63,21 +32,20 @@ function orbitalFrame() {
 
 /*
  * The painted backdrop's numbers. cover: how much bigger than the screen the picture is drawn (the room it slides in);
- * slide: the most it slides as the view pans across the whole map, as a share of the screen's longer side; cloud: the near
- * cloud's size (of the screen's longer side), its slide with the view (px per px the view moves), drift (px a second) and
- * strength by each light; stars: how bright the stars over the limb show by each light; shadow: the decks' shadow on the
- * air below them (its offset in tiles, down and right, and its darkness).
+ * slide: the most it slides as the view pans across the whole map, as a share of the screen's longer side; wisps: how many wisps
+ * of nearer cloud, their slide with the view (px per px it moves), their drift (px a second) and their strength; stars: how
+ * bright the stars over the limb show by each light; wait: the size and limb of the dark planet shown till the first picture is in.
  */
 const ORB_SKY = {
-  cover: 1.24, slide: 0.1,
-  cloud: { size: 0.95, par: 0.06, vx: 3.2, vy: 1.1, alpha: { day: 0.3, dusk: 0.24, night: 0.16 } },
+  cover: 1.2, slide: 0.1,
+  wisps: { n: 5, par: 0.05, vx: 3.4, vy: 0.5, alpha: { day: 0.14, night: 0.2 } },
   stars: { day: 0.45, dusk: 0.8, night: 1 },
-  shadow: { dx: 0.35, dy: 0.7, alpha: 0.42 },
+  wait: { w: 4096, h: 2560, limb: { cx: 0.5, cy: 0.79345, r: 0.68353 } },
 };
-/** Which picture each time of day shows (morning is dusk's, mirrored: the sun rises on the other side). */
-const ORB_TOD = { day: 'orb-day', morning: 'orb-dusk', evening: 'orb-dusk', night: 'orb-night' };
+/** Which picture each time of day shows. */
+const ORB_TOD = { day: 'orbit-day', morning: 'orbit-morning', evening: 'orbit-dusk', night: 'orbit-night' };
 
-/** Load the backdrop's list and pictures for an Orbital platforms map (once). */
+/** Load the backdrop's list for an Orbital platforms map, and the wisps' cloud (once). */
 function ensureOrbArt() {
   if (ORBV.art || typeof document === 'undefined') return;
   ORBV.art = 'loading';
@@ -85,54 +53,81 @@ function ensureOrbArt() {
     const A = window.ORBITAL_ART;
     if (!A) { ORBV.art = 'failed'; return; }
     ORBV.art = 'in';
-    for (const n of A.names) {
-      const d = A.data && A.data[n];
-      loadImg(d || `art/orbital/${n}.webp`, (img) => { ORBV.img[n] = img; });
-    }
+    orbImg(ORB_TOD[spaceHour()]); // (the hour a game starts in, first of all: ensureSkyArt, js/ring.js)
+    orbImg('orbit-cloud');
   };
   if (window.ORBITAL_ART) { go(); return; }
   const s = document.createElement('script');
+  s.fetchPriority = 'high';
   s.src = window.ORBITAL_BUNDLE ? 'orbital-art.js' : 'art/orbital/orbital-art.js';
   s.onload = go;
-  s.onerror = () => { ORBV.art = 'failed'; }; // (no pictures: the sky drawn in code)
+  s.onerror = () => { ORBV.art = 'failed'; }; // (no pictures: the dark sky)
   document.head.appendChild(s);
 }
-
-/** The near cloud tile tinted for a light ('day', 'dusk' or 'night'), made once each. */
-function orbCloudTint(key) {
-  if (ORBV.tint[key]) return ORBV.tint[key];
-  const src = ORBV.img['orb-cloud'];
-  if (!src) return null;
-  const c = document.createElement('canvas');
-  c.width = src.width; c.height = src.height;
-  const g = c.getContext('2d');
-  g.drawImage(src, 0, 0);
-  if (key !== 'day') {
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = key === 'dusk' ? 'rgba(150,92,70,0.62)' : 'rgba(22,30,52,0.86)';
-    g.fillRect(0, 0, c.width, c.height);
-  }
-  return (ORBV.tint[key] = c);
+/** Picture n of art/orbital, asked for the first time it's wanted. */
+function orbImg(n) {
+  if (ORBV.asked[n]) return;
+  ORBV.asked[n] = true;
+  const A = window.ORBITAL_ART;
+  loadImg((A.data && A.data[n]) || `art/orbital/${n}.webp`, (img) => { if (ORBV.asked[n]) ORBV.img[n] = img; }, null, n !== 'orbit-cloud');
+}
+/** Are the pictures that light st (todNow) shows in? */
+function orbHas(st) { return !!(st && ORBV.img[ORB_TOD[st.a]] && ORBV.img[ORB_TOD[st.b]]); }
+/**
+ * The pictures light st needs and the next light's, looked up 45 s ahead (as todFrame does its sets); the others are let go, since each takes
+ * 42 MB once open. After a jump in time the old ones stay till the new are in, and while photo mode's slider moves the light they all stay.
+ */
+function orbKeep(st) {
+  const soon = S && TOD.over == null && todMode() === 'cycle' && !todHeld() ? todAt(S.time + 45) : st, want = new Set([st.a, st.b, soon.a, soon.b].map((n) => ORB_TOD[n]));
+  for (const n of want) orbImg(n);
+  if (TOD.over != null || !orbHas(st)) return;
+  for (const n in ORBV.asked) if (n !== 'orbit-cloud' && !want.has(n)) { delete ORBV.asked[n]; delete ORBV.img[n]; }
 }
 
-/** The decks as a small soft mask (two pixels a tile, drawn up smoothly), made again when a bridge moves: their shadow on the air. */
-function orbDeckMask() {
-  const ver = S.orb ? S.orb.ver : 0;
-  if (ORBV.dk && ORBV.dkVer === ver && ORBV.dkFor === S) return ORBV.dk;
-  ORBV.dkVer = ver; ORBV.dkFor = S;
-  const k = 2, c = ORBV.dk || document.createElement('canvas');
-  c.width = S.W * k + 4; c.height = S.H * k + 4; // (sizing it empties it)
-  const g = c.getContext('2d');
-  g.fillStyle = '#000';
-  for (let j = 0; j < S.H; j++) {
-    let i0 = -1;
-    for (let i = 0; i <= S.W; i++) {
-      const on = i < S.W && S.terrain[j * S.W + i] !== T_CHASM;
-      if (on && i0 < 0) i0 = i;
-      else if (!on && i0 >= 0) { g.fillRect(2 + i0 * k, 2 + j * k, (i - i0) * k, k); i0 = -1; }
-    }
+/** Three wisps of cloud cut from the cloud tile, their edges soft, tinted for a light ('day', 'dusk' or 'night'), made once each. */
+function orbWisps(key) {
+  if (ORBV.tint[key]) return ORBV.tint[key];
+  const src = ORBV.img['orbit-cloud'];
+  if (!src) return null;
+  const n = src.width / 2, w = 384, h = 192;
+  return (ORBV.tint[key] = [[0, 0.1], [0.45, 0.55], [0.2, 0.8]].map(([u, v]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.drawImage(src, u * n, v * n, n * 1.4, n * 0.7, 0, 0, w, h);
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = key === 'day' ? 'rgba(150,158,172,0.8)' : key === 'dusk' ? 'rgba(70,52,50,0.88)' : 'rgba(20,28,50,0.9)'; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in'; g.translate(w / 2, h / 2); g.scale(w / 2, h / 2);
+    const m = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (let k = 0; k <= 8; k++) m.addColorStop(k / 8, `rgba(0,0,0,${(1 - (k / 8) ** 2) ** 1.5})`);
+    g.fillStyle = m; g.fillRect(-1, -1, 2, 2); return c;
+  }));
+}
+
+/**
+ * Weather far below the decks, over the backdrop: a few wisps of nearer cloud drifting over the planet, sliding a little more than it as the
+ * view moves, and in the dark now and then lightning inside the cloud. (lx, ly, lr): the limb on screen; dark: how much of the night is in.
+ */
+function skyWeather(ctx, lx, ly, lr, T, dark, z) {
+  const P = ORB_SKY.wisps, W = R.w, H = R.h, tiles = orbWisps(dark < 0.25 ? 'day' : dark < 0.75 ? 'dusk' : 'night'); if (!tiles) return;
+  const camx = (R.cam.x - S.W / 2) * z, camy = (R.cam.y - S.H / 2) * z, mn = Math.max(W, H), under = (x, y) => clamp((lr - Math.hypot(x - lx, y - ly)) / (H * 0.35) - 0.15, 0, 1);
+  ctx.save();
+  for (let i = 0; i < P.n; i++) {
+    const h = (j) => hash2(i, j, 6161), w = mn * (0.26 + 0.20 * h(1)), hh = w * 0.42, fw = W + w * 1.2, fh = H + hh * 1.6;
+    const x = ((((h(2) * fw - camx * P.par + T * P.vx * (0.7 + 0.6 * h(3))) % fw) + fw) % fw) - w * 0.6, y = ((((h(4) * fh - camy * P.par + T * P.vy) % fh) + fh) % fh) - hh * 0.8;
+    const a = (P.alpha.day * (1 - dark) + P.alpha.night * dark) * under(x, y - hh * 0.3); if (a < 0.03) continue;
+    ctx.globalAlpha = a; ctx.drawImage(tiles[i % 3], x - w / 2, y - hh / 2, w, hh);
   }
-  return (ORBV.dk = c);
+  ctx.restore();
+  if (dark > 0.4) skyFlashes(ctx, T, dark, 3, (a, b) => { const x = a * W, y = b * H; return under(x, y) > 0.1 ? [x + ((-camx * P.par) % 40), y, 0.05 * H] : null; });
+}
+/** Lightning far below, seen through its cloud: `n` spots, each now and then a flicker of two or three pulses. at(a, b): where on screen and how big, or null. */
+function skyFlashes(ctx, T, k, n, at) {
+  if (!T) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const t = T / 7 + i * 0.37, c = Math.floor(t), f = (t - c) * 7; if (f > 0.9 || hash2(c, i, 6262) < 0.45) continue;
+    const q = at(hash2(c, i, 6363), hash2(c, i, 6464)); if (!q) continue;
+    const a = Math.max(0, Math.sin(f * 17 + i)) ** 3 * (1 - f / 0.9) * k * 0.34, s = q[2] * (0.7 + hash2(c, i, 6565)); if (a < 0.01) continue;
+    ctx.globalAlpha = a; ctx.drawImage(rspSprite('flash', '150,176,235'), q[0] - s, q[1] - s * 0.7, s * 2, s * 1.4);
+  }
+  ctx.restore();
 }
 
 /** How much of the day's light is in the sky (1 by day, 0 at night) for time of day st (todNow). */
@@ -141,165 +136,68 @@ function orbDaylight(st) {
   return v(st.a) * (1 - st.f) + v(st.b) * st.f;
 }
 
-/** The high atmosphere behind the decks, for the frame: ox, oy the map's corner on screen (css px) and z the zoom. Called instead of drawOffMap (R.void), over the dark fill the frame starts with. */
+/** The planet below the decks, for the frame. Called instead of drawOffMap (R.void), over the dark fill the frame starts with. */
 function orbitalSky(ctx, ox, oy, z) {
   ensureOrbArt();
-  const A = window.ORBITAL_ART, st = typeof todNow === 'function' ? todNow() : { a: 'day', b: 'day', f: 0 };
-  const ia = A && ORBV.img[ORB_TOD[st.a] || 'orb-day'], ib = A && ORBV.img[ORB_TOD[st.b] || 'orb-day'];
-  if (ia && (ib || st.f < 0.5)) orbSkyArt(ctx, z, A, st);
-  else orbSkyCode(ctx, ox, oy, z);
-  // The decks' shadow on the air below them: down and right, as every shadow falls.
-  const m = orbDeckMask(), k = 2, sh = ORB_SKY.shadow;
-  ctx.save();
-  ctx.globalAlpha = sh.alpha * (0.6 + 0.4 * orbDaylight(st));
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(m, ox + (sh.dx - 2 / k) * z, oy + (sh.dy - 2 / k) * z, (m.width / k) * z, (m.height / k) * z);
-  ctx.restore();
-}
-
-/** The painted backdrop (ensureOrbArt's pictures in): the picture for the light (crossfaded), the stars over the limb, the near cloud. */
-function orbSkyArt(ctx, z, A, st) {
+  const st = todNow();
+  if (ORBV.art === 'in') orbKeep(st);
   const now = performance.now() / 1000, dt = ORBV.last ? Math.min(0.1, now - ORBV.last) : 0;
   ORBV.last = now;
   const still = !!(LESS_MOTION && LESS_MOTION.matches), saver = typeof gfxStep === 'function' && gfxStep() === 'saver', calm = still || saver;
   if (!calm) ORBV.t += dt;
-  const T = calm ? 0 : ORBV.t, d = Math.min(R.dpr || 1, 2), W = R.w, H = R.h, P = ORB_SKY;
-  // Where the picture lies: drawn to cover the screen with room to spare, slid by where the view is on the map.
-  const sc = Math.max(W / A.w, H / A.h) * P.cover, DW = A.w * sc, DH = A.h * sc;
-  const fx = clamp((R.cam.x / S.W) * 2 - 1, -1, 1), fy = clamp((R.cam.y / S.H) * 2 - 1, -1, 1), L = Math.max(W, H) * P.slide;
-  const x0 = (W - DW) / 2 - fx * Math.min((DW - W) / 2, L), y0 = (H - DH) / 2 - fy * Math.min((DH - H) / 2, L);
-  const draw = (name, alpha) => {
-    const img = ORBV.img[ORB_TOD[name] || 'orb-day'];
-    if (!img || alpha <= 0) return;
-    ctx.globalAlpha = alpha;
-    if (name === 'morning') { ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(img, W - x0 - DW, y0, DW, DH); ctx.restore(); }
-    else ctx.drawImage(img, x0, y0, DW, DH);
-    ctx.globalAlpha = 1;
-  };
-  ctx.imageSmoothingEnabled = true;
-  draw(st.a, 1);
-  if (st.b !== st.a && st.f > 0) draw(st.b, st.f);
-  // The limb on screen (mirrored it's the same circle: the picture is framed on it).
-  const lb = A.limb, lx = lb ? x0 + lb.cx * DW : 0, ly = lb ? y0 + lb.cy * DW : 0, lr = lb ? lb.r * DW : 0;
-  const lightOf = (n) => (n === 'day' ? 'day' : n === 'night' ? 'night' : 'dusk');
-  const la = lightOf(st.a), lz = lightOf(st.b);
-  // Stars above the limb: sharp at any size, brighter as the light goes.
-  if (lb && ly - lr > -20) {
-    if (!ORBV.stars) ORBV.stars = rspStarTile(53, 384, 120, 0.02, 0.9, d);
-    const size = ORBV.stars.width / d, camx = (R.cam.x - S.W / 2) * z, camy = (R.cam.y - S.H / 2) * z;
-    const offx = (((-camx * 0.02 - T * 1.2) % size) + size) % size, offy = (((-camy * 0.02) % size) + size) % size;
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, 0, W, Math.min(H, ly)); ctx.arc(lx, ly, lr + 3, 0, Math.PI * 2); ctx.clip('evenodd');
-    ctx.globalAlpha = P.stars[la] * (1 - st.f) + P.stars[lz] * st.f;
-    ctx.globalCompositeOperation = 'lighter';
-    const top = Math.min(H, ly - lr + 20);
-    for (let y = offy - size; y < top; y += size) for (let x = offx - size; x < W; x += size) ctx.drawImage(ORBV.stars, x, y, size, size);
-    ctx.restore();
-  }
-  // The near cloud drifting under the decks (not on Graphics Saver: the picture has its own): over the planet only, ramping in
-  // below the limb, where the picture's own cloud is too far off for it.
-  if (!saver && ORBV.img['orb-cloud']) {
-    const ca = P.cloud.alpha[la] * (1 - st.f) + P.cloud.alpha[lz] * st.f, tile = orbCloudTint(st.f < 0.5 ? la : lz);
-    const size = Math.max(W, H) * P.cloud.size, camx = (R.cam.x - S.W / 2) * z, camy = (R.cam.y - S.H / 2) * z;
-    const offx = (((-camx * P.cloud.par - T * P.cloud.vx) % size) + size) % size, offy = (((-camy * P.cloud.par - T * P.cloud.vy) % size) + size) % size;
-    const yTop = lb ? Math.max(0, ly - lr) : 0, fade = lb ? Math.max(60, H * 0.28) : 0, bands = lb ? 5 : 0;
-    ctx.save();
-    if (lb) { ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.clip(); }
-    for (let k = 0; k <= bands; k++) {
-      // (bands: the first few ramp the cloud in below the limb, the last is the rest of the screen at full strength)
-      const ya = yTop + (k * fade) / Math.max(1, bands), yb = k < bands ? yTop + ((k + 1) * fade) / bands : H;
-      if (yb <= 0 || ya >= H) continue;
-      const a = ca * (k < bands ? (k + 0.5) / bands : 1);
-      ctx.save(); ctx.beginPath(); ctx.rect(0, ya, W, yb - ya); ctx.clip();
-      // (its shadow first, down and right on what's below, then the cloud)
-      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = a * 0.35;
-      for (let y = offy - size; y < yb; y += size) { if (y + size * 1.04 < ya) continue; for (let x = offx - size; x < W; x += size) ctx.drawImage(tile, x + size * 0.03, y + size * 0.04, size, size); }
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
-      for (let y = offy - size; y < yb; y += size) { if (y + size < ya) continue; for (let x = offx - size; x < W; x += size) ctx.drawImage(tile, x, y, size, size); }
-      ctx.restore();
-    }
-    ctx.restore();
-  }
+  const T = calm ? 0 : ORBV.t, d = Math.min(R.dpr || 1, 2), F = orbFar(st, R.w, R.h, d);
+  const fx = clamp((R.cam.x / S.W) * 2 - 1, -1, 1), fy = clamp((R.cam.y / S.H) * 2 - 1, -1, 1);
+  const x0 = Math.round(-F.mx * (1 + fx) * d) / d, y0 = Math.round(-F.my * (1 + fy) * d) / d;
+  farDraw(ctx, ORBV, x0, y0, F.w, F.h);
+  if (!saver && F.st) skyWeather(ctx, x0 + F.lx, y0 + F.ly, F.lr, T, 1 - orbDaylight(F.st), z);
 }
 
-/** The sky drawn in code, while the pictures load (or if they can't be had): space and stars, the limb, ocean and land, cloud and haze. */
-function orbSkyCode(ctx, ox, oy, z) {
-  const now = performance.now() / 1000, dt = ORBV.last ? Math.min(0.1, now - ORBV.last) : 0;
-  ORBV.last = now;
-  const still = !!(LESS_MOTION && LESS_MOTION.matches), saver = typeof gfxStep === 'function' && gfxStep() === 'saver', calm = still || saver;
-  if (!calm) ORBV.t += dt;
-  const T = still ? 0 : ORBV.t, d = Math.min(R.dpr || 1, 2), W = R.w, H = R.h;
-  if (!ORBV.tex) {
-    ORBV.tex = { cloud: orbTexture('cloud', 256, 6, 4711), cloud2: orbTexture('cloud', 256, 10, 9137), land: orbTexture('land', 256, 4, 2203) };
-    ORBV.stars = rspStarTile(53, 384, 120, 0.02, 0.9, d);
+/**
+ * The painted backdrop for a view W x H (css px): the picture for the light, crossfaded into the next in 1/24 steps, and the stars over
+ * its limb, on one canvas with the room it slides in (mx, my) all round. Made again only when the size or the light changes, at the
+ * screen's own pixels, so a frame lays it down once and unscaled (a third of what drawing the pictures themselves cost). While this
+ * light's pictures load it shows the last light's; before the first are in, a dark planet under the same stars (st: null).
+ */
+function orbFar(st, W, H, d) {
+  if (!orbHas(st)) st = ORBV.far && orbHas(ORBV.far.st) ? ORBV.far.st : null;
+  const q = st && st.b !== st.a ? Math.round(st.f * 24) : 0, key = [W, H, d, st ? st.a : '', st ? st.b : '', q].join();
+  if (ORBV.far && ORBV.far.key === key) return ORBV.far;
+  const P = ORB_SKY, A = st ? window.ORBITAL_ART : P.wait, sc = Math.max(W / A.w, H / A.h) * P.cover, DW = A.w * sc, DH = A.h * sc, L = Math.max(W, H) * P.slide;
+  const mx = Math.floor(Math.min((DW - W) / 2, L)), my = Math.floor(Math.min((DH - H) / 2, L)), cw = W + 2 * mx, ch = H + 2 * my;
+  const c = (ORBV.far && ORBV.far.c) || document.createElement('canvas'), pw = Math.round(cw * d), ph = Math.round(ch * d);
+  if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; ORBV.old = null; } else if (st && ORBV.far && !ORBV.far.st) farKeep(ORBV, c); // (the first picture's just in: it fades in over the dark planet)
+  const g = c.getContext('2d'), x0 = (cw - DW) / 2, y0 = (ch - DH) / 2;
+  g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  // The limb, and the stars above it: sharp at any size, brighter as the light goes.
+  const lb = A.limb, lx = x0 + lb.cx * DW, ly = y0 + lb.cy * DW, lr = lb.r * DW, star = (n) => P.stars[n === 'day' || n === 'night' ? n : 'dusk'];
+  if (st) {
+    g.drawImage(ORBV.img[ORB_TOD[st.a]], x0, y0, DW, DH);
+    if (q) { g.globalAlpha = q / 24; g.drawImage(ORBV.img[ORB_TOD[st.b]], x0, y0, DW, DH); g.globalAlpha = 1; }
+  } else {
+    g.fillStyle = '#02040a'; g.fillRect(0, 0, cw, ch);
+    g.fillStyle = '#060c16'; g.strokeStyle = 'rgba(70,110,170,0.35)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(lx, ly, lr, 0, Math.PI * 2); g.fill(); g.stroke();
   }
-  const camx = (R.cam.x - S.W / 2) * z, camy = (R.cam.y - S.H / 2) * z;
-  const f = clamp(R.cam.y / S.H, 0, 1), yh = H * (0.5 - 0.46 * f) - camy * 0.02; // (the horizon: low in the view at the north end of the map, high at the south)
-  // Space above the limb.
-  const sp = ctx.createLinearGradient(0, 0, 0, Math.max(40, yh + 10));
-  sp.addColorStop(0, '#02040b'); sp.addColorStop(0.7, '#07112a'); sp.addColorStop(1, '#10285a');
-  ctx.fillStyle = sp; ctx.fillRect(0, 0, W, H);
-  if (yh > 0) {
-    const size = ORBV.stars.width / d, offx = (((-camx * 0.02 - T * 1.5) % size) + size) % size, offy = (((-camy * 0.02) % size) + size) % size;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, Math.max(0, yh + 20)); ctx.clip();
-    for (let y = offy - size; y < yh + 20; y += size) for (let x = offx - size; x < W; x += size) ctx.drawImage(ORBV.stars, x, y, size, size);
-    ctx.restore();
+  if (ly - lr > 0) {
+    const tile = rspStarTile(53, 384, 120, 0.02, 0.9, d), size = tile.width / d, top = Math.min(ch, ly - lr + 60);
+    g.save(); g.beginPath(); g.rect(0, 0, cw, Math.min(ch, ly)); g.arc(lx, ly, lr + 6, 0, Math.PI * 2); g.clip('evenodd');
+    g.globalAlpha = st ? star(st.a) * (1 - st.f) + star(st.b) * st.f : P.stars.night; g.globalCompositeOperation = 'lighter';
+    for (let y = 0; y < top; y += size) for (let x = 0; x < cw; x += size) g.drawImage(tile, x, y, size, size);
+    g.restore();
   }
-  // The planet: a huge disc, its limb curving across the top of the view.
-  const Rp = Math.max(W, H) * 2.4, cx = W * 0.5 - camx * 0.01, cy = yh + Rp;
-  ctx.save();
-  ctx.beginPath(); ctx.arc(cx, cy, Rp, 0, Math.PI * 2); ctx.clip();
-  const sea = ctx.createLinearGradient(0, yh, 0, yh + Math.max(H, 200));
-  sea.addColorStop(0, '#2f6fae'); sea.addColorStop(0.18, '#1b4f86'); sea.addColorStop(1, '#0e2f5c');
-  ctx.fillStyle = sea; ctx.fillRect(0, Math.max(0, yh - 4), W, H);
-  const layer = (tex, size, par, vx, vy, alpha) => {
-    const offx = (((-camx * par - T * vx) % size) + size) % size, offy = (((-camy * par - T * vy) % size) + size) % size;
-    ctx.globalAlpha = alpha;
-    for (let y = offy - size; y < H; y += size) for (let x = offx - size; x < W; x += size) { if (y + size < yh - 8) continue; ctx.drawImage(tex, x, y, size, size); }
-    ctx.globalAlpha = 1;
-  };
-  const S1 = Math.max(W, H) * 1.1;
-  layer(ORBV.tex.land, S1 * 1.3, 0.05, 0.4, 0.2, 0.9);
-  // (a cloud shadow, offset down and to the right, then the cloud)
-  ctx.save(); ctx.globalCompositeOperation = 'multiply';
-  ctx.translate(26, 34); layer(ORBV.tex.cloud, S1, 0.1, 2.6, 0.8, 0.16); ctx.restore();
-  layer(ORBV.tex.cloud, S1, 0.1, 2.6, 0.8, 0.8);
-  if (!saver) layer(ORBV.tex.cloud2, S1 * 0.62, 0.17, 5.5, 1.5, 0.55);
-  // (haze thickening toward the limb)
-  const hz = ctx.createLinearGradient(0, yh, 0, yh + Math.max(60, H * 0.32));
-  hz.addColorStop(0, 'rgba(150,200,255,0.62)'); hz.addColorStop(1, 'rgba(150,200,255,0)');
-  ctx.fillStyle = hz; ctx.fillRect(0, Math.max(0, yh - 4), W, H);
-  ctx.restore();
-  // The thin bright air along the limb.
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (const [w, a, rgb] of [[14, 0.1, '90,170,255'], [6, 0.22, '130,200,255'], [2, 0.5, '210,236,255']]) {
-    ctx.strokeStyle = `rgba(${rgb},${a})`; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.arc(cx, cy, Rp + w * 0.4, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
-  }
-  ctx.restore();
-  // The sun low over the limb at one side: a warm glow.
-  { const sx = W * 0.84 - camx * 0.02, sy = yh - Rp * 0.0 - 6, r = Math.min(W, H) * 0.3;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const co = rspSprite('corona', '255,150,80'), cr = rspSprite('core', '255,214,160', true);
-    ctx.globalAlpha = 0.4; ctx.drawImage(co, sx - r, sy - r, r * 2, r * 2);
-    ctx.globalAlpha = 0.9; ctx.drawImage(cr, sx - r * 0.22, sy - r * 0.22, r * 0.44, r * 0.44);
-    ctx.restore(); }
+  return (ORBV.far = { key, c, mx, my, w: cw, h: ch, lx, ly, lr, st: st && { a: st.a, b: st.b, f: st.f } });
 }
 
 /** A tile of a deck (ground on an orbital map), painted over the ground's own texture when the map is baked: plating, seams, rivets, railing. */
 function orbDeckPaint(ctx, i, j, x, y, t) {
   const h = hash2(i, j, 311), h2 = hash2(i + 5, j * 3, 17), bridge = orbTile(t);
-  // The art (ART_GUIDE Batch 68): a bridge's tile is a cell of the Armoured ramp's deck (its own kerbs and lamps: no railing
-  // here); any other a cell of the Station panels sheet, whole 2 x 2 panels kept together, then the wash and the railing.
-  const seg = bridge && ART['orb-seg'], deck = !bridge && ART['orb-deck'];
-  if (seg) { const B = S.orb.br[orbBridgeAt(t)]; orbSegCell(ctx, seg.img, B, i, j, x, y, TP, TP); return; }
-  if (deck) {
-    const pick = Math.floor(hash2(i >> 1, j >> 1, 4419) * 4), img = deck.img, sw = img.width / 4, sh = img.height / 4;
-    ctx.drawImage(img, ((pick & 1) * 2 + (i & 1)) * sw, ((pick >> 1) * 2 + (j & 1)) * sh, sw, sh, x, y, TP, TP);
-    ctx.fillStyle = `rgba(${h2 < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + 0.04 * Math.abs(h2 - 0.5)})`; ctx.fillRect(x, y, TP, TP);
-  } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
+  // The art (ART_GUIDE "Space: the shared look"): a bridge's tile is a cell of its own deck (its kerbs and lamps with it: no railing here); any other the
+  // station's plates with their wear, soil, rubble and rim (js/space-look.js). In code till it's in.
+  const seg = bridge && ART['orb-ramp'];
+  if (seg) { const B = S.orb.br[orbBridgeAt(t)]; orbSegCell(ctx, seg, B, i, j, x, y, TP, TP, TP * (ctx.hdScale || 1)); return; }
+  if (!bridge && SPACE_NEW.deck && ART['orb-plate']) { spDeck(ctx, i, j, x, y); if (SPACE_NEW.rim && ART['orb-rim'] && ART['orb-cap']) { spRim(ctx, i, j, x, y, orbVoidAt); return; } } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
   // A kerb and railing along every side that has space beyond it.
-  const void_ = (a, b) => inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHASM;
+  const void_ = orbVoidAt;
   for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
     if (!void_(i + di, j + dj) && inMap(i + di, j + dj)) continue;
     const hor = dj !== 0, ex = di > 0 ? x + TP - 4 : x, ey = dj > 0 ? y + TP - 4 : y;
@@ -311,17 +209,21 @@ function orbDeckPaint(ctx, i, j, x, y, t) {
   }
 }
 
+/** Is (a, b) open space, off any deck or bridge? */
+function orbVoidAt(a, b) { return inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHASM; }
+
 /**
- * One tile of bridge B's deck art (orb-seg: 3 tiles along its length by 3 across, tileable along) for tile (i, j), into the
- * box (x, y, w, h): along is the tile's place down the strip (mod 3), across its edge or middle row; turned a quarter for a
- * north-south bridge. The baked plates and the leaf as it swings both use it.
+ * One tile of bridge B's deck (orb-ramp, renderer/terrain/space_bridge.py: 9 tiles along by 3 across, joining up along it, once lit
+ * for a west-east bridge and once for a north-south one) for tile (i, j), into the box (x, y, w, h): along is the tile's place down
+ * the strip, across its edge or a middle row; turned a quarter for a north-south bridge. The baked plates and the leaf as it swings
+ * both use it. px: how wide a tile of it is drawn.
  */
-function orbSegCell(ctx, img, B, i, j, x, y, w, h) {
-  const vert = B.ax === 'v', wid = vert ? B.x1 - B.x0 + 1 : B.y1 - B.y0 + 1, q = vert ? B.x1 - i : j - B.y0;
-  const along = ((vert ? j - B.y0 : i - B.x0) % 3 + 3) % 3, across = q <= 0 ? 0 : q >= wid - 1 ? 2 : 1, sw = img.width / 3, sh = img.height / 3;
-  if (!vert) { ctx.drawImage(img, along * sw, across * sh, sw, sh, x, y, w, h); return; }
+function orbSegCell(ctx, img, B, i, j, x, y, w, h, px) {
+  const vert = B.ax === 'v', wid = vert ? B.x1 - B.x0 + 1 : B.y1 - B.y0 + 1, q = vert ? B.x1 - i : j - B.y0, m = px ? spCalm(img, 9 * px) : img;
+  const along = (((vert ? j - B.y0 : i - B.x0) + B.x0 + 2 * B.y0) % 9 + 9) % 9, across = q <= 0 ? 0 : q >= wid - 1 ? 2 : 1, sw = m.width / 9, sh = m.height / 6;
+  if (!vert) { ctx.drawImage(m, along * sw, across * sh, sw, sh, x, y, w, h); return; }
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(Math.PI / 2);
-  ctx.drawImage(img, along * sw, across * sh, sw, sh, -h / 2, -w / 2, h, w); ctx.restore();
+  ctx.drawImage(m, along * sw, (3 + across) * sh, sw, sh, -h / 2, -w / 2, h, w); ctx.restore();
 }
 
 /** The deck's plating drawn in code (no art yet): the tile's plate, seams, rivets, a scuff or hatch, a bridge's hazard plates. */
@@ -358,15 +260,12 @@ function orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge) {
 function orbVoidPaint(ctx, i, j, x, y) {
   const one = terrAt(i, j - 1) === T_GROUND, two = !one && terrAt(i, j - 1) === T_CHASM && terrAt(i, j - 2) === T_GROUND;
   if (!one && !two) return;
-  const art = ART['hull-orb-' + (one ? 1 : 2) + '-' + (((i % 4) + 4) % 4)]; // (the Ribbed hull's face, ART_GUIDE Batch 68: its column, first or second tile down)
-  if (art) ctx.drawImage(art.img, x, y, TP, TP);
-  else {
-    const g = ctx.createLinearGradient(0, y, 0, y + TP);
-    if (one) { g.addColorStop(0, '#46505f'); g.addColorStop(1, '#202733'); } else { g.addColorStop(0, '#202733'); g.addColorStop(1, '#10141c'); }
-    ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 4; k < TP; k += 8) ctx.fillRect(x + k, y, 1.5, TP); // (ribs)
-  }
-  if (one && !art) {
+  if (SPACE_NEW.hull && ART['hull-orb-face']) return; // (spaceHull draws it each frame, js/space-look.js)
+  const g = ctx.createLinearGradient(0, y, 0, y + TP);
+  if (one) { g.addColorStop(0, '#46505f'); g.addColorStop(1, '#202733'); } else { g.addColorStop(0, '#202733'); g.addColorStop(1, '#10141c'); }
+  ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 4; k < TP; k += 8) ctx.fillRect(x + k, y, 1.5, TP); // (ribs)
+  if (one) {
     const h = hash2(i, j, 71);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, TP, 2);
     if (h > 0.55) { ctx.fillStyle = h > 0.8 ? 'rgba(255,214,140,0.85)' : 'rgba(150,215,255,0.7)'; ctx.fillRect(x + 6 + h * 12, y + 10, 3, 2); ctx.fillRect(x + 20 - h * 6, y + 18, 3, 2); }
@@ -410,19 +309,25 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
     }
     ctx.save();
     // The leaf, hinged at the strip's low end (north or west), foreshortened as it rises, its far end lifted up the screen.
-    // With the art (ART_GUIDE Batch 68: the Armoured ramp) its deck cells squeezed along its length, darker as its underside
-    // turns toward us.
-    const seg = ART['orb-seg'];
+    // With the art it's one leaf from its hinge to its far end: a north-south one folds up till it stands on edge, a narrow bar (any more and it lay over the deck and the road north of it), a
+    // west-east one leans up as it narrows; its far edge and its side have their own thickness, and it stands in the hour's light.
+    const seg = ART['orb-ramp'];
     if (L.p < 1 && seg) {
-      const th = (1 - L.p) * Math.PI / 2, shown = Math.max(z * 0.28, Math.cos(th) * len * z), lift = Math.sin(th) * len * z * 0.34, step = shown / len;
-      ctx.translate(0, -lift);
-      withTod(ctx, seg, (a) => {
-        for (let k = 0; k < len; k++) for (let n = 0; n < wid; n++) {
-          if (vert) orbSegCell(ctx, a.img, B, B.x0 + n, B.y0 + k, X + n * z, Y + k * step, z, step);
-          else orbSegCell(ctx, a.img, B, B.x0 + k, B.y0 + n, X + k * step, Y + n * z, step, z);
+      const th = (1 - L.p) * Math.PI / 2, cos = Math.cos(th), rise = Math.sin(th) * (vert ? 0.07 : 0.30), a = spTinted('orb-ramp', '', 9 * z * (R.dpr || 1)), T = Math.max(1.5, z * 0.13), cell = (i, j, x, y, cw, ch) => orbSegCell(ctx, a, B, i, j, x, y, cw, ch);
+      if (vert) {
+        const s = cos - rise, face = s < 0 ? -1 : 1, end = Math.abs(s) * len * z, step = end / len; ctx.translate(X, Y); if (face < 0) ctx.scale(1, -1);
+        for (let k = 0; k < len; k++) for (let n = 0; n < wid; n++) cell(B.x0 + n, B.y0 + k, n * z, k * step, z, step + 0.6);
+        if (face < 0) { // (its underside: dark, with the girders across it)
+          ctx.fillStyle = 'rgba(8,12,20,0.55)'; ctx.fillRect(0, 0, w, end); ctx.fillStyle = 'rgba(120,136,160,0.28)';
+          for (let k = 1; k < len * 2; k++) ctx.fillRect(0.1 * z, k * end / len / 2 - z * 0.03, w - 0.2 * z, Math.max(1, z * 0.055)); for (let n = 0; n <= wid; n++) ctx.fillRect(clamp(n * z, z * 0.05, w - z * 0.12), 0, Math.max(1, z * 0.07), end);
         }
-      });
-      ctx.fillStyle = `rgba(6,10,18,${0.45 * (1 - L.p)})`; ctx.fillRect(X, Y, vert ? w : shown, vert ? shown : h);
+        ctx.fillStyle = '#2a313c'; ctx.fillRect(0, end - (face < 0 ? T : 0), w, T); ctx.fillStyle = 'rgba(206,218,234,0.75)'; ctx.fillRect(0, end + (face < 0 ? -T * 0.25 : 0), w, Math.max(1, T * 0.28));
+      } else {
+        const wide = Math.max(z * 0.72, cos * len * z), step = wide / len, up = -rise * 0.72 * len * z / wide;
+        ctx.transform(1, up, 0, 1, X, Y); ctx.fillStyle = '#1c222b'; ctx.fillRect(0, h, wide, T * 1.3); // (its near side, seen from the south)
+        for (let k = 0; k < len; k++) for (let n = 0; n < wid; n++) cell(B.x0 + k, B.y0 + n, k * step, n * z, step + 0.6, z);
+        ctx.fillStyle = `rgba(6,10,18,${0.5 * (1 - L.p)})`; ctx.fillRect(0, 0, wide, h); ctx.fillStyle = 'rgba(206,218,234,0.8)'; ctx.fillRect(wide - Math.max(1, T * 0.4), 0, Math.max(1, T * 0.4), h);
+      }
     } else if (L.p < 1) {
       const th = (1 - L.p) * Math.PI / 2, shown = Math.cos(th) * len * z, lift = Math.sin(th) * len * z * 0.34;
       ctx.translate(0, -lift);
@@ -452,20 +357,18 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
     }
     ctx.restore();
     // Pylons at the four corners of the strip (lamps), the hinge's housing, the catch at the far end. With the art: the hinge
-    // housing across the low end and the corner posts, their lamps lit in code.
-    const hinge = ART['orb-hinge'], pst = ART['orb-post'];
-    if (hinge && pst) {
-      const H = wid * z;
-      withTod(ctx, hinge, (a) => {
-        ctx.save();
-        if (vert) { ctx.translate(X + w / 2, Y); ctx.rotate(Math.PI / 2); } else ctx.translate(X, Y + h / 2);
-        ctx.drawImage(a.img, -H / 6, -H / 2, H, H); ctx.restore();
-      });
-      const s57 = z / 0.7504, glow = glowDisc(lampCol), gr = z * 0.6;
+    // barrel across the low end and the coaming's own corner blocks, their lamps lit in code.
+    const hinge = ART['orb-barrel'], cap = ART['orb-cap'], dpr = R.dpr || 1;
+    if (hinge && cap) {
+      const H = wid * z, m = artMip(hinge, 2 * H * dpr), hw = m.width / 2; // (two pictures side by side: its light for each way it lies)
+      ctx.save();
+      if (vert) { ctx.translate(X + w / 2, Y); ctx.rotate(Math.PI / 2); } else ctx.translate(X, Y + h / 2);
+      const part = L.p < 1 ? 0.262 : 1; // (its rams lie along a lowered leaf only)
+      ctx.drawImage(m, vert ? hw : 0, 0, hw * part, m.height, -H / 6, -H / 2, H * part, H); ctx.restore();
+      const s = z * 0.62, pm = artMip(cap, s * dpr), glow = glowDisc(lampCol), gr = z * 0.7;
       for (const [px, py] of [[X, Y], [X + w, Y], [X, Y + h], [X + w, Y + h]]) {
-        drawArt(ctx, pst, px, py, s57);
-        const ly = py + (0.5002 - 0.6145) * s57; // (its lamp: the art's lamp mark)
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95; ctx.drawImage(glow, px - gr / 2, ly - gr / 2, gr, gr); ctx.restore();
+        ctx.drawImage(pm, px - s / 2, py - s / 2, s, s); ctx.fillStyle = lampCol; ctx.beginPath(); ctx.arc(px, py, z * 0.075, 0, 7); ctx.fill();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95; ctx.drawImage(glow, px - gr / 2, py - gr / 2, gr, gr); ctx.restore();
       }
     } else {
       const post = (px, py, col) => {
@@ -498,10 +401,11 @@ function drawOrbBox(ctx, cx, cy, z, b) {
   if (art) {
     const s = z / 0.7504, pulse = 0.7 + 0.3 * Math.sin(t * 3 + b.id);
     drawArt(ctx, art, cx, cy, s);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const lr = z * 0.5; ctx.globalAlpha = 0.85; ctx.drawImage(glowDisc(up ? '#ff5a4a' : '#4ae27a'), cx + (0.307 - 0.5) * s - lr / 2, cy + (0.395 - 0.6145) * s - lr / 2, lr, lr);
-    const lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
-    if (b.owner >= 0 && lit > 0.02) { const sr = z * 0.42; ctx.globalAlpha = lit * 0.45 * pulse; ctx.drawImage(glowDisc(col), cx - 0.025 * s - sr / 2, cy - 0.135 * s - sr / 2, sr, sr); }
+    const lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0; ctx.save();
+    if (lit > 0.02) { ctx.globalAlpha = 0.5 * lit; drawArtRaw(ctx, art, cx, cy, s); } // (its own work light: it stays plain to see at night)
+    ctx.globalCompositeOperation = 'lighter';
+    const lr = z * 0.42; ctx.globalAlpha = 0.9; ctx.drawImage(glowDisc(up ? '#ff5a4a' : '#4ae27a'), cx + (0.211 - 0.5) * s - lr / 2, cy + (0.280 - 0.6145) * s - lr / 2, lr, lr);
+    if (b.owner >= 0 && lit > 0.02) { const sr = z * 0.7; ctx.globalAlpha = lit * 0.45 * pulse; ctx.drawImage(glowDisc(col), cx - 0.048 * s - sr / 2, cy - 0.205 * s - sr / 2, sr, sr); }
     ctx.restore();
     if (z >= 30) {
       const label = b.owner >= 0 ? `BRIDGE · ${playerName(b.owner).toUpperCase()}` : 'BRIDGE';

@@ -5,7 +5,8 @@
 #   python3 tools/install_spaceparts.py <work>/stage ../art
 # The picks (Dec 21 2026): A "Station panels" (c=deck), A "Twin barbette" (c=gun, each team), A "Ribbed hull" (c=hull,
 # k=orb and k=grave), C "Armoured ramp" (c=seg, hinge, post), A "Lever console" (c=obox, unheld and each team, up=0|1),
-# A "Plate heap" (c=wreck, s=1..3). The other looks are still in the scene (?v=a|b|c).
+# A "Plate heap" (c=wreck, s=1..3). The other looks are still in the scene (?v=a|b|c). Since Dec 26 2026 only the gun is
+# installed from here: the rest is painted by terrain/space_*.py (ART_GUIDE, "Space: the shared look").
 set -e
 OUT=${1:?work folder}; mkdir -p $OUT/r $OUT/stage
 T0='#38d4ff'; T1='#ff5a6e'; NEU='#d8e2f0'

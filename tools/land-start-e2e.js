@@ -7,7 +7,7 @@
 //   stall  the longest frame after the map came into view.
 // `old` is asked two ways: of the game (R.land, and the drawn crystals of the old frost), and of the pictures (their colors, in patches, against those of the last one).
 // Run: node tools/land-start-e2e.js [port] [--one-file] [--only=jungle,world] [--cold | --warm] [--line=40] [--without=<part of a file's name>] [--dir=<folder for the pictures>] [--menu]
-//   regions: BIOME_ORDER's, hollow (Hollowgate) and world (Ithaca I); --one-file: dist/terrafall.html (node tools/build-single.js first);
+//   regions: BIOME_ORDER's, hollow (Hollowgate), world (Ithaca I) and the space maps: ring, orbital, grave, fleet (there `old` is a deck drawn in code, before its pictures are in); --one-file: dist/terrafall.html (node tools/build-single.js first);
 //   --offline: with the service worker (sw.js) on, the first region is played twice, then the server stops; the page is opened again and every region of
 //   the list started: the first from what was kept, the others with nothing but the small pictures that come with the code;
 //   --without=land-frost: no file with that in its name is to be had;
@@ -30,11 +30,15 @@ const srv = http.createServer((q, r) => {
 /** In the page: every frame drawn is looked at, and a small picture of the map is kept every `each` ms. */
 function watchIt([each, menu]) {
   const W = 320, H = 200, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), LS = window.LS = { t0: performance.now(), pics: [], old: 0, first: 0, stall: 0, last: 0, looks: null }; c.width = W; c.height = H;
+  // (The space maps: have their decks been painted with their own pictures? As they're painted, or changed over to them: bakeMap on The Graveyard, landFinish and landRenewEnd elsewhere)
+  const all = () => Object.keys(ART_MANIFEST).every((k) => !spaceBakedKey(k) || !!ART[k] || !landOf(k)); let baked = !!S && !!S.space && !!R.void && all(), of = null;
+  const wrap = (name, on) => { const f = window[name]; window[name] = (...a) => { on(); return f(...a); }; }; wrap('bakeMap', () => { if (graveShape()) baked = all(); }); wrap('landFinish', () => { if (LANDR.hold && of !== LANDR.hold) { of = LANDR.hold; baked = all(); } }); wrap('landRenewEnd', () => { baked = all(); });
+  window.spaceDecked = () => baked && all();
   let at = -1e9; const draw = window.render;
   const rime = natFrostLayers; natFrostLayers = () => { LS.rime = !!R.land; return rime(); }; // (the crystals of the old look's morning frost: over the new land they are the old look, too)
   window.render = function (dt) {
     LS.rime = false; draw(dt); if (window.LS !== LS || !menu && !UI.inGame) return;
-    const t = performance.now(), el = document.getElementById('land-cover'), hid = !!el && !el.hidden && el.className !== 'off' || document.getElementById('game').classList.contains('veil'), wears = !!S && landNew(), old = wears && (!R.land || LS.rime);
+    const t = performance.now(), el = document.getElementById('land-cover'), hid = !!el && !el.hidden && el.className !== 'off' || document.getElementById('game').classList.contains('veil'), wears = !!S && landNew(), old = wears && (!R.land || LS.rime) || !!S && UI.inGame && !!R.void && !spaceDecked();
     if (!hid) { if (!LS.first) LS.first = t; else LS.stall = Math.max(LS.stall, t - LS.last); LS.last = t; if (old) { LS.oldAt = LS.oldAt || t; LS.oldTill = t; } }
     if (t - at < each) return; at = t; g.drawImage(R.canvas, 0, 0, W, H);
     LS.pics.push({ t: t - LS.t0, hid, old, d: g.getImageData(0, 0, W, H).data, cam: [R.cam.x, R.cam.y, R.cam.z].map((v) => v.toFixed(2)).join() });
@@ -42,7 +46,8 @@ function watchIt([each, menu]) {
 }
 /** In the page: is the map in view, and all of what is in view painted with the land's own pictures (or are those not coming)? */
 function settledIt() {
-  const G = R.land; if (!UI.inGame || !G || LANDR.hold || LANDR.job || LANDR.fresh.size || landWaits(true) || S.region && LANDR.far && landWaits()) return false;
+  const G = R.land; if (UI.inGame && S.space) { if (LANDR.hold || artPending() || !spaceDecked() || (R.orbital ? !ORBV.far || !ORBV.far.st : !RSP.shown) || typeof SPL === 'object' && SPL.isles && SPL.isleFor === S && SPL.isles.some((k) => !k.done)) return false; if (!G) return true; }
+  if (!UI.inGame || !G || LANDR.hold || LANDR.job || LANDR.fresh.size || landWaits(true) || S.region && LANDR.far && landWaits()) return false;
   const lv = hdLevel(R.cam.z), v = landInView(HD_CHUNK); for (let b = v[1]; b <= v[3]; b++) for (let a = v[0]; a <= v[2]; a++) if (!R.hd || !R.hd.chunks.has((lv * 4096 + b) * 4096 + a)) return false;
   return true;
 }
@@ -55,9 +60,10 @@ function judgeIt() {
   show.forEach((p, k) => { const x = k % 6 * W, y = Math.floor(k / 6) * (H + 16), im = new ImageData(p.d, W, H); g.putImageData(im, x, y + 16); g.fillStyle = p.hid ? '#888' : p.old ? '#f66' : '#6f6'; g.fillText(`${(p.t / 1000).toFixed(1)} s ${p.hid ? '(under the cover)' : p.old ? 'OLD' : ''}`, x + 4, y + 12); });
   return { out, first: L.first && L.first - L.t0, oldFor: L.oldAt ? L.oldTill - L.oldAt : 0, oldTill: L.oldAt ? L.oldTill - L.t0 : 0, stall: L.stall, sheet: c.toDataURL('image/jpeg', 0.8) };
 }
+const SPACE = { ring: 'asteroids', orbital: 'orbital', grave: 'graveyard', fleet: 'vfleet' };
 let fails = 0; const s1 = (ms) => (ms / 1000).toFixed(1).padStart(4);
 async function open(ctx, errs) {
-  const p = await ctx.newPage(); p.setDefaultTimeout(90000); p.on('pageerror', (e) => errs.push(e.message)); if (!arg('offline')) await p.addInitScript(() => { window.BOTFALL_NO_SW = true; });
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (/a frame failed/.test(m.text())) errs.push(m.text().slice(0, 200)); }); if (!arg('offline')) await p.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   if (LINE) { const c = await ctx.newCDPSession(p); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: LINE * 125000, uploadThroughput: LINE * 25000 }); }
   return p;
 }
@@ -67,7 +73,8 @@ async function start(ctx, name, how, wait) {
   if (arg('menu')) { await p.evaluate(watchIt, [500, true]); await p.waitForTimeout(12000); report(name + ' menu', how, await p.evaluate(judgeIt), errs, true); }
   await p.evaluate((name) => {
     const m = UI.menu; m.seed = 4242; m.murmur = 'off'; m.shapeRnd = m.biomeRnd = 0; localStorage.setItem('terrafall.played', '1');
-    if (name === 'world') setMenuMode('gwar'); else { m.shape = name === 'hollow' ? SHAPE_PRESETS.findIndex((s) => s.caves) : 0; if (name !== 'hollow') m.biome = BIOME_ORDER.indexOf(name); }
+    const own = { ring: 'asteroids', orbital: 'orbital', grave: 'graveyard', fleet: 'vfleet' }[name];
+    if (name === 'world') setMenuMode('gwar'); else if (own) m.shape = SHAPE_PRESETS.findIndex((s) => s[own]); else { m.shape = name === 'hollow' ? SHAPE_PRESETS.findIndex((s) => s.caves) : 0; if (name !== 'hollow') m.biome = BIOME_ORDER.indexOf(name); }
     showMenuView('setup'); syncMenu();
   }, name);
   await p.waitForTimeout(wait);
@@ -82,7 +89,7 @@ function report(name, how, r, errs, menu) {
 }
 (async () => {
   await new Promise((q) => srv.listen(PORT, q));
-  const only = arg('only'), all = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow', 'world'], list = only ? only.split(',') : all;
+  const only = arg('only'), all = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow', 'world', 'ring', 'orbital', 'grave', 'fleet'], list = only ? only.split(',') : all;
   const b = await chromium.launch(), load = () => require('node:os').loadavg()[0].toFixed(1); console.log(`${HOME}${LINE ? `, a line of ${LINE} Mbit/s` : ''}; load ${load()} at the start (times in s after Start)`);
   const held = new Set(); srv.on('connection', (c) => { held.add(c); c.on('close', () => held.delete(c)); });
   if (arg('offline')) {
@@ -91,7 +98,7 @@ function report(name, how, r, errs, menu) {
   }
   for (const name of list) {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-    if (!arg('warm')) await start(ctx, name, 'cold', 1000); else { const p = await open(ctx, []); await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => typeof S !== 'undefined' && S); await p.evaluate((b) => { if (b === 'world') BIOME_ORDER.forEach((x) => landWant(x)); else landWant(b); }, name); await p.waitForTimeout(6000); await p.close(); } // (the visit before)
+    if (!arg('warm')) await start(ctx, name, 'cold', 1000); else { const p = await open(ctx, []); await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => typeof S !== 'undefined' && S); await p.evaluate(([b, own]) => { if (own) landWantFor({ shape: SHAPE_PRESETS.findIndex((s) => s[own]) }); else if (b === 'world') BIOME_ORDER.forEach((x) => landWant(x)); else landWant(b); }, [name, SPACE[name]]); await p.waitForTimeout(6000); await p.close(); } // (the visit before)
     if (!arg('cold')) await start(ctx, name, 'warm', 3000);
     await ctx.close();
   }

@@ -821,10 +821,10 @@ function lmDug(L, art) {
   let key = ''; const at = [];
   for (let j = Math.max(0, L.y - 5); j <= Math.min(S.H - 1, L.y + 5); j++) for (let i = Math.max(0, L.x - 7); i <= Math.min(S.W - 1, L.x + 7); i++) { const t = tIdx(i, j); if (S.res[t] && S.res[t] !== R_OIL && !L.area.includes(t)) { at.push([i - L.x, j - L.y]); key += t + ','; } }
   if (!at.length || !(art.img.naturalWidth || art.img.width)) return art;
-  let o = _lmDug.get(L); if (o && o.key === key && o.of === art) return o.art;
+  let o = _lmDug.get(L); if (o && o.key === key && o.of === art && o.made === R.gpuResets) return o.art;
   const c = document.createElement('canvas'), w = c.width = art.img.naturalWidth || art.img.width, h = c.height = art.img.naturalHeight || art.img.height, g = c.getContext('2d'), k = w / (art.scale || 1); g.drawImage(art.img, 0, 0); g.globalCompositeOperation = 'destination-out';
   for (const [x, y] of at) { const X = w / 2 + x * k, Y = h / 2 + y * k, r = 0.95 * k, f = g.createRadialGradient(X, Y, 0, X, Y, r); f.addColorStop(0, '#000'); f.addColorStop(0.5, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(X - r, Y - r, 2 * r, 2 * r); }
-  _lmDug.set(L, (o = { key, of: art, art: { ...art, img: c, mips: null } })); return o.art;
+  _lmDug.set(L, (o = { key, of: art, made: R.gpuResets, art: { ...art, img: c, mips: null } })); return o.art;
 }
 /** The flat ones, drawn with the ground (before its light, which grades them with it): Glass Lake's ice, Silent Crater, the town's lawns and street, the geyser's terraces, a wreck's furrow. */
 function lmGround(ctx, ox, oy, z, inView) {
