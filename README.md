@@ -452,7 +452,7 @@ how goods move.
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
 Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
-Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
+Valleys and Long Haul 2v2: see The map picker below). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
 settings, Observer mode's setup and the Contingency keep a map type as its index: every later index stays put. They are
@@ -464,6 +464,20 @@ js/sim.js, `QUAKE`). `tools/removed-maps-test.js` checks it and the **map size**
 Planetary). On Standard, Huge is 60×84 tiles, Immense is 84×118, and Planetary is 120×168. Planetary supports up to
 two colonies, including solo Colony play. Long and wide shapes preserve their proportions within the 20,160-tile
 Planetary budget. Matches with three or four colonies can use Immense.
+**The map picker** (`openPicker('shape', ctx)`, `mapPages`, `pickCard`, `.m-picker.maps`; Custom Game, Observer and a multiplayer
+host's Change settings) is a page with two tabs, **Classic** (terrain only, any biome: small cards with the drawn map, all in one view) and
+**Special** (a rule or setting of its own: picture cards). It opens on the tab of the map that is picked (`mapTabFor`); with Random: Any map, on the tab shown last, kept in
+`botfall.maptab`. What a card shows is data in js/defs.js, so a
+new map is one entry in `SHAPE_PRESETS`: `kind` (`MAP_KINDS`: its tab), `group` (`MAP_GROUPS`: its heading), `line` (at most 60
+characters; about 40 for a Classic map, two lines of its card), and for a special one `pic` (`art/maps/<pic>.webp`, taken by `tools/map-cards.js`) and `added` (the day it went live: marked
+New for two weeks, `mapNew`). Classic maps stand in the list's order, Special ones newest first; groups of a few share a row. Maps that don't take the players the setup shows (`ctx.want`,
+`mapFits`), or in 2 vs 2 the free-for-all ones (`noTeams`), are dimmed, last in their group, and say who they are for; picking one still works, and the tooltip says what it changes
+(`ctx.after`, `mapGame`). Custom Game keeps the number asked for (`UI.menu.players`) when a map takes fewer or more, and the next map that takes it gets it back; Observer takes on the
+map's. **Random** (`shapeRnd`: 0 a map, 1 any, 2 a Classic, 3 a Special; `randomShape(want, rnd, teams)`, `want` 0 for a Colony, which has any map to itself; what each may draw:
+`rndTakes`) stands at the end of the tabs: Any leaves out the maps marked `noRandom`, a Special takes them too, and
+neither gives Ithaca I. A map is still stored as its index everywhere. The pictures load when the picker opens, from `dist/maps-art.js` in the
+one-file build. `tools/help-coverage-test.js` fails when a map has no kind, group, line, picture or date (one still `hidden` may lack them), and `tools/map-picker-e2e.js` checks the page in
+a browser.
 **Tidal flats' sandbars** (the end of `generateMap`'s Tidal flats part) are laid between the islands like the cheapest set of
 links that joins them all. Where a crag stands in one's way, or one sets off slantwise from a corner of the shore, and that leaves
 no way at all between the two landing sites at low tide, sand about three tiles wide is laid where the least is missing, with its
@@ -529,7 +543,7 @@ a switchback and a side-canyon trail. Fords link the banks on foot, and Ports ca
 (ships sail the river, but it is a heights map, not a naval one: `river`, so no Naval badge and no Shoals biome).
 Players can cut additional ramps or build crossings through Paths.
 
-**The Hard Crossing** (`SHAPE_PRESETS` `frost`, under Water, two to four players, `flat`, `std4`; the owner's pick of Dec 18
+**The Hard Crossing** (`SHAPE_PRESETS` `frost`, Special, under On the surface, two to four players, `flat`, `std4`; the owner's pick of Dec 18
 2026) splits the planet with wide rivers, a bank for each colony, and freezes them in winter. `frostMap(st)` tells it.
 - **The map** (`generateMap`, laid over the finished land, step "The Hard Crossing"): an arm of river out from the middle of
   the planet between each pair of neighboring colonies, every arm the same in its own frame: two colonies, one river
@@ -565,7 +579,7 @@ Players can cut additional ramps or build crossings through Paths.
   nearest bank. `tools/winter-rivers-test.js` covers the map (every ford leading across, on 300 maps), the clock, a freeze
   and thaw (the throw ashore) and a save made in winter.
 
-**The Redoubt** (`SHAPE_PRESETS` `fort`, under Heights and depths, two to four players, `minLevels` 3, `minSize` 1: Medium
+**The Redoubt** (`SHAPE_PRESETS` `fort`, Special, under On the surface, two to four players, `minLevels` 3, `minSize` 1: Medium
 or bigger, its sizes 1.45 times Standard's each way; the owner's ask of Dec 18 2026, "king of the hill") puts player 0 on a
 raised hill in the middle of the planet and every other colony around the edges. In multiplayer player 0 is the first
 place, the host's. `fortMap(st)` tells it; `layoutSeats(st)` is the number of colonies its symmetry is laid out for: the
@@ -611,7 +625,7 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
   oil seep on the hill; the same map from the same seed. tools/map-symmetry-test.js compares the edge sites' symmetry
   outside the hill.
 
-**Ithaca I and the Global War** (`SHAPE_PRESETS` `world`, under Water, two players; js/worldmap.js, its look js/worldview.js;
+**Ithaca I and the Global War** (`SHAPE_PRESETS` `world`, Special, under The whole planet, two players; js/worldmap.js, its look js/worldview.js;
 built Dec 22 2026, an early version) is the whole planet on one map: 200 by 100 tiles (`PLANET`), as many as a Planetary
 one. **Global War** is a choice under Mode in Custom Game (`data-v="gwar"` in `#m-mode`; the owner, Dec 23 2026; a button of its own before). Inside it is
 still Versus: `gwarOn()` is Versus on Ithaca I, so nothing else needs to know of a fourth mode. Picking it (`gwarEnter`) sets Territories,
@@ -679,7 +693,7 @@ mode puts that back (`gwarLeave`) and keeps the war's own settings for the next 
 - Tests: `node tools/world-map-test.js [seeds] [report=1]` (shape against the atlas, fairness over 20 seeds, saves, the landing sites),
   `node tools/world-starts.js` (how even those are) and `node tools/world-map-e2e.js [outDir]` (the setup screen and the first minutes in a browser).
 
-**High Relay** (`SHAPE_PRESETS` `summit`, under Heights and depths, two to four players, `minLevels` 5, `minSize` 1:
+**High Relay** (`SHAPE_PRESETS` `summit`, Special, under On the surface, two to four players, `minLevels` 5, `minSize` 1:
 Medium or bigger, sizes 1.2 times Standard's each way; the owner's pick of Dec 18 2026: "a single tall peak holds the only
 Uplink, with narrow switchback roads up its sides") is a prize to take, not anyone's start. Every colony lands round the
 edge with a usual start, laid out as on Standard (the half turn for two, a round planet for three, a corner each and the
@@ -714,7 +728,7 @@ quarter turn for four: `quadMap`/`quadShape` take `summit` with four). `PEAK` (j
   or four, within two steps with three); Ore and Crystal on the slopes; no Trade Post on the peak; the same map from the
   same seed. tools/map-symmetry-test.js checks it with the other maps.
 
-**The Spine** (`SHAPE_PRESETS` `spine`, under Divided, two players, `minLevels` 4; the owner's idea from IDEAS.md) is a
+**The Spine** (`SHAPE_PRESETS` `spine`, Classic, under Divided, two players, `minLevels` 4; the owner's idea from IDEAS.md) is a
 range of solid rock across the middle, laid by `spineShape` (js/world.js) over the finished levels and ramps, on the
 bottom half with each tile's half-turn twin: `Tb` = 7.5% of the height (3 to 9) rows each side of the middle line,
 up to two more where it wobbles, `Tc` = `Tb` + 1 at the crossings. No robot crosses it on foot but by its three ways
@@ -742,7 +756,7 @@ pass's neck and one on its bore's portal (no Wall goes inside the tunnel), out o
 warbots were in the tunnel of in the last 3 minutes (`AI_SPINE_GATE`) gets a Gate instead, its Wall coming down; a
 road or track there gets a Gate too. The wide pass it holds with its usual defenses.
 
-**Passenger Town** (`SHAPE_PRESETS` `city`, under Divided, two to four players; LORE.md's empty town in Greenreach) is
+**Passenger Town** (`SHAPE_PRESETS` `city`, Special, under On the surface, two to four players; LORE.md's empty town in Greenreach) is
 a flat map with the Pathfinder's town filling the middle. `townSetup` (js/world.js) lays a grid of blocks
 (`TOWN.blockX` 4 to 6 tiles wide, `blockY` 3 to 5 deep) with 2-tile streets between, by the map's symmetry:
 **two** colonies, a band across the map with a street down and across the middle, kept `TOWN.clear` rows short of each
@@ -798,7 +812,7 @@ teaches it (and joining a road to the avenue). `node tools/city-test.js [--games
 layouts for two, three and four (symmetry and fairness, joined, the avenues, the Trade Posts), stripping, sentries (and
 the Murmur), the save (and an older one) and AI games with two, three and four colonies.
 
-**The Walking Factory** (`SHAPE_PRESETS` `walker`, under Open ground, two to four players; flat) is an old Accord mobile
+**The Walking Factory** (`SHAPE_PRESETS` `walker`, Special, under On the surface, two to four players; flat) is an old Accord mobile
 works dormant in a cradle at the middle of the map. `walkerSetup` (js/world.js) lays its **yard** around the middle (its
 loop of radius `R`, `WALKER.ring` of the way to a base, at least `WALKER.min` and `WALKER.gap` short of a base's landing
 zone, plus `WALKER.yard` tiles either side and everything inside: bare, level ground, no deposits; `walkerYard`), opens a
@@ -827,7 +841,7 @@ in code: legs, hull, deck, stacks, crane and a pennant); on top, the deck's ring
 Warbot's countdown, CONTESTED, its name and state. Tapped: its panel (`walkerSheet`) with **Send warbots aboard** (`E`:
 the rally order, four warbots, to its deck). The mission **The Walking Factory** (First Contact) teaches it.
 
-**The Dam** (`SHAPE_PRESETS` `dam`, under Heights and depths, two to four players; the owner's idea from IDEAS.md) is a
+**The Dam** (`SHAPE_PRESETS` `dam`, Special, under On the surface, two to four players; the owner's idea from IDEAS.md) is a
 flat map (`flat`) with a raised shelf and the Pathfinder's reservoirs laid over it by `damShape` (js/world.js, at the
 end of `generateMap`, so the new-game preview shows it). Each colony has a frame (`damFrames`: u from the middle toward
 its base, v across), the map's own turn (the half turn for two, a quarter turn for four, a third for three), so
@@ -879,7 +893,7 @@ strength bar while hurt, your order as a dashed outline; burst, rubble and the l
 the robots (water spreading with a foaming front and streaks running down the valley, then wet silt), the lakebed's mud.
 The mission **The Dam** (First Contact) teaches it.
 
-**The Ring** (`SHAPE_PRESETS` `asteroids`, under Heights and depths, two players; flat, `noMurmur`; the owner's idea from IDEAS.md) is a map
+**The Ring** (`SHAPE_PRESETS` `asteroids`, Special, under Space, two players; flat, `noMurmur`; the owner's idea from IDEAS.md) is a map
 in space: asteroids with nothing between them. `ringMap` (js/world.js, called first by `generateMap`, as `hollowMap` is) lays it
 out whole and point-symmetric, every tile made to its twin and the outline noise read at each tile's canonical place, so both
 colonies get the same to the bit (`tools/map-symmetry-test.js` checks it). The map is 1.15 × 1.45 times the size's (46 × 82 at
@@ -935,7 +949,7 @@ motion holds everything still (the rocks, the flare, the ringfall); no planet ti
 frost or night sky on the land (`R.void` in js/nature.js). The map picker's card is a schematic from the flags; Custom Game and Observer
 list it like any map. State: none beyond the map (`S.settings.shape`). Measured (rival vs rival, Normal, Balanced both, Medium and Large, four seeds each, 45-minute cap): 5 of 8 games undecided, against 8 of 8 on Sky islands; Domination and Uplinks both play out (Domination won at 34 minutes, an Uplink held and its clock run).
 
-**Orbital platforms** (`SHAPE_PRESETS` `orbital`, under Heights and depths, two players; flat, `noMurmur`; the owner's idea from IDEAS.md) is a map of
+**Orbital platforms** (`SHAPE_PRESETS` `orbital`, Special, under Space, two players; flat, `noMurmur`; the owner's idea from IDEAS.md) is a map of
 Accord station decks high over the planet, joined by **drawbridges** that a colony raises and lowers from **control boxes**. `orbitalMap`
 (js/world.js, called first by `generateMap`) lays it out point-symmetric to the tile (`tools/map-symmetry-test.js`). The map is 1.2 × the
 size's in each direction (Medium 48 × 68). **Decks**: rectangles with their corners cut, level ground, the space between them `T_CHASM` that
@@ -1137,7 +1151,7 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   one-file build they are a bundle of their own beside the page (`dist/space-art.js`: `SPACE_DATA`, the day art and each time's set;
   `SPACE_BUNDLE`), out of `art-*.js` and `tod-*.js`: about 2.8 MB a planet map no longer fetches.
 
-**The Graveyard** (`SHAPE_PRESETS` `graveyard`, under Heights and depths, two players; flat, `noMurmur`; space expansion phase 2, the owner's
+**The Graveyard** (`SHAPE_PRESETS` `graveyard`, Special, under Space, two players; flat, `noMurmur`; space expansion phase 2, the owner's
 design, Nov 2026) is a field of dead Accord ships adrift in space, from the first fights after the Accord fell. `graveMap` (js/world.js,
 called first by `generateMap`, as `orbitalMap` is) lays it out point-symmetric to the tile, on colony 0's half (the bottom right) turned onto
 the other; 1.45 × 1.45 the size's tiles. `ringShape`, `spaceMap` and `voidTile` are true for it as on The Ring and Orbital platforms (the void is
@@ -1205,7 +1219,7 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   flashing red while jammed); salvage and debris (`drawGraveRock`, from `drawRock`); a diamond on the minimap (`graveMinimap`); the Arbiter's
   panel (`openArbSheet`). Art: ART_GUIDE.md, Batch 44.
 
-**The Void Fleet** (`SHAPE_PRESETS` `vfleet`, under Heights and depths, two players; flat, `noMurmur`; space expansion phase 3, the owner's
+**The Void Fleet** (`SHAPE_PRESETS` `vfleet`, Special, under Space, two players; flat, `noMurmur`; space expansion phase 3, the owner's
 design, Nov 2026) is open void out past the Ring with almost no ground, where each colony's **Flagship**, its vanguard Carrier's tender, fights
 for it. `voidMap` (js/world.js, called first by `generateMap`) lays it out point-symmetric to the tile, on colony 0's half (the bottom) turned
 onto the other; 1.15 × 1.6 the size's tiles. `ringShape`, `spaceMap` and `voidTile` are true for it (spacecraft, Point-Defense, no wings), the
@@ -1320,7 +1334,7 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   Ship's Attack and Escort), the Army panel's Space tab (`capArmyRows`), tapping anywhere on a hull (`capAtTap`), a bar on the minimap
   (`fleetMinimap`). Art: ART_GUIDE.md, Batch 45, in the lazy space-art bundle (`SPACE_ART`, `spaceArtKey`).
 
-**The Gray Sound** (`SHAPE_PRESETS` `ocean`, under Heights and depths, two players; flat, `noMurmur`, `alwaysNight`, `noRandom`;
+**The Gray Sound** (`SHAPE_PRESETS` `ocean`, Special, under Underwater, two players; flat, `noMurmur`, `alwaysNight`, `noRandom`;
 the owner's idea and rules, Dec 23 2026: IDEAS.md, War on the ocean floor) is war on the ocean floor: the southern sea's bed, always dark, with
 factories under glass and submarines in place of planes. Its rules are files of their own (`js/ocean*.js`, below); every other file asks `S.ocean`
 first, so no other map runs any of it. `S.ocean` (the bridges, vents and hiding kelp, lists of tiles) never changes in a game; what does is `S.sea`
@@ -1390,7 +1404,7 @@ Capture and drops the Endless dust storm. The biome is its own (`BIOMES.seafloor
   They spring on an enemy within 3.5 tiles unless more fighting robots than their own are within 11, so a long column passes; robots under whole glass
   don't count, and one driving fast is left alone unless its way comes within 2.2 (`seaCatch`). They go home after it, when no one comes for 3.5
   minutes, when only one is left, or when the base or the army needs them. An army more than 5 behind its enemy's sends none. It uses no caves.
-- **Where it is played:** Versus, two people online, Colony (Free play), Observer. Not in Random (`noRandom`), the Daily and Weekly Planets or Contingency. The missions
+- **Where it is played:** Versus, two people online, Colony (Free play), Observer. In Random: Special, not in Random: Any map (`noRandom`), the Daily and Weekly Planets or Contingency. The missions
   Under Glass (Sea and Sky) and The Gray Sound (War) teach it.
 - **State, saves and tests.** `oceanCheckSave`, `seaCheckB`, `subCheckSave`, `squidCheckSave` and `hideCheckSave` check a save; `seaHash`, `squidHash`
   and `hideHash` are in `hashState` on this map alone. `node tools/ocean-test.js [part] [share]` (see Testing); `map-audit` and `map-symmetry`.
@@ -1433,7 +1447,7 @@ cracked it last, `melt`, `dug` the tiles of wall opened, `cut` those half cut, `
 - **Where it is played:** as The Gray Sound. The mission Under the Ice (War) teaches it. Saves: `iceCheckSave`; `iceHash` is in `hashState` on this map alone.
   `node tools/ocean-ice-test.js [part] [share]`. Art: `art/sea/ice-*.webp`, the owner's pick, Blue Glacier (ART_GUIDE.md, Under the Ice).
 
-**The Giant Forest** (`SHAPE_PRESETS` `forest`, under Heights and depths, two players, Medium or bigger, flat, `noMurmur`, `noRandom`, no caves; the owner's
+**The Giant Forest** (`SHAPE_PRESETS` `forest`, Special, under On the surface, two players, Medium or bigger, flat, `noMurmur`, `noRandom`, no caves; the owner's
 pick and rules, Dec 26 2026) is a land map in Greenreach under trees that hide what is under them, and fall and burn. js/forest.js (`FOREST`, its numbers;
 asked behind `S.forest`) holds the map and the rules, js/forest-ai.js the rival (`AI_WOOD`), js/forest-ui.js what is drawn, js/forest-orders-ui.js the
 buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch` the ravine's tiles, `caps` and `glades` never change; `st` (0 stands,
@@ -1458,11 +1472,11 @@ buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch
   (`seaAmbush`), a tree dropped on guns (`woodDropPick`) or across the ravine (`woodBridgePick`, one bridge at a time), fire over a big army it has
   seen there (`woodBurnPick`).
 - **What it draws**: roughly 1.3 to 2 times as long a frame as The Gray Sound (measured with slow software drawing).
-- **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. Not in Random, the Daily and Weekly Planets or
+- **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or
   Contingency. The mission The Giant Forest (War) teaches it. Saves: `forestCheckSave`; `forestHash` is in `hashState` on this map alone.
   `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
 
-**The Geode** (`SHAPE_PRESETS` `geode`, under Heights and depths, two players, Medium or Large (`maxSize`), flat, `noMurmur`, `noRandom`, no caves; the owner's
+**The Geode** (`SHAPE_PRESETS` `geode`, Special, under Underground, two players, Medium or Large (`maxSize`), flat, `noMurmur`, `noRandom`, no caves; the owner's
 pick, rules and look (Amethyst), Dec 26 2026) is the inside of a hollow crystal, where beams of daylight speed up work and burn. js/geode.js (`GEODE`, its
 numbers; asked behind `S.geode`) holds the map and the rules, js/geode-ai.js the rival (`AI_GEM`), js/geode-ui.js what is drawn, js/geode-orders-ui.js the
 buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way it points at first, kind]: `src` under a crack, `wall`, `turn`, `heart`) and
@@ -1488,11 +1502,11 @@ buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way 
   beams, go to the nearest other one when theirs goes out, keep out of burning light, and settle on a crystal now and then; and glass crabs, one to 270 tiles,
   that eat at heaps, Crystal deposits and small points, most of all where something has blown up (`gemLifeFood`), walk sideways from one to the next and get
   out of a robot's way. Explosions and shots send both off. `node tools/geode-life-e2e.js`.
-- **Where it is played**: Versus and two people online (Capture, Domination), Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or
+- **Where it is played**: Versus and two people online (Capture, Domination), Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or
   Contingency. The mission The Geode (War) teaches it. Saves: `geodeCheckSave`; `geodeHash` is in `hashState` on this map alone.
   `node tools/geode-test.js [part] [share]`, and `node tools/geode-e2e.js` (the buttons, in a browser). Art: `art/geode`, loaded for this map alone (`ensureGeodeArt`), the owner's pick, Amethyst (ART_GUIDE.md).
 
-**The Salt Mirror** (`SHAPE_PRESETS` `salt`, under Open ground, two players, Medium or Large (`maxSize`), flat, `noMurmur`, `noRandom`, no caves; the owner's
+**The Salt Mirror** (`SHAPE_PRESETS` `salt`, Special, under On the surface, two players, Medium or Large (`maxSize`), flat, `noMurmur`, `noRandom`, no caves; the owner's
 pick, rules and look (Sky Mirror), Dec 26 2026) is a salt flat under an inch of water: robots are hidden from a distance, every robot leaves a trail, and too
 much weight over one spot breaks the crust. js/salt.js (`SALT`, its numbers; asked behind `S.salt`) holds the map and the rules, js/salt-ai.js the rival
 (`AI_SALT`), js/salt-ui.js what is drawn, js/salt-orders-ui.js the buttons, panels and tips. `S.salt`: `firm` (a number a tile: 0 crust, 1 firm ground, 2 deep
@@ -1519,13 +1533,13 @@ and `broke` do.
   another place with no robot within `calm` (8) tiles, or leaves the map and comes back later. The places and which one a flock picks come from the seed, but
   each screen moves its own birds, so two players can see a flock at different places. Their voices (js/flamingo-voice.js, `FLAMINGO`; the owner's pick, clear
   honks) are worked out sample by sample like a bird's throat, windpipe and bill, with a pitch that hardly moves: eight takeoffs (`seeds`), two always made
-  ahead between frames (`flamingoReady`). Don't round their numbers: it changes the sound. Salt shrimp swim in the deep brine and dart from explosions.
+  ahead between frames (`flamingoReady`). Keep their numbers exactly as they are: rounding one changes the sound. Salt shrimp swim in the deep brine and dart from explosions.
   `node tools/salt-life-e2e.js`
-- **Where it is played**: Versus and two people online, Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or Contingency. The mission
+- **Where it is played**: Versus and two people online, Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or Contingency. The mission
   The Salt Mirror (War) teaches it. Saves: `saltCheckSave`; `saltHash` is in `hashState` on this map alone. `node tools/salt-test.js [part] [share]`, and
   `node tools/salt-e2e.js` (the buttons, in a browser). Art: `art/salt`, loaded for this map alone (`ensureSaltArt`), the owner's pick, Sky Mirror (ART_GUIDE.md).
 
-**Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
+**Hollowgate** (`SHAPE_PRESETS` `caves`, Special, under Underground, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
 the size's (49 × 84 at Medium; an odd width, so there is a middle column to mirror about, and 1.45 times wider for four colonies), mirrored west to east
 (every tile made to its twin, the noise read at each tile's canonical column; `tools/map-symmetry-test.js` checks it for every size and player
@@ -4117,7 +4131,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     then `rockfall` takes `TREMOR.damage` (4) armor off every building within `TREMOR.r` (1.6) tiles (never below 1;
     `b.rocked`), `TREMOR.botDamage` (3) off robots, and leaves a boulder where the ground is clear. No dust storms or
     solar flares (`updateEvents` leaves them out; Ringfall and the *Wren* take turns).
-  - **The Murmur**: the most nests of any map, and at the center the Deep's mound (`BDEFS.mound`: 160 armor, level
+  - **The Murmur**: four to ten nests on each side, by size (Hollowgate has about as many), and at the center the Deep's mound (`BDEFS.mound`: 160 armor, level
     `HOLLOW.deep.level` (3) from the start, `HOLLOW.deep.guards` more guards, `HOLLOW.deep.loot`; `placeHollowNests`,
     drawn by `drawMound`: the Burrow's level 4 art). Wrecking it (`clearNest`) spills its hoard and puts every other nest back to level 1 (its
     growth clock too). The nests come with the Murmur setting like everywhere else (the map's own default is `murmur:
@@ -8756,6 +8770,7 @@ art/lore/                 the Lore guide's pictures (the planet, the atlas, the 
 art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
 art/contingency/          the four callsigns' emblems (renderer/post/contingency_emblems.py), 512 px and 128 px (-s) (inline in the one-file build)
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Missions, Contingency, Co-op scenarios; the rest 160 px crops of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
+art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)
 art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
                           for that map
@@ -8824,7 +8839,10 @@ tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return; What's new: its pictures come from
                           js/news.js, open the right line and are in nothing's way at any size (Playwright)
+tools/map-picker-e2e.js   the map picker: every map in its tab once, nothing cut off at four sizes and on a phone, players that don't fit, New, Random,
+                          the keys, Observer's (Playwright)
 tools/help-coverage-test.js  How to play names every building and robot; Recent updates and its What's new cards are in order (run it before pushing)
+tools/map-cards.js        takes the pictures on the Special maps' cards in the map picker, a row for each map (ART_GUIDE.md; Playwright)
 tools/news-card.js        cuts the picture of a What's new card from a screenshot and shows it on the menu's row (dist/news-card.jpg; Playwright)
 tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
                           still, and can be read under a long goal card and beside the widest panels (Playwright)
@@ -8834,7 +8852,7 @@ tools/build-single.js     bundles the code into dist/terrafall.html, and every p
                           about 4 MB of code, stays far under its host's 16 MB a file): art-{buildings,bots,effects,other}.js
                           (loaded as the page starts: loadArt), biome-<b>.js (every biome's art but the Desert's, when
                           played: LAZY_BIOMES), biome-titanium.js (the Titanium deposit's, in a game with it), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
-                          day's re-lit set), news-art.js (What's new's, once the menu is up) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
+                          day's re-lit set), news-art.js (What's new's, once the menu is up), maps-art.js (the Special maps', once the map picker opens) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
 relay/                    the multiplayer relay, the list of open games and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
 ```

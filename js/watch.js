@@ -74,7 +74,7 @@ function watchSetup() {
   const docs = Array.isArray(w.docs) ? w.docs : [];
   const shape = liveShape(idx(w.shape, SHAPE_PRESETS.length, 0)), biome = idx(w.biome, BIOME_ORDER.length, 0);
   return {
-    shape, shapeRnd: w.shapeRnd ? 1 : 0, n: Number.isInteger(w.n) ? clamp(w.n, 2, 4) : 2, teams: w.teams ? 1 : 0,
+    shape, shapeRnd: rndMapsOk(w.shapeRnd), n: Number.isInteger(w.n) ? clamp(w.n, 2, 4) : 2, teams: w.teams ? 1 : 0,
     murmur: murmurLevelOk(w.murmur) ? w.murmur : 'active', // (Active, as in a new game, unless picked otherwise)
     docs: [0, 1, 2, 3].map((p) => (ok(docs[p]) ? docs[p] : ['turtle', 'rusher', 'raider', 'tycoon'][p])),
     diff: Object.prototype.hasOwnProperty.call(DIFFICULTY, w.diff) ? w.diff : 'normal',
@@ -136,7 +136,7 @@ function watchSummary(w) {
   if (watchUpWin(w)) main.push('Great Uplink win');
   const size = watchSize(w, n), otherBiome = chosenSecondBiome(w, size);
   if (otherBiome) main.push(BIOMES[otherBiome].name);
-  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow || SHAPE_PRESETS[w.shape].geode || SHAPE_PRESETS[w.shape].salt) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : mapLook(w.shapeRnd ? 0 : w.shape) === 'jungle' ? BIOMES.jungle.name : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
+  main.push(w.shapeRnd ? RND_MAPS[rndMapsOk(w.shapeRnd)].say : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow || SHAPE_PRESETS[w.shape].geode || SHAPE_PRESETS[w.shape].salt) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : mapLook(w.shapeRnd ? 0 : w.shape) === 'jungle' ? BIOMES.jungle.name : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
   const extra = [];
   if (w.seed !== null) extra.push(`Planet #${w.seed}`);
   if (w.rough !== DEFAULT_ROUGH && !watchFlat(w)) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');
@@ -157,10 +157,10 @@ function watchSummary(w) {
 
 /** The map type and biome pickers (openPicker, in js/ui.js), picking for this setup. */
 function watchPickCtx() {
-  const w = WATCH.setup;
-  return { shape: w.shape, shapeRnd: w.shapeRnd, biome: w.biome, biomeRnd: w.biomeRnd, want: watchCount(w), pick: (kind, v) => {
-    const rnd = v === 'rnd';
-    if (kind === 'shape') { w.shapeRnd = rnd ? 1 : 0; if (!rnd) w.shape = +v; } else { w.biomeRnd = rnd ? 1 : 0; if (!rnd) w.biome = +v; }
+  const w = WATCH.setup, now = mapGame(w.shapeRnd ? -1 : w.shape, watchCount(w), w.teams);
+  return { shape: w.shape, shapeRnd: w.shapeRnd, biome: w.biome, biomeRnd: w.biomeRnd, want: now.n, teams: now.teams, after: (i) => mapGameAfter(i, now.n, w.teams), when: 'when the game starts', pick: (kind, v) => {
+    const rnd = pickedRnd(v);
+    if (kind === 'shape') { w.shapeRnd = rnd; if (!rnd) w.shape = +v; } else { w.biomeRnd = rnd ? 1 : 0; if (!rnd) w.biome = +v; }
     if (kind === 'shape' && !rnd) {
       const SH = SHAPE_PRESETS[w.shape];
       if (SH.teamDefault) { w.teams = 1; w.n = 4; } // (a map made for 2 vs 2: four colonies, Teams on, as in Custom Game)
@@ -331,7 +331,7 @@ function watchStart(setup) {
   closePicker(false);
   $('screen-over').hidden = true;
   // Random map type and biome: picked now (a map type with room for the colonies asked for).
-  const shape = setup.shapeRnd ? randomShape(clamp(setup.n, 2, 4)) : setup.shape;
+  const shape = setup.shapeRnd ? randomShape(clamp(setup.n, 2, 4), setup.shapeRnd, !!setup.teams) : setup.shape;
   const n = watchCount(setup, shape);
   // Random: a doctrine no other colony has (they may repeat only once all five are taken).
   const docs = setup.docs.slice(0, n).map((k) => (isDoctrine(k) ? k : null));

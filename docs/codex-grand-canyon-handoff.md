@@ -7,7 +7,7 @@ November 19, 2026. The owner asked that this chat use only `codex/working-branch
 - [`07c51ba` — Add the Grand Canyon map preset](https://github.com/tadellsworth/RoboticPlanet/commit/07c51bab65d6143da28aa855b02f9c12c1ac560c)
 - [`719d9f1` — Keep Grand Canyon trade posts and uplinks reachable](https://github.com/tadellsworth/RoboticPlanet/commit/719d9f1aa5e4d3cda39804b72d466e637dd866a3)
 
-Grand Canyon is under **Heights → Grand Canyon** in the map picker. It supports two colonies in Versus and the usual solo Colony setup. Starts face each other from high rims. Two terraces step down to a winding river with broad flats and richer Ore and Crystal. Each rim has a two-lane switchback and a second descent through a side canyon. Robots can wade at shallow fords, Ports can serve the river, and the narrows have clear rim-to-rim Viaduct approaches. The Nuclear race places its Uranium in the canyon.
+Grand Canyon is under **Classic → High ground** in the map picker. It supports two colonies in Versus and the usual solo Colony setup. Starts face each other from high rims. Two terraces step down to a winding river with broad flats and richer Ore and Crystal. Each rim has a two-lane switchback and a second descent through a side canyon. Robots can wade at shallow fords, Ports can serve the river, and the narrows have clear rim-to-rim Viaduct approaches. The Nuclear race places its Uranium in the canyon.
 
 ## Code to inspect
 

@@ -4138,6 +4138,28 @@ picture in `dist/news-card.jpg`. Look at that before you commit. What works:
 
 `tools/help-coverage-test.js` checks each picture's size and weight, and names an old one to delete.
 
+### The Special maps' pictures (`art/maps/`)
+
+Each card on the Special tab of the map picker is one photograph of its map, an 800×450 WebP of 60 KB at most, named by the
+map's `pic` in js/defs.js. (A Classic map's card draws its map in code: no picture.) For a new map, add a row to `CARDS` in
+tools/map-cards.js, which says where on which planet, how many tiles across, at what hour, and what stands there: its helpers
+put down buildings, roads, a corner of a colony, robots and an army with its trail. Then
+
+`node tools/map-cards.js the-salt-mirror --png`
+
+lands on the map in photo mode, sets the scene, waits until every picture is in, and writes `art/maps/the-salt-mirror.webp` and
+the full 1600×900 picture beside it, to look at closely (delete that one after). `--row '{"hour":330,"wide":20}'` tries other
+values without changing the row. Then open the picker and look at the card between its neighbors. What works:
+
+- The one thing that sets the map apart, in the upper half and right of the middle: the shade, the name and the line cover the
+  lower half, New the top left corner and the players the top right.
+- 16 to 28 tiles across. A card is 280 px wide on a common screen, so wider than that a robot is a crumb.
+- By day (`hour: 209`), unless the map is about the dark or a glow: the cards stand on navy, and a light one is seen first.
+- The real game on High, as it looks at that moment. No names, rings or panels: the script leaves them out.
+- Unlike its neighbors in color, so that they tell apart at a glance.
+
+Take a map's picture again when its look changes. `tools/help-coverage-test.js` checks that each is there, its size and weight.
+
 ### The Colony at night menu background (`art/menu/colony-night.webp`)
 
 The main menu's default backdrop (js/menucolony.js) is one 3840×2160 WebP (650 KB): the core of a big

@@ -548,7 +548,8 @@ function checkMenuSettings() {
   // is how an earlier build kept them, for players 1 to 3.)
   const st = Array.isArray(m.styles) ? (m.styles.length === 3 ? [null, ...m.styles] : m.styles) : [];
   m.styles = [0, 1, 2, 3].map((p) => (ok(st[p], PERSONALITY_ORDER.length + 1) ? st[p] : null));
-  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'titan', 'unlimited', 'shapeRnd', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
+  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'titan', 'unlimited', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
+  m.shapeRnd = rndMapsOk(m.shapeRnd);
   m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   m.carrier = m.carrier === 0 ? 0 : 1; // (the Carrier drop: on unless switched off)
   m.eclipse = m.eclipse === 0 ? 0 : 1; // (the Ring eclipse: the same)
@@ -571,7 +572,7 @@ function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
     localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
-      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, titan: m.titan, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
+      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, titan: m.titan, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: rndMapsOk(keep ? keep.rnd : m.shapeRnd), biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -650,7 +651,8 @@ function menuTitanWhy() { const m = UI.menu; return m.mode === 'horde' ? 'Not in
 function menuTitan() { return !!UI.menu.titan && !menuTitanWhy(); }
 /** The time of day as the menu shows it: always day isn't on offer with the Murmur in the game (they live by the night). */
 function menuTodMode() { const m = UI.menu.moving && menuSkies() ? 'cycle' : todStored(); return m === 'day' && menuMurmurLevel() !== 'off' ? 'cycle' : m; }
-const mapGroupName = (g) => { const G = MAP_GROUPS.find((x) => x.key === g); return G ? G.name : ''; };
+/** Where map type `P` is in the picker, for the row under its name: 'Classic · Divided'. */
+const mapGroupName = (P) => { const G = MAP_GROUPS.find((x) => x.key === P.group); return G ? G.key === 'planet' ? G.name : `${MAP_KINDS[G.kind].name} · ${G.name}` : ''; };
 /**
  * How many players the menu is set to (Versus): you and one to three rivals, as many as the map type
  * has room for (Random picks a map type with room for them all).
@@ -770,7 +772,7 @@ function menuSummary() {
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuUpWin()) main.push('Great Uplink win');
   if (gwarOn()) main.push(m.start ? WORLD_STARTS[m.start - 1].name : 'Random landing sites');
-  else main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' || own === 'geode' || own === 'salt' ? [] : [own === 'sea' ? BIOMES.seafloor.kind : own ? BIOMES[own === 'forest' ? 'jungle' : 'lunar'].name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
+  else main.push(m.shapeRnd ? RND_MAPS[rndMapsOk(m.shapeRnd)].say : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' || own === 'geode' || own === 'salt' ? [] : [own === 'sea' ? BIOMES.seafloor.kind : own ? BIOMES[own === 'forest' ? 'jungle' : 'lunar'].name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
   const extra = [];
   if (!colony) {
     // The rivals' doctrines, unless every one is a Steward (the usual).
@@ -1033,6 +1035,7 @@ function initMenu() {
   $('m-biome').onclick = () => { sfx('click'); openPicker('biome'); };
   $('m-biome2').onchange = () => { UI.menu.biome2 = $('m-biome2').value || null; syncMenu(); saveSettings(); };
   $('m-picker-close').onclick = () => closePicker();
+  $('m-picker-back').onclick = () => { sfx('click'); closePicker(); };
   // Tapping outside the sheet closes it (on click, so the tap can't land on the menu underneath).
   $('m-picker').addEventListener('click', (e) => { if (e.target === $('m-picker')) closePicker(); });
   $('m-picker').addEventListener('keydown', pickerKey);
@@ -1321,7 +1324,7 @@ function syncMenu() {
     mark(btn, v === menuPlayers() && !teams);
     btn.textContent = v === 3 && !m.shapeRnd && SH.v12 ? '1 vs 2' : `${v} players`; // (Long haul with three: 1 vs 2)
     offerBtn(btn, !(v > room || (!m.shapeRnd && (v < minPlayers(shape) || !playersFit(shape, v)))), `Not on ${SH.name}`);
-    btn.dataset.info = v > room ? `${v} players: ${SH.name} has room for ${room === 3 ? 'three' : 'two'}. For more, pick a map type marked ${v === 4 ? '“3–4 players”' : '“3 players” or “3–4 players”'}, or Random.`
+    btn.dataset.info = v > room ? `${v} players: ${SH.name} has room for ${room === 3 ? 'three' : 'two'}. For more, pick a map type that takes ${v === 4 ? 'four' : 'three'}, or Random.`
       : !m.shapeRnd && v < minPlayers(shape) ? `${v} players: ${SH.name} is for ${['', '', 'two', 'three', 'four'][minPlayers(shape)]}${minPlayers(shape) < room ? ' or more' : ''}.`
       : !m.shapeRnd && !playersFit(shape, v) ? `${v} players: ${SH.name} takes two or four colonies, not three (for now).`
       : mps ? `${v} players: ${v} colonies. The people in the lobby take the first of them and computer rivals the rest (more people than this, and they all play).`
@@ -1330,13 +1333,14 @@ function syncMenu() {
   { const b = $('m-teams').children[1], fits = m.shapeRnd || (room >= 4 && playersFit(shape, 4) && !SH.noTeams); // (2 vs 2)
     for (const c of $('m-teams').children) mark(c, +c.dataset.v === (teams ? 1 : 0));
     offerBtn(b, fits, `Not on ${SH.name}`);
-    b.dataset.info = !fits ? `2 vs 2: ${SH.noTeams ? `${SH.name} is a free-for-all only` : `${SH.name} has room for ${room === 3 ? 'three' : 'two'}`}. Pick a map type marked “3–4 players”, or Random.`
+    b.dataset.info = !fits ? `2 vs 2: ${SH.noTeams ? `${SH.name} is a free-for-all only` : `${SH.name} has room for ${room === 3 ? 'three' : 'two'}`}. Pick a map type that takes four, or Random.`
       : mps ? '2 vs 2: four colonies in two teams, each pair landing side by side. In the lobby a tap on a player moves them to the other team; computer colonies take the places left.' : modeInfo('versus', 4, true); }
   const few = !m.shapeRnd && want < minPlayers(shape);
-  $('m-players-note').hidden = colony || gwar || (want <= room && !few);
-  $('m-players-note').textContent = few ? `${SH.name} is made for ${minPlayers(shape) === room ? ['', '', 'two', 'three', 'four'][room] : 'three or four'} players: you'll play ${menuTeams() ? 'with an ally against two rivals' : `with ${minPlayers(shape) - 1} rivals`}.`
-    : want === 4 ? `${SH.name} has room for ${room === 3 ? 'three players' : 'two players only'}: pick a map type marked “3–4 players” for four.`
-    : `${SH.name} is for two players only: pick a map type marked “3 players” or “3–4 players” for a free-for-all.`;
+  const odd = !m.shapeRnd && !few && want <= room && !playersFit(shape, want); // (Hollowgate: two or four)
+  $('m-players-note').hidden = colony || gwar || (want <= room && !few && !odd);
+  $('m-players-note').textContent = odd ? `${SH.name} takes two or four players, not three: this game has ${menuPlayers()}.` : few ? `${SH.name} is made for ${minPlayers(shape) === room ? ['', '', 'two', 'three', 'four'][room] : 'three or four'} players: you'll play ${menuTeams() ? 'with an ally against two rivals' : `with ${minPlayers(shape) - 1} rivals`}.`
+    : want === 4 ? `${SH.name} has room for ${room === 3 ? 'three players' : 'two players only'}: pick a map type that takes four.`
+    : `${SH.name} is for two players only: pick a map type that takes three for a free-for-all.`;
   $('m-seed').textContent = 'Planet #' + m.seed;
   renderPlanets();
   if (menuDocAll() !== -1) UI.docPeek = null; // (a chip looked at before a tap gives it to them all: only while they differ)
@@ -1451,8 +1455,8 @@ function syncSecondBiome(prefix, m, size) {
 function shapePickRow(row, rnd, shape, np, when = 'when you land') {
   const SH = SHAPE_PRESETS[shape], three = np > 2;
   row.querySelector('.m-pick-name').textContent = rnd ? 'Random' : SH.name;
-  row.querySelector('.m-pick-meta').textContent = rnd ? (np === 4 ? 'Any for 4 players' : three ? 'Any for 3 players' : 'Any map type') : mapGroupName(SH.group);
-  row.dataset.info = rnd ? `Random map type: ${np === 4 ? 'one with room for four players' : three ? 'one with room for three players' : np === 1 ? 'any of them' : 'any made for two'}, picked ${when}.` : `${SH.name}: ${SH.blurb || ''}`;
+  row.querySelector('.m-pick-meta').textContent = rnd ? RND_MAPS[rndMapsOk(rnd)].of + (three ? ` for ${np} players` : '') : mapGroupName(SH);
+  row.dataset.info = rnd ? `${RND_MAPS[rndMapsOk(rnd)].say}: ${rndMapsTell(rnd, np, when).replace('A', 'a')}` : `${SH.name}: ${SH.blurb || ''}`;
   row.setAttribute('aria-label', `Map type: ${rnd ? 'Random' : SH.name}. Change`);
   drawThumbOnce(row.querySelector('canvas'), 'shape:' + (rnd ? 'rnd' : shape), (cv) => drawShapeThumb(cv, rnd ? null : SH));
 }
@@ -1507,66 +1511,154 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
 /* ------------------------------------------------------------------ map type and biome pickers */
 
 /**
- * The map type or biome picker. `ctx` says what it picks for: { shape, shapeRnd, biome, biomeRnd, want (players),
- * pick(kind, v) } (v a number, or 'rnd'); Custom Game's by default (Observer mode passes its own: js/watch.js).
+ * The map type or biome picker. `ctx` says what it picks for: { shape, shapeRnd, biome, biomeRnd, want (players, as the setup
+ * shows them; 0: any map will do), teams (2 vs 2, likewise), after(i) (the { n, teams } of the game once map type i is picked, -1:
+ * Random; none with want 0), here (people in the lobby), pick(kind, v) } (v a number, or 'rnd', and for maps 'rnd2' or 'rnd3':
+ * RND_MAPS); Custom Game's by default (Observer mode passes its own: js/watch.js).
  */
 function openPicker(kind, ctx = menuPickCtx()) {
-  if (kind === 'biome' && typeof ensureBiomeArt === 'function') for (const b of BIOME_ORDER) ensureBiomeArt(b); // their swatches fill in as it arrives
-  const m = ctx, body = $('m-picker-body'), want = ctx.want;
+  const body = $('m-picker-body'), maps = kind === 'shape';
   UI.picker = { kind, ctx, opener: document.activeElement };
-  $('m-picker-title').textContent = kind === 'shape' ? 'Map type' : 'Biome';
-  $('m-picker').classList.toggle('bio', kind === 'biome');
-  const card = (v, on, inner, cls, tip) => `<button type="button" class="pcard${cls ? ' ' + cls : ''}" data-v="${v}"${on ? ' aria-current="true"' : ''}${tip ? ` title="${tip.replace(/"/g, '&quot;')}"` : ''}>${inner}</button>`;
-  let h = '';
-  if (kind === 'shape') {
-    const text = (name, badges, blurb) => `<canvas class="pc-thumb" aria-hidden="true"></canvas><span class="pc-text"><span class="pc-name">${name}</span>${badges ? `<span class="pc-badges">${badges}</span>` : ''}<span class="pc-blurb">${blurb}</span></span>`;
-    h += `<div class="pgrid">${card('rnd', m.shapeRnd, text('Random', '', want > 2 ? `One of the map types with room for ${want === 4 ? 'four' : 'three'}, picked when you land.` : 'Any map type, picked when you land.'), 'rnd')}</div>`;
-    const groups = MAP_GROUPS.map((g) => ({ ...g, list: [] })), other = { key: '', name: 'More', list: [] };
-    SHAPE_PRESETS.forEach((P, i) => { if (shapeLive(i)) (groups.find((g) => g.key === P.group) || other).list.push(i); });
-    for (const g of groups.concat(other)) {
-      if (!g.list.length) continue;
-      h += `<section class="pgroup" aria-label="${g.name}"><h3>${g.name}</h3><div class="pgrid">` + g.list.map((i) => {
-        const P = SHAPE_PRESETS[i], badges = (P.evenOnly ? '<span class="badge ffa">2 or 4 players</span>' : P.v12 ? '<span class="badge ffa">1 vs 2 with 3</span>' : maxPlayers(i) > 2 ? `<span class="badge ffa">${minPlayers(i) === maxPlayers(i) ? maxPlayers(i) : `${Math.max(3, minPlayers(i))}–${maxPlayers(i)}`.replace('3–3', '3')} players${minPlayers(i) > 2 ? ' only' : ''}</span>` : '') + (P.naval && !P.river ? '<span class="badge naval">Naval</span>' : '');
-        return card(i, !m.shapeRnd && i === (m.shape || 0), text(P.name, badges, P.blurb || ''), '', P.blurb);
-      }).join('') + '</div></section>';
-    }
-  } else {
+  $('m-picker-title').textContent = maps ? 'Map type' : 'Biome';
+  $('m-picker-title').classList.toggle('vh', maps); // (the tabs are the page's heading)
+  $('m-picker').classList.toggle('bio', !maps);
+  $('m-picker').classList.toggle('maps', maps);
+  for (const id of ['m-picker-back', 'mk-tabs', 'mk-rnd']) $(id).hidden = !maps;
+  $('m-picker-close').hidden = maps;
+  if (maps) mapPages();
+  else {
+    for (const b of BIOME_ORDER) ensureBiomeArt(b); // their swatches fill in as it arrives
     const inner = (name, desc) => `<canvas class="pc-swatch" aria-hidden="true"></canvas><span class="pc-name">${name}</span><span class="pc-blurb">${desc}</span>`;
-    h += '<div class="pgrid">' + card('rnd', m.biomeRnd, inner('Random', 'Any biome, picked when you land.'), 'rnd')
-      + BIOME_ORDER.map((k, i) => biomeAllowed(k, m.shapeRnd ? -1 : m.shape) ? card(i, !m.biomeRnd && i === (m.biome || 0), inner(BIOMES[k].name, `<b>${BIOMES[k].kind}.</b> ${BIOMES[k].desc || ''}`), '', `${BIOMES[k].kind}: ${BIOMES[k].desc}`) : '').join('') + '</div>';
+    body.innerHTML = '<div class="pgrid">' + pickCard('rnd', ctx.biomeRnd, inner('Random', 'Any biome, picked when you land.'), 'rnd')
+      + BIOME_ORDER.map((k, i) => biomeAllowed(k, ctx.shapeRnd ? -1 : ctx.shape) ? pickCard(i, !ctx.biomeRnd && i === (ctx.biome || 0), inner(BIOMES[k].name, `<b>${BIOMES[k].kind}.</b> ${BIOMES[k].desc || ''}`), '', `${BIOMES[k].kind}: ${BIOMES[k].desc}`) : '').join('') + '</div>';
   }
-  body.innerHTML = h;
-  for (const b of body.querySelectorAll('.pcard')) {
-    b.setAttribute('aria-pressed', b.hasAttribute('aria-current') ? 'true' : 'false');
-    b.onclick = () => { sfx('click'); closePicker(); ctx.pick(kind, b.dataset.v); };
-  }
+  for (const b of $('m-picker').querySelectorAll('.pcard')) b.onclick = () => { sfx('click'); closePicker(); ctx.pick(kind, b.dataset.v); };
   $('m-picker').hidden = false;
   body.scrollTop = 0;
+  if (maps) { mapTab(mapTabFor(ctx)); if (!UI.pickerSize && window.ResizeObserver) (UI.pickerSize = new ResizeObserver(() => { if (UI.picker && UI.picker.kind === 'shape') drawPickerArt(); })).observe(body); }
   drawPickerArt();
-  const cur = body.querySelector('[aria-current]') || body.querySelector('.pcard');
+  const cur = pickerCards().find((c) => c.hasAttribute('aria-current')) || (maps ? $('mk-tabs').querySelector('[aria-selected="true"]') : body.querySelector('.pcard'));
   cur.focus({ preventScroll: true });
-  cur.scrollIntoView({ block: 'nearest' });
+  if (cur.classList.contains('pcard')) cur.scrollIntoView({ block: 'nearest' });
 }
+/** A card (or, in the maps' head, a button) that picks `v` and closes the picker. */
+function pickCard(v, on, inner, cls, tip) {
+  return `<button type="button" class="pcard${cls ? ' ' + cls : ''}" data-v="${v}" aria-pressed="${on ? 'true' : 'false'}"${on ? ' aria-current="true"' : ''}${tip ? ` title="${tip.replace(/"/g, '&quot;')}"` : ''}>${inner}</button>`;
+}
+
+/*
+ * The maps: a tab each for Classic and Special (MAP_KINDS). The picker opens on the tab of the map that is picked; with Random:
+ * Any map, on the one looked at last, remembered on this device. Everything comes from the presets (kind, group, line, pic,
+ * added: js/defs.js), so a new map shows up by itself. In a group the maps that don't take the players the setup shows come last,
+ * dimmed, and say who they are for; they can still be picked (Players follows).
+ * Special's newest come first. Its pictures (art/maps, or the one-file build's bundle beside the page: maps-art.js) are asked
+ * for when the picker opens, and a card is its name on navy until its own is in.
+ */
+const MAP_TAB_KEY = 'botfall.maptab';
+/** What Random picks from, by UI.menu.shapeRnd (0: a map is picked): 1 any map, 2 a Classic, 3 a Special. */
+const RND_MAPS = [null, { say: 'Random map', of: 'Any map' }, { kind: 'classic', say: 'Random Classic map', of: 'A Classic map' }, { kind: 'special', say: 'Random Special map', of: 'A Special map' }];
+/** shapeRnd as a number that is on offer (0 to 3); true, from an earlier build: any map. */
+const rndMapsOk = (v) => (v === 2 || v === 3 ? v : v ? 1 : 0);
+/** May Random `r` draw map type i? Any leaves out the few that rivals don't play well enough yet (noRandom); neither it nor Special gives Ithaca I, the Global War's. */
+const rndTakes = (r, i) => { const P = SHAPE_PRESETS[i], kind = RND_MAPS[r].kind; return shapeLive(i) && !P.world && (kind ? P.kind === kind : !P.noRandom); };
+/** What Random `rnd` picks for n players, `when`, and which maps of its kind it never picks. */
+function rndMapsTell(rnd, n, when = 'when you land') {
+  const r = rndMapsOk(rnd), kind = RND_MAPS[r].kind, not = SHAPE_PRESETS.map((P, i) => i).filter((i) => shapeLive(i) && (!kind || SHAPE_PRESETS[i].kind === kind) && !rndTakes(r, i)).map((i) => SHAPE_PRESETS[i].name);
+  return `${RND_MAPS[r].of}${n > 1 ? ` with room for ${['', '', 'two', 'three', 'four'][n]}` : ''}, picked ${when}.${not.length ? ` Never ${not.length > 1 ? not.slice(0, -1).join(', ') + ' or ' : ''}${not[not.length - 1]}.` : ''}`;
+}
+/** A picker's value ('rnd', 'rnd2', 'rnd3', or a map type's index) as shapeRnd. */
+const pickedRnd = (v) => (String(v).startsWith('rnd') ? +String(v).slice(3) || 1 : 0);
+function mapTabPref() { try { const v = localStorage.getItem(MAP_TAB_KEY); return MAP_KINDS[v] ? v : 'classic'; } catch (e) { return UI.mapTab || 'classic'; } }
+/** Map type i's tab. */
+const mapKind = (i) => (MAP_KINDS[SHAPE_PRESETS[i].kind] ? SHAPE_PRESETS[i].kind : 'classic');
+/** The tab the picker opens on: what is picked now is on it. */
+function mapTabFor(ctx) { const r = rndMapsOk(ctx.shapeRnd); return r ? RND_MAPS[r].kind || mapTabPref() : mapKind(ctx.shape || 0); }
+/** The game with map type i (-1: Random) when `n` players and `teams` (2 vs 2) are asked for: as many as it takes; `up`: three become four on a map for two or four. */
+function mapGame(i, n, teams, up) {
+  const P = i < 0 ? {} : SHAPE_PRESETS[i], c = i < 0 ? n : snapPlayers(i, clamp(n, minPlayers(i), maxPlayers(i)), up);
+  return { n: c, teams: !!teams && c === 4 && !P.noTeams };
+}
+/** The same once i is picked: a map made for 2 vs 2 sets it. */
+const mapGameAfter = (i, n, teams, up) => (i >= 0 && SHAPE_PRESETS[i].teamDefault ? { n: 4, teams: true } : mapGame(i, n, teams, up));
+
+/** Does map type i take the game as it is set: `want` players (0: any map does), in 2 vs 2 (`teams`) or not? */
+const mapFits = (i, want, teams) => !want || (playersFit(i, want) && !(teams && want === 4 && SHAPE_PRESETS[i].noTeams));
+/** Is map type k marked New in the picker: live for less than two weeks (`added`)? */
+function mapNew(k, now = Date.now()) { const d = Date.parse((SHAPE_PRESETS[k] || {}).added || ''); return now - d < 14 * 864e5; }
+/** How many players map type i takes: '2 players', '2–4 players'. */
+function mapPlayers(i) {
+  const P = SHAPE_PRESETS[i], a = minPlayers(i), b = maxPlayers(i);
+  return P.v12 ? '2 players or 1 vs 2' : a === b ? `${a} players` : P.evenOnly || b === a + 1 ? `${a} or ${b} players` : `${a}–${b} players`;
+}
+
+function mapPages() {
+  const ctx = UI.picker.ctx, live = SHAPE_PRESETS.map((_, i) => i).filter(shapeLive);
+  // (What picking map type i, or Random, changes in the setup.)
+  const turns = (i) => { const a = ctx.want && ctx.after(i); return !a || (a.n === ctx.want && a.teams === !!ctx.teams) ? '' : a.teams ? 'picking it makes the game 2 vs 2' : a.n === ctx.want ? 'picking it makes the game a free-for-all' : `picking it changes Players to ${a.n}`; };
+  const tells = (i) => { const s = turns(i); return s && `${s[0].toUpperCase()}${s.slice(1)}. `; };
+  const fits = (i) => mapFits(i, ctx.want, ctx.teams), src = (pic) => (window.MAP_PICS && window.MAP_PICS[pic]) || (window.MAPS_BUNDLE ? '' : `art/maps/${pic}.webp`);
+  const card = (i) => {
+    const P = SHAPE_PRESETS[i], ok = fits(i), on = !ctx.shapeRnd && i === (ctx.shape || 0), special = mapKind(i) === 'special';
+    const who = ok ? mapPlayers(i) + (P.naval && !P.river && !special ? ' · Naval' : '') : playersFit(i, ctx.want) ? 'No 2 vs 2' : `${P.v12 ? '2 or 3 players' : mapPlayers(i)} only`;
+    const tip = (ok ? tells(i) : `${who}: ${ctx.here > maxPlayers(i) ? 'too few places for everyone in the lobby' : turns(i)}. `) + (P.naval && !P.river && !who.endsWith('Naval') ? 'Naval: Ports and ships. ' : '') + (P.blurb || ''), mark = mapNew(i) ? '<span class="mk-new">New</span>' : '';
+    const name = `<span class="pc-name">${P.name}</span>`, says = `<span class="mk-who">${who}</span>`, line = `<span class="mk-line">${P.line || P.blurb || ''}</span>`;
+    return special ? pickCard(i, on, `<img class="mk-pic" alt="" draggable="false" decoding="async" data-pic="${P.pic || ''}"><span class="mk-top">${mark}${says}</span><span class="mk-w">${name}${line}</span>`, 'mk-big' + (ok ? '' : ' off'), tip)
+      : pickCard(i, on, `<canvas class="pc-thumb" aria-hidden="true"></canvas><span class="mk-w"><span class="mk-t">${name}${mark}</span>${says}${line}</span>`, 'mk-small' + (ok ? '' : ' off'), tip);
+  };
+  const count = {};
+  $('m-picker-body').innerHTML = Object.keys(MAP_KINDS).map((k) => {
+    const all = live.filter((i) => mapKind(i) === k), groups = MAP_GROUPS.filter((g) => g.kind === k), rest = all.filter((i) => !groups.some((g) => g.key === SHAPE_PRESETS[i].group));
+    count[k] = all.length;
+    if (k === 'special') all.reverse(); // (the newest first)
+    return `<div class="mk-page mk-${k}" id="mk-p-${k}" role="tabpanel" aria-labelledby="mk-t-${k}" hidden>` + groups.map((g) => ({ name: g.name, list: all.filter((i) => SHAPE_PRESETS[i].group === g.key) })).concat({ name: 'More', list: rest }).filter((g) => g.list.length)
+      .map((g) => `<section class="pgroup" data-n="${g.list.length}" aria-label="${g.name}"><h3>${g.name}</h3><div class="pgrid">${g.list.filter(fits).concat(g.list.filter((i) => !fits(i))).map(card).join('')}</div></section>`).join('') + '</div>';
+  }).join('');
+  $('mk-tabs').innerHTML = Object.entries(MAP_KINDS).map(([k, K]) => `<button type="button" class="mk-tab" role="tab" id="mk-t-${k}" data-k="${k}" aria-controls="mk-p-${k}"><span class="mk-tn">${K.name}<i>${count[k]}<span class="vh"> maps</span></i></span><small>${K.line}</small></button>`).join('');
+  for (const t of $('mk-tabs').children) t.onclick = () => { if (t.getAttribute('aria-selected') !== 'true') { sfx('click'); mapTab(t.dataset.k); } };
+  const die = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3.5 7h3.2c4.6 0 6 10 10.6 10h3.2M3.5 17h3.2c1.7 0 2.9-1.4 4-3.2M13.4 10.2c1-1.8 2.2-3.2 3.9-3.2h3.2M17.8 4.2L20.6 7l-2.8 2.8M17.8 14.2l2.8 2.8-2.8 2.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const rnd = (r, name, cls) => pickCard(r === 1 ? 'rnd' : 'rnd' + r, rndMapsOk(ctx.shapeRnd) === r, name, cls, tells(-1) + rndMapsTell(r, ctx.want ? ctx.after(-1).n : 0, ctx.when));
+  $('mk-rnd').innerHTML = `<span class="mk-rl" id="mk-rnd-l">${die}Random</span>${rnd(2, '<i class="vh">Random:</i>Classic', 'mk-r')}${rnd(3, '<i class="vh">Random:</i>Special', 'mk-r')}${rnd(1, '<i class="vh">Random:</i>Any map', 'mk-r')}`;
+  // The pictures: from the page's own folder, or once the one-file build's bundle is in.
+  const show = () => { for (const im of $('m-picker-body').querySelectorAll('.mk-pic')) { const u = im.dataset.pic && src(im.dataset.pic); if (!u || im.src) continue; im.onload = () => im.classList.add('in'); im.src = u; } };
+  if (window.MAPS_BUNDLE && !window.MAP_PICS) { const s = document.createElement('script'); s.src = 'maps-art.js'; s.onload = show; document.head.appendChild(s); } else show();
+}
+
+/** Show the tab `k` ('classic' or 'special') and remember it. */
+function mapTab(k) {
+  UI.mapTab = k;
+  try { localStorage.setItem(MAP_TAB_KEY, k); } catch (e) { /* storage unavailable: this visit only */ }
+  for (const t of $('mk-tabs').children) { const on = t.dataset.k === k; t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1; $(t.getAttribute('aria-controls')).hidden = !on; }
+  for (const b of $('mk-rnd').querySelectorAll('.pcard')) b.hidden = b.dataset.v === (k === 'classic' ? 'rnd3' : 'rnd2');
+  $('m-picker-body').scrollTop = 0;
+  drawPickerArt();
+}
+/** The cards to be seen in the open picker (the tab shown), in order. */
+const pickerCards = () => [...$('m-picker-body').querySelectorAll('.pcard')].filter((c) => !c.closest('[hidden]'));
 
 /** Thumbnails and swatches for the open picker (again when art arrives). */
 function drawPickerArt() {
   if (!UI.picker) return;
-  for (const b of $('m-picker-body').querySelectorAll('.pcard')) {
+  for (const b of pickerCards()) {
     const cv = b.querySelector('canvas'), v = b.dataset.v;
-    if (UI.picker.kind === 'shape') drawShapeThumb(cv, v === 'rnd' ? null : SHAPE_PRESETS[+v]);
+    if (!cv) continue; // (a special map's picture)
+    if (UI.picker.kind === 'shape') { cv.bare = true; drawThumbOnce(cv, v, (c) => drawShapeThumb(c, SHAPE_PRESETS[+v])); } // (bare: the map alone, on the card's own ground)
     else drawBiomeSwatch(cv, v === 'rnd' ? null : BIOME_ORDER[+v]);
   }
 }
 
-/** Custom Game's picker context (see openPicker). */
+/**
+ * Custom Game's picker context (see openPicker). The setup keeps the players asked for (UI.menu.players) when a map takes fewer or
+ * more, and the next map gets them back (the note under Players says so): `want` is what the page shows, `after` what a pick makes.
+ */
 function menuPickCtx() {
-  const m = UI.menu;
-  return { shape: m.shape || 0, shapeRnd: m.shapeRnd, biome: m.biome || 0, biomeRnd: m.biomeRnd, want: m.mode === 'versus' ? clamp(Math.round(m.players) || 2, 2, 4) : 2, pick: choosePicked };
+  const m = UI.menu, here = UI.mpSetup ? NET.seats.filter((s) => s.on && !mpCoopSeats().includes(s.seat)).length : 0; // (everyone in the lobby plays, a colony each unless they share the host's)
+  const ask = clamp(Math.max(Math.round(m.players) || 2, here), 2, 4), up = here > 2, now = mapGame(m.shapeRnd ? -1 : m.shape || 0, ask, m.teams, up), vs = m.mode === 'versus'; // (up: mpMenuSettings)
+  return { shape: m.shape || 0, shapeRnd: m.shapeRnd, biome: m.biome || 0, biomeRnd: m.biomeRnd, want: vs ? now.n : 0, teams: vs && now.teams, after: (i) => mapGameAfter(i, ask, m.teams, up), here, pick: choosePicked }; // (a Colony has any map to itself)
 }
 function choosePicked(kind, v) {
-  const m = UI.menu, rnd = v === 'rnd';
-  if (kind === 'shape' && !rnd && SHAPE_PRESETS[+v].world && m.mode === 'versus') { setMenuMode('gwar'); syncMenu(); saveSettings(); return; } // (Ithaca I against a rival is the Global War)
-  if (kind === 'shape') { m.shapeRnd = rnd ? 1 : 0; if (!rnd) m.shape = +v; } else { m.biomeRnd = rnd ? 1 : 0; if (!rnd) m.biome = +v; }
+  const m = UI.menu, rnd = pickedRnd(v);
+  if (kind === 'shape' && !rnd && SHAPE_PRESETS[+v].world && m.mode === 'versus') { setMenuMode('gwar'); syncMenu(); saveSettings(); $('m-mode').querySelector('[data-v="gwar"]').focus({ preventScroll: true }); return; } // (Ithaca I against a rival is the Global War, a mode of its own: the Map button, which had the focus, is gone)
+  if (kind === 'shape') { m.shapeRnd = rnd; if (!rnd) m.shape = +v; } else { m.biomeRnd = rnd ? 1 : 0; if (!rnd) m.biome = +v; }
   if (!biomeAllowed(BIOME_ORDER[m.biome || 0], m.shapeRnd ? -1 : m.shape || 0)) m.biome = 0;
   if (kind === 'shape' && !rnd && SHAPE_PRESETS[m.shape].teamDefault) { m.teams = 1; m.players = 4; } // (a map made for 2 vs 2: four players, Teams on, which you can still turn off)
   if (kind === 'shape' && !rnd && SHAPE_PRESETS[m.shape].victoryDefault) m.victory = SHAPE_PRESETS[m.shape].victoryDefault; // (High Relay: Uplinks, which you can still change)
@@ -1587,13 +1679,23 @@ function closePicker(restore = true) {
 /** Keys in a picker: arrows move between cards (up and down by rows), Home / End, Tab stays inside. */
 function pickerKey(e) {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePicker(); return; }
-  const cards = [...$('m-picker-body').querySelectorAll('.pcard')];
+  const maps = UI.picker && UI.picker.kind === 'shape', cards = pickerCards(), at = document.activeElement;
+  const tab = maps ? $('mk-tabs').querySelector('[aria-selected="true"]') : null, head = maps ? [tab, ...$('mk-rnd').querySelectorAll('.pcard:not([hidden])')] : [];
   if (e.key === 'Tab') {
-    const all = [$('m-picker-close'), ...cards], i = all.indexOf(document.activeElement);
+    const all = maps ? [$('m-picker-back'), ...head, ...cards] : [$('m-picker-close'), ...cards], i = all.indexOf(at);
     if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
     return;
   }
-  const i = cards.indexOf(document.activeElement);
+  // The maps' head: left and right between the tabs, and along Random; down into the cards, and up out of them again.
+  const go = (c) => { e.preventDefault(); c.focus({ preventScroll: true }); if (c.classList.contains('pcard')) c.scrollIntoView({ block: 'nearest' }); };
+  const near = (l, c) => { const mid = (x) => { const q = x.getBoundingClientRect(); return q.left + q.width / 2; }; return l.reduce((p, q) => (Math.abs(mid(q) - mid(c)) < Math.abs(mid(p) - mid(c)) ? q : p)); };
+  if (head.includes(at)) {
+    const L = at === tab ? [...$('mk-tabs').children] : head.slice(1), k = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (e.key === 'ArrowDown' && cards.length) { const top = cards[0].getBoundingClientRect().top; go(cards.find((c) => at === tab && c.hasAttribute('aria-current')) || near(cards.filter((c) => c.getBoundingClientRect().top - top < 4), at)); }
+    else if (k) { const c = L[L.indexOf(at) + k]; if (c) { if (at === tab) { sfx('click'); mapTab(c.dataset.k); } go(c); } }
+    return;
+  }
+  const i = cards.indexOf(at);
   if (i < 0) return;
   let j = -1;
   if (e.key === 'ArrowRight') j = Math.min(cards.length - 1, i + 1);
@@ -1611,13 +1713,18 @@ function pickerKey(e) {
       if (dy < bestRow - 4 || (Math.abs(dy - bestRow) <= 4 && dx < bestDx)) { best = k; bestRow = dy; bestDx = dx; }
     });
     j = best;
+    if (best < 0 && !down && maps) { go(near(head, cards[i])); return; }
   }
   if (j >= 0) { e.preventDefault(); cards[j].focus({ preventScroll: true }); cards[j].scrollIntoView({ block: 'nearest' }); }
 }
 
-/** A map type at random with room for `want` players (Random, in Custom Game and Observer mode). */
-function randomShape(want) {
-  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && !SHAPE_PRESETS[i].noRandom && playersFit(i, want) && !(want === 3 && SHAPE_PRESETS[i].v12)); // (a random free-for-all is never Long haul's 1 vs 2)
+/**
+ * A map type at random with room for `want` players (0: a Colony, which has any map to itself), for Random in Custom Game and
+ * Observer mode: any map, or a Classic or a Special (`rnd`: RND_MAPS, rndTakes). In 2 vs 2 (`teams`) the free-for-all maps
+ * (noTeams) are out of it.
+ */
+function randomShape(want, rnd = 1, teams = false) {
+  const r = rndMapsOk(rnd) || 1, pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => rndTakes(r, i) && mapFits(i, want, teams) && !(want === 3 && SHAPE_PRESETS[i].v12)); // (a random free-for-all is never Long haul's 1 vs 2)
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
 }
 function randomBiomeFor(shape, needsMurmur = false) {
@@ -1628,7 +1735,7 @@ function randomBiomeFor(shape, needsMurmur = false) {
 /** Random map type and biome: a concrete pick for the game about to start (3 players: map types with room for three). */
 function resolveRandom() {
   const m = UI.menu, out = { shape: m.shape || 0, biome: m.biome || 0 };
-  if (m.shapeRnd) out.shape = randomShape(m.mode === 'versus' ? clamp(Math.round(m.players) || 2, 2, 4) : 2);
+  if (m.shapeRnd) out.shape = randomShape(m.mode === 'versus' ? clamp(Math.round(m.players) || 2, 2, 4) : 0, m.shapeRnd, m.mode === 'versus' && !!m.teams);
   if (m.biomeRnd) out.biome = BIOME_ORDER.indexOf(randomBiomeFor(out.shape));
   else if (!biomeAllowed(BIOME_ORDER[out.biome], out.shape)) out.biome = 0;
   return out;
@@ -1712,7 +1819,7 @@ function drawShapeThumb(cv, P) {
   let mh = h - pad * 2, mw = mh * a;
   if (mw > w - pad * 2) { mw = w - pad * 2; mh = mw / a; }
   const x0 = (w - mw) / 2, y0 = (h - mh) / 2, X = (u) => x0 + u * mw, Y = (v) => y0 + v * mh, U = Math.min(mw, mh);
-  ctx.fillStyle = THUMB.space; roundRect(ctx, 0, 0, w, h, r0); ctx.fill();
+  if (!cv.bare) { ctx.fillStyle = THUMB.space; roundRect(ctx, 0, 0, w, h, r0); ctx.fill(); }
   ctx.save();
   roundRect(ctx, x0, y0, mw, mh, Math.min(4, U * 0.06)); ctx.clip();
   // A wobbly blob, mirrored through the centre when `sym` (the map is point-symmetric).
@@ -4552,7 +4659,8 @@ function startNewGame(again) {
       : `Your bots have landed in ${regionName(S.settings.biome)}. Build and expand.`)
     : nColonies() > 2 ? `Your bots have landed. ${rivalsLanded()} Build up fast.`
       : `Your bots have landed. A rival colony, ${callsign(1, true)}, landed to the north. Build up fast.`, 0, 0, 'info');
-  if (!again && (UI.menu.shapeRnd || UI.menu.biomeRnd)) postMsg(ME, `Random pick: ${[UI.menu.shapeRnd ? SHAPE_PRESETS[pick.shape].name : '', UI.menu.biomeRnd ? biomeName(pick.biome) : ''].filter(Boolean).join(', ')}.`, 0, 0, 'info');
+  const drew = again ? [] : [UI.menu.shapeRnd ? SHAPE_PRESETS[pick.shape].name : '', UI.menu.biomeRnd && !biomeForced(false, pick.shape) ? biomeName(pick.biome) : ''].filter(Boolean); // (a map with a look of its own: no biome)
+  if (drew.length) postMsg(ME, `Random pick: ${drew.join(', ')}.`, 0, 0, 'info');
   doctrineLines();
   modsBriefing();
   if (S.wildlife && !S.horde) {

@@ -254,6 +254,11 @@ for (const f of fs.readdirSync(path.join(root, 'art/news'))) if (f.endsWith('.we
 const newsJs = `window.NEWS_PICS = ${JSON.stringify(newsPics)};\n`;
 fs.writeFileSync(path.join(root, 'dist', 'news-art.js'), newsJs);
 
+// The special maps' pictures (art/maps/, a preset's `pic` in js/defs.js) go in one too, maps-art.js, fetched when the map picker opens (mapPages in js/ui.js).
+const mapPics = {};
+for (const f of fs.readdirSync(path.join(root, 'art/maps'))) if (f.endsWith('.webp')) mapPics[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/maps', f)).toString('base64')}`;
+fs.writeFileSync(path.join(root, 'dist', 'maps-art.js'), `window.MAP_PICS = ${JSON.stringify(mapPics)};\n`);
+
 // The build number (index.html's terrafall-build tag, "dev" in the repository): this commit's short hash and the date,
 // as the publishing workflow writes it, marked as the one-file build (Send feedback names it).
 let build = '';
@@ -279,7 +284,7 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>\n/, '')
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icon}" type="image/png">`)
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`)
-  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.FOREST_BUNDLE = true;\nwindow.GEODE_BUNDLE = true;\nwindow.SALT_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.NEWS_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
+  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.MAPS_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.FOREST_BUNDLE = true;\nwindow.GEODE_BUNDLE = true;\nwindow.SALT_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.NEWS_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'terrafall.html');
