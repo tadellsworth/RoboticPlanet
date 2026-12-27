@@ -99,7 +99,9 @@ function narrowsPlan(seed, W, H) {
       const f = clamp((row - led + 1) / (last - led + 1), 0, 1);
       const back = P.wind[z] * Math.max(0, 0.4 + 5 * noise(s, 0, row * 1.4, 11)) * clamp(row / 2, 0, 1) * (1 - f); // (its edge draws back from the lane here and there)
       const x = Math.min(a, Math.round(nw + back + (a - nw) * (0.35 * f * (2 - f) + 0.65 * smoothstep01(Math.min(1, f * 1.15)))));
-      for (let y = row; y < row + side; y++) { from[y] = Math.min(from[y], at, x); to[y] = Math.max(to[y], at + side - 1, x + side - 1); }
+      const early = !z && row ? 1 : 0; // (on Small it moves over a row sooner, which rounds the shelf's corner off)
+      for (let y = row - early; y < row - early + side; y++) { from[y] = Math.min(from[y], at, x); to[y] = Math.max(to[y], at + side - 1, x + side - 1); }
+      if (early) { from[row + side - 1] = x; to[row + side - 1] = x + side - 1; }
       at = x;
     }
     if (mw > 9) for (let y = 0; y < led; y++) to[y]++; // (the balcony: a tile deeper)
