@@ -1699,9 +1699,12 @@ any other game.
   `https://<your-user>.github.io/<repo>/` once Pages is enabled, see below.) Saves are kept per address, so a save made
   on the old address moves over by Download save file and Load a save file. Link previews (`og:` and `twitter:` tags,
   `icons/og-image.jpg`), `robots.txt` and `sitemap.xml` point at the domain. On a phone, open it and use **Add to Home Screen**: it runs
-  full-screen like an app and works offline. The service worker (`sw.js`) asks the server for a newer copy of every file
-  each time the game is opened; art already checked since then comes straight from its cache (the day-and-night sets
-  are let go and loaded again every few minutes), and cached art waits at most `ART_WAIT` (3 s) for a slow server.
+  full-screen like an app and works offline. The service worker (`sw.js`) keeps a copy
+  of every file. Publishing writes `files.json`, each file's fingerprint (`tools/files-list.js`, run by `.github/workflows/pages.yml`; never
+  committed): it is read each time the game is opened, and only files that changed are asked for. Until Dec 27 2026 every file was asked
+  about at every opening, some 2,300 requests, and a few reloads ran into GitHub Pages' limit ("Rate limit exceeded"). When the server
+  turns the game away or can't be reached, it opens from its own copy; a changed picture waits at most `ART_WAIT` (3 s) for a slow server.
+  A very first visit still asks for some 2,300 files. `node tools/offline-test.js` checks all this.
 - **Locally:** from this folder run a static server and open the address it prints:
 
   ```bash
@@ -8550,7 +8553,7 @@ clouds' drift (`natureCloudTime`).
   `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows its scenes, dark under the title, the console and the rail, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
 - **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): 22 colonies that were played by the computer for 14 to 26 minutes and saved (`art/menu/<id>.gz`, 20 to 50 KB
-  each, 620 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Giant Forest, The Geode, The Salt Mirror and Orbital platforms. The camera moves at one slow, even speed (`MSCENE.pan`), there and back.
+  each, 620 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Giant Forest, The Geode, The Salt Mirror and Orbital platforms. The camera drifts slowly along it while the scene stays, starting and ending at rest (`mscCam`).
   Most show a landmark. The game in a scene plays on. After `MSCENE.stay` (3 minutes) the picture fades out and the next one in, 1.5 s each; the order is
   shuffled, kept on the device (`terrafall.menuscenes`), and no scene comes twice until all have been seen (`mscPick`). The next one is fetched, unpacked, baked (`bakeSteps`) and drawn once out of sight
   (`mscWarm`), a piece a frame, while the last picture fades, and if its file or pictures aren't here yet the old scene stays. The night pictures of its buildings and robots come before it does (`mscLit`). A first visit opens in the Rust by day (`mscEasy`), so it needs hardly more pictures than before; later scenes fetch their own map's
