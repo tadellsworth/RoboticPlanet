@@ -4644,7 +4644,9 @@ function layGame(opts) {
   // A team game is won by taking the other team's Command Bases (no Domination or Uplinks).
   if (opts.teams && mode === 'versus' && S.players.length === 4 && !SHAPE_PRESETS[settings.shape].noTeams) { S.teams = [0, 0, 1, 1]; S.victory = 'capture'; } // (not on The Redoubt: free-for-all only)
   // Long haul 1 vs 2: the two at the far end are a team (any Victory: Domination and Uplinks are each colony's own).
-  if (mode === 'versus' && vs12Map(settings)) S.teams = [0, 1, 1];
+  // The Redoubt 1 vs 2 (Players: opts.teams with three): the hill against the two at its ends, allied. The map is the free-for-all's.
+  const duo = mode === 'versus' && (vs12Map(settings) || (!!opts.teams && fortMap(settings) && S.players.length === 3));
+  if (duo) S.teams = [0, 1, 1];
   if (opts.scenDef) scenInit(opts.scenDef, opts, m); // (a co-op scenario: S.scen, its teams, and Relief column's waves: js/scenarios.js)
   if (m.spare) S.spare = { x: m.spare.x, y: m.spare.y }; // Crossroads for three: the free quarter's corner
   // The Hollow: its breaches, floating Crystal masses, the Murmur's nest sites and the pillars (see hollowMap).
@@ -4685,7 +4687,7 @@ function layGame(opts) {
   // Unlimited resources (a testing option on the new-game screen): see unlimitedTopUp.
   if (opts.unlimited && !opts.mission) S.unlimited = true;
   // How the game is won (Versus): see VICTORY. Capture unless another way was picked.
-  if (mode === 'versus' && !opts.mission && !opts.layout && (!S.teams || vs12Map(settings) || opts.victory === 'territories') && VICTORY[opts.victory] && opts.victory !== 'capture') S.victory = opts.victory;
+  if (mode === 'versus' && !opts.mission && !opts.layout && (!S.teams || duo || opts.victory === 'territories') && VICTORY[opts.victory] && opts.victory !== 'capture') S.victory = opts.victory;
   if (S.victory === 'uplinks' && (m.hollow || m.caves || m.vfleet)) delete S.victory; // (no Uplinks in the Hollow, which the Pathfinder never mapped, nor on The Void Fleet, won by Capture or by the Flagship: Capture)
   // The Murmur (see MURMUR and WILD): opts.murmur ('off', 'quiet' or 'active'); unset, the map type's own (SHAPE_PRESETS
   // murmur: the Hollow, their lair, has them Active) except on a hand-made map (a mission's: it switches them on in its

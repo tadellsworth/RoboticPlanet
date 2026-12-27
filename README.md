@@ -621,6 +621,11 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
   the fewest first (the one nearest a foe on a tie). Each is a `P.defWant` (`hill`) built as a blob's Mortar Pit is
   (`blobFirst`: past the usual site cap, its Alloy delivered to the site), and ahead of the colony's savings and the
   extra sites for supply; the usual price and builders.
+- **1 vs 2** (Dec 27 2026, the owner: "i like that i am on the center hill with 1 AI on each side of me, can we keep that but make it so they can
+  be allied?"): a choice under Players in Custom Game (`fortPair`, `menuFort2`; not in the multiplayer settings). The free-for-all's map for three,
+  with `S.teams` [0, 1, 1] (newGame: `opts.teams` with three players) and any Victory, as on Long haul 1 vs 2. With no foe around the rim
+  `rivalOf` always gives the hill, and `FORT_RIVAL`'s softening doesn't apply: both attack it. `BENCH_TEAMS=1 node tools/ffa-bench.js` plays it:
+  a computer on the hill fell after 34, 51 and 57 minutes with Colonists (seeds 3, 11, 7, Medium), and with Pioneers held out the hour (seed 3).
 - tools/redoubt-test.js checks every size, three terrains, three seeds and two to four players: player 0 on the hill,
   the only high ground; the right number of ramps, each two lanes; every edge site walks up; the starter fields and an
   oil seep on the hill; the same map from the same seed. tools/map-symmetry-test.js compares the edge sites' symmetry
