@@ -1,4 +1,4 @@
-"""Passenger Town in three looks (for the owner to pick from; the picked one then makes the game's pictures).
+"""Passenger Town in three looks (the owner picked c, the Deep Stack, Dec 27 2026: town_game.py makes the game's pictures from it).
 
     python town.py <outDir> <kind>[:WxH[:v]]-<a|b|c>[@night] ... [quick]
 
@@ -182,7 +182,7 @@ def paints(look, R, night):
                  frame=skin('frame', '#343a3f', .5, .5, edge=.7), base=skin('base', '#605d57', .9, seams=(.6, .3), dust=GRIT))
     m |= dict(steel=skin('steel', '#8d9193', .4, .8, edge=.5, dust=('#7a7264', .5)), dark=skin('dark', '#1c1f21', .6, .2), white=skin('white', '#c9c5b9', .55, dust=GRIT), rust=skin('rust', '#7c452a', .9, .1),
               wood=skin('wood', '#7a5a3c', .9, seams=(.3, .035)), soil=skin('soil', '#3c3226', 1.), cloth=pane('cloth', '#c9bda2', .95, .1), cloth2=pane('cloth2', '#8b4a3a', .95, .1), cloth3=pane('cloth3', '#46707c', .95, .1),
-              sun=skin('sun', '#16294e', .18, .4, streak=0, seams=(.075, .075), dust=('#6f695a', .5), spec=.8), g0=pane('g0', '#0d1418'), g1=pane('g1', '#1b2a33'), g2=pane('g2', '#2e4552', .2), g3=pane('g3', '#070809', .5),
+              net=clear('net', '#4a6450', .38), sun=skin('sun', '#16294e', .18, .4, streak=0, seams=(.075, .075), dust=('#6f695a', .5), spec=.8), g0=pane('g0', '#0d1418'), g1=pane('g1', '#1b2a33'), g2=pane('g2', '#2e4552', .2), g3=pane('g3', '#070809', .5),
               g4=pane('g4', '#b5a98d', .7, .2), glass=clear('glass', '#a9cdd2'), glass2=clear('glass2', '#88b8b4', .68), leaf=K.stuff('leaf', '#4f6b2c', .8, attr=True, vary=.2, bump=0),
               amber=lamp('amber', '#ffb04a', 5 if night else 1.5), cyan=lamp('cyan', '#38d8ee', 5 if night else 1.4), red=lamp('red', '#ff4326', 5 if night else 2), lit=lamp('lit', '#ffc676', 2.6), lit2=lamp('lit2', '#ffe2b0', 2.2))
     return m
@@ -192,10 +192,11 @@ def paints(look, R, night):
 
 class Lot:
     def __init__(s, look, w, h, seed, night=False):
-        s.look, s.w, s.h, s.night = look, w, h, night
+        s.look, s.w, s.h, s.night, s.v = look, w, h, night, seed
         s.R = np.random.default_rng(seed * 97 + w * 7 + h * 13 + ord(look))
         s.m = paints(look, s.R, night)
         s.V, s.F, s.C, s.used = {}, {}, {}, []
+        s.marks, s.posts, s.lits, s.mass, s.strip = {}, [], [], [], 0  # for the game: marks, where a sentry can stand, lit windows, its blocks; how far it's stripped
 
     def rnd(s, a=0., b=1.): return s.R.uniform(a, b)
     def pick(s, *a): return a[s.R.integers(len(a))]
@@ -273,11 +274,13 @@ class Lot:
     # --- fronts
     def glass(s, x0, x1, y, z0, z1):
         """One pane with what's behind it: dark, sky in it, a blind half down, boarded, or lit."""
-        g = s.rnd()
+        g, blind, low, board = s.R.uniform(0, 1, 4)  # (always drawn, so a lot is the same building by day and at night)
+        if s.strip and g < .55: return
         m = ('lit' if g < .32 else 'lit2') if s.night and g < .5 else 'g0' if g < .42 else 'g1' if g < .68 else 'g2' if g < .86 else 'g3'
+        if m[0] == 'l': s.lits.append((x0, x1, y, z0, z1))
         s.quad(m, (x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1))
-        if m[0] == 'g' and s.rnd() < .3: s.quad('g4', (x0, y - .003, z1 - (z1 - z0) * s.rnd(.25, .8)), (x1, y - .003, z1 - (z1 - z0) * .5), (x1, y - .003, z1), (x0, y - .003, z1))
-        if m == 'g3' and s.rnd() < .4:
+        if m[0] == 'g' and blind < .3: s.quad('g4', (x0, y - .003, z1 - (z1 - z0) * (.25 + .55 * low)), (x1, y - .003, z1 - (z1 - z0) * .5), (x1, y - .003, z1), (x0, y - .003, z1))
+        if m == 'g3' and board < .4:
             for k in range(3): z = z0 + (z1 - z0) * (.2 + .3 * k); s.box('wood', x0 - .005, x1 + .005, y - .02, y - .01, z - .02, z + .02)
 
     def front(s, x0, x1, y, z0, nf, bays=None, m='wall', style=None, fh=FH):
@@ -381,6 +384,9 @@ class Lot:
         s.used = [k for k in keep]
         A = (x1 - x0) * (y1 - y0)
         X = (x0 + p + .03, x1 - p - .03, y0 + p + .03, y1 - p - .03)
+        if s.strip: return
+        q = s.free((X[0], X[1], X[2], min(X[3], X[2] + .5)), .40, .22) or s.free(X, .36, .2)  # (kept clear: a sentry's post)
+        s.posts.append((z, A, *((q[0] + .2, q[1] + .08) if q else ((x0 + x1) / 2, (y0 + y1) / 2))))
         garden = {'a': .35, 'b': .8, 'c': .12}[L] if garden is None else garden
         jobs = []
         if A > .9 and busy > .5: jobs += ['stair']
@@ -519,7 +525,7 @@ class Lot:
     # --- blocks
     def block(s, x0, x1, y0, y1, z0, nf, m='wall', style=None, busy=1., fh=FH, roof='flat', bays=None, garden=None, keep=()):
         """A body with a front and a top. Where its top is."""
-        z = z0 + nf * fh
+        z = z0 + nf * fh; s.mass.append((x0, x1, y0, y1, z0, nf, fh, m, style))
         s.box(m, x0 + .001, x1 - .001, y0 + .085, y1, z0, z - .035); s.front(x0, x1, y0, z0, nf, bays, m, style, fh)
         if roof == 'flat': s.top(x0, x1, y0, y1, z, busy, garden=garden, keep=keep)
         elif roof == 'mansard': s.mansard(x0, x1, y0, y1, z)
@@ -576,7 +582,10 @@ class Lot:
                 for k in range(3): s.box('trim', x0 + .05, x0 + .29, .03 - .035 * (k + 1), .04, 0, .06 - .02 * k)
                 if s.rnd() < .65: s.ivy(x0, x0 + w * s.rnd(.3, .6), .1, 0, z * s.rnd(.5, .95), 1500)
             else:
-                z = s.block(x0, x1, .1, y1, 0, nf, wall, 'ribbon'); 
+                nf = 4 + (s.v * 2 - 1 + i * 2 + (s.v == 3)) % 3
+                if s.h > 2.6:  # a deep lot climbs toward its back
+                    c = s.h * .55; s.block(x0 + .03, x1 - .03, c, y1, 0, nf + 1, 'wall2' if wall == 'wall' else 'wall', 'ribbon', busy=.8); y1 = c
+                z = s.block(x0, x1, .1, y1, 0, nf, wall, 'ribbon')
                 for f in range(1, nf):
                     if s.rnd() < .45: a = s.rnd(0, .5) * w; s.box(s.pick('wall2', 'trim', 'roof2'), x0 + a, x0 + a + .42 * w, -.02, .1, f * FH + .02, f * FH + FH - .02); s.glass(x0 + a + .05, x0 + a + .42 * w - .05, -.022, f * FH + .12, f * FH + FH - .08)
                 s.path('rust', [(x1 - .06, .05, 0), (x1 - .06, .05, z + .1), (x1 - .06, .4, z + .1)], .022); s.path('steel', [(x1 - .12, .06, 0), (x1 - .12, .06, z + .06), (x1 - .12, .3, z + .06)], .014)
@@ -587,7 +596,7 @@ class Lot:
         d = .5 if s.h > 1.5 else .3; y = .14; h0 = .44; g = .03
         s.box('wall2', g, s.w - g, y + .085, s.h - .06, 0, h0 - .035); s.shopfront(g, s.w - g, y, 0, h0)
         s.top(g, s.w - g, y, y + d + .05, h0, .5, garden=0 if s.look != 'b' else .5)
-        nf = s.pick(2, 3); roof = 'gable' if s.look == 'b' and s.rnd() < .5 and s.h < 2.6 else 'flat'; z = s.block(g, s.w - g, y + d, s.h - .06, h0, nf, 'wall', roof=roof)
+        nf = s.pick(2, 3) if s.look != 'c' else (4, 5, 3)[(s.v - 1) % 3]; s.mass.append((g, s.w - g, y, s.h - .06, 0, 1, h0, 'wall2', None)); roof = 'gable' if s.look == 'b' and s.rnd() < .5 and s.h < 2.6 else 'flat'; z = s.block(g, s.w - g, y + d, s.h - .06, h0, nf, 'wall', roof=roof)
         if s.look == 'b': s.cornice(g, s.w - g, y + d, z)
         if s.look == 'a': s.round_sign(s.w * .8, y + d - .06, h0 + .45)
         if s.look == 'c':
@@ -601,7 +610,7 @@ class Lot:
 
     def flats(s):
         w, h, g = s.w, s.h, .04; f1, f2 = s.pick(6, 7), s.pick(9, 10); c = h * .55; st = 'plain' if s.look == 'b' else None
-        z2 = s.block(w * .12, w * .88, c, h - .06, 0, f2, 'wall2', st); z1 = s.block(g, w - g, .14, c, 0, f1, 'wall', st, busy=1.1)
+        z2 = s.block(w * .12, w * .88, c, h - .06, 0, f2, 'wall2', st, keep=[(w * .88 - .54, w * .88, c + .02, c + .54)]); z1 = s.block(g, w - g, .14, c, 0, f1, 'wall', st, busy=1.1)
         s.box('base', g - .01, w - g + .01, .1, .2, 0, .04)
         s.lift(w * .88 - .5, c + .1, z2)
         n = max(2, round(w / .8)); bw = (w - 2 * g) / n
@@ -626,7 +635,7 @@ class Lot:
 
     def tower(s):
         w, h, g = s.w, s.h, .04; pz = .5; nf = s.pick(13, 14, 15)
-        s.box('wall2', g, w - g, .2, h - .06, 0, pz - .035); s.shopfront(g, w - g, .12, 0, pz)
+        s.box('wall2', g, w - g, .2, h - .06, 0, pz - .035); s.shopfront(g, w - g, .12, 0, pz); s.mass.append((g, w - g, .12, h - .06, 0, 1, pz, 'wall2', None))
         X0, X1, Y0 = w * .10, w * .72, min(.8, h * .24); s.top(g, w - g, .12, h - .06, pz, .5, garden=1, keep=[(X0, X1, Y0 - .1, h), (w * .74, w - .1, h * .45 - .1, h)])
         st = 'tall' if s.look == 'b' else None
         n1 = nf * 2 // 3; s.block(w * .74, w - .1, h * .45, h - .1, pz, n1 // 2, 'wall2', st, busy=.6)
@@ -639,8 +648,8 @@ class Lot:
             for P in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))): s.quad('copper', (*P[0], z), (*P[1], z), (cx + (P[1][0] - cx) * .25, cy + (P[1][1] - cy) * .25, t), (cx + (P[0][0] - cx) * .25, cy + (P[0][1] - cy) * .25, t))
             s.box('trim', cx - .16, cx + .16, cy - .2, cy + .2, t - .02, t + .22); s.lathe('copper', cx, cy, [(.22, t + .22), (.17, t + .36), (.06, t + .46), (.012, t + .5), (.01, t + .95)]); s.ball('red', (cx, cy, t + .96), .016, 8)
         else:
-            z = s.block(X0, X1, Y0, h - .1, pz, nf, 'wall', busy=.8, keep=[(w * .22, w * .22 + .9, Y0 + .3, Y0 + 1.2)])
-            r = .36 if w > 2 else .25; s.pad(w * .22 + .45, Y0 + .75, z, r); s.lift(X1 - .55, h - .62, z)
+            z = s.block(X0, X1, Y0, h - .1, pz, nf, 'wall', busy=.8, keep=[(w * .22, w * .22 + .9, Y0 + .3, Y0 + 1.2), (X1 - .6, X1, h - .72, h)])
+            r = .36 if w > 2 else .25; s.pad(w * .22 + .45, Y0 + .75, z, r); s.lift(X1 - .55, h - .62, z); s.marks['mast'] = (X1 - .50, h - .27, z + 1.11)
             if s.look == 'c':
                 for x in (X0 - .02, X1 - .08): s.box('trim', x, x + .1, Y0 - .08, Y0, pz, z + .12)
                 s.box('cyan', X0 + .02, X0 + .04, Y0 - .085, Y0 - .08, pz + .1, z); s.sign(X1 - .36, X1 - .12, Y0 - .02, pz + 1.2, z - .8, 'red')
@@ -698,7 +707,7 @@ class Lot:
         s.top(g, w - g, .26, h - .08, H, .55, keep=[(a - .1, b + .1, c0 - .15, c1 + .1)] + [(*q, c0 + .05, ym - .25) for q in wings], garden=.4)
         for q in wings:  # long roof lights down both wings
             for y in np.arange(c0 + .1, ym - .4, .5): x, d = q[0], .2; s.box('trim', q[0], q[1], y, y + d, H, H + .05); s.quad('g2' if not s.night else 'lit', (q[0] + .02, y, H + .05), (q[1] - .02, y, H + .05), (q[1] - .02, y + d / 2, H + .13), (q[0] + .02, y + d / 2, H + .13)); s.quad('g2', (q[1] - .02, y + d, H + .05), (q[0] + .02, y + d, H + .05), (q[0] + .02, y + d / 2, H + .13), (q[1] - .02, y + d / 2, H + .13)); [s.rod('frame', (k, y, H + .05), (k, y + d / 2, H + .13), .005, 4) for k in np.arange(q[0] + .02, q[1], .1)]
-        z = s.block(a, b, c0, c1, H, 2, 'wall', 'tall', roof='none', fh=.42); mx, my = cx, (c0 + c1) / 2
+        s.mass.append((g, w - g, .26, h - .08, 0, 3, H / 3, 'wall', None)); z = s.block(a, b, c0, c1, H, 2, 'wall', 'tall', roof='none', fh=.42); mx, my = cx, (c0 + c1) / 2
         if s.look == 'b':
             s.cornice(a, b, c0, z); R = min(ch, cd) * .40; s.box('roof', a, b, c0, c1, z - .02, z + .02); s.lathe('trim', mx, my, [(R * 1.05, z), (R * 1.05, z + .2), (R * 1.1, z + .2), (R * 1.1, z + .25), (R, z + .25)], 48); s.lathe('copper', mx, my, [(R * math.cos(t), z + .25 + R * .95 * math.sin(t)) for t in np.linspace(0, 1.42, 14)], 48); t = z + .25 + R * .94
             for k in range(16): f = k * TAU / 16; s.path('trim', [(mx + R * 1.005 * math.cos(u) * math.cos(f), my + R * 1.005 * math.cos(u) * math.sin(f), z + .25 + R * .955 * math.sin(u)) for u in np.linspace(0, 1.4, 9)], .012, 5)
@@ -729,7 +738,7 @@ class Lot:
             for k, (o, f) in enumerate(((.03, 5), (.16, 6), (.32, 4), (.5, 3))):
                 b = z; z = s.block(o, w - o, .06 + o, s.h - .04 - o, z, f, 'wall' if k % 2 == 0 else 'wall2', 'ribbon', busy=.2, garden=0, keep=[(o + .12, w - o - .12, .2 + o, 9)] if k < 3 else ())
                 for x in (o - .02, w - o - .06): s.box('trim', x, x + .08, .0 + o, .16 + o, b, z + .15); s.box('cyan', x + .03, x + .05, -.006 + o, .0 + o, b + .1, z + .08)
-            s.sign(c - .12, c + .12, .2, 5.5 * FH, 10 * FH, 'red'); s.truss(c, c, z, 1.5); t = z + 1.5
+            s.sign(c - .12, c + .12, .2, 5.5 * FH, 10 * FH, 'red'); s.truss(c, c, z, 1.5); t = z + 1.5; s.marks['mast'], s.marks['beacon'] = (c, c, t + .02), (c, c, t - .5)
         s.ball('red', (c, c, t + .02), .03, 10) if s.look != 'a' else s.ball('red', (c + .28, c + .3, t + .02), .03, 10)
         s.lathe('amber', c, c + (.0 if s.look != 'a' else .06), [(.10, t - .55), (.10, t - .45)], 16) if s.look == 'c' else None
 
@@ -807,6 +816,57 @@ class Lot:
         if s.look != 'a': s.box('frame', x0 + L * .22, x0 + L * .6, y0 + .07, y0 + .08, cab[2] + .006, cab[2] + .022); s.box('frame', x0 + L * .22, x0 + L * .6, y0 + W - .08, y0 + W - .07, cab[2] + .006, cab[2] + .022)
         for _ in range(5): s.leaves((x0 + s.rnd(0, L), y0 - .02, .02), (.04, .02, .025), 24, .02)
 
+    def stripped(s, mass, step):
+        """The lot being taken apart, from its standing blocks (`mass`). 1: the top floors off, panels out, scaffold and a net over the front, girders
+        over the hole. 2: only the frame, and what fell."""
+        s.strip = step; low = min(q[2] for q in mass); front = [q for q in mass if q[2] < low + .25]; tops = []
+        for x0, x1, y0, y1, z0, nf, fh, m, style in mass:
+            under = [q for q in tops if q[0] <= x0 + .02 and q[1] >= x1 - .02 and q[2] <= y0 + .1 and q[3] >= y1 - .1]
+            if z0 > 0:  # (what stands on a block that has come down stands lower, or is gone)
+                if not under or step == 2 and nf < 3: continue
+                z0 = min(z0, max(q[4] for q in under))
+            keep = max(1, math.ceil(nf * (.62 if step == 1 else .5))); z = z0 + keep * fh; tops.append((x0, x1, y0, y1, z))
+            nx, ny = max(1, round((x1 - x0) / .62)), max(1, round((y1 - y0) / .7)); X, Y = np.linspace(x0 + .04, x1 - .04, nx + 1), np.linspace(y0 + .05, y1 - .05, ny + 1)
+            if step == 1:
+                s.front(x0, x1, y0, z0, keep, None, m, style, fh); s.box('dark', x0 + .03, x1 - .03, y0 + .10, y1 - .03, z0, z - fh * .75)
+                for q in ((x0, x0 + .045, y0 + .09, y1), (x1 - .045, x1, y0 + .09, y1), (x0 + .045, x1 - .045, y1 - .05, y1)): s.box(m, *q, z0, z)
+                for a in np.arange(x0 + .1, x1 - .05, .19): 
+                    if s.rnd() < .8: s.box(s.pick('rust', 'rust', 'frame'), a, a + .035, y0 + .05, y1 - .03, z - .05, z - .015)
+                for a in Y: s.box('frame', x0 + .02, x1 - .02, a - .03, a + .03, z - .09, z - .045)
+                for i, a in enumerate(X):  # the floor above: its columns still up
+                    for b in Y:
+                        if s.rnd() < .7: k = s.rnd(.3, 1.) * fh; s.box('trim', a - .03, a + .03, b - .03, b + .03, z - .05, z + k); s.rod('rust', (a, b, z + k), (a + s.rnd(-.03, .03), b, z + k + .1), .006, 4)
+                for _ in range(int((x1 - x0) * (y1 - y0) * 2)): a, b = s.rnd(x0 + .1, x1 - .3), s.rnd(y0 + .15, y1 - .2); s.box(s.pick('wood', 'steel', m), a, a + s.rnd(.1, .2), b, b + .06, z - .015, z + .01)
+            else:
+                for f in range(keep + 1):
+                    u = z0 + f * fh
+                    for i in range(nx):
+                        for j in range(ny):
+                            if f == 0 or s.rnd() < (.72 if f < keep else .42): s.box('base', X[i] - .03, X[i + 1] + .03, Y[j] - .03, Y[j + 1] + .03, u - .03, u)
+                    if f:
+                        for b in Y: s.box('trim', x0, x1, b - .025, b + .025, u - .075, u - .028)
+                        for a in X: s.box('trim', a - .025, a + .025, y0 + .02, y1 - .02, u - .072, u - .029)
+                for a in X:
+                    for b in Y:
+                        k = s.rnd(.05, .6) * fh; s.box('trim', a - .035, a + .035, b - .035, b + .035, z0, z + k)
+                        for o in (-.015, .015): s.rod('rust', (a + o, b, z + k), (a + o + s.rnd(-.03, .03), b, z + k + s.rnd(.06, .16)), .005, 4)
+        if step == 1:  # poles, decks, a green net over some of it, crates at the foot
+            for x0, x1, y0, y1, z0, nf, fh, m, style in front:
+                z = max(1, math.ceil(nf * .62)) * fh + z0; y = max(.012, y0 - .11); n = max(1, round((x1 - x0) / .5)); P = np.linspace(x0 + .02, x1 - .02, n + 1); lifts = np.arange(FH, z + .2, FH)
+                for a in P: s.rod('pop', (a, y, 0), (a, y, z + .3), .011); s.rod('pop', (a, y0 - .01, 0), (a, y0 - .01, z + .3), .008)
+                for u in lifts:
+                    s.box('wood', x0, x1, y + .005, y0 - .005, u - .012, u); s.rod('pop', (x0, y, u + .12), (x1, y, u + .12), .007, 5); s.rod('pop', (x0, y, u - .015), (x1, y, u - .015), .009, 5)
+                for i in range(n):
+                    if s.rnd() < .5: k = int(s.R.integers(len(lifts))); u = lifts[k]; s.rod('pop', (P[i], y - .004, u - FH), (P[i + 1], y - .004, u), .007, 5)
+                a, b = (x0, x0 + (x1 - x0) * s.rnd(.45, .7)) if s.rnd() < .5 else (x1 - (x1 - x0) * s.rnd(.45, .7), x1); t = np.linspace(0, 1, max(8, int((b - a) * 16))); v = np.linspace(0, 1, 12); zt, zb = z + .16, z * .22
+                s.sheet('net', np.array([[(a + (b - a) * i, y - .012 - .012 * math.sin(i * 37 + j * 3), zb + (zt - zb) * j + .03 * math.sin(i * 21) * (j == 0)) for j in v] for i in t]))
+        x0, x1, y0 = min(q[0] for q in front), max(q[1] for q in front), min(q[2] for q in front)
+        if step == 2: s.box('base', x0 - .01, x1 + .01, y0, max(q[3] for q in front), 0, .02)
+        for _ in range(int((x1 - x0) * (9 if step == 1 else 30))):  # rubble
+            a, b, k = s.rnd(x0, x1), s.rnd(.015, y0 + .1) if s.rnd() < .5 or step == 1 else s.rnd(.05, s.h - .1), s.rnd(.02, .07); s.box(s.pick('base', 'wall', 'wall2', 'trim', 'rust'), a - k, a + k * s.rnd(.4, 1.), b, b + k, 0, k * s.rnd(.5, 1.3))
+        for _ in range(max(1, int((x1 - x0) * 1.2))): a = s.rnd(x0 + .05, x1 - .25); s.box(s.pick('wood', 'pop', 'pop2'), a, a + .15, .012, .012 + min(.12, y0 + .05), 0, s.rnd(.09, .16))
+        q = max(tops, key=lambda t: (t[1] - t[0]) * (t[3] - t[2])); s.posts = [(q[4], 1, (q[0] + q[1]) / 2, q[2] + .15)]
+
     def flush(s, x=0., y=0.):
         for m in s.V:
             V, F = np.concatenate(s.V[m]) + [x, y, 0], np.concatenate(s.F[m]); C = np.concatenate(s.C[m]) if m in s.C else None
@@ -822,7 +882,7 @@ def light(night):
     else: sun((-1., .62, 1.55), 3.6, (1, .95, .85), .02); sun((-.55, -1., .55), 2.1, (1, .96, .90), .8); K._world(dict(sun=(-1, .85, 1.75)), np.array([.55, .62, .74]))
 
 
-def snap(px, py, wide, at, samples, over, bloom):
+def snap(px, py, wide, at, samples, over, bloom, raw=False):
     s = bpy.context.scene; r = s.render
     c = bpy.data.cameras.new('eye'); c.type, c.ortho_scale, c.clip_end, c.sensor_fit = 'ORTHO', wide, 200, 'HORIZONTAL'
     o = bpy.data.objects.new('eye', c); s.collection.objects.link(o); fwd, up = np.array([0, CL, -SL]), np.array([0, SL, CL])
@@ -832,7 +892,9 @@ def snap(px, py, wide, at, samples, over, bloom):
     y = s.cycles; y.samples, y.use_adaptive_sampling, y.max_bounces, y.diffuse_bounces, y.glossy_bounces, y.transparent_max_bounces, y.sample_clamp_indirect, y.use_denoising, y.denoiser = samples, False, 6, 3, 3, 16, 4, True, 'OPENIMAGEDENOISE'
     with tempfile.TemporaryDirectory() as d:
         r.filepath = d + '/a.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(r.filepath); im.colorspace_settings.name = 'Non-Color'; im.alpha_mode = 'PREMUL'; A = np.empty(W * H * 4, np.float32); im.pixels.foreach_get(A)
-    A = A.reshape(H, W, 4)[::-1].astype(float); a, c = np.clip(A[..., 3:], 0, 1), np.clip(A[..., :3], 0, 30)
+    A = A.reshape(H, W, 4)[::-1].astype(float)
+    if raw: return A
+    a, c = np.clip(A[..., 3:], 0, 1), np.clip(A[..., :3], 0, 30)
     hot = np.clip(c - 1.2, 0, 3); k = W / wide / 100; g = sum(ndimage.gaussian_filter(hot, (q * k, q * k, 0)) * f for q, f in ((2.5, .5), (8, .35), (20, .25)))
     m = c.max(-1, keepdims=True); n = .74; c = c * np.where(m > n, (n + (1 - n) * (1 - np.exp(-(m - n) / (1 - n)))) / np.maximum(m, 1e-6), 1)
     e = eye(np.clip(c / np.maximum(a, 1e-3), 0, 1)); y = e.mean(-1, keepdims=True); e = np.clip(y + (e - y) * 1.08, 0, 1) * a; q = eye(np.clip(g * bloom, 0, 1))
