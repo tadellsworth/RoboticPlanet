@@ -162,12 +162,12 @@ function spFixed() {
 /** The hour's light in numbers, at time of day st: the ground's own (`amb`), how strongly the lamps shine, what a deposit keeps of its colors, how strongly the buildings throw their side's; how far the lighter patches go (`lit`) and how dark it is. */
 function spLightNow(st) {
   const C = SPACE_NEW, mix = (T) => { const a = T[st.a], b = T[st.b]; return Array.isArray(a) ? a.map((v, n) => v + (b[n] - v) * st.f) : a + (b - a) * st.f; }, amb = mix(R.orbital ? C.amb : { ...C.amb, ...C.high });
-  const lit = Math.min(1, (amb[0] * 0.3 + amb[1] * 0.59 + amb[2] * 0.11) / 0.635) ** 1.15; // (the lighter patches only as light as the hour allows: at night they'd be grey daylight on a blue deck)
+  const lit = Math.min(1, (amb[0] * 0.3 + amb[1] * 0.59 + amb[2] * 0.11) / 0.635) ** 1.15; // (the lighter patches only as light as the hour allows: at night they'd be gray daylight on a blue deck)
   return { amb, lamp: mix(C.lamps), own: mix(C.own), glow: mix(C.sides), lit, dark: Math.min(1, (1 - lit) * 1.5) };
 }
 /** Player p's own color as numbers. */
 function spSide(p) { const h = ownerColor(p); return SPL.side[h] || (SPL.side[h] = [1, 3, 5].map((n) => parseInt(h.slice(n, n + 2), 16))); }
-/** A lamp of color c at (x, y), r tiles far and a strong, into the light's picture P (spLightPic). */
+/** A lamp of color c at (x, y), r tiles far and a strong, into the light's picture P (spLightStill). */
 function spLightPut(P, x, y, r, a, c) {
   const { b, x0, y0, q, v0, v1 } = P; if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) return;
   const s = r * q; b.globalAlpha = Math.min(1, a * P.N.lamp); b.drawImage(spPool(c), x0 + x * q - s, y0 + y * q - s, s * 2, s * 2);
@@ -226,7 +226,7 @@ function spLightRoads(P) {
   b.globalAlpha = 1; b.globalCompositeOperation = 'multiply'; b.fillStyle = `rgb(${SPACE_NEW.road.map((v) => Math.round(255 - (255 - v) * Math.min(1, dark))).join()})`;
   for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, v1.y); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, v1.x); i++) if (S.road[tIdx(i, j)]) b.fillRect(x0 + i * q, y0 + j * q, q, q);
 }
-/** A small canvas of SPL's by name, at least w x h px, its context. */
+/** The canvas kept in SPL under that name, w x h px: its context. */
 function spLightSheet(name, w, h) { const c = SPL[name] || (SPL[name] = document.createElement('canvas')); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c.getContext('2d'); }
 
 /**
