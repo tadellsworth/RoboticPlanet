@@ -3,7 +3,8 @@
 # shape at more points, the rivers go on wearing the heights land.py left, and the painting is paint.py's own. At the end each picture is
 # corrected by whatever it differs from art/globe/ithaca-4096.webp once shrunk to it, so the two are the same planet to the pixel.
 #   nice -n 15 python3 tools/atlas/make.py land        first, once (8 minutes; out/land-4096.npz)
-#   nice -n 15 python3 tools/atlas/finer.py OUT        every layer, coarse to fine (about 40 minutes on a busy machine, 2.3 GB at most)
+#   nice -n 15 python3 tools/atlas/finer.py OUT        every layer, coarse to fine (about 30 minutes on a busy machine, 1.5 GB); or only the
+#                                                      ones named after it (disc orbit near), from the heights it left there
 #   python3 tools/atlas/finer.py OUT check             how well each layer lines up with the globe
 # Layers (LAYERS): longitude west and east, latitude north and south, and how many times finer than the 4096 globe. Each leaves in OUT
 #   NAME-color.npy uint8 H,W,3 as the globe's own picture (its soft light from the upper left in it) | NAME-land.npy uint8, 255 land or
@@ -19,6 +20,7 @@ G0 = 360 / 4096
 LAYERS = dict(disc=(-176, -16, 90, -52, 2), orbit=(-118, -38, 42, -20, 4), near=(-111, -50, 13, -18, 8))
 WEAR = {2: (.007, 5), 4: (.0045, 4), 8: (.003, 3)}    # (how long the rivers go on wearing at each level: dt, times)
 ROUGH = {2: .11, 4: .055, 8: .03}                     # (how rough the ground is before they do, in heights)
+SPUR = {2: 0, 4: .075, 8: .075}                       # (and how much smaller spurs and gullies stand on its steep sides, which the rivers leave flat)
 CORE = 1024                                           # (painted in squares this wide, and a rim more all round)
 say = lambda *a: print(time.strftime('%H:%M:%S'), *a, flush=True)
 def part(w, j0, j1, i0, i1):
@@ -105,8 +107,12 @@ def shrink(a, k): H, W = a.shape[:2]; return a.reshape((H // k, k, W // k, k) + 
 def truth(w, k, n='ithaca-4096.webp', c=slice(0, 3)):
     im = np.asarray(Image.open(os.path.join(P.ROOT, 'art', 'globe', n)).convert('RGBA'))[..., c].astype(np.float32); f = im.shape[1] / 4096; assert f == 1
     j, i = int(round((90 - w.lat0) / G0)), int(round((w.lon0 + 180) / G0)); return im[j:j + w.H // k, i:i + w.W // k]
+def spurs(w, h, k):
+    if not SPUR[k]: return
+    gy, gx = np.gradient(wide(h, .10 / w.dl)); s = np.sqrt(gy * gy + (gx / np.maximum(w.cl, .1)[:, None]) ** 2) / w.dl; del gy, gx; s = np.clip((s - .25) / 1.1, 0, 1)
+    for a, b, v in w.strips(): h[a:b] += SPUR[k] * s[a:b] * (v.noise(230, 5, .62, seed=270, mode=1) + .5 * v.noise(620, 4, .6, seed=271, mode=1)) * np.minimum(h[a:b] * 8, 1)
 def paint(name, la, D, sh, mw, mh, brk, out):
-    k = la[4]; w = Lite(la, 2.0); F = {}; H, W = w.H, w.W; say(name, 'the ground', (H, W), '%.1f px a degree' % (1 / w.dl)); h = np.maximum(read(mh, mw, w), 0); g = np.empty((H, W), np.float32); ice = np.empty((H, W), np.float32)
+    k = la[4]; w = Lite(la, 2.0); F = {}; H, W = w.H, w.W; say(name, 'the ground', (H, W), '%.1f px a degree' % (1 / w.dl)); h = np.maximum(read(mh, mw, w), 0); spurs(w, h, k); g = np.empty((H, W), np.float32); ice = np.empty((H, W), np.float32)
     for a, b, v in w.strips(): q = P.lay(v, sh); g[a:b] = q['g']; ice[a:b] = q['ice']
     F['aland'], F['aice'], F['land'], F['cap'] = edge(g), edge(ice), g > 0, ice > 0; h[~F['land']] = 0; del g; F['h'] = np.empty_like(h); F['ba'] = np.empty_like(h); F['rq'] = np.empty_like(h)
     for a, b, v in w.strips(): F['h'][a:b], F['ba'][a:b], F['rq'][a:b] = BL.young(v, sh, h[a:b], F['aland'][a:b] * ~F['cap'][a:b])
@@ -138,12 +144,12 @@ def paint(name, la, D, sh, mw, mh, brk, out):
     for n, a in (('color', img), ('land', land), ('height', hh)): np.save(os.path.join(out, '%s-%s.npy' % (name, n)), c(a))
     np.save(os.path.join(out, name + '-night.npy'), night(info)); fn = os.path.join(out, 'ground.json'); J = json.load(open(fn)) if os.path.exists(fn) else {}; J[name] = info; json.dump(J, open(fn, 'w'), indent=1); say(name, 'saved')
 def night(q):
-    """The shipped lights' own towns drawn with this layer's finer pen: each bright spot becomes the lights of a town, the roads stay faint."""
+    """The shipped lights' own towns drawn with this layer's finer pen: each bright spot becomes the lights of a town, few of them strong and most of them near its middle; the roads stay faint."""
     im = np.asarray(Image.open(os.path.join(P.ROOT, 'art', 'globe', 'ithaca-night.webp')).convert('L')).astype(np.float32) / 255; Hh, Ww = im.shape; s = 360 / Ww; pk = (im == nd.maximum_filter(im, 3, mode=('nearest', 'wrap'))) & (im > .20); sm = nd.uniform_filter(im, 3, mode=('nearest', 'wrap')) * 9; rg = np.random.default_rng(17); out = np.zeros((q['H'], q['W']), np.float32); dim = nd.gaussian_filter(np.minimum(im, .30), .5, mode=('nearest', 'wrap'))
     for y, x in zip(*np.nonzero(pk)):
-        n = int(6 + 26 * sm[y, x]); a, r, b = rg.uniform(0, 6.28, n), np.abs(rg.normal(0, .10 + .035 * sm[y, x], n)), rg.uniform(.35, 1, n); yy = slice(max(0, y - 1), y + 2); xx = np.arange(x - 1, x + 2); p = im[yy][:, xx % Ww]; cy, cx = (p.sum(1) @ np.arange(yy.start, yy.start + p.shape[0])) / p.sum(), (p.sum(0) @ xx) / p.sum()
+        n = int((6 + 26 * sm[y, x]) * (q['finer'] / 2) ** .8); a, r, b = rg.uniform(0, 6.28, n), rg.exponential(.075 + .030 * sm[y, x], n) * (1 + .5 * rg.random(n)), .16 + .84 * rg.random(n) ** (q['finer'] / 2 + .5); yy = slice(max(0, y - 1), y + 2); xx = np.arange(x - 1, x + 2); p = im[yy][:, xx % Ww]; cy, cx = (p.sum(1) @ np.arange(yy.start, yy.start + p.shape[0])) / p.sum(), (p.sum(0) @ xx) / p.sum()
         lo, la = -180 + (cx + .5) * s, 90 - (cy + .5) * s; X = ((lo + r * np.cos(a) / max(.2, np.cos(np.radians(la))) - q['lon0']) / q['dl']).astype(int); Y = ((q['lat0'] - la - r * np.sin(a)) / q['dl']).astype(int); m = (X >= 0) & (X < q['W']) & (Y >= 0) & (Y < q['H']); np.add.at(out, (Y[m], X[m]), b[m])
-    k = q['finer']; o = nd.gaussian_filter(np.minimum(out, 1.5), .75) * 3.2 + nd.gaussian_filter(out, 1.1 * k) * .35 * k * k; x = (q['lon0'] + (np.arange(q['W']) + .5) * q['dl'] + 180) / s - .5; y = (90 - q['lat0'] + (np.arange(q['H']) + .5) * q['dl']) / s - .5; X, Y = np.meshgrid(x, y); o += .55 * nd.map_coordinates(dim, [Y, X], order=1, mode='nearest').astype(np.float32); return (np.clip(o, 0, 1) * 255).astype(np.uint8)
+    k = q['finer']; o = nd.gaussian_filter(np.minimum(out, 1.5), .75) * 3.2 + nd.gaussian_filter(out, 1.1 * k) * (.35 * k * k if k < 4 else .9 * k); x = (q['lon0'] + (np.arange(q['W']) + .5) * q['dl'] + 180) / s - .5; y = (90 - q['lat0'] + (np.arange(q['H']) + .5) * q['dl']) / s - .5; X, Y = np.meshgrid(x, y); o += .55 * nd.map_coordinates(dim, [Y, X], order=1, mode='nearest').astype(np.float32); return (np.clip(o, 0, 1) * 255).astype(np.uint8)
 def check(out):
     """Each layer shrunk to the globe's own size, against the globe."""
     J = json.load(open(os.path.join(out, 'ground.json')))

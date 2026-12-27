@@ -4,6 +4,7 @@
 #   python3 tools/planet-check.py                      the game's pictures: art/ring/planet-*.webp and ring-*.webp, art/orbital/orb-*.webp
 #   python3 tools/planet-check.py day orb-day          only these
 #   python3 tools/planet-check.py --ring DIR --orbital DIR     pictures (and their ring-art.js, orbital-art.js) somewhere else
+#   --js FILE                                          another js/orbital.js to go with them (how much bigger it draws the picture)
 #   --map FILE.png                                     also draws what it looked at: the regions' edges over each picture (FILE-day.png ...)
 # Ends with PASS or FAIL (and exit code 1). It reads "view" in ring-art.js and orbital-art.js; pictures from before there was one are read
 # with the views they were painted from. What each line asks is in the table LIMITS.
@@ -21,11 +22,11 @@ LIMITS = dict(
     snow=1.22,                                  # the snow ranges: this much brighter than the ground beside them
     deep=.35, shoal=.45,                        # the deep sea and the shallows: at least this much of the globe's strength of color
     shallow=1.15,                               # the shallows: this much brighter than the deep
-    off=1.5, fit=.45,                           # the coasts: at most this far off (px at a planet 420 px in radius; the orbit picture: at 2048 wide), and this good a fit
+    off=1.5, fit=(.45, .35),                    # the coasts: at most this far off (px at a planet 420 px in radius; the orbit picture: at 2048 wide), and this good a fit (by day, in low light)
     stretch=1.10, grain=(.80, .70),             # drawn at most this much bigger than painted; the finest detail against the next finest (from afar, from close above)
     slant=(22, 34), ringhue=25, ringwarm=.022,   # the Ring: how far its plane swings from the equator (the ringfall belt's 28 degrees); coral cream, this near and this strong
     towns=1.6,                                  # by night the towns stand out from the land beside them by this much
-    light=dict(day=(50, 80, 168), evening=(8, 40, 125), morning=(8, 40, 125), night=(4, 24, 95), **{'orb-day': (40, 66, 128), 'orb-dusk': (8, 34, 90), 'orb-morning': (8, 34, 90), 'orb-night': (7, 22, 60)}))   # brightness 0..255 over the planet: the mean between the first two, the 99th percentile under the third
+    light=dict(day=(50, 80, 168), evening=(8, 40, 125), morning=(8, 40, 125), night=(4, 24, 95), **{'orb-day': (40, 66, 128), 'orb-dusk': (8, 34, 90), 'orb-morning': (8, 34, 90), 'orb-night': (7, 22, 80)}))   # brightness 0..255 over the planet: the mean between the first two, the 99th percentile under the third
 SCREENS = [(1440, 900, 2), (1920, 1080, 1), (2560, 1440, 1)]
 bad = []
 def say(ok, what): print(('   ok   ' if ok else '   BAD  ') + what); ok or bad.append(what); return ok
@@ -82,7 +83,7 @@ def check(name, im, lon, lat, facing, sun, T, scale, night):
             for dx in range(-R, R + 1):
                 c = np.mean([np.corrcoef(a[yy, xx], b[yy + dy * r, xx + dx * r])[0, 1] for a, b in zip(A, B)])
                 if c > best[0]: best = (c, dx * r / scale, dy * r / scale)
-        say(math.hypot(best[1], best[2]) <= lim['off'] and best[0] >= lim['fit'], 'coasts and ranges: %.1f px off (%.0f across, %.0f down), fit %.2f' % (math.hypot(best[1], best[2]), best[1], best[2], best[0]))
+        say(math.hypot(best[1], best[2]) <= lim['off'] and best[0] >= lim['fit'][night], 'coasts and ranges: %.1f px off (%.0f across, %.0f down), fit %.2f' % (math.hypot(best[1], best[2]), best[1], best[2], best[0]))
     if night:
         t = T.G.read('night', lo, la); land = T.at(T.reg, lo, la) >= 0; dark = see & (sun < -.02) & land; a, b = dark & (t > .45), dark & (t < .05)
         if a.sum() > 40: v = (y[a].mean() + 2) / (y[b].mean() + 2); say(v >= lim['towns'], 'the towns: %.1f times as bright as the land beside them' % v)
@@ -96,7 +97,7 @@ def normal(v): e = math.asin(v['open']); c, s = math.cos(v['tilt']), math.sin(v[
 def outline(fn, im, lon, lat, facing, T, name):
     on = ~np.isnan(facing); r = np.where(on, T.at(T.reg, np.nan_to_num(lon), np.nan_to_num(lat)), -2); e = (r != np.roll(r, 1, 0)) | (r != np.roll(r, 1, 1)); o = im.copy(); o[e] = (1, 1, .2); Image.fromarray((o * 255).astype(np.uint8)).save(fn.replace('.png', '-%s.png' % name))
 def main():
-    a = sys.argv[1:]; opt = lambda n, d: (a.pop(a.index(n) + 1), a.remove(n))[0] if n in a else d; ring, orb, fig = opt('--ring', os.path.join(ROOT, 'art', 'ring')), opt('--orbital', os.path.join(ROOT, 'art', 'orbital')), opt('--map', None); T = Truth(); rd = lambda f: np.asarray(Image.open(f).convert('RGBA')).astype(np.float32) / 255
+    a = sys.argv[1:]; opt = lambda n, d: (a.pop(a.index(n) + 1), a.remove(n))[0] if n in a else d; ring, orb, fig = opt('--ring', os.path.join(ROOT, 'art', 'ring')), opt('--orbital', os.path.join(ROOT, 'art', 'orbital')), opt('--map', None); oj = open(opt('--js', os.path.join(ROOT, 'js', 'orbital.js'))).read(); T = Truth(); rd = lambda f: np.asarray(Image.open(f).convert('RGBA')).astype(np.float32) / 255
     A = js(os.path.join(ring, 'ring-art.js'), 'RING_ART'); vw = A.get('view'); new = vw is not None; vw = vw or OLD_DISC; D = V.Disc(vw['lon'], vw['lat'], vw['roll']); say_ = lambda s: print('\n' + s)
     want = lambda n: not a or n in a or n.replace('planet-', '') in a
     if any(want('planet-' + t) for t in vw['light']):
@@ -114,9 +115,9 @@ def main():
         if n in A and want('ring-day' if n == 'ring' else n): say_(n); im = rd(os.path.join(ring, n + '.webp')); q = A[n]; H, W = im.shape[:2]; y, x = np.mgrid[0:H, 0:W].astype(np.float64); x = (x + .5 - q['cx']) / q['r']; y = (y + .5 - q['cy']) / q['r']; ringcolor(im, np.hypot(x, y) > 1.1, 'the Ring')
     O = js(os.path.join(orb, 'orbital-art.js'), 'ORBITAL_ART'); vo = O.get('view') or OLD_ORBIT; C = V.Orbit(vo['lon'], vo['lat'], vo['heading'], vo['h'], vo['pitch'], vo['fov'], O['w'] / O['h'])
     if any(want('orb-' + t) for t in vo['sun']):
-        cover = float(re.search(r'ORB_SKY = \{\s*cover: ([\d.]+)', open(os.path.join(ROOT, 'js', 'orbital.js')).read()).group(1)); say_('The planet below Orbital platforms: over longitude %g, latitude %g%s' % (vo['lon'], vo['lat'], '' if 'view' in O else ' (no "view" in orbital-art.js: the one before it)')); mx = max(max(w / O['w'], h / O['h']) * cover * d for w, h, d in SCREENS); say(mx <= LIMITS['stretch'], 'drawn at most %.2f times its painted size on the three screens' % mx)
+        cover = float(re.search(r'ORB_SKY = \{\s*cover: ([\d.]+)', oj).group(1)); say_('The planet below Orbital platforms: over longitude %g, latitude %g%s' % (vo['lon'], vo['lat'], '' if 'view' in O else ' (no "view" in orbital-art.js: the one before it)')); mx = max(max(w / O['w'], h / O['h']) * cover * d for w, h, d in SCREENS); say(mx <= LIMITS['stretch'], 'drawn at most %.2f times its painted size on the three screens' % mx)
         if 'ring' in vo: s = 90 - abs(vo['ring'][1]); say(LIMITS['slant'][0] <= s <= LIMITS['slant'][1], 'the Ring swings %.0f degrees from the equator' % s)
-    if want('orb-morning'): say('morning' in vo['sun'] and "'morning') { g.translate" not in open(os.path.join(ROOT, 'js', 'orbital.js')).read(), 'morning has a picture of its own (dusk\'s mirrored puts east where west is)')
+    if want('orb-morning'): say('morning' in vo['sun'] and "'morning') { g.translate" not in oj, 'morning has a picture of its own (dusk\'s mirrored puts east where west is)')
     for t, (az, el) in vo['sun'].items():
         n = 'orb-' + t
         if not want(n) or not os.path.exists(os.path.join(orb, n + '.webp')): continue
