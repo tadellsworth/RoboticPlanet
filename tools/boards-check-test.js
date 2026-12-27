@@ -24,7 +24,7 @@ let fails = 0;
 const ok = (name, is, x) => { console.log((is ? 'PASS ' : 'FAIL ') + name + (is || x === undefined ? '' : '  ' + JSON.stringify(x))); if (!is) fails++; };
 
 /* Files the check does without though one of its own calls something of theirs: they draw, speak or belong to a mode no board has. */
-const DRAWS = ['audio', 'blueprint', 'caves-ui', 'contingency', 'contingency-battle', 'contingency-units', 'contingency-mp-play', 'contingency-mp-ui', 'coop', 'daynight', 'forest-orders-ui', 'fx', 'goals', 'input', 'land-look', 'lockstep', 'main', 'mpui', 'nature', 'net', 'qol',
+const DRAWS = ['audio', 'blueprint', 'caves-ui', 'contingency', 'contingency-battle', 'contingency-units', 'contingency-mp-play', 'contingency-mp-ui', 'coop', 'daynight', 'forest-orders-ui', 'fx', 'goals', 'input', 'land-look', 'leaders', 'lockstep', 'main', 'mpui', 'nature', 'net', 'qol',
   'reedcane', 'render', 'scenarios', 'skies-draw', 'ui', 'wildlife'];
 {
   const read = (f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1'), fns = (s) => [...s.matchAll(/^(?:async )?function\*? (\w+)/gm)].map((m) => m[1]);

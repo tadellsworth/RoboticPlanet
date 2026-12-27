@@ -105,32 +105,38 @@ function syncDaily() {
 }
 
 function startDaily() {
-  const d = dailyDate(), opts = dailySetup(d);
+  const d = dailyDate(), opts = { ...dailySetup(d), daily: d };
   audioUnlock();
   sfx('click');
   startNewGame(opts);
-  UI.daily = { date: d, opts, done: null };
+  UI.daily = { date: d };
   postMsg(ME, `The Daily Planet, ${dailyNice(d)}: the same planet and rivals for everyone today. Win as fast as you can: your best time today is kept on this device.`, 0, 0, 'info');
 }
 
-/** The end screen of a Daily Planet game (or its Rematch): count the try, and the time if it's a win and the best. */
+/**
+ * The end screen of a Daily Planet game: count the try, and the time if it's a win and the best. A game knows its day by
+ * S.daily, as the Weekly's knows its week (weeklyOver in js/weekly.js): Rematch gives it again, and a save keeps it, so one
+ * finished after midnight, or continued later, counts too, for the day it was started.
+ */
 function dailyOver(won) {
-  const D = UI.daily, L = UI.lastGame;
-  if (!D || !L || L.opts !== D.opts || L.s !== S || D.done === S || MP.on) return;
-  D.done = S;
-  const all = dailyRecords(), rec = all[D.date] || { tries: 0, wins: 0, best: null };
+  const d = S.daily;
+  if (!d || MP.on) return;
+  delete S.daily; // (counted: playing on past the win counts nothing more)
+  const all = dailyRecords(), rec = all[d] || { tries: 0, wins: 0, best: null }, now = d === dailyDate();
+  const name = now ? 'Daily Planet' : `Daily Planet of ${dailyNice(d)}`, day = now ? 'today' : 'that day';
+  const again = UI.lastGame && UI.lastGame.s === S ? ' Rematch plays it again.' : now ? ' Its card on the main menu starts it again.' : '';
   let line;
-  if (typeof metaAssisted === 'function' && metaAssisted()) line = 'Daily Planet: Boosts or Unlimited resources were used, so this game isn\'t counted.';
+  if (typeof metaAssisted === 'function' && metaAssisted()) line = `${name}: Boosts or Unlimited resources were used, so this game isn't counted.`;
   else {
     rec.tries++;
     if (won) {
       const t = Math.floor(S.time), was = rec.best;
       rec.wins = (rec.wins || 0) + 1;
       if (was == null || t < was) rec.best = t;
-      line = was == null ? `Daily Planet won in ${fmtTime(t)}: your time for today.` : t < was ? `Daily Planet: a new best for today, ${fmtTime(t)} (was ${fmtTime(was)}).` : `Daily Planet won in ${fmtTime(t)}; your best today is ${fmtTime(was)}.`;
-    } else line = `Daily Planet lost (${rec.tries} ${rec.tries > 1 ? 'tries' : 'try'} today). Rematch plays it again.`;
+      line = was == null ? `${name} won in ${fmtTime(t)}: your time for ${day}.` : t < was ? `${name}: a new best for ${day}, ${fmtTime(t)} (was ${fmtTime(was)}).` : `${name} won in ${fmtTime(t)}; your best ${day} is ${fmtTime(was)}.`;
+    } else line = `${name} lost (${rec.tries} ${rec.tries > 1 ? 'tries' : 'try'} ${day}).${again}`;
     rec.at = Date.now();
-    all[D.date] = rec;
+    all[d] = rec;
     dailySave(all);
   }
   const box = $('o-meta');
@@ -507,7 +513,8 @@ function polish3Tick() {
   if (!MP.on && P3.away.size) P3.away.clear();
   // (the menu's planets, today's and this week's (js/weekly.js), with their best times, looked at now and then: the day turns at midnight UTC)
   const now = performance.now();
-  if (!UI.inGame && now - (P3.dailyAt || 0) > 2000) { P3.dailyAt = now; syncDaily(); syncWeekly(); }
+  if (!UI.inGame && now - (P3.dailyAt || 0) > 2000) { P3.dailyAt = now; syncDaily(); syncWeekly(); ldMenu(); }
+  ldTick(); // (the leaderboards: js/leaders.js)
 }
 
 function initPolish3() {

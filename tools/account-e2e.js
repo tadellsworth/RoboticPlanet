@@ -72,13 +72,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await p.waitForTimeout(1500);
     return { ctx, p, errs, tag };
   }
-  const signIn = async (d, sub, name) => {
+  /** Sign in; `restarts`: the menu starts again after it (a busy computer can take long to load it whole). */
+  const signIn = async (d, sub, name, restarts) => {
     await d.p.click('#m-acct');
     await d.p.waitForSelector('#g-mock');
     await d.p.evaluate((t) => { window.__token = t; }, await token(sub, name));
-    const nav = d.p.waitForNavigation({ timeout: 8000 }).catch(() => null);
+    const nav = d.p.waitForNavigation({ timeout: restarts ? 60000 : 8000, waitUntil: 'commit' }).catch(() => null);
     await d.p.click('#g-mock');
-    return nav;
+    const got = await nav;
+    if (got) await d.p.waitForLoadState('load', { timeout: 120000 });
+    return got;
   };
 
   const A = await device('A');
@@ -108,7 +111,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const B = await device('B');
   await B.p.evaluate(() => localStorage.setItem('botfall.campaign', JSON.stringify({ lv: 5, unlocked: 30, done: { [MISSIONS[1].id]: [false, true, false, false, false] } })));
-  const reloaded = await signIn(B, '777001', 'Ada');
+  const reloaded = await signIn(B, '777001', 'Ada', true);
   await B.p.waitForTimeout(2500);
   check('B: signing in restarted the menu to take the settings in', !!reloaded);
   const got = await B.p.evaluate(() => ({ clock: localStorage.getItem('tf-wallclock'), camp: Object.keys(JSON.parse(localStorage.getItem('botfall.campaign')).done).length, slot: JSON.parse(localStorage.getItem('terrafall.saveMeta.v1') || '{}').slots, name: $('m-acct-name').textContent, wall: typeof wallClockOn === 'function' ? wallClockOn() : null }));

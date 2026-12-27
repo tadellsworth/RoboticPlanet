@@ -18,10 +18,14 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-27', when: 'December 27', title: 'A new look for the land', items: [
+  { at: '2026-12-27', when: 'December 27', title: 'A new look for the land, and leaderboards', items: [
     ['A new look for the land', 'All twelve regions are redrawn to look like real ground, with cliffs of layered rock, winding shores and new plants. Ore, Crystal and the other deposits look new too.', { card: 'land', name: 'The New Land', line: 'All twelve regions, with real-looking cliffs and shores' }],
     ['Scenes behind the main menu', 'The main menu now shows 21 places, from the Rust to the Salt Mirror: grown colonies by day and night. None comes twice until you\'ve seen them all.', 'small'],
     ['New-look landmarks', 'The landmarks are redrawn to match: the Pathfinder\'s hull, the Ring Shard Spire, the Stone Forest, the Clock Geyser, the walls of The Dam and more.', 'small'],
+    ['Leaderboards', 'The best times on the Daily and the Weekly Planet: today, yesterday, this week and last week. Sign in and pick a name, and your best win on each planet is added.', { card: 'leaderboards', name: 'Best times', line: 'Leaderboards, for the Daily and the Weekly Planet', focus: '85% 50%' }],
+    ['Watch the winning games', 'When a day or a week is over, anyone can watch its ten best games from the board.', 'small'],
+    ['A saved Daily counts', 'Save the Daily Planet and finish it later: the time counts for the day you started it.', 'small'],
+    ['When a board closes', 'Win the Daily Planet by 06:00 UTC the next day, the Weekly Planet by the end of the next Monday (UTC).', 'small'],
   ] },
   { at: '2026-12-26', when: 'December 26', title: 'The Salt Mirror, The Geode, The Giant Forest and Under the Ice', items: [
     ['The Salt Mirror', 'A new map for two, on a salt flat under an inch of water. Robots are hidden from a distance, but every robot leaves a trail.', { card: 'salt-mirror', name: 'The Salt Mirror', line: 'A new map, where every robot leaves a trail' }],

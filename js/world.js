@@ -8211,6 +8211,8 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.settings?.size != null && (!Number.isInteger(o.settings.size) || !SIZE_PRESETS[o.settings.size])) bad();
   if (o.mode != null && o.mode !== 'versus' && o.mode !== 'colony') bad();
   if (o.weekly != null && !(typeof o.weekly === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.weekly))) bad(); // (the Weekly Planet's week: js/weekly.js)
+  if (o.daily != null && !(typeof o.daily === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.daily))) bad(); // (the Daily Planet's day: js/polish3.js)
+  if (o.run != null && typeof ldRunOk === 'function' && !ldRunOk(o.run)) delete o.run; // (its orders so far, for the leaderboard: one that isn't right just doesn't count. js/leaders.js)
   // Horde's waves (S.horde: see hordeTick): its level and goal, plain numbers, the queue and the lanes.
   if (o.horde != null) {
     const H = o.horde, num = (v) => Number.isFinite(v);
