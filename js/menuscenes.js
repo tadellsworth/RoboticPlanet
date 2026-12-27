@@ -236,7 +236,7 @@ function mscBare() { for (const L of [S.buildings, S.bots]) for (const e of L) f
 /** Is any picture of these regions on its way that a map is painted from? */
 function mscWaits(on) { for (const k of ART_WAIT) if (on.includes(landWhose(k))) return true; return false; }
 /** (boot's art) Picture `key` belongs to a region that isn't on the scene's map (a look round the regions in Custom Game brings them in): the map isn't painted again for it. */
-function menuSceneSkips(key) { if (!menuSceneOn() || !MSC.show) return false; const b = landWhose(key); return !!b && !mscBiomes(MSC.show).some((q) => artBiome(q) === b); }
+function menuSceneSkips(key) { if (!menuSceneOn() || !MSC.show) return false; if (/^lava-/.test(key) && !lavaAnywhere()) return true; const b = landWhose(key); return !!b && !mscBiomes(MSC.show).some((q) => artBiome(q) === b); }
 /** (artQuietSort, how) Is a picture in line of the map in S: at once (1), or of another region or special map: later, when nothing else is on its way (0)? `off`: the menu is left, and what was for a scene's light alone isn't wanted any more (-1). */
 function mscWanted(off) {
   const on = S.region ? null : new Set(landBiomes()), sets = mscSets().map((x) => x[0]); if (on && lavaAnywhere()) on.add('volcanic');

@@ -104,7 +104,7 @@ async function page() {
       if (ph === 'wait') net.bad = 'never'; await open({ seen: [ids[0]] }); // (its file hangs: the menu is left while it waits)
       if (ph !== 'wait') { await at('on'); await p.evaluate(() => fast()); }
       await p.evaluate((ph) => new Promise((ok) => { const go = () => { document.getElementById('m-new').click(); ok(); }, f = () => { if (ph === 'ready' ? MSC.job && MSC.job.S : MSC.phase === ph) go(); else requestAnimationFrame(f); }; f(); }), ph);
-      net.bad = null; const g = await p.evaluate(() => ({ inGame: UI.inGame, mine: !S.players[0].ai, phase: MSC.phase, job: !!MSC.job, bake: !!MSC.bake, clean: R.clean || 0, terr: !!R.terrOff, over: TOD.over, wx: WEATHER.over, q: ARTQ.q.length, cls: document.getElementById('game').className, sets: Object.values(TOD.sets).some((s) => s.asked) }));
+      net.bad = null; const g = await p.evaluate(() => ({ inGame: UI.inGame, mine: !S.players[0].ai, phase: MSC.phase, job: !!MSC.job, bake: !!MSC.bake, clean: R.clean || 0, terr: !!R.terrOff, over: TOD.over, wx: WEATHER.over, q: ARTQ.q.filter((x) => mscWanted(true)(x[0], x[3])).length, cls: document.getElementById('game').className, sets: Object.values(TOD.sets).some((s) => s.asked) }));
       check(`left at "${ph}": the player's own game, as always`, g.inGame && g.mine && !g.phase && !g.job && !g.bake && !g.clean && !g.terr && g.over == null && !g.wx && !g.q && !g.cls && !g.sets, g);
       const plays = await until(() => S.time > 1 && !landHolds() && R.map && getComputedStyle(document.getElementById('game')).opacity === '1'); const mine = await p.evaluate(() => { window.my = S; return S.W; });
       await p.evaluate(() => toMenu()); const back = await until(() => MSC.phase === 'on' && !!MSC.show && S !== window.my); check(`left at "${ph}": it plays, and the menu has a scene again`, plays && !!mine && back, await look());
@@ -115,7 +115,7 @@ async function page() {
 
   // Nothing of the player's.
   if (want('mine')) {
-    await open({ seen: [ids[0]] }); await at('on'); const kept = () => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => k !== MSCENE.key).sort().map((k) => [k, localStorage.getItem(k)]))), k0 = await kept(); await p.evaluate(() => fast()); await until(() => MSC.phase === 'out'); await at('on'); await p.waitForTimeout(2500);
+    await open({ seen: [ids[0]] }); await at('on'); const kept = () => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => k !== MSCENE.key).sort().map((k) => [k, localStorage.getItem(k)]))), k0 = await kept(); await p.evaluate(() => fast()); await until(() => MSC.phase === 'bake'); await at('on'); await p.waitForTimeout(2500);
     const k1 = await kept(); check('nothing but the order is kept on the device', k0 === k1, [k0.length, k1.length]); check('no message, toast or sound', await p.evaluate(() => !document.querySelector('#toasts').children.length && AUDIO.suppress === true));
   }
 
