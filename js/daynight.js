@@ -153,7 +153,7 @@ function todKeySet() {
 function todLoadSet(name) {
   if (TOD.sets[name]) return;
   const set = TOD.sets[name] = { imgs: {}, n: 0 };
-  if (typeof menuSceneOn === 'function' && menuSceneOn() && !window.TOD_BUNDLE) { set.asked = new Set(); return; } // (behind the menu: only what is seen there, as it is drawn: todAsk)
+  if (typeof menuSceneOn === 'function' && menuSceneOn() && !window.TOD_BUNDLE) { set.asked = new Set(); mscLitIn(name, set); return; } // (behind the menu: only what is seen there: got ready with the scene, js/menuscenes.js, or asked for as it is drawn, todAsk)
   todMurmurAdd(name, set); // (the Murmur's, in a game with them: from their own bundle)
   todLandmarkAdd(name, set); // (a Contingency battle's landmark's, likewise: js/landmarks.js)
   todSpaceAdd(name, set); // (a space map's, likewise: js/space.js)
@@ -174,7 +174,7 @@ function todLoadSet(name) {
 /** A set that isn't loaded whole (a scene behind the menu, js/menuscenes.js): sprite `key` is being drawn, so its re-lit version is sent for, the first time. */
 function todAsk(name, set, key) {
   if (!set || !set.asked || set.asked.has(key) || !todKeySet().has(key) || mscSaver()) return; // (saving data: the day's picture, tinted, stays)
-  set.asked.add(key); const src = todSrc(name, key); if (src) artQuiet(() => todAdd(name, set, key, src));
+  set.asked.add(key); const src = todSrc(name, key); if (src) { ARTQ.tag = 'lit'; try { artQuiet(() => todAdd(name, set, key, src)); } finally { ARTQ.tag = ''; } }
 }
 
 /** One sprite's re-lit version for set `name` (src: a file or data URI), into the set once it has loaded. */
@@ -558,7 +558,7 @@ function glowDisc(color) {
 function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   const mix = typeof SKY !== 'undefined' && SKY.mixed;
   if (!S.road || !(mix ? SKY.segs.some((g) => g.st.lights > 0.01) : TOD.active && TOD.state.lights > 0.01)) return;
-  const W = S.W, H = S.H, all = TOD.state.lights, inset = 0.09;
+  const W = S.W, H = S.H, all = TOD.state.lights;
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(W - 1, Math.ceil(v1.x) + 1);
   const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(H - 1, Math.ceil(v1.y) + 1);
   const road = (i, j) => i >= 0 && j >= 0 && i < W && j < H && S.road[j * W + i];
@@ -574,6 +574,15 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
     // (the bridges' lines are stroked together: by owner, surface and, in twelfths, how lit they are)
     const o = wayOwner(t), key = (o >= 0 ? o : 'n') + (S.pave[t] === 2 ? 'a' : 'r') + (mix ? Math.ceil(on * 12) : '');
     const P = paths[key] || (paths[key] = new Path2D());
+    const deck = art && bridgeable(t), inset = deck ? 0.225 : 0.09; // (a bridge's lines run along its deck and meet the land's road's)
+    if (deck) { // (a bend: along its curve, about the corner between its two arms)
+      const arms = [road(i, j - 1), road(i + 1, j), road(i, j + 1), road(i - 1, j)], k = arms.filter(Boolean).length === 2 ? [0, 1, 2, 3].find((a) => arms[a] && arms[(a + 1) % 4]) : undefined;
+      if (k !== undefined) {
+        const cx = ox + (i + (k < 2 ? 1 : 0)) * z, cy = oy + (j + (k === 0 || k === 3 ? 0 : 1)) * z, a0 = Math.PI / 2 * (k + 1), a1 = a0 + Math.PI / 2;
+        for (const r of [inset * z, (1 - inset) * z]) { P.moveTo(cx + r * Math.cos(a0), cy + r * Math.sin(a0)); P.arc(cx, cy, r, a0, a1); }
+        continue;
+      }
+    }
     const x0 = ox + (i + inset) * z, x1 = ox + (i + 1 - inset) * z, y0 = oy + (j + inset) * z, y1 = oy + (j + 1 - inset) * z;
     // Along each side with no road beside it; joined straight on through to the next road tile.
     if (!road(i, j - 1)) { P.moveTo(road(i - 1, j) ? ox + i * z : x0, y0); P.lineTo(road(i + 1, j) ? ox + (i + 1) * z : x1, y0); }

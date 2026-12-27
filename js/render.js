@@ -508,21 +508,25 @@ function loadArt(onChange) {
 
 /*
  * Pictures sent for one at a time, when nothing else is on its way: the next scene's behind the menu (js/menuscenes.js). While ARTQ.on is set, or
- * for a file under one of ARTQ.dirs, loadImg only puts them in line; artQuietNext sends for the next one, artQuietAll for all that wait, at once (a game
- * is starting). keys: the art sent for this way, which no map on the screen waits for.
+ * for a file under one of ARTQ.dirs, loadImg only puts them in line; artQuietNext sends for the next one, artQuietSort for those that are wanted at once
+ * after all (a game is starting). keys: the art sent for this way, which no map on the screen waits for. tag: a word that goes with what is put in line.
  */
-const ARTQ = { on: false, dirs: [], q: [], busy: 0, keys: new Set() };
+const ARTQ = { on: false, dirs: [], q: [], busy: 0, keys: new Set(), tag: '', key: '' };
 function artQuiet(fn) { const was = ARTQ.on; ARTQ.on = true; try { return fn(); } finally { ARTQ.on = was; } }
 function artQuietNext() {
   if (ARTQ.busy || !ARTQ.q.length) return;
   const [src, ok, fail] = ARTQ.q.shift(); ARTQ.busy++;
   loadImgNow(src, (img) => { ARTQ.busy--; ok(img); }, () => { ARTQ.busy--; if (fail) fail(); });
 }
-function artQuietAll() { const L = ARTQ.q; ARTQ.q = []; ARTQ.dirs = []; ARTQ.keys.clear(); for (const [src, ok, fail] of L) loadImgNow(src, ok, fail, true); }
+/** What waits in line, by how(src, tag): 1 is sent for at once, 0 stays in line, -1 isn't sent for at all. */
+function artQuietSort(how) {
+  const L = ARTQ.q; ARTQ.q = []; ARTQ.dirs = ARTQ.dirs.filter((d) => how(d, '') === 0);
+  for (const e of L) { const h = how(e[0], e[3]); if (h === 0) ARTQ.q.push(e); else if (h > 0) { ARTQ.keys.delete(e[4]); loadImgNow(e[0], e[1], e[2], true); } }
+}
 
 /** Load an image, then ok(img). A download that fails is tried once more a moment later; then fail(), if given. `soon`: ahead of the others waiting to be sent for. */
 function loadImg(src, ok, fail, soon) {
-  if (ARTQ.on || (ARTQ.dirs.length && ARTQ.dirs.some((d) => src.startsWith(d)))) { ARTQ.q.push([src, ok, fail]); return; }
+  if (ARTQ.on || (ARTQ.dirs.length && ARTQ.dirs.some((d) => src.startsWith(d)))) { ARTQ.q.push([src, ok, fail, ARTQ.tag, ARTQ.key]); return; }
   loadImgNow(src, ok, fail, soon);
 }
 function loadImgNow(src, ok, fail, soon) {
@@ -539,7 +543,7 @@ function loadImgNow(src, ok, fail, soon) {
 
 function loadArtKey(key, entry) {
   const onChange = R.artChange, baked = bakedArt(key);
-  artTotal++; if (ARTQ.on) ARTQ.keys.add(key);
+  artTotal++; if (ARTQ.on) ARTQ.keys.add(key); ARTQ.key = key;
   if (baked) { artBakedLeft++; ART_WAIT.add(key); }
   {
     loadImg(/^(data:|https?:)/.test(entry.src) ? entry.src : 'art/' + entry.src, (img) => {
@@ -558,6 +562,7 @@ function loadArtKey(key, entry) {
       if (onChange) onChange(key);
       ARTQ.keys.delete(key);
     }, () => { artFailed++; ARTQ.keys.delete(key); if (baked) { artBakedLeft--; ART_WAIT.delete(key); } if (typeof landLost === 'function') landLost(key, entry.src); console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Gray Sound's ground, with its own pictures: ensureSeaArt)
+    ARTQ.key = '';
   }
 }
 
@@ -861,7 +866,7 @@ function gpuReset() {
   if (typeof TOD === 'object') { zap(TOD, 'street', 'glowDisc', 'cityBuf'); TOD.poolTint = {}; }
   if (typeof DUSK === 'object') { zap(DUSK, 'dots', 'cast', 'castC', 'water'); DUSK.gc = {}; DUSK.shafts = {}; if (typeof duskSilReset === 'function') duskSilReset(); }
   if (typeof duskHazeCv !== 'undefined') duskHazeCv = null;
-  if (typeof NAT === 'object') zap(NAT, 'off', 'veg', 'water', 'frost', 'puffs', 'warp', 'buf', 'buf2');
+  if (typeof NAT === 'object') zap(NAT, 'off', 'veg', 'water', 'waterFirm', 'frost', 'puffs', 'warp', 'buf', 'buf2');
   // The rest, file by file.
   if (typeof REED === 'object') REED.cache.clear();
   if (typeof SEEP === 'object') SEEP.sprite = null;
@@ -1592,7 +1597,9 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   const cx0 = Math.floor(v0.x / C), cx1 = Math.floor(v1.x / C), cy0 = Math.floor(v0.y / C), cy1 = Math.floor(v1.y / C);
   const key = (lv, cx, cy) => (lv * 4096 + cy) * 4096 + cx;
   // Snap to whole device pixels so neighbouring chunks meet without a seam.
-  const edge = (v) => Math.round(v * d) / d;
+  // (Behind the menu the camera creeps, and each chunk would step by a pixel at a moment of its own: there they lie where they are, the whole-map bake showing through where two meet.)
+  const creep = !under && typeof menuSceneOn === 'function' && menuSceneOn(), edge = creep ? (v) => v : (v) => Math.round(v * d) / d;
+  if (creep) ctx.drawImage(base, ox, oy, S.W * z, S.H * z);
   const draw = (ch) => {
     const x0 = edge(ox + ch.i0 * z), y0 = edge(oy + ch.j0 * z), x1 = edge(ox + (ch.i0 + C) * z), y1 = edge(oy + (ch.j0 + C) * z);
     ctx.drawImage(ch.c, x0, y0, x1 - x0, y1 - y0);
@@ -7560,7 +7567,7 @@ function drawNest(ctx, cx, cy, s, b) {
     ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.08, r, r * 0.78, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = `rgba(255,70,90,${0.25 + 0.35 * pulse})`; ctx.lineWidth = Math.max(1.5, s * 0.045);
     ctx.setLineDash([s * 0.18, s * 0.12]);
-    ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.08, r * (0.92 + 0.05 * pulse), r * 0.72 * (0.92 + 0.05 * pulse), 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.08, r * (0.92 + 0.05 * pulse), r * 0.72 * (0.92 + 0.05 * pulse), 0, 0, Math.PI * 2); if (R.clean < 2) ctx.stroke(); // (no ring in photo mode and the scenes behind the menu)
     ctx.setLineDash([]);
     drawArt(ctx, art, cx, cy, s * (1.2 + 0.1 * lv));
     return;
@@ -8260,7 +8267,7 @@ function drawMound(ctx, cx, cy, s, b) {
     ctx.save();
     ctx.strokeStyle = `rgba(255,70,90,${0.25 + (0.35 + 0.08 * tier) * pulse})`; ctx.lineWidth = Math.max(1.5, s * 0.06);
     ctx.setLineDash([s * 0.24, s * 0.16]);
-    ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.1, r * (0.92 + 0.05 * pulse), r * 0.72 * (0.92 + 0.05 * pulse), 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.1, r * (0.92 + 0.05 * pulse), r * 0.72 * (0.92 + 0.05 * pulse), 0, 0, Math.PI * 2); if (R.clean < 2) ctx.stroke();
     ctx.restore();
     drawArt(ctx, art, cx, cy, s * 1.5);
     return;
@@ -8300,11 +8307,13 @@ function drawMaw(ctx, cx, cy, s, b) {
   const mound = ART['maw-mound'];
   if (mound) { // (ART_GUIDE Batch 65, the owner's pick "Geode cage": the Burrow, the spires and the stain in one sprite)
     if (typeof fxGround === 'function') fxGround(ctx, cx, cy, s * (2.6 + 0.3 * tier), '#cf75ff', (0.12 + 0.06 * tier + 0.1 * out) * pulse);
-    ctx.save(); // (the danger ring first, so the spires stand over it)
-    ctx.strokeStyle = `rgba(255,70,90,${0.3 + 0.4 * pulse})`; ctx.lineWidth = Math.max(2, s * 0.08);
-    ctx.setLineDash([s * 0.3, s * 0.2]);
-    ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.15, r * 0.82, r * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
+    if (R.clean < 2) { // (the danger ring first, so the spires stand over it; none in photo mode and the scenes behind the menu)
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,70,90,${0.3 + 0.4 * pulse})`; ctx.lineWidth = Math.max(2, s * 0.08);
+      ctx.setLineDash([s * 0.3, s * 0.2]);
+      ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.15, r * 0.82, r * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     drawArt(ctx, mound, cx, cy, s);
     const gl = ART['maw-mound-glow'];
     if (gl) { // its crystal's light, breathing with the pulse (and brighter by night)
@@ -8329,9 +8338,11 @@ function drawMaw(ctx, cx, cy, s, b) {
     ctx.fillStyle = '#c9b0ff'; ctx.beginPath(); ctx.moveTo(x - s * 0.12, y); ctx.lineTo(x, y - hgt); ctx.lineTo(x + s * 0.12, y); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#8758f0'; ctx.beginPath(); ctx.moveTo(x, y - hgt); ctx.lineTo(x + s * 0.12, y); ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
   }
-  ctx.strokeStyle = `rgba(255,70,90,${0.3 + 0.4 * pulse})`; ctx.lineWidth = Math.max(2, s * 0.08);
-  ctx.setLineDash([s * 0.3, s * 0.2]);
-  ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.15, r * 0.82, r * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+  if (R.clean < 2) { // (photo mode, and the scenes behind the menu: no ring)
+    ctx.strokeStyle = `rgba(255,70,90,${0.3 + 0.4 * pulse})`; ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.setLineDash([s * 0.3, s * 0.2]);
+    ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.15, r * 0.82, r * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+  }
   ctx.restore();
   const art = ART['nest-3'];
   if (art) drawArt(ctx, art, cx, cy - s * 0.2, s * 3.1);

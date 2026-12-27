@@ -342,7 +342,7 @@ function mplWarDraw(g, st, still) {
     const s = r * 0.07 * (0.6 + 0.4 * p.z), fl = still ? 1 : 0.8 + 0.2 * Math.sin(MPL.t * 7 + f.u * 50);
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, f.a * 2) * p.night * 0.5 * fl * p.z;
     g.drawImage(fire, p.x - s, p.y - s, s * 2, s * 2);
-    if (p.night < 0.7) { g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, f.a * 2) * (1 - p.night) * 0.35 * p.z; g.drawImage(smoke, p.x - s * 1.6 + s * 0.6, p.y - s * 0.7, s * 3.2, s * 1.4); }
+    if (p.night < 0.7) { g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, f.a * 2) * (1 - p.night) * 0.4 * p.z; for (let k = 0; k < 4; k++) { const d = s * (0.12 + 0.07 * k), x = p.x + s * 0.16 * k, y = p.y - s * 0.1 * k * (1 + 0.3 * k); g.drawImage(smoke, x - d, y - d * 0.8, d * 2, d * 1.6); } } // (a thin plume leaning with the wind: one wide puff was a gray smudge on the sharp sea)
   }
   g.globalCompositeOperation = 'lighter';
   // gunfire and shells: small sharp bursts

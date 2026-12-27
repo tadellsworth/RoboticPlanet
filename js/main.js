@@ -7,6 +7,7 @@ let _lastFrame = performance.now();
 let _acc = 0;
 let _demoT = 0;
 const DEMO_FRAME = 30; // ms between drawn frames of the demo behind the menu: about 30 a second is plenty for a backdrop
+const DEMO_SLOW = 80;       // ...and at the most, where drawing one takes long (over 10 ms)
 let _demoWarm = 0; // sim steps the demo still has to fast-forward (see startDemo)
 
 const DEMO_WARM = 30 * 150; // the demo opens 150 s into its game, so it already has a colony going
@@ -77,11 +78,11 @@ function frameError(e) {
  * demo behind the main menu is drawn every DEMO_FRAME ms, not every frame.
  */
 const COVERS = ['screen-pause', 'screen-keys', 'screen-help', 'screen-stats', 'screen-over', 'screen-boost', 'screen-missions', 'screen-mp', 'screen-lore', 'screen-feedback'];
-let _drawAt = 0, _drawDt = 0, _drawKey = '';
+let _drawAt = 0, _drawDt = 0, _drawKey = '', _demoMs = 0; // (_demoMs: how long the menu's backdrop takes to draw, on average)
 function drawNeeded(now) {
   if (landCovers()) return false; // (a start whose map isn't ready: js/land-ready.js)
   if (!S || !R.map) return true;
-  if (!UI.inGame) return now - _drawAt >= DEMO_FRAME && !(typeof menuSceneDraws === 'function' && !menuSceneDraws()) && !(typeof menuPlanetCovers === 'function' && menuPlanetCovers()) && !(typeof contCovers === 'function' && contCovers()); // (the planet turning behind the main menu hides the demo: js/menuplanet.js; so does Contingency's globe)
+  if (!UI.inGame) return now - _drawAt >= (_demoMs > 10 ? Math.min(DEMO_SLOW, 2.5 * _demoMs) : DEMO_FRAME) && !(typeof menuSceneDraws === 'function' && !menuSceneDraws()) && !(typeof menuPlanetCovers === 'function' && menuPlanetCovers()) && !(typeof contCovers === 'function' && contCovers()); // (the planet turning behind the main menu hides the demo: js/menuplanet.js; so does Contingency's globe)
   const still = (UI.paused && !MP.on) || S.winner >= 0;
   const covered = still && COVERS.some((id) => { const el = document.getElementById(id); return el && !el.hidden; });
   const c = R.cam, key = covered ? `${c.x},${c.y},${c.z},${R.canvas.width},${R.canvas.height}` : '';
@@ -143,7 +144,9 @@ function step(now) {
     if (!drawNeeded(now)) return;
     if (UI.inGame) { watchFrameRate(ms); if (typeof duskWatch === 'function') duskWatch(ms); } // (duskWatch: Auto's lighter dusk grade when frames come slowly, js/sunset.js)
     const dtDraw = Math.min(0.1, _drawDt); // (the time since the last frame drawn, so what moves by the clock keeps its pace)
+    const t0 = performance.now();
     woodVeil(() => { if (UI.photo) photoRender(dtDraw); else render(dtDraw); }); // (The Giant Forest: without the enemy's buildings that are out of sight, js/forest-ui.js; photo mode: the picture without the interface's marks, js/photo.js)
+    if (!UI.inGame) _demoMs += (performance.now() - t0 - _demoMs) * 0.1;
     _drawAt = now; _drawDt = 0; R.dirty = false;
   });
   stage('ui', now, () => uiTick(dt));
@@ -171,7 +174,7 @@ function boot() {
   };
   loadArt((key) => {
     R.dirty = true; // (new art shows even on a frame that would otherwise be skipped: see drawNeeded)
-    if (bakedArt(key) && (_bakeHold || !landLate(key)) && !ARTQ.keys.has(key)) mapArt = true; // (landLate: the natural ground has it painted in where it shows, js/land-ready.js)
+    if (bakedArt(key) && (_bakeHold || !landLate(key)) && !ARTQ.keys.has(key) && !menuSceneSkips(key)) mapArt = true; // (landLate: the natural ground has it painted in where it shows, js/land-ready.js)
     if (_bakeHold && !bakedArtPending()) firstBake();
     clearTimeout(rebake);
     rebake = setTimeout(() => {

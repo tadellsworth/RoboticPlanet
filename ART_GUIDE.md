@@ -1732,7 +1732,7 @@ Not pictures but real colonies, played by the computer and saved, each shown alo
 
 What looks good: the middle of the frame full of buildings, roads and moving robots, with a shore, a cliff, lava or a landmark at its edge; 34 to 46 pixels a tile; a path of 5 to 20 tiles (the camera takes three minutes
 along it, slowest at both ends). What doesn't: open ground or fog of a map's empty side, a path that ends on nothing, and very bright ground behind the title (the shading holds over pure white, but the picture looks washed out).
-The light moves on by about two and a half of the day's twelve minutes while a scene shows, so choose the hour by both ends of the path: `afternoon` ends in the first red of evening, `golden` in the evening with the lamps on,
+The light moves on by about two and a half of the day's twelve minutes while a scene shows, so choose the hour by both ends of the path: `late` ends in golden light, `afternoon` in the first red of evening (it turns brown and red ground flat red), `golden` in the evening with the lamps on,
 `blue` begins with a lit colony at night and ends in full morning light (good for a landmark at the end), `night` stays night. `dusk` soon gets too dark for violet, brown and red ground. Weather over 0.3 grays the picture.
 Buildings are lost in a dark ground without lamps, and a landmark at the start of a path must stand right of the title: at least 16 tiles from the map's left edge.
 

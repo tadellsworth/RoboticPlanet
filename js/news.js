@@ -20,6 +20,7 @@
 const NEWS = [
   { at: '2026-12-27', when: 'December 27', title: 'A new look for the land', items: [
     ['A new look for the land', 'All twelve regions are redrawn to look like real ground, with cliffs of layered rock, winding shores and new plants. Ore, Crystal and the other deposits look new too.', { card: 'land', name: 'The New Land', line: 'All twelve regions, with real-looking cliffs and shores' }],
+    ['Scenes behind the main menu', 'The main menu now shows 21 places, from the Rust to the Salt Mirror: grown colonies by day and night. None comes twice until you\'ve seen them all.', 'small'],
     ['New-look landmarks', 'The landmarks are redrawn to match: the Pathfinder\'s hull, the Ring Shard Spire, the Stone Forest, the Clock Geyser, the walls of The Dam and more.', 'small'],
   ] },
   { at: '2026-12-26', when: 'December 26', title: 'The Salt Mirror, The Geode, The Giant Forest and Under the Ice', items: [

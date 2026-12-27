@@ -305,20 +305,20 @@ function lakeGlowMask() {
  */
 function lakeFrost(ctx, ox, oy, z, f) {
   const G = R.land, pic = ART['frost-nl-' + R.biome]; if (!G || G.of !== S || !pic) return;
-  const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h), d = R.dpr, n = z * d; let F = G.rime;
+  const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h), d = R.dpr, n = z * d, creep = typeof menuSceneOn === 'function' && menuSceneOn(), near = (a) => (creep ? Math.abs(a / n - 1) < 0.04 : a === n); let F = G.rime; // (creep: behind the menu the zoom changes a hair a frame, and the film goes with it)
   const x0 = Math.max(0, v0.x), y0 = Math.max(0, v0.y), x1 = Math.min(G.W, v1.x), y1 = Math.min(G.H, v1.y); if (x1 <= x0 || y1 <= y0) return;
   if (F && F.pic !== pic) { if (G.rimeWas) G.rimeWas.c.width = 0; F.gone = performance.now(); G.rimeWas = F; F = G.rime = null; }
-  if (!F || F.z !== n || F.rough || x0 < F.x0 || y0 < F.y0 || x1 > F.x1 || y1 > F.y1 || F.oil !== landSeepSig() || F.of.some((B, k) => B !== G.blocks.get(F.ids[k]))) F = G.rime = lakeRime(x0, y0, x1, y1, n, F, pic);
-  const most = Math.min(1, f * 1.9), lay = (F, k) => { ctx.globalAlpha = most * k; ctx.drawImage(F.c, 0, 0, F.w, F.h, Math.round((ox + F.x0 * z) * d) / d, Math.round((oy + F.y0 * z) * d) / d, F.w / d, F.h / d); };
-  let O = G.rimeWas, u = 1; if (O) { u = (performance.now() - O.gone) / LAKE.thaw; if (u >= 1 || O.z !== n || x0 < O.x0 || y0 < O.y0 || x1 > O.x1 || y1 > O.y1) { O.c.width = 0; O = G.rimeWas = null; u = 1; } } // (the view has moved past the old film: the new one alone)
-  ctx.save(); ctx.imageSmoothingEnabled = false; if (O) lay(O, 1 - u); lay(F, u); ctx.restore();
+  if (!F || !near(F.z) || F.rough || x0 < F.x0 || y0 < F.y0 || x1 > F.x1 || y1 > F.y1 || F.oil !== landSeepSig() || F.decks !== lakeDecks(F.x0, F.y0, F.x1, F.y1).join() || F.of.some((B, k) => B !== G.blocks.get(F.ids[k]))) F = G.rime = lakeRime(x0, y0, x1, y1, n, F, pic);
+  const most = Math.min(1, f * 1.9), lay = (F, k) => { ctx.globalAlpha = most * k; ctx.drawImage(F.c, 0, 0, F.w, F.h, creep ? ox + F.x0 * z : Math.round((ox + F.x0 * z) * d) / d, creep ? oy + F.y0 * z : Math.round((oy + F.y0 * z) * d) / d, F.w * z / F.z, F.h * z / F.z); };
+  let O = G.rimeWas, u = 1; if (O) { u = (performance.now() - O.gone) / LAKE.thaw; if (u >= 1 || !near(O.z) || x0 < O.x0 || y0 < O.y0 || x1 > O.x1 || y1 > O.y1) { O.c.width = 0; O = G.rimeWas = null; u = 1; } } // (the view has moved past the old film: the new one alone)
+  ctx.save(); ctx.imageSmoothingEnabled = creep; if (O) lay(O, 1 - u); lay(F, u); ctx.restore();
 }
 /** Paint the film for the tiles x0..x1, y0..y1 and some way round them, n pixels a tile, from the frost picture `pic` (into the last one's canvas, if it is large enough). */
 function lakeRime(x0, y0, x1, y1, n, old, pic) {
   const G = R.land, W = G.W, H = G.H, more = old && old.z !== n ? 0 : 4; // (while the view is being zoomed, only what is seen)
   const i0 = Math.max(0, Math.floor(x0) - more), j0 = Math.max(0, Math.floor(y0) - more), i1 = Math.min(W, Math.ceil(x1) + more), j1 = Math.min(H, Math.ceil(y1) + more);
   const w = Math.ceil((i1 - i0) * n), h = Math.ceil((j1 - j0) * n), c = old && old.c.width >= w && old.c.height >= h ? old.c : landCanvas(w, h), g = c.getContext('2d');
-  const F = { pic, c, w, h, z: n, x0: i0, y0: j0, x1: i1, y1: j1, rough: false, ids: [], of: [], oil: landSeepSig() }, Q = new Path2D(), P = new Path2D(); let made = 0;
+  const F = { pic, c, w, h, z: n, x0: i0, y0: j0, x1: i1, y1: j1, rough: false, ids: [], of: [], oil: landSeepSig(), decks: '' }, Q = new Path2D(), P = new Path2D(); let made = 0;
   for (let b = j0 >> 3; b <= (j1 - 1) >> 3; b++) for (let a = i0 >> 3; a <= (i1 - 1) >> 3; a++) {
     const id = b * 4096 + a, bw = Math.min(8, W - a * 8), bh = Math.min(8, H - b * 8); let B = G.blocks.get(id); if (!B && !made && !G.later.has(id)) { B = landBlock(a, b); made = 1; }
     F.ids.push(id); F.of.push(B); // (so a shore that has moved since is seen)
@@ -335,9 +335,19 @@ function lakeRime(x0, y0, x1, y1, n, old, pic) {
   })());
   const pat = g.createPattern(t, 'repeat'), s = n * 16 / t.width; pat.setTransform(new DOMMatrix([s, 0, 0, s, -i0 * n, -j0 * n]));
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.clip(P); g.fillStyle = pat; g.fillRect(0, 0, w, h);
-  g.globalAlpha = 0.75; g.drawImage(m, -i0 * n - n / 4, -j0 * n - n / 4, m.width * n / 2, m.height * n / 2); g.restore();
+  g.globalAlpha = 0.75; g.drawImage(m, -i0 * n - n / 4, -j0 * n - n / 4, m.width * n / 2, m.height * n / 2);
+  const on = lakeDecks(i0, j0, i1, j1); F.decks = on.join(); // (a bridge's deck that lies half over the shore: the film ended across it, at the shore's line)
+  g.setTransform(at); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; g.lineWidth = 0.62; g.beginPath();
+  for (const t of on) {
+    const i = t % W, j = (t / W) | 0, arms = bridgeArms(i, j, t), k = arms.filter(Boolean).length === 2 ? [0, 1, 2, 3].find((a) => arms[a] && arms[(a + 1) % 4]) : undefined;
+    if (k !== undefined) { const x = i + (k < 2 ? 1 : 0), y = j + (k === 0 || k === 3 ? 0 : 1), a = Math.PI / 2 * (k + 1); g.moveTo(x + 0.5 * Math.cos(a), y + 0.5 * Math.sin(a)); g.arc(x, y, 0.5, a, a + Math.PI / 2); continue; }
+    ARM_DIRS.forEach(([dx, dy], a) => { if (arms[a]) { g.moveTo(i + 0.5 - dx * 0.3, j + 0.5 - dy * 0.3); g.lineTo(i + 0.5 + dx * 0.5, j + 0.5 + dy * 0.5); } });
+  }
+  g.stroke(); g.restore();
   landSeepThaw(g, F, n); return F;
 }
+/** The bridges' tiles in x0..x1, y0..y1. */
+function lakeDecks(x0, y0, x1, y1) { return bridgeList().filter((t) => { const x = t % S.W, y = (t / S.W) | 0; return x >= x0 && x < x1 && y >= y0 && y < y1; }); }
 /** The beds the frost lies thickest in, over the whole map, two samples a tile. */
 function lakeFrostBeds() {
   const w = R.land.W * 2 + 1, h = R.land.H * 2 + 1, c = landCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data;

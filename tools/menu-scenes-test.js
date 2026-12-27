@@ -49,6 +49,7 @@ function order() {
   store[key] = JSON.stringify(['s1', 's2']); const M = [...L.slice(0, 3), { id: 'new', make: {} }]; G.mscMark(L[0], M); check('order: a scene that is new to the game comes before any is seen again', G.mscPick(M).id === 'new');
   for (const bad of ['{', '5', 'null', '[1,{}]', '["gone"]']) { store[key] = bad; let ok = false; try { ok = !!G.mscPick(L); G.mscMark(L[1], L); ok = ok && JSON.parse(store[key]).at(-1) === 's1'; } catch (e) { /* no */ } check(`order: with ${bad} in the store`, ok); }
   delete store[key]; let easy = true; for (let k = 0; k < 40; k++) if (!G.mscEasy(G.mscPick(L, [], true))) easy = false; check('order: a first visit begins with the Rust by day', easy);
+  c.localStorage = { getItem() { throw new Error('refused'); }, setItem() { throw new Error('refused'); } }; const got = []; for (let k = 0; k < 8; k++) { const e = G.mscPick(L); G.mscMark(e, L); got.push(e.id); } check('order: where the device keeps nothing, none twice in one visit', new Set(got).size === 8, got); G.MSC.seen = null;
   G.MSC.bad.add('s0'); let ok = true; for (let k = 0; k < 40; k++) if (G.mscPick(L, []).id === 's0') ok = false; check('order: one that could not be opened is left out', ok);
 }
 
@@ -57,7 +58,7 @@ async function page() {
   const PORT = +process.argv.slice(2).find((a) => /^\d+$/.test(a)) || 8691, net = { log: [], bad: null, now: new Set(), most: [] };
   const srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]), f = path.normalize(path.join(ROOT, u === '/' ? 'index.html' : u)); net.log.push(u);
-    if (/\.gz$/.test(u) && net.bad) { if (net.bad === 'gone') { r.writeHead(404); r.end(); } else if (net.bad === 'never') { /* no answer */ } else { r.writeHead(200); r.end(net.bad); } return; }
+    if (/\.gz$/.test(u) && net.bad && (net.times == null || net.times-- > 0)) { if (net.bad === 'gone') { r.writeHead(404); r.end(); } else if (net.bad === 'never') { /* no answer */ } else { r.writeHead(200); r.end(net.bad); } return; }
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     if (!/sea\/suit-/.test(u)) net.now.add(u); if (net.now.size > net.most.length) net.most = [...net.now]; r.on('close', () => net.now.delete(u));
     r.writeHead(200, { 'content-type': MIME[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'max-age=600' }); fs.createReadStream(f).pipe(r);
@@ -93,7 +94,7 @@ async function page() {
     await open({ seen: [ids[0]] }); await at('on'); const quiet = await p.evaluate(() => new Promise((ok) => { const f = () => (artPending() ? setTimeout(f, 200) : ok(true)); f(); })); net.log.length = 0; net.most = [];
     await p.evaluate(() => { window.track = []; const was = mscPhase; mscPhase = (ph) => { was(ph); track.push([ph, MSC.show && MSC.show.id, +(+getComputedStyle(document.getElementById('game')).opacity).toFixed(2)]); }; const draw = render; render = (dt) => { if (!menuSceneDraws() && R.ctx.canvas === R.canvas) track.push(['DRAWN', MSC.phase]); return draw(dt); }; fast(); });
     const was = (await look()).show; await until(() => track.filter((t) => t[0] === 'on').length > 0); const v2 = await look(), tr = await p.evaluate(() => track);
-    check('change: another scene, faded out and in', quiet && v2.show !== was && tr.map((t) => t[0]).join().startsWith('bake,paint,warm,out,seat,in,on') && tr[3][2] === 1 && tr[4][2] < 0.1 && v2.opacity > 0.99, { was, v2, tr });
+    check('change: another scene, faded out and in', quiet && v2.show !== was && tr.map((t) => t[0]).join().startsWith('bake,paint,warm,out,seat,in,on') && tr[0][2] > 0.9 && tr[4][2] < 0.1 && v2.opacity > 0.99, { was, v2, tr });
     const pics = net.log.filter((u) => /\.(webp|png)$/.test(u)); check('change: its pictures came one at a time (but for a new robot\'s suit in the scene that shows)', net.most.length <= 2, { most: net.most, n: pics.length }); check('change: nothing drawn that is not painted', !tr.some((t) => t[0] === 'DRAWN'), tr); clean('change');
   }
 
@@ -124,6 +125,13 @@ async function page() {
       net.bad = bad; await open({}); if (bad === 'never') await p.evaluate(() => { MSCENE.wait = 1; }); const ok = await until(() => MSC.phase === 'on' && MSC.cur && !MSC.cur.e && R.map && !LANDR.back && getComputedStyle(document.getElementById('game')).opacity === '1');
       const t = await p.evaluate(() => [S.time, !!S.players[0].ai, R.clean || 0, _demoWarm]); await p.waitForTimeout(1500); check(`a file that ${n}: a new game plays instead`, ok && t[1] && !t[2] && await p.evaluate((t) => S.time > t, t[0]), t); clean(`a file that ${n}`); net.bad = null;
     }
+  }
+
+  if (want('lost')) {
+    net.bad = 'gone'; net.times = 1; await open({ seen: [ids[0]] }); check('the first file is lost: another scene opens', await at('on') && !!(await look()).show, await look()); clean('the first file is lost');
+    net.times = null; await p.evaluate(() => { fast(); MSCENE.again = 2; }); const show = (await look()).show; const held = await until(() => MSC.fails > 1), still = (await look()).show; net.bad = null;
+    check('the line drops while a scene shows: it stays, and the next one comes when the line is back', held && still === show && await until((q) => MSC.phase === 'on' && MSC.show && MSC.show.id !== q, show), await look()); clean('the line drops');
+    net.bad = 'gone'; await open({}); await until(() => MSC.phase === 'on' && !MSC.show); net.bad = null; await p.evaluate(() => { fast(); MSCENE.again = 2; MSC.hold = 0; }); check('after the old way\'s game a scene comes, once one can be had', await until(() => MSC.phase === 'on' && !!MSC.show), await look()); clean('after the old way');
   }
 
   // Reduced motion; the savers; what covers the menu.
