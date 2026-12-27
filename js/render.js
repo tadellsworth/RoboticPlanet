@@ -994,7 +994,7 @@ function bakeMap() {
   R.orbital = orbitalShape(); // (Orbital platforms: station decks over the high atmosphere: js/orbital.js)
   R.grave = graveShape(); // (The Graveyard: the hulks of dead ships over The Ring's backdrop: js/grave.js)
   R.vf = voidShape(); // (The Void Fleet: home stations' decks as Orbital's, rocks as The Ring's, over The Ring's backdrop: js/fleet.js)
-  RSP.land = null;
+  RSP.land = null; if (!R.void) spLightDrop(); // (js/space-look.js)
   applyBiome();
   R.lavaRnd = lavaAnywhere() ? new Uint8Array(S.W * S.H) : null; // (each tile's rounded corners at lava as baked: lavaCorners)
   R.lavaRndBaked = false;

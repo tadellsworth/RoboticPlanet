@@ -295,6 +295,8 @@ function spLightKept(ctx, ox, oy, z, st, bots, past) {
   if (one > 1) ctx.drawImage(pic, 0, 0, K.w, K.h, x, y, K.w * c, K.h * c); else ctx.drawImage(pic, u0, w0, u1 - u0, w1 - w0, x + u0, y + w0, u1 - u0, w1 - w0);
   ctx.setTransform(T); return K.near;
 }
+/** The kept light's canvases given back: on a map that isn't in space they'd only take room (bakeMap, js/render.js). */
+function spLightDrop() { for (const k of ['keptBig', 'keptStill', 'keptNow']) if (SPL[k]) { SPL[k].width = SPL[k].height = 1; SPL[k] = null; } SPL.kept = null; }
 /** The light over the decks and all that lies on them, in one small picture: the hour's own times the patches, then every lamp; multiplied over the ground. */
 function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   const C = SPACE_NEW, st = typeof todNow === 'function' && TOD.active ? todNow() : { a: 'day', b: 'day', f: 0 }, N = spLightNow(st), { lamp, dark, glow } = N;
