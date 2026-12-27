@@ -8018,6 +8018,11 @@ The Geode and The Salt Mirror keep their own ground (with the new deposits on it
   seconds at most (`LANDR.most`), less where nothing comes in. The land's outlines, which need no pictures, are worked out meanwhile. Then what is in view is painted and finished,
   with the small pictures where the own ones aren't in, and the cover goes (`landFinish`); what is out of view follows. A game for one stands still meanwhile
   (`landHolds`); a multiplayer game never does, its clock is everyone's.
+- The space maps open the same way. Their decks, hulls and wrecks (`SPACE_BAKED`, js/space.js) are sent for with the planet behind them as soon as one of
+  these maps is chosen or pointed at (`landWantFor`), and painted in late with the rock's own pictures if they come late. They have no small copies, so a start with
+  decks waits longer for them: 6 seconds at most (`LANDR.decks`; 3 in a multiplayer game), and only on a line slower than that do the decks open drawn in code. The Graveyard keeps
+  the old ground, so it is baked in one go under the same cover once its pictures are in. The rocks' undersides and the swells of their tops are
+  made in the first seconds of play and come in softly (`spKeels`, `spTop`).
 - What comes later is painted in where it belongs, a region at a time once all of that region's are in (`landRenew`): what is in view is made anew
   beside what is on the screen and changes in one go, so the land only gets crisper.
 - A picture that never comes (offline, a broken download) leaves its small one standing for the whole game (`landLost`, `landGot`); the next start asks for it again.
@@ -8026,7 +8031,7 @@ The Geode and The Salt Mirror keep their own ground (with the new deposits on it
   load with the page.
 - On Ithaca I the regions in the first view come first, the others one at a time (`landFar`).
 - `node tools/land-start-e2e.js` starts games in the real page, on a first visit and on a second one, as fast as this machine goes or at a given line's speed, and says
-  when each came into view, when it was sharp, and whether the old look was ever seen.
+  when each came into view, when it was sharp, and whether the old look (on the space maps: a deck drawn in code) was ever seen.
 - What lies in the caves and in The Underway is drawn from Argos' bare set, sent for when the view first goes below ground (`landBare`,
   `js/landres.js`); a single pillar of rock there is a standing stone (`landPillars`).
 - Beyond the map's edge its colors sink into haze as wide as the screen is (`natFarPic`, `js/nature.js`), and the minimap has rock and water

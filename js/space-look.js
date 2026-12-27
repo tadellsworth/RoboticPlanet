@@ -246,7 +246,7 @@ function spLightKept(ctx, ox, oy, z, st, bots, past) {
   const lx0 = Math.floor(-q), ly0 = Math.floor(-q), lx1 = Math.ceil((S.W + 1) * q), ly1 = Math.ceil((S.H + 2.2) * q), sx0 = Math.max(lx0, Math.floor(-X / c)), sy0 = Math.max(ly0, Math.floor(-Y / c)), sx1 = Math.min(lx1, Math.ceil((cw - X) / c)), sy1 = Math.min(ly1, Math.ceil((ch - Y) / c));
   if (sx1 <= sx0 || sy1 <= sy0) return []; // (nothing but space in view)
   if (past) past[0] = Math.round(past[0] * 128) / 128;
-  const f = Math.round(st.f * 128) / 128, id = [z, d, st.a, st.b, f, past, R.w, R.h, R.gpuResets || 0, gfxStep(), SPACE_NEW.tops, SPL.isleFor === S && SPL.isles ? SPL.isles.reduce((a, k) => a + (k.done ? 1 : 0), 0) : -1].join('|'), lamps = spFixed();
+  const f = Math.round(st.f * 128) / 128, id = [z, d, st.a, st.b, f, past, R.w, R.h, R.gpuResets || 0, gfxStep(), SPACE_NEW.tops, SPL.isleFor === S && SPL.isles ? SPL.isles.reduce((a, k) => a + (k.step || 0), 0) : -1].join('|'), lamps = spFixed();
   // (what stands in it, as one number)
   const mark = () => {
     let h = 7; const add = (v) => { h = Math.imul(h ^ v, 0x01000193); h ^= h >>> 15; };
@@ -385,28 +385,36 @@ function* spKeel(k) {
     if (on && r0 < 0) r0 = a; else if (!on && r0 >= 0) { k.runs.push([r0 / Q, b / Q, (a - r0) / Q]); r0 = -1; }
   }
   g.putImageData(im, 0, 0); gg.putImageData(ia, 0, 0); yield;
-  const P = 32, out = landCanvas(w / q * P, h / q * P), t = out.getContext('2d'), rock = landScaled('rock', 256, 256); t.imageSmoothingQuality = 'high';
-  for (const op of ['source-over', 'lighter']) { t.globalCompositeOperation = op; t.globalAlpha = op === 'lighter' ? 0.30 : 1; for (let y = -((k.y0 * P) % 256); y < out.height; y += 256) for (let x = -((k.x0 * P) % 256); x < out.width; x += 256) t.drawImage(rock, x, y); }
-  t.globalAlpha = 1; t.globalCompositeOperation = 'multiply'; t.drawImage(c, 0, 0, out.width, out.height); k.cut = cc; k.pic = out; if (SPACE_NEW.tops) yield* spTop(k); k.done = true;
+  k.shade = c; k.cut = cc; spKeelRock(k); k.lit = null; k.at = performance.now(); if (SPACE_NEW.tops) yield* spTop(k); k.done = true;
 }
+/** The rock itself under that shade: again, when the land's own pictures come in and it was made of the small ones (spKeelsNew). */
+function spKeelRock(k) {
+  const c = k.shade, P = 32, out = landCanvas(c.width / 12 * P, c.height / 12 * P), t = out.getContext('2d'), rock = landScaled('rock', 256, 256); t.imageSmoothingQuality = 'high';
+  for (const op of ['source-over', 'lighter']) { t.globalCompositeOperation = op; t.globalAlpha = op === 'lighter' ? 0.30 : 1; for (let y = -((k.y0 * P) % 256); y < out.height; y += 256) for (let x = -((k.x0 * P) % 256); x < out.width; x += 256) t.drawImage(rock, x, y); }
+  t.globalAlpha = 1; t.globalCompositeOperation = 'multiply'; t.drawImage(c, 0, 0, out.width, out.height); k.pic = out; k.id = ''; if (landIn('rock-nl-' + R.land.b)) k.shade = null; // (nothing better to come)
+}
+/** (landRenew, js/land-ready.js) The land's own pictures have come in. */
+function spKeelsNew() { if (SPL.isleFor === S && SPL.isles) for (const k of SPL.isles) if (k.pic && k.shade) spKeelRock(k); }
 /** The undersides in view, before the map is laid over them: in the hour's light, but for what lies where the ground's own light falls. They're made while the game goes on, some milliseconds a frame, more of them in a map's first seconds. */
 function spKeels(ctx, ox, oy, z, v0, v1) {
-  if (!SPACE_NEW.keel || !R.land || R.land.of !== S || RSP.landFor !== S || !(ART['ground-nl-' + R.land.b] || ART['rock-nl-' + R.land.b])) return;
-  const L = spRocks(), t0 = performance.now(), T = spHour(SPACE_NEW.hullLit), id = T.map((v) => Math.round(v * 24)).join(), seen = (k) => !(k.x0 - 1 > v1.x || k.x0 + k.w + 2 < v0.x || k.y0 - 1 > v1.y || k.y0 + k.h + 5 < v0.y); if (!SPL.isleAt) SPL.isleAt = t0;
+  if (!SPACE_NEW.keel || !R.land || R.land.of !== S || !(ART['ground-nl-' + R.land.b] || ART['rock-nl-' + R.land.b])) return;
+  const L = spRocks(), firm = ringFirm(), t0 = performance.now(), T = spHour(SPACE_NEW.hullLit), id = T.map((v) => Math.round(v * 24)).join(), seen = (k) => !(k.x0 - 1 > v1.x || k.x0 + k.w + 2 < v0.x || k.y0 - 1 > v1.y || k.y0 + k.h + 5 < v0.y); if (!SPL.isleAt) SPL.isleAt = t0;
   const till = t0 + (t0 - SPL.isleAt < 4000 ? 45 : 5); let k; const made = (o) => { if (!o.made) { o.by = o.by || [...new Set([...o.on].flatMap((t) => [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((a) => [t % S.W + a, ((t / S.W) | 0) + b]))).filter(([i, j]) => inMap(i, j)).map(([i, j]) => (j >> 3) * 4096 + (i >> 3)))]; o.made = o.by.every((b) => R.land.blocks.has(b)); } return o.made; }; // (made: its outline runs by plain tiles where a block of the land isn't drawn yet, and bulges into the blocks beside it)
-  while (performance.now() < till && (k = L.find((o) => !o.done && seen(o) && made(o)) || L.find((o) => !o.done && made(o)))) (k.work || (k.work = spKeel(k))).next();
+  const go = (o) => !o.done && !(o.next > t0) && made(o); while (performance.now() < till && (k = L.find((o) => seen(o) && go(o)) || L.find(go))) if ((k.work || (k.work = spKeel(k))).next().value) k.next = t0 + 45; // (what comes in softly, a step at a time: spTop)
   for (const k of L) {
     if (k.done) k.work = null; if (!k.pic || !seen(k)) continue;
-    if (k.id !== id || k.firm !== RSP.land) {
-      const c = k.lit || (k.lit = landCanvas(k.pic.width, k.pic.height)), g = c.getContext('2d'); k.id = id; k.firm = RSP.land;
+    if (k.id !== id || k.firm !== firm) {
+      const c = k.lit || (k.lit = landCanvas(k.pic.width, k.pic.height)), g = c.getContext('2d'); k.id = id; k.firm = firm;
       g.globalCompositeOperation = 'copy'; g.drawImage(k.pic, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${id.split(',').map((v) => Math.round(v * 255 / 24)).join()})`; g.fillRect(0, 0, c.width, c.height);
-      g.save(); g.setTransform(32, 0, 0, 32, (1 - k.x0) * 32, (1 - k.y0) * 32); g.clip(RSP.land); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.drawImage(k.pic, 0, 0); g.restore();
+      g.save(); g.setTransform(32, 0, 0, 32, (1 - k.x0) * 32, (1 - k.y0) * 32); g.clip(firm); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.drawImage(k.pic, 0, 0); g.restore();
       g.globalCompositeOperation = 'destination-in'; g.imageSmoothingQuality = 'high'; g.drawImage(k.cut, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over';
     }
+    ctx.globalAlpha = LESS_MOTION && LESS_MOTION.matches ? 1 : clamp((t0 - k.at) / 400, 0, 1); // (it comes in softly)
     for (const [a, b, n] of k.runs) {
       const i = k.x0 - 1 + a, j = k.y0 - 1 + b; if (i > v1.x || i + n < v0.x || j > v1.y || j + 1 < v0.y) continue;
       const x = Math.round(ox + i * z), y = Math.round(oy + j * z); ctx.drawImage(k.lit, a * 32, b * 32, n * 32, 32, x, y, Math.round(ox + (i + n) * z) - x, Math.round(oy + (j + 1) * z) - y);
     }
+    ctx.globalAlpha = 1;
   }
 }
 /**
@@ -441,7 +449,8 @@ function* spTop(k) {
     const l = clamp(lean, 0, 1) * (1 - Math.min(1, up * 6)), low = clamp(((at(x - 7, y, z) + at(x + 7, y, z) + at(x, y - 7, z) + at(x, y + 7, z)) / 4 - z) * 1.4, 0, 1), p = o * 4; // (low: a hollow, with dust in it)
     A[p] = 255; A[p + 1] = 247; A[p + 2] = 232; A[p + 3] = 255 * Math.min(0.74, 1.05 * l + 0.14 * low); B[p] = 9; B[p + 1] = 14; B[p + 2] = 32; B[p + 3] = 255 * Math.min(0.60, 0.72 * clamp(-lean, 0, 1) + 0.42 * Math.min(1, up * 4));
   } }
-  two.forEach((i, n) => { const c = landCanvas(w, h); c.getContext('2d').putImageData(i, 0, 0); g.drawImage(c, x0 + n * W * q, y0); }); // (drawn, not put: a rock's box may reach over its neighbour's)
+  const pics = two.map((i) => { const c = landCanvas(w, h); c.getContext('2d').putImageData(i, 0, 0); return c; }), N = LESS_MOTION && LESS_MOTION.matches ? 1 : 8;
+  for (k.step = 1; k.step <= N; k.step++) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 / N; pics.forEach((c, n) => g.drawImage(c, x0 + n * W * q, y0)); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; if (k.step < N) yield 1; } // (added up softly, so it doesn't jump in; drawn, not put: a rock's box may reach over its neighbour's)
 }
 /** The same into the light's picture b (spaceBedLight), under the lamps: x0, y0, q: the map's corner and a tile in it. amb: the hour's light (in the dark there is little to catch). */
 function spTops(b, x0, y0, q, amb) {

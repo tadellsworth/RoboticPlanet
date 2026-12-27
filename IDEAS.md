@@ -130,7 +130,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Redraw the code-drawn art, items 3 to 10 (*Redraw the code-drawn art*); close-zoom art and WebGL (*Bigger graphics upgrades*).
 - Renders for code-drawn pieces: the Refit Works, Signals, Dam, Maw, knocked-out megastructures, the Silo's hatch, scrap and bones (in the sections of each).
 - Troop Carrier headlights and a Barracks with its bay (*Troop Carriers*); nicer one-way arrows (*Nicer one-way road arrows*).
-- Backdrops: The Ring's and Orbital platforms' open questions (*Redraw the code-drawn art*, *Three new maps*).
+- The space maps' look: what is left (*The space maps' look*); Orbital platforms' backdrop (*Three new maps*).
 - Long shadows at dusk, the Ring's shadow and ringshine, a per-tile biome blend (*Sunsets per biome*).
 - The Walking Factory's lit deck; cave mouths by size (*The Walking Factory*, *Three new maps*).
 - Fauna: Bloom creatures, deer and herds reworked, animals pushed out by building, wildlife on shifted land (*Fauna*).
@@ -166,6 +166,18 @@ made*). It settles two older questions: rock no longer stands in squares, and la
   game is loaded again (`landSeepField` is kept by `sp.sig`, which doesn't know the tiles round the seep: `landSeepShut`); on Argos (seed 10398, Sky islands,
   lower right) a tongue of rock ends in a straight cut; and in the first minute after a big save is loaded, while the map is still being finished, a big fight's frames take about half as long
   again as with the old look (without a graphics card, `landLater`).
+
+## The space maps' look: what is left (Dec 27 2026)
+
+The new look of The Ring, Orbital platforms, The Graveyard and The Void Fleet, with the true Ithaca I behind them, is built and approved by the owner (README, the
+maps' own sections; ART_GUIDE.md, *Space: the shared look* and the parts after it). High Relay is on the ground and has the land's look. Open:
+
+- **The size**: about 1.8 MB more art. It loads only on these maps, and of the planet only the hours in use.
+- **Orbital platforms' planet on a slow line** comes in some seconds after the map; until then the planet is plain and dark. A small copy, as the land has, would close the gap.
+- **The decks have no small copies either**, so a first start on a slow line waits up to 6 seconds under the cover (`LANDR.decks`); on a line slower than that the decks open drawn in code and change over.
+- **By night big towns look like clusters of dots**, and **some pale ground in the Rust is about as bright as deck plates**. Both were accepted as they are.
+- **The planet doesn't turn**, and its night side shows the towns but not the war on them. Ringfall crosses the sky in code. Nothing asked for yet.
+- **The menus' space scenes** can use these maps now.
 
 ## High Relay (built Dec 18 2026)
 
@@ -2076,7 +2088,6 @@ The owner's decisions still in force:
 
 Open:
 - **Thin loops on The Ring:** a smaller `DRIFT.clear` (one tile's step) would allow rounder loops nearer the rocks.
-- The Graveyard's deck plating (`ground-grave-*`) still loads on every map.
 - More derelict kinds.
 - A Flagship over its own station is covered by Point-Defence and Disruptors, which makes the defender strong: the
   balance wanted, or should the station guns reach less far up?
@@ -2177,13 +2188,7 @@ also the Grader and Earthworks and The Ring's backdrop. Left, in order:
 10. **The menu planet** (its shading, lights and clouds still to do), **the minimap** and **the interface** (panels,
     buttons, icons).
 
-**The Ring's space backdrop** (Shadow pass installed). Open questions for the owner:
-- Is A right, or B or C (each is a `look` in `tools/ringsky/ringsky.py`: run it with `crescent` or `ringplane` and the
-  game takes the new pictures with no code change)? Or A's day picture with B's size and corner?
-- The planet no longer turns: a turn would mean a strip of pictures or per-pixel shading again. Worth it?
-- The night side shows the colonies' lights but not the war on them: add a few, as a small overlay?
-- On the phone the planet sits low on the right, behind the bottom dock at times: higher, or smaller?
-- Ringfall streaks still cross the sky in code; at night, should they show as bright sparks against the dark planet?
+**The Ring's space backdrop**: settled with the space maps' new look (below, *The space maps' look: what is left*).
 
 ## The Walking Factory (built Nov 23 2026)
 
@@ -2215,9 +2220,8 @@ for the **Murmur's nests** as its own anchor; a phone layout for the cards (hidd
 - **Orbital platforms.** Open: **four players** (a deck each round a middle deck); **more layouts** (a ring of decks, a
   long chain); **bridges that can be destroyed** (or a bridge that jams) and a Warbot or Missile attack on a control box;
   **raising with a Worker on it called off sooner**; whether boxes need a cost or a cooldown per colony; a **mission**
-  teaching the bridges; a rival that **sends a squad to hold** a contested box. Backdrop: whether the owner prefers B
-  (Nadir) or C (Terminator); a **view that differs per planet seed**; the decks' **own lights at night** on the near
-  cloud; a **ringfall streak** now and then; the Wren or a Carrier passing over.
+  teaching the bridges; a rival that **sends a squad to hold** a contested box. Backdrop: a **view that differs per planet
+  seed**; a **ringfall streak** now and then; the Wren or a Carrier passing over.
 - **The Ring.** Open: **drifting rocks** (the owner likes the idea as a later one; spans would need to hold or fail);
   **three and four players**; the rival flies Cargo Planes but builds **no Airships or Mooring Masts** and drops **no
   Outposts or supplies** (an Architect's Airship line to a foothold on the rival's asteroid is the natural next step);

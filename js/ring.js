@@ -338,11 +338,8 @@ function ringSpace(ctx, ox, oy, z) {
   rspFalls(ctx, dt, calm);
 }
 
-/**
- * Clip to the asteroids (their ground and the first tile of rock face under each): what the light of the day and the dusk is graded over, so the
- * space stays as it is. Call between ctx.save() and ctx.restore(); the map's drawing resumes in screen space after it.
- */
-function ringClipLand(ctx, ox, oy, z) {
+/** The asteroids and decks of the map as one outline (their ground and the first tile of rock face under each): RSP.land, made again when the land has changed. */
+function ringFirm() {
   // (window.NEWLAND: rock ends at its drawn outline, js/land-look.js; its underside, as far as it's seen, in the same light)
   const firm = R.land && !R.orbital ? landFirmPath(0, 0, S.W - 1, S.H - 1) : null;
   if (RSP.landFor !== S || !RSP.land || RSP.firm !== firm) {
@@ -360,7 +357,14 @@ function ringClipLand(ctx, ox, oy, z) {
     }
     RSP.land = p;
   }
-  ctx.translate(ox, oy); ctx.scale(z, z);
+  return RSP.land;
+}
+/**
+ * Clip to that outline: what the light of the day and the dusk is graded over, so the space stays as it is. Call between ctx.save() and ctx.restore();
+ * the map's drawing resumes in screen space after it.
+ */
+function ringClipLand(ctx, ox, oy, z) {
+  ringFirm(); ctx.translate(ox, oy); ctx.scale(z, z);
   ctx.clip(RSP.land);
   ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
 }

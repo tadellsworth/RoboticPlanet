@@ -38,14 +38,15 @@ function ensureSpaceArt() {
   _spaceArt.state = 'loading';
   const keys = Object.keys(ART_MANIFEST).filter(spaceArtKey);
   const entryOf = (k) => (typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
+  keys.sort((a, b) => spaceBakedKey(b) - spaceBakedKey(a)); // (the decks first: a start waits for them)
   const done = () => { _spaceArt.state = 'in'; if (typeof todSpaceIn === 'function') todSpaceIn(); };
   if (typeof window !== 'undefined' && window.SPACE_BUNDLE) {
-    const go = () => { const d = window.SPACE_DATA && window.SPACE_DATA.day; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); done(); };
+    const go = () => { const d = window.SPACE_DATA && window.SPACE_DATA.day; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); ART_WAIT.delete('bundle:space'); done(); };
     if (window.SPACE_DATA) { go(); return; }
     const sc = document.createElement('script');
-    sc.src = 'space-art.js';
+    sc.src = 'space-art.js'; ART_WAIT.add('bundle:space'); // (so a start waits for it: js/land-ready.js)
     sc.onload = go;
-    sc.onerror = () => { _spaceArt.state = 'failed'; }; // (no bundle: drawn in code)
+    sc.onerror = () => { ART_WAIT.delete('bundle:space'); _spaceArt.state = 'failed'; }; // (no bundle: drawn in code)
     document.head.appendChild(sc);
     return;
   }

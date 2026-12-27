@@ -48,18 +48,18 @@ const CARDS = {
     camp(0, 34, 43, 10, ['mine', 'smelter', '', 'foundry', '', '', 'fab', '', 'outpost'], ['generator', '', 'mine']); camp(0, 36, 33, 8, ['farm', '', '', '', 'outpost', 'farm'], ['', 'depot']);
   } },
   // Space
-  'the-ring': { map: 'The Ring', biome: 'lunar', x: 22, y: 60, wide: 22, hour: 209, run: 2, set: () => {
+  'the-ring': { map: 'The Ring', biome: 'lunar', x: 23, y: 60.5, wide: 26, hour: 209, run: 2, set: () => {
     span('viaduct', 20, 62, 20, 57); road([20, 62], [20, 65]); road([20, 57], [20, 55]); camp(0, 16, 65, 10, ['smelter', 'foundry', '', 'lab', '', 'fab', 'generator', 'armory'], ['depot', '', '', '', 'charger', 'barracks']); put('outpost', 21, 55); put('mine', 19, 55);
-    crew('truck', 20.2, 60.6, 1, { rag: 0, face: -Math.PI / 2 }); crew('truck', 20.8, 58.6, 1, { rag: 0, face: Math.PI / 2 }); crew('airship', 28, 60, 1, { rag: 0, face: -0.5, more: { alt: 1 } });
+    crew('truck', 20.2, 60.6, 1, { rag: 0, face: -Math.PI / 2 }); crew('truck', 20.8, 58.6, 1, { rag: 0, face: Math.PI / 2 }); crew('shuttle', 27.6, 58.6, 1, { rag: 0, face: -0.6, more: { alt: 1 } });
   } },
   'orbital-platforms': { map: 'Orbital platforms', biome: 'lunar', x: 33.2, y: 30, wide: 20, hour: 209, run: 0.5, set: () => {
     const k = S.orb.br.findIndex((B) => B.x0 > 29 && B.x0 < 36 && B.y0 > 26 && B.y0 < 36); orbFlip(k, true); S.orb.br[k].mv = 2; S.orb.br[k].t0 = S.time - 1.4;
     crew('warbot', 27.6, 28.4, 8, { cols: 2, gap: 1.05 }); crew('bulwark', 29.6, 28.7, 3, { cols: 1, gap: 1.1 }); crew('warbot', 38.2, 28.4, 8, { p: 1, cols: 2, gap: 1.05, face: Math.PI }); put('outpost', 25, 27); put('turret', 29, 33); put('turret', 38, 33, 1);
   } },
-  'the-graveyard': { map: 'The Graveyard', biome: 'lunar', x: 35.5, y: 43, wide: 22, hour: 209, run: 2, set: () => {
+  'the-graveyard': { map: 'The Graveyard', biome: 'lunar', x: 32.5, y: 50.5, wide: 30, hour: 209, run: 2, set: () => {
     tow('salvage', 42.2, 45.5, -2.9); tow('salvage', 33.5, 49.5, -2.2); camp(0, 34, 43, 6, ['outpost', '', 'fab', 'launchpad'], ['generator', '', 'turret']); crew('warbot', 26, 45, 6, { cols: 3, face: -0.4 });
   } },
-  'the-void-fleet': { map: 'The Void Fleet', biome: 'lunar', x: 29, y: 57.2, wide: 25, hour: 209, run: 0.4, set: () => {
+  'the-void-fleet': { map: 'The Void Fleet', biome: 'lunar', x: 27, y: 60.5, wide: 36, hour: 209, run: 0.4, set: () => {
     crew('line', 19, 55.5, 1, { rag: 0, face: -1.45, more: { alt: 1 } }); crew('line', 28.5, 56, 1, { rag: 0, face: -1.2, more: { alt: 1 } }); crew('line', 34, 51.5, 1, { p: 1, rag: 0, face: 1.9, more: { alt: 1 } });
     for (const [x, y] of [[25.6, 51.5], [27.4, 50.6], [21.4, 51.2]]) crew('gunship', x, y, 1, { rag: 0, face: -0.6, more: { alt: 1 } }); for (const [x, y] of [[31, 50.4], [37, 55]]) crew('gunship', x, y, 1, { p: 1, rag: 0, face: 2.4, more: { alt: 1 } });
   } },

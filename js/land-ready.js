@@ -15,6 +15,8 @@
  *   What is out of view follows over the next frames, the nearest first; until then its colours are there (landWash, js/land-look.js).
  * - What comes later (landLate) is painted in where it belongs, a region at a time once all of that region's are in (landRenew): the sharp
  *   chunks in view are made beside those on the screen and change places with them in one go, the rest follows a block at a time.
+ * - The space maps' decks and hulls (js/space.js: SPACE_BAKED) go with the rock's pictures: sent for, waited for and painted in late as those are. They have no
+ *   small ones, so a start waits longer for them (landDecked). The Graveyard, which has nothing but such pictures, is baked in one go under the cover when they're in.
  * - The old pictures that these replace (landSpare) are fetched only for a map that keeps the old ground (landOld): The Graveyard. (The Gray Sound, Under the Ice, The Geode and The Salt Mirror have ground of their own.)
  *
  * A NEW KIND OF LAND PICTURE takes three steps, and all of the above holds for it too:
@@ -28,6 +30,8 @@
 const LANDR = {
   most: 2600,  // how long a start waits for its pictures, ms
   idle: 700,   // and how long while none of them comes in (landSlow)
+  decks: 6000, // the same two for a map of decks or wrecks in space, which has no small pictures of those to open with (shorter in a multiplayer game): see landDecked
+  deckIdle: 2500,
   all: 12000,  // how long it may take in all, on a machine too slow for it (half of it in a multiplayer game): then it's opened with what is painted
   whole: 1100, // what is out of view is painted under the cover too, as long as the start hasn't taken this long
   say: 500,    // the cover's words come up after this long
@@ -85,6 +89,8 @@ function landNew() {
   if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || S.geode || S.salt || graveShape()) return false; // (floors of their own: S.geode, js/geode-ui.js; S.salt, js/salt-ui.js)
   return !!S.region || landBiomes().every((b) => LAND.look[b]);
 }
+/** Is the map in S one of decks or wrecks in space (Orbital Platforms, The Void Fleet's stations, The Graveyard)? */
+function landDecked() { return orbitalShape() || voidShape() || graveShape(); }
 /** The biomes of the map in S (not Ithaca I's: worldLook's order). */
 function landBiomes() {
   const L = [artBiome(biome())]; if (S.caves) L.push('hollow'); else if (S.settings.biome2) L.push(artBiome(S.settings.biome2)); return L;
@@ -121,7 +127,7 @@ function landFetch(key, src) {
   q.q.push([key, src]); if (q.q.length === 1) landBundle(`land-${b}.js`, b, () => { q.in = true; q.q.forEach(one); });
 }
 /** (loadArtKey) Is this fetched ahead of the art that waits? */
-function landSoon(key) { return /-nl(-|$)/.test(key) || /^(boulder|ore|crystal)-[123]|^(uranium|titanium)-\d-\d/.test(key) || /^(plant|fertile)-[a-z]+/.test(key); }
+function landSoon(key) { return /-nl(-|$)/.test(key) || /^(boulder|ore|crystal)-[123]|^(uranium|titanium)-\d-\d/.test(key) || /^(plant|fertile)-[a-z]+/.test(key) || spaceBakedKey(key); }
 /** Picture `key` of the natural land: is it in, or will it never come (then the small one stands in for good)? */
 function landGot(key) { return landIn(key) || LANDR.lost.has(key); }
 /** (loadArtKey) Picture `key` could not be fetched from `src`, twice. */
@@ -166,7 +172,9 @@ function landWant(b, nuke, titan) {
 }
 /** The same for a game's options: { shape, biome, biome2, nuke, advanced } (a biome or a map type that isn't settled yet: null). */
 function landWantFor(o) {
-  const P = o.shape == null ? {} : SHAPE_PRESETS[o.shape] || {}; if (P.world) landWantWorld(o.sites); if (P.world || P.ocean || P.graveyard) return;
+  const P = o.shape == null ? {} : SHAPE_PRESETS[o.shape] || {}; if (P.world) landWantWorld(o.sites);
+  if (o.shape != null && spaceMap(o.shape)) { ensureSpaceArt(); ensureSkyArt(P); if (P.graveyard && window.NEWLAND) { const b = artBiome(mapLook(o.shape)); landOld(b); ensureLandArt(b); ensureBiomeArt(b); if (o.nuke) loadLandMetal('uranium', b, 3); } } // (its decks and the planet below them; the Graveyard keeps the old rock)
+  if (P.world || P.ocean || P.graveyard) return;
   const own = o.shape == null ? '' : mapLook(o.shape), b = own || (o.biome && !biomeAllowed(o.biome, o.shape || 0) ? BIOME_ORDER[0] : o.biome); if (!b || !BIOMES[b]) return; // (as resolveRandom)
   LANDR.likely = b; landWant(b, o.nuke, o.advanced); if (P.caves) landWant('hollow', o.nuke, o.advanced); else if (!own && o.biome2 && BIOMES[o.biome2]) landWant(o.biome2, o.nuke, o.advanced);
 }
@@ -186,7 +194,7 @@ function landWantMenu() { const m = UI.menu; landWantFor({ shape: m.shapeRnd ? n
 /** Mission k; none: the one picked, or else the next to be done. */
 function landWantMission(k = UI.msSel) { if (k == null) { const c = loadCampaign(); k = MISSIONS.findIndex((m) => !(c.done[m.id] || []).some(Boolean)); } if (MISSIONS[k]) landWantFor(missionOptions(k, UI.msDiff ?? MISSION_DIFF_DEFAULT)); }
 /** A saved game, by its line (readSaveMeta). far: it's only likely, not pointed at. */
-function landWantSave(g, far) { if (!g || !g.biome) return; if (/Ithaca I$/.test(g.map)) { if (!far) landWantWorld(); } else { LANDR.likely = g.biome; landWant(g.biome); } }
+function landWantSave(g, far) { if (!g || !g.biome) return; if (/Ithaca I$/.test(g.map)) { if (!far) landWantWorld(); } else if (spaceMap(g.shape || 0)) landWantFor({ shape: g.shape, biome: g.biome }); else { LANDR.likely = g.biome; landWant(g.biome); } }
 /** A few times a second in the menus: which game is most likely started next, by what is open on the screen. */
 function landGuess() {
   const open = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
@@ -259,10 +267,11 @@ function landFarNext() {
 /** The zoom a game opens with (enterGame). */
 function landZoom() { return clamp(Math.min(R.w, R.h, 520) / 11, 26, 48); }
 /** The biome picture `key` belongs to; '' for one of no biome's. */
-function landWhose(key) { return /-desert$/.test(key) ? 'desert' : (lazyBiomeOf(key) === 'titanium' ? key.split('-').pop() : lazyBiomeOf(key)) || (/^plant-desert-/.test(key) ? 'desert' : ''); }
+function landWhose(key) { return spaceBakedKey(key) ? artBiome(biome()) : /-desert$/.test(key) ? 'desert' : (lazyBiomeOf(key) === 'titanium' ? key.split('-').pop() : lazyBiomeOf(key)) || (/^plant-desert-/.test(key) ? 'desert' : ''); }
 /** Is what picture `key` shows part of this map (near: only of what the first view can show)? Roads, wreckage and the like may come after. */
 function landOf(key, near) {
   if (/^(ground|water|rock|cliff)$/.test(key)) return false; // (the old look's)
+  if (spaceBakedKey(key) || key === 'bundle:space') return /^(hull-)?grave-/.test(key) ? graveShape() : key === 'bundle:space' ? spaceMap() : landDecked();
   if (/^(road|asphalt|xl|bridge|skybridge|railbridge|rail|tunnel|scar|scrap|bones|stump|heal)-/.test(key)) return !near;
   const b = landWhose(key); if (!b || !LAND.look[b]) return b !== 'seafloor';
   if (near && landFar(b)) return false;
@@ -274,8 +283,8 @@ function landWaits(near) { let n = 0; for (const k of ART_WAIT) if (landOf(k, ne
 function landWaitsOn(b) { for (const k of ART_WAIT) if (landWhose(k) === b && landOf(k)) return true; return false; }
 /** From enterGame: into the map in S. False: a map with the old ground, baked as ever. */
 function landEnter() {
-  landUncover(true); LANDR.back = null; landVeil(false); if (!landNew()) return false; landAskAgain();
-  const L = getE(S.players[ME].lander), H = LANDR.hold = { of: S, t0: performance.now(), baked: false, up: 0, on: false, done: 0, left: 0, came: performance.now() };
+  landUncover(true); LANDR.back = null; landVeil(false); const floor = !landNew(); if (floor && !(window.NEWLAND && graveShape())) return false; landAskAgain();
+  const L = getE(S.players[ME].lander), H = LANDR.hold = { of: S, floor, t0: performance.now(), baked: false, up: 0, on: false, done: 0, left: 0, came: performance.now() };
   R.cam.z = landZoom(); if (L) { R.cam.x = L.x + 0.5; R.cam.y = L.y - 1; } // (as enterGame sets it: what is nearest the view is painted first)
   let el = document.getElementById('land-cover');
   if (!el) { el = document.createElement('div'); el.id = 'land-cover'; el.innerHTML = '<p>Surveying the landing site…</p>'; document.body.appendChild(el); }
@@ -300,13 +309,14 @@ function landUncover(now) {
 }
 /** Has the start waited long enough for its pictures? LANDR.most ms at the longest (less on a big map, which takes longer to paint); LANDR.idle where none of them has come in that time, as on a slow line. */
 function landSlow(H, t, left) {
-  if (left !== H.left) { H.left = left; H.came = t; } const d = t - H.t0; return d > LANDR.most - S.W * S.H / 25 || d > LANDR.idle && t - H.came > LANDR.idle;
+  if (left !== H.left) { H.left = left; H.came = t; } const d = t - H.t0; if (UI.inGame && landDecked()) return d > (MP.on ? LANDR.decks / 2 : LANDR.decks) || d > LANDR.deckIdle && t - H.came > LANDR.deckIdle; return d > LANDR.most - S.W * S.H / 25 || d > LANDR.idle && t - H.came > LANDR.idle;
 }
 /** (landTick) The start, a frame at a time. */
 function landHold(H, gap) {
   const t = performance.now(), d = t - H.t0; if (H.of !== S || !UI.inGame) { landUncover(true); return; }
   if (d > LANDR.say) { const el = document.getElementById('land-cover'); if (el && !el.className) el.className = 'say'; }
   if (H.done) { if (++H.done > 2) landUncover(); return; } // (drawn once, with all its sprites made)
+  if (H.floor && !H.baked) { const left = landWaits(true); if (H.up++ && (!left || landSlow(H, t, left))) { landHoldBake(H); H.done = 1; } return; } // (The Graveyard)
   if (!H.baked) { if (H.up++ && (LANDR.small || d > LANDR.idle)) landHoldBake(H); return; }
   if (S.dirtyTiles.length) flushDirtyTiles(); // (a multiplayer game goes on meanwhile, and nothing is drawn that would see to them)
   const till = t + (MP.on ? LANDR.slice / 2 : clamp(gap, LANDR.slice, 2.5 * LANDR.slice));
@@ -368,7 +378,7 @@ function landMarked() { return [S.ash, S.crater].some((A) => A && A.some((v) => 
 /** Art the map is baked from has come in (main.js), or never will: true where this sees to it (else the map is baked again there and then, as ever). */
 function landLate(key) {
   if (/^c(ane|rop)-nl/.test(key) && LAND_CANE.cache) LAND_CANE.cache.clear();
-  if (!landNew()) return false; if (!landOf(key) || /^(stump|heal)-/.test(key) && !landMarked()) return true;
+  if (!landNew()) return !!LANDR.hold && LANDR.hold.floor && !LANDR.hold.baked; if (!landOf(key) || /^(stump|heal)-/.test(key) && !landMarked()) return true;
   LANDR.came = performance.now(); if (!R.land || R.land.of !== S) return true;
   const b = landWhose(key), F = LANDR.fresh, id = b || (/^(?:road|asphalt|xl|bridge|skybridge|railbridge|rail|tunnel)-/.test(key) ? '-road' : /^(?:scar|scrap|bones|stump|heal)-/.test(key) ? '-scar' : /^c(ane|rop)-/.test(key) ? '-cane' : '-all'); if (!F.has(id)) F.set(id, LANDR.came); return true;
 }
@@ -404,7 +414,7 @@ function landRenew(b) {
   }
   const n = G.looks.findIndex((l) => l.b === b), l = G.looks[n], g = biomeRegion(b); l.in = landArt(b);
   Object.assign(l.reg.tex, g.tex); Object.assign(l.reg.mm, g.mm); if (R.primaryRegion === l.reg) Object.assign(MM_COLORS, g.mm); R.terrVer = -1; // (in place: R.tex and the rest look at these)
-  if (LAND.pics) landPicsDrop(b); if (G.warm) G.warm[n] = 0; G.ahead = null; glowApart(b);
+  if (LAND.pics) landPicsDrop(b); if (G.warm) G.warm[n] = 0; G.ahead = null; glowApart(b); spKeelsNew();
   for (let q = 0; q * 8 < G.H; q++) for (let p = 0; p * 8 < G.W; p++) if (!G.bare.has(q * 4096 + p) && landWears(n, p * 8, q * 8, p * 8 + 8, q * 8 + 8)) G.later.add(q * 4096 + p);
   if (typeof duskSilReset === 'function') duskSilReset(); R.lavaRndVer = (R.lavaRndVer || 0) + 1;
   if (!R.hd) return; const hid = !!LANDR.back || LANDR.hold && !LANDR.hold.done, seen = !hid && hdLevel(R.cam.z) && !(typeof ugOn === 'function' && ugOn());

@@ -5304,7 +5304,7 @@ drawbridges (`orb-seg`, 9 x 3 tiles twice: a sheet turned a quarter needs its li
 lies; `orb-hinge`; `orb-truss`, the girders below). `space_soil.py` fertile soil and the trays it lies in on a deck. `space_box.py` the control
 boxes. Run each with a folder, look, then copy into `art/space/`
 under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (`js/space.js`) and `spaceArtKey`
-(`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it. The planet: Batches 39 and 40,
+(`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it: a start then waits for it, as it has no small copy (`landDecked`, `js/land-ready.js`). The planet: Batches 39 and 40,
 "Ithaca I's finer ground" and "Is it the true planet?" below.
 
 **The light's numbers** (`SPACE_NEW`): `amb` is what the pale ground is multiplied by at each hour (`high`: the same for the three maps
@@ -5327,9 +5327,9 @@ reduced motion it all stands still.
 **What hangs in space.** Hulls, girders, torn strips and the asteroids' undersides are drawn each frame before the map, since the map's light
 doesn't reach them: `spaceHull` with `spTinted` (a picture in the hour's color, kept till the hour moves on). An asteroid's underside is no
 picture: `spKeel` lets its own outline down step by step in the land's rock, a few milliseconds a frame while the game starts, so a new map
-shape gets its own. Its sides go in and out from the rim down (`rag`), and only the rows of tiles that show are drawn (`k.runs`). Its sunlit
+shape gets its own; it fades in, and takes the rock's own picture if it was made of the small copy (`spKeelsNew`). Its sides go in and out from the rim down (`rag`), and only the rows of tiles that show are drawn (`k.runs`). Its sunlit
 shoulder is in the baked land (`landAdrift`, `js/land-look.js`). Right after it `spTop` works out the rock's top: broad swells, a few large
-craters, a ridge, dust in the hollows, lit from the upper left into `SPL.tops`, which `spTops` lays into the ground's light. To make the tops
+craters, a ridge, dust in the hollows, lit from the upper left and added up over 8 steps into `SPL.tops`, which `spTops` lays into the ground's light. To make the tops
 stronger or calmer, change the two alphas at the end of `spTop`; craters keep clear of what is built at the start. `SPACE_NEW.tops` turns it off.
 
 **Floor must look like floor.** On The Graveyard every hole you see is a real one: `space_wreck.py` and `space_deck.py` paint fine gratings (`mesh`)
