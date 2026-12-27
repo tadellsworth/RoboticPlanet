@@ -688,6 +688,10 @@ function menuPlayers() {
 function menuTeams() { return UI.menu.mode === 'versus' && !!UI.menu.teams && menuPlayers() === 4 && !(!UI.menu.shapeRnd && (SHAPE_PRESETS[UI.menu.shape] || {}).noTeams); } // (The Redoubt: free-for-all only)
 /** Long haul 1 vs 2 (Versus, three players on a map type with v12: see vs12Map)? */
 function menuVs12() { return UI.menu.mode === 'versus' && !UI.menu.shapeRnd && menuPlayers() === 3 && !!SHAPE_PRESETS[UI.menu.shape || 0].v12; }
+/** Does the menu's map offer 1 vs 2 beside its free-for-all (The Redoubt, not in the multiplayer settings)? */
+function fortPair() { return !UI.mpSetup && !UI.menu.shapeRnd && !!SHAPE_PRESETS[UI.menu.shape || 0].fort; }
+/** The Redoubt 1 vs 2 (Players, with three: the two computers at the ends of the hill are allies)? Not in the multiplayer settings. */
+function menuFort2() { return UI.menu.mode === 'versus' && !!UI.menu.teams && fortPair() && menuPlayers() === 3; }
 /** Is this a free-for-all (Versus, three or four players)? */
 function menuThree() { return menuPlayers() > 2; }
 /** The Crossroads map type (four quarters: three or four players get one corner quarter each). */
@@ -716,10 +720,11 @@ function modeInfo(mode, n, teams) {
   if (mode === 'gwar') return gwarInfo();
   if (mode === 'horde') return `Horde: no rival, only the Murmur. You land at one end of Long haul. The Maw at the far end sends waves that keep growing. ${UI.menu.diff === 'warlord' ? 'On Warlord the waves never end. Survive as long as you can' : UI.menu.hgoal === 'endless' ? 'The waves never end. Survive as long as you can' : `Survive ${HORDE.waves} waves`}, or destroy the Maw.${UI.mpSetup ? ` With a partner you land side by side on ${HORDE.pair.shape}, against waves ${HORDE.pair.mul} times as big.` : ' You lose if your Command Base is destroyed.'}`;
   if (mode === 'colony') return `Colony: no rival. ${menuMurmurLevel() !== 'off' ? 'Build, research and expand at your own pace. The Murmur raid what you build near their nests, and come up through their tunnels at night.' : 'Build, research and expand at your own pace.'}`;
-  const win = winLine(n || 2, (n === 4 && teams) || (n === 3 && !m.shapeRnd && !!SH.v12)), up = menuUpWin() && !gwarOn() ? ` A Great Uplink held for ${Math.round(GUP.hold / 60)} minutes wins too.` : '';
+  const win = winLine(n || 2, (n === 4 && teams) || (n === 3 && !m.shapeRnd && (!!SH.v12 || (!!SH.fort && !!teams)))), up = menuUpWin() && !gwarOn() ? ` A Great Uplink held for ${Math.round(GUP.hold / 60)} minutes wins too.` : '';
   return (n === 4 && teams ? (haul ? `2 vs 2 on ${SH.name}: you and your red ally land side by side at the south end, green and purple at the far north end. `
       : `2 vs 2${m.shapeRnd ? '' : ' on ' + SH.name}: you and the red colony beside you against green and purple. `)
     : n === 3 && !m.shapeRnd && SH.v12 ? `1 vs 2 on ${SH.name}: you land alone at the south end; red and green, a team, side by side at the far north end. A handicap challenge. `
+    : n === 3 && !m.shapeRnd && SH.fort ? (teams ? `1 vs 2 on ${SH.name}: you hold the hill; red and green, a team, attack it from both sides. A handicap challenge. ` : `Free-for-all, 3 players on ${SH.name}: you hold the hill, with a rival colony on each side of it. They fight each other too. `)
     : n === 4 && haul ? `Free-for-all, 4 players on ${SH.name}: you and red side by side at the south end, green and purple at the far north end. `
     : n >= 3 && dam ? `Free-for-all, ${n} players: you and ${n === 4 ? 'three rival colonies (red, green and purple)' : 'two rival colonies'} around the high ground of ${SH.name}, each in a valley below its own reservoir and dam. `
     : n === 4 && town ? `Free-for-all, 4 players: you and three rival colonies (red, green and purple) on ${where}, one on each side of the town, each with an old avenue running into it. `
@@ -765,7 +770,7 @@ function victorySay(v) {
     return [V.name, `Territories: ${n ? `Ithaca I has ${n}` : 'the planet is split into 8 to 20'}, each with a relay mast. Keep army robots beside a mast for ${TERR.take} seconds, with no enemy there, to take it. From ${min(TERR.online)} minutes in, hold ${need} of them for ${min(TERR.hold)} minutes to win. Each must connect to your Command Base through territories you hold: its supply line.`,
       n ? `Win by holding ${need} of the ${n} territories for ${min(TERR.hold)} minutes, from ${min(TERR.online)} minutes in.` : brief(V.note)];
   }
-  if (v === 'capture' && (menuTeams() || menuVs12())) return [V.name, 'Capture: take both of their Command Bases to win. You get everything a captured colony built, but its ally can take it back.', 'Win by capturing both of their Command Bases with your warbots.'];
+  if (v === 'capture' && (menuTeams() || menuVs12() || menuFort2())) return [V.name, 'Capture: take both of their Command Bases to win. You get everything a captured colony built, but its ally can take it back.', 'Win by capturing both of their Command Bases with your warbots.'];
   return [V.name, V.info + (v === 'capture' && voidShape(m.shapeRnd ? 0 : m.shape || 0) ? ' On The Void Fleet, destroying the rival Flagship wins too, and losing your own loses.' : ''), brief(V.note)]; // (the Flagship victory, alongside Capture)
 }
 
@@ -774,7 +779,7 @@ function menuSummary() {
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
   const otherBiome = chosenSecondBiome(m, menuSize()), own = biomeForced(m.shapeRnd, menuShownShape()); // (own: the map's look, whatever the biome picked; The Hollow's goes by the map's name)
   if (horde && !hordeLevelOn(m.diff)) m.diff = 'warlord'; // (Horde's waves go up to Warlord: no Sovereign waves)
-  const main = [gwarOn() ? 'Global War' : horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
+  const main = [gwarOn() ? 'Global War' : horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() || menuFort2() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}${DIFFICULTY[m.diff].boon ? ' (+bonuses)' : ''}`);
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuUpWin()) main.push('Great Uplink win');
@@ -965,7 +970,7 @@ function initMenu() {
   for (const btn of $('m-diff').children) { btn.onclick = pick(() => { UI.menu.diff = btn.dataset.v; }); }
   // (2, 3 and 4 players are a free-for-all; 2 vs 2, beside them, is four players in two teams)
   for (const btn of $('m-players').children) btn.onclick = pick(() => { UI.menu.players = +btn.dataset.v; UI.menu.teams = 0; });
-  for (const btn of $('m-teams').children) btn.onclick = pick(() => { UI.menu.teams = +btn.dataset.v; if (UI.menu.teams) UI.menu.players = 4; });
+  for (const btn of $('m-teams').children) btn.onclick = pick(() => { UI.menu.teams = +btn.dataset.v; if (UI.menu.teams) UI.menu.players = fortPair() ? 3 : 4; });
   for (const btn of $('m-coop').children) btn.onclick = pick(() => { UI.menu.coop = +btn.dataset.v; UI.mpCoopOf = {}; });
   // Co-op, by Start: hosts a multiplayer game with these settings, whoever joins sharing your colony.
   $('m-coophost').onclick = () => {
@@ -1080,7 +1085,7 @@ function initMenu() {
  */
 function syncTell() {
   const el = UI.tell && UI.tell.isConnected && UI.tell.getClientRects().length ? UI.tell : null, box = $('m-tell'), idle = !el && UI.setupView === 'adv';
-  let t = el ? el.dataset.info || '' : modeInfo(gwarOn() ? 'gwar' : UI.menu.mode, menuPlayers(), menuTeams()), name = '', why = '';
+  let t = el ? el.dataset.info || '' : modeInfo(gwarOn() ? 'gwar' : UI.menu.mode, menuPlayers(), menuTeams() || menuFort2()), name = '', why = '';
   if (idle) { name = menuSummary().main; t = 'Point at a setting to see what it does.'; }
   else {
     const i = t.indexOf(': ');
@@ -1278,7 +1283,7 @@ function syncMenu() {
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
   const mark = (b, on) => { b.classList.toggle('on', on); if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', on ? 'true' : 'false'); };
   const gwar = gwarOn();
-  for (const btn of $('m-mode').children) { const on = btn.dataset.v === (gwar ? 'gwar' : m.mode); mark(btn, on); btn.dataset.info = modeInfo(btn.dataset.v, on ? menuPlayers() : 0, on && menuTeams()); }
+  for (const btn of $('m-mode').children) { const on = btn.dataset.v === (gwar ? 'gwar' : m.mode); mark(btn, on); btn.dataset.info = modeInfo(btn.dataset.v, on ? menuPlayers() : 0, on && (menuTeams() || menuFort2())); }
   // Multiplayer settings (the host, from the lobby): Versus only; Players counts everyone, people first, computer rivals after.
   const mps = !!UI.mpSetup;
   // (Versus or Colony in multiplayer too: Colony is co-op, everyone sharing the host's colony)
@@ -1328,7 +1333,7 @@ function syncMenu() {
   $('m-teams').children[0].hidden = true;
   for (const btn of $('m-players').children) {
     const v = +btn.dataset.v;
-    mark(btn, v === menuPlayers() && !teams);
+    mark(btn, v === menuPlayers() && !teams && !menuFort2());
     btn.textContent = v === 3 && !m.shapeRnd && SH.v12 ? '1 vs 2' : `${v} players`; // (Long haul with three: 1 vs 2)
     offerBtn(btn, !(v > room || (!m.shapeRnd && (v < minPlayers(shape) || !playersFit(shape, v)))), `Not on ${SH.name}`);
     btn.dataset.info = v > room ? `${v} players: ${SH.name} has room for ${room === 3 ? 'three' : 'two'}. For more, pick a map type that takes ${v === 4 ? 'four' : 'three'}, or Random.`
@@ -1337,10 +1342,11 @@ function syncMenu() {
       : mps ? `${v} players: ${v} colonies. The people in the lobby take the first of them and computer rivals the rest (more people than this, and they all play).`
       : v === 2 ? `2 players: you and one rival colony, landing at the far end of the planet. ${winLine(2)}` : modeInfo('versus', v);
   }
-  { const b = $('m-teams').children[1], fits = m.shapeRnd || (room >= 4 && playersFit(shape, 4) && !SH.noTeams); // (2 vs 2)
-    for (const c of $('m-teams').children) mark(c, +c.dataset.v === (teams ? 1 : 0));
+  { const b = $('m-teams').children[1], pair = fortPair(), fits = pair || m.shapeRnd || (room >= 4 && playersFit(shape, 4) && !SH.noTeams); // (2 vs 2)
+    for (const c of $('m-teams').children) mark(c, +c.dataset.v === (teams || menuFort2() ? 1 : 0));
+    b.textContent = pair ? '1 vs 2' : '2 vs 2'; // (The Redoubt: you on the hill against two allies)
     offerBtn(b, fits, `Not on ${SH.name}`);
-    b.dataset.info = !fits ? `2 vs 2: ${SH.noTeams ? `${SH.name} is a free-for-all only` : `${SH.name} has room for ${room === 3 ? 'three' : 'two'}`}. Pick a map type that takes four, or Random.`
+    b.dataset.info = pair ? modeInfo('versus', 3, true) : !fits ? `2 vs 2: ${SH.noTeams ? `${SH.name} is a free-for-all only` : `${SH.name} has room for ${room === 3 ? 'three' : 'two'}`}. Pick a map type that takes four, or Random.`
       : mps ? '2 vs 2: four colonies in two teams, each pair landing side by side. In the lobby a tap on a player moves them to the other team; computer colonies take the places left.' : modeInfo('versus', 4, true); }
   const few = !m.shapeRnd && want < minPlayers(shape);
   const odd = !m.shapeRnd && !few && want <= room && !playersFit(shape, want); // (Hollowgate: two or four)
@@ -4607,7 +4613,7 @@ function rivalsLanded() {
   const list = where.length > 1 ? where.slice(0, -1).join(', ') + ' and ' + where[where.length - 1] : where[0] || '';
   // (teams: your ally landed beside you)
   const ally = S.teams ? S.players.find((P) => allies(P.id, ME) && !P.absent) : null;
-  return `${['', 'A rival colony', 'Two rival colonies', 'Three rival colonies'][rivals.length]} landed too: ${list}.` + (ally ? ` Your ally, ${at(ally)}, fights on your side.` : '');
+  return `${['', 'A rival colony', 'Two rival colonies', 'Three rival colonies'][rivals.length]} landed too: ${list}.` + (rivals.length === 2 && allies(rivals[0].id, rivals[1].id) ? ' They are allies.' : '') + (ally ? ` Your ally, ${at(ally)}, fights on your side.` : '');
 }
 
 /** The rivals' colours, for a hint on the map: 'red', 'red or green', 'red, green or purple'. */
@@ -4650,7 +4656,7 @@ function startNewGame(again) {
     size: menuSize(), rough: UI.menu.rough, rich: UI.menu.rich, shape: pick.shape,
     nuke: !!UI.menu.nuke, mega: !!UI.menu.mega, upWin: menuUpWin(), supply: menuSupply(), biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(UI.menu, menuSize()), players: clamp(Math.round(UI.menu.players) || 2, 2, 4),
     style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, bloomTide: UI.menu.bloomtide !== 0, carrierDrop: UI.menu.carrier !== 0, eclipse: UI.menu.eclipse !== 0, floodSeason: UI.menu.flood !== 0, movingNight: menuSkies() && !!UI.menu.moving, localStorms: menuSkies() && !!UI.menu.storms, caves: !horde && UI.menu.caves !== 0, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
-    victory: UI.menu.victory, teams: menuTeams(), mods: menuMods(), scars: scarsPref(),
+    victory: UI.menu.victory, teams: menuTeams() || menuFort2(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
     landing: gwarOn() ? gwarLanding() : undefined, // (the Global War's landing sites: js/worldview.js)
     ...(menuTitan() ? { advanced: true } : {}), // (Titanium: written only when it's on)

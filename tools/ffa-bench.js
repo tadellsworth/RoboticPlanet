@@ -14,7 +14,7 @@
 //   e.g. node tools/ffa-bench.js Standard 3 3 2 60 warlord random
 //   (doctrines: one for all, or three joined by commas, e.g. rusher,turtle,balanced)
 //   (BENCH_PLAYERS=2 or 4: that many colonies, where the map takes them, e.g. The Redoubt: the hill and one to three
-//   round it)
+//   round it; BENCH_TEAMS=1: teams, on The Redoubt with three the hill against the two)
 //   node tools/ffa-bench.js set OUTDIR [git-ref|-] [parallel=2] [games=std,wheel,crater:seeds]  (one JSON file a game)
 //   node tools/ffa-bench.js show OUTDIR [OUTDIR2]  (knockout numbers, side by side)
 const { execFileSync, spawn } = require('node:child_process');
@@ -29,11 +29,11 @@ function play(shape, seed, size, rough, minutes, difficulty, doctrines, ref) {
   const read = (file) => ref ? execFileSync('git', ['show', ref + ':' + file], { cwd: root, encoding: 'utf8', maxBuffer: 8e6 }) : fs.readFileSync(path.join(root, file), 'utf8');
   const source = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'].map((n) => read('js/' + n + '.js')).join('\n');
   return new Function('sfx', 'A', source + `
-  return (({ shape, seed, size, rough, minutes, difficulty, doctrines, players }) => {
+  return (({ shape, seed, size, rough, minutes, difficulty, doctrines, players, teams }) => {
     const shapeId = SHAPE_PRESETS.findIndex((p) => p.name.toLowerCase() === shape.toLowerCase());
     if (shapeId < 0) throw new Error('Unknown map ' + shape);
     const styles = doctrines.split(',');
-    newGame({ shape: shapeId, seed, size, rough, players, humans: [], mode: 'versus', difficulty, style: styles[0], styles: styles.length > 1 ? styles : undefined,
+    newGame({ shape: shapeId, seed, size, rough, players, humans: [], mode: 'versus', teams, difficulty, style: styles[0], styles: styles.length > 1 ? styles : undefined,
       nuke: true, mega: true, events: false, murmur: 'active', victory: 'capture', upgrades: 'off' });
     S.watch = true;
     // (the rivals' Mandate Arrays, MANDATE.ai: off by default; BENCH_MANDATE=sovereign for Sovereign, =1 from Warlord, =0 off)
@@ -91,7 +91,7 @@ function play(shape, seed, size, rough, minutes, difficulty, doctrines, ref) {
     for (const c of st) if (c.on) { c.on.end = 'open'; c.on.secs = Math.round(S.time - c.on.t0); assaults.push(c.on); }
     return { shape, seed, size, rough, difficulty, styles: S.players.slice(0, N).map((P) => P.style), winner: S.winner < 0 ? null : S.winner + 1, time: mins(), how: S.endHow || null, md: (S.log || []).filter((e) => /^md/.test(e.k)).map((e) => [Math.round(e.t / 6) / 10, e.k, e.p, e.q ?? null]), mdArrays: [...mdB.values()], fell, knockouts, assaults: assaults.map(({ t0, ...a }) => a),
       end: S.players.slice(0, N).map((P, q) => ({ out: !!P.out, army: armyOf(q), bots: S.bots.filter((u) => !u.dead && u.owner === q).length })) };
-  })`)(() => {}, ASSAULT)({ shape, seed, size, rough, minutes, difficulty, doctrines, players: Number(process.env.BENCH_PLAYERS) || 3 });
+  })`)(() => {}, ASSAULT)({ shape, seed, size, rough, minutes, difficulty, doctrines, players: Number(process.env.BENCH_PLAYERS) || 3, teams: !!process.env.BENCH_TEAMS });
 }
 
 const gamesOf = (spec) => {

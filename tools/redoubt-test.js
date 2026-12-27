@@ -78,7 +78,16 @@ const run = new Function('assert', 'sfx', source + `
       }
     }
   }
+  // 1 vs 2: the free-for-all's map for three, the two at the ends allied against the hill, with the Victory picked; not with two or four colonies.
+  for (const victory of ['capture', 'domination', 'uplinks']) {
+    const o = { shape, size: 1, seed: 7, rough: 2, players: 3, mode: 'versus', victory };
+    newGame(o); const ffa = [S.terrain.slice(), S.elev.slice(), S.res.slice()]; assert.ok(!S.teams, 'three: a free-for-all unless asked');
+    newGame({ ...o, teams: true }); assert.deepEqual([S.terrain, S.elev, S.res], ffa, '1 vs 2: the same map'); assert.deepEqual(S.teams, [0, 1, 1], '1 vs 2: the pair allied');
+    assert.equal(S.victory || 'capture', victory, '1 vs 2: any Victory'); assert.ok(allies(1, 2) && foes(1, 0) && foes(2, 0), '1 vs 2: who is whose foe');
+    assert.equal(rivalOf(1), 0, '1 vs 2: red goes for the hill'); assert.equal(rivalOf(2), 0, '1 vs 2: green too, at the same time');
+    for (const players of [2, 4]) { newGame({ ...o, players, teams: true }); assert.ok(!S.teams, players + ' colonies: no teams on The Redoubt'); }
+  }
   return cases;
 `);
 const cases = run(assert, () => {});
-console.log('The Redoubt: ' + cases + ' layouts: player 0 on the hill, its ramps two lanes wide, every edge site walks up, starter fields on the hill.');
+console.log('The Redoubt: ' + cases + ' layouts: player 0 on the hill, its ramps two lanes wide, every edge site walks up, starter fields on the hill; 1 vs 2 allies the two at the ends.');

@@ -621,6 +621,11 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
   the fewest first (the one nearest a foe on a tie). Each is a `P.defWant` (`hill`) built as a blob's Mortar Pit is
   (`blobFirst`: past the usual site cap, its Alloy delivered to the site), and ahead of the colony's savings and the
   extra sites for supply; the usual price and builders.
+- **1 vs 2** (Dec 27 2026, the owner: "i like that i am on the center hill with 1 AI on each side of me, can we keep that but make it so they can
+  be allied?"): a choice under Players in Custom Game (`fortPair`, `menuFort2`; not in the multiplayer settings). The free-for-all's map for three,
+  with `S.teams` [0, 1, 1] (newGame: `opts.teams` with three players) and any Victory, as on Long haul 1 vs 2. With no foe around the rim
+  `rivalOf` always gives the hill, and `FORT_RIVAL`'s softening doesn't apply: both attack it. `BENCH_TEAMS=1 node tools/ffa-bench.js` plays it:
+  a computer on the hill fell after 34, 51 and 57 minutes with Colonists (seeds 3, 11, 7, Medium), and with Pioneers held out the hour (seed 3).
 - tools/redoubt-test.js checks every size, three terrains, three seeds and two to four players: player 0 on the hill,
   the only high ground; the right number of ramps, each two lanes; every edge site walks up; the starter fields and an
   oil seep on the hill; the same map from the same seed. tools/map-symmetry-test.js compares the edge sites' symmetry
@@ -800,7 +805,7 @@ claws at it, `TOWN.murmur` (0.5) of its bite a second (`townTick`, three times a
 (bit 2), so robots that don't fight keep out of it; a guarded building can't be ordered stripped. A rival (`aiTown` in
 js/ai.js) orders one building at a time stripped, up to `TOWN.ai.max` (2), every `TOWN.ai.every` (20) s: the unguarded
 one nearest the line from its base to its enemy's within `TOWN.ai.reach` of its land, the richer the better.
-The look (js/city.js; ART_GUIDE.md, Batch 33): the buildings are rendered sprites (`renderer/b/town.js`, a look for
+The look (js/city.js; ART_GUIDE.md, Batch 33): the buildings are rendered sprites (`renderer/blend/town.py`, the Deep Stack look, a picture for
 each kind and lot size, by day, at night and stripped twice: `townState` maps the eighths of `townStep` onto them), loaded
 only for this map (`ensureTownArt`: `art/town/town-art.js` and the pictures of the lots in play; one-file:
 `dist/town.js`), morning and evening made from day and night; of a lot's looks the one nearest the building's `hgt`
@@ -8864,7 +8869,7 @@ art/contingency/          the four callsigns' emblems (renderer/post/contingency
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Contingency; tools/retake-pictures.js: Missions, Co-op scenarios; the Main Campaign's a crop of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)
 art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
-art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
+art/town/                 Passenger Town's buildings (renderer/blend/town_game.py; town-art.js lists them): loaded only
                           for that map
 tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
                           pictures (paint.py, sky.py), the outlines and places (lines.py), the atlas (atlas.py); data/ is the
