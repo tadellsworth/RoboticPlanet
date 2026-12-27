@@ -5134,6 +5134,7 @@ At the end each layer is corrected by whatever it differs from the globe once sh
 ```
 nice -n 15 python3 tools/atlas/make.py land      # once: 8 minutes, 1.2 GB (tools/atlas/out/, not in git)
 nice -n 15 python3 tools/atlas/finer.py OUT      # the layers: 20 to 60 minutes, under 2.5 GB (OUT anywhere outside the repository, about 400 MB)
+python3 tools/atlas/finer.py OUT night           # only the towns' lights again (a minute)
 python3 tools/atlas/finer.py OUT check           # how well each lines up with the globe
 ```
 
@@ -5161,7 +5162,7 @@ layers join without a seam. Another view needs another box in `LAYERS`.
 
 `python3 tools/planet-check.py` lays the atlas over the finished pictures of the space maps' planet and says what a player can make out
 there. It ends in PASS or FAIL. `python3 tools/planet-check.py day orb-day` looks at those only, `--ring DIR` and `--orbital DIR` at drafts
-somewhere else (with their `ring-art.js` and `orbital-art.js`), `--map FILE.png` also draws the regions' borders over each picture, to look at.
+somewhere else (with their `ring-art.js` and `orbital-art.js`), `--js FILE` at a draft of `js/orbital.js` (it reads how large the picture is drawn and whether one is mirrored), `--map FILE.png` also draws the regions' borders over each picture, to look at.
 
 - **By day:** every region that is well in view has its own hue (within 28 degrees of the globe's, with the light taken out), the Rust and Greenreach
   can be told apart, the ice cap is white and there, snow ranges are brighter than the ground beside them, the sea is blue and its shallows turquoise and brighter than the deep.

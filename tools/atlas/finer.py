@@ -5,6 +5,7 @@
 #   nice -n 15 python3 tools/atlas/make.py land        first, once (8 minutes; out/land-4096.npz)
 #   nice -n 15 python3 tools/atlas/finer.py OUT        every layer, coarse to fine (about 30 minutes on a busy machine, 1.5 GB); or only the
 #                                                      ones named after it (disc orbit near), from the heights it left there
+#   python3 tools/atlas/finer.py OUT night             only the towns' lights again (a minute)
 #   python3 tools/atlas/finer.py OUT check             how well each layer lines up with the globe
 # Layers (LAYERS): longitude west and east, latitude north and south, and how many times finer than the 4096 globe. Each leaves in OUT
 #   NAME-color.npy uint8 H,W,3 as the globe's own picture (its soft light from the upper left in it) | NAME-land.npy uint8, 255 land or
@@ -147,9 +148,9 @@ def night(q):
     """The shipped lights' own towns drawn with this layer's finer pen: each bright spot becomes the lights of a town, few of them strong and most of them near its middle; the roads stay faint."""
     im = np.asarray(Image.open(os.path.join(P.ROOT, 'art', 'globe', 'ithaca-night.webp')).convert('L')).astype(np.float32) / 255; Hh, Ww = im.shape; s = 360 / Ww; pk = (im == nd.maximum_filter(im, 3, mode=('nearest', 'wrap'))) & (im > .20); sm = nd.uniform_filter(im, 3, mode=('nearest', 'wrap')) * 9; rg = np.random.default_rng(17); out = np.zeros((q['H'], q['W']), np.float32); dim = nd.gaussian_filter(np.minimum(im, .30), .5, mode=('nearest', 'wrap'))
     for y, x in zip(*np.nonzero(pk)):
-        n = int((6 + 26 * sm[y, x]) * (q['finer'] / 2) ** .8); a, r, b = rg.uniform(0, 6.28, n), rg.exponential(.075 + .030 * sm[y, x], n) * (1 + .5 * rg.random(n)), .16 + .84 * rg.random(n) ** (q['finer'] / 2 + .5); yy = slice(max(0, y - 1), y + 2); xx = np.arange(x - 1, x + 2); p = im[yy][:, xx % Ww]; cy, cx = (p.sum(1) @ np.arange(yy.start, yy.start + p.shape[0])) / p.sum(), (p.sum(0) @ xx) / p.sum()
+        n = int((6 + 26 * sm[y, x]) * (q['finer'] / 2) ** .8); a, r, b = rg.uniform(0, 6.28, n), rg.exponential(.085 + .036 * sm[y, x], n) * (1 + .5 * rg.random(n)) + .03 * rg.random(n), .16 + .84 * rg.random(n) ** (q['finer'] / 2 + .5); yy = slice(max(0, y - 1), y + 2); xx = np.arange(x - 1, x + 2); p = im[yy][:, xx % Ww]; cy, cx = (p.sum(1) @ np.arange(yy.start, yy.start + p.shape[0])) / p.sum(), (p.sum(0) @ xx) / p.sum()
         lo, la = -180 + (cx + .5) * s, 90 - (cy + .5) * s; X = ((lo + r * np.cos(a) / max(.2, np.cos(np.radians(la))) - q['lon0']) / q['dl']).astype(int); Y = ((q['lat0'] - la - r * np.sin(a)) / q['dl']).astype(int); m = (X >= 0) & (X < q['W']) & (Y >= 0) & (Y < q['H']); np.add.at(out, (Y[m], X[m]), b[m])
-    k = q['finer']; o = nd.gaussian_filter(np.minimum(out, 1.5), .75) * 3.2 + nd.gaussian_filter(out, 1.1 * k) * (.35 * k * k if k < 4 else .9 * k); x = (q['lon0'] + (np.arange(q['W']) + .5) * q['dl'] + 180) / s - .5; y = (90 - q['lat0'] + (np.arange(q['H']) + .5) * q['dl']) / s - .5; X, Y = np.meshgrid(x, y); o += .55 * nd.map_coordinates(dim, [Y, X], order=1, mode='nearest').astype(np.float32); return (np.clip(o, 0, 1) * 255).astype(np.uint8)
+    k = q['finer']; o = nd.gaussian_filter(out, .7) * 2.2 + nd.gaussian_filter(out, 1.1 * k) * .5; o *= 1.25 / (1 + .8 * o); x = (q['lon0'] + (np.arange(q['W']) + .5) * q['dl'] + 180) / s - .5; y = (90 - q['lat0'] + (np.arange(q['H']) + .5) * q['dl']) / s - .5; X, Y = np.meshgrid(x, y); o += .55 * nd.map_coordinates(dim, [Y, X], order=1, mode='nearest').astype(np.float32); return (np.clip(o, 0, 1) * 255).astype(np.uint8)
 def check(out):
     """Each layer shrunk to the globe's own size, against the globe."""
     J = json.load(open(os.path.join(out, 'ground.json')))
@@ -159,6 +160,9 @@ def check(out):
 def main():
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     if 'check' in sys.argv[2:]: return check(out)
+    if 'night' in sys.argv[2:]:
+        for n, q in json.load(open(os.path.join(out, 'ground.json'))).items(): np.save(os.path.join(out, n + '-night.npy'), night(q))
+        return
     D = BL.load(4096); sh = P.Shape(); sh.off = float(D['off']); prev = WHOLE, D['h']; want = sys.argv[2:] or list(LAYERS)
     for n, la in LAYERS.items():
         fn = os.path.join(out, n + '-worn.npz')
