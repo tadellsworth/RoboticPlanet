@@ -157,7 +157,11 @@ function initUI() {
   // (on click: the press and the release both land on the card, so nothing behind it gets a tap)
   $('briefing').addEventListener('pointerdown', (e) => e.stopPropagation());
   $('briefing').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); closeBriefing(); });
-  window.addEventListener('keydown', (e) => { if (UI.briefing && !e.repeat) { e.preventDefault(); e.stopPropagation(); closeBriefing(); } }, true);
+  window.addEventListener('keydown', (e) => { if (UI.briefing && !e.repeat) { e.preventDefault(); e.stopPropagation(); if (UI.briefing.count) countSkip(); else closeBriefing(); } }, true);
+  $('countin').addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('countin').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); countSkip(); });
+  $('p-info').onclick = () => { sfx('click'); pauseView('info', true); };
+  $('p-info-back').onclick = () => { sfx('click'); pauseView('main', true); };
   $('p-difficulty').onchange = () => {
     const select = $('p-difficulty'), value = select.value;
     select.value = S.difficulty;
@@ -390,7 +394,7 @@ function initBack() {
     if (!UI.inGame) return;
     if (/^#save=/i.test(location.hash)) return; // (a cloud save link sent to the open game isn't Back: js/cloud.js asks about it)
     history.pushState({ terrafall: 1 }, '');
-    if (UI.briefing) closeBriefing(); else escapeKey();
+    if (UI.briefing) { if (UI.briefing.count) countSkip(); else closeBriefing(); } else escapeKey();
   });
 }
 function armBack() { try { if (!(history.state && history.state.terrafall)) history.pushState({ terrafall: 1 }, ''); } catch (e) { /* no history to add to (a sandboxed frame) */ } }
@@ -474,14 +478,17 @@ function syncGfx() {
  * keyboard's focus goes with it: into Settings (its Back), or back to the Settings button.
  */
 function pauseView(v, focus) {
-  const set = v === 'settings';
-  UI.pauseView = set ? 'settings' : 'main';
-  $('p-main').hidden = set;
+  const set = v === 'settings', info = v === 'info' && !!gameBrief(), was = UI.pauseView;
+  UI.pauseView = set ? 'settings' : info ? 'info' : 'main';
+  $('p-main').hidden = set || info;
+  $('p-infoview').hidden = !info;
+  $('p-info').hidden = !gameBrief();
+  if (info) briefList(gameBrief(), $('p-info-list'), $('p-info-narr'));
   $('p-setview').hidden = !set;
   $('screen-pause').querySelector('.card').classList.toggle('p-set', set);
   $('screen-pause').scrollTop = 0;
   if (set) { syncGfx(); if (UI.syncTod) UI.syncTod(); if (UI.syncSwitches) UI.syncSwitches(); if (UI.syncScars) UI.syncScars(); if (UI.syncMenuBg) UI.syncMenuBg(); }
-  if (focus) $(set ? 'p-back' : 'p-settings').focus({ preventScroll: true });
+  if (focus) $(set ? 'p-back' : info ? 'p-info-back' : was === 'info' ? 'p-info' : 'p-settings').focus({ preventScroll: true });
 }
 
 /**
@@ -4260,7 +4267,7 @@ function escapeKey() {
   if (!$('screen-help').hidden) { $('h-close').click(); return; }
   if (!$('screen-stats').hidden) { $('st-close').click(); return; }
   if (!$('screen-boost').hidden) { closeBoost(); return; }
-  if (!$('screen-pause').hidden) { if (UI.pauseView === 'settings') pauseView('main', true); else $('p-resume').click(); return; }
+  if (!$('screen-pause').hidden) { if (UI.pauseView !== 'main') pauseView('main', true); else $('p-resume').click(); return; }
   if (!$('screen-over').hidden) return;
   if (R.mode === 'assault' || R.mode === 'deploy') { setMode('normal'); return; } // (picking an assault run's drop or a station's spot: Esc cancels, its train's panel stays)
   if (FOLLOW.id) { followStop(); return; } // (following a unit: Esc lets the camera go first)
@@ -13731,20 +13738,46 @@ function openMsgSheet() {
  */
 function landingLog() { return S && !S.mission ? S.region ? worldLog() : `${NARRATOR.start} Landing site: ${S.ice ? 'the sea under the Polar Caps' : regionName(S.settings.biome)}.` : ''; }
 
+/** What this game started with ({ log, items }): kept with a game for one (its save has it), else for as long as the page is open. */
+function gameBrief() { return S ? S.brief || (UI.brief && UI.brief.s === S ? UI.brief : null) : null; }
+function briefList(b, list, narr) {
+  narr.textContent = b.log || '';
+  narr.hidden = !b.log;
+  list.innerHTML = '';
+  for (const m of b.items) { const li = document.createElement('li'); li.className = m.kind || 'info'; li.textContent = m.text; list.appendChild(li); }
+}
+/**
+ * A new game is ready. Its first messages go to the pause menu's Game info. A game for one then waits, paused, under a
+ * countdown (COUNT_IN seconds, from when the map is drawn; the owner, Dec 27 2026: "loads in but doesn't start for like 5
+ * seconds"). A mission and a co-op scenario keep the card: it says what to do. Multiplayer counted down already (mpLaunch).
+ */
+const COUNT_IN = 5, COUNT_GO = 0.6;
 function showBriefing(log) {
-  voiceOpening(); // (the Carrier's line as the lander comes down: js/voice.js)
-  // (Not under test automation, whose scripts expect the game to start at once, unless a test asks for it.)
-  if (typeof navigator !== 'undefined' && navigator.webdriver && !window.BOTFALL_BRIEF) return;
-  const items = S.msgs.splice(0);
-  if (!items.length) return;
-  $('br-narr').textContent = log || '';
-  $('br-narr').hidden = !log;
+  const items = S.msgs.splice(0), auto = typeof navigator !== 'undefined' && navigator.webdriver && !window.BOTFALL_BRIEF;
   // (who landed where first, then the rest as they came: the map, the rivals, the Trade Posts, the rules)
   const first = items.findIndex((m) => / have landed/.test(m.text));
   if (first > 0) items.unshift(items.splice(first, 1)[0]);
-  const list = $('br-list');
-  list.innerHTML = '';
-  for (const m of items) { const li = document.createElement('li'); li.className = m.kind || 'info'; li.textContent = m.text; list.appendChild(li); }
+  const brief = { log: log || '', items: items.map((m) => ({ text: m.text, kind: m.kind || 'info' })) };
+  if (items.length) { if (MP.on) UI.brief = { s: S, ...brief }; else S.brief = brief; }
+  // (Not under test automation, whose scripts expect the game to start at once, unless a test asks for it.)
+  if (auto) { voiceOpening(); S.msgs.push(...items); return; }
+  if (!S.mission && !S.scen) {
+    if (MP.on) { voiceOpening(); return; }
+    const st = S.settings, P = SHAPE_PRESETS[st.shape] || {};
+    $('ci-eye').textContent = [S.weekly ? 'Weekly Planet' : S.daily ? 'Daily Planet' : S.contingency ? 'Contingency' : S.horde ? 'Horde' : S.mode === 'colony' ? 'Colony' : 'Versus', S.mode !== 'colony' && !S.contingency && DIFFICULTY[S.difficulty] ? DIFFICULTY[S.difficulty].label : ''].filter(Boolean).join(' · ');
+    $('ci-map').textContent = S.contingency ? $('br-title').textContent : P.name || '';
+    $('ci-n').textContent = 'Loading';
+    $('ci-hint').textContent = '';
+    $('countin').className = 'countin loading';
+    $('countin').hidden = false;
+    if (document.activeElement) document.activeElement.blur();
+    UI.briefing = { count: true, t: 0, last: performance.now(), n: 0, paused: true };
+    UI.paused = true;
+    return;
+  }
+  voiceOpening(); // (the Carrier's line as the lander comes down: js/voice.js)
+  if (!items.length) return;
+  briefList(brief, $('br-list'), $('br-narr'));
   const chars = items.reduce((n, m) => n + m.text.length, (log || '').length);
   UI.briefing = { t0: performance.now(), dur: clamp(4 + chars / 40, 6, 24), paused: !MP.on };
   if (UI.briefing.paused) UI.paused = true;
@@ -13758,16 +13791,37 @@ function closeBriefing() {
   if (!b) return;
   UI.briefing = null;
   $('briefing').hidden = true;
+  if (b.count) {
+    const el = $('countin');
+    if (UI.inGame) { el.classList.add('out'); setTimeout(() => { if (!UI.briefing) el.hidden = true; }, 450); voiceOpening(); } else el.hidden = true;
+  }
   if (b.paused && UI.inGame) UI.paused = false;
+}
+/** A click or a key during the countdown: start now (not while the map is still loading, nor by the click that began the game). */
+function countSkip() { const b = UI.briefing; if (b && b.count && b.t > 0.5 && b.t < COUNT_IN) b.t = COUNT_IN; }
+/** The countdown's clock: it stands while the map loads and while the page is out of sight. */
+function countTick(b, waits, now) {
+  const dt = Math.min(0.25, (now - b.last) / 1000), el = $('countin'), num = $('ci-n');
+  b.last = now;
+  if (waits) return;
+  b.t += dt;
+  if (b.t >= COUNT_IN + COUNT_GO) { closeBriefing(); return; }
+  const n = Math.ceil(COUNT_IN - b.t), say = n > 0 ? String(n) : 'Go';
+  if (num.textContent === say) return;
+  num.textContent = say;
+  el.className = 'countin' + (n > 0 ? '' : ' go');
+  $('ci-hint').textContent = n > 0 ? 'Click or press any key to start now' : '';
+  num.classList.remove('hit'); void num.offsetWidth; num.classList.add('hit');
+  sfx(n > 0 ? 'countdown' : 'countgo');
 }
 function briefingTick() {
   if (!UI.briefing) return;
   if (!UI.inGame) { closeBriefing(); return; }
-  const b = UI.briefing, now = performance.now();
-  if (S.ocean && now - (b.at || (b.at = now)) < 6000 && !seaArtIn() || (typeof landHolds === 'function' && landHolds())) b.t0 = now; // (or while the map is still covered; The Gray Sound: its time starts once the sea's first pictures are in, or after 6 s; a tap closes it as ever)
-  if (S.forest && now - (b.at || (b.at = now)) < 6000 && !forestArtIn()) b.t0 = now; // (The Giant Forest: likewise)
-  if (S.geode && now - (b.at || (b.at = now)) < 6000 && !geodeArtIn()) b.t0 = now; // (and The Geode)
-  if (S.salt && now - (b.at || (b.at = now)) < 6000 && !saltArtIn()) b.t0 = now; // (and The Salt Mirror)
+  const b = UI.briefing, now = performance.now(), young = now - (b.at || (b.at = now)) < 6000;
+  // (it waits while the map is covered, and up to 6 s for the first pictures of the special maps)
+  const waits = (typeof landHolds === 'function' && landHolds()) || (young && (S.ocean && !seaArtIn() || S.forest && !forestArtIn() || S.geode && !geodeArtIn() || S.salt && !saltArtIn()));
+  if (b.count) { countTick(b, waits, now); return; }
+  if (waits) b.t0 = now;
   const f = (now - b.t0) / 1000 / b.dur;
   if (f >= 1) { closeBriefing(); return; }
   $('br-fill').style.width = ((1 - f) * 100).toFixed(1) + '%';
