@@ -925,7 +925,7 @@ function dlShow(ready, none) {
 function dlVeil(ctx, oy, z, v1) {
   const Q = DL.veil; if (!dlSees(v1) || (Q && Q.of === DL.D && Q.k >= 1)) return; const k = Q && Q.of === DL.D ? Q.k : 0, y = Math.max(0, oy + dlTop() * z);
   ctx.save(); ctx.globalAlpha = 1 - k * k * (3 - 2 * k); ctx.fillStyle = UG_LOOKS.deep.off; ctx.fillRect(0, y, R.w, R.h - y);
-  if (!k && Q && R.time - Q.at > 0.7) { ctx.globalAlpha = clamp((R.time - Q.at - 0.7) / 0.5, 0, 0.85); ctx.fillStyle = '#b9a6de'; ctx.font = "600 15px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Your eyes get used to the dark\u2026', R.w / 2, y + (R.h - y) * 0.5); }
+  if (!k && Q && R.time - Q.at > 0.7) { ctx.globalAlpha = clamp((R.time - Q.at - 0.7) / 0.5, 0, 0.85); ctx.fillStyle = '#b9a6de'; ctx.font = "600 15px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Loading\u2026', R.w / 2, y + (R.h - y) * 0.5); }
   ctx.restore();
 }
 

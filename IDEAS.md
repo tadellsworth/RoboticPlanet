@@ -545,6 +545,11 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   (https://claude.ai/artifact/4bgaLMi9JPquinEB1msPF6), **A, Silk Moth** and **A, Glass Crab**. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Salt Mirror.** A white salt flat under an inch of water that reflects the sky and the Ring. Nothing to hide behind. Every robot leaves a
   trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
+  **Built, Dec 26 2026** ("Do sky mirror, and your recs for the rest", to the plan page, https://claude.ai/artifact/Sb9r3nWVZ4PiGVgvWkzefr). The rules as they are
+  now: README, *The Salt Mirror*, and How to play. The numbers are the plan's. The main rule: a rival's robots more than 8 tiles from all of yours are hidden,
+  and their trails are not. Its two animals are in too ("do salt flamingo
+  and salt shrimp", from https://claude.ai/artifact/RNot4Ec1qrZrHJFvma6bKw): flamingos that fly up when any robot comes near, even a hidden one, and shrimp in
+  the brine. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
 - **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
@@ -593,7 +598,7 @@ Where it differs from the spec, and why:
 **The owner's calls (Dec 12 2026):** a slow Tunneler from the Bot Foundry digs about 20 s a tile through soil, 35 s
 through rock or under water, 1 Fuel a tile, no length limit; robots walk through, Workers lay road or rail inside;
 portals on the surface are the weak points (shot down, or a stretch caved in by Graders, heavy bombs or Missiles);
-the side being dug under hears it ("Drilling heard beneath your land", within 6 tiles of its buildings); it **replaces
+the side being dug under hears it ("Drilling detected under your land", within 6 tiles of its buildings); it **replaces
 the Sap Head** (old saves keep their saps); the rival tunnels for supply and for raids. The view: a faint dashed line
 and lit portals in the normal view, and an **Underground view** toggle (U) that fades the surface to a grey third and
 lights the tunnels. **Art: option A, "Auger"** (a squat armoured tank on wide treads with a conical spiral auger, deck
@@ -1361,11 +1366,12 @@ rule, 214 and 218 killed. Only 2 of the 21 play out differently. The mark was cl
 and 30 robots, 4 seeds each. Every storm of 22 or more takes it, whatever one gun is added. One more gun of any kind is worth about 3 to 4 attackers.
 A Disruptor Tower in place of the second Pit is worse against an attacker who shoots the Tower first, as a player would: 14 robots are enough then.
 
-## The new rival against the live one, and a faster opening, Dec 26 2026 (neither passed alone, not shipped)
+## The new rival against the live one, and a faster opening, Dec 26 2026 (not shipped)
 
 **In short.** The turtler set no longer tells versions apart (the live Warlord wins 93 in 100 of its games), so a changed Warlord now plays the live
 one, each map twice with the sides swapped. Two changes were tried that way and both came out level: the storm bundle 21.5 of 45, a faster
-opening 24.5 of 47.
+opening 24.5 of 47. With four faults mended the opening beat the live Warlord 32.5 to 13.5 on other maps, but did worse against the turtler (42 of 49), so
+it isn't in the game. Three of the four fixes on their own change nearly nothing.
 
 **The method.** 24 seeds on Standard (Immense) and Long haul (Huge), both sides, 96 games of up to 75 minutes; even is 48. Marks set before the first
 game: 55 of 96 and the pairs of games 2 standard errors over half; at 48 games it stops with 26 or fewer. Always swap the sides: colony 1 won 26
@@ -1412,7 +1418,62 @@ for what the Alloy would buy. (On the few games past minute 40 it was behind, 5 
 
 *What the civilians do at the limit* (19 saved positions, both colonies, minutes 15 to 40): of 26 Workers a third run a building, a quarter sit in one that
 can't work, mostly for a full store (Harvesters, Quarries, Crystal Taps, Cement Works), and one in seven has nothing to do or takes cover. The owner ran 47 buildings
-with 15 Workers. So the next try is a smaller crew at the limit, with this opening and its faults mended.
+with 15 Workers. The next try was a smaller crew at the limit (the next section).
+
+*The faults mended* (four fixes, on top of the opening): a crossing rests the Chip Fab, Ammo Plant and Bot Foundry only while Alloy is short; a colony with no Ammo Plant by minute 5
+puts one next, behind a missing Smelter, Chip Fab or Bot Foundry; the extra Harvester waits for those three; and with no spot for an Ammo Plant the Bot Foundry works on without one (a live rival
+was seen standing off for good over that, with 28 Alloy in store). At minute 10 against the opening without them: The Ring, 20 maps, +3.0 +/- 0.8 fighting robots;
+10 new ones, +3.3 +/- 1.3; 12 Standard and Long haul maps, the same game. Dropped: calling a Worker from a building with plenty of its goods in store to an empty Smelter or Chip Fab.
+It added nothing on The Ring (-0.0 +/- 0.9) and cost 1.6 +/- 0.9 Alloy on the other 12.
+
+*The opening with its four fixes, full games.* Marks set before each set.
+
+| against | maps | score | mark | |
+|---|---|---|---|---|
+| the live Warlord, sides swapped | The Ring (8 seeds) and 15 other map types, one seed each | 29 won, 10 lost, 7 drawn: **32.5 of 46**, pairs +0.41 +/- 0.15 | 28, and 2 SE over half | passed |
+| the turtler, 1.3 and 1.5 times its economy | Standard and Long haul | 40 won, 5 lost, 4 drawn: **42 of 49** | 89.5 of 96, what live has | failed, stopped there |
+
+On the 43 turtler games live has played too: 36.5 to live's 40.5 (11 games differ; 1.4 SE, so luck isn't ruled out). At minute 10 it stood 4 to 6 fighting robots ahead of live, at minute 15
+level or behind. It wins as many games by minute 20 (10 to live's 8 of the first 38) and fewer of the long ones. The code: `rival-experiments/faster-opening`. Twin Valleys gave no game: the bench places its sites for two colonies only.
+
+*Not a way out:* playing the opening only where Fiber is short. Within 9 tiles of the Command Base stand 16 to 62 Fiber on every map type of the set, and Standard and Long haul (16 to 30) are at
+the low end, not the high one.
+
+*Three of the fixes on the live rival, without the opening* (the crossing, the late Ammo Plant, no spot for one; the fourth needs the opening's extra Harvester): The Ring, 20 maps, minute 10:
+**+0.05 +/- 0.08 fighting robots**, up on 1, down on 1, and 16 of the 20 the same game throughout. The mark was 2 SE over 0: dropped, no full games. The crossing fix is worth 3 robots only on top
+of the opening. A live rival with no spot for an Ammo Plant still stands off for good; that is rare.
+
+*Big early leads* (291 turtler games of all versions): a Warlord 15 or more fighting robots ahead at minute 10 or 15 wins 92 % of its games, one 5 to 9 ahead 77 %, one 0 to 4 ahead 80 %. Nearly all are won in the
+end, so the turtler leaves little room to show that a rival has got better.
+
+## A smaller crew at the robot limit, Dec 26 2026 (four versions, not shipped)
+
+*The idea:* a Warlord at the limit of 90 has about 45 civilians, and a third of its Workers sit in full buildings or have nothing to do. So for every 15 s
+at the limit it keeps one civilian fewer (12 at most), recycles Workers with nothing to do for 10 s, then those in buildings that haven't worked for 20 s, and makes warbots in their place.
+
+*How it was tested:* saved Warlord games played on for 10 minutes, once live and once with the rule for each colony in turn. Changes from live at +10 minutes:
+
+| version | positions | fighting robots | Alloy made | Ammo in store |
+|---|---|---|---|---|
+| 1: as above, 3 Workers at a time | minutes 20 and 30, 28 pairs (stopped) | +2.7 +/- 1.5 | -3.6 +/- 3.2 | |
+| 2: the next 3 only once it is back at the limit | minutes 25 and 35, 40 pairs | +3.4 +/- 1.3 | -3.1 +/- 2.0 | -3.4 +/- 1.1 |
+| 2, where the crew shrank by 6 or more | 17 of those | +6.1 +/- 2.6 | -8.8 +/- 3.9 | -6.9 +/- 1.7 |
+| 4: with the faults below fixed | the same 17 | +6.8 +/- 2.0 | -1.1 +/- 4.5 | +3.0 +/- 1.6 |
+| **4, positions not used before** | minutes 40 and 45, 28 pairs | **+0.2 +/- 1.2** | -1.6 +/- 2.4 | +0.6 +/- 1.0 |
+
+The mark was 2 SE over 0 on the new positions, so it was dropped. It had begun its full games with the faster opening (3.5 of 8), and they were stopped with it.
+Late in a war most colonies are under the limit and the rule does nothing: in 20 of 36 the crew never shrank. Where it did, the army went from 10 robots more to 20
+fewer. In two positions (minutes 20 and 40) the live rival took the base within the 10 minutes and the one with the smaller crew hadn't yet.
+
+*The faults three readers and three checkers found* (useful for any rule that cuts Workers):
+
+- **The Ammo Plant is the first to stand empty.** It is Low priority and nothing counts Ammo as wanted (`goodsWanted`), so with fewer Workers than places nobody goes: 13 of the 17 had no Ammo
+  10 minutes on. High priority with under 8 in store fixed it. Keep staffed did not always: the rival pauses the plant at 18 Ammo, and a pause sends the Worker out.
+- **Workers shot in a raid weren't made again.** The other civilians filled their share, so warbots came first until under 8 Workers were left and the colony did nothing but make
+  Workers: 6 shot, and no warbots for about 3 minutes. Workers must come first below the number the rule keeps.
+- **After losing its army** it built back more slowly in 2 of 3 staged scenes (3 warbots in 7 minutes against 17 in 5): out of Chips, with nobody in a Chip Fab that could work. Not solved.
+- Lowering the rivals' level in the pause menu left the smaller crew, and with it a Warlord's army, on a Settler.
+- The rival's own checks for missiles ask for more Workers than places, which a smaller crew never has.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
@@ -2787,7 +2848,7 @@ Alloy), only by what a building is worth. Rivals leading their marches with a co
 owner said yes on Dec 22 2026 if the bench passed it, and it didn't ("Rivals led by a commander" above).
 
 Open from the armies at the top right, the orders drawn on the map, Defend a front and Push to a line (Dec 23 2026): a line on open ground
-one to three tiles below a cliff can be refused ("Nobody can walk across there"); on lava and among cliffs a fitted line holds little better
+one to three tiles below a cliff can be refused ("No robot can cross there"); on lava and among cliffs a fitted line holds little better
 than one as drawn; at even strength Push to a line still fails about one time in five; an ally's orders are not drawn; a commander's
 request leaves out robots holding a rally flag (the owner to say); an army that joins another's front can move the front they share (the
 picture shows it before the click); on a phone the cards are only the badge and the count; a line drawn 3 or 4 tiles past a river is held at the river

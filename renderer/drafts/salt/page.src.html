@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The Salt Mirror plan</title>
+<meta name="claude:search" content="The plan for Terrafall's Salt Mirror map: a two-player battlefield on a salt flat under an inch of water that mirrors the sky, shown from above. The reader sends sixteen Warbots across the map in four ways and watches the crust crack, the trails fade and what the rival can see, then reads the rules with their starting numbers, picks one of three looks, and says yes or asks for changes. Pale blue and white page with teal. Also known as the salt flat map, crust and trails map or sky mirror proposal.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f8fb;--pale:#e1ecf4;--card:#ffffff;--ink:#12283a;--dim:#4a6175;--line:#bfd2e0;--brine:#0a6f7c;--deep:#0d4a63;--soil:#8a5a1c}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,4.6vw,68px) max(5vw,16px)}.in{max-width:1240px;margin:auto}.pale{background:var(--pale)}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:700;line-height:1.04;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,6.4vw,76px);letter-spacing:-.015em;position:relative;padding-bottom:.62em}
+h1::after{content:attr(data-t);content:attr(data-t) / "";position:absolute;left:0;top:1.0em;transform:scaleY(-1);color:#5c9cc6;opacity:.6;-webkit-mask-image:linear-gradient(to top,#000,transparent 62%);mask-image:linear-gradient(to top,#000,transparent 62%);white-space:nowrap;pointer-events:none}
+h2{font-size:clamp(30px,3.6vw,44px);max-width:24ch;margin-bottom:12px}
+h3{font-size:19px;line-height:1.3;margin:0 0 6px}p{margin:0 0 12px;max-width:66ch;text-wrap:pretty}ul,ol{margin:0;padding-left:1.2em}li{margin:0 0 7px}li::marker{color:var(--brine)}
+img{display:block;width:100%;height:auto;border-radius:6px}.dim{color:var(--dim)}figure{margin:0}figure img{margin-bottom:12px}
+.top{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:clamp(22px,3.4vw,52px);align-items:start}
+.lede{font-size:19.5px;margin:0 0 18px}
+#map{position:relative;container-type:inline-size;border-radius:6px;overflow:hidden;background:#79b0dc url(img/map-a.webp) center/cover;aspect-ratio:2/3}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}
+#map span{position:absolute;transform:translate(-50%,-50%);background:#0d2f47e0;color:#fff;font-weight:600;font-size:clamp(13px,2.3cqw,15.5px);line-height:1.15;padding:.26em .5em;border-radius:4px;white-space:nowrap;pointer-events:none}
+#map .me{background:#075f6b}
+.try{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:clamp(16px,2vw,22px);margin-bottom:22px}
+.sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.sets button{font:600 16px/1.2 Barlow,sans-serif;min-height:46px;padding:8px 12px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.sets button:hover{border-color:var(--brine)}.sets button:focus-visible{outline:3px solid var(--soil);outline-offset:2px}.sets button[aria-pressed=true]{background:var(--brine);border-color:var(--brine);color:#fff}
+.who{border-top:1px solid var(--line);padding-top:12px;margin-bottom:0}
+#say{margin:12px 0 0;min-height:6.2em}
+#state{list-style:none;padding:0;margin:10px 0 0;font-size:16px;font-variant-numeric:tabular-nums}
+#state li{display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 0;border-top:1px solid var(--line)}#state b{text-align:right}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2.4vw,32px)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,48px);align-items:start}
+.gap{margin-top:clamp(22px,3vw,38px)}.mid{align-items:center}
+.pick{display:inline-block;background:var(--soil);color:#fff;font-weight:700;font-size:14.5px;border-radius:3px;padding:2px 8px;margin-left:8px}
+.big{font:700 clamp(30px,3.5vw,42px)/1 "Barlow Semi Condensed",sans-serif;color:var(--brine);display:block;margin-bottom:8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:clamp(16px,2vw,24px)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top}th{font-weight:600;border-top:0;color:var(--dim)}td:last-child,th:last-child{text-align:right;padding-right:0;white-space:nowrap}
+.ask{background:var(--deep);color:#fff}.ask li::marker{color:#9fdbe3;font-weight:700}.ask h2,.ask li{max-width:none}
+blockquote{margin:0;font:600 clamp(20px,2.2vw,26px)/1.42 "Barlow Semi Condensed",sans-serif;max-width:54ch}
+@media(max-width:880px){.top,.three,.two{grid-template-columns:minmax(0,1fr)}#say{min-height:5em}}
+</style></head><body>
+
+<section class="band"><div class="in top">
+<div id="map" role="img" aria-label="The map from above: a mirror of blue sky and white clouds, cut by white salt lines. Your island is at the bottom, the rival's at the top, with a middle island and four small ones between them. A firm brown ridge runs up each side."><canvas id="cv" width="1152" height="1728"></canvas>
+<span style="left:62%;top:10.4%">Rival's base</span>
+<span class="me" style="left:38%;top:89%">Your base</span>
+<span style="left:50%;top:43.4%">Middle island</span>
+<span style="left:12%;top:62.4%">Ridge</span>
+<span style="left:87.5%;top:37.6%">Ridge</span>
+<span style="left:48.4%;top:72.6%">Brine</span>
+<span style="left:22.6%;top:82.3%">Soil</span>
+</div>
+<div>
+<h1 data-t="The Salt Mirror">The Salt Mirror</h1>
+<p class="lede">A map for two on a salt flat, under an inch of water that mirrors the sky. The salt is a crust. Send too much over one spot and it breaks. Robots leave trails on it, and from a distance the shimmer hides the robots.</p>
+<div class="try"><h3>Try it on the map</h3><p style="margin:0">You have 16 Warbots. Pick a way across to the rival's base.</p>
+<div class="sets" id="sets"></div>
+<div class="sets who" id="who"></div>
+<p id="say" aria-live="polite"></p>
+<ul id="state"></ul></div>
+<h3>What stays the same</h3><p>It's a land map. Roads, trains, planes, missiles and every land robot work as usual, and so do both ways to win.</p>
+<h3>What's different</h3><p style="margin:0">Soil is only on the islands, because salt kills crops. The best Ore is on the middle island, 25 tiles from each base. Six brine pools block robots, but not planes or shells.</p></div>
+</div></section>
+
+<section class="band pale"><div class="in"><h2>The shimmer hides robots. Trails give them away.</h2>
+<p>A rival's robot more than 8 tiles from all your robots and buildings is hidden. Its trail isn't.</p>
+<div class="two gap">
+<figure><img src="img/see.webp" alt="Two Pulse Turrets and three Warbots on a clear part of the salt. Farther off the ground is hazy. Trails lead out of the haze toward them, with no robots in sight" width="1000" height="860"><h3>What you see</h3><p>Trails come down past the middle island and stop. Something is there.</p></figure>
+<figure><img src="img/there.webp" alt="The same place without the haze. Eight rival Warbots stand where the trails stop" width="1000" height="860"><h3>What's there</h3><p>Eight Warbots, 9 tiles from yours.</p></figure></div>
+<div class="three gap">
+<div><h3>What the shimmer hides</h3><p>Robots only. You always see buildings, roads and aircraft. The rival follows the same rule, so your robots are hidden from it too. Most guns reach 7 tiles or less, so fights work as they do now. Mortar Pits reach 10 and need a robot or a building nearer the target.</p></div>
+<div><h3>How to read a trail</h3><p>Every robot on the salt leaves one, and everyone sees it. It fades over 3 minutes, so darker is newer. An army leaves a wide band and one Worker a thin line. Islands, ridges and roads take no trail.</p></div>
+<div><h3>Follow Trail</h3><p>A new button on this map. Pick your robots, press Follow Trail and click a trail. They go along it until they find what made it. You can fake one too: send one Worker the wrong way.</p></div></div>
+</div></section>
+
+<section class="band"><div class="in"><h2>The crust breaks under a column</h2>
+<div class="three gap">
+<figure><img src="img/crust1.webp" alt="Nine Warbots cross the salt in single file" width="900" height="760"><h3>1. One behind the other</h3><p>Every robot adds its weight to each spot it crosses. The spot recovers in a little over 3 minutes.</p></figure>
+<figure><img src="img/crust2.webp" alt="Dark cracks spread under the middle of the column" width="900" height="760"><h3>2. Cracks</h3><p>They show at half of what the spot can hold. Robots that set off after that go around it by themselves.</p></figure>
+<figure><img src="img/crust3.webp" alt="The crust has broken into a hole. One Warbot is stuck in the brine and the rest go around" width="900" height="760"><h3>3. It breaks</h3><p>The robot on it is stuck for 10 seconds and can't shoot. It loses no health. The hole blocks the way for 4 minutes, then the salt closes again.</p></figure></div>
+<div class="two gap">
+<div class="box"><h3>What one spot holds</h3><table><tr><th>Robot</th><th>In quick succession</th></tr><tr><td>Worker, Hauler, Agribot, Skirmisher</td><td>20</td></tr><tr><td>Warbot, Torch, Arc Caster</td><td>10</td></tr><tr><td>Railgunner</td><td>6</td></tr><tr><td>Bulwark</td><td>4</td></tr></table></div>
+<div class="box"><h3>Where the numbers come from</h3><p>I ran four rival games of about 15 minutes on a normal land map and recorded every step off a road. With these numbers the crust would have broken 6 to 30 times a game, nearly always under an army.</p><p style="margin:0">Everyday work would have broken it twice at most, so you don't have to worry about your Workers.</p></div></div>
+</div></section>
+
+<section class="band pale"><div class="in"><h2>Three ways to keep it whole</h2>
+<div class="two gap mid"><img src="img/road.webp" alt="A concrete road runs straight across the salt with Haulers and Warbots on it. Beside it, two Workers leave trails" width="1000" height="740">
+<div><h3>Spread out</h3><p>A second new button, Spread Out. Your army crosses side by side instead of in a line, so no spot carries more than a few of them.</p>
+<h3>Build a road</h3><p>Crust under a road or a building never breaks, whatever crosses it. A road takes no trail either. But the rival can see where it goes.</p>
+<h3>Take the ridge</h3><p style="margin:0">A strip of firm ground runs up each side of the map. It's 73 tiles from base to base instead of 56. No trails and no holes there: the salt right beside firm ground is thick and never breaks. But the ridge is narrow, so a few turrets can close it.</p></div></div>
+</div></section>
+
+<section class="band"><div class="in"><h2>You can break it on purpose</h2>
+<div class="two gap mid"><div><p>Explosions wear the crust too. One Mortar Pit shell cracks a spot, and the second breaks it.</p>
+<p>A third button, Break the Crust, sends Warbots or a Mortar Pit's shells at a spot you pick. It works like Shoot the Ice on Under the Ice.</p>
+<ul><li>Break the salt in front of an army and it stops, or goes around.</li><li>Break it under them and they're stuck in reach of your guns.</li><li>Break a line of holes and you have a moat for 4 minutes.</li></ul></div>
+<img src="img/shell.webp" alt="A shell explodes on cracked salt. Two rival Warbots are stuck in holes, three more are coming, and three of yours shoot from an island" width="1000" height="740"></div>
+</div></section>
+
+<section class="band pale"><div class="in"><h2>Three looks for the salt</h2>
+<p class="dim">The same spot in the game with each one, then the whole map.</p>
+<div class="three gap">
+<figure><img src="img/look-a.webp" alt="Blue sky and clouds mirrored between white salt lines, with a golden island" width="1000" height="740"><img src="img/map-a.webp" alt="The whole map in blue and white with golden islands" width="768" height="1152" loading="lazy"><h3>A. Sky Mirror <span class="pick">My pick</span></h3><p>Water over the salt mirrors the clouds and the Ring, like Uyuni in Bolivia after rain. The cacti and the rocks have reflections too. It fits the name, and it looks like no other map in the game. The clouds make white salt lines harder to see in places.</p></figure>
+<figure><img src="img/look-b.webp" alt="Dry white salt plates with blue lines between them, and a dark brown island" width="1000" height="740"><img src="img/map-b.webp" alt="The whole map in white with dark brown islands" width="768" height="1152" loading="lazy"><h3>B. White Crust</h3><p>The same flat, dry. Bone-white plates, turquoise pools and dark islands. Robots, trails and cracks stand out best here. But nothing is mirrored, and it could be mistaken for snow.</p></figure>
+<figure><img src="img/look-c.webp" alt="Red water between pink and white salt, and a gray-tan island" width="1000" height="740"><img src="img/map-c.webp" alt="The whole map in red and pink with tan islands" width="768" height="1152" loading="lazy"><h3>C. Rose Brine</h3><p>Red water under white salt, like Lake Natron in Tanzania. It's the boldest of the three. The red is close to a rival's color, and it's tiring over a long game.</p></figure>
+</div></div></section>
+
+<section class="band"><div class="in two">
+<div><h2>What rivals do</h2><ul>
+<li>They go by the same shimmer. They don't know where your hidden robots are.</li>
+<li>They build roads to the islands they mine.</li>
+<li>From Commander up, they spread out, follow your trails, and break the crust in front of your army.</li>
+<li>The hardest ones sometimes send a Worker to leave a false trail.</li></ul></div>
+<div><h2>Animals and missions</h2><p>I'd add two animals once the map works. Tall wading birds stand in flocks on the salt. They fly up when any robot comes within 5 tiles, even one you can't see, so they work as an alarm. Small shelled shrimp live in the brine pools. You'd pick their looks from three each.</p><p>One new mission teaches the map: follow a trail, cross spread out, build a road, and break the crust under a column.</p></div>
+</div></section>
+
+<section class="band pale"><div class="in"><h2>New story lines, for your yes</h2>
+<blockquote>The Salt Mirror was a sea before it dried. What is left is a crust of salt under an inch of water, so still that from orbit it shows the Ring twice. The first robot to cross it found a trail and followed it. The trail was its own.</blockquote>
+<p class="dim gap">The Ring is already in your story. The dried sea, the crust and the robot are new.</p></div></section>
+
+<section class="band"><div class="in"><h2>Building it</h2>
+<div class="two gap"><div><h3>The order</h3><ol><li>The map, hidden from the menu</li><li>The shimmer and the trails, with Follow Trail</li><li>Crust that cracks, breaks and closes, with Spread Out and Break the Crust</li><li>Rivals that can play it, then practice games to set the numbers</li><li>The look you pick, with cracking and sinking animations, and sound</li><li>The mission, How to play, the guide and the news</li><li>The animals</li></ol></div>
+<div><h3>Changes in shared files</h3><p>Nearly all of it goes in new files. The shared ones need small checks that do nothing on any other map. My estimates:</p><ul><li>js/sim.js: about 35 lines, for hiding, weight and getting stuck</li><li>js/ai.js: about 15 lines</li><li>js/world.js: about 10 lines</li><li>js/path.js: about 10 lines</li><li>The drawing, menu and order files: about 50 lines</li></ul><p>The three new buttons show on this map only. Saved games and campaigns aren't touched.</p></div></div>
+<p class="dim" style="margin-top:14px">Sizes: Medium (48 by 72 tiles, shown here) and Large (60 by 92). I drew the salt, the rocks and the cacti in a copy of the game. None of the rules are built yet, and the numbers are starting picks that practice games will change.</p>
+</div></section>
+
+<section class="band ask"><div class="in"><h2>What I need from you</h2><ol>
+<li><b>The look:</b> Sky Mirror, White Crust or Rose Brine. I'd pick Sky Mirror.</li>
+<li><b>The shimmer.</b> On a normal map you always see every robot, so a trail would tell you nothing new. Hiding robots past 8 tiles is what makes trails matter. I'd say yes.</li>
+<li><b>The map and the other rules,</b> as they are here or with changes.</li>
+<li><b>The new story lines.</b></li>
+<li><b>The small changes in shared files,</b> since your other chats work in some of them.</li></ol></div></section>
+
+<script>
+{
+  const GROUND = '/*G*/'; // one digit a tile: 0 crust, 1 firm, 2 brine or rock
+  const W = 48, H = 72, T = 24, N = W * H, HOLD = 20, WEIGHT = 2, HEAL = 0.1, STUCK = 10, SIGHT = 8, MANY = 16, GAP = 1.1, SPEEDUP = 9;
+  const cv = document.getElementById('cv'), g = cv.getContext('2d'), say = document.getElementById('say'), state = document.getElementById('state');
+  const HOME = [18.5, 58.5], GOAL = [29.5, 14.5], EYES = [[30.5, 11.5], [24.5, 17.5], [34.5, 18.5]]; // where the rival can see from
+  const WAYS = [
+    ['In a line', 'They take the shortest way, one behind the other.'],
+    ['Spread out', 'They take the same way, side by side.'],
+    ['On the ridge', 'They go up the side on firm ground.'],
+    ['On a road', 'You laid a road across first.'],
+  ];
+  const at = (x, y) => (y | 0) * W + (x | 0), RIM = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  let way = -1, rival = false, bots = [], wear = new Float32Array(N), holes = [], road = new Set(), clock = 0, seenAt = null, pic = null, hole = null, run = 0, over = true, arrived = 0, sunk = 0;
+  const shut = (t) => GROUND[t] === '2' || holes.some((h) => h.shut.has(t)), thick = Array.from({ length: N }, (_, t) => RIM.some(([i, j]) => GROUND[t + j * W + i] === '1')), salt = (t) => GROUND[t] === '0' && !thick[t] && !road.has(t); // (thick: right beside firm ground, where it never breaks)
+  /** The cheapest way from a to b as a list of tile middles. `cost`: what a tile costs on top of its length. */
+  const route = (a, b, cost) => {
+    const D = new Float64Array(N).fill(1e9), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), s = at(...a), z = at(...b), q = [[]]; D[s] = 0; q[0].push(s);
+    for (let k = 0; k < q.length; k++) for (let n = 0; n < (q[k] || []).length; n++) { const t = q[k][n]; if (done[t]) continue; done[t] = 1; if (t === z) { k = q.length; break; } const x = t % W, y = t / W | 0;
+      for (const [i, j, l] of RIM) { const X = x + i, Y = y + j, u = Y * W + X; if (X < 0 || Y < 0 || X >= W || Y >= H || shut(u) || (i && j && (shut(y * W + X) || shut(Y * W + x)))) continue; const d = D[t] + l * (1 + cost(u)); if (d < D[u]) { D[u] = d; from[u] = t; const m = Math.floor(d * 4); (q[m] || (q[m] = [])).push(u); } } }
+    const out = []; for (let t = z; t >= 0; t = from[t]) out.push([t % W + 0.5, (t / W | 0) + 0.5]); return smooth(out.reverse());
+  };
+  const smooth = (p) => { for (let r = 0; r < 3; r++) p = p.map((q, i) => (i && i < p.length - 1 ? [(p[i - 1][0] + 2 * q[0] + p[i + 1][0]) / 4, (p[i - 1][1] + 2 * q[1] + p[i + 1][1]) / 4] : q)); return p; };
+  const near = (x, y) => EYES.some(([a, b]) => Math.hypot(a - x, b - y) < SIGHT);
+  const setup = (n) => {
+    way = n; wear = new Float32Array(N); holes = []; road = new Set(); clock = 0; seenAt = null; arrived = sunk = 0; const used = new Float32Array(N);
+    const straight = route(HOME, GOAL, () => 0), ridge = n === 2 ? route(HOME, GOAL, firm) : null;
+    if (n === 3) straight.forEach(([x, y], i) => { const [u, v] = straight[Math.max(0, i - 1)]; for (let k = 0; k <= 4; k++) for (const [a, b] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) road.add(at(u + (x - u) * k / 4 + a, v + (y - v) * k / 4 + b)); });
+    bots = Array.from({ length: MANY }, (_, k) => { let p = straight, wait = k * GAP;
+      if (n === 1) { p = route(HOME, GOAL, (t) => (GROUND[t] === '0' ? used[t] : 0)); wait = (k >> 2) * GAP * 1.6 + (k % 4) * 0.35; const mark = new Set(); for (const [x, y] of p) for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) mark.add(at(x + i, y + j)); for (const t of mark) used[t] += 0.16; }
+      if (n === 2) p = ridge; return { p, i: 0, x: HOME[0], y: HOME[1], a: -Math.PI / 2, wait, last: -1, trail: [], stuck: 0, home: false }; });
+  };
+  const step = (dt) => {
+    clock += dt; for (let t = 0; t < N; t++) if (wear[t] > 0) wear[t] = Math.max(0, wear[t] - HEAL * dt);
+    for (const b of bots) { if (b.home) continue; if (b.wait > 0) { b.wait -= dt; continue; } if (b.stuck > 0) { b.stuck -= dt; if (b.stuck <= 0) { b.p = route(b.out, GOAL, cracked); b.i = 0; [b.x, b.y] = b.out; b.trail.push(null); } continue; }
+      let left = dt; while (left > 0 && b.i < b.p.length) { const [x, y] = b.p[b.i], d = Math.hypot(x - b.x, y - b.y); if (d > 0.01) b.a = Math.atan2(y - b.y, x - b.x); if (d <= left) { b.x = x; b.y = y; b.i++; left -= d; } else { b.x += (x - b.x) / d * left; b.y += (y - b.y) / d * left; left = 0; } }
+      if (b.i >= b.p.length) { b.home = true; b.x = GOAL[0] + (arrived % 4 - 1.5) * 1.5; b.y = GOAL[1] + 0.4 - (arrived >> 2) * 1.4; b.a = -Math.PI / 2; arrived++; b.trail.push(null); continue; }
+      if (seenAt === null && near(b.x, b.y)) seenAt = clock;
+      const t = at(b.x, b.y), was = b.trail[b.trail.length - 1]; if (salt(t)) { if (!was || Math.hypot(was[0] - b.x, was[1] - b.y) > 0.3) b.trail.push([b.x, b.y, clock]); } else if (was) b.trail.push(null);
+      if (t !== b.last) { b.last = t; if (salt(t)) { wear[t] += WEIGHT; if (wear[t] >= HOLD) crack(t, b); } } }
+  };
+  /** (on the ridge: the middle of the firm ground first, its edge next, the crust never) */
+  const firm = (t) => (GROUND[t] !== '1' ? 99 : RIM.every(([i, j]) => GROUND[t + j * W + i] !== '0') ? 0 : 1.5);
+  const cracked = (t) => way === 2 ? firm(t) : (salt(t) && wear[t] > HOLD / 2 ? 4 : 0);
+  /** The crust gives way at tile t under robot b: it is stuck, and those behind find another way. */
+  const crack = (t, b) => {
+    const x = t % W + 0.5, y = (t / W | 0) + 0.5; holes.push({ x, y, shut: new Set([t, t + 1, t - 1, t + W, t - W]) }); sunk++; b.stuck = STUCK; b.x = x; b.y = y;
+    const free = []; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const u = t + j * W + i; if (!shut(u)) free.push([Math.hypot(i, j + 0.4), [x + i, y + j]]); } b.out = free.sort((p, q) => p[0] - q[0])[0][1];
+    for (const o of bots) if (o !== b && !o.home && o.p.slice(o.i).some(([X, Y]) => shut(at(X, Y)))) { if (o.wait <= 0 && shut(at(o.x, o.y))) { const u = free.sort((p, q) => Math.hypot(p[1][0] - o.x, p[1][1] - o.y) - Math.hypot(q[1][0] - o.x, q[1][1] - o.y))[0][1]; [o.x, o.y] = u; } o.p = route([o.x, o.y], GOAL, cracked); o.i = 0; }
+  };
+  const fog = document.createElement('canvas'); fog.width = cv.width / 2; fog.height = cv.height / 2; const f = fog.getContext('2d');
+  const rnd = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+  const draw = () => {
+    if (!pic) return; g.globalAlpha = 1; g.drawImage(pic, 0, 0, cv.width, cv.height); g.lineCap = g.lineJoin = 'round';
+    if (road.size) { const p = bots[0].p; for (const [w, c] of [[1.15, '#55606a'], [0.95, '#a9b2b8']]) { g.strokeStyle = c; g.lineWidth = w * T; g.beginPath(); p.forEach(([x, y]) => g.lineTo(x * T, y * T)); g.stroke(); } g.strokeStyle = '#8a949b'; g.lineWidth = 2; g.setLineDash([10, 12]); g.beginPath(); p.forEach(([x, y]) => g.lineTo(x * T, y * T)); g.stroke(); g.setLineDash([]); }
+    // cracks
+    for (let t = 0; t < N; t++) if (wear[t] > HOLD / 2) { const x = (t % W + 0.5) * T, y = ((t / W | 0) + 0.5) * T, a = Math.min(1, (wear[t] / HOLD - 0.5) * 2.2); g.strokeStyle = `rgba(16,52,84,${0.35 + 0.5 * a})`; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 5; k++) { const w = k * 1.257 + rnd(t + k) * 0.9, l = T * (0.45 + 0.35 * rnd(t * 3 + k)); g.moveTo(x, y); g.lineTo(x + Math.cos(w) * l * 0.5 + 3 * rnd(t + k * 7) - 1.5, y + Math.sin(w) * l * 0.5); g.lineTo(x + Math.cos(w + 0.35) * l, y + Math.sin(w + 0.35) * l); } g.stroke(); }
+    // trails
+    for (const b of bots) for (let k = 1; k < b.trail.length; k++) { const p = b.trail[k - 1], q = b.trail[k]; if (!p || !q) continue; const a = Math.max(0, 1 - (clock - q[2]) / 180), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = -(q[1] - p[1]) / l * 0.24, v = (q[0] - p[0]) / l * 0.24; g.strokeStyle = `rgba(24,72,112,${0.55 * a})`; g.lineWidth = 3; g.beginPath(); for (const s of [1, -1]) { g.moveTo((p[0] + u * s) * T, (p[1] + v * s) * T); g.lineTo((q[0] + u * s) * T, (q[1] + v * s) * T); } g.stroke(); }
+    for (const h of holes) { const q = g.createRadialGradient(h.x * T, h.y * T, 2, h.x * T, h.y * T, 1.2 * T); q.addColorStop(0, '#0d5270'); q.addColorStop(0.75, '#1f8e9c'); q.addColorStop(1, 'rgba(31,142,156,0)'); g.fillStyle = q; g.beginPath(); g.arc(h.x * T, h.y * T, 1.2 * T, 0, 7); g.fill(); if (hole) g.drawImage(hole, (h.x - 2.3) * T, (h.y - 2.3) * T, 4.6 * T, 4.6 * T); }
+    if (rival) { f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, fog.width, fog.height); f.fillStyle = 'rgba(240,246,251,0.60)'; f.fillRect(0, 0, fog.width, fog.height); f.globalCompositeOperation = 'destination-out'; for (const [x, y] of EYES) { const X = x * T / 2, Y = y * T / 2, R = SIGHT * T / 2, q = f.createRadialGradient(X, Y, R * 0.9, X, Y, R); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = q; f.beginPath(); f.arc(X, Y, R, 0, 7); f.fill(); } g.drawImage(fog, 0, 0, cv.width, cv.height); }
+    // the trails and holes stay clear through the shimmer; the robots don't
+    for (const b of bots) { if (rival && !near(b.x, b.y)) continue; g.save(); g.translate(b.x * T, b.y * T); g.rotate(b.a); g.globalAlpha = b.stuck > 0 ? 0.65 : 1; g.fillStyle = '#0b2233'; g.beginPath(); g.moveTo(19, 0); g.lineTo(-13, -15); g.lineTo(-7, 0); g.lineTo(-13, 15); g.closePath(); g.lineWidth = 7; g.strokeStyle = '#0b2233'; g.stroke(); g.fillStyle = '#5df0ea'; g.fill(); g.restore(); }
+  };
+  const tell = () => {
+    const [name, first] = WAYS[way] || ['', '']; let s = 'Pick one of the four ways above. Then look at it from the rival\'s side.';
+    if (way >= 0 && !over) s = first; else if (way >= 0) s = first + ' ' + [
+      `Each spot holds ten Warbots. After that the crust broke under ${sunk} of them, and each was stuck for 10 seconds. The rest went around. The rival can follow your trail the whole way.`,
+      'No spot carries more than a few of them, so the crust holds. They still leave trails, and a wide band means an army.',
+      "It takes longer, but there's no trail and nothing breaks. The rival sees nothing until they're 8 tiles away.",
+      "It holds any weight and takes no trail. But the rival can see the road, so it knows where you'll come.",
+    ][way]; if (rival && way >= 0) s += ' ' + (way < 2 ? "This is the rival's view: trails, but no robots until they come close." : "This is the rival's view: no robots and no trails until they come close."); say.textContent = s;
+    const rows = way < 0 ? [['Warbots ready', MANY]] : [['Warbots across', `${arrived} of ${MANY}`], ['Broke through', sunk], ['Time so far', `${Math.round(clock)} seconds`], ['Rival first sees a robot', seenAt === null ? 'Not yet' : `At ${Math.round(seenAt)} seconds`]]; if (over && way >= 0) rows[2][0] = 'Time for all of them';
+    state.innerHTML = rows.map(([a, b]) => `<li>${a}<b>${b}</b></li>`).join('');
+  };
+  const press = (id, n) => [...document.getElementById(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === n));
+  const go = (n) => { setup(n); press('sets', n); over = false; const me = ++run; tell();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { while (arrived < MANY && clock < 400) step(0.1); over = true; tell(); draw(); return; }
+    let was = performance.now(), told = 0; const tick = (now) => { if (me !== run) return; let dt = Math.min(0.12, (now - was) / 1000) * SPEEDUP; was = now; for (; dt > 0; dt -= 0.1) step(Math.min(0.1, dt)); if (arrived >= MANY || clock > 400) over = true; draw(); if (over || now - told > 250) { told = now; rows(); } if (over) tell(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
+  const rows = () => { const s = say.textContent; tell(); if (!over) say.textContent = s; };
+  document.getElementById('sets').innerHTML = WAYS.map(([n], i) => `<button type="button" id="way${i}" aria-pressed="false">${n}</button>`).join('');
+  document.getElementById('who').innerHTML = ['What you see', 'What the rival sees'].map((n, i) => `<button type="button" id="who${i}" aria-pressed="${!i}">${n}</button>`).join('');
+  [...document.getElementById('sets').children].forEach((b, i) => { b.onclick = () => go(i); });
+  [...document.getElementById('who').children].forEach((b, i) => { b.onclick = () => { rival = !!i; press('who', i); tell(); draw(); }; });
+  bots = Array.from({ length: MANY }, (_, k) => ({ x: 13.6 + (k % 8) * 1.6, y: 55.9 + (k >> 3) * 1.7, a: -Math.PI / 2, trail: [], stuck: 0 })); tell();
+  const load = (n) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `img/${n}.webp`; });
+  Promise.all(['map-a', 'hole'].map(load)).then(([a, b]) => { pic = a; hole = b; draw(); }, () => { say.textContent = "The map's picture didn't load. Reload the page to try again."; });
+}
+</script>
+</body></html>

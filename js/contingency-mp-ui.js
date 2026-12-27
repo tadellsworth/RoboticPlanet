@@ -194,7 +194,7 @@ function cgmRoom() {
   if (host && back) h += '<button type="button" class="btn ghost cgs-advb" data-x="m-other"><span>Join instead</span><small>Someone has opened it already</small></button>';
   else if (host) h += `<button type="button" class="btn ghost cgs-advb" data-x="adv" id="cgs-advb" aria-expanded="false" aria-controls="cgs-adv"><span>Advanced</span><small id="cgs-advn">${cgsAdvNote()}</small></button>${cgmAdvanced(picks)}`;
   h += '<section class="cgs-adv cgs-dos" id="cgs-dos" role="group" aria-label="Sealed orders" hidden></section>';
-  const small = CGP.note || (none ? 'Every vanguard is taken' : '') || (host ? why || (wait.length ? `Waiting for ${wait.map((s) => esc(s.name)).join(' and ')}` : 'Everyone is ready') : ready ? 'The host starts it' : 'Say when');
+  const small = CGP.note || (none ? 'Every vanguard is taken' : '') || (host ? why || (wait.length ? `Waiting for ${wait.map((s) => esc(s.name)).join(' and ')}` : 'Everyone is ready') : ready ? 'The host starts it' : 'Press when ready');
   h += `<button type="button" class="cg-start${host && why ? ' cgm-not' : ''}" data-x="${host ? 'm-start' : 'm-ready'}"${host && why ? ' aria-disabled="true"' : ''}${host ? '' : ` aria-pressed="${ready}"`}><span class="cgs-seal" id="cgs-seal">${cgsImg(mine)}</span><span class="cgs-startt"><small role="status">${small}</small><b>${host ? cgmArmed() ? 'Start anyway' : back ? 'Carry on' : 'Start campaign' : ready ? 'Ready' : 'I\'m ready'}</b></span><span class="cgs-chev" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
   return (CGP.html = `${h}</footer></div>`);
 }
@@ -205,7 +205,7 @@ function cgmBackRows(back, picks, on, name, host) {
   back.sides.forEach((x, k) => {
     if (!cgmMayTake(x)) return;
     const s = at(x.cs), ai = back.ai.includes(k), n = esc(x.who || '');
-    const say = x.dead ? `${s ? name(s) : n} <em>carrier dark</em>` : s ? `${name(s)}${x.who !== null && s.name !== x.who && s.color < 4 ? ` <em>in ${n}'s place</em>` : ''}` : x.who === null ? 'The computer plays it <em>until someone takes it</em>' : ai ? `The computer plays it from now on <em>${n} gives it up</em>` : `${n} isn't here <em>the computer holds the ground until they join with the code</em>`;
+    const say = x.dead ? `${s ? name(s) : n} <em>out of the campaign</em>` : s ? `${name(s)}${x.who !== null && s.name !== x.who && s.color < 4 ? ` <em>in ${n}'s place</em>` : ''}` : x.who === null ? 'The computer plays it <em>until someone takes it</em>' : ai ? `The computer plays it from now on <em>${n} gives it up</em>` : `${n} isn't here <em>the computer plays for them until they join with the code</em>`;
     h += `<li style="--c:${CONT_CS_COLORS[x.cs]}"><b>${CONT_CS_NAMES[x.cs]}</b><span>${say}</span>${host && !s && x.who !== null && !x.dead ? `<button type="button" class="btn small ghost" data-x="m-hold" data-k="${k}">${ai ? `Keep it for ${n}` : 'Give it to the computer'}</button>` : ''}</li>`;
   });
   return `${h}</ul>`;
@@ -217,7 +217,7 @@ function cgmAdvanced(picks) {
   free.forEach((c, k) => {
     h += `<label class="cg-row"><span class="cgs-dn" style="--c:${CONT_CS_COLORS[c]}"><img src="${cgsEmblem(c, true)}" alt=""><span>${CONT_CS_NAMES[c]}</span></span><select data-doc="${k}" aria-label="${CONT_CS_NAMES[c]}'s doctrine"><option value="random">Random</option>${CONT_DOCTRINES.map((d) => `<option value="${d}" ${CGN.docs[k] === d ? 'selected' : ''}>${docLabel(d)}</option>`).join('')}</select></label>`;
   });
-  h += `<p class="hint">${free.length ? 'How each builds and fights. Random: dealt as the campaign starts.' : 'None: every vanguard has a person.'}</p></fieldset><fieldset><legend class="cg-lbl">The campaign</legend>`;
+  h += `<p class="hint">${free.length ? 'How each builds and fights. Random: picked when the campaign starts.' : 'None: every vanguard has a person.'}</p></fieldset><fieldset><legend class="cg-lbl">The campaign</legend>`;
   h += `<div class="cg-row"><span>The Murmur</span><div class="seg" role="radiogroup" aria-label="The Murmur">${['off', 'normal', 'rampant'].map((m) => `<button type="button" ${cgsRadio(CGN.murmur === m)} class="${CGN.murmur === m ? 'on' : ''}" data-x="m-set" data-o="murmur" data-k="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>`;
   h += `<label class="cg-row"><span>Events</span><input type="checkbox" id="cg-o-events" ${CGN.events ? 'checked' : ''}></label>`;
   h += `<label class="cg-row"><span>Turn cap <small>The campaign ends at T+31</small></span><input type="checkbox" id="cg-o-cap" ${CGN.cap ? 'checked' : ''}></label>`;
@@ -387,7 +387,7 @@ function cgmEvent(what, x) {
   if (!G) return;
   if (what === 'battle') { const P = G.C.play[x.b]; if (P && P.who.includes(G.me)) cgmFight(x.b); else if (CG.on) cgSync(); return; }
   if (!CG.on) { cgmMeanwhile(what, x); return; }
-  if (what === 'talk') { if (x.quit) { CGP.told = `${CONT_CS_NAMES[G.base.sides[x.s].cs]} is the computer's from here on: its commander has left for good.`; CGP.toldAt = performance.now(); } if (x.offer !== undefined || x.declined || x.quit || x.away) cgmDealt(x); else cgmSync(); return; }
+  if (what === 'talk') { if (x.quit) { CGP.told = `${CONT_CS_NAMES[G.base.sides[x.s].cs]} is played by the computer from now on: its player left for good.`; CGP.toldAt = performance.now(); } if (x.offer !== undefined || x.declined || x.quit || x.away) cgmDealt(x); else cgmSync(); return; }
   if (what === 'deal') { cgmDealt(x, true); return; }
   if (what === 'reveal') { if (CG_DOCK[CG.sheet] || CG.sheet === 'offer' || CG.sheet === 'deal') cgSheet(null); CG.group = 0; CG.pick = -1; sfx('whoosh'); cgSync(); return; }
   if (what === 'joined') {
@@ -503,7 +503,7 @@ function cgmSync() {
   $('cg-battles').classList.toggle('danger', !!mine); $('cg-battles').classList.toggle('ghost', !mine);
   if (CGP.told) $('cg-orders').innerHTML = `<span class="cg-led amber" aria-hidden="true"></span><span class="cg-olist" role="status">${esc(CGP.told)}</span>`;
   else if (plan && ready) $('cg-orders').innerHTML = `<span class="cg-led good" aria-hidden="true"></span><span class="cg-olist">Ready. Waiting for ${esc(cgmNames(cgmLive(R).filter((s) => s !== G.me && !C.ready.includes(s)))) || 'the others'}.</span>`;
-  else if (out) $('cg-orders').innerHTML = '<span class="cg-led off" aria-hidden="true"></span><span class="cg-olist">Carrier dark. You hear the others play on.</span>';
+  else if (out) $('cg-orders').innerHTML = '<span class="cg-led off" aria-hidden="true"></span><span class="cg-olist">You are out of the campaign. You can keep watching.</span>';
   if (CG.sheet === 'board') cgmBoardFresh();
   cgmClock();
 }
@@ -518,14 +518,14 @@ function cgmDealBtn(r) {
   if (mine) return `<button type="button" class="btn small" data-x="m-unask" data-r="${r}" data-kind="${mine.kind}">Offered: take it back</button>`;
   if (kind) return `<button type="button" class="btn small" data-x="m-ask" data-r="${r}" data-kind="${kind}">Offer ${kind === 'truce' ? 'a truce' : 'an alliance'}</button>`;
   if (contFriends(G.base, G.me, r)) return '';
-  return `<small class="cgm-nobody">${cgmDealWhy(G.base, G.me, r, 'truce') === 'win' ? 'Transmitting: no truce until it is settled' : 'Away: nobody to answer an offer'}</small>`;
+  return `<small class="cgm-nobody">${cgmDealWhy(G.base, G.me, r, 'truce') === 'win' ? 'An Uplink win is near: no truces now' : 'Away: can\'t answer an offer'}</small>`;
 }
 /** Another person's offer (a cgSheet). */
 function cgmDealSheet() {
   const G = CGP.G, D = G.C.asks.find((x) => x.to === G.me && x.from === CGP.deal) || G.C.asks.find((x) => x.to === G.me), R = G.run;
   if (!D) return '<header class="cg-sh-head"><div><h2>That offer is gone</h2></div></header><div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="m-stay">Close</button></div>';
   const S = R.sides[D.from], off = Object.entries(R.orders).filter(([id, P]) => P.length && contGroup(R, +id) && contGroup(R, +id).side === G.me && R.t[P[P.length - 1]].owner === D.from).map(([, P]) => esc(contName(P[P.length - 1])));
-  return `<header class="cg-sh-head"><div><p class="cg-lbl">On open channels</p><h2>${contSideName(R, D.from)} offers ${D.kind === 'alliance' ? 'an alliance' : 'a truce'}</h2></div></header>
+  return `<header class="cg-sh-head"><div><p class="cg-lbl">Offer</p><h2>${contSideName(R, D.from)} offers ${D.kind === 'alliance' ? 'an alliance' : 'a truce'}</h2></div></header>
     <p>${esc(cgWho(R, D.from))} offers ${cgOfferWhat(D.kind)}. It's in force as soon as you accept.${S.broke ? ` <b>${contSideName(R, D.from)} has broken ${S.broke === 1 ? 'a truce' : `${S.broke} truces`} before.</b>` : ''}</p>
     ${off.length ? `<p>Your order${off.length > 1 ? 's' : ''} into ${off.join(' and ')} would be called off.</p>` : ''}
     <div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="m-yes" data-r="${D.from}" data-kind="${D.kind}">Accept</button><button type="button" class="btn big" data-x="m-no" data-r="${D.from}" data-kind="${D.kind}">Decline</button><button type="button" class="btn big ghost" data-x="m-stay">Later</button></div>`;
@@ -537,7 +537,7 @@ function cgmDealt(x, deal) {
   if (deal && (x.from === me || x.to === me)) {
     const o = x.from === me ? x.to : x.from;
     say = `${x.kind === 'truce' ? `Truce with ${name(o)} for ${contPace(CGP.G.base).truce} years` : `Allied with ${name(o)}`}.${x.off ? ` ${x.off === 1 ? 'An order of yours is' : `${x.off} orders of yours are`} called off.` : ''}`; sfx('complete');
-  } else if (x.offer && x.offer.to === me) { say = `${name(x.offer.from)} offers you ${what(x.offer.kind)}: answer it by their name, up there.`; sfx('alert'); }
+  } else if (x.offer && x.offer.to === me) { say = `${name(x.offer.from)} offers you ${what(x.offer.kind)}: answer next to their name, at the top.`; sfx('alert'); }
   else if (x.declined && x.declined.from === me) { say = `${name(x.declined.to)} says no to ${what(x.declined.kind)}.`; sfx('alert'); }
   if (say) { CGP.told = say; CGP.toldAt = performance.now(); }
   if (deal) { CG.run = G.run; if (CG.group && !contGroup(CG.run, CG.group)) CG.group = 0; cgmKeep(); }
@@ -580,14 +580,14 @@ function cgmBattle(R, b) {
   const att = b.sides.filter((s) => s !== b.defender && s !== CONT_MURMUR), def = b.sides.filter((s) => !att.includes(s));
   const line = b.kind === 'surge' ? `${cgmSide(R, CONT_MURMUR)} <em>surges against</em> ${b.sides.filter((s) => s !== CONT_MURMUR).map((s) => cgmSide(R, s)).join(' ')}`
     : def.length ? `${att.map((s) => cgmSide(R, s)).join(' <em>and</em> ')} <em>${att.length > 1 || att[0] === me ? 'attack' : 'attacks'}</em> ${def.map((s) => cgmSide(R, s)).join(' ')}`
-      : `${att.map((s) => cgmSide(R, s)).join(' <em>and</em> ')} <em>land at once</em>`;
+      : `${att.map((s) => cgmSide(R, s)).join(' <em>and</em> ')} <em>land at the same time</em>`;
   const btn = (w, text, main) => `<button type="button" class="btn small ${main ? 'primary cg-focus' : 'ghost'}" data-x="m-say" data-w="${w}" data-b="${b.id}">${text}</button>`;
   const mates = open ? cgmMates(G, b) : {}, beside = mates[me] ?? -1, joining = open ? cgmJoining(G, b) : [], unsaid = open ? cgmUnsaid(G, b) : [];
   let state, cls = '', say = '', btns = '', choose = false;
   if (b.result) {
     const w = b.result.winner;
     state = b.result.played ? 'Played' : 'Auto-resolved';
-    say = w === me ? `Won${b.result.scarred ? ', at a cost' : ''}.` : w === CONT_MURMUR ? 'The Murmur holds the ground.' : `${esc(cgWho(R, w))} won.`;
+    say = w === me ? `Won${b.result.scarred ? ', with heavy losses' : ''}.` : w === CONT_MURMUR ? 'The Murmur holds the ground.' : `${esc(cgWho(R, w))} won.`;
   } else if (play) {
     const inIt = play.who.includes(me), side = play.who.filter((s) => b.with && b.with[s] !== undefined);
     state = 'Under way'; cls = 'no';
@@ -614,7 +614,7 @@ function cgmBattle(R, b) {
     else if (cgmSpent(G, me, b.id)) { state = 'Choosing'; say = `${nm(here)} ${here.length > 1 ? 'choose' : 'chooses'}.`; }
     else {
       choose = !word && here.some((s) => W[s] === 'play'); state = word === 'no' ? 'Staying out' : 'Your ally'; cls = choose ? 'no' : '';
-      say = `Your Command Group is next door. Share ${nm([beside])}'s base and bring ${m} warbots${G.cfg.each === 'one' ? `: it counts as your battle this ${contTurnWord(R)}` : ''}.`;
+      say = `Your Command Group is in the next territory. Share ${nm([beside])}'s base and bring ${m} warbots${G.cfg.each === 'one' ? `: it counts as your battle this ${contTurnWord(R)}` : ''}.`;
       btns = btn('join', `Fight beside ${nm([beside])}`, choose) + (word === 'no' ? '' : btn('no', 'Stay out', false));
     }
   } else { state = 'Choosing'; say = wait.length ? `${nm(wait)} ${wait.length > 1 ? 'choose' : 'chooses'}.` : 'About to begin.'; }
@@ -642,8 +642,8 @@ function cgmLeave(to) {
 function cgmLeaving() {
   const G = CGP.G, R = G.base, others = contPeople(R).filter((s) => s !== G.me), kept = !!CGP.slot, team = others.some((s) => contAllies(R, G.me).includes(s));
   let h = `<header class="cg-sh-head"><div><p class="cg-lbl">Room ${esc(NET.code)}</p><h2>Leave the campaign?</h2></div></header>`;
-  h += `<p><b>For now:</b> the computer holds your ground until you're back. It defends, attacks nobody and saves your Reserve.${others.length ? ` ${esc(cgmNames(others))} can play on, or stop here too.` : ''} ${kept ? 'The campaign stays in <b>Campaigns</b>: any of you can bring it back another day.' : 'It isn\'t kept on this device (no free slot), so one of the others has to bring it back.'}</p>`;
-  if (R.sides[G.me].alive) h += `<p><b>For good:</b> ${CONT_CS_NAMES[R.sides[G.me].cs]} becomes the computer's to play${team ? ', still on your ally\'s side' : ', a rival like any other'}, and this campaign leaves your list.</p>`;
+  h += `<p><b>For now:</b> the computer plays for you until you're back. It defends, attacks nobody and saves your Reserve.${others.length ? ` ${esc(cgmNames(others))} can play on, or stop here too.` : ''} ${kept ? 'The campaign stays in <b>Campaigns</b>: any of you can bring it back another day.' : 'It isn\'t kept on this device (no free slot), so one of the others has to bring it back.'}</p>`;
+  if (R.sides[G.me].alive) h += `<p><b>For good:</b> ${CONT_CS_NAMES[R.sides[G.me].cs]} is played by the computer from then on${team ? ', still on your ally\'s side' : ', as a rival'}, and this campaign leaves your list.</p>`;
   return `${h}<div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="m-leave">Leave for now</button><button type="button" class="btn big" data-x="m-stay">Stay</button><button type="button" class="btn big danger" data-x="m-quit">${cgmArmed() ? 'Press again: leave for good' : 'Leave for good'}</button></div>`;
 }
 /** Leave for now, or (pressed twice) for good, to where the press came from. */

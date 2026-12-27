@@ -86,17 +86,17 @@ const SCEN_DIG = {
 
 const SCENARIOS = {
   supply: {
-    id: 'supply', name: 'Supply line', line: 'One holds the front, one keeps it fed.',
-    brief: 'A front far up Long haul with no mines near it, and a home colony to keep it stocked by rail, road or air. The rival raids the line on purpose; starve the front and it falls.',
+    id: 'supply', name: 'Supply line', line: 'One holds the front, one supplies it.',
+    brief: 'One of you holds a front far up Long haul, with no mines near it. The other supplies it from the home colony by rail, road or air. The rival raids the supply line. If the front has no supplies for too long, you lose.',
     intro: [
       'Contingency directive: hold the forward position. Two Commands landed: one at the front, one at home.',
-      'The front has no Ore, Crystal or oil in reach. It eats a ration of Ammo and Fuel every 20 seconds.',
-      'It draws what it lacks from Home\'s storage near it: the forward Depot by the railhead, or a Rail Station or Mooring Mast there.',
-      'The rival, a Salvager, raids the line between them on purpose. Hold the front until relieved.',
+      'The front has no Ore, Crystal or oil in reach. It uses a ration of Ammo and Fuel every 20 seconds.',
+      'It takes what it lacks from Home\'s storage near it: the forward Depot by the railhead, or a Rail Station or Mooring Mast there.',
+      'The rival, a Salvager, raids the line between them. Hold the front until the time is up.',
     ],
     mode: 'versus', shape: 1, size: 1, players: 3, seed: 11, biome: 'desert', rough: 1, rich: 1, murmur: 'off', style: 'raider', rival: 2,
     seats: [
-      { key: 'front', name: 'The Front', job: 'Hold the far front against the rival: its guns, its garrison, its walls.', start: 'Ten warbots, two Bulwarks and two Minigun Nests; no mines in reach.',
+      { key: 'front', name: 'The Front', job: 'Hold the far front against the rival. You run its guns, its garrison and its walls.', start: 'Ten warbots, two Bulwarks and two Minigun Nests; no mines in reach.',
         goals: [
           { key: 'guns', text: 'Have {n} guns up at the front', n: [4, 5, 6], count: (C) => scenGuns(0),
             hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Minigun Nest</b> (<kbd>G</kbd>) or <b>Pulse Turret</b> (<kbd>T</kbd>).', ui: ".bcard[data-t='minigun'], .bcard[data-t='turret']" },
@@ -105,14 +105,14 @@ const SCENARIOS = {
         ] },
       { key: 'home', name: 'Home', job: 'Run the home economy and keep the front stocked: Ammo and Fuel above all.', start: 'A Rail Station by the base, and the railhead: an Outpost and the forward Depot by the front.',
         goals: [
-          { key: 'sent', text: 'Send {n} goods up the line', n: [150, 250, 350], count: (C) => C.sent || 0,
+          { key: 'sent', text: 'Send {n} goods to the front', n: [150, 250, 350], count: (C) => C.sent || 0,
             hint: 'Tap the forward Depot → <b>Supply orders</b>: Ammo and Fuel <b>+5</b>. The front draws from it.', ui: "#sh-keep .keep-cell[data-g='ammo'] [data-d='5'], #sh-keep .keep-cell[data-g='fuel'] [data-d='5']" },
           { key: 'carrier', text: 'Run a Freight Train, Road Train or Airship', n: 1, count: (C) => scenOwn(1, ['freight', 'roadtrain', 'airship']),
             hint: 'Lay rail to a <b>Rail Station</b> (<kbd>N</kbd>) by the Depot, then its yard: Freight Trains <b>+1</b>.', ui: ".bcard[data-t='station'], #sh-yard .order-row[data-k='freight'] [data-d='1']" },
         ] },
     ],
     shared: { key: 'hold', text: 'Hold the front for {n} minutes', n: [18, 22, 26], count: (C) => Math.floor(S.time / 60),
-      hint: 'Keep the front fed (Ammo and Fuel) and both Command Bases standing. <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
+      hint: 'Keep the front supplied (Ammo and Fuel) and both Command Bases standing. <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
     layout(m, W, H) {
       // Home lands at the south end (place 1, the generated colony's), the rival at the nearer of the north end's two
       // (place 2), and the front (place 0) on open level ground two fifths of the way down, with no deposits in reach.
@@ -145,7 +145,7 @@ const SCENARIOS = {
         if (op) postMsg(1, 'Your railhead: an Outpost and the forward Depot, south of the front. The front draws from your storage there.', op.x, op.y, 'info');
       }
       for (const p of [0, 1]) postMsg(p, p === 0 ? 'You hold the front. Its Command Base draws Ammo, Fuel and building goods from Home\'s storage within 13 tiles: the forward Depot to the south.'
-        : 'You run home. The front lives on what you send: stock the forward Depot by the railhead (its Supply orders), or run a train, Road Train or Airship there.', F.x, F.y, 'info');
+        : 'You run the home base. The front needs the supplies you send: stock the forward Depot by the railhead (its Supply orders), or run a train, Road Train or Airship there.', F.x, F.y, 'info');
     },
     tick(C) {
       const F = getE(S.players[0].lander);
@@ -158,22 +158,22 @@ const SCENARIOS = {
   },
   relief: {
     id: 'relief', name: 'Relief column', line: 'One holds out, one builds the column.',
-    brief: 'One Command is besieged far up the map with a fixed army and no factory; waves of the Murmur come at it. The other lands far off with an economy and no army, and must build one and arrive in time.',
+    brief: 'One Command is under siege far up the map, with a fixed army and no factory. Waves of the Murmur attack it. The other lands far away with an economy but no army. It must build an army and arrive in time.',
     intro: [
       'Contingency directive: relieve the Holdfast. Two Commands landed sixty tiles apart.',
-      'The Holdfast has its army and nothing more: no Bot Foundry, no Barracks, no Airfield. The Maw lies north of it.',
-      'Every few minutes a wave of the Murmur comes down at the Holdfast, bigger each time.',
+      'The Holdfast has only the army it landed with: no Bot Foundry, no Barracks, no Airfield. The Maw lies north of it.',
+      'Every few minutes a wave of the Murmur attacks the Holdfast, bigger each time.',
       'The Relief has a Bot Foundry and an economy, but no army. Build one, march it north, and hold together.',
     ],
     mode: 'colony', shape: 1, size: 1, players: 2, seed: 5521, biome: 'desert', rough: 1, rich: 1, murmur: 'active', rival: -1,
     seats: [
-      { key: 'hold', name: 'The Holdfast', job: 'Hold out under siege with the army you landed with: no factory, so spend it well.', start: 'Twelve warbots, two Bulwarks, two Skirmishers, two Pulse Turrets, two Minigun Nests and a Fuel Station.',
+      { key: 'hold', name: 'The Holdfast', job: 'Hold out under siege with the army you landed with. You have no factory, so you can\'t replace losses.', start: 'Twelve warbots, two Bulwarks, two Skirmishers, two Pulse Turrets, two Minigun Nests and a Fuel Station.',
         ban: ['foundry', 'barracks', 'airfield'],
         goals: [
           { key: 'guns', text: 'Have {n} guns up', n: [5, 6, 7], count: (C) => scenGuns(0),
             hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Pulse Turret</b> (<kbd>T</kbd>), facing the Maw to the north.', ui: ".bcard[data-t='turret'], .bcard[data-t='minigun']" },
           { key: 'alive', text: 'Keep {n} of your army standing', n: [6, 5, 4], hold: true, count: (C) => scenOwn(0, null),
-            hint: 'Pull hurt warbots back behind the guns: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) by the base.', ui: '#btn-attack, #ar-hold' },
+            hint: 'Pull damaged warbots back behind the guns: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) by the base.', ui: '#btn-attack, #ar-hold' },
         ] },
       { key: 'col', name: 'The Relief', job: 'Build an army from nothing and march it north to the Holdfast in time.', start: 'A Bot Foundry already standing, and Alloy and Chips for the first warbots.',
         goals: [
@@ -184,7 +184,7 @@ const SCENARIOS = {
         ] },
     ],
     shared: { key: 'waves', text: 'Hold out through wave {n}', n: [7, 8, 9], count: (C) => (S.horde ? S.horde.cleared || 0 : 0),
-      hint: 'The waves come at the Holdfast only. Clear each before the next; <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
+      hint: 'The waves attack only the Holdfast. Destroy each one before the next; <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
     layout(m, W, H) {
       // The Relief lands at the south end (place 1), the Holdfast (place 0) on open level ground three tenths of the way
       // down from the north; the Maw goes where the north colony would have landed (m.scenMaw: see scenInit).
@@ -215,28 +215,28 @@ const SCENARIOS = {
       bump(Rl.stock, 'alloy', 8); bump(Rl.stock, 'chip', 4);
       preBuild(1, 'foundry', Rl.x + 3, Rl.y - 2, { reach: 6, road: true });
       postMsg(0, 'You are the Holdfast. No factory: the army you landed with is all you get until the Relief arrives. The Maw lies to the north.', F.x, F.y, 'info');
-      postMsg(1, `You are the Relief. The Holdfast is besieged ${Math.round(dist(F.x, F.y, Rl.x, Rl.y))} tiles north. Your Bot Foundry stands ready: build warbots and march them there.`, Rl.x, Rl.y, 'info');
+      postMsg(1, `You are the Relief. The Holdfast is besieged ${Math.round(dist(F.x, F.y, Rl.x, Rl.y))} tiles north. Your Bot Foundry is ready: build warbots and march them there.`, Rl.x, Rl.y, 'info');
     },
   },
 
   convoys: {
-    id: 'convoys', name: 'Trade Post convoys', line: 'One trades, one rides shotgun.',
-    brief: 'Both Commands run trade convoys to the neutral Trade Post, the last part of the Accord anyone obeys, and hold it. A Salvager rival ambushes the lanes and wants the Post. Scored on runs delivered, not land.',
+    id: 'convoys', name: 'Trade Post convoys', line: 'One trades, one escorts the convoys.',
+    brief: 'Both Commands run trade convoys to the neutral Trade Post and hold it. A Salvager rival ambushes the convoys and tries to take the Post. You win by delivering trade runs, not by holding land.',
     intro: [
       'Contingency directive: keep the Accord ledger open. The Trade Post still trades at Accord rates, with whoever holds it.',
       'Both Commands have a Trade Terminal docked and a Road Train on the road. Every run that gets through counts.',
-      'You hold the Post. The rival, a Salvager, waits on the lanes for convoys and wants the Post: hold it, escort, clear the road.',
+      'You hold the Post. The rival, a Salvager, ambushes convoys and tries to take the Post. Hold it, escort the convoys and clear the road.',
     ],
     mode: 'versus', shape: 0, size: 1, players: 3, seed: 21, biome: 'savanna', rough: 1, rich: 1, murmur: 'off', style: 'raider', rival: 2,
     seats: [
-      { key: 'trade', name: 'The Trader', job: 'Run the long routes: keep the Terminal busy and the convoys rolling.', start: 'A Trade Terminal at the Trade Post, two Road Trains, and goods to sell.',
+      { key: 'trade', name: 'The Trader', job: 'Run the long trade routes: keep the Terminal busy and the convoys moving.', start: 'A Trade Terminal at the Trade Post, two Road Trains, and goods to sell.',
         goals: [
           { key: 'runs', text: 'Make {n} trade runs', n: [4, 6, 8], count: (C) => scenRuns(0),
             hint: 'Tap the Terminal → a <b>Send</b> good, a <b>Bring back</b> one → <b>Start route</b> (<kbd>G</kbd>).', ui: '#sh-tgive, #sh-tget, #sh-tgo' },
           { key: 'safe', text: 'Lose at most {n} convoys', n: [3, 2, 1], hold: true, count: (C) => ((S.players[0].stats.convoysLost || 0) <= mPick([3, 2, 1], C.d) ? mPick([3, 2, 1], C.d) : 0),
             hint: 'Tap the Terminal → <b>Escort</b> (<kbd>O</kbd>): two warbots ride with each convoy.', ui: '#sh-escort' },
         ] },
-      { key: 'escort', name: 'The Escort', job: 'Keep the lanes open: warbots and guns where the Salvager waits, and a short route of your own.', start: 'A Trade Terminal at the Trade Post, a Road Train, and six more warbots.',
+      { key: 'escort', name: 'The Escort', job: 'Protect the convoy roads from the Salvager with warbots and guns, and run a short route of your own.', start: 'A Trade Terminal at the Trade Post, a Road Train, and six more warbots.',
         goals: [
           { key: 'runs', text: 'Make {n} trade runs', n: [2, 3, 4], count: (C) => scenRuns(1),
             hint: 'Tap the Terminal → a <b>Send</b> good, a <b>Bring back</b> one → <b>Start route</b> (<kbd>G</kbd>).', ui: '#sh-tgive, #sh-tget, #sh-tgo' },
@@ -262,17 +262,17 @@ const SCENARIOS = {
       computeTerritory();
       for (const g in { cement: 30, crystal: 16, fiber: 10 }) bump(A.stock, g, { cement: 30, crystal: 16, fiber: 10 }[g]);
       scenArmy(1, B, { warbot: 6 });
-      postMsg(0, 'You are the Trader: your Terminal stands at a Trade Post, your Road Trains ready. Start a route and keep it running.', A.x, A.y, 'info');
+      postMsg(0, 'You are the Trader: your Terminal stands at a Trade Post, and your Road Trains are ready. Start a route and keep it running.', A.x, A.y, 'info');
       postMsg(1, 'You are the Escort: guard the convoy lanes against the Salvager, hold the Trade Post, and run a route of your own from it.', B.x, B.y, 'info');
     },
   },
   fortress: {
     id: 'fortress', name: 'Breaking the fortress', line: 'One digs under, one shells from afar.',
-    brief: 'A Warden has walled its Command Base in, with Mortar Pits and Flak behind the Walls. One Command bores a tunnel under them; the other brings Missiles up on the guns. Take the base together.',
+    brief: 'A Warden\'s Command Base stands behind Walls, with Mortar Pits and Flak Guns inside. One Command bores a tunnel under the Walls. The other destroys the guns with Missiles. Take the base together.',
     intro: [
-      'Contingency directive: reduce the fortified position. Its Walls hold; its Mortar Pits cover every approach.',
+      'Contingency directive: reduce the fortified position. It is walled in, and its Mortar Pits cover every approach.',
       'A Tunneler bores under Walls and breaks out inside. Missile Silos reach the guns from beyond their range.',
-      'Open a way in, silence the guns, and take the Command Base.',
+      'Open a way in, destroy the guns, and take the Command Base.',
     ],
     mode: 'versus', shape: 0, size: 1, players: 3, seed: 33, biome: 'autumn', rough: 1, rich: 1, murmur: 'off', style: 'turtle', rival: 2,
     seats: [
@@ -283,7 +283,7 @@ const SCENARIOS = {
           { key: 'in', text: 'Get {n} warbots inside the Walls', n: [3, 5, 7], count: (C) => scenInside(0),
             hint: 'Select warbots, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) past the tunnel\'s exit.', ui: '#btn-attack, #ar-hold' },
         ] },
-      { key: 'gun', name: 'The Battery', job: 'Bring Missiles up on the fortress\'s guns, and draw their fire.', start: 'A Missile Factory already standing, and Alloy, Chips and Fuel for the first Missiles.',
+      { key: 'gun', name: 'The Battery', job: 'Destroy the fortress\'s guns with Missiles, and draw their fire away from the Sappers.', start: 'A Missile Factory already standing, and Alloy, Chips and Fuel for the first Missiles.',
         goals: [
           { key: 'silo', text: 'Build a Missile Silo', n: 1, count: (C) => scenBuilt(1, 'silo'),
             hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Missile Silo</b> (<kbd>I</kbd>), within reach of the fortress.', ui: ".bcard[data-t='silo']" },
@@ -304,17 +304,17 @@ const SCENARIOS = {
       addBot(0, 'tunneler', A.x + 0.5, A.y + 2.5);
       preBuild(1, 'munitions', B.x + 3, B.y - 2, { reach: 6, road: true });
       for (const g in { alloy: 14, chip: 6, fuel: 10, cement: 10 }) bump(B.stock, g, { alloy: 14, chip: 6, fuel: 10, cement: 10 }[g]);
-      postMsg(0, 'You are the Sappers. The fortress is walled all round: your Tunneler bores under the Walls and breaks out inside.', A.x, A.y, 'info');
-      postMsg(1, 'You are the Battery. Your Missile Factory stands ready: a Missile Silo in reach of the fortress knocks out its guns.', B.x, B.y, 'info');
+      postMsg(0, 'You are the Sappers. The fortress has Walls all around it: your Tunneler bores under the Walls and breaks out inside.', A.x, A.y, 'info');
+      postMsg(1, 'You are the Battery. Your Missile Factory is ready: build a Missile Silo in reach of the fortress and destroy its guns.', B.x, B.y, 'info');
     },
   },
   uplinks: {
     id: 'uplinks', name: 'The Uplink race', line: 'Hold all three, together.',
-    brief: 'Three Uplinks, and whoever holds them speaks for Ithaca I. Hold all three between you, unjammed, long enough; the rival wins if it holds two of them alone for five minutes.',
+    brief: 'There are three Uplinks on the map. Hold all three between you, unjammed, until the clock runs out. The rival wins if it holds two of them for five minutes.',
     intro: [
       'Contingency directive: secure the Uplinks. Under Accord rules, whoever holds them speaks for the planet.',
       'They come online at minute 8. An Uplink is held while it stands in your land and no rival warbot jams it.',
-      'The rival wants them too: two of them in its land for five minutes, and it speaks for Ithaca I.',
+      'The rival wants them too. It wins if it has two of them in its land for five minutes.',
     ],
     mode: 'versus', shape: 0, size: 1, players: 3, seed: 21, biome: 'desert', rough: 1, rich: 1, murmur: 'off', style: 'balanced', rival: 2,
     seats: [
@@ -357,28 +357,28 @@ const SCENARIOS = {
   },
 
   builder: {
-    id: 'builder', name: 'Builder and guard', line: 'One raises the Great Uplink, one keeps it standing.',
-    brief: 'One Command raises a Great Uplink and transmits from it; the other keeps it alive against a Steward rival that wants the dish down. Eight minutes of transmission and you make contact.',
+    id: 'builder', name: 'Builder and guard', line: 'One builds the Great Uplink, one defends it.',
+    brief: 'One Command builds a Great Uplink and transmits from it. The other defends it against a Steward rival that tries to destroy it. Transmit for eight minutes to win.',
     intro: [
       'Contingency directive: open a channel home. A Great Uplink can still reach past the Silence, if it is held long enough.',
-      'Transmission opens 25 minutes in and needs three Generators with Fuel by the dish. Eight minutes on air makes contact.',
-      'Every rival goes for a transmitting dish first. Its armed warbots within 3 tiles jam it.',
+      'Transmission opens 25 minutes in and needs three Generators with Fuel by the dish. Eight minutes of transmission wins.',
+      'Every rival attacks a transmitting dish first. Its armed warbots within 3 tiles jam it.',
     ],
     mode: 'versus', shape: 0, size: 1, players: 3, seed: 45, biome: 'polar', rough: 1, rich: 1, murmur: 'off', style: 'balanced', rival: 2, upWin: true,
     seats: [
-      { key: 'build', name: 'The Builder', job: 'Raise the Great Uplink, power it and transmit.', start: 'The Great Uplink\'s Cement, Alloy, Chips and Crystal already in store.',
+      { key: 'build', name: 'The Builder', job: 'Build the Great Uplink, power it and transmit.', start: 'The Great Uplink\'s Cement, Alloy, Chips and Crystal already in store.',
         goals: [
-          { key: 'dish', text: 'Raise the Great Uplink', n: 1, count: (C) => scenBuilt(0, 'gup'),
+          { key: 'dish', text: 'Build the Great Uplink', n: 1, count: (C) => scenBuilt(0, 'gup'),
             hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Mega</b> (<kbd>5</kbd>) → <b>Great Uplink</b> (<kbd>U</kbd>): 3 by 3, near your base.', ui: "#build-tabs [data-g='mega'], .bcard[data-t='gup']" },
           { key: 'gens', text: 'Power it: {n} Generators beside it', n: 3, count: (C) => scenGens(0),
             hint: '<b>Make</b> (<kbd>2</kbd>) → <b>Generator</b> (<kbd>G</kbd>), within 4 tiles of the Great Uplink; keep them fed with Fuel.', ui: ".bcard[data-t='generator']" },
         ] },
-      { key: 'guard', name: 'The Guard', job: 'Keep the dish standing and unjammed: guns round it, warbots in front of it.', start: 'Two Pulse Turrets and six more warbots.',
+      { key: 'guard', name: 'The Guard', job: 'Keep the dish standing and unjammed: guns around it, warbots in front of it.', start: 'Two Pulse Turrets and six more warbots.',
         goals: [
           { key: 'guns', text: 'Have {n} guns by the Great Uplink', n: [3, 4, 5], count: (C) => scenGunsBy(1, scenDish()),
             hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Pulse Turret</b> (<kbd>T</kbd>) within 6 tiles of the dish.', ui: ".bcard[data-t='turret'], .bcard[data-t='minigun']" },
           { key: 'kills', text: 'Destroy {n} of the rival\'s robots', n: [10, 15, 20], count: (C) => Math.max(0, (S.players[2] ? S.players[2].stats.lost : 0) - (C.foeLost0 || 0)),
-            hint: 'Meet them before the dish: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) on their way in.', ui: '#btn-attack, #ar-hold' },
+            hint: 'Stop them before they reach the dish: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) on their way in.', ui: '#btn-attack, #ar-hold' },
         ] },
     ],
     shared: { key: 'air', text: 'Transmit for {n} minutes', n: 8, count: (C) => { const b = scenDish(); return b ? Math.floor((b.gT || 0) / 60) : 0; },
@@ -392,17 +392,17 @@ const SCENARIOS = {
       preBuild(1, 'turret', B.x + 2, B.y - 3, { reach: 4, road: true, stock: { crystal: 12 } });
       preBuild(1, 'turret', B.x - 2, B.y - 3, { reach: 4, road: true, stock: { crystal: 12 } });
       scenArmy(1, B, { warbot: 6 });
-      postMsg(0, `You are the Builder: the Great Uplink's goods are in your store. Raise it near your base${tw ? '' : ''}, power it, and begin transmission at minute 25.`, A.x, A.y, 'info');
-      postMsg(1, 'You are the Guard: the dish goes up in your partner\'s land. Every rival will come for it once it transmits: be there first.', B.x, B.y, 'info');
+      postMsg(0, `You are the Builder: the Great Uplink's goods are in your store. Build it near your base${tw ? '' : ''}, power it, and begin transmission at minute 25.`, A.x, A.y, 'info');
+      postMsg(1, 'You are the Guard: the dish goes up in your partner\'s land. Every rival attacks it once it transmits: have your guns and warbots there first.', B.x, B.y, 'info');
     },
   },
   fronts: {
-    id: 'fronts', name: 'Two fronts', line: 'Back to back, one reserve.',
-    brief: 'Two rivals close in from the north and the south ends of Long Haul; each of you holds one side. Between you stands one reserve of warbots: what one calls up, the other can\'t.',
+    id: 'fronts', name: 'Two fronts', line: 'Each holds one front; you share one reserve.',
+    brief: 'Two rivals attack from the north and the south ends of Long Haul, and each of you holds one side. You share one reserve of warbots: those one of you calls are not there for the other.',
     intro: [
       'Contingency directive: hold the corridor. Two rival Commands are advancing from either end.',
       'Each of you holds a front. The Carrier\'s reserve is shared: call warbots from it on the Goal card.',
-      'Every warbot one front takes is one the other won\'t have. Spend it together.',
+      'A warbot called to one front is not there for the other. Agree on how to use them.',
     ],
     mode: 'versus', shape: 22, size: 1, players: 4, seed: 6, biome: 'jungle', rough: 1, rich: 1, murmur: 'off', style: 'rusher', styles: ['rusher', 'raider'], rival: 2, rivals: [2, 3],
     reserve: { warbot: [14, 12, 10], bulwark: [4, 3, 2] },
@@ -441,16 +441,16 @@ const SCENARIOS = {
       bump(A.stock, 'fuel', 16);
       scenArmy(1, B, { skirmisher: 4 });
       bump(B.stock, 'cement', 30);
-      for (const p of [0, 1]) postMsg(p, `You hold the ${p ? 'south' : 'north'} front. A rival comes at you from that end of the map. The shared reserve's warbots are on the Goal card: ${SCEN_RESERVE.n} at a time, at your Command Base.`, p ? B.x : A.x, p ? B.y : A.y, 'info');
+      for (const p of [0, 1]) postMsg(p, `You hold the ${p ? 'south' : 'north'} front. A rival attacks you from that end of the map. The shared reserve's warbots are on the Goal card: ${SCEN_RESERVE.n} at a time, at your Command Base.`, p ? B.x : A.x, p ? B.y : A.y, 'info');
     },
   },
   holdout: {
     id: 'holdout', name: 'Holdout together', line: 'One base, two build menus.',
-    brief: 'One colony run by both of you against rising waves of the Murmur. The Engineer builds the economy, the Warden the defences: neither can build what the other does.',
+    brief: 'One colony run by both of you against growing waves of the Murmur. The Engineer builds the economy and the Warden builds the defenses. Neither can build what the other does.',
     intro: [
       'Contingency directive: hold the landing site. One Command Base, two Commands sharing it.',
       'The Maw lies at the far end of Long haul. A wave comes out of it every few minutes, bigger each time.',
-      'The Engineer builds everything but the defences; the Warden builds only the defences. Cover each other.',
+      'The Engineer builds everything but the defenses; the Warden builds only the defenses.',
     ],
     mode: 'colony', shape: 1, size: 1, players: 2, seed: 77, biome: 'savanna', rough: 1, rich: 1, murmur: 'active', rival: -1, crew: true,
     seats: [
@@ -462,7 +462,7 @@ const SCENARIOS = {
           { key: 'bots', text: 'Build {n} warbots', n: [6, 8, 10], count: (C) => scenMade(0),
             hint: 'Tap the Bot Foundry → <b>Order bots</b>: Warbots <b>+1</b>. It needs Alloy and Chips.', ui: "#sh-orders .order-row[data-k='warbot'] [data-d='1']" },
         ] },
-      { key: 'ward', name: 'The Warden', job: 'Build the defences: guns, Bunkers, Outposts, and the Walls in Paths.', start: 'Two Pulse Turrets and four warbots.',
+      { key: 'ward', name: 'The Warden', job: 'Build the defenses: guns, Bunkers, Outposts, and the Walls in Paths.', start: 'Two Pulse Turrets and four warbots.',
         menu: (type) => !!(BDEFS[type].war || BDEFS[type].mil), menuText: 'The Warden builds the Defend tab; the Engineer, the rest.',
         goals: [
           { key: 'guns', text: 'Have {n} guns up', n: [5, 7, 9], count: (C) => scenGuns(0),
@@ -483,28 +483,28 @@ const SCENARIOS = {
       preBuild(0, 'turret', tw.x - 1, tw.y, { reach: 4, road: true, stock: { crystal: 12 } });
       preBuild(0, 'turret', tw.x + 1, tw.y, { reach: 4, road: true, stock: { crystal: 12 } });
       scenArmy(0, L, { warbot: 4 });
-      postMsg(0, 'One colony, two Commands: the Engineer builds the economy, the Warden the defences. The Maw lies at the far end; the first wave comes in 2½ minutes.', L.x, L.y, 'info');
+      postMsg(0, 'One colony, two Commands: the Engineer builds the economy, the Warden the defenses. The Maw lies at the far end; the first wave comes in 2½ minutes.', L.x, L.y, 'info');
     },
   },
   argos: {
-    id: 'argos', name: 'Argos landing', line: 'Two ends of the moon, one supply.',
-    brief: 'Two Commands land at opposite ends of Argos, the silent moon. The Rim has Ore and oil but no Crystal; the Mare has Crystal but no Ore or oil. Each Command Base burns Fuel and Crystal: send each other what the other lacks, or starve.',
+    id: 'argos', name: 'Argos landing', line: 'Two bases that must supply each other.',
+    brief: 'Two Commands land at opposite ends of Argos, the silent moon. The Rim has Ore and oil but no Crystal; the Mare has Crystal but no Ore or oil. Each Command Base burns Fuel and Crystal. Send your partner what it lacks, or its base shuts down and you both lose.',
     intro: [
       'Contingency directive: hold the landing on Argos. Two Commands down, the length of the moon apart.',
-      'Each Command Base burns 1 Fuel and 1 Crystal every 30 seconds. Short of either, it goes hungry, and in time it shuts down.',
-      'The Rim has Ore and oil and no Crystal. The Mare has Crystal and no Ore or oil. Neither lasts alone.',
+      'Each Command Base burns 1 Fuel and 1 Crystal every 30 seconds. Without either one for too long, it shuts down.',
+      'The Rim has Ore and oil and no Crystal. The Mare has Crystal and no Ore or oil. Neither can last without the other.',
       'Send goods to your partner from the Goal card: a cargo hop over the craters, 40 seconds in flight. A rival Command holds the middle.',
     ],
     mode: 'versus', shape: 1, size: 2, players: 3, seed: 61, biome: 'lunar', rough: 1, rich: 1, murmur: 'off', style: 'turtle', rival: 2, send: true,
     seats: [
-      { key: 'rim', name: 'The Rim', job: 'Mine the little Ore there is, pump oil into Fuel, and keep the Mare in Fuel and Alloy.', start: 'Fuel and Alloy in store, and only 10 Crystal.',
+      { key: 'rim', name: 'The Rim', job: 'Mine the little Ore there is, make Fuel from oil, and keep the Mare supplied with Fuel and Alloy.', start: 'Fuel and Alloy in store, and only 10 Crystal.',
         goals: [
           { key: 'fuel', text: 'Send {n} Fuel to the Mare', n: [30, 40, 50], count: (C) => scenGave(0, 'fuel'),
             hint: 'Goal card → <b>10 Fuel</b>. More: <b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Oil Pump</b> (<kbd>P</kbd>), then a <b>Refinery</b> (<kbd>2</kbd> <kbd>R</kbd>).', ui: "#objective [data-scensend='fuel']" },
           { key: 'bots', text: 'Build {n} warbots', n: [4, 6, 8], count: (C) => scenMade(0),
             hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Make</b> (<kbd>2</kbd>) → <b>Bot Foundry</b> (<kbd>B</kbd>); its Chips come from the Mare.', ui: ".bcard[data-t='foundry'], #sh-orders .order-row[data-k='warbot'] [data-d='1']" },
         ] },
-      { key: 'mare', name: 'The Mare', job: 'Tap the Crystal fields, etch Chips, and keep the Rim in Crystal and Chips.', start: 'Crystal in store, and only 10 Fuel.',
+      { key: 'mare', name: 'The Mare', job: 'Mine the Crystal fields, make Chips, and keep the Rim supplied with Crystal and Chips.', start: 'Crystal in store, and only 10 Fuel.',
         goals: [
           { key: 'crystal', text: 'Send {n} Crystal to the Rim', n: [30, 40, 50], count: (C) => scenGave(1, 'crystal'),
             hint: 'Goal card → <b>10 Crystal</b>. More: <b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Crystal Tap</b> (<kbd>C</kbd>) by a field.', ui: "#objective [data-scensend='crystal']" },
@@ -546,12 +546,12 @@ const SCENARIOS = {
   },
   salvage: {
     id: 'salvage', name: 'Pathfinder salvage', line: 'One digs, one keeps the dig clear.',
-    brief: 'The Pathfinder\'s hull lies half-buried in the Rust, in no one\'s land between you. Dig out its four sections with Graders and open its vault, while a Salvager comes for the same wreck. Too slow, and the dunes bury it again.',
+    brief: 'The Pathfinder\'s hull lies half-buried in the Rust, on neutral ground between you. Dig out its four sections with Graders and open its vault before sand buries it again. A Salvager wants the same wreck.',
     intro: [
       'Contingency directive: recover the Pathfinder. Its hull lies in the dunes between the two landings. Last contact: T−40.',
       'Four sections to dig out, then the vault. Graders parked beside a dig site dig it; nothing digs while a rival robot stands within 5 tiles.',
-      'Each section dug gives up crates of the Pathfinder\'s stock. Warbots on Hold ground by the hull carry them home.',
-      'A Salvager has found the same wreck. And the Rust is drifting back over the dig: open the vault before it is buried again.',
+      'Each section dug out gives crates of the Pathfinder\'s stock. Warbots on Hold ground by the hull carry them to your base.',
+      'A Salvager wants the same wreck. Sand is also covering the dig again: open the vault before it is buried.',
     ],
     mode: 'versus', shape: 0, size: 2, players: 3, seed: 51, biome: 'desert', rough: 1, rich: 1, murmur: 'off', style: 'raider', rival: 2, dig: true,
     seats: [
@@ -562,12 +562,12 @@ const SCENARIOS = {
           { key: 'graders', text: 'Have {n} Graders', n: [3, 4, 5], count: (C) => scenOwn(0, ['grader']),
             hint: 'Tap the Bot Foundry → <b>Order bots</b>: Graders <b>+1</b>. It needs Alloy and Chips.', ui: "#sh-orders .order-row[data-k='grader'] [data-d='1']" },
         ] },
-      { key: 'screen', name: 'The Screen', job: 'Keep the dig clear of the Salvager, and carry the salvage home.', start: 'Six more warbots, two Bulwarks and a Pulse Turret.',
+      { key: 'screen', name: 'The Screen', job: 'Keep the Salvager away from the dig, and bring the salvage back.', start: 'Six more warbots, two Bulwarks and a Pulse Turret.',
         goals: [
-          { key: 'crates', text: 'Bring home {n} crates from the dig', n: [6, 10, 14], count: (C) => (S.players[1].stats.looted || 0),
-            hint: 'Select warbots, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) by the hull: they carry crates home.', ui: '#btn-attack, #ar-hold' },
+          { key: 'crates', text: 'Bring back {n} crates from the dig', n: [6, 10, 14], count: (C) => (S.players[1].stats.looted || 0),
+            hint: 'Select warbots, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) by the hull: they bring back its crates.', ui: '#btn-attack, #ar-hold' },
           { key: 'kills', text: 'Destroy {n} of the Salvager\'s robots', n: [8, 12, 16], count: (C) => Math.max(0, (S.players[2] ? S.players[2].stats.lost : 0) - (C.foeLost0 || 0)),
-            hint: 'Meet its bands before the hull: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) on their way in.', ui: '#btn-attack, #ar-hold' },
+            hint: 'Stop its warbots before they reach the hull: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) on their way in.', ui: '#btn-attack, #ar-hold' },
         ] },
     ],
     shared: { key: 'vault', text: 'Open the Pathfinder\'s vault', n: 1, count: (C) => (C.dig && C.dig[4] && C.dig[4].w <= 0 ? 1 : 0),
@@ -596,7 +596,7 @@ const SCENARIOS = {
         for (const dx of [-2, 2]) preBuild(2, 'turret', rt.x + dx, rt.y, { reach: 4, road: true, stock: { crystal: 12 } });
       }
       postMsg(0, 'You are the Digger. The Pathfinder\'s hull lies between the landings: send your Graders to it from the Goal card, and order more at the Bot Foundry.', A.x, A.y, 'info');
-      postMsg(1, 'You are the Screen. Keep the Salvager 5 tiles off the dig, or nothing gets dug; your warbots on Hold ground by the hull carry its crates home.', B.x, B.y, 'info');
+      postMsg(1, 'You are the Screen. Keep the Salvager 5 tiles off the dig, or nothing gets dug; your warbots on Hold ground by the hull bring its crates back.', B.x, B.y, 'info');
     },
     tick(C) {
       C.up = (C.up || 0) + 1;
@@ -604,7 +604,7 @@ const SCENARIOS = {
       if (C.result) return;
       if (C.up % 10 === 7) scenDigProbe(C);
       const by = mPick(SCEN_DIG.by, C.d) * 60, left = by - S.time;
-      if (left === 300 || left === 60) for (const p of [0, 1]) postMsg(p, `The dunes are drifting back over the Pathfinder: ${left / 60} minute${left === 60 ? '' : 's'} to open the vault.`, C.hull.x, C.hull.y, left === 60 ? 'lost' : 'bad');
+      if (left === 300 || left === 60) for (const p of [0, 1]) postMsg(p, `Sand is covering the Pathfinder again: ${left / 60} minute${left === 60 ? '' : 's'} to open the vault.`, C.hull.x, C.hull.y, left === 60 ? 'lost' : 'bad');
       if (S.time >= by && !(C.dig[4] && C.dig[4].w <= 0)) {
         for (const p of [0, 1]) postMsg(p, 'The dunes have buried the Pathfinder again. The dig is lost.', C.hull.x, C.hull.y, 'lost');
         scenLose('time');
@@ -756,7 +756,7 @@ function scenUpkeep(C, k) {
     for (const p of scenCols()) postMsg(p, `${p === k ? 'Your Command Base' : `${name}'s Command Base`} is out of ${fuel ? 'Crystal' : 'Fuel'}: it shuts down in ${fmtClock(left)} unless some arrives.`, L.x, L.y, step > 1 ? 'lost' : 'bad');
     if (isMe(k)) sfx('alert');
   }
-  if (C.hung[k] >= limit) { for (const p of scenCols()) postMsg(p, `${name}'s Command Base ran dry and shut down.`, L.x, L.y, 'lost'); scenLose('starved', k); }
+  if (C.hung[k] >= limit) { for (const p of scenCols()) postMsg(p, `${name}'s Command Base ran out of Fuel or Crystal and shut down.`, L.x, L.y, 'lost'); scenLose('starved', k); }
 }
 
 /* ------------------------------------------------------------------ Pathfinder salvage: the dig (def.dig) */
@@ -819,7 +819,7 @@ function scenDigTick(C) {
     if (!scenDigOpen(k)) continue;
     const us = scenDiggers(s);
     if (!us.length) continue;
-    if (scenDigFoe(s)) { if (!s.stop) { s.stop = 1; for (const p of [0, 1]) postMsg(p, `The dig at ${K.names[k]} has stopped: the Salvager is on it.`, s.x, s.y, 'bad'); } continue; }
+    if (scenDigFoe(s)) { if (!s.stop) { s.stop = 1; for (const p of [0, 1]) postMsg(p, `The dig at ${K.names[k]} has stopped: the Salvager\'s robots are too close.`, s.x, s.y, 'bad'); } continue; }
     s.stop = 0;
     let n = 0;
     for (const u of us.slice(0, K.most)) n += BOTS[u.type].rate || 1;
@@ -1016,7 +1016,7 @@ function scenTick() {
   }
   if (gs.every((g) => g.done)) {
     C.result = 'won'; S.winner = 0; S.endHow = 'scen';
-    for (const k of scenCols()) postMsg(k, `${def.name}: every goal met. The position holds.`, 0, 0, 'good');
+    for (const k of scenCols()) postMsg(k, `${def.name}: every goal met. You win.`, 0, 0, 'good');
   }
 }
 
@@ -1065,7 +1065,7 @@ function scenRation(C, F) {
   const K = SCEN_SUPPLY, R = K.ration, limit = mPick(K.starve, C.d);
   if ((F.stock.ammo || 0) >= R.ammo && (F.stock.fuel || 0) >= R.fuel) {
     bump(F.stock, 'ammo', -R.ammo); bump(F.stock, 'fuel', -R.fuel);
-    if (C.hunger > 0) { C.hunger = Math.max(0, C.hunger - R.every); if (!C.hunger) { C.warned = 0; for (const p of [0, 1]) postMsg(p, 'The front is fed again.', F.x, F.y, 'good'); } }
+    if (C.hunger > 0) { C.hunger = Math.max(0, C.hunger - R.every); if (!C.hunger) { C.warned = 0; for (const p of [0, 1]) postMsg(p, 'The front is supplied again.', F.x, F.y, 'good'); } }
     return;
   }
   C.hunger = (C.hunger || 0) + R.every;
@@ -1075,7 +1075,7 @@ function scenRation(C, F) {
     for (const p of [0, 1]) postMsg(p, `The front is out of ${(F.stock.ammo || 0) < R.ammo ? 'Ammo' : 'Fuel'} for its rations: it falls in ${fmtClock(left)} unless supplies get through.`, F.x, F.y, step > 1 ? 'lost' : 'bad');
     if (isMe(0) || isMe(1)) sfx('alert');
   }
-  if (C.hunger >= limit) { for (const p of [0, 1]) postMsg(p, 'The front has starved. Its garrison stands down.', F.x, F.y, 'lost'); scenLose('starved', 0); }
+  if (C.hunger >= limit) { for (const p of [0, 1]) postMsg(p, 'The front had no supplies for too long. It is lost.', F.x, F.y, 'lost'); scenLose('starved', 0); }
 }
 
 /**
@@ -1167,11 +1167,11 @@ function scenObjectiveHTML() {
   def.seats.forEach((s, k) => { html += block(k === me ? `Yours (${s.name})` : `${esc(scenWho(k))} (${s.name})`, gs.filter((g) => g.seat === k)); });
   if (def.id === 'supply') {
     const F = getE(S.players[0].lander), lim = mPick(SCEN_SUPPLY.starve, C.d);
-    if (F) html += `<div class="obj-sub">The front's stores: Ammo ${Math.floor(F.stock.ammo || 0)} · Fuel ${Math.floor(F.stock.fuel || 0)}${C.hunger ? ` · <span class="err">hungry ${C.hunger} of ${lim} s</span>` : ''}</div>`;
+    if (F) html += `<div class="obj-sub">The front's stores: Ammo ${Math.floor(F.stock.ammo || 0)} · Fuel ${Math.floor(F.stock.fuel || 0)}${C.hunger ? ` · <span class="err">no supplies for ${C.hunger} of ${lim} s</span>` : ''}</div>`;
   }
   if (def.id === 'argos' && C.hung) {
     const lim = mPick(SCEN_ARGOS.starve, C.d);
-    html += `<div class="obj-sub">Command Bases: ${def.seats.map((s, k) => { const L = getE(S.players[k].lander); return L ? `${s.name} Fuel ${Math.floor(L.stock.fuel || 0)} · Crystal ${Math.floor(L.stock.crystal || 0)}${C.hung[k] ? ` <span class="err">hungry ${C.hung[k]} of ${lim} s</span>` : ''}` : ''; }).join(' — ')}</div>`;
+    html += `<div class="obj-sub">Command Bases: ${def.seats.map((s, k) => { const L = getE(S.players[k].lander); return L ? `${s.name} Fuel ${Math.floor(L.stock.fuel || 0)} · Crystal ${Math.floor(L.stock.crystal || 0)}${C.hung[k] ? ` <span class="err">short for ${C.hung[k]} of ${lim} s</span>` : ''}` : ''; }).join(' — ')}</div>`;
   }
   if (def.send && C.ship && me >= 0 && scenMate(me) >= 0) {
     const L = getE(S.players[me].lander), wait = C.shipT && C.shipT[me] != null ? Math.ceil(SCEN_SEND.every - (S.time - C.shipT[me])) : 0;
@@ -1193,11 +1193,11 @@ function scenObjectiveHTML() {
 function scenTopLine() {
   const def = scenDef(), C = S.scen;
   if (S.horde) return hordeTopLine();
-  if (def.id === 'argos' && C.hung) { const need = scenNeed(def.shared), k = Math.max(0, scenSeat()), L = getE(S.players[k].lander); return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${L ? ` · Fuel ${Math.floor(L.stock.fuel || 0)} Crystal ${Math.floor(L.stock.crystal || 0)}` : ''}${C.hung[0] || C.hung[1] ? ' · hungry' : ''}`; }
+  if (def.id === 'argos' && C.hung) { const need = scenNeed(def.shared), k = Math.max(0, scenSeat()), L = getE(S.players[k].lander); return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${L ? ` · Fuel ${Math.floor(L.stock.fuel || 0)} Crystal ${Math.floor(L.stock.crystal || 0)}` : ''}${C.hung[0] || C.hung[1] ? ' · short' : ''}`; }
   if (def.dig && C.dig && C.dig.length) return `${fmtClock(Math.max(0, mPick(SCEN_DIG.by, C.d) * 60 - S.time))} to dig · sections ${scenDug()} of 4${scenDug() >= 4 ? ` · vault ${C.dig[4].w <= 0 ? 'open' : `${Math.floor(100 - (100 * C.dig[4].w) / SCEN_DIG.vault)}%`}` : ''}`;
   if (def.id !== 'supply') { const gs = scenGoals(); return `${def.name} · ${gs.filter((g) => g.done).length} of ${gs.length} goals`; }
   const F = getE(S.players[0].lander), need = scenNeed(def.shared);
-  return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${F ? ` · Ammo ${Math.floor(F.stock.ammo || 0)} Fuel ${Math.floor(F.stock.fuel || 0)}` : ''}${C.hunger ? ' · hungry' : ''}`;
+  return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${F ? ` · Ammo ${Math.floor(F.stock.ammo || 0)} Fuel ${Math.floor(F.stock.fuel || 0)}` : ''}${C.hunger ? ' · no supplies' : ''}`;
 }
 
 /** Tutorial pointers (from missionCoach): the selector to light for this device's next goal, and a word as goals are met. */
@@ -1228,17 +1228,17 @@ function showScenOver() {
   $('o-log').hidden = false;
   const who = C.who !== undefined && def.seats[C.who] ? def.seats[C.who].name : '';
   $('o-text').textContent = won
-    ? (C.why === 'capture' ? `${def.name}: you took the rival's Command Base in ${fmtTime(S.time)}.` : C.why === 'maw' ? `${def.name}: the Maw is destroyed, and the waves are over.` : C.why === 'uplinks' ? `${def.name}: you held the Uplinks. You speak for Ithaca I.` : C.why === 'contact' ? `${def.name}: the transmission held. ${GUP_ANSWER}` : `${def.name} (${DIFFICULTY[S.difficulty].label}): every goal met in ${fmtTime(S.time)}.`)
+    ? (C.why === 'capture' ? `${def.name}: you took the rival's Command Base in ${fmtTime(S.time)}.` : C.why === 'maw' ? `${def.name}: the Maw is destroyed, and the waves are over.` : C.why === 'uplinks' ? `${def.name}: you held all the Uplinks. You win.` : C.why === 'contact' ? `${def.name}: the transmission held. ${GUP_ANSWER}` : `${def.name} (${DIFFICULTY[S.difficulty].label}): every goal met in ${fmtTime(S.time)}.`)
     : C.why === 'time' && def.dig ? `${def.name}: the dunes buried the Pathfinder again before its vault was open (${scenDug()} of 4 sections dug).`
-    : C.why === 'starved' && def.id === 'argos' ? `${def.name}: ${who ? `${who}'s` : 'a'} Command Base ran dry of Fuel or Crystal and shut down.`
-    : C.why === 'starved' ? `${def.name}: the front starved. Nothing got through to it in time.` : C.why === 'uplinks' ? `${def.name}: the rival held the Uplinks for ${UPLINK.hold / 60} minutes. It speaks for Ithaca I.` : C.why === 'contact' ? `${def.name}: the rival made contact first.` : `${def.name}: ${who ? `${who}'s` : 'a'} Command Base fell${S.horde && S.horde.n ? ` during wave ${S.horde.n}` : ''}.`;
+    : C.why === 'starved' && def.id === 'argos' ? `${def.name}: ${who ? `${who}'s` : 'a'} Command Base ran out of Fuel or Crystal and shut down.`
+    : C.why === 'starved' ? `${def.name}: the front had no supplies for too long.` : C.why === 'uplinks' ? `${def.name}: the rival held the Uplinks for ${UPLINK.hold / 60} minutes and won.` : C.why === 'contact' ? `${def.name}: the rival made contact first.` : `${def.name}: ${who ? `${who}'s` : 'a'} Command Base fell${S.horde && S.horde.n ? ` during wave ${S.horde.n}` : ''}.`;
   $('o-stats').innerHTML = gs.map((g) => `<span>${g.done ? '✓' : '✗'} ${g.seat < 0 ? '' : def.seats[g.seat].name + ': '}${g.text}</span><span>${g.need > 1 ? `${g.have}/${g.need}` : g.done ? 'Done' : '–'}</span>`).join('')
     + `<span>Time</span><span>${fmtTime(S.time)}</span>`;
   $('o-report').innerHTML = typeof gameReport === 'function' ? gameReport(won) : '';
   $('o-report').hidden = !$('o-report').innerHTML;
   $('o-keep').hidden = true;
   if (typeof syncRematch === 'function') syncRematch();
-  overFlare(won ? 'Victory' : 'Defeat', won ? `${def.name} held` : C.why === 'starved' ? (def.id === 'argos' ? 'A base ran dry' : 'The front starved') : C.why === 'time' && def.dig ? 'The dig is buried' : `${def.name} lost`, won ? 'win' : 'loss');
+  overFlare(won ? 'Victory' : 'Defeat', won ? `${def.name} held` : C.why === 'starved' ? (def.id === 'argos' ? 'A base ran out of supplies' : 'The front ran out of supplies') : C.why === 'time' && def.dig ? 'The dig is buried' : `${def.name} lost`, won ? 'win' : 'loss');
 }
 
 /* ------------------------------------------------------------------ the lobby */

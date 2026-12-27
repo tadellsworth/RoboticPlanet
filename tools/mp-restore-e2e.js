@@ -131,8 +131,8 @@ async function mpGame(page, me) {
     return { said: said.filter((t, k) => t && t !== said[k - 1]), drops, own, after: el.hidden };
   });
   const secs = quiet.said.map((t) => +(/in (\d+) s\)$/.exec(t) || [])[1]).filter(Number.isFinite), last = quiet.said.at(-1);
-  check('waiting for them: the seconds only ever go down, and then it says any moment now', /^Waiting for Ada…$/.test(quiet.said[0]) && secs.length > 8 && secs.every((s, k) => !k || s < secs[k - 1]) && last === 'Waiting for Ada (the computer takes over any moment now)' && quiet.drops.includes(0), quiet);
-  check('my own orders not getting through: it says that, not "Waiting for You"', quiet.own === 'Your connection is holding the game up: still trying to get through…' && quiet.after, quiet.own);
+  check('waiting for them: the seconds only ever go down, and then it says any moment now', /^Waiting for Ada…$/.test(quiet.said[0]) && secs.length > 8 && secs.every((s, k) => !k || s < secs[k - 1]) && last === 'Waiting for Ada (the computer takes over very soon)' && quiet.drops.includes(0), quiet);
+  check('my own orders not getting through: it says that, not "Waiting for You"', quiet.own === 'Your connection is slow: the game is waiting for it…' && quiet.after, quiet.own);
 
   // The main menu with a stored point (the host's page after the game dropped).
   const menuPage = await newPage();

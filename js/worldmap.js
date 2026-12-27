@@ -131,12 +131,12 @@ function worldBase(A, n, shore) {
  * worldBase's own choice where that left one side better off. Even: tools/world-starts.js measures them. Move the coasts and they want measuring again.
  */
 const WORLD_STARTS = [
-  { id: 'longsea', name: 'The Long Sea', a: ['ironbluff'], b: ['terraces'], say: 'West against east, the whole planet between you. Whoever lands first on the middle continent has the better of it.' },
-  { id: 'corners', name: 'Corner to corner', a: ['goldleaf'], b: ['ringfall'], say: 'The cold north west against the ash of the south east, by sea.' },
-  { id: 'neck', name: 'The neck of land', a: ['tallpine', 62, 15], b: ['delta', 86, 66], say: 'One thin way by land joins you, at Tallpine. Hold it, or go round by sea.' },
-  { id: 'middle', name: 'The middle ground', a: ['ledger', 104, 27], b: ['delta', 85, 67], say: 'North against south on the middle continent, with the sea on every side.' },
-  { id: 'ashsteam', name: 'Ash and steam', a: ['cinderrift'], b: ['terraces'], say: 'South against north on the eastern continent. The rest of the planet is a ship away.' },
-  { id: 'rustember', name: 'Rust and ember', a: ['ironbluff', 20, 54], b: ['goldleaf', 25, 15], say: 'South against north on the western continent, close by and by land.' },
+  { id: 'longsea', name: 'The Long Sea', a: ['ironbluff'], b: ['terraces'], say: 'One colony on the western continent, one on the eastern. The first to land on the middle continent has the advantage.' },
+  { id: 'corners', name: 'Corner to corner', a: ['goldleaf'], b: ['ringfall'], say: 'One colony in the cold northwest, one in the volcanic southeast. The sea separates them.' },
+  { id: 'neck', name: 'The neck of land', a: ['tallpine', 62, 15], b: ['delta', 86, 66], say: 'One narrow strip of land joins the colonies, at Tallpine. Hold it, or go around by sea.' },
+  { id: 'middle', name: 'The middle ground', a: ['ledger', 104, 27], b: ['delta', 85, 67], say: 'One colony in the north of the middle continent, one in the south. The sea is on every side.' },
+  { id: 'ashsteam', name: 'Ash and steam', a: ['cinderrift'], b: ['terraces'], say: 'One colony in the south of the eastern continent, one in the north. The other continents are across the sea.' },
+  { id: 'rustember', name: 'Rust and ember', a: ['ironbluff', 20, 54], b: ['goldleaf', 25, 15], say: 'One colony in the south of the western continent, one in the north. They are close together and joined by land.' },
 ];
 /** Is v a landing a game can have (0 or none: the seed's own)? */
 function worldLandingOk(v) { return Number.isInteger(v) && v !== 0 && Math.abs(v) <= WORLD_STARTS.length; }

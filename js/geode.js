@@ -390,7 +390,7 @@ function gemTurnWhy(k, a) {
   if (g[3] === 'src' || g[3] === 'wall') return 'That crystal is set in the rock: it can\'t be turned.';
   if (G.gone[k]) return 'That crystal is growing back.';
   if (!Number.isInteger(a) || a > 7 || a < (g[3] === 'heart' ? -1 : 0)) return 'A crystal points one of eight ways.';
-  return a === G.a[k] ? 'It points that way now.' : '';
+  return a === G.a[k] ? 'It already points that way.' : '';
 }
 /** The colony whose Command Base is nearest crystal k, or -1. */
 function gemHome(k) {
@@ -422,7 +422,7 @@ function gemTurnOrder(p, ids, k, a) {
 /** The order to blow up `c` (crystal k, or heap h + 100): player p's robots with guns and Mortar Pits among `ids` shoot it from out of the blast. { n, why } */
 function gemShootOrder(p, ids, c) {
   if (!Number.isInteger(c) || c < 0 || (c >= 100 ? !S.geode.burst[c - 100] : !S.geode.gems[c])) return { n: 0, why: 'There is no crystal there.' };
-  if (!gemBreaks(c)) return { n: 0, why: c < 100 && S.geode.gems[c][3] === 'heart' ? 'Nothing breaks the Heart.' : c < 100 && S.geode.gems[c][3] !== 'turn' ? 'That crystal is set in the rock: it can\'t be broken.' : 'It has blown up already.' };
+  if (!gemBreaks(c)) return { n: 0, why: c < 100 && S.geode.gems[c][3] === 'heart' ? 'The Heart can\'t be broken.' : c < 100 && S.geode.gems[c][3] !== 'turn' ? 'That crystal is set in the rock: it can\'t be broken.' : 'It has blown up already.' };
   const us = orderable(p, ids.filter((id) => ownU(p, id))).filter(gemGun), pits = [...new Set(ids)].map(getE).filter((b) => b && !b.dead && b.owner === p && b.ent === 'b' && BDEFS[b.type].mortar);
   if (!us.length && !pits.length) return { n: 0, why: 'Only robots with guns and Ammo, and Mortar Pits, can shoot it.' };
   let n = 0, why = '';
@@ -527,11 +527,11 @@ function gemTurned(k, a, by) {
 /** Why building `type` is out on this map ('' if it isn't): there is rock overhead (spaceOff). */
 function gemOff(type) {
   const d = BDEFS[type];
-  if (d.airfield || d.mast) return 'Nothing flies in the Geode: it has a closed roof.';
-  if (d.flak) return 'No Flak Gun in the Geode: nothing flies here.';
-  if (type === 'munitions' || d.missile || d.nukeSilo || d.nuke) return 'No missiles in the Geode: it has a closed roof.';
-  if (d.lance || d.sunder || d.mdriver || d.catcher || d.lift || d.gup || d.atmos || d.rsv || d.lvl) return `No ${d.name} in the Geode: it has a closed roof.`;
-  if (d.terminal) return 'No Trade Posts in the Geode: the Pathfinder never went inside.';
+  if (d.airfield || d.mast) return 'No aircraft on this map: the Geode has a closed roof.';
+  if (d.flak) return 'No Flak Gun on this map: there are no aircraft.';
+  if (type === 'munitions' || d.missile || d.nukeSilo || d.nuke) return 'No Missiles on this map: the Geode has a closed roof.';
+  if (d.lance || d.sunder || d.mdriver || d.catcher || d.lift || d.gup || d.atmos || d.rsv || d.lvl) return `No ${d.name} on this map: the Geode has a closed roof.`;
+  if (d.terminal) return 'No Trade Posts on this map.';
   if (d.port || d.coast) return 'There is no water here for ships.';
   return '';
 }

@@ -322,7 +322,7 @@ function loadSlot(n, fromContinue) {
 function deleteSlot(n) {
   const m = readSaveMeta();
   if (n === 0) {
-    if (!window.confirm('Delete the autosave? Continue won’t have it any more.')) return;
+    if (!window.confirm('Delete the autosave? You won’t be able to continue that game.')) return;
     clearSave();
     m.auto = null;
   } else {

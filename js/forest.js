@@ -216,16 +216,18 @@ function woodHideTick() {
 }
 /** Is e (a robot or a building) under the trees, too far from (x, y) to be shot at from there? */
 function leafMiss(e, x, y) {
+  if (S.salt) return e.kh === 1; // (The Salt Mirror: hidden by the shimmer)
   if (e.khT === undefined || e.khT > S.time) return false;
   const h = BDEFS[e.type] ? 0.5 : 0;
   return dist2(e.x + h, e.y + h, x, y) > FOREST.sight * FOREST.sight;
 }
 /** Is e under the trees, where no Mortar Pit and no plane can aim at it? */
-function leafRoof(e) { return e.khT !== undefined; }
+function leafRoof(e) { return S.salt ? e.kh === 1 : e.khT !== undefined; }
 /** Why gun b can't aim at e for the trees ('' if it can): focusWhy. */
 function leafWhy(b, e) {
+  if (S.salt) return e.kh === 1 ? `It's hidden by the shimmer: a robot or building of yours has to be within ${SALT.sight} tiles of it.` : '';
   if (BDEFS[b.type].mortar && leafRoof(e)) return 'It\'s under the trees: a Mortar Pit can\'t aim there.';
-  return leafMiss(e, b.x + 0.5, b.y + 0.5) ? `It's under the trees: nothing further than ${FOREST.sight} tiles off can hit it.` : '';
+  return leafMiss(e, b.x + 0.5, b.y + 0.5) ? `It's under the trees: only robots and guns within ${FOREST.sight} tiles can hit it.` : '';
 }
 
 /* ------------------------------------------------------------------ the mushrooms */
@@ -401,7 +403,7 @@ function woodLight(k, by) {
     const at = S.bots.some((u) => u.owner === P.id && !u.dead && !u.inside && dist2(u.x, u.y, T[0], T[1]) <= T[2] * T[2]) || S.buildings.some((b) => b.owner === P.id && !b.dead && dist2(b.x + 0.5, b.y + 0.5, T[0], T[1]) <= T[2] * T[2]);
     if (!at) continue;
     P.woodFireT = S.time;
-    postMsg(P.id, 'The trees over your robots are on fire: get them out from under.', T[0], T[1], 'bad');
+    postMsg(P.id, 'The trees over your robots are on fire. Move the robots out.', T[0], T[1], 'bad');
     if (isMe(P.id)) sfx('alert');
   }
   return true;

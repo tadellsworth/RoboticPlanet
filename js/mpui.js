@@ -7,7 +7,7 @@
 
 const MP_ERRORS = {
   none: 'No game with that code: check it with the host (codes are five letters and numbers).',
-  full: 'That game is full: everyone it\'s for is in.',
+  full: 'That game is full.',
   started: 'That game has already started.',
   norelay: 'Multiplayer isn\'t switched on for this copy of the game yet: it needs its relay server address (see the README).',
   bad: 'Something went wrong there: try again.',
@@ -42,7 +42,7 @@ function mpInvite(code) {
   $('mp-join-h').textContent = code ? 'You\'re invited' : 'Join a game';
   $('mp-join-p').textContent = code ? `Press Join to get into game ${code}.` : 'Type the five-character room code the host gave you.';
   $('og-none-h').textContent = code ? `You're invited to game ${code}` : 'No open games right now';
-  $('og-none-p').innerHTML = code ? 'You came by its link. Press Join to get in.' : 'Host one and switch it to <b>Public</b> in the lobby: it shows up here for everyone online.';
+  $('og-none-p').innerHTML = code ? 'You opened its link. Press Join to get in.' : 'Host one and switch it to <b>Public</b> in the lobby: it shows up here for everyone online.';
   $('mp-join').classList.toggle('primary', !!code); $('mp-host').classList.toggle('primary', !code);
   mpDoors();
 }
@@ -53,7 +53,7 @@ function mpView(v) {
   $('mp-back').hidden = v === 'joining';
   $('screen-mp').dataset.view = v;
   $('mp-codebox').hidden = v !== 'lobby';
-  $('mp-eye-t').textContent = v === 'lobby' ? 'Uplink open · awaiting commanders' : v === 'joining' ? 'Uplink open · receiving' : 'Uplink ready';
+  $('mp-eye-t').textContent = v === 'lobby' ? 'Room open · waiting for players' : v === 'joining' ? 'Receiving the game' : 'Play with other people';
   if (v !== 'lobby') mpBackdrop(''); else mpInvite('');
   mpDoors();
   if (v === 'connect') onlineNudge();
@@ -134,7 +134,7 @@ function initMulti() {
     if (NET.shut) { // (the code lets nobody new in just now, so nor would the link: js/online.js)
       const mine = NET.seat === NET.host;
       if (mine) { ON.left = ON.left || 'off'; onlineLobby(); }
-      mpMsg(`Not copied: the room code lets nobody new in just now. ${mine ? 'Press “Let people in with the code” first.' : 'The host can change that.'}`);
+      mpMsg(`Not copied: the room code lets nobody new in right now. ${mine ? 'Press “Let people in with the code” first.' : 'The host can change that.'}`);
       return;
     }
     if (onlineFull()) { // (nor would it with every place taken)
@@ -402,7 +402,7 @@ function mpSummary(size = menuSize()) {
   const otherBiome = chosenSecondBiome(m, size), own = m.shapeRnd ? '' : mapLook(m.shape), sea = own === 'seafloor'; // (own: the map's look, whatever the biome picked)
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
-  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' || own === 'geode' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
+  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' || own === 'geode' || own === 'salt' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
   if (!colony && menuVictory() !== 'capture') bits.push(VICTORY[menuVictory()].name);
   if (m.nuke && !sea) bits.push('Nuclear race');
@@ -455,12 +455,12 @@ function mpUnheard() { return NET.seat === NET.host && !!NET.settings && perform
 /* ---- the lobby's look: the commanders' cards, the planet and its rules, the region behind ---- */
 
 /** A colour's callsign (COBALT for cyan...), for a commander's card. */
-function mpSignOf(c) { const k = LOOK_BASE.colors.indexOf(c); return k < 0 ? 'Standing by' : LOOK_BASE.signs[k]; }
+function mpSignOf(c) { const k = LOOK_BASE.colors.indexOf(c); return k < 0 ? 'Waiting' : LOOK_BASE.signs[k]; }
 /** A card's own colour, and the Command Base in it (mpBases). */
 function mpCardStyle(c) { const k = LOOK_BASE.colors.indexOf(c); return `--c:${c};--art:var(--mpb${Math.max(0, k)})`; }
 /** An empty place: who it is for (a scenario's seat, or a word on it). */
 function mpOpenSeat(what) {
-  return `<li class="mp-open"><span class="mp-ring" aria-hidden="true"></span><span class="mp-who"><small class="mp-sign">${what || 'Open place'}</small><span class="nm">Awaiting commander</span></span><small class="mp-also">${NET.shut ? 'Just now the room code lets nobody new in' : `${NET.pub ? 'On the list of open games, or give them the room code' : 'Give them the room code'} <b>${esc(NET.code)}</b>`}</small></li>`;
+  return `<li class="mp-open"><span class="mp-ring" aria-hidden="true"></span><span class="mp-who"><small class="mp-sign">${what || 'Open place'}</small><span class="nm">Waiting for a player</span></span><small class="mp-also">${NET.shut ? 'The room code lets nobody new in right now' : `${NET.pub ? 'On the list of open games, or give them the room code' : 'Give them the room code'} <b>${esc(NET.code)}</b>`}</small></li>`;
 }
 /** The Command Base in each of the four colours, as pictures the cards can use; again as the art arrives. */
 function mpBases() {
@@ -492,6 +492,7 @@ function mpPlanet(st, places) {
   if (own === 'seafloor') ensureSeaArt();
   if (own === 'jungle') ensureForestArt(); // (The Giant Forest)
   if (own === 'geode') ensureGeodeArt();
+  if (own === 'salt') ensureSaltArt();
   mpBackdrop(known && (own || !st.biomeRnd) && ownKey(BIOMES, own || st.biome) ? own || st.biome : ''); // (a region of the game's own, nothing else a host may send: it becomes a picture's address)
   if (!known) return;
   const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[own || st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
@@ -666,7 +667,7 @@ function renderLobby() {
   let why = '';
   const gone = NET.seats.filter((s) => !s.on), H = NET.seats.find((s) => s.seat === NET.host), lost = !host && H && !H.on ? 'The host\'s connection dropped: waiting for them to come back.' : '';
   if (people.length < 2) why = lost || (gone.length ? `Waiting for ${mpAnd(gone.map((s) => s.name))} to come back: their connection dropped.${NET.pub && !onlineFull() ? ' The game is still on the list of open games.' : NET.shut ? '' : ` The room code is still ${NET.code}.`}` : '')
-    || (NET.pub ? onlineWaiting() : NET.shut ? `Waiting for the others, but the room code lets nobody new in just now: press ${ON.left ? '“Let people in with the code”' : 'Private at the top'} to change that.` : `Waiting for the others: give them the room code ${NET.code}.`);
+    || (NET.pub ? onlineWaiting() : NET.shut ? `Waiting for the others, but the room code lets nobody new in right now: press ${ON.left ? '“Let people in with the code”' : 'Private at the top'} to change that.` : `Waiting for the others: give them the room code ${NET.code}.`);
   else if (odd.length) why = 'You have different versions of the game: everyone refresh the page, then join again.';
   else if (st && st.scen && people.length !== 2) why = 'A co-op scenario is for two players: one of you has to leave, or pick None for a game with your own settings.';
   else if (total > room && !(st && st.scen)) why = `${st && !st.shapeRnd ? SHAPE_PRESETS[st.shape].name : 'That map type'} has room for ${room}: pick another map type in Change settings (one marked “3–4 players” takes four).`;
@@ -677,7 +678,7 @@ function renderLobby() {
   if (!why && host && unready.length && performance.now() - P3.readyArm > 5000) why = `Waiting for ${mpAnd(unready.map((s) => s.name))} to be ready (or tap Start twice to start anyway).`;
   if (performance.now() - P3.readyArm > 5000) $('mp-start').textContent = 'Start game';
   if (host && !why && !unready.length) $('mp-lmsg').classList.add('ok');
-  $('mp-lmsg').textContent = host && !why ? (unready.length ? mpReadyWords(unready) : 'All commanders ready. Start when you are.') : host || people.length < 2 || odd.length ? why : lost || (netCan('prefs') && !(mpMe() || {}).ready ? (ON.again ? 'The game has changed: look it over, then tap Ready again.' : 'Tap Ready when you are: the host starts the game.') : 'Waiting for the host to start the game…');
+  $('mp-lmsg').textContent = host && !why ? (unready.length ? mpReadyWords(unready) : 'Everyone is ready. You can start the game.') : host || people.length < 2 || odd.length ? why : lost || (netCan('prefs') && !(mpMe() || {}).ready ? (ON.again ? 'The game has changed: look it over, then tap Ready again.' : 'Tap Ready when you are ready: the host starts the game.') : 'Waiting for the host to start the game…');
   renderPrefs();
   mpDownLine();
   // The host's first look at the lobby: send the settings round. So does someone who has just become the host (the one
@@ -693,7 +694,7 @@ function mpDownLine() {
   if (!down) return;
   $('mp-start').disabled = true;
   $('mp-lmsg').classList.remove('ok');
-  $('mp-lmsg').textContent = NET.downAt && Date.now() - NET.downAt > NET_SOON ? 'No connection to the multiplayer server for a while: still trying, now and then.' : 'Reconnecting… Your connection to the multiplayer server dropped.';
+  $('mp-lmsg').textContent = NET.downAt && Date.now() - NET.downAt > NET_SOON ? 'No connection to the multiplayer server for a while. Still trying to reconnect.' : 'Reconnecting… Your connection to the multiplayer server dropped.';
 }
 
 /**
@@ -709,8 +710,8 @@ function mpRoleRow(show) {
     b.classList.toggle('on', b.dataset.v === r); b.setAttribute('aria-checked', b.dataset.v === r ? 'true' : 'false');
     b.onclick = () => { coopSetRole(b.dataset.v); sfx('click'); mpRoleRow(true); };
   }
-  $('mp-role-hint').textContent = r === 'econ' ? 'News of the war stays in the message log instead of popping up (losses and the Command Base still do). You can still do everything.'
-    : r === 'mil' ? 'The colony\'s everyday news stays in the message log instead of popping up. You can still do everything.'
+  $('mp-role-hint').textContent = r === 'econ' ? 'Combat alerts stay in the message log instead of popping up (losses and the Command Base still pop up). You can still do everything.'
+    : r === 'mil' ? 'Building and economy alerts stay in the message log instead of popping up. You can still do everything.'
       : 'Every alert pops up. A role only picks which do: either of you can build, order and change anything.';
 }
 
@@ -925,7 +926,7 @@ function mpLaunch(m) {
   const P = SHAPE_PRESETS[s.shape] || {}, own = mapLook(s.shape), B = BIOMES[own || s.biome] || {};
   $('ml-map').textContent = def ? def.name : P.name || '';
   $('ml-sub').textContent = [def ? P.name : '', own === 'seafloor' ? B.kind : B.name, `Planet #${s.seed}`].filter(Boolean).join(' · ');
-  $('ml-eye').textContent = 'Landing sequence';
+  $('ml-eye').textContent = 'Landing';
   el.classList.remove('go', 'out');
   if (document.activeElement) document.activeElement.blur(); // (no key presses the lobby's buttons under it)
   $('mp-card').inert = true;
@@ -1031,7 +1032,7 @@ function mpOnStart(m) {
   else if (mates.length) {
     const vs = mpAnd([...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean));
     postMsg(ME, `Co-op: you and ${mpAnd(mates)} run one colony together${S.mode === 'colony' ? '' : vs ? `, against ${vs}` : ''}. Either of you can build, order and change anything; your cursors show on each other's map, and . (or Ping) marks a spot for both of you.`, 0, 0, 'info');
-  } else postMsg(ME, `Multiplayer: you against ${mpAnd([...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean))}${ally ? `, with ${ally.name || 'a computer ally, ' + callsign(ally.id, true) + ','} on your side` : ''}. Your bots have landed: build up fast!`, 0, 0, 'info');
+  } else postMsg(ME, `Multiplayer: you against ${mpAnd([...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean))}${ally ? `, with ${ally.name || 'a computer ally, ' + callsign(ally.id, true) + ','} on your side` : ''}. Your bots have landed: start building.`, 0, 0, 'info');
   if (S.horde && !S.scen) postMsg(ME, hordeBriefing(), 0, 0, 'info'); // (Horde: the Maw, the first wave, the goal)
   doctrineLines();
   modsBriefing();
@@ -1061,7 +1062,7 @@ function mpEvent(kind, x) {
   const mate = x && x.p !== MP.me && S.crew && mpCol(x.p) === ME;
   if (kind === 'drop') {
     if (x.p === MP.me) toast(coopMates().some((q) => !mpAINow(q)) ? 'Your connection dropped: your partner keeps the colony going until you\'re back.' : 'Your connection dropped: the computer runs your colony until you\'re back.', 'warn');
-    else toast(mate ? `${who} has gone quiet (or left): the colony is yours to run until they're back.` : `${who} has gone quiet (or left): the computer runs their colony until they're back.`, 'warn');
+    else toast(mate ? `${who} lost the connection or left: you run the colony alone until they're back.` : `${who} lost the connection or left: the computer runs their colony until they're back.`, 'warn');
   } else if (kind === 'rejoin') toast(x.p === MP.me ? 'You\'re back: your colony is yours again.' : mate ? `${who} is back, running the colony with you again.` : `${who} is back and running their colony again.`, 'good');
   else if (kind === 'desync' && typeof console !== 'undefined') console.warn('Terrafall: the games differed; the host is sending its game.', x);
 }
@@ -1115,7 +1116,7 @@ function fallenBanner() {
   if (MP.on && mpCol(MP.me) !== ME && isDown(mpCol(MP.me))) return [`Your base is down: you're helping command ${playerName(ME, true)}'s colony until it's retaken.`, '', null];
   if (P && P.out && P.down) {
     const mates = teamUp(ME), who = mates.length ? mates.map((q) => playerName(q)).join(' or ') : 'your team';
-    return [S.horde ? `Your Command Base has fallen: you watch until ${who} holds the ruin to retake it.` : `Your Command Base has fallen: you watch until ${who} captures it back.`, '', null];
+    return [S.horde ? `Your Command Base was destroyed: you watch until ${who} holds the ruin to retake it.` : `Your Command Base was captured: you watch until ${who} captures it back.`, '', null];
   }
   if (P && P.out) return null;
   const down = S.players.filter((Q) => Q.id !== ME && Q.down && allies(Q.id, ME));
@@ -1124,7 +1125,7 @@ function fallenBanner() {
   // (the option to let them help: multiplayer, a person's colony, and this device's own)
   const can = MP.on && mpCol(MP.me) === ME && MP.humans.some((q) => mpCol(q) === Q.id && !mpAINow(q));
   const what = S.horde ? 'hold its ruin to retake it' : 'capture it back';
-  return [helping ? `${playerName(Q.id)} is down and helping command your colony.` : `${playerName(Q.id)}'s Command Base has fallen: they watch until you ${what}.`,
+  return [helping ? `${playerName(Q.id)} is down and helping command your colony.` : `${playerName(Q.id)}'s Command Base is lost: they watch until you ${what}.`,
     can ? (helping ? 'Take command back' : `Let ${playerName(Q.id)} help command`) : '', can ? [Q.id, !helping] : null];
 }
 
@@ -1168,17 +1169,17 @@ function mpBannerTick() {
   else if (MP.paused) { text = `Paused by ${MP.pausedBy >= 0 ? (MP.pausedBy === MP.me ? 'you' : mpWho(MP.pausedBy)) : 'a player'}`; btn = 'Resume'; }
   else if (MPJ.on) { text = 'Catching up with the others…'; wait = true; } // (asking for their game: mpAsk)
   else if (fb && (fb[1] || (P && P.out))) { text = fb[0]; btn = fb[1]; UI.bannerLend = fb[2]; }
-  else if (P && P.out) text = 'Your colony has fallen: you\'re watching the rest of the game.';
+  else if (P && P.out) text = 'Your colony is out of the game. You\'re watching the rest.';
   else if (mpAINow(MP.me)) { text = mpBehind() > 2 ? 'Catching up with the others…' : 'Taking your colony back…'; wait = true; }
-  else if (!MP.linkOK && NET.state === 'game' && NET.downAt && Date.now() - NET.downAt > NET_SOON) { text = 'No connection to the multiplayer server for a while: still trying, now and then.'; wait = true; }
+  else if (!MP.linkOK && NET.state === 'game' && NET.downAt && Date.now() - NET.downAt > NET_SOON) { text = 'No connection to the multiplayer server for a while. Still trying to reconnect.'; wait = true; }
   else if (!MP.linkOK && NET.state === 'game') { text = NET.tries > 1 ? `Reconnecting… (try ${NET.tries})` : 'Reconnecting…'; wait = true; }
   else if (MP.stalled > 0.8 && MP.waitFor.length) {
     const late = MP.waitFor.filter((p) => p !== MP.me), names = mpAnd(late.map((p) => mpWho(p) + (mpReconnecting(p) ? ' (reconnecting)' : '')));
     // (the time has run out, and the word that lets them go is on its way: no new countdown from the one that starts over)
-    const left = late.every((p) => MP.letGo.includes(p)) ? 0 : Math.max(0, Math.ceil(mpPatience() - MP.stalled)), when = left ? `in ${left} s` : 'any moment now';
+    const left = late.every((p) => MP.letGo.includes(p)) ? 0 : Math.max(0, Math.ceil(mpPatience() - MP.stalled)), when = left ? `in ${left} s` : 'very soon';
     const mates = late.every((p) => S.crew && mpCol(p) === ME); // (co-op: a partner gone leaves the colony with me)
-    text = !late.length ? 'Your connection is holding the game up: still trying to get through…' // (only my own orders are missing)
-      : `Waiting for ${names}` + (MP.stalled > 4 ? (mates ? ` (carrying on without them ${when})` : ` (the computer takes over ${when})`) : '…');
+    text = !late.length ? 'Your connection is slow: the game is waiting for it…' // (only my own orders are missing)
+      : `Waiting for ${names}` + (MP.stalled > 4 ? (mates ? ` (continuing without them ${when})` : ` (the computer takes over ${when})`) : '…');
     wait = true;
   }
   if (mpBroken()) { [text, btn] = mpBrokenSay(); wait = false; UI.bannerLend = null; }

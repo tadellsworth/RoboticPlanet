@@ -246,12 +246,12 @@ async function sendFeedback() {
   let note = '';
   if (feedbackGame() && $('fb-shot').checked) {
     const shot = feedbackShot();
-    if (shot) body.shot = shot; else note = 'The picture of the map couldn\'t be made here, so it went without it.';
+    if (shot) body.shot = shot; else note = 'The picture of the map couldn\'t be made here, so the report was sent without it.';
   }
   if (feedbackGame() && $('fb-save').checked) {
     let save = '';
-    try { save = saveFileText(); } catch (e) { note = 'Your game couldn\'t be attached, so it went without it.'; }
-    if (save.length > FB_MAX_SAVE) note = (note ? note + ' ' : '') + 'Your game was too big to attach (over 8 MB), so it went without it.';
+    try { save = saveFileText(); } catch (e) { note = 'Your game couldn\'t be attached, so the report was sent without it.'; }
+    if (save.length > FB_MAX_SAVE) note = (note ? note + ' ' : '') + 'Your game was too big to attach (over 8 MB), so the report was sent without it.';
     else if (save) body.save = save;
   }
   let json = JSON.stringify(body);
@@ -259,7 +259,7 @@ async function sendFeedback() {
   if (body.save && new Blob([json]).size > FB_MAX_SAVE + FB_MAX_SHOT + 60 * 1024) {
     delete body.save;
     json = JSON.stringify(body);
-    note = (note ? note + ' ' : '') + 'Your game was too big to attach (over 8 MB), so it went without it.';
+    note = (note ? note + ' ' : '') + 'Your game was too big to attach (over 8 MB), so the report was sent without it.';
   }
   fbBusy(true);
   fbSay('');
@@ -276,7 +276,7 @@ async function sendFeedback() {
   const kept = ' Your message is still here.';
   if (!res) fbSay((navigator.onLine === false ? 'You\'re offline: connect to the internet and try again.' : 'Couldn\'t reach the feedback server: check your connection and try again.') + kept, 'bad');
   else if (res.status === 503 && out.why === 'off') fbSay('Feedback isn\'t switched on yet: the game\'s maker is still setting it up. Please try again in a few days.' + kept, 'bad');
-  else if (res.status === 429) fbSay('That\'s a lot of reports from here in a short time: please try again in an hour or so.' + kept, 'bad');
+  else if (res.status === 429) fbSay('Too many reports from here in a short time: please try again in an hour or so.' + kept, 'bad');
   else if (res.status === 413) fbSay('That was too big to send: untick Attach my current game (and the picture) and try again.' + kept, 'bad');
   else if (res.status === 400 && out.why === 'short') fbSay(`Write a few words first (at least ${FB_MIN_TEXT} characters).`, 'warn');
   else fbSay(`Something went wrong sending it (error ${res.status}). Please try again later.` + kept, 'bad');

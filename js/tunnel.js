@@ -69,8 +69,8 @@ function tunBotButtons(u) {
   const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
   const N = !u.tnF && !u.tnI ? tunNearest(ME, u) : null;
   const linked = typeof hubOfBot === 'function' && S.hubs && hubOfBot(u); // (at work on a rail link: Call off, on its line there, is its Stop)
-  return `${S.ug ? '<div id="sh-uc"></div>' : ''}<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' && !linked ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Listen for hollow ground: ${UG.survey} s where it stands, ${UG.reach} tiles round it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
-    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels when that's the way. Broken through on enemy land, it drives back through to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands and listens for ${UG.survey} s. Hollow ground within ${UG.reach} tiles then shows as a rough patch, to you alone. End a Bore on the patch to break into the cave. Down in a cave, it listens to what lies under that.</p>` : ''}`;
+  return `${S.ug ? '<div id="sh-uc"></div>' : ''}<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' && !linked ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Look for hollow ground: takes ${UG.survey} s where it stands, reaches ${UG.reach} tiles around it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
+    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels if needed. After it breaks through on enemy land, it drives back to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands still for ${UG.survey} s and finds hollow ground within ${UG.reach} tiles. Only you see it, as a rough patch. End a Bore on the patch to break into the cave. Down in a cave, it finds what is under that cave.</p>` : ''}`;
 }
 /** They follow what it does while the panel is open. */
 function tunBotSync(u) {
@@ -84,11 +84,11 @@ function tunBotSync(u) {
 function tunBotBind(u) {
   const b = $('sh-bore'), s = $('sh-bstop'), v = $('sh-bview');
   if (b) b.onclick = () => boreStart(getE(u.id));
-  if (s) s.onclick = () => act('boreStop', [u.id], (r) => { sfx(r ? 'order' : 'error'); if (r) toast('The Tunneler stopped: underground, it came up at the portal behind it.', 'info'); refreshSheet(); });
+  if (s) s.onclick = () => act('boreStop', [u.id], (r) => { sfx(r ? 'order' : 'error'); if (r) toast('The Tunneler stopped. It was underground, so it came up at the portal behind it.', 'info'); refreshSheet(); });
   const sv = $('sh-survey');
   if (sv) sv.onclick = () => act('survey', [u.id], (r) => {
     if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
-    sfx('order'); toast(`Surveying: ${UG.survey} s, standing still. An order calls it off.`, 'info'); refreshSheet();
+    sfx('order'); toast(`Surveying: ${UG.survey} s, standing still. Any order cancels it.`, 'info'); refreshSheet();
   });
   const k = $('sh-bback');
   if (k) k.onclick = () => act('tunBack', [u.id], (r) => {
@@ -182,7 +182,7 @@ function boreBanner() {
   const list = boreRoute(F, -1), n = list.length, why = n >= 2 ? boreWhy(ME, u, list) : '';
   const c = boreCost(list);
   const deep = S.ug && n >= 3 && ugRow((list[n - 1] / S.W) | 0), k = deep ? ugCaveAt(list[n - 1]) : null;
-  const sum = !n ? 'Click the <b>entrance</b>: open ground of yours or no-one\'s (or one of your portals, to go on with that tunnel).'
+  const sum = !n ? 'Click the <b>entrance</b>: open ground of yours or no one\'s (or one of your portals, to go on with that tunnel).'
     : n < 3 ? `Now click each <b>bend</b>, the last click the <b>exit</b> (open ground, anyone\'s${S.ug ? '; on hollow ground it goes down into the cave' : ''}).`
       : `<b>${n - 2}</b> tile${n === 3 ? '' : 's'} underground · about <b>${fmtClock(c.secs)}</b> to cut · <b>${c.fuel}</b> Fuel${!S.ug ? '' : ` · its exit: <b>${!deep ? 'up on the surface' : k && ugKnows(ME, k) >= 2 ? 'down in the cave' : 'down in the hollow ground, where it finds the floor'}</b>`}`;
   showBanner(`<div class="tf-how"><b>Bore a tunnel</b>: straight runs between your clicks, under anything but a chasm or lava. <kbd>Backspace</kbd> or right-click takes a point back.</div><div class="tf-sum">${sum}${why ? ` <span class="err">${why}</span>` : ''}</div>`, 'Bore', 'Cancel');
@@ -199,7 +199,7 @@ function boreConfirm() {
     if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
     const c = boreCost(list), deep = S.ug && ugRow((list[list.length - 1] / S.W) | 0);
     sfx('place'); if (typeof haptic === 'function') haptic('order');
-    toast(`Bore ordered: ${list.length - 2} tiles underground, about ${fmtClock(c.secs)} to cut and ${c.fuel} Fuel. Only you can see it; anyone near the face hears drilling.${deep ? ' It opens the cave: whoever finds the way in can use it, so guard it.' : ''}`, 'info');
+    toast(`Bore ordered: ${list.length - 2} tiles underground, about ${fmtClock(c.secs)} to cut and ${c.fuel} Fuel. Only you can see it; anyone near it hears the drilling.${deep ? ' It opens the cave. Anyone who finds the way in can use it, so guard it.' : ''}`, 'info');
     setMode('normal');
   });
 }

@@ -195,7 +195,7 @@ async function inert(label, d, others) {
     const sent = await A.page.evaluate(() => [coopPing(10, 10), coopPing(11, 11), coopPing(12, 12), coopPing(13, 13)]);
     await wait(400);
     const Lr = await look(A);
-    check('2v2: the rate limit holds (3 per 5 s; the 4th asks to wait)', JSON.stringify(sent) === '[true,true,true,false]' && marksTo(B) - b0 === 3 && marksTo(C) === c0 && Lr.toasts.some((t) => /Easy on the pings/.test(t)), { sent, toB: marksTo(B) - b0, toC: marksTo(C) - c0 });
+    check('2v2: the rate limit holds (3 per 5 s; the 4th asks to wait)', JSON.stringify(sent) === '[true,true,true,false]' && marksTo(B) - b0 === 3 && marksTo(C) === c0 && Lr.toasts.some((t) => /Too many pings/.test(t)), { sent, toB: marksTo(B) - b0, toC: marksTo(C) - c0 });
     // The relay would never send a rival's ping on, but a page must not take one either.
     const fake = await C.page.evaluate(() => mpTeammates());
     await B.page.evaluate(() => { coopPeer({ t: 'mark', p: 2, x: 5, y: 5 }); });

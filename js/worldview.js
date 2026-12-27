@@ -237,7 +237,7 @@ function worldLog() { const a = worldSite(ME); return `${NARRATOR.start}${a ? ` 
 function worldBriefing() {
   const a = worldSite(ME), b = worldSite(ME ? 0 : 1);
   if (!a) return 'Your bots have landed.';
-  if (S.mode === 'colony' || !b) return `Your bots have landed at ${a.name}. The rest of Ithaca I is empty ground with names on it. Build, expand and make this planet home.`;
+  if (S.mode === 'colony' || !b) return `Your bots have landed at ${a.name}. You are the only colony on Ithaca I. Build and expand.`;
   const [L, E] = [ME, ME ? 0 : 1].map((p) => getE(S.players[p].lander)), who = `Your bots have landed at ${a.name}. A rival colony, ${callsign(ME ? 0 : 1, true)}, landed at ${b.name}`;
   // (Some of the starts to pick from are joined by land: WORLD_STARTS.)
   if (L && E && walkZones()[tIdx(L.x, L.y)] === walkZones()[tIdx(E.x, E.y)]) {

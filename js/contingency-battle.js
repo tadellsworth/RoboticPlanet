@@ -168,7 +168,7 @@ function contBegin(run, b, opts, ready) {
   const foes = C.sides.filter((s, p) => p !== ME).map((s) => `${contSideName(run, s)} (${cgWho(run, s)})`);
   postMsg(ME, `Terrafall complete: ${contName(b.at)}, ${CONT_REGIONS[CONT_MAP.T[b.at].region][0]}. Arrival clock: T+${run.turn}.`, 0, 0, 'info');
   if (B.mode === 'colony') postMsg(ME, b.kind === 'hollow' ? 'The Hollow assault: destroy the Deep\'s mound.' : `The Murmur hold this ground. Hold for ${B.hold} minutes, or clear the nests.`, 0, 0, 'warn');
-  else postMsg(ME, `${foes.join(' and ')} ${foes.length > 1 ? 'are' : 'is'} here. ${B.victory === 'uplinks' ? 'Uplinks victory: hold the most.' : 'Capture their Command Base.'} At ${B.minutes} minutes the land held decides it${C.def >= 0 ? ', and a close count goes to the defender' : ''}. Withdraw is in the pause menu.`, 0, 0, 'info');
+  else postMsg(ME, `${foes.join(' and ')} ${foes.length > 1 ? 'are' : 'is'} here. ${B.victory === 'uplinks' ? 'Uplinks victory: hold the most.' : 'Capture their Command Base.'} At ${B.minutes} minutes, the side with more land wins${C.def >= 0 ? ', and the defender wins a close count' : ''}. Withdraw is in the pause menu.`, 0, 0, 'info');
   $('br-title').textContent = `Battle for ${contName(b.at)}`;
   showBriefing();
 }
@@ -203,7 +203,7 @@ function contBattleCheck() {
       C.waves[p] = n - k;
       if (typeof contCall === 'function' && contCall(p, k)) return; // (TYRIAN's Landing Beacon in the field: they come down there)
       for (let q = 0; q < k; q++) enterBuilding(addBot(p, 'warbot', L.x, L.y), L);
-      postMsg(p, `${k} more warbots down from the Carrier.`, L.x, L.y, 'good');
+      postMsg(p, `${k} more warbots landed at your base.`, L.x, L.y, 'good');
     });
     C.waveN++;
   }
@@ -287,7 +287,7 @@ function contBattleOver(withdrew) {
   run.playing = 0;
   contStore(run);
   toMenu();
-  CG.lastBattle = `${contName(b.at)}: ${won ? 'won' : withdrew ? 'withdrawn' : 'lost'}${out.survivors[me] && won ? `, ${out.survivors[me]} warbots standing` : ''}.`;
+  CG.lastBattle = `${contName(b.at)}: ${won ? 'won' : withdrew ? 'withdrawn' : 'lost'}${out.survivors[me] && won ? `, ${out.survivors[me]} warbots left` : ''}.`;
   openContingency(true);
   if (CG.run && CG.run.phase === 'plan') { CG.lastBattle = ''; cgSheet('report'); }
 }
@@ -386,12 +386,12 @@ function contPlayCard(p, i, x, y) {
   if (k === 'crew') {
     const L = getE(S.players[p].lander), n = L && !L.dead ? contLand(p, L.x, L.y, CONT_FX.crewBots, CONT_DROP.reach) : 0;
     if (!n) return false;
-    postMsg(p, `Contract crew: ${n} warbots by the base. ${CONT_FX.crewCost} Reserve, on account.`, L.x, L.y, 'good');
+    postMsg(p, `Contract crew: ${n} warbots landed by your base. You pay ${CONT_FX.crewCost} Reserve after the battle.`, L.x, L.y, 'good');
   } else if (k === 'drop') {
     const n = contLand(p, x, y, CONT_DROP.warbots, CONT_DROP.reach);
     if (!n) return false;
     addFx('ring', x + 0.5, y + 0.5, { color: PLAYER_COLORS[p], r: 3 });
-    postMsg(p, `Orbital Drop: ${n} warbots down from the Carrier.`, x, y, 'good');
+    postMsg(p, `Orbital Drop: ${n} warbots landed.`, x, y, 'good');
     for (const P of S.players) if (P.id !== p && !P.absent) postMsg(P.id, `${playerName(p)} dropped reinforcements from orbit!`, x, y, 'bad');
   } else if (k === 'ringfall') {
     const E = { cratered: {}, relaid: {}, msgT: -99 };
@@ -400,10 +400,10 @@ function contPlayCard(p, i, x, y) {
       const i2 = clamp(Math.round(x + dcos(a) * d), 0, S.W - 1), j2 = clamp(Math.round(y + dsin(a) * d), 0, S.H - 1);
       meteorImpact(E, { x: i2, y: j2 });
     }
-    postMsg(p, 'Called Ringfall: the Ring answered.', x, y, 'good');
+    postMsg(p, 'Called Ringfall hit the target.', x, y, 'good');
   } else if (k === 'flare') {
     for (const u of S.bots) if (!u.dead && u.owner !== p && S.players[u.owner] && !isWild(u.owner)) u.bat = Math.min(u.bat ?? 100, CONT_FLARE.bat);
-    for (const P of S.players) if (!P.absent) postMsg(P.id, P.id === p ? 'Corvane Flare called: the rivals\' batteries are draining.' : 'Corvane flare! Battery reserves draining.', undefined, undefined, P.id === p ? 'good' : 'bad');
+    for (const P of S.players) if (!P.absent) postMsg(P.id, P.id === p ? 'Corvane Flare: enemy robots\' batteries are down to 20%.' : 'A rival played Corvane Flare: your robots\' batteries are down to 20%.', undefined, undefined, P.id === p ? 'good' : 'bad');
   } else return false;
   C.used[p].push(i);
   return true;
@@ -503,7 +503,7 @@ function contBarTick() {
   if (!C || S.winner >= 0) { if (!bar.hidden) { bar.hidden = true; $('cg-aim').hidden = true; CGB.aim = -1; } return; }
   bar.hidden = false;
   const left = C.hold ? C.hold - S.time : C.cap - S.time, m = Math.max(0, Math.floor(left / 60)), s = Math.max(0, Math.floor(left % 60));
-  $('cg-bar-time').textContent = `${C.hold ? 'Dawn in' : 'Cap'} ${m}:${String(s).padStart(2, '0')}`;
+  $('cg-bar-time').textContent = `${C.hold ? 'Dawn in' : 'Ends in'} ${m}:${String(s).padStart(2, '0')}`;
   if (typeof contUnitBar === 'function') contUnitBar(); // (your callsign's own unit: js/contingency-units-ui.js)
   const hand = (C.hands && C.hands[ME]) || [], key = hand.map((k, i) => (C.used[ME].includes(i) ? '-' : k)).join(',');
   if (key === CGB.key) return;
@@ -541,7 +541,7 @@ function contCardTap(i) {
 function contIronman(G = typeof S !== 'undefined' ? S : null) { return !!(G && G.contingency && G.contingency.ironman); }
 /** Is this save text an Ironman run's battle (a restore point, a slot, a file)? */
 function contIronmanSave(text) { return /"contingency":\{[^{}]*"ironman":true/.test(String(text || '')); }
-const CONT_IRONMAN_NO = 'Ironman: this Contingency battle keeps one save, to carry on from (Continue, or its battle card). No restore points, slots, files or codes.';
+const CONT_IRONMAN_NO = 'Ironman: this Contingency battle has one save. Continue it from the main menu or its battle card. No restore points, slots, files or codes.';
 
 /** The goal card in a Contingency battle (objectiveText): what wins it, in place of the Colony steps and milestones. */
 function contObjective() {
@@ -549,7 +549,7 @@ function contObjective() {
   if (C.kind === 'hollow') return `${where}: destroy the Deep's mound.`;
   if (C.hold) return `${where}: hold against the Murmur until the clock runs out${C.kind === 'surge' ? ' (until dawn)' : ', or clear the nests'}.`;
   const up = S.victory === 'uplinks';
-  return `${where}: ${up ? 'hold the most Uplinks' : 'capture the rival Command Base'}. At the cap the land held decides it${C.def >= 0 ? `, and a close count goes to ${C.def === ME ? 'you, defending' : 'the defender'}` : ''}.`;
+  return `${where}: ${up ? 'hold the most Uplinks' : 'capture the rival Command Base'}. When time runs out, the side with more land wins${C.def >= 0 ? `, and a close count goes to ${C.def === ME ? 'you, as the defender' : 'the defender'}` : ''}.`;
 }
 
 /** Torch Doctrine: seat p's Torches do half as much again to the Murmur (torchFire, in js/sim.js). */
@@ -558,7 +558,7 @@ const CONT_TORCH = 1.5;
 /** The top bar's clock in a battle against the Murmur alone: the time to dawn, or the Deep's mound standing. */
 function contTopLine() {
   const C = S.contingency;
-  if (C.kind === 'hollow') { const m = S.buildings.find((x) => !x.dead && x.type === 'mound'); return m ? `The Deep ${Math.ceil((100 * m.armor) / BDEFS.mound.armor)}%` : 'The Deep: down'; }
+  if (C.kind === 'hollow') { const m = S.buildings.find((x) => !x.dead && x.type === 'mound'); return m ? `The Deep ${Math.ceil((100 * m.armor) / BDEFS.mound.armor)}%` : 'The Deep: destroyed'; }
   const left = Math.max(0, C.hold - S.time), nests = S.buildings.filter((x) => !x.dead && x.type === 'nest').length;
   return `Dawn ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · ${nests} nest${nests === 1 ? '' : 's'}`;
 }

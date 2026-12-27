@@ -79,7 +79,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('Survey hears it: the panel has the dig, with 48 Fuel, 24 Cement and 12:00', await says('sh-uc', 'Dig down.*48 Fuel.*24 Cement.*12:00'), await text('sh-uc'));
       await shot('find-panel');
       await page.click('#sheet-close');
-      check('with the panel shut the card says it', await says('uc-card', 'something vast.*48 Fuel.*Dig down.*Later'), await text('uc-card'));
+      check('with the panel shut the card says it', await says('uc-card', 'A huge cavern.*48 Fuel.*Dig down.*Later'), await text('uc-card'));
       await shot('find');
       await page.click('#uc-card [data-uclater]'); await wait(400);
       const f2 = await text('uc-card');
@@ -110,7 +110,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('while the dig runs its ground is painted ahead, at the sharpness you look with', !ahead.open && ahead.ready && Object.keys(ahead.o).length >= 2, ahead);
       await page.evaluate(() => { const d = ucDigBy(ME); d.w = UC.digSecs - 2; d.pd = UC.digSecs / UC.digStep; });
       check('it breaks through', await run(20, 'S.tunnels && S.tunnels.some((T) => T.deep)'), await page.evaluate(() => S.uc));
-      check('the card says that you are through', await says('uc-card', "You are through.*can't be shut again.*Leave guards at home"), await text('uc-card'));
+      check('the card says that you are through', await says('uc-card', "The way down is open.*can't be closed again.*Keep guards at your base"), await text('uc-card'));
 
       // The first look: how long the longest frame of it is.
       await page.evaluate(() => { window._veil = []; const show = dlShow; dlShow = (ready, none) => { const was = DL.veil && DL.veil.of === DL.D ? DL.veil.k : 0; show(ready, none); window._veil.push([was, DL.veil.k, none || 0, DP.want.length, Math.round(performance.now())]); }; });
@@ -143,7 +143,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('CAVES from down there goes up to the caves, and pressed there it stays; Go works before anything of the cavern has been laid out', t5[0] === 1 && !t5[1] && t6[0] === 1 && !t6[1] && t7[0] === 1 && t7[1], { t5, t6, t7 }); await wait(400);
 
       // What to do next, and the way's own panel.
-      check('the card says what comes next: an Outpost, and why there is no road yet', await says('uc-card', 'Next: a foothold.*Outpost.*(tunnel into the cave|Lay road)'), await text('uc-card'));
+      check('the card says what comes next: an Outpost, and why there is no road yet', await says('uc-card', 'Next: build an Outpost.*(tunnel into the cave|Lay road)'), await text('uc-card'));
       await page.click('#uc-card [data-ucplace]'); await wait(300); const pm = await page.evaluate(() => [R.mode, UI.placeType, dlAt()]);
       check('its Outpost button has one in hand, over the cavern', pm[1] === 'outpost' && pm[2], pm); await page.evaluate(() => setMode('normal'));
       await page.evaluate(() => { const e = S.tunnels.find((T) => T.deep).p[1]; closeSheet(); selectBots([], false); R.cam.z = 36; centerOn((e % S.W) + 2.5, ((e / S.W) | 0) - 1.5); clampCam(); }); let wt = null;
@@ -154,7 +154,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('and from there you see its other end, up in the cave', w2[0] === 1 && !w2[1] && /Way down to/i.test(w2[2]) && /Look down there/i.test(w2[2]), w2); await page.evaluate(() => { closeSheet(); ucxGo(); }); await wait(400);
       const fit = await page.evaluate(() => { const f = ucRoadPlan; ucRoadPlan = () => ({ why: '', list: Array(48).fill(1), goods: { cement: 48, alloy: 2 }, pending: 0 }); UI.ucRoad = null; UI.ucQ = null; ucCard(); const q = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom].map(Math.round); }, o = { card: q(document.getElementById('uc-card')), btn: [...document.querySelectorAll('#uc-card button')].map((b) => [b.textContent, ...q(b)]) }; ucRoadPlan = f; UI.ucRoad = null; UI.ucQ = null; ucCard(); return o; });
       check('Outpost, Lay road and Later all stand inside the card', fit.btn.length === 3 && fit.btn.every((b) => b[1] >= fit.card[0] && b[2] <= fit.card[1] && b[3] >= fit.card[2] && b[4] <= fit.card[3]), fit);
-      await page.click('#uc-card [data-ucnext]').catch(() => {}); await wait(400); check('Later puts the next step away', !/Next: a foothold/i.test(await text('uc-card')), await text('uc-card'));
+      await page.click('#uc-card [data-ucnext]').catch(() => {}); await wait(400); check('Later puts the next step away', !/Next: build an Outpost/i.test(await text('uc-card')), await text('uc-card'));
       // A Bore doesn't reach it, and says so.
       await page.evaluate(() => { const T = S.tunnels.find((t) => t.deep); window._e = T.p[1]; openBotSheet(getE(window._T)); }); await wait(300);
       await page.keyboard.press('b'); await wait(300);
@@ -172,13 +172,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await base(6); await page.evaluate(() => { window._fr0 = DP.frame; if (!R.ug) ugFlip(true); R.cam.y = S.uc.y0 + window._post.tap[1] + 0.5; R.cam.z = 32; clampCam(); S.uc.stir = 41; UI.ucQ = null; });
       await painted(); await run(1);
       const n0 = (await drills()).n;
-      check(`the card: ${n0} drills at work, how long until they wake at this pace, and Stop drills`, await says('uc-card', `Hum.*${n0} drills at work\\. At this pace they wake in \\d+ minutes\\. Two can work in peace.*Stop drills`), await text('uc-card'));
+      check(`the card: ${n0} drills at work, how long until they wake at this pace, and Stop drills`, await says('uc-card', `Hum.*${n0} drills at work\\. At this pace the Murmur attack in \\d+ minutes\\. Two can work without risk.*Stop drills`), await text('uc-card'));
       await shot('hum');
       const s1 = await page.evaluate(() => S.uc.stir); await run(60); const s2 = await page.evaluate(() => S.uc.stir);
       check('a minute on, the hum is up by what the rules say (6 more than 2 can feed)', Math.abs(s2 - s1 - 6) < 0.3, { s1, s2 });
       await page.click('#uc-card [data-uchush]'); await says('uc-card', 'Start drills');
       const h1 = { ...(await drills()), t: await text('uc-card') };
-      check('Stop drills: every one of them stands still, the hum sinks, and the card offers Start drills', h1.still === n0 && /stand still\. The hum sinks/.test(h1.t), h1);
+      check('Stop drills: every one of them stands still, the hum sinks, and the card offers Start drills', h1.still === n0 && /are stopped\. The hum is going down/.test(h1.t), h1);
       await run(60); const s3 = await page.evaluate(() => S.uc.stir);
       check('and it does sink, 3 a minute', Math.abs(s2 - s3 - 3) < 0.2, { s2, s3 });
       // One of them started by hand: the card has both, and Start all starts the rest.
@@ -204,9 +204,9 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 
       // Too many for too long.
       await page.evaluate(() => { S.uc.stir = 74.8; S.time = Math.max(S.time, 1500); }); await run(20, "S.uc.ph === 'loud'");
-      check('loud: a message says so, the card turns amber', await until(() => document.getElementById('uc-card').classList.contains('amber') && UI.msgLog.some((m) => /is loud now/.test(m.text))) && await says('uc-card', 'they wake in'), { t: await text('uc-card'), m: await page.evaluate(() => [document.getElementById('uc-card').className, S.uc.ph, UI.msgLog.slice(-3).map((m) => m.text)]) });
+      check('loud: a message says so, the card turns amber', await until(() => document.getElementById('uc-card').classList.contains('amber') && UI.msgLog.some((m) => /is loud now/.test(m.text))) && await says('uc-card', 'the Murmur attack in'), { t: await text('uc-card'), m: await page.evaluate(() => [document.getElementById('uc-card').className, S.uc.ph, UI.msgLog.slice(-3).map((m) => m.text)]) });
       await page.evaluate(() => { S.uc.stir = 99.8; }); await run(20, "S.uc.ph === 'hush'"); await run(1);
-      const q0 = await says('uc-card', 'The hum has stopped.*Your drilling woke them: they come up in .*, along the [a-z-]+ root.*Go'), q1 = await face();
+      const q0 = await says('uc-card', 'Murmur attack coming.*Your drilling woke the Murmur\\. They will attack in .*, along the [a-z-]+ root.*Go'), q1 = await face();
       check('the silence: the card is red and says which root they come along; no hum at all', q0 && q1.red && q1.hum === 0, { t: await text('uc-card'), q1 });
       await page.click('#uc-card [data-ucgo]'); await wait(500);
       const q2 = await page.evaluate(() => { const D = DL.D, p = D.veins[S.uc.root].p; return { at: dlAt(), d: Math.min(...p.map((q) => Math.hypot(D.x0 + q[0] - R.cam.x, D.y0 + q[1] - R.cam.y))) }; });
@@ -214,23 +214,23 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.evaluate(() => { const M = DL.D.mound; window._fr0 = DP.frame; R.cam.x = DL.D.x0 + M.cx; R.cam.y = DL.D.y0 + M.cy; R.cam.z = 30; clampCam(); }); await painted(); await wait(1500); await shot('silence');
       await run(30, "S.uc.ph === 'wake'"); await run(6); await wait(700);
       const k0 = await face();
-      check('they are awake, and come up at the mound\'s foot', await says('uc-card', 'They are awake') && k0.foes >= 5, { k0, t: await text('uc-card') });
+      check('they are awake, and come up at the mound\'s foot', await says('uc-card', 'Murmur attack in') && k0.foes >= 5, { k0, t: await text('uc-card') });
       await shot('awake');
       // A save in the middle of it, loaded: the same game, the same card, the same view.
       const sv = await page.evaluate(() => { const s = serializeGame(), h = hashState(); deserializeGame(s); enterGame(true); UI.paused = true; UI.plan = true; return { up: !R.ug, same: h === hashState(), kb: Math.round(s.length / 1024), ph: S.uc.ph, foes: S.bots.filter((u) => u.deep && !u.dead).length }; });
       await until(() => dlKnown()); if (await page.evaluate(() => !R.ug)) { await page.click('#mm-under span:nth-child(2)'); await wait(400); } if (!(await page.evaluate(() => dlAt()))) await page.click('#mm-under .uc-t'); await wait(400); await page.evaluate(() => { window._fr0 = DP.frame; });
-      check('a save loaded in the middle of it is the same game, and is drawn again', sv.same && sv.up && sv.ph === 'wake' && sv.foes === k0.foes && await painted() && await says('uc-card', 'They are awake'), { sv, t: await text('uc-card') });
+      check('a save loaded in the middle of it is the same game, and is drawn again', sv.same && sv.up && sv.ph === 'wake' && sv.foes === k0.foes && await painted() && await says('uc-card', 'Murmur attack in'), { sv, t: await text('uc-card') });
       await run(240, "S.uc.ph === 'rest'"); const g0 = await face();
       const beat = await page.evaluate(() => { const v = ucView(ME); return { still: ucDrills(ME).filter(ucBroken).length, broken: v.broken, mend: v.mend, up: ucDrills(ME).length, stir: S.uc.stir }; });
       check('they are gone, what they beat down stands, and the card says what is broken', g0.foes === 0 && beat.up === n0 && beat.stir === 0 && beat.still > 0 && await says('uc-card', `${beat.still} of your drills? (are|is) broken|${beat.still} of your drills are broken`), { g0, beat, t: await text('uc-card') });
       const gone = await text('uc-card'), glow = await page.evaluate(() => ucDrills(ME).filter((b) => ucBroken(b) && buildingNightOn(b)).length);
-      check('it says that the attack is over and that they stand still until mended, not that they are gone; no light in a broken one', /The attack is over\. Broken drills stand still until they are mended/.test(gone) && !/They are gone/.test(gone) && glow === 0, { gone, glow });
+      check('it says that the attack is over and that they stand still until mended, not that they are gone; no light in a broken one', /The attack is over\. Broken drills don't work until they are repaired/.test(gone) && !/The Murmur are gone/.test(gone) && glow === 0, { gone, glow });
       console.log('after the waking:', JSON.stringify(beat)); await shot('broken');
       const wide = await page.evaluate(() => { const d = document.querySelector('#uc-card .ev-desc').getBoundingClientRect(), c = document.getElementById('uc-card').getBoundingClientRect(); return [Math.round(d.width), Math.round(c.width)]; });
       check('with three buttons on the card its text keeps the whole width', wide[0] > 0.8 * wide[1], wide);
       await page.evaluate(() => { applyOrder(ME, 'ucHush', [false]); getE(S.players[ME].lander).stock.cement = 300; ucCard(); }); await run(3); const h5 = await page.evaluate(() => ucDrills(ME).filter(ucWorks).length);
       check('Start drills does nothing for a broken one', h5 === beat.up - beat.still, { h5, beat });
-      await says('uc-card', 'Mend all: \\d+ Cement'); await page.click('#uc-card [data-ucmend]'); await wait(500); const m1 = await page.evaluate(() => ({ way: ucHeld(ME).filter((b) => b.armor <= 1 && b.fixLeft > 0).length, left: ucView(ME).mend }));
+      await says('uc-card', 'Repair: \\d+ Cement'); await page.click('#uc-card [data-ucmend]'); await wait(500); const m1 = await page.evaluate(() => ({ way: ucHeld(ME).filter((b) => b.armor <= 1 && b.fixLeft > 0).length, left: ucView(ME).mend }));
       check('Mend all has all of it mended', m1.way === beat.broken && m1.left === 0, { m1, beat, t: await text('uc-card') });
       await page.evaluate(() => { for (const b of ucHeld(ME)) { b.fixLeft = 0; b.armor = armorMax(b); } }); await run(4); const h6 = await page.evaluate(() => [ucDrills(ME).filter(ucBroken).length, ucDrills(ME).filter((b) => b.paused).length, ucView(ME).broken]);
       check('mended, none of them needs another click', h6.join() === '0,0,0', h6);
@@ -240,7 +240,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
         for (const e of T.p) { const prev = new Map([[e, -1]]), q = [e]; let to = -1; for (let h = 0; h < q.length && to < 0; h++) for (const d of [1, -1, W, -W]) { const t = q[h] + d; if (prev.has(t) || S.terrain[t] !== T_GROUND || S.cave[t] !== 1 || S.bAt[t] || S.res[t] || S.elev[t] !== S.elev[q[h]]) continue; prev.set(t, q[h]); q.push(t); let n = 0; for (let v = t; v >= 0; v = prev.get(v)) n++; if (n > 5) { to = t; break; } }
           out.push(to); if (to < 0) continue; for (let v = prev.get(to); v >= 0; v = prev.get(v)) { S.road[v] = 0; S.rail[v] = 1; S.wown[v] = ME; S.dirtyTiles.push(v); } addBuilding(ME, 'station', to % W, (to / W) | 0, true); }
         S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; UI.ucQ = null; return out; });
-      await run(3); const on = await says('uc-card', 'Next: rail on to your base.*piles up in the station.*Link .+ by rail.*Later'), ot = await text('uc-card'); await shot('rail-on');
+      await run(3); const on = await says('uc-card', 'Next: rail on to your base.*stay in the station.*Link .+ by rail.*Later'), ot = await text('uc-card'); await shot('rail-on');
       await page.click('#uc-card [data-uclink]').catch(() => {}); await wait(400); const ob = await text('banner'); await page.keyboard.press('Escape'); await wait(300);
       check('with track that ends in the cave above the card says so, and its button starts that cave\'s own link', rl.every((t) => t > 0) && on && /Link Cave \d+ by rail/i.test(ob), { rl, ot, ob });
       await page.evaluate(() => { setMode('normal'); linkStart(linkCaveTile(ucCave(), -1)); }); await wait(400); const lb = await text('banner'); await page.evaluate(() => { setMode('normal'); });
@@ -252,7 +252,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     if (want('next')) {
       await begin({ seed: 29, murmur: 'off' }); const again = () => page.evaluate(() => { const s = serializeGame(), h = hashState(); deserializeGame(s); enterGame(true); UI.paused = true; UI.plan = true; for (const P of S.players) P.aiT = 1e9; return [h === hashState(), !!R.ug]; });
       await page.evaluate(() => { const L = getE(S.players[ME].lander); for (const q in L.stock) L.stock[q] = 400; UCSET.mouth(S.ug.c[window._c - 1]); UCSET.open(window._T); }); const l1 = await again();
-      check('saved right after the break-through and loaded: the card still says that you are through, with Go', l1[0] && await says('uc-card', "You are through.*can't be shut again.*Go", 15000), { l1, t: await text('uc-card') });
+      check('saved right after the break-through and loaded: the card still says that you are through, with Go', l1[0] && await says('uc-card', "The way down is open.*can't be closed again.*Go", 15000), { l1, t: await text('uc-card') });
       // The name of the cavern, on the first look, while messages stand at the top; every frame of it is looked at.
       await page.evaluate(() => {
         window._name = { n: 0, under: 0, at: [], msgs: 0, f: linkTags }; const f = linkTags; linkTags = (...a) => { f(...a); const N = window._name, h = (R.linkHit || []).find((q) => q.c && q.c.deep), m = [...document.querySelectorAll('#toasts .toast:not(.out)')].map((e) => e.getBoundingClientRect()).filter((q) => q.height); if (!h || !dlAt()) return; N.n++; if (m.length) N.msgs++; N.at.push(Math.round(h.y)); if (m.some((q) => h.x < q.right && h.x + h.w > q.left && h.y < q.bottom && h.y + h.h > q.top)) N.under++; };
@@ -267,7 +267,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       const nm = await page.evaluate(() => { const N = _name, y = N.at.slice(-1)[0]; return { n: N.n, under: N.under, msgs: N.msgs, was: N.was, at: [...new Set(N.at)].slice(0, 8), y }; }); check('on the first look the name of the cavern is never under a message at the top', nm.msgs > nm.was + 5 && nm.under === 0, nm);
       const gone = await until(() => !document.querySelector('#toasts .toast'), null, 40000); await wait(600); const nm2 = await page.evaluate(() => { linkTags = _name.f; return _name.at.slice(-1)[0]; }); await plan(); check('and it goes back up once they are gone', gone && nm2 < nm.y, { y: nm.y, nm2 });
       // The card's Outpost, a few tiles from the foot; then its road.
-      await says('uc-card', 'Next: a foothold'); await page.click('#uc-card [data-ucplace]', { timeout: 9000 }).catch(() => page.evaluate(() => enterPlaceMode('outpost'))); await wait(300);
+      await says('uc-card', 'Next: build an Outpost'); await page.click('#uc-card [data-ucplace]', { timeout: 9000 }).catch(() => page.evaluate(() => enterPlaceMode('outpost'))); await wait(300);
       const spot = (d) => page.evaluate((d) => { const e = UCSET.at().end, W = S.W, x = e % W, y = (e / W) | 0, l = []; for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (ucAt(t) && S.zone[t] === S.zone[e] && !S.plan[t] && !S.road[t] && canPlace(ME, 'outpost', t % W, (t / W) | 0).ok) l.push(t); const q = (t) => Math.abs(Math.sqrt(dist2(t % W, (t / W) | 0, x, y)) - d); const t = l.sort((a, b) => q(a) - q(b) || a - b)[0]; return [t % W, (t / W) | 0]; }, d);
       const post = async (d) => { const at = await spot(d); await tile(...at); if (!(await until(([i, j]) => S.bAt[tIdx(i, j)] || !document.getElementById('banner-ok').hidden, at, 8000))) return 0; if (await page.evaluate(([i, j]) => !S.bAt[tIdx(i, j)], at)) { await page.click('#banner-ok'); await wait(300); } const id = await page.evaluate(([i, j]) => { setMode('normal'); closeSheet(); return S.bAt[tIdx(i, j)]; }, at); await run(0.5); return id; };
       const p1 = await post(3.7), c1 = await says('uc-card', 'No road down yet.*from your Outpost up to your own.*Lay road: \\d+ tiles', 15000), t1 = await text('uc-card'); await shot('next-road');
@@ -288,7 +288,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.evaluate(() => enterPlaceMode('outpost')); await wait(300); const p3 = await post(12), c3 = await says('uc-card', 'No road to your Outpost yet', 15000); await page.click('#uc-card [data-ucnext]', { timeout: 9000 }).catch(() => {}); await wait(400); const a3 = await text('uc-card');
       await page.evaluate(() => enterPlaceMode('outpost')); await wait(300); const p4 = await post(15), c4 = await says('uc-card', 'No road to your Outposts? yet.*Lay road: \\d+ tile', 15000);
       check('Later puts the road away, and one more Outpost brings it back', p3 > 0 && c3 && !/No road/i.test(a3) && p4 > 0 && c4, { p3, c3, a3, p4, t: await text('uc-card') });
-      const l2 = await again(); await wait(1200); check('loaded with something of yours down there, the card doesn\'t say that you are through', l2[0] && !/You are through/i.test(await text('uc-card')), { l2, t: await text('uc-card') });
+      const l2 = await again(); await wait(1200); check('loaded with something of yours down there, the card doesn\'t say that you are through', l2[0] && !/The way down is open/i.test(await text('uc-card')), { l2, t: await text('uc-card') });
     }
 
     /* ---------------------------------------------------------------- names */
@@ -329,8 +329,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('the text on its panel beside Mend all and Stop drills has the width of the panel', f && f.buttons.length >= 2 && f.part > 80 && f.lines <= 4 && !f.out, f); await shot('names-panel'); await page.evaluate(() => closeSheet());
       // Go, and saved before a robot of yours has gone in.
       await begin({ seed: 13, size: 3 }); await page.evaluate(() => { UCSET.mouth(S.ug.c[window._c - 1]); UCSET.open(window._T); }); const load = () => page.evaluate(() => { const s = serializeGame(); deserializeGame(s); enterGame(true); UI.paused = true; UI.plan = true; for (const P of S.players) P.aiT = 1e9; return ucBeenIn(ME); });
-      await load(); const t0 = await says('uc-card', 'You are through', 15000); await page.click('#uc-card [data-ucgo]', { timeout: 9000 }).catch(() => {}); await until(() => dlAt() && UI.ucBeen === S.ug, null, 20000); await wait(300); const been = await load(); const t1 = await says('uc-card', 'Next: a foothold', 15000);
-      check('Go pressed, saved before anybody of yours is down there and loaded: the card goes on with the next step', t0 && !been && t1 && !/You are through/i.test(await text('uc-card')), { t0, been, t: await text('uc-card') });
+      await load(); const t0 = await says('uc-card', 'The way down is open', 15000); await page.click('#uc-card [data-ucgo]', { timeout: 9000 }).catch(() => {}); await until(() => dlAt() && UI.ucBeen === S.ug, null, 20000); await wait(300); const been = await load(); const t1 = await says('uc-card', 'Next: build an Outpost', 15000);
+      check('Go pressed, saved before anybody of yours is down there and loaded: the card goes on with the next step', t0 && !been && t1 && !/The way down is open/i.test(await text('uc-card')), { t0, been, t: await text('uc-card') });
       // The portal above lost with every Hauler down below: what a site at the base says.
       const hw = await page.evaluate(() => {
         const P = getE(S.tunnels.find((q) => q.o === ME && !q.nat).a), L = getE(S.players[ME].lander), e = UCSET.at().end, H = S.bots.filter((u) => !u.dead && u.owner === ME && u.type === 'hauler'); for (const u of H) { cancelTask(u); u.inside = 0; u.path = null; u.vel = 0; u.x = (e % S.W) + 0.5; u.y = ((e / S.W) | 0) + 0.5; }
@@ -344,17 +344,17 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     if (want('off')) {
       await begin({ murmur: 'off', seed: 7, biome: 'temperate' }); await wait(500);
       await robot();
-      check('with the Murmur off nothing hums: the floor rings hollow', await says('sh-uc', 'rings hollow', 8000), await text('sh-uc'));
+      check('with the Murmur off nothing hums: the floor rings hollow', await says('sh-uc', 'hollow space', 8000), await text('sh-uc'));
       await page.evaluate(() => { closeSheet(); UCSET.open(window._T); UI.ucBeen = S.ug; getE(window._T).task = null; }); await base(6);
       await page.evaluate(() => { window._fr0 = DP.frame; if (!R.ug) ugFlip(true); R.cam.y = S.uc.y0 + window._post.tap[1] + 0.5; R.cam.z = 32; clampCam(); S.uc.stir = 60; UI.ucQ = null; }); await run(1);
-      check('the bar is the strain on the roof, and it says when that gives way', await says('uc-card', 'Strain.*6 drills at work\\. At this pace the roof gives way in \\d+ minutes'), await text('uc-card'));
+      check('the bar is the strain on the roof, and it says when that gives way', await says('uc-card', 'Strain.*6 drills at work\\. At this pace rock falls in \\d+ minutes'), await text('uc-card'));
       await page.evaluate(() => { S.uc.stir = 99.8; }); await run(20, "S.uc.ph === 'hush'"); await run(3); await painted(); await wait(600);
       const r0 = await page.evaluate(() => ({ n: S.uc.rocks.length, hum: ucHum(ME), foes: S.bots.filter((u) => u.deep).length }));
-      check('the roof groans: rings where rock will fall, by the drills and in two places more', await says('uc-card', 'The roof groans.*Strain.*rings.*Stop drills') && r0.n >= 3 && r0.hum === 0 && !r0.foes, { r0, t: await text('uc-card') });
+      check('the roof groans: rings where rock will fall, by the drills and in two places more', await says('uc-card', 'Rockfall coming.*Strain.*rings.*Stop drills') && r0.n >= 3 && r0.hum === 0 && !r0.foes, { r0, t: await text('uc-card') });
       await shot('rings');
       await page.click('#uc-card [data-uchush]'); await run(25, "S.uc.ph === 'rest'"); await run(1); await wait(500);
       const r1 = await page.evaluate(() => ({ rocks: S.uc.rocks.length, hurt: ucDrills(ME).filter((b) => b.armor < BDEFS.tap.armor).length, up: ucDrills(ME).length }));
-      check('it falls: drills are hurt, none is wrecked, and the rock settles', !r1.rocks && r1.up === 6 && await says('uc-card', 'The rock has settled'), { r1, t: await text('uc-card') });
+      check('it falls: drills are hurt, none is wrecked, and the rock settles', !r1.rocks && r1.up === 6 && await says('uc-card', 'The rockfall is over'), { r1, t: await text('uc-card') });
       await shot('fallen');
     }
 
@@ -507,7 +507,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
         await look(wl[0] + 0.5, wl[1] + 0.5, 40); await page.evaluate(() => { closeSheet(); setMode('road'); }); await wait(200);
         const at = (x, y) => page.evaluate(([x, y]) => worldToScreen(x + 0.5, y + 0.5), [x, y]), p0 = await at(wl[0], wl[1]), p1 = await at(wl[2], wl[3]);
         await page.mouse.move(p0.x, p0.y); await page.mouse.down(); await page.mouse.move((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, { steps: 4 }); await page.mouse.move(p1.x, p1.y, { steps: 6 }); await wait(400); const bn = await text('banner'); await page.mouse.up(); await wait(200);
-        check('a road drawn into the rock: it says so, and nothing of a border', /through the rock down here/.test(bn) && !/border|enemy/i.test(bn), bn); await page.evaluate(() => { setMode('normal'); });
+        check('a road drawn into the rock: it says so, and nothing of a border', /through this rock/.test(bn) && !/border|enemy/i.test(bn), bn); await page.evaluate(() => { setMode('normal'); });
       }
       // Under a map with lava in it (once the ground down here was painted again without end there).
       await begin({ seed: 5, biome: 'volcanic' }); await page.evaluate(() => { UCSET.open(window._T); UI.ucBeen = S.ug; getE(window._T).task = null; }); await look(...(await page.evaluate(() => [(UCSET.at().end % S.W) + 0.5, ((UCSET.at().end / S.W) | 0) + 0.5])), 40); await wait(2500);
@@ -651,16 +651,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       const see = (p) => p.evaluate(() => { const u = getE(_T); if (!R.ug) ugFlip(true); centerOn(u.x + 2, u.y + 1); R.cam.z = 40; clampCam(); const q = worldToScreen(u.x, u.y); return [q.x, q.y]; }); await see(b); const q0 = await see(a); await a.mouse.click(...q0); await on(a, () => UI.sheetKind === 'bot' && UI.sheetFor === _T);
       await a.keyboard.press('v'); const heard = await on(a, () => S.uc && S.uc.heard[0] && /Dig down/i.test(document.getElementById('sh-uc').innerText)); await a.keyboard.press('g'); const dug = await on(a, () => !!ucDigOf(0) && ucDigOf(0).st === 'dig');
       check('one of them surveys and digs down, by the keys', s0 && heard && dug, { s0, heard, dug, t: await a.evaluate(() => document.getElementById('sheet').innerText.slice(0, 300)) });
-      const s1 = await at('const d = ucDigBy(0); d.w = UC.digSecs - 5; d.pd = UC.digSecs / UC.digStep;'); await a.click('#sheet-close').catch(() => {}); const thru = await Promise.all([a, b].map((p) => on(p, () => ucWays().length === 1))), said = await tells(a, 'You are through'), other = await card(b);
-      check('through, on both; the card says so to the one who dug, and not to the other', s1 && thru.every(Boolean) && said && !/through/i.test(other), { s1, thru, said, other });
-      await a.click('#uc-card [data-ucgo]'); await tells(a, 'Next: a foothold'); await a.click('#uc-card [data-ucplace]'); const pt = await a.evaluate(() => { const e = UCSET.at().end, W = S.W, l = []; for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (ucAt(t) && S.zone[t] === S.zone[e] && canPlace(0, 'outpost', t % W, (t / W) | 0).ok) l.push(t); const d = (t) => Math.abs(dist2(t % W, (t / W) | 0, e % W, (e / W) | 0) - 14), t = l.sort((a, b) => d(a) - d(b) || a - b)[0], x = t % W, y = (t / W) | 0; centerOn(x + 2, y + 1); R.cam.z = 40; clampCam(); const q = worldToScreen(x + 0.5, y + 0.5); return { t, x: q.x, y: q.y }; });
+      const s1 = await at('const d = ucDigBy(0); d.w = UC.digSecs - 5; d.pd = UC.digSecs / UC.digStep;'); await a.click('#sheet-close').catch(() => {}); const thru = await Promise.all([a, b].map((p) => on(p, () => ucWays().length === 1))), said = await tells(a, 'The way down is open'), other = await card(b);
+      check('through, on both; the card says so to the one who dug, and not to the other', s1 && thru.every(Boolean) && said && !/The way down is open/i.test(other), { s1, thru, said, other });
+      await a.click('#uc-card [data-ucgo]'); await tells(a, 'Next: build an Outpost'); await a.click('#uc-card [data-ucplace]'); const pt = await a.evaluate(() => { const e = UCSET.at().end, W = S.W, l = []; for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (ucAt(t) && S.zone[t] === S.zone[e] && canPlace(0, 'outpost', t % W, (t / W) | 0).ok) l.push(t); const d = (t) => Math.abs(dist2(t % W, (t / W) | 0, e % W, (e / W) | 0) - 14), t = l.sort((a, b) => d(a) - d(b) || a - b)[0], x = t % W, y = (t / W) | 0; centerOn(x + 2, y + 1); R.cam.z = 40; clampCam(); const q = worldToScreen(x + 0.5, y + 0.5); return { t, x: q.x, y: q.y }; });
       await a.mouse.move(pt.x, pt.y); await a.mouse.click(pt.x, pt.y); if (!(await on(a, (t) => S.bAt[t] || !document.getElementById('banner-ok').hidden, pt.t, 9000)) || !(await a.evaluate((t) => S.bAt[t], pt.t))) await a.click('#banner-ok').catch(() => {}); const put = await on(a, (t) => !!S.bAt[t], pt.t); await a.evaluate(() => { setMode('normal'); closeSheet(); });
       const want1 = await tells(a, 'Lay road: \\d+ tiles'), roadT = await card(a); await a.click('#uc-card [data-ucroad]'); const laid = await on(b, () => { const p = ucRoadPlan(0, ucWays()[0].id); return !p.list.length && p.pending > 0; });
       // The other one looks: down there, at its panel, with a warbot of its own picked, then at the surface: none of it may move the game on their side alone.
       await at('ucCave().kn[1] = 3; const u = addBot(1, "warbot", (UCSET.at().from % S.W) + 1.5, ((UCSET.at().from / S.W) | 0) + 0.5); window._w = u.id;'); const look = await b.evaluate(() => { ucxGo(); openCaveSheet(ucCave()); selectBots([_w], false); return [dlAt(), document.getElementById('sheet').innerText.replace(/\s+/g, ' ').slice(0, 200)]; });
       const built = await play(b, (t) => { const q = getE(S.bAt[t]); return !!q && q.built; }, pt.t, 420); check('an Outpost and the road to it, by the card\'s buttons; it is built, on the other page too', put && want1 && laid && built, { put, want1, roadT, laid, built }); if (out) { await a.screenshot({ path: `${out}/two-a.png` }); await b.screenshot({ path: `${out}/two-b.png` }); }
       // Beaten down to its last armor; Mend all.
-      const s2 = await at(`getE(S.bAt[${pt.t}]).armor = 1;`), hurt = await tells(a, 'Mend all: \\d+ Cement'), hurtT = await card(a); await a.click('#uc-card [data-ucmend]').catch(() => {}); const mended = await play(b, (t) => getE(S.bAt[t]).armor > 1, pt.t, 200); check('beaten down, it is mended by Mend all, on both', s2 && hurt && mended, { s2, hurt, hurtT, mended });
+      const s2 = await at(`getE(S.bAt[${pt.t}]).armor = 1;`), hurt = await tells(a, 'Repair: \\d+ Cement'), hurtT = await card(a); await a.click('#uc-card [data-ucmend]').catch(() => {}); const mended = await play(b, (t) => getE(S.bAt[t]).armor > 1, pt.t, 200); check('beaten down, it is mended by Mend all, on both', s2 && hurt && mended, { s2, hurt, hurtT, mended });
       await b.evaluate(() => { closeSheet(); ugFlip(false); }); const enough = await play(a, (t) => S.tick >= t + 5 * 60 * 30, T0, 300); await b.evaluate(() => ucxGo());
       const r = await both(() => ({ fp: _fp, des: MP.desyncs, snaps: MP.snaps, ai: MP.humans.some((q) => mpAINow(q)), broke: mpBroken(), state: NET.state, tick: S.tick })), same = Object.keys(r[0].fp).filter((t) => r[1].fp[t] !== undefined), bad = same.filter((t) => r[0].fp[t] !== r[1].fp[t]);
       console.log(`  ${Math.round((r[0].tick - T0) / 30)} seconds of game, ${same.length} fingerprints compared; the other one's look: ${JSON.stringify(look)}`);
@@ -686,7 +686,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('its Survey: the first goal, and the shaft someone left can be gone on with', (await goals())[0] === '1' && await says('sh-uc', 'stopped.*87%.*Dig on'), { g: await goals(), t: await text('sh-uc') });
       await page.click('#sh-uc [data-ucdig]'); await wait(300);
       check('Dig on: through in a minute and a half', await run(130, 'S.tunnels.some((T) => T.deep)'), await page.evaluate(() => ucDigOf(0))); await run(1);
-      await page.click('#sheet-close').catch(() => {}); await says('uc-card', 'You are through'); await page.evaluate(() => { window._fr0 = DP.frame; }); await page.click('#uc-card [data-ucgo]'); await painted();
+      await page.click('#sheet-close').catch(() => {}); await says('uc-card', 'The way down is open'); await page.evaluate(() => { window._fr0 = DP.frame; }); await page.click('#uc-card [data-ucgo]'); await painted();
       check('Go looks at it; the second goal', (await goals())[1] === '1' && await page.evaluate(() => dlAt()), await goals());
 
       // What to put where: as a player would, near the way in, on ground that takes it.

@@ -261,7 +261,7 @@ function linkBanner() {
   const pn = at === 0 ? cap1(linkName(0, F.pick)) : '', on = (q) => F.pick >= 0 && (q.cave ? linkSame(q.t, F.pick) : q.name === pn), shown = open.slice(0, 5); // (what is linked already shows on the map)
   const picked = l.find(on) || (pn && F.cave ? { t: F.pick, cave: 0, name: pn, far: Math.round(ugD(F.pick % S.W, (F.pick / S.W) | 0, F.fix % S.W, (F.fix / S.W) | 0)) } : null);
   if (picked && !shown.includes(picked)) shown.splice(Math.min(4, shown.length), 1, picked);
-  const chips = shown.map((q) => `<button class="lk-chip${on(q) ? ' on' : ''}${q.cut || q.need ? ' ask' : ''}" data-t="${q.t}">${esc(q.name)}<small>${q.linked ? 'linked' : q.live ? 'being built' : q.cut ? 'cut off, mend it' : q.need ? 'out of supply' : `${q.far} tile${q.far === 1 ? '' : 's'}`}</small></button>`).join('');
+  const chips = shown.map((q) => `<button class="lk-chip${on(q) ? ' on' : ''}${q.cut || q.need ? ' ask' : ''}" data-t="${q.t}">${esc(q.name)}<small>${q.linked ? 'linked' : q.live ? 'being built' : q.cut ? 'cut off, repair it' : q.need ? 'out of supply' : `${q.far} tile${q.far === 1 ? '' : 's'}`}</small></button>`).join('');
   const fix = linkName(F.cave, F.fix);
   let h = `<div class="lk-row"><b>Link ${esc(fix)} by rail${chips ? (F.to ? ' from' : ' to') : ''}</b>${chips}</div>`;
   const none = !l.length ? `<div class="lk-why"><span class="err">You know no ${F.cave ? 'other ' : ''}cave${F.to ? ' of yours, and have no base to start from' : ' yet'}. A Survey with a Tunneler finds them.</span>${btn(hubFix(ME, true))}</div>` : '';
@@ -276,7 +276,7 @@ function linkBanner() {
     if (P.via) h += `<div class="lk-price">${GOODS.filter((g) => P.cost[g]).map((g) => `<span class="lk-g${have[g] < P.cost[g] ? ' short' : ''}"><i class="gi ${g}"></i>${P.cost[g]} ${GOOD[g].name}</span>`).join('')}<span class="lk-time">about <b>${fmtClock(P.secs)}</b></span></div>`;
     if (P.why) h += `<div class="lk-why"><span class="err">${esc(P.why)}</span>${btn(P.fix)}</div>`;
     else {
-      if (P.about) h += '<div class="lk-why"><span>A guess: that cave is only roughly known, so what is laid inside it is not in the price yet.</span></div>';
+      if (P.about) h += '<div class="lk-why"><span>This is an estimate. That cave is only roughly known, so what is built inside it is not in the price yet.</span></div>';
       const no = linkNoLand(P);
       if (no) h += `<div class="lk-why"><span>${esc(no)}</span></div>`;
       for (const m of linkMiss(P)) h += `<div class="lk-why"><span>${esc(m.text)}</span>${btn(m.fix)}</div>`;
@@ -344,7 +344,7 @@ function linkUndo(id) {
 function linkUndoLate() {
   const U = UI.linkUndo;
   if (!U || U.of !== S || S.time - U.at > 120 || linkUndoNow() || !(S.hubs || []).some((H) => H.id === U.id && H.o === ME)) return false;
-  sfx('error'); toast('Too late to undo the rail link: Call off, on its card at the top left, stops it and gives back what isn\'t used yet.', 'warn');
+  sfx('error'); toast('Too late to undo the rail link: Call off, on its card at the top left, stops it and returns the goods not used yet.', 'warn');
   return true;
 }
 /** Call link `id` off: asked once more first. */
@@ -400,7 +400,7 @@ function linkStationInfo(b) {
     const N = linkNet(), n = railComps(b), to = v > 0 ? N.c[v].to.map((q) => linkName(q[0], q[1])) : S.ug.c.filter((c) => N.c[c.id].st.some((s) => s.n.some((k) => n.includes(k)))).map((c) => linkName(c.id));
     const cuts = v > 0 ? N.c[v].cuts.map((q) => [q.name, q.why]) : S.ug.c.flatMap((c) => N.c[c.id].cuts.filter((q) => q.t === t).map((q) => [linkName(c.id), q.why]));
     if (to.length) h = `<div class="lk-to"><i class="lk-dot"></i>Linked by rail with ${esc(linkNames(to))}</div>`;
-    for (const [n, why] of cuts) h += `<div class="lk-to cut"><i class="lk-dot"></i>Cut off from ${esc(n)}: ${esc(why)}. Link by rail mends it.</div>`;
+    for (const [n, why] of cuts) h += `<div class="lk-to cut"><i class="lk-dot"></i>Cut off from ${esc(n)}: ${esc(why)}. Link by rail repairs it.</div>`;
   }
   if (liveHtml(el, h)) linkBind(el);
 }
@@ -413,7 +413,7 @@ function openCaveSheet(c) {
   const L = S.players[ME] ? getE(S.players[ME].lander) : null, w = watchingOnly() || S.watch;
   openSheet('cave', c.id, `<div class="sheet-title"><div class="lk-tt"><h3>${cap1(linkName(c.id))}</h3><div class="sub">${c.deep ? 'Far below the caves' : L && !w ? `${dirText(L, c)} of your Command Base` : 'Under the map'}</div></div></div>
     <div id="sh-cave"></div><div id="sh-linkinfo"></div>${w ? '' : `<div class="actions"><button class="btn primary" id="sh-linkrail" title="Then click another cave, or a Rail Station or land of yours: the tunnel, the track and what else it takes are planned and built for you (L)">Link by rail</button></div>
-    <p class="hint">${c.deep ? ucxHint() : 'Linked caves carry Ore, Crystal and supplies between them by train, where no bomb reaches. A click plans the whole link and shows its price.'}</p>`}`);
+    <p class="hint">${c.deep ? ucxHint() : 'Trains carry Ore, Crystal and supplies between linked caves, safe from bombs. Click to plan the whole link and see its price.'}</p>`}`);
   if ($('sh-linkrail')) $('sh-linkrail').onclick = () => linkStart(linkCaveTile(c, -1));
   refreshSheet();
   // (on a computer the panel stands over the right of the map: a cave that lies under it is brought out beside it)
@@ -454,7 +454,7 @@ function linkGoods(c, Q, kv) {
 /** What would speed a linked cave up, in a hint: a Fuel Station down there, when its Workers have to come up to charge. */
 function linkSlow(c, Q) {
   if (!Q.to.length || !hubMakers(ME, c).length || S.buildings.some((b) => !b.dead && b.owner === ME && b.y >= S.H && BDEFS[b.type].charger && ugCaveAt(tIdx(b.x, b.y)) === c)) return '';
-  return `<p class="hint">Its Workers go up to the surface to charge, and the work stands still meanwhile: a <b>${BDEFS.charger.name}</b> down there saves them the way.</p>`;
+  return `<p class="hint">Its Workers go up to the surface to charge, and work stops until they return. Build a <b>${BDEFS.charger.name}</b> down there so they don't have to leave.</p>`;
 }
 
 /* ------------------------------------------------------------------ on the map */

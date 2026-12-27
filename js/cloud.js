@@ -219,7 +219,7 @@ function cloudWhy(res, out, loading) {
   if (res.status === 404 && loading) return `No save has that code. Check it and try again (a code is 10 letters and digits, like ${CLOUD_EXAMPLE}).`;
   if (res.status === 410) return `That cloud save has expired: a code lasts ${CLOUD_DAYS} days after the last save to it.`;
   if (res.status === 400 && why === 'code') return `That isn't a code: a code is 10 letters and digits, like ${CLOUD_EXAMPLE}.`;
-  if (res.status === 429) return 'That\'s a lot of cloud saves from here today: please try again tomorrow.';
+  if (res.status === 429) return 'Too many cloud saves from here today: please try again tomorrow.';
   if (res.status === 413) return 'This game is too big for a cloud save (over 256 KB packed): use Download save file instead.';
   if (res.status === 503 && why === 'off') return 'Cloud saves aren\'t switched on yet: the game\'s maker is still setting them up. Please try again in a few days.';
   if (res.status === 403 && why === 'origin') return 'Cloud saves work in the game at terrafall.app: this copy of the game can\'t use them.';
@@ -363,7 +363,7 @@ async function cloudLoad(typed) {
     CLOUD.view = 'load';
     $('cl-input').value = cloudShow(c);
     cloudSync();
-    cloudSay(res && res.ok ? 'That cloud save came through empty. Please try again.' : cloudWhy(res, out, true), 'bad');
+    cloudSay(res && res.ok ? 'That cloud save arrived empty. Please try again.' : cloudWhy(res, out, true), 'bad');
     return;
   }
   // A save that won't load leaves everything as it was (a game being played too): checked before anything is closed.

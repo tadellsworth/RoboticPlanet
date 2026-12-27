@@ -58,27 +58,27 @@ function scoutNews(P, plans, army) {
     const at = band(d);
     if (d.kind === 'storm' && d.n >= 2) {
       const mine = d.foe === ME || allies(d.foe, ME), whose = scoutWhose(d.foe);
-      if (d.go && mine) out.push({ key: 'stormgo:' + d.id, urgent: true, s: 120, t: `${watchThes(p)} storm is going in on ${whose} Command Base!`, kind: 'bad', ...at });
-      else if (!d.go) out.push({ key: 'storm:' + d.id, s: 100, t: `${The} is forming up to storm ${whose} Command Base, ${d.n} warbots strong${mine ? '!' : '.'}`, kind: mine ? 'warn' : 'info', ...at });
+      if (d.go && mine) out.push({ key: 'stormgo:' + d.id, urgent: true, s: 120, t: `${The} is attacking ${whose} Command Base!`, kind: 'bad', ...at });
+      else if (!d.go) out.push({ key: 'storm:' + d.id, s: 100, t: `${The} is gathering ${d.n} warbots to attack ${whose} Command Base${mine ? '!' : '.'}`, kind: mine ? 'warn' : 'info', ...at });
     } else if (d.kind === 'march' && d.n >= 2 && d.b) {
       const mine = d.b.owner === ME;
-      out.push({ key: 'march:' + d.id, s: mine ? 90 : 60, t: `${The} has ${d.n} warbots on the march against ${mine ? 'your ' + scoutPlace(d.b) : `${scoutWhose(d.b.owner)} ${BDEFS[d.b.type].name}`}.`, kind: mine || allies(d.b.owner, ME) ? 'warn' : 'info', ...at });
+      out.push({ key: 'march:' + d.id, s: mine ? 90 : 60, t: `${The} has ${d.n} warbots marching to attack ${mine ? 'your ' + scoutPlace(d.b) : `${scoutWhose(d.b.owner)} ${BDEFS[d.b.type].name}`}.`, kind: mine || allies(d.b.owner, ME) ? 'warn' : 'info', ...at });
     } else if (d.kind === 'raid' && d.foe === ME && d.n >= 1) {
       const dir = watchDir(ME, d.tx, d.ty), road = dir ? `your ${dir} road` : 'the roads by your base';
       out.push({ key: 'raid:' + d.id, s: 70, t: `${aBand} ${d.forming ? 'is heading for' : 'is raiding'} ${road} (${d.n} warbot${d.n === 1 ? '' : 's'}).`, kind: 'warn', ...at });
     } else if (d.kind === 'mass') {
       // (One piece of news for as long as it masses, told while it's your fort it means to push on: in a free-for-all
       // its aim moves from one colony to another and back as it masses.)
-      if (d.b && d.b.owner === ME) out.push({ key: 'mass:' + p, again: true, s: 50, t: `${The} is massing for a push on your ${scoutPlace(d.b)} (${scoutAbout(army)} warbots).`, kind: 'warn', x: d.b.x, y: d.b.y });
+      if (d.b && d.b.owner === ME) out.push({ key: 'mass:' + p, again: true, s: 50, t: `${The} is gathering warbots to attack your ${scoutPlace(d.b)} (${scoutAbout(army)}).`, kind: 'warn', x: d.b.x, y: d.b.y });
       else out.push({ key: 'mass:' + p, quiet: true });
     } else if (d.kind === 'push' && !plans.some((e) => e.kind === 'storm' || e.kind === 'march')) { // (once it marches, the march is the news)
-      out.push({ key: 'push:' + p + ':' + Math.round(d.until), s: 55, t: `${The} is starting its big push: every warbot it can spare will march${foeCount === 1 ? ' on you' : ''}.`, kind: foeCount === 1 ? 'warn' : 'info' });
+      out.push({ key: 'push:' + p + ':' + Math.round(d.until), s: 55, t: `${The} is starting a big attack${foeCount === 1 ? ' on you' : ''} with every warbot it can spare.`, kind: foeCount === 1 ? 'warn' : 'info' });
     } else if (d.kind === 'home') {
       // (only while warbots of yours are at its gates: it's your attack it is answering)
       const L = getE(P.lander);
       let near = 0;
       if (L) for (const u of S.bots) if (!u.dead && !u.inside && u.owner === ME && isArmy(u) && dist2(u.x, u.y, L.x, L.y) <= 144) near++;
-      out.push(near >= 3 ? { key: 'home:' + p, again: true, s: 40, t: `${The} is pulling its warbots back to hold its base.`, kind: 'good', x: L.x, y: L.y } : { key: 'home:' + p, quiet: true });
+      out.push(near >= 3 ? { key: 'home:' + p, again: true, s: 40, t: `${The} is pulling its warbots back to defend its base.`, kind: 'good', x: L.x, y: L.y } : { key: 'home:' + p, quiet: true });
     }
   }
   return out;

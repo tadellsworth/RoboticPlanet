@@ -117,10 +117,10 @@ function mprSyncPause() {
 /** The lockstep's word on the vote (MP.onVote). */
 function mprVote(kind, v, x) {
   if (kind === 'ask') { sfx('alert'); MPR.shownAt = performance.now(); }
-  else if (kind === 'refused') toast(`${x.p === MP.me ? 'You' : mpWho(x.p)} refused to go back: the game carries on.`, 'warn');
-  else if (kind === 'timeout') toast(`Not everyone answered within ${LS.VOTE_S} s: the game carries on.`, 'warn');
-  else if (kind === 'cancel') toast('The host called off going back: the game carries on.', 'info');
-  else if (kind === 'failed') toast('That restore point couldn’t be loaded: the game carries on.', 'warn');
+  else if (kind === 'refused') toast(`${x.p === MP.me ? 'You' : mpWho(x.p)} refused to go back. The game continues.`, 'warn');
+  else if (kind === 'timeout') toast(`Not everyone answered within ${LS.VOTE_S} s. The game continues.`, 'warn');
+  else if (kind === 'cancel') toast('The host canceled going back. The game continues.', 'info');
+  else if (kind === 'failed') toast('That restore point couldn’t be loaded. The game continues.', 'warn');
   else if (kind === 'rolled') {
     if (UI.overShown) { UI.overShown = false; $('screen-over').hidden = true; netRemember(true); } // (it ended while they were asked: the game goes on)
     if (UI.spaceAct) setMode('normal'); // (a landing or a target being picked for a craft that may not be there any more)

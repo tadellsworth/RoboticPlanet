@@ -39,7 +39,7 @@ const NATFX = {
   // The wind in the grass: how bright the crests are (by day; graded with the ground), their tint.
   sheen: { a: 0.32, tint: '255,248,214', shade: '58,54,40' },
   // How grassy each biome's open ground is (0: nothing to bend); a decorative plant adds `plant`.
-  grass: { savanna: 1, autumn: 0.7, jungle: 0.55, swamp: 0.55, tropical: 0.5, springs: 0.7, alien: 0.45, desert: 0.22, polar: 0.2, volcanic: 0, lunar: 0, hollow: 0, geode: 0, plant: 0.25 },
+  grass: { savanna: 1, autumn: 0.7, jungle: 0.55, swamp: 0.55, tropical: 0.5, springs: 0.7, alien: 0.45, desert: 0.22, polar: 0.2, volcanic: 0, lunar: 0, hollow: 0, geode: 0, salt: 0, plant: 0.25 },
   // Blasts that push the vegetation outward: tiles of reach (a 'boom' or 'flash' grows with its own size).
   blast: { boom: 2.6, flash: 2.2, fuelblast: 4.5, nuke: 15, crater: 3.2, collapse: 3, domefall: 6 },
   wetFor: 220,     // seconds the ground takes to dry after rain (the wetness falls by e each wetFor)
@@ -50,7 +50,7 @@ const NATFX = {
   haze: {
     desert: '206,150,104', jungle: '128,164,150', polar: '206,220,236', autumn: '200,150,108', savanna: '214,184,128',
     swamp: '126,142,124', volcanic: '82,74,72', lunar: '22,22,30', alien: '120,88,164', springs: '176,198,190',
-    tropical: '126,196,210', hollow: '14,10,20', seafloor: '58,92,96', geode: '34,28,40',
+    tropical: '126,196,210', hollow: '14,10,20', seafloor: '58,92,96', geode: '34,28,40', salt: '206,222,238',
   },
   ring: ['200,210,232', '214,214,226', '188,206,236', '222,212,230'], // the Ring's light, by planet
   aurora: { polar: ['90,255,170', '80,200,255', '170,120,255'], alien: ['200,110,255', '255,120,210', '120,90,255'], lunar: ['150,200,255', '190,170,255', '120,240,220'] },
@@ -70,8 +70,8 @@ function natState() {
 /** Reduced motion: the sway, gusts, twinkles and waves hold still. */
 function natStill() { return typeof LESS_MOTION !== 'undefined' && !!LESS_MOTION && LESS_MOTION.matches; }
 function natSaver() { return typeof gfxStep === 'function' && gfxStep() === 'saver'; }
-/** The biome's look outdoors (the Hollow and the Geode are underground, the Gray Sound under the sea: no sky). */
-function natSky() { return !(S.hollow || S.ocean || S.geode || viewBiome() === 'hollow'); }
+/** The biome's look outdoors (the Hollow and the Geode are underground, the Gray Sound under the sea: no sky; the Salt Mirror draws its own). */
+function natSky() { return !(S.hollow || S.ocean || S.geode || S.salt || viewBiome() === 'hollow'); }
 
 /* ------------------------------------------------------------------ the wind */
 
@@ -903,7 +903,7 @@ function natSoftShore(soft, rnd, i, j, ox, oy, z, T, q) {
 /* ------------------------------------------------------------------ the planet view */
 
 /** The haze colour of the land here ('r,g,b'). */
-function natHaze() { return NATFX.haze[viewBiome()] || NATFX.haze.desert; }
+function natHaze() { return NATFX.haze[S.salt ? 'salt' : viewBiome()] || NATFX.haze.desert; }
 
 /**
  * Beyond the map's edges (called by drawOffMap): the land carries on, unplayable and faded: the map's own ground mirrored

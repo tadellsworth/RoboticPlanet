@@ -269,6 +269,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
   treecreak: 0.8, treefall: 0.5, treefire: 0.7, treeburn: 0.9, logbreak: 0.3, // (The Giant Forest)
   gemblow: 0.12, gemturn: 0.4, gemgrow: 1, // (The Geode)
+  saltcrack: 0.25, saltbreak: 0.15, flamingos: 1.2, // (The Salt Mirror)
   glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
@@ -302,6 +303,7 @@ const BLAST_SIZE = {
   icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
   treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
   gemblow: 1.8, gemturn: 1.4, gemgrow: 0.6, // (a big crystal or a heap blowing up, one turned, one grown back)
+  saltcrack: 0.6, saltbreak: 1.2, flamingos: 1.3, // (the crust cracking, and breaking under something; a flock of flamingos taking off)
   glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
   squidrise: 3, squidnear: 1, squidgrip: 1.6, squidsink: 1.2, // (the squid coming up under your own submarine is heard wherever you look; under anyone else's, near by)
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
@@ -1373,6 +1375,31 @@ function sfx(name, dest, y, dur) {
       bubbles(D, 7, 0.2, 0.9, 0.03, 200, 700);
       break;
     }
+    // The Salt Mirror. The crust cracking: dry snaps running away from under the wheels.
+    case 'saltcrack': {
+      const list = [];
+      _noise(0.03, 0.3, { type: 'highpass', freq: 1700, attack: 0.001, dest: D }); _tone(130, 0.22, 'sine', 0.06, 70, 0, D);
+      for (let k = 0; k < 12; k++) list.push({ at: 0.02 + Math.pow(Math.random(), 1.3) * 0.5, len: 0.006 + Math.random() * 0.014, amp: 0.18 + Math.random() * 0.25, f: 1900 + Math.random() * 2600 });
+      grains(D, list, 'bandpass', 4);
+      break;
+    }
+    // ...and breaking: plates of salt going down, and the brine under them slapping up and settling.
+    case 'saltbreak': {
+      const list = [];
+      _noise(0.05, 0.5 * (1 - 0.4 * far), { type: 'highpass', freq: 900, attack: 0.001, dest: D }); _tone(88, 0.5, 'sine', 0.2, 40, 0, D);
+      for (let k = 0; k < 20; k++) list.push({ at: 0.01 + Math.pow(Math.random(), 1.6) * 0.6, len: 0.012 + Math.random() * 0.035, amp: 0.3 + Math.random() * 0.4, f: 700 + Math.random() * 2100 });
+      grains(D, list, 'bandpass', 3.4);
+      _noise(0.7, 0.45 * (1 - 0.3 * far), { freq: 1900, to: 320, attack: 0.03, delay: 0.06, dest: D });
+      bubbles(D, 14, 0.25, 1.4, 0.045, 160, 640);
+      break;
+    }
+    // ...and a flock of flamingos taking off: honks, one over another, feet over the water, and wings (made ahead: js/flamingo-voice.js).
+    case 'flamingos': {
+      const d = flamingoTake(); if (!d) break;
+      const ac = AUDIO.ctx, buf = ac.createBuffer(1, d.length, FLAMINGO.sr), src = ac.createBufferSource(), g = ac.createGain();
+      buf.copyToChannel(d, 0); src.buffer = buf; g.gain.value = 0.18; src.connect(g); g.connect(D); src.start(now);
+      break;
+    }
     // The Geode. A big crystal or a heap blowing up: the crack, a thump through the floor, and glass by the bucket ringing as it rains down.
     case 'gemblow': {
       const list = [], ring = [];
@@ -2228,7 +2255,7 @@ function updateBeds(live, dt) {
   const below = typeof ugOn === 'function' && ugOn(); // (the view is in the caves: no wind, weather or creatures of the land, but the cave's own sounds)
   const b = below ? 'cave' : typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
   const wind = { desert: [480, 0.7, 0.03], jungle: [320, 0.6, 0.016], polar: [1100, 2.2, 0.035], volcanic: [180, 0.5, 0.03], lunar: [70, 0.4, 0.0025],
-    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], geode: [150, 0.4, 0.006], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
+    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], geode: [150, 0.4, 0.006], salt: [560, 0.8, 0.02], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
   const wx = live && !below ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
   B.gust -= dt;
   if (B.gust <= 0) {

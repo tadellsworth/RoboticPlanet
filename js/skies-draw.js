@@ -700,6 +700,6 @@ function skyRows(b) {
     h += `<div class="kv"><span>In the dark</span><span>${night ? '<b>Night here now</b>: a' : 'A'} tile less, but not where buildings light the ground</span></div>`;
   }
   const s = S.ls && stormNear('', b.x + 0.5, b.y + 0.5);
-  if (s && (s.e.k !== 'sea' || def.port)) h += `<div class="kv"><span>${STORM_NAMES[s.e.k][0].toUpperCase() + STORM_NAMES[s.e.k].slice(1)}</span><span><b>Over it</b> for ${skyMmss(s.left)}: ${def.airfield || def.mast ? (s.e.k === 'blizzard' ? 'nothing takes off here until it has passed; what is in the air goes round or comes in' : 'planes fly as usual') : STORM_DOES[s.e.k]}</span></div>`;
+  if (s && (s.e.k !== 'sea' || def.port)) h += `<div class="kv"><span>${STORM_NAMES[s.e.k][0].toUpperCase() + STORM_NAMES[s.e.k].slice(1)}</span><span><b>Over it</b> for ${skyMmss(s.left)}: ${def.airfield || def.mast ? (s.e.k === 'blizzard' ? 'aircraft can\'t take off here until it passes; aircraft in the air fly around it or land' : 'planes fly as usual') : STORM_DOES[s.e.k]}</span></div>`;
   return h;
 }

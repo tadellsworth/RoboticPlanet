@@ -75,7 +75,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground liesunder hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound underice giantforest geode chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground liesunder hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound underice giantforest geode salt chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 // Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
@@ -122,7 +122,7 @@ const controls = [
   ['greening', 4, ['Water Pump (P)', 'Pipe'], [".bcard[data-t='wpump']"]],
   ['deepground', 1, ['Terraform (6)', 'Seam Drill (I)'], ["#build-tabs [data-g='terra']", ".bcard[data-t='seamdrill']"]],
   ['madeready', 1, ['Mega (5)', 'Reservoir (V)'], ["#build-tabs [data-g='mega']", ".bcard[data-t='reservoir']"]],
-  ['madeready', 3, ['Leveller (G)', 'Level a hill (F)'], [".bcard[data-t='leveller']", '#sh-level']],
+  ['madeready', 3, ['Leveler (G)', 'Level a hill (F)'], [".bcard[data-t='leveller']", '#sh-level']],
   ['deepground', 3, ['Seed Mast (G)', 'Crystal Tap'], [".bcard[data-t='seedmast']", ".bcard[data-t='tap']"]],
   ['deepground', 4, ['Thermal Plant (T)'], [".bcard[data-t='thermal']"]],
   ['standing', 7, ['Retreat when weak', '50%', 'Stance', 'Aggressive', 'Hold fire'], []],
@@ -159,7 +159,7 @@ const controls = [
   ['underglass', 4, ['Yard', 'Cargo Subs +1', 'Set down a Drop Outpost'], ["#sh-yard .order-row[data-k='cargosub'] [data-d='1']", '#sh-sp-post']],
   ['underglass', 5, ['Supply orders', 'Cement +5', 'Supply by sub On'], ["#sh-keep .keep-cell[data-g='cement'] [data-d='5']", "#sh-airsup [data-v='1']"]],
   ['greysound', 1, ['Raise the dome'], ['#sh-searaise']],
-  ['greysound', 2, ['Mend the factories'], ['#sh-seadry', '#sh-seafix']],
+  ['greysound', 2, ['Repair factories'], ['#sh-seadry', '#sh-seafix']],
   ['greysound', 3, ['Army (Q)', 'Hold ground (G)'], ['#btn-attack', '#ar-hold']],
   ['greysound', 4, ['Yard', 'Pikes +1', 'Attack: tap a target'], ["#sh-yard .order-row[data-k='pike'] [data-d='1']", '#sh-sp-gun']],
   ['greysound', 5, ['Army (Q)', 'Select all warbots (F)', 'right-click'], ['#btn-attack', '#ar-select']],
@@ -175,6 +175,10 @@ const controls = [
   ['geode', 2, ['Warbot', 'Turn Crystal'], ['#btn-attack', '#sel-turn']],
   ['geode', 3, ['Warbots', 'Shoot Crystal'], ['#btn-attack', '#sel-shoot']],
   ['geode', 4, ['Warbots', 'Turn Crystal'], ['#btn-attack', '#sel-turn']],
+  ['salt', 1, ['Warbots', 'Follow Trail'], ['#btn-attack', '#sel-trail']],
+  ['salt', 2, ['Warbots', 'Spread Out'], ['#btn-attack', '#sel-spread']],
+  ['salt', 3, ['Paths (R)', 'Road'], ['#btn-road']],
+  ['salt', 4, ['Warbots', 'Break the Crust'], ['#btn-attack', '#sel-crust']],
 ];
 const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/armies.js') + read('js/territories-ui.js') + read('js/tunnel.js') + read('js/hubs-ui.js') + read('js/ocean-ui.js') + read('js/ocean-subs-ui.js') + read('js/ocean-squid-ui.js') + read('js/ocean-hide-ui.js') + read('js/forest-orders-ui.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
 // (Standing Orders' Raid and behaviour goals: the panel makes those buttons from lists, so their ids are checked here.)

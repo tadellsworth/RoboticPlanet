@@ -108,7 +108,7 @@ function drawSquids(ctx, ox, oy, z, inView, over) {
 function squidStatus(u) {
   const q = squidOn(u);
   if (!q) return '';
-  return q.ph === 'rise' ? u.quiet ? 'its engines off: the giant squid is losing it' : `a giant squid is rising under it: turn its engines off${squidTurn(u) ? ', or turn back' : ''}` : `in the arms of a giant squid: ${Math.max(1, Math.ceil(u.hp))} s left`;
+  return q.ph === 'rise' ? u.quiet ? 'its engines off: the giant squid is losing it' : `a giant squid is rising under it: turn its engines off${squidTurn(u) ? ', or turn back' : ''}` : `caught by a giant squid: ${Math.max(1, Math.ceil(u.hp))} s left`;
 }
 
 /** The alarm's card (#sea-alarm): your submarine a squid is after or has, the one with the least time first; and, once the squid has lost one, that one, hanging still, to be sent on. Asked for with each frame, changed only when it says something else. */
@@ -131,8 +131,8 @@ function refreshSquidAlarm() {
   el.hidden = !ph;
   if (!ph) return;
   const name = BOTS[u.type].name, id = u.id;
-  $('sea-alarm-text').innerHTML = ph === 'safe' ? `<b>The giant squid lost your ${name} and sank away.</b> It hangs still until you start its engines.`
-    : ph === 'rise' ? (u.quiet ? `<b>Engines off.</b> Your ${name} hangs still: the giant squid is losing it.` : `<b>A giant squid is rising under your ${name}.</b> Engines off${turn ? ', or turn back' : ''}: <b>${left} s</b>`)
+  $('sea-alarm-text').innerHTML = ph === 'safe' ? `<b>The giant squid lost your ${name} and sank away.</b> It stays where it is until you start its engines.`
+    : ph === 'rise' ? (u.quiet ? `<b>Engines off.</b> Your ${name} has stopped, and the giant squid is losing it.` : `<b>A giant squid is rising under your ${name}.</b> Engines off${turn ? ', or turn back' : ''}: <b>${left} s</b>`)
     : `<b>The giant squid has your ${name}: ${left} s left.</b> ${q.hp > SUB.pike.sub ? Math.ceil(q.hp / SUB.pike.sub) + ' torpedoes from Pikes drive' : '1 torpedo from a Pike drives'} it off, or ${Math.max(1, Math.ceil(q.hp / SUB.turret.dmg))} from Torpedo Turrets in reach. One turret alone is too slow for a Pike or a Cargo Sub.`;
   const off = $('sea-alarm-off'), kind = ph + id;
   off.hidden = ph === 'hold' || (ph === 'rise' && !!u.quiet);

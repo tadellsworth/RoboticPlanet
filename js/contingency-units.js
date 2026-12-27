@@ -52,29 +52,29 @@ const CONT_SP_NONE = Object.freeze([0, 0, 0, 0]);
 function contUnitLive(p, k = contUnitOf(p)) { return k ? S.bots.find((u) => !u.dead && u.type === k && u.owner === p) || null : null; }
 /** Why seat p can't build unit k now: '' if it can. */
 function contUnitWhy(p, k) {
-  if (contUnitOf(p) !== k) return 'Only one callsign builds that, and only in a Contingency battle.';
-  if (contUnitLive(p, k)) return 'One at a time: yours is still in the field.';
-  if (contSpSee(p)[CSP.built] >= CONT_UNIT.most) return `That's both of them: ${CONT_UNIT.most} a battle.`;
+  if (contUnitOf(p) !== k) return 'Only one callsign can build this, and only in a Contingency battle.';
+  if (contUnitLive(p, k)) return 'You can have only one at a time.';
+  if (contSpSee(p)[CSP.built] >= CONT_UNIT.most) return `You have built all ${CONT_UNIT.most} you can have in a battle.`;
   return '';
 }
 /** Each in a line, for its callsign's file (js/contingency-setup.js, js/contingency-orders-ui.js). */
 const CONT_UNIT_LINE = {
-  quartermaster: 'army robots near it fight better and never run dry.',
+  quartermaster: 'army robots near it fight better and never run out of Ammo or charge.',
   crucible: 'every two enemy robots destroyed near it become a new warbot.',
-  rainmaker: 'its jet knocks robots off their feet and silences guns.',
-  landbeacon: 'your landing kit comes down where it stands, and more warbots.',
+  rainmaker: 'its water jet knocks robots back and disables guns.',
+  landbeacon: 'your landing kit and extra warbots land where it stands.',
 };
 /** What to do about each when a rival has one, for the message that says so. */
 const CONT_UNIT_WARN = {
-  quartermaster: 'Everything within 4 tiles of it fights better: go for the truck first.',
-  crucible: 'What falls within 5 tiles of it comes back as its warbots: fight out of its reach, or go for it first.',
-  rainmaker: 'Its jet knocks robots back and silences guns. Bulwarks stand firm, and while their shield is up so do the robots close round them.',
-  landbeacon: 'Reinforcements will land where it stands: hunt it down before they do.',
+  quartermaster: 'Enemy robots within 4 tiles of it fight better. Destroy it first.',
+  crucible: 'Every two of your robots destroyed within 5 tiles of it become an enemy warbot. Fight farther away, or destroy it first.',
+  rainmaker: 'Its jet knocks robots back and disables guns. It can\'t knock back Bulwarks, or robots close to one with its shield up.',
+  landbeacon: 'Reinforcements will land where it stands. Destroy it before they do.',
 };
 /** Special unit u is off the Foundry floor (spawnFromFoundry): counted, and everyone told. */
 function contBuilt(u) {
   contSp(u.owner)[CSP.built]++;
-  postMsg(u.owner, `Your ${BOTS[u.type].name} is ready. It keeps behind your army by itself; send it like a warbot to place it yourself.`, Math.floor(u.x), Math.floor(u.y), 'good');
+  postMsg(u.owner, `Your ${BOTS[u.type].name} is ready. It stays behind your army by itself. To place it yourself, give it orders like a warbot.`, Math.floor(u.x), Math.floor(u.y), 'good');
   for (const P of S.players) if (P.id !== u.owner && !P.absent && foes(P.id, u.owner)) postMsg(P.id, `${callsign(u.owner)} has a ${BOTS[u.type].name} in the field. ${CONT_UNIT_WARN[u.type]}`, Math.floor(u.x), Math.floor(u.y), 'warn');
 }
 /** May seat p's Bot Foundry build special unit k now (botBanned)? */
@@ -253,7 +253,7 @@ function contWettable(p, v, B) {
 /** Rainmaker u: every so often a jet, at the nearest gun in reach that's still working, else at the thickest knot of enemy robots. */
 function rainmakerWork(u) {
   const X = CONT_UNITS.rainmaker, q = u.sp;
-  for (const k of ['gun', 'gun2']) { const g = q[k] ? getE(q[k]) : null; if (g && shorted(g)) g.status = 'Soaked by a Rainmaker: back in a moment'; else q[k] = 0; }
+  for (const k of ['gun', 'gun2']) { const g = q[k] ? getE(q[k]) : null; if (g && shorted(g)) g.status = 'Disabled by a Rainmaker for a few seconds'; else q[k] = 0; }
   if (S.time < q.at) return;
   let g = null, gd = X.reach;
   for (const b of S.buildings) {
@@ -388,7 +388,7 @@ function contUnitsTick() {
     if (n) contJoin(u, l);
     for (let a = n; a < k; a++) enterBuilding(addBot(p, 'warbot', L.x, L.y), L);
     if (n) addFx('ring', x, y, { color: PLAYER_COLORS[p], r: 3 });
-    postMsg(p, n ? `${contBots(n)} down at the Landing Beacon.` : `The Landing Beacon is lost: ${contBots(k)} came down at your base.`, n ? Math.floor(x) : L.x, n ? Math.floor(y) : L.y, n ? 'good' : 'warn');
+    postMsg(p, n ? `${contBots(n)} landed at the Landing Beacon.` : `The Landing Beacon is lost, so ${contBots(k)} landed at your base.`, n ? Math.floor(x) : L.x, n ? Math.floor(y) : L.y, n ? 'good' : 'warn');
   }
   for (let p = 0; p < C.cs.length; p++) if (S.players[p] && S.players[p].ai && !S.players[p].out && !S.players[p].absent) contAiUnit(p);
 }

@@ -149,7 +149,7 @@ console.log('6. what a Mine has in reach');
   // (its Worker sent off for a rival's border over all it could dig; the border gone, it stays flagged for up to two seconds more)
   const w = run(e, `const m = S.buildings.find((b) => b.type === 'mine' && tiReach(b.x, b.y).ts.length), own = (p) => { for (let t = 0; t < S.W * S.H; t++) if (dist2(t % S.W, Math.floor(t / S.W), m.x, m.y) < 50) S.owner[t] = p; };
     const say = () => { const c = makerWhy(m, 0, new Set()); return [c ? c.text : '', !!(c && c.ok)]; }; m.depleted = true; own(1); const shut = say(); own(0); return [shut, say()];`);
-  check(/Titanium in reach of your Ore Mine lies inside a rival's border/.test(w[0][0]) && !w[0][1] && /goes back to work in a moment/.test(w[1][0]) && w[1][1], 'a panel says the Titanium lies inside a rival\'s border while it does, and no longer', w);
+  check(/Titanium in reach of your Ore Mine is inside a rival's border/.test(w[0][0]) && !w[0][1] && /goes back to work in a moment/.test(w[1][0]) && w[1][1], 'a panel says the Titanium lies inside a rival\'s border while it does, and no longer', w);
 }
 
 console.log('7. the factories open');

@@ -108,7 +108,7 @@ function openBlueprints(focus) {
   openSheet('bp', 0, `<div class="sheet-title"><h3>Blueprints</h3></div>
     <p class="desc">A block of your buildings and the roads between them, kept on this device (up to ${BP_MAX}). Place one and every building site and road in it is planned at once, wherever it fits.</p>
     <button class="btn primary bp-new" id="bp-new">New blueprint: pick buildings</button>
-    ${list.length ? `<div class="bp-list">${rows}</div>` : `<p class="hint">None yet. Tap <b>New blueprint</b> and pick buildings of yours (a Smelter with its Mine, say)${onTouch() ? '' : ', or drag a box round them on the map'}: their roads come with them.</p>`}`);
+    ${list.length ? `<div class="bp-list">${rows}</div>` : `<p class="hint">None yet. Tap <b>New blueprint</b> and pick buildings of yours (a Smelter with its Mine, say)${onTouch() ? '' : ', or drag a box around them on the map'}: their roads come with them.</p>`}`);
   $('bp-new').onclick = () => { sfx('click'); startBpPick([]); };
   const body = $('sheet-body');
   for (const btn of body.querySelectorAll('[data-place]')) btn.onclick = () => { sfx('click'); startBpPlace(+btn.dataset.place); };
@@ -154,10 +154,10 @@ function startBpPick(ids) {
 
 function bpPickBanner(note) {
   const P = UI.bpPick, bp = P && P.size ? bpFrom([...P]) : null;
-  const how = onTouch() ? '' : ' (or drag a box round several)';
+  const how = onTouch() ? '' : ' (or drag a box around several)';
   showBanner((note ? `<span class="err">${note}</span> ` : '') + (bp
-    ? `<b>${bpCounts(bp.b.length, bp.r.length)}</b> picked. Tap more of your buildings to add them${how}, or one again to drop it.`
-    : `Tap your buildings to put them in the blueprint${how}: a block of them, and the roads between them come too.`), bp ? 'Save blueprint' : null, 'Cancel');
+    ? `<b>${bpCounts(bp.b.length, bp.r.length)}</b> picked. Tap more of your buildings to add them${how}, or tap one again to remove it.`
+    : `Tap your buildings to put them in the blueprint${how}. The roads between them are included.`), bp ? 'Save blueprint' : null, 'Cancel');
 }
 
 /** A tap while picking: your building there goes in (or out). */
@@ -229,10 +229,10 @@ function bpSave(ids) {
   const list = bpList();
   list.unshift({ name: bpName(bp, list), b: bp.b, r: bp.r });
   const dropped = list.length > BP_MAX ? list[BP_MAX] : null;
-  if (!bpWrite(list)) { sfx('error'); toast('The blueprint couldn\'t be kept: this device\'s storage is full or switched off.', 'warn'); return; }
+  if (!bpWrite(list)) { sfx('error'); toast('The blueprint couldn\'t be saved: this device\'s storage is full or switched off.', 'warn'); return; }
   sfx('place');
   setMode('normal');
-  toast(`Saved the blueprint “${list[0].name}”: ${bpCounts(bp.b.length, bp.r.length)}. Place it from Build → Blueprints.` + (dropped ? ` (The oldest, “${dropped.name}”, made way for it.)` : ''), 'good');
+  toast(`Saved the blueprint “${list[0].name}”: ${bpCounts(bp.b.length, bp.r.length)}. Place it from Build → Blueprints.` + (dropped ? ` (The oldest, “${dropped.name}”, was deleted to make room.)` : ''), 'good');
   openBlueprints(0);
 }
 
@@ -337,7 +337,7 @@ function bpPlaceNow() {
   if (!P) return;
   P.ev = null;
   const ev = bpEval(), go = ev.pieces.filter((p) => p.ok), roads = ev.roads.filter((r) => r.ok && !r.have).map((r) => tIdx(r.i, r.j));
-  if (!go.length && !roads.length) { sfx('error'); bpPlaceBanner('Nothing of it can go here.'); return; }
+  if (!go.length && !roads.length) { sfx('error'); bpPlaceBanner('None of it can be placed here.'); return; }
   const name = P.bp.name, n = P.bp.b.length, at = P.at, out = { placed: 0, why: '', laid: 0, roadWhy: '' };
   const why = [ev.over ? `${ev.over} held back by the site limit (${MAX_SITES} at a time): place it here again once some are built` : '', ev.bad ? `${ev.bad} couldn't go (${ev.why.replace(/\.$/, '')})` : ''];
   let left = go.length + (roads.length ? 1 : 0);

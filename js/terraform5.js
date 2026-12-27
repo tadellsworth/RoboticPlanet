@@ -51,7 +51,7 @@ function t5Panel(b, mine) {
     if (S.rsvBank) for (let t = 0; t < S.rsvBank.length; t++) if (S.rsvBank[t] === b.owner + 1) { bank++; if (S.soil && S.soil[t] >= SOIL.rich) rich++; }
     if (st) out.push(`<div class="kv"><span>Its banks</span><span>${bank} tiles of wet ground, ${rich} of them rich farmland${navalOk() ? '. A Port goes on its shore' : ''}</span></div>`);
     if (mine && st < 3) out.push(`<div class="kv"><span>Power</span><span>${b.working ? `${RSV.gens} Generators in reach: a Fuel a minute from each` : `<b>None</b>: ${RSV.gens} Generators with Fuel within ${RSV.reach} tiles. Its water is kept`}</span></div>`);
-    out.push(`<p class="hint">Dew Towers draw water out of the air into the cistern, and the spillway runs it down into the basin, the deepest ground first. Your robots go round the lake; its banks are wet and grow richer, toward farmland, and count as land made ready.</p>`);
+    out.push(`<p class="hint">Dew Towers collect water from the air, and it fills the basin from the deepest ground up. Your robots go around the lake. Its banks are wet, slowly become farmland, and count as land made ready.</p>`);
   } else if (BDEFS[b.type].lvl) {
     if (!b.built) return out;
     const base = S.elev[tIdx(b.x, b.y)], left = (b.lvTs || []).reduce((n, t) => n + Math.max(0, S.elev[t] - base), 0);
@@ -59,10 +59,10 @@ function t5Panel(b, mine) {
       const up = Math.max(0, ridgeLeft(b) - (b.lvN || 0)); // (less what is piled and not yet on the ground, as its status says)
       out.push(`<div class="kv"><span>Ridge</span><span>${up} level${up === 1 ? '' : 's'} of earth to pile on ${b.rgTs.length} tiles, about ${fmtClock(up * LVL.ridgeEvery)} of power and ${up * LVL.ridgeStone} Stone from storage</span></div>`);
       if (mine) { const have = spendable(ME).stone || 0; out.push(`<div class="kv"><span>Stone</span><span>${goodTag('stone', String(have), have < LVL.ridgeStone)} in storage (${LVL.ridgeStone} a level, taken as it piles)</span></div>`); }
-    } else out.push(`<div class="kv"><span>Hill</span><span>${b.lvAim !== undefined ? `${left} level${left === 1 ? '' : 's'} to cut, about ${fmtClock(left * LVL.every)} of power` : b.lvDone ? 'Levelled. Aim it at another' : b.rgDone ? 'None: the ridge is raised. Level a hill or raise another' : 'None: aim it at a hill or mesa within reach, or raise a ridge'}</span></div>`);
+    } else out.push(`<div class="kv"><span>Hill</span><span>${b.lvAim !== undefined ? `${left} level${left === 1 ? '' : 's'} to cut, about ${fmtClock(left * LVL.every)} of power` : b.lvDone ? 'Leveled. Aim it at another' : b.rgDone ? 'None: the ridge is raised. Level a hill or raise another' : 'None: aim it at a hill or mesa within reach, or raise a ridge'}</span></div>`);
     if (mine) out.push(`<div class="kv"><span>STONE hopper</span><span>${goodTag('stone', `${b.stock.stone || 0}/${LVL.cap}`, (b.stock.stone || 0) >= LVL.cap)} (${LVL.stone} a level cut; Haulers carry it off)</span></div>`);
     if (mine) out.push(`<div class="kv"><span>Power</span><span>${b.working ? 'A Generator in reach: a Fuel a minute' : `${b.lvAim !== undefined || b.rgTs ? '<b>None</b>: a' : 'A'} Generator with Fuel within ${LVL.powReach} tiles`}</span></div>`);
-    out.push(`<p class="hint">It cuts the highest ground first, a level off a tile every ${LVL.every} s, down to its own level, and never leaves a step a Ramp couldn't climb. Buildings, roads, track, resources and earthworks are left standing. Or it piles a ridge along a line you drag (up to ${LVL.ridgeMost} tiles): ${LVL.ridgeH} levels up in the middle, sloping down to its ends and sides a level a step, a level every ${LVL.ridgeEvery} s for ${LVL.ridgeStone} Stone from storage. Routes go round it. The ground it works counts as land made ready.</p>`);
+    out.push(`<p class="hint">It cuts the highest ground first, a level off a tile every ${LVL.every} s, down to its own level, and never leaves a cliff too high for a Ramp. It does not touch buildings, roads, track, resources or earthworks. Or it raises a ridge along a line you drag (up to ${LVL.ridgeMost} tiles): ${LVL.ridgeH} levels high in the middle, one level lower with each step to its ends and sides, a level every ${LVL.ridgeEvery} s for ${LVL.ridgeStone} Stone from storage. Routes go around it. The ground it changes counts as land made ready.</p>`);
   }
   return out;
 }
@@ -77,7 +77,7 @@ function t5Buttons(b) {
 function t5Bind(b) {
   if ($('sh-level')) $('sh-level').onclick = () => { sfx('click'); startAim(b); };
   if ($('sh-ridge')) $('sh-ridge').onclick = () => ridgeStart(b);
-  if ($('sh-lvstop')) $('sh-lvstop').onclick = () => { sfx('click'); const rg = !!b.rgTs; act('levelStop', [b.id], () => { toast(rg ? 'The Leveller stops: what it has piled stays.' : 'The Leveller stops: what it has cut stays cut.', 'info'); refreshSheet(); }); };
+  if ($('sh-lvstop')) $('sh-lvstop').onclick = () => { sfx('click'); const rg = !!b.rgTs; act('levelStop', [b.id], () => { toast(rg ? 'The Leveler stops. The ground it raised stays.' : 'The Leveler stops. The ground it cut stays cut.', 'info'); refreshSheet(); }); };
 }
 
 /* ------------------------------------------------------------------ planning a ridge (the Terraform mode, tool 'ridge') */
@@ -120,15 +120,15 @@ function ridgeBanner() {
   const n = F.list.length, P = n >= 2 ? ridgePlan(h, F.list) : null;
   F.rg = P && !P.why ? P : null;
   F.prev = { rows: [], plan: new Map(), why: P ? P.why || '' : '' };
-  let sum = 'Drag a line within the Leveller\'s reach (the tan ring), or tap its two ends.', why = '';
+  let sum = 'Drag a line within the Leveler\'s reach (the tan ring), or tap its two ends.', why = '';
   if (P && P.why) why = P.why;
   else if (P) {
     const out = [...new Set(P.rows.filter((r) => r))], have = spendable(ME).stone || 0;
-    sum = P.ts.length ? `<b>${n}</b> tiles long · <b>${P.levels}</b> levels of earth on ${P.ts.length} tiles · <b>${P.stone}</b> Stone from storage (you have ${have}) · about <b>${fmtClock(P.levels * LVL.ridgeEvery)}</b> of power.` : 'Nothing along this line it can raise.';
-    if (out.length) why = `Left out (crossed): ${out.join(', ')}.`;
-    if (P.ts.length && have < LVL.ridgeStone) why += `${why ? ' ' : ''}No Stone to spare: it waits for some.`;
+    sum = P.ts.length ? `<b>${n}</b> tiles long · <b>${P.levels}</b> levels of earth on ${P.ts.length} tiles · <b>${P.stone}</b> Stone from storage (you have ${have}) · about <b>${fmtClock(P.levels * LVL.ridgeEvery)}</b> of power.` : 'It can\'t raise any ground along this line.';
+    if (out.length) why = `Left out (crossed in red): ${out.join(', ')}.`;
+    if (P.ts.length && have < LVL.ridgeStone) why += `${why ? ' ' : ''}Not enough Stone: it waits for more.`;
   }
-  showBanner(`<div class="tf-how"><b>Raise a ridge</b>: up to ${LVL.ridgeMost} tiles, ${LVL.ridgeH} levels up in the middle and a level less at each end, shoulders beside it, no step steeper than a Ramp could climb. Not on buildings, roads, track, pipes, resources, water, a rival's land or neutral ground.</div><div class="tf-sum">${sum}${why ? ` <span class="err">${why}</span>` : ''}</div>`, 'Raise it', 'Done');
+  showBanner(`<div class="tf-how"><b>Raise a ridge</b>: up to ${LVL.ridgeMost} tiles, ${LVL.ridgeH} levels high in the middle and a level less at each end, with lower ground raised beside it, and no cliff too high for a Ramp. Not on buildings, roads, track, pipes, resources, water, a rival's land or neutral ground.</div><div class="tf-sum">${sum}${why ? ` <span class="err">${why}</span>` : ''}</div>`, 'Raise it', 'Done');
   $('banner-ok').disabled = !F.rg || !F.rg.ts.length;
   if (typeof bannerMissionHint === 'function') bannerMissionHint();
 }
@@ -140,7 +140,7 @@ function ridgeConfirm() {
   act('levelRidge', [F.head, F.list.slice()], (why) => {
     if (why) { sfx('error'); toast(why, 'warn'); return; }
     sfx('order'); haptic('order');
-    toast(`The Leveller swings round to raise the ridge: ${P.levels} levels of earth, ${P.stone} Stone from storage, about ${fmtClock(P.levels * LVL.ridgeEvery)}.`, 'info');
+    toast(`The Leveler starts raising the ridge: ${P.levels} levels of earth, ${P.stone} Stone from storage, about ${fmtClock(P.levels * LVL.ridgeEvery)}.`, 'info');
     setMode('normal');
   });
 }
@@ -151,12 +151,12 @@ function t5AimBanner(b, html) {
   const lv = H && H.ts ? H.ts.reduce((n, t) => n + Math.max(0, S.elev[t] - base), 0) : 0;
   html += R.aim && H && H.ts
     ? `<b>Level this hill?</b> ${H.ts.length} tiles, ${lv} level${lv === 1 ? '' : 's'} of ground: about ${fmtClock(lv * LVL.every)} of power and ${lv * LVL.stone} Stone into its hopper.`
-    : `Tap a hill or mesa within ${LVL.reach} tiles of the Leveller (the tan outline): ground higher than its own.`;
+    : `Tap a hill or mesa within ${LVL.reach} tiles of the Leveler (the tan outline): ground higher than its own.`;
   showBanner(html, R.aim ? 'Level it' : null, 'Cancel');
 }
 function t5AimFire(b, i, j) {
   act('levelAim', [b.id, tIdx(i, j)], (why) => {
-    if (!why) { setMode('normal'); sfx('order'); toast('The Leveller swings its wheel onto the hill.', 'info'); return; }
+    if (!why) { setMode('normal'); sfx('order'); toast('The Leveler starts cutting the hill.', 'info'); return; }
     sfx('error'); showAimBanner(why);
   });
 }
@@ -408,7 +408,7 @@ function t5Chip() {
 }
 
 /** The kinds the meter counts, as the panel lists them (S.gm.k index). */
-const T5_KINDS = [null, ['Soil and graded ground', 'Composters, Spread soil, the Graders and the Leveller', '#c8925a'], ['Wet ground', 'Water Pumps, the Atmosphere Engine\'s rain, the Reservoir\'s banks', T5_COL.rsv],
+const T5_KINDS = [null, ['Soil and graded ground', 'Composters, Spread soil, the Graders and the Leveler', '#c8925a'], ['Wet ground', 'Water Pumps, the Atmosphere Engine\'s rain, the Reservoir\'s banks', T5_COL.rsv],
   ['Shifted land', 'the biome shift, the Atmosphere Engine\'s Green', '#9ad86a'], ['Groves', 'Tree Nurseries', '#3f8f44']];
 
 /** The Greening panel (Shift+G, or a tap on the ring): your share, its trend to the goal, what counts, what's at risk, the planet. */
@@ -433,7 +433,7 @@ function refreshGreening() {
   }
   parts.push('<div class="section-label">What counts</div>');
   for (let k = 4; k >= 1; k--) parts.push(`<div class="kv"><span><i class="gm-sw" style="background:${T5_KINDS[k][2]}"></i>${T5_KINDS[k][0]}</span><span>${G ? G.k[k] || 0 : 0} tiles · ${T5_KINDS[k][1]}</span></div>`);
-  parts.push(`<p class="hint">Open land is ground with nothing built or laid on it and no deposit to dig; water, rock, roads and buildings count for no one. A tile is green once its soil is improving, it is wet, its biome has shifted, a grove stands on it or it has been graded.${goal ? ` Green ${Math.round(goal * 100)}% of it and Ithaca I is made ready: you win.` : ''}</p>`);
+  parts.push(`<p class="hint">Open land is ground with nothing built or laid on it and no deposit to dig; water, rock, roads and buildings count for no one. A tile is green once its soil is improving, it is wet, its biome has shifted, a grove stands on it or it has been graded.${goal ? ` Make ${Math.round(goal * 100)}% of it green and you win.` : ''}</p>`);
   // At risk: your groves burning, and green under a rival's Storm Front
   let burn = 0;
   for (const f of S.fires || []) { const t = tIdx(Math.floor(f.x), Math.floor(f.y)); if (inMap(Math.floor(f.x), Math.floor(f.y)) && S.grove && S.grove[t] && greenOwner(t) === ME) burn++; }

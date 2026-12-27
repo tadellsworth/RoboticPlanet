@@ -52,7 +52,7 @@ function stage(unit) {
     check('ordered: it says so, and can be cancelled', await p.evaluate((k) => F.orders && F.orders[k] === 1, unit) && await txt('sh-cu-b') === 'Cancel' && await txt('sh-cu') === 'Being built: part 1 of 5' && / being built$/.test(await txt('cg-bar-unit')), [await txt('sh-cu-b'), await txt('sh-cu'), await txt('cg-bar-unit')]);
     await p.evaluate(() => { F.orders.warbot = 9; F.omode = undefined; F.rr = foundryList(F).indexOf('warbot'); }); await wait();
     const waits = [await txt('sh-cu'), await txt('cg-bar-unit')]; await p.evaluate(() => { F.omode = 'first'; }); await wait();
-    check('behind warbots taking turns it is "ordered"; with Top of the list first it is built first', waits[0] === 'Ordered: its turn comes' && / ordered$/.test(waits[1]) && / being built$/.test(await txt('cg-bar-unit')), [waits, await txt('sh-cu'), await txt('cg-bar-unit')]);
+    check('behind warbots taking turns it is "ordered"; with Top of the list first it is built first', waits[0] === 'Ordered: waiting its turn' && / ordered$/.test(waits[1]) && / being built$/.test(await txt('cg-bar-unit')), [waits, await txt('sh-cu'), await txt('cg-bar-unit')]);
     await p.evaluate(() => { delete F.orders.warbot; F.omode = undefined; }); await wait();
     await p.click('#sh-cu-b'); await wait(); const off = await p.evaluate(() => !F.orders || !hasOrders(F)); await p.click('#sh-cu-b'); await wait();
     check('cancelled and ordered again', off && await txt('sh-cu-b') === 'Cancel');
@@ -62,7 +62,7 @@ function stage(unit) {
     const panel = await p.evaluate(() => document.getElementById('sheet-body').innerText);
     check('its button opens it, selected, with its own rows', await p.evaluate(() => UI.sel.length === 1 && UI.sel[0] === contUnitLive(0).id) && /built this battle\s*1 of 2/i.test(panel) && /Waiting|Keeping behind 4/.test(panel), panel.slice(0, 500));
     check('no rank on its panel, and the clock stands clear of the selection box', !/experience to/.test(panel) && await p.evaluate(() => document.getElementById('cg-bar').getBoundingClientRect().left >= document.getElementById('selbar').getBoundingClientRect().right));
-    check('the selection bar says how it goes', /keeps behind your army by itself/.test(await p.evaluate(() => document.querySelector('.sel-mouse').textContent)));
+    check('the selection bar says how it goes', /stays behind your army by itself/.test(await p.evaluate(() => document.querySelector('.sel-mouse').textContent)));
     // at work, by day and by night
     for (const tod of ['day', 'night']) {
       await p.evaluate(([unit, tod]) => {

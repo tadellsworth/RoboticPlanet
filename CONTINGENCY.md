@@ -80,7 +80,7 @@ unit but not overpowered".
 - **Everyone is told** when one comes out, with what to do about it.
 - **The computers** build theirs once a battle is 2:30 old and they have 5 warbots, and order up to 2 Bulwarks when
   the other side has a Rainmaker (`CONT_AI_UNIT`). In auto-resolve they count for nothing: every side has one.
-- **Measured** (24 fights each, both ways round: two equal bands in the open with more landing at 1 and 2 minutes; and an attack on a
+- **Measured** (24 fights each, both ways around: two equal bands in the open with more landing at 1 and 2 minutes; and an attack on a
   fortified base), as how many more warbots would do as well:
 
   | | In the open | Against a base |
@@ -246,7 +246,7 @@ Cards used mid-battle need sim orders (lockstep) and a small card bar in the bat
   - halves the meter;
   - slows the spread for the rest of the run.
 
-  They never go away for good. The report says: "The murmur has stopped. … Faint signal, region unknown." Every rival
+  They never go away for good. The report says: "Every territory's Murmur falls to 0." Every rival
   can attempt it too.
 - **Argos** never has Murmur.
 
@@ -333,7 +333,7 @@ A rival takes account of the sealed orders the other sides have opened, yours an
   | Orbital Strike | Regrowth, Accord Engineers |
 
 - **Truces:** the terms change (below).
-- **The Warden's walls** (`contWardenWalls`): on ground that faces a neighbour whose orders hit harder or sooner, up to two
+- **The Warden's walls** (`contWardenWalls`): on ground that faces a neighbor whose orders hit harder or sooner, up to two
   levels a year, one higher than it would build.
 - **Contract Crews:** a rival that weighs an attack counts one crew against it, two at a home, whatever the Reserve (not the
   Herald). The odds a person is shown never include it.
@@ -357,7 +357,7 @@ RUBICON 26.8, VIRIDIAN 25.4, TYRIAN 24.2%, against 23.7, 26.7, 25.5, 24.1% befor
   | Warden | Accepts if you don't border its home |
   | Architect | Accepts only for a price in Reserve |
   | Salvager | Takes your Reserve and may break the truce |
-  | Herald | Never agrees: "Arrival in one day. No delay authorised." |
+  | Herald | Never agrees: "Arrival in one day. No delay authorized." |
 
   The orders you opened in earlier years change the terms: the Architect asks 4 Reserve, not 6, of a side whose orders pay
   every year; the Steward agrees from a Murmur meter of 30, not 50, with a side that opened Firebreak or The Garden Holds;
@@ -372,7 +372,7 @@ RUBICON 26.8, VIRIDIAN 25.4, TYRIAN 24.2%, against 23.7, 26.7, 25.5, 24.1% befor
   - Only one alliance at a time.
   - Two allies can't win together: once one Uplink win is near, the alliance ends with a year's notice.
 - **Breaking a truce.** Your Command Groups lose a star in morale, and every rival with a truce trusts you less (no
-  offers for 5 turns). The report logs it: "Truce breach logged for review by the Accord tribunal."
+  offers for 5 turns). The report says who broke the truce and what it costs.
 - **Building it:** stage 7, with the rest of the doctrine writing; the engine (stage 1) keeps truce state from the
   start.
 
@@ -388,7 +388,7 @@ battle.
   Save to file; New campaign, Load from file), and from it the new-run screen (callsign, difficulty, Advanced). The
   globe's top bar has Campaigns to switch at any time.
 - **New campaign and Campaigns (owner, Dec 2026: "look cooler as well"):** full screens, with the live globe large and
-  undimmed on the right and the controls on the left, all in the picked callsign's colour.
+  undimmed on the right and the controls on the left, all in the picked callsign's color.
   - Picking a callsign is the main moment: four emblems, the picked one's banner (its emblem, its name, a line from LORE,
     its strength in battle and its weakness), and the globe swinging to country that suits it: COBALT the Narrows, RUBICON the Rust's
     mountains, VIRIDIAN the Long Grass, TYRIAN the Steamwells' coast with Argos over it. It never says or implies that is
@@ -459,7 +459,7 @@ callsign, one each. A team wins together: its Uplinks count as one to the end.
 1. **Plan.** Everyone plans at once: spending, sealed orders, moves. Nobody sees anybody else's. The host's clock can
    be off, or 2, 3 or 5 minutes.
 2. **Ready.** When everyone is ready (or the clock runs out), all orders are shown together.
-3. **Battles,** in one list. Those that share no person start together; anyone free can look round the globe.
+3. **Battles,** in one list. Those that share no person start together; anyone free can look around the globe.
    - Two people: an online match on that ground. It's auto-resolved only if both agree.
    - A person against the computer: Play or Auto-resolve, as alone. An ally with a Command Group next door can join.
      They share the ally's base and bring 0.6 of their group's warbots (as an ally's group counts in the odds), and it

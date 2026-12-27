@@ -543,7 +543,7 @@ async function acctSignIn(credential) {
   let r;
   try { r = await acctFetch('/signin', { method: 'POST', body: JSON.stringify({ credential }) }); } catch (e) { r = { ok: false, why: 'net' }; }
   if (!r.ok) {
-    acctSay(r.why === 'net' ? 'Couldn\'t reach the game\'s server. Check the connection and try again.' : r.why === 'often' ? 'Too many sign-ins today. Try again tomorrow.' : r.status === 503 ? 'Accounts aren\'t switched on on the game\'s server yet.' : 'Google\'s sign-in didn\'t check out. Try again.', 'bad');
+    acctSay(r.why === 'net' ? 'Couldn\'t reach the game\'s server. Check the connection and try again.' : r.why === 'often' ? 'Too many sign-ins today. Try again tomorrow.' : r.status === 503 ? 'Accounts are not available on the game\'s server yet.' : 'Google could not confirm this sign-in. Try again.', 'bad');
     return;
   }
   const sub = r.token.split('.')[0], was = acctBase();
@@ -579,7 +579,7 @@ async function acctForget() {
   try { r = await acctFetch('/', { method: 'DELETE' }); } catch (e) { r = { ok: false }; } // (/account/: the relay takes it with or without the slash)
   if (!r.ok) { acctSay('Couldn\'t reach the game\'s server: nothing was deleted. Try again when online.', 'bad'); return; }
   acctSignedOut('');
-  acctSay('Deleted: the server keeps nothing for your account now. Everything on this device stays.', 'good');
+  acctSay('Deleted: the server no longer has any of your account\'s data. Everything on this device stays.', 'good');
 }
 
 /* ------------------------------------------------------------------ the dialog */
@@ -731,7 +731,7 @@ function initAccount() {
   acctPaint();
   let back = 0;
   try { back = +sessionStorage.getItem(ACCT_RELOADED) || 0; } catch (e) { back = 0; }
-  if (back && Date.now() - back < 30e3 && acctMe()) setTimeout(() => toast('Your settings and progress from your Google account are in.', 'good'), 600);
+  if (back && Date.now() - back < 30e3 && acctMe()) setTimeout(() => toast('Loaded your settings and progress from your Google account.', 'good'), 600);
   if (!acctMe() || !acctBaseUrl()) return;
   acctStart();
   setTimeout(() => acctSync(true), 300);

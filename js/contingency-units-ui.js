@@ -246,8 +246,8 @@ function contUnitState() {
   const left = CONT_UNIT.most - n[CSP.built];
   let say;
   if (u && u.inside) say = 'being repaired';
-  else if (u && k === 'crucible') say = n[CSP.cast] >= X.max ? `all ${X.max} poured` : `${n[CSP.cast]} of ${X.max} poured`;
-  else if (u && k === 'landbeacon') { const c = (S.contingency.calls || []).filter((q) => q[0] === ME).map((q) => q[1])[0]; say = c ? `landing in ${Math.max(0, Math.ceil(c - S.time))}s` : n[CSP.calls] >= X.calls ? 'no calls left' : `calls in ${fmtSecs(Math.max(0, Math.ceil((u.sp ? u.sp.at : 0) - S.time)))}`; }
+  else if (u && k === 'crucible') say = n[CSP.cast] >= X.max ? `all ${X.max} warbots made` : `${n[CSP.cast]} of ${X.max} warbots made`;
+  else if (u && k === 'landbeacon') { const c = (S.contingency.calls || []).filter((q) => q[0] === ME).map((q) => q[1])[0]; say = c ? `landing in ${Math.max(0, Math.ceil(c - S.time))}s` : n[CSP.calls] >= X.calls ? 'no landings left' : `next landing in ${fmtSecs(Math.max(0, Math.ceil((u.sp ? u.sp.at : 0) - S.time)))}`; }
   else if (u) say = 'in the field';
   else if (left <= 0) say = 'both lost';
   else if (on) say = nextBotKind(on) === k ? 'being built' : 'ordered';
@@ -276,7 +276,7 @@ function contUnitShow() {
 /** The Bot Foundry panel's block for your callsign's unit, above its order list ('' in any other game). */
 function contUnitBlock(b) {
   const k = b.owner === ME ? contUnitOf(ME) : null;
-  return k ? `<section><div class="section-label">${CONT_CS_NAMES[CONT_UNITS[k].cs]}'s own unit</div>
+  return k ? `<section><div class="section-label">${CONT_CS_NAMES[CONT_UNITS[k].cs]}'s special unit</div>
     <div class="cg-unit" style="--c:${CONT_CS_COLORS[CONT_UNITS[k].cs]}"><div><b>${BOTS[k].name}</b><small id="sh-cu"></small></div><button class="btn primary" id="sh-cu-b">Build it</button></div>
     <p class="hint">${BOTS[k].desc.replace(/^[^.]*\. /, '')} ${CONT_UNIT.most} a battle, one at a time.</p></section>` : ''; // (a section: kept whole in a panel of several columns)
 }
@@ -285,7 +285,7 @@ function contUnitBlockTick(b) {
   const btn = $('sh-cu-b'), q = btn && contUnitState();
   if (!q) return;
   const on = !!(b.orders && b.orders[q.k] > 0), else_ = !on && q.on, need = BOTS[q.k].parts, got = on && nextBotKind(b) === q.k ? Math.min(need, foundryParts(b, q.k)) : 0;
-  const text = on ? (nextBotKind(b) === q.k ? `Being built: part ${Math.min(need, got + 1)} of ${need}` : 'Ordered: its turn comes') : else_ ? 'Being built at another Bot Foundry' : q.u ? `${q.u.inside ? 'Being repaired' : 'In the field'}. ${q.left > 0 ? `${q.left} more this battle, once it's lost` : 'The last of the two'}` : q.left > 0 ? `${need} Alloy and ${need} Chips. ${q.left} to build this battle` : 'Both are lost';
+  const text = on ? (nextBotKind(b) === q.k ? `Being built: part ${Math.min(need, got + 1)} of ${need}` : 'Ordered: waiting its turn') : else_ ? 'Being built at another Bot Foundry' : q.u ? `${q.u.inside ? 'Being repaired' : 'In the field'}. ${q.left > 0 ? `${q.left} more this battle, once it's lost` : 'The last of the two'}` : q.left > 0 ? `${need} Alloy and ${need} Chips. ${q.left} to build this battle` : 'Both are lost';
   if ($('sh-cu').textContent !== text) $('sh-cu').textContent = text;
   const label = on ? 'Cancel' : q.u ? 'Show it' : 'Build it';
   if (btn.textContent !== label) btn.textContent = label;
@@ -298,27 +298,27 @@ function contUnitBlockTick(b) {
 }
 /** The selection bar's line about the mouse when only special units are selected; '' otherwise. */
 function contUnitHint(ids) {
-  return S.contingency && ids.length && ids.every((id) => { const u = getE(id); return u && BOTS[u.type].special; }) ? 'It has no gun, and keeps behind your army by itself. Right-click open ground to place it there. Select it together with the army and it goes with them again. Hurt, it waits for you: right-click a Repair Station. Esc clears.' : '';
+  return S.contingency && ids.length && ids.every((id) => { const u = getE(id); return u && BOTS[u.type].special; }) ? 'It has no gun and stays behind your army by itself. Right-click open ground to place it there. Select it together with the army and it follows them again. It doesn\'t go for repairs by itself: right-click a Repair Station. Esc clears the selection.' : '';
 }
 /** What special unit u is about, for its panel; '' when an ordinary order says it (being repaired, recycled). */
 function contUnitDoing(u) {
   const t = u.task, X = CONT_UNITS[u.type], mine = u.owner === ME;
   if (u.inside || (t && ['recycle', 'repair', 'garrison'].includes(t.type))) return '';
-  if (u.type === 'crucible' && u.sp && u.sp.pour) return 'Pouring a new warbot';
-  if (u.type === 'landbeacon' && (S.contingency.calls || []).some((c) => c[0] === u.owner)) return 'Calling warbots down: they land where the light is';
+  if (u.type === 'crucible' && u.sp && u.sp.pour) return 'Making a new warbot';
+  if (u.type === 'landbeacon' && (S.contingency.calls || []).some((c) => c[0] === u.owner)) return 'Warbots are about to land at the light';
   const band = t && t.type === 'stand' ? 0 : contUnitBand(u).length, r = t && t.type === 'hold' ? rallyById(t.rally) : null;
   if (band) return `Keeping behind ${band} of ${mine ? 'your' : 'its'} robots`;
   if (r && dist2(u.x, u.y, r.x, r.y) > 1.5) return mine ? 'On its way to where you sent it' : 'On the move';
-  if (r || (t && t.type === 'stand')) return mine ? 'Holding where you sent it' : 'Holding its ground';
-  return 'Waiting for the army to go out';
+  if (r || (t && t.type === 'stand')) return mine ? 'Holding where you sent it' : 'Holding position';
+  return 'Waiting for the army to move out';
 }
 /** Special unit u's own rows on its panel. */
 function contUnitRows(u) {
   const X = CONT_UNITS[u.type], n = contSpSee(u.owner), row = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`, r2 = (X.r || 0) ** 2;
   let h = '';
   if (u.type === 'quartermaster') h = row('Robots near it', S.bots.filter((v) => !v.dead && !v.inside && v.owner === u.owner && isArmy(v) && !BOTS[v.type].special && dist2(v.x, v.y, u.x, u.y) <= r2).length);
-  else if (u.type === 'crucible') h = row('Warbots poured', `${n[CSP.cast]} of ${X.max}`) + (n[CSP.cast] < X.max ? row('In the melt', `${n[CSP.melted]} robot${n[CSP.melted] === 1 ? '' : 's'}: ${X.per} make a warbot`) : '');
-  else if (u.type === 'rainmaker') h = row('Its jet', `every ${X.every} s, out to ${X.reach} tiles`);
-  else if (u.type === 'landbeacon') h = row('Calls left', `${X.calls - n[CSP.calls]} of ${X.calls}, ${X.bots} warbots each`) + (n[CSP.calls] < X.calls && u.sp ? row('Next call', `in ${fmtSecs(Math.max(0, Math.ceil(u.sp.at - S.time)))}`) : '');
+  else if (u.type === 'crucible') h = row('Warbots made', `${n[CSP.cast]} of ${X.max}`) + (n[CSP.cast] < X.max ? row('Toward the next one', `${n[CSP.melted]} robot${n[CSP.melted] === 1 ? '' : 's'}: ${X.per} make a warbot`) : '');
+  else if (u.type === 'rainmaker') h = row('Water jet', `every ${X.every} s, out to ${X.reach} tiles`);
+  else if (u.type === 'landbeacon') h = row('Landings left', `${X.calls - n[CSP.calls]} of ${X.calls}, ${X.bots} warbots each`) + (n[CSP.calls] < X.calls && u.sp ? row('Next landing', `in ${fmtSecs(Math.max(0, Math.ceil(u.sp.at - S.time)))}`) : '');
   return h + (u.owner === ME ? row('Built this battle', `${n[CSP.built]} of ${CONT_UNIT.most}`) : '');
 }

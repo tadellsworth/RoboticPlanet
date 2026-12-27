@@ -384,7 +384,7 @@ function capStatus(u) {
   const T = u.task, max = CAPITAL[u.type].sh, sh = u.cs <= 0 ? 'its shield down' : u.cs < max ? (S.time - (u.csT ?? -99) >= CAPITAL.wait ? 'its shield recharging' : 'its shield taking hits') : '';
   let s;
   if (evacAway(u)) s = 'keeping clear of the nuclear blast';
-  else if (u.type === 'flagship') s = T && T.type === 'move' ? 'under way' : 'holding station';
+  else if (u.type === 'flagship') s = T && T.type === 'move' ? 'under way' : 'holding position';
   else if (u.rearm) s = flagshipOf(u.owner) ? 'out of shells: rearming beside the Flagship' : 'out of shells: rearming over a Launch Pad';
   else if (T && (T.type === 'attack' || T.type === 'hunt')) { const g = lineGoal(u); s = g ? `closing to fire on ${g.ent === 'b' ? 'the enemy ' + BDEFS[g.type].name : 'an enemy ' + BOTS[g.type].name}` : 'looking for a target'; }
   else if (T && T.type === 'hold') s = 'holding its spot, firing at anything in reach';
@@ -399,12 +399,12 @@ function capRows(u) {
   let h = bar('Shield', cs, max, '#78c8ff') + bar('Hull', Math.round(u.hp), u.maxHp, u.hp / u.maxHp > 0.6 ? '#7bea6b' : u.hp / u.maxHp > 0.3 ? '#ffd166' : '#ff5a5a');
   h += `<p class="hint">${cs <= 0 ? 'Shield down: the hull takes every hit.' : cs < max ? (wait > 0 ? `Shield recharging in ${Math.ceil(wait)} s, if nothing hits it.` : 'Shield recharging.') : 'Shield up.'} It takes every hit first and recharges ${C.regen} a second once nothing has hit it for ${CAPITAL.wait} s. A Disruptor Tower's pulse drains it ${CAPITAL.disrupt} times as fast.</p>`;
   if (u.type === 'line') {
-    h += `<div class="kv"><span>Broadsides</span><span>${C.salvo} shells every ${C.reload} s out to ${C.range} tiles of its hull (${C.bldRange} at a building: a siege outranges Point-Defence and Disruptors): ${C.cap} off a capital ship, ${C.bld} off a building, ${C.bot} off a robot, ${C.craft} off a small craft</span></div>`;
+    h += `<div class="kv"><span>Broadsides</span><span>${C.salvo} shells every ${C.reload} s out to ${C.range} tiles from its hull (${C.bldRange} against a building, farther than Point-Defense and Disruptors reach). Damage: ${C.cap} to a capital ship, ${C.bld} to a building, ${C.bot} to a robot, ${C.craft} to a small craft</span></div>`;
     h += `<div class="kv"><span>Magazine</span><span>${Math.floor(u.mag ?? C.mag)} of ${C.mag} shells${u.rearm ? ' (rearming)' : ''}</span></div>`;
   } else {
-    h += `<div class="kv"><span>Main battery</span><span>two heavy turrets: a shell each every ${C.battery.reload} s at enemy capital ships within ${C.battery.range} tiles of its hull, ${C.battery.cap} a shell</span></div>`;
-    h += `<div class="kv"><span>Point-defence</span><span>bursts at enemy craft within ${C.pd.range} tiles of its hull, Gunships first</span></div>`;
-    h += `<div class="kv"><span>Aura</span><span>mends, refuels and rearms your craft within ${C.aura} tiles of its hull</span></div>`;
+    h += `<div class="kv"><span>Main battery</span><span>two heavy turrets, each firing a shell every ${C.battery.reload} s at enemy capital ships within ${C.battery.range} tiles of its hull. ${C.battery.cap} damage a shell</span></div>`;
+    h += `<div class="kv"><span>Point-defense</span><span>bursts at enemy craft within ${C.pd.range} tiles of its hull, Gunships first</span></div>`;
+    h += `<div class="kv"><span>Aura</span><span>repairs, refuels and rearms your craft within ${C.aura} tiles of its hull</span></div>`;
     h += `<div class="kv"><span>Wing</span><span>${wingCraft(u).length} of ${C.wing} Gunships</span></div>`;
   }
   return h;
@@ -415,13 +415,13 @@ function capButtons(u) {
   if (u.type === 'flagship') {
     const L = BOTS.line, rd = (k) => { const r = BOTS[k].round || { alloy: 1, chip: 1 }, c = {}; for (const g in r) c[g] = r[g] * (BOTS[k].parts || 1); return costText(c); };
     const rows = CAPITAL.flagship.yard.filter((k) => warOn() || !BOTS[k].war).map((k) => `<div class="order-row yard-row" data-k="${k}"><span>${BOTS[k].plural}<small id="fy-${k}"></small></span><button class="btn" data-fy="${k}" data-d="1">+1</button><button class="btn ghost" data-fy="${k}" data-d="-99">Clear</button></div>`).join('');
-    return `<div class="section-label">Deck <span class="label-note">parts come up from your stores</span></div><div id="fy-rows">${rows}</div><div class="kv"><span id="fy-status"></span></div><div class="bar" id="fy-bar" hidden><div></div></div>
-      <p class="hint">A Gunship costs ${rd('gunship')} and flies as the Flagship's wing (${CAPITAL.flagship.wing} at most), guarding it; a Line Ship costs ${rd('line')} (${CAPITAL.line.most} to a colony). ${L ? '' : ''}</p>
+    return `<div class="section-label">Deck <span class="label-note">parts come from your storage</span></div><div id="fy-rows">${rows}</div><div class="kv"><span id="fy-status"></span></div><div class="bar" id="fy-bar" hidden><div></div></div>
+      <p class="hint">A Gunship costs ${rd('gunship')} and flies in the Flagship's wing to guard it (${CAPITAL.flagship.wing} at most). A Line Ship costs ${rd('line')} (${CAPITAL.line.most} at most for each colony). ${L ? '' : ''}</p>
       <div class="actions"><button class="btn primary" id="cap-move">Move: tap where</button><button class="btn" id="cap-stop">Hold here</button></div>
-      <p class="hint">With a mouse, select it and right-click where it goes. It is slow: its main battery fires back at enemy capital ships close by, but alone it can't outfight an escorted fleet, so keep your own Line Ships and Gunships round it. Lose it and you lose the game.</p>`;
+      <p class="hint">With a mouse, select it and right-click where to send it. It is slow. Its main battery fires at enemy capital ships close by, but it can't beat an escorted fleet alone, so keep your own Line Ships and Gunships around it. If you lose it, you lose the game.</p>`;
   }
   return `<div class="actions"><button class="btn primary" id="cap-atk">Attack: tap a target</button><button class="btn" id="cap-home">${flagshipOf(u.owner) ? 'Escort the Flagship' : 'Stop'}</button></div>
-    <p class="hint">Tap an enemy building, robot or ship to attack it, or open space to hold there. With a mouse, select it and right-click, as for warbots. Out of shells, it rearms beside your Flagship or over a Launch Pad.</p>`;
+    <p class="hint">Tap an enemy building, robot or ship to attack it, or open space to hold there. With a mouse, select it and right-click, as for warbots. When it is out of shells, it rearms beside your Flagship or over a Launch Pad.</p>`;
 }
 /** Refresh the Flagship's deck rows on its open panel (from the sheet's refresh). */
 function renderFlagYard(u) {
@@ -447,7 +447,7 @@ function bindCapButtons(u) {
 
 /** The space mode's banner for a capital ship's pick (from showSpaceBanner). True if it was one. */
 function capBanner(A, err) {
-  if (A.kind === 'capmove') { showBanner(err + 'Tap where the <b>Flagship</b> goes: anywhere, over the void or a deck.', null, 'Cancel'); return true; }
+  if (A.kind === 'capmove') { showBanner(err + 'Tap where the <b>Flagship</b> goes. It can go anywhere, over space or a deck.', null, 'Cancel'); return true; }
   if (A.kind === 'capatk') { showBanner(err + 'Tap an <b>enemy</b> for the Line Ship to attack, or <b>open space</b> to hold there.', null, 'Cancel'); return true; }
   return false;
 }
@@ -465,7 +465,7 @@ function capSpaceTap(A, u, i, j, wx, wy) {
   act('capital', [[u.id], ...args], (n) => {
     if (!n) { sfx('error'); showSpaceBanner('It can\'t take that order.'); return; }
     sfx('order'); setMode('normal'); addFx('ring', b ? b.x + 0.5 : foe ? foe.x : i + 0.5, b ? b.y + 0.5 : foe ? foe.y : j + 0.5, { color: args[0] === 'hold' ? '#7dffa0' : '#ff5a6e' });
-    toast(args[0] === 'attack' ? `The Line Ship closes on the ${BDEFS[b.type].name}.` : args[0] === 'hunt' ? `The Line Ship goes after the ${BOTS[foe.type].name}.` : 'The Line Ship holds that spot.', 'info');
+    toast(args[0] === 'attack' ? `The Line Ship is attacking the ${BDEFS[b.type].name}.` : args[0] === 'hunt' ? `The Line Ship is attacking the ${BOTS[foe.type].name}.` : 'The Line Ship holds that spot.', 'info');
   });
   return true;
 }

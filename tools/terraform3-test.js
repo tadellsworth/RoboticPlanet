@@ -115,7 +115,7 @@ const seed = run(cS, `
   return { stages0, sprout, v0, v1, starved, sStatus, murmur, ripe, unstarved, again: beds.map(bedStage), gathered: (S.players[0].made.crystal || 0) - crystal0, harv: S.players[0].stats.bedHarvests || 0 };
 `);
 check('a Seed Mast prepares its beds (up to SEED.most) and seeds them, and with power they sprout', seed.stages0.length === 6 && seed.sprout.every((s) => s >= 3), seed);
-check('without power its beds starve (marked) and stop growing', JSON.stringify(seed.v0) === JSON.stringify(seed.v1) && seed.starved === 6 && /Starved/.test(seed.sStatus), seed);
+check('without power its beds starve (marked) and stop growing', JSON.stringify(seed.v0) === JSON.stringify(seed.v1) && seed.starved === 6 && /stopped growing/.test(seed.sStatus), seed);
 check('with power again they ripen: each holds SEED.yield Crystal as a cluster, no longer starved', seed.ripe === 6 && seed.unstarved === 0, seed);
 check('a Crystal Tap gathers the grown Crystal, and the beds are seeded again', seed.gathered >= 6 * 3 && seed.harv >= 6 && seed.again.every((s) => s >= 1 && s <= 3), seed);
 const mur = run(cS, `const m = S.buildings.find((b) => b.type === 'seedmast'); return { growing: bedsGrowing(m), worth: chargeWorth(m) };`);

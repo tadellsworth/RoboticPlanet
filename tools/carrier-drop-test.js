@@ -63,7 +63,7 @@ const START = (shape, seed, extra = '') => `newGame({ shape: ${shape}, seed: ${s
   // (it breaks up, and says so).
   const c = mk();
   run(c, `newGame({ shape: ${shapeOf(c, 'Twin Valleys')}, seed: 8, players: 4, mode: 'versus', difficulty: 'normal', events: true, murmur: 'active' }); S.cd.next = 200; runFor(170);`);
-  const tv = J(c, `const p = S.cd.pod; if (!p) return { broke: S.msgs.some((m) => /broke up/.test(m.text)) };
+  const tv = J(c, `const p = S.cd.pod; if (!p) return { broke: S.msgs.some((m) => /No Carrier drop this time/.test(m.text)) };
     const d = S.players.filter((P) => !P.absent && !isWild(P.id)).map((P) => getE(P.lander)).map((L) => travelCost(tIdx(L.x, L.y))[tIdx(p.x, p.y)]);
     return { d, unfair: Math.max(...d) - Math.min(...d) };`);
   check('Twin Valleys for four: a pod fair by effort, or none and said so', tv.broke || tv.unfair <= 24, tv);

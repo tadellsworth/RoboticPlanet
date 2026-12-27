@@ -59,7 +59,7 @@ const START = (seed, extra = '') => `newGame({ shape: 0, seed: ${seed}, players:
   run(c, 'runFor(S.ecl.t0 - S.time + 2);');
   // (cityNight goes by the hour where a building stands: night moves across the map, localT.)
   const d = J(c, `return { dark: eclDark(), g: S.grow[CROP], packs: S.ecl.pack.length, owners: S.ecl.pack.map((id) => getE(id)).filter(Boolean).map((u) => u.task && u.task.x),
-    msg: S.msgs.some((m) => /Night at midday/.test(m.text)), stir: S.msgs.some((m) => /stir in the false dark/.test(m.text) && Number.isFinite(m.x)), city: cityNight(getE(S.players[0].lander)) };`);
+    msg: S.msgs.some((m) => /The Ring is blocking the sun/.test(m.text)), stir: S.msgs.some((m) => /attacking during the Ring's shadow/.test(m.text) && Number.isFinite(m.x)), city: cityNight(getE(S.players[0].lander)) };`);
   check('night at midday', d.dark && d.msg && d.city, d);
   check('a small pack for each colony alike (2 or 3 each), with a message where', d.packs >= 4 && d.packs <= 6 && d.packs % 2 === 0 && d.stir, d);
   run(c, 'runFor(30);');

@@ -65,7 +65,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check(`${name}: the Land button says how many can go, by itself as they come and go`, three === 'Land 3 Warbots' && one === 'Land 1 Warbot' && six === 'Land 6 Warbots' && none === 'Land Warbots', [three, one, six, none]);
     await page.click('#sh-sp-sq-w'); await page.waitForTimeout(300);
     const no = await page.evaluate(() => ({ mode: R.mode, sheet: !!document.getElementById('sh-sp-sq-w') })), why = await lastToast(page);
-    check(`${name}: a press with nobody to go says why and picks nothing`, no.mode !== 'space' && no.sheet && why === `No armed warbots to spare that can get to its ${key === 'ocean' ? 'Sub Pen' : 'Launch Pad'}.`, [no, why]);
+    check(`${name}: a press with nobody to go says why and picks nothing`, no.mode !== 'space' && no.sheet && why === `No free armed warbots can reach its ${key === 'ocean' ? 'Sub Pen' : 'Launch Pad'}.`, [no, why]);
     await page.evaluate(() => { __men(2); openArmySheet('air'); });
     const row = await comes(page, '[data-act="spsquad"][data-k="warbot"]', '2 Warbots');
     check(`${name}: the Army panel's row says it too`, row === '2 Warbots', row);
@@ -88,7 +88,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.screenshot({ path: path.join(out, 'gunship.png') });
       const fit = await page.evaluate(() => { const r = document.querySelector('.sel-mouse').getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
       const both = await page.evaluate(() => { selectBots([__g, __w]); }) || await tip(page), w = await page.evaluate(() => { selectBots([__w]); }) || await tip(page), usual = await page.evaluate(() => SEL_MOUSE_HINT);
-      check('A Gunship selected: the tip says how it attacks, holds over space and goes home, and it fits', /Gunships attack it; open space or ground, and they hold there\. Right-click a Launch Pad of yours/.test(t) && !/Barracks/.test(t) && fit, [t, fit]);
+      check('A Gunship selected: the tip says how it attacks, holds over space and goes home, and it fits', /Gunships attack it\. Right-click open space or ground and they hold there\. Right-click a Launch Pad of yours/.test(t) && !/Barracks/.test(t) && fit, [t, fit]);
       check('Warbots selected, with a Gunship or without: the usual tip', both === usual && w === usual, [both, w]);
       const desc = await page.evaluate(() => { const L = getE(S.players[ME].lander); selectBots([]); const D = addBuilding(ME, 'dropost', L.x + 5, L.y + 5, true); D.airSupply = true; D.keep = { fuel: 3 }; openBuildingSheet(D); refreshSheet(); return [document.querySelector('#sheet .desc').textContent, document.getElementById('sh-keep-hint').textContent]; });
       await page.screenshot({ path: path.join(out, 'drop-outpost.png') });
