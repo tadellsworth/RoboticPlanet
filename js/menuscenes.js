@@ -402,7 +402,7 @@ function mscNext() {
   if (!J) {
     if (c.t < MSCENE.settle || artPending()) return;
     if (c.raw && (c.t > MSCENE.most || S.winner >= 0)) { MSC.job = mscMake(c.e, c.raw); MSC.job.pics = true; c.t = MSCENE.stay; return; } // (nothing has followed it for long, or its war is over: it starts again)
-    if (performance.now() < MSC.hold || navigator.onLine === false || mscSaver() || MSC.bad.size > 2) return; const e = mscPick(); if (!e || c.e && e.id === c.e.id) return; MSC.job = mscMake(e); return;
+    if (performance.now() < MSC.hold || navigator.onLine === false || mscSaver() || MSC.bad.size > 2) return; const e = mscPick(); if (!e || c.e && e.id === c.e.id) return; ARTQ.dirs = mscSets().map((x) => x[0]); MSC.job = mscMake(e); return; // (dirs: what this one's drawing asks for from now on waits its turn as well, the first scene's too)
   }
   if (J.at === 'lost') { mscLost(J); MSC.job = null; return; }
   if (!mscWork(J)) return;
