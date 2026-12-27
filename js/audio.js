@@ -1393,17 +1393,11 @@ function sfx(name, dest, y, dur) {
       bubbles(D, 14, 0.25, 1.4, 0.045, 160, 640);
       break;
     }
-    // ...and a flock of flamingos taking off: honks, one over another, feet slapping the water, and wings.
+    // ...and a flock of flamingos taking off: honks, one over another, feet over the water, and wings (made ahead: js/flamingo-voice.js).
     case 'flamingos': {
-      const slap = [];
-      for (let k = 0; k < 13; k++) {
-        const at = 0.05 + Math.pow(Math.random(), 1.2) * 2.6, f = 330 + Math.random() * 190, len = 0.1 + Math.random() * 0.09, v = 0.045 + Math.random() * 0.045;
-        _tone(f, len, 'sawtooth', v, f * 0.8, at, D); _tone(f * 2.02, len * 0.9, 'square', v * 0.32, f * 1.62, at, D);
-        if (Math.random() < 0.6) { const g = f * 1.16; _tone(g, len * 1.15, 'sawtooth', v * 0.9, g * 0.76, at + len + 0.03, D); }
-      }
-      for (let k = 0; k < 16; k++) slap.push({ at: 0.12 + k * 0.066 + Math.random() * 0.05, len: 0.02 + Math.random() * 0.03, amp: 0.4 + Math.random() * 0.45, f: 700 + Math.random() * 1300 });
-      grains(D, slap, 'bandpass', 2.2);
-      for (let k = 0; k < 9; k++) _noise(0.17, 0.22 * (1 - k * 0.08), { freq: 620, to: 260, attack: 0.05, delay: 0.3 + k * 0.23 + Math.random() * 0.05, dest: D });
+      const d = flamingoTake(); if (!d) break;
+      const ac = AUDIO.ctx, buf = ac.createBuffer(1, d.length, FLAMINGO.sr), src = ac.createBufferSource(), g = ac.createGain();
+      buf.copyToChannel(d, 0); src.buffer = buf; g.gain.value = 0.18; src.connect(g); g.connect(D); src.start(now);
       break;
     }
     // The Geode. A big crystal or a heap blowing up: the crack, a thump through the floor, and glass by the bucket ringing as it rains down.

@@ -25,6 +25,7 @@ Standing rules from the owner, for every change to the game:
   characters' speech, loading lines and names keep their own tone.
 - **American English everywhere** (owner, Dec 26 2026: "this is an American made game"): armor, color, gray, center,
   defense, neighbor, leveled, toward, around (not "round") in all text a player reads, the lore and the docs included.
+  `node tools/american-test.js` fails when a British spelling slips in.
 - Commit and push to both the working branch and `main`; never open pull requests.
 - Never put model names in commits or code.
 - **Desktop first** (owner, Nov 28 2026): playability is designed and tested for desktop (mouse, keyboard, wide
