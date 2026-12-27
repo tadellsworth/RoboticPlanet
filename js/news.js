@@ -23,6 +23,7 @@ const NEWS = [
     ['New stations, asteroids and wrecks', 'Solar arrays, docks, wrecked stations, the Arbiter and its salvage are redrawn, and asteroids come in nine shapes. A station is repaired and lit once you hold it.', 'small'],
     ['A new look for the land', 'All twelve regions are redrawn to look like real ground, with cliffs of layered rock, winding shores and new plants. Ore, Crystal and the other deposits look new too.', { card: 'land', name: 'The New Land', line: 'All twelve regions, with real-looking cliffs and shores' }],
     ['Scenes behind the main menu', 'The main menu now shows 22 places, from the Rust to a colony in orbit, by day and night. None comes twice until you\'ve seen them all.', 'small'],
+    ['Opens with far fewer downloads', 'After your first visit, only files that changed are downloaded. "Rate limit exceeded" no longer shows after a few reloads.', 'small'],
     ['The Walking Factory is gone', 'The map and its mission are out of the game for now. Saved games on it still open.', 'small'],
     ['New-look landmarks', 'The landmarks are redrawn to match: the Pathfinder\'s hull, the Ring Shard Spire, the Stone Forest, the Clock Geyser, the walls of The Dam and more.', 'small'],
     ['A countdown before you start', 'A new game loads its map, then counts down from 5. What the opening card said is now in the pause menu, under Game info.', 'small'],
