@@ -155,6 +155,11 @@ function kit() {
     window.jetsUp = `${up} of ${vents.length}`;
     return best - (s.run ?? 2) + 0.35; // (well up: at the first instant of a jet there is only a bubble)
   };
+  /** The night's light on the ground in view, worked out now: in a game it follows a little a frame, long after the map (js/land-look.js landStep). */
+  window.glowNow = () => {
+    if (!R.land || !R.glowMap) return; const G = R.land, rx = R.w / R.cam.z / 2 + 1, ry = R.h / R.cam.z / 2 + 1;
+    for (let b = Math.max(0, Math.floor((R.cam.y - ry) / 8)); b * 8 < Math.min(G.H, R.cam.y + ry); b++) for (let a = Math.max(0, Math.floor((R.cam.x - rx) / 8)); a * 8 < Math.min(G.W, R.cam.x + rx); a++) { const id = b * 4096 + a; if (G.blocks.has(id) && !G.dim.has(id) && !G.later.has(id)) continue; landReady(a, b, Infinity); G.dim.delete(id); glowTiles(a * 8, b * 8, Math.min(G.W, a * 8 + 8) - 1, Math.min(G.H, b * 8 + 8) - 1); }
+  };
   /** Frames until the ground is sharp all over the view (its chunks are drawn a few a frame). */
   window.sharpen = () => { let n = -1, k = 0; while (k++ < 80 && R.hd && R.hd.chunks.size !== n) { n = R.hd ? R.hd.chunks.size : 0; tick(1); } return k; };
 }
@@ -175,7 +180,7 @@ if (require.main === module) (async () => {
   const shoot = async (biome, s, file) => {
     const map = JSON.stringify([biome, s.seed, s.shape, s.size, s.rough, s.rich]);
     if (map !== on) { on = map; await p.evaluate((m) => land(m), { biome, ...s }); await p.evaluate(() => { tick(16); tick(16); }); await settle(); }
-    await p.evaluate((q) => { aim(q); sharpen(); aim(q); }, s);
+    await p.evaluate((q) => { aim(q); glowNow(); sharpen(); aim(q); }, s);
     const n = Math.max(2, Math.round((s.run ?? 2) * 15));
     for (let k = 0; k < n; k += 5) await p.evaluate((m) => { for (let i = 0; i < m; i++) tick(1000 / 15); }, Math.min(5, n - k));
     const url = await p.evaluate(() => { const u = R.canvas.toDataURL('image/png'); diceOn(false); return u; });
