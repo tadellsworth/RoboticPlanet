@@ -1218,9 +1218,9 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   `grave-arbdeck`), with a torn, burnt edge wherever space lies beyond (`gvRim`), rubble under the deposits and heaps of wreckage for its crags (`gvStrewn`, `grave-heap`);
   what hangs from the torn edges and the ship's flank below a southern one are drawn each frame before the map (`spaceHull`, `grave-skirt`, `hull-grave-face`).
   Things adrift and the relay throw their own silhouette as a shadow (`spaceShadow`, as the craft do), not a dark oval. The Arbiter's relay
-  (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb@T` held, its beacon pulsing, a ring around the relay in its holder's color,
+  (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb-held` held, its beacon pulsing on its mast, a ring around the relay in its holder's color,
   flashing red while jammed); salvage and debris (`drawGraveRock`, from `drawRock`); a diamond on the minimap (`graveMinimap`); the Arbiter's
-  panel (`openArbSheet`). Art: ART_GUIDE.md, Batch 44.
+  panel (`openArbSheet`). Art: ART_GUIDE.md, "Space: the loose pieces".
 
 **The Void Fleet** (`SHAPE_PRESETS` `vfleet`, Special, under Space, two players; flat, `noMurmur`; space expansion phase 3, the owner's
 design, Nov 2026) is open void out past the Ring with almost no ground, where each colony's **Flagship**, its vanguard Carrier's tender, fights

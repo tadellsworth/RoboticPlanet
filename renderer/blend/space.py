@@ -634,7 +634,7 @@ def pile(v):
             guts(q, 'gg', .27, p, .22, 6 + v, 1)
             X.bands('b', (-.12,), .242, q.steel if v else q.foil, p, .05)
         elif q.look == 'b':  # girders and dark armor, cargo cans crushed under them
-            crates(q, 'cn', [(-.20, .08, .10, 20 + 40 * v, 0), (.16, .18, .11, -35 + 30 * v, 8), (.05, .02, .27, 70 + 20 * v, -12)], ['#a8452c', '#c79a2e', '#3f6b7a'][v:] + ['#5d7046'], (.36, .19, .19))
+            crates(q, 'cn', [(-.20, .08, .10, 20 + 40 * v, 0), (.16, .18, .11, -35 + 30 * v, 8), (.05, .02, .27, 70 + 20 * v, -12)], (['#a8452c', '#c79a2e', '#3f6b7a', '#5d7046'] * 3)[v:], (.36, .19, .19))
             X.truss('t1', (-.42, -.22, .06), (.34, .26, .46), .11, q.accent, 7, .014, snap=.4, seed=v)
             X.truss('t2', (.42, -.10 + .1 * v, .06), (-.24, .30, .34), .10, q.steel, 6, .013, snap=.4, seed=v + 5)
         else:  # a cracked globe lying in its own shards
