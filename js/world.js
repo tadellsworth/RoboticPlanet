@@ -8922,7 +8922,7 @@ function dropOldGuns(o) {
 }
 
 function deserializeGame(json) {
-  const o = JSON.parse(json);
+  const o = typeof json === 'string' ? JSON.parse(json) : json; // (or a save already read: js/menuscenes.js)
   dropOldGuns(o);
   checkSave(o);
   const rows = o.ug ? o.ug.rows : o.H; // (every row of the grid: the caves' under the surface's, mapRows)

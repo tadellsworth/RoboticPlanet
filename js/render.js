@@ -483,8 +483,10 @@ function loadArt(onChange) {
   if (typeof ART_MANIFEST !== 'object') return;
   R.artChange = onChange;
   const entryOf = (key) => (typeof ART_MANIFEST[key] === 'string' ? { src: ART_MANIFEST[key] } : ART_MANIFEST[key]);
-  // (What the map is baked from goes first, so the map can be baked once, early, while the rest is still coming.)
-  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !advArtKey(key) && !(typeof landArtKey === 'function' && landArtKey(key)) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureAdvArt, ensureLandArt, ensureLandmarkArt and ensureSpaceArt)
+  // (The buildings in your color by day go first, 74 files, 2 MB: on a slow line the colony behind the menu, and a first game's, stood there as plain
+  // signs else. Then what the map is baked from, so the map can be baked once, early, while the rest is still coming.)
+  const first = (key) => (/^[a-z0-9]+(@0)?$/.test(key) && entryOf(key).src.startsWith('buildings/') ? 2 : bakedArt(key) ? 1 : 0);
+  const keys = Object.keys(ART_MANIFEST).sort((a, b) => first(b) - first(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !advArtKey(key) && !(typeof landArtKey === 'function' && landArtKey(key)) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureAdvArt, ensureLandArt, ensureLandmarkArt and ensureSpaceArt)
   if (typeof window !== 'undefined' && window.ART_BUNDLE) {
     // The single-file game: the art is in bundles beside the page (art-<group>.js, made by tools/build-single.js), loaded
     // now; each key loads as its bundle arrives. A bundle that's missing (the page copied without its folder) leaves its
@@ -504,8 +506,26 @@ function loadArt(onChange) {
   for (const key of keys) loadArtKey(key, entryOf(key));
 }
 
+/*
+ * Pictures sent for one at a time, when nothing else is on its way: the next scene's behind the menu (js/menuscenes.js). While ARTQ.on is set, or
+ * for a file under one of ARTQ.dirs, loadImg only puts them in line; artQuietNext sends for the next one, artQuietAll for all that wait, at once (a game
+ * is starting). keys: the art sent for this way, which no map on the screen waits for.
+ */
+const ARTQ = { on: false, dirs: [], q: [], busy: 0, keys: new Set() };
+function artQuiet(fn) { const was = ARTQ.on; ARTQ.on = true; try { return fn(); } finally { ARTQ.on = was; } }
+function artQuietNext() {
+  if (ARTQ.busy || !ARTQ.q.length) return;
+  const [src, ok, fail] = ARTQ.q.shift(); ARTQ.busy++;
+  loadImgNow(src, (img) => { ARTQ.busy--; ok(img); }, () => { ARTQ.busy--; if (fail) fail(); });
+}
+function artQuietAll() { const L = ARTQ.q; ARTQ.q = []; ARTQ.dirs = []; ARTQ.keys.clear(); for (const [src, ok, fail] of L) loadImgNow(src, ok, fail, true); }
+
 /** Load an image, then ok(img). A download that fails is tried once more a moment later; then fail(), if given. `soon`: ahead of the others waiting to be sent for. */
 function loadImg(src, ok, fail, soon) {
+  if (ARTQ.on || (ARTQ.dirs.length && ARTQ.dirs.some((d) => src.startsWith(d)))) { ARTQ.q.push([src, ok, fail]); return; }
+  loadImgNow(src, ok, fail, soon);
+}
+function loadImgNow(src, ok, fail, soon) {
   const img = new Image();
   if (soon) img.fetchPriority = 'high';
   let again = !/^data:/.test(src);
@@ -519,7 +539,7 @@ function loadImg(src, ok, fail, soon) {
 
 function loadArtKey(key, entry) {
   const onChange = R.artChange, baked = bakedArt(key);
-  artTotal++;
+  artTotal++; if (ARTQ.on) ARTQ.keys.add(key);
   if (baked) { artBakedLeft++; ART_WAIT.add(key); }
   {
     loadImg(/^(data:|https?:)/.test(entry.src) ? entry.src : 'art/' + entry.src, (img) => {
@@ -536,7 +556,8 @@ function loadArtKey(key, entry) {
       }
       if (key.startsWith('icon-')) applyGoodIcons();
       if (onChange) onChange(key);
-    }, () => { artFailed++; if (baked) { artBakedLeft--; ART_WAIT.delete(key); } if (typeof landLost === 'function') landLost(key, entry.src); console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Gray Sound's ground, with its own pictures: ensureSeaArt)
+      ARTQ.keys.delete(key);
+    }, () => { artFailed++; ARTQ.keys.delete(key); if (baked) { artBakedLeft--; ART_WAIT.delete(key); } if (typeof landLost === 'function') landLost(key, entry.src); console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Gray Sound's ground, with its own pictures: ensureSeaArt)
   }
 }
 
@@ -1005,7 +1026,9 @@ function worldToScreen(wx, wy) { const x = (wx - R.cam.x) * R.cam.z + R.w / 2, y
 
 /* ------------------------------------------------------------------ baked map */
 
-function bakeMap() {
+function bakeMap() { const G = bakeSteps(); while (!G.next().done); }
+/** bakeMap a piece at a time: what the next scene behind the menu is made with while the last one's picture stands (js/menuscenes.js), so no frame waits for all of it. */
+function* bakeSteps() {
   if (typeof landBaked === 'function') landBaked(); // (js/land-ready.js)
   R.roadPc.clear();
   R.ugS = R.ugBase = null; // (the caves under the map: js/caves-ui.js)
@@ -1021,6 +1044,7 @@ function bakeMap() {
   R.vf = voidShape(); // (The Void Fleet: home stations' decks as Orbital's, rocks as The Ring's, over The Ring's backdrop: js/fleet.js)
   RSP.land = null;
   applyBiome();
+  yield;
   R.lavaRnd = lavaAnywhere() ? new Uint8Array(S.W * S.H) : null; // (each tile's rounded corners at lava as baked: lavaCorners)
   R.lavaRndBaked = false;
   R.shoreRnd = new Uint8Array(S.W * S.H); // (each tile's rounded corners at the water as baked: shoreCorners)
@@ -1037,16 +1061,23 @@ function bakeMap() {
   R.mapCtx.hdScale = scale;
   hdReset();
   seepIndexBuild(); // (the oil seeps' puddles, drawn with the ground: js/seep.js)
+  yield;
   R.reedAt = null;
-  R.shoreAt = shorePrep();
-  meadowLay();
-  const land = R.land; if (typeof landStart === 'function') landStart(); // (the natural ground: js/land-look.js)
-  if (land && land !== R.land) landLetGo(land, !!R.land && R.land.blocks === land.blocks);
-  try { if (R.land) landWhole(); /* (painted with all that lies on it, a piece at a time, as it's wanted) */ else for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j); } finally { R.shoreAt = null; }
+  try {
+    R.shoreAt = shorePrep();
+    yield;
+    meadowLay();
+    const land = R.land; if (typeof landStart === 'function') landStart(); // (the natural ground: js/land-look.js)
+    if (land && land !== R.land) landLetGo(land, !!R.land && R.land.blocks === land.blocks);
+    yield;
+    if (R.land) landWhole(); /* (painted with all that lies on it, a piece at a time, as it's wanted) */ else for (let j = 0; j < S.H; j++) { for (let i = 0; i < S.W; i++) drawTile(i, j); yield; }
+  } finally { R.shoreAt = null; }
   R.lavaRndBaked = true;
+  yield;
   if (!R.land) {
     drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
     drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
+    yield;
   }
   bakeGlow(!!R.land && Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0) < 0.02); // (by day a piece's follows its ground: landStep)
   if (typeof duskSilReset === 'function') duskSilReset(); // (the plants' sunset silhouettes are made again for the new map)
@@ -13596,7 +13627,7 @@ function drawLoot(ctx, ox, oy, z, inView) {
     const spots = [[-0.18, 0.1], [0.16, 0.12], [0, -0.1], [-0.2, -0.16], [0.2, -0.14]];
     for (let k = 0; k < Math.min(spots.length, 1 + Math.floor(n / 4)); k++) drawCrate(ctx, cx + spots[k][0] * z, cy + spots[k][1] * z, s, kinds[k % kinds.length]);
     ctx.globalAlpha = 1;
-    if (z >= 14) {
+    if (z >= 14 && R.clean < 2) {
       ctx.font = `700 ${Math.max(9, z * 0.24)}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)';
@@ -14940,6 +14971,7 @@ function drawEffects(ctx, ox, oy, z) {
         break;
       }
       case 'float': {
+        if (R.clean >= 2) break;
         ctx.globalAlpha = 1 - k;
         ctx.fillStyle = f.color || '#fff';
         ctx.font = `700 ${Math.max(11, z * 0.38)}px system-ui, sans-serif`;

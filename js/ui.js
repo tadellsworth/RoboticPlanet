@@ -4818,6 +4818,7 @@ function continueGame() {
 
 /** Into the game in S: the HUD comes up and (unless `unsaved`: a save still being tried out) it's saved. */
 function enterGame(unsaved) {
+  menuSceneOff(); // (whatever goes on behind the menu stops: js/menuscenes.js)
   if (S.ocean) ensureSeaArt(); // (before anything else is sent for)
   if (S.forest) ensureForestArt(); // (likewise: js/forest-ui.js)
   if (S.geode) ensureGeodeArt(); // (js/geode-ui.js)

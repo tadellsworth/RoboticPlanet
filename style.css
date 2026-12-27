@@ -29,6 +29,7 @@ html, body {
 [hidden] { display: none !important; }
 canvas#game { position: fixed; inset: 0; display: block; touch-action: none; transition: opacity 0.6s ease; }
 canvas#game.veil { opacity: 0; transition: none; } /* (the main menu's backdrop, until its land is painted: js/land-ready.js) */
+canvas#game.msc { transition: opacity 1.5s ease-in-out; } canvas#game.msc-off { opacity: 0; } canvas#game.msc-cut { transition: none; } /* (from one scene behind the menu to the next: js/menuscenes.js, MSCENE.fade) */
 button { font: inherit; color: inherit; cursor: pointer; }
 #hud small, #screen-pause small, #screen-stats small, #screen-boost small, #screen-help small { font-size: 12px; } /* (nothing in a game is set smaller than 12 px) */
 
@@ -3841,6 +3842,18 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
     linear-gradient(90deg, rgba(12, 17, 30, 0.7) 0, rgba(12, 17, 30, 0) 45%); }
 #screen-menu:not(.has-planet)::after { background: linear-gradient(180deg, rgba(10, 14, 26, 0.45) 0, rgba(10, 14, 26, 0.2) 40%, rgba(10, 14, 26, 0.9) 100%),
     linear-gradient(90deg, rgba(10, 14, 26, 0.8) 0, rgba(10, 14, 26, 0.15) 55%); }
+/* (Classic, js/menuscenes.js: dark only under the title, the dock and the rail, so the colony shows in between; the words there still read over salt and snow by day: tools/menu-scenes-test.js, --page=words) */
+#screen-menu:not(.has-planet, .has-colony, .is-setup) { background: radial-gradient(ellipse at 58% 34%, rgba(10, 14, 26, 0.06) 20%, rgba(10, 14, 26, 0.5) 85%); }
+#screen-menu:not(.has-planet, .has-colony)::after { background: linear-gradient(180deg, rgba(10, 14, 26, 0.3) 0, rgba(10, 14, 26, 0) 20%, rgba(10, 14, 26, 0) 55%, rgba(10, 14, 26, 0.88) 100%),
+    linear-gradient(90deg, rgba(10, 14, 26, 0.88) 0, rgba(10, 14, 26, 0.85) calc(var(--gx) + 23vw), rgba(10, 14, 26, 0.06) calc(var(--gx) + 44vw)),
+    linear-gradient(270deg, rgba(10, 14, 26, 0.6) 0, rgba(10, 14, 26, 0) 22%); }
+#screen-menu:not(.has-planet, .has-colony) :is(.m-status, .tagline, .m-uplink) { text-shadow: 0 0 2px rgba(8, 11, 20, 0.9), 0 0 7px rgba(8, 11, 20, 0.9), 0 0 16px rgba(8, 11, 20, 0.8); }
+@media (max-aspect-ratio: 23/20) { /* (an upright screen has the title in its middle: a shade of its own behind it) */
+  #screen-menu:not(.has-planet, .has-colony)::after { background: linear-gradient(180deg, rgba(10, 14, 26, 0.3) 0, rgba(10, 14, 26, 0) 16%, rgba(10, 14, 26, 0) 60%, rgba(10, 14, 26, 0.88) 100%); }
+  #screen-menu:not(.has-planet, .has-colony) .m-home { position: relative; left: 0; top: 0; isolation: isolate; }
+  #screen-menu:not(.has-planet, .has-colony) .m-home::before { content: ''; position: absolute; z-index: -1; inset: -56px -20px -56px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(10, 14, 26, 0) 0, rgba(10, 14, 26, 0.86) 52px, rgba(10, 14, 26, 0.86) calc(100% - 52px), rgba(10, 14, 26, 0) 100%); }
+}
 #screen-menu.is-setup::after { background: rgba(7, 11, 22, 0.72); }
 /* (a faint 48 px grid over it all, as on Contingency's globe) */
 #screen-menu::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.6;

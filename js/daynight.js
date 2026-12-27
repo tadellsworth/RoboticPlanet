@@ -153,6 +153,7 @@ function todKeySet() {
 function todLoadSet(name) {
   if (TOD.sets[name]) return;
   const set = TOD.sets[name] = { imgs: {}, n: 0 };
+  if (typeof menuSceneOn === 'function' && menuSceneOn() && !window.TOD_BUNDLE) { set.asked = new Set(); return; } // (behind the menu: only what is seen there, as it is drawn: todAsk)
   todMurmurAdd(name, set); // (the Murmur's, in a game with them: from their own bundle)
   todLandmarkAdd(name, set); // (a Contingency battle's landmark's, likewise: js/landmarks.js)
   todSpaceAdd(name, set); // (a space map's, likewise: js/space.js)
@@ -168,6 +169,12 @@ function todLoadSet(name) {
     return;
   }
   for (const key of typeof TOD_KEYS !== 'undefined' ? TOD_KEYS : []) { const src = todSrc(name, key); if (src) todAdd(name, set, key, src); }
+}
+
+/** A set that isn't loaded whole (a scene behind the menu, js/menuscenes.js): sprite `key` is being drawn, so its re-lit version is sent for, the first time. */
+function todAsk(name, set, key) {
+  if (!set || !set.asked || set.asked.has(key) || !todKeySet().has(key) || mscSaver()) return; // (saving data: the day's picture, tinted, stays)
+  set.asked.add(key); const src = todSrc(name, key); if (src) artQuiet(() => todAdd(name, set, key, src));
 }
 
 /** One sprite's re-lit version for set `name` (src: a file or data URI), into the set once it has loaded. */
@@ -316,7 +323,7 @@ function todVariant(art, name) {
     }
   } else if (set && keys.has(key) && set.imgs[key]) {
     v = { img: set.imgs[key], scale: art.scale, anchor: art.anchor, shadow: art.shadow, key, relit: true };
-  }
+  } else if (set && set.asked) todAsk(name, set, key);
   if (!v) return todGraded(art, name);
   // (the graded copy that stood in while the set loaded isn't needed any more)
   if (art.graded && art.graded[name]) { todFree(art.graded[name]); delete art.graded[name]; }

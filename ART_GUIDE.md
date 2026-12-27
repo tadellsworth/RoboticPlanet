@@ -1714,6 +1714,23 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 The guide also shows the game's own `buildings/lander@0`, `lander@1`, the night Trade Post, Uplink, Command Base and
 *Wren* (`tod/night/...`); the four callsign emblems are inline SVG in the page.
 
+### The scenes behind the main menu (`art/menu/*.gz`, `js/menuscenes.js`)
+
+Not pictures but real colonies, played by the computer and saved, each shown along its own slow camera path (**Settings, Menu background: Classic**). To add one:
+
+1. **A line in `MENU_SCENES`** (`js/menuscenes.js`): `{ id, name, make, time, weather, path }`. `make` is the game to play: a `biome` (`'polar'`) or a map type by its name (`shape: 'The Geode'`), `seed`, `size`,
+   `mode: 'colony'` for a large colony at peace (20 to 40 `minutes`) or a battle (8 to 15: somebody wins sooner or later). `time` and `weather` may be left out: a clear day.
+2. **Make its file:** `node tools/menu-scenes.js <id>` (a few minutes; it says round which tiles the colonies stand). To look for a good seed first: `node tools/menu-scenes.js --try '{"biome":"polar","seed":7,"size":2,"mode":"colony","minutes":30}'`.
+3. **Look at it:** serve the folder (`python3 -m http.server 8000`), then `node tools/menu-scenes-shots.js http://127.0.0.1:8000/ <folder> <id> --map` takes the whole map and the view at each point of the path behind the real menu;
+   `--bare` leaves the menu out, `--size 390x844` or `--size 3440x1440` shows other screens.
+4. **Set the path** by those pictures: two to four points `[x, y, zoom]`, a tile and how many pixels a tile is wide at 1366 × 768. The point stands in the free part of the screen, between the title and the rail and above the console.
+   Changing the path needs no new file.
+5. `node tools/menu-scenes-test.js`.
+
+What looks good: the middle of the frame full of buildings, roads and moving robots, with a shore, a cliff, lava or a landmark at its edge; 34 to 46 pixels a tile; a path of 5 to 20 tiles (the camera takes three minutes
+along it, slowest at both ends). What doesn't: open ground or fog of a map's empty side, a path that ends on nothing, and very bright ground behind the title (the shading holds over pure white, but the picture looks washed out).
+At `dusk`, `night` and `blue` the lamps and windows are lit, which suits most colonies.
+
 ### Batch 16: the Hollow, the Murmur's tunnels, and new Fiber and Oil (installed)
 
 Rendered with the renderer in this repository (`renderer/tools/render_install.sh`, then `renderer/tools/install_art.py`

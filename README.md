@@ -5545,7 +5545,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   to download is tried once more a moment later (`loadImg`), and one that still fails draws nothing or the shape drawn
   in code: a missing canyon lip, Viaduct tower, Freight Train wagon or crossing barrier no longer makes the map throw
   (a Rift or Sky islands map could not start).
-- **The menu's backdrop:** the planet turning (see **Wind, water, sky and the planet view**); under it an AI-vs-AI demo game plays on, drawn whenever the planet isn't showing. It opens 150 s into its game, fast-forwarded
+- **The menu's backdrop:** **Classic** plays the scenes of `js/menuscenes.js` (see **The scenes behind the menu**). When none can be opened, and on the one-file game without its bundles, a new game between
+  computers plays instead (`demoGame`, `demoPlay` in js/main.js), as it did until Dec 27 2026: it opens 150 s into its game, fast-forwarded
   a slice each frame (`DEMO_WARM`, at most `WARM_MS` of a frame, in daylight: `TOD.dayHold`), so the page never waits
   for it at launch or on Save and quit (it ran all 4,500 steps at once: seconds on a phone).
 - **Gates on track:** a Gate can stand across railway track (`canPlace`; a wall line crossing track puts one there,
@@ -8506,11 +8507,17 @@ clouds' drift (`natureCloudTime`).
   Sprites (glows, flashes, the sky) are made once. A dozen frames a second; on Graphics Saver five, the sphere shaded
   every other one, fewer flashes, no ringfall, Wren, drifting stars or lens rings; with reduced motion near-still
   (`MPLANET` time at 3%) with no flashes, just steady fires. Stops while the menu is hidden or the tab is in the
-  background. While it shows, the demo game behind the menu plays on but isn't drawn (`menuPlanetCovers` in
+  background. While it shows, no scene behind the menu is fetched or played (`mscCovered`), and none is drawn (`menuPlanetCovers` in
   `drawNeeded`). Only with **Menu background** on **Planet** (`menuBg` /
-  `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows the demo game through its dimmed
-  gradient, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
+  `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows its scenes, dark under the title, the console and the rail, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
+- **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): colonies that were played by the computer for 14 to 30 minutes and saved (`art/menu/<id>.gz`, 25 to 60 KB
+  each, written by `tools/menu-scenes.js`), each with its own slow camera path. The game in a scene plays on. After `MSCENE.stay` (3 minutes) the picture fades out and the next one in, 1.5 s each; the order is
+  shuffled, kept on the device (`terrafall.menuscenes`), and no scene comes twice until all have been seen (`mscPick`). The next one is fetched, unpacked, baked (`bakeSteps`) and drawn once out of sight
+  (`mscWarm`), a piece a frame, while the last picture stands, and if it isn't ready the old one stays. A first visit opens with a surface region by day, so it needs no more pictures than before; later scenes fetch their own map's
+  pictures one at a time when nothing else is on its way (`artQuiet`, js/render.js), and what a region's pictures took is let go after it (`landRegionDrop`). One scene only, and nothing more fetched, on Graphics
+  Saver, with the browser's data saver on and on a slow line (`mscSaver`); one still view with reduced motion. Nothing moves or is fetched while a screen covers the menu or the tab is hidden (`mscCovered`).
+  `menuSceneOff` (at the head of `enterGame`) ends it at any moment. A file that can't be had or read gives way to a new game between computers. How to add a scene: the head of `js/menuscenes.js` and ART_GUIDE.md.
 - **Colony at night** (`js/menucolony.js`; a **Menu background**, `colony`, the default from Dec 10 to Dec 12 2026, when the owner put **Classic**, the demo game, back as the default): a still of the
   core of a big colony around its Command Base after dark (`art/menu/colony-night.webp`, 3840×2160, 650 KB), made from
   the game's own renderer, on its own canvas (`#menu-colony`, `.has-colony` shading the menu's edges a little deeper).
@@ -8882,6 +8889,10 @@ tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return; What's new: its pictures come from
                           js/news.js, open the right line and are in nothing's way at any size (Playwright)
+tools/menu-scenes.js      the scenes behind the main menu: lists and checks their files; with a scene's id (or `all`) plays it again and writes its file
+tools/menu-scenes-shots.js  ...pictures of them behind the real menu, along their camera paths, at any size (Playwright)
+tools/menu-scenes-test.js  ...every file opens and plays on, the order, the change from one to the next, leaving the menu in the middle of it, a file that can't be
+                          read, reduced motion, the savers, and that the menu's words read over a white scene (Playwright; `--files` without)
 tools/map-picker-e2e.js   the map picker: every map in its tab once, nothing cut off at four sizes and on a phone, players that don't fit, New, Random,
                           the keys, Observer's (Playwright)
 tools/help-coverage-test.js  How to play names every building and robot; Recent updates and its What's new cards are in order (run it before pushing)
