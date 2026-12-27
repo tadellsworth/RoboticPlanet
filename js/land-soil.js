@@ -165,7 +165,7 @@ function landValeAt(t, i, j) {
   if (!valeTile(t)) { let on = 0; if (S.elev[t] >= S.vale.lv) for (let b = Math.max(0, j - 1); b <= Math.min(S.H - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(S.W - 1, i + 1); a++) if (valeTile(b * S.W + a) && !S.ramp[b * S.W + a]) on = 1; if (!on || S.ramp[t]) return 0; }
   if (S.burnt && S.burnt[t]) return 0;
   let near = S.fert[t] ? 1 : 0; for (const u of [t - 1, t + 1, t - S.W, t + S.W]) if (S.fert[u]) near = Math.max(near, 0.6); // (level with the soil's own grass)
-  const q = 6423 + (S.seed % 9973), x = i + 5 * (fbm(i / 5, j / 5, q + 31, 2) - 0.5), y = j + 5 * (fbm(i / 5, j / 5, q + 67, 2) - 0.5), v = clamp((fbm((x * 0.86 + y * 0.5) / 6.2, (y * 0.86 - x * 0.5) / 4.6, q, 3) - 0.30) * 3.4, 0, 0.95); /* (laid askew and bent, so no drift ends along a row of tiles) */ return Math.max(near * 0.9, S.ramp[t] ? 0 : v) * (0.72 + 0.5 * hash2(i, j, 6422));
+  const q = 6423 + (S.seed % 9973), x = i + 5 * (fbm(i / 5, j / 5, q + 31, 2) - 0.5), y = j + 5 * (fbm(i / 5, j / 5, q + 67, 2) - 0.5), v = clamp((fbm((x * 0.86 + y * 0.5) / 6.2, (y * 0.86 - x * 0.5) / 4.6, q, 3) - (R.land && R.land.b === 'polar' ? 0.43 : 0.30)) * 3.4, 0, 0.95); /* (laid askew and bent, so no drift ends along a row of tiles; in the snow it is moss in patches, with snow between them) */ return Math.max(near * 0.9, S.ramp[t] ? 0 : v) * (0.72 + 0.5 * hash2(i, j, 6422));
 }
 /** The tufts of the look in hand, `px` pixels a tile (64 at most), joined up at the sides: blades in loose clumps, four shades from dark to dry, clear between them. */
 function landTufts(px) {

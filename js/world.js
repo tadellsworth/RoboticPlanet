@@ -2336,6 +2336,14 @@ function generateMap(seed, W, H, cfg) {
       const ks = Object.keys(by).map(Number), lv = ks.length === 1 && Math.abs(ks[0] - elev[q[0]]) === 1 ? ks[0] : -1; // (not a step between a lower and a higher one)
       if (lv >= 0) for (const t of q) for (const u of orbit(t)) { elev[u] = lv; ramp[u] = 0; }
     }
+    // (Nor does a pit lie shut in between the ridge's foot and the colony: it comes level with the ground round it.)
+    for (let n = 0; n < 4; n++) for (const q of levelled()) {
+      const lv = elev[q[0]];
+      if (lv >= baseLevel || q.length > 40 + 30 * vale.z) continue;
+      let foot = 0, to = baseLevel, low = 0;
+      for (const t of q) orth(t, (u) => { if (u < from) return; if (vale.zone[u - from] === VZ_RIDGE) foot++; else if (ground(u) && elev[u] < lv) low = 1; else if (ground(u) && elev[u] > lv) to = Math.min(to, elev[u]); });
+      if (foot > 2 && !low) for (const t of q) for (const u of orbit(t)) { elev[u] = to; ramp[u] = 0; }
+    }
     for (let t = from; t < N; t++) if (ramp[t] && homely(t)) { let up = 0; orth(t, (u) => { if (ground(u) && elev[u] === elev[t] + 1) up = 1; }); if (!up) for (const u of orbit(t)) ramp[u] = 0; }
     // Ground the colony cannot reach: shut in by crags, it is crag; else by water, it is water; a shelf with no ramp up gets one.
     for (let n = 0; n < 6; n++) {
