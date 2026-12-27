@@ -104,7 +104,7 @@ function saltLifeHear() {
 }
 /** Four times a second: robots near the flocks (hidden ones too), and near where they mean to come down. */
 function saltLifeWatch() {
-  const L = SALT_LIFE, n2 = L.near * L.near;
+  const L = SALT_LIFE, n2 = L.near * L.near; if (L.flocks.length && typeof flamingoReady === 'function') flamingoReady(); // (their voices, made ahead: js/flamingo-voice.js)
   for (const F of L.flocks) {
     if (F.st === 'gone') continue;
     if (F.st === 'fly') { if (F.p && (saltLifeBot(F.p[0], F.p[1], L.near + 2) || !saltLifeRoom(F.p[0], F.p[1]))) { F.hops++; F.p = saltFlockPlace(F, [F.x, F.y]); F.leave = !F.p; } continue; }
