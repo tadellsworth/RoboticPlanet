@@ -66,6 +66,11 @@ function stagecraft() {
     /** The game played on for `min` minutes. */
     play(min) { const n = Math.round(min * 60 * 30); for (let k = 0; k < n; k++) simStep(1 / 30); return S.time; },
   };
+  /** The night's light on the ground in view, worked out now: in a game it follows a little a frame, long after the map (js/land-look.js landStep). */
+  const glowNow = () => {
+    const G = R.land, rx = R.w / R.cam.z / 2 + 1, ry = R.h / R.cam.z / 2 + 1;
+    for (let b = Math.max(0, Math.floor((R.cam.y - ry) / 8)); b * 8 < Math.min(G.H, R.cam.y + ry); b++) for (let a = Math.max(0, Math.floor((R.cam.x - rx) / 8)); a * 8 < Math.min(G.W, R.cam.x + rx); a++) { const id = b * 4096 + a; if (G.blocks.has(id) && !G.dim.has(id) && !G.later.has(id)) continue; landReady(a, b, Infinity); G.dim.delete(id); glowTiles(a * 8, b * 8, Math.min(G.W, a * 8 + 8) - 1, Math.min(G.H, b * 8 + 8) - 1); }
+  };
   window.rtQuiet = () => artPending() === 0 && !LANDR.hold && !LANDR.job && !LANDR.fresh.size;
   /** The picture: x, y the middle (tiles), z px a tile, hour the light (209 noon), run the seconds the scene stands before the shutter. */
   window.rtFrame = (s) => {
@@ -73,7 +78,7 @@ function stagecraft() {
     window.clampCam = () => {}; WX_ON = !!s.weather; MM.builtAt = -9; window.watchFrameRate = () => {}; if (R.budget) { R.budget = 0; resizeRender(); }
     TOD.over = s.hour ?? 209; R.time = s.clock ?? 100; dice(s.dice || 1); diceOn(true); if (typeof faunaReset === 'function' && !s.keepAnimals) faunaReset();
     R.cam.z = s.z / window.devicePixelRatio; centerOn(s.x, s.y); R.dirty = true;
-    if (s.whole) landFinish(Infinity, Infinity); sharpen();
+    if (s.whole) landFinish(Infinity, Infinity); if (R.land && R.glowMap) glowNow(); sharpen();
     R.cam.z = s.z / window.devicePixelRatio; centerOn(s.x, s.y);
   };
   /** What is drawn over a picture (its name is a row's `over`): the menu cards' marks. */

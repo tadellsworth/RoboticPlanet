@@ -693,7 +693,7 @@ function landRough(i0, j0, i1, j1) {
 function landLater(busy) { // (busy: other tiles were painted in this frame: the changes a player can see, no more, unless much waits)
   const G = R.land; if (G.of !== S || !R.mapCtx || busy && !G.jobs.length && G.rest.length < 24) return;
   const t0 = performance.now(), n = G.jobs.length + G.rest.length, gap = Math.min(150, t0 - (G.time || t0)), bare = G.bare.size && t0 - G.show < 300, seen = bare || !hdLevel(R.cam.z) && G.later.size; G.time = t0; G.fine = !bare;
-  const ms = n > 150 ? 2 * LAND.frame : n > 24 ? LAND.frame : seen ? Math.max(10, gap * 0.4) : G.jobs.length || G.rest.length || landDue() >= 0 ? 1 : LAND.frame - 1.5; // (a change is spread as thin as it goes; if much waits, or only the start's finish does, a little more a frame; seen: drafts are on the screen, zoomed out)
+  const ms = bare ? Math.max(40, gap * 0.75) : n > 150 ? 2 * LAND.frame : n > 24 ? Math.max(LAND.frame, gap * 0.15) : seen ? Math.max(10, gap * 0.4) : G.jobs.length ? gap * 0.15 : G.rest.length || landDue() >= 0 ? 1 : LAND.frame - 1.5; // (a change is spread thin, what a player sees of it a little less, or a blast's crater came in pieces; if much waits, or only the start's finish does, a little more a frame; bare: mere colors are in view, after a jump across a map not finished yet: they come first, for most of a frame; seen: drafts are on the screen, zoomed out)
   let more = true; while ((more = landStep()) && performance.now() - t0 < ms);
   if (!busy && G.at && !more && !G.bare.size && !G.later.size) landAheadPics();
   if (!more && LAND.pics && LAND.pics.size > 1 && ++LAND.idle > 120) { LAND.idle = 0; let px = 0; for (const M of LAND.pics.values()) px += M.px; if (px > LAND.hold * 1e6) landPicsNear(); } // (a look round the planet close up leaves a lot behind)
@@ -1158,7 +1158,7 @@ function landLava(ctx, B, i0, j0, i1, j1, px) {
   ctx.save(); ctx.clip(B.crust.path); landChill(ctx, B.crust.rim); ctx.restore();
 }
 /** Along its edge the lava cools: darker, skinned over. (In the bake, and each frame over the moving lava: drawLavaFlow, js/fx.js.) */
-function landChill(ctx, rim) { ctx.lineJoin = 'round'; for (const [w, c] of [[0.40, 'rgba(40,9,4,0.13)'], [0.29, 'rgba(38,9,4,0.17)'], [0.19, 'rgba(34,9,5,0.24)'], [0.10, 'rgba(26,8,5,0.36)']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(rim); } }
+function landChill(ctx, rim) { ctx.lineJoin = 'round'; for (let k = 9; k > 0; k--) { ctx.lineWidth = 0.045 * k; ctx.strokeStyle = `rgba(${26 + k * 1.6 | 0},9,5,${0.17 - 0.012 * k})`; ctx.stroke(rim); } }
 /** The crust: the Cinderlands' own rock where its picture is in, or this biome's, burnt black, with a little of the heat showing through. */
 function landCrust(px) {
   return landPic('crust' + px, () => { const c = landCanvas(8 * px, 8 * px), g = c.getContext('2d'); g.drawImage(landScaled('rock', 8 * px, 8 * px), 0, 0); g.globalCompositeOperation = 'saturation'; g.fillStyle = '#777'; g.fillRect(0, 0, 8 * px, 8 * px); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(20,14,13,0.58)'; g.fillRect(0, 0, 8 * px, 8 * px); return c; });

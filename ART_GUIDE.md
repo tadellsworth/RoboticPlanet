@@ -1815,7 +1815,8 @@ rounds what is see-through to 64 steps itself (32 or fewer for the pictures in `
 `-alpha_q 70`, whose few steps show as rings in soft shadows and glows, and the bytes saved go to the colors. A flat picture's fine detail belongs in
 its color, over a smooth see-through part (`smoother` in `flat.py`): the crater went from 82 to 44 KB that way. The Stone Forest has six
 shapes; `lmStones` gives each pillar the one whose nearest twin is furthest away, 2% under to 16% over its size. What to keep to when one is changed: its anchor and scale (the solid tiles stand
-under its rock); earth, scree or snow run up against its foot, thinning out to nothing, never a hard edge; quieter than a deposit, and no color
+under its rock; where they do change, give the file a new name, as `lm-spire-b.webp` and `lm-pillar-1b.webp` have: on a slow line `sw.js` shows a
+returning player the picture kept from last time, which mustn't be drawn by the new one's measures); earth, scree or snow run up against its foot, thinning out to nothing, never a hard edge; quieter than a deposit, and no color
 that could be Ore, Crystal, Uranium, Titanium or Stone unless it is that; look at it in the game at 24, 40, 72 and 110 px a tile, by day
 and at night, before looking at the picture itself. What moves is in `js/landmarks.js`, made of a few small soft pictures drawn once from noise
 (`lmPuffPic`, `lmFoamPic`, `lmThreadPic`) and tinted to the hour (`lmWhite`), still under reduced motion (`lmStill`). The geyser's jet is a
@@ -2703,7 +2704,7 @@ about 200 KB.
 
 | Key | File | The pick |
 |---|---|---|
-| `ford` | `tiles/ford.webp`, 512×512 seamless, see-through | "Stepping stones": big flat-topped stones on a staggered grid (a path whichever way the river runs), each with a wet band and ripple rings, on a gravel bar seen through clear shallow water. One image for every biome. |
+| `ford` | `tiles/ford.webp`, 512×512 seamless, see-through | "Stepping stones": flat-topped stones, large and small, strewn over it (laid anew Dec 27 2026 from the first picture's own stones and gravel, which stood on a staggered grid and showed as even rows; a path whichever way the river runs), each with a wet band and ripple rings, on a gravel bar seen through clear shallow water. One image for every biome. |
 | `flat` | `tiles/flat.webp`, 512×512 seamless | "Weed and shells": soft ripples in wet sand, patches of sea lettuce and wrack, shells, pebbles and small pools. One image for every biome. |
 | `vent`, `vent-glow` | `resources/vent.webp`, `vent-glow.webp`, 256×256 | "Sulfur cone": a low black cinder cone, its rim crusted sulfur-yellow and pale sinter, a dark throat with a dull ember deep in it, bombs strewn on its flanks; the glow is the throat's light. |
 

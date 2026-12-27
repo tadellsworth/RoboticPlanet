@@ -656,7 +656,7 @@ function drawLavaGlow(ctx, ox, oy, z, v0, v1) {
   // The glow over the lava, in its shape (only the chunks on screen).
   ctx.save();
   ctx.translate(ox, oy); ctx.scale(z, z);
-  ctx.globalAlpha = (0.08 + (lavaLive() ? 0.05 : 0.35) * night) * flick; // (living lava's molten channels carry the rest of its light, so its crust stays dark: drawLavaLife; with the halo, as bright out on the lava as before)
+  ctx.globalAlpha = (0.08 + (lavaLive() ? 0.05 : L.land ? -0.05 : 0.35) * night) * flick; // (living lava's molten channels carry the rest of its light, so its crust stays dark: drawLavaLife; with the halo, as bright out on the lava as before. Standing still, the new land's channels glow by their own picture, over a dark crust: landShine)
   ctx.fillStyle = 'rgb(255,120,30)';
   lavaLay(ctx, L, v0, v1, () => {});
   ctx.restore();

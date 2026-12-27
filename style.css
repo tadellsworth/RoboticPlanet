@@ -5657,7 +5657,7 @@ body .dressed:not(#z#z) .btn:disabled::before { background: #131a2d; }
 #screen-help:not(#z) .help-card { width: min(100%, 1180px); }
 #screen-help .help-body > section { max-width: 860px; margin-inline: auto; } #screen-help .help-pager { max-width: 860px; margin-inline: auto; }
 #screen-help #hs-top > p:not(.hint) { max-width: 88ch; color: #dfe2ec; }
-.help-toc:not(#z) { display: block; columns: 4 250px; column-gap: 12px; margin: 14px 0 0; }
+.help-toc:not(#z, .lore-toc) { display: block; columns: 4 250px; column-gap: 12px; margin: 14px 0 0; }
 .ht-group { position: relative; break-inside: avoid; margin: 0 0 12px; padding: 12px 12px 8px; border: 1px solid rgba(255, 107, 74, 0.2); border-top: 2px solid var(--mc); background: linear-gradient(180deg, rgba(255, 107, 74, 0.12), rgba(255, 107, 74, 0.02) 90px); }
 .ht-group h4 { display: flex; align-items: center; min-height: 40px; margin: 0 0 6px; padding-right: 54px; font: 700 15.5px/1.15 var(--mdisp); letter-spacing: 0.05em; text-transform: uppercase; color: #fff; }
 .ht-group::after { content: ''; position: absolute; top: 6px; right: 8px; width: 50px; height: 50px; background: var(--ico, none) center / contain no-repeat; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6)); }

@@ -14,7 +14,7 @@
 const LAND_SEEP = {
   px: 64,                        // its picture's finest, pixels a tile (it is smooth: finer shows nothing more, and it is made again at each step it is pumped)
   rise: 0.085, lip: 0.075,       // how high the oil stands and how soon it is that high in from its edge (tiles): what the light plays on
-  round: 44, swell: 0.08, wander: 9, lobe: 0.28, wave: 5, hold: 0.55, again: 14, // its outline: how often its field is smoothed, a little added back for that, how far (cells) it wanders, how much a side of it bends in and out and how closely, how firmly it keeps to its tiles; and smoothed again after, for thick oil has no corners
+  round: 44, swell: 0.08, wander: 9, lobe: 0.28, wave: 5, hold: 0.55, again: 14, shy: 0.30, shut: 0.62, // its outline: how often its field is smoothed, a little added back for that, how far (cells) it wanders, how much a side of it bends in and out and how closely, how firmly it keeps to its tiles; and smoothed again after, for thick oil has no corners; shy, shut: how near to a tile it may not lie on it draws in (tiles), and how firmly
   edge: 20,                      // how sharp its edge is (its field's slope: 20 is about a fiftieth of a tile from clear to black)
   soak: 0.30, film: 0.20,        // how far the ground round it is soaked, how strong the colours of its film
   sun: [-0.436, -0.303, 0.848],  // toward the sun: right, down (the screen's), up
@@ -29,7 +29,7 @@ const LAND_SEEP = {
     springs: { sky: 1, brown: [80, 48, 22], earth: [40, 27, 16], dark: 0.60, gleam: [176, 196, 245], k: 1 },
     swamp: { sky: 1.5, brown: [84, 54, 24], earth: [14, 10, 5], dark: 0.72, gleam: [184, 200, 250], k: 1.1 },
     volcanic: { sky: 1.6, brown: [84, 50, 27], earth: [20, 13, 9], dark: 0.72, gleam: [200, 208, 250], k: 1.15 },
-    lunar: { sky: 1.2, brown: [92, 58, 28], earth: [28, 22, 18], dark: 0.66, gleam: [184, 200, 255], k: 1.1 },
+    lunar: { sky: 1.2, brown: [66, 54, 44], earth: [24, 22, 21], dark: 0.66, gleam: [184, 200, 255], k: 1.1 },
     alien: { sky: 1.4, brown: [84, 48, 40], earth: [16, 9, 16], dark: 0.70, gleam: [198, 206, 255], k: 1.35 },
     hollow: { sky: 1.7, brown: [92, 58, 46], earth: [12, 8, 16], dark: 0.72, gleam: [205, 150, 255], k: 1.35 },
   },
@@ -50,10 +50,16 @@ function landSeepField(sp) {
     for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { const u = sx + x * 1.7, w = sy + y * 1.7; a[k] = v[clamp(Math.round(y + C.wander * landSeepSky(soft, u + 131, w + 57)), 0, ny - 1) * nx + clamp(Math.round(x + C.wander * landSeepSky(soft, u, w)), 0, nx - 1)]; }
     for (let x = 0; x < nx; x++) a[x] = a[n - 1 - x] = 0; for (let y = 0; y < ny; y++) a[y * nx] = a[y * nx + nx - 1] = 0; // (no oil at the box's own rim)
     for (let q = 0; q < C.round; q++) { for (let y = 1; y < ny - 1; y++) for (let k = y * nx + 1, z = k + nx - 2; k < z; k++) b[k] = (a[k] * 2 + a[k - 1] + a[k + 1] + a[k - nx] + a[k + nx]) / 6; [a, b] = [b, a]; }
+    const shut = landSeepShut(sp); // (which tiles beside it it may not lie on: it draws in and rounds off before them, or the ramp, the ledge or the rock would cut it straight)
     for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { // (held to its own tiles, off the free ones: where a pump may stand is read from it)
       const i = Math.min(sp.W - 1, Math.floor(x / G)), j = Math.min(sp.H - 1, Math.floor(y / G)), p = 2 * (x / G - i) - 1, q = 2 * (y / G - j) - 1, h = (1 - p * p) * (1 - q * q); a[k] += C.swell + C.lobe * Math.min(1, a[k] * 2.5) * landSeepSky(soft, sx + x * C.wave + 23, sy + y * C.wave + 201) + h * h * (sp.set.has((j + sp.oy) * S.W + i + sp.ox) ? C.hold * (v === sp.wetV ? sp.F : 1) : -C.hold);
+      if (shut) { let near = 0; for (let b = j - 1; b <= j + 1; b++) for (let c = i - 1; c <= i + 1; c++) if (shut.has(b * 64 + c)) near = Math.max(near, 1 - Math.hypot(Math.max(0, c - x / G, x / G - c - 1), Math.max(0, b - y / G, y / G - b - 1)) / C.shy); a[k] -= C.shut * smoothstep01(near); }
     }
     for (let q = 0; q < C.again; q++) { for (let y = 1; y < ny - 1; y++) for (let k = y * nx + 1, z = k + nx - 2; k < z; k++) b[k] = (a[k] * 2 + a[k - 1] + a[k + 1] + a[k - nx] + a[k + nx]) / 6; [a, b] = [b, a]; }
+    if (shut) for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { // (but what little there is room for stays: a seep is never lost between a rock and a ramp)
+      const i = Math.min(sp.W - 1, Math.floor(x / G)), j = Math.min(sp.H - 1, Math.floor(y / G)); if (!sp.set.has((j + sp.oy) * S.W + i + sp.ox) || !(shut.has(j * 64 + i - 1) || shut.has(j * 64 + i + 1) || shut.has(j * 64 - 64 + i) || shut.has(j * 64 + 64 + i))) continue;
+      const u = x / G - i - 0.5, w = y / G - j - 0.5, r = Math.hypot(u, w) + 0.05 * landSeepSky(soft, sx + x * 3 + 77, sy + y * 3 + 19); a[k] = Math.max(a[k], 0.5 + 1.6 * (0.36 * Math.sqrt(v === sp.wetV ? sp.F : 1) - r));
+    }
     return a; };
   const w = soften(sp.wetV);
   const far = (of, want) => { // chamfer 3-4, then smoothed: how far from where (of >= 0.5) === want
@@ -66,6 +72,12 @@ function landSeepField(sp) {
   const a = far(w, false), b = far(w, true), s = 1 / 3 / G; let c = b; const all = landSeepFull(sp); if (all && all !== sp.wetV) { if (!sp.lfull || sp.lfull.of !== all) sp.lfull = { of: all, d: far(soften(all), true) }; c = sp.lfull.d; } // (where it lay when it was full: worked out once, and again when a tile of it runs dry)
   for (let k = 0; k < n; k++) { out[k * 4] = w[k]; out[k * 4 + 1] = Math.min(9, a[k] * s); out[k * 4 + 2] = Math.min(9, b[k] * s); out[k * 4 + 3] = Math.min(9, c[k] * s); }
   return (sp.lf = { sig: sp.sig, nx, ny, f: out });
+}
+/** The tiles round seep sp that its oil can't lie on (a ramp, rock, water, another level): (y * 64 + x) in its box, or null. */
+function landSeepShut(sp) {
+  if (!R.land || landDeck(sp.tiles[0])) return null; let e0 = 99, e1 = 0; for (const u of sp.tiles) { e0 = Math.min(e0, S.elev[u]); e1 = Math.max(e1, S.elev[u]); }
+  const L = new Set(); for (let j = 0; j < sp.H; j++) for (let i = 0; i < sp.W; i++) { const x = i + sp.ox, y = j + sp.oy; if (!inMap(x, y)) continue; const t = tIdx(x, y); if (!sp.set.has(t) && (S.terrain[t] !== T_GROUND || S.ramp[t] || S.elev[t] < e0 || S.elev[t] > e1)) L.add(j * 64 + i); }
+  return L.size ? L : null;
 }
 /**
  * The field of the ground seep sp covered when it was full: that of the tiles that still hold oil. A tile pumped dry leaves no trace in the game

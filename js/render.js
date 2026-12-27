@@ -18365,9 +18365,6 @@ function scarHoles(ctx, i, j, x, y, lo, art) {
   }
 }
 
-/** Is a tile beside (i, j) painted with scars? */
-function scarBeside(i, j) { for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && scarPainted(tIdx(a, b))) return true; return false; }
-
 /**
  * Fill tile (x, y) with `fill`, flush to each side whose neighbour is the same (same(u)), ragged and pulled in where it
  * isn't, the bumps from the corner's own hash so two patches meet cleanly.

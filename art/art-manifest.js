@@ -836,10 +836,10 @@ const ART_MANIFEST = {
   // Batch 32): loaded only in a battle with one (ensureLandmarkArt in js/landmarks.js). Scale and anchor from the renders.
   // (The spire, pillars, falls, geyser, lake and crater: renderer/nature/landmarks.py.)
   'lm-hull': { src: 'landmarks/lm-hull.webp', scale: 7.9618, anchor: [0.5, 0.6] },
-  'lm-spire': { src: 'landmarks/lm-spire.webp', scale: 5.5432, anchor: [0.46, 0.66] },
-  'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 3.5716, anchor: [0.5, 0.58] },
-  'lm-pillar-2': { src: 'landmarks/lm-pillar-2.webp', scale: 3.5716, anchor: [0.5, 0.58] },
-  'lm-pillar-3': { src: 'landmarks/lm-pillar-3.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-spire': { src: 'landmarks/lm-spire-b.webp', scale: 5.5432, anchor: [0.46, 0.66] },
+  'lm-pillar-1': { src: 'landmarks/lm-pillar-1b.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-2': { src: 'landmarks/lm-pillar-2b.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-3': { src: 'landmarks/lm-pillar-3b.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-pillar-4': { src: 'landmarks/lm-pillar-4.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-pillar-5': { src: 'landmarks/lm-pillar-5.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-pillar-6': { src: 'landmarks/lm-pillar-6.webp', scale: 3.5716, anchor: [0.5, 0.58] },
@@ -870,7 +870,7 @@ const ART_MANIFEST = {
   'lm-pt-shade-s': { src: 'landmarks/lm-pt-shade-s.webp', scale: 13, anchor: [0.5, 0.5] },
   'lm-lake': { src: 'landmarks/lm-lake.webp', scale: 12, anchor: [0.5, 0.5] },
   'lm-crater': { src: 'landmarks/lm-crater.webp', scale: 8.0, anchor: [0.5, 0.5] },
-  'lm-spire-glow': { src: 'landmarks/lm-spire-glow.webp', scale: 5.5432, anchor: [0.46, 0.66] },
+  'lm-spire-glow': { src: 'landmarks/lm-spire-glow-b.webp', scale: 5.5432, anchor: [0.46, 0.66] },
   'lm-sign-glow': { src: 'landmarks/lm-sign-glow.webp', scale: 1.8182, anchor: [0.5, 0.68] },
   'lm-dam-s': { src: 'landmarks/lm-dam-s.webp', scale: 7, anchor: [0.5, 0.4615] },
   'lm-dam-s-burst': { src: 'landmarks/lm-dam-s-burst.webp', scale: 7, anchor: [0.5, 0.4615] },
