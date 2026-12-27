@@ -2,7 +2,7 @@
 /*
  * The scenes behind the main menu (js/menuscenes.js, art/menu/*.gz).
  *
- *   node tools/menu-scenes-test.js [port]   all of it, in about five minutes; the second part needs playwright (NODE_PATH) and serves the game itself on `port` (8691)
+ *   node tools/menu-scenes-test.js [port]   all of it, in about a quarter of an hour; the second part needs playwright (NODE_PATH) and serves the game itself on `port` (8691)
  *   node tools/menu-scenes-test.js --files  only the list, the files and the order: no browser;   --page  only the menu (--page=change,leave: these parts of it; scenes, change, leave, mine, lost, light, words)
  *
  * In Node: the list makes sense; every scene has a file, which opens and plays on without a winner; its path lies on its map; the order (none twice until all
