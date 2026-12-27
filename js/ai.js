@@ -4596,8 +4596,8 @@ function aiViaductSpot(p, home, E, onto) {
 }
 
 /**
- * Chokepoint maps (Normal and Hard): once the mouth of a channel through the crags on our side is
- * inside our border, wall it off, with a Gate where our own bots still get through it to the middle of the map (see
+ * Chokepoint maps (Normal and Hard): once the narrow gate through our own ridge (S.choke; on an older save the mouth of
+ * each channel through the crags on our side) is inside our border, wall it off, with a Gate where our own bots still get through it to the middle of the map (see
  * aiWallGate: an existing Gate, our road through it, or the middle tile), and put back any piece the enemy breaks.
  * A mouth no Gate would keep open is left alone: a Wall on the one tile that leads on, and the Gate on a spur beside
  * it, shut the colony's own warbots in. On The Spine, its flank crossings instead (aiSpineWalls).
@@ -4615,10 +4615,13 @@ function aiWalls(p) {
   // (A mouth with every piece in place is looked at again twice a minute, in case it's one that was walled shut.)
   const recheck = S.time - (P.gateChk || -99) > 30;
   if (recheck) P.gateChk = S.time;
+  // (Chokepoint's wide gate is never walled, but it is a way round the narrow one: aiWallGate's walk from home stops at it.
+  // Our narrow gate is ours to wall once our land reaches it, all of it or a part, as a Wall goes anywhere our robots walk.)
+  const wide = (S.chokeWide || []).flatMap((ts) => (bottom ? ts : ts.map((t) => S.W * S.H - 1 - t))), ours = (tiles) => (S.vale ? tiles.some((t) => S.owner[t] === p) && !tiles.some((t) => S.owner[t] >= 0 && S.owner[t] !== p) : !tiles.some((t) => S.owner[t] !== p));
   for (const tiles of mouths) {
-    if (tiles.some((t) => S.owner[t] !== p) || (!recheck && tiles.every((t) => S.bAt[t]))) continue;
+    if (!ours(tiles) || (!recheck && tiles.every((t) => S.bAt[t]))) continue;
     if (!recheck && spendable(p).cement < BDEFS.wall.cost.cement + 10) return; // (nothing to place yet: no need to walk the ground)
-    const others = mouths.filter((m) => m !== tiles).flat();
+    const others = mouths.filter((m) => m !== tiles).flat().concat(wide);
     const gate = aiWallGate(p, L, tiles, others, bottom, false);
     if (gate < 0) {
       // Shut by a Wall of our own (a save from before the Gate was checked): the piece that stands in the way comes

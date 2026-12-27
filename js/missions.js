@@ -2644,24 +2644,24 @@ const MISSIONS = [
   },
   {
     id: 'holdline', name: 'Hold the Line', chapter: 'First Contact',
-    brief: 'A Herald (a rusher) will attack early. Wall the channels through the crags, man the guns and hold out.',
+    brief: 'A Herald (a rusher) will attack early. Wall the gates in your ridge, man the guns and hold out.',
     intro: [
       'This rival is a <b>Herald</b> (a rusher): it attacks early. The other types are Wardens, Salvagers, Architects and Stewards.',
-      'A belt of crags with a few narrow channels: wall them and cover them with guns. Messages from your <b>Scouts</b> say when it masses or marches (Go shows where).',
-      '<b>Terrain routes</b> (Shift+R, or <b>ROUTES</b> on the minimap) shows the cliffs and Ramps. Click a spot beyond the crags: it draws the way on foot from your base, or says there is none.',
+      'Your ridge has two gates: a wide one by your Outpost and a narrow one to the west. Wall them and cover them with guns. Messages from your <b>Scouts</b> say when it masses or marches (Go shows where).',
+      '<b>Terrain routes</b> (Shift+R, or <b>ROUTES</b> on the minimap) shows the cliffs and Ramps. Click a spot beyond the ridge: it draws the way on foot from your base, or says there is none.',
       'Walls stop everyone, your robots too: where a wall line crosses a road, a Gate goes in.',
       'Stalks or boulders where a wall should go? <b>Paths → Clear ground</b> (<kbd>Shift</kbd>+<kbd>C</kbd>): drag over them and free Workers clear the ground. The resource is lost.',
       'An Outpost can Hold inside or Go out and fight. Tap a turret → <b>Aim</b> to pick its target. Mortar Pits, Disruptors and the Keep are in Defend too.',
       'Workers keep clear of enemies. Under attack, tap a site → <b>Work under fire</b> (<kbd>U</kbd>) and they build it anyway (and may be lost); <b>Workforce</b> (<kbd>Shift</kbd>+<kbd>K</kbd>) sets it for everything.',
-      'Its warbots come behind a <b>Bulwark</b>, a shield robot that covers six: gunfire from in front can\'t reach them, so cover the channels from the side.',
+      'Its warbots come behind a <b>Bulwark</b>, a shield robot that covers six: gunfire from in front can\'t reach them, so cover the gates from the side.',
     ],
     mode: 'versus', seed: 2121, size: 1, rough: 2, rich: 3, biome: 'polar', shape: 2, players: 2, style: 'rusher',
     rival: ['medium', 'medium', 'normal'], limit: [0, 0, 0],
     setup(S, diff) {
       kit(S, [...KIT8, 'armory'], 4); // (the colony so far, with Live Fire's Ammo Plant)
       const L = getE(S.players[0].lander), P1 = S.players[1], R = getE(P1.lander);
-      // An Outpost up by the crags, joined to the roads: its land reaches the east channel, so guns can cover it.
-      preBuild(0, 'outpost', 23, 36, { road: true, reach: 2 });
+      // An Outpost behind the wide gate, joined to the roads: its land covers the gate, so guns can stand by it.
+      preBuild(0, 'outpost', 25, 39, { road: true, reach: 2 });
       computeTerritory();
       L.stock.cement += 20; L.stock.alloy += 8; L.stock.crystal += 6;
       // Four more warbots at home (8 in all): enough to man a Bunker and still face the Herald.
@@ -2679,12 +2679,12 @@ const MISSIONS = [
     },
     goals: [
       { kind: 'built', type: 'turret', n: [1, 2, 2],
-        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Pulse Turret</b> (<kbd>T</kbd>) where a channel comes out. Then tap its site → <b>Lay road</b> (<kbd>R</kbd>).',
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Pulse Turret</b> (<kbd>T</kbd>) behind the wide gate. Then tap its site → <b>Lay road</b> (<kbd>R</kbd>).',
         ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='turret'], #sh-layroad" },
-      // (A Gate counts: it's what a wall line gets where it crosses a road.)
-      { kind: 'walls', n: [4, 6, 8], text: 'Build {n} Walls',
+      // (A Gate counts: it's what a wall line gets where it crosses a road. The wide gate is 5 tiles across, the narrow one 3.)
+      { kind: 'walls', n: [5, 5, 8], text: 'Build {n} Walls',
         count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && (b.type === 'wall' || b.type === 'gate')).length,
-        hint: '<b>Walls</b> (<kbd>X</kbd>): draw two rows across each channel, then <b>Build</b>. <kbd>Shift</kbd>+<kbd>R</kbd>, click: can bots walk there?',
+        hint: '<b>Walls</b> (<kbd>X</kbd>): draw a line across each gate, then <b>Build</b>. <kbd>Shift</kbd>+<kbd>R</kbd>, click: can bots walk there?',
         ui: "#btn-road, #banner-seg [data-v='wall'], #build-walls, #banner-ok, #mm-routes" },
       { kind: 'mannedBunker', n: 1, text: 'Man a Bunker with 2 warbots', at: 'bunker',
         count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && b.type === 'bunker' && b.garrison.length >= 2).length,

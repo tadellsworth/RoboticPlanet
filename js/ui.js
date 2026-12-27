@@ -1928,9 +1928,13 @@ function drawShapeThumb(cv, P) {
     crags = 0;
   }
   if (P.choke) {
-    const band = [...jag(0.43, 0.43, 8, 0.02), ...jag(0.57, 0.57, 8, 0.02).reverse()];
-    ctx.beginPath(); band.forEach(([u, v], k) => (k ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v)))); ctx.closePath(); ctx.fillStyle = THUMB.rock; ctx.fill();
-    for (const u of [0.3, 0.68]) line([[u, 0.41], [u + 0.04, 0.47], [u - 0.03, 0.53], [u + 0.01, 0.59]], THUMB.ground, Math.max(2, U * 0.07));
+    // Two ridges, each with its wide gate and its narrow one (the rival's narrow gate faces my wide one), and the green vale between them, its fields in it.
+    const top = jag(0.36, 0.36, 8, 0.012), foot = jag(0.225, 0.225, 8, 0.02), fill = (pts, col) => { ctx.beginPath(); pts.forEach(([u, v], k) => (k ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v)))); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+    const far = [...foot, ...top.slice().reverse()], half = (l) => l.map(([u, v]) => [1 - u, 1 - v]);
+    fill([...top, ...half(top)], THUMB.lo); fill([...top, ...half(top)], 'rgba(91,210,125,0.34)');
+    for (const l of [far, half(far)]) fill(l, THUMB.rock);
+    for (const [u, w] of [[0.77, 0.085], [0.23, 0.15]]) for (const [a, v] of [[u, 0.295], [1 - u, 0.705]]) fill([[a - w / 2, v - 0.075], [a + w / 2, v - 0.075], [a + w / 2, v + 0.075], [a - w / 2, v + 0.075]], THUMB.ground);
+    for (const [u, v, k] of [[0.12, 0.58, 1], [0.88, 0.58, 2], [0.6, 0.54, 3]]) for (const [a, b] of [[u, v], [1 - u, 1 - v]]) { ctx.fillStyle = k === 3 ? '#15110f' : THUMB.res[k]; ctx.beginPath(); ctx.arc(X(a), Y(b), Math.max(1, U * 0.028), 0, 7); ctx.fill(); }
     crags = 0;
   }
   if (P.rift) {
@@ -2076,7 +2080,7 @@ function drawShapeThumb(cv, P) {
   }
   for (let k = 0; k < crags; k++) blob(0.15 + rnd() * 0.7, 0.55 + rnd() * 0.2, 0.06, 0.035, THUMB.rock, THUMB.rockHi, true);
   // A few resource fields, and the bases.
-  if (!P.sky && !P.hollow && !P.ocean && !P.asteroids && !P.orbital && !P.graveyard && !P.vfleet && !P.caves && !marks) for (let k = 0; k < 3; k++) { const u = 0.15 + rnd() * 0.7, v = 0.6 + rnd() * 0.12; ctx.fillStyle = THUMB.res[k % 4]; for (const [uu, vv] of [[u, v], [1 - u, 1 - v]]) { ctx.beginPath(); ctx.arc(X(uu), Y(vv), Math.max(1, U * 0.03), 0, 7); ctx.fill(); } }
+  if (!P.sky && !P.hollow && !P.ocean && !P.asteroids && !P.orbital && !P.graveyard && !P.vfleet && !P.caves && !marks) for (let k = 0; k < 3; k++) { const u = 0.15 + rnd() * 0.7, v = (P.choke ? 0.8 : 0.6) + rnd() * 0.12; ctx.fillStyle = THUMB.res[k % 4]; for (const [uu, vv] of [[u, v], [1 - u, 1 - v]]) { ctx.beginPath(); ctx.arc(X(uu), Y(vv), Math.max(1, U * 0.03), 0, 7); ctx.fill(); } }
   const bs = Math.max(3, U * (marks ? 0.085 : 0.1));
   for (const [k, [u, v]] of (marks || [[0.5, 0.88], [0.5, 0.12]]).entries()) {
     ctx.fillStyle = marks ? PLAYER_COLORS[k] : k ? PLAYER_COLORS[1] : PLAYER_COLORS[ME]; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, bs * 0.18);

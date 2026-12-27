@@ -3954,9 +3954,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`BOT_ACCEL`, `BOT_BRAKE`, `BOT_CORNER` in `js/defs.js`; trucks have their own, slower values).
 - **Frontier riches:** boulders, ore, crystal and oil hold more the further they are from the bases, up to 2.2× in the
   middle of the map; rich deposits sparkle. **Map shape: Long haul** on the new-game screen makes a narrow, long planet
-  (75% as wide, 170% as long) with the bases far apart, its Ore veins and Crystal clusters holding half as much again (`haulRich` 1.5, on Long Haul 2v2 too: the economy audit of Nov 26 2026, where the late game ran short of Chips because a colony's near fields worked out and the next lay far up the map); **Chokepoint** walls the middle of the map off with a ragged belt of
-  crags (2 to 5 tiles deep, rough outcrops in front) and one to three narrow channels winding through it to a gallery
-  along the middle line, different every game (`chokeBand`; the mouths are kept in `S.choke`, see `chokePass`).
+  (75% as wide, 170% as long) with the bases far apart, its Ore veins and Crystal clusters holding half as much again (`haulRich` 1.5, on Long Haul 2v2 too: the economy audit of Nov 26 2026, where the late game ran short of Chips because a colony's near fields worked out and the next lay far up the map); **Chokepoint** puts each colony behind its own
+  mountain ridge (3 to 13 tiles thick by map size, thicker toward the map's edges) with two gates through it, a wide one
+  (4 to 12 tiles) and a narrow one (3 to 5), and between the ridges a low, level, green vale edge to edge with the rich
+  fields (half as rich again) and the Trade Post on its middle. My wide gate faces the rival's narrow one. The seed deals
+  which side the wide gate is on, how the vale bends and the ridges' outline; the gates' width and column, and what lies
+  where, never change (`VALE`, `valePlan` and `valeShape` in js/world.js; `S.choke` holds the tiles that shut the narrow
+  gate, `S.chokeWide` the wide one's, `S.vale` the vale's depth and the four gates; `tools/choke-test.js`). A save from
+  before it keeps its old ground (a belt of crags with winding channels) and its old `S.choke`; an old planet code or
+  seed for Chokepoint gives the new layout.
   **Islands** (a taller map) puts each base on its own island, with two or three medium islands in the middle (by the
   seed: a facing pair, or one in the middle and a pair out to the sides; one on a Small map; for a free-for-all, three
   between the homes out toward the rim, sized to leave as much sea as a two-way map, around an islet in the middle) and
@@ -5581,8 +5587,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   through the walls on its routes says so to the player who gave it (`squadBreach`, `breachCheck`: the armor to shoot
   away against what the squad carries, `breachShots`, counting one reload near the wall for an attack, see
   `startReload`; a Bulwark never runs dry); the rival can ask before it orders (`attackBreach(owner, target, count, all)`
-  gives `{ need, shots, sent }`), and `sendToRally` returns it as `breach`. On Chokepoint maps the AI walls the mouth
-  of each channel on its side on every difficulty but Easy (a Warden on Easy too: `aiWalls`). Its Gate goes on a mouth
+  gives `{ need, shots, sent }`), and `sendToRally` returns it as `breach`. On Chokepoint maps the AI walls the
+  narrow gate on its side (`S.choke`; never the wide one, which its army marches through) on every difficulty but Easy (a Warden on Easy too: `aiWalls`). Its Gate goes on a mouth
   tile its bots can walk to from the Command Base without going through another mouth, and get on from to the middle
   of the map with Walls on the rest (`aiWallGate`, walking the ground with `aiFlood`): an existing Gate, its road
   through, or the middle tile and outward. The middle tile (or the road) could be a spur beside the one tile that
@@ -5633,7 +5639,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   an Easy Warden's came to 11, more than its army ever grew to). The **Steward** (`balanced`) is the plain AI with a little more of everything (Nov 26 2026: `econ` 1.1, `army` 1.15, `armyFrom` 0.8; as the plain AI it won 4 of 16 doctrine games, its economy lasting but its army never catching up; see docs/economy-balance-audit.md). The **Warden** (`turtle`):
   rare raids, a square ring of Walls and Gates six tiles around its Command Base (`aiTurtleWalls`: once it has
   `AI_TURTLE_KEEP` (3) Outposts, the side facing its rival first, at most `AI_TURTLE_WALLS` (12) pieces standing,
-  Chokepoint mouths included; with the Murmur Active not before `AI_TURTLE_ACTIVE`, 20 minutes, and its `army` 1.15
+  Chokepoint's narrow gate included; with the Murmur Active not before `AI_TURTLE_ACTIVE`, 20 minutes, and its `army` 1.15
   there, `AI_ACTIVE_STYLE` over its doctrine in `aiStyle`: the parity pass of Nov 2026, when it won 3 of 16 on Active
   against 7 on Quiet, their Sappers breaking the ring its Cement went into; with it, 7 of 16), up to three Keeps from seven minutes (its first waits for 3 turrets and 3 Outposts),
   four Pulse Turrets (one every six minutes) and three front guns, no bombers, and its big push (`aiPush`, `push`): before
