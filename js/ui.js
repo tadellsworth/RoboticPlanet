@@ -4651,6 +4651,8 @@ function startNewGame(again) {
   newGame(opts);
   if (opts.weekly) S.weekly = opts.weekly; // (the Weekly Planet: which week's game this is, kept in its save; read by js/weekly.js alone)
   if (!again && gwarOn() && !UI.menu.start) UI.menu.seed = randomSeed(); // (its landing sites left to chance: another planet next time, too)
+  if (opts.daily) S.daily = opts.daily; // (the Daily Planet's day, the same: js/polish3.js)
+  ldStart(opts); // (either one's orders are kept with the game, for its leaderboard: js/leaders.js)
   UI.lastGame = { s: S, opts }; // (for Rematch: this game, while it's the one being played)
   enterGame();
   updateHUD();
@@ -4854,6 +4856,7 @@ function enterGame(unsaved) {
   layoutMinimap();
   placeMinimap();
   armBack();
+  if (unsaved) ldLoaded(); // (a Daily or Weekly taken up again: does it still count for its board? js/leaders.js)
   if (!unsaved) saveGame();
   recBegin(unsaved); // (recorded from its first step: js/replay.js)
 }
@@ -5253,6 +5256,7 @@ function showGameOver() {
   metaGameOver(); // (records that fell and achievements earned: js/goals.js)
   dailyOver(won); // (the Daily Planet's best time: js/polish3.js)
   weeklyOver(won); // (the Weekly Planet's: js/weekly.js)
+  ldOver(won); // (either one's leaderboard: js/leaders.js)
   syncRematch(); // (js/polish.js)
   overFlare(word, kick, how === 'green' && won ? 'green' : won ? 'win' : 'loss');
 }
@@ -5325,7 +5329,7 @@ const SCREEN_DRESS = {
   'screen-missions': ['Campaigns · The tutorial', 'jungle'], 'screen-records': ['Command archive', 'savanna'], 'screen-life': ['Service record', 'polar'],
   'screen-stats': ['', ''], 'screen-watch': ['Observer · New game', 'desert'], 'screen-help': ['Field manual', 'autumn'], 'screen-lore': ['', 'alien'],
   'screen-about': ['Terrafall', 'colony'], 'screen-welcome': ['Command online', 'jungle'], 'screen-feedback': ['Uplink open', 'swamp'], 'screen-saves': ['Command log', 'lunar'],
-  'screen-replays': ['Recorder', 'volcanic'], 'screen-cloud': ['Uplink', 'polar'], 'screen-account': ['Uplink', 'polar'], 'screen-boost': ['Command · Assistance', ''], 'screen-pause': ['', 'autumn'], 'screen-over': ['', ''], 'screen-keys': ['', 'polar'],
+  'screen-replays': ['Recorder', 'volcanic'], 'screen-cloud': ['Uplink', 'polar'], 'screen-account': ['Uplink', 'polar'], 'screen-boost': ['Command · Assistance', ''], 'screen-leaders': ['Uplink · Standings', 'savanna'], 'screen-pause': ['', 'autumn'], 'screen-over': ['', ''], 'screen-keys': ['', 'polar'],
 };
 function initDress() {
   for (const [id, [eye, pic]] of Object.entries(SCREEN_DRESS)) {

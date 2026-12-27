@@ -133,6 +133,7 @@ function recFirst() {
 
 /** An order given (act in js/ui.js), before it's done: noted at this tick. */
 function recNote(p, name, args) {
+  if (typeof ldNote === 'function') ldNote(name, args); // (a Daily or a Weekly keeps its own, recorded or not: js/leaders.js)
   if (!REC.on || REC.pend || S !== REC.s) return;
   REC.r.orders.push([S.tick, p, name, JSON.parse(JSON.stringify(args || []))]);
 }
@@ -253,6 +254,7 @@ function playStep() {
   else if (REC.on && REC.pend && S === REC.s) recFirst();
   simStep(SIM_STEP);
   if (RP.on) rpAfter(); else if (REC.on && !REC.pend) recAfter();
+  if (S.run && !RP.on && typeof ldStep === 'function') ldStep(); // (js/leaders.js)
 }
 
 /** Load recording r's start (cp null) or checkpoint cp into S, with the replay's place in its orders and fingerprints. */
@@ -286,6 +288,13 @@ function rpAfter() {
   const H = RP.r.hashes;
   while (RP.hi < H.length && H[RP.hi][0] < S.tick) RP.hi++;
   if (RP.hi < H.length && H[RP.hi][0] === S.tick) { if ((hashState() >>> 0) !== H[RP.hi][1]) rpDesync(); RP.hi++; }
+  // (a leaderboard's recording has no checkpoints, js/leaders.js: they are taken as it plays, to seek back to)
+  const r = RP.r, last = r.cps[r.cps.length - 1];
+  if (r.grow && S.tick % REC_CP_EVERY === 0 && !(last && last.tick >= S.tick)) {
+    const c = { tick: S.tick, oi: RP.oi, h: hashState() >>> 0, b: null };
+    gzBytes(serializeGame()).then((b) => { c.b = b; });
+    r.cps.push(c);
+  }
 }
 
 function rpDesync() { if (RP.desync < 0) RP.desync = S.tick; }
@@ -308,7 +317,7 @@ async function rpRun(r, to = Infinity, cp = null) {
 }
 
 /** The checkpoint to seek from for tick t: the latest at or before it (null: the start). */
-function rpCheckpoint(r, t) { let c = null; for (const x of r.cps) if (x.tick <= t) c = x; return c; }
+function rpCheckpoint(r, t) { let c = null; for (const x of r.cps) if (x.tick <= t && x.b) c = x; return c; }
 
 /* ------------------------------------------------------------------ the replay on screen */
 
