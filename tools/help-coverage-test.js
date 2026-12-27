@@ -55,10 +55,10 @@ function webpSize(b) {
 }
 
 // The map picker (js/ui.js) shows a map by its kind, group, line, picture and date: the comment over MAP_KINDS in js/defs.js says
-// what each is. Maps still being built (hidden) are looked at too, but for the picture, which needs the finished map.
+// what each is. A map still being built (hidden) is in no picker, so it needs none of it before it goes live.
 const PIC = { w: 800, h: 450, most: 60000 }, lacks = [], dated = SHAPE_PRESETS.findIndex((P) => P.added), pics = path.join(root, 'art/maps');
 SHAPE_PRESETS.forEach((P, k) => {
-  if (P.removed) return;
+  if (P.removed || P.hidden) return;
   const no = (what) => lacks.push(`${P.name} (SHAPE_PRESETS in js/defs.js) ${what}`), special = P.kind === 'special', f = path.join(pics, `${P.pic}.webp`);
   if (!MAP_KINDS[P.kind]) no(`has no kind: write kind: 'classic' (terrain only, any biome) or 'special' (a rule or setting of its own).`);
   else if (!MAP_GROUPS.some((g) => g.key === P.group && g.kind === P.kind)) no(`has no group of its tab: write one of ${MAP_GROUPS.filter((g) => g.kind === P.kind).map((g) => `'${g.key}'`).join(', ')} (MAP_GROUPS).`);
@@ -66,7 +66,6 @@ SHAPE_PRESETS.forEach((P, k) => {
   else if (P.line.length > 60 || !/[^.]\.$/.test(P.line)) no(`has a line of ${P.line.length} characters: 60 at most, with a full stop at its end.`);
   if (k >= dated && !/^20\d\d-\d\d-\d\d$/.test(P.added || '')) no(`has no date: write added: 'YYYY-MM-DD', the day it goes live (Eastern time), so that it is marked New.`);
   if (!special) return P.pic && no('has a picture, and a Classic map shows its drawn map: take pic out.');
-  if (P.hidden && !P.pic) return;
   if (!P.pic || !fs.existsSync(f)) return no(`has no picture: write pic: '<name>', give it a row of that name in tools/map-cards.js and run node tools/map-cards.js <name>.`);
   const b = fs.readFileSync(f), [w, h] = webpSize(b);
   if (w !== PIC.w || h !== PIC.h || b.length > PIC.most) no(`has a picture of ${w} x ${h} and ${(b.length / 1000).toFixed(1)} KB, not a WebP of ${PIC.w} x ${PIC.h} and ${PIC.most / 1000} KB at most: take it again with node tools/map-cards.js ${P.pic}.`);

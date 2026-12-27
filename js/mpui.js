@@ -289,7 +289,7 @@ function mpMenuSettings(final, people) {
   return {
     mode, coop: mpCoopSeats(), // (co-op: the seats sharing the host's colony; in Colony everyone does)
     seed: m.seed, diff: m.diff, size, rough: m.rough, rich: m.rich,
-    shape: pick.shape, shapeRnd: !final && !!m.shapeRnd, biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(m, size), biomeRnd: !final && !!m.biomeRnd,
+    shape: pick.shape, shapeRnd: final ? false : rndMapsOk(m.shapeRnd) || false, biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(m, size), biomeRnd: !final && !!m.biomeRnd,
     players: snapPlayers(pick.shape, clamp(Math.max(asked, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), supply: !colony && menuSupply(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, floodSeason: m.flood !== 0, movingNight: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.moving, localStorms: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.storms, caves: ugOffered(!final && m.shapeRnd ? -1 : pick.shape) && m.caves !== 0, victory: menuVictory(teams), // (as the menu has it: the one picked, where this map type has it)
     upgrades: menuUpgrades(), // (the Upgrades setting: every device builds the same game)
     murmur: murmurLevelOk(m.murmur) ? m.murmur : 'active', // (Off, Quiet or Active: every device makes the same Murmur)
@@ -402,7 +402,7 @@ function mpSummary(size = menuSize()) {
   const otherBiome = chosenSecondBiome(m, size), own = m.shapeRnd ? '' : mapLook(m.shape), sea = own === 'seafloor'; // (own: the map's look, whatever the biome picked)
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
-  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' || own === 'geode' || own === 'salt' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
+  else bits.push(m.shapeRnd ? RND_MAPS[rndMapsOk(m.shapeRnd)].say : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' || own === 'geode' || own === 'salt' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
   if (!colony && menuVictory() !== 'capture') bits.push(VICTORY[menuVictory()].name);
   if (m.nuke && !sea) bits.push('Nuclear race');
@@ -497,7 +497,7 @@ function mpPlanet(st, places) {
   if (!known) return;
   const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[own || st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
   $('mp-pl-seed').textContent = `Planet #${st.seed}`;
-  $('mp-pl-name').textContent = scen ? scen.name : st.shapeRnd ? 'Random map' : P.name;
+  $('mp-pl-name').textContent = scen ? scen.name : st.shapeRnd ? RND_MAPS[rndMapsOk(st.shapeRnd)].say : P.name; // (from Classic, Special or any)
   const war = !!P.world && st.mode === 'versus' && !scen; // (the Global War: js/worldview.js)
   $('mp-pl-sub').textContent = P.world ? 'The whole planet' : [scen ? P.name : '', own === 'seafloor' ? B.kind : own ? B.name : st.biomeRnd ? 'Random region' : B.name, !own && !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
   const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k] && (k !== 'dust' || own !== 'seafloor')).map((k) => MODS[k].name) : [];

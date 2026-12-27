@@ -636,7 +636,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       if (!phone) {
         // (someone away, the biggest head a lobby has: every word can still be read)
         await b.evaluate(() => { netWait = () => 1e9; const w = NET.ws; w.close(); w.onclose({}); }); await until(a, () => !NET.seats[1].on); await a.waitForTimeout(500); await shot(a, `lobby-away-${tag}`);
-        const cut = await a.evaluate(() => { const s = document.querySelector('.mp-scen'), i = document.getElementById('mp-chatin'), g = document.createElement('canvas').getContext('2d'); g.font = getComputedStyle(i).font; return [!!s.offsetParent && s.scrollHeight - s.clientHeight, g.measureText(i.placeholder).width > i.clientWidth - parseFloat(getComputedStyle(i).paddingLeft) - parseFloat(getComputedStyle(i).paddingRight)]; });
+        const cut = await a.evaluate(() => { const s = document.querySelector('.mp-scen'), i = document.getElementById('mp-chatin'), c = getComputedStyle(i), g = document.createElement('canvas').getContext('2d'); g.font = c.font; const room = i.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + parseFloat(c[k]), 0); return [!!s.offsetParent && s.scrollHeight - s.clientHeight, g.measureText(i.placeholder).width > room && room]; }); // (not clientWidth: for a text field the browser has already taken the padding off it)
         check(`look ${tag}: the scenario's text and the chat's hint aren't cut off`, cut[0] !== false && cut[0] < 2 && !cut[1], cut);
       }
       if (!phone) check(`look ${tag}: the lobby's head is one row`, Math.max(...tops) - Math.min(...tops) < 30, tops);

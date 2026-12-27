@@ -36,7 +36,7 @@ const NEWS = [
     ['Seals and jellyfish', 'Under the Ice has ringed seals and glowing jellyfish. They are only scenery.', 'small'],
     ['Plants and animals in the Lore guide', 'The Lore guide now says which plants and animals came from Earth and which were on Ithaca I first. Every region has its own mixture.', 'small'],
     ['A way across', 'On The Hard Crossing every ford now leads all the way across, and on Tidal flats there is always a way over at low tide. On some planets there was none.', 'small'],
-    ['Maps in two tabs', 'Classic maps are terrain only. Special maps each have their own rules. Random picks a Classic map, a Special map or any map.', 'small'],
+    ['Maps in two tabs', 'Map type in Custom Game now has two tabs. Classic maps are terrain only. Special maps each have their own rules. Random picks from one tab or both.', 'small'],
     ['Clearer texts', 'Descriptions, tips, alerts, mission hints and How to play now say what things do in short, direct words.', 'small'],
     ['No more black ground', 'On planets with caves, the land along the bottom edge no longer turns to black rock when something is built or cleared there.', 'small'],
   ] },

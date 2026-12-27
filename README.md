@@ -466,14 +466,17 @@ two colonies, including solo Colony play. Long and wide shapes preserve their pr
 Planetary budget. Matches with three or four colonies can use Immense.
 **The map picker** (`openPicker('shape', ctx)`, `mapPages`, `pickCard`, `.m-picker.maps`; Custom Game, Observer and a multiplayer
 host's Change settings) is a page with two tabs, **Classic** (terrain only, any biome: small cards with the drawn map, all in one view) and
-**Special** (a rule or setting of its own: picture cards); the tab opened last is kept in `botfall.maptab`. What a card shows is data in js/defs.js, so a
+**Special** (a rule or setting of its own: picture cards). It opens on the tab of the map that is picked (`mapTabFor`); with Random: Any map, on the tab shown last, kept in
+`botfall.maptab`. What a card shows is data in js/defs.js, so a
 new map is one entry in `SHAPE_PRESETS`: `kind` (`MAP_KINDS`: its tab), `group` (`MAP_GROUPS`: its heading), `line` (at most 60
 characters; about 40 for a Classic map, two lines of its card), and for a special one `pic` (`art/maps/<pic>.webp`, taken by `tools/map-cards.js`) and `added` (the day it went live: marked
-New for two weeks, `mapNew`). Classic maps stand in the list's order, Special ones newest first; groups of a few share a row. Maps that don't take the players asked for (`ctx.want`,
-`mapFits`), or in 2 vs 2 the free-for-all ones (`noTeams`), are dimmed, last in their group, and say who they are for; picking one still works. **Random** (`shapeRnd`: 0 a map, 1 any, 2 a
-Classic, 3 a Special; `randomShape(want, rnd)`) stands at the end of the tabs: Any leaves out the maps marked `noRandom`, a Special takes them too, and
+New for two weeks, `mapNew`). Classic maps stand in the list's order, Special ones newest first; groups of a few share a row. Maps that don't take the players the setup shows (`ctx.want`,
+`mapFits`), or in 2 vs 2 the free-for-all ones (`noTeams`), are dimmed, last in their group, and say who they are for; picking one still works, and the tooltip says what it changes
+(`ctx.after`, `mapGame`). Custom Game keeps the number asked for (`UI.menu.players`) when a map takes fewer or more, and the next map that takes it gets it back; Observer takes on the
+map's. **Random** (`shapeRnd`: 0 a map, 1 any, 2 a Classic, 3 a Special; `randomShape(want, rnd, teams)`, `want` 0 for a Colony, which has any map to itself; what each may draw:
+`rndTakes`) stands at the end of the tabs: Any leaves out the maps marked `noRandom`, a Special takes them too, and
 neither gives Ithaca I. A map is still stored as its index everywhere. The pictures load when the picker opens, from `dist/maps-art.js` in the
-one-file build. `tools/help-coverage-test.js` fails when a map has no kind, group, line, picture or date, and `tools/map-picker-e2e.js` checks the page in
+one-file build. `tools/help-coverage-test.js` fails when a map has no kind, group, line, picture or date (one still `hidden` may lack them), and `tools/map-picker-e2e.js` checks the page in
 a browser.
 **Tidal flats' sandbars** (the end of `generateMap`'s Tidal flats part) are laid between the islands like the cheapest set of
 links that joins them all. Where a crag stands in one's way, or one sets off slantwise from a corner of the shore, and that leaves
@@ -1401,7 +1404,7 @@ Capture and drops the Endless dust storm. The biome is its own (`BIOMES.seafloor
   They spring on an enemy within 3.5 tiles unless more fighting robots than their own are within 11, so a long column passes; robots under whole glass
   don't count, and one driving fast is left alone unless its way comes within 2.2 (`seaCatch`). They go home after it, when no one comes for 3.5
   minutes, when only one is left, or when the base or the army needs them. An army more than 5 behind its enemy's sends none. It uses no caves.
-- **Where it is played:** Versus, two people online, Colony (Free play), Observer. Not in Random (`noRandom`), the Daily and Weekly Planets or Contingency. The missions
+- **Where it is played:** Versus, two people online, Colony (Free play), Observer. In Random: Special, not in Random: Any map (`noRandom`), the Daily and Weekly Planets or Contingency. The missions
   Under Glass (Sea and Sky) and The Gray Sound (War) teach it.
 - **State, saves and tests.** `oceanCheckSave`, `seaCheckB`, `subCheckSave`, `squidCheckSave` and `hideCheckSave` check a save; `seaHash`, `squidHash`
   and `hideHash` are in `hashState` on this map alone. `node tools/ocean-test.js [part] [share]` (see Testing); `map-audit` and `map-symmetry`.
@@ -1469,7 +1472,7 @@ buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch
   (`seaAmbush`), a tree dropped on guns (`woodDropPick`) or across the ravine (`woodBridgePick`, one bridge at a time), fire over a big army it has
   seen there (`woodBurnPick`).
 - **What it draws**: roughly 1.3 to 2 times as long a frame as The Gray Sound (measured with slow software drawing).
-- **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. Not in Random, the Daily and Weekly Planets or
+- **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or
   Contingency. The mission The Giant Forest (War) teaches it. Saves: `forestCheckSave`; `forestHash` is in `hashState` on this map alone.
   `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
 
@@ -1499,7 +1502,7 @@ buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way 
   beams, go to the nearest other one when theirs goes out, keep out of burning light, and settle on a crystal now and then; and glass crabs, one to 270 tiles,
   that eat at heaps, Crystal deposits and small points, most of all where something has blown up (`gemLifeFood`), walk sideways from one to the next and get
   out of a robot's way. Explosions and shots send both off. `node tools/geode-life-e2e.js`.
-- **Where it is played**: Versus and two people online (Capture, Domination), Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or
+- **Where it is played**: Versus and two people online (Capture, Domination), Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or
   Contingency. The mission The Geode (War) teaches it. Saves: `geodeCheckSave`; `geodeHash` is in `hashState` on this map alone.
   `node tools/geode-test.js [part] [share]`, and `node tools/geode-e2e.js` (the buttons, in a browser). Art: `art/geode`, loaded for this map alone (`ensureGeodeArt`), the owner's pick, Amethyst (ART_GUIDE.md).
 
@@ -1530,9 +1533,9 @@ and `broke` do.
   another place with no robot within `calm` (8) tiles, or leaves the map and comes back later. The places and which one a flock picks come from the seed, but
   each screen moves its own birds, so two players can see a flock at different places. Their voices (js/flamingo-voice.js, `FLAMINGO`; the owner's pick, clear
   honks) are worked out sample by sample like a bird's throat, windpipe and bill, with a pitch that hardly moves: eight takeoffs (`seeds`), two always made
-  ahead between frames (`flamingoReady`). Don't round their numbers: it changes the sound. Salt shrimp swim in the deep brine and dart from explosions.
+  ahead between frames (`flamingoReady`). Keep their numbers exactly as they are: rounding one changes the sound. Salt shrimp swim in the deep brine and dart from explosions.
   `node tools/salt-life-e2e.js`
-- **Where it is played**: Versus and two people online, Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or Contingency. The mission
+- **Where it is played**: Versus and two people online, Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or Contingency. The mission
   The Salt Mirror (War) teaches it. Saves: `saltCheckSave`; `saltHash` is in `hashState` on this map alone. `node tools/salt-test.js [part] [share]`, and
   `node tools/salt-e2e.js` (the buttons, in a browser). Art: `art/salt`, loaded for this map alone (`ensureSaltArt`), the owner's pick, Sky Mirror (ART_GUIDE.md).
 
@@ -4128,7 +4131,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     then `rockfall` takes `TREMOR.damage` (4) armor off every building within `TREMOR.r` (1.6) tiles (never below 1;
     `b.rocked`), `TREMOR.botDamage` (3) off robots, and leaves a boulder where the ground is clear. No dust storms or
     solar flares (`updateEvents` leaves them out; Ringfall and the *Wren* take turns).
-  - **The Murmur**: the most nests of any map, and at the center the Deep's mound (`BDEFS.mound`: 160 armor, level
+  - **The Murmur**: four to ten nests on each side, by size (Hollowgate has about as many), and at the center the Deep's mound (`BDEFS.mound`: 160 armor, level
     `HOLLOW.deep.level` (3) from the start, `HOLLOW.deep.guards` more guards, `HOLLOW.deep.loot`; `placeHollowNests`,
     drawn by `drawMound`: the Burrow's level 4 art). Wrecking it (`clearNest`) spills its hoard and puts every other nest back to level 1 (its
     growth clock too). The nests come with the Murmur setting like everywhere else (the map's own default is `murmur:
@@ -8767,6 +8770,7 @@ art/lore/                 the Lore guide's pictures (the planet, the atlas, the 
 art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
 art/contingency/          the four callsigns' emblems (renderer/post/contingency_emblems.py), 512 px and 128 px (-s) (inline in the one-file build)
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Missions, Contingency, Co-op scenarios; the rest 160 px crops of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
+art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)
 art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
                           for that map

@@ -136,7 +136,7 @@ function watchSummary(w) {
   if (watchUpWin(w)) main.push('Great Uplink win');
   const size = watchSize(w, n), otherBiome = chosenSecondBiome(w, size);
   if (otherBiome) main.push(BIOMES[otherBiome].name);
-  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow || SHAPE_PRESETS[w.shape].geode || SHAPE_PRESETS[w.shape].salt) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : mapLook(w.shapeRnd ? 0 : w.shape) === 'jungle' ? BIOMES.jungle.name : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
+  main.push(w.shapeRnd ? RND_MAPS[rndMapsOk(w.shapeRnd)].say : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow || SHAPE_PRESETS[w.shape].geode || SHAPE_PRESETS[w.shape].salt) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : mapLook(w.shapeRnd ? 0 : w.shape) === 'jungle' ? BIOMES.jungle.name : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
   const extra = [];
   if (w.seed !== null) extra.push(`Planet #${w.seed}`);
   if (w.rough !== DEFAULT_ROUGH && !watchFlat(w)) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');
@@ -157,8 +157,8 @@ function watchSummary(w) {
 
 /** The map type and biome pickers (openPicker, in js/ui.js), picking for this setup. */
 function watchPickCtx() {
-  const w = WATCH.setup;
-  return { shape: w.shape, shapeRnd: w.shapeRnd, biome: w.biome, biomeRnd: w.biomeRnd, want: watchCount(w), teams: !!w.teams, pick: (kind, v) => {
+  const w = WATCH.setup, now = mapGame(w.shapeRnd ? -1 : w.shape, watchCount(w), w.teams);
+  return { shape: w.shape, shapeRnd: w.shapeRnd, biome: w.biome, biomeRnd: w.biomeRnd, want: now.n, teams: now.teams, after: (i) => mapGameAfter(i, now.n, w.teams), when: 'when the game starts', pick: (kind, v) => {
     const rnd = pickedRnd(v);
     if (kind === 'shape') { w.shapeRnd = rnd; if (!rnd) w.shape = +v; } else { w.biomeRnd = rnd ? 1 : 0; if (!rnd) w.biome = +v; }
     if (kind === 'shape' && !rnd) {
