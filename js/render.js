@@ -1125,6 +1125,7 @@ function flushTiles() {
       for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { const u = inMap(a, b) ? tIdx(a, b) : -1; if (u >= 0 && !seen.has(u)) R.scarLater.q.add(u); }
     }
   }
+  if (R.land && R.scarLater && R.scarLater.q.size) { landMany(R.scarLater.q); R.scarLater.q.clear(); } // (with the changed tiles, not after them: each piece is painted once)
   S.dirtyTiles.length = 0;
   if (R.land) landLater(true);
 }
@@ -1227,6 +1228,11 @@ function bakeGlow(bare) { // (bare: nothing painted yet)
   R.glowMap = { c, ctx, occ: new Uint8Array(S.W * S.H), g, gctx: g && g.getContext('2d') };
   if (g && R.biome === 'seafloor') R.glowMap.bare = { ctx: R.glowMap.gctx, occ: new Uint8Array(S.W * S.H) }; // (the Gray Sound: which tiles glow without their plants, so close up next to nothing is laid over the screen)
   if (!bare) glowTiles(0, 0, S.W - 1, S.H - 1);
+}
+/** Region b's pictures have come in after the map was baked (landRenew, js/land-ready.js): if its plants glow, theirs is kept apart from now on (bakeGlow's g; what glows so far is none of theirs), or it would stay blurred close up. */
+function glowApart(b) {
+  const G = R.glowMap; if (!G || G.g) return;
+  for (let n = 1; n <= PLANT_KINDS && !G.g; n++) if (ART[`plant-${b}-${n}-glow`]) { const g = G.g = document.createElement('canvas'); g.width = G.c.width; g.height = G.c.height; G.gctx = g.getContext('2d'); G.gctx.drawImage(G.c, 0, 0); }
 }
 
 /** Redraw the night glow of tiles i0..i1 × j0..j1 (ground, water, and any plant's glow reaching them). */

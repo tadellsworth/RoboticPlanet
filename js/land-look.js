@@ -649,7 +649,7 @@ function landPiece(id) {
   const G = R.land, n = LAND.piece, i = id % 4096 * n, j = (id >> 12) * n, i1 = Math.min(G.W, i + n), j1 = Math.min(G.H, j + n); let all = 1; G.bare.delete(id);
   for (let b = j >> 3; b * 8 < j1 && all; b++) for (let a = i >> 3; a * 8 < i1; a++) if (!G.blocks.has(b * 4096 + a)) { all = 0; break; }
   if (!all) G.draft = landDraft(i, j, i1, j1); try { landOn(R.mapCtx, [i, j, i1, j1]); } finally { if (G.draft) landFree(G.draft); G.draft = null; }
-  if (all) for (let b = j >> 3; b * 8 < j1; b++) for (let a = i >> 3; a * 8 < i1; a++) if (G.later.delete(b * 4096 + a) || G.fine) G.dim.add(b * 4096 + a); // (finished, but for its light at night)
+  if (all) for (let b = j >> 3; b * 8 < j1; b++) for (let a = i >> 3; a * 8 < i1; a++) { G.later.delete(b * 4096 + a); G.dim.add(b * 4096 + a); } // (finished, but for its light at night)
 }
 /** One step towards the finished blocks of piece `id`; true once they're all there. */
 function landFine(id) {
@@ -661,6 +661,11 @@ function landFine(id) {
 function landShown(x0, y0, x1, y1) {
   const G = R.land, n = LAND.piece; if (!G || !G.bare.size || G.of !== S) return;
   for (let b = Math.max(0, Math.floor(y0 / n)); b * n < Math.min(G.H, y1); b++) for (let a = Math.max(0, Math.floor(x0 / n)); a * n < Math.min(G.W, x1); a++) if (G.bare.has(b * 4096 + a)) { G.show = performance.now(); return; }
+}
+/** The piece in view, the nearest its middle, that shows mere colors still, or -1. */
+function landMere() {
+  const G = R.land; if (!G.bare.size) return -1; const v = landInView(LAND.piece), n = LAND.piece / 8; let best = -1, far = 1e9;
+  for (let b = v[1]; b <= v[3]; b++) for (let a = v[0]; a <= v[2]; a++) if (G.bare.has(b * 4096 + a)) { const d = landAway(a * n, b * n); if (d < far) { far = d; best = b * 4096 + a; } } return best;
 }
 /** Tiles i0..i1 x j0..j1 worked out a quarter as fine as a block is (landMake, with LAND.draft's settings). */
 function landDraft(i0, j0, i1, j1) {
@@ -692,9 +697,10 @@ function landRough(i0, j0, i1, j1) {
  */
 function landLater(busy) { // (busy: other tiles were painted in this frame: the changes a player can see, no more, unless much waits)
   const G = R.land; if (G.of !== S || !R.mapCtx || busy && !G.jobs.length && G.rest.length < 24) return;
-  const t0 = performance.now(), n = G.jobs.length + G.rest.length, gap = Math.min(150, t0 - (G.time || t0)), bare = G.bare.size && t0 - G.show < 300, seen = bare || !hdLevel(R.cam.z) && G.later.size; G.time = t0; G.fine = !bare;
-  const ms = bare ? Math.max(40, gap * 0.75) : n > 150 ? 2 * LAND.frame : n > 24 ? Math.max(LAND.frame, gap * 0.15) : seen ? Math.max(10, gap * 0.4) : G.jobs.length ? gap * 0.15 : G.rest.length || landDue() >= 0 ? 1 : LAND.frame - 1.5; // (a change is spread thin, what a player sees of it a little less, or a blast's crater came in pieces; if much waits, or only the start's finish does, a little more a frame; bare: mere colors are in view, after a jump across a map not finished yet: they come first, for most of a frame; seen: drafts are on the screen, zoomed out)
-  let more = true; while ((more = landStep()) && performance.now() - t0 < ms);
+  const t0 = performance.now(), n = G.jobs.length + G.rest.length, gap = Math.min(150, t0 - (G.time || t0)), shown = t0 - G.show < 300, seen = !hdLevel(R.cam.z) && G.later.size; G.time = t0;
+  const ms = n > 150 ? 2 * LAND.frame : n > 24 ? LAND.frame : seen ? Math.max(10, gap * 0.4) : G.rest.length || landDue() >= 0 ? 1 : LAND.frame - 1.5; // (a change is spread thin; if much waits, or only the start's finish does, a little more a frame; seen: drafts are on the screen, zoomed out)
+  const till = () => (!G.fine ? Math.max(24, gap * 0.4) : G.jobs.length ? Math.max(ms, gap * 0.15) : ms); // (not G.fine: mere colors are in view, after a jump across a map not finished yet: a good part of the frame, till they are gone; jobs: what a player sees of a change is spread less thin, or a blast's crater came in pieces)
+  let more = true; do { G.fine = !(shown && landMere() >= 0); more = landStep(); } while (more && performance.now() - t0 < till());
   if (!busy && G.at && !more && !G.bare.size && !G.later.size) landAheadPics();
   if (!more && LAND.pics && LAND.pics.size > 1 && ++LAND.idle > 120) { LAND.idle = 0; let px = 0; for (const M of LAND.pics.values()) px += M.px; if (px > LAND.hold * 1e6) landPicsNear(); } // (a look round the planet close up leaves a lot behind)
 }
@@ -710,7 +716,8 @@ function landDue() {
 function landSettle() { const G = R.land; if (G && G.of === S && R.mapCtx) { G.due.clear(); while (landStep()); } }
 /** One step of the work that waits; false when there is none. */
 function landStep() {
-  const G = R.land, next = (Q, k = 1) => { let best = -1, far = 1e9; for (const id of Q) { const d = landAway(id % 4096 * k, (id >> 12) * k); if (d < far) { far = d; best = id; } } Q.delete(best); return best; };
+  const G = R.land, near = (Q, k = 1) => { let best = -1, far = 1e9; for (const id of Q) { const d = landAway(id % 4096 * k, (id >> 12) * k); if (d < far) { far = d; best = id; } } return best; }, next = (Q, k) => { const id = near(Q, k); Q.delete(id); return id; };
+  const last = (id) => { if (landWarm(id)) return true; if (!G.blocks.has(id)) { landMaking(id); return true; } const i = id % 4096 * 8, j = (id >> 12) * 8; G.later.delete(id); landOn(R.mapCtx, [i, j, Math.min(G.W, i + 8), Math.min(G.H, j + 8)]); G.dim.add(id); return true; }; // (a drafted block takes its finished form)
   if (G.jobs.length) {
     const J = G.jobs[0];
     if (J.make) { const B = landAhead('making2', J, J.make); if (!B) return true; landOver(J.make, B); J.make = null; if (!J.paint) { G.jobs.shift(); return true; } }
@@ -734,11 +741,12 @@ function landStep() {
     const ch = landSharp(P).find((c) => !J.done.has(c)); if (ch) { landOn(ch.ctx, P, ch); J.done.add(ch); return true; }
     G.rest.shift(); return true;
   }
-  if (G.bare.size) { const id = next(G.bare, LAND.piece / 8); G.bare.add(id); if (!landWarm(id) && (!G.fine || landFine(id))) landPiece(id); return true; }
+  if (G.bare.size && G.fine && G.later.size) { const id = near(G.later); if (!G.bare.has(id)) return last(id); } // (no mere colors in view: the drafts there come before what is bare further off)
+  if (G.bare.size) { let id = G.fine ? -1 : landMere(); if (id < 0) id = near(G.bare, LAND.piece / 8); if (!landWarm(id) && (!G.fine || landFine(id))) landPiece(id); return true; }
   if (G.making) { landMaking(G.making.id); return true; }
   if (G.redo.size) { const id = landDue(); if (id >= 0) { landMaking(id); return true; } }
   if (G.dim.size) { const id = next(G.dim), i = id % 4096 * 8, j = (id >> 12) * 8; if (R.glowMap) glowTiles(i, j, Math.min(G.W, i + 8) - 1, Math.min(G.H, j + 8) - 1); if (!G.dim.size && !G.later.size) landPicsNear(); return true; }
-  if (G.later.size) { const id = next(G.later), i = id % 4096 * 8, j = (id >> 12) * 8; if (!G.blocks.has(id)) { G.later.add(id); landMaking(id); return true; } landOn(R.mapCtx, [i, j, Math.min(G.W, i + 8), Math.min(G.H, j + 8)]); G.dim.add(id); return true; }
+  if (G.later.size) return last(near(G.later));
   return false;
 }
 /** Tile (i, j) changed, though not the land's shape: it is painted at once where a player sees it, and everywhere else over the next frames. False where this isn't the land in hand (repaintTile). */

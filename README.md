@@ -8007,7 +8007,8 @@ The Geode and The Salt Mirror keep their own ground (with the new deposits on it
 - **The old look is never seen**, not for a moment. Every picture has a very small one that comes with the game's code (`js/land-small.js`, 251 KB
   for all twelve biomes, made by `tools/land-small.py`), and stands in for it from the first (`landStandIn`): the same land in its own colors and shapes, only softer.
 - A map is painted a piece of 8 by 8 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
-  frames, the nearest first. Until a piece is painted its colors are there (`landWash`), or, where whoever plays is looking, a draft.
+  frames, the nearest first. Until a piece is painted its colors are there (`landWash`), or, where whoever plays is looking, a draft,
+  which takes its finished form before anything further off is painted.
 - The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
   Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on. And before that, when the pointer rests for a moment, or the keys
   stop, on something that starts a game (`landPoint`): the Daily or the Weekly Planet, a mission, a map type or a biome, a saved game, Continue, Play. For
