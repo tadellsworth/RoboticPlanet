@@ -1242,7 +1242,8 @@ const SHAPE_PRESETS = [
     quadTip: 'Standard for four: a colony in each corner, with hills, cliffs and resource fields between. Your nearest neighbors are to the north and to the east. The colony in the opposite corner is the farthest away.' },
   { name: 'Long haul', group: 'open', blurb: 'A long, narrow map with the bases far apart, so supply lines are long: use trucks, Road Trains and rail. Ore and Crystal fields hold 50% more. With 3 players it is 1 vs 2: you against a team of two, side by side at the far end.', w: 0.75, h: 1.7, haulRich: 1.5, players: 3, v12: true,
     tip: 'Long haul: a long, narrow map with your rival at the far end. Ore and Crystal fields hold 50% more, but the good ones are far from your base. Pave the route (Paths (Pave)) and carry the goods to your base by Freight Truck, Road Train or rail (Paths (Rail)). Defend the supply line: put turrets where it narrows and keep warbots nearby.' },
-  { name: 'Chokepoint', group: 'divided', blurb: 'A belt of crags crosses the middle of the map, with one to three narrow channels winding through it. The channels are different every game. Hold them to control the map.', w: 1, h: 1, choke: true, tip: 'Chokepoint: a belt of crags splits the map, with one to three narrow channels winding through it (different every game). Find where the channels come out on your side and defend them: build an Outpost nearby, then walls and turrets (Paths, Walls).' },
+  { name: 'Chokepoint', group: 'divided', blurb: 'Two mountains leave one wide neck in the middle, with a steep hill in it. The hill holds rich Crystal and the Trade Post. A narrow shelf road runs around each mountain.', w: 1, h: 1, choke: true, minLevels: 3,
+    tip: 'Chokepoint: mountains close both sides, so armies meet in the neck in the middle. Take the hill there: it holds rich Crystal and the Trade Post, and turrets on it cover part of the lanes beside it. The lanes are too wide to wall cheaply. Each mountain also has a shelf road, a slower way around with a ramp at each end. Wall it off at the top of its ramp, or send a squad along it.' },
   { name: 'Islands', group: 'water', blurb: 'Each base is on its own island, with two or three medium islands between and wide sea around them. Cross by ship, or by long bridges, which cost a lot.', w: 1.15, h: 1.45, islands: true, naval: true, ffa: true, tip: 'Islands: wide sea separates the islands. Build a Port on your shore, then order ships and a Ferry at its shipyard. A Ferry can land warbots on any shore. You can also build an Outpost near your shore and a bridge from there (Paths (Bridges)), but long bridges cost a lot.' },
   { name: 'Crater', group: 'heights', blurb: 'The richest fields are in a sunken crater in the middle, with one ramp down on each side.', w: 1, h: 1, crater: true, minLevels: 3, ffa: true, tip: 'Crater: the richest fields are on the crater floor in the middle. One ramp leads down on your side. You can build more with Paths (Ramps).' },
   { name: 'Plateaus', group: 'heights', blurb: 'Each base is on a high plateau surrounded by cliffs, with only two slopes down. Bases are easy to defend but slow to expand from.', w: 1, h: 1, plateau: true, minLevels: 3, ffa: true, tip: 'Plateaus: your base is on high ground with only two slopes down. Build walls across the slopes to defend it, then expand to the lower ground.' },
@@ -1698,8 +1699,27 @@ const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, {
   harass: { rad: 12, pack: 6, packs: 3, min: 3, fast: 0.85, see: 9, far: 14, caught: 4, turn: [0.95, 1.1, 1.3], dare: [0.5, 0.75, 1], reach: 7, stay: 40, over: 8, least: 0.6, apart: 12, wide: 6, tries: 4, look: 8, wait: 20, hp: 0.6, ammo: 0.3, hurt: 0.4, out: 300, chase: 4.5, forget: 120, low: [90, 60, 25] },
   ask: { wait: 15, gone: 6, next: 120, open: 180, ignore: 240, dull: 720, sent: 90, most: 12, few: 3, hp: 0.6, ammo: 0.35, quiet: 20, near: 12 } };
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
-const CHOKE_BAND = 3;   // Chokepoint maps: rows of crags each side of the middle line
-const CHOKE_APPROACH = 3; // ...and rows of open ground kept clear each side of the pass
+const CHOKE_BAND = 3;   // Chokepoint, saves from before the channels only: rows of crags each side of the middle line (chokePass)
+/**
+ * Chokepoint, the Narrows (narrowsPlan in js/world.js): two mountains leave one wide neck in the middle, a steep hill
+ * stands in it, a lane runs each side of the hill, and a shelf road runs round each mountain. One number for each map size,
+ * Small to Planetary, in tiles.
+ *   lane   a lane's width between hill and mountain        hw, hl  half the hill's width and length
+ *   ramp   the width of the hill's two ramps               side    the shelf roads' width
+ *   ta, te how far a mountain reaches down its half of the map, at the neck and at the map's edge
+ *   rough  how far a mountain's outline strays             blend   how far from the neck and the ways the land is back to its usual hills and cliffs
+ *   way    half the width of the open valley from the neck home, bend: how far it winds
+ */
+const NARROWS = {
+  lane: [4, 5, 6, 7, 9, 12], hw: [3, 4, 5, 6, 8, 11], hl: [3, 4, 5, 6, 9, 13], ramp: [2, 2, 2, 4, 4, 6], side: [3, 3, 3, 3, 4, 5],
+  ta: [2.5, 4, 5, 6, 8, 12], te: [6.5, 13, 18, 24, 38, 58], rough: [1, 1.8, 2.6, 3.4, 5, 7], blend: [2, 3, 4, 5, 6, 8],
+  way: [2.5, 3, 3.5, 4, 5, 6.5], bend: [0, 0.5, 1.5, 2.5, 5, 8], door: [0.4, 0.6], reach: [0.86, 1.1], wind: [0.7, 1.5, 1.9, 2.2, 2.9, 4], lean: [0, 0.45, 0.45, 0.4, 0.4, 0.4], rich: 1.5,
+  // The fields, for player 0's half before the left-right mirror (its twin half round is the rival's): [across, down, radius].
+  crystal: { u: [0.5, 1, 1.5, 2, 2.5, 3.5], v: 0.4, r: [1.1, 1.1, 1.4, 1.8, 2.2, 3] }, // on the hill, u in from its side
+  ore: { off: [2.5, 2.5, 3.5, 3.5, 4.5, 5.5], r: [1.4, 1.6, 1.7, 2, 2.4, 3] },         // in the forecourt, below a mountain's corner
+  oil: { off: [3.5, 2, 3, 3, 4, 5], r: [1.1, 1.2, 1.2, 1.4, 1.8, 2.2] },                 // ...and below the other one's
+  home: [{ ore: [11, 9.5], crystal: [-11.5, 10], oil: [12, 14] }, { ore: [13.5, 13], crystal: [-13.5, 13] }], // (Small and Medium: the second fields from home; the bigger sizes keep the usual ones)
+};
 const DEEP_SEA = 3;       // Long Haul: Seas: water this many tiles or more from land is the deep sea (deepSea): no bridge, track or pylon
 const ISLE_GAP = 4;       // Islands maps: at least this much sea between islands (a wide sea: ships, or long, dear bridges)
 const SKY_GAP = 1;        // Sky islands: canyons between mesas are narrower (short Viaducts)

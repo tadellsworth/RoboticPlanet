@@ -1928,9 +1928,23 @@ function drawShapeThumb(cv, P) {
     crags = 0;
   }
   if (P.choke) {
-    const band = [...jag(0.43, 0.43, 8, 0.02), ...jag(0.57, 0.57, 8, 0.02).reverse()];
-    ctx.beginPath(); band.forEach(([u, v], k) => (k ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v)))); ctx.closePath(); ctx.fillStyle = THUMB.rock; ctx.fill();
-    for (const u of [0.3, 0.68]) line([[u, 0.41], [u + 0.04, 0.47], [u - 0.03, 0.53], [u + 0.01, 0.59]], THUMB.ground, Math.max(2, U * 0.07));
+    // Chokepoint: a mountain in from each side, a shelf road round each (its two ramps), and in the neck between them the
+    // hill with a ramp toward each colony, Crystal on it and the Trade Post in the middle.
+    const turn = (pts, s) => (s > 0 ? pts : pts.map(([u, v]) => [1 - u, 1 - v]));
+    const poly = (pts, col) => { ctx.beginPath(); pts.forEach(([u, v], k) => (k ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v)))); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+    const dot = (u, v, col, r) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(u), Y(v), Math.max(1, U * r), 0, 7); ctx.fill(); };
+    for (const s of [1, -1]) {
+      const side = [[-0.02, 0.24], [0.06, 0.27], [0.12, 0.33], [0.2, 0.38], [0.25, 0.44], [0.27, 0.5], [0.25, 0.57], [0.21, 0.62], [0.13, 0.67], [0.05, 0.72], [-0.02, 0.75]];
+      poly(turn(side, s), THUMB.rock);
+      ctx.strokeStyle = THUMB.rockHi; ctx.lineWidth = Math.max(1, U * 0.015); ctx.stroke();
+      line(turn([[0.13, 0.31], [0.2, 0.38], [0.265, 0.45], [0.27, 0.5], [0.265, 0.55], [0.2, 0.62], [0.13, 0.69]], s), THUMB.hi, Math.max(1.5, U * 0.06));
+      for (const [u, v] of turn([[0.125, 0.3], [0.125, 0.7]], s)) { ctx.fillStyle = THUMB.ramp; ctx.fillRect(X(u) - U * 0.035, Y(v) - U * 0.025, U * 0.07, U * 0.05); }
+    }
+    ctx.beginPath(); ctx.ellipse(X(0.5) + U * 0.015, Y(0.5) + U * 0.025, U * 0.13, U * 0.17, 0, 0, 7); ctx.fillStyle = 'rgba(40,20,10,0.6)'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(X(0.5), Y(0.5), U * 0.13, U * 0.17, 0, 0, 7); ctx.fillStyle = THUMB.hi; ctx.fill();
+    for (const v of [-1, 1]) { ctx.fillStyle = THUMB.ramp; ctx.fillRect(X(0.5) - U * 0.035, Y(0.5) + v * U * 0.17 - U * 0.03, U * 0.07, U * 0.06); }
+    dot(0.56, 0.54, THUMB.res[2], 0.03); dot(0.44, 0.46, THUMB.res[2], 0.03);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(X(0.5) - U * 0.025, Y(0.5) - U * 0.025, U * 0.05, U * 0.05);
     crags = 0;
   }
   if (P.rift) {

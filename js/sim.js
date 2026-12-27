@@ -23071,7 +23071,7 @@ function placeNestsVersus(seed) {
   if (!C || !Ls.length) return;
   const W = S.W, H = S.H, N = W * H, span = dhypot(W, H);
   const zones = new Set(Ls.map((L) => S.zone[tIdx(L.x, L.y)]));
-  const free = (t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.fert[t] && !S.ramp[t] && !S.road[t] && !S.bAt[t] && S.owner[t] < 0 &&
+  const free = (t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.fert[t] && !S.ramp[t] && !S.road[t] && !S.bAt[t] && S.owner[t] < 0 && !chokeKeepOff(t, 2) &&
     !(S.tidal && S.tidal[t]) && !(S.lava && S.lava[t]) && !(S.fault && S.fault[t]) && !(S.rail && S.rail[t]) &&
     !(S.walker && walkerYard(t % W, (t / W) | 0)); // (nor on the Walking Factory's yard)
   const want = clamp(Math.round(N / (C.perTiles * Math.max(1, Ls.length / 2))), 1, C.orbits);
@@ -23246,6 +23246,11 @@ function placePosts(seed) {
   const longHaulPairs = haul4Map(S.settings) && Ls.length === 4, teamPairs = !!S.teams && Ls.length === 4 && !longHaulPairs;
   let cands = [], at = new Map(), apart = TRADE_POST.apart;
   if (S.region) { S.posts.push(...worldPosts(seed)); return; } // (Ithaca I: where the atlas has its markets, and one near each home)
+  if (S.chokeWide) { // (Chokepoint: on the hill in the neck, one of the planet's four middle tiles: whoever holds the hill trades there)
+    const k = Math.floor(hash2(3, 5, (seed ^ 0x7a3d) >>> 0) * 4);
+    S.posts.push({ id: 1, x: S.W / 2 - (k & 1), y: S.H / 2 - (k >> 1) });
+    return;
+  }
   const twinOf = (c) => at.get(tIdx(S.W - 1 - c.i, S.H - 1 - c.j));
   // The sites at one level of the rules (lv: how far from every base, how far apart, how much open ground round it).
   // (A post's ground never takes the oil seep nearest a colony, within HOME_OIL.r: it would move off it, maybe out of reach.)

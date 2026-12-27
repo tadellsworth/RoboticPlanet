@@ -3954,9 +3954,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`BOT_ACCEL`, `BOT_BRAKE`, `BOT_CORNER` in `js/defs.js`; trucks have their own, slower values).
 - **Frontier riches:** boulders, ore, crystal and oil hold more the further they are from the bases, up to 2.2× in the
   middle of the map; rich deposits sparkle. **Map shape: Long haul** on the new-game screen makes a narrow, long planet
-  (75% as wide, 170% as long) with the bases far apart, its Ore veins and Crystal clusters holding half as much again (`haulRich` 1.5, on Long Haul 2v2 too: the economy audit of Nov 26 2026, where the late game ran short of Chips because a colony's near fields worked out and the next lay far up the map); **Chokepoint** walls the middle of the map off with a ragged belt of
-  crags (2 to 5 tiles deep, rough outcrops in front) and one to three narrow channels winding through it to a gallery
-  along the middle line, different every game (`chokeBand`; the mouths are kept in `S.choke`, see `chokePass`).
+  (75% as wide, 170% as long) with the bases far apart, its Ore veins and Crystal clusters holding half as much again (`haulRich` 1.5, on Long Haul 2v2 too: the economy audit of Nov 26 2026, where the late game ran short of Chips because a colony's near fields worked out and the next lay far up the map); **Chokepoint** (the Narrows:
+  `narrowsPlan` and `narrowsShape` in js/world.js, its numbers in `NARROWS`) is two mountains that leave one wide neck
+  in the middle, a third of the map or more. A steep hill stands in the neck, a ramp toward each colony, with rich
+  Crystal and the Trade Post on it, and a lane 4 to 12 tiles wide (by map size) passes on either side. A shelf road 3 to 5
+  tiles wide, a level up, runs round each mountain: along the neck's edge at the middle line, over the lane, then out to a
+  ramp in the mountain's foot on each side. Rich Ore and an oil field lie at the neck's corners. Everything else is the planet's
+  own ground, evened out toward the shape. The shape is laid out from the seed (its own `makeRng`), mirrored left to right
+  on a coin toss; the outlines, the shelf roads' ends and the hill's lean differ by seed, the widths don't. `S.choke` holds
+  the shelf roads' mouths (the row at the top of each ramp, the bottom half's: where a Wall shuts them), `S.chokeWide` the two lanes and the
+  hill, never walled; `chokeKeepOff` keeps landmarks, nests and cave openings off all of them (tools/choke-test.js). Terrain
+  Flat keeps its ground level but for the hill and the shelves. A save from before Dec 2026 keeps its belt of crags and channels.
   **Islands** (a taller map) puts each base on its own island, with two or three medium islands in the middle (by the
   seed: a facing pair, or one in the middle and a pair out to the sides; one on a Small map; for a free-for-all, three
   between the homes out toward the rim, sized to leave as much sea as a two-way map, around an islet in the middle) and
@@ -5582,7 +5590,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   away against what the squad carries, `breachShots`, counting one reload near the wall for an attack, see
   `startReload`; a Bulwark never runs dry); the rival can ask before it orders (`attackBreach(owner, target, count, all)`
   gives `{ need, shots, sent }`), and `sendToRally` returns it as `breach`. On Chokepoint maps the AI walls the mouth
-  of each channel on its side on every difficulty but Easy (a Warden on Easy too: `aiWalls`). Its Gate goes on a mouth
+  of each shelf road on its side (in older saves, each channel) on every difficulty but Easy (a Warden on Easy too: `aiWalls`), from 8 minutes in
+  (`AI_SHELF_WALLS`) out on no-one's land too. Its Gate goes on a mouth
   tile its bots can walk to from the Command Base without going through another mouth, and get on from to the middle
   of the map with Walls on the rest (`aiWallGate`, walking the ground with `aiFlood`): an existing Gate, its road
   through, or the middle tile and outward. The middle tile (or the road) could be a spur beside the one tile that

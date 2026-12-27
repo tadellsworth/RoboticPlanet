@@ -4595,10 +4595,14 @@ function aiViaductSpot(p, home, E, onto) {
   return best;
 }
 
+/** From how long (s) into a game a rival walls off Chokepoint's shelf roads out on no-one's land too (aiWalls). */
+const AI_SHELF_WALLS = 480;
+
 /**
- * Chokepoint maps (Normal and Hard): once the mouth of a channel through the crags on our side is
- * inside our border, wall it off, with a Gate where our own bots still get through it to the middle of the map (see
- * aiWallGate: an existing Gate, our road through it, or the middle tile), and put back any piece the enemy breaks.
+ * Chokepoint maps (Normal and Hard): once the mouth of a shelf road on our side (the top of its ramp: S.choke; in older
+ * saves a channel through the crags) is inside our border, or on no-one's land after a while (AI_SHELF_WALLS), wall it
+ * off, with a Gate where our own bots still get through it to the middle of the map (see aiWallGate: an existing Gate,
+ * our road through it, or the middle tile), and put back any piece the enemy breaks.
  * A mouth no Gate would keep open is left alone: a Wall on the one tile that leads on, and the Gate on a spur beside
  * it, shut the colony's own warbots in. On The Spine, its flank crossings instead (aiSpineWalls).
  * Cement for the colony comes first.
@@ -4610,13 +4614,15 @@ function aiWalls(p) {
   if (!L) return;
   if (cp.open) { aiSpineWalls(p, cp); return; }
   const bottom = L.y > S.H / 2;
-  // Each channel's mouth on our side of the crags, once it's inside our border.
+  // Each mouth on our side, once it's inside our border. (The neck's lanes and hill, S.chokeWide, are too wide: never walled.)
   const mouths = cp.mouths.map((m) => m.filter((t) => (((t / S.W) | 0) > S.H / 2) === bottom && S.terrain[t] === T_GROUND)).filter((m) => m.length);
   // (A mouth with every piece in place is looked at again twice a minute, in case it's one that was walled shut.)
   const recheck = S.time - (P.gateChk || -99) > 30;
   if (recheck) P.gateChk = S.time;
   for (const tiles of mouths) {
-    if (tiles.some((t) => S.owner[t] !== p) || (!recheck && tiles.every((t) => S.bAt[t]))) continue;
+    // (A shelf road's mouth, S.chokeWide, lies well out from the base: from AI_SHELF_WALLS s on, no-one's land will do too.)
+    const free = S.chokeWide && S.time >= AI_SHELF_WALLS;
+    if (tiles.some((t) => S.owner[t] !== p && !(free && S.owner[t] < 0)) || (!recheck && tiles.every((t) => S.bAt[t]))) continue;
     if (!recheck && spendable(p).cement < BDEFS.wall.cost.cement + 10) return; // (nothing to place yet: no need to walk the ground)
     const others = mouths.filter((m) => m !== tiles).flat();
     const gate = aiWallGate(p, L, tiles, others, bottom, false);
@@ -4677,7 +4683,7 @@ function aiSpineWalls(p, cp) {
 }
 
 /**
- * The tile of a channel mouth (`tiles`) for player p's Gate: one its bots can walk to from the Command Base (L)
+ * The tile of a mouth (`tiles`: a shelf road's or a channel's) for player p's Gate: one its bots can walk to from the Command Base (L)
  * without going through any mouth (`others`: the other mouths on its side), and from which, with a Wall on every
  * other free tile of this mouth (road tiles get Gates), they get on across the middle line of the map. A Gate already
  * standing comes first, then our road through the mouth, then the middle tile and outwards. -1 if there is none:
@@ -4690,7 +4696,12 @@ function aiWallGate(p, L, tiles, others, bottom, walls) {
   const home = new Uint8Array(W * S.H);
   for (const t of others) home[t] = 1;
   for (const t of tiles) home[t] = 1;
+  // (Chokepoint's lanes stay open: only our own half counts as home ground there, or it would run round through the
+  // lanes into the shelf road from its far end.)
+  const m0 = Math.floor(S.H / 2) * W, far = S.chokeWide ? [bottom ? 0 : m0, bottom ? m0 : W * S.H] : null;
+  if (far) home.fill(1, far[0], far[1]);
   aiFlood(p, L.y * W + L.x, home, bottom);
+  if (far) home.fill(0, far[0], far[1]);
   const mid = (tiles.length - 1) / 2;
   const order = tiles.map((t, k) => ({ t, s: isGate(t) ? -2 : S.road[t] || S.plan[t] ? -1 : Math.abs(k - mid) })).sort((a, b) => a.s - b.s || a.t - b.t);
   for (const { t } of order) {

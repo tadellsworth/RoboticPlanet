@@ -77,8 +77,9 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
 
 **Maps and modes**
-- The Chokepoint map, to be redone (the owner, Dec 26 2026: "it is designed really weird"): a new design for the owner to pick from, with pictures, before it is
-  built; what it is now: `SHAPE_PRESETS` Chokepoint (`choke`) in js/defs.js, `chokeBand` in js/world.js.
+- The Chokepoint map, redone as the Narrows (the owner, Dec 26 2026: "it is designed really weird"): a prototype, one of three layouts for the owner to pick from
+  (`narrowsPlan` in js/world.js, `NARROWS` in js/defs.js). Open: whether the Trade Post on the hill gives the side that takes it first too much; the update
+  note must say that shared codes and seeds of Chokepoint give the new layout.
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
