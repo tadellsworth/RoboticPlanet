@@ -204,8 +204,9 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
     for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, v1.y); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, v1.x); i++) if (S.road[tIdx(i, j)]) b.fillRect(x0 + i * q, y0 + j * q, q, q);
   }
   b.globalAlpha = 1;
-  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
-  if (lamp > 0.9 && gfxStep() !== 'auto') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = C.scatter * lamp; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); } // (a little of it back as haze round the lamps, not on Auto: a second pass over the whole screen)
+  ctx.save(); ctx.imageSmoothingEnabled = true;
+  if (lamp > 0.9 && gfxStep() !== 'auto') { const v = Math.round(255 * C.scatter * lamp); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(0, 0, R.w, R.h); } // (a little of the light back as haze round the lamps: added to the ground first, so that the one pass below lays on both; not on Auto)
+  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
   // (close round each robot its side's color once more, added: the plates are too dark to show it by themselves, and the robot is darker still)
   if (bots.length) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.34 * dark; for (const [x, y, c] of bots) ctx.drawImage(spPool(c), ox + (x - 0.95) * z, oy + (y - 0.95) * z, 1.9 * z, 1.9 * z); }
   // (close round each building the light is stronger than white paint can show: there the plates come up past their own colour, seams and all)
