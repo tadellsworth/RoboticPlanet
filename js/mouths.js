@@ -71,6 +71,26 @@ function mouthWorn(c, g, layer) {
   g.putImageData(im, 0, 0);
 }
 
+/**
+ * The cheeks of a mouth that looks north, on natural ground: their art stands more than two tiles up the screen over the line of the wall, which the wall's own
+ * rock beside them seldom does, and is open where the roof's end lay on it. So each is closed under that end, and goes down from the roof's top to
+ * the wall in a broken shoulder; (x0, y0): where the picture lies in its frame.
+ */
+function mouthShoulder(c, g, x0, y0) {
+  const w = c.width, h = c.height, P = MOUTH.ppt, NS = landNoise(), nn = NS.n; let im; try { im = g.getImageData(0, 0, w, h); } catch (e) { return; }
+  const d = im.data, mid = MOUTH.w / 2 * P - x0, face = MOUTH.half * P, from = Math.round(1.6 * P);
+  for (let y = 0; y < h; y++) for (const s of [-1, 1]) {
+    const at = (b) => (y * w + clamp(Math.round(mid + s * (face + b)), 0, w - 1)) * 4; // (b: pixels behind the cheek's face)
+    let e = 0; while (e < from && d[at(e) + 3] < 200) e++; if (e >= from) continue;
+    if (y + y0 > (MOUTH.h / 2 - 1.25) * P) for (let b = 0; b < e; b++) { const o = at(b), q = at(2 * e - b); for (let k = 0; k < 4; k++) d[o + k] = d[q + k]; } // (its own rock, mirrored)
+  }
+  for (let y = 0, o = 3; y < h; y++) for (let x = 0; x < w; x++, o += 4) if (d[o]) {
+    const b = (Math.abs(x + 0.5 - mid) - face) / P, up = MOUTH.h / 2 - (y + y0 + 0.5) / P, n = (k, z) => NS.A[(Math.floor((x + z) * k) % nn) * nn + Math.floor((x * 0.7 + z) * k) % nn]; // (b: tiles behind the face; up: tiles over the line)
+    const top = 1.28 - 1.35 * smoothstep01(clamp(b / 2, 0, 1)) + 0.13 * n(0.12, 311) + 0.05 * n(0.5, 97); d[o] *= clamp((top - up) * P / 3 + 0.5, 0, 1);
+  }
+  g.putImageData(im, 0, 0);
+}
+
 /** A layer's art for this map's face, with its crop: { img, x0, y0 } (px of the frame), or null while it loads. */
 function mouthArt(layer, face, graded) {
   const art = ART[`mouth-${layer}-${face}-hollow`], at = MOUTH_ART[`${layer}-${face}`];
@@ -79,9 +99,10 @@ function mouthArt(layer, face, graded) {
     if (!art.near) art.near = [];
     const n = graded ? 1 : 0; if (!art.near[n]) {
       const was = R.land; let A; R.land = null; try { A = mouthArt(layer, face, graded); } finally { R.land = was; }
-      const c = document.createElement('canvas'); c.width = A.img.width; c.height = A.img.height; const g = c.getContext('2d'), P = MOUTH.ppt; g.drawImage(A.img, 0, 0); mouthWorn(c, g, layer); g.globalCompositeOperation = 'destination-in';
+      const c = document.createElement('canvas'); c.width = A.img.width; c.height = A.img.height; const g = c.getContext('2d'), P = MOUTH.ppt; g.drawImage(A.img, 0, 0); const jut = layer === 'rock' && face === 'n'; if (jut) mouthShoulder(c, g, A.x0, A.y0); mouthWorn(c, g, layer); g.globalCompositeOperation = 'destination-in';
       const key = layer === 'key' || layer === 'keyglow', w = key ? MOUTH.key : MOUTH.w, gr = g.createLinearGradient(-A.x0, 0, w * P - A.x0, 0), m = w / 2, stop = (x, a) => gr.addColorStop(x / w, `rgba(0,0,0,${a})`); // (all of it at the cheeks, none 2.6 tiles behind them)
-      const h = key ? 0 : MOUTH.half; for (const [d, v] of key ? [[-1.7, 0], [-0.95, 1], [0.95, 1], [1.7, 0]] : layer === 'lip' ? [[-0.95, 0], [-0.1, 1], [0.1, 1], [0.95, 0]] : layer === 'floor' ? [[-0.45, 0], [-0.05, 1], [0.05, 1], [0.45, 0]] : [[-2.6, 0], [-1.1, 1], [1.1, 1], [2.6, 0]]) stop(m + Math.sign(d) * h + d, v); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+      const h = key ? 0 : MOUTH.half; for (const [d, v] of key ? [[-1.7, 0], [-0.95, 1], [0.95, 1], [1.7, 0]] : layer === 'lip' ? [[-0.95, 0], [-0.1, 1], [0.1, 1], [0.95, 0]] : layer === 'floor' ? [[-0.45, 0], [-0.05, 1], [0.05, 1], [0.45, 0]] : jut ? [[-2.6, 0], [-1.7, 1], [1.7, 1], [2.6, 0]] : [[-2.6, 0], [-1.1, 1], [1.1, 1], [2.6, 0]]) stop(m + Math.sign(d) * h + d, v); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+      if (layer === 'floor' && face === 'n') { const y = (MOUTH.h / 2 - 1.1) * P - A.y0, f = g.createLinearGradient(0, y - 0.2 * P, 0, y); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, '#000'); g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); } // (nothing stands above the roof to throw a shadow there: mouthShoulder)
       art.near[n] = c;
     }
     return { img: art.near[n], x0: at[0], y0: at[1] };
@@ -159,7 +180,7 @@ function mouthsUnder(ctx, ox, oy, z) {
     const yIn = yl - sg * 3.2 * z, g = ctx.createLinearGradient(0, yl + sg * out * z, 0, yIn);
     if (even) { g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(0.1, 'rgba(6,4,12,0.72)'); g.addColorStop(0.16, 'rgba(6,4,12,0.88)'); g.addColorStop(0.36, 'rgba(6,4,12,0.8)'); g.addColorStop(0.45, 'rgba(6,4,12,0.58)'); g.addColorStop(0.6, 'rgba(6,4,12,0.38)'); g.addColorStop(1, 'rgba(6,4,12,0)'); }
     else { g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(0.12, 'rgba(6,4,12,0.62)'); g.addColorStop(0.5, 'rgba(6,4,12,0.4)'); g.addColorStop(1, 'rgba(6,4,12,0)'); }
-    ctx.fillStyle = g; if (even) ctx.fillRect(x0, Math.min(yl + sg * out * z, yIn), x1 - x0, Math.abs(yIn - yl) + out * z);
+    ctx.fillStyle = g; if (even) ctx.fillRect(x0 - 0.14 * z, Math.min(yl + sg * out * z, yIn), x1 - x0 + 0.28 * z, Math.abs(yIn - yl) + out * z); // (in under the cheeks' worn edges)
     else ctx.fillRect(x0, Math.min(yl, yIn), x1 - x0, Math.abs(yIn - yl) + 0.15 * z);
     // (a column whose surface ground runs on in under the roof, past the mouth's line: in the throat's shadow too)
     ctx.fillStyle = 'rgba(6,4,12,0.62)';

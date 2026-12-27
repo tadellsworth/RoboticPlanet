@@ -868,7 +868,8 @@ function drawSpringSteam(ctx, ox, oy, z, v0, v1) {
       if (R.secondRegion && (secondBiomePlant(i, j, S.seed, R.biomeMix[t]) ? R.secondRegion.biome : R.biome) !== 'springs') continue;
       if (mix) cloud = lit(skyStateAt(i + 0.5, j + 0.5).lights); // (Moving night: in the light there)
       const hx = hash2(i, j, 911), hy = hash2(j, i, 912);
-      const x = ox + (i + 0.5 + (hx - 0.5) * 0.1) * z, y = oy + (j + 0.5 + (hy - 0.5) * 0.1) * z;
+      const at = R.land && R.land.of === S ? landPlant(i, j, _landAt) : null; if (at && !at[2]) continue; // (on the natural ground a vent stands where its plant would: drawPlant, js/render.js)
+      const x = ox + (i + 0.5 + (hx - 0.5) * 0.1 + (at ? at[0] : 0)) * z, y = oy + (j + 0.5 + (hy - 0.5) * 0.1 + (at ? at[1] : 0)) * z;
       const period = 10 + 8 * hx, phase = (now + hy * period) % period;
       // A geyser going off in view is heard (at most one every 1.5 s, louder zoomed in).
       if (kind === 4) {
