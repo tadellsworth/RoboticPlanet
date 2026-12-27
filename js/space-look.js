@@ -88,7 +88,7 @@ function spRubbleAt(ctx, A, i, j, c, d, k) {
 
 /* ------------------------------------------------------------------ the light */
 
-const SPL = { hull: [], torn: [], truss: [], buf: null, pat: null, pool: new Map(), side: {}, at: null };
+const SPL = { hull: [], torn: [], truss: [], buf: null, kept: null, pat: null, pool: new Map(), side: {}, at: null };
 /** Broad patches over the whole map, a pixel a tile: [the lighter ones, a little warm; the darker ones, a little blue]. */
 function spPatches() {
   if (SPL.patFor === S) return SPL.pat;
@@ -159,58 +159,159 @@ function spFixed() {
   }
   return L;
 }
-/** The light over the decks and all that lies on them, in one small picture: the hour's own times the patches, then every lamp; multiplied over the ground. */
-function spaceBedLight(ctx, ox, oy, z, v0, v1) {
-  const C = SPACE_NEW, st = typeof todNow === 'function' && TOD.active ? todNow() : { a: 'day', b: 'day', f: 0 }, mix = (T) => { const a = T[st.a], b = T[st.b]; return Array.isArray(a) ? a.map((v, n) => v + (b[n] - v) * st.f) : a + (b - a) * st.f; };
-  const amb = mix(R.orbital ? C.amb : { ...C.amb, ...C.high }), lamp = mix(C.lamps), own = mix(C.own), k = 0.25, w = Math.ceil(R.w * k), h = Math.ceil(R.h * k), q = z * k, x0 = ox * k, y0 = oy * k;
-  if (gfxStep() === 'saver') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${amb.map((v) => Math.round(v * 255)).join()})`; ctx.fillRect(0, 0, R.w, R.h); ctx.restore(); return; }
-  const B = SPL.buf || (SPL.buf = document.createElement('canvas')); if (B.width !== w || B.height !== h) { B.width = w; B.height = h; }
-  const b = B.getContext('2d'); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.imageSmoothingEnabled = true;
-  b.fillStyle = `rgb(${amb.map((v) => Math.round(v * 255)).join()})`; b.fillRect(0, 0, w, h);
-  // (the lighter patches only as light as the hour allows: at night they'd be grey daylight on a blue deck)
-  const [P, N] = spPatches(), lit = Math.min(1, (amb[0] * 0.3 + amb[1] * 0.59 + amb[2] * 0.11) / 0.635) ** 1.15;
-  b.drawImage(N, x0 - 4 * q, y0 - 4 * q, N.width * q, N.height * q); b.globalAlpha = lit; b.drawImage(P, x0 - 4 * q, y0 - 4 * q, P.width * q, P.height * q); b.globalAlpha = 1;
-  duskLineLight(b, k, ox, oy, z); // (dusk and dawn: the line between day and night sweeping over the land, js/sunset.js)
-  b.globalCompositeOperation = 'screen';
-  spTops(b, x0, y0, q, amb); // (the rocks' own light and shade)
-  const put = (x, y, r, a, c) => { if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) return; const s = r * q; b.globalAlpha = Math.min(1, a * lamp); b.drawImage(spPool(c), x0 + x * q - s, y0 + y * q - s, s * 2, s * 2); };
-  for (const [x, y, r, a, c] of spFixed()) put(x, y, r, a, c);
-  // (in the dark each robot and building throws a small pool of its own side's color too, so friend and foe are told apart at a glance)
-  const dark = Math.min(1, (1 - lit) * 1.5), side = (p) => { const h = ownerColor(p); return SPL.side[h] || (SPL.side[h] = [1, 3, 5].map((n) => parseInt(h.slice(n, n + 2), 16))); };
-  const glow = mix(C.sides), near = [], bots = []; // (the buildings' own, from dusk on)
-  const on = []; // (what is lit: its middle, its size, how much light)
-  for (const o of S.buildings) {
+/** The hour's light in numbers, at time of day st: the ground's own (`amb`), how strongly the lamps shine, what a deposit keeps of its colors, how strongly the buildings throw their side's; how far the lighter patches go (`lit`) and how dark it is. */
+function spLightNow(st) {
+  const C = SPACE_NEW, mix = (T) => { const a = T[st.a], b = T[st.b]; return Array.isArray(a) ? a.map((v, n) => v + (b[n] - v) * st.f) : a + (b - a) * st.f; }, amb = mix(R.orbital ? C.amb : { ...C.amb, ...C.high });
+  const lit = Math.min(1, (amb[0] * 0.3 + amb[1] * 0.59 + amb[2] * 0.11) / 0.635) ** 1.15; // (the lighter patches only as light as the hour allows: at night they'd be grey daylight on a blue deck)
+  return { amb, lamp: mix(C.lamps), own: mix(C.own), glow: mix(C.sides), lit, dark: Math.min(1, (1 - lit) * 1.5) };
+}
+/** Player p's own color as numbers. */
+function spSide(p) { const h = ownerColor(p); return SPL.side[h] || (SPL.side[h] = [1, 3, 5].map((n) => parseInt(h.slice(n, n + 2), 16))); }
+/** A lamp of color c at (x, y), r tiles far and a strong, into the light's picture P (spLightPic). */
+function spLightPut(P, x, y, r, a, c) {
+  const { b, x0, y0, q, v0, v1 } = P; if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) return;
+  const s = r * q; b.globalAlpha = Math.min(1, a * P.N.lamp); b.drawImage(spPool(c), x0 + x * q - s, y0 + y * q - s, s * 2, s * 2);
+}
+/** The buildings lit up to 7 tiles from tiles v0..v1: [their middle, their size, how much light, whose]. */
+function spLightOn(v0, v1) {
+  const on = []; for (const o of S.buildings) {
     if (!buildingNightOn(o)) continue; // (not built yet, cut off or shorted: dark)
     const c = bCentre(o); if (c.x < v0.x - 7 || c.x > v1.x + 7 || c.y < v0.y - 7 || c.y > v1.y + 7) continue;
     on.push([c.x, c.y, BDEFS[o.type].foot || 1, o.type === 'wall' ? 0.4 : 1, o.owner]);
   }
+  return on;
+}
+/** The robots with their lamps on over tiles v0..v1: [where, which way they look, their side's color]. */
+function spLightBots(v0, v1) {
+  const L = []; for (const u of S.bots) if (!(u.dead || u.inside || u.ride >= 0 || u.alt || u.x < v0.x - 4 || u.x > v1.x + 4 || u.y < v0.y - 4 || u.y > v1.y + 4)) L.push([u.x, u.y, u.rface === undefined ? u.face || 0 : u.rface, spSide(u.owner)]);
+  return L;
+}
+/**
+ * The light's picture P but for the robots' lamps and what the roads take of it: the hour's own times the patches, the line between day and night (`line`),
+ * then every lamp and building (`on`: spLightOn), what the deposits keep. P: { b its context, w, h its size, x0, y0 the map's corner in it, q a tile, v0, v1
+ * the tiles it covers, N the hour's numbers }. Returns the buildings throwing their own color: [middle, size, color, how strongly].
+ */
+function spLightStill(P, on, line) {
+  const C = SPACE_NEW, { b, x0, y0, q, v0, v1 } = P, { amb, lit, dark, glow, own } = P.N, near = [];
+  b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.imageSmoothingEnabled = true;
+  b.fillStyle = `rgb(${amb.map((v) => Math.round(v * 255)).join()})`; b.fillRect(0, 0, P.w, P.h);
+  const [W, D] = spPatches(); b.drawImage(D, x0 - 4 * q, y0 - 4 * q, D.width * q, D.height * q); b.globalAlpha = lit; b.drawImage(W, x0 - 4 * q, y0 - 4 * q, W.width * q, W.height * q); b.globalAlpha = 1;
+  if (line) line(b); // (dusk and dawn: js/sunset.js)
+  b.globalCompositeOperation = 'screen';
+  spTops(b, x0, y0, q, amb); // (the rocks' own light and shade)
+  for (const [x, y, r, a, c] of spFixed()) spLightPut(P, x, y, r, a, c);
   for (const [x, y, s, w0, owner] of on) {
     let n = 0; if (dark > 0) for (const m of on) { const d = Math.max(Math.abs(m[0] - x), Math.abs(m[1] - y)) - (s + m[2]) / 2; if (d < 3) n += m[3] * (1 - Math.max(0, d) / 3); } // (its neighbors, itself among them: the closer they stand the less each throws, or a crowded base would glare)
     const w = w0 / (1 + C.crowd * dark * Math.max(0, n - w0)), r = s / 2 + 1.3;
-    put(x, y, (2.6 + s) * w0, (0.62 - 0.44 * glow) * w, C.warm); // (less of the warm light as its own comes up: the two together are white)
-    if (glow > 0.03 && x > v0.x - r && x < v1.x + r && y > v0.y - r && y < v1.y + r) { const h = side(owner); b.globalAlpha = glow * w; b.drawImage(spSpill(h, s), x0 + (x - r) * q, y0 + (y - r) * q, 2 * r * q, 2 * r * q); near.push([x, y, s, h, w * w / w0]); }
-  }
-  for (const u of S.bots) {
-    if (u.dead || u.inside || u.ride >= 0 || u.alt || u.x < v0.x - 4 || u.x > v1.x + 4 || u.y < v0.y - 4 || u.y > v1.y + 4) continue;
-    put(u.x, u.y, 1.5, 0.42, C.cool); if (dark < 0.9) put(u.x, u.y, 1.3, 0.8 * (1 - dark), C.white); if (dark > 0.05) { const h = side(u.owner); put(u.x, u.y, 1.25, 0.9 * dark, h); bots.push([u.x, u.y, h]); } // (by day the ground under a robot is a little lighter, or its dark back would sink into it)
-    const a = u.rface === undefined ? u.face || 0 : u.rface, L = 3.4 * q; b.globalAlpha = Math.min(1, 0.72 * lamp); b.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), x0 + u.x * q, y0 + u.y * q); b.drawImage(spCone(), 0.2 * q, -L * 0.4, L, L * 0.8); b.setTransform(1, 0, 0, 1, 0, 0);
+    spLightPut(P, x, y, (2.6 + s) * w0, (0.62 - 0.44 * glow) * w, C.warm); // (less of the warm light as its own comes up: the two together are white)
+    if (glow > 0.03 && x > v0.x - r && x < v1.x + r && y > v0.y - r && y < v1.y + r) { const h = spSide(owner); b.globalAlpha = glow * w; b.drawImage(spSpill(h, s), x0 + (x - r) * q, y0 + (y - r) * q, 2 * r * q, 2 * r * q); near.push([x, y, s, h, w * w / w0]); }
   }
   for (let j = Math.max(0, Math.floor(v0.y) - 2); j < Math.min(S.H, v1.y + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i < Math.min(S.W, v1.x + 2); i++) {
-    const r = S.res[tIdx(i, j)]; if (!r) continue; if (r === 4) put(i + 0.5, j + 0.5, 1.6, 0.4, C.crystal);
+    const r = S.res[tIdx(i, j)]; if (!r) continue; if (r === 4) spLightPut(P, i + 0.5, j + 0.5, 1.6, 0.4, C.crystal);
     b.globalAlpha = r === R_OIL ? own * Math.max(0, 1 - 3 * dark) : own; b.drawImage(spOwn(), x0 + (i - 0.35) * q, y0 + (j - 0.35) * q, 1.7 * q, 1.7 * q); // (a deposit keeps its own colors, by day all of them; oil after dark none, or the haze would turn it gray)
   }
-  if (dark > 0.05) { // (a road is far paler than the plates and has lamps and lit kerbs of its own: it takes less of all this)
-    b.globalAlpha = 1; b.globalCompositeOperation = 'multiply'; b.fillStyle = `rgb(${C.road.map((v) => Math.round(255 - (255 - v) * Math.min(1, dark))).join()})`;
-    for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, v1.y); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, v1.x); i++) if (S.road[tIdx(i, j)]) b.fillRect(x0 + i * q, y0 + j * q, q, q);
+  return near;
+}
+/** The lamps of `bots` (spLightBots) into P. In the dark each throws a small pool of its own side's color too, so friend and foe are told apart at a glance; by day the ground under a robot is a little lighter, or its dark back would sink into it. */
+function spLightRobots(P, bots) {
+  const C = SPACE_NEW, { b, x0, y0, q } = P, { dark, lamp } = P.N, L = 3.4 * q; b.globalCompositeOperation = 'screen';
+  for (const [x, y, a, h] of bots) {
+    spLightPut(P, x, y, 1.5, 0.42, C.cool); if (dark < 0.9) spLightPut(P, x, y, 1.3, 0.8 * (1 - dark), C.white); if (dark > 0.05) spLightPut(P, x, y, 1.25, 0.9 * dark, h);
+    b.globalAlpha = Math.min(1, 0.72 * lamp); b.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), x0 + x * q, y0 + y * q); b.drawImage(spCone(), 0.2 * q, -L * 0.4, L, L * 0.8); b.setTransform(1, 0, 0, 1, 0, 0);
   }
-  b.globalAlpha = 1;
+}
+/** What the roads take of P's light in the dark: a road is far paler than the plates and has lamps and lit kerbs of its own. Last of all. */
+function spLightRoads(P) {
+  const { b, x0, y0, q, v0, v1 } = P, { dark } = P.N; if (dark <= 0.05) return;
+  b.globalAlpha = 1; b.globalCompositeOperation = 'multiply'; b.fillStyle = `rgb(${SPACE_NEW.road.map((v) => Math.round(255 - (255 - v) * Math.min(1, dark))).join()})`;
+  for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, v1.y); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, v1.x); i++) if (S.road[tIdx(i, j)]) b.fillRect(x0 + i * q, y0 + j * q, q, q);
+}
+/** A small canvas of SPL's by name, at least w x h px, its context. */
+function spLightSheet(name, w, h) { const c = SPL[name] || (SPL[name] = document.createElement('canvas')); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c.getContext('2d'); }
+
+/**
+ * The light's picture made as large as the screen and kept, a margin wider than the view, laid over the ground px for px. Enlarging the small picture anew
+ * for every frame was most of what this light cost (without the graphics chip four times what laying it on does), and hardly any of it changes from one frame
+ * to the next: it is made again when the zoom, the hour (in steps of 1/128), a building, a deposit, a road or a lamp changes, or the view comes to the end of
+ * the margin; between, only the blocks of it a robot's lamps have moved over. It lies on whole px of the screen, as the decks do. `past`: the night's shade over
+ * all of it, once the line of dusk has gone over (duskLineShade). Returns what spLightStill does, or null while the zoom is changing (or it was made a moment
+ * ago): then, and while that line is crossing the land in view, it's enlarged straight onto the ground (spaceBedLight).
+ */
+const SP_KEPT = { on: true, px: 4, block: 16, margin: 128, wait: 3, much: 0.5 }; // (px: how much larger it's drawn than made; block: px of the small picture; margin: px of the screen; wait: frames between two makings; much: over this share of blocks changed, it's enlarged straight onto the ground for the frame)
+function spLightKept(ctx, ox, oy, z, st, bots, past) {
+  const K = SPL.kept || (SPL.kept = { n: 0, at: -9, z: 0 }), d = R.dpr || 1, steady = K.last === z + '|' + d; K.last = z + '|' + d; K.n++;
+  if (!SP_KEPT.on || !steady || !ctx.getTransform) return null;
+  const c = Math.max(1, Math.round(SP_KEPT.px * d)), Z = z * d, q = Z / c, X = Math.round(ox * d), Y = Math.round(oy * d), cw = Math.round(R.w * d), ch = Math.round(R.h * d); // (c: screen px to one of the small picture's)
+  // (all below in px of the small picture from the map's corner: how far there is land, with the rock's sides below it; what of it is in view)
+  const lx0 = Math.floor(-q), ly0 = Math.floor(-q), lx1 = Math.ceil((S.W + 1) * q), ly1 = Math.ceil((S.H + 2.2) * q), sx0 = Math.max(lx0, Math.floor(-X / c)), sy0 = Math.max(ly0, Math.floor(-Y / c)), sx1 = Math.min(lx1, Math.ceil((cw - X) / c)), sy1 = Math.min(ly1, Math.ceil((ch - Y) / c));
+  if (sx1 <= sx0 || sy1 <= sy0) return []; // (nothing but space in view)
+  if (past) past[0] = Math.round(past[0] * 128) / 128;
+  const f = Math.round(st.f * 128) / 128, id = [z, d, st.a, st.b, f, past, R.w, R.h, R.gpuResets || 0, gfxStep(), SPACE_NEW.tops, SPL.isleFor === S && SPL.isles ? SPL.isles.reduce((a, k) => a + (k.done ? 1 : 0), 0) : -1].join('|'), lamps = spFixed();
+  // (what stands in it, as one number)
+  const mark = () => {
+    let h = 7; const add = (v) => { h = Math.imul(h ^ v, 0x01000193); h ^= h >>> 15; };
+    K.on = spLightOn(K.v0, K.v1); for (const [x, y, s, w, o] of K.on) { const e = spSide(o); add(x * 4); add(y * 4); add(s * 8 + (w < 1 ? 1 : 0)); add(e[0] << 16 | e[1] << 8 | e[2]); }
+    for (let j = Math.max(0, Math.floor(K.v0.y) - 2); j < Math.min(S.H, K.v1.y + 2); j++) for (let i = Math.max(0, Math.floor(K.v0.x) - 2), t = tIdx(i, j); i < Math.min(S.W, K.v1.x + 2); i++, t++) if (S.res[t] || S.road[t]) { add(t); add(S.res[t] * 2 + (S.road[t] ? 1 : 0)); }
+    return h;
+  };
+  let made = K.of === S && K.id === id && K.lamps === lamps && sx0 >= K.gx && sy0 >= K.gy && sx1 <= K.gx + K.w && sy1 <= K.gy + K.h && mark() === K.mark;
+  const paint = (all) => { // (the small picture: what stays put, the robots' lamps, the roads)
+    const P = K.P = { b: spLightSheet('keptNow', K.w, K.h), w: K.w, h: K.h, x0: -K.gx, y0: -K.gy, q, v0: K.v0, v1: K.v1, N: K.N }; P.b.globalAlpha = 1; P.b.globalCompositeOperation = 'copy'; P.b.drawImage(SPL.keptStill, 0, 0);
+    spLightRobots(P, all); spLightRoads(P); return SPL.keptNow;
+  };
+  const grow = (g, pic) => g.drawImage(pic, 0, 0, K.w, K.h, 0, 0, K.w * c, K.h * c), fresh = !made;
+  if (!made) {
+    if (K.n - K.at < SP_KEPT.wait) return null;
+    const m = Math.ceil(SP_KEPT.margin * d / c), w = Math.min(lx1 - lx0, Math.ceil(cw / c) + 2 * m + 1), h = Math.min(ly1 - ly0, Math.ceil(ch / c) + 2 * m + 1); // (always the same size at one zoom, so that its canvases are kept)
+    Object.assign(K, { of: S, id, lamps, at: K.n, w, h, gx: clamp(Math.floor(-X / c) - m, lx0, lx1 - w), gy: clamp(Math.floor(-Y / c) - m, ly0, ly1 - h), N: spLightNow({ a: st.a, b: st.b, f }) });
+    K.v0 = { x: K.gx / q, y: K.gy / q }; K.v1 = { x: (K.gx + w) / q, y: (K.gy + h) / q }; K.mark = mark();
+    K.near = spLightStill({ b: spLightSheet('keptStill', w, h), w, h, x0: -K.gx, y0: -K.gy, q, v0: K.v0, v1: K.v1, N: K.N }, K.on, past ? (b) => duskLinePast(b, ...past, w, h) : null);
+    K.big = spLightSheet('keptBig', w * c, h * c); K.big.imageSmoothingEnabled = true; K.big.globalCompositeOperation = 'source-over';
+    made = true;
+  }
+  // (which blocks each robot's lamps reach, and what they'd show: a number a block, compared with what is in the picture)
+  const B = SP_KEPT.block, bw = Math.ceil(K.w / B), bh = Math.ceil(K.h / B), now = K.now && K.now.length === bw * bh ? K.now.fill(0) : (K.now = new Int32Array(bw * bh)); if (!K.has || K.has.length !== bw * bh) K.has = new Int32Array(bw * bh);
+  const box = bots.map(([x, y, a, e]) => {
+    const u = x * q - K.gx, v = y * q - K.gy, C = Math.cos(a) * q, D = Math.sin(a) * q, xs = [0.2 * C - 1.36 * D, 0.2 * C + 1.36 * D, 3.6 * C - 1.36 * D, 3.6 * C + 1.36 * D], ys = [0.2 * D + 1.36 * C, 0.2 * D - 1.36 * C, 3.6 * D + 1.36 * C, 3.6 * D - 1.36 * C], r = 1.5 * q;
+    let h = Math.imul(Math.round(u * 8) * 65537 + Math.round(v * 8), 0x9E3779B1) ^ Math.imul(Math.round(a * 128) + 9, 0x85EBCA6B) ^ Math.imul(e[0] << 16 | e[1] << 8 | e[2], 0xC2B2AE35); h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D) | 1;
+    const o = [Math.max(0, Math.floor((u + Math.min(-r, ...xs) - 1.5) / B)), Math.max(0, Math.floor((v + Math.min(-r, ...ys) - 1.5) / B)), Math.min(bw - 1, Math.floor((u + Math.max(r, ...xs) + 1.5) / B)), Math.min(bh - 1, Math.floor((v + Math.max(r, ...ys) + 1.5) / B))];
+    for (let j = o[1]; j <= o[3]; j++) for (let i = o[0]; i <= o[2]; i++) now[j * bw + i] += h; return o;
+  });
+  let pic = K.big.canvas, one = 1;
+  if (fresh) { grow(K.big, paint(bots)); K.has.set(now); }
+  else {
+    const i0 = Math.max(0, Math.floor((sx0 - K.gx) / B)), i1 = Math.min(bw - 1, Math.floor((sx1 - 1 - K.gx) / B)), j0 = Math.max(0, Math.floor((sy0 - K.gy) / B)), j1 = Math.min(bh - 1, Math.floor((sy1 - 1 - K.gy) / B)), off = (i, j) => now[j * bw + i] !== K.has[j * bw + i]; let n = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (off(i, j)) n++;
+    if (n > SP_KEPT.much * (i1 - i0 + 1) * (j1 - j0 + 1)) { pic = paint(bots); one = c; }
+    else if (n) {
+      const src = paint(bots.filter((_, k) => { const o = box[k]; for (let j = Math.max(o[1], j0); j <= Math.min(o[3], j1); j++) for (let i = Math.max(o[0], i0); i <= Math.min(o[2], i1); i++) if (off(i, j)) return true; return false; })), g = K.big;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (off(i, j)) {
+        let e = i; while (e <= i1 && off(e, j)) { K.has[j * bw + e] = now[j * bw + e]; e++; }
+        g.save(); g.beginPath(); g.rect(i * B * c, j * B * c, (e - i) * B * c, B * c); g.clip(); grow(g, src); g.restore();
+      }
+    }
+  }
+  const T = ctx.getTransform(), x = X + K.gx * c, y = Y + K.gy * c, u0 = Math.max(0, -x), u1 = Math.min(K.w * c, cw - x), w0 = Math.max(0, -y), w1 = Math.min(K.h * c, ch - y); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (one > 1) ctx.drawImage(pic, 0, 0, K.w, K.h, x, y, K.w * c, K.h * c); else ctx.drawImage(pic, u0, w0, u1 - u0, w1 - w0, x + u0, y + w0, u1 - u0, w1 - w0);
+  ctx.setTransform(T); return K.near;
+}
+/** The light over the decks and all that lies on them, in one small picture: the hour's own times the patches, then every lamp; multiplied over the ground. */
+function spaceBedLight(ctx, ox, oy, z, v0, v1) {
+  const C = SPACE_NEW, st = typeof todNow === 'function' && TOD.active ? todNow() : { a: 'day', b: 'day', f: 0 }, N = spLightNow(st), { lamp, dark, glow } = N;
+  if (gfxStep() === 'saver') { DUSK.st = null; ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${N.amb.map((v) => Math.round(v * 255)).join()})`; ctx.fillRect(0, 0, R.w, R.h); ctx.restore(); return; }
+  const D = duskFrame(z), line = duskLineOver(D, ox, oy, z), bots = spLightBots(v0, v1); // (dusk and dawn: the line between day and night sweeping over the land, js/sunset.js, where duskSky needs D too)
   ctx.save(); ctx.imageSmoothingEnabled = true;
   if (lamp > 0.9 && gfxStep() !== 'auto') { const v = Math.round(255 * C.scatter * lamp); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(0, 0, R.w, R.h); } // (a little of the light back as haze round the lamps: added to the ground first, so that the one pass below lays on both; not on Auto)
-  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
+  ctx.globalCompositeOperation = 'multiply';
+  let near = line === 1 ? null : spLightKept(ctx, ox, oy, z, st, bots, line ? duskLineShade(D) : null);
+  if (!near) {
+    const k = 0.25, w = Math.ceil(R.w * k), h = Math.ceil(R.h * k), P = { b: spLightSheet('buf', w, h), w, h, x0: ox * k, y0: oy * k, q: z * k, v0, v1, N };
+    near = spLightStill(P, spLightOn(v0, v1), line === 1 ? (b) => duskLineLight(b, D, k) : line ? (b) => duskLinePast(b, ...duskLineShade(D), w, h) : null); spLightRobots(P, bots); spLightRoads(P); ctx.drawImage(SPL.buf, 0, 0, w, h, 0, 0, w / k, h / k);
+  }
   // (close round each robot its side's color once more, added: the plates are too dark to show it by themselves, and the robot is darker still)
-  if (bots.length) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.34 * dark; for (const [x, y, c] of bots) ctx.drawImage(spPool(c), ox + (x - 0.95) * z, oy + (y - 0.95) * z, 1.9 * z, 1.9 * z); }
+  if (bots.length && dark > 0.05) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.34 * dark; for (const [x, y, , c] of bots) ctx.drawImage(spPool(c), ox + (x - 0.95) * z, oy + (y - 0.95) * z, 1.9 * z, 1.9 * z); }
   // (close round each building the light is stronger than white paint can show: there the plates come up past their own colour, seams and all)
-  if (glow > 0.03) { const past = C.past[R.grave ? 1 : 0]; ctx.globalCompositeOperation = 'color-dodge'; for (const [x, y, s, c, w] of near) { const r = s / 2 + 1.3; ctx.globalAlpha = glow * w; ctx.drawImage(spSpill(c.map((v) => Math.round(v * past)), s), ox + (x - r) * z, oy + (y - r) * z, 2 * r * z, 2 * r * z); } }
+  if (glow > 0.03) { const past = C.past[R.grave ? 1 : 0]; ctx.globalCompositeOperation = 'color-dodge'; for (const [x, y, s, c, w] of near) { const r = s / 2 + 1.3; if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) continue; ctx.globalAlpha = glow * w; ctx.drawImage(spSpill(c.map((v) => Math.round(v * past)), s), ox + (x - r) * z, oy + (y - r) * z, 2 * r * z, 2 * r * z); } }
   ctx.restore();
 }
 /** The hour's own value of T (one for each time of day, three numbers). */

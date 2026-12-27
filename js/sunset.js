@@ -539,22 +539,39 @@ function duskLine(D, x, ox, oy, z) {
 }
 
 /**
- * The same line on the space maps, drawn into their light picture `b` (a share k of the screen's size) before the lamps
- * are put in it, so a lamp still opens the dark behind the line (spaceBedLight, js/space-look.js). Clipped to the land
- * with the rest of that light. The frame's sunset is worked out here (duskFrame), as duskGround isn't called there.
+ * The same line on the space maps, for the frame (D: duskFrame, which duskGround isn't called there to work out): how it lies to the land in view. 0: there
+ * is none, or it hasn't come (or has gone) and the land is all in the light; 1: it's crossing; 2: it has gone over and all the land in view is on its night side.
  */
-function duskLineLight(b, k, ox, oy, z) {
-  const D = duskFrame(z);
-  if (!D || !D.B.terminator || (typeof SKY !== 'undefined' && SKY.on)) return;
-  const a = D.env / (D.dawn ? 0.62 : 1), soft = Math.max(4, z * 0.4), steps = 4;
+function duskLineOver(D, ox, oy, z) {
+  if (!D || !D.B.terminator || (typeof SKY !== 'undefined' && SKY.on)) return 0;
   duskLine(D, duskClock(), ox, oy, z);
+  let x0 = Infinity, x1 = -Infinity; for (let y = 0; y <= R.h + 8; y += 8) { const x = D.lineAt(y); if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  const m = Math.max(4, z * 0.4) * 1.6, before = x1 + m < Math.max(0, ox - z), past = x0 - m > Math.min(R.w, ox + (S.W + 1) * z); // (before, past: it lies left or right of all the land in view, its soft edge with it)
+  return before ? (D.dawn ? 0 : 2) : past ? (D.dawn ? 2 : 0) : 1;
+}
+/** How much of the night's shade the line leaves behind it, and that shade's color. */
+function duskLineShade(D) { return [D.env / (D.dawn ? 0.62 : 1), duskRgb(D.pal.shade)]; }
+const DUSK_LINE_STEPS = 4; // (its soft edge: so many steps of shade, one over the other; past it they lie over all)
+
+/**
+ * The line crossing (duskLineOver: 1), drawn into the space maps' light picture `b` (a share k of the screen's size) before the lamps
+ * are put in it, so a lamp still opens the dark behind the line (spaceBedLight, js/space-look.js). Clipped to the land
+ * with the rest of that light.
+ */
+function duskLineLight(b, D, k) {
+  const [a, shade] = duskLineShade(D), soft = Math.max(4, R.cam.z * 0.4), steps = DUSK_LINE_STEPS;
   b.save(); b.setTransform(k, 0, 0, k, 0, 0);
-  b.globalCompositeOperation = 'multiply'; b.fillStyle = duskRgb(D.pal.shade);
+  b.globalCompositeOperation = 'multiply'; b.fillStyle = shade;
   for (let i = 0; i < steps; i++) { b.globalAlpha = (0.78 * a) / steps; duskNightPath(b, D, -soft + (2 * soft * (i + 0.5)) / steps); b.fill(); }
   // the last light along it: low, warm from the planet's air it has come through
   b.globalCompositeOperation = 'screen'; b.globalAlpha = 0.5 * a; b.strokeStyle = 'rgb(190,120,84)'; b.lineWidth = soft * 0.8;
   b.beginPath(); for (let y = 0; y <= R.h + 8; y += 8) { const x = D.lineAt(y) + (D.dawn ? soft : -soft); if (y === 0) b.moveTo(x, y); else b.lineTo(x, y); } b.stroke();
   b.restore();
+}
+/** The same once it has gone over (2): its shade (a, shade: duskLineShade) over all of the picture, w x h px. */
+function duskLinePast(b, a, shade, w, h) {
+  b.globalCompositeOperation = 'multiply'; b.fillStyle = shade; b.globalAlpha = (0.78 * a) / DUSK_LINE_STEPS; for (let i = 0; i < DUSK_LINE_STEPS; i++) b.fillRect(0, 0, w, h);
+  b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
 }
 
 /**
