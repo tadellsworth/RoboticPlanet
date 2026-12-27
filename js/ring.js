@@ -12,7 +12,7 @@
  *       the planet is lit gibbous; at dusk the star sinks to its limb and the planet thins to a crescent; at night
  *       Corvane is behind it, a dark disc with a thin edge of lit air and the colonies' lights, the Ring glowing with the light
  *       it lets through; at dawn the star comes out on the other limb. Each time of day has its picture of the planet,
- *       crossfaded as the day turns. It slides a little as the view pans (2 %, within its margin);
+ *       crossfaded as the day turns, and so has the Ring behind it (ringKeep: only this hour's and the next's are kept). It slides a little as the view pans (2 %, within its margin);
  *       over it, each frame: Corvane's flare and the lens (a streak and a few ghosts) while it's out, lightning in the
  *       planet's night, a few of the Ring's rocks drifting by (nearer: they slide more, darken at night, and keep the
  *       light on one side as they turn), and now and then a streak of ringfall. All of it is darker and softer than what
@@ -26,7 +26,7 @@
  *     drifting rocks, ringfall or lens ghosts; reduced motion: everything holds still.
  */
 
-const RSP = { of: null, tiles: null, spr: {}, fit: new Map(), falls: [], next: 0, last: 0, t: 0, landFor: null, rocks: null, far: null };
+const RSP = { of: null, tiles: null, spr: {}, fit: new Map(), falls: [], next: 0, last: 0, t: 0, landFor: null, rocks: null, far: null, shown: null };
 const _ra = { state: '', img: new Map() };
 
 /** Load The Ring's pictures (art/ring/ring-art.js: window.RING_ART, the list and layout; the pictures beside it). */
@@ -37,7 +37,7 @@ function ensureRingArt() {
     const A = window.RING_ART;
     if (!A) { _ra.state = 'failed'; return; }
     _ra.state = 'in';
-    for (const name in A) if (A[name] && A[name].w) ringImg(name);
+    for (const name in A) if (A[name] && A[name].w && !/^(planet|ring)-/.test(name)) ringImg(name); // (the planet's: ringKeep)
   };
   if (window.RING_ART) { go(); return; }
   const s = document.createElement('script');
@@ -57,6 +57,22 @@ function ringImg(name) {
     if (A && A[name]) loadImg(d && d[name] ? d[name] : `art/ring/${name}.webp`, (img) => { e.img = img; });
   }
   return e.img;
+}
+
+/**
+ * Ithaca I's and the Ring's pictures for this time of day (day: rspDay) and the next one's, looked up 45 s ahead as the sprites' are
+ * (todFrame); the other hours' are let go. Returns the hours to draw and how much of each: what of this hour is in, and till any of it is
+ * (the first moments, or a jump in photo mode) what showed last.
+ */
+function ringKeep(A, day) {
+  const both = (n) => ringImg('planet-' + n) && ringImg('ring-' + n), on = Object.keys(day).filter((n) => day[n] > 0.02 && A['planet-' + n]), want = new Set(on);
+  if (typeof todMode === 'function' && S && todMode() === 'cycle' && !todHeld()) { const p = todAt((TOD.over != null ? TOD.over : S.time) + 45); want.add(p.a); want.add(p.b); }
+  for (const n of want) if (A['planet-' + n]) both(n);
+  const got = on.filter(both), out = {};
+  if (!got.length) return RSP.shown || out;
+  for (const n of got) out[n] = day[n];
+  for (const n of Object.keys(day)) if (!want.has(n)) for (const k of ['planet-' + n, 'ring-' + n]) { _ra.img.delete(k); RSP.fit.delete(k); }
+  return (RSP.shown = out);
 }
 
 /** Picture `name` scaled once to w × h device px (smoothly, in halving steps), for drawing unscaled each frame. */
@@ -153,14 +169,14 @@ function rspRockSheets(A) {
   return (RSP.rocks = { of: A, img, dark });
 }
 
-/** Where the bodies sit for a view W × H (css px, no pan): the planet (px, py, pr and its scale k), Argos, Corvane. */
+/** Where the bodies sit for a view W × H (css px, no pan): the planet (px, py and its radius pr), Argos, Corvane. */
 function rspLayout(A, day, W, H) {
-  const L = A.layout, lay = H > W * 1.1 ? L.tall : L.wide, mn = Math.min(W, H), P = A['planet-day'];
+  const L = A.layout, lay = H > W * 1.1 ? L.tall : L.wide, mn = Math.min(W, H);
   const pr = clamp(lay.planet[2] * mn, 90, 560), px = lay.planet[0] * W, py = lay.planet[1] * H;
   let ux = 0, uy = 0;
   for (const n in day) { const s = L.sun[n] || L.sun.day; ux += s[0] * day[n]; uy += s[1] * day[n]; }
   return {
-    px, py, pr, k: pr / P.r, mx: lay.argos[0] * W, my: lay.argos[1] * H, mr: clamp(lay.argos[2] * mn, 14, 90),
+    px, py, pr, mx: lay.argos[0] * W, my: lay.argos[1] * H, mr: clamp(lay.argos[2] * mn, 14, 90),
     sx: px + ux * pr, sy: py + uy * pr, clear: clamp((Math.hypot(ux, uy) - 0.9) / 0.5, 0, 1), // (clear: how far Corvane is out from behind the planet)
   };
 }
@@ -171,9 +187,9 @@ function rspLayout(A, day, W, H) {
  * than the view all round, so the whole of it can slide a little as the view pans. Each frame then draws it once.
  */
 function rspFar(A, day, W, H, d) {
-  const m = Math.round(Math.max(W, H) * 0.04), q = (v) => Math.round(v * 24);
-  let got = 0;
-  for (const e of _ra.img.values()) if (e.img) got++;
+  const m = Math.round(Math.max(W, H) * 0.04), q = (v) => Math.round(v * 24), show = ringKeep(A, day), order = Object.keys(show).sort((a, b) => show[b] - show[a]);
+  let got = order.join(' ');
+  for (const [n, e] of _ra.img) if (e.img && !/^(planet|ring)-/.test(n)) got += ' ' + n;
   const key = [W, H, d, got, q(day.day), q(day.morning), q(day.evening), q(day.night)].join(',');
   if (RSP.far && RSP.far.key === key) return RSP.far;
   const c = (RSP.far && RSP.far.c) || document.createElement('canvas'), cw = W + 2 * m, ch = H + 2 * m;
@@ -193,21 +209,21 @@ function rspFar(A, day, W, H, d) {
     for (let y = -o; y < ch; y += size) for (let x = -o * 0.7; x < cw; x += size) g.drawImage(tile, x, y, size, size);
   }
   g.translate(m, m);
-  const Lo = rspLayout(A, day, W, H), P = A['planet-day'];
+  const Lo = rspLayout(A, day, W, H);
   // Corvane first (the planet hides it when it's behind): its wide glare and its picture
   g.globalCompositeOperation = 'lighter';
   { const r = Lo.pr * 1.5; g.globalAlpha = 0.10; g.drawImage(rspSprite('corona', '255,150,80'), Lo.sx - r, Lo.sy - r, r * 2, r * 2); }
   const cv = ringImg('corvane');
   if (cv) { const r = Lo.pr * A.layout.sunSize; g.globalAlpha = 1; g.drawImage(cv, Lo.sx - r, Lo.sy - r, r * 2, r * 2); }
   g.globalCompositeOperation = 'source-over';
-  // Ithaca I: the picture for the time of day, crossfaded into the next
-  const order = Object.keys(day).filter((n) => day[n] > 0.02 && A['planet-' + n]).sort((a, b) => day[b] - day[a]);
-  const pw = P.w * Lo.k, ph = P.h * Lo.k;
-  order.forEach((n, i) => {
-    const pc = rspFit('planet-' + n, pw * d, ph * d);
+  // Ithaca I: the Ring first, whole, and the planet over it with the part of the Ring that passes before it in its own picture; the time
+  // of day's crossfaded into the next (each laid on whole pixels of the screen, or it would go soft)
+  const at = (v) => Math.round((v + m) * d) / d - m;
+  for (const kind of ['ring-', 'planet-']) order.forEach((n, i) => {
+    const Q = A[kind + n], k = Lo.pr / Q.r, pc = rspFit(kind + n, Q.w * k * d, Q.h * k * d);
     if (!pc) return;
-    g.globalAlpha = i === 0 ? 1 : day[n] / (day[n] + day[order[0]]);
-    g.drawImage(pc, Lo.px - P.cx * Lo.k, Lo.py - P.cy * Lo.k, pw, ph);
+    g.globalAlpha = i === 0 ? 1 : show[n] / (show[n] + show[order[0]]);
+    g.drawImage(pc, at(Lo.px - Q.cx * k), at(Lo.py - Q.cy * k), pc.width / d, pc.height / d);
   });
   // Argos, lit, or backlit as the rocks go into the planet's shadow
   const M = A['argos-day'], mk = Lo.mr / M.r, mw = M.w * mk, mh = M.h * mk, dark = day.night + 0.5 * (day.evening + day.morning);

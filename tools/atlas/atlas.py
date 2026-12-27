@@ -4,7 +4,7 @@
 # orbit() puts the Lore guide's Ithaca I from orbit (art/lore/ithaca.webp, and its crop art/menu/campaign.webp) together from the Ring
 # map's own sky, planet, star and moon (art/ring/, tools/ringsky/ringsky.py: run that first).
 # Usage: python3 tools/atlas/make.py atlas (or orbit)
-import os, math, numpy as np
+import os, math, json, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import planet as P, shape as SH
 from lines import lines
@@ -109,6 +109,9 @@ def orbit():
     for x, y, l in ((940, 250, 90), (1064, 196, 60), (1120, 268, 120), (1240, 214, 70), (1010, 356, 80)):
         for k in range(40): t = k / 40; d.line([x + l * .62 * t, y + l * t, x + l * .62 * (t + .03), y + l * (t + .03)], fill=int(235 * t ** 1.6), width=2 + (t > .8))
     im.paste((255, 226, 196), (0, 0), f.filter(ImageFilter.GaussianBlur(.9)))
-    p = A('planet-day.webp'); im.alpha_composite(p, (X - p.width // 2, Y - p.height // 2)); m = A('argos-day.webp').resize((136, 136), Image.LANCZOS); im.alpha_composite(m, (2200, 76))
+    art = json.loads(open(os.path.join(P.ROOT, 'art', 'ring', 'ring-art.js')).read().split('window.RING_ART = ', 1)[1].rstrip().rstrip(';'))
+    for n in ('ring-day', 'planet-day'):                        # (the Ring first, then the planet with the Ring's front over it; Ithaca I 420 px in radius)
+        q = art[n]; k = 420 / q['r']; p = A(n + '.webp').resize((round(q['w'] * k), round(q['h'] * k)), Image.LANCZOS); im.alpha_composite(p, (round(X - q['cx'] * k), round(Y - q['cy'] * k)))
+    m = A('argos-day.webp').resize((136, 136), Image.LANCZOS); im.alpha_composite(m, (2200, 76))
     im = im.convert('RGB').resize((1280, 720), Image.LANCZOS); c = im.crop((748 - 232, 372 - 232, 748 + 232, 372 + 232)).resize((160, 160), Image.LANCZOS)
     for o, f, q in ((im, 'lore/ithaca.webp', 86), (c, 'menu/campaign.webp', 84)): fn = os.path.join(P.ROOT, 'art', f); o.save(fn, quality=q, method=6); print(f, os.path.getsize(fn))

@@ -4,10 +4,16 @@
 #   look    'shadow' (the installed one: Shadow pass, the planet's light following the day), or the two other concepts
 #           from the design canvas, 'crescent' and 'ringplane'
 #   outDir  art/ring by default: writes the pictures (.webp) and ring-art.js (the list, sizes and where each goes)
-#   name    only these pictures (sky, planet-day, argos-day, rocks ...); the rest of ring-art.js then stays as it is
-# Everything here stands behind the play: dark, soft and grey (ART_GUIDE.md, "Space: the shared look").
+#   name    only these pictures (sky, planet-day, ring-day, argos-day, rocks ...); the rest of ring-art.js then stays as it is
+# Set before it:
+#   GROUND=folder   the finer ground, made first (python3 tools/atlas/finer.py folder disc; not in the repository). Without it the
+#                   planet is painted from art/globe and comes out soft
+#   RP=300          the planet's radius in px (648 as installed); SS=1 (2 as installed): paint quick small ones to try things
+# The planet is the true one: every place comes from the atlas's data through tools/atlas/view.py. python3 tools/planet-check.py checks
+# the finished pictures against it. The Ring is a picture of its own (ring-*), drawn behind the planet; the part of it that passes in front
+# is in the planet's. Everything here stands behind the play: calm, and darker than the decks (ART_GUIDE.md, "Space: the shared look").
 # Paint all four planets after a change to the ground or the clouds: the game fades one into the next.
-# Needs numpy, scipy and Pillow. One to three minutes a planet; DRAFT=1 before it paints them at half size. ART_GUIDE.md: Batch 40, The Ring's backdrop.
+# Needs numpy, scipy and Pillow, and 2 GB of memory. About a minute a planet. ART_GUIDE.md: Batch 40, The Ring's backdrop.
 import sys, os, json, math, numpy as np
 from scipy import ndimage as nd
 from PIL import Image
@@ -15,7 +21,9 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'renderer', 'post'))
-from orbital_sky import fbm3, hash3, heaps, atlas_lights  # the same planet, seen from closer there: its clouds and its towns are made alike
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'atlas'))
+from orbital_sky import fbm3
+import view as V   # which place of Ithaca I lies where in the picture, and its ground (tools/atlas/finer.py)
 LOOK = sys.argv[1] if len(sys.argv) > 1 else 'shadow'
 ONLY = sys.argv[3:]
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'art', 'ring')
@@ -37,11 +45,11 @@ def noise2(h, w, scale, seed, octaves=5, gain=0.5):
         if s < 1.5: break
     return np.clip(out / tot, 0, 1)
 
-def save(name, rgba, q=86):
+def save(name, rgba, q=86, aq=90):
     a = np.clip(rgba * 255 + 0.5, 0, 255).astype(np.uint8)
     im = Image.fromarray(a, 'RGBA' if a.shape[2] == 4 else 'RGB')
     p = os.path.join(OUT, name + '.webp')
-    im.save(p, 'WEBP', quality=q, method=6, alpha_quality=90)
+    im.save(p, 'WEBP', quality=q, method=6, alpha_quality=aq)
     print('wrote', os.path.relpath(p, ROOT), im.size, os.path.getsize(p) // 1024, 'KB')
     return im.size
 
@@ -52,15 +60,6 @@ def down(a, k=2):
 
 def premul_to_straight(c, a):
     return np.where(a[..., None] > 1e-4, c / np.maximum(a[..., None], 1e-4), 0)
-
-# ------------------------------------------------------------------------------------------------------------- textures
-def tex(p, mode=None):
-    im = Image.open(os.path.join(ROOT, p))
-    if mode: im = im.convert(mode)
-    return np.asarray(im).astype(np.float32) / 255.0
-
-GLOBE = tex('art/globe/ithaca-4096.webp', 'RGBA')            # colour; alpha: 1 land, 0.88 sea
-TOWNS = atlas_lights()
 
 def sample(img, u, v):
     """Bilinear lookup in an equirectangular map, u 0..1 round (wrapping), v 0..1 north to south."""
@@ -74,179 +73,207 @@ def sample(img, u, v):
     return a * (1 - fy) + b * fy
 
 # ------------------------------------------------------------------------------------------------------- Ithaca I + Ring
+# The same planet as the Contingency globe, spot for spot: tools/atlas/view.py says which place lies under each px of the disc, and the
+# ground comes from tools/atlas/finer.py's layers (the folder GROUND names), or without them from the globe's own picture, a little softer.
 RING_BANDS = [  # (radius in planet radii, half-width, optical depth): the menu planet's five bands, filled out
     (1.40, 0.035, 0.18), (1.47, 0.05, 0.32), (1.56, 0.035, 0.22), (1.635, 0.05, 0.55), (1.70, 0.04, 0.42),
     (1.81, 0.035, 0.75), (1.865, 0.02, 0.5), (1.93, 0.05, 0.26), (2.02, 0.03, 0.09),
 ]
+_BOX = np.random.default_rng(505).random((64, 64, 64)).astype(np.float32)
+def fbm(p, freq, octaves, gain=0.55, seed=0):
+    """Smooth noise over points p (n x 3), 0..1 and about 0.5, its largest shapes 1 / freq across, each octave half the size and gain as strong."""
+    out, amp, tot = 0.0, 1.0, 0.0; at = np.random.default_rng(seed).random((octaves, 3)) * 64
+    for o in range(octaves):
+        q = p * freq + at[o]; i = np.floor(q); f = q - i; q = i + f * f * (3 - 2 * f)
+        out = out + amp * nd.map_coordinates(_BOX, [q[..., k] for k in range(3)], order=1, mode='grid-wrap', output=np.float32); tot += amp; amp *= gain; freq *= 2.03
+    return out / tot
 
-def ring_tau(rho, az):
-    t = np.zeros_like(rho)
-    for r0, w, d in RING_BANDS: t += d * np.exp(-((rho - r0) / w) ** 2)
-    rng = np.random.default_rng(77)
-    fine = np.zeros_like(rho)
-    for k in range(14):  # ringlets
-        f = 40 + rng.random() * 260; ph = rng.random() * 6.28
-        fine += np.sin(rho * f + ph) * (0.5 / (1 + k * 0.4))
-    t *= 1 + 0.35 * fine / 2.2
-    t *= 1 + 0.08 * np.sin(az * 3 + rho * 9)  # (a faint lopsidedness: the clumps of a broken moon)
-    t *= 0.7
-    t *= sstep(1.33, 1.40, rho) * (1 - sstep(2.04, 2.12, rho))
-    t[(rho > 1.735) & (rho < 1.765)] *= 0.12  # the gap
-    return np.maximum(t, 0)
+RHO0, RHO1, RN = 1.30, 2.16, 8192                # the Ring's profile, one line from its inner edge outward, RN samples
 
-def ring_colour(rho):
-    # grey regolith dust inside, the broken moon's coral-cream outside; each ringlet a slightly different shade
-    k = clamp((rho - 1.35) / 0.75)[..., None]
-    inner = np.array([0.60, 0.58, 0.60]); outer = np.array([0.96, 0.80, 0.66])
-    rng = np.random.default_rng(78); sh = np.zeros_like(rho)
-    for j in range(9): sh += np.sin(rho * (25 + rng.random() * 120) + rng.random() * 6.28) * 0.5 / (1 + j * 0.5)
-    shade = (0.82 + 0.18 * np.tanh(sh))[..., None]
-    return (inner * (1 - k) + outer * k) * shade
+def ring_profile():
+    """The Ring from its inner edge to its outer one: its optical depth and its color, [tau, r, g, b] by radius, and softer and softer copies
+    of it (each twice as soft): bands, some thousand ringlets of every width, two clean gaps, grey grit in the thin parts, coral dust in the thick."""
+    rho = np.linspace(RHO0, RHO1, RN); t = sum(d * np.exp(-((rho - r0) / w) ** 2) for r0, w, d in RING_BANDS); rng = np.random.default_rng(77)
+    def lines(f, n): return np.interp(rho * f, np.arange(int(RHO1 * f) + 3), rng.normal(0, 1, int(RHO1 * f) + 3)) * n
+    fine = sum(lines(f, 0.17 * (30 / f) ** 0.18) for f in (22, 41, 77, 140, 260, 430))
+    t = t * 0.7 * np.exp(1.15 * fine); hue = sum(lines(f, 0.6) for f in (13, 37, 90))
+    for a, b, k in ((1.735, 1.765, 0.10), (1.892, 1.899, 0.20), (1.515, 1.521, 0.35)): t *= 1 - (1 - k) * sstep(a - 0.004, a, rho) * (1 - sstep(b, b + 0.004, rho))   # the gaps
+    t *= sstep(1.345, 1.385, rho) * (1 - sstep(2.05, 2.10, rho))
+    k = clamp((rho - 1.35) / 0.70)[:, None]; col = np.array([0.80, 0.665, 0.565]) * (1 - k) + np.array([0.985, 0.80, 0.635]) * k
+    col = col * (1 + 0.05 * hue)[:, None] * (np.array([1, 1, 1]) + 0.035 * hue[:, None] * np.array([1, 0, -1.2]))
+    out = [np.concatenate([t[:, None], col], 1).astype(np.float32)]
+    for i in range(1, 8): out.append(nd.gaussian_filter1d(out[0], 0.6 * 2 ** i, axis=0, mode='nearest'))
+    return np.stack(out)
 
-STORMS = [  # (latitude, longitude, reach, turn: how far its arms are wound up, how heavy): weather systems the map's own way round
-    (-30, 6, 0.58, 1.3, 0.9), (36, 80, 0.44, -1.3, 0.7), (-52, 74, 0.40, 1.4, 0.8), (-30, 150, 0.3, 1.6, 0.9), (34, 190, 0.3, -1.6, 0.9), (-40, 250, 0.3, 1.6, 0.9), (20, 290, 0.26, -1.6, 0.9),
-]
+RING = ring_profile()
 
-COVER = 0.572   # (higher: a clearer sky)
+def ring_at(rho, wide):
+    """tau and color of the Ring at radius rho, where a sample covers `wide` planet radii of it (so its ringlets never sparkle)."""
+    x = clamp((rho - RHO0) / (RHO1 - RHO0) * (RN - 1), 0, RN - 1.001); i = x.astype(np.int64); f = (x - i)[..., None].astype(np.float32)
+    l = clamp(np.log2(np.maximum(wide / (RHO1 - RHO0) * RN / 1.2, 1)), 0, len(RING) - 1.001); j = l.astype(np.int64); g = (l - j)[..., None].astype(np.float32)
+    at = lambda k: RING[k, i] * (1 - f) + RING[k, i + 1] * f
+    q = at(j) * (1 - g) + at(j + 1) * g; return np.where((rho > RHO0) & (rho < RHO1), q[..., 0], 0), q[..., 1:]
 
-def weather(p):
-    """How high the cloud stands over the points p of the ground (0 none, 1 the tops of the thickest banks)."""
-    a = np.stack([fbm3(p, 2.1, 3, 520 + k) for k in range(3)], -1) - 0.5
-    lat = np.arcsin(clamp(p[:, 1] + 0.12 * a[:, 0], -1, 1))
-    belt = 0.07 * np.exp(-((lat - 0.05) / 0.13) ** 2) + 0.06 * np.exp(-((np.abs(lat) - 0.80) / 0.22) ** 2) - 0.09 * np.exp(-((np.abs(lat) - 0.40) / 0.15) ** 2)
-    s = p * np.array([1.0, 1.7, 1.0]) + 0.55 * a; b = np.stack([fbm3(s, 5.5, 3, 525 + k) for k in range(3)], -1) - 0.5
-    n = fbm3(s + 0.16 * b, 3.6, 5, 505, 0.55) + belt                        # (where the weather is)
-    for la, lo, r, turn, w in STORMS:                                       # (arms wound round an eye)
-        la, lo = math.radians(la), math.radians(lo); c = np.array([math.cos(la) * math.cos(lo), math.sin(la), math.cos(la) * math.sin(lo)])
-        q = p + 0.10 * a + 0.09 * b; q = q / np.linalg.norm(q, axis=-1, keepdims=True); d = np.arccos(clamp(q @ c, -1, 1)); near = d < 2.6 * r
+def ring_normal(vw): e = math.asin(vw['open']); c, s = math.cos(vw['tilt']), math.sin(vw['tilt']); return np.array([-math.cos(e) * s, math.cos(e) * c, -math.sin(e)])
+
+def ring_light(x, y, vw, L, px):
+    """The Ring under x, y (planet radii from the middle; a sample is px of them wide): its light and how much it hides, and whether it's before the planet's middle."""
+    n = ring_normal(vw); tz = -(n[0] * x + n[1] * y) / n[2]; rho = np.sqrt(x * x + y * y + tz * tz); r1 = np.maximum(rho, 1e-3)
+    gx, gy = (x - tz * n[0] / n[2]) / r1, (y - tz * n[1] / n[2]) / r1                # (how fast rho grows across the picture: how much of the Ring a sample covers)
+    tau, col = ring_at(rho, np.hypot(gx, gy) * px); alpha = 1 - np.exp(-tau / max(abs(n[2]), 0.04)); th = np.arctan2(tz * 1.0, x * math.cos(vw['tilt']) + y * math.sin(vw['tilt']))
+    clump = 1 + 0.05 * np.sin(th * 3 + rho * 5) + 0.03 * np.sin(th * 7 - rho * 8)   # (what is left of a broken moon is never quite even)
+    b = x * L[0] + y * L[1] + tz * L[2]; q = np.sqrt(np.maximum(rho * rho - b * b, 0)); sh = np.where(b < 0, 1 - sstep(0.965, 1.035, q), 0)   # (the planet's shadow, soft at its edge)
+    thin = 4.2 * tau / 0.7 * np.exp(-tau * 2.6)                                      # (seen from its dark face, or against the sun: the light its thin parts let through)
+    k = 1.0 if np.sign(n @ L) == np.sign(n[2]) else 0.45; k *= sstep(-0.05, 0.45, abs(float(n @ L))) * 0.45 + 0.55
+    bright = alpha * k + thin * (1 - k) * 0.55
+    return col * (bright * clump * (1 - 0.94 * sh))[..., None] * 0.92, alpha * 0.92, tz > 0
+
+# (longitude, latitude, reach along and across in degrees, which way it lies, how much): where the weather is. Few and far from what tells
+# the planet apart: its open seas, the empty middle of the Rust, thin fair-weather cloud over the forest
+FRONTS = [(-139, -44, 15, 5.5, -16, 1.0), (-100, -52, 20, 6, 10, 1.0), (-172, 14, 6, 17, 0, 0.8), (-176, 47, 10, 5, 30, 0.6), (-30, -14, 11, 7, 25, 0.95), (-52, -37, 15, 4.5, -18, 0.9),
+          (-21, 49, 5, 13, -20, 0.8), (-8, 14, 15, 5, 35, 0.7), (-20, -34, 13, 9, 0, 0.8), (-41, 71, 6, 3.5, 0, 0.5)]
+WISPS = [(-108, -31, 15, 3.4, -8, 0.8), (-146, 41, 9, 2.2, 32, 0.45), (-60, 50, 12, 3.0, 12, 0.65), (-30, 34, 9, 4, 60, 0.7), (-160, -12, 5, 13, 8, 0.7)]
+PUFFS = [(-74, 40, 15, 7, 10, 1.0), (-86, 21, 8, 8, 0, 0.9), (-66, 27, 8, 7, 0, 0.8), (-58, -9, 9, 7, 0, 0.9), (-24, 22, 11, 10, 0, 0.9), (-98, 46, 8, 5, 0, 0.7)]
+STORMS = [(-100, -50, 13, -2.6), (-30, -15, 9, 2.4), (-52, -36, 7, -2.2)]           # (longitude, latitude, reach, turn): eyes the banks wind up round
+CLEAR = [(-118, 38, 17, 8, -28), (-92, 8, 5, 13, 14), (-62, 5, 12, 11, 0), (-48, 30, 5, 12, 0), (-70, 57, 13, 4, 0), (-95, 78, 60, 13, 0)]   # (kept clear: the snow ranges, the strait and the Shoals, the ice)
+
+def patch(lon, lat, spots):
+    """How much each spot lies in the patches listed: 1 in the middle of one, 0 far out."""
+    out = np.zeros(lon.shape, np.float32)
+    for lo, la, a, b, turn, *w in spots:
+        dx = ((lon - lo + 180) % 360 - 180) * np.cos(np.radians((lat + la) / 2)); dy = lat - la; c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        out = np.maximum(out, (w[0] if w else 1) * np.exp(-(((dx * c + dy * s) / a) ** 2 + ((dy * c - dx * s) / b) ** 2) * 0.7).astype(np.float32))
+    return out
+
+def wind(p):
+    """Which way the air moves over the points p, about 1 long: along the parallels, winding round each storm, with eddies between."""
+    e = np.stack([-p[:, 1], p[:, 0], np.zeros(len(p))], -1); v = e * (0.25 + 0.75 * np.cos(4.2 * np.arcsin(clamp(p[:, 2], -1, 1))))[:, None]
+    for lo, la, r, turn in STORMS:
+        c = V.vec(lo, la); d = np.degrees(np.arccos(clamp(p @ c, -1, 1))) / r; k = np.exp(-(d / 1.5) ** 2) * 2.6 * np.sign(turn); s = np.cross(c, p); s /= np.linalg.norm(s, axis=-1, keepdims=True) + 1e-6
+        v = v * (1 - 0.9 * np.exp(-(d / 1.5) ** 2))[:, None] + s * k[:, None] - (c - p) * (0.9 * np.abs(k))[:, None] * 0.6
+    n = np.stack([fbm(p, 4.5, 2, 0.5, 40 + k) for k in range(3)], -1) - 0.5; return v + 2.6 * np.cross(p, n)
+
+def weather(p, lon, lat):
+    """How high the cloud stands over the points p of the ground (on the unit sphere; 0 none, 1 the tops of the thickest banks)."""
+    unit = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True); a = np.stack([fbm(p, 3.0, 4, 0.55, 520 + k) for k in range(3)], -1) - 0.5; q = p.copy()
+    for lo, la, r, turn in STORMS:                                                   # (the banks wound round an eye, the tighter the nearer)
+        c = V.vec(lo, la); d = np.degrees(np.arccos(clamp(q @ c, -1, 1))); near = d < 3.4 * r
         if not near.any(): continue
-        e1 = np.cross([0, 1.0, 0], c); e1 /= np.linalg.norm(e1); e2 = np.cross(c, e1); d = d[near]; th = np.arctan2(q[near] @ e2, q[near] @ e1)
-        arm = (0.5 + 0.5 * np.cos(th + turn * 3.0 * np.log(d / r + 0.06))) ** 2.2; out = np.exp(-(d / r) ** 2)
-        n[near] += w * (out * (0.36 * arm - 0.15) + 0.10 * np.exp(-(d / (0.20 * r)) ** 2) - 0.30 * np.exp(-(d / (0.035 * r)) ** 2))
-    e = np.stack([fbm3(p, 15, 4, 530 + k, 0.6) for k in range(3)], -1) - 0.5
-    q = p + 0.055 * e                                                       # (torn by the wind at its edges, heaped up within: heads of every size, down to a dot from here)
-    torn = fbm3(q, 9, 8, 571, 0.60); head = 0.20 * heaps(q, 40, 541) + 0.35 * heaps(q, 90, 551) + 0.45 * heaps(q, 190, 561)
-    drawn = fbm3((p + 0.05 * a + 0.03 * e) * np.array([1.0, 4.2, 1.0]), 6.5, 7, 575, 0.62)   # (drawn out along the wind, east and west: the high thin cloud)
-    w = n + 0.62 * (torn - 0.5) + 0.34 * (drawn - 0.5) + 0.05 * (head - 0.5) - COVER; bank = 1 - np.exp(-np.maximum(w, 0) / 0.17)
-    bank = bank ** 1.25 * (0.74 + 0.26 * head * sstep(0.25, 0.8, bank) + 0.34 * (torn - 0.42))
-    veil = 0.26 * sstep(-0.20, 0.10, w) * sstep(0.40, 0.74, drawn)          # (thin sheets of it reach far out past every bank: the ground shows through)
-    return clamp(np.maximum(bank, veil))
+        t = turn * np.exp(-(d[near] / r) ** 1.2); v = q[near]; q[near] = v * np.cos(t)[:, None] + np.cross(c, v) * np.sin(t)[:, None] + c * ((v @ c) * (1 - np.cos(t)))[:, None]
+    wl, wb = V.lonlat(unit(q + 0.13 * a)); clear = 1 - 0.95 * patch(lon, lat, CLEAR); front = patch(wl, wb, FRONTS) * clear; wisp = patch(wl, wb, WISPS) * (0.35 + 0.65 * clear); flock = patch(wl, wb, PUFFS) * clear
+    out = np.zeros(len(p), np.float32); k = np.maximum(np.maximum(front, wisp), flock) > 0.03
+    if not k.any(): return out
+    p, q, front, wisp, flock = p[k], q[k], front[k], wisp[k], flock[k]
+    e = np.stack([fbm(p, 15, 5, 0.6, 530 + j) for j in range(3)], -1) - 0.5; r = p + 0.045 * e      # (torn by the wind, at every size down to a dot from here)
+    v = wind(p); f1 = f2 = 0.0; s0, s1 = r, r                                          # (drawn out along it: the same noise taken along a stretch of the wind's path)
+    for j in range(7):
+        g = 1 - (j / 7) ** 2; f1 = f1 + g * (fbm(s0, 26, 5, 0.62, 575) + (fbm(s1, 26, 5, 0.62, 575) if j else 0)) / (1 if j else 1); s0 = unit(s0 + 0.011 * v); s1 = unit(s1 - 0.011 * v)
+    w = sum((1 - (j / 7) ** 2) * (2 if j else 1) for j in range(7)); drawn = 0.5 + (f1 / w - 0.5) * 2.1
+    big = fbm(r, 8, 4, 0.55, 505); torn = fbm(r + 0.02 * e, 24, 7, 0.62, 571); lump = fbm(r, 70, 5, 0.62, 581)
+    h = 1.10 * front + 0.75 * (big - 0.5) + 0.85 * (drawn - 0.5) + 0.75 * (torn - 0.5) - 0.50; bank = (1 - np.exp(-np.maximum(h, 0) * 3.2)) * (0.62 + 0.9 * (lump - 0.32)) * sstep(0.03, 0.2, front)
+    sheet = 0.42 * sstep(0.0, 0.5, 0.75 * front + 1.0 * (drawn - 0.5) - 0.10) * sstep(0.04, 0.3, front)
+    veil = 0.62 * sstep(0.0, 0.5, 0.55 * wisp + 1.5 * (drawn - 0.5) + 0.35 * (big - 0.5) - 0.27) * sstep(0.04, 0.4, wisp)
+    c = fbm(p + 0.006 * e, 80, 5, 0.58, 591); puff = 0.80 * sstep(0.0, 0.20, c - 0.715 + 0.12 * flock + 0.42 * (fbm(p, 24, 3, 0.5, 597) - 0.5)) * sstep(0.10, 0.5, flock)
+    out[k] = clamp(np.maximum(np.maximum(bank, sheet), np.maximum(veil, puff))); return out
 
-def cloud_light(h, x, y, z, L, R):
+def cloud_light(h, L, R):
     """Banks of height h (an image, the planet R px across its half) in light L: [how much hides the ground, its own light and shade, its
     shadow on the ground]. The low sun picks out every head and lays the taller ones' shadows over the lower."""
-    lx, ly = L[0], L[1]; ll = max(math.hypot(lx, ly), 1e-3); ux, uy = lx / ll, ly / ll; hgt = 0.020 * R
+    lx, ly = L[0], L[1]; ll = max(math.hypot(lx, ly), 1e-3); ux, uy = lx / ll, ly / ll; hgt = 0.012 * R
     at = lambda im, t: nd.shift(im, (-uy * t, -ux * t), order=1, mode='nearest')      # (the picture as seen t px nearer the light)
-    slope = sum(w * (at(h, -t) - at(h, t)) / (2 * t) for t, w in ((0.0024 * R, 0.45), (0.007 * R, 0.55))) * -hgt   # (rising toward the light: its face is turned away from it)
-    shade = np.zeros_like(h); fall = 0.62                                     # (how fast a ray comes down)
-    for t in np.array([0.004, 0.008, 0.013, 0.020, 0.029]) * R: shade = np.maximum(shade, at(h, t) - h - t * fall / hgt)
-    own = clamp(0.84 - 1.05 * slope, 0.42, 1.25) * (1 - 0.55 * sstep(0.0, 0.5, shade))
-    cast = np.maximum(np.maximum(at(h, 0.007 * R), at(h, 0.012 * R) * 0.9), at(h, 0.018 * R) * 0.6)
-    return 0.45 * sstep(0.0, 0.22, h) + 0.55 * sstep(0.12, 0.50, h), own * (0.74 + 0.30 * sstep(0.1, 0.9, h)), sstep(0.10, 0.50, cast)
+    slope = sum(w * (at(h, -t) - at(h, t)) / (2 * t) for t, w in ((0.0016 * R, 0.40), (0.0045 * R, 0.60))) * -hgt   # (rising toward the light: its face is turned away from it)
+    shade = np.zeros_like(h); fall = 0.75                                             # (how fast a ray comes down)
+    for t in np.array([0.0025, 0.005, 0.009, 0.014]) * R: shade = np.maximum(shade, at(h, t) - h - t * fall / hgt)
+    own = clamp(0.86 - 0.95 * slope, 0.45, 1.22) * (1 - 0.45 * sstep(0.0, 0.5, shade))
+    cast = np.maximum(at(h, 0.0035 * R), at(h, 0.007 * R) * 0.75)
+    return sstep(0.02, 0.62, h) ** 0.85, own * (0.80 + 0.24 * sstep(0.1, 0.9, h)), sstep(0.12, 0.60, cast)
 
-def skin(p, u, v):
-    """The planet's surface at points p (n x 3, on the unit sphere, its own axes), map place u, v: its colour (linear) and how much is sea."""
-    wu, wv = (fbm3(p, 26, 4, 101 + 100 * k, 0.6) - 0.5 for k in range(2))   # (the map's coasts crinkled finer than its own pixels)
-    g = sample(GLOBE, u + wu * 0.0022, v + wv * 0.0044)
-    sea = 1 - clamp((g[..., 3] - 0.88) / 0.12)
-    col = g[..., :3] ** 2.2; lum = col @ np.array([0.3, 0.55, 0.15])
-    top = sstep(0.42, 0.75, lum); col = col * (1 - 0.45 * top)[:, None]      # (its white ranges a little down: the clouds are the brightest thing here)
-    lum = col @ np.array([0.3, 0.55, 0.15]); col = lum[:, None] + (col - lum[:, None]) * np.where(sea > 0.5, 0.70, 0.60)[:, None]   # (seen through all its air: muted)
-    grit = fbm3(p, 34, 5, 303, 0.6); fine = fbm3(p, 150, 3, 313, 0.6)
-    return col * np.where(sea > 0.5, 0.50, (0.74 + 0.52 * grit) * (0.86 + 0.28 * fine))[:, None], sea
+def relight(G, lon, lat, need, E, N, U):
+    """The ground's color has a soft light from the upper left of the map in it (tools/atlas/paint.py: light). What to multiply it by so that its
+    slopes are lit from the picture's own sun: toward it E east, N north and U up. The highest slopes get spurs too fine for the ground's layer."""
+    d = np.maximum(0.6 / need, 0.022); k = np.maximum(np.cos(np.radians(lat)), 0.06); high = sstep(0.35, 0.8, G.read('height', lon, lat, need)); m = high > 0
+    def h(a, b):
+        b = np.clip(b, -89.9, 89.9); spur = np.zeros(a.shape, np.float32); spur[m] = np.abs(fbm(V.vec(a[m], b[m]), 150, 3, 0.6, 611) - 0.5); return G.read('height', a, b, need), spur
+    (e1, s1), (w1, s2), (n1, s3), (z1, s4) = h(lon + d / k, lat), h(lon - d / k, lat), h(lon, lat + d), h(lon, lat - d); q = 1.25 / (2 * d); dx, dy, fx, fy = (e1 - w1) * q, (n1 - z1) * q, -(s1 - s2) * q * 0.16 * high, -(s3 - s4) * q * 0.16 * high
+    def lit(e, n, u, dx=dx, dy=dy):
+        up = np.sqrt(1 + dx * dx + dy * dy)
+        return 0.30 + 0.70 * 1.02 * np.maximum((-dx * e - dy * n + u) / up, 0) / u
+    s = math.cos(math.radians(42)); old = lit(-0.7071 * s, 0.7071 * s, math.sin(math.radians(42)))
+    u = np.maximum(U, 0.50); g = np.sqrt(np.maximum(1 - u * u, 0)) / np.maximum(np.hypot(E, N), 1e-3); return np.clip(lit(E * g, N * g, u, dx + fx, dy + fy) / old, 0.55, 1.9)      # (never as if it stood lower than 30 degrees: longer shadows only make noise)
 
-def town_lights(p, hub):
-    """Towns as seen from orbit: a few uneven hearts with thin strings of small round lights running out from them."""
-    def dots(fr, seed, keep):
-        q = p * fr; c = np.floor(q); f = q - c; ci = c.astype(np.int64)
-        r = [hash3(ci[..., 0], ci[..., 1], ci[..., 2], seed + k) for k in range(5)]
-        e = sum((f[..., k] - 0.3 - 0.4 * r[k]) ** 2 for k in range(3))
-        return np.exp(-e / 0.035) * (r[3] < keep) * (0.2 + 1.7 * r[4] ** 4)
-    web = 1 - np.abs(2 * fbm3(p, 13, 3, 831) - 1)
-    where = sstep(0.50, 0.66, fbm3(p, 5, 3, 877))                   # (whole coasts dark, others lived in)
-    roads = sstep(0.93, 0.985, web) * sstep(0.02, 0.12, hub)
-    dens = clamp((0.75 * sstep(0.35, 0.95, hub) + 0.5 * roads) * where, 0, 0.9)
-    return dots(150, 841, dens) * 0.9 + dots(300, 851, dens * 0.9) * 0.6 + 0.022 * sstep(0.2, 1.1, hub) * sstep(0.48, 0.80, fbm3(p, 5, 3, 877))
+def towns(G, vw, R, seed=841):
+    """The colonies' lights on this side: [x, y in px from the middle, how squarely it faces you, how bright, how white] of some ten thousand small
+    lights, thick where the atlas has a town and strung along the streets and roads that run out of it."""
+    rng = np.random.default_rng(seed); n = 1500000; z = rng.random(n) * 2 - 1; la = np.degrees(np.arcsin(z)); lo = rng.random(n) * 360 - 180; D = V.Disc(vw['lon'], vw['lat'], vw['roll'])
+    r1, r2, r3 = rng.random(n), rng.random(n), rng.random(n); x, y, f = D.place(lo, la); k = f > 0.02; lo, la, x, y, f, r1, r2, r3 = (v[k] for v in (lo, la, x, y, f, r1, r2, r3))
+    near = [G.read('night', lo + a / np.maximum(np.cos(np.radians(la)), 0.1), la + b, 20) for a, b in ((0, 0), (0.09, 0), (-0.09, 0), (0, 0.09), (0, -0.09), (0.2, 0.2), (-0.2, 0.2), (0.2, -0.2), (-0.2, -0.2))]
+    t = 0.5 * near[0] + 0.5 * np.mean(near, 0); k = t > 0.012; lo, la, x, y, f, r1, r2, r3, t = (v[k] for v in (lo, la, x, y, f, r1, r2, r3, t)); p = V.vec(lo, la)
+    web = np.maximum(1 - np.abs(2 * fbm3(p, 62, 3, seed) - 1), 1 - np.abs(2 * fbm3(p, 118, 2, seed + 9) - 1)); street = sstep(0.80, 0.97, web)
+    k = r1 < clamp(t ** 0.85 * (0.07 + 0.80 * street)); b = (0.07 + 0.16 * street[k] + 1.3 * r2[k] ** 9) * (0.35 + 1.5 * t[k] ** 2)
+    return x[k] * R, y[k] * R, f[k], b, r3[k] ** 2
 
-def planet_layer(R, L, axis=0.32, turn=0.0, tilt=-0.32, open_=0.22, night_lights=1.0, halo=1.0, ring_glow=1.0, ss=2, pad=2.2, expo=1.0):
-    """Ithaca I (radius R px) and its Ring, lit by unit vector L (screen x right, y down, z toward you). Returns RGBA
-    (straight alpha) and the planet's middle in the image. expo: how bright it is taken (it stands behind the play)."""
-    L = norm(L)
-    ext_x = 2.14 * R; ext_y = max(1.3 * R, 2.14 * R * (abs(math.sin(tilt)) + open_ * abs(math.cos(tilt))) + 0.06 * R)
-    W = int(2 * ext_x + 8) // 2 * 2; H = int(2 * ext_y + 8) // 2 * 2
-    if pad: H = max(H, int(R * pad) // 2 * 2)
-    cx, cy = W / 2, H / 2
-    Ws, Hs = W * ss, H * ss
-    ys, xs = np.mgrid[0:Hs, 0:Ws].astype(np.float32)
-    x = ((xs + 0.5) / ss - cx) / R; y = ((ys + 0.5) / ss - cy) / R
-    rr = x * x + y * y; d = np.sqrt(rr); inside = rr < 1
-    z = np.sqrt(np.maximum(0, 1 - rr))
-    # the ring's plane: tipped toward you by open_ (the ellipse's thinness), slanted by tilt
-    e = math.asin(open_); n0 = np.array([0.0, math.cos(e), -math.sin(e)]); c, s = math.cos(tilt), math.sin(tilt)
-    n = np.array([n0[0] * c - n0[1] * s, n0[0] * s + n0[1] * c, n0[2]]); ln = L @ n
-    # ---- the planet, the points of its disc in a row
-    P = np.stack([x[inside], y[inside], z[inside]], -1).astype(np.float64)
-    ca, sa = math.cos(axis), math.sin(axis)
-    M = np.array([[ca, sa, 0], [sa, -ca, 0], [0, 0, 1.0]])           # (screen to the planet's own axes: east, north, toward you)
-    q = P @ M.T
-    lat = np.arcsin(clamp(q[:, 1], -1, 1)); lon = np.arctan2(q[:, 0], q[:, 2])
-    u = lon / (2 * math.pi) + 0.5 + turn; v = 0.5 - lat / math.pi
-    lo2 = u * 2 * math.pi; own = np.stack([np.cos(lat) * np.cos(lo2), np.sin(lat), np.cos(lat) * np.sin(lo2)], -1)  # (fixed to the ground, whatever the turn)
-    mu = P @ L
-    col, sea = skin(own, u, v)
-    H = np.zeros((Hs, Ws), np.float32); H[inside] = weather(own); H[~inside] = 0
-    cl, clit, csh = (a[inside] for a in cloud_light(H, x, y, z, L, R * ss))
-    # the Ring's shadow on it
-    tsh = -(P @ n) / (ln if abs(ln) > 1e-6 else 1e-6); Q = P + tsh[:, None] * L; rq = np.linalg.norm(Q, axis=-1)
-    rsh = np.where(tsh > 0, 1 - 0.75 * (1 - np.exp(-ring_tau(rq, np.arctan2(Q[:, 1], Q[:, 0])) * 1.4)), 1.0)
-    lam = clamp((mu + 0.10) / 1.10) ** 1.15; day = sstep(-0.05, 0.2, mu)
-    twi = np.exp(-((mu - 0.03) / 0.10) ** 2)[:, None]
-    sunc = 1 - twi * np.array([0.0, 0.42, 0.66])                     # (red where the light comes in through the most air)
-    ground = col * (lam * rsh * (1 - 0.72 * csh))[:, None] * sunc * 0.50
-    hv = norm(L + np.array([0, 0, 1.0])); ground += (clamp(P @ hv) ** 42 * 0.07 * sea * day * rsh)[:, None] * sunc
-    ccol = (lam ** 0.8 * rsh * clit)[:, None] * sunc * np.array([0.95, 0.98, 1.0]) * 0.80
-    out = ground * (1 - 0.97 * cl)[:, None] + ccol * (0.97 * cl)[:, None]
-    nz = P[:, 2]; path = np.minimum(1 / np.maximum(nz, 0.05), 9) / 9   # (how much air the eye looks through: thick at the limb)
-    al = sstep(-0.16, 0.3, mu); haze = 1 - np.exp(-(path * 9 - 1) * 0.10)
-    out = out * (1 - 0.8 * haze)[:, None] + (haze * al)[:, None] * (np.array([0.13, 0.24, 0.42]) * (1 - twi) + np.array([0.42, 0.20, 0.10]) * twi)
-    dark = 1 - sstep(-0.12, 0.06, mu)
-    out += (dark * (0.0022 + 0.007 * cl * clit) * sstep(0.0, 0.7, nz))[:, None] * np.array([0.36, 0.52, 1.0])   # (the night side: the Ring's light on the cloud, just enough to show its shape)
-    hub = sample(TOWNS, u, v)
-    tw = town_lights(own, hub) * (sea < 0.5) * dark * (1 - 0.75 * cl) * night_lights * sstep(0.12, 0.5, nz)
-    out += tw[:, None] * np.array([1.0, 0.70, 0.36]) * 0.9
-    # ---- its air against the dark: a thin blue rim, widest and brightest toward the light, gone on the far side
-    back = max(0.0, -L[2]); lside = np.where(d > 1e-3, (x * L[0] + y * L[1]) / np.maximum(d, 1e-3), 0) / max(math.hypot(L[0], L[1]), 0.12)
-    reach = clamp((lside + 0.25 + 1.0 * back) / (1.25 + 1.0 * back)) ** 2.2
-    k = halo * (0.30 + 0.38 * back)
-    hal = np.where(d >= 1, np.exp(-(d - 1) / 0.0075) * 0.8 + np.exp(-(d - 1) / 0.03) * 0.13, 0) * reach * k
-    hin = (np.exp(-(1 - d[inside]) / 0.010) * reach[inside]) * back * 0.5 * halo
-    hcol = np.array([0.30, 0.52, 0.92]) * (1 - 0.0) ; foot = np.array([0.95, 0.48, 0.24])
-    ff = (np.exp(-np.abs(d - 1) / 0.005) * back * 0.45)[..., None]
-    out += hin[:, None] * (hcol * 0.75 + foot * 0.25)
-    # ---- the Ring
-    tz = -(n[0] * x + n[1] * y) / n[2]
-    rho = np.sqrt(rr + tz * tz); tau = ring_tau(rho, np.arctan2(y, x)); hidden = inside & (tz < 0)
-    b = x * L[0] + y * L[1] + tz * L[2]; pshadow = np.where((b < 0) & (rho * rho - b * b < 1) & (rho > 1), 1.0, 0.0).astype(np.float32)
-    pshadow = nd.gaussian_filter(pshadow, 2.2 * ss)
-    mun = abs(n[2]); mu0 = abs(ln); slant = tau / max(mun, 0.04); alpha_r = 1 - np.exp(-slant)
-    if np.sign(ln) == np.sign(n[2]): bright = (0.10 + 0.40 * mu0 ** 0.5) * alpha_r   # (its lit face toward you)
-    else: bright = alpha_r * np.exp(-tau * 1.1) * (0.20 + 1.1 * back ** 3) * 0.34      # (from behind: what light comes through its thin parts)
-    bright = bright * (1 - 0.94 * pshadow)
-    dust = 0.72 + 0.56 * nd.zoom(noise2(Hs // 4 + 1, Ws // 4 + 1, 60, 401, 5), 4, order=1)[:Hs, :Ws]
-    rc = ring_colour(rho); rc = rc.mean(-1, keepdims=True) * 0.45 + rc * 0.55
-    rcol = rc * (bright * dust)[..., None] * ring_glow + np.array([0.020, 0.024, 0.036]) * alpha_r[..., None]
-    ra = np.where(hidden, 0, alpha_r) * 0.92; rcol = rcol * 0.92 * np.where(hidden, 0, 1)[..., None]
-    # ---- put together (premultiplied, linear light): the Ring behind, the air, the planet, the Ring in front
-    front = tz > 0; O = np.where(front[..., None], 0, rcol); A = np.where(front, 0, ra)
-    glow = hal[..., None] * (hcol * (1 - ff) + foot * ff); gl = np.max(glow, -1)
-    O = O + glow; A = A + clamp(gl * 1.6) * (1 - A)
-    O[inside] = out; A[inside] = 1
-    O = O * (1 - np.where(front, ra, 0))[..., None] + np.where(front[..., None], rcol, 0); A = A * (1 - np.where(front, ra, 0)) + np.where(front, ra, 0)
-    O = down(O, ss); A = clamp(down(A, ss)); rgb = premul_to_straight(O, A)
-    rgb = 1 - np.exp(-np.maximum(rgb, 0) * expo); rgb = clamp(rgb) ** (1 / 2.2)
-    g = (rgb @ np.array([0.3, 0.55, 0.15]))[..., None]
-    rgb = clamp(clamp(g + (rgb - g) * 1.05) ** 1.12 * np.array([1.02, 1.02, 1.06]) + np.array([0.004, 0.008, 0.020]) * (1 - g))
-    return np.concatenate([rgb, A[..., None]], -1), (cx, cy)
+def splat(N, x, y, b, s=0.55):
+    """Small round lights of brightness b at x, y (px) on an N x N picture, each s px soft."""
+    out = np.zeros((N, N, b.shape[1]), np.float32); i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+    for dj in range(-2, 3):
+        for di in range(-2, 3):
+            a, c = i + di, j + dj; k = (a >= 0) & (a < N) & (c >= 0) & (c < N); w = np.exp(-((a + 0.5 - x) ** 2 + (c + 0.5 - y) ** 2) / (2 * s * s))[k]; np.add.at(out, (c[k], a[k]), b[k] * w[:, None])
+    return out
+
+def shrink(a, k):
+    """An image (h x w x channels, linear light) k times smaller, crisply."""
+    return np.stack([np.asarray(Image.fromarray(a[..., c]).resize((a.shape[1] // k, a.shape[0] // k), Image.LANCZOS)) for c in range(a.shape[2])], -1)
+
+_SKY = {}
+def planet_picture(R, L, vw, expo=0.5, low=True, lights=0.0, air=0.10, ring_glow=0.40, ss=int(os.environ.get('SS', 2))):
+    """Ithaca I, R px in radius, seen as vw says and lit by L (x right, y down, z toward you): the disc, its air, and the part of the Ring before it.
+    expo: how bright it is taken (it stands behind the play); low: low light (a warmer sun); lights: the towns'. Returns RGBA (straight alpha) and its middle."""
+    L = norm(L); N = int(R * 1.075) * 2; S = N * ss; D = V.Disc(vw['lon'], vw['lat'], vw['roll']); n = ring_normal(vw); ln = float(L @ n); need = R * ss * math.pi / 180; back = max(0.0, -L[2]); ll = math.hypot(L[0], L[1])
+    if (R, ss) not in _SKY:                                                           # (the same weather at every hour: the game fades one picture into the next)
+        h = np.zeros((S, S), np.float32)
+        for j in range(0, S, 64):
+            y, x = np.mgrid[j:min(S, j + 64), 0:S].astype(np.float64); lo, la, z = D.ground(((x + 0.5) / ss - N / 2) / R, ((y + 0.5) / ss - N / 2) / R); i = ~np.isnan(z)
+            if i.any(): b = h[j:j + 64]; b[i] = weather(V.vec(lo[i], la[i]), lo[i], la[i])
+        _SKY[R, ss] = h
+    cl, clit, csh = cloud_light(_SKY[R, ss], L, R * ss); O = np.zeros((S, S, 4), np.float32); sun = np.array([1.06, 0.96, 0.86]) if low else np.array([1.0, 1.0, 1.0])
+    for j in range(0, S, 96):
+        J = slice(j, min(S, j + 96)); y, x = np.mgrid[J, 0:S].astype(np.float64); x = ((x + 0.5) / ss - N / 2) / R; y = ((y + 0.5) / ss - N / 2) / R; d = np.hypot(x, y); lo, la, z = D.ground(x, y); ins = ~np.isnan(z); z = np.nan_to_num(z)
+        P = np.stack([x, y, z], -1); mu = P @ L; side = (x * L[0] + y * L[1]) / np.maximum(d, 1e-3) / max(ll, 0.12); o = np.zeros(x.shape + (3,)); A = ins.astype(np.float64)
+        if ins.any():
+            i = ins; lo, la, z, mu, P = lo[i], la[i], z[i], mu[i], P[i]; W = L @ D.M; a, b = np.radians(lo), np.radians(la)      # (W: the sun in the planet's own axes)
+            E = -np.sin(a) * W[0] + np.cos(a) * W[1]; Nn = -np.sin(b) * np.cos(a) * W[0] - np.sin(b) * np.sin(a) * W[1] + np.cos(b) * W[2]
+            c = (np.clip(G_.read('color', lo, la, need), 0, 255) / 255.0) ** 2.2; land = G_.read('land', lo, la, need)
+            r = relight(G_, lo, la, need, E, Nn, np.maximum(mu, 0)); c = c * (1 + (r - 1) * land * sstep(0.0, 0.12, mu + 0.05))[:, None]
+            g = c @ np.array([0.2126, 0.7152, 0.0722]); wh = sstep(0.42, 0.80, g) * land; c = c * (1 + 0.10 * wh)[:, None]
+            way = 1 / (np.maximum(mu, 0) + 0.12) - 1 / 1.12; ray = np.exp(-way[:, None] * np.array([0.020, 0.052, 0.115])) * sun                  # (the lower it stands the more air its light has come through: warm at the edge of night)
+            t = -(P @ n) / ln; q = np.linalg.norm(P + t[:, None] * L, axis=-1); rsh = np.where(t > 0, np.exp(-1.0 * ring_at(q, np.full(q.shape, 2.5 / R))[0]), 1); lam = clamp((mu + 0.045) / 1.045) * rsh   # (rsh: the Ring's shadow on it)
+            k, kl, ks = cl[J][i], clit[J][i], csh[J][i]; f = c * (lam * (1 - 0.55 * ks))[:, None] * ray * expo
+            hv = norm(L + np.array([0, 0, 1.0])); wet = clamp(P @ hv); gl = (0.55 * wet ** 420 + 0.12 * wet ** 60) * (1 - land) * sstep(0.02, 0.2, mu) * rsh * (0.25 + 0.75 * back ** 0.3 if low else 0.35); f += gl[:, None] * ray * expo * np.array([1.0, 0.93, 0.80])   # (the sun on the water)
+            f = f * (1 - 0.94 * k)[:, None] + (k * 0.94 * kl * clamp((mu + 0.07) / 1.07) ** 0.85 * rsh * 0.92 * expo)[:, None] * ray * np.array([0.97, 0.985, 1.0])
+            path = np.minimum(1 / np.maximum(z, 0.045), 14); hz = 1 - np.exp(-(path - 1) * air); al = sstep(-0.17, 0.32, mu); warm = np.exp(-((mu + 0.02) / 0.085) ** 2) * 0.55
+            hue = np.array([0.105, 0.205, 0.395]) * (1 - warm)[:, None] + np.array([0.24, 0.155, 0.12]) * warm[:, None]; f = f * (1 - 0.80 * hz)[:, None] + (hz * al * (0.62 + 0.76 * expo))[:, None] * hue; f += (al * 0.0035)[:, None] * np.array([0.5, 0.8, 1.4])
+            dark = 1 - sstep(-0.10, 0.06, mu); f += c * dark[:, None] * np.array([0.0075, 0.0100, 0.0175]) * (1 - 0.6 * k)[:, None] + (dark * k * kl * 0.0022)[:, None] * np.array([0.75, 0.95, 1.5])   # (the night side: a little light from the Ring)
+            if back > 0.3: e = np.exp(-(1 - d[i]) / 0.007) * clamp((side[i] + 0.35) / 1.35) ** 2 * back; f += e[:, None] * (np.array([0.16, 0.25, 0.44]) * 0.8 + np.array([0.30, 0.13, 0.05]) * 0.35) * 0.75     # (Corvane behind it: the air alight all along its edge)
+            o[i] = f
+        rl, ra, front = ring_light(x, y, vw, L, 1 / (R * ss)); ra = ra * (front & ins); o = o * (1 - ra)[..., None] + rl * ring_glow * (front & ins)[..., None]
+        hal = np.where(ins, 0, np.exp(-np.minimum((d - 1) / 0.0062, 50)) * (0.36 + 0.30 * back) + np.exp(-np.minimum((d - 1) / 0.022, 50)) * 0.050) * clamp((side + 0.30 * back) / (1 + 0.30 * back)) ** (1.2 + 0.4 * back); _, ro, fr = ring_light(x, y, vw, L, 1 / (R * ss)); hal *= 1 - ro * fr
+        o += hal[..., None] * np.array([0.30, 0.51, 0.90]); O[J] = np.concatenate([o, np.maximum(A, clamp(hal * 1.25))[..., None]], -1)
+    O = np.maximum(shrink(O, ss), 0); a = clamp(O[..., 3])
+    if lights:
+        x, y, f, b, w = towns(G_, vw, R); P = np.stack([x / R, y / R, f], -1); i, j = (clamp((v + N / 2) * ss, 0, S - 1).astype(int) for v in (x, y)); k = clamp(-(P @ L) * 9 + 0.15) * (1 - 0.8 * cl[j, i]) * sstep(0.02, 0.30, f)
+        _, ra, fr = ring_light(x / R, y / R, vw, L, 1 / R); k = k * (1 - ra * fr); t = splat(N, x + N / 2, y + N / 2, (b * k)[:, None] * (np.array([1.0, 0.50, 0.17]) * (1 - w)[:, None] + np.array([1.0, 0.78, 0.50]) * w[:, None]))
+        t = t + 0.05 * nd.gaussian_filter(t, (3.0, 3.0, 0)); m = t.max(-1, keepdims=True); O[..., :3] += lights * t * (1 - np.exp(-1.5 * m)) / np.maximum(m, 1e-4)
+    return np.concatenate([clamp(premul_to_straight(O[..., :3], a)) ** (1 / 2.2), a[..., None]], -1), (N / 2, N / 2)
+
+def ring_picture(R, L, vw, glow=0.40, ss=3, pale=(1.0, 1.0, 1.0)):
+    """The whole Ring round a planet R px in radius, to lie behind it (planet_picture has the part in front in it). Its ringlets are in the color; the
+    alpha is only the broad bands in 16 steps, which the color makes up for: a soft alpha of every ringlet would weigh four times as much."""
+    L = norm(L); W, H = int(R * 2.06) * 2, int(R * 0.86) * 2; O = np.zeros((H * ss, W * ss, 4), np.float32)
+    for j in range(0, H * ss, 96):
+        y, x = np.mgrid[j:min(H * ss, j + 96), 0:W * ss].astype(np.float64); l, a, _ = ring_light(((x + 0.5) / ss - W / 2) / R, ((y + 0.5) / ss - H / 2) / R, vw, L, 1 / (R * ss)); O[j:j + 96] = np.concatenate([l * glow * np.array(pale), a[..., None]], -1)
+    O = np.maximum(shrink(O, ss), 0); a = np.maximum(nd.gaussian_filter(clamp(O[..., 3]), 0.004 * R), O[..., :3].max(-1) * 1.02); a = np.ceil(clamp(a) * 16 - 0.05) / 16
+    y, x = np.mgrid[0:H, 0:W]; k = np.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) > 0.96 * R; O = O * k[..., None]; a = a * k     # (nothing where the planet will hide it)
+    return np.concatenate([clamp(premul_to_straight(O[..., :3], a)) ** (1 / 2.2), a[..., None]], -1), (W / 2, H / 2)
 
 # ----------------------------------------------------------------------------------------------------------- Argos
 def moon_map(W=1024, seed=7717):
@@ -401,16 +428,25 @@ def rocks_layer(cell=80, count=6, turns=12):
 MOON = moon_map(1024) if not ONLY or any(n.startswith('argos') for n in ONLY) else None
 art = {'look': LOOK}
 
-def put(name, make, q=86, **meta):
+def put(name, make, q=86, aq=90, **meta):
     """Paint and save picture `name` (make: what paints it), unless only others were asked for."""
     if ONLY and name not in ONLY: return
     got = make()
     if isinstance(got, tuple): got, (meta['cx'], meta['cy']) = got
-    w, h = save(name, got, q)
+    w, h = save(name, got, q, aq)
     art[name] = dict(w=w, h=h, **meta)
 
-DRAFT = 2 if os.environ.get('DRAFT') else 1   # (DRAFT=1: the planet at half size, four times as fast, to try things)
-RP = 420 // DRAFT  # the planet's radius in its pictures (px)
+RP = int(os.environ.get('RP', 648))   # the planet's radius in its pictures (px): RP=300 before it paints small ones, to try things
+G_ = V.Ground(os.environ.get('GROUND')) if not ONLY or any(n.startswith('planet') for n in ONLY) else None
+if G_ and not G_.layers: print('No GROUND given (the folder tools/atlas/finer.py wrote): the planet is painted from the globe\'s own picture, softer than it should be.')
+def planet(view, how):
+    """The planet's picture and the Ring's for each time of day in how: its light, and what planet_picture is to be told."""
+    art['view'] = {**view, 'light': {t: list(h['light']) for t, h in how.items()}}
+    for t, h in how.items():
+        h = dict(h); L = h.pop('light'); rk = h.pop('ring', 0.42)
+        put('planet-' + t, lambda: planet_picture(RP, L, view, ring_glow=rk, **h), q=90, aq=80, r=RP)
+        put('ring-' + t, lambda: ring_picture(RR, L, view, rk), q=82, aq=100, r=RR)
+RR = min(RP, 600)                     # (the Ring's own picture is softer ground: a little smaller will do)
 def sky(*a): return lambda: np.concatenate([sky_layer(2048, 1280, *a), np.ones((1280, 2048, 1))], -1)
 if LOOK == 'shadow':
     # Shadow pass: the Ring's rocks go round through Ithaca I's shadow once a day. By day Corvane stands clear and the
@@ -418,15 +454,18 @@ if LOOK == 'shadow':
     # behind it: a dark disc with a thin edge of lit air, the colonies' lights on its face, the Ring glowing with the light it
     # lets through; at dawn the star comes out on the other limb.
     put('sky', sky(-0.52, -0.10, (0.12, 0.12)), q=93)
-    for tod, L, nl, ex in [('day', (-0.66, -0.46, 0.50), 0.0, 0.88), ('evening', (-0.86, -0.36, -0.30), 0.8, 0.55), ('night', (-0.30, -0.22, -0.93), 1.0, 0.9), ('morning', (0.84, 0.30, -0.35), 0.8, 0.5)]:
-        put('planet-' + tod, lambda: planet_layer(RP, L, turn=0.62, night_lights=nl, expo=ex), q=86, r=RP)
+    planet({'lon': -90, 'lat': 26, 'roll': 7.9, 'tilt': -0.32, 'open': 0.22}, {
+        'day': dict(light=(-0.60, -0.44, 0.70), expo=0.42, low=False),
+        'evening': dict(light=(-0.88, -0.40, -0.12), expo=0.29, lights=0.30, ring=0.34),
+        'night': dict(light=(-0.30, -0.22, -0.93), expo=0.24, lights=0.24, ring=0.30),
+        'morning': dict(light=(0.90, 0.28, -0.15), expo=0.31, lights=0.28, ring=0.34)})
     for tod, L, ps in [('day', (-0.66, -0.46, 0.50), 0.3), ('night', (0.3, 0.2, -0.93), 1.0)]:
         put('argos-' + tod, lambda: moon_layer(110, L, ps and 0.12, planetshine=ps), cx=112, cy=112, r=110)
     put('corvane', lambda: corvane_layer(384))
     put('rocks', rocks_layer, q=80, cell=80, n=6, turns=12)
     art['layout'] = {
         # where the planet sits and how big (its radius as a share of the view's shorter side), wide and upright
-        'wide': {'planet': [0.79, 0.66, 0.36], 'argos': [0.2, 0.3, 0.075]},
+        'wide': {'planet': [0.79, 0.62, 0.36], 'argos': [0.2, 0.3, 0.075]},
         'tall': {'planet': [0.66, 0.74, 0.5], 'argos': [0.22, 0.22, 0.09]},
         # Corvane per time of day, in the planet's radii from its middle (night: behind it)
         'sun': {'day': [-2.9, -1.55], 'evening': [-1.02, -0.38], 'night': [0.0, 0.0], 'morning': [1.0, 0.36]},
@@ -437,7 +476,7 @@ elif LOOK == 'crescent':
     # thrown wide across the sky; no change through the day.
     put('sky', sky(0.42, -0.08, (0.62, 0.5)), q=84)
     L = (-0.8, -0.5, -0.15)
-    put('planet-day', lambda: planet_layer(RP, L, turn=0.7, night_lights=0.8, open_=0.3, tilt=-0.42), q=84, r=RP)
+    planet({'lon': -108, 'lat': 0, 'roll': 18.3, 'tilt': -0.42, 'open': 0.3}, {'day': dict(light=L, expo=0.29, lights=0.28)})
     put('argos-day', lambda: moon_layer(110, L, 0.1, planetshine=0.6), cx=112, cy=112, r=110)
     put('corvane', lambda: corvane_layer(384))
     put('rocks', rocks_layer, q=80, cell=80, n=6, turns=12)
@@ -452,7 +491,7 @@ elif LOOK == 'ringplane':
     # sky in front of a half-lit Ithaca I, and the near rocks drifting by in layers.
     put('sky', sky(0.95, 0.0, (0.85, 0.75)), q=84)
     L = (0.9, -0.3, 0.3)
-    put('planet-day', lambda: planet_layer(RP, L, turn=0.45, open_=0.045, tilt=0.18, night_lights=0.6, pad=2.3), q=84, r=RP)
+    planet({'lon': 162, 'lat': 0, 'roll': 18.3, 'tilt': 0.18, 'open': 0.045}, {'day': dict(light=L, expo=0.4, lights=0.2)})
     put('argos-day', lambda: moon_layer(110, L, 0.3, planetshine=0.4), cx=112, cy=112, r=110)
     put('corvane', lambda: corvane_layer(384))
     put('rocks', rocks_layer, q=80, cell=80, n=6, turns=12)
