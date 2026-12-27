@@ -7,6 +7,9 @@
 #   FEEDBACK_REPO    the private repository reports go to, as owner/name (here tadellsworth/terrafallfeedback)
 #   FEEDBACK_TOKEN   a fine-grained GitHub token for that repository only: Issues and Contents, read and write
 # Without them the relay still runs and the form says feedback isn't set up yet.
+# The leaderboards (relay/src/leaders.js) work without one, but the check of their times, and taking an entry off, need a key:
+#   BOARDS_KEY       any long random text (a password manager's 40 characters will do). Nobody has to remember it: this workflow
+#                    hands it to the relay, and .github/workflows/boards.yml uses it. To change it, change it here and run both.
 # The relay's per-address limits are Rate Limiting bindings in relay/wrangler.toml ([[ratelimits]]): nothing to set up here.
 name: Deploy multiplayer relay
 on:
@@ -83,12 +86,29 @@ jobs:
             echo "::notice::Player feedback isn't set up yet: add the FEEDBACK_REPO and FEEDBACK_TOKEN secrets (see the top of relay.yml), then run this again."
             echo "state=off" >> "$GITHUB_OUTPUT"
           fi
+      # The leaderboards' key, the same way.
+      - if: steps.check.outputs.ok == 'true'
+        id: boards
+        working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BOARDS_KEY: ${{ secrets.BOARDS_KEY }}
+        run: |
+          if [ -n "$BOARDS_KEY" ]; then
+            printf '%s' "$BOARDS_KEY" | npx --yes wrangler@4.40.0 secret put BOARDS_KEY
+            echo "state=on" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The leaderboards' times aren't being checked yet: add the BOARDS_KEY secret (see the top of relay.yml), then run this again."
+            echo "state=off" >> "$GITHUB_OUTPUT"
+          fi
       - if: steps.check.outputs.ok == 'true'
         env:
           FEEDBACK: ${{ steps.feedback.outputs.state }}
+          BOARDS: ${{ steps.boards.outputs.state }}
           OUT: ${{ steps.deploy1.outputs.command-output }}${{ steps.deploy2.outputs.command-output }}${{ steps.deploy3.outputs.command-output }}
           URL: ${{ steps.deploy1.outputs.deployment-url || steps.deploy2.outputs.deployment-url || steps.deploy3.outputs.deployment-url }}
         run: |
           U="$URL"; [ -n "$U" ] || U=$(printf '%s' "$OUT" | grep -o 'https://[a-zA-Z0-9.-]*workers\.dev' | head -1)
           echo "Relay address: $U"
-          { echo "### Multiplayer relay deployed"; echo; echo "Address: **$U**"; echo; echo "Check it: open $U in a browser; it should say *Terrafall relay: ok*."; echo; echo "Player feedback: **$FEEDBACK**"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Multiplayer relay deployed"; echo; echo "Address: **$U**"; echo; echo "Check it: open $U in a browser; it should say *Terrafall relay: ok*."; echo; echo "Player feedback: **$FEEDBACK**"; echo; echo "Leaderboard check: **$BOARDS**"; } >> "$GITHUB_STEP_SUMMARY"

@@ -68,6 +68,23 @@ class_name = "Board"
 tag = "v5"
 new_sqlite_classes = ["Board"]
 
+# Leaderboards (src/leaders.js): one Durable Object with the Daily and the Weekly Planet's best times.
+# To take them back: add these two lines near the top of this file, above the first [[...]] block, and deploy:
+#   [vars]
+#   BOARDS_OFF = "1"
+# /leaders is then not there and pages show no board. Boards still go when their time is up, and whoever deletes their
+# account still takes their name and times with them. (Without the [[durable_objects.bindings]] block below, the boards are
+# gone too, but a deleted account's name and times would stay behind: privacy.html promises otherwise.)
+# To delete all that was kept, for good: a v7 that deletes the class ([[migrations]] tag = "v7", deleted_classes =
+# ["Leaders"]), with the block below and the class in src/index.js taken out. Never remove a migration that has been deployed.
+[[durable_objects.bindings]]
+name = "LEADERS"
+class_name = "Leaders"
+
+[[migrations]]
+tag = "v6"
+new_sqlite_classes = ["Leaders"]
+
 # Limits per address (src/index.js, the top): Cloudflare's Rate Limiting bindings, counted per client address
 # (CF-Connecting-IP) at each Cloudflare location, free and with no storage. Periods can only be 10 or 60 seconds.
 # namespace_id: any number, unique to each limiter in the account.
@@ -105,3 +122,8 @@ simple = { limit = 8, period = 60 }
 name = "RL_ONLINE"      # pages' sockets to the Board (one a page, held as long as it's open)
 namespace_id = "41006"
 simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "RL_LEADERS"     # leaderboards: reads, starts, times
+namespace_id = "41008"
+simple = { limit = 60, period = 60 }
