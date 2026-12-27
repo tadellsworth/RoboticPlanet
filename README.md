@@ -967,11 +967,11 @@ each box, and Raise or Lower (disabled with the reason), and Hold a box with war
 and a red stripe on a raised bridge; a message says when a bridge moves or a box changes hands; `sfx('bridge')`.
 **Look and rules**: `newGame` sets the biome to Lunar (Argos's rules: no Murmur, no weather, no Arrival City or Atmosphere Engine), no dust storm, no
 plants on the decks (`S.decor` cleared). The look is js/orbital.js (display only): `orbitalSky` (Ithaca I far below, painted: art/orbital, made by
-`renderer/post/orbital_sky.py` from the Contingency globe's surface; the Rust's coast, a storm of heaped cloud and its shadow, the curved limb and its blue air, the Ring in the sky;
-a picture for day, dusk (mirrored at morning) and night with the colonies' lights, crossfaded by the time of day; stars above the limb, a few
-wisps of nearer cloud and lightning in the dark drawn in code; slow parallax as the view pans; loaded only for this map,
-`ensureOrbArt`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md, Batch 39; till the
-pictures are in, `orbSkyCode`, the sky drawn in code), `orbDeckPaint` (worn plates, `spDeck`, with soil in
+`renderer/post/orbital_sky.py` over Ithaca I's finer ground, so it is the true planet: the Rust, the strait, the Shoals and Greenreach where the atlas has them,
+under thin blue air, with the Ring past the curved limb; a picture each for day, dusk, night with the towns' lights and morning, crossfaded by the time of day;
+stars above the limb, a few wisps of nearer cloud and lightning in the dark drawn in code; slow parallax as the view pans; loaded only for this map and
+only the hours in use, `ensureOrbArt`, `orbKeep`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md,
+Batch 39; till the first picture is in, a dark planet, `orbFar`), `orbDeckPaint` (worn plates, `spDeck`, with soil in
 trays, rubble round the deposits and a pale coaming along every edge, js/space-look.js, baked with the ground; a bridge's tiles its ribbed deck, `orb-seg`,
 `orbSegCell`), `spaceHull` (the hull below every southern edge and the girders under a bridge, drawn each frame before the map),
 `orbitalBridges` (the swinging leaves of `orb-seg` cells hanging from the hinge housing `orb-hinge`, the corner posts, `orb-cap`, with their lamps lit in code,

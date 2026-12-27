@@ -826,7 +826,7 @@ function gpuReset() {
   if (typeof _wa !== 'undefined') { _wa.tint.clear(); for (const e of _wa.img.values()) if (e) e.mips = null; }
   if (typeof _tfSoil !== 'undefined') { empty(_tfSoil); empty(_tfHeap); empty(_tfStake); empty(_graderArt); }
   if (typeof RSP === 'object') { RSP.spr = {}; RSP.fit.clear(); zap(RSP, 'rocks', 'far', 'tiles'); }
-  if (typeof ORBV === 'object') { zap(ORBV, 'tex', 'stars', 'dk'); ORBV.tint = {}; ORBV.dkVer = -2; }
+  if (typeof ORBV === 'object') { zap(ORBV, 'far'); ORBV.tint = {}; }
   if (typeof woodDrop === 'function') woodDrop();
   if (typeof UI === 'object' && UI.icons) UI.icons = {}; // (the build menu's pictures, drawn from the art)
   // The map, baked again on new canvases (the old ones may not be back yet).

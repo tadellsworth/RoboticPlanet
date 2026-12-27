@@ -1682,7 +1682,7 @@ minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
 | `finer.py OUT` | The same ground 2, 4 and 8 times finer where the space maps look down on it ("Ithaca I's finer ground"); not part of `all`, kept out of git. |
 
 `node tools/contingency-atlas-test.js` checks the same from the game's side. After a change to the planet also remake what is
-drawn from its picture: `python3 renderer/post/orbital_sky.py art/orbital A 2048 deep`, `GROUND=OUT python3 tools/ringsky/ringsky.py` (OUT from `finer.py`),
+drawn from its picture: `python3 tools/atlas/finer.py GROUND`, then `python3 renderer/post/orbital_sky.py GROUND art/orbital`, `GROUND=GROUND python3 tools/ringsky/ringsky.py`,
 `python3 tools/menu_icons.py . art/menu`, then `python3 tools/atlas/make.py orbit thennow`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
 `js/contingency-draw.js`; the per-pixel globe in `cglShade2d` mirrors it: change both). In the one-file build the pictures
 are `dist/globe.js` (2048, clouds and lights) and `dist/globe-hd.js` (4096), fetched when Contingency first opens.
@@ -3473,51 +3473,68 @@ across the sky, more rocks); either drops into the game with no code change.
 ### Batch 39: Orbital platforms' backdrop, Ithaca I from the decks (installed; stars drawn in code)
 
 The owner asked for "a nice background" on Orbital platforms (Nov 27 2026). It went through Claude Design: the canvas
-https://claude.ai/artifact/TtwzU6nmnCU3uTq9GH32ZQ showed three concepts, each in the game over the decks, bridges and
-bases at three zooms, by day, morning, dusk and night, on a desktop and a phone, beside the old sky. The owner asked for the
-recommended one to go in: **A, the Limb**. The old sky was a generic blue ocean world, the same by day and night; Ithaca I is the
-coral world of the atlas, and the decks hang over it.
+https://claude.ai/artifact/TtwzU6nmnCU3uTq9GH32ZQ showed three concepts in the game, and the owner took the recommended one, **the
+Limb**: looking out over the planet toward its curved edge from about a third of its radius up, the thin blue air along it and the
+Ring rising past it on the right.
 
-- **A · Limb** (installed): looking out over the planet toward its curved limb from about a third of its radius up: the
-  Rust's southern coast below, the sea beyond, the thin blue air along the limb (the menu planet's and the Contingency
-  globe's halo colour), the Ring rising out of the sky at the right. Lit from the upper left, the game's key light.
-- **B · Nadir**: straight down through the haze onto the Rust's east coast, the Ring's shadow bands across it. Reads most
-  like the game's own top-down camera, but flat: no horizon, no sky, nothing to say "high above".
-- **C · Terminator**: facing Corvane low behind the limb over the ash lands, the dusk line across the view and colony
-  lights below. The most dramatic, but dark by day too, and it fights the decks' top-left light.
+**The true planet** (Dec 2026). The owner asked that the picture of Ithaca be "accurate and high quality". The first pictures made
+their ground up from the 4096 globe: a storm hid the coast, and the hills under it were noise. Now everything below the decks is the
+atlas's own, at its own place: the view stands over longitude -82, latitude -10, looking 14 degrees east of north. The Rust fills
+the left with its great river, its lake and its snow ranges; the deep strait runs down the middle; the Shoals lie to the right of it, and
+Greenreach behind them, out to the limb. Look the same places up on the atlas and they are there.
 
-The pick keeps C's best part: at dusk A's terminator crosses the planet with Corvane on the limb, and at night the
-colonies' lights come out (the atlas's lights, `art/lore/ithaca-map.webp`'s alpha, for where the towns are).
+**How it's made.** `renderer/post/orbital_sky.py` ray-traces the planet in numpy over Ithaca I's finer ground
+(`tools/atlas/finer.py`, below: "Ithaca I's finer ground"), four samples to a pixel.
 
-**How it's made.** `renderer/post/orbital_sky.py` ray-traces a sphere in numpy over the Contingency globe's own surface,
-`art/globe/ithaca-4096.webp`, with detail made up where the map runs out of pixels (relief lit from the sun, crinkled
-coasts, grain), two decks of cloud from `art/globe/ithaca-clouds.webp` and noise with their shadows, the sea's glint, an
-atmosphere shell (haze thickening toward the limb, warm along the terminator), the Ring as a ray-plane hit with
-`rspRing`'s five bands (lit unless in the planet's shadow; its shadow on the ground the same way), Corvane's disc and glare,
-and the night lights as streets in a town's glow. Fixed seeds: the same command makes the same pictures.
-`python3 renderer/post/orbital_sky.py art/orbital A 2048 deep` writes them (a few minutes; name `day`, `dusk` or `night` for only
-that one); `B` and `C` make the other concepts. `deep` is the look the game has since Dec 2026 ("Space: the shared look"): a low
-sun, the land's colors at 0.62, towns as a few uneven hearts with thin strings of round lights, a black sky, the Ring dimmed, all of it
-kept under the decks' brightness (its average about 48 by day, only cloud tops over 100). Its cloud is a height map too: banks wound round
-two storms, broken into heaps (`heaps`), torn at the edges, with a lit side, a dark side and a shadow on the ground. Its ground is finer than
-the globe's map: `worn_country` lays the Rust's own ranges over it again at a half, a fifth and a twelfth of their size, and `soft_land` keeps only the map's
-colors under them. Paint all three hours after a change, or the clouds change shape as the day turns.
+1. *The ground without its light* (`skin`). The atlas paints a soft light from the upper left into its ground. It is worked out
+   again from the heights and divided out of the colors, so each hour can light the ground from where Corvane really stands. The
+   flat faces that the rivers' carving leaves on the steepest slopes are rounded, their edges bent a little, and gullies run down
+   them. No hill, coast or river is added or moved.
+2. *The hour's light* (`VIEW`, `LIGHT`). Corvane's place in the sky gives the lit and dark sides and the cast shadows
+   (`planet.c`), redder the lower it stands; the sky fills the shade; the water has a soft sheen. By night the Ring's light shows a
+   trace of the land, and the towns are the atlas's own lights, gathered along streets, none of them on the water.
+3. *Weather* (`WEATHER`): one small storm over the deep strait, a few flocks of fair-weather heads and a thin veil or two, each
+   placed off the coasts and ranges that tell you where you are. It covers about 4% of the planet and casts its shadow on the ground.
+4. *Air*: a thin blue veil that thickens toward the limb, the glow along the limb, and the Ring with its bands and its gaps. (The Ring's own
+   shadow on the ground is left out. By this geometry the whole view would lie in its soft edge by day, an even dimming that would
+   not read as a shadow.)
+
+```
+python3 tools/atlas/finer.py GROUND                                 # once: the finer ground, kept out of git
+python3 renderer/post/orbital_sky.py GROUND art/orbital             # all four hours, about 15 minutes
+python3 renderer/post/orbital_sky.py GROUND DRAFT 1600 day dusk     # a half-size draft of some hours
+python3 tools/planet-check.py orb-day orb-dusk orb-night orb-morning    # is it still the true planet?
+```
+
+Fixed seeds: the same command makes the same pictures. Paint all four hours after a change, or the clouds change shape as the day
+turns. `planet-check.py` must end in PASS: it holds each picture against the atlas (coasts, colors, snow, brightness).
+
+**Calm under the decks.** By day the planet's average is about 50 of 255 and its brightest hundredth 106, at dusk and morning about 20, at
+night 12. The decks average 60 to 70 by day and 35 at dusk and night, so nearly all of the ground is darker than what stands on it. Only the
+sunlit north of the Rust, beside the upper left platform, comes out a little brighter than bare plates (78 by day, 42 at dusk); there the decks
+stand out by their cool gray, their smooth plates and their bright rims. Don't light it more than this.
 
 | File | What | How it's drawn |
 |---|---|---|
-| `art/orbital/orb-day.webp` (2048 × 1280) | The whole view by day, opaque: space, the limb, the planet | Behind the decks, drawn to cover the screen 1.24 × over (`ORB_SKY.cover`), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
-| `orb-dusk.webp` | Dusk: the terminator across the planet, Corvane on the limb | Evening; mirrored for morning (the sun rises on the other side) |
-| `orb-night.webp` | Night: the colonies' lights, the Ring still sunlit overhead | Night; the game's time of day crossfades between them (`todNow`) |
-| `orb-cloud.webp` (512², tileable, RGBA) | Cloud | Three soft-edged wisps are cut from it and tinted for each light (`orbWisps`); five of them drift over the planet, a little faster than the picture (`ORB_SKY.wisps`), faint near the limb |
-| `orbital-art.js` | `window.ORBITAL_ART`: the size, the limb circle (as fractions of the width) and the names | The stars are clipped above the limb with it |
+| `art/orbital/orb-day.webp` (3200 × 2000) | The whole view by day, opaque: space, the limb, the planet, the Ring | Behind the decks, drawn to cover the screen 1.2 × over (`ORB_SKY.cover`: 1.08 screen pixels to a painted one at most, on a 1440 × 900 screen at twice the pixels), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
+| `orb-dusk.webp` | Evening: Corvane low on the left, the east already dark, the first towns lit | Evening |
+| `orb-night.webp` | Night: the towns' lights, the Ring still sunlit | Night |
+| `orb-morning.webp` | Morning: Corvane low on the right, the west still dark | Morning. A picture of its own: dusk's mirrored would put the east where the west is |
+| `orb-cloud.webp` (512², tileable, RGBA) | Cloud (`orbital_sky.py GROUND DIR cloud`) | Three soft-edged wisps are cut from it and tinted for each light (`orbWisps`); five of them drift over the planet, a little faster than the picture (`ORB_SKY.wisps`), faint near the limb |
+| `orbital-art.js` | `window.ORBITAL_ART`: the size, the limb circle (as fractions of the width), the names, and `view`, the camera and Corvane at each hour | The stars are clipped above the limb with the circle; `planet-check.py` reads the view |
 
 Drawn in code (`js/orbital.js`): **the stars** above the limb (`rspStarTile`, sharp at any size, brighter as the light goes), and
-in the dark **lightning** far below (`skyFlashes`). The picture for the light, crossfaded, and the stars are one ready-made layer
-(`orbFar`), made again only when the size or the light changes and laid down by whole pixels: 1 ms a frame without a graphics chip,
-where the picture, a sheet of near cloud and the decks' shadow on the air used to take about 40. **Graphics Saver** draws the
-picture and the stars only (no wisps, no lightning, no drift); **reduced motion** holds everything still. The pictures load only for
-an Orbital platforms map (`ensureOrbArt`: `art/orbital/orbital-art.js`; in the one-file build a bundle beside the page,
-`dist/orbital-art.js`, `window.ORBITAL_BUNDLE`); till they're in, the old sky is drawn in code (`orbSkyCode`).
+in the dark **lightning** far below (`skyFlashes`). The game's time of day crossfades the pictures (`todNow`). The picture for the
+light, crossfaded, and the stars are one ready-made layer (`orbFar`), made again only when the size or the light changes and laid
+down by whole pixels: 1 ms a frame without a graphics chip. **Graphics Saver** draws the picture and the stars only (no wisps, no
+lightning, no drift); **reduced motion** holds everything still.
+
+**Loading.** Only for an Orbital platforms map, and only the pictures the hour needs (`orbKeep`): this light's and, from 45 seconds
+before the light turns, the next one's; the others are let go. One open picture takes 26 MB, so the game holds 26 to 51 MB of them. A
+game starts in the morning, so its first picture is `orb-morning.webp` (181 KB). While a picture loads the last light's stays; before
+the first is in there is a dark planet under the same stars (`orbFar`, `ORB_SKY.wait`). In the one-file build all of them are in a
+bundle beside the page (`dist/orbital-art.js`, `window.ORBITAL_BUNDLE`).
+
 The Ring map's space (js/ring.js) is a different place in the same sky: out among the asteroids with Ithaca I whole
 beside them (Batch 40); here the planet is close below and fills half the view.
 
