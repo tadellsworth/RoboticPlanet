@@ -487,9 +487,9 @@ if LOOK == 'shadow':
     put('sky', sky(-0.52, -0.10, (0.12, 0.12)), q=93)
     planet({'lon': -90, 'lat': 26, 'roll': 7.9, 'tilt': -0.32, 'open': 0.22}, {
         'day': dict(light=(-0.60, -0.44, 0.70), expo=0.42, low=False, ring=0.34, gold=1.0),
-        'evening': dict(light=(-0.88, -0.40, -0.12), expo=0.29, lights=0.30, ring=0.12, ice=0.38),
-        'night': dict(light=(-0.30, -0.22, -0.93), expo=0.24, lights=0.24, ring=0.25),
-        'morning': dict(light=(0.90, 0.28, -0.15), expo=0.31, lights=0.28, ring=0.092, glint=0.10, red=0.5)})
+        'evening': dict(light=(-0.88, -0.40, -0.12), expo=0.29, lights=0.30, ring=0.068, ice=0.38),
+        'night': dict(light=(-0.30, -0.22, -0.93), expo=0.24, lights=0.24, ring=0.14),
+        'morning': dict(light=(0.90, 0.28, -0.15), expo=0.31, lights=0.28, ring=0.076, glint=0.10, red=0.5)})
     for tod, L, ps in [('day', (-0.66, -0.46, 0.50), 0.3), ('night', (0.3, 0.2, -0.93), 1.0), ('morning', (0.76, 0.26, 0.42), 0.3)]:
         put('argos-' + tod, lambda: moon_layer(110, L, ps and 0.12, planetshine=ps), cx=112, cy=112, r=110)
     put('corvane', lambda: corvane_layer(384))
