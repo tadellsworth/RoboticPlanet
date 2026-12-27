@@ -1,2 +1,2 @@
-// Orbital platforms' backdrop (renderer/post/orbital_sky.py writes this file; ART_GUIDE.md, Batch 39): the layers and the limb.
-window.ORBITAL_ART = {"concept": "A", "w": 2560, "h": 1600, "limb": {"cx": 0.50036, "cy": 1.08367, "r": 0.97429, "top": 0.175}, "cloud": 1024, "names": ["orb-day", "orb-dusk", "orb-night", "orb-cloud"]};
+// Orbital platforms' backdrop (renderer/post/orbital_sky.py writes this file; ART_GUIDE.md, Batch 39): the pictures, the limb and the view they were painted from.
+window.ORBITAL_ART = {"w": 4096, "h": 2560, "limb": {"cx": 0.5, "cy": 0.79345, "r": 0.68353, "top": 0.1744}, "cloud": 512, "names": ["orbit-day", "orbit-dusk", "orbit-night", "orbit-morning", "orbit-cloud"], "view": {"lon": -82, "lat": -10, "heading": 14, "h": 0.38, "pitch": 61.8, "fov": 78, "sun": {"day": [-60, 38], "dusk": [-80, -8], "night": [-30, -74], "morning": [80, -8]}, "ring": [157, 62]}};

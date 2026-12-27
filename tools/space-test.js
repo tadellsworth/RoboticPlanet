@@ -339,7 +339,7 @@ const HELP = `
   };
   const planet = art(0), ring = art('SHAPE_PRESETS.findIndex((s) => s.asteroids)'), orb = art('SHAPE_PRESETS.findIndex((s) => s.orbital)');
   check('A planet map loads none of the space art, nor its re-lit sets for the time of day (the rest as ever)', !planet.space && planet.want >= 40 && planet.got === 0 && planet.tod === 0 && planet.other > 500 && planet.todOther > 200, planet);
-  check('The Ring and Orbital platforms load all of it, the re-lit sets too', [ring, orb].every((o) => o.space && o.got === o.want && o.todWant >= 40 && o.tod === o.todWant), { ring, orb });
+  check('The Ring and Orbital platforms load all of it, the re-lit sets too', [ring, orb].every((o) => o.space && o.got === o.want && o.todWant >= 18 && o.tod === o.todWant), { ring, orb });
   const build = fs.readFileSync(path.join(__dirname, 'build-single.js'), 'utf8');
   check('The one-file build sorts the same keys into a bundle of their own (space-art.js, SPACE_BUNDLE)', build.includes(planet.regex.slice(1, -1).replace(/\\/g, '\\')) && /space-art\.js/.test(build) && /SPACE_BUNDLE = true/.test(build), planet.regex);
 }

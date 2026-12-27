@@ -32,7 +32,7 @@ class Land:
         s.inn = un(nd.distance_transform_edt(wr(s.land | s.cap))).astype(np.float32) * w.dl         # degrees in from it
         # regions, blended: ragged on the plains, following the ground
         reg = np.array([SH.REGIONS.index(r) for r in SH.REG]); tid = np.where(D['tid'] >= 0, D['tid'], D['near']); s.tid = D['tid']
-        s.reg = reg[tid]; s.W = None
+        s.reg = reg[tid]; s.W = None; s.coarse = w.dl > .05   # (how the snow lies: the globe's own way; a closer picture may lean on the folds more)
     def weights(s, wide=1.3, rag=1.0, sharp=.10):
         """How much each region's ground shows at each spot (10, H, W), the join wide degrees across and ragged by noise and height."""
         w = s.w; out = np.zeros((10,) + s.h.shape, np.float32); top = np.full(s.h.shape, -9., np.float32)
@@ -110,7 +110,7 @@ def picture(s):
     rest = 1 - s.rw('rust') - s.rw('cinder') - s.rw('bloom') - s.rw('steam'); rock += C('#6e6455') * rest[..., None]
     out = mix(out, rock * (1 + .5 * n2)[..., None], .8 * sstep(.30, .62, h + .12 * n1 - .15 * np.clip(dip, 0, 1)))
     warm = 1 - s.rw('cinder') * .5; out = mix(out, C('#7d7560') * (1 + .3 * n2)[..., None], .55 * sstep(60, 71, al + 9 * n1) * warm)
-    sl = snowline(al + 3 * n0); q_ = .4 if w.dl > .05 else .62; hb = q_ * h + (1 - q_) * (s.lowh * 1.55); sn = sstep(-.10, .16, hb - sl + .20 * n1 + (.16 if w.dl > .05 else .26) * n2 - .10 * np.clip(dip, 0, 1)) * .93; thin = .45 * sstep(63, 72, al + 10 * n0 + 5 * n2)
+    sl = snowline(al + 3 * n0); q_ = .4 if s.coarse else .62; hb = q_ * h + (1 - q_) * (s.lowh * 1.55); sn = sstep(-.10, .16, hb - sl + .20 * n1 + (.16 if s.coarse else .26) * n2 - .10 * np.clip(dip, 0, 1)) * .93; thin = .45 * sstep(63, 72, al + 10 * n0 + 5 * n2)
     out = mix(out, out.mean(-1, keepdims=True) * C('#fff8ec'), np.full(h.shape, .30)); out = out * .94 + .022; hz = sstep(1.12, .9, s.ba) * s.aland; out = mix(out, C('#211d22'), .55 * hz * sstep(.55, .9, s.ba) + .30 * hz)
     sh, slp = light(w, nd.gaussian_filter(h, .4), 1.25); ao = skyv(w, h, 1.0, 12); sd = cast(w, h, .30, 20)
     lit = (.30 + 1.02 * sh / .669 * .70) * (.62 + .43 * ao) * (.80 + .20 * sd)

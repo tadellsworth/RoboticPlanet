@@ -435,7 +435,7 @@ function streetLamps(v0, v1) {
     const rem = (i0 + 2 * j) % 3; // lamps where (i + 2j) is a multiple of 3: every third tile, any way a road runs
     for (let i = rem ? i0 + 3 - rem : i0; i <= i1; i += 3) {
       const t = tIdx(i, j);
-      if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || (S.ug && ugNatAt(t)) || (S.ocean && seaLampless(t))) continue; // (nor in the hole of a natural opening the road goes down; a natural bridge has lamps of its own, and none stand under a cave's rock: js/ocean-deep-ui.js)
+      if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || (S.ug && ugNatAt(t)) || (S.ocean && seaLampless(t)) || (S.orb && orbBridgeAt(t) >= 0)) continue; // (nor in the hole of a natural opening the road goes down; a natural bridge has lamps of its own, and none stand under a cave's rock: js/ocean-deep-ui.js)
       if (S.pave[t] === 3) {
         // An Express lane: the lamp stands on the median barrier between a pair (carried by the lane whose partner lies
         // south or east of it), on a lone lane's shoulder.
@@ -558,7 +558,8 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   const paths = {}, lanes = [], art = !!ART['road-straight-0'], kerbs = [], bores = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * W + i;
-    if (!S.road[t] || S.bAt[t] || murmurDarkAt(i, j) || (S.ocean && !art && seaBridge(t))) continue; // (where the Murmur put the lights out: dark)
+    if (!S.road[t] || S.bAt[t] || murmurDarkAt(i, j) || (S.ocean && !art && seaBridge(t)) || (S.orb && orbBridgeAt(t) >= 0)) continue; // (a drawbridge has lamps of its own: js/space-look.js)
+    // (where the Murmur put the lights out: dark)
     const on = mix ? skyStateAt(i + 0.5, j + 0.5).lights : all; // (how lit the road is here)
     if (!(on > 0.01)) continue;
     if (S.terrain[t] === T_ROCK && ART['tunnel-road-ew-glow']) { bores.push([t, on]); continue; } // (a tunnel's roof has no kerbs: its lamps, below)
