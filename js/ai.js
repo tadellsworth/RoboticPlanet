@@ -32,10 +32,26 @@ const AI_PLAN = [
   ['tap', 3], ['farm', 3], ['generator', 2], ['outpost', 8], ['turret', 3], ['mortar', 2], ['bunker', 3],
 ];
 
+/**
+ * A Warlord's plan (aiSharp) where groves can be planted: a second Grove Planter right after the Bot Foundry, the second and
+ * third Mine with the second Smelter, and the second Quarry and Cement Works later (Cement and Stone piled up). The rest is AI_PLAN.
+ */
+const AI_PLAN_SHARP = [
+  ['charger', 1], ['harvester', 1], ['quarry', 1], ['kiln', 1], ['grower', 1], ['harvester', 2], ['mine', 1], ['tap', 1], ['smelter', 1],
+  ['fab', 1], ['foundry', 1], ['grower', 2], ['outpost', 1], ['armory', 1], ['farm', 1], ['mine', 2], ['smelter', 2], ['mine', 3],
+  ['turret', 1], ['repair', 1], ['outpost', 2], ['tap', 2], ['pump', 1], ['refinery', 1], ['harvester', 3], ['outpost', 3],
+].concat(AI_PLAN);
+
 /** The build plan's opening, up to the first Bot Foundry: what a colony with one site at a time builds first (see aiThink). */
 const AI_OPENING = AI_PLAN.slice(0, AI_PLAN.findIndex(([t]) => t === 'foundry') + 1), AI_EASY_OPENING = 360;
 /** A Medium, Normal or Hard rival's opening: the same buildings with the Bot Foundry straight after the first Fuel Station. */
 const AI_OPEN_FIRST = [AI_OPENING[0], ['foundry', 1]].concat(AI_OPENING.slice(1, -1));
+/**
+ * ...and a Warlord's: its first Grove Planter before the second Harvester, for the Agribot it lands with. The groves by its
+ * base hold 20 to 24 Fiber, two Harvesters have them cut by 1:50, and a planted one takes 70 s to ripen: with the Planter up at
+ * 1:25 there was no Fiber to cut till 3:00, and the Smelters stood off for most of that minute.
+ */
+const AI_OPEN_SHARP = AI_OPEN_FIRST.flatMap((e) => (e[0] === 'kiln' ? [e, ['grower', 1]] : [e]));
 /** ...and how many Workers its buildings take between them. */
 const AI_OPEN_STAFF = Object.entries(Object.fromEntries(AI_OPEN_FIRST)).reduce((n, [t, k]) => n + (BDEFS[t].staff && !BDEFS[t].crew ? k : 0), 0);
 
@@ -52,6 +68,10 @@ const AI_CORE = ['mine', 'smelter', 'fab', 'foundry'];
 const AI_FEW = 8, AI_ENOUGH = 10, AI_PLENTY = 16;
 /** Room kept under the bot limit for the army it wants (a share of the limit at most), and for workers past that. */
 const AI_ARMY_ROOM = 0.4, AI_WORKER_ROOM = 6;
+/** Alloy past a crossing's price at which a Warlord saving for it runs its Chip Fab, Ammo Plant and Bot Foundry on (see forBridge). */
+const AI_CROSS_SPARE = 12;
+/** No Ammo Plant nor a site for one by this many seconds: a Warlord puts it next (of 72 watched, the last had its site by 260). */
+const AI_ARMS_LATE = 300;
 /** The sharper Warlord's civilians (aiSharp): at most this share of the bot limit. */
 const AI_CIV_SHARE = 0.5;
 /**
@@ -164,6 +184,8 @@ const AI_HANDS = 0.75;
  * of its 30 Workers in five minutes.)
  */
 const AI_FUEL_AHEAD = { from: 480, mins: 10, off: 20, rush: 5, crude: 5 };
+/** Another Harvester for a Warlord short of Fiber with ripe groves left uncut (see cutMore in aiThink). */
+const AI_CUT = { fiber: 6, ripe: 10, most: 5 };
 /** Fiber deadlocked this long (no Harvester cutting, too little Fiber for a new one): an idle Harvester is taken down for its Fiber (see aiThink). */
 const AI_FIBER_DRY = 90;
 /**
@@ -954,8 +976,8 @@ function aiThink(p) {
   const canStaffMore = staffed + Math.max(3, Math.round(workers * 0.2)) <= workers;
   // Resources are in separate fields: when one kind runs short inside our land, expanding toward
   // more of it comes before anything else.
-  const inLand = {}, seas = seasOn(), seaFree = {};
-  let crGround = 0, homeOre = 0;
+  const inLand = {}, seas = seasOn(), seaFree = {}, stalkR = gatherRes('harvester');
+  let crGround = 0, homeOre = 0, ripe = 0;
   for (let t = 0; t < S.W * S.H; t++) {
     const r = S.res[t];
     if (!r) continue;
@@ -964,6 +986,7 @@ function aiThink(p) {
     if (S.owner[t] !== p) continue;
     inLand[r] = (inLand[r] || 0) + 1;
     if (r === R_CRYSTAL && !hotFor(p, t)) crGround += S.amt[t];
+    if (r === stalkR && S.grow[t] >= 1) ripe++;
   }
   // At most the six deposits the usual three Mines need, even with all the home island Ore in reach.
   // (Long Haul: Seas: the home land is thin by design and the islands are the economy: the crossing comes first from the start.)
@@ -1020,7 +1043,8 @@ function aiThink(p) {
       if (stuck) { demolish(b); if (b.id !== P.digSite && !(P.ti && b.id === P.ti.site)) { sites--; break; } } // (the Outpost it digs from holds no place: aiDryUp; nor its Titanium Mine's site)
     }
   }
-  let plan = S.mode === 'colony' ? AI_PLAN.concat([['outpost', 40]]) : AI_PLAN;
+  const planting = aiSharp(p) && !aiNoCrops(p); // (AI_PLAN_SHARP)
+  let plan = S.mode === 'colony' ? AI_PLAN.concat([['outpost', 40]]) : planting ? AI_PLAN_SHARP : AI_PLAN;
   // The Hollow: nothing grows (no Bio Farms or Grove Planters), so Oil Pumps for Fuel and more Harvesters on the Bloom
   // veins, and nothing that flies (see worldBan).
   if (hollowOn()) plan = plan.flatMap(([t, n]) => (t === 'farm' ? [['pump', n]] : t === 'grower' ? [['harvester', n + 3]] : worldBan(t) ? [] : [[t, n]]));
@@ -1291,6 +1315,13 @@ function aiThink(p) {
     if (diffAtLeast('hard') && S.mode !== 'colony' && (haveG.cement || 0) < 4 && (haveG.stone || 0) >= AI_THIN.stone && kilns.length && kilns.length < AI_THIN.kilns &&
         !site('kiln') && kilns.every((b) => /^Working|^Output full/.test(b.status || '')) && !starved.includes('kiln')) starved.push('kiln');
   }
+  // (aiSharp: Fiber short with AI_CUT.ripe ripe groves uncut on its land: another Harvester, AI_CUT.most at most. Three stood in
+  // minutes 3 to 6 with 30 to 80 Fiber ripe round them and none in store.)
+  const cutMore = planting && P.opened && !few && (haveG.fiber || 0) < AI_CUT.fiber && ripe >= AI_CUT.ripe && (counts.harvester || 0) < AI_CUT.most && ['smelter', 'fab', 'foundry'].every((t) => me.some((b) => b.type === t && b.built));
+  // (aiSharp: still no Ammo Plant, nor a site for one, by AI_ARMS_LATE: next, behind a missing link of the chain. Its building places
+  // taken, one Warlord in some 280 never got one: its Bot Foundry stood off and it lost with 5 warbots.)
+  if (aiSharp(p) && needArmory && P.opened && !few && S.time >= AI_ARMS_LATE && !me.some((b) => b.type === 'armory')) starved.unshift('armory');
+  if (cutMore && !starved.includes('harvester') && !me.some((b) => b.type === 'harvester' && !b.built)) starved.push('harvester');
   // Fewer than two Mines with 40 Ore or more to dig, none coming and Ore left on its land: a Mine on Ore goes first.
   const oreThin = aiSharp(p) && P.opened && !few && S.time >= 900 && !noMine && (haveG.ore || 0) < AI_DRY.have && me.some((b) => b.type === 'foundry' && b.built) && (inLand[R_ORE] || 0) >= 2 && aiOreMines(p, me) < 2 && !me.some((b) => b.type === 'mine' && !b.built && aiOreAt(p, b) > 0 && !aiHotStalled(P, b));
   if (oreThin && !starved.includes('mine')) starved.push('mine');
@@ -1309,7 +1340,7 @@ function aiThink(p) {
   if (fiberStarved) siteCap = Math.max(siteCap, maxSites + 1) + (cementStarved ? 1 : 0);
   // (With none cutting, a Harvester site gets its Fiber and Cement first: on Standard 11 an Architect's waited behind a
   // Deep Core's, an Airfield's and a Reactor's for ten minutes, Fiber in storage, and its Smelters and Mines with it.)
-  if (!cutting) for (const b of me) if (b.type === 'harvester' && !b.built && !b.prio) { b.prio = 'high'; b.sitePrio = 1; }
+  if (!cutting || cutMore) for (const b of me) if (b.type === 'harvester' && !b.built && !b.prio) { b.prio = 'high'; b.sitePrio = 1; }
   // (Crystal running out: the Terminal that buys more doesn't wait for a free site either. It waited minutes behind
   // Outposts and Mines while the last Crystal went, and with no Chips left there was no Road Train to serve it.)
   if (tradeFirst) siteCap = Math.max(siteCap, maxSites + 1);
@@ -1507,7 +1538,7 @@ function aiThink(p) {
     const built = {};
     for (const b of me) if (b.built) built[b.type] = (built[b.type] || 0) + 1;
     if (AI_OPEN_FIRST.every(([t, n]) => (built[t] || 0) >= n)) P.opened = S.time;
-    else plan = AI_OPEN_FIRST.filter(([t, n]) => (counts[t] || 0) < n).concat(plan);
+    else plan = (planting ? AI_OPEN_SHARP : AI_OPEN_FIRST).filter(([t, n]) => (counts[t] || 0) < n).concat(plan);
   }
   // The first Pulse Turret waits for its doctrine's time (a Warden's comes at half of it, and first once it is due):
   // as a plain plan entry it went up whenever the goods happened to be there, a Herald's three minutes in and a
@@ -1563,7 +1594,7 @@ function aiThink(p) {
       if ((type === 'farm' || type === 'pump' || type === 'refinery') && (counts[type] || 0) >= 1 && playerGoods(p).fuel > 10 && !P.fuelShort && !P.fuelAhead && !(airFuel && (type === airFuel.type || type === 'pump'))) continue;
       if ((counts[type] || 0) >= want) continue;
       // (An Architect saves from early on: its first Ammo Plant and first turret don't wait for it.)
-      if (saving && !hillPit && type !== saving && type !== 'keep' && type !== 'terminal' && type !== 'airfield' && type !== 'launchpad' && !(type === airGun && flakFirst) && !BDEFS[type].nuke &&
+      if (saving && !hillPit && type !== saving && !(aiSharp(p) && !counts[type] && starved.includes(type) && (type === 'armory' || links.includes(type))) && type !== 'keep' && type !== 'terminal' && type !== 'airfield' && type !== 'launchpad' && !(type === airGun && flakFirst) && !BDEFS[type].nuke &&
           !(st.missiles && !counts[type] && (type === 'turret' || type === 'armory')) && (BDEFS[type].cost.alloy || BDEFS[type].cost.chip)) continue;
       // Keep enough Fiber for a Harvester while none is cutting: without Fiber there's no way back.
       if (type !== 'harvester' && fiberLow && (BDEFS[type].cost.fiber || 0) > 0 && playerGoods(p).fiber - BDEFS[type].cost.fiber < BDEFS.harvester.cost.fiber) continue;
@@ -1637,7 +1668,9 @@ function aiThink(p) {
   const stockNow = playerGoods(p), missiles = !!(saving || P.feedMissiles);
   // Saving Alloy for a Viaduct (the only way to reach the enemy): Ammo and Chips stop until it's
   // paid for, or they'd eat every bit of Alloy the Smelter makes (Outposts keep asking for Ammo).
-  const forBridge = !!(P.bridgeNeed && P.bridgeNeed.alloy && S.time - (P.bridgeWant || -999) < 30);
+  // (aiSharp: only while Alloy is what it's short of. Waiting for the last Cement it sat minutes with 50 Alloy and made no Chips.)
+  const bridgeAlloy = aiSharp(p) && !!P.bridgeNeed && P.bridgeNeed.alloy > 0 && (stockNow.alloy || 0) >= P.bridgeNeed.alloy + AI_CROSS_SPARE;
+  const forBridge = !!(P.bridgeNeed && P.bridgeNeed.alloy && S.time - (P.bridgeWant || -999) < 30) && !bridgeAlloy;
   // No Bot Foundry yet (or a site still short of its Alloy): it comes first. The Ammo Plant, and the Chip Fab once
   // there are Chips enough for the Foundry, rest until it has its Alloy: put up before it, they'd eat every bit the
   // Smelter makes and the colony would never make another robot.
@@ -1805,6 +1838,8 @@ function aiThink(p) {
     aiSharp(p) ? cap - aiCivCap(p, cap) - army : 0);
   const civilOk = spare > armyRoom;
   wantWorkers = Math.min(wantWorkers, workers + Math.max(0, spare - armyRoom));
+  // (No spot for an Ammo Plant on its land: the Bot Foundry doesn't wait for one. One Warlord stood off for good with 28 Alloy in store.)
+  const armsWait = needArmory && !opening && !(P.noSpot && P.noSpot.armory && S.time < P.noSpot.armory.until);
   let unarmed = 0;
   // (Warbots stranded across the water, say landed on an enemy shore, can't get home to rearm: they don't count.)
   const hzA = homeZone(p);
@@ -1870,7 +1905,7 @@ function aiThink(p) {
     // (Not while the army is well behind: warbots come first.)
     // Saving for a bridge to the enemy's island too: until it's built the army can't reach anyone.
     // (Long Haul: Seas: a Ferry at home waiting to load the kit to found a Port on an island, P.seaKit: aiSeas.)
-    const bridging = (P.bridgeWant > 0 && S.time - P.bridgeWant < 30) || S.time - (P.seaKit ?? -999) < 5;
+    const bridging = (P.bridgeWant > 0 && S.time - P.bridgeWant < 30 && !bridgeAlloy) || S.time - (P.seaKit ?? -999) < 5;
     // A Tycoon rests it for missiles even with a small army (as long as a few warbots stand guard). The others only
     // while the army isn't well behind and the colony has the workers and the Haulers its buildings call for: with the
     // army alone to go by it stood off for missiles up to two fifths of a war while buildings stood empty. (An Easy
@@ -1899,7 +1934,7 @@ function aiThink(p) {
       const st = getE(P.rail.a), trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length, due = Math.max(0, AI_RAIL.trains - trains);
       if (st && !st.dead && due && spare <= due) b.mode = 'off';
     }
-    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest || labRest || mdRest || S.time - (P.navRest ?? -999) < 5) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
+    if (((forMissiles || armsWait || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest || labRest || mdRest || S.time - (P.navRest ?? -999) < 5) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
     else if (ramRest) { b.mode = 'off'; for (const k in b.orders) if (k !== 'tanker') delete b.orders[k]; }
     // Haulers when short; while the army is well behind, only when badly short.
     // (aiSharp, Dec 23 2026: only with its base under attack, its buildings short of Workers or less than half the enemy's army. Its own schedule asks for 16 to 25 warbots by minute 2 to 8,
@@ -8519,12 +8554,13 @@ const AI_FEED = new Set(['smelter', 'fab', 'foundry', 'armory', 'munitions', 'ta
  * (seed 1, Nov 28 2026). aiFindSpot puts one only where there are AI_PLANT_ROOM such tiles at least.
  */
 const AI_PLANT_ROOM = 6;
-function aiPlantRoom(ci, cj, r) {
-  const r2 = r * r + 0.3, zone = S.zone[tIdx(ci, cj)];
+function aiPlantRoom(ci, cj, r, p = -1) { // (p: only ground one of colony p's Harvesters reaches)
+  const r2 = r * r + 0.3, zone = S.zone[tIdx(ci, cj)], h2 = BDEFS.harvester.radius ** 2 + 0.3, hs = p < 0 ? null : S.buildings.filter((b) => !b.dead && b.owner === p && b.type === 'harvester');
   let n = 0;
   for (let j = Math.max(1, cj - r); j <= Math.min(S.H - 2, cj + r); j++) for (let i = Math.max(1, ci - r); i <= Math.min(S.W - 2, ci + r); i++) {
     const t = j * S.W + i, d = dist2(i, j, ci, cj);
     if (d > r2 || d < 2.5 || S.terrain[t] !== T_GROUND || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.fert[t] || S.zone[t] !== zone) continue;
+    if (hs && !hs.some((h) => dist2(i, j, h.x, h.y) <= h2)) continue;
     let blocked = false;
     for (let dj = -1; dj <= 1 && !blocked; dj++) for (let di = -1; di <= 1; di++) if (S.bAt[t + dj * S.W + di]) { blocked = true; break; }
     if (!blocked) n++;
@@ -8886,6 +8922,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
         for (const b of S.buildings) if (!b.dead && b.owner === p && b.type === 'harvester') dh = Math.min(dh, dist(i, j, b.x, b.y));
         s = -(dh < 99 ? dh : dHome) - countResIn(i, j, def.radius, R_STALK) * 0.2; // (by a Harvester, or else near home)
         if (S.vf) { const o = aiPlantRoom(i, j, def.radius); if (o < AI_PLANT_ROOM) continue; s += Math.min(o, 12) * 0.6; } // (The Void Fleet: a station's deck fills up, so only where it has ground to plant)
+        else if (dh < 9 && aiSharp(p)) s += Math.min(aiPlantRoom(i, j, def.radius, p), 24) * 0.6; // (boxed in by its Harvester, the buildings beside it and the groves still standing, it said "No room left to plant" for minutes)
       } else if (type === 'outpost') {
         const ore = Math.min(sums[0](i, j, 5), 8), cry = Math.min(sums[1](i, j, 5), 8);
         const rest = Math.min(sums[2](i, j, 5), 6) + Math.min(sums[3](i, j, 5), 6) + Math.min(sums[4](i, j, 5), 4) * 1.5;
