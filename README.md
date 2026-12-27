@@ -8487,23 +8487,35 @@ clouds' drift (`natureCloudTime`).
   left of the rail, between the title and the dock; across the top on an upright screen), its lit side toward you:
   Corvane is behind its left limb, the light fixed from the front, a little left and above (`mplState`), so the thin
   night side on the right shows the colonies' lights. It turns west to east (the land moves to the right), opening with
-  the Rust toward you; its face is the atlas (LORE.md: The atlas):
-  `art/lore/ithaca-map.webp`, the planet made small by `tools/atlas/make.py pack` (512×256, no labels or borders), its alpha the colonies' night lights (towns
-  along the coasts and in the territories' hearts; `mplAtlas` reads it; inline as `window.ITHACA_MAP` in the one-file
-  build), drawn up smoothly into a 1024 × 512 map, its color then sharpened from the Contingency globe's
-  `art/globe/ithaca-2048.webp` and its lights from `ithaca-night.webp` when those come (`mplHd`; not in the one-file build; till then the small atlas's own lights, softened: `mplSoften`). The clouds are the globe's
-  (`mplClouds`), else made from a fixed seed (`mplMakeMap`, a few rows a frame at launch, at half the map's resolution), and so is a face of its own
-  (the old coral patchwork) until the picture comes, at most `MPLANET.atlasWait` seconds, or if it can't be had (a page
-  opened from a file, whose canvas can't be read). It is shaded per
-  pixel in an image up to `MPLANET.res` (520) across, 300 on Graphics Saver, from its normals (`mplShade`; the light's
-  part, which holds still, is worked out once per size in `mplLightPrep`, so a frame only looks up the map and clouds;
-  Argos's shadow, where the line from Argos away from the star meets the planet, works it out again there). Corvane's corona, bloom and flares (`mplStar`), the Ring (`mplRing`), Argos (`mplMoon`), the four
+  the Rust toward you. **The planet and its Ring** (`js/menuplanet-face.js`) are the ones behind the space maps
+  (`tools/ringsky/ringsky.py`), turning: the same ground, seen from the same latitude (26, the north pole leaning right), the
+  Ring 28 degrees from the equator and in the same cream, and the same light, worked out in linear light (warm where the day
+  ends, blue air toward the limb and a thin edge of it around the planet, the Ring's shadow, the glint on the sea). It is drawn
+  at the canvas's own pixels, one to one (before Dec 27 2026: 520 px across from a 1024 px map without smoothing, then
+  drawn up). Two ways that look alike:
+  - On the **graphics card** (`mpfGl`, `mpfDrawGl`, one fragment shader on a canvas of its own): up to two pixels a css px
+    (`MPLANET.dpr`), and from `MFACE.hdAt` (660) device px across the 4096 ground instead of the 2048 one.
+  - **Per pixel** (`mpfShade`) without one, when the first draws there take too long (`MFACE.slowMs`), or when the card is
+    lost: the 2048 ground and three half sizes of it, smoothed between their cells; where each pixel lies and its light are
+    worked out once per size (`mpfPrep`), so a frame only looks up the ground, clouds and towns. At most `MFACE.res` (600)
+    across, 300 on Graphics Saver, and 1.5 pixels a css px.
+
+  The Ring holds still, so it is two pictures made once per size (`mpfRing`: the half behind the planet and the half before
+  it). Change its look or the light in `ringsky.py` too. **What it fetches**, only when Planet is chosen (`mpfPictures`):
+  first the small atlas `art/lore/ithaca-map.webp` (512×256, 36 KB, shown until the rest is there; inline as
+  `window.ITHACA_MAP` in the one-file build), then `art/globe/ithaca-2048.webp` (320 KB) or, where the planet is large,
+  `ithaca-4096.webp` (936 KB), `ithaca-clouds-2048.webp` (95 KB) and `ithaca-night.webp` (27 KB): the ground and the towns are
+  the Contingency globe's files, so whoever has played that has them already (the one-file build takes them from its
+  bundles, and its clouds are the 1024 ones inside it). A face of its own, made from a fixed seed (`mplMakeMap`, a few rows a
+  frame at launch: the old coral patchwork), shows if no picture has come after `MPLANET.atlasWait` seconds or none can be
+  had (a page opened from a file, whose canvas can't be read); the Contingency globe without WebGL uses the same. Then
+  Corvane's corona, bloom and flares (`mplStar`), Argos (`mplMoon`), the four
   vanguard Carriers (`mplCarriers`), ringfall (`mplRingfall`) and the Wren coming in on its loop (`mplWren`). The war on
   the surface (`mplWarTick`, `mplWarDraw`): fronts near the colonies' lights flicker with bursts and the odd bigger
   boom, leave fires (smoke by day), missiles' lines arc between colonies, a big strike about every half minute (busier since Nov 21 2026: up to 4 fronts, more bursts and missiles), all placed on
   the map and turning with the planet, hidden past the limb; and after `MPLANET.nukeFirst` seconds on the menu, at most
   once every `MPLANET.nukeGap`, a nuclear blast on the night side (`mplNuke`, also `MPL.nukeNow()` for testing).
-  Sprites (glows, flashes, the sky) are made once. A dozen frames a second; on Graphics Saver five, the sphere shaded
+  Sprites (glows, flashes, the sky, the Ring) are made once. A dozen frames a second; on Graphics Saver five, the planet drawn
   every other one, fewer flashes, no ringfall, Wren, drifting stars or lens rings; with reduced motion near-still
   (`MPLANET` time at 3%) with no flashes, just steady fires. Stops while the menu is hidden or the tab is in the
   background. While it shows, the demo game behind the menu plays on but isn't drawn (`menuPlanetCovers` in
@@ -8809,7 +8821,7 @@ js/main.js                boot and main loop
 art/art-manifest.js       register custom art here
 art/lore/                 the Lore guide's pictures (the planet, the atlas, the regions, the Murmur), and the menu planet's
                           face (ithaca-map.webp, the atlas made small)
-art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
+art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds (the 2048 ones for the menu's planet) and night lights
 art/contingency/          the four callsigns' emblems (renderer/post/contingency_emblems.py), 512 px and 128 px (-s) (inline in the one-file build)
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Contingency; tools/retake-pictures.js: Missions, Co-op scenarios; the Main Campaign's a crop of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)

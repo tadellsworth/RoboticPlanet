@@ -263,7 +263,7 @@ let orbitalBytes = 0;
 }
 
 // The Contingency globe's surface (art/globe/: js/contingency-draw.js) goes in two bundles beside the page too: globe.js
-// (the 2048 picture, the clouds and the night lights, fetched when Contingency first opens) and globe-hd.js (the 4096 one, only on a big or
+// (the 2048 picture, the clouds and the night lights, fetched when Contingency first opens, or for the menu's planet) and globe-hd.js (the 4096 one, only on a big or
 // sharp screen).
 let globeBytes = 0;
 for (const [file, names] of [['globe.js', ['ithaca-2048.webp', 'ithaca-clouds.webp', 'ithaca-night.webp']], ['globe-hd.js', ['ithaca-4096.webp']]]) {
