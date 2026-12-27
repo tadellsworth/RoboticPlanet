@@ -15,6 +15,7 @@ const SPACE_NEW = {
   hullLow: { morning: [0.92, 0.75, 0.67], day: [1, 1, 1], evening: [0.74, 0.58, 0.50], night: [0.20, 0.25, 0.38] },
   hullHigh: { morning: [0.88, 0.80, 0.77], day: [1, 1, 1], evening: [0.72, 0.60, 0.56], night: [0.20, 0.25, 0.38] },
   get hullLit() { return R.orbital ? this.hullLow : this.hullHigh; },
+  crowd: 0.3, road: [150, 158, 172], // (how much less each building throws for every one close beside it; what a road takes of the light in the dark)
   sides: { morning: 0.6, day: 0, evening: 1, night: 1 }, past: [0.4, 0.16], // (how strongly each building throws its own side's color round itself; past: and how far past the ground's own paint, and on The Graveyard's pale hull)
   warm: [255, 214, 160], cool: [150, 200, 255], white: [255, 255, 255], amber: [255, 200, 96], crystal: [150, 120, 255],
   dust: { auto: 70, high: 110, ultra: 160 },
@@ -177,11 +178,17 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   // (in the dark each robot and building throws a small pool of its own side's color too, so friend and foe are told apart at a glance)
   const dark = Math.min(1, (1 - lit) * 1.5), side = (p) => { const h = ownerColor(p); return SPL.side[h] || (SPL.side[h] = [1, 3, 5].map((n) => parseInt(h.slice(n, n + 2), 16))); };
   const glow = mix(C.sides), near = [], bots = []; // (the buildings' own, from dusk on)
+  const on = []; // (what is lit: its middle, its size, how much light)
   for (const o of S.buildings) {
     if (!buildingNightOn(o)) continue; // (not built yet, cut off or shorted: dark)
-    const s = BDEFS[o.type].foot || 1, c = bCentre(o), w = o.type === 'wall' ? 0.4 : 1, r = s / 2 + 1.3;
-    put(c.x, c.y, (2.6 + s) * w, (0.62 - 0.44 * glow) * w, C.warm); // (less of the warm light as its own comes up: the two together are white)
-    if (glow > 0.03 && c.x > v0.x - r && c.x < v1.x + r && c.y > v0.y - r && c.y < v1.y + r) { const h = side(o.owner); b.globalAlpha = glow * w; b.drawImage(spSpill(h, s), x0 + (c.x - r) * q, y0 + (c.y - r) * q, 2 * r * q, 2 * r * q); near.push([c.x, c.y, s, h, w]); }
+    const c = bCentre(o); if (c.x < v0.x - 7 || c.x > v1.x + 7 || c.y < v0.y - 7 || c.y > v1.y + 7) continue;
+    on.push([c.x, c.y, BDEFS[o.type].foot || 1, o.type === 'wall' ? 0.4 : 1, o.owner]);
+  }
+  for (const [x, y, s, w0, owner] of on) {
+    let n = 0; if (dark > 0) for (const m of on) { const d = Math.max(Math.abs(m[0] - x), Math.abs(m[1] - y)) - (s + m[2]) / 2; if (d < 3) n += m[3] * (1 - Math.max(0, d) / 3); } // (its neighbors, itself among them: the closer they stand the less each throws, or a crowded base would glare)
+    const w = w0 / (1 + C.crowd * dark * Math.max(0, n - w0)), r = s / 2 + 1.3;
+    put(x, y, (2.6 + s) * w0, (0.62 - 0.44 * glow) * w, C.warm); // (less of the warm light as its own comes up: the two together are white)
+    if (glow > 0.03 && x > v0.x - r && x < v1.x + r && y > v0.y - r && y < v1.y + r) { const h = side(owner); b.globalAlpha = glow * w; b.drawImage(spSpill(h, s), x0 + (x - r) * q, y0 + (y - r) * q, 2 * r * q, 2 * r * q); near.push([x, y, s, h, w * w / w0]); }
   }
   for (const u of S.bots) {
     if (u.dead || u.inside || u.ride >= 0 || u.alt || u.x < v0.x - 4 || u.x > v1.x + 4 || u.y < v0.y - 4 || u.y > v1.y + 4) continue;
@@ -191,6 +198,10 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   for (let j = Math.max(0, Math.floor(v0.y) - 2); j < Math.min(S.H, v1.y + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i < Math.min(S.W, v1.x + 2); i++) {
     const r = S.res[tIdx(i, j)]; if (!r) continue; if (r === 4) put(i + 0.5, j + 0.5, 1.6, 0.4, C.crystal);
     b.globalAlpha = r === R_OIL ? own * Math.max(0, 1 - 3 * dark) : own; b.drawImage(spOwn(), x0 + (i - 0.35) * q, y0 + (j - 0.35) * q, 1.7 * q, 1.7 * q); // (a deposit keeps its own colors, by day all of them; oil after dark none, or the haze would turn it gray)
+  }
+  if (dark > 0.05) { // (a road is far paler than the plates and has lamps and lit kerbs of its own: it takes less of all this)
+    b.globalAlpha = 1; b.globalCompositeOperation = 'multiply'; b.fillStyle = `rgb(${C.road.map((v) => Math.round(255 - (255 - v) * Math.min(1, dark))).join()})`;
+    for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, v1.y); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, v1.x); i++) if (S.road[tIdx(i, j)]) b.fillRect(x0 + i * q, y0 + j * q, q, q);
   }
   b.globalAlpha = 1;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
