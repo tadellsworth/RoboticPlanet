@@ -320,9 +320,8 @@ function cglInit() {
   if (!gl) return cglFail();
   // a software renderer (SwiftShader, llvmpipe...) would be slower than drawing it per pixel: that, then
   if (!CGL.allowSoftware) {
-    let who = '';
-    try { const d = gl.getExtension('WEBGL_debug_renderer_info'); who = String(gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch (e) { who = ''; }
-    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(who)) { CGS.why = 'software: ' + who; return cglFail(); }
+    const who = glSoftware(gl); // (js/menuplanet-face.js)
+    if (who) { CGS.why = 'software: ' + who; return cglFail(); }
   }
   const fs = (v2 ? '#version 300 es\n#define OUT_DECL out vec4 fragColor;\n#define OUT fragColor\n#define GRADS vec2 dx = dFdx(st), dy = dFdy(st); bool seam = abs(dx.x) > 0.5 || abs(dy.x) > 0.5; dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);\n#define TEX(s, q) (seam ? textureGrad(s, q, dx, dy) : texture(s, q))\n'
     : '#define OUT_DECL\n#define OUT gl_FragColor\n#define GRADS\n#define TEX(s, q) texture2D(s, q)\n') + CGL_FS;
