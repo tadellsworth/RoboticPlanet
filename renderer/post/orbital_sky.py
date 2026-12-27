@@ -6,12 +6,12 @@ ground is divided out and each hour lights the heights anew, with cast shadows; 
 after dark and the Ring.
 
   python3 tools/atlas/finer.py GROUND                                 first, once (needs tools/atlas/make.py land)
-  python3 renderer/post/orbital_sky.py GROUND art/orbital             all four hours, 3200 x 2000 (about 25 minutes, 2 GB)
+  python3 renderer/post/orbital_sky.py GROUND art/orbital             all four hours, 3200 x 2000 (about 15 minutes, 2.2 GB)
   python3 renderer/post/orbital_sky.py GROUND DIR 1600 day dusk       smaller, or only some hours (day dusk night morning)
   python3 renderer/post/orbital_sky.py GROUND DIR skin                only the ground without its light, again (after a change to it)
   python3 renderer/post/orbital_sky.py GROUND DIR cloud               only the drifting cloud tile, orb-cloud.webp
 
-GROUND also keeps the ground without its light (skin-*.npy, made the first time: 6 minutes). DIR gets orb-<hour>.webp and
+GROUND also keeps the ground without its light (skin-*.npy, made the first time). DIR gets orb-<hour>.webp and
 orbital-art.js, the list the game loads: the size, the limb's circle (fractions of the width) for the stars, and "view", which
 tools/planet-check.py reads. Fixed seeds: the same command makes the same pictures.
 """
@@ -39,10 +39,10 @@ STEEP = 1.25            # how steep a height of 1 over a degree looks (tools/atl
 # the screen. dark: what the night side still shows of its ground (the Ring's light);
 # steep: how steep its heights look, and shade how dark their shadows (a low sun makes too much of both).
 LIGHT = dict(
-    day=dict(sun=0.315, sky=0.040, air=0.31, cloud=0.29, ring=0.24, town=0.0, dark=0.0, steep=1.0, shade=.8, space=1.0),
-    dusk=dict(sun=0.42, sky=0.050, air=0.30, cloud=0.26, ring=0.19, town=0.20, dark=1.0, steep=.55, shade=.5, space=.7),
+    day=dict(sun=0.245, sky=0.031, air=0.185, cloud=0.228, ring=0.20, town=0.0, dark=0.0, steep=1.0, shade=.8, space=1.0),
+    dusk=dict(sun=0.19, sky=0.032, air=0.22, cloud=0.15, ring=0.19, town=0.20, dark=1.0, steep=.45, shade=.5, space=.7),
     night=dict(sun=0.20, sky=0.020, air=0.24, cloud=0.20, ring=0.16, town=0.20, dark=1.1, steep=1.0, shade=.5, space=.5),
-    morning=dict(sun=0.42, sky=0.050, air=0.30, cloud=0.26, ring=0.19, town=0.20, dark=1.0, steep=.6, shade=.5, space=.7))
+    morning=dict(sun=0.42, sky=0.050, air=0.30, cloud=0.26, ring=0.19, town=0.20, dark=1.0, steep=.48, shade=.5, space=.7))
 AIR = np.array([0.16, 0.36, 0.80])                      # the blue of the air (the menu planet's and the globe's halo)
 THIN = np.array([0.0045, 0.0105, 0.0240])               # how much of each color one straight-down thickness of air takes
 RED = np.array([0.020, 0.052, 0.115])                   # ... and what a low sun loses on its long way in
@@ -159,7 +159,7 @@ def skin(G, n):
     del dx, dy, X, Y, a, b
     h += (r + e * .060 * np.clip(s, 0, 1.2) - h) * steep
     del r, e, s
-    gx, gy = slopes(h, dl, cl)
+    gx, gy = slopes(h + .4 * (h - blur(h, .045)), dl, cl)       # (the finest folds a little stronger: they show through all that air)
     k = .35 + .65 * ss(.02, .25, inn)                      # (the atlas draws every coast as a step up: no cliff round the whole continent)
     c *= (1 - .16 * np.clip((blur(h, .12) - h) / .10, -.3, 1))[..., None]
     for m, v in (('alb', (np.clip(c, 0, 1.25) / 1.25 * 65535).astype(np.uint16)), ('gx', (gx * k).astype(np.float16)), ('gy', (gy * k).astype(np.float16)), ('h', h.astype(np.float16))):
@@ -202,8 +202,8 @@ SUNLIT = dict(day=(-88, 2), dusk=(-98, 3), night=(-88, 2), morning=(-62, 0))    
 # ---- weather ---------------------------------------------------------------------------------------------------------------------------
 
 # Where weather stands (longitude, latitude, how far it reaches in degrees, how thick): over open sea and over the insides of the continents, never
-# on a coast, a range or a river that says where you are. heads: fair-weather heads packed close; bank: thick cloud; veil: thin high streaks.
-WEATHER = dict(storm=[], heads=[], veil=[]) if os.environ.get('CLEAR') else dict(
+# on a coast, a range or a river that says where you are. storm: arms wound round an eye; heads: fair-weather heads in flocks; veil: thin high streaks.
+WEATHER = dict(
     storm=[(-76.9, -4.6, 3.0, 1, .95)],                                       # (longitude, latitude, reach, which way it winds, how thick)
     heads=[(-82.5, 12.5, 4.2, .56), (-77, 14, 3.0, .5), (-64.5, 1.0, 3.4, .5), (-61, -5, 2.4, .5), (-97.5, -5.5, 3.2, .36), (-55, 6, 4, .6), (-73, 11, 2.4, .4), (-66, -9, 3, .45)],
     veil=[(-99, -6, 6, .8), (-91, -9, 5, .7), (-56, 10, 5, .8), (-86, 15, 5, .5)])
@@ -233,7 +233,8 @@ def weather(cam, sun, W, H, hour=None):
             m = np.maximum(m, k * np.exp(-1.2 * sum((at[i] - c[i]) ** 2 for i in range(3)) * (57.3 / r) ** 2))
         return m
     big, mid = noise(22, 6, 910, at=at, gain=.6), noise(80, 6, 915, at=at, gain=.66)
-    lump, fine = noise(130, 6, 920, 2, .62, at), noise(520, 4, 925, 2, .6, at)          # (round heads with creases between them)
+    a2 = [PL.f4(P[i] + .008 * w[i]) for i in range(3)]
+    lump, fine = noise(130, 6, 920, 2, .62, a2), noise(560, 4, 925, 2, .6, a2)          # (round heads with creases between them)
     high, veil = np.zeros_like(big), np.zeros_like(big)
     # storms: arms wound round an eye, thick at the heart and drawn out into streaks
     for lo, la, r, turn, k in WEATHER['storm']:
@@ -247,7 +248,7 @@ def weather(cam, sun, W, H, hour=None):
         PL.L.noise(s.size, PL.f4(np.cos(a) * .7), PL.f4(np.sin(a) * .7), PL.f4(np.log(d + .10) * 1.9), 1.7, 7, .66, 2.03, 940, 0, s)
         arm = .5 + .5 * np.cos(2 * a + 1.1 * s)
         body = np.exp(-(d * 1.45) ** 2) * .55 + np.exp(-(d * .95) ** 2.4) * (.62 * arm ** 1.6 - .16) + .62 * s * np.exp(-d * d * .8) + .30 * mid * np.exp(-d * d * .6) - .17 - .9 * np.exp(-(d / .055) ** 2)
-        high = np.maximum(high, k * (1 - np.exp(-np.maximum(body, 0) / .30)) * (.24 + 1.7 * lump + .8 * fine))
+        high = np.maximum(high, k * (1 - np.exp(-np.maximum(body, 0) / .30)) * (.36 + 1.3 * lump + .8 * fine))
         veil = np.maximum(veil, k * ss(-.22, .20, body) * np.exp(-(d / 1.3) ** 4) * .9)
     # fair-weather heads in loose flocks, thicker and taller toward the middle of each; the smallest stand alone round it
     field = reach('heads', at) + .60 * big + .45 * mid - .22
@@ -301,6 +302,7 @@ RINGLETS = ringlets()
 
 def paint(G, hour, W, SS=2):
     """One hour's picture, W across."""
+    import planet as PL
     import view as V
     v, Q = VIEW, LIGHT[hour]
     H = W * 5 // 8
@@ -341,7 +343,7 @@ def paint(G, hour, W, SS=2):
             slope = lambda s: np.maximum((-gx * (E @ s) - gy * (N @ s) + P @ s) / np.sqrt(1 + gx * gx + gy * gy), 0)
             am = np.minimum(1 / np.maximum(mu, .04), 14)[..., None] - 1
             low = np.exp(-RED * am) * ss(-.05, .07, mu)[..., None]             # (the sun, reddened on its way in)
-            sky = ss(-.20, .26, mu)[..., None] * (np.array([.72, .88, 1.12]) if hour == 'day' else np.array([1.05, .90, .95]))
+            sky = ss(-.20, .26, mu)[..., None] * (np.array([.80, .91, 1.05]) if hour == 'day' else np.array([1.05, .90, .95]))
             lit = slope(sun) * (1 - Q['shade'] * (1 - r('cast'))) * up(under, X, Y)
             back = alb * (Q['sun'] * lit[..., None] * low + Q['sky'] * sky)
             # the sun on the water: a broad soft sheen
@@ -353,12 +355,21 @@ def paint(G, hour, W, SS=2):
                 away = ss(.10, -.12, mu)
                 rl = slope(glim) * .8 + .35
                 back += alb * (Q['dark'] * rl * away)[..., None] * np.array([.0065, .0085, .0150])
-                back += (r('night') ** 1.5 * ss(.03, -.10, mu) * Q['town'])[..., None] * TOWN * (1 - .75 * up(cover, X, Y))[..., None]
+                # (streets: the towns' lights gathered along a web of roads, brightest at the heart, and none on the water)
+                at = [np.ascontiguousarray(P[..., i], np.float32) for i in range(3)]
+                web = np.empty_like(at[0])
+                web2 = np.empty_like(web)
+                PL.L.noise(web.size, *at, 260, 2, .5, 2.03, 960, 1, web)
+                PL.L.noise(web.size, *at, 900, 2, .5, 2.03, 965, 1, web2)
+                n = r('night')
+                n = 1.25 * n ** 1.8 * (.30 + .9 * ss(.62, .92, web) + .9 * ss(.60, .90, web2)) * ss(.2, .8, land)
+                back += (n * ss(.03, -.10, mu) * Q['town'])[..., None] * TOWN * (1 - .75 * up(cover, X, Y))[..., None]
             # cloud
             cv, vl = up(cover, X, Y)[..., None], up(veil, X, Y)[..., None] * .34
             white = Q['cloud'] * low * (np.clip(mu, 0, 1) ** .7)[..., None]
-            back = back * (1 - vl) + (white * .80 + Q['sky'] * sky) * np.array([.86, 1.0, 1.16]) * vl
-            tint = white * up(puff, X, Y)[..., None] + Q['sky'] * .9 * sky + np.array([.0012, .0017, .0032]) * Q['dark']
+            back = back * (1 - vl) + (white * .80 + Q['sky'] * sky) * np.array([.40, .90, 1.32]) * vl
+            lump = up(puff, X, Y)[..., None]                                  # (its heads show in the sky's light and the Ring's too, or a storm in the dark is a flat gray cutout)
+            tint = white * lump + (Q['sky'] * .9 * sky + np.array([.0011, .0018, .0038]) * Q['dark']) * (.22 + .85 * lump ** 1.6)
             back = back * (1 - cv) + tint * cv
             # the air between
             am = np.minimum(1 / np.maximum(face, .03), 24)[..., None] * 1.0
