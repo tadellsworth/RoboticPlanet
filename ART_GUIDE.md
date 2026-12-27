@@ -1680,10 +1680,11 @@ minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
 | `make.py atlas` | The Lore guide's two atlas pictures. |
 | `make.py thennow` | The Lore guide's Ithaca I, then and now (`then_now.py`), from `art/globe/`; not part of `all`. |
 | `make.py check` | The land borders on the ground are the rules' own, and every marker and landmark stands on its territory. |
+| `finer.py OUT` | The same ground 2, 4 and 8 times finer where the space maps look down on it ("Ithaca I's finer ground"); not part of `all`, kept out of git. |
 
 `node tools/contingency-atlas-test.js` checks the same from the game's side. After a change to the planet also remake what is
-drawn from its picture: `python3 renderer/post/orbital_sky.py art/orbital A 2560`, `python3 tools/ringsky/ringsky.py`,
-`python3 tools/menu_icons.py . art/menu`, then `python3 tools/atlas/make.py orbit thennow`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
+drawn from its picture: `python3 tools/atlas/finer.py GROUND`, then `python3 renderer/post/orbital_sky.py GROUND art/orbital`, `GROUND=GROUND python3 tools/ringsky/ringsky.py`,
+`python3 tools/menu_icons.py . art/menu`, then `GROUND=GROUND python3 tools/ringsky/ringsky.py lore tools/atlas/out/orbit` and `python3 tools/atlas/make.py orbit thennow`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
 `js/contingency-draw.js`; the per-pixel globe in `cglShade2d` mirrors it: change both). In the one-file build the pictures
 are `dist/globe.js` (2048, clouds and lights) and `dist/globe-hd.js` (4096), fetched when Contingency first opens or
 **Menu background** is on **Planet**.
@@ -1705,7 +1706,7 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 
 | File | Size | What, and how it was made |
 |---|---|---|
-| `lore/ithaca.webp` | 1280×720 | Ithaca I from orbit: the planet by day with the Ring across it, Argos, a few ringfall streaks and Corvane top left. Put together from the Ring map's own pictures (`art/ring/`) by `python3 tools/atlas/make.py orbit`, which also crops `art/menu/campaign.webp` from it. |
+| `lore/ithaca.webp` | 1280×720 | Ithaca I from orbit: the planet by day with the Ring across it, Argos, a few ringfall streaks and Corvane top left. The Ring map's own planet painted in full daylight (`GROUND=GROUND python3 tools/ringsky/ringsky.py lore tools/atlas/out/orbit`), put together by `python3 tools/atlas/make.py orbit`, which also crops `art/menu/campaign.webp` from it. |
 | `lore/ithaca-then-now.webp` | 1600×840 | Ithaca I, then and now, on the guide's Ithaca I page (Dec 23 2026; it replaced the catalog plate, whose numbered planets read as "Corvane IV"): two globes in two plates, the same face (longitude −106°, latitude 16°), size and light. Left, as the survey found it at T−60: coral rock, dust and ice, the Bloom in wide bands along the ringfall belt and either side of it (LORE.md: Before the garden), hardly any of it in the Rust, which is the same bare ground in both. Right, as it is now: the Contingency globe's own face. Made by `python3 tools/atlas/make.py thennow` (`tools/atlas/then_now.py`, fixed seeds, under two minutes) from `globe/ithaca-4096.webp`, the clouds and `tools/atlas/data/territory.png`: the relief is read off the globe's own picture and lit again over bare ground, so coasts, mountains, rivers, seas, caps and the Cinderlands are the same in both. `FACE`, `LIGHT` and the Ring's `OPEN` and `SLANT` are at its top, the bands in `bloom`. No words in it: the page writes the dates over it, and shows it as two halves (`.lp-pair` in style.css), cut closer on a phone so the globes are bigger. About 180 KB. |
 | `lore/atlas.webp` | 2400×1620 | The atlas of Ithaca I (LORE.md: The atlas, approved by the owner): every region, territory, sea and named place, the ringfall belt, Argos in the corner. The planet's own picture lettered, made by `python3 tools/atlas/make.py atlas` (`tools/atlas/atlas.py`: where each name goes, the legend, Argos); shown on the guide's The atlas page, a tap enlarging it. `lore/atlas-globe.webp` (1760×680): three sides of the globe, from the same command. |
 | `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face for the first moment, till the sharp ground is there (`js/menuplanet.js`; and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
@@ -2392,14 +2393,13 @@ the sprites drawn each frame are graded copies at dusk and night (`drawArt`, `wi
 
 | Key | File | What, and how it's drawn |
 |---|---|---|
-| `orb-deck` | `space/`, 512×512 | A **"Station panels"** (the toned-down version): blue-gray 2×2-tile panels with rivet rows, the odd hatch, vent, cable tray, hazard stripe and deck light, 4×4 tiles straight down. `orbDeckPaint`: one cell a tile, the 2×2 panel picked by a hash of its block (`hash2(i>>1, j>>1, 4419)`) so whole panels stay together; then the faint per-tile wash and the curb and railing along every edge with space beyond, in code. Baked |
-| `hull-orb-<1\|2>-<0..3>`, `hull-grave-<1\|2>-<0..3>` | `space/`, 128×128 | A **"Ribbed hull"**: strakes with a row of lit ports and vertical ribs (a station's), and the wreck's with dead ports, holes and bare ribs (the Graveyard's); face on, the first tile under the edge (`-1-`) and the second (`-2-`), four tileable columns (`i mod 4`). `orbVoidPaint` / `graveVoidPaint`: drawn over the tile, then in code the fade into the dark, the side taper, the Graveyard's ragged bottom and its snapped rib ends past the torn edges. Baked |
-| `orb-seg` | `space/`, 384×384 | C **"Armored ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white curbs with blue lamps and a yellow center line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its curbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip |
-| `orb-hinge` | `space/`, 384×384 | The ramp's hinge housing across the strip's low end (north or west), drawn each frame (`withTod`) |
-| `orb-post` | `space/`, 256×256 | A corner post, the buildings' 57° view (anchor 0.5, 0.6145), at the strip's four corners; its lamp's color (green down, red up, amber while moving) a glow in code at the art's lamp mark |
+| `orb-ramp` | `space/`, 864×576 | C **"Armored ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white curbs with blue lamps and a yellow center line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its curbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
+| `orb-barrel` | `space/`, 576×288 | The ramp's hinge housing across the strip's low end (north or west), drawn each frame (`withTod`) Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
 | `flagship-gun@T` | `space/`, 256×256 | A **"Twin barbette"**: an armored drum on a barbette ring, a team light ring, two long barrels with muzzle brakes, straight down, barrels east. `drawCapBattery`: drawn 2.9 tiles across (the design's 2.4, a fifth bigger, as its notes suggested), turned to its aim (forward when quiet) and kicked back as it fires; the muzzle flash and smoke in code (`capMuzzle`) 0.45 of its frame out; at dusk and night its team ring lit in code (the graded art goes dark) |
-| `obox`, `obox-up` (+ `@T`) | `space/`, 256×256 | A **"Lever console"**: an armored console on a hazard plinth, its screen in the holder's color (pale while no one holds it), a big throw lever, thrown up with a red knob while the bridge is up or moving (`-up`); the buildings' 57° view, anchor 0.5, 0.6145, size a tile / 0.75. `drawOrbBox`: unheld `obox`, held `obox@T` (`artFor`); in code the state lamp's glow (red or green) at its lamp mark, the screen's light in the holder's color at dusk and night, and the BRIDGE label; the pool on the deck is the buildings' pools' (render.js), as before |
-| `grave-wreck-1..3` | `space/`, 192×192 | A **"Plate heap"**: buckled hull plates heaped and leaning, beams across, on a scorch. `graveWreckage`: one of three by hash, 1.25 tiles, turned by a hashed quarter. Baked |
+| `obox`, `obox-up` (+ `@T`) | `space/`, 256×256 | A **"Lever console"**: an armored console on a hazard plinth, its screen in the holder's color (pale while no one holds it), a big throw lever, thrown up with a red knob while the bridge is up or moving (`-up`); the buildings' 57° view, anchor 0.5, 0.6145, size a tile / 0.75. `drawOrbBox`: unheld `obox`, held `obox@T` (`artFor`); in code the state lamp's glow (red or green) at its lamp mark, the screen's light in the holder's color at dusk and night, and the BRIDGE label; the pool on the deck is the buildings' pools' (render.js), as before Repainted in the space look on Dec 26 (`renderer/terrain/space_box.py`): same design, files, size and anchor |
+
+The station plating (`orb-deck`), the hull faces (`hull-orb-*`, `hull-grave-*` by column), the corner post (`orb-post`) and the wreckage piles
+(`grave-wreck-1..3`) of this batch were taken out on Dec 26 2026: "Space: the shared look" has what replaced them.
 
 Kept as code: the bridges' warning wash and RAISING / LOWERING word, the road's ghost on a raised strip, the lamps' colors,
 the Graveyard's torn deck lips and dead running lights, the tow cables, every effect and overlay. While a piece's art is
@@ -2407,7 +2407,8 @@ missing, the code draws it as before.
 
 Two small fixes went with it (the owner, the same day). **Shadows of things adrift** (asteroids, the Graveyard's salvage and
 shards, the derelict modules, the Arbiter's relay, the capital ships): their own silhouette now (`spaceShadow` in js/space.js,
-`artShadow` as the spacecraft's: offset down-sun, faint, fainter at night), where a dark oval sat on open space; none while
+`artShadow` as the spacecraft's: offset down-sun, faint, fainter at night), where a dark oval sat on open space (since Dec 26 2026 cut
+to the plates and rock under them, `spaceCast`: nothing falls on open space); none while
 the art is missing. **Ship wakes** (Container Ship, Tanker Ship, Ferry: `drawShip`): the two straight arms are now curves
 that follow where the stern has been (`shipWake`: a point every 0.22 tile kept for 5 s of game time per ship, a look only;
 `drawShipWake`: two arms spreading 0.7 tile out by their end and a band of foam down the middle, tapering and fading with
@@ -3261,14 +3262,13 @@ Drawn by js/fleet.js. **In code**: the Flagship's **main battery** (the owner's 
 from the middle, `CAPITAL.flagship.battery.at`), shaded steel gray (`#8d949c` to `#3b4148`) with a ring in the team color,
 twin dark barrels trained on what it fires at (forward when quiet) that kick back as it fires; the muzzle flash and smoke as
 a Line Ship's broadside's (white core, `#ffae4a` orange, gray puffs), and heavier shells (`capshell` `big`: half again as
-thick, the burst 1.4 times as wide). A later art batch could render the turrets into `flagship@T`; the **engines' glow** (a hot disc and a short flame at each nozzle, pulsing, longer and
-brighter under way); a **shadow** far below; the **shield**, the Shield Dome's look (Batch 24, `drawDomes`) drawn round the
-hull as an ellipse fitted to it (`FLEET_LOOK.hull`, 0.75 tiles out): a faint pale-blue fill (rgb 120, 200, 255) brighter at
-the rim, a crisp rim line, a **hexagon lattice** with a shimmer drifting along it, **a panel flashing and a ring spreading**
-where a shot lands (from the side it came from), a blue crackle all round for a Disruptor's drain, **flickering** under a
+thick, the burst 1.4 times as wide). A later art batch could render the turrets into `flagship@T`; the **engines' flames** (small, one at each nozzle, longer
+under way: `spaceFlame`); its **shadow** on the plates or rock it flies over; the **shield** round the
+hull as an ellipse fitted to it (`FLEET_LOOK.hull`, 0.75 tiles out; since Dec 26 2026): a soft pale-blue bubble (rgb 120, 200, 255), nearly clear in
+the middle, brighter toward its edge and toward the sun, no line around it; **the hexagon panels around the place a shot lands
+light up and fade** (on the side it came from), a blue crackle all round for a Disruptor's drain, **flickering** under a
 quarter, **breaking up** as it fails (shards flying off the rim), nothing but a few motes while it is down, **closing back round
-from the stern** as it recharges (the leading edges glowing), a flash all over when it is back, and a soft blue spill under it
-at night; no team tint (the hull's strips carry the team, as the canvas recommended). The **broadside**: the fire frame, with
+from the stern** as it recharges (the leading edges glowing) and a flash all over when it is back; no team tint (the hull's strips carry the team, as the canvas recommended). The **broadside**: the fire frame, with
 muzzle flashes and smoke puffs at the three guns on that side and the **shells** (`capshell`: a bright slug and trail
 arcing to the mark, a flash where it lands). The **launch**: the launch frame, with a streak of team light racing up the rail
 and a glow at its head while the Gunship climbs off the deck. The ship **breaking up** (`capdie`: the hull in two halves
@@ -3302,11 +3302,11 @@ team color once held. The backdrop is The Ring's ("Shadow pass", Batch 40), the 
   rim, the masts' lamps and the clamp lights in the holder's team color. 46 units across.
 
 `renderer/tools/render_grave.sh` (four at a time; `post/space_post.py` blooms the glow pass, no plumes), then
-`install_grave.py`: 35 files, about 470 KB, the sprites re-lit in `tod/<morning, evening, night>/` (night is the eclipse):
+`install_grave.py`: 35 files, about 470 KB, the sprites lit in the game since Dec 26 2026 ("Space: what floats and flies"):
 
 | Art | What | Sizes |
 |---|---|---|
-| `space/grave-plate-0`, `-1`, `-2` (keys `ground-grave-0..2`, baked with the ground) | a hulk's deck plating, 4 by 4 plates, one a tile: the dead hulls, torn up, the Arbiter's | 256 |
+| (`space/grave-plate-0..2`, the hulks' plating, was replaced on Dec 26: `grave-hulk`, `grave-arbdeck`, "Space: the shared look") | | |
 | `space/grave-salvage-0`, `-1` | the towable wreckage straight down, 12 units | 256 |
 | `space/grave-salvage-0-tow`, `-1-tow` | the same in its tow harness, 14 units (turned to its Shuttle) | 256 |
 | `space/grave-junk` | a debris lane's shards, 24 units | 256 |
@@ -3318,7 +3318,7 @@ Arbiter's still lit), **piles of wreckage** for the crags (heaped plates and a b
 ribs sticking out past a torn edge; under a southern edge the ship's flank going down, ribbed, a row of dark ports, one now
 and then still glowing, a hole torn in it, fading into the void and tapering, ragged), the plates picked per tile from the
 sheet (no repeat), and a faint wash and old scorch per tile. The **Arbiter**: its relay drawn 5.6 tiles across over the
-relay tiles, a soft shadow, its **beacon pulsing** (slowly, amber, while derelict; faster, in the holder's color, once
+relay tiles, its shadow on the deck, its **beacon pulsing** (slowly, amber, while derelict; faster, in the holder's color, once
 held), a dashed ring around the relay in its holder's color (amber for no one, red and flashing while jammed), a light pool
 at night, and a ringed diamond on the minimap. Salvage and shards **tumble slowly**; a towed wreck shows its harness and turns to its
 Shuttle on the cable (as a towed rock's). With no art, plain shapes.
@@ -3349,7 +3349,7 @@ game on The Ring and Orbital platforms by day and in eclipse. The owner's picks:
   in code (below).
 - **Point-Defense Turret: concept A, Twin Rotary**: an armored drum, a yoke with two six-barrel rotary guns and a
   fire-control radar dome between them, on the shared pad; tracers. Accent **orchid `#ffb8ff`**.
-- **Drifting asteroids**: plain (the Ring's gray-coral regolith), Ore-bearing (rust-orange nodules breaking the crust,
+- **Drifting asteroids** (redrawn since: "Space: the shared look"): plain (the Ring's gray-coral regolith), Ore-bearing (rust-orange nodules breaking the crust,
   faint ember glints) and Crystal-bearing (violet Ring Crystal clusters, faintly glowing); a tow harness (a clamp band,
   three claws, the cable led off west).
 - **Derelict modules**: the Solar Array (a solar wing on its truss), the Docking Ring and the Salvage Hulk (a stripped
@@ -3360,8 +3360,8 @@ game on The Ring and Orbital platforms by day and in eclipse. The owner's picks:
 Renders (`renderer/b/spacekit.js`, the shared kit; `ships.js` c=shuttle_a, drop_a, gun_a; `launchpad.js` v=a;
 `pdturret.js` v=a; `drift.js`; `module.js`; finished by `renderer/post/space_post.py`, which blooms the glow pass and
 paints the thrusters' plumes from the scene's nozzle marks; `renderer/tools/render_space.sh` (four renders at a time,
-raw passes deleted as it goes), then `install_space.py`: 192 files, about 2 MB, every one re-lit in
-`tod/<morning, evening, night>/`):
+raw passes deleted as it goes), then `install_space.py`: 192 files, about 2 MB. Since Dec 26 2026 the pictures in the game are made from the same
+models by `render_space_things.sh` and `space_things.py`, and lit in the game: "Space: what floats and flies"):
 
 | Art | What | Sizes |
 |---|---|---|
@@ -3374,9 +3374,8 @@ raw passes deleted as it goes), then `install_space.py`: 192 files, about 2 MB, 
 | `space/mod-<k>`, `mod-<k>@T` (k solar, dock, hulk) | the derelict modules straight down, 26 units: derelict (no team) and captured | 384 |
 
 Drawn by js/space.js. **In code**: the craft's **hover bob** (a slow sine, up the screen), drawn a touch up the screen
-and 8% bigger at flying height, their **thruster glow** (four warm discs under the lift pods, `SPACE_LOOK.pods`,
-pulsing) and their shadow (the sprite's own silhouette, `artShadow`) down-sun, further off the higher they fly; at night a pool of team light under each craft
-in the air. The **Gunship's laser** (`drawLaserFx`): a short bolt (0.8 tile) racing from the alternating nose cannon to
+and 8% bigger at flying height, their **thruster glow** (a small, tight one under each lift pod, `SPACE_LOOK.pods`), a flame at each main engine
+(`SPACE_LOOK.jets`), longer the faster it goes, and their shadow (their own shape, `spaceCast`) on the plates and rock under them, further off the higher they fly. The **Gunship's laser** (`drawLaserFx`): a short bolt (0.8 tile) racing from the alternating nose cannon to
 the target in 0.11 s, a white-violet core `#f3eeff` in an indigo-violet glow `#7d5cff`, a muzzle flash, then a flare
 where it hits (a violet bloom and four short rays, `#b8a4ff`). The purple is bluer than the Murmur's violet (`#a46cff`,
 their nests and glow) and far from Point-Defense's pink orchid. **Point-Defense's tracers** (`drawPdTracerFx`):
@@ -3488,77 +3487,125 @@ concepts (https://claude.ai/artifact/TtNr58yaFT34Bdfby21YnX), installed while th
 **A, "Shadow pass"**. The rocks go round through Ithaca I's shadow once a day, so the backdrop keeps time with the map's
 day: by day Corvane stands clear in the upper left and the planet is lit gibbous from the top-left (the one key light);
 at dusk the star sinks to its left limb and the planet thins to a crescent; at night Corvane is behind it, a black disc
-ringed with lit air, the colonies' lights on its face, the Ring glowing with the light it lets through and the drifting
+edged with thin lit air, the colonies' lights on its face, the Ring glowing with the light it lets through and the drifting
 rocks dark; at dawn the star comes out on the right limb. The asteroids keep the game's own day and night grade
-(`ringClipLand`; the Argos terminator's shade at dusk is clipped to them too).
+(`ringClipLand`; the line between day and night that sweeps over them at dusk and dawn is drawn into that light:
+`duskLineLight`).
+
+Painted again in Dec 2026 ("Space: the shared look"): everything out there is calmer and darker than the decks and rocks in front of it.
+Then the planet once more (Dec 27, the owner: "make sure the background image of Ithaca is accurate and high quality"): it is now the
+true Ithaca I, every coast, range, river and town where the atlas has it, and sharp to the pixel on the largest usual screens.
 
 | File (`art/ring/`) | Size | What |
 |---|---|---|
-| `sky.webp` | 2048×1280, opaque | The deep sky: navy to near-black, the galaxy's band from upper right to lower left (mottled, crossed by dust lanes), violet, blue, teal and a faint coral wash of nebula, a grain of faint stars. Scaled to cover the view. About 60 KB |
-| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1804×1100, alpha | Ithaca I (radius 420 px, its middle at `cx`, `cy` in `ring-art.js`) with the Ring around it, for each time of day: the face is the Contingency globe's (`art/globe/ithaca-2048.webp`, the Rust toward you) under its clouds, lit as the menu planet is (soft terminator with a warm band, the seas' glint, blue haze toward the limb), the atlas's colonies' lights (`art/lore/ithaca-map.webp`'s alpha) on the night side, the Ring's shadow on the planet and the planet's on the Ring, the air's halo (backlit: a thin bright ring with a red foot). The Ring: nine bands with ringlets and one gap, gray dust inside and coral-cream outside, slanted −0.32 rad as everywhere else; lit face by day, glowing by the light it lets through at night. 150 to 190 KB each |
-| `argos-day.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110), the menu planet's recipe (`mplMoonMap`, at 1024 × 512): pale highlands, darker maria, craters with bright rims, a few rayed; lit, and backlit as a thin crescent with coral planetshine. 8 and 3 KB |
-| `corvane.webp` | 384×384, additive | The star: white core, orange corona, six thin spikes, a faint anamorphic streak and halo ring. Drawn with `lighter`. 15 KB |
-| `rocks.webp` | 1024×128, alpha | Eight drifting Ring rocks (128 px cells): lumpy, gray and coral-gray regolith, lit from Corvane's side. 9 KB |
-| `ring-art.js` | | `window.RING_ART`: each picture's size (and the planet's and Argos's middle and radius) and the layout: where the planet and Argos sit and how big (a share of the view's shorter side; `wide` and `tall` for an upright phone), Corvane's place for each time of day in the planet's radii from its middle (night: behind it), its size, how many rocks |
+| `sky.webp` | 2048×1280, opaque | The deep sky: a blue-black, nearly one color (about 20 of 255), the galaxy's band as faint folded cloud with lanes of dust before it, a hint of violet, the Ring's own far rubble strewn across it in drifts, a grain of faint stars. Scaled to cover the view. About 60 KB |
+| `ithaca-day.webp`, `ithaca-evening.webp`, `ithaca-night.webp`, `ithaca-morning.webp` | 1392×1392, alpha | Ithaca I, 648 px in radius, for each time of day, seen from over 26° north, 90° west (`view` in `ring-art.js`): the Rust with its rivers toward you on the left, the Spine's snow down the middle, Greenreach to its right, the tan east and the strait beyond, the ice cap at the top, the Shoals' teal shallows at the lower right. Every place is where `tools/atlas/view.py` says, its color and height read from the finer ground ("Ithaca I's finer ground"), its slopes lit from the picture's own sun, so the relief turns over between evening and morning. A little real weather over it, off the coasts, ranges and ice that make the face known: fronts drawn out along the wind and wound around a few storms, thin high ice cloud in threads, each lit and throwing its shadow; the continents that make the face known (the Rust, Greenreach, the Long Grass) lie clear. The snow of the ranges lies on worn ridges with a ragged edge (`snows`). The air: blue toward the limb, warm along the line between day and night, a thin rim of light that is gone on the far side. After dark just enough light from the Ring to know the coasts, and the towns as hundreds of small amber lights, thickest at each town's heart. The Ring's part that passes in front is in this picture, with its shadow on the ground. Mean brightness about 62 of 255 by day, 33, 17 and 31 at evening, night and morning; the Ring before it about 110 by day, 50 at evening and in the morning. 145 to 300 KB each |
+| `ring-day.webp`, `ring-evening.webp`, `ring-night.webp`, `ring-morning.webp` | 2472×1032, alpha | The whole Ring as a picture of its own (the planet 600 px in radius), drawn behind the planet: three gaps and many ringlets, coral cream, grayer inside, the planet's shadow falling across it with a soft edge, slanted −0.32 rad as everywhere else. Nothing is painted where the planet will hide it. Solid under the bands, falling off in 16 soft steps toward its edges and gaps; its color is worked out for the sky it's laid on (`SKY`), so that it runs on without a step into the part that passes before the planet. 34 to 57 KB each |
+| `argos-day.webp`, `argos-morning.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110): highlands, darker maria, craters, a few rayed, in a dark gray; lit from the left by day and in the evening, from the right in the morning, as the planet is, and backlit as a thin crescent with coral planetshine. 5, 5 and 3 KB |
+| `corvane.webp` | 384×384, additive | The star: a small white disc too bright to look at, a tight glow going orange outward, short faint threads of glare. Drawn with `lighter`. 7 KB |
+| `drift.webp` | 960×480, alpha | Six drifting Ring rocks, a row each, at 12 turns (80 px cells) with the light always from the upper left; the near rocks' recipe (`renderer/terrain/space_rock.py`), darker and a step out of focus. The game shows two neighboring turns, one fading into the other. 52 KB |
+| `ring-art.js` | | `window.RING_ART`: each picture's size (and the middle and radius of the planet, the Ring and Argos), `view` (which side of the planet it is and where the light comes from) and the layout: where the planet and Argos sit and how big (a share of the view's shorter side; `wide` and `tall` for an upright phone), Corvane's place for each time of day in the planet's radii from its middle (night: behind it), its size, how many rocks |
 
-How they're drawn (`js/ring.js`): the sky, two tiles of crisp code-drawn stars, Corvane, the planet (the time of day's
-picture crossfaded into the next, by `todNow`) and Argos make one far layer (`rspFar`), a canvas 4% bigger than the view
+How they're drawn (`js/ring.js`): the sky, two tiles of crisp code-drawn stars, Corvane, the Ring, the planet over it (the time of day's
+pictures crossfaded into the next, by `todNow`, each laid on whole pixels) and Argos make one far layer (`rspFar`), a canvas 4% bigger than the view
 each side, made again only when the view's size or the backdrop's day changes (1/24 steps of a crossfade); each picture is
 scaled once to the size it shows at (`rspFit`, halving first). A frame draws that layer once, slid 2% of the pan against
-it (clamped to its margin), then while Corvane is out its flare (it flares often, LORE.md) and the lens (a long thin streak
-and four faint ghosts toward the middle of the view), seven rocks drifting and turning slowly (sliding 8 to 30% of the
+it (clamped to its margin, and always by whole pixels: a layer this size costs twenty times as much laid down a fraction of a
+pixel off), then while Corvane is out its flare (it flares often, LORE.md) and the lens (a thin streak
+and four faint ghosts toward the middle of the view), now and then lightning in the planet's night (`skyFlashes`), seven rocks drifting and turning slowly (sliding 8 to 30% of the
 pan, darkened as the rocks go into the shadow) and the ringfall streaks. Graphics Saver: no rocks, ghosts or ringfall;
-reduced motion: nothing moves. Loaded only for The Ring (`ensureRingArt`); in the one-file build `dist/ring-art.js`. Till
-they're in (or if they fail), a plain deep sky.
+reduced motion: nothing moves. Loaded only for The Ring, The Graveyard and The Void Fleet (`ensureRingArt`); in the one-file build
+`dist/ring-art.js`. Of the planet and the Ring only this time of day's pictures and those due in the next 45 seconds are loaded and kept
+(`ringKeep`; the night's too once a Ring eclipse is announced, and all four under Moving night); after a jump in photo mode the last ones stay till the new are in.
+The planet is laid on whole pixels, the Ring around its middle to a part of one, so that the two always meet. They are sent for as soon as one of these
+maps is chosen, the planet of the hour a game starts in before any other picture (`ensureSkyArt`, `spaceHour`). Till they're in (or if they fail), a plain deep sky
+and the planet's dark disc; then they fade in over 0.6 seconds (`farKeep`, `farDraw`; at once under reduced motion).
+One set serves every screen: drawn 1 to 1 at 1440×900 with a pixel ratio of 2, smaller on 2560×1440 and 1920×1080.
 
-To change it: `python3 tools/ringsky/ringsky.py [look]` (numpy, scipy, Pillow; a minute or two) paints every picture and
-writes `ring-art.js` into `art/ring/`. The look's light directions, the planet's turn, the Ring's tilt and opening, the
-layout and Corvane's places are in its `LOOK` blocks at the end; the Ring's bands in `RING_BANDS`; the sky's band and
+To change it: first the finer ground, once (`python3 tools/atlas/finer.py folder disc`), then `GROUND=folder python3 tools/ringsky/ringsky.py
+[look] [folder] [names]` (numpy, scipy, Pillow; about a minute a planet, 2 GB) paints every picture, or only the ones named, and writes
+`ring-art.js` into `art/ring/`; `RP=300 SS=1` before it paints small quick ones, to try things. Then `python3 tools/planet-check.py` has to
+pass: it lays the atlas over the finished pictures and says whether the regions' colors, the coasts, the ice, the towns, the brightness and
+the grain are right. How bright each hour is: `expo` in its line of `LOOK` (`lights` the towns, `ring` the Ring, `ice` the ice cap, `glint` the sun on the water,
+`red` how red the low sun). The look `lore` paints the same planet in full daylight, for the Lore guide.
+The cloud is one height map (`weather`), placed by hand over the true map (longitude, latitude, half its width and height in degrees, turn,
+how much): `FRONTS` the banks, `WISPS` the high veils, `PUFFS` the small ones (few: from this far a scatter of them reads as dust), `STORMS` where it winds up, `CLEAR` what stays free of it;
+`cloud_light` works out how much it hides, its light and the shadow it casts. Paint all four hours
+after a change, or the clouds change shape as the day turns. The light directions, the planet's turn, the Ring's tilt and opening, the
+layout and Corvane's places are in the `LOOK` blocks at the end; the Ring's bands in `RING_BANDS`; the sky's band and
 nebulae in `sky_layer`. The other two concepts are looks of their own: `crescent` (one still view, a big crescent low in
 the corner with Corvane just off its limb, the Ring thrown wide) and `ringplane` (the Ring nearly edge-on, a bright blade
 across the sky, more rocks); either drops into the game with no code change.
 
-### Batch 39: Orbital platforms' backdrop, Ithaca I from the decks (installed; stars, near cloud and deck shadows drawn in code)
+### Batch 39: Orbital platforms' backdrop, Ithaca I from the decks (installed; stars drawn in code)
 
 The owner asked for "a nice background" on Orbital platforms (Nov 27 2026). It went through Claude Design: the canvas
-https://claude.ai/artifact/TtwzU6nmnCU3uTq9GH32ZQ showed three concepts, each in the game over the decks, bridges and
-bases at three zooms, by day, morning, dusk and night, on a desktop and a phone, beside the old sky. The owner asked for the
-recommended one to go in: **A, the Limb**. The old sky was a generic blue ocean world, the same by day and night; Ithaca I is the
-coral world of the atlas, and the decks hang over it.
+https://claude.ai/artifact/TtwzU6nmnCU3uTq9GH32ZQ showed three concepts in the game, and the owner took the recommended one, **the
+Limb**: looking out over the planet toward its curved edge from about a third of its radius up, the thin blue air along it and the
+Ring rising past it on the right.
 
-- **A · Limb** (installed): looking out over the planet toward its curved limb from about a third of its radius up: the
-  Rust's southern coast below, the sea beyond, the thin blue air along the limb (the menu planet's and the Contingency
-  globe's halo color), the Ring rising out of the sky at the right. Lit from the upper left, the game's key light.
-- **B · Nadir**: straight down through the haze onto the Rust's east coast, the Ring's shadow bands across it. Reads most
-  like the game's own top-down camera, but flat: no horizon, no sky, nothing to say "high above".
-- **C · Terminator**: facing Corvane low behind the limb over the ash lands, the dusk line across the view and colony
-  lights below. The most dramatic, but dark by day too, and it fights the decks' top-left light.
+**The true planet** (Dec 2026). The owner asked that the picture of Ithaca be "accurate and high quality". The first pictures made
+their ground up from the 4096 globe: a storm hid the coast, and the hills under it were noise. Now everything below the decks is the
+atlas's own, at its own place: the view stands over longitude -82, latitude -10, looking 14 degrees east of north. The Rust fills
+the left with its great river, its lake and its snow ranges; the deep strait runs down the middle; the Shoals lie to the right of it, and
+Greenreach behind them, out to the limb. Look the same places up on the atlas and they are there.
 
-The pick keeps C's best part: at dusk A's terminator crosses the planet with Corvane on the limb, and at night the
-colonies' lights come out (the atlas's lights, `art/lore/ithaca-map.webp`'s alpha, for where the towns are).
+**How it's made.** `renderer/post/orbital_sky.py` ray-traces the planet in numpy over Ithaca I's finer ground
+(`tools/atlas/finer.py`, below: "Ithaca I's finer ground"), four samples to a pixel.
 
-**How it's made.** `renderer/post/orbital_sky.py` ray-traces a sphere in numpy over the Contingency globe's own surface,
-`art/globe/ithaca-4096.webp`, with detail made up where the map runs out of pixels (relief lit from the sun, crinkled
-coasts, grain), two decks of cloud from `art/globe/ithaca-clouds.webp` and noise with their shadows, the sea's glint, an
-atmosphere shell (haze thickening toward the limb, warm along the terminator), the Ring as a ray-plane hit with
-`rspRing`'s five bands (lit unless in the planet's shadow; its shadow on the ground the same way), Corvane's disc and glare,
-and the night lights as streets in a town's glow. Fixed seeds: the same command makes the same pictures.
-`python3 renderer/post/orbital_sky.py art/orbital A 2560` writes them; `B` and `C` make the other concepts.
+1. *The ground without its light* (`skin`). The atlas paints a soft light from the upper left into its ground. It is worked out
+   again from the heights and divided out of the colors, so each hour can light the ground from where Corvane really stands. The
+   flat faces that the rivers' carving leaves on the steepest slopes are rounded, their edges bent a little, and gullies run down
+   them. The camera stands nearer to the Rust than the painting's finest detail bears, so there the dry ground is worn once more (`rust`):
+   side valleys and stream beds, ragged sheets of dark rock, dunes, a few fields along the rivers, and the rivers half as wide with clean banks. The snow lies on
+   the crests with a ragged edge (`snow`), and every coast comes down to the water with a thin line of sand (`shore`). No range, coast or
+   river is moved.
+2. *The hour's light* (`VIEW`, `LIGHT`). Corvane's place in the sky gives the lit and dark sides and the cast shadows
+   (`planet.c`), redder the lower it stands; the sky fills the shade; the water has a soft sheen. By night the Ring's light shows a
+   trace of the land, and the towns are the atlas's own lights, gathered along streets, none of them on the water.
+3. *Weather* (`WEATHER`): one small storm over the deep strait, wound around its eye, a few soft white banks and a thin veil or two, each
+   placed off the coasts and ranges that tell you where you are, the same at every hour. It covers about 2% of the planet and casts its shadow on the ground.
+4. *Air*: a thin blue veil that thickens toward the limb, the glow along the limb, and the Ring with its bands and its gaps. (The Ring's own
+   shadow on the ground is left out. By this geometry the whole view would lie in its soft edge by day, an even dimming that would
+   not read as a shadow.)
+
+```
+python3 tools/atlas/finer.py GROUND                                 # once: the finer ground, kept out of git
+python3 renderer/post/orbital_sky.py GROUND art/orbital             # all four hours, about 25 minutes
+python3 renderer/post/orbital_sky.py GROUND DRAFT 1600 day dusk     # a half-size draft of some hours
+python3 tools/planet-check.py orbit-day orbit-dusk orbit-night orbit-morning    # is it still the true planet?
+```
+
+Fixed seeds: the same command makes the same pictures. Paint all four hours after a change, or the clouds change shape as the day
+turns. `planet-check.py` must end in PASS: it holds each picture against the atlas (coasts, colors, snow, brightness).
+
+**Calm under the decks.** By day the planet's average is about 50 of 255 and its brightest hundredth 125 (cloud and snow), at dusk and
+morning about 20, at night 12. The decks average 55 to 85 by day, 25 to 40 at dusk and night, so nearly all of the ground is darker than what
+stands on it. Only the Rust's palest country, west of the upper left platform, comes near bare plates (about 76 by day, 43 at dusk); there the
+decks stand out by their cool gray, their smooth plates and their bright rims. Don't light it more than this.
 
 | File | What | How it's drawn |
 |---|---|---|
-| `art/orbital/orb-day.webp` (2560 × 1600) | The whole view by day, opaque: space, the limb, the planet | Behind the decks, drawn to cover the screen 1.24 × over (`ORB_SKY.cover`), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
-| `orb-dusk.webp` | Dusk: the terminator across the planet, Corvane on the limb | Evening; mirrored for morning (the sun rises on the other side) |
-| `orb-night.webp` | Night: the colonies' lights, the Ring still sunlit overhead | Night; the game's time of day crossfades between them (`todNow`) |
-| `orb-cloud.webp` (1024², tileable, RGBA) | The near deck of cloud | Drifting under the decks over the planet (not above the limb), ramped in below the limb in five bands, its shadow multiplied down and right; tinted for dusk and night once (`orbCloudTint`); faster parallax than the picture (`ORB_SKY.cloud`) |
-| `orbital-art.js` | `window.ORBITAL_ART`: the size, the limb circle (as fractions of the width) and the names | The stars are clipped above the limb with it |
+| `art/orbital/orbit-day.webp` (4096 × 2560) | The whole view by day, opaque: space, the limb, the planet, the Ring | Behind the decks, drawn to cover the screen 1.2 × over (`ORB_SKY.cover`: 1.08 screen pixels to a painted one at most, on a 1440 × 900 screen at twice the pixels), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
+| `orbit-dusk.webp` | Evening: Corvane low on the left, the east already dark, the first towns lit | Evening |
+| `orbit-night.webp` | Night: the towns' lights, the Ring still sunlit | Night |
+| `orbit-morning.webp` | Morning: Corvane low on the right, the west still dark | Morning. A picture of its own: dusk's mirrored would put the east where the west is |
+| `orbit-cloud.webp` (512², tileable, RGBA) | Cloud (`orbital_sky.py GROUND DIR cloud`) | Three soft-edged wisps are cut from it and tinted for each light (`orbWisps`); five of them drift over the planet, a little faster than the picture (`ORB_SKY.wisps`), faint near the limb |
+| `orbital-art.js` | `window.ORBITAL_ART`: the size, the limb circle (as fractions of the width), the names, and `view`, the camera and Corvane at each hour | The stars are clipped above the limb with the circle; `planet-check.py` reads the view |
 
-Drawn in code (`js/orbital.js`): **the stars** above the limb (`rspStarTile`, sharp at any size, brighter as the light
-goes), and **the decks' shadow** on the air below them: the decks as a soft mask (two pixels a tile, drawn up smoothly,
-made again when a bridge moves), offset 0.35 tile right and 0.7 down, as every shadow falls. **Graphics Saver** draws the
-picture and the stars only (no near cloud, no drift); **reduced motion** holds everything still. The pictures load only for
-an Orbital platforms map (`ensureOrbArt`: `art/orbital/orbital-art.js`; in the one-file build a bundle beside the page,
-`dist/orbital-art.js`, `window.ORBITAL_BUNDLE`); till they're in, the old sky is drawn in code (`orbSkyCode`).
+Drawn in code (`js/orbital.js`): **the stars** above the limb (`rspStarTile`, sharp at any size, brighter as the light goes), and
+in the dark **lightning** far below (`skyFlashes`). The game's time of day crossfades the pictures (`todNow`). The picture for the
+light, crossfaded, and the stars are one ready-made layer (`orbFar`), made again only when the size or the light changes and laid
+down by whole pixels: 1 ms a frame without a graphics chip. **Graphics Saver** draws the picture and the stars only (no wisps, no
+lightning, no drift); **reduced motion** holds everything still.
+
+**Loading.** Only for an Orbital platforms map, and only the pictures the hour needs (`orbKeep`): this light's and, from 45 seconds
+before the light turns, the next one's; the others are let go. One open picture takes 42 MB, so the game holds 42 to 84 MB of them. The first is sent for as soon as the map is chosen
+(`ensureSkyArt`, js/ring.js), before any other picture, and fades in over 0.6 seconds (`farDraw`; at once under reduced motion). A
+game starts in the morning, so its first picture is `orbit-morning.webp` (315 KB; day is 623, dusk 290, night 334). While a picture loads the last light's stays; before
+the first is in there is a dark planet under the same stars (`orbFar`, `ORB_SKY.wait`). In the one-file build all of them are in a
+bundle beside the page (`dist/orbital-art.js`, `window.ORBITAL_BUNDLE`).
+
 The Ring map's space (js/ring.js) is a different place in the same sky: out among the asteroids with Ithaca I whole
 beside them (Batch 40); here the planet is close below and fills half the view.
 
@@ -5253,6 +5300,163 @@ The big ones: `suitRoadTrain`, `suitCarrier` (a lit porthole for each robot aboa
 ground before that's graded, so the headlamps light it, and once more over it for the dark. The Carrier's pod comes down through the water (`seaPod`:
 bubbles, silt, no fire). Without their pictures all of these are drawn as on land.
 Still the land's: loot crates, a stripped frame, an armored train's plates and guns (lit by the train's lamps).
+
+### Space: the shared look (Dec 26 2026)
+
+**How it works.** The ground is painted pale and seamless; one small light picture (`spaceBedLight`, `js/space-look.js`) makes it
+dark and lights it again with lamps, as The Gray Sound does. Behind it the sky is darker, softer and grayer than what stands
+in front. `SPACE_NEW` holds the numbers and a switch for each part, to see what each does. The night light of everything
+that is neither a building nor a robot (trade posts, bridge boxes, masts, uplinks, the Arbiter, the Murmur) and the turrets'
+searchlights are laid on after it (`spaceLit`, `js/render.js`). Buildings that stand close together each throw less (`crowd`), and a
+road takes less of the light in the dark (`road`): it is far paler than the plates, and a busy base would glare.
+
+**The light is kept, not enlarged anew** (`spLightKept`, `js/space-look.js`). Enlarging that small picture to the size of the screen was most of what a
+frame at night cost here, so it is enlarged once, a margin wider than the view, and laid on px for px. It is made again when the zoom, the
+hour, a building, a deposit, a road or a lamp changes; for a robot that drives only the blocks its lamps reach are painted again. So
+whatever is added to the light and can change must be told of: in the list of what it is made for (`id`), among what stands in it (`mark`), or,
+if it moves, with the robots. Anything else goes stale in the picture. `SP_KEPT.on = false` draws the old way, to compare: the two may differ by at most
+0.3 of 255 on average.
+
+**What the light follows is a shape, never a tile's square.** A road is dimmed by its own picture's outline (`spLightRoads`, `spRoads`), a
+track keeps part of its own colors by its outline (`spLightTracks`, `SPACE_NEW.track`), and the ground's edge is known from the first rough
+picture of a block on (`landEdge`, kept in `G.edge` when the block is let go), so no square shows against the sky while the ground sharpens.
+A drop shadow in a building's picture holds the shadow's own dark in its half-clear pixels (`fill_out` with `least`, `renderer/terrain/space_lit.py`),
+never the nearest edge's color, or pale streaks run out of the walls. **After a graphics reset** every kept canvas is let go (`gpuReset` calls
+`spForget` and `landForget`): a new kept picture must be let go there too.
+
+**The pictures.** Everything seen from straight above is a height map (`renderer/terrain/space_hf.py`), lit from the upper left:
+`space_deck.py` the plates (`orb-plate`, 16 x 16 tiles in four blocks laid in any order) and their wear (`orb-wear`, gray, laid in
+`overlay` over 24 tiles, so it never comes around with the plates); `space_hull.py` the coaming (`orb-rim`: four strips of 16
+tiles, north, south, west, east), its corner block (`orb-cap`), the hull below (`hull-orb-face`, 16 x 2 tiles, ending in its own
+outline) and its lamps (`hull-orb-lamps`); `space_rock.py` a rock at 16 turns (`rock-*-turn`: two neighbors cross-faded, so the
+light stays put as it turns), the solar array and rubble (`orb-rubble`). `space_wreck.py` The Graveyard's: the dead ships' plates
+(`grave-hulk`) and the Arbiter's (`grave-arbdeck`), a hulk's torn edge (`grave-rim`: four strips of lip, then four of what is gone, cut out
+of the deck), what hangs from it (`grave-skirt`), its flank (`hull-grave-face`) and six heaps of wreckage (`grave-heap`). `space_bridge.py` the
+drawbridges (`orb-ramp`, 9 x 3 tiles twice: a sheet turned a quarter needs its light turned back, so it's painted once for each way a bridge
+lies; `orb-barrel`; `orb-truss`, the girders below). `space_soil.py` fertile soil and the trays it lies in on a deck. `space_box.py` the control
+boxes. Run each with a folder, look, then copy into `art/space/`
+under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (`js/space.js`) and `spaceArtKey`
+(`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it: a start then waits for it, as it has no small copy (`landDecked`, `js/land-ready.js`). The planet: Batches 39 and 40,
+"Ithaca I's finer ground" and "Is it the true planet?" below.
+
+**The light's numbers** (`SPACE_NEW`): `amb` is what the pale ground is multiplied by at each hour (`high`: the same for the three maps
+out among the Ring's rocks, where no air reddens the low sun), `lamps` how strong the lamps are, `own` the white pool that keeps a
+deposit's colors (`spOwn`: full over the deposit, gone 0.8 tiles from its middle; by day it must be 1, or Ore goes dull; oil gets none after dark, or the haze turns it gray). `hullLow` and `hullHigh` light what hangs below the ground (on Orbital platforms, and on the other three maps): keep
+them close to `amb` and `high`, or the undersides look like another map's. Everything that shines on the ground is drawn into the same quarter-size picture with `screen`. The patches that
+lighten the ground follow the hour (`lit`), or at night they'd be gray daylight on a blue deck. In the dark every robot and building
+throws a pool of its own side's color and its warm lamp is turned down for it (the two together are white): friend and foe
+must be told apart at a glance. A robot's pool is `side`, once in the light and once more added on top (`lighter`), since the plates alone are too dark to show it; by day it stands on slightly paler ground. A building's is `sides`, from dusk to morning: full at its own edge and gone 1.3 tiles
+beyond (`spSpill`), with a last pass in `color-dodge` (`past`: the second number is for The Graveyard's pale hull) that lifts the plates past their own paint. A robot inside a building or riding another
+throws no light. At dusk and dawn
+the line between day and night sweeps over the land from east to west: `duskLineLight` (`js/sunset.js`) draws the night behind it
+into that picture before the lamps, so a lamp still opens the dark; what stands there gets a little of the same shade
+(`duskSky`). The sunset's other passes are not drawn on these maps.
+
+**Behind the ground** everything is darker, softer and grayer than in front: open space at most about 45 of 255 by day and 22 at night,
+never brighter than the deck beside it. The planet's day side may be brighter (see Batches 39 and 40): it is far from the land and the picture's one bright thing. What moves there is small and slow: wisps, lightning, rocks, a streak of ringfall; with
+reduced motion it all stands still.
+
+**What hangs in space.** Hulls, girders, torn strips and the asteroids' undersides are drawn each frame before the map, since the map's light
+doesn't reach them: `spaceHull` with `spTinted` (a picture in the hour's color, kept till the hour moves on). An asteroid's underside is no
+picture: `spKeel` lets its own outline down step by step in the land's rock, a few milliseconds a frame while the game starts, so a new map
+shape gets its own; it fades in, and takes the rock's own picture if it was made of the small copy (`spKeelsNew`). Its sides go in and out from the rim down (`rag`), and only the rows of tiles that show are drawn (`k.runs`). Its sunlit
+shoulder is in the baked land (`landAdrift`, `js/land-look.js`). Right after it `spTop` works out the rock's top: broad swells, a few large
+craters, a ridge, dust in the hollows, lit from the upper left and added up over 8 steps into `SPL.tops`, which `spTops` lays into the ground's light. To make the tops
+stronger or calmer, change the two alphas at the end of `spTop`; craters keep clear of what is built at the start. `SPACE_NEW.tops` turns it off.
+
+**Floor must look like floor.** On The Graveyard every hole you see is a real one: `space_wreck.py` and `space_deck.py` paint fine gratings (`mesh`)
+where a deck is open, at least 70% as bright as the plates and two tiles long at most, with no torn lip. The bright bent lip (`rim`) belongs to the
+true edge alone. Scorching and the plates' own brightness stay soft, so that robots stand out. The Arbiter's paint is warm white with
+shallow, light channels and vents, and by day it keeps some light of its own (`spTops`): robots are dark, so its deck must be the palest ground there. What hangs in space (`space_hull.py`, `plated`)
+gets seams, a hatch and rust, and goes dark toward the bottom. A picture with half-clear edges is tinted through `spTinted`, which first lays it
+over itself until its edge is firm; a plain multiply leaves a pale line there.
+
+**From far off.** A sheet drawn at 24 px a tile shows its seams as a net. `spCalm` gives the ground's own sharpness a copy whose dark lines let up
+toward the plates beside them; close up the seams are as painted.
+
+### Ithaca I's finer ground (Dec 27 2026)
+
+The globe's picture (`art/globe/ithaca-4096.webp`) has 11.4 px to a degree: enough for Contingency, too few for a planet that hangs behind
+a space map on a sharp screen, or lies right below Orbital platforms. `tools/atlas/finer.py` makes the same planet with more detail where the
+space maps look at it. It is not a new planet and nothing is blown up: the coasts, the ice and the regions come from the same shape asked at
+more points, the rivers go on wearing the mountains `make.py land` left, with smaller valleys and brooks, and `paint.py` paints it as it paints the globe.
+At the end each layer is corrected by whatever it differs from the globe once shrunk to it, so the two show the same coast in the same pixel.
+
+```
+nice -n 15 python3 tools/atlas/make.py land      # once: 8 minutes, 1.2 GB (tools/atlas/out/, not in git)
+nice -n 15 python3 tools/atlas/finer.py OUT      # the layers: 20 to 60 minutes, under 2.5 GB (OUT anywhere outside the repository, about 400 MB)
+python3 tools/atlas/finer.py OUT night           # only the towns' lights again (a minute)
+python3 tools/atlas/finer.py OUT check           # how well each lines up with the globe
+```
+
+| Layer | Longitude, latitude | Finer than the globe | What for |
+|---|---|---|---|
+| `disc` | -176 to -16, 90 to -52 | 2 times, 22.8 px a degree | the side of the planet The Ring, The Graveyard and The Void Fleet show |
+| `orbit` | -118 to -38, 42 to -20 | 4 times, 45.5 px a degree | everything seen from Orbital platforms |
+| `near` | -111 to -50, 13 to -18 | 8 times, 91 px a degree | the ground closest below the decks |
+
+Each layer has a color (the globe's own soft light from the upper left in it), land and sea, the height, and the towns' lights: the towns of
+`ithaca-night.webp`, drawn with a finer pen. **Read them with `tools/atlas/view.py`**, which also says how the planet lies in a picture
+(`Disc` from far off, `Orbit` from close above: spot to longitude and latitude, and back):
+
+```
+import view as V
+G = V.Ground(OUT)                                        # or V.Ground(): the globe's own pictures only
+lon, lat, facing = V.Disc(-90, 26, 7.9).ground(x, y)     # x, y in the planet's radii from its middle; nan off the disc
+rgb = G.read('color', lon, lat, need)                    # also 'land', 'height', 'night'; need: samples you take per degree
+```
+
+`need` keeps a layer much finer than your picture out of it (it would sparkle). Beyond the layers the globe answers, and the
+layers join without a seam. Another view needs another box in `LAYERS`.
+
+### Is it the true planet? (Dec 27 2026)
+
+`python3 tools/planet-check.py` lays the atlas over the finished pictures of the space maps' planet and says what a player can make out
+there. It ends in PASS or FAIL. `python3 tools/planet-check.py day orbit-day` looks at those only, `--ring DIR` and `--orbital DIR` at drafts
+somewhere else (with their `ring-art.js` and `orbital-art.js`), `--js FILE` at a draft of `js/orbital.js` (it reads how large the picture is drawn and whether one is mirrored), `--map FILE.png` also draws the regions' borders over each picture, to look at.
+
+- **By day:** every region that is well in view has its own hue (within 28 degrees of the globe's, with the light taken out), the Rust and Greenreach
+  can be told apart, the ice cap is white and there, snow ranges are brighter than the ground beside them, the sea is blue and its shallows turquoise and brighter than the deep.
+- **Always:** the coasts and ranges lie where the globe has them (1.5 px at most), the north pole is on this side, the Ring swings
+  28 degrees from the equator as the ringfall belt says and is coral cream, by night the towns stand out, no picture is brighter or darker than the decks before it bear.
+- **Sharp:** drawn at most 1.1 times its painted size at 1440 × 900 on a 2x screen, 1920 × 1080 and 2560 × 1440, and with real detail in its finest pixels; from Orbital
+  platforms also where the ground is nearest (the Rust as rich there as Greenreach and the Shoals).
+
+It finds the views in the art lists, so write them there when you paint: `view` in `ring-art.js` is `{lon, lat, roll, tilt, open, light: {day: [x, y, z], ...}}`, in
+`orbital-art.js` `{lon, lat, heading, h, pitch, fov, sun: {day: [azimuth, elevation], dusk: ..., night: ..., morning: ...}, ring: [lon, lat]}` (`ring` is the axis of the Ring).
+The limits are one table, `LIMITS`, at the top of the file. It can't see whether a picture is beautiful, or whether decks and robots stand out from it: look at it in the game.
+
+### Space: what floats and flies (Dec 26 2026)
+
+Ships, spacecraft, modules, wreckage and the relay turn, and the sun doesn't. So their pictures carry **no light**: two for each
+(`art/space/<key>-paint.webp`, its worn plates and paint with only its creases darker; `<key>-form.webp`, five gray pictures one
+under the other: which way each px faces across and down, how high it stands, how strongly its team's lamps light it, how strongly
+its other lamps do). What never turns (the relay: `still=True` in `space_things.py`) has a sixth, how much of the sun gets past its own
+masts and struts, taken from the model: a height for each px can't tell a thin strut from a solid wall, and draws a black wedge under it.
+`js/space-lit.js` puts Corvane's light, the thing's own shadows, the hour and the owner's color on them at 24
+headings, about 4 ms of work a frame at most, and keeps the results. Draw one with `drawLit(ctx, key, owner, x, y, size, angle)`; owner
+-1 is no one's, its team lamps dark. `spaceCast` lays its shadow on the plates and rock under it and on nothing over open space,
+`spaceFlame` is an engine's flame, `spPool` a small glow.
+
+**To make or change one:** model it straight down, nose east, in `renderer/b/` as before; `renderer/tools/render_space_things.sh
+<folder> [names]` renders what the camera sees as numbers (`?gbuf=1`, `renderer/gbuf.js`); `renderer/terrain/space_things.py <folder>
+--look [names]` makes `look-<name>.jpg` (three headings by day, dusk, night), and without `--look` writes the pictures. Sizes, paint
+colors, scorch and wear are one line for each thing in its table. Paint colors pale: the light in the game darkens them. Names go
+into `art/art-manifest.js`; the endings `-paint` and `-form` are already known to `SPACE_ART` and `spaceArtKey`. The light's numbers are in
+two places that must agree: `SPACE_LIT.hour` and `HOUR` in `renderer/terrain/space_lit.py`.
+
+**What to watch for:** dusk has no air to redden it here, so the low sun is only a little warm (`SPACE_LIT.hour`), and rocks, ships and
+wreckage take the same light. White paint above about 0.6 reads as chrome in this sun: the relay is 0.56, stained, its dish in riveted
+petals. Loose wreckage is dark (0.2 to 0.4), in a few large torn pieces: small pale ones look like scraps of paper.
+
+**The old names stay:** `<key>@0`, `<key>@1` and the plain `<key>` are the same thing lit by day, nose east, for the menus and for a page
+that may not read its own pictures (one opened straight from a disk). They have no evening or night copies.
+**The Launch Pad and Point-Defense Turret** never turn, so they are finished pictures at four hours, from the same two scripts: a slab of
+deck plate clamped and bolted down, in place of the beige concrete. The slab is nearly the deck's own color, so a worn pale edge (`edge`)
+and a lamp in the owner's color at each corner keep its foot plain after dark, when the lamps' light on the plates grows (`photo`, `dark`);
+shadows that lie flat on it are soft-edged and never under a third of the sun. **Drifting rocks** are tinted once per change of light from their
+sheet of 16 turns (`spRockSheet`); Ore and Crystal keep more of their own color at night. A towed one is the same rock with the
+harness (`rock-tow`) around it.
 
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 

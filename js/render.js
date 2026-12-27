@@ -850,7 +850,7 @@ function gpuReset() {
       if (!a) continue;
       const tm = /@([23])(?![0-9])/.exec(k);
       if (tm && a.img && a.img.getContext && ART[k.replace(tm[0], '@1')]) { delete ART[k]; artTeamLater(k.replace(tm[0], '@1'), +tm[1]); continue; }
-      a.mips = null; a.slices = null; delete a.todv; delete a.graded; delete a.dark; delete a.caveLit;
+      a.mips = null; a.slices = null; delete a.todv; delete a.graded; delete a.dark; delete a.caveLit; delete a.calm;
     }
   }
   // Kept on R by render.js, fx.js, ambient.js, warfx.js, weather.js and the rest.
@@ -875,7 +875,10 @@ function gpuReset() {
   if (typeof _wa !== 'undefined') { _wa.tint.clear(); for (const e of _wa.img.values()) if (e) e.mips = null; }
   if (typeof _tfSoil !== 'undefined') { empty(_tfSoil); empty(_tfHeap); empty(_tfStake); empty(_graderArt); }
   if (typeof RSP === 'object') { RSP.spr = {}; RSP.fit.clear(); zap(RSP, 'rocks', 'far', 'tiles'); }
-  if (typeof ORBV === 'object') { zap(ORBV, 'tex', 'stars', 'dk'); ORBV.tint = {}; ORBV.dkVer = -2; }
+  if (typeof ORBV === 'object') { zap(ORBV, 'far'); ORBV.tint = {}; }
+  if (typeof spForget === 'function') spForget(); // (the space maps' light, their rocks' undersides: js/space-look.js)
+  if (typeof landForget === 'function') landForget(); // (the natural ground: js/land-ready.js)
+  if (typeof _lmFx !== 'undefined') { _lmFx.pic = {}; _lmFx.tint.clear(); zap(_lmFx, 'run', 'jet'); }
   if (typeof woodDrop === 'function') woodDrop();
   if (typeof gemDrop === 'function') gemDrop();
   if (typeof saltDrop === 'function') saltDrop();
@@ -1047,7 +1050,7 @@ function* bakeSteps() {
   R.orbital = orbitalShape(); // (Orbital platforms: station decks over the high atmosphere: js/orbital.js)
   R.grave = graveShape(); // (The Graveyard: the hulks of dead ships over The Ring's backdrop: js/grave.js)
   R.vf = voidShape(); // (The Void Fleet: home stations' decks as Orbital's, rocks as The Ring's, over The Ring's backdrop: js/fleet.js)
-  RSP.land = null;
+  RSP.land = null; if (!R.void) spLightDrop(); // (js/space-look.js)
   applyBiome();
   yield;
   R.lavaRnd = lavaAnywhere() ? new Uint8Array(S.W * S.H) : null; // (each tile's rounded corners at lava as baked: lavaCorners)
@@ -1258,7 +1261,7 @@ function glowTiles(i0, j0, i1, j1) {
     if (S.res[t] === R_VEIN && !ART['vein-glow-hollow'] && !S.road[t] && !(S.rail && S.rail[t])) veinGlow(ctx, i, j, S.grow[t]); // (a Bloom vein without its art; every other resource's light is drawn sharp on the screen: drawResGlow)
     if (S.rail && S.rail[t]) railGlowTile(ctx, i, j, t); // (electrified track's halo: drawRailPower)
     if (S.road[t] && S.terrain[t] === T_ROCK) roadTunnelGlow(ctx, i, j, t); // (a road tunnel's lamps, Batch 65)
-    else if (S.road[t] && S.terrain[t] === T_GROUND) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
+    else if (S.road[t] && S.terrain[t] === T_GROUND && !(S.orb && orbBridgeAt(t) >= 0)) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
     if (S.hollow && !R.land) hollowTileGlow(ctx, i, j, t);
@@ -1864,10 +1867,10 @@ function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
   }
 
   // Fine grain stands in for detail the ground texture lacks (none needed with 512 px art).
-  if (terr === T_GROUND && !ctx.over && !S.road[t] && !R.orbital && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
+  if (terr === T_GROUND && !ctx.over && !S.road[t] && !R.orbital && !(R.grave && gvReady()) && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
   // Sky islands: the canyon floor lies far below the mesas, in their shade.
   if (terr !== T_WATER && S.elev[t] <= 1 && R.skyFloor) { ctx.fillStyle = S.elev[t] ? 'rgba(20,10,6,0.2)' : 'rgba(20,10,6,0.32)'; ctx.fillRect(x, y, TP, TP); }
-  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j)) && !(S.salt && saltLevel(i, j))) drawElevation(ctx, i, j, x, y, t, n); }
+  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j)) && !(S.salt && saltLevel(i, j)) && !(R.grave && gvReady())) drawElevation(ctx, i, j, x, y, t, n); }
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   if (!ctx.over) shoreCorners(ctx, i, j, x, y, blend); // (over: only what lies on a cave's floor is wanted)
@@ -5040,6 +5043,7 @@ function fertMask(i, j, F, E = R.biome === 'seafloor' ? SEA_BED.fert : FERT_EDGE
 
 /** Fertile soil without art: dark tilled earth with furrows, where a Bio Farm can plant energy crops. */
 function drawFertile(ctx, i, j, x, y) {
+  if (R.void && spSoil(ctx, i, j, x, y)) return; // (on a station's or a wreck's deck: js/space-look.js)
   const fert = (di, dj) => inMap(i + di, j + dj) && S.fert[tIdx(i + di, j + dj)];
   const l = fert(-1, 0) ? 0 : 2, r = fert(1, 0) ? 0 : 2, tp = fert(0, -1) ? 0 : 2, b = fert(0, 1) ? 0 : 2;
   ctx.fillStyle = 'rgba(52,40,22,0.62)';
@@ -11106,7 +11110,7 @@ function render(dtReal) {
   const inView = ug ? (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m && ugKnownAt(Math.floor(x), Math.floor(y)) : (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
 
   if (ug) ugOffMap(ctx, ox, oy, z);
-  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); } else if (R.void) ringSpace(ctx, ox, oy, z); else { if (S.salt) saltSky(ctx, ox, oy, z); drawOffMap(ctx, ox, oy, z); } // (The Salt Mirror: the sky in its water, js/salt-ui.js) (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
+  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (R.void) { ringSpace(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else { if (S.salt) saltSky(ctx, ox, oy, z); drawOffMap(ctx, ox, oy, z); } // (The Salt Mirror: the sky in its water, js/salt-ui.js) (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
   drawMapLayer(ctx, ox, oy, z);
   if (!ug) drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
   if (!ug && typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
@@ -11133,10 +11137,10 @@ function render(dtReal) {
   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
   if (S.ug) ugOpenings(ctx, ox, oy, z, v0, v1); // (the natural openings, and their foot below)
   if (ug) { dlFloor(ctx, ox, oy, z, v0, v1); ugLight(ctx, ox, oy, z, v0, v1); ugMapEdge(ctx, ox, oy, z); } // (the cave's own light)
-  else if (S.caves) caveGrade(ctx, ox, oy, z); else if (S.ocean && typeof seaBedLight === 'function') seaBedLight(ctx, ox, oy, z, v0, v1); else if (SKY.on && (SKY.mixed || SKY.dusk)) skyGround(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
+  else if (S.caves) caveGrade(ctx, ox, oy, z); else if (S.ocean && typeof seaBedLight === 'function') seaBedLight(ctx, ox, oy, z, v0, v1); else if (R.void && SPACE_NEW.light) spaceBedLight(ctx, ox, oy, z, v0, v1); else if (SKY.on && (SKY.mixed || SKY.dusk)) skyGround(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
   if (S.salt) saltNight(ctx, ox, oy, z); // (the stars and the Ring in the water: js/salt-ui.js)
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (Hollowgate: the sky's light, sunset and weather stay out of the caves)
-  if (!ug && typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
+  if (!ug && !(R.void && SPACE_NEW.light) && typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
   if (S.caves) ctx.restore();
   if (S.ug) { ugOpenLight(ctx, ox, oy, z, v0, v1); if (ug) { dlGlow(ctx, ox, oy, z, v0, v1); ugThrough(ctx, ox, oy, z, v0, v1); } ugPatches(ctx, ox, oy, z, v0, v1); }
   drawBreachLight(ctx, ox, oy, z); // (the Hollow: daylight down the breach shafts, on the ground graded for the night)
@@ -11177,7 +11181,7 @@ function render(dtReal) {
   if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's power: its live rail, current, halo at night, trains' sparks)
   if (railRock) ctx.restore();
   if (!ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
-  if (R.void) ctx.restore();
+  if (R.void) { ctx.restore(); if (SPACE_NEW.light) spaceLamps(ctx, ox, oy, z, v0, v1); }
   if (S.ocean && typeof seaRoofsKeep === 'function') seaRoofsKeep(ctx, ox, oy, z, v0, v1); // (The Gray Sound: the roofs of the sea caves' mouths, to lie over the robots: js/ocean-deep-ui.js)
   if (S.caves && typeof mouthsUnder === 'function') mouthsUnder(ctx, ox, oy, z); // (the cave mouths' throats, the light through them and their cheeks of rock)
 
@@ -11431,9 +11435,11 @@ function render(dtReal) {
   sortItemsBy(items, sortY);
   // At dusk and night, every finished building's lights spill onto the ground round its pad.
   // Walls glow a little along their live rail, Gates more; Pulse Turrets sweep searchlights.
-  // (The Gray Sound's are in the sea bed's own light, seaBedLamps; on Saver, which hasn't that, they are laid on here.)
+  // (The Gray Sound's are in the sea bed's own light, seaBedLamps; on Saver, which hasn't that, they are laid on here.
+  // On the space maps the buildings' and robots' are in the decks' own light, spaceBedLight; all the others' are laid on here.)
+  const spaceLit = R.void && SPACE_NEW.light && gfxStep() !== 'saver';
   if (SKY.mixed ? SKY.pools > 0.01 : TOD.active && TOD.state.pools > 0.01 && !(S.ocean && gfxStep() !== 'saver')) {
-    drawCityGlow(ctx, ox, oy, z, items);
+    if (!spaceLit) drawCityGlow(ctx, ox, oy, z, items);
     // (All of it light added to the ground, so the pools go down together: one change of blending for the lot.)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -11460,7 +11466,7 @@ function render(dtReal) {
         }
         continue;
       }
-      if (!buildingNightOn(e)) continue;
+      if (spaceLit || !buildingNightOn(e)) continue;
       const def = BDEFS[e.type], pc = bCentre(e);
       if (S.ocean && def.sea && typeof penPool === 'function' && penPool(ctx, e, ox + pc.x * z, oy + pc.y * z, z, pool)) continue; // (The Gray Sound's pens and turrets: js/ocean-pen-ui.js)
       const size = def.foot ? def.foot * 1.05 : def.long ? 1.55 : e.type === 'lander' ? 1.7 : e.type === 'wall' ? 0.45 : e.type === 'gate' ? 0.8 : 1.2;
@@ -11482,7 +11488,7 @@ function render(dtReal) {
       if (S.landmarks && S.landmarks.length && typeof lmLights === 'function') lmLights(pool, ox, oy, z, inView); // (the landmarks' own: js/landmarks.js)
       if (S.town && typeof townLights === 'function') townLights(pool, ox, oy, z, inView); // (the city map's: js/city.js)
       if (S.walker && typeof walkerLights === 'function') walkerLights(pool, ox, oy, z); // (the Walking Factory's lamps: js/walker.js)
-      if (gfx().night > 1 && !S.ocean) drawUnitLights(ctx, ox, oy, z, items.filter((e) => e.ent === 'u' && !BOTS[e.type].sea)); // (Graphics on Ultra: robots carry lights too; the sea bed has them in its own light)
+      if (gfx().night > 1 && !S.ocean && !spaceLit) drawUnitLights(ctx, ox, oy, z, items.filter((e) => e.ent === 'u' && !BOTS[e.type].sea)); // (Graphics on Ultra: robots carry lights too; the sea bed has them in its own light)
     }, 4);
     ctx.restore();
     if (!S.ocean) for (const e of items) if ((e.type === 'turret' || e.type === 'minigun') && buildingNightOn(e) && !e.paused) { skyAt(e.x + 0.5, e.y + 0.5); if (TOD.active) drawSearchlight(ctx, e, ox, oy, z); }
@@ -11634,6 +11640,7 @@ function render(dtReal) {
   if (S.ocean && typeof drawSeaDomes === 'function') drawSeaDomes(ctx, ox, oy, z, inView); // (The Gray Sound's glass domes: js/ocean-ui.js)
   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 2); // (its fish and sharks: js/ocean-life-ui.js)
   if (S.ocean && typeof iceOn === 'function' && iceOn()) iceShafts(ctx, ox, oy, z); // (Under the Ice: daylight down the holes, js/ocean-ice-ui.js)
+  if (R.void) spaceDust(ctx, ox, oy, z); // (and dust and ice adrift in the sun: js/space-look.js)
   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
   if (S.geode && typeof geodeOver === 'function') geodeOver(ctx, ox, oy, z, v0, v1); // (The Geode: its light, and the beams: js/geode-ui.js)
   if (S.salt && typeof saltOver === 'function') saltOver(ctx, ox, oy, z, v0, v1); // (The Salt Mirror: robots stuck in a hole, and the shimmer: js/salt-ui.js)

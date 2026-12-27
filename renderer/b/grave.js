@@ -124,6 +124,8 @@ export default function (L) {
     // conduits from the drum down onto the deck, and the deck clamps that hold it
     for (const s of [-1, 1]) { beam([0, Y + 1.0, s * 4.5], [0, Y + 0.2, s * 10], 0.8, 0.5, mat.rail); B(3, 0.6, 2, mat.armor, 0, Y + 0.3, s * 10.5); lights([[0, Y + 0.8, s * 11.6, cap ? mat.team : dead, 0.3]]); }
     for (const [x, z] of [[8, -8], [8, 8], [-8, -8], [-8, 8]]) B(2.2, 0.8, 2.2, mat.armor, x, Y + 0.4, z);
+    // (each clamp's stay up to the drum: P.get('gbuf') alone, the space maps' picture, where a lone square on the deck reads as litter)
+    if (P.get('gbuf')) for (const x of [-8, 8]) for (const s of [-1, 1]) { beam([x * 0.72, Y + 1.7, s * 4.3], [x, Y + 0.9, s * 7.6], 0.7, 0.5, mat.rail); for (const q of [-0.6, 0.6]) C(0.2, 0.16, mat.rail, x + q, Y + 0.82, s * 8.5, { seg: 6 }); }
     // the beacon itself, still answering: a lamp on the drum's spine
     S(0.8, NEU, 0, Y + 6.8, 0); C(0.5, 1.5, mat.steel, 0, Y + 5.3, 0, { seg: 8 });
     if (!cap) for (const [x, z] of [[3, -3], [-4, 2]]) C(1.2, 0.05, mat.burnt, x, Y + 6.6, z, { seg: 12, cast: false }); // (the scorch of the old fight on its back)

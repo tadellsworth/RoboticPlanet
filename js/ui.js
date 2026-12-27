@@ -1475,7 +1475,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
     return;
   }
   const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', wood = forced === 'forest', gem = forced === 'geode' || forced === 'salt', hollow = !!forced && !ring && !sea && !wood && !gem, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
-  if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
+  if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); ensureSkyArt(SHAPE_PRESETS[shape]); }
   if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
   if (wood) { rnd = false; biome = BIOME_ORDER.indexOf('jungle'); ensureForestArt(); } // (The Giant Forest is Greenreach's; its pictures: js/forest-ui.js)
   if (gem) { rnd = false; if (forced === 'salt') ensureSaltArt(); else ensureGeodeArt(); } // (The Geode and The Salt Mirror have looks of their own: js/geode-ui.js, js/salt-ui.js)
@@ -4823,6 +4823,7 @@ function enterGame(unsaved) {
   menuSceneOff(); // (whatever goes on behind the menu stops: js/menuscenes.js)
   if (S.ocean) ensureSeaArt(); // (before anything else is sent for)
   if (S.forest) ensureForestArt(); // (likewise: js/forest-ui.js)
+  if (S.space) ensureSkyArt(S); // (likewise the planet behind a space map: js/ring.js)
   if (S.geode) ensureGeodeArt(); // (js/geode-ui.js)
   if (S.salt) ensureSaltArt(); // (js/salt-ui.js)
   if (typeof landEnter !== 'function' || !landEnter()) bakeMap(); // (landEnter: the natural ground, shown once its pictures are in: js/land-ready.js)

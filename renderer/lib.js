@@ -65,6 +65,7 @@ function hazardStripes(g, x, y, w, h, s = 22) {
 
 // ---------- materials ----------
 const cache = {};
+const said = (m, base, kind) => { m.userData = { base, kind }; return m; }; // (what it is, for gbuf.js)
 function std(o) { const m = new THREE.MeshStandardMaterial(o); m.envMapIntensity = o.env ?? 0.55; return m; }
 export const M = {
   paint(hex, o = {}) {
@@ -88,7 +89,7 @@ export const M = {
     for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(255,255,255,${R(0.05, 0.18)})`; g.lineWidth = 1; const x = R(0, n), y = R(0, n); line(g, x, y, x + R(-30, 30), y + R(-8, 8)); }
     speckle(g, n, 5000, 0.12);
     const m = std({ map: tex(c), normalMap: tex(heightToNormal(h, 3), false), roughness: o.rough ?? 0.72, metalness: o.metal ?? 0.25, vertexColors: true });
-    return (cache[key] = m);
+    m.userData = { base: hex, kind: 'paint' }; return (cache[key] = m);
   },
   ribbed(hex, o = {}) {
     const key = 'r' + hex; if (cache[key]) return cache[key];
@@ -98,14 +99,14 @@ export const M = {
     blotches(g, n, 70, 14, 80, 0.09);
     for (let i = 0; i < 40; i++) { const x = R(0, n), y = R(0, n), l = R(40, 200); const gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, 'rgba(70,40,22,0.3)'); gr.addColorStop(1, 'rgba(70,40,22,0)'); g.fillStyle = gr; g.fillRect(x, y, R(2, 5), l); }
     speckle(g, n, 4000, 0.1);
-    return (cache[key] = std({ map: tex(c), normalMap: tex(heightToNormal(h, 4), false), roughness: 0.66, metalness: 0.3, vertexColors: true }));
+    return (cache[key] = said(std({ map: tex(c), normalMap: tex(heightToNormal(h, 4), false), roughness: 0.66, metalness: 0.3, vertexColors: true }), hex, 'ribbed'));
   },
   rough(hex) {
     const key = 'c' + hex; if (cache[key]) return cache[key];
     const n = 512, c = mk(n), g = c.getContext('2d'); g.fillStyle = hex; g.fillRect(0, 0, n, n);
     blotches(g, n, 120, 10, 90, 0.08); blotches(g, n, 50, 10, 60, 0.07, '255,250,240'); speckle(g, n, 14000, 0.2);
     for (let i = 0; i < 18; i++) { const x = R(0, n), y = R(0, n), l = R(30, 160); const gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, 'rgba(60,45,30,0.22)'); gr.addColorStop(1, 'rgba(60,45,30,0)'); g.fillStyle = gr; g.fillRect(x, y, R(3, 10), l); }
-    return (cache[key] = std({ map: tex(c), roughness: 0.92, metalness: 0, vertexColors: true, env: 0.35 }));
+    return (cache[key] = said(std({ map: tex(c), roughness: 0.92, metalness: 0, vertexColors: true, env: 0.35 }), hex, 'rough'));
   },
   get concrete() { return M.rough('#9a9285'); },
   get wood() {
@@ -120,12 +121,12 @@ export const M = {
     const m = new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: k, roughness: 0.12, metalness: 0.1, flatShading: true }); m.envMapIntensity = 1.5;
     m.userData.glow = glowHex || hex; return (cache[key] = m);
   },
-  plain(hex, rough = 0.8, metal = 0) { const key = 's' + hex + rough + metal; return cache[key] || (cache[key] = std({ color: hex, roughness: rough, metalness: metal, vertexColors: true })); },
+  plain(hex, rough = 0.8, metal = 0) { const key = 's' + hex + rough + metal; return cache[key] || (cache[key] = said(std({ color: hex, roughness: rough, metalness: metal, vertexColors: true }), hex, 'plain')); },
   get steel() {
     if (cache.steel) return cache.steel;
     const n = 256, c = mk(n), g = c.getContext('2d'); g.fillStyle = '#4a4f55'; g.fillRect(0, 0, n, n);
     blotches(g, n, 60, 8, 40, 0.12); blotches(g, n, 14, 6, 20, 0.35, '120,60,25'); speckle(g, n, 3000, 0.15);
-    return (cache.steel = std({ map: tex(c), roughness: 0.5, metalness: 0.65, vertexColors: true, env: 0.8 }));
+    return (cache.steel = said(std({ map: tex(c), roughness: 0.5, metalness: 0.65, vertexColors: true, env: 0.8 }), '#4a4f55', 'steel'));
   },
   get dark() { return cache.dark || (cache.dark = std({ color: '#1c1d1f', roughness: 0.85, metalness: 0.2, vertexColors: true })); },
   get chrome() { return cache.chrome || (cache.chrome = std({ color: '#cfd5da', roughness: 0.22, metalness: 1, vertexColors: true, env: 1.2 })); },
@@ -134,13 +135,13 @@ export const M = {
     const n = 256, c = mk(n), g = c.getContext('2d'); hazardStripes(g, 0, 0, n, n, 32);
     blotches(g, n, 40, 6, 30, 0.25); speckle(g, n, 2000, 0.25);
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(55,50,45,${R(0.3, 0.7)})`; g.fillRect(R(0, n), R(0, n), R(2, 7), R(2, 5)); }
-    return (cache.haz = std({ map: tex(c), roughness: 0.7, metalness: 0.2, vertexColors: true }));
+    return (cache.haz = said(std({ map: tex(c), roughness: 0.7, metalness: 0.2, vertexColors: true }), '#d2a326', 'hazard'));
   },
   get grating() {
     if (cache.grat) return cache.grat;
     const n = 128, c = mk(n), g = c.getContext('2d'); g.fillStyle = '#26282b'; g.fillRect(0, 0, n, n);
     g.strokeStyle = '#7c838a'; g.lineWidth = 3; for (let k = 0; k <= n; k += 16) { line(g, k, 0, k, n); } g.lineWidth = 2; for (let k = 0; k <= n; k += 8) line(g, 0, k, n, k);
-    return (cache.grat = std({ map: tex(c), roughness: 0.6, metalness: 0.6, vertexColors: true }));
+    return (cache.grat = said(std({ map: tex(c), roughness: 0.6, metalness: 0.6, vertexColors: true }), '#3a3e43', 'grating'));
   },
   grille(hex = '#3d4247') {
     const key = 'g' + hex; if (cache[key]) return cache[key];
@@ -342,7 +343,7 @@ function padTopTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 function pad() {
-  const conc = M.concrete, topMat = new THREE.MeshStandardMaterial({ map: padTopTexture(), roughness: 0.9, metalness: 0, vertexColors: true }); topMat.envMapIntensity = 0.35;
+  const conc = M.concrete, topMat = new THREE.MeshStandardMaterial({ map: padTopTexture(), roughness: 0.9, metalness: 0, vertexColors: true }); topMat.envMapIntensity = 0.35; said(topMat, '#857e73', 'pad');
   const geo = new THREE.BoxGeometry(10, 0.6, 10, 1, 3, 1); geo.translate(0, -0.3, 0);
   scaleUV(geo, { 0: [10, 0.6], 1: [10, 0.6], 2: [T, T], 3: [10, 10], 4: [10, 0.6], 5: [10, 0.6] }, true); colorize(geo, { dirt: 0.6, dirtH: 0.6 });
   const m = new THREE.Mesh(geo, [conc, conc, topMat, conc, conc, conc]); m.receiveShadow = true; m.castShadow = false; root.add(m);
@@ -368,7 +369,7 @@ export function longPad(w, d) {
   hazardStripes(g, inset, inset, cw - 2 * inset, bw); hazardStripes(g, inset, ch - inset - bw, cw - 2 * inset, bw);
   g.save(); g.translate(cw, 0); g.rotate(Math.PI / 2); hazardStripes(g, inset, inset, ch - 2 * inset, bw); hazardStripes(g, inset, cw - inset - bw, ch - 2 * inset, bw); g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const conc = M.concrete, topMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0, vertexColors: true }); topMat.envMapIntensity = 0.35;
+  const conc = M.concrete, topMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0, vertexColors: true }); topMat.envMapIntensity = 0.35; said(topMat, '#857e73', 'pad');
   const geo = new THREE.BoxGeometry(w, 0.6, d, 1, 3, 1); geo.translate(0, -0.3, 0);
   scaleUV(geo, { 0: [d, 0.6], 1: [d, 0.6], 2: [T, T], 3: [w, d], 4: [w, 0.6], 5: [w, 0.6] }, true); colorize(geo, { dirt: 0.6, dirtH: 0.6 });
   const m = new THREE.Mesh(geo, [conc, conc, topMat, conc, conc, conc]); m.receiveShadow = true; m.castShadow = false; root.add(m);
@@ -460,7 +461,15 @@ function applyTOD() {
   }
 }
 export function finish(mod) {
-  root.updateMatrixWorld(true); applyTOD(); if (customCam) camera = customCam; else if (compound) frameCompound(compound); else frameCamera();
+  root.updateMatrixWorld(true); if (!params.get('gbuf')) applyTOD(); if (customCam) camera = customCam; else if (compound) frameCompound(compound); else frameCamera();
+  if (params.get('gbuf')) { // (no photograph but the scene's plain facts, painted and lit afterwards: gbuf.js)
+    if (mod && mod.after) mod.after();
+    const marks = {}; for (const [nm, o] of _marks) { const v = new THREE.Vector3(); o.getWorldPosition(v); marks[nm] = project(camera, v).map((q) => +q.toFixed(4)); }
+    const P0 = (x, y, z) => project(camera, new THREE.Vector3(x, y, z)).map((v) => +v.toFixed(4)), dot = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const mg = margins(), an = P0(0, 0, 0);
+    import('./gbuf.js').then(({ gbuffer }) => { window.result = { beauty: dot, glow: dot, extra: gbuffer({ THREE }, { renderer, scene, camera, root, params, N }), marks, margins: mg, anchor: an, padTop: [P0(-5, 0, -5), P0(5, 0, -5), P0(5, 0, 5), P0(-5, 0, 5)] }; }).catch((e) => { window.result = { error: String(e && e.stack || e) }; });
+    return;
+  }
   renderer.render(scene, camera);
   const beauty = renderer.domElement.toDataURL('image/png');
   const black = new THREE.MeshBasicMaterial({ color: 0x000000 });

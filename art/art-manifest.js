@@ -425,21 +425,24 @@ const ART_MANIFEST = {
   ...Object.fromEntries([0, 1].flatMap((t) => [[`pdturret@${t}`, B3D(`buildings/pdturret-7@${t}.webp`, 1.3)], ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => [`pdturret-${k}@${t}`, B3D(`buildings/pdturret-${k}@${t}.webp`, 1.3)])])),
   ...Object.fromEntries(['rock-plain', 'rock-ore', 'rock-crystal', 'rock-ore-tow', 'rock-crystal-tow', 'mod-solar', 'mod-dock', 'mod-hulk'].map((k) => [k, `space/${k}.webp`])),
   ...Object.fromEntries(['solar', 'dock', 'hulk'].flatMap((c) => [0, 1].map((t) => [`mod-${c}@${t}`, `space/mod-${c}@${t}.webp`]))),
-  // The Graveyard (renderer/b/grave.js; tools/render_grave.sh, tools/install_grave.py): a hulk's deck plating (4 by 4 tiles
-  // each, baked with the ground: -0 the dead hulls, -1 torn up, -2 the Arbiter's), the towable salvage, a debris lane's
+  // The Graveyard (renderer/b/grave.js; tools/render_grave.sh, tools/install_grave.py): the towable salvage, a debris lane's
   // shards and the Arbiter's relay (derelict, and a team's captured). js/grave.js draws them.
-  'ground-grave-0': 'space/grave-plate-0.webp', 'ground-grave-1': 'space/grave-plate-1.webp', 'ground-grave-2': 'space/grave-plate-2.webp',
   'grave-salvage-0': 'space/grave-salvage-0.webp', 'grave-salvage-1': 'space/grave-salvage-1.webp', 'grave-salvage-0-tow': 'space/grave-salvage-0-tow.webp', 'grave-salvage-1-tow': 'space/grave-salvage-1-tow.webp', 'grave-junk': 'space/grave-junk.webp',
   'grave-arb': 'space/grave-arb.webp', 'grave-arb@0': 'space/grave-arb@0.webp', 'grave-arb@1': 'space/grave-arb@1.webp',
   // The space maps' last code-drawn parts (ART_GUIDE Batch 68; renderer/b/spaceparts.js, renderer/tools/render_spaceparts.sh,
-  // install_spaceparts.py), loaded with the space art: baked with the ground, the station deck plating (orb-deck, 4 by 4
-  // tiles), the hull under a south deck edge (a station's and a Graveyard wreck's, first and second tile, four columns),
-  // the drawbridge deck (orb-seg, 3 by 3 tiles) and the Graveyard's wreckage piles; every frame, the drawbridge's hinge and
-  // corner posts, the Flagship's battery turret and the bridge control boxes (57 degree view, lever down or up).
-  'orb-deck': 'space/orb-deck.webp', 'orb-seg': 'space/orb-seg.webp', 'orb-hinge': 'space/orb-hinge.webp',
-  'orb-post': { src: 'space/orb-post.webp', anchor: [0.5, 0.6145] },
-  ...Object.fromEntries(['orb', 'grave'].flatMap((k) => [1, 2].flatMap((t) => [0, 1, 2, 3].map((c) => [`hull-${k}-${t}-${c}`, `space/hull-${k}-${t}-${c}.webp`])))),
-  ...Object.fromEntries([1, 2, 3].map((s) => [`grave-wreck-${s}`, `space/grave-wreck-${s}.webp`])),
+  // install_spaceparts.py), loaded with the space art: baked with the ground,
+  // the drawbridge deck (orb-ramp, 9 by 3 tiles for each way it lies: renderer/terrain/space_bridge.py); every frame, the drawbridge's hinge (orb-barrel) and
+  // girders (orb-truss), the Flagship's battery turret and the bridge control boxes (57 degree view, lever down or up: renderer/terrain/space_box.py).
+  'orb-ramp': 'space/orb-ramp.webp', 'orb-barrel': 'space/orb-barrel.webp', 'orb-truss': 'space/orb-truss.webp',
+  // The space maps' shared look (js/space-look.js; renderer/terrain/space_deck.py, space_hull.py, space_rock.py): worn plates (16 by 16
+  // tiles) and their wear (grey, over 24), the coaming and its corner block, the hull below (16 by 2) and its lamps, rubble, a rock at 16 turns.
+  'orb-plate': 'space/orb-plate.webp', 'orb-wear': 'space/orb-wear.webp', 'orb-rim': 'space/orb-rim.webp', 'orb-cap': 'space/orb-cap.webp', 'orb-rubble': 'space/orb-rubble.webp', 'orb-soil': 'space/orb-soil.webp', 'orb-tray': 'space/orb-tray.webp',
+  'grave-hulk': 'space/grave-hulk.webp', 'grave-arbdeck': 'space/grave-arbdeck.webp', 'grave-rim': 'space/grave-rim.webp', 'grave-skirt': 'space/grave-skirt.webp', 'grave-heap': 'space/grave-heap.webp', 'hull-grave-face': 'space/hull-grave-face.webp', 'hull-grave-lamps': 'space/hull-grave-lamps.webp',
+  'hull-orb-face': 'space/hull-orb-face.webp', 'hull-orb-lamps': 'space/hull-orb-lamps.webp',
+  ...Object.fromEntries(['plain', 'ore', 'crystal'].map((k) => [`rock-${k}-turn`, `space/rock-${k}-turn.webp`])),
+  // What floats and flies there, lit as it turns (js/space-lit.js; renderer/terrain/space_things.py): each one's paint, and its form.
+  ...Object.fromEntries(['flagship', 'flagship-launch', 'line', 'line-fireL', 'line-fireR', 'flagship-gun', 'shuttle', 'shuttle-park', 'dropship', 'dropship-park', 'dropship-ramp1', 'dropship-ramp2', 'gunship', 'gunship-park',
+    'mod-solar', 'mod-dock', 'mod-hulk', 'mod-hulk-held', 'grave-salvage-0', 'grave-salvage-1', 'grave-salvage-0-tow', 'grave-salvage-1-tow', 'grave-junk', 'grave-arb', 'rock-tow'].flatMap((k) => ['paint', 'form'].map((p) => [`${k}-${p}`, `space/${k}-${p}.webp`]))),
   'flagship-gun@0': 'space/flagship-gun@0.webp', 'flagship-gun@1': 'space/flagship-gun@1.webp',
   ...Object.fromEntries(['obox', 'obox-up'].flatMap((k) => ['', '@0', '@1'].map((t) => [k + t, { src: `space/${k}${t}.webp`, anchor: [0.5, 0.6145] }]))),
   // The Void Fleet's capital ships (renderer/b/capital.js; tools/render_capital.sh, tools/install_capital.py), straight down,
