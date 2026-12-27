@@ -181,6 +181,15 @@
     </div>
   </div>
 
+  <!-- The countdown into a new game (showBriefing, briefingTick in js/ui.js): the map loads and stands still behind it. -->
+  <div id="countin" class="countin" role="dialog" aria-modal="true" aria-labelledby="ci-map" hidden>
+    <span id="ci-eye" class="ci-eye"></span>
+    <h2 id="ci-map" class="ci-map"></h2>
+    <i class="ci-streak" aria-hidden="true"></i>
+    <div id="ci-n" class="ci-n" role="timer"></div>
+    <p id="ci-hint" class="ci-hint"></p>
+  </div>
+
   <!-- The machine voice's subtitle (js/voice.js voiceCaption): who speaks, the machine words, the English; a tap skips it. -->
   <div id="voice-sub" class="voice-sub" role="status" title="Tap to skip" hidden></div>
 
@@ -736,6 +745,7 @@
         <button id="p-stats" class="btn">Statistics</button>
         <button id="p-photo" class="btn" title="Hide the interface and save a picture of your colony (Shift+P)">Photo mode</button>
         <button id="p-help" class="btn">How to play</button>
+        <button id="p-info" class="btn" title="What this game started with: who landed where, the map, your rivals and the rules" hidden>Game info</button>
       </div>
       <label id="p-difficulty-row" class="p-sw-row" hidden>
         <span>Rival difficulty</span>
@@ -772,6 +782,11 @@
         <button id="p-withdraw" class="btn danger" hidden title="Contingency: give up this battle. It counts as a loss, and your Command Groups retreat and lose a star">Withdraw</button>
         <button id="p-quit" class="btn ghost">Save &amp; quit</button>
       </div>
+    </div>
+    <div class="p-view" id="p-infoview" role="group" aria-labelledby="p-info-title" hidden>
+      <div class="stats-head p-set-head"><div><span class="sh-eye" aria-hidden="true"><i class="led"></i>Command · this game</span><h2 id="p-info-title">Game info</h2></div><button id="p-info-back" class="btn small">Back</button></div>
+      <p id="p-info-narr" class="br-narr" hidden></p>
+      <ul id="p-info-list" class="br-list"></ul>
     </div>
     <div class="p-view" id="p-setview" role="group" aria-labelledby="p-set-title" hidden>
       <div class="stats-head p-set-head"><div><span class="sh-eye" aria-hidden="true"><i class="led"></i>Command · systems</span><h2 id="p-set-title">Settings</h2></div><button id="p-back" class="btn small">Back</button></div>
@@ -1116,7 +1131,7 @@
       <section id="hs-start">
         <h3>Getting started</h3>
         <p><b>Your first Play.</b> The first time you press <b>Play</b> (before any game or mission), the game asks whether you'd like the tutorial first. <b>Play the tutorial</b> starts mission 1, <i>Touchdown</i>, whose goals teach the basics one at a time; <b>Skip, start a game</b> (or <kbd>Esc</kbd>) starts a game as Play always does. It asks only once, whichever you choose. You can play the tutorial at any time: <b>Campaigns</b>, then <b>Missions</b>, played in order.</p>
-        <p>Every game opens with a <b>briefing card</b>. It shows who has landed where, the map, your rivals and the rules in play, under a line from your colony's log (see The story). The game is paused while you read. The card closes by itself after a few seconds, or tap anywhere (or press any key) to start. In multiplayer it doesn't pause.</p>
+        <p>A new game loads its map, then <b>counts down from 5</b> before it starts. Click or press any key to start sooner. Who landed where, the map, your rivals and the rules in play are in the pause menu: <b>Pause</b> → <b>Game info</b>. Missions and co-op scenarios open with a <b>briefing card</b> instead.</p>
         <p><b>Voice lines.</b> Switched off for now, at the start and at the end of a game (the setting is kept for when they come back). When on, your Command core speaks one line as a game ends, in the machines' own language. A subtitle at the top of the screen names the speaker, shows the words as they're spoken and gives the English under them. The line depends on how it ended: a win or a loss, a mission or a Contingency battle. Tap the subtitle to skip it. Switch them off in <b>Settings</b> → <b>Voice lines</b>; they play on the <b>Effects</b> volume (at 0 you get the subtitle alone).</p>
         <p>You land with a <b>Command Base</b> ringed by road, ten <b>Workers</b>, five <b>Haulers</b>, one <b>Tanker</b> and one <b>Agribot</b> (plus four <b>Warbots</b> in Versus), and 24 Cement, 16 Fiber, 8 Stone, 8 Alloy, 4 Chips, 4 Crystal and 10 Fuel. The <b>Goal</b> chip under the top bar walks you through your first steps. In short:</p>
         <ol class="chain">
@@ -2431,7 +2446,7 @@
           <li><b>Biome</b> (or Random): the planet's look.</li>
           <li>Every planet has a number. <b>New planet</b> rolls another; <b>Save</b> keeps one you like under <b>Saved planets</b> to play again (the pause menu has <b>Save this planet</b> too).</li>
         </ul>
-        <p><b>The map types.</b> On most of them, a Versus game's briefing card adds a tip for playing it.</p>
+        <p><b>The map types.</b> On most of them, a Versus game's <b>Game info</b> (in the pause menu) adds a tip for playing it.</p>
         <ul class="chain">
           <li><b>Standard</b>: open ground with hills, cliffs and fields between the bases. It takes up to four: three share a round planet, four get a corner each (all four quarters alike, turned a quarter at a time). <b>Long haul</b>: a narrow planet with the bases far apart, built for long supply lines; its Ore veins and Crystal clusters hold 50% more, as do Long Haul 2v2's. With 3 players (Players: <b>1 vs 2</b>) it's a handicap challenge on the same narrow planet: you land alone at the south end, and two rivals, allies, land side by side at the far end, each with a full base. Its three Uplinks and its Trade Post are placed evenly: as far for you to walk to as for the nearer of the two. <b>Oases</b>: poor ground with a few rich oases joined by narrow passes.</li>
           <li><b>Chokepoint</b>: a band of rock across the middle with one to three narrow ways through, different every game. <b>Rift</b>: a chasm splits the map. The only ways across are a few rock arches (a Sky bridge opens another way). <b>Ring valley</b>: a mountain in the middle that robots can't climb, with a valley around each side; a long tunnel is the only shortcut. <b>The Spine</b> (two players): a range of solid rock across the middle that no robot can climb, with three ways through. The <b>wide pass</b> in the middle is low and open, with a basin of rich Ore and Crystal (and often a Trade Post) on the crest. It is the best way for an army. On your <b>left</b> a narrow <b>high pass</b> climbs two levels by Ramps to a <b>neck one tile wide</b> on the crest: a Wall there (on your land) blocks it. On your <b>right</b> is the portal of an old Accord <b>bore</b>, a tunnel already dug up through the rock (no Wall goes inside a tunnel: wall its portal). The rival walls its own neck and portal a few minutes in (a Gate where its own army goes through): break through them, or come by the wide pass. Each side has one way across: your high pass ends where your rival's bore comes up, and your bore comes up at the end of their high pass. The rich fields lie in the foothills between the mouths, Crystal on a shelf of the high pass, their Ore and Crystal holding 50% more; Uranium lies by the basin and at the high pass's foot in a Nuclear race.</li>
@@ -2463,7 +2478,7 @@
         <p><b>Steamwells</b> has hot lakes, vents and geysers. The dried-out pools there are only scenery: you can walk and build on them. The map type decides where water blocks the way.</p>
         <p><b>The Shoals</b> (tropical islands) is offered after you pick a naval map. On <b>Volcano</b> maps and in <b>Cinderlands</b> the lava moves and small vents steam on its banks. This is scenery only: vents never block anything. On the <b>Saver</b> graphics setting the lava is still.</p>
         <p><b>The switches under Advanced</b>: <b>Nuclear race</b> (on by default), <b>Megastructures</b> (on by default: the Lance of Corvane, the Sundering Ray, the Shield Dome, Arrival City, the Orbital Lift, the Deep Core and the Atmosphere Engine), <b>The Murmur</b> (Off, Quiet or Active; never on Argos, the moon, on The Gray Sound, or on the Sky islands and Four Isles maps, which have no room for their nests: see The Murmur), <b>Planetary events</b> (off by default; with them, <b>Bloom tide</b>, on by default, for the Bloom; <b>Carrier drop</b>, <b>Ring eclipse</b> and <b>Flood season</b>, on by default), <b>Caves</b>, <b>Moving night</b> and <b>Local storms</b> (see their own pages), <b>Titanium</b> (off by default: see <a href="#hs-titanium" data-jump="hs-titanium">Titanium</a>), <b>Weather</b>, <b>Time of day</b>, <b>Graphics</b>, and <b>Unlimited resources</b> (not in multiplayer): it keeps your Command Base stocked with 500 of every good and gives your sites, factories, chargers and garrisons whatever they're waiting for, while rivals play as usual.</p>
-        <p><b>Challenge</b> in Advanced: modifiers that make a game harder, mixed as you like (in multiplayer too, set by the host). The ones on are named beside the Advanced button, and on the briefing card and the pause menu.</p>
+        <p><b>Challenge</b> in Advanced: modifiers that make a game harder, mixed as you like (in multiplayer too, set by the host). The ones on are named beside the Advanced button, and in the pause menu.</p>
         <ul class="chain">
           <li><b>Half Fuel</b>: Refineries refine and energy crops ripen at half speed, for every colony.</li>
           <li><b>Endless dust storm</b>: 5 minutes in, a dust storm starts and never ends: bots move at two-thirds speed and Missiles stay grounded for the rest of the game. No other planetary event comes.</li>
@@ -2757,7 +2772,7 @@
         <h3>The story</h3>
         <p>The planet is <b>Ithaca I</b>. Four robot vanguards were sent here to make it ready for colonists, and each game is one more landing, a <i>terrafall</i>: a Command Base dropped from orbit, run by a Command intelligence. That's you. Nothing in the story changes how the game plays.</p>
         <ul class="chain">
-          <li><b>Your colony's log.</b> Your Command AI has a few lines of its own: on the briefing card when you land (with the <b>region</b> you came down in, such as the Rust or Argos, the moon), at your first road, the first nightfall, your first Uplink, when you take a rival's Command Base, and on the end screen. Each is said once (not in missions, which have their own texts). In the message list they're in italics.</li>
+          <li><b>Your colony's log.</b> Your Command AI has a few lines of its own: in <b>Game info</b> in the pause menu when you land (with the <b>region</b> you came down in, such as the Rust or Argos, the moon), at your first road, the first nightfall, your first Uplink, when you take a rival's Command Base, and on the end screen. Each is said once (not in missions, which have their own texts). In the message list they're in italics.</li>
           <li><b>Callsigns and voices.</b> Rivals go by their callsigns, and a computer rival sometimes speaks in its doctrine's voice, under its callsign (see Rivals, teams and victory).</li>
           <li><b>Panels.</b> Every building's and robot's panel ends with a line from the archives, in small italics at the bottom. The Command Base's is its <b>Arrival clock</b>: T+31 years, still counting.</li>
           <li><b>Planet events</b> have their names on Ithaca I: <b>Ringfall</b> (pieces of the planet's Ring) and the <b>Wren</b>, the supply ship with its old cargo lists. The planet's native creatures are <b>the Murmur</b>, who live in <b>nests</b> and tunnels (see The Murmur), and whose lair is <b>the Hollow</b>, a map of its own.</li>
@@ -2848,7 +2863,7 @@
           <li>Once the host starts, everyone sees the same <b>countdown</b>, 3, 2, 1, with who is landing, and then the game. Coming back to a game under way, or resuming one from a restore point, skips it.</li>
           <li><b>Chat</b> in the game: <kbd>Enter</kbd> opens the chat line (on a touch screen, the round <b>Chat</b> button at the lower left), <kbd>Enter</kbd> sends, <kbd>Esc</kbd> closes. The last lines show over the map for a few seconds; open, it shows the history. With teammates and a human rival, <b>All</b>/<b>Team</b> (or <kbd>Tab</kbd>) picks who reads it. <b>Mute</b> hides the others' lines (the Chat button counts what you missed). Plain text only. What you say while your connection is down goes out when it's back. If you're typing when the game starts, your line comes along. A Contingency campaign with others has the same chat in its room and on the globe (<b>Contingency</b>).</li>
           <li><b>Pings</b> are for your team only (your co-op partner, or your ally's player in 2 vs 2). With no human teammate (1 vs 1, a free-for-all, or only a computer ally) there are none: no <b>Ping</b> button, and <kbd>.</kbd> and <kbd>Alt</kbd>+click do nothing (an Alt+click is a plain click): <kbd>Alt</kbd>+click on the map or minimap, <kbd>.</kbd> under the pointer, a long press on the minimap on a touch screen, or <b>Ping</b> on the bar for the middle of your view. Rings and a pin show on their map and minimap, with a sound; three pings every few seconds at most.</li>
-          <li>Everyone plays at one speed: there's no speed control and no Boosts menu, and the briefing card doesn't pause.</li>
+          <li>Everyone plays at one speed: there's no speed control and no Boosts menu, and the 3-second countdown comes before the map loads.</li>
           <li>The pause menu doesn't stop the game; <b>Pause the game for everyone</b> does, and a banner says who paused. If nobody touches the game for 15 minutes, on any device, it pauses by itself: moving the mouse or pressing a key goes on with it. If someone drops out, the banner says <i>Waiting for Sam (reconnecting)</i> and the computer takes over their colony after about 20 seconds (the banner counts them down) until they're back (a line says when they've reconnected). The same goes for someone who looks at another tab: a public game can't go back to a restore point meanwhile, so that nobody is left out. If it's your connection, the banner says <b>Reconnecting…</b> and the game tries again by itself, then catches up; if you missed too much for that, it gets the game from the others (<b>Catching up with the others…</b>). If the multiplayer server has reached its limit for today, it says so when you host or join, and it's back at 00:00 UTC; single player never needs it.</li>
           <li><b>Leave the game</b> (tap twice) hands your colony to the computer. If you reload or lose the connection, <b>Rejoin multiplayer game</b> on the main menu gets you back in, until the game is over. You can rejoin during a pause. <b>Cancel</b> leaves your seat available if you want to retry.</li>
           <li><b>Restore points</b> (the host): the host's device keeps one every game minute, the last five. In the pause menu, <b>Restore point</b> lists them (<i>3 min ago · 12:00 in game</i>): pick one and <b>Ask to go back</b>. Everyone else still playing gets a card, <i>Host wants to go back 3 minutes</i>, with <b>Agree</b> and <b>Refuse</b>, open for 30 seconds (the host can <b>Call it off</b>). Only if every player agrees does the game go back, on every device at once; one refusal, or no answer in time, and the game continues, with a message saying why. Computer players and anyone only watching don't vote.</li>
