@@ -5099,6 +5099,13 @@ that is neither a building nor a robot (trade posts, bridge boxes, masts, uplink
 searchlights are laid on after it (`spaceLit`, `js/render.js`). Buildings that stand close together each throw less (`crowd`), and a
 road takes less of the light in the dark (`road`): it is far paler than the plates, and a busy base would glare.
 
+**The light is kept, not enlarged anew** (`spLightKept`, `js/space-look.js`). Enlarging that small picture to the size of the screen was most of what a
+frame at night cost here, so it is enlarged once, a margin wider than the view, and laid on px for px. It is made again when the zoom, the
+hour, a building, a deposit, a road or a lamp changes; for a robot that drives only the blocks its lamps reach are painted again. So
+whatever is added to the light and can change must be told of: in the list of what it is made for (`id`), among what stands in it (`mark`), or,
+if it moves, with the robots. Anything else goes stale in the picture. `SP_KEPT.on = false` draws the old way, to compare: the two may differ by at most
+0.3 of 255 on average.
+
 **The pictures.** Everything seen from straight above is a height map (`renderer/terrain/space_hf.py`), lit from the upper left:
 `space_deck.py` the plates (`orb-plate`, 16 x 16 tiles in four blocks laid in any order) and their wear (`orb-wear`, grey, laid in
 `overlay` over 24 tiles, so it never comes round with the plates); `space_hull.py` the coaming (`orb-rim`: four strips of 16
