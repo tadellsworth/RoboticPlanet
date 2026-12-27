@@ -48,7 +48,7 @@ function order() {
   store[key] = JSON.stringify(L.map((e) => e.id)); for (let k = 0, ok = true; k < 40; k++) { if (G.mscPick(L).id === 's7') ok = false; if (k === 39) check('order: a visit does not begin with the last one seen', ok); }
   store[key] = JSON.stringify(['s1', 's2']); const M = [...L.slice(0, 3), { id: 'new', make: {} }]; G.mscMark(L[0], M); check('order: a scene that is new to the game comes before any is seen again', G.mscPick(M).id === 'new');
   for (const bad of ['{', '5', 'null', '[1,{}]', '["gone"]']) { store[key] = bad; let ok = false; try { ok = !!G.mscPick(L); G.mscMark(L[1], L); ok = ok && JSON.parse(store[key]).at(-1) === 's1'; } catch (e) { /* no */ } check(`order: with ${bad} in the store`, ok); }
-  delete store[key]; let easy = true; for (let k = 0; k < 40; k++) if (!G.mscEasy(G.mscPick(L, [], true))) easy = false; check('order: a first visit begins with a surface region by day', easy);
+  delete store[key]; let easy = true; for (let k = 0; k < 40; k++) if (!G.mscEasy(G.mscPick(L, [], true))) easy = false; check('order: a first visit begins with the Rust by day', easy);
   G.MSC.bad.add('s0'); let ok = true; for (let k = 0; k < 40; k++) if (G.mscPick(L, []).id === 's0') ok = false; check('order: one that could not be opened is left out', ok);
 }
 

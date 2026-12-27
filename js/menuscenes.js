@@ -2,7 +2,7 @@
 /*
  * Terrafall: the scenes behind the main menu (Menu background: Classic). Looks only.
  *
- * A scene is a real colony that has been played for a good while, packed as a small save (art/menu/<id>.gz, 25 to 60 KB), with a slow camera path chosen
+ * A scene is a real colony that has been played for a good while, packed as a small save (art/menu/<id>.gz, 20 to 50 KB), with a slow camera path chosen
  * by eye. The game in it plays on. Each stays MSCENE.stay seconds; then the picture fades out and the next one in, and none comes twice until all have
  * been seen (mscPick; kept on this device). The next one is fetched, unpacked, laid out and painted while the last one's picture still stands; if it
  * isn't ready, the old one simply stays.
@@ -12,8 +12,10 @@
  *        id       the name of its file, art/menu/<id>.gz: small letters, digits, dashes
  *        name     for us; no player sees it
  *        make     what newGame is given, with the map type by its name (SHAPE_PRESETS) and the biome by its key, and `minutes`: how long it is played.
- *                 mode 'colony' has no rival: a large, peaceful colony (20 to 40 minutes). A battle has a winner sooner or later: 8 to 15 minutes
- *        time     dawn, morning, day (as when it's left out), golden, dusk, night or blue: MSCENE.times. The light moves on from there while it shows
+ *                 mode 'colony' has no rival: a large, peaceful colony (20 to 40 minutes). A battle has a winner sooner or later: 8 to 15 minutes.
+ *                 Two more words are the tool's own: `far: true` lands the colony at the top of the map (the menu leaves the upper part of the screen free),
+ *                 and `landmark: ['spire', 36, 9]` puts that landmark (LANDMARKS, js/landmarks.js) as near that tile as it finds room
+ *        time     dawn, morning, day (as when it's left out), afternoon, golden, dusk, night or blue: MSCENE.times. The light moves on from there while it shows
  *        weather  0 to 1: how heavy its region's own weather is (rain, snow, sand, ash...); left out, clear
  *        path     two to four points [x, y, zoom]: a tile, and how many pixels a tile is wide on a 1366 x 768 screen (24 to 60 look good). The point is
  *                 shown in the part of the screen the menu leaves free. Other screens show about as much of the map (mscZoom), and never past its edge
@@ -27,15 +29,33 @@
  * makes no sound (AUDIO.suppress). menuSceneOff (enterGame) stops it at any moment, whatever it was doing, and puts the light, the weather and the marks
  * back; and if another game has come into S by itself, it lets go of it at the next frame.
  *
- * What it costs: the first scene of a first visit is a surface region by day (mscEasy), so it needs no more pictures than the game behind the menu always
+ * What it costs: the first scene of a first visit is the Rust by day (mscEasy), so it needs hardly more pictures than the game behind the menu always
  * did. Later ones send for what their own map shows, one picture at a time, once nothing else is on its way (artQuiet, js/render.js); never with the
  * browser's data saver on, on a slow line, on Graphics: Saver, or while the menu is covered. The pictures of a region that left the screen are let go
  * (landRegionDrop), unless it's the one most likely to be played next. With reduced motion there is one still view, cut in, for as long as the menu is open.
  */
 const MENU_SCENES = [
-  { id: 'rust', name: 'The Rust: a colony between the crags and a lake', make: { biome: 'desert', seed: 482, size: 3, mode: 'colony', difficulty: 'sovereign', minutes: 30 }, path: [[30, 77, 58], [29, 71, 46], [27, 66, 40]] },
-  { id: 'ithaca', name: 'Ithaca I: from the Long Grass to the lava of the Cinderlands', make: { shape: 'Ithaca I', seed: 77, mode: 'colony', difficulty: 'sovereign', minutes: 30 }, path: [[162, 40, 46], [156, 50, 42], [148, 59, 40]] },
-  { id: 'gray-sound', name: 'The Gray Sound: domes on the sea bed', make: { shape: 'The Gray Sound', seed: 21, size: 2, difficulty: 'warlord', minutes: 14 }, path: [[25, 79, 46], [31, 75, 42], [39, 71, 42]] },
+  { id: 'rust', name: 'The Rust: the Pathfinder\'s hull beside a colony between two lakes', make: { biome: 'desert', shape: 'Standard', size: 2, rough: 3, seed: 52, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', landmark: ['hull', 15, 9], minutes: 26 }, path: [[20, 8, 38], [24, 9, 40], [27, 14, 38]] },
+  { id: 'stone-forest', name: 'The Rust: a colony above the Stone Forest', make: { biome: 'desert', shape: 'Standard', rough: 4, size: 2, seed: 19, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', landmark: ['stone', 24, 16], minutes: 26 }, path: [[26, 8, 42], [25, 13, 38], [24, 16, 38]] },
+  { id: 'long-grass', name: 'The Long Grass: the Ring Shard Spire, herds and lakes', make: { biome: 'savanna', shape: 'Lakes', size: 2, seed: 171, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', landmark: ['spire', 36, 9], minutes: 26 }, time: 'afternoon', path: [[30, 8, 42], [33, 11, 38], [35, 13, 36]] },
+  { id: 'shoals', name: 'The Shoals: a colony over a blue bay', make: { biome: 'tropical', shape: 'Lakes', size: 2, seed: 165, mode: 'colony', far: true, rich: 2, difficulty: 'warlord', minutes: 26 }, path: [[29, 8, 42], [32, 13, 36], [30, 19, 36]] },
+  { id: 'greenreach', name: 'Greenreach: from the colony to Passenger Town', make: { biome: 'jungle', shape: 'Lakes', size: 2, seed: 80, mode: 'colony', far: true, rich: 2, difficulty: 'sovereign', landmark: ['town', 36, 9], minutes: 26 }, time: 'morning', path: [[29, 8, 42], [29, 14, 38], [34, 17, 40]] },
+  { id: 'blackwater', name: 'Blackwater: the downed Kestrel in the morning mist', make: { biome: 'swamp', shape: 'Lakes', size: 2, seed: 182, mode: 'colony', far: true, rich: 2, difficulty: 'warlord', landmark: ['kestrel', 27, 16], minutes: 26 }, time: 'blue', weather: 0.2, path: [[29, 8, 42], [28, 13, 38], [31, 16, 38]] },
+  { id: 'emberwood', name: 'Emberwood: the downed Halvard between two lakes', make: { biome: 'autumn', shape: 'Lakes', size: 2, seed: 36, mode: 'colony', far: true, rich: 2, difficulty: 'warlord', landmark: ['halvard', 35, 9], minutes: 26 }, time: 'blue', path: [[28, 8, 42], [28, 12, 38], [33, 14, 38]] },
+  { id: 'polar-caps', name: 'The Polar Caps: rail over Glass Lake', make: { biome: 'polar', shape: 'Lakes', size: 2, seed: 39, mode: 'colony', far: true, rich: 3, difficulty: 'sovereign', landmark: ['lake', 27, 16], minutes: 26 }, time: 'blue', weather: 0.15, path: [[29, 9, 40], [31, 14, 38], [33, 18, 38]] },
+  { id: 'steamwells', name: 'Steamwells: the Clock Geyser and a herd of bison', make: { biome: 'springs', shape: 'Standard', size: 2, rough: 3, seed: 46, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', landmark: ['geyser', 32, 10], minutes: 26 }, time: 'golden', path: [[28, 8, 42], [28, 10, 38], [29, 15, 40]] },
+  { id: 'argos', name: 'Argos, the moon: rail past Silent Crater at sunrise', make: { biome: 'lunar', shape: 'Standard', rough: 4, size: 2, seed: 19, mode: 'colony', far: true, rich: 3, difficulty: 'sovereign', landmark: ['crater', 24, 16], minutes: 26 }, time: 'blue', path: [[25, 8, 42], [27, 13, 38], [28, 17, 38]] },
+  { id: 'cinderlands', name: 'Cinderlands: lava lakes by night', make: { biome: 'volcanic', shape: 'Lakes', size: 2, seed: 21, mode: 'colony', far: true, rich: 3, difficulty: 'sovereign', minutes: 26 }, time: 'night', path: [[27, 8, 42], [24, 12, 38], [19, 17, 38]] },
+  { id: 'bloom', name: 'The Bloom: a violet coast', make: { biome: 'alien', shape: 'Lakes', size: 2, seed: 430, mode: 'colony', far: true, rich: 2, difficulty: 'warlord', landmark: ['breach', 36, 9], minutes: 26 }, time: 'afternoon', path: [[28, 7, 42], [24, 13, 38], [22, 18, 36]] },
+  { id: 'hollow', name: 'The Hollow: a cable line to a crystal island', make: { shape: 'The Hollow', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, time: 'night', path: [[30, 26, 42], [30, 21, 36], [33, 14, 40]] },
+  { id: 'passenger-town', name: 'Ithaca I: Passenger Town, a colony and Glass Lake', make: { shape: 'Ithaca I', seed: 77, mode: 'colony', landing: 3, rich: 2, difficulty: 'warlord', minutes: 24 }, time: 'morning', path: [[60, 24, 40], [63, 17, 38], [70, 11, 36]] },
+  { id: 'north-coast', name: 'Ithaca I: from Emberwood to the Stone Forest in the Rust', make: { shape: 'Ithaca I', seed: 79, mode: 'colony', landing: 2, rich: 2, difficulty: 'warlord', minutes: 24 }, time: 'afternoon', path: [[26, 17, 42], [22, 21, 38], [21, 26, 38]] },
+  { id: 'bloom-edge', name: 'Ithaca I: the Steamwells run into the Bloom', make: { shape: 'Ithaca I', seed: 80, mode: 'colony', landing: -1, rich: 2, difficulty: 'warlord', minutes: 24 }, path: [[165, 38, 42], [172, 40, 38], [179, 43, 38]] },
+  { id: 'gray-sound', name: 'The Gray Sound: domes on the sea bed', make: { shape: 'The Gray Sound', seed: 21, size: 2, difficulty: 'warlord', minutes: 14 }, path: [[25, 79, 46], [30, 76, 42], [35, 75, 42]] },
+  { id: 'under-ice', name: 'Under the Ice: a dome, kelp and a wall of ice', make: { shape: 'Under the Ice', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 22 }, path: [[41, 12, 42], [42, 17, 38], [36, 22, 36]] },
+  { id: 'giant-forest', name: 'The Giant Forest: a colony in a clearing', make: { shape: 'The Giant Forest', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, path: [[42, 13, 38], [38, 17, 34], [37, 24, 38]] },
+  { id: 'geode', name: 'The Geode: a colony in the light beams', make: { shape: 'The Geode', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, path: [[36, 19, 40], [31, 22, 36], [27, 25, 36]] },
+  { id: 'salt-mirror', name: 'The Salt Mirror: a road over the mirror at sundown', make: { shape: 'The Salt Mirror', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, time: 'golden', path: [[36, 12, 40], [34, 18, 36], [29, 23, 38]] },
 ];
 
 const MSCENE = {
@@ -49,7 +69,7 @@ const MSCENE = {
   step: 9,         // ms of a frame an opening may take (as LANDR.menu), where its work can be split
   slow: 250,       // KB a second: a line slower than this fetches no more scenes
   zoom: [0.7, 1.87], // how far another screen's zoom may be from the path's own
-  times: { dawn: 20, morning: 60, day: 130, golden: 325, dusk: 415, night: 560, blue: 690 }, // seconds into the day (TOD_LEN 720)
+  times: { dawn: 5, morning: 60, day: 130, afternoon: 255, golden: 325, dusk: 415, night: 512, blue: 690 }, // seconds into the day (TOD_CYCLE in js/defs.js: morning 0 to 90, day 120 to 360, evening 390 to 480, night 510 to 690); a scene moves on by 155
   key: 'terrafall.menuscenes', // this device: the ids seen in this round, the last one last
 };
 const MSC = {
@@ -70,8 +90,8 @@ const MSC = {
 
 /** The ids this device has seen in this round, the last one last. */
 function mscSeen() { try { const L = JSON.parse(localStorage.getItem(MSCENE.key) || '[]'); return Array.isArray(L) ? L.filter((id) => typeof id === 'string') : []; } catch (e) { return []; } }
-/** Few pictures: one surface region, by day. (What a first visit, a slow line and a saver of any kind open with.) */
-function mscEasy(e) { return !e.make.shape && !e.make.biome2 && !e.weather && (!e.time || e.time === 'day'); }
+/** Few pictures of its own: the Rust by day, whose ground a new game most likely needs anyway. (What a first visit, a slow line and a saver of any kind open with.) */
+function mscEasy(e) { return e.make.biome === 'desert' && !e.make.biome2 && !e.weather && (!e.time || e.time === 'day'); }
 /** One not seen in this round yet, at random; when all have been, a new round begins, but not with the one seen last. `easy`: an easy one, if there is any. */
 function mscPick(list = MENU_SCENES, seen = mscSeen(), easy = false, rnd = Math.random) {
   const ok = list.filter((e) => !MSC.bad.has(e.id)), last = seen[seen.length - 1], one = (L) => (L.length ? L[Math.floor(rnd() * L.length)] : null);

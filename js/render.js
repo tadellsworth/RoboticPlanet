@@ -6549,6 +6549,7 @@ function drawMegaSite(ctx, type, cx, cy, s, owner, b) {
   ctx.restore();
   const art = artFor('site', owner);
   if (art) drawArt(ctx, art, cx - w / 2 + s * 0.5, cy - w / 2 + s * 0.5, s);
+  if (R.clean >= 2) return; // (photo mode, and the scenes behind the menu: no bar)
   const bw = w * 0.8;
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(cx - bw / 2, cy + w * 0.46, bw, Math.max(3, s * 0.1));
   ctx.fillStyle = color; ctx.fillRect(cx - bw / 2, cy + w * 0.46, bw * b.progress, Math.max(3, s * 0.1));
@@ -6582,6 +6583,7 @@ function drawSite(ctx, type, cx, cy, s, owner, b) {
       }
     }
   }
+  if (R.clean >= 2) return; // (photo mode, and the scenes behind the menu: no bar)
   // progress bar
   const bw = s * 0.8;
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -12940,7 +12942,7 @@ function drawTradePost(ctx, cx, cy, z, post) {
  * filling in their colour (p.cap of MEGA.cap s by p.by), as a knocked-out megastructure's does (drawMegaDark).
  */
 function drawPostHold(ctx, ox, oy, z, inView) {
-  if (!S.posts || !S.posts.length || !warOn()) return;
+  if (!S.posts || !S.posts.length || !warOn() || R.clean >= 2) return; // (photo mode, and the scenes behind the menu: no marks)
   ctx.save();
   for (const p of S.posts) {
     const R0 = TRADE_POST.pad + 0.5 + MEGA.reach;
@@ -13057,7 +13059,7 @@ function drawUplink(ctx, cx, cy, z, u) {
 }
 
 function tradePostLabel(ctx, cx, cy, z, r, p) {
-  if (z < 30) return;
+  if (z < 30 || R.clean >= 2) return;
   ctx.font = `600 ${Math.round(Math.max(9, z * 0.16))}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   const named = p && S.landmarks && typeof lmPostName === 'function' ? lmPostName(p) : null, label = named ? named.name.toUpperCase() : 'TRADE POST'; // (one the atlas names: js/landmarks.js)
@@ -19011,6 +19013,7 @@ function drawSunderSite(ctx, cx, cy, s, owner, b, k = 'sunder') {
   fade(st1, 1);
   fade(st2, (p - 0.4) / 0.1);
   if (p > 0.85) { ctx.save(); ctx.beginPath(); ctx.rect(cx - w * 1.5, cy + w * 0.5 - w * 1.6 * ((p - 0.85) / 0.15), w * 3, w * 3); ctx.clip(); drawArt(ctx, whole, cx, cy, s); ctx.restore(); }
+  if (R.clean >= 2) return; // (photo mode, and the scenes behind the menu: no bar)
   const bw = w * 0.8;
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(cx - bw / 2, cy + w * 0.46, bw, Math.max(3, s * 0.1));
   ctx.fillStyle = color; ctx.fillRect(cx - bw / 2, cy + w * 0.46, bw * p, Math.max(3, s * 0.1));

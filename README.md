@@ -8523,10 +8523,11 @@ clouds' drift (`natureCloudTime`).
   `drawNeeded`). Only with **Menu background** on **Planet** (`menuBg` /
   `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows its scenes, dark under the title, the console and the rail, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
-- **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): colonies that were played by the computer for 14 to 30 minutes and saved (`art/menu/<id>.gz`, 25 to 60 KB
-  each, written by `tools/menu-scenes.js`), each with its own slow camera path. The game in a scene plays on. After `MSCENE.stay` (3 minutes) the picture fades out and the next one in, 1.5 s each; the order is
+- **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): 21 colonies that were played by the computer for 14 to 26 minutes and saved (`art/menu/<id>.gz`, 20 to 50 KB
+  each, 600 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Giant Forest, The Geode and The Salt Mirror.
+  Most show a landmark. The game in a scene plays on. After `MSCENE.stay` (3 minutes) the picture fades out and the next one in, 1.5 s each; the order is
   shuffled, kept on the device (`terrafall.menuscenes`), and no scene comes twice until all have been seen (`mscPick`). The next one is fetched, unpacked, baked (`bakeSteps`) and drawn once out of sight
-  (`mscWarm`), a piece a frame, while the last picture stands, and if it isn't ready the old one stays. A first visit opens with a surface region by day, so it needs no more pictures than before; later scenes fetch their own map's
+  (`mscWarm`), a piece a frame, while the last picture stands, and if it isn't ready the old one stays. A first visit opens in the Rust by day (`mscEasy`), so it needs hardly more pictures than before; later scenes fetch their own map's
   pictures one at a time when nothing else is on its way (`artQuiet`, js/render.js), and what a region's pictures took is let go after it (`landRegionDrop`). One scene only, and nothing more fetched, on Graphics
   Saver, with the browser's data saver on and on a slow line (`mscSaver`); one still view with reduced motion. Nothing moves or is fetched while a screen covers the menu or the tab is hidden (`mscCovered`).
   `menuSceneOff` (at the head of `enterGame`) ends it at any moment. A file that can't be had or read gives way to a new game between computers. How to add a scene: the head of `js/menuscenes.js` and ART_GUIDE.md.

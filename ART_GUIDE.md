@@ -1721,7 +1721,8 @@ The guide also shows the game's own `buildings/lander@0`, `lander@1`, the night 
 Not pictures but real colonies, played by the computer and saved, each shown along its own slow camera path (**Settings, Menu background: Classic**). To add one:
 
 1. **A line in `MENU_SCENES`** (`js/menuscenes.js`): `{ id, name, make, time, weather, path }`. `make` is the game to play: a `biome` (`'polar'`) or a map type by its name (`shape: 'The Geode'`), `seed`, `size`,
-   `mode: 'colony'` for a large colony at peace (20 to 40 `minutes`) or a battle (8 to 15: somebody wins sooner or later). `time` and `weather` may be left out: a clear day.
+   `mode: 'colony'` for a large colony at peace (20 to 40 `minutes`) or a battle (8 to 15: somebody wins sooner or later). `far: true` lands the colony at the top of the map, which suits the free upper part of the
+   screen; `landmark: ['spire', 36, 9]` puts a landmark near that tile. `time` and `weather` may be left out: a clear day.
 2. **Make its file:** `node tools/menu-scenes.js <id>` (a few minutes; it says round which tiles the colonies stand). To look for a good seed first: `node tools/menu-scenes.js --try '{"biome":"polar","seed":7,"size":2,"mode":"colony","minutes":30}'`.
 3. **Look at it:** serve the folder (`python3 -m http.server 8000`), then `node tools/menu-scenes-shots.js http://127.0.0.1:8000/ <folder> <id> --map` takes the whole map and the view at each point of the path behind the real menu;
    `--bare` leaves the menu out, `--size 390x844` or `--size 3440x1440` shows other screens.
@@ -1731,7 +1732,12 @@ Not pictures but real colonies, played by the computer and saved, each shown alo
 
 What looks good: the middle of the frame full of buildings, roads and moving robots, with a shore, a cliff, lava or a landmark at its edge; 34 to 46 pixels a tile; a path of 5 to 20 tiles (the camera takes three minutes
 along it, slowest at both ends). What doesn't: open ground or fog of a map's empty side, a path that ends on nothing, and very bright ground behind the title (the shading holds over pure white, but the picture looks washed out).
-At `dusk`, `night` and `blue` the lamps and windows are lit, which suits most colonies.
+The light moves on by about two and a half of the day's twelve minutes while a scene shows, so choose the hour by both ends of the path: `afternoon` ends in the first red of evening, `golden` in the evening with the lamps on,
+`blue` begins with a lit colony at night and ends in full morning light (good for a landmark at the end), `night` stays night. `dusk` soon gets too dark for violet, brown and red ground. Weather over 0.3 grays the picture.
+Buildings are lost in a dark ground without lamps, and a landmark at the start of a path must stand right of the title: at least 16 tiles from the map's left edge.
+
+**The set** (Dec 27 2026): 21 scenes, 600 KB. Two of the Rust by day (the first visit's), the other eleven regions, three on Ithaca I and the five special maps The Gray Sound, Under the Ice, The Giant Forest, The Geode and The
+Salt Mirror. Maps of size 2 with the "Lakes" shape give the best coasts; from about minute 16 the colonies have rail. The space maps are not in it yet.
 
 ### Batch 16: the Hollow, the Murmur's tunnels, and new Fiber and Oil (installed)
 

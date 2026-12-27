@@ -2,16 +2,17 @@
 /*
  * Pictures of the scenes behind the main menu (js/menuscenes.js), to choose their camera paths by eye.
  *
- *   node tools/menu-scenes-shots.js <server> <folder> [id ...] [--size 1366x768] [--map] [--bare]
+ *   node tools/menu-scenes-shots.js <server> <folder> [id ...] [--size 1366x768] [--at 2] [--map] [--bare]
  *
  * For each scene (all, or those named): <id>-1.jpg, -2 and -3, behind the real menu, at the start, the middle and the end of its path. --map: <id>-map.jpg
  * too, the whole map with the tile numbers over it, which is where a path is read off. --bare: <id>-1b.jpg and so on as well, without the menu.
+ * --at 2: only that one of the three points (the middle), for a quick look at another size.
  * Needs playwright (NODE_PATH) and a server for the folder of the game, as tools/menu-test.js.
  */
 const path = require('path'), fs = require('fs');
-const args = process.argv.slice(2), flag = (n) => { const k = args.indexOf(n); if (k < 0) return null; return args.splice(k, n === '--size' ? 2 : 1)[1] || true; };
-const [w, h] = String(flag('--size') || '1366x768').split('x').map(Number), map = flag('--map'), bare = flag('--bare'), [server, out, ...ids] = args;
-if (!server || !out) { console.log('node tools/menu-scenes-shots.js <server> <folder> [id ...] [--size 1366x768] [--map] [--bare]'); process.exit(1); }
+const args = process.argv.slice(2), flag = (n) => { const k = args.indexOf(n); if (k < 0) return null; return args.splice(k, n === '--size' || n === '--at' ? 2 : 1)[1] || true; };
+const [w, h] = String(flag('--size') || '1366x768').split('x').map(Number), at = Number(flag('--at')) || 0, map = flag('--map'), bare = flag('--bare'), [server, out, ...ids] = args;
+if (!server || !out) { console.log('node tools/menu-scenes-shots.js <server> <folder> [id ...] [--size 1366x768] [--at 2] [--map] [--bare]'); process.exit(1); }
 
 (async () => {
   const { chromium } = require('playwright'), b = await chromium.launch(), p = await b.newPage({ viewport: { width: w, height: h } });
@@ -28,7 +29,7 @@ if (!server || !out) { console.log('node tools/menu-scenes-shots.js <server> <fo
       await p.waitForFunction(() => !artPending() && !ARTQ.q.length && !ARTQ.busy, null, { polling: 200 }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `${id}-${name}.jpg`), type: 'jpeg', quality: 80 });
     };
     const menu = (on) => p.evaluate((on) => { document.getElementById('screen-menu').style.visibility = on ? '' : 'hidden'; }, on);
-    for (const [k, u] of [0, 0.5, 0.999].entries()) { await shot(u, k + 1); if (bare) { await menu(false); await shot(u, `${k + 1}b`); await menu(true); } }
+    for (const [k, u] of [0, 0.5, 0.999].entries()) { if (at && at !== k + 1) continue; await shot(u, k + 1); if (bare) { await menu(false); await shot(u, `${k + 1}b`); await menu(true); } }
     if (map) {
       await menu(false);
       await p.evaluate(() => {
