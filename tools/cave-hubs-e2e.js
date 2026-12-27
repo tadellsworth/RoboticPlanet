@@ -210,7 +210,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const m1 = await ban(), mc = await page.evaluate(() => UI.link.P.cost); await shot('front-mend');
   await press('#banner-ok'); const ok5 = await page.evaluate(() => !!S.hubs && run(400, () => !S.hubs) && run(40)), st5 = await page.evaluate((id) => supState(S.terr.m.find((q) => q.id === id)), t1.far);
   check('its portal lost: the cave, linked with the base still, says it is cut off from there', lost.to.includes(0) && lost.cuts.length === 1 && /lost Tunnel Portal/.test(lost.cuts[0][1]) && /from .*: a lost Tunnel Portal/.test(cs) && /1 shut/.test(cs), { lost, cs });
-  check('and Link by rail offers the repair first, for its own price; mended, the front is supplied again', /cut off, mend it/.test(m1.chips[0] || '') && m1.on === m1.chips[0] && /portal put up again/.test(m1.text) && !m1.off && (mc.alloy || 0) < 10 && ok5 && st5 === 0, { m1, mc, ok5, st5 });
+  check('and Link by rail offers the repair first, for its own price; mended, the front is supplied again', /cut off, repair it/.test(m1.chips[0] || '') && m1.on === m1.chips[0] && /portal put up again/.test(m1.text) && !m1.off && (mc.alloy || 0) < 10 && ok5 && st5 === 0, { m1, mc, ok5, st5 });
 
   /* ---- 8. Watching */
   const sees = await page.evaluate(() => { S.watch = true; R.linkN = null; openCaveSheet(S.ug.c[2]); const r = { open: UI.sheetKind, btn: !!document.getElementById('sh-linkrail'), text: document.getElementById('sheet').innerText }; closeSheet(); linkStart(mid(S.ug.c[2])); r.mode = R.mode; return r; }); await wait(800);

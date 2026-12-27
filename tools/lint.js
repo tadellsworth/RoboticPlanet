@@ -11,11 +11,13 @@
  *     So are Math.sin, cos, tan, atan2, hypot, pow, exp and log (engines differ in the last bit: util.js's dsin, dcos,
  *     datan2, dhypot are exact). A line that says `lint-ok` in a comment is let through (a display-only use).
  *  3. A sound that isn't there: sfx('name') plays nothing, and says nothing, when js/audio.js's sfx has no case for the name.
+ *  4. A simulation file the leaderboards' check doesn't play with (MODULES in tools/boards-check.js): it would play another
+ *     game than the player did, and set honest times aside. (But for the co-op scenarios and Contingency: no board has those.)
  */
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', 'js');
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort();
-const SIM = new Set(['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'territories.js', 'skies.js', 'caves.js', 'hubs.js', 'deep.js', 'titanium.js', 'plate.js', 'parts.js', 'missions.js', 'orders.js', 'scenarios.js', 'contingency-atlas.js', 'contingency-orders.js', 'contingency.js', 'worldmap.js', 'ocean.js', 'ocean-subs.js', 'ocean-squid.js', 'ocean-hide.js', 'ocean-ice.js', 'ocean-ai.js', 'forest.js', 'forest-ai.js', 'landmarks.js']);
+const SIM = new Set(['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'territories.js', 'skies.js', 'caves.js', 'hubs.js', 'deep.js', 'titanium.js', 'plate.js', 'parts.js', 'missions.js', 'orders.js', 'scenarios.js', 'contingency-atlas.js', 'contingency-orders.js', 'contingency.js', 'worldmap.js', 'ocean.js', 'ocean-subs.js', 'ocean-squid.js', 'ocean-hide.js', 'ocean-ice.js', 'ocean-ai.js', 'forest.js', 'forest-ai.js', 'geode.js', 'geode-ai.js', 'salt.js', 'salt-ai.js', 'landmarks.js']);
 const BANNED = [[/\bMath\.random\s*\(/, 'Math.random'], [/\bDate\.now\s*\(/, 'Date.now'], [/\bperformance\.now\s*\(/, 'performance.now'], [/\bnew Date\s*\(/, 'new Date'],
   // (the engine's own sin, cos, hypot, pow...: only approximated by the language, so they differ by a bit between browsers; util.js's dsin, dcos, datan2, dhypot don't)
   [/\bMath\.(sin|cos|tan|atan2|hypot|pow|exp|log)\s*\(/, 'Math.sin/cos/tan/atan2/hypot/pow/exp/log']];
@@ -46,5 +48,7 @@ for (const f of files) {
     for (const [re, label] of BANNED) if (re.test(code)) problems.push(`${label} in a simulation file: ${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
   });
 }
+const CHECKED = require('./boards-check.js').MODULES, NO_BOARD = /^(scenarios|contingency(-(orders|battle|units))?)$/;
+for (const f of SIM) { const n = f.slice(0, -3); if (!NO_BOARD.test(n) && !CHECKED.includes(n)) problems.push(`${f} is a simulation file: add '${n}' to MODULES in tools/boards-check.js too, in index.html's order (the leaderboards' check plays recordings with those)`); }
 if (problems.length) { console.log(problems.join('\n')); console.log(`\n${problems.length} problem${problems.length > 1 ? 's' : ''}.`); process.exit(1); }
 console.log(`lint: ${files.length} files, no problems.`);

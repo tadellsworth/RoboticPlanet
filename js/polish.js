@@ -157,7 +157,7 @@ function drawGoodsPops(ctx, ox, oy, z) {
 /* ------------------------------------------------------------------ the ? on a panel */
 
 /** Panels that aren't about one building or robot, and the section each opens. */
-const PANEL_TOPICS = { ally: 'hs-ally', army: 'hs-army', rally: 'hs-army', agroup: 'hs-agroups', cmdnew: 'hs-commander', agsel: 'hs-agroups', post: 'hs-trade', road: 'hs-roads', dam: 'hs-dam', econ: 'hs-economy', pop: 'hs-bots', trains: 'hs-trains', wf: 'hs-workforce', res: 'hs-supply', uplink: 'hs-rivals', soil: 'hs-colony', bridge: 'hs-orbital', green: 'hs-bigprojects', cave: 'hs-under', wood: 'hs-forest' };
+const PANEL_TOPICS = { ally: 'hs-ally', army: 'hs-army', rally: 'hs-army', agroup: 'hs-agroups', cmdnew: 'hs-commander', agsel: 'hs-agroups', post: 'hs-trade', road: 'hs-roads', dam: 'hs-dam', econ: 'hs-economy', pop: 'hs-bots', trains: 'hs-trains', wf: 'hs-workforce', res: 'hs-supply', uplink: 'hs-rivals', soil: 'hs-colony', bridge: 'hs-orbital', green: 'hs-bigprojects', cave: 'hs-under', wood: 'hs-forest', gem: 'hs-geode', salt: 'hs-salt' };
 /** Where a name's own section isn't the one that names it most. */
 const TOPIC_FIX = {
   lander: 'hs-start', outpost: 'hs-land', foundry: 'hs-bots', worker: 'hs-bots', hauler: 'hs-bots', repair: 'hs-defence', wall: 'hs-defence', gate: 'hs-defence',
@@ -300,7 +300,7 @@ function syncRematch() {
   const L = UI.lastGame, b = $('o-rematch');
   const ok = !!L && L.s === S && !MP.on && !UI.watch && (!L.mission || (S.winner === ME && L.mission[0] + 1 < MISSIONS.length));
   b.hidden = !ok;
-  b.title = ok ? 'The same planet, mode, rivals and rules again, from the landing' : '';
+  b.title = ok ? 'The same planet, mode, rivals and rules again, from the start' : '';
 }
 function rematch() {
   const L = UI.lastGame;

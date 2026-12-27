@@ -49,7 +49,7 @@ function wfMineSave(i) {
   const l = wfMineRead();
   l[i].set = wfSettings(ME);
   if (S.mission) S.mission.wfSaved = 1; // (a mission's goal: Assembly Line, js/missions.js)
-  if (!wfMineWrite(l)) { sfx('error'); toast('Couldn\'t save the preset: this browser keeps nothing for the game.', 'warn'); return; }
+  if (!wfMineWrite(l)) { sfx('error'); toast('Couldn\'t save the preset: this browser blocks the game\'s storage.', 'warn'); return; }
   sfx('click');
   toast(`Saved as preset ${i + 1}, “${l[i].name}”: ${l[i].set.order ? 'your ladder' : 'Auto'}${Object.keys(l[i].set.rows).length ? ' and your row settings' : ''}. Load it any time, in any game on this device.`, 'info');
   refreshWorkforce(true);
@@ -107,9 +107,9 @@ function wfWhat(u) {
     return { k: 'building', s: `Building the ${wfName(b)} (${Math.round((b.progress || 0) * 100)}%)`, at: b };
   }
   if (tt === 'fix' && b) return { k: 'building', s: `${t.phase === 'go' ? 'Walking to repair' : 'Repairing'} the ${wfName(b)}`, at: b };
-  if (tt === 'mend') return { k: 'building', s: 'Mending a road the Quake cracked', at: t.tile };
+  if (tt === 'mend') return { k: 'building', s: 'Repairing a road cracked by a Quake', at: t.tile };
   if (tt === 'magfix') return { k: 'building', s: 'Rebuilding a Maglev pylon', at: b };
-  if (tt === 'capshaft') return { k: 'building', s: 'Capping a fallen Deep Core\'s shaft', at: b };
+  if (tt === 'capshaft') return { k: 'building', s: 'Capping the shaft of a lost Deep Core', at: b };
   if (tt === 'dammend') return { k: 'building', s: 'Shoring up a dam', at: t.tile };
   if (tt === 'strip') return { k: 'building', s: 'Stripping a building in the Town', at: t.tile };
   if (tt === 'pave') return { k: 'paving', s: t.phase === 'go' ? 'Walking to lay road' : 'Laying road', at: t.tile };
@@ -119,7 +119,7 @@ function wfWhat(u) {
     return { k: 'carrying', s: `Carrying ${t.n || 1} ${g}${src ? ' from the ' + wfName(src) : ''}${dst ? ' to the ' + wfName(dst) : ''}`, at: t.phase === 'toSrc' ? src : dst };
   }
   if (tt === 'crate' || tt === 'loot' || tt === 'carry') return { k: 'carrying', s: 'Fetching goods from crates', at: null };
-  if (u.failUntil > S.time) return { k: 'stuck', s: 'Found no way to its job: it tries again soon', at: null };
+  if (u.failUntil > S.time) return { k: 'stuck', s: 'Found no route to its job: it tries again soon', at: null };
   if (tt === 'flee' || tt === 'cover') return { k: 'free', s: 'Keeping away from enemies', at: null };
   if (u.carry) return { k: 'carrying', s: `Taking ${GOOD[u.carry] ? GOOD[u.carry].name : 'goods'} to storage`, at: null };
   const base = u.base ? baseOf(u) : null; // (based at a Depot: crewDepots)
@@ -167,7 +167,7 @@ function wfProblems(auto) {
   const sites = mine.filter((b) => !b.built && !b.builder && siteReady(b));
   for (const b of sites) {
     const danger = (P.danger && dangerAt(ME, b.x, b.y) && !braveB(b)) || shunned(b);
-    out.push({ s: `<b>${wfName(b)} site</b>: goods in, waiting for a builder${danger ? ' (enemies about: workers keep away; Work under fire, U, sends them)' : capped('sites') ? ' (Building sites are at their cap)' : ''}`, at: b, kind: 'site' });
+    out.push({ s: `<b>${wfName(b)} site</b>: goods in, waiting for a builder${danger ? ' (enemies nearby: workers keep away; Work under fire, U, sends them)' : capped('sites') ? ' (Building sites are at their cap)' : ''}`, at: b, kind: 'site' });
   }
   // Terraform jobs (Earthworks sites) are a Grader's, never a Worker's: one line when they wait with no Grader on them.
   const earth = mine.filter((b) => !b.built && b.tf && tfReady(b) && !tfGrader(b));
@@ -195,7 +195,7 @@ function wfProblems(auto) {
     const kname = kind ? BDEFS[kind].name : '';
     const plural = (n) => (n === 1 ? kname : wfRowName(WF_ROWS.find((r) => r.types && r.types.includes(kind))?.k) || kname + 's');
     let s;
-    if (!makers.length) s = kname ? `no ${kname} built` : 'nothing of yours makes it';
+    if (!makers.length) s = kname ? `no ${kname} built` : 'none of your buildings makes it';
     else if (idle.length) s = `${idle.length} ${plural(idle.length)} unstaffed`;
     else {
       const stuck = makers.filter((b) => stallWhy(b));
@@ -325,9 +325,9 @@ function wfWire() {
   if ($('wf-mp')) $('wf-mp').onclick = () => act('selfRunAll', [!!S.players[ME].mpOff], () => { sfx('click'); refreshWorkforce(true); });
   $('wf-ufc').onclick = () => act('ufCrates', [!S.players[ME].ufc], () => { sfx('click'); refreshWorkforce(true); });
   $('wf-rebal').onclick = () => act('wfRebalance', [], (n) => {
-    if (!n) { sfx('error'); toast('Nothing to move: no job is waiting that a Worker could be taken off a stuck or plenty building for.', 'info'); return; }
+    if (!n) { sfx('error'); toast('Nothing to move: no waiting job could take a Worker from a stuck building or one making more than you need.', 'info'); return; }
     sfx('order');
-    toast(`${n} Worker${n === 1 ? '' : 's'} taken off buildings that can't work or make plenty: they go to the jobs at the top of the ladder.`, 'info');
+    toast(`${n} Worker${n === 1 ? '' : 's'} taken off buildings that can't work or make more than you need: they go to the jobs at the top of the ladder.`, 'info');
     refreshWorkforce(true);
   });
   const lad = $('wf-ladder');
@@ -442,15 +442,15 @@ function refreshWorkforce(now) {
   }
   const would = wfRebalance(ME, true);
   $('wf-rebal').disabled = !would;
-  $('wf-rebal-hint').textContent = would ? `Takes ${would} Worker${would === 1 ? '' : 's'} off buildings that can't work or make what you have plenty of, for the jobs waiting at the top.` : 'Nothing to move now: no job waits that a stuck or plenty building\'s Worker could take.';
+  $('wf-rebal-hint').textContent = would ? `Takes ${would} Worker${would === 1 ? '' : 's'} off buildings that can't work or make what you have plenty of, for the jobs waiting at the top.` : 'Nothing to move now: no waiting job could take a Worker from a stuck building or one making more than you need.';
   // Work under fire (ORDERS.ufAll, ufCrates: braveB, braveCrates in sim.js).
   const P = S.players[ME], ufB = $('wf-uf'), ufcB = $('wf-ufc');
   ufB.classList.toggle('primary', !!P.uf); ufB.setAttribute('aria-pressed', String(!!P.uf)); ufB.textContent = P.uf ? 'Work under fire: everywhere, on' : 'Work under fire: everywhere';
   ufcB.classList.toggle('primary', !!P.ufc); ufcB.setAttribute('aria-pressed', String(!!P.ufc)); ufcB.textContent = P.ufc ? 'Collect crates under fire: on' : 'Collect crates under fire';
   const nUf = S.buildings.filter((b) => !b.dead && b.owner === ME && b.uf).length;
-  $('wf-uf-hint').textContent = (P.uf ? 'Everywhere: Workers and Haulers build, repair, run, supply and fetch crates though enemies are about (robots with no job still take cover). They can be destroyed doing it'
-    : `Workers and Haulers keep clear of enemies${nUf ? `, but at the ${nUf} building${nUf === 1 ? '' : 's'} you set to Work under fire (U on its panel)` : ''}. Everywhere has them work on under attack, all over the colony. They can be destroyed doing it`) +
-    (P.ufLost ? ` (${P.ufLost} lost so far)` : '') + '. Collect crates: Haulers fetch crates with enemies about, and warbots on a flag grab them mid-fight.';
+  $('wf-uf-hint').textContent = (P.uf ? 'Everywhere: Workers and Haulers build, repair, run, supply and fetch crates even with enemies nearby (robots with no job still take cover). They can be destroyed doing it'
+    : `Workers and Haulers keep clear of enemies${nUf ? `, but at the ${nUf} building${nUf === 1 ? '' : 's'} you set to Work under fire (U on its panel)` : ''}. Everywhere makes them keep working under attack in the whole colony. They can be destroyed doing it`) +
+    (P.ufLost ? ` (${P.ufLost} lost so far)` : '') + '. Collect crates: Haulers fetch crates with enemies nearby, and warbots on a flag pick them up during a fight.';
   // Machine Parts (ORDERS.selfRunAll: js/parts.js).
   if ($('wf-mp')) {
     $('wf-mp').classList.toggle('primary', !P.mpOff); $('wf-mp').setAttribute('aria-pressed', String(!P.mpOff)); $('wf-mp').textContent = `Run on Machine Parts: ${P.mpOff ? 'off' : 'on'}`;

@@ -432,7 +432,7 @@ function frontKeyF(now) {
   if (FR.game !== S) frontsTick();
   const all = () => {
     selectBots(armyIds(ME), false);
-    if (UI.sel.length) toast(`${UI.sel.length} warbots selected, every one on the map: right-click to give orders.`, 'info');
+    if (UI.sel.length) toast(`${UI.sel.length} warbots selected, all you have on the map: right-click to give orders.`, 'info');
   };
   if (twice || !FR.list.length) { all(); return; }
   const fid = frontInView(...frontView());
@@ -441,7 +441,7 @@ function frontKeyF(now) {
   if (!ids.length) { all(); return; }
   selectBots(ids, false);
   frontMark();
-  toast(`${f ? frontName(f) : 'Home'}: ${UI.sel.length} warbots selected. The same key again for every warbot.`, 'info');
+  toast(`${f ? frontName(f) : 'Home'}: ${UI.sel.length} warbots selected. Press the same key again to select every warbot.`, 'info');
 }
 
 /** Remember that the selection is an army or a place's robots (UI.selFront), till it changes: its next order is counted (frontPicked). */
@@ -461,7 +461,7 @@ function frontMenu(fid, x, y) {
     `<div class="fr-row"><input id="fr-name" maxlength="16" placeholder="A name of your own" aria-label="A name of your own"><button class="fr-b" data-a="name">Rename</button></div>` +
     `<div class="fr-ml">New robots in no army</div><div class="fr-row"><span class="cm-st">${[['auto', 'If needed', 'New robots that no army takes go to the front that needs them most'], ['here', 'Send here', 'They all come here'], ['none', 'None here', 'They never come here']].filter((q) => !cave || q[0] !== 'auto').map(([k, t, tip]) => `<button class="${rf === k ? 'on' : ''}" data-a="reinf" data-k="${k}" title="${tip}">${t}</button>`).join('')}</span></div>` +
     (others.length ? `<div class="fr-ml">Merge into</div><div class="fr-row">${others.map((q) => `<button class="fr-b" data-a="merge" data-to="${q.id}">${esc(q.custom || frontWord(q))}</button>`).join('')}</div>` : '') +
-    `<div class="cm-foot">${cave ? '' : `<button class="cm-q" data-a="pin" title="${f.pin ? 'It moves with the robots there again' : 'It stays where it is now and does not merge'}">${f.pin ? 'Unpin' : 'Pin here'}</button>`}${f.held ? '<button class="cm-q" data-a="split" title="It may come apart again when its robots part">Let it split</button>' : ''}</div>`;
+    `<div class="cm-foot">${cave ? '' : `<button class="cm-q" data-a="pin" title="${f.pin ? 'It moves with the robots there again' : 'It stays where it is now and does not merge'}">${f.pin ? 'Unpin' : 'Pin here'}</button>`}${f.held ? '<button class="cm-q" data-a="split" title="It can split again when its robots separate">Let it split</button>' : ''}</div>`;
   m.querySelector('b').textContent = frontName(f);
   m.querySelector('#fr-name').value = f.custom || '';
   document.body.appendChild(m);
@@ -474,9 +474,9 @@ function frontMenu(fid, x, y) {
     const a = b.dataset.a;
     if (a === 'x') { sfx('click'); frontMenuClose(); return; }
     if (a === 'name') { frontRename(f.id, $('fr-name').value); toast(`That place is ${frontThe(f)} now.`, 'info'); }
-    else if (a === 'pin') { frontPin(f.id, !f.pin); toast(f.pin ? `${frontName(f)} is pinned: it stays here, and the units in its circle are its own.` : `${frontName(f)} moves with its army again.`, 'info'); }
-    else if (a === 'split') { frontSplit(f.id); toast(`${frontName(f)} may come apart again when its armies part.`, 'info'); }
-    else if (a === 'merge') { const to = frontById(+b.dataset.to); if (to && frontMerge(to.id, f.id)) toast(`Merged into the ${frontName(to)}: one front till you let it split.`, 'info'); }
+    else if (a === 'pin') { frontPin(f.id, !f.pin); toast(f.pin ? `${frontName(f)} is pinned: it stays here, and the units in its circle belong to it.` : `${frontName(f)} moves with its army again.`, 'info'); }
+    else if (a === 'split') { frontSplit(f.id); toast(`${frontName(f)} can split again when its armies separate.`, 'info'); }
+    else if (a === 'merge') { const to = frontById(+b.dataset.to); if (to && frontMerge(to.id, f.id)) toast(`Merged into the ${frontName(to)}: one front until you let it split.`, 'info'); }
     else if (a === 'reinf') {
       const k = b.dataset.k;
       if (k === 'here') for (const q of FR.list) if (q.reinf === 'here') q.reinf = 'auto';
@@ -554,9 +554,9 @@ function frontTagAt(x, y) { const t = (FR.tags || []).find((q) => x >= q.x && x 
  * requests, and its line or way in on the map, the minimap and the command view. All of it goes through act().
  */
 const CMD_STYLE_HOW = [
-  'Careful: it attacks only with clearly the bigger force, and pulls back early.',
-  'Balanced: it attacks when it is about as strong as what it faces, and pulls back when it is down to half their strength.',
-  'Bold: it attacks even when it is weaker, and pulls back late. On Hold it never gives up the line.',
+  'Careful: it attacks only when it is clearly stronger, and pulls back early.',
+  'Balanced: it attacks when it is about as strong as the enemy, and pulls back when it is down to half their strength.',
+  'Bold: it attacks even when it is weaker, and pulls back late. When defending, it never leaves the line.',
 ];
 /** The commander leading front fid's army (the group with most robots there), if any. */
 function frontCmdGroup(me, fid) { return frontGroups(me, fid).find((g) => cmdOn(g)) || null; }
@@ -591,7 +591,7 @@ function cmdPostWord(t, k) { const n = BDEFS[t].name; return k > 1 ? `${k} ${n.e
 function cmdPanelHtml(g) {
   if (!cmdOn(g)) return '<div class="section-label">Commander <span class="label-note">a helper that runs this army for you</span></div><div class="ag-row"><button class="btn primary" id="cmd-assign">Assign a commander</button></div>';
   const o = g.ord, b = o.tb ? getE(o.tb) : null, left = 100 - cmdShares(ME);
-  const goal = o.goal === 'terr' ? cmdTerrGoal(o) : o.goal === 'harass' ? `Harass ${o.co >= 0 ? `${playerName(o.co)}'s colony` : `the ground within ${CMD.harass.rad} tiles of the spot`}` : o.goal === 'line' || o.goal === 'front' || o.goal === 'adv' ? `${cmdGoalShort(o)}${o.fit ? `: ${cmdFitWords(o.goal === 'adv' && o.to ? o.to : o.fit)}` : ''}` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}${o.dr ? ', along your path' : ''}` : `Push: take the spot${o.dr ? ', along your path' : ''}`;
+  const goal = o.goal === 'terr' ? cmdTerrGoal(o) : o.goal === 'harass' ? `Harass ${o.co >= 0 ? `${playerName(o.co)}'s colony` : `the area within ${CMD.harass.rad} tiles of the spot`}` : o.goal === 'line' || o.goal === 'front' || o.goal === 'adv' ? `${cmdGoalShort(o)}${o.fit ? `: ${cmdFitWords(o.goal === 'adv' && o.to ? o.to : o.fit)}` : ''}` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}${o.dr ? ', along your path' : ''}` : `Push: take the spot${o.dr ? ', along your path' : ''}`;
   return `<div class="section-label">Commander</div><div class="kv"><span>Goal</span><span>${goal}</span></div>` + (o.goal === 'harass' ? `<div class="kv"><span>So far</span><span>${cmdTally(o) || 'nothing yet'}</span></div>` : '') + (o.rq ? cmdAskHtml(g) : '') +
     `<div class="ag-row"><button class="btn small primary" id="cmd-new">New goal</button><button class="btn small danger" id="cmd-dismiss">Dismiss commander</button></div>` +
     `<div class="ag-row" id="cmd-gst"><span class="label-note">Style:</span>${CMD_STYLES.map((t, k) => `<button class="btn small${k === o.st ? ' on' : ''}" id="cmd-gst-${k}" data-v="${k}">${t}</button>`).join('')}</div><p class="hint">${CMD_STYLE_HOW[o.st]}</p>` +
@@ -625,7 +625,7 @@ function cmdAskTap(e) {
   if (!g) return;
   if (b.dataset.ask === 'ignore') { sfx('click'); act('cmdIgnore', [g.id, rq], done); return; }
   act('cmdSend', [g.id, rq], (n) => {
-    if (n > 0) { sfx('order'); toast(`${n} robot${n > 1 ? 's' : ''} on the way to the ${g.name}.`, 'good'); } else { sfx('error'); toast(n === 0 ? 'None can be spared any more.' : 'That request no longer stands.', 'info'); }
+    if (n > 0) { sfx('order'); toast(`${n} robot${n > 1 ? 's' : ''} on the way to the ${g.name}.`, 'good'); } else { sfx('error'); toast(n === 0 ? 'None can be spared anymore.' : 'That request is over.', 'info'); }
     done();
   });
 }

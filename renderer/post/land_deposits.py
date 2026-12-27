@@ -4,7 +4,7 @@
    <name>.light.png (only what glows and what its light falls on; the Stone's: the moonlight on it), 1024 px a tile.
    --night: the light alone, the day's pictures left as they are.
    --again <picture ...>: AGAIN, below, done to finished pictures in art/ (their renders are gone): Argos' and the Shoals' Stone and its moonlight were toned
-   so once, Dec 26 2026, and are in art/ as they came out. Not a second time. A new render has it done to it here, with the rest.
+   so once, Dec 26 2026, as were Emberwood's three Ores (VEIN), and are in art/ as they came out. Not a second time. A new render has it done to it here, with the rest.
   <name>.webp        256 px, one tile: the day's picture, brought down in linear light and a touch sharpened
   <name>-glow.webp   256 px: the light alone with its soft halo, RGB its colour and alpha its strength; the game adds it at night
   <name>-rich.webp   256 px: the glints of an Ore or a Crystal, the same way; the game adds them on a rich one
@@ -29,6 +29,9 @@ TONE = {'desert': (1.00, 1.01, 1.03, 1.20, .03), 'jungle': (1.03, 1.00, .95, 1.1
 # lightness from which it is let be: the sand round it). Argos' came out cream, like sandstone: it is a neutral grey, paler than its ground, neither sand nor
 # Titanium's cool silver. The Shoals' was one dull grey-brown: its sunny faces are lit now, and its shaded ones dark.
 AGAIN = {'lunar': (.07, 1.0, 1.0, 1.0, 1.25, -.09, 0, 0, 9), 'tropical': (1.0, 1.0, 1.0, 1.0, 1.0, -.005, .22, 1.15, .62)}
+# Ore's veins and rock where the land itself is orange: (red, green, blue of the veins, how much darker the rock). Emberwood's lay among red and orange trees,
+# orange on orange: its veins are a bright amber now, paler than any crown, on blacker rock.
+VEIN = {'autumn': (1.10, 1.19, 1.11, .25)}
 # How strong the moonlight on the Stone is, by how light its ground lies at night: found as easily as the rest in every biome.
 MOON = {'desert': 1.45, 'jungle': 1.6, 'polar': 1.35, 'autumn': 1.6, 'savanna': 1.7, 'tropical': 2.0, 'springs': 1.60, 'swamp': 1.6, 'volcanic': 0.62, 'lunar': 1.8}
 
@@ -67,6 +70,13 @@ def again(c, a, bio):
     return c + step(.04, .22, c.mean(-1, keepdims=True)) * let * (q - c)
 
 
+def vein(c, bio):
+    if bio not in VEIN: return c
+    *v, dark = VEIN[bio]
+    w = np.clip((c[..., :1] - np.maximum(c[..., 2:], .12)) * 1.6, 0, 1)     # (how much of a vein it is: red without blue)
+    return np.clip(c * (1 + (np.array(v, np.float32) - 1) * w - dark * (1 - w)), 0, 1)
+
+
 def again_light(rgb, bio):                                                 # (the moonlight on it, as grey as it is now)
     if bio not in AGAIN: return rgb
     m = rgb.mean(-1, keepdims=True)
@@ -78,7 +88,8 @@ if REDO:
     for f in [d, *names]:
         p = np.asarray(Image.open(f).convert('RGBA')).astype(np.float32) / 255
         bio, c, a = f.split('/')[-2], p[..., :3], p[..., 3:]
-        c = again_light(c, bio) if f.endswith('-glow.webp') else again(c, a, bio)
+        ore = f.split('/')[-1].startswith('ore-')
+        c = (c if ore else again_light(c, bio)) if f.endswith('-glow.webp') else vein(c, bio) if ore else again(c, a, bio)
         Image.fromarray((np.concatenate([c, a], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f, quality=88 if '-glow' in f else 92, method=6)
         print('toned again', f)
     sys.exit()
@@ -106,6 +117,7 @@ for n in names:
             w = step(.04, .22, c.mean(-1, keepdims=True))                  # (not its shadow on the ground)
             c = c + w * (np.clip((c * np.array(t[:3], np.float32) - .45) * t[3] + .45 + t[4], .04, 1) - c)
             c = again(c, a, bio)
+        if k == 'ore': c = vein(c, bio)
         a = a * faint(a, .55, .85, 34)
         out = (np.concatenate([c, a * RIM], -1) * 255 + .5).astype(np.uint8)
         Image.fromarray(out, 'RGBA').save(f'{d}/{n}.webp', quality=90, method=6)

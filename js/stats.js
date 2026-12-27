@@ -346,7 +346,7 @@ function renderLifeStats() {
     tile('Command Bases captured', T.hq, 'Rival colonies taken'),
     tile('Longest game', T.long ? clock(T.long.t) : '–', T.long ? where(T.long) : 'None yet'),
     tile('Fastest win', T.fast ? clock(T.fast.t) : '–', T.fast ? where(T.fast) : 'Versus or multiplayer'),
-    tile('Favourite map', T.fav ? esc(T.fav.map) : '–', T.fav ? `${T.fav.n} game${T.fav.n === 1 ? '' : 's'}` : 'None yet'),
+    tile('Favorite map', T.fav ? esc(T.fav.map) : '–', T.fav ? `${T.fav.n} game${T.fav.n === 1 ? '' : 's'}` : 'None yet'),
   ].join('');
   const rows = STATS_MODES.filter(([k]) => T.g[k] || T.pm[k]);
   const extra = Object.keys(T.g).filter((k) => !STATS_MODES.some(([m]) => m === k));

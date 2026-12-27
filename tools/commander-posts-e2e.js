@@ -43,7 +43,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#cmd-posts [data-t="outpost"]'); s = await sheet();
   check('the Outpost left out', /5 robots, .* front/.test(s.t) && s.posts.find((b) => b[0] === 'outpost')[1] === false, s);
   await page.click('#cmd-posts [data-t="barracks"]'); s = await sheet();
-  check('nobody picked: it says so, and the goals wait', /Nobody yet/.test(s.t) && s.off, s);
+  check('nobody picked: it says so, and the goals wait', /No robots yet/.test(s.t) && s.off, s);
   await page.click('#cmd-posts [data-t="barracks"]');
   // Hold a line by it, by clicks on the map.
   await page.click('#cmd-front');

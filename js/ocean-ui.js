@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's screen (display and orders only; the rules are in js/ocean.js): the glass of the domes over their
+ * The Gray Sound's screen (display and orders only; the rules are in js/ocean.js): the glass of the domes over their
  * buildings (whole, cracked from half its strength, broken), the water standing round a flooded factory, the ring a
  * Pressure Dome would put up while you choose its place, and what a dome's or a flooded factory's panel offers.
  */
@@ -430,8 +430,8 @@ function seaRanges(ctx, type, x, y, ox, oy, z) {
 function seaNoSpot(type) {
   const n = aOrAn(BDEFS[type].name);
   if (BDEFS[type].glass) return canPay(ME, BDEFS[type].cost) ? '' : `A Pressure Dome is paid for when you place it: ${costText(BDEFS[type].cost)}.`;
-  if (type === 'viaduct') return 'There is no trench to span from your land and roads yet: claim land, or lay a road, up to the edge of one, where the far edge is no more than 12 tiles straight across.';
-  return SEA_DRY.has(type) ? `There is no room for ${n} under whole glass or in a sea cave of yours: raise a broken dome again, or build a Pressure Dome.` : '';
+  if (type === 'viaduct') return 'No trench next to your land or roads can be spanned yet. Claim land or lay a road up to the edge of one, where the far edge is at most 12 tiles straight across.';
+  return SEA_DRY.has(type) ? `There is no room for ${n} under whole glass or in one of your sea caves. Raise a broken dome again, or build a Pressure Dome.` : '';
 }
 
 /** What a building's card on the build menu adds to its name, held under the mouse: where on the sea floor it can stand. */
@@ -442,17 +442,17 @@ const SEA_WHY = [['A Thermal Plant goes right beside', 'A Thermal Plant goes rig
   ['Track can only bridge out', 'No track crosses a trench on its own: lay it over a Viaduct.'], ['Pipe can\'t cross open water', 'No pipe crosses a trench.'], ['No way to build a road there', 'No way to build a road there from your network: a trench or a rival\'s land is in the way. A natural bridge or a Viaduct crosses a trench.']];
 function seaWhy(s) { const w = SEA_WHY.find(([a]) => s.startsWith(a)); return iceWords(w ? w[1] : s); }
 /** The Paths tools with no use down here, and why: the sea bed has no water to bridge, no cliffs and no rock to cut (openPaths, pathsSeg). */
-const SEA_NO_PATHS = { ropeway: seaOff('ropeway'), maglev: seaOff('magterm'), bridge: 'Nothing to bridge on The Grey Sound: a Viaduct crosses a trench.', ramp: 'No Ramps on The Grey Sound: the sea bed is flat.' };
+const SEA_NO_PATHS = { ropeway: seaOff('ropeway'), maglev: seaOff('magterm'), bridge: 'Nothing to bridge on The Gray Sound: a Viaduct crosses a trench.', ramp: 'No Ramps on The Gray Sound: the sea bed is flat.' };
 /** Why Paths tool v has no use on this ocean map ('' if it has). */
 function seaNoPath(v) { return S.ice && v === 'viaduct' ? seaOff(v) : iceWords(SEA_NO_PATHS[v] || ''); }
 /** Why a road stops at a trench, or at the rock round a sea cave (the Roads tool, js/ui.js). */
-const SEA_NO_ROAD = 'No road crosses a trench, or the rock round a sea cave: take it over a natural bridge, or build a Viaduct.';
+const SEA_NO_ROAD = 'No road crosses a trench, or the rock around a sea cave: take it over a natural bridge, or build a Viaduct.';
 // What a building, an upgrade or a refit says of itself down here, where its own words are about the land, the air or ships.
 const SEA_DESC = new Map([
-  [BDEFS.dropost.desc, 'A small outpost a Cargo Sub sets down on open floor nobody holds. It claims a little land, holds two warbots, stores goods and charges two bots from the Fuel stored in it. A Cargo Sub keeps it supplied (Supply by sub) until a road reaches it.'],
-  [BDEFS.viaduct.desc, 'A level bridge straight across a trench, from one edge to the other, up to 12 tiles away. Tap one end, then the far end. It costs 3 Cement for every tile it spans and 1 Alloy for every two, paid from storage as the goods come in, and a worker builds it out from the near end. Every bot can cross, trucks and Road Trains included; lay track onto both ends and trains cross too.'],
-  [BDEFS.thermal.desc, 'Power from the heat below, with no Fuel: built right beside a hot vent. Like a Generator, every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles works a third faster while it runs.'],
-  [BDEFS.works.desc, BDEFS.works.desc.replace('trucks, trains, aircraft, ships and defences', 'trucks, trains and defences')],
+  [BDEFS.dropost.desc, 'A small outpost that a Cargo Sub sets up on open floor nobody holds. It claims a little land, holds two warbots, stores goods and charges two bots from the Fuel stored in it. A Cargo Sub keeps it supplied (Supply by sub) until a road reaches it.'],
+  [BDEFS.viaduct.desc, 'A level bridge straight across a trench, from one edge to the other, up to 12 tiles away. Tap one end, then the far end. It costs 3 Cement for every tile it spans and 1 Alloy for every two, paid from storage as the goods come in, and a worker builds it out from the near end. Every robot can cross, including trucks and Road Trains. Lay track onto both ends and trains can cross too.'],
+  [BDEFS.thermal.desc, 'Makes power without Fuel. Build it right beside a hot vent. Like a Generator, it makes every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles work a third faster while it runs.'],
+  [BDEFS.works.desc, BDEFS.works.desc.replace('trucks, trains, aircraft, ships and defenses', 'trucks, trains and defenses')],
   [TECHS.cargo.desc, TECHS.cargo.desc.replace(/; Container Ships.*$/, '.')],
   [TECHS.paving.desc, 'Roads take 40% less time to lay.'],
   [TECHS.motors.desc, 'Ground and rail bots move 15% faster (submarines do not).'],
@@ -462,11 +462,11 @@ function seaDesc(s) { return iceWords((SEA_DESC.get(s) || s).replace(/new stalk 
 /** Is good g of any use down here? (No Missiles.) */
 function seaGood(g) { return !(S && S.ocean && g === 'warhead'); }
 /** The Paths texts without the cliffs, the water and the tunnels there are none of down here (showRoadBanner). */
-const SEA_WAYS = [[', across water and through rock', ''], [/, [^,;()]* across water or rock/, ''], [', up one-level cliffs over a Ramp, over water or through rock only where that saves a long way', ''], [', a yellow tile each Ramp it adds', ''],
-  [', up one-level cliffs over a Ramp, with few bends', ', with few bends'], [/ It climbs a level at a time over a Ramp .*? over a Viaduct\./, ' It crosses a trench over a Viaduct (never a natural bridge).'],
-  [/: round cliffs and through passes, a <b>Ramp<\/b> at each one-level step \(two side by side for a pair\), bridges and tunnels where it must, one lane/, ': round rock and fields, one lane'],
-  [', up one-level cliffs with a Ramp, over water as a bridge (or through rock as a tunnel) only when that saves a long way round', ', and over the natural bridges'],
-  [/ Where the track climbs a one-level cliff, a Ramp is planned for it .*? once workers finish the Ramp\./, ''], [', up cliffs, across water on stilts and bored through rock (those tiles cost more, so a drag goes round a small pond)', '']];
+const SEA_WAYS = [[', across water and through rock', ''], [/, [^,;()]* across water or rock/, ''], [', up one-level cliffs over a Ramp, and over water or through rock only where that saves a long detour', ''], [', a yellow tile each Ramp it adds', ''],
+  [', up one-level cliffs over a Ramp, with few bends', ', with few bends'], [/ It climbs one level at a time over a Ramp .*? over a Viaduct\./, ' It crosses a trench over a Viaduct (never a natural bridge).'],
+  [/: around cliffs and through passes, a <b>Ramp<\/b> at each one-level step \(two side by side for a pair\), bridges and tunnels where needed, and one lane/, ': around rock and fields, with one lane'],
+  [', up one-level cliffs with a Ramp, over water as a bridge (or through rock as a tunnel) only when that saves a long detour', ', and over the natural bridges'],
+  [/ Where the track climbs a one-level cliff, a Ramp is planned for it .*? once workers finish the Ramp\./, ''], [', up cliffs, over water and through rock (those tiles cost more, so a drag goes around a small pond)', '']];
 /** Can a Viaduct of player p's run from tile t straight over a trench to somewhere (its far ends: viaductBlocked)? */
 function seaSpans(p, t) {
   const i = t % S.W, j = (t / S.W) | 0;
@@ -485,8 +485,8 @@ function seaTip(t) {
   if (ice) return ice; // (Under the Ice: what is overhead, or lies there)
   return k === SEA_HIDE ? S.ice && iceDay(t) ? ['hideday', 'Hiding kelp', 'In daylight it hides nothing'] : ['hide', 'Hiding kelp', 'A robot standing still in it is out of sight']
     : k === SEA_VENT ? ['vent', 'Hot vent', 'A Thermal Plant right beside it speeds up factories, with no Fuel']
-    : k === SEA_BRIDGE ? ['bridge', 'Natural bridge', 'Its road is anyone\'s; nothing breaks it']
-    : S.terrain[t] === T_CHASM ? ['trench', 'Trench', 'Only submarines cross it, or a Viaduct']
+    : k === SEA_BRIDGE ? ['bridge', 'Natural bridge', 'Anyone can use its road. It can\'t be broken']
+    : S.terrain[t] === T_CHASM ? ['trench', 'Trench', 'Only submarines and Viaducts can cross it']
     : S.cave[t] === 1 ? ['cave', 'Sea cave', 'Factories work in here with no dome']
     : seaCurrent((t % S.W) + 0.5) && !S.res[t] ? ['current', 'Current', 'Carries a submarine with its engines off'] : null;
 }
@@ -506,25 +506,25 @@ function seaPanel(b, mine) {
     rows.push(`<div class="kv"><span>${b.type === 'lander' ? 'Dome' : 'Glass'}</span><span class="${G.up ? (G.hp <= K.hp / 2 ? 'warn' : 'ok') : 'bad'}">${G.up ? `${G.hp <= K.hp / 2 ? 'Cracked' : G.hp < K.hp - 0.5 ? 'Chipped' : 'Whole'}: ${Math.ceil(G.hp)} of ${K.hp}` : 'Broken'}</span></div>`);
     if (mine && G.up) {
       const n = seaMendCost(b);
-      if (left > 0) rows.push(`<p class="hint">${at ? 'A Worker is mending the glass.' : w ? 'A Worker is on the way to mend the glass.' : 'Waiting for a free Worker to mend the glass.'}</p>`);
+      if (left > 0) rows.push(`<p class="hint">${at ? 'A Worker is repairing the glass.' : w ? 'A Worker is on the way to repair the glass.' : 'Waiting for a free Worker to repair the glass.'}</p>`);
       const pay = n && canPay(ME, { cement: n });
-      if (n) rows.push(`<button class="btn primary big" id="sh-seaglass" ${red(pay)}>Mend the glass: ${n} Cement</button><p class="hint">${pay ? 'A free Worker mends it from inside. Once it breaks, it has to be raised again.' : `Not enough Cement: mending it takes ${n}.`}</p>`);
+      if (n) rows.push(`<button class="btn primary big" id="sh-seaglass" ${red(pay)}>Repair glass: ${n} Cement</button><p class="hint">${pay ? 'A free Worker repairs it from inside. If it breaks, you have to raise the dome again.' : `Not enough Cement: the repair takes ${n}.`}</p>`);
       const f = seaFlooded(b), wait = f.filter((e) => !(e.fixLeft > 0)).length;
-      if (f.length) rows.push(wait ? `<button class="btn primary big" id="sh-seadry">Mend the factories (${wait})</button><p class="hint">Free. A Worker spends about ${OCEAN.dome.dry} seconds on each flooded factory under this dome, then it runs again.</p>` : `<p class="hint">Workers are mending the ${f.length === 1 ? 'last flooded factory' : `${f.length} flooded factories`} under it.</p>`);
+      if (f.length) rows.push(wait ? `<button class="btn primary big" id="sh-seadry">Repair factories (${wait})</button><p class="hint">Free. A Worker spends about ${OCEAN.dome.dry} seconds on each flooded factory under this dome, then it runs again.</p>` : `<p class="hint">Workers are repairing the ${f.length === 1 ? 'last flooded factory' : `${f.length} flooded factories`} under it.</p>`);
     } else if (mine) {
       const cost = OCEAN.dome.raise.cost, foe = seaFoeIn(b), can = canPay(ME, cost), n = seaFlooded(b).length;
       if (left > 0) rows.push(`<p class="hint">${foe ? 'Enemy robots or buildings stand inside its ring: the glass can\'t go up until they are gone.' : at ? 'A Worker is raising the glass.' : w ? 'A Worker is on the way to raise the glass.' : 'Waiting for a free Worker to raise the glass.'}</p>`);
       else rows.push(`<button class="btn primary big" id="sh-searaise" ${red(can && !foe)}>Raise the dome: ${costText(cost)}</button><p class="hint">${foe ? 'Enemy robots or buildings stand inside its ring: clear them out first.' : can ? `A Worker raises it in ${OCEAN.dome.raise.secs} seconds, as strong as before.` : `Not enough: raising it takes ${costText(cost)}.`}</p>`);
-      if (n) rows.push(`<p class="hint">${n === 1 ? 'One factory under it is flooded' : `${n} factories under it are flooded`}. With the dome up again, press <b>Mend the factor${n === 1 ? 'y' : 'ies'}</b>: Workers do it free.</p>`);
+      if (n) rows.push(`<p class="hint">${n === 1 ? 'One factory under it is flooded' : `${n} factories under it are flooded`}. With the dome up again, press <b>Repair factories</b>. Workers do it for free.</p>`);
     }
   } else if (b.sunk) {
     const d = seaDome(tIdx(b.x, b.y)), up = !!seaOver(b), w = b.fixLeft > 0 ? getE(b.fixer) : null;
-    rows.push(`<div class="kv"><span>Flooded</span><span class="bad">${!mine ? 'It has stopped' : b.fixLeft > 0 ? (w && w.task && w.task.phase === 'work' ? 'A Worker is mending it' : w ? 'A Worker is on the way' : 'Waiting for a free Worker') : up ? 'Ready to be mended' : !d ? 'No dome over it' : d.built ? 'The dome over it is broken' : 'Its new dome is going up'}</span></div>`);
-    if (mine && up && !(b.fixLeft > 0)) rows.push(`<button class="btn primary big" id="sh-seafix">Mend this factory</button><p class="hint">Free. It gets its armor back, and runs as it did.</p>`);
-    if (mine && !up) rows.push(`<p class="hint">The sea came in when the glass broke. ${!d ? 'Build a Pressure Dome over it' : d.built ? 'Raise the dome over it again' : 'Once the new dome over it is up'}${d && !d.built ? '' : ', then'} a Worker mends it free. What was inside it is still there.</p>`);
+    rows.push(`<div class="kv"><span>Flooded</span><span class="bad">${!mine ? 'It has stopped' : b.fixLeft > 0 ? (w && w.task && w.task.phase === 'work' ? 'A Worker is repairing it' : w ? 'A Worker is on the way' : 'Waiting for a free Worker') : up ? 'Ready to be repaired' : !d ? 'No dome over it' : d.built ? 'The dome over it is broken' : 'Its new dome is being built'}</span></div>`);
+    if (mine && up && !(b.fixLeft > 0)) rows.push(`<button class="btn primary big" id="sh-seafix">Repair factory</button><p class="hint">Free. It gets its armor back and works as before.</p>`);
+    if (mine && !up) rows.push(`<p class="hint">The sea came in when the glass broke. ${!d ? 'Build a Pressure Dome over it' : d.built ? 'Raise the dome over it again' : 'Once the new dome over it is up'}${d && !d.built ? '' : ', then'} a Worker repairs it for free. The goods inside it are not lost.</p>`);
   } else if (mine && b.built && SEA_DRY.has(b.type)) {
     const d = seaOver(b);
-    if (d && d.gl.hp <= seaRing(d).hp / 2) rows.push('<p class="hint warn">The glass over it is cracked. If it breaks, this factory floods and stops: mend the dome with Cement.</p>');
+    if (d && d.gl.hp <= seaRing(d).hp / 2) rows.push('<p class="hint warn">The glass over it is cracked. If it breaks, this factory floods and stops. Repair the dome with Cement.</p>');
   }
   const html = rows.join('');
   return { key: html, html };
@@ -540,15 +540,15 @@ function refreshSea(b) {
   if (typeof markSheetKeys === 'function') markSheetKeys();
   const done = (say) => (why) => { if (typeof why === 'string' && why) { sfx('error'); toast(why, 'warn'); } else { sfx('click'); toast(typeof say === 'function' ? say(why) : say, 'info'); } el._k = null; refreshSheet(); };
   const on = (id, name, args, say) => { if ($(id)) $(id).onclick = () => act(name, args, done(say)); };
-  on('sh-seaglass', 'seaGlass', [b.id, false], 'A Worker is coming to mend the glass.');
+  on('sh-seaglass', 'seaGlass', [b.id, false], 'A Worker is coming to repair the glass.');
   on('sh-searaise', 'seaGlass', [b.id, true], 'A Worker is coming to raise the dome again.');
-  on('sh-seadry', 'seaMendAll', [b.id], (n) => (n === 1 ? 'A Worker is coming to mend the flooded factory.' : `Workers are coming to mend the ${n} flooded factories, free.`));
-  on('sh-seafix', 'repair', [b.id], 'A Worker is coming to mend it.');
+  on('sh-seadry', 'seaMendAll', [b.id], (n) => (n === 1 ? 'A Worker is coming to repair the flooded factory for free.' : `Workers are coming to repair the ${n} flooded factories for free.`));
+  on('sh-seafix', 'repair', [b.id], 'A Worker is coming to repair it.');
 }
 
 /** What dismantling dome b would do, for its button's second tap ('' for anything else). */
 function seaTearSay(b) {
   if (!b.gl || b.type === 'lander') return '';
   const n = b.gl.up ? S.buildings.filter((e) => !e.dead && e.built && !e.sunk && SEA_DRY.has(e.type) && seaOver(e) === b).length : 0;
-  return `Tap again: ${n ? `the sea floods ${n === 1 ? 'the factory' : `the ${n} factories`} under it, and ` : ''}nothing is given back`;
+  return `Tap again: ${n ? `the sea floods ${n === 1 ? 'the factory' : `the ${n} factories`} under it, and ` : ''}you get no goods back`;
 }

@@ -47,19 +47,19 @@ function t3SeamsNear(i, j, p, r) {
 function t3PlaceText(type, i, j) {
   if (type === 'seamdrill') {
     const [o, c] = t3SeamsNear(i, j, ME, SEAM.survey[1]);
-    return (o || c ? ` <span class="ok">Seams you've found in its reach: ${[o ? `${o} Ore` : '', c ? `${c} Crystal` : ''].filter(Boolean).join(', ')}.</span>` : ' It surveys for hidden seams the moment it stands.') +
+    return (o || c ? ` <span class="ok">Seams you've found in its reach: ${[o ? `${o} Ore` : '', c ? `${c} Crystal` : ''].filter(Boolean).join(', ')}.</span>` : ' It surveys for hidden seams as soon as it is built.') +
       ` It needs power: a Generator with Fuel or a Thermal Plant within ${BDEFS.generator.burner.radius} tiles.`;
   }
   if (type === 'seedmast') {
     const b = { x: i, y: j, owner: ME }, R0 = SEED.reach, r2 = R0 * R0 + 0.3;
     let n = 0;
     for (let y = Math.max(0, j - R0); y <= Math.min(S.H - 1, j + R0); y++) for (let x = Math.max(0, i - R0); x <= Math.min(S.W - 1, i + R0); x++) if ((x !== i || y !== j) && dist2(x, y, i, j) <= r2 && bedSpotOk(b, tIdx(x, y))) n++;
-    return (n ? ` <span class="ok">Room for ${Math.min(n, SEED.most)} bed${Math.min(n, SEED.most) === 1 ? '' : 's'}.</span>` : ' <span class="err">No open ground round it for beds.</span>') +
+    return (n ? ` <span class="ok">Room for ${Math.min(n, SEED.most)} bed${Math.min(n, SEED.most) === 1 ? '' : 's'}.</span>` : ' <span class="err">No open ground around it for beds.</span>') +
       ' It needs power, a Crystal a bed from Haulers, and a Crystal Tap in reach to gather the ripe Crystal.';
   }
   if (type === 'thermal') {
     const h = thermalHeat(tIdx(i, j));
-    if (!h) return ' <span class="err">No heat here: it goes right beside lava, hot water or a steam vent.</span>';
+    if (!h) return ' <span class="err">No heat here: it must stand right beside lava, hot water or a steam vent.</span>';
     let n = 0;
     const r2 = THERMAL.radius * THERMAL.radius;
     for (const c of S.buildings) if (!c.dead && c.owner === ME && (BDEFS[c.type].work || BDEFS[c.type].t3pow) && dist2(c.x, c.y, i, j) <= r2) n++;
@@ -76,7 +76,7 @@ function t3Panel(b, mine) {
     out.push(`<div class="kv"><span>Survey</span><span>${b.svR || 0} of ${SEAM.survey[1]} tiles · ${o} Ore, ${c} Crystal seam${o + c === 1 ? '' : 's'} found${x ? `, ${x} worked out` : ''}</span></div>`);
     if (s) out.push(`<div class="kv"><span>Its seam</span><span>${GOOD[s.g].name}: ${s.n} of ${s.m} left, ${SEAM.rate[s.g]} a minute</span></div>`);
     if (mine) out.push(`<div class="section-label">Waiting for pickup</div><div class="goodlist">${['ore', 'crystal'].map((g) => goodTag(g, `${b.stock[g] || 0}/${SEAM.cap}`, !(b.stock[g] > 0))).join('')}</div>`);
-    out.push(`<p class="hint">It surveys ${SEAM.survey[0]} tiles round it as it stands, and a tile further every ${SEAM.surveyEvery} s it has power, out to ${SEAM.survey[1]}. It drills the nearest seam it found, slowly: ${SEAM.rate.ore} Ore or ${SEAM.rate.crystal} Crystal a minute. A worked-out seam is spent for good. Power: a Generator with Fuel or a Thermal Plant within ${BDEFS.generator.burner.radius} tiles.</p>`);
+    out.push(`<p class="hint">It surveys ${SEAM.survey[0]} tiles around it once built, and a tile farther every ${SEAM.surveyEvery} s it has power, out to ${SEAM.survey[1]}. It drills the nearest seam it found, slowly: ${SEAM.rate.ore} Ore or ${SEAM.rate.crystal} Crystal a minute. A worked-out seam never refills. Power: a Generator with Fuel or a Thermal Plant within ${BDEFS.generator.burner.radius} tiles.</p>`);
   } else if (def.seedmast) {
     const n = [0, 0, 0, 0, 0];
     let starved = 0;
@@ -84,10 +84,10 @@ function t3Panel(b, mine) {
     out.push(`<div class="kv"><span>Beds</span><span>${n[4]} ripe · ${n[3]} sprouting · ${n[2]} seeded · ${n[1]} prepared (up to ${SEED.most})</span></div>`);
     if (starved) out.push(`<div class="kv"><span>Starved</span><span class="err">${starved} bed${starved === 1 ? '' : 's'}: no power, not growing</span></div>`);
     if (mine) out.push(`<div class="section-label">Seed Crystal</div><div class="goodlist">${goodTag('crystal', `${b.stock.crystal || 0}/${SEED.hopper}`, !(b.stock.crystal > 0))}</div>`);
-    out.push(`<p class="hint">A bed takes a Crystal to seed and about ${Math.round((SEED.ripe * SEED.step) / 60)} minutes of power to ripen into ${SEED.yield} Crystal, which a Crystal Tap within reach gathers; then it is seeded again. A ripe bed is Crystal on the ground like any other: a rival's Tap nearby gathers it too, so defend your beds. Without power the beds starve and stop. A growing field draws the Murmur.</p>`);
+    out.push(`<p class="hint">A bed takes a Crystal to seed and about ${Math.round((SEED.ripe * SEED.step) / 60)} minutes of power to ripen into ${SEED.yield} Crystal, which a Crystal Tap within reach gathers; then it is seeded again. A ripe bed is Crystal on the ground like any other: a rival's Tap nearby gathers it too, so defend your beds. Without power the beds starve and stop. A growing field attracts the Murmur.</p>`);
   } else if (def.burner && def.burner.heat) {
     out.push(`<div class="kv"><span>Heat</span><span>${thermalHot(b) ? `${thermalHeat(tIdx(b.x, b.y))} hot tile${thermalHeat(tIdx(b.x, b.y)) === 1 ? '' : 's'} beside it` : '<span class="err">cold: nothing hot beside it</span>'}</span></div>`);
-    out.push(`<p class="hint">A Generator that burns no Fuel: factories within ${THERMAL.radius} tiles work a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (whose shots then cost no Fuel). It never powers a megastructure: those want a Generator's Fuel. It runs only while something in reach is working.</p>`);
+    out.push(`<p class="hint">A Generator that burns no Fuel: factories within ${THERMAL.radius} tiles work a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (whose shots then cost no Fuel). It never powers a megastructure: those need Generators with Fuel. It runs only while something in reach is working.</p>`);
   }
   return out;
 }

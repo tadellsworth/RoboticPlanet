@@ -133,7 +133,7 @@ function coopPing(x, y) {
   if (!pingOn()) return false; // (no teammate: pings do nothing, and the Ping button is hidden)
   const now = performance.now();
   COOP.sent = (COOP.sent || []).filter((t) => now - t < PING_RATE[1]);
-  if (COOP.sent.length >= PING_RATE[0]) { toast('Easy on the pings: wait a moment.', 'warn'); return false; }
+  if (COOP.sent.length >= PING_RATE[0]) { toast('Too many pings. Wait a moment.', 'warn'); return false; }
   COOP.sent.push(now);
   x = clamp(x, 0, S.W); y = clamp(y, 0, mapRows());
   coopAddPing(x, y, MP.me);
@@ -197,7 +197,7 @@ function coopOrder(q, c, name, args, r) {
       if (r) coopNote(`${who} fired a ${name === 'nukeAt' ? 'nuclear missile' : 'Missile'}.`, undefined, undefined, true);
       return;
     case 'recallAll':
-      if (r) coopNote(`${who} called the army home.`, undefined, undefined, true);
+      if (r) coopNote(`${who} recalled the army.`, undefined, undefined, true);
       return;
     case 'research':
       if (r === '' && a[0] && TECHS[a[0]]) coopNote(`${who} started researching ${TECHS[a[0]].name}.`, undefined, undefined, false);

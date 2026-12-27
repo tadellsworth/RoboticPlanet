@@ -1013,8 +1013,8 @@ function wmPickMake(P, h, zz) {
       if (long) { G.say += ': too long for one march'; each(() => wmMain(G, at, dr, G.aim, w, null)); }
       if (Q.k && t && !long) { G.plan = W0; G.ask = () => wmPlan(P, Q, T, t, dr); }
       if (dr && !long && !W0 && Q.k && t) { const V = wmPathNow(P, Q, T, t, dr); if (V) each(() => wmMain(G, at, V, G.aim, w, null)); else G.say += ': this path can\'t be walked'; }
-      if (dr && W0 && W0.w && !W0.w.drawn) G.say += ': this path can\'t be walked, they pick their own';
-      if (W0) { if (W0.m) G.ring = [W0.m[0] + 0.5, W0.m[1] + 0.5, 1.7]; if (W0.w) each(() => wmMain(G, W0.m || at, W0.w.way, G.aim, w, W0.m)); else G.say += ': no way there on foot'; }
+      if (dr && W0 && W0.w && !W0.w.drawn) G.say += ': this path can\'t be walked, so they pick their own';
+      if (W0) { if (W0.m) G.ring = [W0.m[0] + 0.5, W0.m[1] + 0.5, 1.7]; if (W0.w) each(() => wmMain(G, W0.m || at, W0.w.way, G.aim, w, W0.m)); else G.say += ': robots can\'t walk there'; }
     }
     else { const co = T ? T.owner : -1, gap = zz < 9 ? 6 : zz < 20 ? 4 : 2; G.land.push(co < 0 ? wmHatchRing(c.x, c.y, CMD.harass.rad, gap * 0.71) : wmLand(co, gap)); G.say = co < 0 ? 'raid the ground here' : `raid ${playerName(co)}'s colony`; } // (no arrow: its packs pick their own ways when they set off)
     return G;
@@ -1025,7 +1025,7 @@ function wmPickMake(P, h, zz) {
   const F = one || wmFits(by) || (bad && pts.length + (nx ? 1 : 0) > 1 ? wmPlainFit(nx ? pts.concat([hp]) : pts) : null), own = pts.length + (nx && !one ? 1 : 0) > 1;
   G.bad = bad; G.with = w2 ? w2.id : 0; if (!F) return G;
   G.say = (P.cmd === 'adv' ? 'push to this line' : own ? 'defend this line' : 'defend this front') + (w2 ? `, with the ${w2.name}` : '');
-  if (one && nx) { const l = wmFits(nx); if (!nx.why) G.say = 'Done: this front. A click: your own line'; if (l) G.alt = wmFront(l.parts, [], wmSide(l.parts), zz, false); } // (the front found is what Done takes: a line of your own from here on is shown beside it, faint)
+  if (one && nx) { const l = wmFits(nx); if (!nx.why) G.say = 'Done keeps this front. Click to draw your own line'; if (l) G.alt = wmFront(l.parts, [], wmSide(l.parts), zz, false); } // (the front found is what Done takes: a line of your own from here on is shown beside it, faint)
   if (P.cmd === 'adv') {
     const m = [Q.x, Q.y], D = wmFront(F.parts, [], ugSame(m[1], F.parts[0].pts[0][1]) ? -wmSide(F.parts, m) : wmSide(F.parts), zz, true); G.dest = D;
     if (D && Q.k) { const L = Q.g && wmFits(Q.g.ord.fit); const f = L && wmFront(L.parts, [], wmSide(L.parts, D.mid), zz); each((l) => { for (const a of wmAbreast(D, f, m, w)) { a.lev = l; G.arrows.push(a); } }); }

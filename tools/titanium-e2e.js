@@ -1,5 +1,5 @@
 // Browser check for what Titanium (js/titanium.js, js/plate.js; the Titanium switch, advOn) says on the screen, on index.html
-// from file://. Custom Game: the planet's preview says it doesn't draw Titanium, and The Grey Sound says it has none. The
+// from file://. Custom Game: the planet's preview says it doesn't draw Titanium, and The Gray Sound says it has none. The
 // briefing card says which way the nearest deposit lies. Picking the Plate Mill too early says when it opens; at 12:00 a message
 // does. FIND: a deposit behind the open list has an arrow beside the list, clear of the army cards. A button on a panel in two
 // columns stays with the words under it. An army's own panel counts its Plate; so does its card, whose first row never runs over
@@ -32,7 +32,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     UI.menu.shape = SHAPE_PRESETS.findIndex((p) => p.ocean); syncMenu(); l.push(say(), menuTitanWhy());
     UI.menu.shape = 0; UI.menu.seed = 31; syncMenu(); return l;
   });
-  check("the preview says it doesn't draw Titanium, only with the switch on; none on The Grey Sound", !/Titanium/.test(dims[0]) && /, Titanium not drawn$/.test(dims[1]) && !/Titanium/.test(dims[2]) && dims[3] === 'Not on this map', dims);
+  check("the preview says it doesn't draw Titanium, only with the switch on; none on The Gray Sound", !/Titanium/.test(dims[0]) && /, Titanium not drawn$/.test(dims[1]) && !/Titanium/.test(dims[2]) && dims[3] === 'Not on this map', dims);
   await shot('titanium-setup.png');
 
   // The start

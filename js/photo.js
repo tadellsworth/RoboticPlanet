@@ -266,7 +266,7 @@ async function photoOffer(name, blob) {
   if (dl) {
     try { await dl.save({ filename: name, data: blob }); return ok; } catch (e) {
       const c = e && e.code;
-      if (c === 'declined') return 'Download cancelled.';
+      if (c === 'declined') return 'Download canceled.';
       if (c === 'rate_limited') return 'A download is already waiting for your OK.';
       return plainDownload(name, blob) ? ok : no;
     }

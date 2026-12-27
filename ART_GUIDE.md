@@ -6,7 +6,7 @@ remaining pieces are listed under [Batch 2](#batch-2-terrain-levels-and-goods-ic
 [Batch 4](#batch-4-fuel-farms-and-oil) and [Batch 5](#batch-5-robot-types-roads-and-ammo). To give every building a realistic 3D
 industrial look, see [Batch 6](#batch-6-realistic-3d-industrial-buildings-a-full-restyle). For Colony wildlife, the Research Lab
 and empty Silos, see [Batch 11](#batch-11-colony-wildlife-the-research-lab-and-empty-silos); for the Ropeway and Road Train,
-[Batch 12](#batch-12-ropeway-and-road-train). The new defences are in [Batch 14](#batch-14-bunker-disruptor-tower-and-mortar-pit), and
+[Batch 12](#batch-12-ropeway-and-road-train). The new defenses are in [Batch 14](#batch-14-bunker-disruptor-tower-and-mortar-pit), and
 weapon effects, explosions and building collapses (muzzle flashes, tracers, smoke, bullet pockmarks, rubble) in
 [Batch 15](#batch-15-weapon-effects-explosions-and-building-collapses). The Hollow's art, the Murmur's tunnels and the new Fiber
 and Oil are in [Batch 16](#batch-16-the-hollow-the-murmurs-tunnels-and-new-fiber-and-oil-installed); the Airship and
@@ -40,10 +40,10 @@ This guide has three parts:
 
 4. Reload the game. That's it.
 
-**Team colours.** You are cyan (`#38d4ff`) and the rival is coral red (`#ff5a6e`). For buildings and
+**Team colors.** You are cyan (`#38d4ff`) and the rival is coral red (`#ff5a6e`). For buildings and
 bots you can either:
 
-- make **one** image with neutral (white or grey) lights, and the game draws a coloured team marker
+- make **one** image with neutral (white or gray) lights, and the game draws a colored team marker
   under it, or
 - make **two** versions and register them as `smelter@0` (yours, cyan lights) and `smelter@1`
   (rival, red lights). This looks best for Warbots, Outposts and the Command Base.
@@ -56,7 +56,7 @@ If it's easier, just send the finished files to Claude Code and ask it to wire t
 |---|---|---|---|---|
 | Canvas | 256 × 256 px | 512 × 512 px | 256 × 256 px | 128 × 128 px |
 | Background | transparent | transparent | transparent | **opaque, seamless** |
-| Subject fills | ~80% of canvas, centred | ~90%, centred | ~70%, centred | whole tile |
+| Subject fills | ~80% of canvas, centered | ~90%, centered | ~70%, centered | whole tile |
 | On screen | 1 tile | 1.6 tiles | 1 tile | 1 tile |
 
 - **Camera:** top-down, slightly tilted (a "three-quarter overhead" view at about 70°): you see mostly the
@@ -65,7 +65,7 @@ If it's easier, just send the finished files to Claude Code and ask it to wire t
 - **Bots face right (east).** The game rotates them to face where they walk, so draw them seen from
   directly above, nose pointing right.
 - **Readable when small.** On a phone a tile is only 30–45 px wide. Use bold shapes and one strong emissive
-  colour per building, and avoid fine detail that turns to mush. Check each asset shrunk to 40 px.
+  color per building, and avoid fine detail that turns to mush. Check each asset shrunk to 40 px.
 - No text, no logos, no letters in the art.
 
 ---
@@ -75,7 +75,7 @@ If it's easier, just send the finished files to Claude Code and ask it to wire t
 `art/tod/<morning|evening|night>/` mirrors the day art for every 3D sprite (same file names, canvases and anchors, only
 re-lit), and `art/tod/shared/` holds the headlight overlays, the light pool and the kit's `time-of-day.json`. To re-lit a
 new sprite: render its three versions, save them as WebP at the day file's size under the same path, and add its key to
-`art/tod/tod-keys.js`. Sprites without them are colour-graded in code, which works but has no lights.
+`art/tod/tod-keys.js`. Sprites without them are color-graded in code, which works but has no lights.
 
 ### Sunsets and sunrises (drawn in code; no images)
 
@@ -83,14 +83,14 @@ The owner's ask (Nov 20 2026): lighting is a big part of the game's look, so the
 different per biome. `js/sunset.js` lays a render-only layer over the day-and-night light: no new art, nothing to
 re-render. Corvane sets in the west and rises in the east (the evening shadows fall east), so the land is lit from that
 side of the screen and falls into a cool shade on the far side. The grade is soft light (the land keeps its contrast:
-nothing is washed pale), a colour-dodge glow brightens the lit side's light tones, a multiply deepens the far side, and
+nothing is washed pale), a color-dodge glow brightens the lit side's light tones, a multiply deepens the far side, and
 over everything standing goes a lighter soft-light grade and the low sun's glare.
 
 **The light dusk grade (Auto only).** On a slow device those full-screen blends cost about 25 ms a frame. On Graphics
 Auto, when frames at dusk or dawn average over 33 ms across a second (or 1.4 times the day's, from 22 ms), or from the
 start of the sunset where the day's frames already take 20 ms, `duskWatch` brings in a lighter grade, faded across in
-1.5 s: one soft-light pass over the ground with the same three colours along the sun line (the `sun` made deeper and a
-touch brighter on the sun's side for the colour dodge's burn, the `tint` across the middle, the `shade` darkened beyond
+1.5 s: one soft-light pass over the ground with the same three colors along the sun line (the `sun` made deeper and a
+touch brighter on the sun's side for the color dodge's burn, the `tint` across the middle, the `shade` darkened beyond
 for the multiply), no heat shimmer, and over everything standing one soft-light gradient from the `sun` into the `tint`
 on the sun's half of the screen in place of the tint and the glare. Glints, haze, silhouettes, the Ring and motes stay.
 It goes back to the full grade under 20 ms, a change at most every 6 s (longer after one undone at once). High and
@@ -114,24 +114,24 @@ should keep (`DUSK_BIOMES`: three stops, `sun`, `tint`, `shade`, for golden hour
 | The Polar Caps | pastel peach and pink, long blue shade | ice glints in the air |
 | Cinderlands (volcanic) | ember red fused with the lava | the lava glows up early, embers rising |
 | Steamwells | gold to rose | steam plumes lit gold, shafts through the steam |
-| Argos (the moon) | none: no air to redden the light | the evening's warm cast taken out (the ground goes colourless, the resources keep their colours: `duskResColour`), a hard terminator sweeping east to west in a minute |
+| Argos (the moon) | none: no air to redden the light | the evening's warm cast taken out (the ground goes colorless, the resources keep their colors: `duskResColour`), a hard terminator sweeping east to west in a minute |
 | The Hollow | none: it's underground | |
 
 **Long shadows (Nov 2026 redraw, waiting for the owner's approval):** with the sun low every building throws a long, soft
 shadow away from it (east at dusk, west at dawn), from half again its height in the golden hour to about four times it
 as the sun sets (`duskCastShadows`): its own art as a flat silhouette (made once per building and team), sheared along
-the light, drawn in one third-size layer in the shade's colour so crossing shadows don't double up. The plants throw
+the light, drawn in one third-size layer in the shade's color so crossing shadows don't double up. The plants throw
 theirs too, up to about a tile long: the whole map's plant silhouettes (`duskSilBake`, now made in every biome with a
 sunset) smeared along the light into the same layer. Not on Saver, Argos or the Hollow. The layer is laid over the
-screen only round the patches that have shadow in them (worked out from each silhouette's drawn part and the tiles with
-a plant), each patch with clear layer round it, and each silhouette is drawn cut to the box round its shadow, so it
+screen only around the patches that have shadow in them (worked out from each silhouette's drawn part and the tiles with
+a plant), each patch with clear layer around it, and each silhouette is drawn cut to the box around its shadow, so it
 looks exactly as before at a fraction of the cost (Nov 27 2026: drawing without the graphics chip, the whole-screen pass
 and the silhouettes' empty corners were most of it). A new kind of shadow drawn into the layer has to mark where it
 falls the same way (`duskCastShadows`), or it's cut off.
 
 Dawn uses one cooler palette (violet, rose, pale gold) except the Bloom's own (violet, teal, mint), at about 60%
 strength. The Ring shows as a faint pale arc low over the top of the view when zoomed out, after the land has gone
-into shadow. Robots' drop shadows stretch and turn violet. Keep team colours, buildings and robots clear: the strong
+into shadow. Robots' drop shadows stretch and turn violet. Keep team colors, buildings and robots clear: the strong
 grade goes on the ground, under the buildings, and the one over them is light and eases off zoomed far in.
 
 ## 2. Style direction
@@ -140,12 +140,12 @@ grade goes on the ground, under the buildings, and the one over them is light an
 robots. Think heavy machinery that has worked through years of grit and storms: chunky, practical,
 worn and dirty, lit by a few glowing neon accents.
 
-- **Materials:** weathered gunmetal and graphite steel, scuffed paint, oxidised orange rust at seams,
+- **Materials:** weathered gunmetal and graphite steel, scuffed paint, oxidized orange rust at seams,
   dust caked on lower edges, rubber hoses, bundled cables, bolted plates, vents and grilles.
 - **Shapes:** chunky and modular: containers, cylinders, gantries, hazard-striped edges. Every building
-  should be recognisable from its silhouette alone.
-- **Colour:** a muted, desaturated base (graphite, gunmetal, dusty ochre) with **one saturated emissive
-  accent** per building (glowing lights, screens, a furnace mouth, energy cores). Team colour lives
+  should be recognizable from its silhouette alone.
+- **Color:** a muted, desaturated base (graphite, gunmetal, dusty ochre) with **one saturated emissive
+  accent** per building (glowing lights, screens, a furnace mouth, energy cores). Team color lives
   in the lights.
 - **Mood:** hard sci-fi realism with a neon edge. Grounded and believable, not cartoony, not toy-like.
 - **Planet:** rust-ochre sandy ground, deep teal brine pools, dark brown rock plateaus, glowing
@@ -160,12 +160,12 @@ worn and dirty, lit by a few glowing neon accents.
 >
 > Every asset is a **single object seen from above at a three-quarter overhead angle (about 70°)**: mostly the
 > roof, plus a sliver of the south-facing wall. Light comes from the top-left with a soft shadow down-right.
-> Export each as a **256×256 PNG with a transparent background**, the object centred and filling about 80% of the
+> Export each as a **256×256 PNG with a transparent background**, the object centered and filling about 80% of the
 > canvas. No text or logos. Each one must still read clearly when shrunk to 40×40 px, so use bold silhouettes and
-> one strong glowing accent colour per object.
+> one strong glowing accent color per object.
 >
 > Team lights: player version uses **cyan #38d4ff**, rival version uses **coral red #ff5a6e**. Keep every other
-> colour the same between the two versions.
+> color the same between the two versions.
 >
 > Keep all assets consistent in angle, lighting, scale and level of detail, as one matching set.
 
@@ -190,8 +190,8 @@ command deck seen in the dark: glass readouts over the planet.
   deep navy panels `rgba(12, 17, 30, 0.94)`, dark ink `#2a0d06` on coral). **Contingency is blue**: its globe and screens
   (`#screen-contingency`, `.cg-*`) keep the cyan Command Deck below, tinted by the player's callsign. Alarm red in the
   coral game is a magenta-red, `#ff4d8a` (a crimson `#d1205a` under white text), so a danger never reads as the accent;
-  the Missions' light there is cyan `#38d4ff`, the one cool colour, so it stands out from everything coral. Amber stays
-  the Daily and Weekly Planet's (the Weekly half warmed with coral: it is the harder one) and warnings', violet the Murmur's. Player and team colours on the map are untouched.
+  the Missions' light there is cyan `#38d4ff`, the one cool color, so it stands out from everything coral. Amber stays
+  the Daily and Weekly Planet's (the Weekly half warmed with coral: it is the harder one) and warnings', violet the Murmur's. Player and team colors on the map are untouched.
 - **The main menu** (M2, the cinematic Command Deck): Ithaca I large in the middle, lit from the front by Corvane behind
   its left limb; the TERRA/FALL title top left in the icon's gradient (`#fff6ec` → `#ffb08f` → `#ff6b4a`, clipped to the
   text, a soft coral glow, never dimmed); one console docked along the bottom with Play as its coral cell; a bracketed
@@ -200,21 +200,21 @@ command deck seen in the dark: glass readouts over the planet.
   scanlines, Chakra Petch labels and monospace readouts as below, in coral.
 
 - **Palette.** Panels `rgba(5, 12, 20, 0.9)` (near opaque: no backdrop blur, for speed), text `#e3f4fb`, quiet text
-  `#93b4c4`. Accents in the player's callsign colour, `--c` (COBALT `#38d4ff`, RUBICON `#ff5a6e`, VIRIDIAN `#5be06c`,
+  `#93b4c4`. Accents in the player's callsign color, `--c` (COBALT `#38d4ff`, RUBICON `#ff5a6e`, VIRIDIAN `#5be06c`,
   TYRIAN `#b36bff`): the panel hairlines, the corner brackets, section headings, lit diamonds and the primary button
   (dark ink `#031620` on it). Fixed meanings: amber `#ffc457` for warnings and charged weapons, green `#7ee08a` for
   income, violet `#c58cff` for the Murmur, yellow `#ffdc78` for orders, alarm red `#ff5a6e` for a battle.
 - **Panels.** Square corners, a 1 px border in the accent at 20%, a 14 × 2 px bracket on each corner in the full accent,
   faint scanlines every 3 px, and a soft drop shadow. Rows inside are split by dashed hairlines. A faint 48 px grid and
-  a vignette lie over the globe, and a ticked orbit ring round it.
+  a vignette lie over the globe, and a ticked orbit ring around it.
 - **Type.** Labels, headings and buttons in **Chakra Petch** (600 and 700, bundled in `style.css` as a 20 KB latin
   subset, OFL), labels uppercase with wide tracking (0.14 to 0.16 em). Numbers, logs and readouts in the system
   monospace (`ui-monospace`, SF Mono, Menlo, Consolas). Body text in the system sans.
 - **Marks.** Status lights (8 px glowing dots), diamonds for Uplinks and stars, short bars for levels, segments for
   meters. Buttons are square, uppercase, at least 44 px tall, with a 2 px white focus ring.
 - **In game.** Over the bright, busy map the panels are a touch more solid (`rgba(6, 12, 19, 0.94)`, with a 1 px dark
-  outer line to lift them off it) and the accent is coral whatever your colour (cyan before Nov 24 2026); your callsign,
-  first in the top bar, wears your colour. Brackets 14 × 2 px on a computer, 9 × 1 px on a phone. Labels over panel names have a status light
+  outer line to lift them off it) and the accent is coral whatever your color (cyan before Nov 24 2026); your callsign,
+  first in the top bar, wears your color. Brackets 14 × 2 px on a computer, 9 × 1 px on a phone. Labels over panel names have a status light
   (coral, amber for standby, magenta-red over a rival's building). The Missions' light is cyan (`#38d4ff`), an outline
   and a soft glow, so it never reads as a selected (coral) button. Army Group badges are diamonds, health a segmented bar. A building's setting badges sit on its top corners on a dark disc: priority and storage arrows top left, and Work under fire top right (an amber hard hat in an orange ring, `drawUfMark`).
 - **The top bar holds still.** On a computer it is one row 40 px high that never wraps and never changes size as the
@@ -226,30 +226,30 @@ command deck seen in the dark: glass readouts over the planet.
   second row and the season and buttons shrinking last (`fitTopbar`), and stays there. A new readout goes in the clock's second line if it can, not in a chip of its own
   (Moving night's countdown: `nightLine`). Panels dock
   under the bar, never over its buttons. Coral in a list is for what needs you or is under way (the bot being built);
-  a plain status ("none queued") is quiet grey.
+  a plain status ("none queued") is quiet gray.
 - **Panels and screens fit the screen.** On a computer a long panel goes wider and lays out in two columns (three on a
   very wide screen); Missions, Statistics and the end of a game spread across the width rather than down it. Lists are
   compact: one line a row, small controls side by side (44 px tall to tap; under a mouse on a computer, 30 to 34 px).
   A panel's name line stays pinned at the top while the rest scrolls, its main buttons (Pause, Move, Dismantle) at
-  the bottom, both on the solid panel colour with a hairline; a long description or hint shows two lines and a small
+  the bottom, both on the solid panel color with a hairline; a long description or hint shows two lines and a small
   coral **More**. Build's All is one wide panel of compact two-line cards (icon 28 px, name, then cost and how many
   you have) in columns under the tab names; Missions and Keys flow down four or five columns. Phones keep one column.
 - **The sealed orders' icons** (`CG_ICONS`, js/contingency-orders-ui.js) are drawn in code: strokes 1.8 wide on a 24 by 24
-  field, round ends, no fill, in the callsign's colour on a 40 px tile. An order open now is headed in amber
-  (`--cg-warn`, the panel's colour for what waits on you); the two to pick from are radio cards, the one marked in the
-  callsign's colour; a sealed order is a grey lock.
+  field, round ends, no fill, in the callsign's color on a 40 px tile. An order open now is headed in amber
+  (`--cg-warn`, the panel's color for what waits on you); the two to pick from are radio cards, the one marked in the
+  callsign's color; a sealed order is a gray lock.
 - **Contingency's setup screens** (New campaign, Campaigns, Replace a campaign; `js/contingency-setup.js`). The planet is the
   picture: whole, undimmed, large on the right, no grid or vignette over it, its night side rimmed with a crescent of the
-  callsign's light (white at the very edge) and the same colour thrown softly on the sky behind it. The deck on the left is
+  callsign's light (white at the very edge) and the same color thrown softly on the sky behind it. The deck on the left is
   720 design px wide at 1600 × 900 and never reaches the globe. One loud thing: the picked callsign's name, 112 px Chakra
-  Petch, white falling to its colour with a hard line across the middle, over its emblem at 200 px and a ghost of it at 13%
-  in the corner. The unpicked emblems stand dimmed (a still `saturate` and `brightness`), their colour a short bar on top
+  Petch, white falling to its color with a hard line across the middle, over its emblem at 200 px and a ghost of it at 13%
+  in the corner. The unpicked emblems stand dimmed (a still `saturate` and `brightness`), their color a short bar on top
   that opens to the full width when picked. Difficulty is five steps that rise, lit up to the one picked. The start is the
-  only solid block of colour: two cut corners, the emblem as its seal, one sweep of light on hover. Campaign cards: a 4 px
-  bar and a wash of the callsign's colour, ticked gauges for the year and the territories; only the card the globe is
-  showing has a solid Continue. A callsign's plates carry a 3 px bar of its colour, the weakness an amber one; the bar under
+  only solid block of color: two cut corners, the emblem as its seal, one sweep of light on hover. Campaign cards: a 4 px
+  bar and a wash of the callsign's color, ticked gauges for the year and the territories; only the card the globe is
+  showing has a solid Continue. A callsign's plates carry a 3 px bar of its color, the weakness an amber one; the bar under
   them (**Sealed orders**) opens the dossier, a drawer on solid #060e17 like Advanced, its orders a row each, icons in the
-  callsign's colour. Motion is transforms and opacity only. The start's show: the seal lifts to the middle
+  callsign's color. Motion is transforms and opacity only. The start's show: the seal lifts to the middle
   (0.44 s), cracks and bursts at 0.52 s, the order is read over the planet as it flies home, a reticle closes on the home
   and the bars slide in (2.3 s in all).
 - **Where it lives.** The Contingency block of `style.css` (`#screen-contingency`, `.cg-*`), and the markup in
@@ -266,12 +266,12 @@ Make them roughly in this order. The first few change the look of the game the m
 
 | Key | What it is | Prompt for Claude Design |
 |---|---|---|
-| `lander@0`, `lander@1` | Your main base and the rival's: the landing craft (512×512, `scale: 1.6`) | A large octagonal landing craft that has set down on four splayed hydraulic landing legs. Heavy armoured hull plates, scorch marks from re-entry, cargo hatches on the sides, and a glowing team-colour energy core dome in the centre. Make it the most important-looking object in the game. 512×512. |
-| `worker@0`, `worker@1` | Worker bot: carries goods, builds, runs buildings | A small, sturdy utility robot seen from directly above, facing right: a compact rounded body on treads or four small wheels, a cargo cradle on its back, one glowing team-colour sensor eye at the front. Chunky and friendly-looking but worn. |
-| `warbot@0`, `warbot@1` | Combat bot | An aggressive, low-slung combat robot seen from directly above, facing right: an arrowhead or wedge-shaped armoured chassis, twin forward weapon barrels, team-colour glowing armour seams and visor. Clearly more dangerous than the worker. |
+| `lander@0`, `lander@1` | Your main base and the rival's: the landing craft (512×512, `scale: 1.6`) | A large octagonal landing craft that has set down on four splayed hydraulic landing legs. Heavy armored hull plates, scorch marks from re-entry, cargo hatches on the sides, and a glowing team-color energy core dome in the center. Make it the most important-looking object in the game. 512×512. |
+| `worker@0`, `worker@1` | Worker bot: carries goods, builds, runs buildings | A small, sturdy utility robot seen from directly above, facing right: a compact rounded body on treads or four small wheels, a cargo cradle on its back, one glowing team-color sensor eye at the front. Chunky and friendly-looking but worn. |
+| `warbot@0`, `warbot@1` | Combat bot | An aggressive, low-slung combat robot seen from directly above, facing right: an arrowhead or wedge-shaped armored chassis, twin forward weapon barrels, team-color glowing armor seams and visor. Clearly more dangerous than the worker. |
 | `ground` | Basic sand tile (128×128, **seamless, opaque**) | A seamless top-down texture of rust-ochre alien sand and packed dust with small pebbles and subtle wind ripples. Low contrast so buildings stand out on it. |
 | `stalk` | Fungal plants, harvested for Fiber (no longer an image: Lantern Cane, drawn in code, [Batch 34](#batch-34-fibers-stalks-as-lantern-cane-installed-drawn-in-code)) | A small cluster of 2–3 alien fungal stalks seen from above: thin dark-teal stems topped with glowing mint-teal bulbous caps, slightly bioluminescent. |
-| `boulder` | Rocks, quarried for Stone (each biome's own since [Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed)) | A cluster of 2–3 pale grey weathered boulders with cracks and dust, seen from above. |
+| `boulder` | Rocks, quarried for Stone (each biome's own since [Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed)) | A cluster of 2–3 pale gray weathered boulders with cracks and dust, seen from above. |
 | `ore` | Ore vein, mined for Ore | A jagged chunk of near-black rock seamed with glowing molten-orange metallic veins, seen from above. |
 | `crystal` | Crystal cluster, tapped for Crystal | A cluster of 3 tall hexagonal violet crystals jutting from the ground at angles, faintly glowing from inside, seen from above. |
 
@@ -279,11 +279,11 @@ Make them roughly in this order. The first few change the look of the game the m
 
 | Key | What it does | Prompt for Claude Design |
 |---|---|---|
-| `harvester` | Cuts stalk plants for Fiber | An industrial harvesting station: a squat machine shed with a big circular cutting saw on an arm and a hopper of chopped green fibre. Accent light: teal. |
+| `harvester` | Cuts stalk plants for Fiber | An industrial harvesting station: a squat machine shed with a big circular cutting saw on an arm and a hopper of chopped green fiber. Accent light: teal. |
 | `quarry` | Breaks boulders into Stone | A rock-crushing station: a heavy crusher with a hydraulic hammer, a conveyor and stacked cut stone blocks. Accent light: white or amber. |
 | `mine` | Digs Ore | A mine head: a reinforced shaft entrance with a drilling rig on a gantry above it and an ore cart. Accent light: molten orange. |
 | `tap` | Extracts Crystal | A crystal extraction rig: a pylon with clamps and pipes clamped around a violet crystal, with energy conduits. Accent light: violet. |
-| `smelter` | Turns Ore and Fiber into Alloy | A blast furnace building: a squat furnace with a glowing orange mouth, a tall soot-stained chimney stack, and ingot moulds. Accent light: orange-hot glow. |
+| `smelter` | Turns Ore and Fiber into Alloy | A blast furnace building: a squat furnace with a glowing orange mouth, a tall soot-stained chimney stack, and ingot molds. Accent light: orange-hot glow. |
 | `fab` | Turns Crystal and Alloy into Chips | A clean-room chip fabrication module: a sealed box with ventilation units, a glowing lime-green circuit pattern on the roof and cooling fins. Accent light: lime green. |
 | `foundry` | Builds new robots | A robot assembly factory: a large hangar with an open bay door, robotic assembly arms visible inside, and a gear emblem on the roof. Accent light: ice blue. |
 
@@ -291,11 +291,11 @@ Make them roughly in this order. The first few change the look of the game the m
 
 | Key | What it does | Prompt for Claude Design |
 |---|---|---|
-| `outpost@0`, `outpost@1` | Military tower: expands territory, holds Warbots | A fortified round watchtower/bunker with a sensor mast and a team-colour banner or beacon light on top, armoured slits around the base. |
-| `turret@0`, `turret@1` | Defence: shoots enemy bots | A rotating energy turret on an armoured circular base, with a long barrel pointing right and team-colour glowing coils. (The game rotates it to aim, so the barrel must point **right**.) |
+| `outpost@0`, `outpost@1` | Military tower: expands territory, holds Warbots | A fortified round watchtower/bunker with a sensor mast and a team-color banner or beacon light on top, armored slits around the base. |
+| `turret@0`, `turret@1` | Defense: shoots enemy bots | A rotating energy turret on an armored circular base, with a long barrel pointing right and team-color glowing coils. (The game rotates it to aim, so the barrel must point **right**.) |
 | `depot` | Storage warehouse | A storage depot: stacked shipping containers and crates under a gantry crane, with hazard stripes on the ground. |
 | `grower` | Plants new stalk plants | A greenhouse/hydroponics dome with misting nozzles and rows of glowing teal seedlings inside. |
-| `site` | A building under construction | A construction site: a square foundation pad with scaffolding, a small crane arm, hazard tape and a few stacked materials. Neutral colours. |
+| `site` | A building under construction | A construction site: a square foundation pad with scaffolding, a small crane arm, hazard tape and a few stacked materials. Neutral colors. |
 | `water` | Brine pool tile (128×128, **seamless, opaque**) | A seamless top-down texture of deep teal-blue alien brine water with faint ripples and mineral sheen. |
 | `rock` | Rock plateau tile (128×128, **seamless, opaque**) | A seamless top-down texture of dark brown cracked rock plateau, rough and impassable. |
 
@@ -308,10 +308,10 @@ are the remaining pieces. Use the same brief as before.
 | Key | Size | What it is | Prompt for Claude Design |
 |---|---|---|---|
 | `ramp` | 256×256, transparent | Build-menu icon and construction site for the Ramp | A short stepped ramp cut into a rock ledge, seen from above: sandstone steps rising toward the **top** of the image, rough rock walls on both sides, a few hazard-striped edge markers. Same angle and light as the buildings. |
-| `slope` | 128×128, **opaque** (installed: 256×256, see-through, Batch 57) | The ground tile of a finished slope between two levels | A square ground tile showing a worn dirt-and-stone ramp rising toward the **top** of the tile: graded steps or tyre-packed switchback ruts, lighter at the top (higher), darker at the bottom, low rock edges along the left and right sides. Must sit naturally between the sand ground tiles. |
+| `slope` | 128×128, **opaque** (installed: 256×256, see-through, Batch 57) | The ground tile of a finished slope between two levels | A square ground tile showing a worn dirt-and-stone ramp rising toward the **top** of the tile: graded steps or tire-packed switchback ruts, lighter at the top (higher), darker at the bottom, low rock edges along the left and right sides. Must sit naturally between the sand ground tiles. |
 | `cliff` | 128×48, **opaque** (installed: the Red desert's, Batch 57) | The rock wall you see where higher ground drops to lower ground (stretched along the cliff) | A horizontal strip of layered sedimentary rock wall seen face-on: dark rust-brown strata, small cracks and loose stones, darker at the bottom where it meets the ground. Must tile seamlessly left to right. |
-| `icon-fiber` | 64×64, transparent | Fiber, in the top bar and menus | A small bundle of glowing teal plant fibre, tied. Bold, simple silhouette. |
-| `icon-stone` | 64×64, transparent | Stone | Two stacked pale grey cut stone blocks. |
+| `icon-fiber` | 64×64, transparent | Fiber, in the top bar and menus | A small bundle of glowing teal plant fiber, tied. Bold, simple silhouette. |
+| `icon-stone` | 64×64, transparent | Stone | Two stacked pale gray cut stone blocks. |
 | `icon-ore` | 64×64, transparent | Ore | A dark rock chunk with glowing molten-orange veins. |
 | `icon-crystal` | 64×64, transparent | Crystal | A single violet hexagonal crystal, faintly glowing. |
 | `icon-alloy` | 64×64, transparent | Alloy | A stack of two brushed blue-steel ingots. |
@@ -327,11 +327,11 @@ New buildings, a new good and two new map markers. Same brief and angle as batch
 | Key | Size | What it is | Prompt for Claude Design |
 |---|---|---|---|
 | `charger` | 256×256, transparent | Fuel Station: bots recharge their batteries here | A compact charging bay seen from above: four docking pads around a central power pylon with heavy cables, glowing green charge indicators and warning stripes. |
-| `munitions` | 256×256, transparent | Missile Factory: builds Missiles from Alloy, Chips and Fuel | A small armoured missile factory seen from above: a blast-proof assembly hall with a half-built missile on a cradle, a loading crane and hazard markings. Accent light: amber. |
-| `silo@0`, `silo@1` | 256×256, transparent | Missile Silo (team versions) | A round armoured missile silo seen from above: a heavy split blast hatch, partly open, with a missile nose cone visible inside, launch-rail lights in the team colour, scorch marks around the rim. |
-| `missile` | 128×128, transparent | A missile in flight (drawn facing **right**; the game rotates it). Installed in Batch 65 as team art, `missile@0`/`@1` | A sleek missile seen from directly above, nose pointing right: grey body, yellow warhead band, small fins, and a short bright exhaust flame at the tail. |
+| `munitions` | 256×256, transparent | Missile Factory: builds Missiles from Alloy, Chips and Fuel | A small armored missile factory seen from above: a blast-proof assembly hall with a half-built missile on a cradle, a loading crane and hazard markings. Accent light: amber. |
+| `silo@0`, `silo@1` | 256×256, transparent | Missile Silo (team versions) | A round armored missile silo seen from above: a heavy split blast hatch, partly open, with a missile nose cone visible inside, launch-rail lights in the team color, scorch marks around the rim. |
+| `missile` | 128×128, transparent | A missile in flight (drawn facing **right**; the game rotates it). Installed in Batch 65 as team art, `missile@0`/`@1` | A sleek missile seen from directly above, nose pointing right: gray body, yellow warhead band, small fins, and a short bright exhaust flame at the tail. |
 | `rally` | 128×128, transparent | Your rally flag where warbots hold an area | A small planted marker flag on a metal pole, cyan #38d4ff banner with a chevron symbol, a little tripod base. |
-| `icon-warhead` | 64×64, transparent | Missile, in the top bar | A single small missile pointing up, grey body with a yellow nose band. Bold, simple, thin dark outline. |
+| `icon-warhead` | 64×64, transparent | Missile, in the top bar | A single small missile pointing up, gray body with a yellow nose band. Bold, simple, thin dark outline. |
 
 ### Batch 4: Fuel, farms and oil
 
@@ -354,18 +354,18 @@ Fuel Stations now burn Fuel, grown at a Bio Farm or refined from oil. Same brief
 
 Three specialist robots, four buildings and three goods. Make each robot in both team versions (`@0` cyan, `@1` red),
 same angle and scale as the Worker: seen from above, facing **right**. Until they exist, the game draws the Worker
-with a small coloured badge (amber crate, green leaf, yellow stripe).
+with a small colored badge (amber crate, green leaf, yellow stripe).
 
 | Key | Size | What it is | Prompt for Claude Design |
 |---|---|---|---|
-| `hauler@0`, `hauler@1` | 256×256, transparent | Hauler: a transport bot that carries two goods | A low, wide cargo robot seen from above on four chunky wheels, with an open cargo bed and two crates strapped in, team-colour stripes along the sides. |
-| `agribot@0`, `agribot@1` | 256×256, transparent | Agribot: a farm robot | A compact farm robot seen from above on tracks, with a seed hopper on its back, a small planting arm and green indicator lights, team-colour accents. |
-| `paver@0`, `paver@1` | 256×256, transparent | Paver: a road crew robot | A small road-crew robot seen from above with a hot tar spreader at the back, yellow-and-black hazard stripes and an amber warning beacon, team-colour accents. |
-| `kiln` | 256×256, transparent | Cement Works: Stone → Cement | A cement plant seen from above: an angled rotary kiln drum, a short chimney with a wisp of dust, and stacked grey cement sacks. |
+| `hauler@0`, `hauler@1` | 256×256, transparent | Hauler: a transport bot that carries two goods | A low, wide cargo robot seen from above on four chunky wheels, with an open cargo bed and two crates strapped in, team-color stripes along the sides. |
+| `agribot@0`, `agribot@1` | 256×256, transparent | Agribot: a farm robot | A compact farm robot seen from above on tracks, with a seed hopper on its back, a small planting arm and green indicator lights, team-color accents. |
+| `paver@0`, `paver@1` | 256×256, transparent | Paver: a road crew robot | A small road-crew robot seen from above with a hot tar spreader at the back, yellow-and-black hazard stripes and an amber warning beacon, team-color accents. |
+| `kiln` | 256×256, transparent | Cement Works: Stone → Cement | A cement plant seen from above: an angled rotary kiln drum, a short chimney with a wisp of dust, and stacked gray cement sacks. |
 | `tarworks` | 256×256, transparent | Asphalt Plant: Crude + Stone → Asphalt | An asphalt plant: a black insulated tar tank over a glowing burner, a stone hopper and a mixing drum, dark stains on the pad. |
 | `roadworks` | 256×256, transparent | Roadworks: lays asphalt on paths | A road maintenance yard: a parked yellow road roller, cones and a small crew shed with a striped barrier. |
-| `armory` | 256×256, transparent | Ammo Plant: Alloy + Stone → Ammo | A compact armoured ammunition press with brass shell casings on a conveyor and an amber hazard light. |
-| `icon-cement` | 64×64, transparent | Cement, in the top bar | A small grey cement sack. Bold, simple, thin dark outline. |
+| `armory` | 256×256, transparent | Ammo Plant: Alloy + Stone → Ammo | A compact armored ammunition press with brass shell casings on a conveyor and an amber hazard light. |
+| `icon-cement` | 64×64, transparent | Cement, in the top bar | A small gray cement sack. Bold, simple, thin dark outline. |
 | `icon-asphalt` | 64×64, transparent | Asphalt, in the top bar | A small dark tar block with a glossy highlight. Bold, simple, thin dark outline. |
 | `icon-ammo` | 64×64, transparent | Ammo, in the top bar | Three brass bullets side by side. Bold, simple, thin dark outline. |
 
@@ -412,10 +412,10 @@ Readability: it is shown at about 50 pixels wide on a phone, so give it a strong
 forms, clear contrast between lit and shaded faces, and a few large details rather than many tiny ones.
 ```
 
-**Team colours.** The Command Base, Outpost, Pulse Turret and Missile Silo need two versions: `@0` with cyan `#38d4ff`
+**Team colors.** The Command Base, Outpost, Pulse Turret and Missile Silo need two versions: `@0` with cyan `#38d4ff`
 accents (lights, flags, stripes) and `@1` with red `#ff5a6e` accents, everything else identical. Ask for the second
 one with: *"Same image, but change every cyan accent to red #ff5a6e."* Every other building is a single version;
-the game adds a thin team-coloured bar under it.
+the game adds a thin team-colored bar under it.
 
 **Size on the map** (Claude Code sets this in the manifest; listed so the proportions look right): the Command Base is
 the biggest, about 1.9 tiles wide; the Foundry, Refinery, Missile Factory, Outpost and Missile Silo are large, about
@@ -635,7 +635,7 @@ current art, so they can be swapped in a few at a time.
 ### Batch 7: Long haul
 
 The Freight Truck, with a driving animation and two overlays for speeding up and braking. Make it as a 3D-rendered
-model like the buildings, so the frames can be re-rendered with only the tyres turned. 13 files in all:
+model like the buildings, so the frames can be re-rendered with only the tires turned. 13 files in all:
 
 | Key | Size | What it is |
 |---|---|---|
@@ -694,7 +694,7 @@ Before exporting the overlays, ask Claude Design to show each one on top of the 
 ### Batch 8: driving frames for the other robots
 
 The same pattern as the truck for the Worker, Hauler, Agribot, Paver and Warbot: four driving frames per team
-and two team-neutral overlays, 256×256, facing right, centred, **no drop shadow** (the game draws one). Attach the
+and two team-neutral overlays, 256×256, facing right, centered, **no drop shadow** (the game draws one). Attach the
 current robot images as the reference. Per robot: `<robot>@0-f0` … `f3`, `<robot>@1-f0` … `f3`,
 `<robot>-brake`, `<robot>-boost`.
 
@@ -744,11 +744,11 @@ world. Each biome has its own ground, water and rock, and its own **decorative p
 ground: sparse in the desert and on the ice, thick in the jungle. Plants are scenery only. Bots drive straight
 over them, and a building, road or construction site simply clears the plants on its tiles.
 
-The game draws placeholder plants and recoloured ground until your art arrives, so each piece can be swapped in
+The game draws placeholder plants and recolored ground until your art arrives, so each piece can be swapped in
 on its own.
 
 **Installed:** all of Batch 9 is in the game (`art/biomes/`, and 512×512 desert tiles in `art/tiles/`), converted to
-WebP. Plants are drawn centred on the tile with their baked shadows; the minimap takes its colours from the textures.
+WebP. Plants are drawn centered on the tile with their baked shadows; the minimap takes its colors from the textures.
 
 **What to make**
 
@@ -829,7 +829,7 @@ that would show the repeat):
 - rock-polar: grey granite crags with snow lying in the cracks.
 ```
 Optional cliffs: *"A horizontal strip of layered rock wall seen face-on, 128x48, tiling seamlessly left to right,
-darker at the bottom: mossy dark basalt dripping with vines"* (`cliff-jungle`) and *"grey granite with snow
+darker at the bottom: mossy dark basalt dripping with vines"* (`cliff-jungle`) and *"gray granite with snow
 ledges and icicles"* (`cliff-polar`).
 
 **Sharper Red desert ground** (for the HD map): today's `ground`, `water` and `rock` are only 128×128 for 4×4
@@ -852,22 +852,22 @@ over it and north-south traffic passes under it. Art for one would come the same
 
 Versus games now have **Walls** (a thick Cement block that stops every bot; enemy warbots have to shoot through
 it) and **Gates** (a gap in the wall with a road through it and a barrier arm that lifts for your own bots). They
-are planned in lines in Paths, so the pieces have to **join seamlessly** with their neighbours. Until art arrives the
-game draws them itself (pale concrete blocks with a team-colour stripe, Gate posts with team-colour lights).
+are planned in lines in Paths, so the pieces have to **join seamlessly** with their neighbors. Until art arrives the
+game draws them itself (pale concrete blocks with a team-color stripe, Gate posts with team-color lights).
 
 Make them in the same Claude Design chat as Batch 6 (paste the Batch 6 style brief first), with these changes:
 
 - **Orthographic camera** (no perspective), same high three-quarter angle as the buildings, square-on. Without
   perspective, sections line up exactly when placed side by side.
 - **512×512 transparent PNG = exactly one map tile wide.** No foundation pad: the wall stands straight on the ground.
-- **Neutral colours** (weathered pale concrete, steel caps, hazard stripes). The game adds a team-colour stripe or
+- **Neutral colors** (weathered pale concrete, steel caps, hazard stripes). The game adds a team-color stripe or
   light on top, so leave a plain strip along the top of the wall, or ask for team versions (`@0` cyan, `@1` red).
 - Each straight section is cut off flat **exactly at the canvas edges**, so two of them side by side make one
   unbroken wall.
 
 | Key | Size | What |
 |---|---|---|
-| `wall-post` | 512×512, transparent | A single square wall block, centred: where a wall ends or turns a corner |
+| `wall-post` | 512×512, transparent | A single square wall block, centered: where a wall ends or turns a corner |
 | `wall-ew` | 512×512, transparent | A straight wall running left to right, filling the full width, ends cut flat at both edges |
 | `wall-ns` | 512×512, transparent | A straight wall running away from the camera (top to bottom of the map), ends cut flat |
 | `gate-ew` | 512×512, transparent | A gate in a left-to-right wall: two posts with lights, a road running top to bottom between them, the barrier arm **down** across the road |
@@ -889,7 +889,7 @@ between them, and a striped barrier arm across the road (one version down, one r
 ```
 
 Send them in a zip like the earlier batches. Claude Code will hook them up: the game picks `wall-ew`, `wall-ns`
-or `wall-post` for each tile from its neighbours, and the Gate pieces from the road's direction.
+or `wall-post` for each tile from its neighbors, and the Gate pieces from the road's direction.
 
 ### Batch 11: Colony wildlife, the Research Lab and empty Silos
 
@@ -932,7 +932,7 @@ shells, mandibles, extra legs, wings or slime.
   and lights up violet when they find power.
 - **Hands.** Huge spade hands turned outward, with four long jointed fingers, a thumb and heavy nails, a little too
   much like hands.
-- **Crystal.** Eaten Crystal splits out through the shoulders and spine like broken geodes: a grey stone rind, a pale
+- **Crystal.** Eaten Crystal splits out through the shoulders and spine like broken geodes: a gray stone rind, a pale
   agate edge, and pale lilac crystal inside that glows violet. It glows when they are full of charge and goes dull when
   they are hungry; the game's raiders are drawn well fed (`charge=0.75`).
 - **Palette.** Near-black fur, violet glow and pale lilac crystal, against the robots' clean lights.
@@ -943,7 +943,7 @@ Each class:
   star. Geodes split out of each shoulder and in a seam down the spine.
 - **Brute** (the Breakers). A huge barrel chest and shoulder hump. Its back is a mantle of geode stone split along the
   spine, with the crack packed with crystal and geodes along the mantle's edge. It has the biggest hands.
-- **The nest** (`nest-1` to `nest-3`, the Burrow). A molehill of churned earth, ringed with crystal spires round a
+- **The nest** (`nest-1` to `nest-3`, the Burrow). A molehill of churned earth, ringed with crystal spires around a
   throat lined with crystal like a geode. Raised tunnel ridges branch away from it, with the Bloom's violet root-veins
   breaking through along them and pulses of light that show at night.
   - Level 1: a small heap with 3 spires and 1 tunnel.
@@ -951,7 +951,7 @@ Each class:
   - Level 3: a giant mound with taller spires and more between them, 5 tunnels, and the tendril star of the Deep rising
     out of the throat.
 
-Sprites follow the robots: seen from straight above, facing right, centred on the body, with no ground or shadow (the
+Sprites follow the robots: seen from straight above, facing right, centered on the body, with no ground or shadow (the
 game draws the shadow). Only the limbs move across the four frames, in diagonal pairs. The nests use the buildings'
 camera, with no pad. Every one has morning, evening and night versions in `art/tod/<time>/` (the crystal lights up after
 dark). The same scene also makes the Leech, Spitter and Sapper, the regional variants (`v=rust|white|bloom`) and the hero
@@ -1100,7 +1100,7 @@ lit-versus-shaded contrast, the team accent visible at that size. No text, logos
 | `crawler@0-f0` … `f7`, `crawler@1-f0` … `f7` | 512×512 | Crawler driving frames (8, treads rolling), facing right, no shadow |
 | `crawler-dish` | 512×512 | Sensor dish layer the game spins (team-neutral) |
 | `crawler-lights`, `crawler-dust` | 512×512 | Headlight and beacon glow; dust plume behind the treads |
-| `crawler-deploy@0-d0` … `d9`, `@1-…` | 512×512 | Deploy sequence (played backwards to pack up) |
+| `crawler-deploy@0-d0` … `d9`, `@1-…` | 512×512 | Deploy sequence (played backward to pack up) |
 | `crawlerbase@0`, `crawlerbase@1` | 512×512 | The deployed Crawler (vehicle camera, facing right) |
 | `freight-loco@0-f0` … `f3`, `@1-…` | 256×256 | Locomotive driving frames, facing right, no shadow |
 | `freight-loco-lights`, `-brake`, `-exhaust` | 256×256 | Locomotive overlays |
@@ -1226,7 +1226,7 @@ Station platform, and on each Signal the player puts up (a white band on its pos
 holds the section beyond, green otherwise; the other is dark. A level crossing also shows a small lamp on two corners,
 green while the road may cross and flashing red with the art's barriers down while a train comes. At dusk and night
 every lit lamp gets a soft glow (additive, scaled by the night lights). In Paths → Signals each section of track is
-tinted a colour of its own (junction tiles white) so the player sees where one ends.
+tinted a color of its own (junction tiles white) so the player sees where one ends.
 - If drawn as art later: rail-signal (post and head, lamps dark, track running left to right below it),
   rail-signal-red and rail-signal-green (only the lit lamp and its glow), the Signal piece's post with a white band.
 
@@ -1234,9 +1234,9 @@ tinted a colour of its own (junction tiles white) so the player sees where one e
 track on two or more sides has the line run through it (`railThru`). Its tile gets the track piece on the ground under
 the station's image (straight, curve or tee, as the track joins it), and over the image, from each side the track comes
 in, a short track bed (sleepers and two steel rails) runs a quarter of a tile into the building to a dark doorway
-with a grey lintel on its outer edge: the line goes on under the shed. Its colours are graded for the time of day as
+with a gray lintel on its outer edge: the line goes on under the shed. Its colors are graded for the time of day as
 the ground is (the same multiply and add), and at dusk and night each doorway glows warm amber (`#ffcf7a`, by the
-night lights). Neighbouring
+night lights). Neighboring
 track pieces turn toward the station by themselves (their pieces join it), so a line through a station reads as one.
 - If drawn as art later: `station-thru-<n|e|s|w>` overlays (a doorway in the station's wall on that side with the track
   running in, transparent elsewhere, 512×512 on the station's camera) and `-night` versions with the doorway lit.
@@ -1320,21 +1320,21 @@ and night sets. The brief is kept below for reference. **Added in December:** th
 long tongue along a tube lying across the screen, a round burst for one facing the viewer). The game draws the one
 matching the tube's direction for 0.15 s after each shot, fading, over the `fx-muzzle` sheet; day art at every time.
 
-Three new defences for the Build menu's **Defend** tab.
+Three new defenses for the Build menu's **Defend** tab.
 Make them in the same Claude Design chat as Batch 6: paste the Batch 6 style brief first and attach the **Smelter**
 as the style anchor, plus the **Outpost** so the three read as part of the same military family. Every image is a
 **512×512 PNG with a transparent background**, the foundation pad on the bottom edge like the other 3D buildings
 (Claude Code registers them with `B3D(...)`). Make the cyan version of each, then "the same image with every cyan
-accent changed to red #ff5a6e" (the game recolours a third, green team itself).
+accent changed to red #ff5a6e" (the game recolors a third, green team itself).
 
 | Key | What | Needed? |
 |---|---|---|
 | `bunker@0`, `bunker@1` | Bunker | yes |
 | `bunker-fire@0`, `bunker-fire@1` | Overlay: muzzle flashes at its firing slit, flashed as it shoots | optional |
 | `disruptor@0`, `disruptor@1` | Disruptor Tower | yes |
-| `disruptor-pulse` | Overlay: coils and orb lit up, faded in and out with each pulse (one version: the pulse colour is the same for every team) | optional |
+| `disruptor-pulse` | Overlay: coils and orb lit up, faded in and out with each pulse (one version: the pulse color is the same for every team) | optional |
 | `mortar@0`, `mortar@1` | Mortar Pit, the pit and sandbags with **no tube** | yes |
-| `mortar-head-0` … `mortar-head-7` | The tube on its own in 8 directions, swapped as it aims (one set, no team colour; or 16 directions, `-0` … `-15`) | yes, with the pit |
+| `mortar-head-0` … `mortar-head-7` | The tube on its own in 8 directions, swapped as it aims (one set, no team color; or 16 directions, `-0` … `-15`) | yes, with the pit |
 | `mortar-flash-0` … `mortar-flash-15` | Overlay: the muzzle flash at the tube's end, one per tube direction, flashed as it fires (rendered, not briefed: see above) | optional |
 
 The 8 directions are numbered like the turret heads: 0 right, 1 down-right, 2 down (toward the viewer), 3 down-left,
@@ -1428,8 +1428,8 @@ still drawn in code. Remove a line from the manifest to get the code drawing bac
 
 | Event | What you see |
 |---|---|
-| A Warbot, or a Warbot in a Bunker, fires | a muzzle flash at the barrel, a tracer streak to the target, a puff of gun smoke drifting up. Three rounds land: dust kicks up and **bullet pockmarks** pepper the ground round the target (on a building, sparks fly instead) |
-| A Pulse Turret fires | its laser beam, a glow at the barrel in team colour, a puff of dust and a small **burn mark** where it hits (the beam and glow are drawn in code, in the beam's colour) |
+| A Warbot, or a Warbot in a Bunker, fires | a muzzle flash at the barrel, a tracer streak to the target, a puff of gun smoke drifting up. Three rounds land: dust kicks up and **bullet pockmarks** pepper the ground around the target (on a building, sparks fly instead) |
+| A Pulse Turret fires | its laser beam, a glow at the barrel in team color, a puff of dust and a small **burn mark** where it hits (the beam and glow are drawn in code, in the beam's color) |
 | A Mortar Pit fires | a big muzzle flash straight up and a cloud of smoke; the shell arcs over trailing smoke; where it lands: a white flash, a fireball, chunks of debris thrown out, a smoke column and a **scorch mark** |
 | A Disruptor Tower pulses | an electric **arc** jumps from its orb to every enemy robot it drains |
 | A missile lands | a big blast (flash, fireball, debris, smoke, scorch) |
@@ -1442,12 +1442,12 @@ healing.
 
 | What | Look |
 |---|---|
-| Smoke column (a building burned down, a burning wreck, a big blast) | Lumpy billows (`wfxSmoke`: sooty brown-black low down, pale grey up high, shaded at night) rising up to 9 tiles, spreading and leaning further downwind the higher they get; faint at the foot (the robots under it show), thinner zoomed in, lit orange from under while its fire burns. Columns within 1.8 tiles join. Lasts about 3½ minutes (a robot's wreck about 2), thinning over the last part |
-| Ground fire | Soft tongues of flame (`fxFlames`, the burning oil's `fxTongue`) licking up from scorched grass round a wreck, a thin curl of smoke off each; a tree on it burns higher and longer. At dusk and night each throws the light pool, flickering, on the ground and buildings round it |
-| Ash and embers | Grey flakes drifting downwind and settling, orange embers floating up and winking out (glowing at night), over the 6-tile cells where things burned and blew up |
+| Smoke column (a building burned down, a burning wreck, a big blast) | Lumpy billows (`wfxSmoke`: sooty brown-black low down, pale gray up high, shaded at night) rising up to 9 tiles, spreading and leaning further downwind the higher they get; faint at the foot (the robots under it show), thinner zoomed in, lit orange from under while its fire burns. Columns within 1.8 tiles join. Lasts about 3½ minutes (a robot's wreck about 2), thinning over the last part |
+| Ground fire | Soft tongues of flame (`fxFlames`, the burning oil's `fxTongue`) licking up from scorched grass around a wreck, a thin curl of smoke off each; a tree on it burns higher and longer. At dusk and night each throws the light pool, flickering, on the ground and buildings around it |
+| Ash and embers | Gray flakes drifting downwind and settling, orange embers floating up and winking out (glowing at night), over the 6-tile cells where things burned and blew up |
 | Shockwave | An ellipse racing out along the ground to 3.2 × the blast's reach: a dusty band behind a bright warm edge, and a fainter dusty ripple; a flash over the area and briefly the screen (brighter at night; a nuclear blast keeps its own). Reduced motion: no flash, a fainter, slower ring |
-| Burning oil (an Oil Pump, Refinery or Fuel Tank destroyed by force) | A roaring jet of flame from the wellhead: one long tongue the whole height with tongues of fire tearing up it, white-hot at its foot, swaying a little with the wind, sooty smoke torn off its top into a thick black column. Blackened, oil-soaked ground round it (`wfxSootBlot`); the ruin is the building's own, wrecked and charred: art, Batch 54 (`oilwell-ruin`, `refinery-ruin`, `fueltank-ruin`; drawn in code while it isn't loaded), with the flame rising from its wellhead or burst tank, red embers in it for a minute after the flame dies. A tank's flame is lower and wider. At night two flickering light pools, strong. The flame stays drawn in code (`fxTongue`: soft, feathered tongues; it leans with the live wind and gutters out, which a baked `fx-oilfire` loop couldn't) |
-| Healing ground | Baked into the ground with the scars (`paintScarHeal`): the scorch and ash drawn fainter step by step (glass less), grass tufts in the biome's colours, then small flowers (white, yellow, pink, violet by biome: `WFX_BLOOM`), thickest on crater rims. Craters, stumps and scrap stay as they are |
+| Burning oil (an Oil Pump, Refinery or Fuel Tank destroyed by force) | A roaring jet of flame from the wellhead: one long tongue the whole height with tongues of fire tearing up it, white-hot at its foot, swaying a little with the wind, sooty smoke torn off its top into a thick black column. Blackened, oil-soaked ground around it (`wfxSootBlot`); the ruin is the building's own, wrecked and charred: art, Batch 54 (`oilwell-ruin`, `refinery-ruin`, `fueltank-ruin`; drawn in code while it isn't loaded), with the flame rising from its wellhead or burst tank, red embers in it for a minute after the flame dies. A tank's flame is lower and wider. At night two flickering light pools, strong. The flame stays drawn in code (`fxTongue`: soft, feathered tongues; it leans with the live wind and gutters out, which a baked `fx-oilfire` loop couldn't) |
+| Healing ground | Baked into the ground with the scars (`paintScarHeal`): the scorch and ash drawn fainter step by step (glass less), grass tufts in the biome's colors, then small flowers (white, yellow, pink, violet by biome: `WFX_BLOOM`), thickest on crater rims. Craters, stumps and scrap stay as they are |
 
 The collapse uses each building's own art (sunk, tilted and clipped at ground level); what it leaves standing is its
 ruin (Batch 56). The white flash, laser beams and the Pulse Turret's glow stay drawn in code.
@@ -1467,24 +1467,24 @@ mark, so four variants stop the pockmarks from looking stamped. If it's easier t
 (`fx-explosion-00.png` … `-15.png`), send those: Claude Code will pack them into a sheet.
 
 **Transparent, not black.** Effects packs are often made on a black background for "additive" glow. These must be on
-a **transparent** background with soft, feathered alpha edges: fire and sparks in bright opaque colours, smoke and
+a **transparent** background with soft, feathered alpha edges: fire and sparks in bright opaque colors, smoke and
 dust semi-transparent. A black background will show as black boxes in the game.
 
 | Key | What | Frame size | Frames (grid) | Plays over | How it's placed | On screen |
 |---|---|---|---|---|---|---|
 | `fx-muzzle` | Gun muzzle flash (Warbots, Bunker, and pointing up for the Mortar) | 256×128 | 4 (4×1) | 0.1 s | **points right**; the barrel's end is the middle of the left edge; turned to face each shot | 0.55 tiles long (Mortar 0.9) |
 | `fx-tracer` | Bullet streak from the gun to the target | 512×64 | 3 (1×3) | 0.12 s | **points right**: gun at the left edge, target at the right; **stretched** to the shot's length | as long as the shot, ½ tile thick |
-| `fx-impact` | Dust kicked up where a round hits the ground | 128×128 | 8 (4×2) | 0.55 s | the hit point is the centre | ⅔ tile |
-| `fx-spark` | Sparks where a round hits a building | 128×128 | 6 (6×1) | 0.35 s | the hit point is the centre | 1 tile |
-| `fx-smoke` | Smoke: gun smoke, blast smoke columns, missile and shell trails, burning | 256×256 | 16 (4×4) | 0.9 – 3 s | the source sits **⅔ of the way down**, centred; the smoke rises and spreads within the frame | 0.4 – 3 tiles |
-| `fx-explosion` | The fireball of every blast | 256×256 (or 512×512) | 16 (4×4) | 0.6 s | ground zero sits **⅔ of the way down**, centred | 1.2 tiles (a robot), 2.3 (a mortar shell), 3.3 (a building), 6.6 (a missile) |
-| `fx-debris` | Chunks of metal and concrete thrown out by a blast | 256×256 | 12 (4×3) | 0.9 s | the blast point is the centre; chunks fly up and out and fall back round it | 1.4 – 3 tiles |
+| `fx-impact` | Dust kicked up where a round hits the ground | 128×128 | 8 (4×2) | 0.55 s | the hit point is the center | ⅔ tile |
+| `fx-spark` | Sparks where a round hits a building | 128×128 | 6 (6×1) | 0.35 s | the hit point is the center | 1 tile |
+| `fx-smoke` | Smoke: gun smoke, blast smoke columns, missile and shell trails, burning | 256×256 | 16 (4×4) | 0.9 – 3 s | the source sits **⅔ of the way down**, centered; the smoke rises and spreads within the frame | 0.4 – 3 tiles |
+| `fx-explosion` | The fireball of every blast | 256×256 (or 512×512) | 16 (4×4) | 0.6 s | ground zero sits **⅔ of the way down**, centered | 1.2 tiles (a robot), 2.3 (a mortar shell), 3.3 (a building), 6.6 (a missile) |
+| `fx-debris` | Chunks of metal and concrete thrown out by a blast | 256×256 | 12 (4×3) | 0.9 s | the blast point is the center; chunks fly up and out and fall back around it | 1.4 – 3 tiles |
 | `fx-arc` | The Disruptor's electric arc | 512×128 | 6 (1×6) | 0.3 s | **points right**: the bolt must touch the middle of the left edge (the orb) and of the right edge (the robot); **stretched** to the distance | as long as the arc, ½ tile thick |
-| `fx-dustcloud` | Dust billowing out as a building collapses | 256×256 (or 512×512) | 16 (4×4) | 2.2 s | the building's foot sits **⅔ of the way down**, centred | 2.2 tiles (the Command Base 3.5) |
-| `decal-pock` | Bullet pockmarks in the ground | 64×64 | 4 variants (4×1) | fades over 25 s | centred on the hit | ¼ tile |
-| `decal-burn` | Laser burn on the ground (Pulse Turret) | 64×64 | 4 variants (4×1) | fades over 30 s | centred | ⅓ tile |
-| `decal-scorch` | Blast scorch mark | 256×256 | 4 variants (4×1) | fades over 35 – 70 s | centred | 0.8 – 3.4 tiles |
-| `decal-rubble` | The ruins left where a building stood | 256×256 | 4 variants (2×2) | fades over 90 s | centred on the building's pad | 1.2 tiles (the Command Base 1.9) |
+| `fx-dustcloud` | Dust billowing out as a building collapses | 256×256 (or 512×512) | 16 (4×4) | 2.2 s | the building's foot sits **⅔ of the way down**, centered | 2.2 tiles (the Command Base 3.5) |
+| `decal-pock` | Bullet pockmarks in the ground | 64×64 | 4 variants (4×1) | fades over 25 s | centered on the hit | ¼ tile |
+| `decal-burn` | Laser burn on the ground (Pulse Turret) | 64×64 | 4 variants (4×1) | fades over 30 s | centered | ⅓ tile |
+| `decal-scorch` | Blast scorch mark | 256×256 | 4 variants (4×1) | fades over 35 – 70 s | centered | 0.8 – 3.4 tiles |
+| `decal-rubble` | The ruins left where a building stood | 256×256 | 4 variants (2×2) | fades over 90 s | centered on the building's pad | 1.2 tiles (the Command Base 1.9) |
 
 Notes on the table:
 
@@ -1635,14 +1635,14 @@ slow, tell Claude Code: each effect's length is one number in the code.
 ### The callsign emblems (`art/contingency/`)
 
 One insignia for each vanguard that sent a colony, as struck metal and enamel: a strong outline first (it must read at 40 px
-in the top bar), brushed-steel edges with a real bevel lit from the upper left, enamel fields in the callsign's colour with
+in the top bar), brushed-steel edges with a real bevel lit from the upper left, enamel fields in the callsign's color with
 etched lines, one source of light inside each. No letters. On a transparent ground.
 
 | Emblem | What it shows (LORE.md, the four vanguards) |
 |---|---|
 | `cobalt` | A road-sign shield: the coast's towers, the tide in bands before them, an arterial road running out to sea with lit dashes. |
 | `rubicon` | A peak split by a glowing furnace arch, its pour and ingots below, over half a gear wheel. |
-| `viridian` | An ear of wheat over ploughed furrows, a rising sun behind, between two leaves. |
+| `viridian` | An ear of wheat over plowed furrows, a rising sun behind, between two leaves. |
 | `tyrian` | A planet whose Ring is the beam of a ledger's balance, a pan on each side. |
 
 `<name>.webp` 512 px (the banner, the cards, the start's seal; 35 to 61 KB) and `<name>-s.webp` 128 px (the plates, the top bar;
@@ -1655,7 +1655,7 @@ change to one shape leaves the rest as they were. Shown by `cgsEmblem` in `js/co
 Ithaca I as a survey map come alive: real mountain chains, rivers that run from them to the sea, folded coasts with bays and
 islands, polar ice breaking into floes, the sea from shelf turquoise to deep blue; lit from the upper left with a soft
 terminator, the sea's glint, thin cloud and a halo of air, the towns' lights on the night side; the territories as smooth
-borders over it, each owner's land tinted (soft, stronger at the edge) and outlined in its colour with a dark casing. The
+borders over it, each owner's land tinted (soft, stronger at the edge) and outlined in its color with a dark casing. The
 owner picked it on Dec 22 2026 from the redesign's options (shape 1, look A) for Contingency, the menu, the skies and the
 atlas, replacing the first globe (Nov 23 2026). Drawn by `js/contingency-draw.js` (README: Contingency, the screens).
 
@@ -1663,8 +1663,8 @@ atlas, replacing the first globe (Nov 23 2026). Drawn by `js/contingency-draw.js
 |---|---|---|
 | `globe/ithaca-2048.webp` | 2048×1024 | The surface, equirectangular (longitude −180° at the left edge, north up): each region's own ground (the Rust's red dunes and mesas, Greenreach's deep forest, Emberwood's reds, the Long Grass, Blackwater's wetlands, the Cinderlands' ash, Ringfall Basin and Cinder Rift, the Steamwells' pale terraces, the Shoals' reefs, the Bloom's violet), snow on the high ranges, rivers and lakes, the caps' ice and floes, the relief baked in as light from the upper left. Alpha is the land (255; 224 the sea), for the sea's glint. About 320 KB: the one fetched first. |
 | `globe/ithaca-4096.webp` | 4096×2048 | The same, sharper: fetched only when the globe is over `CGL.hdAt` (660) device px across (a desktop screen) and the GPU takes it. About 940 KB. |
-| `globe/ithaca-clouds.webp` | 1024×512 | The clouds' cover as grey (the trade winds' puffs, the winter storms' decks and swirls), turned 0.45 of the way round on the globe at the start (`CGL.cloudShift`), then drifting slowly east over the ground (below); half as thick over land (`CGL.landCloud`). It wraps left to right, so it can turn for ever. About 42 KB. |
-| `globe/ithaca-night.webp` | 1024×512 | The towns' lights as grey: along the coasts, the rivers and in the territories' hearts, few in the Bloom and none on the ice. Shown on the night side, faint where nobody holds the ground, bright where a colony does (`CGL.lights`). About 27 KB. |
+| `globe/ithaca-clouds.webp` | 1024×512 | The clouds' cover as gray (the trade winds' puffs, the winter storms' decks and swirls), turned 0.45 of the way around on the globe at the start (`CGL.cloudShift`), then drifting slowly east over the ground (below); half as thick over land (`CGL.landCloud`). It wraps left to right, so it can turn for ever. About 42 KB. |
+| `globe/ithaca-night.webp` | 1024×512 | The towns' lights as gray: along the coasts, the rivers and in the territories' hearts, few in the Bloom and none on the ice. Shown on the night side, faint where nobody holds the ground, bright where a colony does (`CGL.lights`). About 27 KB. |
 
 How they're made (reproducible, fixed seeds): `python3 tools/atlas/make.py all` remakes the planet from nothing, about 20
 minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
@@ -1672,7 +1672,7 @@ minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
 | Step | What it does |
 |---|---|
 | `make.py land` | The land. `shape.py` says where everything is (the first atlas's fields from `first_shape.py`, then what is carved, joined, raised and set as islands; which borders follow mountains and which rivers); `land.py` grows the mountains and runs the rivers down them (the slow part, in C: `planet.c`), to `out/land-4096.npz`. |
-| `make.py paint` | The picture: the regions' ground, snow, sea and light (`paint.py`; `grade` is the last step of colour, a little richer than a satellite's so regions read through the air), to `out/surface.png`. |
+| `make.py paint` | The picture: the regions' ground, snow, sea and light (`paint.py`; `grade` is the last step of color, a little richer than a satellite's so regions read through the air), to `out/surface.png`. |
 | `make.py pack` | The files above and `lore/ithaca-map.webp`; the clouds and the lights are `sky.py`. |
 | `make.py lines` | The outlines, traced from the land into `js/contingency-globe.js`, and the markers' places and the coarse territory map in `js/contingency-atlas.js`. The rules in that file (territories, borders, crossings) are never touched. |
 | `make.py data` | `tools/atlas/data/`: the land as small files for other tools (its README.txt). |
@@ -1688,7 +1688,7 @@ drawn from its picture: `python3 tools/atlas/finer.py GROUND`, then `python3 ren
 are `dist/globe.js` (2048, clouds and lights) and `dist/globe-hd.js` (4096), fetched when Contingency first opens.
 
 **The clouds drift** (the owner's loose end, Nov 23 2026): they are a layer of their own over the ground, turning a
-little faster than it, east, so the globe reads as having weather: `CGL.cloudDrift` (1/1100 of the way round a second,
+little faster than it, east, so the globe reads as having weather: `CGL.cloudDrift` (1/1100 of the way around a second,
 a lap in about 18 minutes; by the page's clock, never the run's), still when the device asks to reduce motion. The
 picture moves as a whole (no bands sliding at different speeds, which would smear it over a long session). In WebGL only
 the planet's canvas is drawn again, each `CGL.cloudStep` (0.5) device px of drift; the per-pixel globe keeps the shaded
@@ -1708,9 +1708,9 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 | `lore/ithaca-then-now.webp` | 1600×840 | Ithaca I, then and now, on the guide's Ithaca I page (Dec 23 2026; it replaced the catalog plate, whose numbered planets read as "Corvane IV"): two globes in two plates, the same face (longitude −106°, latitude 16°), size and light. Left, as the survey found it at T−60: coral rock, dust and ice, the Bloom in wide bands along the ringfall belt and either side of it (LORE.md: Before the garden), hardly any of it in the Rust, which is the same bare ground in both. Right, as it is now: the Contingency globe's own face. Made by `python3 tools/atlas/make.py thennow` (`tools/atlas/then_now.py`, fixed seeds, under two minutes) from `globe/ithaca-4096.webp`, the clouds and `tools/atlas/data/territory.png`: the relief is read off the globe's own picture and lit again over bare ground, so coasts, mountains, rivers, seas, caps and the Cinderlands are the same in both. `FACE`, `LIGHT` and the Ring's `OPEN` and `SLANT` are at its top, the bands in `bloom`. No words in it: the page writes the dates over it, and shows it as two halves (`.lp-pair` in style.css), cut closer on a phone so the globes are bigger. About 180 KB. |
 | `lore/atlas.webp` | 2400×1620 | The atlas of Ithaca I (LORE.md: The atlas, approved by the owner): every region, territory, sea and named place, the ringfall belt, Argos in the corner. The planet's own picture lettered, made by `python3 tools/atlas/make.py atlas` (`tools/atlas/atlas.py`: where each name goes, the legend, Argos); shown on the guide's The atlas page, a tap enlarging it. `lore/atlas-globe.webp` (1760×680): three sides of the globe, from the same command. |
 | `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face (`js/menuplanet.js`, and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
-| `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`, `seafloor`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. Its header has the WebP line (quality 70, each under about 170 KB). The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn (last: Dec 23 2026). |
-| `lore/region-colony.webp` | 1600×900 | Not in the guide: a colony at night in autumn forest, the About screen's picture and backdrop. A real game in photo mode, 62 px a tile. |
-| `lore/murmur-<class>.webp` | 480×360 | The Scuttler, Brute, Leech (feeding, with the power line it drinks from), Spitter and Sapper at night, 3/4 view, built to LORE.md's art brief. Made with `renderer/b/murmur_moles.js` (`hero=1&hi=2&tod=night`, the Leech `pose=feed`), bloomed with `compose_any.py --b1 12 --b2 34 --glow 1.3`, then cropped round the animal to 480×360 WebP by `renderer/post/murmur_lore.py`. The exact jobs are in `renderer/jobs.txt`; `tools/rerender.py 'lore/murmur-'` remakes them. |
+| `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`, `seafloor`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. WebP, quality 70, each under about 170 KB. The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn: `node tools/retake-pictures.js regions-1,regions-2 --install` (last: Dec 26 2026, for the natural land). |
+| `lore/region-colony.webp` | 1600×900 | Not in the guide: a colony at night in autumn forest, the About screen's picture and backdrop. A real game in photo mode, 62 px a tile (`node tools/retake-pictures.js region-colony --install`). |
+| `lore/murmur-<class>.webp` | 480×360 | The Scuttler, Brute, Leech (feeding, with the power line it drinks from), Spitter and Sapper at night, 3/4 view, built to LORE.md's art brief. Made with `renderer/b/murmur_moles.js` (`hero=1&hi=2&tod=night`, the Leech `pose=feed`), bloomed with `compose_any.py --b1 12 --b2 34 --glow 1.3`, then cropped around the animal to 480×360 WebP by `renderer/post/murmur_lore.py`. The exact jobs are in `renderer/jobs.txt`; `tools/rerender.py 'lore/murmur-'` remakes them. |
 
 The guide also shows the game's own `buildings/lander@0`, `lander@1`, the night Trade Post, Uplink, Command Base and
 *Wren* (`tod/night/...`); the four callsign emblems are inline SVG in the page.
@@ -1728,12 +1728,12 @@ drawn as they are (`TOD_NEVER` takes in keys ending `-hollow`).
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `ground-hollow`, `water-hollow`, `rock-hollow` (+ `ground-glow`, `water-glow`) | Cave floor of grey-violet silt and worn stone flags under the Bloom's moss and root-veins; black lakes with the roof's Bloom reflected; the black cave wall | 512 seamless, as every biome; the rock darkens toward the middle of a mass (`hollowRockDark`) |
+| `ground-hollow`, `water-hollow`, `rock-hollow` (+ `ground-glow`, `water-glow`) | Cave floor of gray-violet silt and worn stone flags under the Bloom's moss and root-veins; black lakes with the roof's Bloom reflected; the black cave wall | 512 seamless, as every biome; the rock darkens toward the middle of a mass (`hollowRockDark`) |
 | `cliff-hollow`, `wall-hollow` | A ledge face (128×48); the cave wall's face where rock meets floor (128×64, new) | `wall-hollow` on a floor tile under a rock tile, 0.7 of a tile tall (`hollowWall`) |
 | `chasm-*-hollow` | The canyon set, its void deeper than any surface canyon's | as the canyon set |
 | `plant-hollow-1…6` (+ `-glow`) | Bracket fungus, geode puffballs, a tendril star, gypsum cave flowers, a dripstone, a spore cushion | as every biome's plants; its glow from the art itself zoomed in, `drawPlantGlow`, so keep it crisp |
 | `vein-hollow` (+ `vein-glow-hollow`) | The Bloom-vein node, the Hollow's Fiber: root-veins heaving out of the floor round three glowing bulbs | the resource `vein`'s art, 1.4 tiles, anchor [0.5, 0.6145] |
-| `floater-hollow` (+ glow) | A floating Crystal mass: a raft with a crust of lilac crystal on top, a crystal beard and roots below | 8.3 tiles, over each mass in `S.hollow.masses`, drawn with each tile under it but only on the platform and the chasm round it (`hollowDecorTile`) |
+| `floater-hollow` (+ glow) | A floating Crystal mass: a raft with a crust of lilac crystal on top, a crystal beard and roots below | 8.3 tiles, over each mass in `S.hollow.masses`, drawn with each tile under it but only on the platform and the chasm around it (`hollowDecorTile`) |
 | `chamber-hollow` (+ glow) | A side chamber's floor: robot parts laid out in rows | 3.35 tiles, over each of `S.hollow.chambers`, on open floor only |
 | `pillar-1-hollow`, `pillar-2-hollow` | Stone pillars with spiral grooves the Bloom climbs, fading up into the dark | 3.3 tiles, anchor [0.5, 0.8], on each of `S.hollow.pillars` (`drawPillar`) |
 | `deep-mound-hollow` | The Deep's mound: the Burrow's level 4, its tendril star risen | 5.6 tiles at the nests' size (`drawMound`) |
@@ -1744,11 +1744,11 @@ The night glow map also carries a faint light along a black lake's shore, a chas
 
 **The Murmur's tunnels, on every map.** The ridges are drawn in code as smooth curves (`tunnelRuns`, `paintRidges`,
 `paintRidgeVeins` in `js/render.js`; `renderer/tunnels/ridges.js` is the reference): each run of a network between forks
-and ends is one curve through its tiles, each tile's point nudged off its middle, the earth in the ground's own colour,
+and ends is one curve through its tiles, each tile's point nudged off its middle, the earth in the ground's own color,
 tapering where it's still digging, the veins glowing at night with pulses running back to the nest. The curves are
 smoothed so they sweep across the tile grid, and zoomed in they're drawn live at the screen's own resolution (filled
 outlines, layer by layer), so they stay crisp at any zoom; zoomed out they come from a baked layer, of which only the
-blocks round the tiles that changed are drawn again. The redraw (Nov 2026; proposal): loose spoil spilled either side,
+blocks around the tiles that changed are drawn again. The redraw (Nov 2026; proposal): loose spoil spilled either side,
 paler and drier than the ground with a damp foot; the shaded flank down-right; the back rounded in narrower, paler bands
 toward a pale crest; and here and there a short fissure off the crest where the crust split, with a pale lip (all in
 `paintRidges`, baked as before). Exits are art: `tunnel-exit` (1.05 tiles, anchor [0.5, 0.6145], with
@@ -1776,7 +1776,7 @@ morning, evening and night sets (`MURMUR_TOD_KEYS` in `art/tod/tod-keys.js`).
 | `scuttler-f0…3`, `brute-f0…3`, `leech-f0…3`, `spitter-f0…3`, `sapper-f0…3` | Walking frames, 256×256, straight down, facing right, no ground or shadow | The frame `MURMUR_LOOK.size` tiles across: Scuttler 0.62, Spitter 0.73, Leech 0.81, Brute 0.82, Sapper 0.9 (true to one another but the Brute, shrunk to fit the map), turned to face, a shadow under it; the frames go by the distance walked, its weight swaying with each step (`MURMUR_MOVE`, `murmurGait`) |
 | `leech-feed-f0…3` | Feeding: the star pressed to the power, pulsing open and lit, the sac swelling with each draw | Looped while `u.pose` is `feed` (0.18 s a frame) |
 | `spitter-spit-f0…3` | Wind-up (head back, pouches swollen and burning), the spit (jaws wide, the volley leaving), recoil (head thrust on, pouches emptied, the last grit leaving), recovering | `spit`: 0.42, 0.14, 0.2 and 0.24 s |
-| `sapper-dig-f0…3` | Digging in, nose first: each spade hand in turn thrown up and back with a load of soil, clods in the air over its back, a crater of fresh soil round the hole | `dig`, 0.13 s a frame |
+| `sapper-dig-f0…3` | Digging in, nose first: each spade hand in turn thrown up and back with a load of soil, clods in the air over its back, a crater of fresh soil around the hole | `dig`, 0.13 s a frame |
 | `sapper-under-f0…3` | Under the ground: only a dome of soil heaving and splitting, a short ridge behind it, crystal chips turned up in the cracks | `under`, 0.22 s a frame, only within sight of the colony (6 tiles of its buildings, bots or lamps); its fresh ridge is drawn behind it in code, like the tunnels |
 | `sapper-up-f0…4` | Coming up: the ground bursting, star and fingers breaking through, head and hands out, shoulders, climbing out | `up`, 0.17 s a frame, once, held on the last |
 | `<every key above>-glow` | The crystal's light alone (and the Leech's sac, the Spitter's pouches): the night render's glow pass, bloomed, one gain per creature | Added over the sprite (`murmurGlow`) as bright as it's charged (`u.charge`), weak by day and full at night, breathing |
@@ -1784,47 +1784,87 @@ morning, evening and night sets (`MURMUR_TOD_KEYS` in `art/tod/tod-keys.js`).
 | `fx-spit-hit` | The volley striking: 8 frames of 128 in a row (a violet-white flash, splinters flying back, charge crawling over the struck face, embers), from `renderer/fx/spit_impact.py` | One tile across, turned the way the volley came |
 
 The sprites are rendered hungry (`charge=0.3`): their light is added by the game, so a hungry one is dull and a full
-one burns. Everything else is drawn in code: the violet light on the ground round every Murmur at dusk and night
+one burns. Everything else is drawn in code: the violet light on the ground around every Murmur at dusk and night
 (the light pool tinted `WILD_COLOR`, as bright as it's charged), lamps and building glow dimming where a Leech drinks, a
 shorted building's dark gun and the arcs crawling over it, and the Sapper's fresh ridge. The Lore guide's Spitter
 (`art/lore/murmur-spitter.webp`) was rendered again for its brighter pouches.
 
 ### Batch 32: the atlas's landmarks (installed)
 
-Rendered with `renderer/b/landmark.js` (`renderer/tools/render_landmarks.sh`, then `renderer/tools/install_landmarks.py`
-writes the WebP files and prints each frame's scale and anchor; `--sheet` makes a review sheet). The set pieces of a
+Drawn anew on Dec 26 2026, each in two halves that install themselves: the landmarks of nature with `renderer/nature/landmarks.py`,
+what people made and The Dam's walls with `renderer/blend/made.py` (both below). `renderer/b/landmark.js` has their first look, kept
+for reference; its two scripts are gone. Passenger Town has its own (`renderer/b/ptown.js`). The set pieces of a
 Contingency battle (`js/landmarks.js`, README, Contingency), at true scale (10 world units a tile) in the buildings'
 57-degree view; the town's ground, Glass Lake and Silent Crater straight down. No ground is drawn: an invisible floor
 hides what's buried, soft stains blend each foot into the map. Every key starts `lm-`, so it all loads only in a battle
 with a landmark (`ensureLandmarkArt`; in the single file, `dist/landmarks.js` beside the page, with its morning,
-evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670 KB in all, and Passenger Town's own
+evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 1,860 KB in all, The Dam's walls among them, and Passenger Town's own
 (`lm-pt-*`, about 520 KB) on top, only in a game with that town.
+
+**The landmarks of nature** (the Spire, the Stone Forest, the Long Falls, the Clock Geyser, Glass Lake, Silent Crater) were
+redrawn on Dec 26 2026 to look like photographs of real places, as the natural land does (NATURE, `js/nature.js`); the old and the new land show the
+same pictures. They come from `renderer/nature/landmarks.py`, not from `landmark.js` anymore:
+`cd renderer && python3 nature/landmarks.py <out> geyser`, look at `<out>/geyser-*.png`, then
+`python3 nature/landmarks.py install <out> geyser` (WebP into `art/landmarks` and `art/tod`, each within its byte limit in `MOST`).
+The standing ones are solid shapes in `scenes.h` (a height or distance function and a material each), lit by a small path
+tracer (`trace.c`, built by the script with `cc`) with the sun at the upper left and their own soft shadow in the picture; one trace gives day,
+morning, evening and night, each brought to the light the game puts on the ground then. The lake and the crater are height fields
+seen straight down (`flat.py`), by day only. After dark a landmark that stands tall gets a little moonlight on the faces turned to it
+(`moon`), so that it reads against its own shadow; the Spire's rubble takes the violet its crystals throw, so that it lies on the lit ground
+and not in a black hole. `install` stops at a picture that its canvas cuts off (any alpha over 4 in the outermost row or column). It
+rounds what is see-through to 64 steps itself (32 or fewer for the pictures in `SOFT`) and packs it without loss: smaller than `cwebp`'s own
+`-alpha_q 70`, whose few steps show as rings in soft shadows and glows, and the bytes saved go to the colors. A flat picture's fine detail belongs in
+its color, over a smooth see-through part (`smoother` in `flat.py`): the crater went from 82 to 44 KB that way. The Stone Forest has six
+shapes; `lmStones` gives each pillar the one whose nearest twin is furthest away, 2% under to 16% over its size. What to keep to when one is changed: its anchor and scale (the solid tiles stand
+under its rock; where they do change, give the file a new name, as `lm-spire-b.webp` and `lm-pillar-1b.webp` have: on a slow line `sw.js` shows a
+returning player the picture kept from last time, which mustn't be drawn by the new one's measures); earth, scree or snow run up against its foot, thinning out to nothing, never a hard edge; quieter than a deposit, and no color
+that could be Ore, Crystal, Uranium, Titanium or Stone unless it is that; look at it in the game at 24, 40, 72 and 110 px a tile, by day
+and at night, before looking at the picture itself. What moves is in `js/landmarks.js`, made of a few small soft pictures drawn once from noise
+(`lmPuffPic`, `lmFoamPic`, `lmThreadPic`) and tinted to the hour (`lmWhite`), still under reduced motion (`lmStill`). The geyser's jet is a
+loop of 22 pictures (`LM_JET`, `lmJetPic`): two thousand drops thrown up in surges, each on its own fall, wrapped round so that the end runs
+into the start, soft to nothing before the picture's edge; they are drawn one at a time in the last seconds before an eruption, so that no frame is slow.
 
 | Key | What | How it's drawn |
 | --- | --- | --- |
-| `lm-hull` | The Pathfinder's hull: the long white joint lander lying half-buried, its Accord stripe faded, the seed vault's hatch open, drift sand banked along it | 7.96 tiles, its middle on the line between the two rows of its 5 × 2 tiles; the Seed Vault mission's and Pathfinder salvage's hull too (loaded there as well, drawn the same way over its tile) |
-| `lm-spire` (+ `lm-spire-glow`) | The Ring Shard Spire: a curved slab of the Ring driven in, a tall lilac crystal spire out of it, crystals and rubble round its foot | 5.54 tiles, anchor [0.5, 0.8]; its glow added, breathing, faint by day and full at night |
-| `lm-pillar-1…3` | The Stone Forest: banded red sandstone columns, worn and faceted; 3 a hoodoo with its cap | 2.38 tiles, one on each pillar tile |
-| `lm-falls` | The Long Falls: the lip of the cliff, the water going over it and the foam in the pool | 4.31 tiles at the cliff's foot (the cliff is the map's rock, the pool and stream its water); streaks and spray animated in code |
-| `lm-geyser` | The Clock Geyser: the sinter cone and its terraces, cream to rust, warm pools stepping down, the dark vent | 4.02 tiles; the eruption (a column of steam, the seething before it) drawn in code from the simulation's clock |
-| `lm-house-1…3` | Passenger Town's houses in a game saved before Dec 23 2026 (`lmTownOld`): small bungalows, gable roofs (red, slate, green), porch, door, hedge, mailbox; the windows lit at night | 1.72 tiles, on each house tile |
-| `lm-sign` (+ `lm-sign-glow`) | The welcome sign: WELCOME TO ITHACA, PASSENGER TOWN, a flower bed; lit at night | 1.82 tiles; its lettering's glow added after dark, flickering now and then |
-| `lm-town`, `lm-town-s` | The ground under those houses: mown lawns, the street with its faded centre line and grass in the cracks, sidewalks, walks | 9 tiles square, straight down, with the ground (the compact town: one row of houses) |
-| `lm-pt-welcome`, `-home` | Passenger Town, the owner's look B, "the district" (`renderer/b/ptown.js`; `renderer/tools/render_ptown.sh`, then `renderer/tools/install_ptown.py`): the avenue's north side, two prefab blocks six storeys high with loggias, the second with a tower of ten, WELCOME and HOME in red letters on their roofs. All of the town is Arrival City's concrete and windows, neutral and long empty: moss, ivy, long grass, street trees grown big; after dark the letters and about a quarter of the windows are lit | 3.94 tiles, each on its 3 × 1 |
+| `lm-hull` | The Pathfinder's hull: the long white joint lander half under the sand it came down in, rippled drifts along it and over its tail, the Accord stripe faded to gray, PATHFINDER worn thin on its side, the seed vault's hatch open with its ramp down | 7.96 tiles, its middle on the line between the two rows of its 5 × 2 tiles; the Seed Vault mission's and Pathfinder salvage's hull too (loaded there as well, drawn the same way over its tile) |
+| `lm-spire` (+ `lm-spire-glow`) | The Ring Shard Spire: a split shard of gray moon rock leaning out of the ground it heaved up, six-sided violet crystal growing out of its cracks in uneven crusts, bare rock between them, and broken among the slabs around its foot | 5.54 tiles, anchor [0.46, 0.66]; its glow (the crystals and what they light on the rock) added, breathing, faint by day and full at night |
+| `lm-pillar-1…6` | The Stone Forest: rust-brown sandstone in beds of uneven thickness, cracked down its joints, dark varnish and pale dust on it, undercut by the wind; a stout one, a thin one, a hoodoo with its cap, a broken stump leaning on its rubble, a tall one, two on one foot | 3.57 tiles (384 px; wider than the first ones, 2.38, so that the shadow is whole; the rock itself is as large as it was), anchor [0.5, 0.58], one on each pillar tile |
+| `lm-falls` (+ `lm-falls-flow`) | The Long Falls: a wet, mossy bluff as wide as the rock behind it, dark smooth water in a notch before it goes over, strands that let the rock show, side trickles running from ledge to ledge, froth in the pool | 4.31 tiles at the cliff's foot (the pool and stream are the map's water); threads of water sliding down inside `lm-falls-flow` (a mask: where water falls), foam and spray in code (`lmFalls`) |
+| `lm-geyser` | The Clock Geyser: a pale sinter mound, scalloped terraces that come and go, shallow pools held behind their rims, gold and rust mats where the hot water runs off | 4.02 tiles, drawn (`lmLow`) under the animals and robots walking on it, its cone (`LM_CONE`, cut out of the same picture) again in front of them; its breath of steam, the seething before it goes, the eruption and the steam that hangs after it in code (`lmGeyserPlume`) from the simulation's clock |
+| `lm-house-1…3` | Passenger Town's houses in a game saved before Dec 23 2026 (`lmTownOld`): small shelters nobody ever lived in, ribbed sheet roofs (red, slate, green) rusted, patched and slipping, a porch, weeds to the sills, a creeper up one corner, every window dark | 1.72 tiles, on each house tile, each moved and scaled a little on its own; after dark a lamp in one house in three, drawn in code on its right-hand pane (`lmPane`; `LM_PANES` has the pane's corners in each picture, so a house reshaped needs them anew) |
+| `lm-sign` (+ `lm-sign-glow`) | The welcome sign: a chipped enamel board leaning back on two posts, WELCOME TO ITHACA, PASSENGER TOWN, a creeper over one corner, its flower bed gone to dry stalks and loose stones, so that it suits sand, snow and grass; its two lamps still come on | 1.82 tiles; `-glow` is the same scene, all of it black but the worn letters and the lamps' wash on the board, added after dark, flickering now and then |
+| `lm-town`, `lm-town-s` | The street in front of those houses: cracked asphalt with grass come through it, a worn center line, going to pieces over its last tile, pavements and paths of slabs heaved, turned or lost. The lawns are the game's own ground, a few darker tufts on them | 9 tiles square, straight down, by day only, with the ground (the compact town: one row of houses) |
+| `lm-pt-welcome`, `-home` | Passenger Town, the owner's look B, "the district" (`renderer/b/ptown.js`; `renderer/tools/render_ptown.sh`, then `renderer/tools/install_ptown.py`): the avenue's north side, two prefab blocks six stories high with loggias, the second with a tower of ten, WELCOME and HOME in red letters on their roofs. All of the town is Arrival City's concrete and windows, neutral and long empty: moss, ivy, long grass, street trees grown big; after dark the letters and about a quarter of the windows are lit | 3.94 tiles, each on its 3 × 1 |
 | `lm-pt-flats`, `-school` | A low L of flats, a mosaic on its gable; the school, its yellow trim, painted court, swing and climbing dome | 2.95 tiles, each on its 2 × 2 |
-| `lm-pt-stele`, `-tram` | The clock with the Ring round its top, on the square (as Arrival City's); two tram cars waiting at a glass shelter, grass round the wheels | 2 and 2.6 tiles, on 1 × 1 and 2 × 1 |
+| `lm-pt-stele`, `-tram` | The clock with the Ring around its top, on the square (as Arrival City's); two tram cars waiting at a glass shelter, grass around the wheels | 2 and 2.6 tiles, on 1 × 1 and 2 × 1 |
 | `lm-pt-ground`, `-ground-s` | The town's ground: old lawns, the avenue and side street cracked and overgrown, sidewalks, two tram tracks, the paved square (`-s`: the compact one's three rows) | 11 tiles square, straight down, by day only: the ground's light grades it |
 | `lm-pt-shade-n`, `-shade-s` | The shadows its buildings throw on the ground, black and see-through: the avenue's north side, and the rest | 13 tiles square, straight down, one for each time of day (the sun moves; the low morning and evening ones are shortened) |
-| `lm-lake` | Glass Lake: clear ice, dark over the deep, bubbles, cracks, snow drifted at its rim | 12 tiles square, straight down, with the ground |
-| `lm-crater` | Silent Crater: the bowl, its rim and central peak, scattered rocks, fading into the ground | 8 tiles square, straight down, with the ground |
-| `lm-shaft` | A shaft of the Breach Fields: a hole down into the Hollow, its lip of heaved earth crusted with violet crystal, root-veins running over the edge | 1.61 tiles; a violet breath of light over it in code |
-| `lm-wreck-kestrel`, `-survey`, `-halvard` | The failed landings, half-buried, the hatch toward you: the *Kestrel* (a boxy cargo lander broken in two, in the reeds), the *Ninth Survey* (a slim craft, its antenna mast and dish, under ash), the *Halvard* (a relay tender nose-down, red-gold leaves in its open bay) | 4.94 tiles over its 3 × 2 tiles; a ring fills at the hatch while it's held |
+| `lm-lake` | Glass Lake: ice clear to its bed, dark over the deep, cracks going down into it, bubbles frozen in stacks, a ridge of broken plates from shore to shore, stones and drifted snow at its rim | 12 tiles square, straight down, with the ground |
+| `lm-crater` | Silent Crater: a slumped wall in steps, a floor with a central peak and small later craters, rock thrown out around it | 8 tiles square, straight down, with the ground; mostly light and shadow laid over it, so the ground's own grain goes on across it |
+| `lm-shaft`, `-2`, `-3` | A shaft of the Breach Fields (three, so that no two beside each other are alike): the ground broken away in a ragged mouth, slabs heaved up on one side of it, a crack or two running out, pale and dark layers of rock on the wall the sun reaches, black below, two or three clumps of dull crystal on the lip, roots over the edge | 1.61 tiles; in code a faint violet low on one wall after dark, and a breath of pale air out of it and in again (`lmShaftGlow`), still under reduced motion. Never more light than that: a bright ring around each reads as a Crystal deposit |
+| `lm-wreck-kestrel`, `-survey`, `-halvard` | The failed landings, the hatch toward you: the *Kestrel* (a boxy cargo lander broken in two, half under the marsh, reeds grown up around it), the *Ninth Survey* (a slim craft burnt and banked with ash, its antenna mast and dish down), the *Halvard* (a relay tender nose-down at the end of its furrow, its open cargo bay full of leaves) | 4.94 tiles over its 3 × 2 tiles; a ring fills at the hatch while it's held |
+
+**The landmarks people made** (the hull, the wrecks, the shafts, the sign, the old houses and their street) were redrawn on Dec 26 2026 to
+look like photographs from the air, as the natural land does; the old and the new land show the same pictures. They come from
+`renderer/blend/` (Blender's Cycles from Python: `pip install bpy`), not from `landmark.js` anymore:
+`cd renderer/blend && python made.py <out> hull day quick`, look at `<out>/day/hull.png` on the region's own ground color, then all four hours
+without `quick`, then `python install_made.py <out> hull` (WebP into `art/landmarks` and `art/tod`, each within its byte limit in `MOST`).
+`kit.py` has the parts: `skin` (a painted metal skin with panel lines, chips, rust, scorch and torn holes, one picture for color, relief and what is
+gone), `hull` and `plate` (that skin on a dented form), `Earth` (the ground a thing threw up and lies in, in the region's own color, fading out
+in crumbs), `stones`, `blades` (reeds and grass), `litter` (leaves), `concrete`, and the light of each hour, set so that level ground
+comes out the color the game's own has then. What to keep to when one is changed: its frame (`FRAMES`: scale, anchor, size), so that the solid
+tiles stay under it; nothing whole and nothing straight that has lain there thirty years; earth, sand, mud or leaves run up against
+it on every side, never a clean outline; one thing to know it by at 24 px a tile (the split in the *Kestrel*, the *Halvard*'s wings, the hull's drifts);
+only what would really give light glows after dark. Look at it in the game at 24, 40, 72 and 110 px a tile, by day and at night, before the picture itself.
+The game draws a wreck and the hull in two layers: the whole picture on the ground (`lmApron`, under the robots, with roads, tracks and oil
+showing through ragged gaps in it, `lmTorn`, and a covered deposit drawn again on top), then the craft alone standing up in front (`lmDraw`, cut to its outline in `LM_BODY`,
+in tiles from the anchor). Move or reshape the craft in the art and its outline has to follow. The shafts are holes, so they are all on the ground.
 
 ### Batch 31: the Harrow, the behemoth (installed)
 
 The owner chose direction A of the behemoth sheet (design/behemoth/BEHEMOTH-SHEET.md): **the Harrow**, the walking siege
 mound, with two borrowings (Scuttlers riding in its spine crack, a cave-in crater where it comes up). Rendered with
-`renderer/b/murmur_behemoth.js` (`c=harrow&game=1`: every pose centred on the body like the walk, the ground effects
+`renderer/b/murmur_behemoth.js` (`c=harrow&game=1`: every pose centered on the body like the walk, the ground effects
 left to the game) at 1024 and composed to 512 by `renderer/tools/render_harrow.sh`, hungry (`charge=0.3`), at every
 time of day; `renderer/tools/install_harrow.py` writes the WebP files and the glow images. In the Murmur's lazy bundle
 with the rest of them (`MURMUR_ART`, `MURMUR_TOD_KEYS`, `dist/murmur.js`). Made a fifth smaller on the map (Nov 22
@@ -1840,7 +1880,7 @@ instead of 13 for about the same bytes.
 | `harrow-die-f0` | Dying, staggering: reeled back and rolled, head down, jaws wide, cracks of light racing across every plate (the seams and eight more, blazing) | `HARROW_DEATH` (`drawHarrowDying`): the first 0.9 s, swaying, its glow stuttering and racing out from the core (the glow clipped to a growing disc) |
 | `harrow-die-f1` | Toppling onto its side, half its spires snapped off, the light in its seams going | 0.9 to 1.9 s, rolling a quarter tile to its side; the snapped spires are code: 28 shards flung out, tumbling, landing and fading (`drawHarrowDeathFx`) |
 | `harrow-fall-f0` | Dead: rolled onto its side, limbs limp, the light gone, spires broken off beside it | Its body where it fell (`S.mur.husks`) from 1.9 s (the thud: a ring of dust in code, the screen shaking), its core gathering light, bursting at 2.8 s (a violet flash and shockwave in code) and going dark; fading out over its last 10 s |
-| `harrow-up-f0…2` | Coming up out of the ground: the ground bursting with only its spires and hands through, head and shoulders out, climbing out; a crater of broken earth, torn slabs and lit cracks round it | `up`, `HARROW.up` s, once |
+| `harrow-up-f0…2` | Coming up out of the ground: the ground bursting with only its spires and hands through, head and shoulders out, climbing out; a crater of broken earth, torn slabs and lit cracks around it | `up`, `HARROW.up` s, once |
 | `harrow-crater` | The cave-in crater it leaves: a dark throat, a heaped rim, torn slabs, cracks lit faintly | On the ground where it came up (`S.mur.craters`), 4.8 tiles, fading over its last minute (`HARROW.crater` s); its light at dusk and night. It stays open as a tunnel exit, so the exit's own art stands in its middle until warbots collapse it |
 | `harrow-cracks` | The slam's broken ground: a disc of split earth, the cracks lit violet, slabs heaved up | Where it slammed (`S.mur.cracks`), 6 tiles (`HARROW_CRACKS`: the slam's reach, which didn't shrink with it), fading in 20 s, its light strongest at first |
 | `<every key above>-glow` | The crystal's light alone: the night glow pass, bloomed, one gain for every frame | Added over it as bright as it's charged, by day faint and full at night |
@@ -1851,20 +1891,20 @@ bar (2 tiles wide) and its ring on the minimap. The slam's dust, ring and flash 
 
 ### Batch 18: the Airship and the Mooring Mast (installed)
 
-The owner chose direction C from the design sheet (`renderer/preview/airship_sheet.py`): the **armoured blimp** and the
-**armoured pylon**. Rendered with `renderer/b/airship.js` and `renderer/b/mast.js` (`v=c`), both teams, at every time of
+The owner chose direction C from the design sheet (`renderer/preview/airship_sheet.py`): the **armored blimp** and the
+**armored pylon**. Rendered with `renderer/b/airship.js` and `renderer/b/mast.js` (`v=c`), both teams, at every time of
 day, by `renderer/tools/render_airship.sh`; `renderer/tools/install_airship.py` writes the WebP files (jobs.txt lists
 each one; RENDERER.md, "The Airship and the Mooring Mast").
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `airship@0`, `airship@1` (+ morning, evening, night in `art/tod/<time>/bots/`) | The armoured blimp: a stubby, flattened envelope in the Cargo Plane's and the Bomber's armour (gunmetal plates, team-colour strips along its creases, an armoured hood with a sensor visor and lit bridge windows), four ducted lift fans on pylons at its corners, a V-tail; its cargo pod is under the belly, out of sight. Straight down, facing right, 512 px, 30 world units across | `drawAirship` (from `drawPlane`, so a falling wreck's stand-in draws too): 3 tiles across × (0.94 + 0.1 × its height), so a touch bigger as it climbs off a Mast and smaller as it comes down; the hull runs about 2⅓ tiles. Turned to its heading. Moored it hangs at the Mast's mooring cup, 0.75 of a tile up the screen (the cup's mark, [0.5, 0.08] of the Mast's art; `AIRSHIP.lift`), its nose (the art's `dock` mark, 0.3855 of the frame ahead of its middle: `AIRSHIP.nose`) at the cup and its body lying back along the line; it rises off the cup and settles onto it in place, its shadow falling further off as it climbs |
+| `airship@0`, `airship@1` (+ morning, evening, night in `art/tod/<time>/bots/`) | The armored blimp: a stubby, flattened envelope in the Cargo Plane's and the Bomber's armor (gunmetal plates, team-color strips along its creases, an armored hood with a sensor visor and lit bridge windows), four ducted lift fans on pylons at its corners, a V-tail; its cargo pod is under the belly, out of sight. Straight down, facing right, 512 px, 30 world units across | `drawAirship` (from `drawPlane`, so a falling wreck's stand-in draws too): 3 tiles across × (0.94 + 0.1 × its height), so a touch bigger as it climbs off a Mast and smaller as it comes down; the hull runs about 2⅓ tiles. Turned to its heading. Moored it hangs at the Mast's mooring cup, 0.75 of a tile up the screen (the cup's mark, [0.5, 0.08] of the Mast's art; `AIRSHIP.lift`), its nose (the art's `dock` mark, 0.3855 of the frame ahead of its middle: `AIRSHIP.nose`) at the cup and its body lying back along the line; it rises off the cup and settles onto it in place, its shadow falling further off as it climbs |
 | (code) | Its four lift fans turning | The `fan0`–`fan3` marks (fractions of the frame from its middle, `AIRSHIP_ART.fans`): over each, a dark blur over the art's still blades and three blades sweeping round with a fading motion trail, faster in the air, darker at night (`drawAirshipFans`); none when a fan is under 2.5 px |
 | `airship-shadow` | Its silhouette (the day render's alpha), softened, 256 px, black | Down-sun of it like a plane's shadow: 0.8 of a tile down (and 0.7 of that across) moored, 1.05 cruising, at about 0.3 by day and fainter at night |
-| (code) | Its light at night | The light pool, in its team colour, on the ground where its shadow falls (the night render's windows, nav lights and strips are in the art) |
-| `mast@0`, `mast@1` (+ morning, evening, night) | The Mooring Mast: a faceted concrete pylon banded in armour, a fuel line up its side in glowing Fuel-orange collars, an armoured clamp head under the mooring cup; at its foot a bunkered loading bay with a lit blast door, a cargo lift and blast walls | `B3D`: one tile (scale 1.4, anchor [0.5, 0.615]), like the other buildings; its site is the shared `site` art |
+| (code) | Its light at night | The light pool, in its team color, on the ground where its shadow falls (the night render's windows, nav lights and strips are in the art) |
+| `mast@0`, `mast@1` (+ morning, evening, night) | The Mooring Mast: a faceted concrete pylon banded in armor, a fuel line up its side in glowing Fuel-orange collars, an armored clamp head under the mooring cup; at its foot a bunkered loading bay with a lit blast door, a cargo lift and blast walls | `B3D`: one tile (scale 1.4, anchor [0.5, 0.615]), like the other buildings; its site is the shared `site` art |
 
-The line between a linked pair is drawn in code: dashed, in its owner's colour, from mooring cup to mooring cup, while
+The line between a linked pair is drawn in code: dashed, in its owner's color, from mooring cup to mooring cup, while
 either Mast (or one of its Airships) is selected, its dashes running along it (`drawMastLine`). The Airship's
 load (goods and riders) is shown on its panel, not on the sprite: the pod hides it.
 
@@ -1884,18 +1924,18 @@ scene with `renderer/b/wreck.js` (RENDERER.md: the `wreck` scene, its `c=` and `
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `wreck-cargoplane` | The Cargo Plane, come down belly first: the nose broken off at the flight deck, swung aside and dug in; the tail snapped behind the wing and twisted away, its T-tail knocked flat; the right wing folded down onto the ground; the left wing missing its tip and its outer engine (they broke away in the fall: the engine lies on its side beside it); the roof burned through behind the wing, its frames showing. 512×512, 26 world units across (2.08 tiles) | Straight down, nose right, no ground, its own soft shadows baked in. Centred on where the wreck lies (`S.wrecks` x, y), turned to its heading (`a`), drawn `scale` tiles across (`ambWreckArt` in `js/ambient.js`, from `drawRemains`, over the burnt ground and under the growth) |
+| `wreck-cargoplane` | The Cargo Plane, come down belly first: the nose broken off at the flight deck, swung aside and dug in; the tail snapped behind the wing and twisted away, its T-tail knocked flat; the right wing folded down onto the ground; the left wing missing its tip and its outer engine (they broke away in the fall: the engine lies on its side beside it); the roof burned through behind the wing, its frames showing. 512×512, 26 world units across (2.08 tiles) | Straight down, nose right, no ground, its own soft shadows baked in. Centered on where the wreck lies (`S.wrecks` x, y), turned to its heading (`a`), drawn `scale` tiles across (`ambWreckArt` in `js/ambient.js`, from `drawRemains`, over the burnt ground and under the growth) |
 | `wreck-bomber` | The Vulcan Bomber: radome and canopy broken off and rolled ahead, the right wing's tip pod gone, the left fin flat on the ground beside the tail, the right one bent outward, a tailplane bent down, the deck over the engines burned through. 24 units (1.38 tiles) | The same |
-| `wreck-airship` | The Airship (the armoured blimp, `b/airship.js` `v=c`): settled heavily, its envelope collapsed on itself, long, flattened and buckled into folds, kinked behind the middle, the nose crushed into the ground, burned through in three places to its ring frames; one lift fan torn off and lying on its side, the others hanging off bent pylons, a V-tail fin flat on the ground. 34 units (3.4 tiles) | The same |
+| `wreck-airship` | The Airship (the armored blimp, `b/airship.js` `v=c`): settled heavily, its envelope collapsed on itself, long, flattened and buckled into folds, kinked behind the middle, the nose crushed into the ground, burned through in three places to its ring frames; one lift fan torn off and lying on its side, the others hanging off bent pylons, a V-tail fin flat on the ground. 34 units (3.4 tiles) | The same |
 
-All three are neutral (one picture for every team: burnt, their team colours dead) and have morning, evening and night
+All three are neutral (one picture for every team: burnt, their team colors dead) and have morning, evening and night
 versions (`art/tod/<time>/bots/`, keys in `art/tod/tod-keys.js`). **How they were made:** `wreck.js` builds the
 aircraft with its own scene, then bakes every mesh into world space and cuts it into small triangles (so it can bend and
 tear anywhere), gives each triangle to a piece by where it lies (the pieces, their hinges and how each lies are in
 `WRECKS` at the top of the file), crumples the pieces (harder where they tore), lays them on the ground, and chars the
-paint through its vertex colours: soot over the hottest places, heat-browned metal round them, grey-white ash where the
+paint through its vertex colors: soot over the hottest places, heat-browned metal around them, gray-white ash where the
 alloy burned through, scorched paint at the edges; every glow is dead, and the inside of the skin, seen through a tear,
-is black. A few torn panels lie round it. A shadow catcher keeps only the shadows; the sun is kept high (52° or more), so
+is black. A few torn panels lie around it. A shadow catcher keeps only the shadows; the sun is kept high (52° or more), so
 the shadows stay short when the game turns the wreck. Rendered at 1024 and composed with
 `compose_any.py --b1 5 --b2 15`, then saved as WebP (quality 82) into `art/bots/` and `art/tod/<time>/bots/`:
 
@@ -1909,7 +1949,7 @@ python3 compose_any.py out/wreck/day wreck-cargoplane wreck-bomber wreck-airship
 The Airship's needs `renderer/b/airship.js` (branch `airship-art` until it's merged). The rest of a crash is drawn in
 code: the fall (the aircraft's own sprite drawn by `drawPlane` into a canvas of its own and charred, squeezed as it rolls
 and pitches, flames licking back off it, pieces breaking away, its shadow and a thick smoke trail), the fireball, fires
-and scorch marks, the burnt ground under the wreck, its smouldering and embers, and what grows over it. An aircraft
+and scorch marks, the burnt ground under the wreck, its smoldering and embers, and what grows over it. An aircraft
 added later with no `wreck-<type>` art of its own is drawn as its outline, broken in two and charred, until it has one.
 
 ### Batch 20: oil seeps as puddles of crude (installed; no images)
@@ -1924,14 +1964,14 @@ tiles (`js/seep.js`), so any layout of tiles comes out right, and it is baked wi
 sharp chunks at 64 and 128 px a tile, and the night glow map), so it costs nothing per frame.
 
 How it is made (`seepGeometry`, a port of `renderer/terrain/oil_puddles.py` direction b): a disc on each oil tile (its
-size from how much crude is left, jittered a little), a lobe or two off each, bridges to its oil neighbours, and the
+size from how much crude is left, jittered a little), a lobe or two off each, bridges to its oil neighbors, and the
 droplets (placed once, just outside the full shape, most in a trail off one side); the union is softened and its edge
 pushed about by low-frequency noise (a domain warp, more lobes from another noise), and the 0.5 contour of that field
 (marching squares, 16 cells a tile) is the puddle, one `Path2D` in map pixels. It is shaded from its own shape when
 drawn (`drawSeepPuddle`): the shape filled white then filled black shifted up a hair leaves the white rim light along
-every edge that faces the player; the same trick the other way leaves a faint grey line on the edges that face away;
+every edge that faces the player; the same trick the other way leaves a faint gray line on the edges that face away;
 soft pale spots toward its top are the sheen; a translucent dark fill of the full shape and a soft dark edge are the
-damp stain under and round it. At night the rim and sheen are left in the glow map as a faint cool gleam
+damp stain under and around it. At night the rim and sheen are left in the glow map as a faint cool gleam
 (`drawSeepGlow`), violet in the Hollow. **Motion:** the sheen spots breathe slowly (`drawSeepShimmer`: one 64 px blob
 sprite drawn over each spot with a slow sine, a handful of draws a seep; not on the Saver step, with reduced motion, or
 zoomed out past 18 px a tile). **Pumping:** a pump takes from the fullest tile it reaches, so for the picture the
@@ -1944,9 +1984,9 @@ and `oil-seep.webp` were removed from `art/resources/` and the manifest. **The H
 with a touch stronger rim light and sheen and a violet gleam (`SEEP_LOOK.hollow`); the Cinderlands' and Blackwater's
 (black on dark ash and mud) get a stronger rim and sheen and a paler stain (`SEEP_LOOK.volcanic`, `.swamp`). Droplets
 lie only on open ground on the seep's own level (never water, rock, a road or track, a building or another resource);
-under a road or track the puddle stops at the kerb and the road keeps its dark stain. Since the Nov 2026 redraw (proposal)
+under a road or track the puddle stops at the curb and the road keeps its dark stain. Since the Nov 2026 redraw (proposal)
 the body also holds the sky: a faint cool sheen across its top half, gone toward the bottom, and a thin film of oil's
-colours just inside its edge (both baked with it, in `drawSeepPuddle`). Everything is render state (`SEEP`),
+colors just inside its edge (both baked with it, in `drawSeepPuddle`). Everything is render state (`SEEP`),
 read from `S` and never written to it; the simulation never reads it.
 
 ### Batch 34: Fiber's Stalks as Lantern Cane (installed; drawn in code)
@@ -1971,9 +2011,9 @@ the ground is baked and nothing per frame by day.
 
 - **Size and place:** a sprite is 1.5 tiles square (`REED.scale`, anchor [0.5, 2/3]): the clump's foot at the tile's
   middle and its canes standing up half a tile into the tile above. 128 px a tile (the sharp map's finest). So the
-  clumps are drawn after the ground of the tiles round them, row by row (`drawStalks`, from `bakeMap`, `hdBake`,
+  clumps are drawn after the ground of the tiles around them, row by row (`drawStalks`, from `bakeMap`, `hdBake`,
   `redrawRegion` and `redrawAround`, before the decorative plants), and a tile repainted near a Stalk, or where one
-  stood, repaints the tiles round it too (`reedNear`, `R.reedAt`).
+  stood, repaints the tiles around it too (`reedNear`, `R.reedAt`).
 - **Variety:** three clumps (`REED.variants`: 10, 12 or 13 canes, a little narrower or wider), each tile picking one by
   its position and nudged a little off the middle (`reedVariant`), so a field isn't one clump repeated on a grid.
 - **Shadows:** a soft pool under the clump and each cane's shadow cast down-right, drawn small and laid on enlarged
@@ -1999,21 +2039,21 @@ one; RENDERER.md, "The Maglev line").
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `magterm@0`, `magterm@1` (+ morning, evening, night in `art/tod/<time>/buildings/`) | The Maglev Terminal: a round glass-sided transit hall in pale weathered concrete on the usual pad, a lit platform ring and a railing on its roof, lamp masts, a gunmetal dock at deck height in the platform's middle, and at its door a canopy, a shelter with an empty bench and a timetable board glowing blank. 512 px, the buildings' angle | `B3D` at scale 1.6 (as big as the Rail Station; anchor [0.5, 0.615]), like any building; its site is the shared `site` art. The guideway meets it at the art's `head` mark, `MAGLEV.head` (0.464) tiles up the screen from its tile centre |
-| `magpylon@0`, `magpylon@1` (+ morning, evening, night) | A slender tapering concrete pylon on an octagonal footing banded in hazard yellow, a gunmetal hammerhead cap with hazard chevrons on its ends and a team-colour strip up its front, a red aviation light. 512 px, the buildings' angle, no pad | `B3D` (scale 1.4), its foot on the tile centre, drawn by `drawMagPylon` under the band: squashed shorter on ground higher than the line's ends and stretched taller over a dip (`MAG_LEVEL`, 0.3 a level, as the Viaduct's piers); its head is `MAGLEV.deck` (0.343) tiles up |
+| `magterm@0`, `magterm@1` (+ morning, evening, night in `art/tod/<time>/buildings/`) | The Maglev Terminal: a round glass-sided transit hall in pale weathered concrete on the usual pad, a lit platform ring and a railing on its roof, lamp masts, a gunmetal dock at deck height in the platform's middle, and at its door a canopy, a shelter with an empty bench and a timetable board glowing blank. 512 px, the buildings' angle | `B3D` at scale 1.6 (as big as the Rail Station; anchor [0.5, 0.615]), like any building; its site is the shared `site` art. The guideway meets it at the art's `head` mark, `MAGLEV.head` (0.464) tiles up the screen from its tile center |
+| `magpylon@0`, `magpylon@1` (+ morning, evening, night) | A slender tapering concrete pylon on an octagonal footing banded in hazard yellow, a gunmetal hammerhead cap with hazard chevrons on its ends and a team-color strip up its front, a red aviation light. 512 px, the buildings' angle, no pad | `B3D` (scale 1.4), its foot on the tile center, drawn by `drawMagPylon` under the band: squashed shorter on ground higher than the line's ends and stretched taller over a dip (`MAG_LEVEL`, 0.3 a level, as the Viaduct's piers); its head is `MAGLEV.deck` (0.343) tiles up |
 | `magpylon-cut@0`, `magpylon-cut@1` (+ times of day) | The pylon shot down: a sheared, charred stump with its rebar out, the column lying beside it with its cap still on, broken deck slabs (one with a live power rail), rubble and scorched ground | In every cut of a line, on the fallen pylon's spot, until the Worker rebuilds it |
-| `magpod@0`, `magpod@1`, `magpod-empty@0`, `magpod-empty@1` (+ times of day) | The pod: a sleek rounded capsule in pale white, a band of lit windows along each flank with the seats folded inside, a team-colour rail along each edge, its roof hatch standing open over the crates when loaded (`magpod`) and shut when empty (`magpod-empty`). Straight down, facing right, 256 px, one tile (10 world units) across | `drawMagPod`: one tile across (`MAGLEV.podFrame`), turned along the line, at deck height (`MAGLEV.head` up the screen from where it is on the ground), a dark ellipse of shadow on the ground `MAG_SHADOW` (0.6 right, 0.55 down) of its height off; loaded art with anything in its hold. One is drawn docked at each Terminal |
-| `magdeck@0`, `magdeck@1` (+ times of day, in `art/tiles/`) | One tile of guideway: a slim pale box girder with a team-colour power rail along each edge, running east. Straight down, 256 px, one tile | `magBand`: repeated along a straight band from the near Terminal's dock to the far one's (turned to the line, clipped to its length, ending `MAG_END` short of each dock), split at a cut, and as far as it's built on a line going up; its shadow is the same band drawn dark on the ground down-sun (`drawMaglevShadows`, before the buildings); at night a soft ribbon of team light along it (`magGlow`), dim on a line without power |
+| `magpod@0`, `magpod@1`, `magpod-empty@0`, `magpod-empty@1` (+ times of day) | The pod: a sleek rounded capsule in pale white, a band of lit windows along each flank with the seats folded inside, a team-color rail along each edge, its roof hatch standing open over the crates when loaded (`magpod`) and shut when empty (`magpod-empty`). Straight down, facing right, 256 px, one tile (10 world units) across | `drawMagPod`: one tile across (`MAGLEV.podFrame`), turned along the line, at deck height (`MAGLEV.head` up the screen from where it is on the ground), a dark ellipse of shadow on the ground `MAG_SHADOW` (0.6 right, 0.55 down) of its height off; loaded art with anything in its hold. One is drawn docked at each Terminal |
+| `magdeck@0`, `magdeck@1` (+ times of day, in `art/tiles/`) | One tile of guideway: a slim pale box girder with a team-color power rail along each edge, running east. Straight down, 256 px, one tile | `magBand`: repeated along a straight band from the near Terminal's dock to the far one's (turned to the line, clipped to its length, ending `MAG_END` short of each dock), split at a cut, and as far as it's built on a line going up; its shadow is the same band drawn dark on the ground down-sun (`drawMaglevShadows`, before the buildings); at night a soft ribbon of team light along it (`magGlow`), dim on a line without power |
 
 The band, the pylons and the pods go on after the buildings and robots (so what stands under a line is under it) and
 before the air (`drawMaglevs`); nothing of it is baked, because lines come and go. The placement preview is the same
 band at 75% (red and dashed past the first blocked spot) with every pylon spot ringed (`MAG_SPOT`: green standing, blue
 over a road or track, yellow shifted a tile with a dotted tick back to its spot, dashed white spanned, red with a cross
-blocked, the reason in a small dark label beside the first) and a ghost of the far Terminal (and of the hub, labelled,
+blocked, the reason in a small dark label beside the first) and a ghost of the far Terminal (and of the hub, labeled,
 on a Route via a hub).
 
 Drawn in code since the hubs (Nov 2026), no new images: a **pylon over a road or track** is a portal frame instead of
-the pylon sprite (`drawMagPortal`): two slim pale legs on the kerb either side of the deck, outlined in the cap's
+the pylon sprite (`drawMagPortal`): two slim pale legs on the curb either side of the deck, outlined in the cap's
 gunmetal, a crossbeam just under the deck in hazard yellow with dark chevrons (the pylon cap's), and the legs' small
 shadows on the road, so the road reads as open under it. A **suspended line** (a Terminal lost) keeps its band, without
 the night glow, with an amber dashed stripe down the deck; the lost Terminal is its sprite at 28% on its old tile under a
@@ -2029,8 +2069,8 @@ cat's-eyes, and between two lanes running opposite ways the median: an amber edg
 barrier along the shared edge. Ordinary roads join as ramps (a hazard-striped apron on the shoulder, B's mix) or ends
 (the lane narrows onto the road); bends are the lanes' own arms; worn lanes crack and pothole like asphalt. At night
 the cat's-eyes light (`drawRoadGlow` in `js/daynight.js`), the asphalt street lamps (`streetlamp-asphalt`) stand on the
-median, and a strip in the team's colour runs along the barrier. The one-way arrow is the road's (`oneway`, still to
-make). The sign gantries are drawn in code (`drawGantry`: galvanised square posts on concrete footings on the verges, a
+median, and a strip in the team's color runs along the barrier. The one-way arrow is the road's (`oneway`, still to
+make). The sign gantries are drawn in code (`drawGantry`: galvanized square posts on concrete footings on the verges, a
 box-truss beam of two chords and a Warren lattice, and over each lane a catwalk and a blank green board with a white rim
 and two lamp hoods; the beam's shadow falls across the road down-sun, from the time of day's shadow; at night the lamps
 wash the boards); a sprite could replace them later. Until `oneway` exists, the arrow is drawn as a painted road marking
@@ -2038,18 +2078,18 @@ wash the boards); a sprite could replace them later. Until `oneway` exists, the 
 
 **Roads, the redraw (Nov 2026; built, approved by the owner Dec 13 2026).** Concrete and asphalt are still drawn in code and baked
 with the ground (`drawRoad`, `roadShape`; the Express lane `drawExpress`), so they cost nothing a frame. Each tile keeps to its own square and every
-join comes from its neighbours as before, but now: the verge either side is packed dark by traffic; the kerb has a shadow
+join comes from its neighbors as before, but now: the verge either side is packed dark by traffic; the curb has a shadow
 down-right and a lit edge up-left; bends and junctions have a small fillet in each inner corner, so they sweep instead of
 meeting square (the outer corner of a bend and a dead end stay round); the wheel tracks are polished a shade darker and a
 fine aggregate shows. Concrete: slabs of slightly different shades, a joint across at each tile's edge and a faint one down
 the middle, now and then a hairline crack or a stain. Asphalt: one even surface with an oil line down each lane and, on a
-two-way straight or dead end, a broken pale-yellow centre line (none in a junction). The Express lane has the same kerb
+two-way straight or dead end, a broken pale-yellow center line (none in a junction). The Express lane has the same curb
 and verge, polished wheel tracks in both lanes, and a finer aggregate.
 As built: the wheel tracks, an asphalt lane's oil line and concrete's middle joint follow a bend as quarter circles
-about its inner corner (`roadLines`), so they sweep round with the kerb; every crack, stain, slab shade and grain is seeded
+about its inner corner (`roadLines`), so they sweep round with the curb; every crack, stain, slab shade and grain is seeded
 by the tile's place (`hash2` of i, j), so a re-bake never moves them; each arm runs on past the tile's edge under the
-tile's clip, so the shifted verge and shadow layers leave no notch at the seams. The Express lane's kerb sits just
-inside its tile so a thin packed verge shows beside it, and where two lanes of a pair meet the kerbs join as one stone
+tile's clip, so the shifted verge and shadow layers leave no notch at the seams. The Express lane's curb sits just
+inside its tile so a thin packed verge shows beside it, and where two lanes of a pair meet the curbs join as one stone
 median. Bridges, level crossings and the night's lit road edges (`drawRoadGlow`) are unchanged.
 
 ### Batch 23: the Mass Driver and Catcher (installed)
@@ -2061,8 +2101,8 @@ writes the WebP files (jobs.txt lists each one; RENDERER.md, "The Mass Driver an
 | Key | What | How it's drawn |
 |---|---|---|
 | `mdriver-<dir>@0`, `mdriver-<dir>@1` (dir: e w (lying east-west), n s (north-south); + morning, evening, night) | The Mass Driver, two tiles long on a 2 × 1 pad: a pale concrete ramp with buttresses down its flanks carrying a coil-gun rail of eleven copper coil rings on gunmetal yokes, rising to a flared muzzle with a team-light ring and a red light; a breech house with a hopper at its foot, capacitor banks on both flanks cabled to the coils, three sealed canisters on a rack; the coils' inner bands glow pale blue-white after dark. 512 px, the buildings' angle, framed wide (the pad's two tiles across 0.85 of the frame) | `MD_FRAME` in the manifest (its scale and anchor, from the render: the anchor is the middle of its two tiles); drawn over the middle of its tiles, the end facing its Catcher (`mdDir`); `mdriver@T` (the menu, a Driver not yet aimed) is the east one |
-| `catcher@0`, `catcher@1`, `catcher-closed@0`, `catcher-closed@1` (+ times of day) | The Catcher: a wide ribbed steel funnel cradle on an octagonal concrete plinth, its rim lit in the team colour, copper braking rings glowing in its throat, four magnetic arms in hazard yellow on legs round it, swung up and out (open) or in over the funnel with their magnet heads lit (closed); a small control cabin, a floodlight pole. 512 px | `B3D` at scale 1.4; the closed art while a canister is landing (`mdArmsIn`) |
-| (code) | The shot | `drawMassDrivers`: the coils light blue-white in sequence breech to muzzle as it charges, arcs of light crackling between them and up the rail, a ray along the rail; on the shot every coil blazes and a flash at the muzzle; a faint dashed guidance beam from the muzzle to the Catcher's cradle while a canister flies; the canister, a stubby gunmetal cargo container (ribbed sides, dark corner castings, a band in the team colour, an amber running light blinking at its nose) holding its heading along the arc, with a short glowing streak and its shadow on the ground; after dark the coils glow faintly between shots. `MD_ART` holds the renders' marks |
+| `catcher@0`, `catcher@1`, `catcher-closed@0`, `catcher-closed@1` (+ times of day) | The Catcher: a wide ribbed steel funnel cradle on an octagonal concrete plinth, its rim lit in the team color, copper braking rings glowing in its throat, four magnetic arms in hazard yellow on legs around it, swung up and out (open) or in over the funnel with their magnet heads lit (closed); a small control cabin, a floodlight pole. 512 px | `B3D` at scale 1.4; the closed art while a canister is landing (`mdArmsIn`) |
+| (code) | The shot | `drawMassDrivers`: the coils light blue-white in sequence breech to muzzle as it charges, arcs of light crackling between them and up the rail, a ray along the rail; on the shot every coil blazes and a flash at the muzzle; a faint dashed guidance beam from the muzzle to the Catcher's cradle while a canister flies; the canister, a stubby gunmetal cargo container (ribbed sides, dark corner castings, a band in the team color, an amber running light blinking at its nose) holding its heading along the arc, with a short glowing streak and its shadow on the ground; after dark the coils glow faintly between shots. `MD_ART` holds the renders' marks |
 | (code) | The catch (Nov 28 2026: a Catcher only catches; the Catcher's shot back, `drawCatcherLamps`, is gone with it) | A Catcher's four magnetic arms swing in as a canister lands (`catcher-closed`, `mdArmsIn`); `drawMassDriverLamps`: a canister caught at a Driver (one paired with another Driver: both fire) lights its muzzle and the coils down the rail. The canister leaves from a Driver's muzzle and lands at the other end's port (`mdPort`: the other Driver's muzzle, or the Catcher's cradle). No new renders. |
 
 ### Batch 24: the megastructures, the Lance of Corvane and the Shield Dome (installed)
@@ -2076,8 +2116,8 @@ their square on the frame's anchor.
 | Key | What | How it's drawn |
 |---|---|---|
 | `lance@0`, `lance@1` (+ morning, evening, night) | The Lance's 3 × 3 gun pit (30 × 30 world units on its own pad): an eight-sided concrete-faced berm with buttresses and a team-light band along its crest, beacons at its corners, the pit floor scored in pours with the turntable race (a hazard ring, its rail and bolt circle) and the turntable well EMPTY; four capacitor banks outside the berm in the corners cabled in over it, a coolant plant with two white tanks at the back, a fire-control bunker with lit slits at the front left, a rack of spare Ring Crystal lenses, transformers, floodlights. 512 px, framed wide (the pad's 30 units across 0.62 of it: about 5 tiles) | `LANCE_FRAME` in the manifest; drawn over the middle of its square, then the head |
-| `lance-head-0`…`lance-head-15` (+ times of day; no team colour, one set for every team) | The gun on its turntable deck turned each of 16 ways (0 east, then clockwise): two armoured trunnion cheeks, a finned breech housing with its cable bundles, a counterweight, the long barrel raised 11° with eight dark ceramic charge rings between copper windings, cooling fins, and the focusing head at the muzzle round a pale Ring Crystal lens; warm work lights | `turretHead(owner, b.aim, 'lance')`: the way nearest its aim, which turns slowly toward where it's aimed (`b.aim`) |
-| `dome@0`, `dome@1` (+ times of day) | The Shield Dome's 2 × 2 emitter: a six-sided steel plinth with the team band round its rim, a tapered tower wound with three copper field coils and halo rings, a gallery, four claws holding a faceted blue Ring Crystal projector in a halo; six field pylons on a hexagon round it with ceramic insulators and crystal tips, cabled in; a Crystal hopper, a transformer, floodlights. 512 px, framed wide (its 20 units across 0.7 of the frame) | `DOME_FRAME` in the manifest |
+| `lance-head-0`…`lance-head-15` (+ times of day; no team color, one set for every team) | The gun on its turntable deck turned each of 16 ways (0 east, then clockwise): two armored trunnion cheeks, a finned breech housing with its cable bundles, a counterweight, the long barrel raised 11° with eight dark ceramic charge rings between copper windings, cooling fins, and the focusing head at the muzzle around a pale Ring Crystal lens; warm work lights | `turretHead(owner, b.aim, 'lance')`: the way nearest its aim, which turns slowly toward where it's aimed (`b.aim`) |
+| `dome@0`, `dome@1` (+ times of day) | The Shield Dome's 2 × 2 emitter: a six-sided steel plinth with the team band around its rim, a tapered tower wound with three copper field coils and halo rings, a gallery, four claws holding a faceted blue Ring Crystal projector in a halo; six field pylons on a hexagon around it with ceramic insulators and crystal tips, cabled in; a Crystal hopper, a transformer, floodlights. 512 px, framed wide (its 20 units across 0.7 of the frame) | `DOME_FRAME` in the manifest |
 | (code) | The Lance's charge, beam and cut | `drawLanceCharge`: the eight rings light one by one, orange to gold, as the charge climbs (the leading one pulsing), all white-hot when full, the lens gathering light (marks for each way in `LANCE_ART`, from the install); `drawLanceBeams`: for 2½ s a white-hot core in orange and red glow from the muzzle across the map, flickering flares along it, the light it throws on the ground, and at night a warm flash over the whole screen; `drawCuts`: the trench for good (a scorched band, a charred furrow, glassy flecks), glowing white, then orange, then dull red as it cools over 45 s, with steam rising off water it crossed for 40 s |
 | (code) | The dome | `drawDomes`: the dome's outline (the front half of its ground circle, an ellipse over it), faintly filled pale blue, brighter at the rim; a lattice of hexagon panels on its surface with a shimmer drifting over it; panels flashing and a ring spreading where something hits; flickering when weak, breaking up as it drops; a soft blue light under it at night |
 
@@ -2092,12 +2132,12 @@ Flavor: "Scheduled in the Pathfinder's plan for T−10. Started late. Running to
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `atmos@0`, `atmos@1` (+ morning, evening, night) | A 4 × 4 hazard-edged concrete pad; one great concrete cooling-tower shell (a hyperboloid, wider at the foot, pour lines and rain streaks) on a ring of raking X-braced columns with the dark air intake between them; a blue-grey waist band (lit cyan at night) over a thin team stripe; the dark throat with a rim walkway and two red lamps; six intake fan drums with grilles and pipes to the shell; a low control house at the front left (team band, lit windows at night); a fuel line, a power cabinet, crates and two light masts | `renderer/b/atmos.js` |
+| `atmos@0`, `atmos@1` (+ morning, evening, night) | A 4 × 4 hazard-edged concrete pad; one great concrete cooling-tower shell (a hyperboloid, wider at the foot, pour lines and rain streaks) on a ring of raking X-braced columns with the dark air intake between them; a blue-gray waist band (lit cyan at night) over a thin team stripe; the dark throat with a rim walkway and two red lamps; six intake fan drums with grilles and pipes to the shell; a low control house at the front left (team band, lit windows at night); a fuel line, a power cabinet, crates and two light masts | `renderer/b/atmos.js` |
 | (code) | The plume | `drawAtmosPlumes` (`ATMOS_MARKS.throat`): a dozen soft white puffs rising out of the throat, swelling and drifting east, graded for the time of day; thinner and slower while it has no power |
 | (code) | Night | pale cyan light from inside the throat up the plume, the waist band's glow (`bandL`, `bandR`, `band`), the rim lamps blinking (`rimL`, `rimR`); dark when the Murmur cut it |
 | (code) | Rain | from stage 2, a drizzle at night within about 7 tiles of the tower |
 | (code) | The changed land | `drawGreen`, in the ground tiles: Calm a little cleaner, Rain damp dark earth with sprouts, Green grass, Garden deep grass with flowers and young trees |
-| (code) | The Storm Front | `drawAtmosStorms`: over the storm's spot, three spiral arms of heaped billows (from `wxCloud`: a dark underside, a slate body, paler tops; blue-grey and dimmer at night) wound round a dense heart and turning slowly, their shadow on the ground, a dashed rim at its 5-tile edge, rain streaks falling all over it; it rolls in over 3 s and breaks up over 2; at the Garden a flash in the cloud now and then. Aiming: `drawStormAim` (the Engine's kept-clear circle in green, the storm's circle at the pointer) |
+| (code) | The Storm Front | `drawAtmosStorms`: over the storm's spot, three spiral arms of heaped billows (from `wxCloud`: a dark underside, a slate body, paler tops; blue-gray and dimmer at night) wound around a dense heart and turning slowly, their shadow on the ground, a dashed rim at its 5-tile edge, rain streaks falling all over it; it rolls in over 3 s and breaks up over 2; at the Garden a flash in the cloud now and then. Aiming: `drawStormAim` (the Engine's kept-clear circle in green, the storm's circle at the pointer) |
 | (code) | Lightning | fx `stormbolt`: a jagged white-blue bolt from high above down to the building (`boltPath`, a branch), flickering twice, and a white-blue flash where it lands |
 | `lm-hull` | Seed Vault's hull | the landmark art (Batch 32), standing among the robots like a Contingency battle's hull; `drawPathfinderHull` (a white half-ellipse hull, its stripe and hatch, sand mounds) only until the art has loaded |
 
@@ -2108,13 +2148,13 @@ The owner's look **A** from the megastructure design sheet (Nov 21 2026), the "H
 `renderer/tools/install_deepcore.py` writes the WebP files and prints its frame and marks (RENDERER.md, "The Deep Core").
 Framed like the Lift (`DEEP_FRAME`), sized to stand with the other 3 × 3 megastructures: its tower is the tallest thing
 on the pad, as tall on screen as the Lift's cable stub and twice the Uplink's dish. What moves and what tells its depth
-is drawn in code, so it reads at any zoom. Flavor: "Core sample rig, rated to 40 kilometres. The survey filed the lower
+is drawn in code, so it reads at any zoom. Flavor: "Core sample rig, rated to 40 kilometers. The survey filed the lower
 readings as instrument error."
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `deepcore@0`, `deepcore@1` (+ morning, evening, night) | A 3 × 3 hazard-edged concrete pad; a raised concrete shaft collar with a hazard-ringed dark square shaft and its cage guides; a red steel lattice winding tower (four legs braced in X's) rising to a sheave deck with a team-colour fascia and a railing, two raking back legs down to the winding house; floodlights on the deck aimed at the wheels (white at dusk and night) and a red beacon; the ropes from the wheels into the shaft and to the winding house, a long white shed with a hipped roof, a team band under its eaves, a lit window band at night; a skip bin on the tower and a covered conveyor down to three hoppers (rust ORE, violet CRY, green U, labelled, team-colour rims) with chutes where Haulers load; the depth gauge, a grey cabinet with three dark lamp sockets; a spoil heap of broken rock in the north-west corner; a fuel line and crates. No wheels: the game draws them | `drawDeep` |
-| `deepcore-work-0`…`deepcore-work-7` (day only, graded for the time of day; no team colour, one set for every team) | The two spoked red winding wheels alone (six spokes, a pale tab on the rim so the turning reads), frame k turned k/8 of 60 degrees, the left one way and the right the other; every other surface depth only | `drawDeep`: 8 frames a second while it works, held where they stopped when it doesn't (`DEEP_WHEEL`) |
+| `deepcore@0`, `deepcore@1` (+ morning, evening, night) | A 3 × 3 hazard-edged concrete pad; a raised concrete shaft collar with a hazard-ringed dark square shaft and its cage guides; a red steel lattice winding tower (four legs braced in X's) rising to a sheave deck with a team-color fascia and a railing, two raking back legs down to the winding house; floodlights on the deck aimed at the wheels (white at dusk and night) and a red beacon; the ropes from the wheels into the shaft and to the winding house, a long white shed with a hipped roof, a team band under its eaves, a lit window band at night; a skip bin on the tower and a covered conveyor down to three hoppers (rust ORE, violet CRY, green U, labeled, team-color rims) with chutes where Haulers load; the depth gauge, a gray cabinet with three dark lamp sockets; a spoil heap of broken rock in the north-west corner; a fuel line and crates. No wheels: the game draws them | `drawDeep` |
+| `deepcore-work-0`…`deepcore-work-7` (day only, graded for the time of day; no team color, one set for every team) | The two spoked red winding wheels alone (six spokes, a pale tab on the rim so the turning reads), frame k turned k/8 of 60 degrees, the left one way and the right the other; every other surface depth only | `drawDeep`: 8 frames a second while it works, held where they stopped when it doesn't (`DEEP_WHEEL`) |
 | (code) | The shaft's glow | `deepLights` (`DEEP_MARKS.shaft`): from stage 2 a violet pool in the shaft's mouth and a column of violet light rising out of it, pulsing slowly; at stage 3 bigger, brighter and quicker; faint by day, full at night (`deepGlow`); its light pool on the ground at night too |
 | (code) | The gauge | three violet lamps at `DEEP_MARKS.g1`…`g3`, one lit per stage, the next blinking while it works toward it |
 | (code) | Floodlit wheels | soft white light over `wheelL` and `wheelR` at dusk and night (dark when the Murmur cut it) |
@@ -2125,25 +2165,25 @@ readings as instrument error."
 The owner's look **A** from the design sheet (Nov 20 2026), the "Dish Array". Rendered with `renderer/b/gup.js` at every
 time of day for both teams, whole and below 30% of its armor, by `renderer/tools/render_gup.sh`;
 `renderer/tools/install_gup.py` writes the WebP files and prints its frame and marks (RENDERER.md, "The Great Uplink").
-Framed like the Lance and the Lift (`GUP_FRAME`). The transmission is drawn in code, in its owner's colour, so it reads
+Framed like the Lance and the Lift (`GUP_FRAME`). The transmission is drawn in code, in its owner's color, so it reads
 at any zoom: the dish's glow, the beam, the ping and the jammed flicker. Flavor: "Landing beacon for the arks.
 Transmitting on all channels. Listening on all channels."
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `gup@0`, `gup@1` (+ morning, evening, night) | A 3 × 3 hazard-edged concrete pad with a painted ring; a round concrete plinth and a turntable with a team-colour band, a yoke holding the elevation bearings and a counterweight; one huge white dish, its bowl seamed in rings and spokes with a team-colour band near the rim, ribbed truss at the back, tilted a little north to the sky; ten red lights round its rim (lit at dusk and night); a feed tripod of three struts to a feed horn with a team cap; three small dishes on posts at the north-west, north-east and south-west corners, each looking at a different part of the sky; a control hut at the south-east with an amber window band and a team stripe, a mast on its roof; a power cabinet, cable trays and a red Fuel line on the west; four floodlights at the dish's foot aimed up at it (white at dusk and night) | `drawGup` over the middle of its square |
+| `gup@0`, `gup@1` (+ morning, evening, night) | A 3 × 3 hazard-edged concrete pad with a painted ring; a round concrete plinth and a turntable with a team-color band, a yoke holding the elevation bearings and a counterweight; one huge white dish, its bowl seamed in rings and spokes with a team-color band near the rim, ribbed truss at the back, tilted a little north to the sky; ten red lights around its rim (lit at dusk and night); a feed tripod of three struts to a feed horn with a team cap; three small dishes on posts at the north-west, north-east and south-west corners, each looking at a different part of the sky; a control hut at the south-east with an amber window band and a team stripe, a mast on its roof; a power cabinet, cable trays and a red Fuel line on the west; four floodlights at the dish's foot aimed up at it (white at dusk and night) | `drawGup` over the middle of its square |
 | `gup-down@0`, `gup-down@1` (+ times of day) | Below 30%: the bowl holed and scorched, one feed strut snapped and the horn fallen to the pad, the north-east small dish toppled, scorch, rubble and torn white panels strewn over the pad, floods and windows dark | `drawGup` while `b.armor < 30%` |
 | (code) | Rim lights | `drawGupSignals`: red glows blinking in turn at the rim's four marks (`GUP_MARKS`) at night |
-| (code) | Transmitting | a glow in its owner's colour swelling in the bowl with each pulse (`GUP.pulse` 2.4 s, `gupPhase`); a pale beam rising straight up the screen from the feed horn, its white core fading out, a bright band climbing it each pulse; a ring spreading over the ground from the dish (the ping) |
+| (code) | Transmitting | a glow in its owner's color swelling in the bowl with each pulse (`GUP.pulse` 2.4 s, `gupPhase`); a pale beam rising straight up the screen from the feed horn, its white core fading out, a bright band climbing it each pulse; a ring spreading over the ground from the dish (the ping) |
 | (code) | Jammed | the glow and the beam turned red, flickering a dozen times a second, the beam jittering and its pulse broken into pieces; no ring |
 | (code) | No power | the glow down to a slow red blink, no beam |
-| (code) | Minimap | rings in its owner's colour pulsing out from it while it transmits, red while it stalls |
+| (code) | Minimap | rings in its owner's color pulsing out from it while it transmits, red while it stalls |
 
 ### Batch 28: the Sundering Ray (installed)
 
 The owner's look **B** from the design sheet (Nov 21 2026), the "Piston Battery" (drawn on the sheet as the Seismic
 Lance; renamed the Sundering Ray), with the owner's plan for how it works (IDEAS.md): a phased array of hydraulic rams
-round a bore tower. Rendered with `renderer/b/sunder.js` at every time of day by `renderer/tools/render_sunder.sh`;
+around a bore tower. Rendered with `renderer/b/sunder.js` at every time of day by `renderer/tools/render_sunder.sh`;
 `renderer/tools/install_sunder.py` writes the WebP files and prints its frame and marks (RENDERER.md, "The Sundering
 Ray"). Framed like the Lance (`SUNDER_FRAME`). The parts that move are each their own image on the same frame, so the
 game pumps them; the glow, smoke, dust, the ripple and the cracks are drawn in code.
@@ -2153,13 +2193,13 @@ game pumps them; the glow, smoke, dust, the ripple and the cracks are drawn in c
 | `sunder@0`, `sunder@1` (+ morning, evening, night) | A 3 × 3 hazard-edged pad; a long dark-concrete block at the back, ribbed, a team stripe along its face and a hazard band at its foot, a steel tread deck with two empty ram bores (orange collars, bolt circles) and white accumulators; in the middle the bore tower over the shot hole: a steel casing in a four-legged lattice, braced, a crown deck with a team band, a yellow sheave and a red beacon; two stacks at the back corners (orange-lit mouths at night); an orange manifold with lines down to six steel-rimmed plate sockets in a row; the control cabin (lit window band, team stripe) and the pump house at the front; amber lamps, floodlights, a team light strip | the art |
 | `sunder-site1@T` | Going up: the block's formwork and rebar, the shot hole drilled with the rig over it, pallets and a heap of spoil | under 45% built; `drawSunderSite` |
 | `sunder-site2@T` | Going up: the block cast, the bores open, the tower's legs half up in scaffolding, a crawler crane leaning over | 45% to 85%; then the finished art rises over it |
-| `sunder-ram-w-0..2`, `sunder-ram-e-0..2` (+ times of day) | A great ram alone, west or east, its head down, half up or full up on its chrome rod: a dark steel cylinder with an orange band and a bolted crown. No team colour | `drawSunder` by `sunderAnim` |
+| `sunder-ram-w-0..2`, `sunder-ram-e-0..2` (+ times of day) | A great ram alone, west or east, its head down, half up or full up on its chrome rod: a dark steel cylinder with an orange band and a bolted crown. No team color | `drawSunder` by `sunderAnim` |
 | `sunder-plate-K-0`, `sunder-plate-K-1` | Ram plate K alone, seated or raised on its two orange lift rams | the same |
 | (code) | The wind-up | the rams pump in turn and the plates drum down the row, faster as it nears the blow (`sunderPhase`); dust lifts off each plate as it comes down; the shot hole glows orange under the tower; the stacks breathe orange smoke, glowing at night |
 | (code) | The blow | a white-hot flash and a column of dust out of the shot hole; the rams slam down, the plates slam in a ripple, the far side from the aim first (`sunderOrder`) |
 | (code) | The ripple | `drawSunderGround`: a bulge running through the ground (a light crest, its shadow behind, a bright arc at its front: amber for a Quake, violet for Strike the Deep at night), a line of small cracks left along its path; `drawSunderAir`: dust kicked up along it |
 | (code) | The landing | rings of heaved ground out to the circle's edge; cracks spreading from the middle, branching, fading over 5 minutes; on Strike the Deep, the caved-in pits (violet-lit at night) |
-| (code) | The marks | cracked roads and track (dark zigzags, until mended), cracks up the walls of cracked buildings, sparks circling stunned robots, the Quake's red ring for its last 20 s (its own side sees the aim, dashed, all the way) |
+| (code) | The marks | cracked roads and track (dark zigzags, until repaired), cracks up the walls of cracked buildings, sparks circling stunned robots, the Quake's red ring for its last 20 s (its own side sees the aim, dashed, all the way) |
 
 ### Batch 27: the Orbital Lift (installed)
 
@@ -2167,18 +2207,18 @@ The owner's look **A** from the design sheet (Nov 20 2026), the "Beacon Cable". 
 `renderer/b/lift.js` at every time of day for both teams, whole and below 30% of its armor, by
 `renderer/tools/render_lift.sh`; `renderer/tools/install_lift.py` writes the WebP files and prints its frame and marks
 (RENDERER.md, "The Orbital Lift"). Framed like the Lance (`LIFT_FRAME`). Everything that moves or reads at a distance is
-drawn in code, so it stays sharp at any zoom and takes its owner's colour: the cable rising up the screen, its climbers
+drawn in code, so it stays sharp at any zoom and takes its owner's color: the cable rising up the screen, its climbers
 and warning lights, its shadow along the fall line, and the fall.
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `lift@0`, `lift@1` (+ morning, evening, night) | A 3 × 3 hazard-edged concrete pad with a painted ring; an eight-sided stepped concrete collar in the middle with a team-colour band round its crest; eight clamp housings round a steel clamp ring; the cable's foot, a bright braided stub with four guide rails and the climber dock's yellow buffer ring, two red warning lights on it; two tension winches with fat cable drums led in to the collar; a control house with an amber window band and a team stripe; a power cabinet, a red Fuel feed pipe; four floodlight masts at the corners aimed in, each with a red beacon (white floods lit at dusk and night) | `drawLift` over the middle of its square |
+| `lift@0`, `lift@1` (+ morning, evening, night) | A 3 × 3 hazard-edged concrete pad with a painted ring; an eight-sided stepped concrete collar in the middle with a team-color band around its crest; eight clamp housings around a steel clamp ring; the cable's foot, a bright braided stub with four guide rails and the climber dock's yellow buffer ring, two red warning lights on it; two tension winches with fat cable drums led in to the collar; a control house with an amber window band and a team stripe; a power cabinet, a red Fuel feed pipe; four floodlight masts at the corners aimed in, each with a red beacon (white floods lit at dusk and night) | `drawLift` over the middle of its square |
 | `lift-down@0`, `lift-down@1` (+ times of day) | Below 30%: scorch over the pad, rubble and torn plates strewn over it, one clamp housing torn open and charred, a crack down the collar, the south-east floodlight mast knocked down across the pad, the floods and window band dark | `drawLift` while `b.armor < 30%` |
-| (code) | The cable | `drawLiftBeam` from the cable's foot (`liftFoot`): a soft column of light in its owner's colour, brighter at night, fading out up the screen; a white core line; six red warning lights stepping up it, blinking in turn (bright by night); two climber pods riding it, the higher the smaller; swaying when weak |
+| (code) | The cable | `drawLiftBeam` from the cable's foot (`liftFoot`): a soft column of light in its owner's color, brighter at night, fading out up the screen; a white core line; six red warning lights stepping up it, blinking in turn (bright by night); two climber pods riding it, the higher the smaller; swaying when weak |
 | (code) | The climber | `drawLiftPod`: a white capsule with a band of windows (amber at night) and its owner's stripe when it carries a drop, coming down (growing) or going up (shrinking) over its 45 s; waiting at the top or bottom without power |
 | (code) | The shadow | `drawLiftShadow`: a soft dark line along the ground the way it would fall, flashing red while it's weak for whoever has land or robots on it; on the minimap a faint line, flashing red |
 | (code) | The fall | `drawLiftFalling`: for 5 s the cable stands over the gone anchor, swaying harder, its line flashing red; then it comes down from the anchor out, the part still falling hanging from where it struck to its top, dust and smoke where it lands (`addFx`) |
-| (code) | The wreckage | `drawCableWreck`, baked into the ground: the braided cable lying along its line through each tile, torn plates of its climber track beside it in its owner's colour; sparks along it for a minute after it falls, the Murmur's violet glimmer over it at night |
+| (code) | The wreckage | `drawCableWreck`, baked into the ground: the braided cable lying along its line through each tile, torn plates of its climber track beside it in its owner's color; sparks along it for a minute after it falls, the Murmur's violet glimmer over it at night |
 | (code) | Its lights | the floodlights' four white pools at the pad's corners and its owner's glow under the cable (the light pass) |
 
 ### Batch 26: Arrival City (installed)
@@ -2191,33 +2231,33 @@ are off in these images (windows dark glass, lamps unlit): the game adds them.
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `city@0`, `city@1` (+ morning, evening, night) | The owner's look A, Four Blocks round a Square (a lit-up Soviet-bloc square from the future): four prefab panel apartment blocks of raw concrete, each panel a shade of its own with dark joints and a window, round a central square. A long five-storey block across the north (shop windows on its ground floor, loggias, three entrances with canopies; on its roof lift housings, solar panels, dishes, two masts with red lights and WELCOME HOME in big red letters on a steel lattice), two five-storey blocks down the sides (a tiled mosaic of the ringed planet on their south gables), a three-storey block along the south street split by a gateway under a bridge of flats. An LED strip round every roof edge in the team colour. In the square: paving, four kerbed lawns with trees, benches and three grazing deer, lamps, a fountain, and a concrete stele with the Arrival clock ("ARRIVAL T+31 YEARS") and the Ring round its top (no statues: LORE.md). A street round it; tram rails and an overhead wire along the south side, an empty two-car tram at a glass stop with a departure board ("ON TIME") | `drawCity` over the middle of its square |
+| `city@0`, `city@1` (+ morning, evening, night) | The owner's look A, Four Blocks around a Square (a lit-up Soviet-bloc square from the future): four prefab panel apartment blocks of raw concrete, each panel a shade of its own with dark joints and a window, around a central square. A long five-story block across the north (shop windows on its ground floor, loggias, three entrances with canopies; on its roof lift housings, solar panels, dishes, two masts with red lights and WELCOME HOME in big red letters on a steel lattice), two five-story blocks down the sides (a tiled mosaic of the ringed planet on their south gables), a three-story block along the south street split by a gateway under a bridge of flats. An LED strip around every roof edge in the team color. In the square: paving, four curbed lawns with trees, benches and three grazing deer, lamps, a fountain, and a concrete stele with the Arrival clock ("ARRIVAL T+31 YEARS") and the Ring around its top (no statues: LORE.md). A street around it; tram rails and an overhead wire along the south side, an empty two-car tram at a glass stop with a departure board ("ON TIME") | `drawCity` over the middle of its square |
 | `city-down@0`, `city-down@1` (+ times of day) | Knocked down by fighting: windows dark and many broken, panels cracked, some fallen out (dark holes, rebar) and four lying on the square, scorch over the faces, roofs and square, the south block's east end blown out into rubble and twisted rebar in the street, the LED strips broken, most trees burnt to sticks, the fountain dry, a mast bent over, the C of WELCOME fallen and some letters burnt, the clock face cracked, lamps knocked askew, the deer gone | `drawCity` while `b.cDown` |
-| `city-lit-0`…`city-lit-3` (one set for every team and time) | Its lights as light to add: 0 the street and square lamps, the fountain, the tram, its stop and board, the lamp under the gateway; 1 the ground and first floors' windows and the lobbies; 2 the second and third floors'; 3 the top floors', WELCOME HOME (red), the clock and the Ring (each the glow pass of `part=lit&tier=k`, bloomed; colour ÷ alpha). Every window the same warm white | `cityLights`: added (`lighter`) tier by tier as dusk falls, on a timer (`cityLightLevel`), all on by night and in the Hollow; none while it's down or out of Fuel. Its warm light pool and a wide glow round it (`drawCityGlow`) come on with them |
-| `city-led` (one for every team and time) | The LED strips round its roofs, white (`part=lit&tier=4`) | `cityLights`: tinted in the owner colony's colour (`cityLedTint`, made once per colour and size), on with the lamps (a capture changes the colour) |
+| `city-lit-0`…`city-lit-3` (one set for every team and time) | Its lights as light to add: 0 the street and square lamps, the fountain, the tram, its stop and board, the lamp under the gateway; 1 the ground and first floors' windows and the lobbies; 2 the second and third floors'; 3 the top floors', WELCOME HOME (red), the clock and the Ring (each the glow pass of `part=lit&tier=k`, bloomed; color ÷ alpha). Every window the same warm white | `cityLights`: added (`lighter`) tier by tier as dusk falls, on a timer (`cityLightLevel`), all on by night and in the Hollow; none while it's down or out of Fuel. Its warm light pool and a wide glow around it (`drawCityGlow`) come on with them |
+| `city-led` (one for every team and time) | The LED strips around its roofs, white (`part=lit&tier=4`) | `cityLights`: tinted in the owner colony's color (`cityLedTint`, made once per color and size), on with the lamps (a capture changes the color) |
 | `city-lit-down` | What still burns on the wreck: WEL OME HOME (the C fallen), the clock, the masts' red lights (`state=down&part=lit&tier=5`) | `cityLights` while it's down, at night: flickering on a failing circuit (steady on Graphics Saver); none out of Fuel |
-| (code) | Being taken | `drawCityTaking`: a ring round it filling in the taker's colour over 20 s, with a small flag |
+| (code) | Being taken | `drawCityTaking`: a ring around it filling in the taker's color over 20 s, with a small flag |
 
 ### Batch 25: the Skirmisher, the Arc Caster and the Railgunner (installed)
 
 Three army robots in the Warbot's "Lancer" family (the shared `renderer/b/robkit.js`: seen straight down, facing east,
-the same armour paint, grime, team light strips, sensor slit, rear lights and brake lenses), modelled in
+the same armor paint, grime, team light strips, sensor slit, rear lights and brake lenses), modeled in
 `renderer/b/rob_skirmisher.js`, `rob_arccaster.js` and `rob_railgunner.js`, rendered at every time of day for both teams
 by `renderer/tools/render_units.sh` and written as WebP by `renderer/tools/install_units.py` (102 files, about 670 KB).
 Drawn like the Warbot (its size on the map, the warbots' headlights at night, the brake and dust overlays).
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `skirmisher@0-f0`…`@1-f3` (+ morning, evening, night), `-brake`, `-boost` | A lean arrowhead body slung low between four big all-terrain tyres on swing arms (the tread rolls a quarter block a frame), team strips along its flanks, swept tail fins, a swivel with twin short autoguns, two dash thrusters in the tail glowing team colour. Smaller than the Warbot in the same frame | `drawArmyLights`: its thrusters flare (a glow and two streaks of team light) while it dashes; `'dash'`: a kick of dust and twin light streaks where it sets off |
-| `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
-| `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
+| `skirmisher@0-f0`…`@1-f3` (+ morning, evening, night), `-brake`, `-boost` | A lean arrowhead body slung low between four big all-terrain tires on swing arms (the tread rolls a quarter block a frame), team strips along its flanks, swept tail fins, a swivel with twin short autoguns, two dash thrusters in the tail glowing team color. Smaller than the Warbot in the same frame | `drawArmyLights`: its thrusters flare (a glow and two streaks of team light) while it dashes; `'dash'`: a kick of dust and twin light streaks where it sets off |
+| `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam around a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
+| `railgunner@...` | A long low tracked wedge with a folded stabilizer spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team color, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
 ### Batch 74: the cavern far under the caves, "Rivers of root" (installed; ground, light and water drawn in code)
 
 The owner's pick of Dec 23 2026 from three looks: **A, Rivers of root**. One vast cavern lies under each map's caves (`js/deep.js`; its
 name is `UC.name`). Pitch dark but for the Bloom: thick roots run from every side to the mound in the middle, and light runs down them.
 Black stone underfoot, black lakes with the hanging Crystal mirrored in them, chasms, stone pillars, old robot parts laid out in rows.
-The game draws it in `js/deep-look.js` from the layout the rules give it (its colours: `UG_LOOKS.deep`), so no two maps have the same.
+The game draws it in `js/deep-look.js` from the layout the rules give it (its colors: `UG_LOOKS.deep`), so no two maps have the same.
 
 **What must stay as it is** (canon, `LORE.md`): nothing shows or hints what is inside the mound, what the pillars are for, or who laid
 out the parts; nothing human, no bones. The mound is a closed heap of roots and earth: no opening, no eye, no light from within.
@@ -2227,11 +2267,11 @@ one-file build `cave-deep.js`). Rendered standing pieces are lit from the top le
 
 | Piece | Size | What |
 |---|---|---|
-| `ground` | 512, seamless, 4 x 4 tiles | Black stone worn by water: broad slabs, polished tops, fine old cracks. In day values; the game lays the light over it, and in broad patches the same picture again, a little larger and turned over (`DK.turned`), so that its cracks don't come round every four tiles |
+| `ground` | 512, seamless, 4 x 4 tiles | Black stone worn by water: broad slabs, polished tops, fine old cracks. In day values; the game lays the light over it, and in broad patches the same picture again, a little larger and turned over (`DK.turned`), so that its cracks don't come around every four tiles |
 | `mat` | 768, seamless, 6 x 6 tiles | The Bloom's finest roots grown into the stone, with their own alpha: shown only along the veins |
 | `rock` | 512, seamless, 4 x 4 tiles | The rock's top, folded black crag. It fades to nothing a few tiles in |
 | `wall` | 1024 x 384, seamless left to right, 8 x 3 tiles | A face: broken upright blocks and dark ledges. The cavern's far walls, the raised middle's step and the walls going down in a chasm |
-| `mound`, `mound-foot` (+ `-glow`) | 1640 x 1280 | The mound, 1.95 times as wide as its ground (`MOUND_W`); `-foot` is what lies on the floor round it, painted into the ground |
+| `mound`, `mound-foot` (+ `-glow`) | 1640 x 1280 | The mound, 1.95 times as wide as its ground (`MOUND_W`); `-foot` is what lies on the floor around it, painted into the ground |
 | `pillar-1` to `-4` (`-2`, `-3` + `-glow`), `pillar-N-foot` | 480 x 870, 480 x 315 | A turned stone pillar going up into the dark, its top faded out; the rubble at its foot, painted into the ground. Fades where a robot or a building stands behind it |
 | `crystal-1`, `crystal-2` (+ `-glow`) | 759, 621 | A great mass of Crystal hanging in the air: drawn over everything, and faded over a robot, a building or the pointer |
 | `heap` | 480, 3 tiles | Broken stone: what falls from the roof and lies there (a boulder's tile). The foot of a way down is the Tunneler's own `portal-<n/s/w>` (looking east: the west one turned over, for the east one has the sun's shadow on its ramp): the back of its gate stands at the rock's edge and all of its ramp lies out on the floor (`dlMouthAt`), its heap of red earth is made the cavern's dark stone in code and lost in the rock behind (`dlMouthArt`), and its own lamps are laid on it after the rock's dark, so that no edge of light runs through it (`dlMouthLit`) |
@@ -2242,7 +2282,7 @@ and `renderer/deep/pieces.py` (the standing pieces, with two small C renderers, 
 first lines say).
 
 **Drawn in code**, a piece of 8 x 8 tiles at a time over several frames (`dlWork`): the floor's outlines from the tile grid, the far
-walls and the chasms' depths, the roots themselves (each a bundle of fibres with its own light and shadow), the lakes and their shores.
+walls and the chasms' depths, the roots themselves (each a bundle of fibers with its own light and shadow), the lakes and their shores.
 The haze along the roots is painted in too. Drawn every frame: the light (a layer the picture is multiplied by, half size or less, laid from one
 ready-made picture of the whole cavern), the light running down the roots, the Crystal's reflections, the ripples, the dust, the outermost
 roots at the mound's foot, which stir. Standing pieces are drawn from copies shrunk once to about the size they show at and cut to what is in
@@ -2264,7 +2304,7 @@ opening matches; two looks never mix in one cave. The table is `UG_BIOMES` in `j
 
 | Piece | What |
 |---|---|
-| `ground`, `rock` | The floor and the rock round it: seamless, 512 px, one picture per 4 × 4 tiles; the game darkens them to the cave's own light and lights them again round lamps |
+| `ground`, `rock` | The floor and the rock around it: seamless, 512 px, one picture per 4 × 4 tiles; the game darkens them to the cave's own light and lights them again round lamps |
 | `open` | The natural opening seen from the surface, 3.7 tiles across |
 | `foot` | The same opening from below: the fallen rock at the bottom of the climb, on the cave's floor, 3.6 tiles across |
 | `*-glow` | What stays lit in the dark: the geode's seams, and every opening's faint light at night |
@@ -2273,7 +2313,7 @@ opening matches; two looks never mix in one cave. The table is `UG_BIOMES` in `j
 Made by `renderer/terrain/terrain_caves.py` (run from `renderer/`: `python3 terrain/terrain_caves.py all ../art/caves`). Drawn in code: the rock
 face under each edge, the rim, the lamps' light round buildings and robots, the outlines of the other level. Each opening is ringed
 with a rim (`rim`) strong enough to find on its own biome's ground, by day and at night: checked on all eleven, limestone on snow and coral sand and black stone on ash
-and on the Moon among them. Colours, light and rim of each look are in `UG_LOOKS`. Thin glowing lines are drawn straight on the screen, not on the half-size light layer.
+and on the Moon among them. Colors, light and rim of each look are in `UG_LOOKS`. Thin glowing lines are drawn straight on the screen, not on the half-size light layer.
 
 ### Batch 72: alligators in the water (installed)
 
@@ -2317,7 +2357,7 @@ the four hooves (`faunaHoofShadow`) and along the alligator's body. Night is `fa
 The owner's picks from the round of options for what the space maps still drew in code (Dec 21 2026: "1 A, 2 A, 3 A, 4 C, 5
 A, A"): the station deck plating (Orbital platforms and The Void Fleet's home stations), the Flagship's main battery, the
 hull under every south deck edge (a station's and a Graveyard wreck's), the drawbridges, the bridge control boxes and the
-Graveyard's wreckage piles. Modelled in 3D in the space kit's language (`renderer/b/spaceparts.js` on `spacekit.js`:
+Graveyard's wreckage piles. Modeled in 3D in the space kit's language (`renderer/b/spaceparts.js` on `spacekit.js`:
 Cargo Plane gunmetal, Accord white, thin seams, team glow strips; the other looks are still in it, `?v=a|b|c`), rendered by
 `renderer/tools/render_spaceparts.sh`, finished by `renderer/post/spaceparts_fin.py` (bloom, a 2× downsample; the hull's face
 cut into tile columns and lifted 1.5×, a south face getting no sun) and written as WebP by
@@ -2328,15 +2368,15 @@ the sprites drawn each frame are graded copies at dusk and night (`drawArt`, `wi
 
 | Key | File | What, and how it's drawn |
 |---|---|---|
-| `orb-seg` | `space/`, 384×384 | C **"Armoured ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white kerbs with blue lamps and a yellow centre line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its kerbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
+| `orb-seg` | `space/`, 384×384 | C **"Armored ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white curbs with blue lamps and a yellow center line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its curbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
 | `orb-hinge` | `space/`, 384×384 | The ramp's hinge housing across the strip's low end (north or west), drawn each frame (`withTod`) Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
-| `flagship-gun@T` | `space/`, 256×256 | A **"Twin barbette"**: an armoured drum on a barbette ring, a team light ring, two long barrels with muzzle brakes, straight down, barrels east. `drawCapBattery`: drawn 2.9 tiles across (the design's 2.4, a fifth bigger, as its notes suggested), turned to its aim (forward when quiet) and kicked back as it fires; the muzzle flash and smoke in code (`capMuzzle`) 0.45 of its frame out; at dusk and night its team ring lit in code (the graded art goes dark) |
-| `obox`, `obox-up` (+ `@T`) | `space/`, 256×256 | A **"Lever console"**: an armoured console on a hazard plinth, its screen in the holder's colour (pale while no one holds it), a big throw lever, thrown up with a red knob while the bridge is up or moving (`-up`); the buildings' 57° view, anchor 0.5, 0.6145, size a tile / 0.75. `drawOrbBox`: unheld `obox`, held `obox@T` (`artFor`); in code the state lamp's glow (red or green) at its lamp mark, the screen's light in the holder's colour at dusk and night, and the BRIDGE label; the pool on the deck is the buildings' pools' (render.js), as before Repainted in the space look on Dec 26 (`renderer/terrain/space_box.py`): same design, files, size and anchor |
+| `flagship-gun@T` | `space/`, 256×256 | A **"Twin barbette"**: an armored drum on a barbette ring, a team light ring, two long barrels with muzzle brakes, straight down, barrels east. `drawCapBattery`: drawn 2.9 tiles across (the design's 2.4, a fifth bigger, as its notes suggested), turned to its aim (forward when quiet) and kicked back as it fires; the muzzle flash and smoke in code (`capMuzzle`) 0.45 of its frame out; at dusk and night its team ring lit in code (the graded art goes dark) |
+| `obox`, `obox-up` (+ `@T`) | `space/`, 256×256 | A **"Lever console"**: an armored console on a hazard plinth, its screen in the holder's color (pale while no one holds it), a big throw lever, thrown up with a red knob while the bridge is up or moving (`-up`); the buildings' 57° view, anchor 0.5, 0.6145, size a tile / 0.75. `drawOrbBox`: unheld `obox`, held `obox@T` (`artFor`); in code the state lamp's glow (red or green) at its lamp mark, the screen's light in the holder's color at dusk and night, and the BRIDGE label; the pool on the deck is the buildings' pools' (render.js), as before Repainted in the space look on Dec 26 (`renderer/terrain/space_box.py`): same design, files, size and anchor |
 
 The station plating (`orb-deck`), the hull faces (`hull-orb-*`, `hull-grave-*` by column), the corner post (`orb-post`) and the wreckage piles
 (`grave-wreck-1..3`) of this batch were taken out on Dec 26 2026: "Space: the shared look" has what replaced them.
 
-Kept as code: the bridges' warning wash and RAISING / LOWERING word, the road's ghost on a raised strip, the lamps' colours,
+Kept as code: the bridges' warning wash and RAISING / LOWERING word, the road's ghost on a raised strip, the lamps' colors,
 the Graveyard's torn deck lips and dead running lights, the tow cables, every effect and overlay. While a piece's art is
 missing, the code draws it as before.
 
@@ -2354,21 +2394,21 @@ software rendering, 1440×900, normal zoom, the median of three runs each: Orbit
 by day and 26–27 at night before and after, a drawbridge 25 → 24; The Void Fleet's home station 19 → 19 by day, 21 → 23 at
 night, within the runs' spread, the Flagship 19 → 19).
 
-### Batch 67: the roads, kerb and blacktop (installed)
+### Batch 67: the roads, curb and blacktop (installed)
 
-The owner's pick A "Kerb & blacktop" from three rendered road looks (Dec 20 2026), replacing the code-drawn roads
+The owner's pick A "Curb & blacktop" from three rendered road looks (Dec 20 2026), replacing the code-drawn roads
 (`drawRoad`, `drawExpress`, `drawGantry` and the night edge lines of `drawRoadGlow`), closest to them so nothing has to be
-relearnt: Road pale cast concrete in slabs with sawn joints, a centre joint and polished wheel tracks; Asphalt near-black
-with a white edge line, pale-yellow centre dashes (two-way only), oil down each lane and a give-way line at a tee's stem;
-both a raised concrete kerb with its lit top and its shadow. The Express lane is the motorway of the design sheet's A: a
+relearnt: Road pale cast concrete in slabs with sawn joints, a center joint and polished wheel tracks; Asphalt near-black
+with a white edge line, pale-yellow center dashes (two-way only), oil down each lane and a give-way line at a tee's stem;
+both a raised concrete curb with its lit top and its shadow. The Express lane is the motorway of the design sheet's A: a
 dark lane between dark shoulders, white and amber edge lines, the dashed lane line, red, amber and white cat's-eyes, a
 concrete jersey barrier on a pair's median, hazard aprons where a road joins, tapered ends with a crash cushion on the
 barrier's nose. Express and Asphalt are told apart by width, barrier and cat's-eyes (checked at normal and far zoom).
 Two pieces the design round lacked were made in the same scene: a lane that **stops** with nothing beyond it (a rounded
-kerb short of the tile's edge, an amber-hatched bay, a white stop line and a row of red studs; a pair's barrier ends in a
+curb short of the tile's edge, an amber-hatched bay, a white stop line and a row of red studs; a pair's barrier ends in a
 cushioned nose) and lanes **meeting** (a tee, where a lane runs into another's side and its shoulder opens into it with a
-broken edge line, and a junction of four, a yellow box hatched across the middle). The gantry is a galvanised box truss
-with green boards, white rims and lamp hoods. Modelled in 3D (`renderer/b/roadset.js`, straight down, 10 units a tile,
+broken edge line, and a junction of four, a yellow box hatched across the middle). The gantry is a galvanized box truss
+with green boards, white rims and lamp hoods. Modeled in 3D (`renderer/b/roadset.js`, straight down, 10 units a tile,
 lit from the top left; the other looks still in it, `?v=b|c`), rendered by `renderer/tools/render_roads.sh`, finished by
 `renderer/post/road_fin.py` and written as WebP by `renderer/tools/install_roads.py`. 323 files, about 310 KB. There was no
 road art before (only the street lamps and the Batch 65 tunnels), so nothing is retired.
@@ -2382,16 +2422,16 @@ lane's middle. A rendered walkway in a later road batch would replace it.
 
 | Key | File | What, and how it's drawn |
 |---|---|---|
-| `road-<shape>-<q>`, `asphalt-<shape>-<q>` | `roads/`, 128×128 | `straight` 0–1 (west–east, north–south), `curve` 0–3 (west–south, turned clockwise), `tee` 0–3 (the side with no road: north at 0), `cross` 0, `end` 0–3 (from the west at 0) with its turning bulb, `dot` 0 (a lone pad), `diag` 0–3 (the bends of a staircase of three or more: a road laid on a diagonal, `roadStairAt`; a single step to the side or a U-turn is drawn as round bends), `diag-a` and `diag-b` 0–3 (its first and last tile, narrowed so the kerbs meet the straight road's; Dec 22 2026), each turn its own render. `roadPiece` picks it from the joins `drawRoad` always used (`roadJoins`); `drawRoadArt` lays it unrotated (`drawTileArt`), baked with the ground, graded with it. A ramp's road is shaded toward the slope's foot (`roadSloped`, one canvas per piece, slope and size) |
-| `asphalt-<shape>-1w-<q>` | `roads/`, 128×128 | One-way Asphalt (`S.road` ≥ 2): no centre dashes or oil lines, a polished middle. Falls back to the two-way piece |
-| `road-<shape>-<q>-verge` | `roads/`, 128×128, lossless | White mask: the packed dust either side of the kerb. Laid first, tinted per biome (`ROAD_VERGE`: dust on the dry maps, ploughed snow on the Polar Caps, ash on the volcanic; `roadTint`, a canvas per mask, colour and size, no pixels read). Asphalt uses Road's (the same kerb) |
-| `road-<shape>-<q>-strip` | `roads/`, 128×128, lossless | White mask: the kerb's top. Night only (A shows no owner by day): in the night glow map (`roadGlowTile`, from `glowTiles`) tinted the owner's colour as a halo and a line, following bends, ends and junctions where the code's lines ran along tile edges. Asphalt uses Road's |
-| `xl-<piece>-<q>` (+ `-verge`) | `roads/`, 128×128 | The Express lane, picked by `xlPiece` (`laneMate`, the lane and road neighbours, the lane's axis): `pair` 0–3 (q the median's side), `lone` 0–1, `pair-ramp`/`lone-ramp` 0–3 (an ordinary road joining the side; none under an overpass), `lone-cross` 0–1 (roads both sides), `lone-end`/`pair-end`/`pair-endm` 0–3 (narrowing onto a road ahead; `m`: the median on the other side), `bend`/`bend-out`/`bend-in` 0–3 (a lone bend, the outer and inner lane of a pair's corner), `lone-stop`/`pair-stop`/`pair-stopm` 0–3 (nothing beyond: a lone lane with both ends open stops toward its traffic), `lone-tee`/`pair-tee` 0–3 (q the side with no lane) and `junction` 0. Wear and the one-way arrows stay code over it |
-| `xl-<piece>-<q>-strip`, `-glow` | `roads/`, 128×128 lossless; glow 64×64 | A pair's barrier crest (the owner's colour at night, with a wider halo) and the cat's-eyes and studs, bloomed, laid three times over in the night glow map so a stud reads at its 16 px a tile |
-| `gantry-<ew\|ns>-<a\|b>` (+ `-shadow`, `-lit`) | `roads/`, 144×288 (ns 288×144); shadow half size, lossless | The sign gantry (`a`: the boards on sides [−1, +1] of the beam, `b`: [+1, −1]). `drawGantryArt`: 1.15 × 2.3 tiles about the span's middle, lifted 0.22 tile, its `-shadow` down-sun by the time of day, the footings and posts' feet in code below it, the art graded (`withTod`); at night where the `-lit` wash falls the boards in their day colours (one canvas a size), and a little of the wash added, each lane's lamp by itself (`gantryLamp`) |
+| `road-<shape>-<q>`, `asphalt-<shape>-<q>` | `roads/`, 128×128 | `straight` 0–1 (west–east, north–south), `curve` 0–3 (west–south, turned clockwise), `tee` 0–3 (the side with no road: north at 0), `cross` 0, `end` 0–3 (from the west at 0) with its turning bulb, `dot` 0 (a lone pad), `diag` 0–3 (the bends of a staircase of three or more: a road laid on a diagonal, `roadStairAt`; a single step to the side or a U-turn is drawn as round bends), `diag-a` and `diag-b` 0–3 (its first and last tile, narrowed so the curbs meet the straight road's; Dec 22 2026), each turn its own render. `roadPiece` picks it from the joins `drawRoad` always used (`roadJoins`); `drawRoadArt` lays it unrotated (`drawTileArt`), baked with the ground, graded with it. A ramp's road is shaded toward the slope's foot (`roadSloped`, one canvas per piece, slope and size) |
+| `asphalt-<shape>-1w-<q>` | `roads/`, 128×128 | One-way Asphalt (`S.road` ≥ 2): no center dashes or oil lines, a polished middle. Falls back to the two-way piece |
+| `road-<shape>-<q>-verge` | `roads/`, 128×128, lossless | White mask: the packed dust either side of the curb. Laid first, tinted per biome (`ROAD_VERGE`: dust on the dry maps, plowed snow on the Polar Caps, ash on the volcanic; `roadTint`, a canvas per mask, color and size, no pixels read). Asphalt uses Road's (the same curb) |
+| `road-<shape>-<q>-strip` | `roads/`, 128×128, lossless | White mask: the curb's top. Night only (A shows no owner by day): in the night glow map (`roadGlowTile`, from `glowTiles`) tinted the owner's color as a halo and a line, following bends, ends and junctions where the code's lines ran along tile edges. Asphalt uses Road's |
+| `xl-<piece>-<q>` (+ `-verge`) | `roads/`, 128×128 | The Express lane, picked by `xlPiece` (`laneMate`, the lane and road neighbors, the lane's axis): `pair` 0–3 (q the median's side), `lone` 0–1, `pair-ramp`/`lone-ramp` 0–3 (an ordinary road joining the side; none under an overpass), `lone-cross` 0–1 (roads both sides), `lone-end`/`pair-end`/`pair-endm` 0–3 (narrowing onto a road ahead; `m`: the median on the other side), `bend`/`bend-out`/`bend-in` 0–3 (a lone bend, the outer and inner lane of a pair's corner), `lone-stop`/`pair-stop`/`pair-stopm` 0–3 (nothing beyond: a lone lane with both ends open stops toward its traffic), `lone-tee`/`pair-tee` 0–3 (q the side with no lane) and `junction` 0. Wear and the one-way arrows stay code over it |
+| `xl-<piece>-<q>-strip`, `-glow` | `roads/`, 128×128 lossless; glow 64×64 | A pair's barrier crest (the owner's color at night, with a wider halo) and the cat's-eyes and studs, bloomed, laid three times over in the night glow map so a stud reads at its 16 px a tile |
+| `gantry-<ew\|ns>-<a\|b>` (+ `-shadow`, `-lit`) | `roads/`, 144×288 (ns 288×144); shadow half size, lossless | The sign gantry (`a`: the boards on sides [−1, +1] of the beam, `b`: [+1, −1]). `drawGantryArt`: 1.15 × 2.3 tiles about the span's middle, lifted 0.22 tile, its `-shadow` down-sun by the time of day, the footings and posts' feet in code below it, the art graded (`withTod`); at night where the `-lit` wash falls the boards in their day colors (one canvas a size), and a little of the wash added, each lane's lamp by itself (`gantryLamp`) |
 
 Unchanged and meeting them edge to edge: the Batch 65 bridge decks and junctions, the tunnel pieces and portals, the
-Batch 66 level-crossing deck (the road pieces underneath: surface 0.40 tile, kerb to 0.50), the street lamps on the
+Batch 66 level-crossing deck (the road pieces underneath: surface 0.40 tile, curb to 0.50), the street lamps on the
 verge. Kept as code: wear (cracks and potholes), the one-way arrows, traffic lights, the congestion overlay, paving marks,
 the overpass deck. While a piece's art is not in, the code draws the road as before; `bakedArt` takes the `road-`,
 `asphalt-` and `xl-` keys, so art arriving late bakes the map again. Drawing only; the simulation is unchanged. On the
@@ -2402,10 +2442,10 @@ owner's late save (Immense, 1191 road tiles; headless software rendering, four r
 ### Batch 66: the rail track, a colony guideway (installed)
 
 The owner's pick C "Colony guideway" from three rendered track looks (Dec 20 2026), folding the code-drawn guideway of
-"Electrified track" into the art: a low composite trough (0.59 of a tile wide, mid-grey so the dark trains separate from
+"Electrified track" into the art: a low composite trough (0.59 of a tile wide, mid-gray so the dark trains separate from
 it) on a pale gravel shoulder, curbs with inset light lines (at ±0.27 of a tile, about where the code's lit edges were),
-the two rails on a rubber strip, a centre power rail; junctions widened into bays with posts, a rounded end cap with
-lit amber chevrons at a buffer, ribbed steel plates at a level crossing. Modelled in 3D (`renderer/b/railset.js`, straight
+the two rails on a rubber strip, a center power rail; junctions widened into bays with posts, a rounded end cap with
+lit amber chevrons at a buffer, ribbed steel plates at a level crossing. Modeled in 3D (`renderer/b/railset.js`, straight
 down, 10 units a tile, lit from the top left; the other looks are still in it, `?v=a|b`), rendered by
 `renderer/tools/render_rail.sh`, finished by `renderer/post/rail_fin.py` (the beauty pass at 128 px; the glow pass split
 into the white `-strip` mask and the buffers' `-glow`) and written as WebP by `renderer/tools/install_rail.py`. 49 files,
@@ -2414,7 +2454,7 @@ about 60 KB; it replaces the six single track images (and their morning, evening
 | Key | File | What, and how it's drawn |
 |---|---|---|
 | `rail-straight-<0\|1>`, `rail-curve-<0..3>`, `rail-tee-<0..3>`, `rail-cross-0`, `rail-end-<0..3>`, `rail-level-crossing-<0\|1>`, `rail-diag-<0..3>` | `rail/`, 128×128 | Each turn of each piece (`q`, quarter turns clockwise from `railPiece`: straight west–east, curve west–south, tee west–east and south, end from the west, the level crossing over a road running north–south) is its own render, so the light stays top-left; `rail-diag` is a curve in a staircase (`railStair`: track on a diagonal), straight from edge to edge as the trains glide. `drawRail`: `railArtKey` picks it, drawn unrotated, baked into the ground (and under a Rail Station, `railThru`); graded for the time of day with the ground |
-| `rail-<piece>-<q>-strip` | `rail/`, 128×128, lossless | White where the power strip and the curbs' light lines are. `drawTrackPower`: tinted the owner's colour (`railPowerColor`; a cold blue for none) and laid on at 0.62 (`railStripTint`: one canvas per piece, colour and size, no pixels read), then the catenary's shadows and mast footings (`railCatShadow`, code). At night (`railGlowTile`, the night glow map): the tinted strip blurred as a halo (0.55), crisp (0.75) and a pale core (0.25), so the curbs read in the owner's colour |
+| `rail-<piece>-<q>-strip` | `rail/`, 128×128, lossless | White where the power strip and the curbs' light lines are. `drawTrackPower`: tinted the owner's color (`railPowerColor`; a cold blue for none) and laid on at 0.62 (`railStripTint`: one canvas per piece, color and size, no pixels read), then the catenary's shadows and mast footings (`railCatShadow`, code). At night (`railGlowTile`, the night glow map): the tinted strip blurred as a halo (0.55), crisp (0.75) and a pale core (0.25), so the curbs read in the owner's color |
 | `rail-end-<q>-glow` | `rail/`, 64×64 | The buffer cap's amber lamps, added in the night glow map |
 
 A Viaduct's deck lays `rail-straight-0`/`-1` by its direction (`drawViaductDeckArt`, graded) with its strip; the rail
@@ -2429,9 +2469,9 @@ rendering: about 25 → 23 ms a frame by day and 40 → 36 ms at night, the guid
 
 The owner's picks from the round of options for the objects the code-drawn report rated crude (Dec 20 2026: "Maw: geode
 cage. Tunnels: A. Airfield: asphalt. Missile: A. Loot crates: A. Murmur bodies: A. Do A for the rest except bridges, do
-C curves"). Modelled in 3D with the game's renderer: `renderer/b/maw.js` (the Maw, round the level-3 Burrow of
+C curves"). Modeled in 3D with the game's renderer: `renderer/b/maw.js` (the Maw, around the level-3 Burrow of
 `murmur_moles.js`), `renderer/b/crude.js` (tunnels, runway, missiles, bombs and shells, the crate, cargo, feed belts and
-armour: `item=…&v=a`), `renderer/b/bridgej.js` (the bridge kit's bends and junctions, on `bridge.js`'s grid and camera)
+armor: `item=…&v=a`), `renderer/b/bridgej.js` (the bridge kit's bends and junctions, on `bridge.js`'s grid and camera)
 and `renderer/b/dead.js` (the Murmur dead); the other options are still in the scenes (`?v=a|b|c`, `d=a|b|c`). Rendered by
 `renderer/tools/render_crude.sh`, finished by `renderer/post/crude_fin.py` (bloom, the `-glow` layers, the crate's
 mask) and written as WebP by `renderer/tools/install_crude.py`. 111 files, about 580 KB (the Maw and the dead load with the
@@ -2442,19 +2482,19 @@ Murmur's art). The code drawing stays the fallback for every one; drawing only, 
 | `maw-mound`, `maw-mound-glow` | `buildings/`, 768×768; re-lit in `tod/<time>/buildings/` | B "Geode cage": the level-3 Burrow with seven colossal two-stage spires bowing in over its throat, clusters at their feet, glowing fissures through the cracked ground. `drawMaw`: 8.42 tiles across (`scale`), the mound's middle on the Maw's tile (`anchor` [0.5, 0.56]); the pulse on the ground and the dashed danger ring first (so the spires stand over it), the sprite, then its crystal light added with the pulse, (0.18 + 0.62 night) × (0.55 + 0.45 pulse + 0.2 while a wave is out), and the violet glow. Murmur art (`MURMUR_ART`, `MURMUR_TOD_KEYS`): loaded with them, as the Maw only stands in a game with them |
 | `murmur-dead-swarmer`, `-brute` | `bots/`, 256×256; re-lit in `tod/<time>/bots/` | A "Fallen": the game's own Scuttler (keyed swarmer, as in the renderer) and Brute rolled onto their side, whole (LORE: they take their dead), spade hands limp, crystal dark. `drawMurmurBody`: 1.2 × the living one's size (`MURMUR_LOOK`), turned by the body's turn, faded as before; lying where they fell and dragged off |
 | `tunnel-road-<e\|ew\|es\|esw\|x>`, `tunnel-road-portal-<n\|e\|s\|w>` (+ `-glow`) | `roads/`, 128×128 (glow 64×64) | A "Cut-and-cover lid": a concrete lid laid flush in the rock in slabs, gravel verges, vent grilles and amber lamp housings; concrete headwalls with hazard chevrons, two lamps and splayed wing walls at the portals. `drawCrossing` (rock): the piece for the tile's arms turned clockwise to fit (`tunnelPiece`: one arm `e`, straight `ew`, bend `es`, tee `esw`, cross `x`), then the portal for each side opening onto open ground (not turned). Baked with the ground; on natural land `landRoof` lays the crags' broken rock along both its sides. The lamps' light in the night glow map (`roadTunnelGlow`, from `glowTiles`); brightened at install (twice as strong, with a soft halo) so they read at 16 px a tile |
-| `tunnel-rail-vent`, `tunnel-rail-portal-<n\|e\|s\|w>` (+ `-glow`) | `rail/`, 128×128 (glow 64×64) | The same lid's vent cap (0.4 tile at `railVent`'s point) and headwalls for rail tunnels (`drawRailTunnel`; the rock over the track and its cut lines stay code); their lamps in `railTunnelGlow` (the owner-coloured dashed strip stays) |
-| `runway-end`, `-aim`, `-mid` | `buildings/`, 256×256 | "Asphalt airstrip": dark grooved asphalt on a pale shoulder, threshold bars, aiming blocks, centre dashes, rubber at the touchdown zones, inset light fittings every half tile. `drawRunway`: end, aim, mid, aim, end along the strip (the far two turned round), graded for the time of day; the edge lights over the fittings and the pegged-out plan stay code |
-| `missile@0/@1`, `missile-flame-glow`, `bomb@0/@1`, `bomb-napalm`, `shell@0/@1` | `effects/`, 128×128 | A "Strike missile / iron bomb": a slim white missile with the colony's nose cone, grey bands and clipped fins; an olive teardrop iron bomb with a team band and box tail; a napalm canister; a finned shell with a team cap. `drawMissiles`: the missile as before (`artFor`, nose +x, turned along its arc) over its flame (added, flickering 0.9–1.1); bombs turned along their drop; shells now turned along their arc too. Shadows, trails and the target ring stay code |
-| `loot-crate`, `loot-crate-team` | `effects/`, 256×256 | A "Salvage crate": a rugged steel-framed crate (the workers' crate grown up), corner posts and handles, its lid panel in the good's colour. `drawCrate`: 1.9 × its old size, the lid's mask painted the good's colour (`leftoverTint`, `LOOT_PAINT`: canvas only), made once a good and graded for the time of day; on the battlefield and on a robot carrying loot |
+| `tunnel-rail-vent`, `tunnel-rail-portal-<n\|e\|s\|w>` (+ `-glow`) | `rail/`, 128×128 (glow 64×64) | The same lid's vent cap (0.4 tile at `railVent`'s point) and headwalls for rail tunnels (`drawRailTunnel`; the rock over the track and its cut lines stay code); their lamps in `railTunnelGlow` (the owner-colored dashed strip stays) |
+| `runway-end`, `-aim`, `-mid` | `buildings/`, 256×256 | "Asphalt airstrip": dark grooved asphalt on a pale shoulder, threshold bars, aiming blocks, center dashes, rubber at the touchdown zones, inset light fittings every half tile. `drawRunway`: end, aim, mid, aim, end along the strip (the far two turned around), graded for the time of day; the edge lights over the fittings and the pegged-out plan stay code |
+| `missile@0/@1`, `missile-flame-glow`, `bomb@0/@1`, `bomb-napalm`, `shell@0/@1` | `effects/`, 128×128 | A "Strike missile / iron bomb": a slim white missile with the colony's nose cone, gray bands and clipped fins; an olive teardrop iron bomb with a team band and box tail; a napalm canister; a finned shell with a team cap. `drawMissiles`: the missile as before (`artFor`, nose +x, turned along its arc) over its flame (added, flickering 0.9–1.1); bombs turned along their drop; shells now turned along their arc too. Shadows, trails and the target ring stay code |
+| `loot-crate`, `loot-crate-team` | `effects/`, 256×256 | A "Salvage crate": a rugged steel-framed crate (the workers' crate grown up), corner posts and handles, its lid panel in the good's color. `drawCrate`: 1.9 × its old size, the lid's mask painted the good's color (`leftoverTint`, `LOOT_PAINT`: canvas only), made once a good and graded for the time of day; on the battlefield and on a robot carrying loot |
 | `load-<good>` (14) | `bots/`, 128×128 | A "Loose bulk": each good in its raw form (ore and uranium lumps, stone blocks, fiber bales, crystal shards, alloy ingots, chip trays, crude and fuel drums, cement sacks, asphalt blocks, ammo boxes, a missile on a cradle, fuel casks). `drawTruckCargo`: one in each of the bed's cells, as many cells as before, 1.3 × the cell; every truck, Hauler, Road Train and freight wagon. Boxed loads keep `drawBoxes` |
 | `feed-belt-f0…f3`, `feed-pipe` | `buildings/`, 256×128 | A "Troughed belt": a black rubber belt with cleats on idlers between steel side frames, on legs, its four frames running toward the building fed (shown while goods flow); a plain steel pipe with flanges and saddles for Crude and Fuel. `drawFeedLink`: 0.44 of a tile high (the pipe 0.38), tiled from the link's middle and clipped to the gap; the good rides the belt as a small crate (`goodsCrate`), the pipe's pulse as before; the placing preview stays code |
-| `bridge-j-<arms>`, `skybridge-j-<arms>`, `railbridge-j-<arms>` | `bridges/`, 128×128 | C "Curved deck": a bend becomes a quarter-round curved deck with curved railings and lane dashes, a junction gets quarter-round fillets between neighbouring arms, for each of the 9 sets of arms (`ne es sw nw nes esw nsw new nesw`, the letters in that order) and each style, on `bridge.js`'s grid so they meet the straight pieces at the tile edge. `drawBridge`: where `bridgePiece` finds no straight piece (`BRIDGE_ARMS`), not turned. Baked with the ground; piers and towers unchanged |
-| `armor-loco@T`, `armor-wagon@T`, `armor-gun-base@T`, `armor-gun-pulse@T` (+ `-glow`), `armor-gun-flak` | `bots/`, 256×256 | A "Riveted skirts": heavy riveted side plates up the flanks with a team stripe along the top and end plates, in the freight cars' 10-unit frame; a gun ring, the round pulse turret's head (its emitter's light a `-glow` layer) and the boxy twin flak mount. `drawTrainArmor` (over the cars' art: `trainArmorArt`): the plates at the cars' size turned with them; the ring unturned and the heads turned to their aim at the old points, 0.62 of the car; the emitter's light by night and flaring as it fires, the flak's flash and the assault pennant in code. Code-drawn trains keep the code armour |
+| `bridge-j-<arms>`, `skybridge-j-<arms>`, `railbridge-j-<arms>` | `bridges/`, 128×128 | C "Curved deck": a bend becomes a quarter-round curved deck with curved railings and lane dashes, a junction gets quarter-round fillets between neighboring arms, for each of the 9 sets of arms (`ne es sw nw nes esw nsw new nesw`, the letters in that order) and each style, on `bridge.js`'s grid so they meet the straight pieces at the tile edge. `drawBridge`: where `bridgePiece` finds no straight piece (`BRIDGE_ARMS`), not turned. Baked with the ground; piers and towers unchanged |
+| `armor-loco@T`, `armor-wagon@T`, `armor-gun-base@T`, `armor-gun-pulse@T` (+ `-glow`), `armor-gun-flak` | `bots/`, 256×256 | A "Riveted skirts": heavy riveted side plates up the flanks with a team stripe along the top and end plates, in the freight cars' 10-unit frame; a gun ring, the round pulse turret's head (its emitter's light a `-glow` layer) and the boxy twin flak mount. `drawTrainArmor` (over the cars' art: `trainArmorArt`): the plates at the cars' size turned with them; the ring unturned and the heads turned to their aim at the old points, 0.62 of the car; the emitter's light by night and flaring as it fires, the flak's flash and the assault pennant in code. Code-drawn trains keep the code armor |
 
 ### Batch 62: the war's leftovers: healing ground, scrap, bones and burnt stumps (installed; the scorch and ash drawn in code)
 
 The owner's picks from the battle-leftovers round (Dec 20 2026: "Healing ground I like creeping carpet, then scrap piles I
-like C, bones I like A, and burnt stumps I like C"). The sprites were modelled in 3D like the groves and resources
+like C, bones I like A, and burnt stumps I like C"). The sprites were modeled in 3D like the groves and resources
 (`renderer/b/leftovers.js`: orthographic at 70 degrees, light from the upper left, a transparent shadow catcher; 10 units a
 tile; the other options are still in it), rendered by `renderer/tools/render_leftovers.sh` (512 px), finished at half size
 by `renderer/post/leftovers_post.py` (the scrap's `-team` masks from the glow pass) and written as WebP by
@@ -2464,9 +2504,9 @@ carpets (each biome's loads only with it: LAZY_BIOMES).
 
 | Key | File | The pick |
 |---|---|---|
-| `heal-<b>`, `heal-flowers-<b>` | `biomes/<b>/heal.webp`, 512×512 seamless; `heal-flowers.webp`, 1536×512 (three layers) | "Creeping carpet": short grass and moss (straw on the Savanna, wind-laid sand ripples with a few tussocks on the Red desert, settling snow on the Polar caps, violet moss with spores on Alien ground and the Hollow), with a lit tip and a dark root on each blade. Flowers in the biome's own colours; none on the Polar caps or Volcanic ground. Eleven biomes; the Moon has none |
-| `heal-order` | `scars/heal-order.webp`, 512×512 grey | The growth order shared by every biome: dark grows first, in patches that creep outward |
-| `scrap-<bits\|hull\|wreck>-<n>`, `-team` | `scars/…`, 256×256 | "Fallen machines": the game's own robots dead, crumpled, charred and tilted into the ground with a burnt-through hole: bits (a Worker, a Hauler, an Agribot: 3), hulls (a Warbot, a Skirmisher, a Torch: 3), heavy wrecks (a Bulwark, a Railgunner: 2). Team-neutral grey paint; the mask is white where the colony's paint shows (its alpha) |
+| `heal-<b>`, `heal-flowers-<b>` | `biomes/<b>/heal.webp`, 512×512 seamless; `heal-flowers.webp`, 1536×512 (three layers) | "Creeping carpet": short grass and moss (straw on the Savanna, wind-laid sand ripples with a few tussocks on the Red desert, settling snow on the Polar caps, violet moss with spores on Alien ground and the Hollow), with a lit tip and a dark root on each blade. Flowers in the biome's own colors; none on the Polar caps or Volcanic ground. Eleven biomes; the Moon has none |
+| `heal-order` | `scars/heal-order.webp`, 512×512 gray | The growth order shared by every biome: dark grows first, in patches that creep outward |
+| `scrap-<bits\|hull\|wreck>-<n>`, `-team` | `scars/…`, 256×256 | "Fallen machines": the game's own robots dead, crumpled, charred and tilted into the ground with a burnt-through hole: bits (a Worker, a Hauler, an Agribot: 3), hulls (a Warbot, a Skirmisher, a Torch: 3), heavy wrecks (a Bulwark, a Railgunner: 2). Team-neutral gray paint; the mask is white where the colony's paint shows (its alpha) |
 | `scrap-rubble-<n>`, `scrap-cut-<n>` | `scars/…`, 256×256 | A building's rubble on an earth heap (2); a stripped, salvaged frame (2) |
 | `bones-<k>-<n>` | `scars/…`, 256×256 | "Bleached skeleton": a whole skeleton on its side (vertebrae, ribs arching over, pelvis, folded legs): k 0 a fox's or hare's, 1 a deer's with antlers, 2 a bison's with dark horns; two of each |
 | `stump-<1\|2\|3\|log>-<g>-<b>` | `biomes/<b>/stump-<v>-<g>.webp`, 256×256 | "Regrowth": short charcoal stumps with alligator-cracked char, a splintered top, flared roots and an ash heap (or a charred fallen log), by the biome's tree family (temperate, conifer on the Polar caps, palm on the Shoals and the Red desert, baobab-thick on the Savanna, ringed stalks on Alien ground and the Hollow), at three stages: g 1 bare, 2 suckers sprouting from the roots, 3 a leafy ring of shoots and a few flowers (fir seedlings, fronds, violet shoots) |
@@ -2480,13 +2520,13 @@ drawing in code while its art isn't in):
   12% for snow), and from step 4 the first, then two, then all three flower layers on the grown part). The six are made
   ahead in idle time once there are scars (`healWarm`, a few ms each). A tile draws its slice (one image per 4 × 4 tiles);
   at the edge of the scarred ground it is faded by the fertile soil's soft mask (`fertMask`, from the scarred tiles
-  round it), and over a big crater's bowl a soft hole is cut (0.85 of its reach), so the old craters read as hollows in
+  around it), and over a big crater's bowl a soft hole is cut (0.85 of its reach), so the old craters read as hollows in
   the grass. Full heal grasses the battlefield over. The scorch and ash under it fade as before (`paintScarGround`). A
   page opened from the disk can't read its images' pixels: there it is drawn in code.
 - **Scrap** (`drawScrap` → `scrapArt`, `SCRAP_ART` in `js/render.js`): the burn under the pile, then its pieces laid out
   as before (as many as robots fell there, up to 7, the first of the pile's own kind) but unrotated, the variant from the
-  old rotation hash, the nearest drawn last, 1.2 to 1.35 tiles across. The `-team` mask is tinted with the owner's colour
-  (the sprite's light × 1.7 × the colour, laid over it at 55%: `leftoverTint`, canvas only, one per sprite and colour).
+  old rotation hash, the nearest drawn last, 1.2 to 1.35 tiles across. The `-team` mask is tinted with the owner's color
+  (the sprite's light × 1.7 × the color, laid over it at 55%: `leftoverTint`, canvas only, one per sprite and color).
   Being salvaged, a pile's machines are stripped to frames as its Alloy goes (whole ones kept in the share of it left,
   against about what one robot of the pile's kind leaves: `SCRAP_ART.worth`); cut out, only a frame is left. The tile is
   baked again whenever a pile changes (`scrapDirty`).
@@ -2499,12 +2539,12 @@ drawing in code while its art isn't in):
 ### Batch 64: Boulders, Ore and Crystal for every biome (installed)
 
 The owner's go-ahead (Dec 20 2026, "All look good to me, pls add") for a Boulder, an Ore vein and a Crystal cluster
-dressed for each biome. Modelled in 3D like the energy crop and the uranium deposit (`renderer/b/deposits.js`:
+dressed for each biome. Modeled in 3D like the energy crop and the uranium deposit (`renderer/b/deposits.js`:
 orthographic at 70 degrees, light from the upper left, a transparent shadow catcher, 10 units a tile), rendered at 512 px
 and finished at 256 px (one tile) with their night glow at 0.4 by `renderer/tools/render_deposits.sh` (which runs
 `renderer/post/resource_post.py`), and written as WebP by `renderer/tools/install_deposits.py`. Each deposit has the same
 shape in every biome (one silhouette to learn per resource: three cracked boulders; a dark slab seamed with molten-orange
-veins and two chips; five violet prisms on a rock base); the biome only dresses it: the rock's colour, what settles on it
+veins and two chips; five violet prisms on a rock base); the biome only dresses it: the rock's color, what settles on it
 and what lies at its foot. Crystal keeps its violet everywhere. 62 files, about 570 KB (each biome's loads only with it:
 LAZY_BIOMES).
 
@@ -2512,14 +2552,14 @@ LAZY_BIOMES).
 |---|---|---|
 | The Rust (desert) | `resources/{boulder,ore,crystal}.webp`, `ore-glow`, `crystal-glow` | Pale stone, rust sand banked at the foot, pebbles. Also the fallback for any biome without its own (or before it has loaded) |
 | Greenreach (jungle) | `biomes/jungle/…` | Moss on the tops, ferns and a vine at the foot |
-| The Polar Caps | `biomes/polar/…` | Blue-grey rock under snow caps, drifts round it |
+| The Polar Caps | `biomes/polar/…` | Blue-gray rock under snow caps, drifts around it |
 | Emberwood (autumn) | `biomes/autumn/…` | Lichen, fallen leaves |
 | The Long Grass (savanna) | `biomes/savanna/…` | Sun-bleached stone, ochre lichen, dry tufts |
 | Blackwater (swamp) | `biomes/swamp/…` | Wet, shinier rock, green slime, mud and reeds |
-| Cinderlands (volcanic) | `biomes/volcanic/…` | Ash on grey rock, cinders |
-| Argos (lunar) | `biomes/lunar/…` (on file, not used) | Regolith dust. Retired Dec 21 2026 (the owner: on the space maps "they're all grayscale and hard to see"): grey on the grey regolith, so Argos and every space map draw the Desert's set instead, and it isn't loaded |
+| Cinderlands (volcanic) | `biomes/volcanic/…` | Ash on gray rock, cinders |
+| Argos (lunar) | `biomes/lunar/…` (on file, not used) | Regolith dust. Retired Dec 21 2026 (the owner: on the space maps "they're all grayscale and hard to see"): gray on the gray regolith, so Argos and every space map draw the Desert's set instead, and it isn't loaded |
 | The Bloom (alien) | `biomes/alien/…`, also `boulder-glow` | Violet Bloom growth with glowing caps |
-| Steamwells (springs) | `biomes/springs/…` | Sulphur-yellow crust, mineral-orange foot |
+| Steamwells (springs) | `biomes/springs/…` | Sulfur-yellow crust, mineral-orange foot |
 | The Shoals (tropical) | `biomes/tropical/…` | Seaweed, pale sand and shells |
 | The Hollow | `biomes/hollow/…`, also `boulder-glow` | Wet cave rock, dark Bloom moss and pale glowing caps |
 
@@ -2528,24 +2568,24 @@ makes them load with the biome). In the game (`resArt` in `js/render.js`): each 
 (`renderBiomeAt`, so a two-biome map and Hollowgate's caves pick per tile), else the Desert's; the deposit still shrinks as
 it is mined (`resArtScale`). The glow (Ore's veins, the Crystal's prisms, the Bloom's caps) is laid over it on screen, sharp at any zoom
 (`drawResGlow`), only with the sprite it belongs to. When a biome's set arrives the map is baked again (`bakedArt`). The
-code drawing stays the last fallback. On Argos and the space maps the dawn and dusk grade takes the colour out of the
+code drawing stays the last fallback. On Argos and the space maps the dawn and dusk grade takes the color out of the
 ground; the deposits in view are drawn again over it in `color` blend at the grade's strength (`duskResColour` in
-`js/sunset.js`; Boulders at about half), so they keep their colours while the ground goes grey; on the minimap Argos's
-Boulder dots are warm sandstone (`[R_BOULDER]` in its `mm`), not grey (on the natural land pale grey, as its Stone is there: `LAND_MINI`).
+`js/sunset.js`; Boulders at about half), so they keep their colors while the ground goes gray; on the minimap Argos's
+Boulder dots are warm sandstone (`[R_BOULDER]` in its `mm`), not gray (on the natural land pale gray, as its Stone is there: `LAND_MINI`).
 
 ### Batch 63: the heron (installed; its rings and shadow drawn in code)
 
 The owner's request (Dec 20 2026, "Do the heron"): the last animal drawn in code, in Batch 61's style A, on its own rig
-because its neck changes shape with what it does. Modelled in `renderer/b/fauna_heron.js` (the body, the neck as a tube
+because its neck changes shape with what it does. Modeled in `renderer/b/fauna_heron.js` (the body, the neck as a tube
 through the code's own S and strike points, the head, crest, bill and fish, two-bone legs with the heel bending back),
 its open wings from `b/fauna.js`'s feather sheets with `WINGS.heron` and `POSES.heron` in `b/fauna_shapes.js`; rendered by
 `renderer/tools/render_fauna2.sh <out> heron`, finished by `ONLY="heron-wade heron-fly" python3 tools/install_fauna.py
-<out>`, which balances the grey plumage back to the code's slate (`COOL`: the warm sun leaves it khaki). About 50 KB.
+<out>`, which balances the gray plumage back to the code's slate (`COOL`: the warm sun leaves it khaki). About 50 KB.
 
 | Key (`fauna-…`) | Frames × px | Scale | What it is |
 |---|---|---|---|
 | `heron-wade-swamp` | 14 × 168 | 2.1 | Side on (anchor the feet): a wading step 0-5 (one stride of the code's leg swing), standing 6 (the S tucked), the strike 7-9 (the neck straightening into one long low sweep, the bill in the water at 9), back up with a fish 10-11, taking off or landing near the ground 12-13 (wings up, wings down, legs hanging). The frame is wide so the raised wings fit |
-| `heron-fly-swamp` (`-shadow`) | 6 × 128 | 2.4 | Top-down: the slow beat (spread, down, low, flexed upstroke, up, coming down), broad blue-grey wings with near-black flight feathers, the neck folded back into a pale bulge, the legs trailing past the tail |
+| `heron-fly-swamp` (`-shadow`) | 6 × 128 | 2.4 | Top-down: the slow beat (spread, down, low, flexed upstroke, up, coming down), broad blue-gray wings with near-black flight feathers, the neck folded back into a pale bulge, the legs trailing past the tail |
 
 In the game (`FAUNA_DRAW.heron`, `faunaArtFrame`'s `wade` pose): the strike frames follow the code's own 0.4 s sine
 envelope (`m.strike`), the way back up holding a fish on about half the strikes (from the strike's time, so it doesn't
@@ -2557,7 +2597,7 @@ flight frames are the code's flap. Flipped by `faunaSide`, the ellipse shadow an
 ### Batch 61: the rest of the wildlife (installed; the heron followed in Batch 63, the frog and the bat left in code)
 
 The animals the review rated OK (and then the ones it rated good), in Batch 60's style A "Rendered 3D" so every animal on the
-map matches: the same kit, light, sprite rules and hook. Modelled in `renderer/b/fauna_kin.js` (the four-legged walkers, the
+map matches: the same kit, light, sprite rules and hook. Modeled in `renderer/b/fauna_kin.js` (the four-legged walkers, the
 membrane fliers, the swimming goose, the perched owls, the fish and the dolphin) and in `b/fauna.js`'s bird rig (the crow,
 the raven and the gull: new planforms in `b/fauna_shapes.js`), rendered by `renderer/tools/render_fauna2.sh`, finished by
 `renderer/tools/install_fauna.py` (`ONLY="crab-walk …"` redoes just those). WebP; the batch is about 300 KB (the whole
@@ -2571,10 +2611,10 @@ Batch 71.
 | `hare-side`, `snowhare-side-polar` | 7 × 64 | 1.5 | Side on: the bound 0-5 (gathered to stretched out and back over half a turn of the phase, ears laid back), crouched 6. The coat goes by the biome, as in code |
 | `switchtail-side-alien` | 7 × 96 | 1.35 | Side on: the two-legged Bloom walker, its two tails flexing apart in the stride, the vanes folded back while it walks. Walk 0-5, still 6 |
 | `goose-swim-autumn` | 1 × 64 | 1.1 | Side on, sitting on the water line; the code bobs it and keeps its wake and ring |
-| `owl-perch-jungle`, `snowyowl-perch-polar` | 3 × 40 | 0.9 | Face on: the head ahead, half round, well round (flipped for the other way). The eyeshine stays in code |
+| `owl-perch-jungle`, `snowyowl-perch-polar` | 3 × 40 | 0.9 | Face on: the head ahead, half turned, well turned (flipped for the other way). The eyeshine stays in code |
 | `crow-perch-volcanic` | 3 × 56 | 1.9 | Side on, the head level, cocked up, cocked down (the code's tilt) |
 | `crow-fly`, `raven-fly-polar` (`-shadow`) | 8 × 96 / 112 | 2.0 / 2.1 | The hawk's rig and frames in glossy black: blunt five-fingered wings, the raven's wedge tail |
-| `gull-fly` (`-shadow`), `gull-perch` | 7 × 112, 1 × 64 | 2.6, 2.1 | White, pale grey mantle, black tips with white spots, yellow bill. The beat 0-5, coming in to land 6 |
+| `gull-fly` (`-shadow`), `gull-perch` | 7 × 112, 1 × 64 | 2.6, 2.1 | White, pale gray mantle, black tips with white spots, yellow bill. The beat 0-5, coming in to land 6 |
 | `bat-fly` (`-shadow`) | 18 × 72 | 1.75 | The dusk bat: membranes over the finger bones. The beat 0-5, then the same banked left (6-11) and right (12-17): one wing shorter |
 | `moth-fly-volcanic` | 4 × 24 | 1.5 | The ember moth: charcoal forewings with the ember band, rust hindwings. Spread, half, shut, half |
 | `sailwing-fly-alien`, `cavewing-fly-hollow` (`-shadow`) | 6 × 128 | 2.1 | The membrane soarers over one slow beat: warm-ribbed sails (the seam lit), the cavewing's ragged translucent ones |
@@ -2585,14 +2625,14 @@ Same rules as Batch 60, plus:
 - **Side-on walkers** (`side` pose) are seen from the perched birds' camera (24° above), ground at the anchor's height; they
   are flipped by `faunaSide` and keep the code's ellipse shadow. Their frames come from the phase the code's legs move on;
   running, sniffing and grazing from the same tests the code uses (`m.sp > K.speed × 1.5`, `m.head`).
-- **Colours**: the room's reflections are turned down on these hides (they washed dark coats out to grey) and cool colours
-  are modelled a little bluer than the code's (the warm sun turns them).
+- **Colors**: the room's reflections are turned down on these hides (they washed dark coats out to gray) and cool colors
+  are modeled a little bluer than the code's (the warm sun turns them).
 - The fish and the dolphin keep the code's own night fade (not `faunaGraded`): they never used `faunaCol`.
 
 ### Batch 60: wildlife sprites (installed; the rest followed in Batch 61)
 
 The animals the review rated crude up close, in style A "Rendered 3D" (the owner's pick of three, Dec 19 2026): lit from the
-top-left like the robots, plants and the Murmur, with real feather and shell materials and a soft self-shadow. Modelled in
+top-left like the robots, plants and the Murmur, with real feather and shell materials and a soft self-shadow. Modeled in
 `renderer/b/fauna.js` (three.js, the Murmur's `murmur_moleskit.js` for bodies and limbs; the wings and tails are grids bent
 into each pose and cut to their feathers by a painted alpha texture with a normal map, the layouts and poses in
 `b/fauna_shapes.js`), rendered at 512 px by `renderer/tools/render_fauna.sh`, finished into strips by
@@ -2606,8 +2646,8 @@ into each pose and cut to their feathers by a painted alpha texture with a norma
 | `hawk-fly`, `-shadow` | 8 × 144 | 2.1 | Red-tailed hawk: dark back, paler coverts, barred flight feathers, rust tail with a dark band. Soar, flex, up, down, low, recover, bank L, bank R |
 | `vulture-fly`, `-shadow` | 8 × 176 | 2.7 | Turkey vulture: dark brown, six fingers, a held V, small bare red head, pale hooked bill. Soar, rock L, rock R, flex, then the slow flap (up, down, low, recover) |
 | `owl-fly-jungle`, `-shadow-jungle` | 6 × 96 | 2.33 | Woodland owl in flight: broad rounded barred wings, big round head, short tail. Glide, up, mid, down, low, recover |
-| `snowyowl-fly-polar`, `-shadow-polar` | 6 × 96 | 2.42 | The same in white with grey bars and spots |
-| `goose-fly-autumn`, `-shadow-autumn` | 6 × 96 | 2.2 | Canada goose: long black neck and head stretched ahead, white chinstrap, grey-brown wings with pale edges, black tail over a white band. Up, mid, spread, down, low, recover. The V uses it too |
+| `snowyowl-fly-polar`, `-shadow-polar` | 6 × 96 | 2.42 | The same in white with gray bars and spots |
+| `goose-fly-autumn`, `-shadow-autumn` | 6 × 96 | 2.2 | Canada goose: long black neck and head stretched ahead, white chinstrap, gray-brown wings with pale edges, black tail over a white band. Up, mid, spread, down, low, recover. The V uses it too |
 | `hinge-walk`, `-glow` | 8 × 128 | 1.35 | Four domed plates a side over a soft body, the warm seam along the spine, jointed legs. Walk 0-5 (tripod gait), still, plates open. Loaded in every biome (the Bloom and the Hollow both have it) |
 | `beetle-walk-volcanic`, `-glow-volcanic` | 8 × 64 | 1.4 | Ash beetle: six legs, glossy dark ribbed wing cases, the ember seam between them and a crack across the shield. Walk 0-5, still, cases parted |
 | `whale-blow` | 8 × 128×192 | | A 2D effect sheet: a bushy two-lobed column rising from the blowhole at (64, 180), leaning to the right and drifting off as mist |
@@ -2616,12 +2656,12 @@ Sprite rules (for any kind added to the set):
 
 - **One strip per kind and pose**, square frames, facing right (east), no ground. Fliers, the hinge-back and the beetle are seen
   straight down and turned in code to the heading; perched birds are side on and flipped by `faunaSide`. `scale` is the frame's
-  width in the kind's size `s` (`K.size × zoom`), matched to the size the code shapes drew; `anchor` the body's centre, or
+  width in the kind's size `s` (`K.size × zoom`), matched to the size the code shapes drew; `anchor` the body's center, or
   the feet. A species of one biome has the biome on its keys (LAZY_BIOMES) and loads with it.
 - **Shadows**: fliers' `-shadow` strip (the silhouette in black, softened about 1 px) is drawn where the code drew its shadow
   pass, at the same alpha. Walkers and perched birds keep the code's soft ellipse.
 - **Night**: no re-lit sets; `faunaGraded` applies `faunaCol`'s grade to a copy of each frame drawn, keeping `max(K.lift, sheet
-  lift)` of its own colour, re-graded when the light moves a step (0.03). A `-glow` strip (the render's glow pass: the seam's
+  lift)` of its own color, re-graded when the light moves a step (0.03). A `-glow` strip (the render's glow pass: the seam's
   light) is added `'lighter'`, at 35% by day and full at night. Eyes and eyeshine stay in code.
 - **Frames** come from the phases the code already moves on (`faunaArtFrame`): the songbird's flap per 2π of its phase,
   bounding two beats in five; the hawk's and vulture's cadence and flap share, and the same turn the code rolls their wings by
@@ -2641,7 +2681,7 @@ file, about 70 KB.
 
 | Key | File | What it is |
 |---|---|---|
-| `ice` | `tiles/ice.webp`, 512×512 seamless | "River ice": grey-blue ice, clear and dark where thin, milky where thick, a net of pale cracks with a dark seam beside each, a few long pressure cracks across them, strings of frozen-in bubbles, wind-blown snow lying in drifts and faint scratches; a glassy sheen lit from the top-left. One image for every biome. |
+| `ice` | `tiles/ice.webp`, 512×512 seamless | "River ice": gray-blue ice, clear and dark where thin, milky where thick, a net of pale cracks with a dark seam beside each, a few long pressure cracks across them, strings of frozen-in bubbles, wind-blown snow lying in drifts and faint scratches; a glassy sheen lit from the top-left. One image for every biome. |
 
 In the game:
 
@@ -2665,14 +2705,14 @@ about 200 KB.
 
 | Key | File | The pick |
 |---|---|---|
-| `ford` | `tiles/ford.webp`, 512×512 seamless, see-through | "Stepping stones": big flat-topped stones on a staggered grid (a path whichever way the river runs), each with a wet band and ripple rings, on a gravel bar seen through clear shallow water. One image for every biome. |
+| `ford` | `tiles/ford.webp`, 512×512 seamless, see-through | "Stepping stones": flat-topped stones, large and small, strewn over it (laid anew Dec 27 2026 from the first picture's own stones and gravel, which stood on a staggered grid and showed as even rows; a path whichever way the river runs), each with a wet band and ripple rings, on a gravel bar seen through clear shallow water. One image for every biome. |
 | `flat` | `tiles/flat.webp`, 512×512 seamless | "Weed and shells": soft ripples in wet sand, patches of sea lettuce and wrack, shells, pebbles and small pools. One image for every biome. |
-| `vent`, `vent-glow` | `resources/vent.webp`, `vent-glow.webp`, 256×256 | "Sulphur cone": a low black cinder cone, its rim crusted sulphur-yellow and pale sinter, a dark throat with a dull ember deep in it, bombs strewn on its flanks; the glow is the throat's light. |
+| `vent`, `vent-glow` | `resources/vent.webp`, `vent-glow.webp`, 256×256 | "Sulfur cone": a low black cinder cone, its rim crusted sulfur-yellow and pale sinter, a dark throat with a dull ember deep in it, bombs strewn on its flanks; the glow is the throat's light. |
 
 In the game:
 
 - **Soft edges** (`softOverlay` in `js/render.js`): a ford or flat tile is the image (one per 4 × 4 tiles) masked by the
-  fertile soil's soft edge (`fertMask`, `FERT_EDGE`) made from the fords, or flats, round it, so a ford's bar fades out
+  fertile soil's soft edge (`fertMask`, `FERT_EDGE`) made from the fords, or flats, around it, so a ford's bar fades out
   at its sides and ends and the flats' edges wander and fade into the beach. It is drawn on the tile only. An edge tile's
   masked image is kept (`R.softMasks`, up to about 24 MB), so the tide repainting all the flats costs what drawing them
   in code did.
@@ -2695,7 +2735,7 @@ scripts as the shipped terrain (`renderer/terrain/tex.py`): `renderer/terrain/ra
 | Key | File | The pick |
 |---|---|---|
 | `slope` | `tiles/slope.webp`, 256×256, see-through | A "Graded track": the tile's own ground (painted first, so one image sits in every biome) cut into a ramp, wing walls of the cliff tapering away down its sides, soft graded benches, two worn wheel ruts and rubble berms. Uphill at the top; the game turns it. |
-| `fertile`, `fertile-<biome>` | `tiles/fertile.webp` (the Red desert's), `biomes/<b>/fertile.webp` for the other eleven, 512×512 seamless | A "Furrowed field": ploughed east-west furrows, lit ridges and shaded troughs, a row of seedlings along each ridge, in each biome's own soil with a touch of it: straw (Red desert, Savanna), leaf litter (Forest, the Shoals), frost in the troughs (Polar), fallen leaves (Autumn), standing water (Swamp), ash (Volcanic), grit (Argos), sulfur grit (Steamwells), spores (Alien), mycelium (the Hollow). |
+| `fertile`, `fertile-<biome>` | `tiles/fertile.webp` (the Red desert's), `biomes/<b>/fertile.webp` for the other eleven, 512×512 seamless | A "Furrowed field": plowed east-west furrows, lit ridges and shaded troughs, a row of seedlings along each ridge, in each biome's own soil with a touch of it: straw (Red desert, Savanna), leaf litter (Forest, the Shoals), frost in the troughs (Polar), fallen leaves (Autumn), standing water (Swamp), ash (Volcanic), grit (Argos), sulfur grit (Steamwells), spores (Alien), mycelium (the Hollow). |
 | `cliff` | `tiles/cliff.webp`, 128×48 | The Red desert's small cliff faces, "Banded sandstone": strata of rust, ochre and pale cream with undercut ledges and a sand cap. |
 | `crop`, `crop-glow` | `resources/crop.webp`, `crop-glow.webp`, 256×256 | "Pod rows": two rows of leafy stalks, each crowned with a cluster of pink energy pods; the glow is the pods' light alone. |
 | `uranium`, `uranium-glow` (retired Dec 22 2026: the owner preferred the code drawing, dark rock with bright green spikes; [Batch 70](#batch-70-uranium-for-every-biome-installed) is that look in the others' finish) | `resources/uranium.webp`, `uranium-glow.webp`, 256×256 | "Pitchblende outcrop": lumpy black ore rock bristling with bright green crystals; the glow is the crystals' light. |
@@ -2709,12 +2749,12 @@ In the game:
   each tile takes its own region's soil and, where the two blend, the other's is blended in by the same weight as its
   ground (`paintFertile`, from `drawTile`).
 - **Soft, rounded field edges** (`paintFertile`, `fertMask`, `FERT_EDGE` in `js/render.js`): the farmland of the 3 × 3
-  tiles round a tile is blended between the tiles' centres, so a field's outside corners come out rounded and its inside
+  tiles around a tile is blended between the tiles' centers, so a field's outside corners come out rounded and its inside
   corners filled in (reaching a little into the tile beside it), a lone tile is a round patch; the edge is moved in and
   out by noise in map coordinates (so it runs on unbroken from tile to tile) and fades into the ground over about a
   seventh of a tile. Tiles wholly inside a field are the plain texture; an edge tile is masked by a 24 × 24 mask, smoothed
   up. It is all baked with the ground, once: a tile is painted under the level's tint, the cliffs and ramps, and when
-  farmland changes (composting, silt, scorching) the tiles round it are painted again with it (`redrawAround`, `fertNear`).
+  farmland changes (composting, silt, scorching) the tiles around it are painted again with it (`redrawAround`, `fertNear`).
   Without art, fertile soil is the old code-drawn furrows (`drawFertile`).
 - **Night glow** (`drawResGlow`): `crop-glow` is drawn over the crop, on screen, at the resource's own
   size (`resArtScale`); a crop's pods glow dimmer until it is ripe. Like the other resources they have no morning,
@@ -2733,7 +2773,7 @@ What a building destroyed by force leaves where it stood (README, "Ruins"; `js/r
 | `ruin-industry` | the Smelter (`smelter.js`) | works: Harvester, Quarry, Ore Mine, Crystal Tap, Smelter, Seam Drill, Thermal Plant, and anything not listed |
 | `ruin-plant` | the Chip Fab (`fab.js`) | plants: Chip Fab, Cement Works, Asphalt Plant, Roadworks, Composter, Tree Nursery, Water Pump, Bio Farm, Generator, Fuel Station, Grove Planter |
 | `ruin-fort` | the Bunker (`bunker.js`) | forts: Outpost, Bunker, Barracks, Drop Outpost, Missile Silo, Nuclear Silo, Mortar Pit, Minigun Nest, Ammo Plant, Missile Factory, Refit Works, Repair Station |
-| `ruin-tower` | the Disruptor Tower (`disruptor.js`): fallen whole across its pad | towers: Pulse Turret, Disruptor, Flak Gun, Point-Defence Turret, Mooring Mast, Seed Mast |
+| `ruin-tower` | the Disruptor Tower (`disruptor.js`): fallen whole across its pad | towers: Pulse Turret, Disruptor, Flak Gun, Point-Defense Turret, Mooring Mast, Seed Mast |
 | `ruin-depot` | the Depot (`depot.js`) | yards and stores: Depot, Port, Airfield, Rail Station, Maglev Terminal, Mass Driver, Catcher, Trade Terminal, Launch Pad, Research Lab, Tunnel Portal |
 | `ruin-mega` | a generic megastructure (`s=mega`: a 3 × 3 platform, a great ribbed core with buttresses and a lattice mast, a dome shell, a hall, pylons, tanks) | every megastructure, scaled to its square (2, 3 or 4 tiles) |
 | `ruin-lander`, `ruin-keep`, `ruin-foundry` | the Command Base (`hq.js`), the Keep (`keep.js`), the Bot Foundry (`foundry.js`) | those three, at their own art's size |
@@ -2746,18 +2786,18 @@ each triangle kept, toppled or burned away by a ragged line over the plan: `keep
 or two corners left standing tall, a blast hole or two down to the floor, never below the plinth; a tower, taller than
 2.2 times its width, is cut low and falls whole). What stood above the line in a few sectors falls in on itself, tilted
 and crushed down onto the rubble (a tower falls sideways across its pad, slid back into the frame); the rest is gone.
-Everything crumpled at two scales and charred through the vertex colours (soot over the hottest places and along every
-broken edge, heat-browned and rusted metal, grey-white scale where it burned hottest), every glow, lamp and window dead,
+Everything crumpled at two scales and charred through the vertex colors (soot over the hottest places and along every
+broken edge, heat-browned and rusted metal, gray-white scale where it burned hottest), every glow, lamp and window dead,
 the inside of every broken shell black. The pad stays, scorched black in the middle. Rubble heaped at the walls' feet and
-thrown out round it (charred concrete chunks, torn sheet, rusted bars) and bent, twisted I-beams standing out of the
-heaps. A shadow catcher keeps the shadows on the ground. Team-neutral (a grey team colour). Marks `smoke0..` (the
+thrown out around it (charred concrete chunks, torn sheet, rusted bars) and bent, twisted I-beams standing out of the
+heaps. A shadow catcher keeps the shadows on the ground. Team-neutral (a gray team color). Marks `smoke0..` (the
 standing corners' broken tops) and `heart`: where the game's smoke and embers rise (`RUINFX.marks`, printed by the
 install script). The morning, evening and night versions mix the 3D re-lit render with the day render graded as the game
 grades the ground (`art/tod/shared/time-of-day.json`): a ruin has no lamps, and lit only by the night sky it drew as a
 black hole on the night ground.
 
 In the game: drawn among the buildings by its foot, fading in as the building sinks; under it one stamp of soot and
-rubble thrown out round it (four cached sprites a time of day), so ruins side by side run into one field; thin smoke off
+rubble thrown out around it (four cached sprites a time of day), so ruins side by side run into one field; thin smoke off
 its broken tops for five minutes and embers after dark for fifteen, drawn in code.
 
 ### Batch 55: the Mandate Array, the Crown Dish (installed, at every time of day, with its build stages; its dish turns, Dec 18 2026)
@@ -2765,16 +2805,16 @@ its broken tops for five minutes and embers after dark for fifteen, drawn in cod
 A 3 × 3 megastructure that forges a rival colony's command authority (README, "The Mandate Array"). Four looks rendered
 with `renderer/b/mandate.js` (`v=a..d`) on the Great Uplink's pad and frame, by day and at night, for the owner to choose:
 **A** Crown Dish (a red-and-white lattice tower, a big dish near its top turned to the horizon, a violet feed); **B**
-Phased Wall (a curved wall of 18 square emitter panels on a raked frame, violet and team-colour cores); **C** Spire (a
+Phased Wall (a curved wall of 18 square emitter panels on a raked frame, violet and team-color cores); **C** Spire (a
 tall tapered spire on a finned foot, three tilted rings with lit inner bands, a blazing tip); **D** Mast Cluster (six
-guyed lattice masts round a ribbed emitter dome with a lit coil crown). The owner picked **A** (Dec 17 2026); the other
+guyed lattice masts around a ribbed emitter dome with a lit coil crown). The owner picked **A** (Dec 17 2026); the other
 three stay in the scene as options (they cost nothing there). The override's light is a hard violet-white
-(`#e6d4ff` at night), the one colour the other megastructures don't use, with the team colour on bands and pods.
+(`#e6d4ff` at night), the one color the other megastructures don't use, with the team color on bands and pods.
 **The dish turns** (the owner, Dec 18 2026: "like a turret"): look A comes in two layers on one frame, as the Lance:
 the tower without its head (`part=base`) and the head alone (`part=head&rot=K&n=16`: the turned mount with its team
 band, the dish tilted up 33 degrees with its team rim, feed struts, violet feed horn and red rim lights), turned each of
 16 ways (0 east, then clockwise seen from above; way 6, south-west, is the look the owner picked). The head has team
-colour, so both teams' heads are rendered. The mast and its light are gone (the dish sweeps through where they stood):
+color, so both teams' heads are rendered. The mast and its light are gone (the dish sweeps through where they stood):
 red lights hang under the deck's corners instead. The base layer keeps a round shadow-only disc where the dish is, so
 its shadow is there whichever way it faces. `renderer/tools/render_mandate.sh a` renders the tower and the 16 heads
 for both teams at every time of day (`SITES=1` the two build stages too: `site=1|2`, from `t5kit.js`'s `site`: the
@@ -2785,18 +2825,18 @@ the feed horn, where the beam leaves it) and the deck's two front beacons. In th
 then the head nearest `mandateHeadAim` (render only: it slews at `MANDATE_SLEW.rate` toward the Command Base of the
 colony it locks onto or holds, idle back to south-west and a slow scan). At night `megaNight` lights the tower
 (`MEGA_LAMPS.mandate`: the pad's LED edge, the deck's red beacons, the two floods at the tower's foot) and the feed horn
-glows in the owner's colour where the head has it. Flavor:
+glows in the owner's color where the head has it. Flavor:
 "Accord arbitration relay, ruled void. Still knows how to sign for a colony."
 
 | Key | What | How it's drawn |
 |---|---|---|
 | `mandate@0`, `mandate@1` (+ morning, evening, night) | A 3 × 3 pad; a red-and-white lattice tower on a concrete footing; a deck at its top with a rail and red lights under its corners; a control hut with an amber window band and a team stripe; power cabinets and a red Fuel line on the west | `drawMandate` over its square |
-| `mandate-head-K@0`, `mandate-head-K@1`, K 0 to 15 (+ morning, evening, night) | The head alone on the same frame: the turned mount with a team band; a big white dish with a team-colour rim and four feed struts to a lit violet feed horn, tilted up to the horizon and turned way K (0 east, clockwise); red lights round the rim | `drawMandate` over the tower, the way nearest its aim; the lock's beam and rings (`drawMandateBeams`) in code, from `MANDATE_HEADS[K]` to the target's Command Base |
+| `mandate-head-K@0`, `mandate-head-K@1`, K 0 to 15 (+ morning, evening, night) | The head alone on the same frame: the turned mount with a team band; a big white dish with a team-color rim and four feed struts to a lit violet feed horn, tilted up to the horizon and turned way K (0 east, clockwise); red lights around the rim | `drawMandate` over the tower, the way nearest its aim; the lock's beam and rings (`drawMandateBeams`) in code, from `MANDATE_HEADS[K]` to the target's Command Base |
 | `mandate-site1@T`, `mandate-site2@T` (+ morning, evening, night) | Going up: the footing poured with formwork, pallets, a site hut and a yellow crawler crane; then the lattice tower cut off at 11 units inside scaffolding, the crane beside it | `drawSunderSite` (as the Ray's): stage 1 to 45%, stage 2 to 85%, then the finished art rising over it |
 
 ### Batch 54: burning oil's ruins (installed; the flame, smoke, soot, embers and firelight drawn in code)
 
-What an Oil Pump, a Refinery or a Fuel Tank destroyed by force leaves while it burns and smoulders (README, "Burning
+What an Oil Pump, a Refinery or a Fuel Tank destroyed by force leaves while it burns and smolders (README, "Burning
 oil"; `WARFX.oil` in `js/warfx.js`). Before this the ruin was drawn in code: a stump and a line for a beam, or a ring for
 a tank. Now each is the building's own scene, broken: scene `renderer/b/oilruin.js` (`c=pump|refinery|fueltank`),
 `renderer/tools/render_oilruin.sh`, then `renderer/tools/install_oilruin.py`. Composed as the buildings (`compose.py`).
@@ -2812,16 +2852,16 @@ keys in `art/tod/tod-keys.js`). **How they were made:** as the aircraft wrecks (
 imports from `wreck.js`): the building is built by its own scene, every mesh but the pad's is baked into world space and
 cut into small triangles, each triangle given to a piece by where it lies (`RUINS` at the top of the file: burned away,
 toppled about a hinge and laid on the ground, sagged, or crushed), the pieces crumpled, and the paint charred through
-the vertex colours: soot over the hottest places, heat-browned and rusted metal round them, grey-white scale where it
+the vertex colors: soot over the hottest places, heat-browned and rusted metal around them, gray-white scale where it
 burned hottest (so the ruin still reads on the black soot under it), scorched paint at the edges. Glass and every glow
 go to soot, the lamps' lights are removed, and the inside of a burst shell is black.
 
 In the game (`drawWfxOilGround`): the ruin is drawn where the building stood, like the building, fading in over a second
-as the building sinks (the collapse), over the soot blot; it fades out over the last 30 seconds of the smoulder, or in
+as the building sinks (the collapse), over the soot blot; it fades out over the last 30 seconds of the smolder, or in
 3 seconds when something is built on the spot. The flame and its smoke rise from the ruin's fire mark (`WARFX.oil[...].at`,
-printed by the install script: the wellhead, the burst tank). The embers (round the mouth and through the wreck), the
+printed by the install script: the wellhead, the burst tank). The embers (around the mouth and through the wreck), the
 soot, the smoke column and the light pools stay drawn in code. The flame stays drawn in code too, and was improved
-instead of replaced: its tongues (`fxTongue`, in `js/fx.js`) are soft teardrops feathered all round, with licks at their sides,
+instead of replaced: its tongues (`fxTongue`, in `js/fx.js`) are soft teardrops feathered all around, with licks at their sides,
 where the plain flame sprite's hard, bright foot made them read as stacked blocks close up. Every other fire now uses
 the same tongue (Dec 2026): a wreck's or a burning building's fire, napalm, a Torch catching the grass and the fuel
 blast's burning ground (`drawFireFx`), the grass and trees burning (`drawWfxFires`), a falling aircraft's fire
@@ -2838,12 +2878,12 @@ The Refit Works (Build, Defend, `E`; Upgrades on Full only; Dec 10 2026) refits 
 own render (Dec 10 2026; it borrowed the Repair Station's bay until then) is `renderer/b/works.js`, on the Repair
 Station's camera, pad and specs (512 px, anchor 0.5 0.615, `compose.py`, accent `#ffb02e`, one image per team): an
 **Accord settler-pattern refit hall**. Across the back a low dark hall, its flat roof painted with **two gold Mk chevrons**
-(stencilled, scuffed) and a wide hazard-framed door lit amber inside, lit windows either side; in front of it the open
+(stenciled, scuffed) and a wide hazard-framed door lit amber inside, lit windows either side; in front of it the open
 refit bay under a **tall portal gantry crane** on rails (yellow A-frame legs, a deep hazard-striped girder, a cab at
 the left end, amber work lamps under the girder), a stripped warbot hull jacked up on a cradle with its turret ring
 open, the crane lowering its railgun turret back on, two fitting arms at it (the right one welding, a resting spark),
 a lifted skirt panel, crates of parts, a rack of spare rails and coil rings, and the usual power kit (transformer,
-junction box, control desk, floodlights). Team colour on the light strips, the cradle's status strip, the arms' collars
+junction box, control desk, floodlights). Team color on the light strips, the cradle's status strip, the arms' collars
 and the beacons only. At 40 px it reads as the dark roof with the gold chevrons over a striped gantry, where the Repair
 Station is a bright sawtooth roof.
 
@@ -2874,11 +2914,11 @@ sparks.
 
 #### Refit marks (drawn in code)
 
-A robot, vehicle or defence whose kind has been refitted at the Works wears its marks (`drawRefitMark` in
+A robot, vehicle or defense whose kind has been refitted at the Works wears its marks (`drawRefitMark` in
 `js/render.js`; Dec 10 2026): one gold chevron (`#ffcf4d`, pointing up, with a dark rim so it reads on sand, snow and
-every team colour) for each tier past stock, stacked upwards: Mk II one, Mk III two, a Warbot's Mk IV three. A robot's
+every team color) for each tier past stock, stacked upward: Mk II one, Mk III two, a Warbot's Mk IV three. A robot's
 sit at its lower left, clear of the health bar (top), battery bar (top right), group tags and the low-ammo bar (below);
-an aircraft's by its health bar in the air layer; a defence's at its lower left corner. A fifth of a tile wide
+an aircraft's by its health bar in the air layer; a defense's at its lower left corner. A fifth of a tile wide
 (8 px at least), left off below 14 px tiles and in clean screenshots. No sprite work is wanted for them: they are an
 interface mark like the health bar, so a sprite should not paint chevrons of its own.
 
@@ -2893,8 +2933,8 @@ rail"). Scenes `renderer/b/tunneler.js` (`v=a`), `renderer/b/portal.js` (`v=a`) 
 
 | Key | What | Frame |
 |---|---|---|
-| `tunneler@0/@1-f0..f3` | A squat armoured tank on wide treads with a conical spiral auger, deck hopper and belt; team colour on the light strips and sensor eye. Four frames: the auger's flight a quarter of its half-turn on, the treads and belt a step | Straight down, facing east, 26 world units across (2.17 tiles: manifest `scale`), 256 px. Turns while it cuts or drives |
-| `portal-s/n/e/w@0/@1` | The steel ring collar in a concrete headwall, sodium lamps, the team strip; the road running in on its own tile, the earth berm over the bore behind it. The letter is the way the mouth faces (away from the bore) | The buildings' 57° camera on a 1 × 2 pad, 512 px; the manifest's `anchor` is the centre of the mouth's tile (the portal's own), `scale` 2.45 tiles. East and west were rendered for the game (new) |
+| `tunneler@0/@1-f0..f3` | A squat armored tank on wide treads with a conical spiral auger, deck hopper and belt; team color on the light strips and sensor eye. Four frames: the auger's flight a quarter of its half-turn on, the treads and belt a step | Straight down, facing east, 26 world units across (2.17 tiles: manifest `scale`), 256 px. Turns while it cuts or drives |
+| `portal-s/n/e/w@0/@1` | The steel ring collar in a concrete headwall, sodium lamps, the team strip; the road running in on its own tile, the earth berm over the bore behind it. The letter is the way the mouth faces (away from the bore) | The buildings' 57° camera on a 1 × 2 pad, 512 px; the manifest's `anchor` is the center of the mouth's tile (the portal's own), `scale` 2.45 tiles. East and west were rendered for the game (new) |
 | `portal-s/n/e/w-sealed` | The same caved in: the mouth choked with rubble, the headwall broken, the lights dead (team-neutral) | As above: drawn on a tunnel end whose portal was lost |
 | `spoil-1`, `spoil-2` | The spoil heap by an entrance: fine dark subsoil cuttings, fresh (under 8 tiles cut) and grown | One tile, the buildings' camera, 256 px, `scale` 1.5; drawn beside the entrance portal |
 
@@ -2934,7 +2974,7 @@ its turntable.
 | `freight-car-layer@0/@1` | The flat car's frame, bogies, skirts and hazard headstocks (as `freight-car-tank`), a plank bed with low end bulkheads, concrete sleepers stacked three layers deep in three strapped bundles on dunnage, and the gantry's turntable at its front (x 2.62) | While its hopper holds more than half its Cement (`layerFill` 2) |
 | `freight-car-layer-half@0/@1` | The same, the front bundle gone and the middle one part used (a loose top layer, unstrapped) | `layerFill` 1: some Cement left |
 | `freight-car-layer-empty@0/@1` | The same, bare dunnage on the bed | `layerFill` 0: no Cement |
-| `freight-car-layer-rails` | Two lengths of rail on chocks down the sides of the bed, alone (no team colour) | Over the car while its hopper has Alloy |
+| `freight-car-layer-rails` | Two lengths of rail on chocks down the sides of the bed, alone (no team color) | Over the car while its hopper has Alloy |
 | `freight-car-layer-arm@0/@1` | The slewing gantry alone: a broad hazard-yellow box beam across the car with striped ends and amber tip lamps, two hoist trolleys with cable drums and grabs, A-frame legs, a gunmetal operator's cab with a team strip, the team lamp on top of the beam | Over the rails, turned about the turntable (x 2.62 of the frame's 10 units): still while it runs, swinging ±0.25 rad while it lays a tile (`layerSwing`, as the code drawing's) |
 | `stream-car-layer@0/@1`, `-half`, `-empty`, `-rails`, `-arm` | The same for a Streamliner: the Needle goods car's graphite faired shell, closed gangway shrouds and team spine ends, the sleepers in its open well, the gantry on a pedestal at its front (x 2.45); brighter team lamp at evening and night, the cool rim light, as its other cars | As above (turntable x 2.45) |
 
@@ -2954,11 +2994,11 @@ frame's 10 units); the cars sit 0.62 tiles apart along the track, as the Freight
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `stream-loco@0/@1` | A graphite armoured dart, low (roof 1.8 units), a long knife-point nose tipped in hazard yellow reaching past its front coupler (to x 4.85 of the frame's 5), a bright team light spine down the roof, tail fins, a sensor-slit eye, flush skirts with team light bars. One frame: its skirts hide the wheels | Its headlights at dusk and night: `tod/shared/stream-loco-headlights` (lamps at x 4.3, z ±0.22) |
+| `stream-loco@0/@1` | A graphite armored dart, low (roof 1.8 units), a long knife-point nose tipped in hazard yellow reaching past its front coupler (to x 4.85 of the frame's 5), a bright team light spine down the roof, tail fins, a sensor-slit eye, flush skirts with team light bars. One frame: its skirts hide the wheels | Its headlights at dusk and night: `tod/shared/stream-loco-headlights` (lamps at x 4.3, z ±0.22) |
 | `stream-loco-brake` | Its red tail lenses (x −3.74, z ±1.15) and their glow | While it brakes (`u.drive < 0`) |
 | `stream-wagon@0/@1` | Its goods car: a faired open well with closed gangway shrouds | The load (or its boxes) drawn in code in the well: x 50–206, y 93–163 of 256, smaller than the flat car's deck |
 | `stream-car-troop@0/@1`, `stream-car-troop-lights` | Its Troop Car: a closed graphite coach, the team spine, six windows down each side on its curved roof | As the freight coach's (Batch 49) |
-| `stream-car-tank@0/@1` | Its Tank Car: a faired silver tank, the dome ringed in team colour, hazard bands, a split team spine | As the freight tank's (Batch 49) |
+| `stream-car-tank@0/@1` | Its Tank Car: a faired silver tank, the dome ringed in team color, hazard bands, a split team spine | As the freight tank's (Batch 49) |
 
 **At night** the Needle's dark hull would fade into a dark map, so its evening and night renders (only) brighten its team
 spine and widen it a little, light its nose's amber marker lamps and tip lamp, and add a cool low rim light that catches
@@ -2976,9 +3016,9 @@ drawing in `drawTrainCar` stays for when the art isn't in); a Streamliner's own 
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `freight-car-troop@0/@1` | A troop coach on the flat car's frame (bogies, skirts with team light strips, hazard headstocks): dark olive (`#4a5240`) armoured sides, chamfered shoulders with **six windows down each side**, a lighter roof with the team band down its middle, two vents and a grab rail, sliding-door seams, end doors with gangway bellows | The windows dark; one lit per two riders aboard from the `-lights` image, clipped window by window (`TROOP_WINDOWS`) |
+| `freight-car-troop@0/@1` | A troop coach on the flat car's frame (bogies, skirts with team light strips, hazard headstocks): dark olive (`#4a5240`) armored sides, chamfered shoulders with **six windows down each side**, a lighter roof with the team band down its middle, two vents and a grab rail, sliding-door seams, end doors with gangway bellows | The windows dark; one lit per two riders aboard from the `-lights` image, clipped window by window (`TROOP_WINDOWS`) |
 | `freight-car-troop-lights` | The 12 windows' glass alone, lit amber with their glow | (never re-lit or graded: `-lights`) |
-| `freight-car-tank@0/@1` | A silver-grey tank (`#a9b0b7`) with rounded heads on saddles, two dark hoops, a dome with its hatch ringed in team light, an orange hazard band and FLAMMABLE diamonds, a walkway and ladder at its rear, a red marker lamp at its tail (lit at night) | A gauge along its top in its load's colour (Crude, Fuel), as long as it is full, drawn in code |
+| `freight-car-tank@0/@1` | A silver-gray tank (`#a9b0b7`) with rounded heads on saddles, two dark hoops, a dome with its hatch ringed in team light, an orange hazard band and FLAMMABLE diamonds, a walkway and ladder at its rear, a red marker lamp at its tail (lit at night) | A gauge along its top in its load's color (Crude, Fuel), as long as it is full, drawn in code |
 
 Everything is re-lit for morning, evening and night (`TOD_KEYS`). **Explosion:** a loaded Tank Car uses the fuel blast
 (`fx-fuel-blast`, `BLAST.tankcar`); no new art needed.
@@ -2996,7 +3036,7 @@ boxes) stays as the fallback while an image is missing.
 
 **What was made:**
 - **The slab** (`yard-pad`): dark stained concrete with pour joints, oil and rust under each bay, the four bays' worn
-  painted outlines and their twistlock plates, tyre marks, a yellow edge, and the crane's two rails sunk in it with
+  painted outlines and their twistlock plates, tire marks, a yellow edge, and the crane's two rails sunk in it with
   yellow-and-black end stops; and the crane's shadow on the ground everywhere it falls, over the building's pad too (the
   crane casts it unseen onto a shadow catcher that fades out past the pad), so the stack is drawn over the shadow and
   the crane over the stack.
@@ -3004,7 +3044,7 @@ boxes) stays as the fallback while an image is missing.
   wheel trucks on the rails, two slim legs with knee braces and a portal beam; two box girders across with a trolley
   rail on top, ties under them and a striped end, running on as a **cantilever boom over the building** to about a third
   of a tile past its middle, held by dark tie rods from an A-frame over the right legs; a walkway with a handrail along
-  the front girder, a ladder up the front left leg, the grey machinery house (with its grilles and roof fan) and the
+  the front girder, a ladder up the front left leg, the gray machinery house (with its grilles and roof fan) and the
   glazed operator cab at the left end, and lamp heads at both ends of the front girder. Kept slim so the building's
   roof and door read under it.
 - **The trolley** (`yard-trolley`): a dark carriage on the girders' rails, its hoist drum and motor and a work light
@@ -3014,7 +3054,7 @@ boxes) stays as the fallback while an image is missing.
   sim's steps). Since `lift` became 0.09 s (Dec 17 2026) that is two boxes a cycle, the second drawn stacked on the
   first under the spreader, so a cycle still takes `YARD_CYCLE` (0.18 s) and reads as motion, not a blur.
   Loading: down onto the stack's top box, lift, carry it out, lower it onto the vehicle, let go, back. Unloading the
-  other way round, the vehicle's last box first. The box count on the vehicle and the stack change with each lift
+  other way around, the vehicle's last box first. The box count on the vehicle and the stack change with each lift
   as its boxes are lifted or set down (`boxGoodsOf` with `bxShow`; the load's boxes stand on top of the store's stack, with
   room kept for them). The trolley rides the girder (`YARD_ART.reach`: its run from the parked spot) to over the box's
   bay and tier (`bay00`..`bay11`, `boxH`) and over the vehicle's slot.
@@ -3032,18 +3072,18 @@ boxes) stays as the fallback while an image is missing.
   twistlocks. The code lowers it (`spr` to `sprLow`, a world unit apart on screen) and draws the two cables down to it
   from the trolley's sheaves (`cableA`, `cableB`); a box hangs under it (`hang`).
 - **The boxes** (`yard-box`): one 20-foot box on the stack's back-left bay, **painted white**: ribbed sides, a ribbed
-  roof, corner posts and castings, doors at its left end, a data plate, a soft contact shadow. The code colours it per
-  good (`yardTint`: the picture multiplied by `boxCols(g).body`, the good's colour toned down a quarter to grey, so its
+  roof, corner posts and castings, doors at its left end, a data plate, a soft contact shadow. The code colors it per
+  good (`yardTint`: the picture multiplied by `boxCols(g).body`, the good's color toned down a quarter to gray, so its
   light and shade stay) and stencils the good's name in white on its side (lit as the side is), cached per good and per
   time-of-day image; then stacks up to 8 (two rows of two, two high, back row first: `bay00`..`bay11`, a tier `boxH`
   up), as many as the store is full (`yardStack`, unchanged). One sprite serves every good, Fiber to Uranium.
 - **The box from above** (`yard-box-top`): the same box top-down in the robots' 10-unit frame, facing right, the roof
   ribbed across, the doors' header at the back, white; `drawBoxes` stretches it over each deck slot of a Freight Truck,
-  a Road Train trailer or a Freight Train wagon, coloured the same way (zoomed out under 22 px a tile, the plain blocks
+  a Road Train trailer or a Freight Train wagon, colored the same way (zoomed out under 22 px a tile, the plain blocks
   as before). After dark the day's box is drawn under the time's re-lit one at a little over half, so a load still reads
   (as the code's boxes were only graded part way).
 - **Going up** (the 20 s after it's bought): the crane, trolley and spreader at 45%, as before. No `yard-crane-site`.
-- **Team colour:** none; the building carries the team.
+- **Team color:** none; the building carries the team.
 
 **Times of day:** each part re-lit for morning, evening and night (`art/tod/<time>/buildings/yard-*.webp`, in
 `TOD_KEYS`). After dark the crane's lamps light the slab and the stack in the render (a floodlight under the front
@@ -3052,7 +3092,7 @@ in code (`fxGlow`, `fxGround`, scaled by `TOD.state.lights`), now at the art's m
 
 | Key | File | Registered as |
 |---|---|---|
-| `yard-pad`, `yard-crane`, `yard-trolley`, `yard-spreader`, `yard-box` | `art/buildings/yard-<part>.webp` | each cropped square round what it shows, so its own scale and anchor (printed by the install) in the buildings' frame; drawn at the tile's centre, the Command Base's 1.45 times bigger |
+| `yard-pad`, `yard-crane`, `yard-trolley`, `yard-spreader`, `yard-box` | `art/buildings/yard-<part>.webp` | each cropped square around what it shows, so its own scale and anchor (printed by the install) in the buildings' frame; drawn at the tile's center, the Command Base's 1.45 times bigger |
 | `yard-box-top` | `art/buildings/yard-box-top.webp` | a plain image, stretched over a deck slot |
 | the same names under `art/tod/morning/`, `art/tod/evening/`, `art/tod/night/` | re-lit for each time of day | in `TOD_KEYS` (`art/tod/tod-keys.js`) |
 
@@ -3069,7 +3109,7 @@ If the layout in `b/yard.js` (the `Y` table) changes, paste the printed manifest
 **Cost:** measured with 25 busy yards on screen (README, "Containers, phase 1"): the crane, stack, arm and touches
 cost about what they did before; the vehicles now drawn at the yards (hidden inside before) cost what they cost on the
 road. The yard is a dozen image draws (slab, up to 8 boxes, crane, trolley, spreader, a hanging box), two cable lines
-and, when the vehicle is beyond the girder, the arm's few strokes; each box colour is made once per good per image and
+and, when the vehicle is beyond the girder, the arm's few strokes; each box color is made once per good per image and
 kept.
 
 ### Batch 47: the Barracks, the Rack Yard (installed)
@@ -3079,18 +3119,18 @@ The Barracks (Build, Defend, `C`; Nov 29 2026) comes from the repo's 3D renderer
 Prefab Hall of container modules, and B, a quonset Hangar (out: its arch reads like the Foundry). C was then refined
 for 45 px.
 
-**What it shows:** an open-sided steel shelter under one solid mid-grey roof slab with one bold team band along its
+**What it shows:** an open-sided steel shelter under one solid mid-gray roof slab with one bold team band along its
 front edge. Under that edge, three warbots stand docked in charging racks, with lit lamps and floor pads at each
-bay. A second row of racks is hidden under the roof. At the left end is a two-storey command cabin with a glazed
+bay. A second row of racks is hidden under the roof. At the left end is a two-story command cabin with a glazed
 control room, a team roof panel and a tall mast with the beacon, which makes the outline asymmetric. In front, a
 chain-link yard with an open gate holds two more warbots and floodlights. It has no guns and no thick walls. Team
-colour is only on light strips, lamps, the beacon and roof panels. It uses the powered realism of
+color is only on light strips, lamps, the beacon and roof panels. It uses the powered realism of
 `b/powerkit.js` (transformer, conduits, junction box) and has ochre dust at the foot of the walls. At night the
 charging lamps, the control-room windows, the floodlights and the beacon light the pad.
 
 | Key | File | Registered as |
 |---|---|---|
-| `barracks@0`, `barracks@1` | `art/buildings/barracks@0.webp`, `barracks@1.webp` (cyan and red; the game recolours a third team) | `B3D('buildings/barracks@0.webp')` (anchor `[0.5, 0.615]`, scale 1.4) |
+| `barracks@0`, `barracks@1` | `art/buildings/barracks@0.webp`, `barracks@1.webp` (cyan and red; the game recolors a third team) | `B3D('buildings/barracks@0.webp')` (anchor `[0.5, 0.615]`, scale 1.4) |
 | the same names under `art/tod/morning/`, `art/tod/evening/`, `art/tod/night/` | re-lit for each time of day | `barracks@0`, `barracks@1` in `TOD_KEYS` (`art/tod/tod-keys.js`) |
 
 How to remake it, from `renderer/`:
@@ -3115,7 +3155,7 @@ it lives in `js/fx.js` (`lavaLife`, `lavaArt`, `drawLavaFlow`, `drawLavaLife`, `
 
 - **The flow.** Each body of lava has its own motion: the Volcano's crater turns slowly on its middle, its rivers run
   down the flanks away from it (about a tile every 12 s), a long lake or river elsewhere drifts along its length and any
-  other lake churns slowly round its middle. The texture is a pattern fill per body per 16-tile chunk on screen, over the
+  other lake churns slowly around its middle. The texture is a pattern fill per body per 16-tile chunk on screen, over the
   same art baked below (so where two bodies meet, the join doesn't show), with a smaller copy of the art zoomed out so it
   never shimmers. The banks' dark rims are drawn again on top and a cliff falling into the lava is left as baked, so the
   lava meets its banks exactly as baked. It is drawn with the ground, so the time of day grades it.
@@ -3130,7 +3170,7 @@ it lives in `js/fx.js` (`lavaLife`, `lavaArt`, `drawLavaFlow`, `drawLavaLife`, `
   High and Ultra). The flat wash over the lava and its halo onto the banks are `drawLavaGlow` (the wash is faint with
   living lava, so the crust stays dark between the glowing channels).
 - **Fumaroles** on the banks (one ground tile in nine beside lava, never two within two tiles, not on plants or
-  deposits): a sprite made once in code (`lavaVentSprite`: ash round a low cinder cone, sulphur-yellow and white crust
+  deposits): a sprite made once in code (`lavaVentSprite`: ash around a low cinder cone, sulfur-yellow and white crust
   on its sunny side, a dark throat with a red-hot lip), its throat glowing after dark, and a column of steam rising
   from it and bending away with the wind (`ambWind`), now and then billowing. Scenery only: anything built or laid on
   the tile hides it, and the game never knows of it.
@@ -3145,14 +3185,14 @@ it) and only what's on screen is drawn.
 **Rounded lava shores** (the owner's ask, Nov 28 2026; `js/render.js`, "Rounded lava shores"): lava used to meet its
 banks in square tile edges while water's shores are rounded (`shoreRounds`). It now rounds the same way, with the same
 quarter circles (`SHORE_R`, 0.42 of a tile): a corner of a lava tile with ground on both sides and beyond is filled
-with that ground, one with water all round with that water (where lava meets water: the Volcano's rivers at its lakes,
+with that ground, one with water all around with that water (where lava meets water: the Volcano's rivers at its lakes,
 the edge of the Cinderlands on a two-biome map), and a corner of plain ground or water with lava on both sides and
 beyond is filled with lava. `lavaRounds` decides it per tile; `lavaTileShape`, `lavaCornerShape`, `lavaRimShape` and
 `lavaBand` draw it, and every layer uses those same shapes: the baked tiles (`drawLava`, `lavaCorners`), the living
 lava's fills and its dark rims (`lavaLife`'s paths, so the flow, glow, cracks and currents are clipped to the rounded
 shore, never the square tile), the wash over the lava and its halo (the shape baked once, 4 px a tile, blurred about a
-tile, so the light spills evenly round every curve), the steam where lava meets water (placed along the curve) and the
-night glow map (`glowTiles`). The dark crust (3 px of `rgba(28,12,8,0.75)` at 32 px a tile) runs round each curve
+tile, so the light spills evenly around every curve), the steam where lava meets water (placed along the curve) and the
+night glow map (`glowTiles`). The dark crust (3 px of `rgba(28,12,8,0.75)` at 32 px a tile) runs around each curve
 and stops where a curve takes over from a side. Left square, as for water: lava against rock or chasm, a corner where
 ground and water meet the lava together, and the top of a tile a cliff falls into (its face is baked square over the
 lava); a bridge tile and ground with anything on it (a building, road, rail, ramp, deposit, farm or burnt ground) are
@@ -3165,21 +3205,21 @@ The Void Fleet (Nov 2026; README, "The Void Fleet") follows the space canvas's c
 (https://claude.ai/artifact/FrQDjBZCg84NA1mcfXRxSz: "Capital ships (exploratory)" and "Capital-ship shields"). The canvas
 drew one concept of each, the owner's call for the Flagship already made (a vanguard Carrier's **tender**, option a), so
 both are built as drawn: the **Tender** for the Flagship and the **Line** for the Line Ship. In phase 1's kit
-(`renderer/b/spacekit.js`), but the capital hulls are a paler Accord grey (`#8b9198`, `#787e85`, `#5c6269`) than the small
-craft's gunmetal, as the canvas drew them, with the team colour in long glow strips down both flanks.
+(`renderer/b/spacekit.js`), but the capital hulls are a paler Accord gray (`#8b9198`, `#787e85`, `#5c6269`) than the small
+craft's gunmetal, as the canvas drew them, with the team color in long glow strips down both flanks.
 
 - **The Flagship, a Carrier's tender** (`renderer/b/capital.js c=tender`, 68 units across, straight down, nose east: drawn
   6.8 tiles long): a long faceted hull, broad through the middle and blunt at the stern; the **docking collar** near the stern
-  it rides clamped under its Carrier by (a raised steel ring, dark inside, eight amber lamps round it); a **flight deck** along
+  it rides clamped under its Carrier by (a raised steel ring, dark inside, eight amber lamps around it); a **flight deck** along
   the spine (brown deck plating with grime, yellow hazard bands at both ends, a seam down the middle, white edge lamps) with
-  **two launch rails** lit in the team colour and two Gunships (small Lancets) parked on it; a forward **command block** with
-  the team visor; hangar doors along both flanks; **four point-defence sponsons** on short arms (a drum and a twin rotary gun);
+  **two launch rails** lit in the team color and two Gunships (small Lancets) parked on it; a forward **command block** with
+  the team visor; hangar doors along both flanks; **four point-defense sponsons** on short arms (a drum and a twin rotary gun);
   **four great engines** in a row at the stern (cold: the game draws their glow); navigation lights at the bow, white lamps
   at the stern; panel seams and vents over its back. `launch=1`: the rails lit bright and a white catapult glow at the head of
   one, one Gunship gone from the deck (`flagship-launch`).
-- **The Line Ship** (`c=line`, 50 units across: 5 tiles): a narrow armoured hull, **belt plates** along both flanks with a team
+- **The Line Ship** (`c=line`, 50 units across: 5 tiles): a narrow armored hull, **belt plates** along both flanks with a team
   strip above them; **two big twin turrets** on the spine (a round house, a cheek box, two long barrels, a team light on the roof;
-  `rot=` their training); the **spinal mass-driver gun** the length of the bow, four coils lit in the team colour; the bridge
+  `rot=` their training); the **spinal mass-driver gun** the length of the bow, four coils lit in the team color; the bridge
   aft with its visor; **four small PD turrets**; **three engines**. `fire=1` with `rot=-90` or `90`: the turrets trained to port
   or starboard, their muzzles flaring white and orange (a broadside: `line-fireL`, `line-fireR`).
 
@@ -3193,14 +3233,14 @@ the deck lamps, the rails and the strips glow), all in the lazy space-art bundle
 | `bots/line@T`, `line-fireL@T`, `line-fireR@T` | the Line Ship, 50 units; its turrets trained to port or starboard, firing | 576 |
 
 Drawn by js/fleet.js. **In code**: the Flagship's **main battery** (the owner's call, Nov 2026: two heavy turrets; art since
-[Batch 68](#batch-68-the-space-maps-last-code-drawn-parts-installed), this its fallback; drawn over the hull, `drawCapBattery`): a squat armoured dome on the centreline fore and aft (about 2 tiles
-from the middle, `CAPITAL.flagship.battery.at`), shaded steel grey (`#8d949c` to `#3b4148`) with a ring in the team colour,
+[Batch 68](#batch-68-the-space-maps-last-code-drawn-parts-installed), this its fallback; drawn over the hull, `drawCapBattery`): a squat armored dome on the centerline fore and aft (about 2 tiles
+from the middle, `CAPITAL.flagship.battery.at`), shaded steel gray (`#8d949c` to `#3b4148`) with a ring in the team color,
 twin dark barrels trained on what it fires at (forward when quiet) that kick back as it fires; the muzzle flash and smoke as
-a Line Ship's broadside's (white core, `#ffae4a` orange, grey puffs), and heavier shells (`capshell` `big`: half again as
+a Line Ship's broadside's (white core, `#ffae4a` orange, gray puffs), and heavier shells (`capshell` `big`: half again as
 thick, the burst 1.4 times as wide). A later art batch could render the turrets into `flagship@T`; the **engines' flames** (small, one at each nozzle, longer
 under way: `spaceFlame`); its **shadow** on the plates or rock it flies over; the **shield** round the
 hull as an ellipse fitted to it (`FLEET_LOOK.hull`, 0.75 tiles out; since Dec 26 2026): a soft pale-blue bubble (rgb 120, 200, 255), nearly clear in
-the middle, brighter toward its edge and toward the sun, no line round it; **the hexagon panels round the place a shot lands
+the middle, brighter toward its edge and toward the sun, no line around it; **the hexagon panels around the place a shot lands
 light up and fade** (on the side it came from), a blue crackle all round for a Disruptor's drain, **flickering** under a
 quarter, **breaking up** as it fails (shards flying off the rim), nothing but a few motes while it is down, **closing back round
 from the stern** as it recharges (the leading edges glowing) and a flash all over when it is back; no team tint (the hull's strips carry the team, as the canvas recommended). The **broadside**: the fire frame, with
@@ -3216,25 +3256,25 @@ The Graveyard (Nov 2026; README, "The Graveyard") follows the space canvas's Gra
 (https://claude.ai/artifact/FrQDjBZCg84NA1mcfXRxSz: a landable hulk, towable debris, the prize relay ship and a layout
 sketch), in phase 1's kit (`renderer/b/spacekit.js`): the Cargo Plane's gunmetal for the dead hulls, Pathfinder-era Accord
 white (`#b9b6ad`) for the Arbiter and the salvage, Trade Post amber (`#ffc860`) for a light still answering, the holder's
-team colour once held. The backdrop is The Ring's ("Shadow pass", Batch 40), the wreck field adrift in it.
+team color once held. The backdrop is The Ring's ("Shadow pass", Batch 40), the wreck field adrift in it.
 
 - **Hulk deck plating** (`b/grave.js c=plate`): a 4 by 4 sheet of deck plates straight down, one plate a tile (40 units,
-  rivets round each plate, the heavy seams on the 2-tile grid), with hatches, vent grilles, faint scorch and a thin gouge
+  rivets around each plate, the heavy seams on the 2-tile grid), with hatches, vent grilles, faint scorch and a thin gouge
   from the old fight (a shade darker than the plate, never black), hazard stripes, conduit runs and dead deck lights (dark lenses). `v=0` the dead hulls' weathered gunmetal
   (`#4b4f54`, `#41454a`, `#373a3e`); `v=1` torn up (plates gone, the ribs and the dark hold under them showing, a curled
   edge); `v=2` the Arbiter's Accord white, its deck lights still glowing faintly. Day only: the map's ground is baked and the
   game's light grades it, eclipse included.
 - **Towable debris** (`c=salvage`): `v=0` a torn-off engine bell on a bent hull plate, ribs torn off with it, two amber tow
-  eyes; `v=1` hull plates round a ribbed cargo pod, ribs sticking out of the torn edge. Straight down, 12 units.
+  eyes; `v=1` hull plates around a ribbed cargo pod, ribs sticking out of the torn edge. Straight down, 12 units.
   `tow=1`: in its tow harness (a clamp band, three claws with amber lamps, the cable led off west), a 14-unit frame.
 - **Debris lane** (`c=junk`): a cloud of twisted Accord-white and gunmetal plates and beams, loose, 24 units.
 - **The Arbiter's relay** (`c=arb`): the old arbitration relay ship's superstructure over its 4 by 4 relay tiles: the beacon
   drum (an octagonal tube banded three times), a great shallow relay dish on a yoke forward with its feed horn, a mast array
-  aft (five masts on armoured feet tied by a lattice frame at deck level, each with a cross of yards narrowing upward and a
+  aft (five masts on armored feet tied by a lattice frame at deck level, each with a cross of yards narrowing upward and a
   lamp ring on top, so from straight above it reads as a frame of crosses, not dots), conduits and clamps down onto the deck,
   the beacon lamp on its spine. `cap=0`
   derelict: the bands dark, the dish rim plain, the lamps a dim amber, scorch on its back; `cap=1` held: the bands, the dish
-  rim, the masts' lamps and the clamp lights in the holder's team colour. 46 units across.
+  rim, the masts' lamps and the clamp lights in the holder's team color. 46 units across.
 
 `renderer/tools/render_grave.sh` (four at a time; `post/space_post.py` blooms the glow pass, no plumes), then
 `install_grave.py`: 35 files, about 470 KB, the sprites lit in the game since Dec 26 2026 ("Space: what floats and flies"):
@@ -3253,15 +3293,15 @@ Arbiter's still lit), **piles of wreckage** for the crags (heaped plates and a b
 ribs sticking out past a torn edge; under a southern edge the ship's flank going down, ribbed, a row of dark ports, one now
 and then still glowing, a hole torn in it, fading into the void and tapering, ragged), the plates picked per tile from the
 sheet (no repeat), and a faint wash and old scorch per tile. The **Arbiter**: its relay drawn 5.6 tiles across over the
-relay tiles, its shadow on the deck, its **beacon pulsing** (slowly, amber, while derelict; faster, in the holder's colour, once
-held), a dashed ring round the relay in its holder's colour (amber for no one, red and flashing while jammed), a light pool
+relay tiles, its shadow on the deck, its **beacon pulsing** (slowly, amber, while derelict; faster, in the holder's color, once
+held), a dashed ring around the relay in its holder's color (amber for no one, red and flashing while jammed), a light pool
 at night, and a ringed diamond on the minimap. Salvage and shards **tumble slowly**; a towed wreck shows its harness and turns to its
 Shuttle on the cable (as a towed rock's). With no art, plain shapes.
 
-### Batch 43: Space expansion, phase 1: spacecraft, the Launch Pad, Point-Defence, drifting asteroids, derelict modules (installed; lasers, tracers, thruster glow, cables drawn in code)
+### Batch 43: Space expansion, phase 1: spacecraft, the Launch Pad, Point-Defense, drifting asteroids, derelict modules (installed; lasers, tracers, thruster glow, cables drawn in code)
 
 Space expansion phase 1 (Nov 2026; README, "Space") went through Claude Design: the concept canvas
-https://claude.ai/artifact/FrQDjBZCg84NA1mcfXRxSz showed two or three concepts of each in the Cargo Plane's armour
+https://claude.ai/artifact/FrQDjBZCg84NA1mcfXRxSz showed two or three concepts of each in the Cargo Plane's armor
 language (faceted gunmetal, thin seams, team glow strips, a sensor visor, no canopy glass: nobody rides in them), in the
 game on The Ring and Orbital platforms by day and in eclipse. The owner's picks:
 
@@ -3282,14 +3322,14 @@ game on The Ring and Orbital platforms by day and in eclipse. The owner's picks:
   round vertical lift pods and two more at the tail corners (four glowing discs from above), no jet nozzle, wings or tail
   fins, and a team chevron across its back instead of the Vulcan's long double line. Its fire: **purple lasers**, drawn
   in code (below).
-- **Point-Defence Turret: concept A, Twin Rotary**: an armoured drum, a yoke with two six-barrel rotary guns and a
+- **Point-Defense Turret: concept A, Twin Rotary**: an armored drum, a yoke with two six-barrel rotary guns and a
   fire-control radar dome between them, on the shared pad; tracers. Accent **orchid `#ffb8ff`**.
-- **Drifting asteroids** (redrawn since: "Space: the shared look"): plain (the Ring's grey-coral regolith), Ore-bearing (rust-orange nodules breaking the crust,
+- **Drifting asteroids** (redrawn since: "Space: the shared look"): plain (the Ring's gray-coral regolith), Ore-bearing (rust-orange nodules breaking the crust,
   faint ember glints) and Crystal-bearing (violet Ring Crystal clusters, faintly glowing); a tow harness (a clamp band,
   three claws, the cable led off west).
 - **Derelict modules**: the Solar Array (a solar wing on its truss), the Docking Ring and the Salvage Hulk (a stripped
   transport hull, cargo spilling); derelict in Accord white with Trade Post amber lamps, captured lit in the holder's
-  team colour (the Hulk with a cutting rig clamped on).
+  team color (the Hulk with a cutting rig clamped on).
 - The Graveyard's prize, "the Arbiter", is named for phase 2.
 
 Renders (`renderer/b/spacekit.js`, the shared kit; `ships.js` c=shuttle_a, drop_a, gun_a; `launchpad.js` v=a;
@@ -3313,13 +3353,13 @@ and 8% bigger at flying height, their **thruster glow** (a small, tight one unde
 (`SPACE_LOOK.jets`), longer the faster it goes, and their shadow (their own shape, `spaceCast`) on the plates and rock under them, further off the higher they fly. The **Gunship's laser** (`drawLaserFx`): a short bolt (0.8 tile) racing from the alternating nose cannon to
 the target in 0.11 s, a white-violet core `#f3eeff` in an indigo-violet glow `#7d5cff`, a muzzle flash, then a flare
 where it hits (a violet bloom and four short rays, `#b8a4ff`). The purple is bluer than the Murmur's violet (`#a46cff`,
-their nests and glow) and far from Point-Defence's pink orchid. **Point-Defence's tracers** (`drawPdTracerFx`):
+their nests and glow) and far from Point-Defense's pink orchid. **Point-Defense's tracers** (`drawPdTracerFx`):
 orchid-white dashes (`#fff3fd` core, `#ffb8ff` glow) from its twin muzzles, two a burst, and a light pool at night as it
 fires. A towed rock's **cable** from its harness to the Shuttle's claw (dark, a thin amber line along it). The modules
-bob slowly; a dashed ring round each shows its holder (team colour), no one (amber) or a jam (red, flashing); a
+bob slowly; a dashed ring around each shows its holder (team color), no one (amber) or a jam (red, flashing); a
 stripped Hulk is shaded. With no art, plain shapes.
 
-### Batch 42: Terraforming stage 5, the Reservoir and the Leveller (installed; the lake, the banks, the cut, the meter drawn in code)
+### Batch 42: Terraforming stage 5, the Reservoir and the Leveler (installed; the lake, the banks, the cut, the meter drawn in code)
 
 Stage 5 of terraforming (Nov 2026; README, "Terraforming, stage 5") went through Claude Design: the concept canvas
 https://claude.ai/artifact/VHV4A3euU7amL1QHzfrif1 showed three Lake Makers (Dew Towers, Ice Cradle, Aquifer Engines),
@@ -3329,17 +3369,17 @@ meter's top bar, panel and minimap layer, and the greening victory. The owner's 
 - **Reservoir: concept A, Dew Towers** ("a condensation machine makes more sense than dropping ice from space. Gives Dune
   vibes"; no ice drop): three tall finned condenser towers along the back, a big five-bladed fan in a shroud on each,
   mist breathing off the fans, their downpipes into a long concrete cistern of the game's water, a stepped spillway off
-  the pad's front-right corner, a control house at the front left. Team colour on the towers' twin bands and the house;
+  the pad's front-right corner, a control house at the front left. Team color on the towers' twin bands and the house;
   the accent, **basin teal `#0ad5d8`**, on the towers' level lamps and the cistern's rim lamps (the basin's gauge). Red
   beacons on the fan shrouds' rims, floodlights on the back corners and over the cistern.
-- **Leveller: concept A, Bucket Wheel**: a tracked excavator on four track units and a turntable, its lattice boom out
+- **Leveler: concept A, Bucket Wheel**: a tracked excavator on four track units and a turntable, its lattice boom out
   over the pad's north-west edge to a ten-bucket wheel, the spoil up the boom's belt and out along a discharge boom to a
   stacker over the Stone heap, the **STONE** hopper on the front edge where Haulers load, a counter-boom and its weight
-  raking back south, a control cabin with the cut plan on its board. Team colour on the house's band and the hopper's
+  raking back south, a control cabin with the cut plan on its board. Team color on the house's band and the hopper's
   rim; the accent, **cut-stone tan `#d8b18c`**, on the hopper's label frame and the cut-plan board.
-- **Greening** has its own interface colour, leaf green `#7be05a` (the ring, the GREEN tag, the Greening panel, the
+- **Greening** has its own interface color, leaf green `#7be05a` (the ring, the GREEN tag, the Greening panel, the
   win card, the VICTORY flare), never on a building: it sits beside VIRIDIAN and the Nursery, so in Versus every bar keeps
-  its colony's callsign colour.
+  its colony's callsign color.
 
 Renders (`renderer/b/reservoir.js`, `leveller.js`, the shared kit `t5kit.js`: framed as the Deep Core, a 3 x 3 pad of
 30 x 30 units, the pad 0.62 of the frame, anchor 0.5, 0.6; `renderer/tools/render_t5.sh`, then `install_t5.py`):
@@ -3354,22 +3394,22 @@ Renders (`renderer/b/reservoir.js`, `leveller.js`, the shared kit `t5kit.js`: fr
 In the game (`js/terraform5.js`): the base art at the time of day with its lamps at night (`MEGA_LAMPS`), the work frame
 over it at 6 a second while it works (still where it stopped), dark while knocked out. Drawn in code: the lake itself (the
 basin's tiles become the game's water, its shore and foam), the banks as watered ground (stage 2's look), the basin's
-outline while placing (teal; red where something is in the way) and while it fills, the hill a Leveller cuts (tan,
+outline while placing (teal; red where something is in the way) and while it fills, the hill a Leveler cuts (tan,
 dashed) and the dust and a pulsing tan square at the tile it bites, the meter's ring, the panel and the minimap layer.
 About 32 files, 450 KB.
 
 **The boom slews toward its work** (Nov 2026, with the ridge mode): `renderer/b/leveller.js` takes `hd=1..3`, the upper
-works (crawler, house, boom, wheel, counter-boom) turned round the turntable to north-north-east, south-east (a little
+works (crawler, house, boom, wheel, counter-boom) turned around the turntable to north-north-east, south-east (a little
 short of a quarter turn past it, so the wheel stays in the frame) and south-south-west; the discharge boom runs from the
 side of the house nearer the stacker. `renderer/tools/render_t5_slew.sh` then `install_t5_slew.py`: `leveller-hH@T`
 at every time of day and `leveller-hH-work-0..3`, 36 files, 421 KB. In the game `t5Heading` picks the heading nearest
 the tile it cuts or piles onto (the plain art is heading 0, west-north-west) and keeps it when it stops; each heading
 has its own beacon in `MEGA_LAMPS` (`leveller-h1..3`). It snaps from one to the next.
 
-**The ridge** is drawn in code (`t5Marks`, `t5RidgeTiles`, `t5Dust`): while planning, the Leveller's reach as a dashed tan
+**The ridge** is drawn in code (`t5Marks`, `t5RidgeTiles`, `t5Dust`): while planning, the Leveler's reach as a dashed tan
 ring, the plan's tiles tinted cut-stone tan by how far they rise with each tile's new level in white, the line dashed
 white from a ringed start, and what it leaves out outlined and crossed in red; while it rises, the tiles still to go
-outlined dashed tan (each one's level when the Leveller is selected), and at the tile it piles onto a heap of spoil
+outlined dashed tan (each one's level when the Leveler is selected), and at the tile it piles onto a heap of spoil
 growing toward the next batch, clods falling into it, the dust and the pulsing tan square of the cut. The raised ground
 itself is the game's own levels and cliffs.
 
@@ -3380,7 +3420,7 @@ notches: the sand met the cave floor at a hard line and nothing said "a way thro
 27 2026): the canvas https://claude.ai/artifact/2xisTdvTUURmUHkeXE1jWs showed three concepts, each at a narrow gate and
 a wide mouth, both ways the map faces, day to night, its kit and in-game screenshots with robots passing: **A, Rock
 Arch** (natural: layered rock cheeks and a span over the gap), **B, Accord Portal** (cast pylons, a lit, striped lintel, an
-apron, a stencilled ADIT 3 / UNSURVEYED BEYOND THIS MARK plate) and **C, Collapsed Breach** (tilted roof slabs, roots,
+apron, a stenciled ADIT 3 / UNSURVEYED BEYOND THIS MARK plate) and **C, Collapsed Breach** (tilted roof slabs, roots,
 rubble ramps, a fallen block). The owner said to go with my pick: **A** is installed (it belongs with the Hollow's stone,
 keeps the gap's floor clear, and adds no lore; B's adit would be new history, and "breach" already means the Hollow's
 shafts).
@@ -3433,12 +3473,12 @@ true Ithaca I, every coast, range, river and town where the atlas has it, and sh
 
 | File (`art/ring/`) | Size | What |
 |---|---|---|
-| `sky.webp` | 2048×1280, opaque | The deep sky: a blue-black, nearly one colour (about 20 of 255), the galaxy's band as faint folded cloud with lanes of dust before it, a hint of violet, the Ring's own far rubble strewn across it in drifts, a grain of faint stars. Scaled to cover the view. About 60 KB |
-| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1392×1392, alpha | Ithaca I, 648 px in radius, for each time of day, seen from over 26° north, 90° west (`view` in `ring-art.js`): the Rust with its rivers toward you on the left, the Spine's snow down the middle, Greenreach to its right, the tan east and the strait beyond, the ice cap at the top, the Shoals' teal shallows at the lower right. Every place is where `tools/atlas/view.py` says, its color and height read from the finer ground ("Ithaca I's finer ground"), its slopes lit from the picture's own sun, so the relief turns over between evening and morning. A little real weather over it, off the coasts, ranges and ice that make the face known: fronts drawn out along the wind and wound round a few storms, thin high ice cloud in threads, each lit and throwing its shadow; the continents that make the face known (the Rust, Greenreach, the Long Grass) lie clear. The snow of the ranges lies on worn ridges with a ragged edge (`snows`). The air: blue toward the limb, warm along the line between day and night, a thin rim of light that is gone on the far side. After dark just enough light from the Ring to know the coasts, and the towns as hundreds of small amber lights, thickest at each town's heart. The Ring's part that passes in front is in this picture, with its shadow on the ground. Mean brightness about 62 of 255 by day, 33, 17 and 31 at evening, night and morning; the Ring before it about 110 by day, 50 at evening and in the morning. 145 to 300 KB each |
+| `sky.webp` | 2048×1280, opaque | The deep sky: a blue-black, nearly one color (about 20 of 255), the galaxy's band as faint folded cloud with lanes of dust before it, a hint of violet, the Ring's own far rubble strewn across it in drifts, a grain of faint stars. Scaled to cover the view. About 60 KB |
+| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1392×1392, alpha | Ithaca I, 648 px in radius, for each time of day, seen from over 26° north, 90° west (`view` in `ring-art.js`): the Rust with its rivers toward you on the left, the Spine's snow down the middle, Greenreach to its right, the tan east and the strait beyond, the ice cap at the top, the Shoals' teal shallows at the lower right. Every place is where `tools/atlas/view.py` says, its color and height read from the finer ground ("Ithaca I's finer ground"), its slopes lit from the picture's own sun, so the relief turns over between evening and morning. A little real weather over it, off the coasts, ranges and ice that make the face known: fronts drawn out along the wind and wound around a few storms, thin high ice cloud in threads, each lit and throwing its shadow; the continents that make the face known (the Rust, Greenreach, the Long Grass) lie clear. The snow of the ranges lies on worn ridges with a ragged edge (`snows`). The air: blue toward the limb, warm along the line between day and night, a thin rim of light that is gone on the far side. After dark just enough light from the Ring to know the coasts, and the towns as hundreds of small amber lights, thickest at each town's heart. The Ring's part that passes in front is in this picture, with its shadow on the ground. Mean brightness about 62 of 255 by day, 33, 17 and 31 at evening, night and morning; the Ring before it about 110 by day, 50 at evening and in the morning. 145 to 300 KB each |
 | `ring-day.webp`, `ring-evening.webp`, `ring-night.webp`, `ring-morning.webp` | 2472×1032, alpha | The whole Ring as a picture of its own (the planet 600 px in radius), drawn behind the planet: three gaps and many ringlets, coral cream, grayer inside, the planet's shadow falling across it with a soft edge, slanted −0.32 rad as everywhere else. Nothing is painted where the planet will hide it. Solid under the bands, falling off in 16 soft steps toward its edges and gaps; its color is worked out for the sky it's laid on (`SKY`), so that it runs on without a step into the part that passes before the planet. 34 to 57 KB each |
-| `argos-day.webp`, `argos-morning.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110): highlands, darker maria, craters, a few rayed, in a dark grey; lit from the left by day and in the evening, from the right in the morning, as the planet is, and backlit as a thin crescent with coral planetshine. 5, 5 and 3 KB |
+| `argos-day.webp`, `argos-morning.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110): highlands, darker maria, craters, a few rayed, in a dark gray; lit from the left by day and in the evening, from the right in the morning, as the planet is, and backlit as a thin crescent with coral planetshine. 5, 5 and 3 KB |
 | `corvane.webp` | 384×384, additive | The star: a small white disc too bright to look at, a tight glow going orange outward, short faint threads of glare. Drawn with `lighter`. 7 KB |
-| `rocks.webp` | 960×480, alpha | Six drifting Ring rocks, a row each, at 12 turns (80 px cells) with the light always from the upper left; the near rocks' recipe (`renderer/terrain/space_rock.py`), darker and a step out of focus. The game shows two neighbouring turns, one fading into the other. 52 KB |
+| `rocks.webp` | 960×480, alpha | Six drifting Ring rocks, a row each, at 12 turns (80 px cells) with the light always from the upper left; the near rocks' recipe (`renderer/terrain/space_rock.py`), darker and a step out of focus. The game shows two neighboring turns, one fading into the other. 52 KB |
 | `ring-art.js` | | `window.RING_ART`: each picture's size (and the middle and radius of the planet, the Ring and Argos), `view` (which side of the planet it is and where the light comes from) and the layout: where the planet and Argos sit and how big (a share of the view's shorter side; `wide` and `tall` for an upright phone), Corvane's place for each time of day in the planet's radii from its middle (night: behind it), its size, how many rocks |
 
 How they're drawn (`js/ring.js`): the sky, two tiles of crisp code-drawn stars, Corvane, the Ring, the planet over it (the time of day's
@@ -3452,7 +3492,7 @@ pan, darkened as the rocks go into the shadow) and the ringfall streaks. Graphic
 reduced motion: nothing moves. Loaded only for The Ring, The Graveyard and The Void Fleet (`ensureRingArt`); in the one-file build
 `dist/ring-art.js`. Of the planet and the Ring only this time of day's pictures and those due in the next 45 seconds are loaded and kept
 (`ringKeep`; the night's too once a Ring eclipse is announced, and all four under Moving night); after a jump in photo mode the last ones stay till the new are in.
-The planet is laid on whole pixels, the Ring round its middle to a part of one, so that the two always meet. They are sent for as soon as one of these
+The planet is laid on whole pixels, the Ring around its middle to a part of one, so that the two always meet. They are sent for as soon as one of these
 maps is chosen, the planet of the hour a game starts in before any other picture (`ensureSkyArt`, `spaceHour`). Till they're in (or if they fail), a plain deep sky
 and the planet's dark disc; then they fade in over 0.6 seconds (`farKeep`, `farDraw`; at once under reduced motion).
 One set serves every screen: drawn 1 to 1 at 1440×900 with a pixel ratio of 2, smaller on 2560×1440 and 1920×1080.
@@ -3498,7 +3538,7 @@ Greenreach behind them, out to the limb. Look the same places up on the atlas an
 2. *The hour's light* (`VIEW`, `LIGHT`). Corvane's place in the sky gives the lit and dark sides and the cast shadows
    (`planet.c`), redder the lower it stands; the sky fills the shade; the water has a soft sheen. By night the Ring's light shows a
    trace of the land, and the towns are the atlas's own lights, gathered along streets, none of them on the water.
-3. *Weather* (`WEATHER`): one small storm over the deep strait, wound round its eye, a few soft white banks and a thin veil or two, each
+3. *Weather* (`WEATHER`): one small storm over the deep strait, wound around its eye, a few soft white banks and a thin veil or two, each
    placed off the coasts and ranges that tell you where you are, the same at every hour. It covers about 2% of the planet and casts its shadow on the ground.
 4. *Air*: a thin blue veil that thickens toward the limb, the glow along the limb, and the Ring with its bands and its gaps. (The Ring's own
    shadow on the ground is left out. By this geometry the whole view would lie in its soft edge by day, an even dimming that would
@@ -3555,13 +3595,13 @@ whole dioramas; the game needs pieces:
 
 - **The earthworks** are per-tile pieces that join like the Walls (`renderer/walls/b/earthwork.js`, the walls'
   orthographic 57° camera, so a tile's arms meet the next tile's on screen): a **post** (the middle of the tile, with the
-  team's colour: the bank's survey stake, the trench's lamp post, the tooth's cat's-eye) and four **arms** (n, e, s, w,
+  team's color: the bank's survey stake, the trench's lamp post, the tooth's cat's-eye) and four **arms** (n, e, s, w,
   out to the tile's edge; the same for every team), each at three looks: **intact**, **worn** (slumped by a quarter,
   cratered, sandbags and sheets gone, teeth chipped and leaning) and **breached** (the bank's middle gone to slumped ends,
   the trench filled with spoil, the teeth toppled to rubble). The ground is left out (transparent, shadows on a catcher):
   the game bakes them over its own ground and grades them with it, so there are no time-of-day renders; the posts' glow
-  pass is their night light. A bank's bumps repeat every tile (sines of whole periods), so the arms of neighbours meet
-  without a seam. The Fire Trench is cut below the ground: an invisible occluder stands for the ground round the cut.
+  pass is their night light. A bank's bumps repeat every tile (sines of whole periods), so the arms of neighbors meet
+  without a seam. The Fire Trench is cut below the ground: an invisible occluder stands for the ground around the cut.
 - **Sluice** (`renderer/b/sluice.js`, shipped without the concept's land and water, which the game draws): the concrete
   sill and apron, three piers, two curved steel radial gates on trunnion arms, the deck with its railings, a hoist house
   over each bay (the team strip; the accent lamps lit while it runs), a floodlight and a beacon; for each side its water
@@ -3570,18 +3610,18 @@ whole dioramas; the game needs pieces:
 - **Sap Head** (`renderer/b/tunnel.js` `c=sap`, the canvas's scene): a steel-arched adit ramping into the ground under an
   A-frame headframe, skips on rails tipping spoil onto a conveyor to a heap, a vent fan, a winch house; four frames of its
   work (the skip's run, the fan, the spoil), both teams, every time of day. Its break-out, the **Sap Exit** (`c=exit f=1`):
-  heaved slabs round a ragged hole, a ring segment showing, lights rigged on two posts, the team strip.
+  heaved slabs around a ragged hole, a ring segment showing, lights rigged on two posts, the team strip.
 
 `renderer/tools/render_t4.sh` renders them all (54 earthwork pieces, 104 building renders, about ten minutes),
 `renderer/tools/install_t4.py` installs them as WebP.
 
-**Accents.** Every accent was checked on the canvas as distance in Lab colour space against all the others, the team
-colours, the Murmur's violet, lava, Ring Crystal and the lamps:
+**Accents.** Every accent was checked on the canvas as distance in Lab color space against all the others, the team
+colors, the Murmur's violet, lava, Ring Crystal and the lamps:
 - **Sluice: spillway mint `#b8ffe8`** (pale foam green), nearest the Harvester and Grower (ΔE 26) and the Uplink (27),
   far from the Water Pump's blue.
 - **Sap Head: tunnel-lamp salmon `#ffa38c`**, nearest the window glow (29), the Composter (33), Rubicon (35): warm
   like work lamps underground, not the Murmur's violet.
-- **Earthworks: team colour only**, like Walls and every defence: stakes, lamps and cat's-eyes in the owner's colour.
+- **Earthworks: team color only**, like Walls and every defense: stakes, lamps and cat's-eyes in the owner's color.
 
 | Key | What | How it's drawn |
 |---|---|---|
@@ -3596,7 +3636,7 @@ Drawn in code (`js/terraform4.js`): **the flood** over the ground each frame (on
 ground): pouring (pale foam), spreading (brown-blue water), under water (deep blue, slow ripples), wet mud (dark, a
 gloss), dried silt (pale, cracked), streaks running away from the Sluice, the mint foam at an open Sluice's gates;
 **the groove** of a caved-in tunnel, baked: the ridge slumped to a trough along the tunnel with its spoil either side and
-dead grey veins across it; **your saps** over the graded ground: the route dashed in salmon, solid where dug, the head
+dead gray veins across it; **your saps** over the graded ground: the route dashed in salmon, solid where dug, the head
 ringed and pulsing, the end boxed; **a tremor** you feel: amber rings spreading where the ground shook. While the
 earthwork pieces load (and if one is missing) they are drawn in code in the same layout and looks. The minimap shows
 earthworks as dark earth (the teeth pale), a flood blue, mud brown, a groove dark.
@@ -3608,19 +3648,19 @@ https://claude.ai/artifact/Hcjo7wWok4Xri35aFSt5kJ showed three concepts for each
 the seed field's stages and the geothermal ground. The owner said "your picks for all": **Seam Drill concept A
 "Derrick"**, **Seed Mast concept B "Charge Mast"** (it grows a **Crystal Seedbed**), **Thermal Plant concept A
 "Cooling Tower"**. Rendered with `renderer/` as stage 2 was (the 57° view on the shared pad, 512 px, `B3D` framing; both
-teams, the third and fourth recoloured from the rival's, `recolorArt`; morning, evening and night), each with an
+teams, the third and fourth recolored from the rival's, `recolorArt`; morning, evening and night), each with an
 8-frame working loop of only its moving parts (`part=work`) at every time of day. Scenes: `renderer/b/seamdrill.js`,
-`seedmast.js`, `thermal.js`, `seedbed.js` (shared parts in `t3kit.js`: the Deep Core's red lattice steel, labelled
+`seedmast.js`, `thermal.js`, `seedbed.js` (shared parts in `t3kit.js`: the Deep Core's red lattice steel, labeled
 hoppers, lava, steam, Ring Crystal and grown Crystal); `renderer/tools/render_t3.sh` renders them all (about 150
 renders, half an hour on three renderers), `renderer/tools/install_t3.py` installs them as WebP.
 
-**Accents.** Every existing building accent was checked (the render jobs' list, ART_GUIDE's, the four team colours,
-lava and Ring Crystal), measured as distance in Lab colour space:
+**Accents.** Every existing building accent was checked (the render jobs' list, ART_GUIDE's, the four team colors,
+lava and Ring Crystal), measured as distance in Lab color space:
 - **Seam Drill: orchid `#d94dff`**, the canvas's: the widest gap on the wheel, between the Lab's lilac and the Bio
   Farm's pink, and it echoes the Deep Core's violet shaft glow.
 - **Seed Mast: rose `#f78fc0`** (rose quartz), not the canvas's indigo `#5c6bff`, which sat beside the Refinery's blue
   `#5b8cff` and the Crystal Tap's `#8f7bff`. The saturated hues are all taken; this pale rose is the farthest of any
-  candidate from every accent and team colour (nearest: the Rubicon team and the Bio Farm, both well off), and it
+  candidate from every accent and team color (nearest: the Rubicon team and the Bio Farm, both well off), and it
   reads beside the lilac Crystal it grows. The seed pins on the bed tiles carry it too.
 - **Thermal Plant: pale sulfur `#c9ef8f`**, not the canvas's `#e4ff3a`, which was too near the Generator's `#ffe23d` and
   the Chip Fab's lime. It keeps the Steamwells' sulfur idea, paler and greener than any yellow, cool against lava.
@@ -3633,7 +3673,7 @@ lava and Ring Crystal), measured as distance in Lab colour space:
 | `seedmast-work-0`…`7` (+ times of day) | The rings lit in turn low to high with arcs down to the pins under them, then a beat with all three low | Played at 4 a second (`WORK_FPS`) |
 | `thermal@0`, `@1` (+ times of day) | A squat hyperbolic cooling tower (its mouth glowing faintly from the heat below at night), a turbine hall, a heat well cut through the pad showing magma under a grating, a wellhead and insulated pipes. No plume in the art | As any building; its plume is the game's steam from the tower's mouth (`BUILDING_EMITTERS.thermal`, from the render's `plume` mark), only while it runs |
 | `thermal-work-0`…`7` (+ times of day) | The turbine hall's windows lit in turn, the wellhead breathing steam | Over it while it works |
-| `seedbed-0-1`…`seedbed-4-3` | A Crystal Seedbed, one tile (12.5 units across), 256 px, on a shadow catcher, seen like the plants (orthographic, 70°): a raked dark bed in a steel edging ruled in a 3 × 3 grid, a seed pin in each square with a rose cap. Look 0 prepared, 1 seeded (caps bright, seed grit glinting), 2 sprouting, 3 ripe (a cluster of grown Crystal in each square), 4 starved (grey, no glow); three variants | Baked with the map (`t3PaintTile`) in place of everything else on the tile, its ripe Crystal too (the cluster is a plain Crystal resource for the Taps): graded with the ground, 1.25 tiles across, the variant from the tile's hash |
+| `seedbed-0-1`…`seedbed-4-3` | A Crystal Seedbed, one tile (12.5 units across), 256 px, on a shadow catcher, seen like the plants (orthographic, 70°): a raked dark bed in a steel edging ruled in a 3 × 3 grid, a seed pin in each square with a rose cap. Look 0 prepared, 1 seeded (caps bright, seed grit glinting), 2 sprouting, 3 ripe (a cluster of grown Crystal in each square), 4 starved (gray, no glow); three variants | Baked with the map (`t3PaintTile`) in place of everything else on the tile, its ripe Crystal too (the cluster is a plain Crystal resource for the Taps): graded with the ground, 1.25 tiles across, the variant from the tile's hash |
 | `seedbed-0-glow`…`3-glow` | Its night light: the pins' caps and the Crystal tips, from the night render's glow pass, softened, 128 px | Laid over it on screen (`drawResGlow`) |
 
 **Grown Crystal** came out nearly white-lilac by day on the canvas. Toned down (`t3kit.js`): by day a deeper lilac
@@ -3643,10 +3683,10 @@ in one wild cluster): lighter, in a ruled grid, on lit pins. At night the canvas
 Drawn in code (`js/terraform3.js`), to the canvas's look: a found seam's cracks (short random walks from the tile's
 hash, orange `#ff8a3d` for Ore, violet `#b084ff` for Crystal, dimmer as it's worked down) inside a dashed outline along
 the seam's edge, the ground a touch darker, baked with the map and glowing at night; the survey mark (the goods' own
-icon in a dark ring, five pips under it; grey and crossed out once worked out) and a drill's dashed orchid line to its
+icon in a dark ring, five pips under it; gray and crossed out once worked out) and a drill's dashed orchid line to its
 seam, over the ground after the night's grade; the survey ring as the shared ring effect. While placing: the drill's
 survey (now and at its farthest) and the power ring, the Mast's bed squares, the hot tiles beside a Thermal Plant. The
-minimap shows found seams in their goods' colour and beds dark violet.
+minimap shows found seams in their goods' color and beds dark violet.
 
 ### Batch 36: Terraforming stage 2, the Composter, Tree Nursery, Water Pump and groves (installed; soil, water and the shift drawn in code)
 
@@ -3654,7 +3694,7 @@ Stage 2 of terraforming (Nov 2026; README, "Terraforming, stage 2") went through
 https://claude.ai/artifact/1bsbpFiHTePyrnikd7Mxgn showed three concepts for each building, the groves, the soil, the
 irrigation, the biome shift and the Grader's new jobs. The owner said "do your picks": **Composter concept A "Drum"**,
 **Tree Nursery concept C "Pivot"**, **Water Pump concept B "Screw Lift"**. Rendered with `renderer/` like the other
-buildings (the 57° view on the shared pad, 512 px, `B3D` framing; both teams, the third and fourth recoloured from the
+buildings (the 57° view on the shared pad, 512 px, `B3D` framing; both teams, the third and fourth recolored from the
 rival's, `recolorArt`; morning, evening and night), each with an 8-frame working loop of only its moving parts
 (`part=work`, the rest depth only: `renderer/b/worklib.js`) at every time of day. Scenes: `renderer/b/composter.js`,
 `nursery.js`, `wpump.js`, `grove.js`, `sprinkler.js` (shared parts in `t2kit.js`); `renderer/tools/render_t2.sh`
@@ -3665,7 +3705,7 @@ renders them all (about 140 renders, 40 minutes), `renderer/tools/install_t2.py`
 |---|---|---|
 | `composter@0`, `@1` (+ times of day) | A long rotary drum on roller cradles, fed by a conveyor from a hopper of straw, spilling humus onto a heap; a vent stack over a biofilter, a control hut, bagged humus on pallets. Its accent is an earthy amber (`#d6a04a`), not the Chip Fab's lime | As any building |
 | `composter-work-0`…`7` (+ times of day) | The drum turning one rib's pitch a loop (seamless: seven ribs, no hatch on it) and the steam off the stack and the heap | Over it while it composts, 8 a second |
-| `nursery@0`, `@1`, `nursery-base@0`, `@1` (+ times of day) | A round bed of saplings in rings, older at the rim, a centre pivot; a seed store and pump skid. `-base`: without the boom | `nursery-base` under the loop while it works (as the Oil Pump's `pump-base`) |
+| `nursery@0`, `@1`, `nursery-base@0`, `@1` (+ times of day) | A round bed of saplings in rings, older at the rim, a center pivot; a seed store and pump skid. `-base`: without the boom | `nursery-base` under the loop while it works (as the Oil Pump's `pump-base`) |
 | `nursery-work-0`…`7` (+ times of day) | The pivot's two-armed boom on wheeled towers, sweeping half a turn a loop, its drop sprinklers misting | Played at 4 a second (`WORK_FPS`): a full sweep every 4 s |
 | `wpump@0`, `@1` (+ times of day) | An Archimedes screw in an open trough lifting water from a sump on the water side to a header tank; pipes out of the front; a drive house, a kiosk. Key `wpump` (the Oil Pump has `pump`) | As any building |
 | `wpump-work-0`…`7` (+ times of day) | The screw's flights turning a full turn a loop, the spill into the tank | Over it while it works |
@@ -3675,10 +3715,10 @@ renders them all (about 140 renders, 40 minutes), `renderer/tools/install_t2.py`
 Drawn in code (`js/terraform2.js`), baked with the map: humus darkening barren ground as it enriches, with crumbs
 (rich soil is drawn as the fertile soil it becomes); wet ground greening with tufts and a darker damp edge; the biome
 shift blending the next biome's own ground texture in through noise (the two-biome blend's look, `biomeMixAt`), its
-scenery (the new biome's plant art) taking root. Leaves swirl round a robot slowed in a foe's grove (`t2SlowTell`).
+scenery (the new biome's plant art) taking root. Leaves swirl around a robot slowed in a foe's grove (`t2SlowTell`).
 The Grader's Spread soil and Reclaim use its existing work frames and the Earthworks' ground (`tfSiteGround`: humus or
 fresh earth laid across from its side) with their own glyphs (furrows, a sprout). The minimap shows groves dark green,
-watered ground green and shifted land its new biome's colour.
+watered ground green and shifted land its new biome's color.
 
 ### Batch 35: the Grader and the Earthworks (installed; the ground and the plans drawn in code)
 
@@ -3694,12 +3734,12 @@ straight down, facing east, 10 world units across, 256 px, no drop shadow). Wide
 with team light strips, an earth-ochre engine hood (the terraforming crews' paint) with louvres and an exhaust stack, a
 cab set back with a pale work-paint roof, the team-lit sensor slit and an amber beacon, a wide curved blade on push arms
 with two lift rams (hazard stripes along its top, a worn bright cutting edge), and a three-shank ripper at the tail.
-Hood lamps and roof work lights light up in the evening and night renders. Modelled in `renderer/b/rob_grader.js`
+Hood lamps and roof work lights light up in the evening and night renders. Modeled in `renderer/b/rob_grader.js`
 (helpers in `renderer/b/gradekit.js`: the game's own ground texture as fresh earth, a heap of it, lamps, the beacon),
 rendered by `renderer/tools/render_grader.sh` (compose_any.py `--b1 3.5 --b2 10 --glow 1.4`, as the other robots) and
 installed as WebP by `renderer/tools/install_grader.py` (82 files, about 590 KB). The scene loads textures, so
 `renderer/index.html` now awaits an async scene and `renderer/run.js` serves the game's `art/` folder at `/art/`.
-Drawn half a tile across (like the civilians), turned to its heading; the third and fourth teams are recoloured from
+Drawn half a tile across (like the civilians), turned to its heading; the third and fourth teams are recolored from
 the first two (`recolorArt`), as every robot.
 
 | Key | What | How it's drawn |
@@ -3713,35 +3753,35 @@ the first two (`recolorArt`), as every robot.
 | `fx-grader-splash` | 8 frames: earth dropped into water, a crown of muddy spray and droplets, a foam ring spreading | At the front of a Fill shallows tongue while a Grader works it |
 | `fx-mud-plume` | 3 variants of 256 px: silt spreading in the water | Ahead of a tongue of new land, thinning as it nears done; over a freshly dug tile, fading out |
 
-Code exhaust (three soft grey puffs off the stack) while it idles or works.
+Code exhaust (three soft gray puffs off the stack) while it idles or works.
 
 **The ground** (`tfGround`, called before the time of day's grading, so it is re-lit with the ground; `tfSiteGround`
 for each site, `b.tf.k` and `b.progress` 0 to 1). Fresh soil is each biome's own earth (`TF_SOIL`: the Rust's red-brown,
-darker and browner in Greenreach and Blackwater, grey on Argos), a 96 px grain tile made once a biome (`tfSoil`) laid as
+darker and browner in Greenreach and Blackwater, gray on Argos), a 96 px grain tile made once a biome (`tfSoil`) laid as
 a pattern that scrolls and zooms with the map. Heaps are 128 px sprites made once a kind (`tfHeap`: spoil, fill with
-blade furrows, grey Stone), lit from the upper left with clods round their foot. All shapes have ragged, seeded edges
+blade furrows, gray Stone), lit from the upper left with clods around their foot. All shapes have ragged, seeded edges
 (`tfRagged`), so they keep their shape frame to frame.
 
 | Job | What | How it's drawn |
 |---|---|---|
 | Lower, Flatten down (`down`) | The cut opens from the side the Grader works from (west to east until one is there) and its face moves across: exposed soil, darker the deeper the job, the near walls in shade and the far ones lit, a dark edge where the blade bites; a spoil heap growing beside it | nothing until work starts |
-| Raise, Flatten up (`up`) | Fill heaped onto the tile with blade furrows, spread, then levelled: a pad of fresh soil with its new south face as a dark band; a small grey Stone heap in a corner while Stone brought for it waits to be worked in | |
-| Fill shallows (`fill`) | A tongue of wet new land pushed out from the shore, a foam rim round it, a mud plume spreading ahead; a splash at its front while a Grader works | |
+| Raise, Flatten up (`up`) | Fill heaped onto the tile with blade furrows, spread, then leveled: a pad of fresh soil with its new south face as a dark band; a small gray Stone heap in a corner while Stone brought for it waits to be worked in | |
+| Fill shallows (`fill`) | A tongue of wet new land pushed out from the shore, a foam rim around it, a mud plume spreading ahead; a splash at its front while a Grader works | |
 | Dig channel (`dig`) | A trench cut in from the water with spoil berms either side, the biome's water following it in behind with a muddy front; near done it widens to the whole tile | |
-| Finished | New ground stays fresh soil and weathers into the biome's over three minutes of game time (`TF_FRESH`); a dug tile has silt settling in its water and banks of fresh soil on the land round it | `R.tfFresh`, noted when a site finishes (`tfSites`) |
+| Finished | New ground stays fresh soil and weathers into the biome's over three minutes of game time (`TF_FRESH`); a dug tile has silt settling in its water and banks of fresh soil on the land around it | `R.tfFresh`, noted when a site finishes (`tfSites`) |
 | Track marks | Two bands of cleat prints where each Grader drove, fading over 45 s | `tfTracks`, from each Grader's trail (`R.tfTrail`) |
 
 **The plans** (`tfPlanTile`, on the site in the buildings' pass: interface, so full strength by night with a slight
 glow), in the road plans' language (`drawPlans`): an inset dashed outline, amber for yours and faint red for a rival's,
 a pale fill in the job's tint (paler once work starts), and the job's glyph: warm up-chevrons (Raise), cool
 down-chevrons (Lower), pale level bars (Flatten: the tiles of a Flatten you planned, `R.tfFlat`), waves over new ground
-(Fill shallows), a channel band with flow arrows toward the water (Dig channel). While a Grader works it, a grey bar
+(Fill shallows), a channel band with flow arrows toward the water (Dig channel). While a Grader works it, a gray bar
 fills along the bottom and the tint rises from the bottom. Waiting for its Stone (`tfReady` says no): the sparser
-orange dash and a small grey Stone pip, as roads waiting for goods. The plan being drawn in the Terraform mode
+orange dash and a small gray Stone pip, as roads waiting for goods. The plan being drawn in the Terraform mode
 (`tfDrawPlan`) uses the same tiles, its new level small in the corner, refused tiles crossed out in red. Survey stakes
-(a pale post, an orange band, a tip in the owner's colour, glowing at night) stand at each site's corners (`tfStake`).
+(a pale post, an orange band, a tip in the owner's color, glowing at night) stand at each site's corners (`tfStake`).
 
-**Cost:** every sprite is cached (per biome, kind, team colour); the site list is refreshed twice a second. On the
+**Cost:** every sprite is cached (per biome, kind, team color); the site list is refreshed twice a second. On the
 Saver graphics setting the extras are left out: track marks, plumes, clods, splashes, exhaust and fresh soil.
 
 ### War scars (drawn in code; the leftovers' art in Batch 62)
@@ -3749,17 +3789,17 @@ Saver graphics setting the extras are left out: track marks, plumes, clods, spla
 The owner's War scars (Nov 19 2026: README, "War scars"): a long war turns the land into a World War One battlefield.
 Everything is drawn in code into the baked ground (`js/render.js`: `paintScars`, `scarBigCrater`, `scarHole`,
 `scarPatch`, `drawScrap`, `scrapBits`, `scrapHull`, `scrapWreck`, `scrapRubble`, `drawBones`, `drawStump`,
-`drawScarPuddles`; colours in `SCAR_COL`), so it is re-lit for the time of day with the rest of the ground and costs
-nothing a frame. The look: earth browns and greys whatever the biome (mud is mud on snow or sand), light from the upper
-left like the art (a lit lip on each crater, its far wall in shade), team colour only as a faded chip of paint on scrap.
+`drawScarPuddles`; colors in `SCAR_COL`), so it is re-lit for the time of day with the rest of the ground and costs
+nothing a frame. The look: earth browns and grays whatever the biome (mud is mud on snow or sand), light from the upper
+left like the art (a lit lip on each crater, its far wall in shade), team color only as a faded chip of paint on scrap.
 
 | What | How it's drawn |
 |---|---|
 | Light scorch | Ragged patches of dry, browned ground over the grass, stronger at first, fading in three steps back to grass. |
-| Ash for good / glass | Grey-black earth flecked with pale ash and cinders, flush to scarred neighbours and ragged at the edge; a nuke's glass near-black with streaks of sheen. |
+| Ash for good / glass | Gray-black earth flecked with pale ash and cinders, flush to scarred neighbors and ragged at the edge; a nuke's glass near-black with streaks of sheen. |
 | Shell hole | A lip of lighter thrown earth, a dark bowl, its shadowed far side; up to seven a tile. |
 | Churned mud | Brown mud with dark and light ridges where four or more holes overlap. |
-| Big crater | A spray of thrown earth and clods, a raised rim with a lit lip, a deep graded bowl; spills onto the tiles round it. With rain: a dark puddle with a sky glint and raindrop rings. |
+| Big crater | A spray of thrown earth and clods, a raised rim with a lit lip, a deep graded bowl; spills onto the tiles around it. With rain: a dark puddle with a sky glint and raindrop rings. |
 | Scrap | A burn under each pile, then up to seven pieces: bits (twisted plates, a wheel), a warbot's hull broken in two and burnt through (a leg strut, its head rolled off), a heavy wreck on its tracks (burnt-out cab, rust, torn plating), a building's rubble (concrete chunks, rebar). Cut up for salvage: a stripped, paler frame. |
 | Bones | A bleached spine, ribs, skull and a leg bone with a soft shadow, at three sizes. |
 | Stumps | A charred split stake with an ashen lit side and its shadow, or a burnt fallen log. |
@@ -3767,9 +3807,9 @@ left like the art (a lit lip on each crater, its far wall in shade), team colour
 **The Nov 2026 redraw (waiting for the owner's approval).** The ground is no longer flat tile-sized patches:
 `paintScarGround` paints each scarred tile pixel by pixel from fields with a value at every tile's middle (`scarFieldsAt`:
 the blight, a light scorch, ash or glass, torn earth and churned mud), blended between the four nearest tiles, its edges
-broken by a world-space noise (`scarNoise`, a 256 px tileable value noise made once) so neighbouring tiles meet with no
+broken by a world-space noise (`scarNoise`, a 256 px tileable value noise made once) so neighboring tiles meet with no
 seams, in ragged organic shapes, fading out before a tile with no scars. The grain, ash flecks and cinders, glass sheen
-and the churned mud's ridges come from the same noise. A changed scar repaints the tiles round it too (`flushDirtyTiles`).
+and the churned mud's ridges come from the same noise. A changed scar repaints the tiles around it too (`flushDirtyTiles`).
 Shell holes and big craters are lit heightfields (`renderer/fx/scars.py`): `scar-hole` (8 variants, 64 px) and
 `scar-crater` (4 variants, 256 px; the rim at 0.3 of the frame), earth browns with a lit lip, a far wall in light and
 thrown clods; they are baked art (`bakedArt`), so the map is baked again when they arrive. Without them the code holes
@@ -3784,28 +3824,28 @@ The owner's art direction (Nov 22 2026): the mood of the dense sci-fi cities of 
 content: our own buildings, in our camera view. A dense grid of blocks packed with mid-rise and taller buildings of
 varied heights and footprints (not a sparse suburb); chunky blocky forms with rooftop clutter (vents, tanks, fans,
 landing pads, antennas); many small warm-lit windows (amber, cream) and cool accents (cyan strips, glyph signs, a few red
-panel signs); a few landmark towers and a big civic block; wide streets with dashed lanes, kerbs and street lamps, a
+panel signs); a few landmark towers and a big civic block; wide streets with dashed lanes, curbs and street lamps, a
 plaza or two; low haze over it, thickest at dusk and night, deeper toward the map's edges; empty and abandoned, its
-lights still running on automatic (LORE: empty, waiting). By day the same forms in muted greys, browns and teal panels,
+lights still running on automatic (LORE: empty, waiting). By day the same forms in muted grays, browns and teal panels,
 lights off. A stripped building leaves a cleared lot: a foundation slab, rubble and rebar.
 
 **The buildings** are rendered with `renderer/b/town.js` (concepts approved by the owner Nov 23 2026: "looks great";
 `renderer/preview/town_concept.py` and `town_sheet.py` make the concept pictures). One building on its lot, at true
-scale (10 world units a tile), in the buildings' 57-degree view but orthographic, 128 px a tile, so neighbouring lots
+scale (10 world units a tile), in the buildings' 57-degree view but orthographic, 128 px a tile, so neighboring lots
 join exactly; the lot's front-left corner (`lotFL`) is put on the lot's front-left corner on the game's ground.
 `?k=` the kind (`TOWN_KINDS`), `w`/`h` the lot, `v` the look, `strip=1|2` being stripped, `tod=night` lights on.
 
 | Kind | What |
 | --- | --- |
-| `house` (walk-up flats) | A row of two or three narrow walk-ups of four to six floors, each its own colour (brick reds, cream, browns), balconies with pale rails, a stair tower and antenna; a deep lot gets a taller block behind |
+| `house` (walk-up flats) | A row of two or three narrow walk-ups of four to six floors, each its own color (brick reds, cream, browns), balconies with pale rails, a stair tower and antenna; a deep lot gets a taller block behind |
 | `shop` (shopfront) | A tall glazed ground floor under an awning and a sign band in Accord script, shutters half down on some; two or three floors over it set back, condenser units on the ledge |
 | `flats` (apartment block) | A front slab with balconies, a taller back slab, a lift core taller still in teal panels with a cyan strip; a billboard or big tank on the roof |
-| `tower` (residential tower) | A podium of shops, a shaft of 12 to 16 storeys with a cyan strip and a red bar sign, a lower annex, a crown with a landing pad or a lift house, an antenna with a red light |
-| `school` | An L of three storeys round a yard with a painted court, a yellow band, the clock over the door, solar panels and an observatory dome |
+| `tower` (residential tower) | A podium of shops, a shaft of 12 to 16 stories with a cyan strip and a red bar sign, a lower annex, a crown with a landing pad or a lift house, an antenna with a red light |
+| `school` | An L of three stories around a yard with a painted court, a yellow band, the clock over the door, solar panels and an observatory dome |
 | `hall` (civic hall) | A podium and steps, a colonnade, a high chamber with a stepped copper-green roof and the clock, a bare flagpole, skylights |
 | `spire` (civic tower) | The tallest thing in town: stepped, cyan light fins up its corners, the beacon's lens toward the sky road, a red-tipped mast |
 | `arcade` | A glass barrel roof on thin steel ribs over the street (the owner: thin ribs), kiosks lit by night |
-| `car` | A dusty town runabout, flat tyres, a rust patch |
+| `car` | A dusty town runabout, flat tires, a rust patch |
 
 Being stripped (`strip=1`): the top floors gone, panels out, scaffold and a green net over the front, girders over a
 dark hole where the roof was, crates of salvage at its foot; `strip=2`: only the frame left (columns and slabs), rubble.
@@ -3838,9 +3878,9 @@ across; with no art at all (still loading) a building is a plain block. To regen
 
 | What | How it's drawn |
 |---|---|
-| Streets and lots (`townGroundCanvas`) | One picture of the whole town at 16 px a tile, made again only when a building comes down, its look changes or the roads on it change, drawn with the ground (graded with it at dusk and night): asphalt with grit, concrete block slabs with a pale kerb and its shadow, dashed lane lines down every street, light thin zebra crossings, parking bays, plazas (paving grid, planters, a dry fountain), stripped lots. Roads on it (the avenues, old Accord roads, and any a colony lays) are cut out in the shape the map draws roads, so they show through. A square town (four colonies) fades out on all four sides; a round one (three) is clipped to its outline (`townEdge`) and fades out round it. Every building's shadow goes on it as one layer (where two fall together they don't darken twice), at 45%. |
+| Streets and lots (`townGroundCanvas`) | One picture of the whole town at 16 px a tile, made again only when a building comes down, its look changes or the roads on it change, drawn with the ground (graded with it at dusk and night): asphalt with grit, concrete block slabs with a pale curb and its shadow, dashed lane lines down every street, light thin zebra crossings, parking bays, plazas (paving grid, planters, a dry fountain), stripped lots. Roads on it (the avenues, old Accord roads, and any a colony lays) are cut out in the shape the map draws roads, so they show through. A square town (four colonies) fades out on all four sides; a round one (three) is clipped to its outline (`townEdge`) and fades out around it. Every building's shadow goes on it as one layer (where two fall together they don't darken twice), at 45%. |
 | Buildings (`townDraw`) | The sprite for the time of day (halved copies for drawing it small; a few graded versions made a frame, kept while in use), sorted with the robots by their foot. A building in front of one of your robots (or one you've selected) fades to 35% while it's behind it. At night a few lit windows falter now and then. |
-| Sentries (`townSentryDraw`) | A squat white Accord security robot with a blue band and a lit cyan visor, on its look's `roof` mark; its armour bar once hit. |
+| Sentries (`townSentryDraw`) | A squat white Accord security robot with a blue band and a lit cyan visor, on its look's `roof` mark; its armor bar once hit. |
 | The rest | The civic tower's beacon pulsing from dusk to dawn and a tower's red light blinking (on their marks), street lamps at the crossings (lit at night, with light pools), the WELCOME TO ITHACA sign (the landmarks' `lm-sign` art and glow) at each end, the haze (`townHaze`: a band over the town, thicker at the map's edges, banks of it drifting east) and the name in atlas lettering zoomed out. |
 
 ### The Walking Factory (installed)
@@ -3852,14 +3892,14 @@ Accord-yellow knee drums and wide pad feet; at the back a foundry block with twi
 crucible of molten alloy and a slewing yellow crane over the deck; in the middle a big open square of tread plate
 (about 2.7 × 3.2 tiles) with a painted muster ring and yellow rails, where the robots aboard stand; at the front an
 open-roofed fabrication bay with a lit floor and a hazard-striped chute down to the ground ahead (its exit). The
-holder's colour is on the flank bands, the bay's door lights and the corner lamps. At night the furnace glows, the deck's
+holder's color is on the flank bands, the bay's door lights and the corner lamps. At night the furnace glows, the deck's
 floodlights and the works' windows are lit. Hull 5.4 × 3.4 tiles; a tripod gait, one leg cycle per 1.3 tiles walked,
 three feet always down, the feet 3.35 tiles out from its middle line (`WALKER_LOOK.reach`, where the yard's ruts are).
 
 **How it was made:** `renderer/b/walker.js` (the concept kit and scene A merged), with the renderer's own `lib.js`
 materials, sun, time of day and glow pass. `renderer/tools/render_walker.sh` renders the game's set, `view=top`:
-orthographic straight down, facing right, `W=20` world units (10 tiles) across at 2560 px, centred on the deck (the
-riders stand round its middle), the sun nearly overhead so the baked shadow sits under it whichever way the game turns
+orthographic straight down, facing right, `W=20` world units (10 tiles) across at 2560 px, centered on the deck (the
+riders stand around its middle), the sun nearly overhead so the baked shadow sits under it whichever way the game turns
 it; composed with `compose_any.py --b1 7.5 --b2 20` to 1280 px (128 px a tile). Then `renderer/tools/install_walker.py`
 writes `art/walker/` as WebP (q82; the team layer q85 at half size): 29 pictures, about 1.4 MB.
 
@@ -3867,8 +3907,8 @@ writes `art/walker/` as WebP (q82; the team layer q85 at half size): 29 pictures
 |---|---|---|
 | `walker-f0` … `walker-f5` (+ `tod/<morning\|evening\|night>/`) | Walking: the six frames of the gait, the holder's parts dark plate (`part=base`), the bay and furnace lit | `walkerArtBody` (js/walker.js): 10 tiles across at its middle, turned to its heading (eased round for the eye: `walkerFace`), frame `floor(od / 1.3 × 6) mod 6`; the time of day's frame, faded into the next as drawArt does |
 | `walker-rest` (+ the same) | Dormant in its cradle: every foot down, the hull lowered, the work lights, furnace and bay out (`rest=1&dim=1`) | While it hasn't woken (`ph` 0) |
-| `walker-team` | The holder's parts alone in white with their glow (`part=team`), every other surface depth only; one layer for every frame (the hull is the same in all of them), 640 px | Tinted to the holder's colour (`walkerTint`, a little white kept in the hot middles) and laid over the frame, pulsing a little; no one's: dim Accord amber, 55% walking, 30% dormant |
-| `walker-art.js` | `window.WALKER_ART`: the frames, the stride, and the marks in tiles from its middle (u ahead, v right): `exit` (the chute's foot), `stacks`, `crucible`, `deck` | The chute's foot glows in the holder's colour as the next Warbot nears; smoke rises from the stacks while it walks (`walkerArtSmoke`) |
+| `walker-team` | The holder's parts alone in white with their glow (`part=team`), every other surface depth only; one layer for every frame (the hull is the same in all of them), 640 px | Tinted to the holder's color (`walkerTint`, a little white kept in the hot middles) and laid over the frame, pulsing a little; no one's: dim Accord amber, 55% walking, 30% dormant |
+| `walker-art.js` | `window.WALKER_ART`: the frames, the stride, and the marks in tiles from its middle (u ahead, v right): `exit` (the chute's foot), `stacks`, `crucible`, `deck` | The chute's foot glows in the holder's color as the next Warbot nears; smoke rises from the stacks while it walks (`walkerArtSmoke`) |
 
 It loads only for a Walking Factory map (`ensureWalkerArt`, from `walkerGround`): the list, then every picture. In the
 one-file build it's a bundle beside the page (`dist/walker-art.js`, `window.WALKER_BUNDLE`). Until the day frames are in
@@ -3901,7 +3941,7 @@ and its pods, and the reach rings. Swapping a look: render it, install it, and s
 ### The Troop Carrier (installed: the owner's pick B, "Drover")
 
 The Troop Carrier (`BOTS.carrier`, Dec 1 2026; built in a Barracks' vehicle bay). **The owner picked direction B,
-"Drover"** from the concept sheet (below): a troop carrier, not an armoured vehicle. It is the Freight Truck's Lancer
+"Drover"** from the concept sheet (below): a troop carrier, not an armored vehicle. It is the Freight Truck's Lancer
 cab on a troop body: a covered bay on five hoops over two benches of four, eight rider lamps on the cover, and when
 it's empty the cover rolled up against the cab so the benches show. Scene `renderer/b/carrier.js` (the concept's B,
 reworked); rendered by `renderer/tools/render_carrier.sh` (about fifteen minutes on four cores), installed by
@@ -3913,22 +3953,22 @@ across (the vehicle about 8.6 long), composed with `compose_any.py --b1 3.5 --b2
   (the truck shows two glowing lines along its edges) with the **eight rider lamps on the roof**, two rows of four
   either side of it; no light strips along the bay walls; the **six wheels evenly spaced** under their own arched
   fenders (the truck has a steer axle and a close rear pair half under long skirts); a **steel brush guard** across the
-  nose and a **spare wheel** on the cab's back. At 40 px a tile it is a dark block with a coloured stripe and amber
+  nose and a **spare wheel** on the cab's back. At 40 px a tile it is a dark block with a colored stripe and amber
   dots; the truck is a pale ribbed flatbed with crates.
-- *The tan cover was the desert's colour.* The canvas is now **dark olive-grey** (`#4a4e43`, matte, the hoops showing
-  as ribs, light grime): dark against the Rust and the snow, greyer and darker than the forest's greens.
+- *The tan cover was the desert's color.* The canvas is now **dark olive-gray** (`#4a4e43`, matte, the hoops showing
+  as ribs, light grime): dark against the Rust and the snow, grayer and darker than the forest's greens.
 
 | Key | What |
 |---|---|
-| `carrier@<team>-f0`…`f3` (+ morning, evening, night) | Driving with riders aboard: the cover shut, its lamps **unlit**; the tyres roll a quarter tread block a frame (`carrierFrame`, by distance as `driveFrame`) |
+| `carrier@<team>-f0`…`f3` (+ morning, evening, night) | Driving with riders aboard: the cover shut, its lamps **unlit**; the tires roll a quarter tread block a frame (`carrierFrame`, by distance as `driveFrame`) |
 | `carrier-open@<team>-f0`…`f3` (+ the same times) | Driving empty: the cover rolled up, the two benches of four and the tailgate's team stripe showing; also the three parked in a Barracks' bay (`u.parked`, 0.62 of the size) |
 | `carrier-brake`, `carrier-boost` | Brake lamps, and dust off the rear wheels pulling away (`post/robot_overlays.py`) |
 | `tod/shared/carrier-headlights` | A copy of `truck-headlights` (the same cab and lamps, drawn at the same size, `s × 0.9`) |
 
 The rider count stays readable: the art's lamps are rendered dark (an amber lens in a socket) and the game lights one
 for each rider aboard (`drawCarrierLamps`, js/render.js), from the tailgate forward a pair at a time, with a soft amber
-halo that grows towards night. Their places, `CARRIER_LAMPS`, are the scene's `lamp0`..`lamp7` marks. The team colour
-on the roof band, the fenders' small strips and the tailgate stripe is recoloured for the green and purple teams as the
+halo that grows toward night. Their places, `CARRIER_LAMPS`, are the scene's `lamp0`..`lamp7` marks. The team color
+on the roof band, the fenders' small strips and the tailgate stripe is recolored for the green and purple teams as the
 other vehicles (`recolorArt`). Until the art has loaded (or if it fails) `drawCarrierCode` draws the old flat version.
 The art goes in the `bots` bundle of the one-file build (`dist/art-bots.js`)
 and its re-lit frames in `dist/tod-<time>.js`.
@@ -3937,19 +3977,33 @@ and its re-lit frames in `dist/tod-<time>.js`.
 Lancer line: **A, Bastion**, a one-piece sloped APC hull with eight round roof hatches; **B, Drover**, the Freight
 Truck's cab on a covered troop bay (chosen, and reworked as above); **C, Rhino**, a heavier six-wheel MRAP with the
 riders' heads up through eight roof ports. Each has `load=0|1`, the four driving frames, the brake pass and a 3/4
-`view=hero`. The sheet recommended A; the owner chose B (it's a troop carrier, not an armoured vehicle).
+`view=hero`. The sheet recommended A; the owner chose B (it's a troop carrier, not an armored vehicle).
 
-### The Dam (drawn in code; no images)
+### The Dam (installed)
 
-The Dam map's walls, floods and lakebeds are drawn in code in `js/dam.js` (no art files yet): each dam a concrete wall a
-little over half a tile high (`DAM_H`), its crest light grey with parapets, its valley face darker with shuttering
-seams and a spillway gate with a trickle over it; up to 12 cracks (the same for a dam every time) spreading as it
-weakens, water seeping from them below half, chips flying while it's hit, a strength bar while it's hurt, and your
-order as a dashed outline (red: wreck; green: shore up). Burst: the broken ends stand, rubble in the breach and the
-lake pouring through it (white water and spray, fading as the lake drains). The flood is drawn on the ground: silty
-blue water spreading from the dam's foot with a foaming front and streaks running down the valley, then wet silt as it
-goes down; the drained lakebed is dark mud with puddles, fading to a faint stain. A rendered wall sprite (intact,
-cracked, burst; by day and night) would be the art to ask for.
+The Dam map's walls are pictures since Dec 26 2026, made like the landmarks people made (Batch 32: `renderer/blend/made.py`, pieces
+`dam-<way>` and `dam-<way>-burst`): old poured concrete, its lifts and joints stained and mossed, the road on its crest, a gatehouse, an intake tower on
+the lake's side, three gates over a spillway, RESERVOIR 4 worn thin on its face, its ends run into the crags under broken rock; burst, two tiles of the middle gone, the
+broken ends with their steel hanging out, blocks down the valley. One picture for each way a dam can face (`damWay`: `s`, `n`, `e`, `w`, and with three
+colonies `ne`, `nw`), six tiles long (a five-tile wall draws it a little shorter; a three-tile breach draws its halves apart), by day only: the hour's
+light is laid on in the game. Keys `lm-dam-*`, 12 pictures, and the rim of the basin each spillway has scoured (`dam-pool-<way>`, 6 small ones, a hole in the middle),
+about 350 KB together, loaded only on that map (`ensureLandmarkArt`). Until they are in, the wall is
+drawn from its corners as before.
+
+One set of pictures serves every region: `DAM_LAND` (`js/dam.js`) has what each makes of it, and `damDressed` lays it into the picture once
+(snow, ash, sand or dust on what lies flat, more or less moss, the broken rock at its ends in the color of the crags). A new region needs a row there.
+The water in the basin is the region's own (`damPool`), and so are the flood's silt and the mud it leaves. Where the lakes are lava nothing runs over the
+spillway, the basin is a scorched hollow, and what comes through the breach is lava that skins over, cracks and cools.
+
+In code, looks only and still under reduced motion: moving water is a veil of threads or foam (`DAM_VEILS`, `damTint`) run on under a shape that stays where it
+is (`DAM_FLOWS`, `damFlow`): `fall` down the three bays, `foam` over the basin, `jet` through the breach (thick with silt, white only on its crests).
+Up to 12 cracks (`damCracks`, the same for a dam every time: a dark split, a lit lip, hairs, chips) spreading as it weakens, wet stains under them below half,
+chips flying while it's hit, a strength bar while it's hurt, your order as a dashed outline (red: demolish; green: reinforce). `damGeo` has how a dam's
+picture lies on its tiles: `at` puts a spot of the wall (along, across, high) on the screen and `skin` a spot on its face, the way the pictures have it (change one with the
+other), and a dam on the slant is turned a little to the steps its tiles make on that map. The picture is laid on the ground whole (`damLow`), and the wall alone is
+drawn again in front of who walks behind it (`damDraw`, cut to `damBody`). The flood and the lakebed are one small canvas a dam (`damSoak`, 16 px a tile,
+worked out again only for the tiles that changed): silty water drawn out along its flow with a foaming front, then wet silt and puddles as it goes down, dark mud where the
+lake was, drying to a faint stain.
 
 ### Weather (drawn in code; no images)
 
@@ -3959,20 +4013,20 @@ stretched along the wind and scrolling at different speeds, instead of round blo
 body, lighter billows and fine bright streaks whipping past; the rain's mist banks and gusting sheets; the swamp fog's
 slow banks and quicker wisps; the ashfall's smoke. Rain falls in three depths (a fine far haze of drops, the main fall,
 a few big near streaks), heavier where a gust sheet passes; splashes throw a crown of droplets; lightning lights one part
-of the sky most. Saver draws one layer of each and no far rain. Colours stay those of the old drawing.
+of the sky most. Saver draws one layer of each and no far rain. Colors stay those of the old drawing.
 
 ### Electrified track (drawn in code over the rail art; the guideway is in the art since Batch 66)
 
 The owner, Dec 2026: trains are electric (they run off the track's power), so the track should look powered, and read at
-night. Of three looks tried in code (a centre power rail, overhead catenary, a lit guideway, a third rail), the owner
+night. Of three looks tried in code (a center power rail, overhead catenary, a lit guideway, a third rail), the owner
 chose **overhead catenary over a lit guideway**: drawn over the `rail-*` art, in code (`js/render.js`), in the
 powered-realism style.
 - **The guideway** (since [Batch 66](#batch-66-the-rail-track-a-colony-guideway-installed) part of the track art, its
-  strip and curb lines tinted the owner's colour; what follows is the code's drawing, kept while the art is not in; baked
+  strip and curb lines tinted the owner's color; what follows is the code's drawing, kept while the art is not in; baked
   with the ground, `drawTrackPower`): a sleek dark bed in place of the sleepers (`#191d22`, its top
-  `#272e36`, a soft shadow down-right, pale bevelled edges, a dark panel joint every half tile), the two running rails
+  `#272e36`, a soft shadow down-right, pale beveled edges, a dark panel joint every half tile), the two running rails
   redrawn polished (`#b9c4cc` on a dark seat, 0.18 of a tile either side of the middle, the gauge the trains run), and
-  down the middle a recessed strip in the **owner's colour** (a cold electric blue, `#7fe3ff`, for track with no owner),
+  down the middle a recessed strip in the **owner's color** (a cold electric blue, `#7fe3ff`, for track with no owner),
   quiet by day. It follows each piece (straight, curve, tee, cross); on a **staircase of curves** (track laid on a
   diagonal) it runs straight from edge to edge as the trains glide (`railGlide`); it stops at a buffer and at a level
   crossing's road with a chrome end block and a small light. A Viaduct's deck carries it too.
@@ -3983,21 +4037,21 @@ powered-realism style.
   runs on over level crossings. The wire's, masts' and beams' **soft shadows** fall down-right on the ground (baked, with
   each mast's concrete footing). Far out the wire alone as a fine line, and none at the farthest zoom.
 - **Moving light** (every frame, the track in view only): by day faint dashes of light flow along the strip (zoomed in).
-  Each **train** rides on a glow in its owner's colour; the strip brightens for two and a half tiles **ahead** of it with
+  Each **train** rides on a glow in its owner's color; the strip brightens for two and a half tiles **ahead** of it with
   white **chevrons** running the way it goes, faster as it runs; the wire over it is lit, and its **pantograph** flickers
   with a flash and blue-white arcs while it runs.
-- **Dusk and night** (as `TOD.state.lights` rises): the strip and the guideway's **two edges** (with the Batch 66 art, its curbs' light lines) glow in the owner's colour,
+- **Dusk and night** (as `TOD.state.lights` rises): the strip and the guideway's **two edges** (with the Batch 66 art, its curbs' light lines) glow in the owner's color,
   a lit channel, with a pale core (baked into the night glow map, `railGlowTile`, and crisp zoomed in); the contact wire
   glows thin and bright (`#e6f6ff`); a warm lamp on each mast (`#ffd8a0`); the feed under each Rail Station's platform, a
   pool of light; the pantograph's arcing lights the ground under it.
 - **Signals** are fed from the catenary: a feeder from the head to the wire, an insulator where it meets it, and a small
-  light in the owner's colour at the post's foot. **Planned** track shows the guideway's edges as dashed pale-blue lines
+  light in the owner's color at the post's foot. **Planned** track shows the guideway's edges as dashed pale-blue lines
   and the wire as a dashed copper line (dead until laid). Track **torn up by raiders** arcs at the cut ends (bolts and a
   small blue glow), dying away over 40 seconds. None of that light in a rail tunnel (under the rock) or where the Murmur
   put the lights out.
 - **Rail tunnels** read through the rock, a touch and no more (`drawRailTunnel`, `railTunnelGlow`, both baked): by day a
   faint darker band over the bore with a pale cut line each side, and every fifth tile a small concrete vent-shaft cap
-  with a dark grille (never at a portal); at dusk and night a dim dashed strip in the owner's colour along the route
+  with a dark grille (never at a portal); at dusk and night a dim dashed strip in the owner's color along the route
   with a soft halo (about half the open track's light, still a touch under the rock), a warm lamp (`#ffc878`) on each vent cap, and a lit header
   strip over each portal's mouth. Trains are drawn over the rock as on open track. Road tunnels already show their
   bore, roadway and lamps, so they keep their look.
@@ -4007,8 +4061,8 @@ The rail art was redrawn in Batch 66 with the guideway in it.
 ### Light pools (drawn in code; no image)
 
 The glow buildings, blasts and robots throw on the ground at dusk and night (`lightPool` in `js/daynight.js`, one per
-colour, made once): light from a lamp above, so nearly white and hot in the middle, falling off as light from a height
-does (1 / (1 + (r/r0)²)^1.5) through the colour itself to a long faint tail, finely dithered so it never bands. It
+color, made once): light from a lamp above, so nearly white and hot in the middle, falling off as light from a height
+does (1 / (1 + (r/r0)²)^1.5) through the color itself to a long faint tail, finely dithered so it never bands. It
 replaced the tinted `art/tod/shared/light-pool.webp` (kept for `renderer/`'s mock-ups; no longer loaded). The street
 lamps' own pools are still art (`streetlamp-*-pool`).
 
@@ -4017,15 +4071,15 @@ lamps' own pools are still art (`streetlamp-*-pool`).
 The owner, Nov 25 2026: the megastructures stood dark beside a lit base, their night renders' lamps too dim. So at dusk
 and night (as `TOD.state.lights` rises) each one but Arrival City (its own `cityLights`) gets, over its sprite
 (`megaNight` in `js/render.js`):
-- **A light layer**, made once per night image and colony colour (`megaNightLayer`, 512 px, kept with the image) and laid
+- **A light layer**, made once per night image and colony color (`megaNightLayer`, 512 px, kept with the image) and laid
   on additively in one draw: the night art multiplied by itself three times (only its lamps and lit windows left) and
   bloomed (a 96 px and a 32 px copy scaled back up); the deck floodlit warm-white (`#ffd9a8`) from the middle of its pad
-  (the day art, faded out toward the edge, at 34%); an LED strip in the owner's colour round the pad's edge, with a soft
+  (the day art, faded out toward the edge, at 34%); an LED strip in the owner's color around the pad's edge, with a soft
   glow. Only blending, no pixel reads, so it works on a page opened from a file.
 - **Beacons** (`MEGA_LAMPS`: the pad's edge and each lamp as fractions of the sprite): red warning lights blinking slowly
   on the tall parts (the Lift's anchor and huts, the Ray's stacks and bore tower, the Deep Core's headframe, the Engine's
   rim, the Uplink's small dishes, the Lance's corner rigs and its muzzle, `lanceTipLight`, which turns with the gun);
-  white floods on lamp heads; a lamp in the owner's colour on the Dome's emitter and the Lift's anchor.
+  white floods on lamp heads; a lamp in the owner's color on the Dome's emitter and the Lift's anchor.
 Their own lights stay as they were (the Lift's cable, the Uplink's rim, the Deep Core's shaft, the Engine's plume, the
 Lance's charge glow, the Dome's shimmer). Knocked out or offline (`megaOut`) it is dark: its graded day art in place of
 the lit night art (`drawMegaArt`), no layer, no pools, its Lift cable dim and unlit, and only its amber lamp blinking
@@ -4041,7 +4095,7 @@ is now always drawn with its open shaft (`nukesilo-empty@T`) and the missile in 
 - **The sprite** (`icbmArt` in `js/render.js`, made once, 768 px square, nose to the right, kept as an art entry so
   `drawArt` grades it for morning, evening and night like any image): `ICBM.len` 1.85 tiles long, `ICBM.dia` 0.155 wide
   (12 : 1). Three stages, each a little narrower (radius 0.5, 0.47, 0.435 of its width), darker separation bands with
-  rivet rows, a rounded ogive nose (about 1.9 calibres, blunt at the tip).
+  rivet rows, a rounded ogive nose (about 1.9 calibers, blunt at the tip).
 - **The Garrison look** (the owner's pick from the design sheet of six looks, Nov 26 2026; it replaced the first
   off-white, red-marked body): matte olive drab (`#5b6444`, bands `#363c2b`), a matte black re-entry body on the nose
   (`#1f2120`, its last tenth), a yellow live-warhead band (`#d8b326`) just behind it, white stencils (a serial block, a
@@ -4049,34 +4103,34 @@ is now always drawn with its open shaft (`nukesilo-empty@T`) and the missile in 
   underside, heavier soot toward the base and a dark nozzle. Shaded as a cylinder lit from above (multiply), with only a
   faint sheen (it's matte) and a cool reflected rim below.
 - **Readable on any ground**: olive on rust is the hardest pairing at 48 px a tile, so it has a slightly lighter rim
-  (`rgba(196,206,150,0.3)`, a stroke following the profile just inside its lit edge) and a soft dark halo round the whole
+  (`rgba(196,206,150,0.3)`, a stroke following the profile just inside its lit edge) and a soft dark halo around the whole
   silhouette, fins included (blurred, about a screen pixel at normal zoom), under a fine dark outline. Checked on the
   Rust, Greenreach, the Polar Caps and Argos, by day and at night, in the Silo, at liftoff and falling.
 - **Drawing it** (`drawIcbm`): turned to any angle, flipped so its lit side stays up and to the left; at night its day
-  colours come back at 45% (floodlit by its Silo, then its own fire); `drawIcbmFlame` is its exhaust (three additive
+  colors come back at 45% (floodlit by its Silo, then its own fire); `drawIcbmFlame` is its exhaust (three additive
   layers, a white-hot core, flickering) with a glow; re-entry adds a hot glow at the nose.
 - **In the Silo** (`drawSiloIcbm`, `NSILO_HOLE`: the shaft's mouth in tiles from the square's middle): standing in the
   shaft, cut off at the mouth (the back half of the rim behind it, the front lip over it), falling into shadow down the
   shaft; armed, `ICBM_OUT` (24%) of it shows; it rises into place over `SILO_RISE`. During a strike, `drawNukeSiloAlarm`:
-  four red beacons turning round the pad (a sweep of light each), the hatch rim flashing red faster toward liftoff, white
+  four red beacons turning around the pad (a sweep of light each), the hatch rim flashing red faster toward liftoff, white
   steam (`steamPuff`) from four vents, and in the last 1.6 s fire and smoke out of the mouth as it shakes.
 - **Climb and fall** (`drawNukeClimb`, `drawNukeFall`): see README (Nuclear race). Smoke puffs are laid every third of a
-  tile of the climb (so the column has no gaps however fast it goes), white steam with grey smoke mixed in, drifting
+  tile of the climb (so the column has no gaps however fast it goes), white steam with gray smoke mixed in, drifting
   downwind as they age; the fall is a white-hot streak 7 tiles long behind it.
 
 ### The relay mast (Territories; borrowed art, a pass of its own later)
 
 The masts of the Territories victory use the Uplink's image (`uplink`), drawn at 0.82 of its size with a ring in the
-holder's colour (`drawTerrMast` in `js/territories-ui.js`); a capture fills the ring. The borders (dotted survey pegs), the
+holder's color (`drawTerrMast` in `js/territories-ui.js`); a capture fills the ring. The borders (dotted survey pegs), the
 tint, the names and the minimap diamonds are drawn in code. A picture of its own would be a slim lattice mast on a survey
-stake's footing, clearly smaller and plainer than an Uplink: Pathfinder work, bone white and weathered, one amber lamp, no team colour in the art.
+stake's footing, clearly smaller and plainer than an Uplink: Pathfinder work, bone white and weathered, one amber lamp, no team color in the art.
 
 ### The minimap (drawn in code)
 
 `minimapDetail` makes its picture at a few pixels a tile whenever the land, the borders or the roads change: the tile
-colours softened, the relief (higher ground lit along its top-left edges, a little shade down-right), a pale line of surf
-on every shore, the roads as fine light lines, each colony's border as a crisp line in its colour over a lighter tint,
-and the resources as small dots in their colours. Buildings have a dark rim and a lit top; the view is a thin white
+colors softened, the relief (higher ground lit along its top-left edges, a little shade down-right), a pale line of surf
+on every shore, the roads as fine light lines, each colony's border as a crisp line in its color over a lighter tint,
+and the resources as small dots in their colors. Buildings have a dark rim and a lit top; the view is a thin white
 frame with a dark edge and brighter corners.
 
 ### Wind, water, sky and the planet view (drawn in code; no images)
@@ -4093,32 +4147,33 @@ redrawn as images:
 - **Water.** By day: short horizontal flecks of sun on the ripples, warmer in the morning and evening, thickest toward
   the top of the view. At night: Argos as a soft glow with a broken column of light under it, the Ring's band as a long
   streak of glitter, a few stars; all of it fixed on the screen, as reflections are. On every shore a soft line of foam
-  runs up and slides back (one unbroken line round every bend where the region has a soft shore: Soft shores, below).
+  runs up and slides back (one unbroken line around every bend where the region has a soft shore: Soft shores, below).
 - **Wet ground and frost.** After rain the land is a shade darker and cooler, roads glossy, puddles pale with the sky;
-  at night lamps and lit buildings leave long streaks of their colour on the wet ground. Frost is small white six-armed
-  crystals and pale patches over a cool tint, creeping in from the hollows of a noise field at dawn.
+  at night lamps and lit buildings leave long streaks of their color on the wet ground. Frost is small white six-armed
+  crystals and pale patches over a cool tint, creeping in from the hollows of a noise field at dawn (the old look; the natural land's is a
+  film of ice from `land-frost`).
 - **The night sky on the land.** The Ring's light is silver and faint, a little stronger on one side of the map; its tint
   and angle differ by planet (`NATFX.ring`). Auroras: green, sky blue and violet on the Polar Caps, violet and rose in the
   Bloom, pale blue and teal on Argos.
 - **The planet view.** Past the map's edge, the map's own ground carries on, mirrored and faded into a haze in the biome's
-  colour (`NATFX.haze`: ochre for the Rust, grey-green for Greenreach, pale blue for the Polar Caps, near-black for Argos
+  color (`NATFX.haze`: ochre for the Rust, gray-green for Greenreach, pale blue for the Polar Caps, near-black for Argos
   and the Hollow), thickening outward (the natural land has soft haze alone there: "Beyond the map" in its section); a soft dark line marks where the usable land ends. Zoomed right out the camera
   tilts a little and the far side is a little lost in haze.
 - **The main menu: Corvane's system** (only what LORE.md has in the sky). Beside the card (across the top on a phone),
   Corvane glows orange-white with a breathing corona, a thin anamorphic streak and faint lens rings, flaring now and then.
-  Ithaca I goes round it on a slow, flattened orbit (four minutes), bigger on the near side, passing behind the star's
+  Ithaca I goes around it on a slow, flattened orbit (four minutes), bigger on the near side, passing behind the star's
   glare on the far side, its lit side always toward Corvane, turning west to east. Its face is the atlas (LORE.md: The
-  atlas; `art/lore/ithaca-map.webp`): the three continents and their seas, the regions' colours blended softly across
+  atlas; `art/lore/ithaca-map.webp`): the three continents and their seas, the regions' colors blended softly across
   their seams, the ringfall belt's craters, polar ice, under the Contingency globe's own clouds (`art/globe/ithaca-clouds.webp`,
   their shadows a little east of them), lit as that globe is (since Nov 2026: a soft terminator with a warm band, the sun's
-  glint on the seas, the blue haze of air toward the limb and a blue halo round it, thicker toward Corvane), and on the
+  glint on the seas, the blue haze of air toward the limb and a blue halo around it, thicker toward Corvane), and on the
   night side the colonies' lights along the coasts and in the territories' hearts (few in the Bloom, none on the ice). The war is down there, kept distant: small orange-white bursts in a few
   fronts near the lights, a red glow (and by day a smudge of smoke) where they fought, now and then a missile's thin
   line arcing between colonies and a brighter strike with a fading ring; after a few minutes on the menu, rarely, a
   nuclear blast (a white flash lighting the night side and the Ring, a pale ring spreading, an orange glow fading over
-  half a minute). The Ring in cream bands, brightest toward the star; Argos going round with its shadow crossing the
+  half a minute). The Ring in cream bands, brightest toward the star; Argos going around with its shadow crossing the
   planet, drawn sharp at the screen's own pixels, never soft like a glow (since Nov 26 2026: `mplMoonMap`, `mplMoonShade`):
-  pale cool-grey highlands (about `#cdcac4` lit), darker brown-grey maria (about `#6a6866`, mostly on the face toward
+  pale cool-gray highlands (about `#cdcac4` lit), darker brown-gray maria (about `#6a6866`, mostly on the face toward
   Ithaca I, as it's tidally locked), craters of every size with dark bowls and bright rims, a few young ones with rays;
   airless, so a hard terminator with crater walls catching the low light, a thin warm-white rim on the limb toward
   Corvane, and on the night side only a faint coral planetshine; the four vanguard Carriers as tiny white specks with a blinking light; ringfall streaking
@@ -4128,14 +4183,14 @@ redrawn as images:
 ### The Walking Factory (drawn in code; no images)
 
 The old Accord mobile works on its map (`SHAPE_PRESETS` walker) is drawn in code, in `js/walker.js` (`WALKER_LOOK`: its
-sizes and colours). Straight down like the rest of the map, its stacks and crane standing up toward the camera:
-weathered grey plate with rust streaks, old Accord yellow (`#d8b04a`: knees, crane, the Accord's ring-of-four mark), its
-holder's colour on its flanks (with hazard chevrons), corner lamps, stack bands and a pennant on the crane. Six legs in a
+sizes and colors). Straight down like the rest of the map, its stacks and crane standing up toward the camera:
+weathered gray plate with rust streaks, old Accord yellow (`#d8b04a`: knees, crane, the Accord's ring-of-four mark), its
+holder's color on its flanks (with hazard chevrons), corner lamps, stack bands and a pennant on the crane. Six legs in a
 tripod gait, stepping by the tiles it has walked, their knees raised; a grating deck at the front where the robots
 aboard stand (drawn under them), the works at the back, its line's ramp at the front glowing as the next Warbot nears;
-its stacks smoke while it walks (not with reduced motion). The yard round it is a paler disc with two worn ruts of
-footprints and the cradle's dashed pad in the middle. On top: the deck's ring (dashed in its holder's colour; flashing
-red and white when contested), the claim's arc in the claimant's colour, the next Warbot's countdown arc, and THE
+its stacks smoke while it walks (not with reduced motion). The yard around it is a paler disc with two worn ruts of
+footprints and the cradle's dashed pad in the middle. On top: the deck's ring (dashed in its holder's color; flashing
+red and white when contested), the claim's arc in the claimant's color, the next Warbot's countdown arc, and THE
 WALKING FACTORY with its state over it. A rendered sprite set (a walk cycle in eight headings) could replace it later.
 
 ### Radiation (drawn in code; one optional image)
@@ -4144,12 +4199,12 @@ Fallout zones and breached Reactors (README, Nuclear race, "Radiation"; `js/radf
 
 | What | How it's drawn |
 |---|---|
-| A zone on the ground | The grass under it drained of colour and dulled (a plain grey wash on Saver), a sickly green-yellow haze (`#96be28` to `#cee448`) thickest towards the rim and soft past it, a dark-backed dashed ring of `#def85c` on the edge, creeping round, and a small yellow-and-black trefoil on its north side close up. At night the haze adds light. |
+| A zone on the ground | The grass under it drained of color and dulled (a plain gray wash on Saver), a sickly green-yellow haze (`#96be28` to `#cee448`) thickest toward the rim and soft past it, a dark-backed dashed ring of `#def85c` on the edge, creeping round, and a small yellow-and-black trefoil on its north side close up. At night the haze adds light. |
 | Motes | Small green-yellow and pale mint specks drifting up through the haze (more on High and Ultra, none on Saver). |
-| A robot in a zone | A green glow round it, flickering, and specks rising off it. |
-| The reactor ruin | The owner's Reactor art, greyed and darkened, its cooling stack cut off along a jagged line (a charred rim, bent rebar, a dark mouth), a hole torn in its dome, burns across the pad and pieces of the stack on it; a darker blue-grey copy fades in at night. While it's hot, the stack's mouth glows green and the dome's hole blue. |
-| The light column | At night, over a hot ruin: a beam of light straight up from the stack, pale green-white at the bottom through green to blue, fading into the sky about 12 tiles up, with a wider soft halo (not on Saver) and its light on the ground round the ruin. |
-| Minimap | A ringed green-yellow disc for each zone; a green dot for a hot ruin, grey for a cold one. |
+| A robot in a zone | A green glow around it, flickering, and specks rising off it. |
+| The reactor ruin | The owner's Reactor art, grayed and darkened, its cooling stack cut off along a jagged line (a charred rim, bent rebar, a dark mouth), a hole torn in its dome, burns across the pad and pieces of the stack on it; a darker blue-gray copy fades in at night. While it's hot, the stack's mouth glows green and the dome's hole blue. |
+| The light column | At night, over a hot ruin: a beam of light straight up from the stack, pale green-white at the bottom through green to blue, fading into the sky about 12 tiles up, with a wider soft halo (not on Saver) and its light on the ground around the ruin. |
+| Minimap | A ringed green-yellow disc for each zone; a green dot for a hot ruin, gray for a cold one. |
 
 `reactor-ruin@0` / `reactor-ruin@1` (optional, 512 px like the Reactor, same anchor): a painted ruin would replace the
 code-made one by day; keep the broken stack's mouth near (160, 140) and the dome's hole near (302, 176) of the 512, where
@@ -4160,9 +4215,22 @@ the glows and the light column are drawn (`RADFX.stack`, `RADFX.dome`).
 Each card on the main menu's Campaigns page has a 320×320 WebP shown at 160 px. **Contingency** (`contingency.webp`) is
 Ithaca I from orbit, made from the Contingency globe's own picture (`art/globe/ithaca-2048.webp` and the clouds) with
 the same top-left light, sea glint, blue limb and Argos beside it. **Missions** (`missions.webp`) is the tutorial's first
-order: the Command Base on the red ground, a Worker and a dashed route to a glowing objective ring, from the game's own
-sprites. Both are made by `python3 tools/menu_icons.py . art/menu` (the owner asked for them, Nov 23 2026); the Main
-Campaign's picture is unchanged.
+order: the Command Base on the red ground, a Worker and a dashed route to a glowing objective ring; **Co-op scenarios** (`coop.webp`) is
+two Command Bases joined by a gold line with a crate on its way. Contingency's is made by `python3 tools/menu_icons.py . art/menu`, the other
+two are the game itself with the marks drawn over it, `node tools/retake-pictures.js menu --install`. The Main Campaign's is a crop of `art/lore/ithaca.webp`.
+
+### Taking the pictures of the game again (`tools/retake-pictures.js`, Dec 26 2026)
+
+Most still pictures of the game's ground come from one script: the regions' (`art/lore/`), the Campaigns cards, the link preview
+(`icons/og-image.jpg`), two cards in What's new (Titanium's and the land's), and the screenshots and the deposits' little pictures in the how-to-play guide
+(`tools/guide/assets.json`). Run it when the land, the water, the plants, the deposits, the roads or the buildings are drawn anew.
+
+- `node tools/retake-pictures.js` lists the pictures, by part, with each one's size and the most it may weigh.
+- `node tools/retake-pictures.js guide-land` takes a part (or one picture, or several with commas) into `dist/retake/`, each with a sheet
+  that shows the old one beside the new. **Look at every sheet**; then the same command with `--from --install` puts those very pictures in place.
+- Each picture is a scene laid out in the script: a planet number, ground cleared, roads, robots, the hour, the dice. A picture that comes out wrong is
+  repaired there, never by hand. The Missions menu shows the regions' pictures, so `guide-missions` comes after `regions-1` and `regions-2` are in place.
+- A scene that shows a landmark says so (`landmark: true`), so that it can be found when those are redrawn. None does at present.
 
 ### The What's new pictures (`art/news/`)
 
@@ -4180,19 +4248,41 @@ picture in `dist/news-card.jpg`. Look at that before you commit. What works:
 - Dark and calm at the top left, where the name stands (the tile shades it a little too). At night or at dusk reads best,
   with the lamps and the glow on the subject.
 - The real game as it looks on High, at that moment: no interface, no lettering, no frame, nothing that isn't in it. (A few percent of light
-  or colour more or less, so five stand well side by side, is fine: the first five have that.)
-- Unlike its neighbours in colour, so the five tell apart at a glance.
+  or color more or less, so five stand well side by side, is fine: the first five have that.)
+- Unlike its neighbors in color, so the five tell apart at a glance.
 - A narrow tile keeps the part a little right of the middle; `focus: '90% 50%'` on the card moves that.
 
 `tools/help-coverage-test.js` checks each picture's size and weight, and names an old one to delete.
 
+### The Special maps' pictures (`art/maps/`)
+
+Each card on the Special tab of the map picker is one photograph of its map, an 800×450 WebP of 60 KB at most, named by the
+map's `pic` in js/defs.js. (A Classic map's card draws its map in code: no picture.) For a new map, add a row to `CARDS` in
+tools/map-cards.js, which says where on which planet, how many tiles across, at what hour, and what stands there: its helpers
+put down buildings, roads, a corner of a colony, robots and an army with its trail. Then
+
+`node tools/map-cards.js the-salt-mirror --png`
+
+lands on the map in photo mode, sets the scene, waits until every picture is in, and writes `art/maps/the-salt-mirror.webp` and
+the full 1600×900 picture beside it, to look at closely (delete that one after). `--row '{"hour":330,"wide":20}'` tries other
+values without changing the row. Then open the picker and look at the card between its neighbors. What works:
+
+- The one thing that sets the map apart, in the upper half and right of the middle: the shade, the name and the line cover the
+  lower half, New the top left corner and the players the top right.
+- 16 to 28 tiles across. A card is 280 px wide on a common screen, so wider than that a robot is a crumb.
+- By day (`hour: 209`), unless the map is about the dark or a glow: the cards stand on navy, and a light one is seen first.
+- The real game on High, as it looks at that moment. No names, rings or panels: the script leaves them out.
+- Unlike its neighbors in color, so that they tell apart at a glance.
+
+Take a map's picture again when its look changes. `tools/help-coverage-test.js` checks that each is there, its size and weight.
+
 ### The Colony at night menu background (`art/menu/colony-night.webp`)
 
 The main menu's default backdrop (js/menucolony.js) is one 3840×2160 WebP (650 KB): the core of a big
-colony round its Command Base at night, seen straight down, rendered by the game itself at night with its lights on, the
+colony around its Command Base at night, seen straight down, rendered by the game itself at night with its lights on, the
 Command Base a little right of and above the middle and brightest there. The moving cars, trains, beacons and Airship are
 drawn over it from `art/menu/colony-night.js`, which gives the tile grid (`ox`, `oy`, `tile` = 60 px, `RW`×`RH` tiles),
-which tiles are road and rail, the beacons (x, y, colour) and the core's centre (`cx`, `cy`, where the view drifts
+which tiles are road and rail, the beacons (x, y, color) and the core's center (`cx`, `cy`, where the view drifts
 round). A new picture can replace it as long as it keeps that size and its roads and lines on that grid, or the
 .js is remade with it; keep the edges dark enough for the title and the console to read (the menu shades them too).
 
@@ -4206,7 +4296,7 @@ green glow. Not lumpy ore with many small crystals, which he turned down. The ro
 two chips; the shards are flat four-sided spikes. The rock stays dark and the green the same in every biome, so it reads
 as Uranium anywhere; the biome only dusts the rock's upper-left shoulder and its foot, as Batch 64 does (rust sand and
 pebbles, moss, ferns and a vine, snow, fallen leaves, dry tufts, slime and mud, ash and cinders, Bloom moss and caps,
-sulphur crust, pale sand and shells).
+sulfur crust, pale sand and shells).
 
 - **Files** (256×256, one tile; 56 files, about 630 KB): `resources/uranium-<left>.webp` (the Desert's, and the fallback)
   and `biomes/<b>/uranium-<left>.webp`, for 4, 3, 2 and 1 Uranium left: one shard more than that, going from the outside
@@ -4229,7 +4319,7 @@ shoulder and its foot, as Batches 64 and 70 do.
 
 - **Pale ground**: where the ground is so light that silver would be lost on it, the rock is darker and the slabs a shade deeper
   (`PALE_GROUND` in the scene). So on the Polar Caps' snow (darkest), the Shoals' sand and the Steamwells' crust. The Cinderlands'
-  ash is kept off the rock, which would be as grey as the ground. The Long Grass and Argos, pale too, were tried in the game and
+  ash is kept off the rock, which would be as gray as the ground. The Long Grass and Argos, pale too, were tried in the game and
   need no change of the silver.
 - **Files** (256×256, one tile; 96 files, about 860 KB, of which a game loads its land's 8 and the Desert's 8, about 145 KB):
   `resources/titanium-<left>.webp` (the Desert's, and the fallback) and `biomes/<b>/titanium-<left>.webp`, for 4, 3, 2 and 1
@@ -4237,7 +4327,7 @@ shoulder and its foot, as Batches 64 and 70 do.
   in the moonlight: a soft white, never a lamp. Keys `titanium-<left>`, `titanium-<left>-glow`, and with `-<b>` (`titaniumSet` in
   `art/art-manifest.js`).
 - **Argos and the space maps** have a set of their own, `biomes/lunar/`: the same slabs on a chunk of rock with silver veins across it
-  and no dust. (The other deposits draw the Desert's there.) The Grey Sound has no Titanium.
+  and no dust. (The other deposits draw the Desert's there.) The Gray Sound has no Titanium.
 - **In the game** (`resArt`): picked by the tile's own region and by what is left, at full size, as Uranium is. The pictures load only
   in a game with Titanium on (`ensureTiArt`; in the one-file copy they are a bundle beside it, `biome-titanium.js`). Without them, a
   drawing in code of the same look (`drawResource`).
@@ -4249,10 +4339,10 @@ shoulder and its foot, as Batches 64 and 70 do.
 ### Batch 69: the naval war, the Destroyer and the Coastal Battery (installed)
 
 The owner's picks from three options each (Dec 21 2026): the Destroyer **A "Shard"** (sleek and faceted: a knife bow,
-tumblehome sides in dark blue-grey, one faceted deckhouse with a dark bridge slit and a faceted mast, launch-cell hatches
+tumblehome sides in dark blue-gray, one faceted deckhouse with a dark bridge slit and a faceted mast, launch-cell hatches
 and a team chevron on the foredeck, a low faceted gun house with one long slim barrel, a compact faceted laser box aft)
 and the Coastal Battery **C "Rampart"** (a heavy two-tier fortress block on a buttressed sea wall, its sea face to the
-front, a twin-barrel armoured turret). Modelled in 3D (`renderer/b/destroyer.js`, `renderer/b/coastal.js`; the other
+front, a twin-barrel armored turret). Modeled in 3D (`renderer/b/destroyer.js`, `renderer/b/coastal.js`; the other
 options are still in them, `?v=a|b|c`), rendered day and night by `renderer/tools/render_naval.sh`, finished by
 `renderer/post/naval_fin.py` (bloom as the ships and the buildings, a 2× downsample, the hull's soft shadow, team masks)
 and written as WebP by `renderer/tools/install_naval.py` (228 files, about 865 KB, with the re-lit sets: the night
@@ -4262,7 +4352,7 @@ and the splashes stay in code.
 | Key | File | What, and how it's drawn |
 |---|---|---|
 | `destroyer@0`, `@1` (+ `tod/<time>/`) | `bots/`, 512×512 | The hull, straight down, bow east, 24 world units (2.4 tiles) across. `drawDestroyer` (from `drawShip`, over its wake): turned to its heading, over `destroyer-shadow` (the softened silhouette, 256 px, down-sun by s × 0.06, 0.09 at a third) |
-| `destroyer-gun-0` … `-15` (+ `tod`) | `bots/`, 208×208 | The gun house by where it aims, 16 ways (0 east, clockwise, as `turretHead`), unturned, 0.975 tiles, centred on the hull's gun mark (`DESTROYER_ART.gun`, 0.52 tiles toward the bow, turned with the hull) |
+| `destroyer-gun-0` … `-15` (+ `tod`) | `bots/`, 208×208 | The gun house by where it aims, 16 ways (0 east, clockwise, as `turretHead`), unturned, 0.975 tiles, centered on the hull's gun mark (`DESTROYER_ART.gun`, 0.52 tiles toward the bow, turned with the hull) |
 | `destroyer-aa-0` … `-15` (+ `tod`) | `bots/`, 80×80 | The laser mount by where it last fired (or the bow), 0.375 tiles, on the aa mark (0.59 aft); its glow as it fires in code |
 | `destroyer-flash` | `bots/`, 128×128 | The muzzle flash, 0.6 tiles, at the gun's muzzle point for its way (`DESTROYER_ART.muzzle`, fractions of the gun's frame), turned to the aim, faded over 0.15 s |
 | `coastal@0`, `@1` (+ `tod`) | `buildings/`, 512×512 | The base, `B3D` at scale 1.45 (anchor [0.5, 0.615]); its site is the shared `site` art |
@@ -4270,7 +4360,7 @@ and the splashes stay in code.
 | `coastal-head-0` … `-15` (+ `tod`) | `buildings/` | The twin-barrel turret by aim, untinted, at the base's scale (`turretHead(owner, aim, 'coastal')`) |
 | `coastal-flash-0` … `-15` | `buildings/` | The muzzle flash for each head direction, faded over 0.15 s (as `mortar-flash-K`) |
 
-While a piece is missing the code draws a stand-in (`drawDestroyer`'s grey hull and turret, `drawCoastalHead`).
+While a piece is missing the code draws a stand-in (`drawDestroyer`'s gray hull and turret, `drawCoastalHead`).
 
 ### Batch 74: the Machine Shop, and the icons of Titanium, Plate and Machine Parts (installed)
 
@@ -4280,7 +4370,7 @@ The owner's picks of Dec 24 2026, look B for each. All of it loads only in a gam
 **The Machine Shop** (Build, Make, `E`) is the one with the robot arm: a roofless bay in the green of old lathes, a small
 tin-roofed office at the back left, four machine cabinets along the back wall, and one big pale arm on a lit turntable, setting a brass
 gear on a round table. A belt with gears and closed boxes runs along the front, the power kit and a bin of gears before it. The
-team's colour is on the light strips, the turntable's ring and the arm's strip. Scene `renderer/b/machshop.js`, on the Refit Works' camera
+team's color is on the light strips, the turntable's ring and the arm's strip. Scene `renderer/b/machshop.js`, on the Refit Works' camera
 and pad (512 px, `B3D`); `renderer/tools/render_machshop.sh`, then `renderer/tools/install_machshop.py` (WebP, quality 88), then
 `renderer/tools/machshop_swing.py` (the numbers that carry the arm from one pose to the next, `MSHOP.swing`).
 
@@ -4288,11 +4378,11 @@ and pad (512 px, `B3D`); `renderer/tools/render_machshop.sh`, then `renderer/too
 |---|---|---|
 | `machineshop@0`, `@1` | `machine-shop@T` | The whole shop, the arm at rest over the gear. Also the picture in the Build menu and on its panel |
 | `machineshop-base@0`, `@1` | `machine-shop-base@T` | The same without its arm |
-| `machineshop-work-1` … `-11` | `machine-shop-work-K`, 390×390 | The arm alone with its shadow, from the table round to the belt, one set for every team; cropped to one square, so the manifest gives it a scale and an anchor of its own |
+| `machineshop-work-1` … `-11` | `machine-shop-work-K`, 390×390 | The arm alone with its shadow, from the table around to the belt, one set for every team; cropped to one square, so the manifest gives it a scale and an anchor of its own |
 
 Drawn by `drawMshopArm` (`js/render.js`, `MSHOP`): the arm fits the gear for a few seconds, a weld's sparks at its claw
 (`mshopSparks`), turns to the belt, sets a part down and turns back, about seven seconds a round. At the table the whole
-picture is drawn; on its way, the shop without the arm and the arm's pose over it, its light strip drawn in the side's colour
+picture is drawn; on its way, the shop without the arm and the arm's pose over it, its light strip drawn in the side's color
 between the marks `strip0` and `strip1`. Between two poses the nearer one is drawn moved the rest of the way, so the arm turns
 smoothly at any frame rate, and just off the table the whole picture fades into it, so its light doesn't jump after dark. It
 stands where it stopped while the game is paused, without a Worker or goods, or with the store full; with less motion asked for
@@ -4310,16 +4400,16 @@ shapes in `style.css` stand in.
 The owner's pick of Dec 24 2026, look B, **the big press**. Like the rest of Titanium's art ([Batch 74](#batch-74-the-machine-shop-and-the-icons-of-titanium-plate-and-machine-parts-installed))
 it loads only in a game with **Titanium on**.
 
-**The Plate Mill** (Build, Make, `P`): a four-column forging press in deep blue (Plate's colour) with three pale cylinders on its
-crown, over a real pit with a hazard-striped kerb; on the die in the pit's open front a curved plate, glowing hot. Pale raw slabs on the left,
-finished blue Plate on the right, a small cabin and a tank behind, the usual power kit. The team's colour is on the light strips, the ring round
+**The Plate Mill** (Build, Make, `P`): a four-column forging press in deep blue (Plate's color) with three pale cylinders on its
+crown, over a real pit with a hazard-striped curb; on the die in the pit's open front a curved plate, glowing hot. Pale raw slabs on the left,
+finished blue Plate on the right, a small cabin and a tank behind, the usual power kit. The team's color is on the light strips, the ring round
 the middle cylinder and the beacons. Scene `renderer/b/platemill.js`, on the Refit Works' camera and pad (512 px, `B3D`);
 `renderer/tools/render_platemill.sh`, then `renderer/tools/install_platemill.py` (WebP, quality 88), which prints the numbers below.
 
 | Key (+ `tod/<time>/`) | File in `buildings/` | What |
 |---|---|---|
 | `platemill@0`, `@1` | `plate-mill@T` | The whole mill, the press up and its plate run out. Also the picture in the Build menu and on its panel |
-| `platemill-bed@0`, `@1` | `plate-mill-bed@T` | The pit under the press, without the table: laid over the mill while the press works (all round the pit it is the mill's own picture, so its edges don't show) |
+| `platemill-bed@0`, `@1` | `plate-mill-bed@T` | The pit under the press, without the table: laid over the mill while the press works (all around the pit it is the mill's own picture, so its edges don't show) |
 | `platemill-die` | `plate-mill-die` | The die table with its hot plate, one for every team |
 | `platemill-ram` | `plate-mill-ram` | The press's ram down on the plate, its rods up into the crown, one for every team |
 
@@ -4337,15 +4427,15 @@ and as for the other factories its building site, its damage and its ruin are th
 The owner's picks of Dec 24 2026, look B for the armor and look A for the building. Neither has a picture: both are drawn in code over the
 art as it is, in a game with **Titanium on** (README, *Titanium*), and only read the game.
 
-**Armor on a robot** is **a chest plate**: two pieces over the front deck in the side's own colour with a pale edge and a dark outline, the gun
+**Armor on a robot** is **a chest plate**: two pieces over the front deck in the side's own color with a pale edge and a dark outline, the gun
 lying in the slot between them. `plateDraw` in `js/plate.js` draws it over the robot's art and the glow of its lamps,
 for each of the six that wear Plate (Warbot, Bulwark, Torch, Skirmisher, Arc Caster, Railgunner) while any is left (`u.pl`), from 24 px a tile and in
 full from 32. It must not read as a rank mark (chevrons, stars) or as a Bulwark's shield.
 - **Its shape** is `PLATE_AT`: for each robot the corners of the left half, in parts of the picture's width from its middle, front to the right; the
   other half is its mirror image. **A robot whose picture changes at the front deck needs its corners measured again.**
-- **Its light**: the sun stays at the upper left whichever way the robot turns, and `plateInk` grades the colours for the hour. The pale edge
-  keeps most of its light after dark: it is what tells an armored robot from a bare one then, the plate being in the side's own colour.
-- **Kept as pictures** (`plateArt`, `PLATE_PICS`): one for each kind, colour, 24 ways it turns, size and hour, made as it is first needed, 48 MB at
+- **Its light**: the sun stays at the upper left whichever way the robot turns, and `plateInk` grades the colors for the hour. The pale edge
+  keeps most of its light after dark: it is what tells an armored robot from a bare one then, the plate being in the side's own color.
+- **Kept as pictures** (`plateArt`, `PLATE_PICS`): one for each kind, color, 24 ways it turns, size and hour, made as it is first needed, 48 MB at
   most. When the light or the zoom moves on, four a frame are drawn anew and the other robots show the one before for a few frames.
 - What is left of it is the short blue piece past the green of the health bar (`plateBar`).
 
@@ -4362,7 +4452,7 @@ full from 32. It must not read as a rank mark (chevrons, stars) or as a Bulwark'
 `tools/titanium-art-test.js` checks that every robot that can wear Plate has its shape and every building that can run by itself its place, clear of
 those marks, and when the two show.
 
-**Beside the pictures** of Batches 74 to 76 the three goods keep a flat colour each (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts
+**Beside the pictures** of Batches 74 to 76 the three goods keep a flat color each (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts
 `#e2b04a`): crates, charts and the guide use them.
 
 **Still wanted, no choice needed:** a Hauler's load of each of the three goods, and the drill cart that goes out from a Mine or a Quarry with nobody
@@ -4375,18 +4465,18 @@ Every region on land has natural ground, coasts, cliffs and rock, and realistic 
 baked map once; only what moves or glows costs anything a frame. **Judge everything in the game**, on its own ground, at 24 and 40 px a
 tile first, then close up and at midnight; never from the picture alone.
 
-**What makes it look natural.** A picture that comes round again gives the tiles away. So the pictures that repeat are calm and hold
+**What makes it look natural.** A picture that comes around again gives the tiles away. So the pictures that repeat are calm and hold
 nothing the eye can find twice, and everything large (drifts, depth, shallows, wind) is laid over them by the game from the place itself.
 The ground is always quieter than what stands on it.
 
 **Outlines.** The rules know square tiles; the drawing lays a natural outline through them.
 - An edge wanders well under half a tile (`LAND.core`, `LAND.wander`; a biome's roughness is `amps`). The middle of a tile always shows
-  what the tile is: a blocked one never looks open, or the other way round.
+  what the tile is: a blocked one never looks open, or the other way around.
 - Anything new that follows the land's edge uses that outline and never the tiles' squares: `landCut` in the baked ground, `landFirmPath`
   for something laid over the screen. A rectangle clipped together with it is wound the same way (negative height), or the two cancel out.
 - Open ground is water, lava, chasm or flat (what the tide covers), each painted its own way inside the same outline. Lava has a broken
   black crust along its banks, lit from below. A chasm shows a rim, a wall going down and broken ledges in the dark below, never a flat
-  colour (`landDeep`, `landPit`), and nowhere is it lighter than the ground round it.
+  color (`landDeep`, `landPit`), and nowhere is it lighter than the ground around it.
 - A cliff that falls away to the north or the west shows no face from above. Its rim is bare rock with a dark line on the low side
   (`LAND.lip`, `landLip`), and it must be found at a glance at 32 px a tile. A drift must never look like one: where the two are mixed up,
   the drift gets calmer (`drift` in the biome's entry).
@@ -4420,22 +4510,27 @@ Hollow, the Bloom, Cinderlands (glow), Argos, the Polar Caps and Emberwood (fros
 
 **The ground.** Marks between an eighth and half a tile wide stay near 2 to 4 percent of its brightness, or it turns into snake skin from far out.
 Snow is painted a little darker than it should look and `lift` brightens it; small flecks of blue on it read as open water. Each biome's rock is a
-shape of its own, not a recolour: frost-split plates, worn blocks, heaped boulders, pitted limestone, stacked travertine, drowned boulders, basalt
+shape of its own, not a recolor: frost-split plates, worn blocks, heaped boulders, pitted limestone, stacked travertine, drowned boulders, basalt
 columns, dripstone. The crag picture is 8 tiles across and would show as a grid on a broad massif: always draw rock with `landRock`, which lays
 slabs from elsewhere in the picture over it, each in its own place and ending along its own cracks. A slab may be turned over along the light's way
 (across the line from the north-west), never otherwise, or its light comes from the wrong side.
 
+**Cliffs** are slices of the look's strip (`landSlice`), in one of four shades for the way each piece of the edge faces, and that also says where along
+the strip it is cut. A piece narrower than `LAND.facet` that faces another way than both its neighbors takes their side (`landFacing`): on its own it is
+an upright bar in the rock. Corners that turn step by step keep their steps.
+
 **Water** must be taken for water at a glance, at 20 px a tile, at every hour and on the small map: darker and cooler than the ground beside it, with the
-sky on it. A dry land's water is no exception (the Long Grass: dark blue-grey waterholes with a damp bank, never olive or straw).
+sky on it. A dry land's water is no exception (the Long Grass: dark blue-gray waterholes with a damp bank, never olive or straw).
 - A pond of up to six tiles (`LAND.pond`) lies on one level, the one most of the ground beside its sides has (`landPonds`; a corner tile lower down never
   sinks it), and that ground goes all the way round it: no cliff crosses it or comes up out of it. It has the lakes' shore line, by day and by night, or it is lost.
-  - Two tiles wide somewhere: the lakes' own outline, shore and foam, with a deep middle. A box of 2 x 2 or 2 x 3 gets bays and points of land (`landPondBays`).
+  - Two tiles wide somewhere: the lakes' own outline, shore and foam, with a deep middle. A box of 2 x 2 or 2 x 3 gets bays and points of land (`landPondBays`); in any other shape each straight side of three tiles or more gets one of each, or it looks like a hat or a stair.
   - One tile wide all along (a pool, `landPool`): an outline of its own (`landPondCut`), a hollow for each tile, each side reaching out by chance. Hollows that meet
     side to side or at a corner are one water, never a row of puddles. It covers most of each of its tiles, for they are blocked.
+  - What lies on the water ends at the shore as it is drawn, not at the tile's side: Argos and the Ring, mirrored in it at night, are cut there (`natWaterMask`, `js/nature.js`).
 - The foam and the bright rim run along the shore as it is drawn (`landShore`), swell and die away, and never end hard or cross themselves.
 - What floats (`land-float`) fits whole inside its cell of the picture, clear of the sides, or it is cut off straight (`floe` in `land_water.py`). On Ithaca I
   weed and lilies keep to rivers and ponds, off the open sea.
-- A ford takes its stones and gravel from its region (`LAND.ford`: two colours a look; of `ford.webp` only the light and dark are used), lighter than the
+- A ford takes its stones and gravel from its region (`LAND.ford`: two colors a look; of `ford.webp` only the light and dark are used), lighter than the
   water, and its sides wander and thin out. Over lava the crust has closed (`landFlow`) and slabs lie on it.
 - Flood season's water (`lakeSpate`) is the region's own water with silt in it. It joins the river, ends in a bent line on open ground and stops at rock and
   higher ground. Its warning has the same shape.
@@ -4443,7 +4538,7 @@ sky on it. A dry land's water is no exception (the Long Grass: dark blue-grey wa
 
 **Ramps** have no picture. A ramp is the ground itself, worn into a slope: half-clear earth, two uneven tracks that fade out, crumbling sides, loose
 stones at the head. `way` is `[earth, track, 1 or -1]`; -1 where worn earth is darker than the ground (Polar Caps, Shoals, Steamwells). Take the earth
-from the biome's own soil and keep the two colours close: strong contrast between them looks like striped cloth. Every ramp must be found at 24 px a tile,
+from the biome's own soil and keep the two colors close: strong contrast between them looks like striped cloth. Every ramp must be found at 24 px a tile,
 by day and by night.
 
 **Night.** `LAND.moon` holds the moonlight on shores, rock, cliff edges and ramps, and how much more each higher level gets, so that high ground reads
@@ -4451,15 +4546,17 @@ lighter than low. It is faint, and there so that a player can read the land. The
 night layer has 16 px a tile: no fine grain in it.
 
 **The five deposits tell apart at a glance.** Ore is near-black rock with bright orange, Crystal violet, Uranium green, Titanium the *cool* one (pale
-silver slabs with dark sides), Stone the broken, rounded boulders of the land's own rock: cream to grey, on Argos and the space maps (which use its set) a
-neutral grey, never blue. The others keep their colours in every region; only the rock at the foot takes the region's touch.
+silver slabs with dark sides), Stone the broken, rounded boulders of the land's own rock: cream to gray, on Argos and the space maps (which use its set) a
+neutral gray, never blue. The others keep their colors in every region; only the rock at the foot takes the region's touch.
 - Stone is paler than its ground on dark ground and darker on pale ground (`TONE` in `post/land_deposits.py`, and `AGAIN` for what that left too warm or too flat:
   Argos' and the Shoals' were toned once more from the finished pictures, `--again`). Each boulder has a lit side and a dark one. No Ore fills its tile as a square.
+- Where the land itself is orange, Ore must part from it by more than its color. Emberwood's lies in a black patch of its own, wider from far out (`bed`, its fifth
+  number), and its veins are a bright amber, paler than any red or orange crown, on blacker rock (`VEIN` in `post/land_deposits.py`). Judge it at 24 px a tile among the trees.
 - Uranium stands from several places in black rock: one fan reads as a plant. Titanium is three broad slabs, one clearly the tallest; thin ones turn into stripes.
 - None sits exactly in its tile (`landShift`, `landSize`: from its place on the map, never from the game's dice).
 - Things that glow by themselves breathe; moonlight (Stone, Titanium) holds still.
 
-**Below ground** no sand, snow or fern lies round a deposit: caves and The Underway draw Argos' set, the one whose stones lie bare, fetched when the view first
+**Below ground** no sand, snow or fern lies around a deposit: caves and The Underway draw Argos' set, the one whose stones lie bare, fetched when the view first
 goes down (`landBare`; in the one-file game `land-bare.js`). A single pillar of rock is a standing stone of the cave's own rock with a lit and a dark side
 (`landPillarPic`), never a square tile of wall. Pillars and what lies on the floor are painted row by row from the back to the front (`ugPaintAs`), so that a pillar's
 top stands before the deposit behind it.
@@ -4469,7 +4566,7 @@ top stands before the deposit behind it.
 side here and there and a bare strip with a straight edge would show. No soil lies on a cliff's brink, its wall or the rubble at its foot (`landBrink`): stripes running
 on over a cliff hide it. The Grand Canyon's meadow is tufts of grass over the soil (`landMeadow`), and ends at the drawn foot of the cliffs. Oil has no picture:
 `js/land-seep.js` works each seep out as thick wet crude, black in its body from 24 px a tile on, with no outline and no straight side. It ends where the drawn shore,
-rock, cliff or ramp begins, runs down over the bare rock of a rim where it lies on two levels (`landOiled`), lies over the light picture (dust and shade would turn it grey), leaves a stain only round tiles that still hold oil, and is the same
+rock, cliff or ramp begins, runs down over the bare rock of a rim where it lies on two levels (`landOiled`), lies over the light picture (dust and shade would turn it gray), leaves a stain only round tiles that still hold oil, and is the same
 thin film on the plates of The Graveyard as on a station's deck. Stalks may shift in tone (`LAND_CANE.tone`) but stay blue-green and lighter than trees. A ripe
 crop carries a head of rose-red pods about a quarter of a tile across, so that it is told from a nearly ripe one by day at 24 px.
 
@@ -4480,20 +4577,20 @@ fill over it. War scars are part of the ground and lie under cliffs, ramps, wate
 darker (multiplied, never a brown laid over it), as one soft field across all its tiles; a crater or a shell hole shows the region's own earth (`LAND_SCAR.look`).
 
 **What lies on the land** follows its own line too, never its tiles. After rain a road shines as far as its own piece reaches (`natWetGround`); a bridge's shadow is a
-few soft strokes along its deck, round a bend with it (`bridgeShade`). What is drawn over the baked map each frame (a planned or unfinished road or track) is not
+few soft strokes along its deck, around a bend with it (`bridgeShade`). What is drawn over the baked map each frame (a planned or unfinished road or track) is not
 darkened with it: draw it through `withTod`, or it lies in daylight at night.
 
-**Beyond the map** lies nothing to look at: the edge's own colours in soft patches that thin into plain air within `NAT_FAR.reach` tiles, as wide as the screen
+**Beyond the map** lies nothing to look at: the edge's own colors in soft patches that thin into plain air within `NAT_FAR.reach` tiles, as wide as the screen
 is (`natFarPic`, `js/nature.js`). No mirror image, no roads or landmarks, no black. A patch shows only where the map's edge is of its kind (a river runs on a
 little way; no island lies off a sea's edge, no dark pool off dry land), rock hardly shows, and clouds cast no shadow there (`AMB.cloud.past`): on plain air every dark
-patch is a smudge of smoke. The air has a colour for each region (`NAT_FAR.air`), a little dimmer than its ground and as warm or cold: pale over snow, never a dull grey.
+patch is a smudge of smoke. The air has a color for each region (`NAT_FAR.air`), a little dimmer than its ground and as warm or cold: pale over snow, never a dull gray.
 
-**The small map** has colours of its own for rock and water (`LAND_MINI`, `js/land-ready.js`). Rock, ground and water stay at least 15 apart there (the
-distance between their colours, CIE Lab), most of them over 25; a new ground colour is checked against both.
+**The small map** has colors of its own for rock and water (`LAND_MINI`, `js/land-ready.js`). Rock, ground and water stay at least 15 apart there (the
+distance between their colors, CIE Lab), most of them over 25; a new ground color is checked against both.
 
 **Long shadows** at dusk come only from what stands up. A plant's picture that lies flat (a hot pool, a crust) is listed in `LAND_LOW` (`js/land-look.js`).
 
-**Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it; many at once go
+**Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it, and the 8 x 8 blocks it lies in are worked out again once nothing has changed in them for `LAND.quiet` ms (`landDue`; till then the changed pieces lie over them, and it looks the same), at once where water or lava has another shape; many at once go
 through `landMany`, a few a frame. Large pictures of regions away from the view are let go, and those of a region coming near are made ahead.
 
 ### The realistic plants (Dec 26 2026; the owner's yes the same day)
@@ -4510,12 +4607,12 @@ Cinderlands 4 (ember flower), Blackwater 4 (bush on stilt roots) and 6 (red-podd
 - **Fewer, bigger parts** of clearly different size, with a light side and a dark side: fine detail alone turns to noise from far out.
 - The game never turns or mirrors a plant: no even rings, no evenly spaced dots, no odd one-off mark, for each comes back on every tile.
 - Uneven growth, a few dead, torn or eaten leaves, dark insides; no outlines and no plastic shine.
-- **By night** only the parts that would glow do (lips, ribs, berries, a thin edge), in one family of colour, below Crystal and no brighter than Ore, measured in a
+- **By night** only the parts that would glow do (lips, ribs, berries, a thin edge), in one family of color, below Crystal and no brighter than Ore, measured in a
   night picture of the game: the game lays the glow over the dimmed day picture and lets it pulse.
 
 **Earth plants:** `python3 plants_real_earth.py <outDir> [name ...] [quick]` in `renderer/terrain/`, then `python3 plants_real_earth.py install <outDir>`; the light, leaves and wood are
 in `plants_real_light.py`. A tree is a crown of separate boughs with gaps between them, made of thousands of small leaves, never one ball of big ones. Each plant sets how
-dark (`op`) and how soft (`soft`) its shadow is. Install `cwebp` first (Debian's `webp`): plain WebP saving turns gold leaves beside dark gaps grey. `MOST` holds each file's size limit.
+dark (`op`) and how soft (`soft`) its shadow is. Install `cwebp` first (Debian's `webp`): plain WebP saving turns gold leaves beside dark gaps gray. `MOST` holds each file's size limit.
 
 **Native plants:** `python3 plants_real_native.py <outDir> [names] spp=324` (one to three minutes a plant; `spp=49` for a quick look), then copy them to
 `art/biomes/<biome>/plant-<n>.webp` and `-glow.webp`. Fine meshes, lit by a small path tracer (`plants_real_studio.py`, `plants_real_trace.c`; it needs scipy and a C
@@ -4525,7 +4622,8 @@ mangrove, giant taro), named in its note in the script. `NIGHT` holds how strong
 ### The natural land's pictures: how they load and are bundled (Dec 26 2026)
 
 The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
-open the page with `?oldland`. The old pictures stay in the repository: they are the stand-ins, and `?oldland` draws them.
+open the page with `?oldland`. The old pictures stay in the repository: `?oldland` draws them, and The Graveyard does. The Gray Sound,
+Under the Ice, The Geode and The Salt Mirror have ground of their own.
 
 | Files, in `art/biomes/<b>/` | What for | Fetched |
 | --- | --- | --- |
@@ -4535,42 +4633,46 @@ open the page with `?oldland`. The old pictures stay in the repository: they are
 
 - **To replace a picture**, save the new one under the same name. A new kind of file `land-<name>.webp` has to be
   asked for by the code as well: one line, `landMore('<kind>', '<name>', ['jungle', …])`, beside the code that draws it (the
-  comment at the top of `js/land-ready.js` has the three steps). It is then fetched, waited for and changed over to like the
+  comment at the top of `js/land-ready.js` has the three steps). It is then fetched, waited for and painted in like the
   others. (Those there are: `landArt` in `js/land-look.js`, `js/land-water.js`; the deposits: `landResSet` and
   `LAND_METAL_ART` in `art/art-manifest.js`.)
-- **If one is missing** nothing breaks: the old ground, rock and water of that biome, another look's cliffs, or another of the
-  three shapes stands in, and the browser's console says which file it was.
+- **After replacing one, run `python3 tools/land-small.py`** and commit `js/land-small.js` with it. That is one sheet with a very small copy of each picture the land
+  can't do without (the ground 112 pixels a side, rock 96, soil 72, water and drifts 48, a quarter of the cliffs' strip, plants 36, one shape of each deposit 40, frost 64; 251 KB in
+  all). It comes with the code, so it is there before anything is fetched, and stands in until the picture itself is in: a map opens in its own look at once,
+  only softer. `--check` says whether the sheet is up to date, `--see sheet.png` saves it to look at.
+- **If one is missing** nothing breaks: its small copy stands in for the whole game, or another of the
+  three shapes, and the browser's console says which file it was.
 - **The one-file game** (`node tools/build-single.js`) writes them beside the page, each loaded only with its biome:
   `land-<b>.js` (`LAND_DATA`: the land and the Stone, Ore and Crystal, 1.2 to 2.4 MB), `metal-<uranium|titanium>-<b>-<left>.js`
-  (`METAL_DATA`: one stage, about 0.2 MB) and `biome-<b>-old.js` (the old ground and deposits, 0.3 to 0.5 MB, asked for only as a
-  stand-in or with the look off). A biome's new ground is in `biome-<b>.js` with its plants, because the menus' pictures of the
+  (`METAL_DATA`: one stage, about 0.2 MB) and `biome-<b>-old.js` (the old ground and deposits, 0.3 to 0.5 MB, asked for only by The
+  Graveyard or with the look off). A biome's new ground is in `biome-<b>.js` with its plants, because the menus' pictures of the
   biomes show it; the Desert's is in `art-other.js`. The build takes every `land-*.webp` it
   finds, and the deposits from the lists above.
 - **Offline play** needs nothing added: `sw.js` keeps whatever the page has fetched.
 - **The size matters**: a biome's first game downloads 1.4 to 2.2 MB of the biome's own pictures (0.4 to 1.1 MB before). A start
-  waits 3.4 seconds at most for them (then the painting, a second or so; on a slow machine more). Measured with nothing fetched ahead in the menus: on a 6 Mbit/s line the heaviest, the
-  Cinderlands, still opened on its new ground.
+  waits 2.6 seconds at most for them (then the painting, a second or so; on a slow machine more), and begins with the small copies where they
+  aren't in: they take the place of these a region at a time.
 
 ### Not swappable yet (ask Claude Code if you want these)
 
 - Logo
 - Laser beams, the white blast flash and the Pulse Turret's glow (the other effects are in Batch 15)
-- The work animations: a builder's weld, mending, paving, loading a crate, and the gathering moves (scything Reedcane
+- The work animations: a builder's weld, repairing, paving, loading a crate, and the gathering moves (scything Reedcane
   and Bloom veins, drilling Ore and Uranium, hammering boulders and rock faces, the Crystal cutting beam, an Agribot
   picking and planting) are drawn in code, with the tool on a drawn arm (`drawToolArm`: a heavy upper arm with its
   hydraulic ram, a lighter forearm, bolted joints, its shadow). The tool heads are small sprites made once in code
   (`workTool`, `WORK_TOOLS`: the scythe blade, the drill head and bit, the hammer head, the gripper's palm, the welding
   torch, the repair wrench, the screed bar (workers spread concrete with it; the Paver drags it as a heated screed over its asphalt, with a glowing seam of hot mix and spitting flecks); 64 px, straight down, lit from the top left), so painted ones could replace
   them one for one (same keys, pointing +x). Sparks are short hot streaks that cool from white to orange (`workSpark`);
-  a weld's sparks fall and skip off the ground. Mending (a Worker repairing a building) works one spot, then moves round;
-  a Worker's load is small steel-framed crates with the good's colour on the lid (`goodsCrate`), and when it picks one up
+  a weld's sparks fall and skip off the ground. Repairing (a Worker repairing a building) works one spot, then moves around;
+  a Worker's load is small steel-framed crates with the good's color on the lid (`goodsCrate`), and when it picks one up
   or sets it down its arm lifts the crate on or off (`drawHaulMove`, watched from `carry` alone, nothing kept in S). The
   chips, dust, motes and glints stay code-drawn
-- App icon: its source is `icons/icon.svg` (the planet, ring and T in flat colours). To change it, replace the PNGs in `icons/` (`icon-192.png`, `icon-512.png`, `icon-1024.png`,
+- App icon: its source is `icons/icon.svg` (the planet, ring and T in flat colors). To change it, replace the PNGs in `icons/` (`icon-192.png`, `icon-512.png`, `icon-1024.png`,
   `apple-touch-icon.png` at 180×180 and `favicon-32.png`), all square and opaque
 - 3D buildings: the set from Claude Design is installed (harvester, quarry, mine, tap, smelter, fab, foundry, depot,
   grower, site, outpost@0/@1), and so is the second set (charger, farm, pump, refinery, kiln, tarworks, roadworks,
-  ramp). They use `B3D(...)` in `art/art-manifest.js`: scale 1.4 and anchor [0.5, 0.615], the centre of the pad's top
+  ramp). They use `B3D(...)` in `art/art-manifest.js`: scale 1.4 and anchor [0.5, 0.615], the center of the pad's top
   surface. New buildings in the same style can use the same helper
 - All six robots now drive with Batch 8 frames (`worker`, `warbot`, `hauler`, `agribot`, `paver`, `truck`, each
   `@0/@1-f0…f3` plus `-brake` and `-boost`, stored as WebP in `art/bots/` and listed with `driveSet()`); the hauler's
@@ -4578,7 +4680,7 @@ open the page with `?oldland`. The old pictures stay in the repository: they are
   set (`reactor`, `nukesilo@0/@1`, the `nuke-blast` 6×4 sprite sheet and `nuke-scorch`) are
   installed too. Any robot can use this pattern: `<type>@<team>-f0…f3` driving frames (played by distance driven), `<type>-brake` and
   `<type>-boost` overlays, and `shadow: true` in the manifest when the art has no shadow of its own.
-  Installed since: the Batch 14 defences, streetlamps (`streetlamp-road`/`-asphalt`, `-lit`, `-pool`) and the Pulse
+  Installed since: the Batch 14 defenses, streetlamps (`streetlamp-road`/`-asphalt`, `-lit`, `-pool`) and the Pulse
   Turret's `fx-pulse-laser` and `fx-pulse-hit`. Rendered here with `renderer/` and installed: the **3D Pulse
   Turret** (`turret@0/@1` base and `turret-head-0…15@0/@1`, anchor [0.5, 0.615], scale 1.4, every time of day) with
   its charge-up sheets (`turret-charge-0…15`, 8 frames each) and barrel tips (`PULSE_MUZZLES` in `art/emitters.js`);
@@ -4596,13 +4698,13 @@ open the page with `?oldland`. The old pictures stay in the repository: they are
   black smoke and steam use the exhaust sheets for now; flame, sparks and dust points wait for their own sheets.
   Rendered here with `renderer/`: the **pipe pieces** (`art/pipes/pipe-straight`, `-corner`, `-tee`, `-cross`,
   `-end`, `-raised`: 256 px tiles, straight down, from `renderer/b/pipe.js`; the game picks the piece and turns it from
-  the pipe's neighbours, and uses the raised one on a gantry where the pipe crosses a road, track or water) and the
+  the pipe's neighbors, and uses the raised one on a gantry where the pipe crosses a road, track or water) and the
   **fuel blast** (`fx-fuel-blast`, 16 frames in a 4 x 4 grid from `renderer/fx/fuelblast.py`, played over 1.15 s
   and scaled to the blast). Still to make: `oil-scorch` (the blast leaves the ordinary scorch mark for now).
   Rendered here for the oil blocs: the **Fuel Tank** (`fueltank@0/@1`, every time of day, from `renderer/b/fueltank.js`
   with eight lines in `renderer/jobs.txt`, accent `#ff9a3c`): three domed tanks with crude-stained feet in a concrete
   bund with hazard stripes, a catwalk between the two big roofs, a pipe manifold along the front into a small pump
-  house, and the powered-realism layer (team bands round each tank, roof beacons, a bund strip, a floodlight, a
+  house, and the powered-realism layer (team bands around each tank, roof beacons, a bund strip, a floodlight, a
   junction box and conduit). `B3D(...)` like the other buildings; re-render with `python3 tools/rerender.py 'fueltank'`.
   **Renderer:** the three.js renderer that made all the 3D art is in `renderer/` (see `renderer/RENDERER.md`), so new
   sprites can be rendered in the same style right here.
@@ -4660,7 +4762,7 @@ Generate the Shoals' (tropical) WebP assets with
 ### Soft shores (drawn in code; no images)
 
 Since Dec 24 2026 three regions meet their water in one soft band, with no line and no square edge in it (`js/render.js`,
-"Soft shores"; the band's colours and width are the region's `shore` in `BIOME_LOOK`):
+"Soft shores"; the band's colors and width are the region's `shore` in `BIOME_LOOK`):
 
 | Region | The band, from the land out | Width (tiles) |
 |---|---|---|
@@ -4668,17 +4770,17 @@ Since Dec 24 2026 three regions meet their water in one soft band, with no line 
 | Blackwater (`swamp`) | dark mud `40,40,24`, olive `46,50,31`, then the black water | 0.32 to 0.56 |
 | The Rust (`desert`) | wet sand `124,82,50`, darker `102,82,62`, then the river's blue | 0.26 to 0.42 |
 
-What it mended: the Shoals' shallows were a straight fade from each side of a tile that touched land, so a tile with land
+What it repaired: the Shoals' shallows were a straight fade from each side of a tile that touched land, so a tile with land
 only at its corner stayed deep blue, a hard square in the sea; Blackwater and the Rust wore every region's pale aqua line
 (`159,217,208`) beside the foam, two lines along the water, and on the Rust's orange that line looked like a green seam.
 
 - **The band** is worked out from how far each point of the water is from the land, the rounded corners (`shoreRounds`,
-  `SHORE_R` 0.42) included, so it goes round every bend and runs on from tile to tile. Its width wanders a little along the
+  `SHORE_R` 0.42) included, so it goes around every bend and runs on from tile to tile. Its width wanders a little along the
   shore. It is part of the baked ground, so it is the same at every zoom.
 - **The foam** (`natSoftShore` in `js/nature.js`) is one thin line that follows the same bends, a little nearer the land or
-  further out as it runs up and slides back. It goes round the foot of a cliff that falls into the water.
+  further out as it runs up and slides back. It goes around the foot of a cliff that falls into the water.
 - **A new shore** for another region: give its look a `shore`, `depth` (narrowest and widest, in tiles) and `ramp` (how far
-  across the band, then red, green, blue, strength). Take the first colours from the region's own wet ground, never a line
+  across the band, then red, green, blue, strength). Take the first colors from the region's own wet ground, never a line
   lighter than both the land and the water, and let the last fade to nothing. The regions without one keep the pale line.
 - **Several regions on one map** (`shoreSoft`): a tile wears the band only where the land across the shore has one too, so
   on Ithaca I, whose sea is the Rust's, the Bloom's and the springs' coasts keep the pale line.
@@ -4690,7 +4792,7 @@ only at its corner stayed deep blue, a hard square in the sea; Blackwater and th
 
 Deer have a high, slender neck, articulated legs, pale rump and occasional branching antlers. Wildebeest have
 a heavy shoulder, lower rump, mane, hooked horns and dark hooves. Their rendered sheets are Batch 71; the shapes in
-`js/wildlife.js` stand in until they load. Blackwater alligators have low grey-olive bodies, broad rounded snouts, paired rows of
+`js/wildlife.js` stand in until they load. Blackwater alligators have low gray-olive bodies, broad rounded snouts, paired rows of
 raised scutes and muscular tails. Short legs and splayed feet carry each step; in the water only the snout, eyes, back and tail crest show (Batch 72). The Bloom’s fauna shares
 dark plum plates, warm amber eyes and soft rose highlights. Six-legged hinge-backs open overlapping
 plates along a warm seam. Switchtails balance on hooked feet with two flexing tails and raised sensory vanes.
@@ -4736,7 +4838,7 @@ branching root-vein across each tile (`#a066ee`) lit by a pulse running out from
 five a bulb (`#cfa3ff`) with a breathing glow (`#b070ff`), brighter at night. A patch swells in over 3 s and fades over
 its last 40 s. On the minimap, each tile a violet dot (`drawTideMinimap`). No warm light, as the Bloom has none.
 
-### The Grey Sound: the giant squid and the Pike (art in, Dec 24 2026)
+### The Gray Sound: the giant squid and the Pike (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the squid **A, Red Giant** (model `renderer/b/sea_squid.js`) and the attack
 submarine **B, Pike** (model `renderer/b/attacksub.js`). Both point right.
@@ -4744,7 +4846,7 @@ submarine **B, Pike** (model `renderer/b/attacksub.js`). Both point right.
 | File (`art/sea/`) | Size | What |
 |---|---|---|
 | `squid-swim00`…`23` | up to 512 px, alpha | One stroke of its swimming, a loop. |
-| `squid-strike00`…`15` | same | Out of that loop's first picture: the arms flung open, then shut round a submarine lying across them. Played backwards when it lets go. |
+| `squid-strike00`…`15` | same | Out of that loop's first picture: the arms flung open, then shut around a submarine lying across them. Played backward when it lets go. |
 | `squid-hold00`…`15` | same | The squeezing, a loop, out of the strike's end. |
 | `over-strike…`, `over-hold…` | same | Only the arms that lie over the submarine's hull, drawn on top of it. |
 | `pike@0`, `pike@1` | 1.5 tiles across at 512 px | The hull with its lights on, the screw's blades left out. |
@@ -4756,7 +4858,7 @@ Two neighboring pictures of the squid are blended, so it moves smoothly at any s
 squid's units from the middle of the submarine it holds, and in tiles from the middle for the Pike. To make them again:
 `renderer/tools/render_squid.sh` (about ten minutes) and `renderer/tools/render_pike.sh ../art/sea` (about three).
 
-### The Grey Sound: Lantern Kelp and the hiding kelp (installed, Dec 24 2026)
+### The Gray Sound: Lantern Kelp and the hiding kelp (installed, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **C, Lantern Kelp** (model `renderer/b/kelp.js`, `v=c`): tall ribbons of olive and
 gold-green leaves with glowing yellow lanterns. On this map only it takes the place of Lantern Cane as Fiber's Stalks. The hiding
@@ -4778,7 +4880,7 @@ in front of a robot once more over it, thinly.
 The hiding kelp stands two clumps a tile, one behind the robots there and one before them (`js/ocean-hide-ui.js`). In all about 363 KB.
 To make them again: `renderer/tools/render_kelp.sh ../art/sea` (about five minutes), which ends with `renderer/tools/install_kelp.py`.
 
-### The Grey Sound: fish and sharks (installed, Dec 24 2026)
+### The Gray Sound: fish and sharks (installed, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: fish mostly **A, Silver and Blue**, with some **B, Lantern Dark** (model
 `renderer/b/sea_fish.js`, `v=a` and `v=b`), and the shark **B, Lantern Hunter** (model `renderer/b/sea_shark.js`, `v=b`), with its line of green
@@ -4799,7 +4901,7 @@ the pictures). They are lit once, in the deep's own light, never by the time of 
 `renderer/tools/render_life.sh ../art/sea` (about forty minutes: the shark takes over a minute a picture), which ends with
 `renderer/tools/install_life.py`.
 
-### The Grey Sound: War scars (installed, Dec 25 2026)
+### The Gray Sound: War scars (installed, Dec 25 2026)
 
 The same fish and kelp as above, dead and torn: models `renderer/b/sea_fish.js` (`amp`, `turn`, `sag`, `out`; `who=bones` and `who=bigbones`) and
 `renderer/b/kelp.js` (`torn=1`, `torn=2`).
@@ -4817,7 +4919,7 @@ The same fish and kelp as above, dead and torn: models `renderer/b/sea_fish.js` 
 other. The torn kelp is sent for at the first blast. In all about 328 KB. To make them again: `renderer/tools/render_scars.sh ../art/sea`
 (about two minutes), which ends with `renderer/tools/install_scars.py`.
 
-### The Grey Sound: the Airlock (installed, Dec 24 2026)
+### The Gray Sound: the Airlock (installed, Dec 24 2026)
 
 The small building in the middle of a built Pressure Dome, in the dome's own style (model `renderer/b/airlock.js`): a ring with eight
 buttresses and its team's strips, a round dogged hatch with its handwheel, the pump house, two air bottles and a lamp.
@@ -4830,7 +4932,7 @@ Places in `sea-art.js` are in tiles from the middle of its tile. `drawAirlock` (
 (green, amber, out) is drawn in code over the glass (`airlockLamp`), so that it shows at any zoom. About 60 KB. To make it again:
 `renderer/tools/render_airlock.sh ../art/sea` (half a minute).
 
-### The Grey Sound: the Barge and the Sledge (art in, Dec 24 2026)
+### The Gray Sound: the Barge and the Sledge (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the Cargo Sub **B, Barge** (model `renderer/b/cargosub.js`) and the Troop Sub
 **C, Sledge** (model `renderer/b/troopsub.js`; each model still holds the two looks not picked). Both point right, and are drawn
@@ -4851,7 +4953,7 @@ by `js/ocean-freight-ui.js`. Accent `#38d4ff` for team 0, `#ff5a6e` for team 1.
 | `icon-pike@…`, `icon-barge@…`, `icon-sledge@…` | 144 px wide | Small pictures for the Army panel, the Sub Pen's lists and a submarine's own panel. |
 
 The sheets are made at 0.8 of the hull's size, each picture a multiple of 4 pixels across: the game draws small ones from half and
-quarter size copies (`seaMip`), and so no picture bleeds into its neighbour. A sheet's entry in `sea-art.js` ends with its columns and its number of pictures. The ramp and the thrusters never jump from one
+quarter size copies (`seaMip`), and so no picture bleeds into its neighbor. A sheet's entry in `sea-art.js` ends with its columns and its number of pictures. The ramp and the thrusters never jump from one
 picture to the next: the game dissolves between the two it is at (`seaSheet`), and the turning blades the same way
 (`seaBlades`). The Sledge turns as it sets down until its stern faces the tile the game lets its robots out on (`subHeading`);
 its open ramp is drawn on the floor, under the robots (`drawSubFloor`). Its berths show who is really aboard: a Warbot from
@@ -4864,7 +4966,7 @@ darkened, torn `-still` picture, made in code (`sunkPicture`), and lies on the f
 (`drawPenFloor`) go into the sea bed's one light like every other lamp there (`seaShine`, `js/ocean-bed-ui.js`), so they show the ground
 instead of lying over it; over a trench there is nothing for them to fall on.
 
-### The Grey Sound: the Slipway and the Twin Tube (art in, Dec 24 2026)
+### The Gray Sound: the Slipway and the Twin Tube (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the Sub Pen **A, Slipway** (model `renderer/b/subpen.js`) and the Torpedo
 Turret **A, Twin Tube** (model `renderer/b/torpturret.js`; each model still holds the two looks not picked). Both are seen from the
@@ -4874,12 +4976,12 @@ buildings' camera, 57 degrees down, and drawn by `js/ocean-pen-ui.js`. `@0` and 
 
 | File (`art/sea/`) | Size | What |
 |---|---|---|
-| `pen-silt…` | 2.6 tiles across at 295 px | The sea bed heaped round the pen and its shadow, on the ground under everything else, in the teal of the map's own bed. |
+| `pen-silt…` | 2.6 tiles across at 295 px | The sea bed heaped around the pen and its shadow, on the ground under everything else, in the teal of the map's own bed. |
 | `pen-under…` | 2.5 tiles across at 375 px | All of the pen that lies under the submarines in its berths, with its team's paint. |
 | `pen-over…` | 1.3 tiles across | What stands over them: the control bell and the two service arms. |
 | `pen-hull…` | a sheet of 4, one under the other | The hull it is building, in the top berth: ribs; stringers, bulkheads and keel; tail and half the plates; plated. |
-| `pen-flash` | | What the welder's arc lights up round it, to be added. |
-| `torp-silt…`, `torp-base…` | 1.27 and 1.06 tiles across | The silt round the emplacement; the emplacement, its turntable empty. |
+| `pen-flash` | | What the welder's arc lights up around it, to be added. |
+| `torp-silt…`, `torp-base…` | 1.27 and 1.06 tiles across | The silt around the emplacement; the emplacement, its turntable empty. |
 | `torp-head…` | a sheet of 16, 148 by 128 px each | The head at sixteen headings (0 points right, then clockwise from above), both tubes empty. |
 | `torp-nose` | a sheet of 96, 36 px each | A torpedo's nose in its tube, about the tube's mouth: a row a heading, tube 0 deep in it, coming up, loaded, then tube 1. |
 | `torp-shade` | a sheet of 16 | The head's shadow, on the emplacement and the ground. |
@@ -4891,10 +4993,10 @@ game's own bars and signs. A submarine lies on the middle line of its berth, .42
 once more, fading as it climbs, so nothing jumps. The hull shows the yard's work (`penHull`): each step is uncovered from
 stern to bow over the one before, and the welder flickers, in bursts, only while parts go in.
 
-**Whose pen it is** shows from far off by its paint, a worn coat of the team's colour: the deck at its head, a band along each
+**Whose pen it is** shows from far off by its paint, a worn coat of the team's color: the deck at its head, a band along each
 outer deck, the copings along its berths and the caps of its buttresses (`M.side` in the model, on with `?set=1`; `?paint=0`
 leaves it off, as on the design page). It stays when the lamps go out. Everything else keeps its own steel, concrete and gold.
-The Torpedo Turret wears the same coat: a wide collar and a band on each tube, the plates at its base's corners, a kerb round its deck.
+The Torpedo Turret wears the same coat: a wide collar and a band on each tube, the plates at its base's corners, a curb around its deck.
 
 **The Torpedo Turret:** its model tips its tubes up 9 degrees and the camera looks at a slant, so `torpHead` turns it a little
 further than its aim and the tubes, the lamp's beam and the torpedo's way are one line on the map. The heading nearest is turned
@@ -4904,13 +5006,13 @@ swings slowly from side to side.
 
 **States, for both:** switched off, no lamps (they fade, `penPic`); under half its strength, lamps that falter and air bubbling
 out of it; a turret without Ammo, dark, its lamp blinking amber; a pen without Fuel whose submarines are home, amber entry
-lamps. Building sites, the one you are placing and one that falls use the same pictures, lit. The light on the ground round them
+lamps. Building sites, the one you are placing and one that falls use the same pictures, lit. The light on the ground around them
 is paler than other buildings' (`penPool`). Until the pictures are in there is a soft shade where they go (`seaSoon`);
 the shapes drawn in code (`seaDrawBuilding`) are for a picture that can't be had (`seaPicLost`).
 To make them again: `renderer/tools/render_pen.sh ../art/sea` (about ten minutes) and `renderer/tools/render_torpturret.sh ../art/sea`
 (about eight).
 
-### The Grey Sound: the Pressure Dome (installed, Dec 24 2026)
+### The Gray Sound: the Pressure Dome (installed, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **A, Geodesic** (model `renderer/b/pdome.js`). The starting dome and a built
 Pressure Dome use the same pictures at their own sizes (radius 4 and 3.2 tiles).
@@ -4927,7 +5029,7 @@ What stands under whole glass uses its day picture, warmed (`TOD_TIMES.dome`); a
 (`seaBreakFx`). Loaded only for this map (`ensureSeaArt`), what a game starts with first (`SEA_FIRST`), and all of it ahead of the rest of the game's pictures (`tools/sea-first-e2e.js`); in the one-file build `dist/sea-art.js`. To make them again:
 `renderer/tools/render_pdome.sh` (about three minutes).
 
-### The Grey Sound: the sea bed and its light (installed, Dec 24 2026)
+### The Gray Sound: the sea bed and its light (installed, Dec 24 2026)
 
 The map's own ground, plants and deposits, in the look of the sea floor under the owner's picks on the design page (the dome
 **A, Geodesic**, the robots **B, Dry Suit**, the submarine **B, Pike**; their sea bed is `renderer/post/ocean/sea.py`). A biome
@@ -4936,8 +5038,8 @@ this map. The pictures are in plain daylight; the game lays the sea's light over
 
 | File (`art/biomes/seafloor/`) | Size | What |
 |---|---|---|
-| `ground` | 512 px over 4 × 4 tiles | Fine dark grey silt, nothing in it large enough to be seen coming round again. |
-| `drifts` | 1024 px over 16 × 16 tiles, grey | Long soft banks and fields of ripples, laid over the ground in "overlay" (mid grey changes nothing). |
+| `ground` | 512 px over 4 × 4 tiles | Fine dark gray silt, nothing in it large enough to be seen coming around again. |
+| `drifts` | 1024 px over 16 × 16 tiles, gray | Long soft banks and fields of ripples, laid over the ground in "overlay" (mid gray changes nothing). |
 | `rock`, `cliff` | 512 px; 128 × 48 px | Dark sea rock with crusts, sponges and silt on its ledges. The crags' outline is worn uneven in code (`seaCragPath`), with its shade on the silt. |
 | `fertile` | 512 px | Fertile soil is dark, rich ooze with young eelgrass, thinning out into the silt at its edge (`FERT_EDGE` of `SEA_BED`). |
 | `bits` | 512 × 256 px, 8 × 4 cells | Stones (two rows), shells and sea stars, small growths and worm casts, scattered by `seaBits`. |
@@ -4949,7 +5051,7 @@ first goes into the ground, where the sea's light darkens it and a lamp lights i
 laid over it (`renderer/post/ocean/sea_deposits.py`; its `SEA` is `SEA_BED.amb`: change both together). So in the dark they look exactly
 as rendered, with the shape and the light of a real thing, and not like a flat dark cut-out.
 
-Oil seeps are the land's puddles in the sea's own look: a dark skin with slow bands of colour, a pale crusted rim and drops that let go and rise (`js/ocean-bed-ui.js`). There is no water picture (the map has none) and no Uranium. Mixed-in textures the map doesn't have fall back to the Rust's.
+Oil seeps are the land's puddles in the sea's own look: a dark skin with slow bands of color, a pale crusted rim and drops that let go and rise (`js/ocean-bed-ui.js`). There is no water picture (the map has none) and no Uranium. Mixed-in textures the map doesn't have fall back to the Rust's.
 
 **The light** (`js/ocean-bed-ui.js`): open ground is multiplied by a small picture of the light: a dark teal (`SEA_BED.amb`),
 broad slow patches a little brighter or darker, and every lamp in it (`seaBedLamps`: domes, buildings, searchlights,
@@ -4961,13 +5063,13 @@ Pike's lamp) or `seaFlare` (one frame: a shot, a blast, a fire, the kelp's lante
 lamps shine and the sea's teal elsewhere (`seaVariant`, `TOD_TIMES.sea`); under glass and in a flooded dome `seaLight` decides.
 The walls' and gates' own pictures have a hard sun shadow painted in, which this map takes off (`seaBareWall`); they stand in one soft shade instead (`seaWallShade`).
 Pale specks sink through the water (`drawSeaSnow`; not on Saver, nor with reduced motion). On Saver the ground has one flat
-teal and no lamps. War's scars are the usual ones in grey. For other art on this map: paint it in plain grey daylight,
+teal and no lamps. War's scars are the usual ones in gray. For other art on this map: paint it in plain gray daylight,
 keep glows cool, and add its lamps to `seaBedLamps`.
 
 To make them again: `renderer/tools/render_seabed.sh` (about four minutes; the textures need SciPy), then
 `python3 renderer/tools/install_seabed.py`.
 
-### The Grey Sound: trenches, sea caves, hot vents, currents and bubbles (installed, Dec 24 2026)
+### The Gray Sound: trenches, sea caves, hot vents, currents and bubbles (installed, Dec 24 2026)
 
 | File (`art/sea/`) | Size | What |
 |---|---|---|
@@ -5002,7 +5104,7 @@ To make the art again: `sh renderer/tools/render_deep.sh` (about three minutes; 
 
 ### Under the Ice: Blue Glacier (installed, Dec 26 2026)
 
-The owner's pick of three looks: **a, Blue Glacier**, old blue ice, clear at the edges, lit from inside. The rest of the map is The Grey Sound's art.
+The owner's pick of three looks: **a, Blue Glacier**, old blue ice, clear at the edges, lit from inside. The rest of the map is The Gray Sound's art.
 
 | Picture (`art/sea/`) | Size | What it is |
 |---|---|---|
@@ -5030,7 +5132,7 @@ jellyfish that glows.
 | `life-jelly-light` | the same | Only the light it gives off, added on top. |
 
 **How they are drawn** (`js/ocean-ice-life-ui.js`, `ICE_LIFE`). A seal bends along its back as it turns, with the sharks' code (`lifeBody`). It is dim and blue under the ice and at
-full brightness in daylight; when it comes up it is a little larger, its shadow moves away from it, and soft rings go out round it. A jellyfish is two pictures of its beat
+full brightness in daylight; when it comes up it is a little larger, its shadow moves away from it, and soft rings go out around it. A jellyfish is two pictures of its beat
 blended, then its light; it also lights the sea bed under it (`seaShine`), which is what shows it from far out.
 
 To make the art again: `renderer/tools/render_ice_life.sh ../art/sea` (about 10 minutes). It also installs it.
@@ -5054,10 +5156,88 @@ The ground itself is Greenreach's natural land like any other map's; the ravine 
 
 To make the art again: `renderer/tools/render_forest.sh ../art/forest` (about four minutes; `renderer/b/bigtree.js`, `bigtrunk.js` and `glowcap.js`). It also installs it.
 
-### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
+### The Geode: Amethyst (installed, Dec 26 2026)
+
+The owner's pick of three looks: **A, Amethyst**, violet points with white feet on gray-violet stone, orange heaps against them. Loaded for this map alone (`ensureGeodeArt`).
+
+| Picture (`art/geode/`) | Size | What it is |
+|---|---|---|
+| `floor`, `druse`, `rock` | 1024 px over 8 × 8 tiles, seamless | Stone dust, a carpet of tiny points where the light falls, and the rind around the hollow. |
+| `ridge-1`…`6`, `bits-1`…`4` | over 5 × 6 and 2 × 2 tiles, alpha | A wall of points, and small ones on the floor, their shadows in them. |
+| `facet-0`…`7`, `burst-1`…`3`, `left-1`…`3` | over 4 × 4 tiles, alpha | A crystal set in the rock (eight ways), an orange heap, and what is left of one. |
+| `turn-0`…`7` | 640 px over 5 × 5 tiles, alpha | The big crystal that turns, eight ways. |
+| `heart-0`…`8` | over 8 × 8 tiles, alpha | The Heart, eight ways and (`8`) at the roof. |
+| `<any>-light`, `<any>-shade` | half and a quarter as large | What it gives off with a beam in it, added on top, and its shadow. |
+| `swing`, `hswing`, `hrise`, `grow` | sheets | A crystal turning (5° a picture), the Heart turning (7.5°) and rising to stand, and a crystal growing back. |
+| `shard` | 6 × 2 pictures | Splinters of a crystal, and of a heap. |
+
+**How it is drawn** (`js/geode-ui.js`). The floor and the rind are baked into the ground, the walls stand up tile by tile, and the big crystals are drawn over it. The light goes
+on last: a soft pool on the ground, a beam with a thin bright core, and orange where two meet. Dust and glints drift in it. War scars are in the stone's own colors.
+
+To make the art again: `renderer/tools/render_geode.sh ../art/geode` (about twenty minutes; `renderer/b/crystal.js`, `renderer/terrain/terrain_geode.py`). It also installs it.
+
+### The Geode: the animals (Dec 26 2026)
+
+The owner's picks, one of three looks for each: the **Silk Moth** (`renderer/b/geode_moth.js`, look A) and the **Glass Crab** (`renderer/b/geode_crab.js`, look A), whose
+shell is clear, with its gills, its heart and the violet dust it has eaten inside.
+
+| Picture (`art/geode/`) | Size | What it is |
+|---|---|---|
+| `life-moth` | 4 × 4 pictures of 192 × 192, alpha | One beat of its wings, seen from above, heading right. |
+| `life-walk` | the same | The crab's step, to the side (up the picture): its legs on one side reach while the other side's push, every second one off the ground. |
+| `life-eat` | the same | The crab standing, one claw at the floor and the other at its mouth, turn about. |
+| `<any>-shade` | 4 × 4 pictures of 96 × 96 | Its shadow, soft. |
+
+**How they are drawn** (`js/geode-life-ui.js`, `GEM_LIFE`). The crabs and all the shadows go under the map's light, with a little light of their own around each crab so its glass
+shows on the dark floor; the moths go over it, dim and violet away from the beams and warm in them (`gemMothPic`), their shadows further off the higher they fly. The crab's legs
+keep step with how far it goes.
+
+To make the art again: `renderer/tools/render_geode_life.sh ../art/geode` (about five minutes). It also installs it.
+
+### The Salt Mirror: Sky Mirror (installed, Dec 26 2026)
+
+The owner's pick of three looks: **A, Sky Mirror**, white salt in wide plates under an inch of water that shows the sky. Loaded for this map alone (`ensureSaltArt`).
+
+| Picture (`art/salt/`) | Size | What it is |
+|---|---|---|
+| `soil`, `white` | 1024 and 512 px, seamless | The firm ground of the islands and the ridge, and the rim of salt around it. |
+| `dry-1`…`4`, `wet-1`…`4` | 1152 px over 12 × 12 tiles, alpha | The crust and the lines between its plates, dry and under water. |
+| `sky`, `cloud` | 512 and 2048 px over 48 × 48 tiles, seamless | What the water shows by day: the blue, and the clouds that drift through it. |
+| `ring` | 2560 × 400, alpha | The Ring in the water. |
+| `brine-1`…`3` | 320 px over 4 × 4 tiles, alpha, for a hole 2 tiles wide | The water in a hole. (The deep brine is worked out in code, with the shore.) |
+| `trail-1`…`3` | 384 px long, 96 to 230 wide, alpha | What one robot leaves, a few, and an army. Up close the two ends of each stretch are faded in code. |
+| `crack-1`…`4` | 288 px, alpha | The crust once it has cracked. |
+| `break` | 10 × 3 pictures of 288 px, over 3.6 × 3.6 tiles for a hole 2 wide | The crust breaking, ten steps of it, in three kinds; the last is how it stays. |
+| `rock-1`…`4`, `cactus-1`…`4` | over 4 × 4.2 and 5 × 4.8 tiles, alpha | What stands on the firm ground, its shadow in it. |
+| `<rock or cactus>-far` | over 4 × 8 and 3 × 8 tiles, alpha | What the water shows of it. |
+
+**How it is drawn** (`js/salt-ui.js`). The firm ground, its rim and the plates are baked into the ground. The sky in the water, the clouds, the trails, the cracks
+and the reflections of robots and buildings go over it. The map has an evening of its own, rose and violet (`salt` in `DUSK_BIOMES`, js/sunset.js), and at night the
+water shows the stars and the Ring.
+
+To make the art again: `renderer/tools/render_salt.sh ../art/salt` (about ten minutes; `renderer/b/salt.js`, `renderer/terrain/terrain_salt.py`). It also installs it.
+
+### The Salt Mirror: the flamingos and the shrimp (installed, Dec 26 2026)
+
+The owner's picks, one of three looks for each: the **Salt Flamingo** (`renderer/b/salt_bird.js`, look A) and the **Salt Shrimp** (`renderer/b/salt_shrimp.js`, look C).
+
+| Picture (`art/salt/`) | Size | What it is |
+|---|---|---|
+| `life-stand` | 58 pictures of 224 × 224, ten across, alpha; 8 units wide (1.36 tiles) | The bird on the water, facing right: `look` 7 (its head from one side to the other), `down` 8 (to feed), `feed` 8, `walk` 12, `wade` 12, `rest` 7 (to sleep on one leg), `turn` 4 (to face us, then mirrored). |
+| `life-go` | 28 of 256 × 256, seven across, alpha; 10.8 units | Running up into the air (16), then coming down (12). |
+| `life-fly` | 8 × 9 of 224 × 224, alpha; 10.8 units | One beat of its wings across, nine ways to fly down the sheet: from up the screen, by the right, to down it. The left ones are mirrored. |
+| `life-stand-far`, `life-go-far` | the same pictures at half the size | What the water shows of the first two, from below, bluer. A flying bird's is `life-fly` upside down, going the other way. |
+| `life-shade` | 4 × 2 of 96 × 96, alpha | Its shadow, straight down. |
+| `life-shrimp`, `life-shrimp-shade` | 4 × 4 of 192 × 192 and 96 × 96, alpha | One beat of the shrimp's legs, seen from above, heading right, and its shadow. |
+
+**How it is drawn** (`js/salt-life-ui.js`). A bird on the water is part of the ground, so night darkens it with everything else, and its reflection lies under the
+plates with those of the rocks. In the air it goes over the robots and the shimmer, in night colors made in code (`saltLifeNight`). Its steps match how far it
+goes, so its feet stay where they stand. To make them again: `renderer/tools/render_salt_life.sh ../art/salt` (about twenty minutes). It also installs them.
+
+### The Gray Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,
-`renderer/b/drykit.js` (pleated rubber skirts, bellows round every joint, orange sealing bands, strapped-on air bottles, clip-on lamps,
+`renderer/b/drykit.js` (pleated rubber skirts, bellows around every joint, orange sealing bands, strapped-on air bottles, clip-on lamps,
 hoses, buckles), so every robot's matches; the robots themselves are in `b/dry_army.js` and `b/dry_work.js`, each keeping its own shape,
 weapon and size so it's told apart at a glance far out. The big ones wear a heavier suit (a pressure hull's ribs and rivets, big bellows at the
 joints, rows of bottles, work lamps): `b/dry_big.js` (Road Train, Carrier), `b/dry_crawler.js`, `b/dry_train.js` (the Freight Train's cars and
@@ -5099,7 +5279,7 @@ Still the land's: loot crates, a stripped frame, an armored train's plates and g
 ### Space: the shared look (Dec 26 2026)
 
 **How it works.** The ground is painted pale and seamless; one small light picture (`spaceBedLight`, `js/space-look.js`) makes it
-dark and lights it again with lamps, as The Grey Sound does. Behind it the sky is darker, softer and greyer than what stands
+dark and lights it again with lamps, as The Gray Sound does. Behind it the sky is darker, softer and grayer than what stands
 in front. `SPACE_NEW` holds the numbers and a switch for each part, to see what each does. The night light of everything
 that is neither a building nor a robot (trade posts, bridge boxes, masts, uplinks, the Arbiter, the Murmur) and the turrets'
 searchlights are laid on after it (`spaceLit`, `js/render.js`). Buildings that stand close together each throw less (`crowd`), and a
@@ -5113,10 +5293,10 @@ if it moves, with the robots. Anything else goes stale in the picture. `SP_KEPT.
 0.3 of 255 on average.
 
 **The pictures.** Everything seen from straight above is a height map (`renderer/terrain/space_hf.py`), lit from the upper left:
-`space_deck.py` the plates (`orb-plate`, 16 x 16 tiles in four blocks laid in any order) and their wear (`orb-wear`, grey, laid in
-`overlay` over 24 tiles, so it never comes round with the plates); `space_hull.py` the coaming (`orb-rim`: four strips of 16
+`space_deck.py` the plates (`orb-plate`, 16 x 16 tiles in four blocks laid in any order) and their wear (`orb-wear`, gray, laid in
+`overlay` over 24 tiles, so it never comes around with the plates); `space_hull.py` the coaming (`orb-rim`: four strips of 16
 tiles, north, south, west, east), its corner block (`orb-cap`), the hull below (`hull-orb-face`, 16 x 2 tiles, ending in its own
-outline) and its lamps (`hull-orb-lamps`); `space_rock.py` a rock at 16 turns (`rock-*-turn`: two neighbours cross-faded, so the
+outline) and its lamps (`hull-orb-lamps`); `space_rock.py` a rock at 16 turns (`rock-*-turn`: two neighbors cross-faded, so the
 light stays put as it turns), the solar array and rubble (`orb-rubble`). `space_wreck.py` The Graveyard's: the dead ships' plates
 (`grave-hulk`) and the Arbiter's (`grave-arbdeck`), a hulk's torn edge (`grave-rim`: four strips of lip, then four of what is gone, cut out
 of the deck), what hangs from it (`grave-skirt`), its flank (`hull-grave-face`) and six heaps of wreckage (`grave-heap`). `space_bridge.py` the
@@ -5131,7 +5311,7 @@ under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (
 out among the Ring's rocks, where no air reddens the low sun), `lamps` how strong the lamps are, `own` the white pool that keeps a
 deposit's colors (`spOwn`: full over the deposit, gone 0.8 tiles from its middle; by day it must be 1, or Ore goes dull; oil gets none after dark, or the haze turns it gray). `hullLow` and `hullHigh` light what hangs below the ground (on Orbital platforms, and on the other three maps): keep
 them close to `amb` and `high`, or the undersides look like another map's. Everything that shines on the ground is drawn into the same quarter-size picture with `screen`. The patches that
-lighten the ground follow the hour (`lit`), or at night they'd be grey daylight on a blue deck. In the dark every robot and building
+lighten the ground follow the hour (`lit`), or at night they'd be gray daylight on a blue deck. In the dark every robot and building
 throws a pool of its own side's color and its warm lamp is turned down for it (the two together are white): friend and foe
 must be told apart at a glance. A robot's pool is `side`, once in the light and once more added on top (`lighter`), since the plates alone are too dark to show it; by day it stands on slightly paler ground. A building's is `sides`, from dusk to morning: full at its own edge and gone 1.3 tiles
 beyond (`spSpill`), with a last pass in `color-dodge` (`past`: the second number is for The Graveyard's pale hull) that lifts the plates past their own paint. A robot inside a building or riding another
@@ -5140,7 +5320,7 @@ the line between day and night sweeps over the land from east to west: `duskLine
 into that picture before the lamps, so a lamp still opens the dark; what stands there gets a little of the same shade
 (`duskSky`). The sunset's other passes are not drawn on these maps.
 
-**Behind the ground** everything is darker, softer and greyer than in front: open space at most about 45 of 255 by day and 22 at night,
+**Behind the ground** everything is darker, softer and grayer than in front: open space at most about 45 of 255 by day and 22 at night,
 never brighter than the deck beside it. The planet's day side may be brighter (see Batches 39 and 40): it is far from the land and the picture's one bright thing. What moves there is small and slow: wisps, lightning, rocks, a streak of ringfall; with
 reduced motion it all stands still.
 
@@ -5217,11 +5397,11 @@ The limits are one table, `LIMITS`, at the top of the file. It can't see whether
 ### Space: what floats and flies (Dec 26 2026)
 
 Ships, spacecraft, modules, wreckage and the relay turn, and the sun doesn't. So their pictures carry **no light**: two for each
-(`art/space/<key>-paint.webp`, its worn plates and paint with only its creases darker; `<key>-form.webp`, five grey pictures one
+(`art/space/<key>-paint.webp`, its worn plates and paint with only its creases darker; `<key>-form.webp`, five gray pictures one
 under the other: which way each px faces across and down, how high it stands, how strongly its team's lamps light it, how strongly
 its other lamps do). What never turns (the relay: `still=True` in `space_things.py`) has a sixth, how much of the sun gets past its own
 masts and struts, taken from the model: a height for each px can't tell a thin strut from a solid wall, and draws a black wedge under it.
-`js/space-lit.js` puts Corvane's light, the thing's own shadows, the hour and the owner's colour on them at 24
+`js/space-lit.js` puts Corvane's light, the thing's own shadows, the hour and the owner's color on them at 24
 headings, about 4 ms of work a frame at most, and keeps the results. Draw one with `drawLit(ctx, key, owner, x, y, size, angle)`; owner
 -1 is no one's, its team lamps dark. `spaceCast` lays its shadow on the plates and rock under it and on nothing over open space,
 `spaceFlame` is an engine's flame, `spPool` a small glow.
@@ -5229,7 +5409,7 @@ headings, about 4 ms of work a frame at most, and keeps the results. Draw one wi
 **To make or change one:** model it straight down, nose east, in `renderer/b/` as before; `renderer/tools/render_space_things.sh
 <folder> [names]` renders what the camera sees as numbers (`?gbuf=1`, `renderer/gbuf.js`); `renderer/terrain/space_things.py <folder>
 --look [names]` makes `look-<name>.jpg` (three headings by day, dusk, night), and without `--look` writes the pictures. Sizes, paint
-colours, scorch and wear are one line for each thing in its table. Paint colours pale: the light in the game darkens them. Names go
+colors, scorch and wear are one line for each thing in its table. Paint colors pale: the light in the game darkens them. Names go
 into `art/art-manifest.js`; the endings `-paint` and `-form` are already known to `SPACE_ART` and `spaceArtKey`. The light's numbers are in
 two places that must agree: `SPACE_LIT.hour` and `HOUR` in `renderer/terrain/space_lit.py`.
 
@@ -5239,12 +5419,12 @@ petals. Loose wreckage is dark (0.2 to 0.4), in a few large torn pieces: small p
 
 **The old names stay:** `<key>@0`, `<key>@1` and the plain `<key>` are the same thing lit by day, nose east, for the menus and for a page
 that may not read its own pictures (one opened straight from a disk). They have no evening or night copies.
-**The Launch Pad and Point-Defence Turret** never turn, so they are finished pictures at four hours, from the same two scripts: a slab of
-deck plate clamped and bolted down, in place of the beige concrete. The slab is nearly the deck's own colour, so a worn pale edge (`edge`)
-and a lamp in the owner's colour at each corner keep its foot plain after dark, when the lamps' light on the plates grows (`photo`, `dark`);
+**The Launch Pad and Point-Defense Turret** never turn, so they are finished pictures at four hours, from the same two scripts: a slab of
+deck plate clamped and bolted down, in place of the beige concrete. The slab is nearly the deck's own color, so a worn pale edge (`edge`)
+and a lamp in the owner's color at each corner keep its foot plain after dark, when the lamps' light on the plates grows (`photo`, `dark`);
 shadows that lie flat on it are soft-edged and never under a third of the sun. **Drifting rocks** are tinted once per change of light from their
-sheet of 16 turns (`spRockSheet`); Ore and Crystal keep more of their own colour at night. A towed one is the same rock with the
-harness (`rock-tow`) round it.
+sheet of 16 turns (`spRockSheet`); Ore and Crystal keep more of their own color at night. A towed one is the same rock with the
+harness (`rock-tow`) around it.
 
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 

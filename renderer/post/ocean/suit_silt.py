@@ -1,4 +1,4 @@
-"""The silt a robot stirs up off the floor of the Grey Sound (js/ocean-robots-ui.js): python3 post/ocean/suit_silt.py <out.png>
+"""The silt a robot stirs up off the floor of the Gray Sound (js/ocean-robots-ui.js): python3 post/ocean/suit_silt.py <out.png>
 Four soft puffs side by side, 128 px each: a cloud's edge torn by noise, thick at its heart, in the floor's own grey-green (it is
 drawn with the ground, so the deep's light and the robots' headlamps fall on it)."""
 import sys, numpy as np

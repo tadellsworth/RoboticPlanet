@@ -73,7 +73,7 @@ const A = mk(), fa = fight(A);
     u.hp = 5; u.hurtT = S.time; vetMend(u, 1); const fresh = u.hp;
     u.hurtT = S.time - VET.quiet - 1; vetMend(u, 10); const mended = u.hp;
     const v = addBot(0, 'warbot', L0.x + 4, L0.y + 3); vetGain(v, VET.at[1]); v.hp = 4; v.hurtT = -99; vetMend(v, 10);
-    return { out, worker: [w.xp || 0, w.vet || 0], fresh, mended, vet: [v.vet, v.hp], msgs: S.msgs.filter((m) => /has made/.test(m.text || m.msg || '')).length };`);
+    return { out, worker: [w.xp || 0, w.vet || 0], fresh, mended, vet: [v.vet, v.hp], msgs: S.msgs.filter((m) => /reached \w+ rank/.test(m.text || m.msg || '')).length };`);
   check('ranks come in order at VET.at', JSON.stringify(r.out.map((o) => o[1])) === '[0,1,1,2,3]', r.out);
   check('health grows by whole points per rank (12, 13, 14, 16)', JSON.stringify(r.out.map((o) => o[2])) === '[12,13,13,14,16]', r.out);
   check('experience stops at the top rank', r.out[4][0] === 120, r.out);

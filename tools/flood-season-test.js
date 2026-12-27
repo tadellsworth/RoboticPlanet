@@ -57,7 +57,7 @@ for (const map of ['River delta', 'The Dam', 'Lakes']) {
     const road = S.fs.tiles.find((t) => S.road[t] && !S.bAt[t]), free = S.fs.tiles.find((t) => !S.bAt[t] && !S.road[t] && !S.res[t]);
     return { on: S.fs.on, n: T.size, twin, far, fords: fords.length, fordShut: fords.every((t) => !walkable(t)), road: road === undefined ? null : roadLike(road),
       build: free === undefined ? null : canPlace(0, 'smelter', free % W, (free / W) | 0).ok, free,
-      msg: S.msgs.some((m) => /over its banks/.test(m.text)) };`);
+      msg: S.msgs.some((m) => /^Flood: /.test(m.text)) };`);
   check(`${map}: low ground beside the water flooded, up to 2 tiles in`, r.on === 1 && r.n > 0 && r.far === 0 && r.msg, r);
   check(`${map}: the same for every colony (mirrored)`, r.twin >= r.n * 0.95, r);
   check(`${map}: fords closed, roads by the water shut, nothing built there`, r.fordShut && r.road !== true && r.build === false, r);

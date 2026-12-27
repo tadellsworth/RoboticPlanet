@@ -14,6 +14,7 @@
  */
 const LAKE = {
   q: 3,          // samples a tile of the whole-map pictures
+  thaw: 1500,    // ms in which the morning's frost goes over from the small picture to its own
   far: 9,        // how far from land it still gets deeper (tiles)
   water: ['desert', 'jungle', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'polar', 'hollow', 'lunar', 'alien', 'volcanic'],
   float: ['polar', 'swamp', 'jungle', 'autumn'], glow: ['alien', 'volcanic', 'hollow'], frost: ['polar', 'lunar', 'autumn'],
@@ -299,23 +300,25 @@ function lakeGlowMask() {
 /**
  * The morning's frost over the land in view, as heavy as `f` (natFrost): one film of ice over everything, thick in some reaches of the map
  * and gone in others, cut along the shores as they are drawn. The film is painted a little wider than the view and kept (lakeRime): a frame lays
- * down one ready picture. False: not here (no natural ground, or its picture isn't in yet).
+ * down one ready picture. Until the region's own picture is in it is made from the small one (landStandIn, js/land-ready.js), softer; then the two change
+ * over within LAKE.thaw ms. Without either there is no frost.
  */
 function lakeFrost(ctx, ox, oy, z, f) {
-  const G = R.land; if (!G || G.of !== S || !ART['frost-nl-' + R.biome]) return false;
+  const G = R.land, pic = ART['frost-nl-' + R.biome]; if (!G || G.of !== S || !pic) return;
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h), d = R.dpr, n = z * d; let F = G.rime;
-  const x0 = Math.max(0, v0.x), y0 = Math.max(0, v0.y), x1 = Math.min(G.W, v1.x), y1 = Math.min(G.H, v1.y); if (x1 <= x0 || y1 <= y0) return true;
-  if (!F || F.z !== n || F.rough || x0 < F.x0 || y0 < F.y0 || x1 > F.x1 || y1 > F.y1 || F.oil !== landSeepSig() || F.of.some((B, k) => B !== G.blocks.get(F.ids[k]))) F = G.rime = lakeRime(x0, y0, x1, y1, n, F);
-  ctx.save(); ctx.globalAlpha = Math.min(1, f * 1.9); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(F.c, 0, 0, F.w, F.h, Math.round((ox + F.x0 * z) * d) / d, Math.round((oy + F.y0 * z) * d) / d, F.w / d, F.h / d);
-  ctx.restore(); return true;
+  const x0 = Math.max(0, v0.x), y0 = Math.max(0, v0.y), x1 = Math.min(G.W, v1.x), y1 = Math.min(G.H, v1.y); if (x1 <= x0 || y1 <= y0) return;
+  if (F && F.pic !== pic) { if (G.rimeWas) G.rimeWas.c.width = 0; F.gone = performance.now(); G.rimeWas = F; F = G.rime = null; }
+  if (!F || F.z !== n || F.rough || x0 < F.x0 || y0 < F.y0 || x1 > F.x1 || y1 > F.y1 || F.oil !== landSeepSig() || F.of.some((B, k) => B !== G.blocks.get(F.ids[k]))) F = G.rime = lakeRime(x0, y0, x1, y1, n, F, pic);
+  const most = Math.min(1, f * 1.9), lay = (F, k) => { ctx.globalAlpha = most * k; ctx.drawImage(F.c, 0, 0, F.w, F.h, Math.round((ox + F.x0 * z) * d) / d, Math.round((oy + F.y0 * z) * d) / d, F.w / d, F.h / d); };
+  let O = G.rimeWas, u = 1; if (O) { u = (performance.now() - O.gone) / LAKE.thaw; if (u >= 1 || O.z !== n || x0 < O.x0 || y0 < O.y0 || x1 > O.x1 || y1 > O.y1) { O.c.width = 0; O = G.rimeWas = null; u = 1; } } // (the view has moved past the old film: the new one alone)
+  ctx.save(); ctx.imageSmoothingEnabled = false; if (O) lay(O, 1 - u); lay(F, u); ctx.restore();
 }
-/** Paint the film for the tiles x0..x1, y0..y1 and some way round them, n pixels a tile (into the last one's canvas, if it is large enough). */
-function lakeRime(x0, y0, x1, y1, n, old) {
+/** Paint the film for the tiles x0..x1, y0..y1 and some way round them, n pixels a tile, from the frost picture `pic` (into the last one's canvas, if it is large enough). */
+function lakeRime(x0, y0, x1, y1, n, old, pic) {
   const G = R.land, W = G.W, H = G.H, more = old && old.z !== n ? 0 : 4; // (while the view is being zoomed, only what is seen)
   const i0 = Math.max(0, Math.floor(x0) - more), j0 = Math.max(0, Math.floor(y0) - more), i1 = Math.min(W, Math.ceil(x1) + more), j1 = Math.min(H, Math.ceil(y1) + more);
   const w = Math.ceil((i1 - i0) * n), h = Math.ceil((j1 - j0) * n), c = old && old.c.width >= w && old.c.height >= h ? old.c : landCanvas(w, h), g = c.getContext('2d');
-  const F = { c, w, h, z: n, x0: i0, y0: j0, x1: i1, y1: j1, rough: false, ids: [], of: [], oil: landSeepSig() }, Q = new Path2D(), P = new Path2D(); let made = 0;
+  const F = { pic, c, w, h, z: n, x0: i0, y0: j0, x1: i1, y1: j1, rough: false, ids: [], of: [], oil: landSeepSig() }, Q = new Path2D(), P = new Path2D(); let made = 0;
   for (let b = j0 >> 3; b <= (j1 - 1) >> 3; b++) for (let a = i0 >> 3; a <= (i1 - 1) >> 3; a++) {
     const id = b * 4096 + a, bw = Math.min(8, W - a * 8), bh = Math.min(8, H - b * 8); let B = G.blocks.get(id); if (!B && !made && !G.later.has(id)) { B = landBlock(a, b); made = 1; }
     F.ids.push(id); F.of.push(B); // (so a shore that has moved since is seen)
@@ -324,8 +327,8 @@ function lakeRime(x0, y0, x1, y1, n, old) {
     else { F.rough = true; for (let j = b * 8; j < b * 8 + bh; j++) for (let i = a * 8; i < a * 8 + bw; i++) if (!landOpen(j * W + i)) Q.rect(i, j, 1, 1); }
   }
   const at = new DOMMatrix([n, 0, 0, n, -i0 * n, -j0 * n]); P.addPath(Q, at);
-  const m = G.frost || (G.frost = lakeFrostBeds()), im = ART['frost-nl-' + R.biome].img; let k = 0; while (k < 3 && (im.width >> (k + 1)) / 16 >= n) k++;
-  const t = G['rime' + k] || (G['rime' + k] = (() => {
+  const m = G.frost || (G.frost = lakeFrostBeds()), im = pic.img; let k = 0; while (k < 3 && (im.width >> (k + 1)) / 16 >= n) k++;
+  const as = `rime-${pic.key}-${pic.small ? 'small' : ''}${k}`, t = G[as] || (G[as] = (() => {
     const s = im.width >> k, q = landCanvas(s, s), e = q.getContext('2d', { willReadFrequently: true }); e.imageSmoothingQuality = 'high'; e.drawImage(im, 0, 0, s, s);
     const D = e.getImageData(0, 0, s, s), p = D.data; for (let o = 0; o < p.length; o += 4) { const v = p[o + 1], w = v > 150 ? 1 : 0; p[o + 3] = v; p[o] = 200 + 30 * w; p[o + 1] = 216 + 24 * w; p[o + 2] = 236 + 16 * w; }
     e.putImageData(D, 0, 0); return q; // (thickness becomes clearness)

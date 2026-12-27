@@ -183,7 +183,7 @@ const LAND_METAL_ART = (() => {
 })();
 
 /**
- * The Grey Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Grey Sound): a biome's terrain, plants and
+ * The Gray Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Gray Sound): a biome's terrain, plants and
  * deposits as above, with the drifts that make the silt lie differently from place to place and the stones, shells and
  * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium or Titanium down there and no other water, so none of these.
  */
@@ -835,20 +835,27 @@ const ART_MANIFEST = {
   'wreck-bomber': { src: 'bots/wreck-bomber.webp', scale: 1.38 },
   'wreck-airship': { src: 'bots/wreck-airship.webp', scale: 3.4 },
 
-  // The atlas landmarks in a Contingency battle (renderer/b/landmark.js, renderer/tools/install_landmarks.py; ART_GUIDE
+  // The atlas landmarks in a Contingency battle (renderer/nature/landmarks.py, renderer/blend/made.py; ART_GUIDE
   // Batch 32): loaded only in a battle with one (ensureLandmarkArt in js/landmarks.js). Scale and anchor from the renders.
+  // (The spire, pillars, falls, geyser, lake and crater: renderer/nature/landmarks.py.)
   'lm-hull': { src: 'landmarks/lm-hull.webp', scale: 7.9618, anchor: [0.5, 0.6] },
-  'lm-spire': { src: 'landmarks/lm-spire.webp', scale: 5.5432, anchor: [0.5, 0.8] },
-  'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 2.381, anchor: [0.5, 0.8] },
-  'lm-pillar-2': { src: 'landmarks/lm-pillar-2.webp', scale: 2.381, anchor: [0.5, 0.8] },
-  'lm-pillar-3': { src: 'landmarks/lm-pillar-3.webp', scale: 2.381, anchor: [0.5, 0.8] },
+  'lm-spire': { src: 'landmarks/lm-spire-b.webp', scale: 5.5432, anchor: [0.46, 0.66] },
+  'lm-pillar-1': { src: 'landmarks/lm-pillar-1b.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-2': { src: 'landmarks/lm-pillar-2b.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-3': { src: 'landmarks/lm-pillar-3b.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-4': { src: 'landmarks/lm-pillar-4.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-5': { src: 'landmarks/lm-pillar-5.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-6': { src: 'landmarks/lm-pillar-6.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-falls': { src: 'landmarks/lm-falls.webp', scale: 4.3141, anchor: [0.5, 0.62] },
+  'lm-falls-flow': { src: 'landmarks/lm-falls-flow.webp', scale: 4.3141, anchor: [0.5, 0.62] }, // (a mask: where the water falls, for its moving threads)
   'lm-geyser': { src: 'landmarks/lm-geyser.webp', scale: 4.0193, anchor: [0.5, 0.58] },
   'lm-house-1': { src: 'landmarks/lm-house-1.webp', scale: 1.7241, anchor: [0.5, 0.68] },
   'lm-house-2': { src: 'landmarks/lm-house-2.webp', scale: 1.7241, anchor: [0.5, 0.68] },
   'lm-house-3': { src: 'landmarks/lm-house-3.webp', scale: 1.7241, anchor: [0.5, 0.68] },
   'lm-sign': { src: 'landmarks/lm-sign.webp', scale: 1.8182, anchor: [0.5, 0.68] },
   'lm-shaft': { src: 'landmarks/lm-shaft.webp', scale: 1.6129, anchor: [0.5, 0.55] },
+  'lm-shaft-2': { src: 'landmarks/lm-shaft-2.webp', scale: 1.6129, anchor: [0.5, 0.55] },
+  'lm-shaft-3': { src: 'landmarks/lm-shaft-3.webp', scale: 1.6129, anchor: [0.5, 0.55] },
   'lm-wreck-kestrel': { src: 'landmarks/lm-wreck-kestrel.webp', scale: 4.9407, anchor: [0.5, 0.58] },
   'lm-wreck-survey': { src: 'landmarks/lm-wreck-survey.webp', scale: 4.9407, anchor: [0.5, 0.58] },
   'lm-wreck-halvard': { src: 'landmarks/lm-wreck-halvard.webp', scale: 4.9407, anchor: [0.5, 0.58] },
@@ -866,8 +873,26 @@ const ART_MANIFEST = {
   'lm-pt-shade-s': { src: 'landmarks/lm-pt-shade-s.webp', scale: 13, anchor: [0.5, 0.5] },
   'lm-lake': { src: 'landmarks/lm-lake.webp', scale: 12, anchor: [0.5, 0.5] },
   'lm-crater': { src: 'landmarks/lm-crater.webp', scale: 8.0, anchor: [0.5, 0.5] },
-  'lm-spire-glow': { src: 'landmarks/lm-spire-glow.webp', scale: 5.5432, anchor: [0.5, 0.8] },
+  'lm-spire-glow': { src: 'landmarks/lm-spire-glow-b.webp', scale: 5.5432, anchor: [0.46, 0.66] },
   'lm-sign-glow': { src: 'landmarks/lm-sign-glow.webp', scale: 1.8182, anchor: [0.5, 0.68] },
+  'lm-dam-s': { src: 'landmarks/lm-dam-s.webp', scale: 7, anchor: [0.5, 0.4615] },
+  'lm-dam-s-burst': { src: 'landmarks/lm-dam-s-burst.webp', scale: 7, anchor: [0.5, 0.4615] },
+  'lm-dam-n': { src: 'landmarks/lm-dam-n.webp', scale: 7, anchor: [0.5, 0.5385] },
+  'lm-dam-n-burst': { src: 'landmarks/lm-dam-n-burst.webp', scale: 7, anchor: [0.5, 0.5385] },
+  'lm-dam-e': { src: 'landmarks/lm-dam-e.webp', scale: 3.75, anchor: [0.4, 0.5333] },
+  'lm-dam-e-burst': { src: 'landmarks/lm-dam-e-burst.webp', scale: 3.75, anchor: [0.4, 0.5333] },
+  'lm-dam-w': { src: 'landmarks/lm-dam-w.webp', scale: 3.75, anchor: [0.6, 0.5333] },
+  'lm-dam-w-burst': { src: 'landmarks/lm-dam-w-burst.webp', scale: 3.75, anchor: [0.6, 0.5333] },
+  'lm-dam-ne': { src: 'landmarks/lm-dam-ne.webp', scale: 6.5, anchor: [0.5, 0.4615] },
+  'lm-dam-ne-burst': { src: 'landmarks/lm-dam-ne-burst.webp', scale: 6.5, anchor: [0.5, 0.4615] },
+  'lm-dam-nw': { src: 'landmarks/lm-dam-nw.webp', scale: 6.5, anchor: [0.5, 0.4615] },
+  'lm-dam-nw-burst': { src: 'landmarks/lm-dam-nw-burst.webp', scale: 6.5, anchor: [0.5, 0.4615] },
+  'lm-dam-pool-s': { src: 'landmarks/lm-dam-pool-s.webp', scale: 3.3, anchor: [0.5, -0.24] },
+  'lm-dam-pool-n': { src: 'landmarks/lm-dam-pool-n.webp', scale: 3.3, anchor: [0.5, 0.9231] },
+  'lm-dam-pool-e': { src: 'landmarks/lm-dam-pool-e.webp', scale: 1.4, anchor: [-0.0714, 0.5] },
+  'lm-dam-pool-w': { src: 'landmarks/lm-dam-pool-w.webp', scale: 1.4, anchor: [1.0714, 0.5] },
+  'lm-dam-pool-ne': { src: 'landmarks/lm-dam-pool-ne.webp', scale: 2.6, anchor: [0.2308, 0.6271] },
+  'lm-dam-pool-nw': { src: 'landmarks/lm-dam-pool-nw.webp', scale: 2.6, anchor: [0.7692, 0.6271] },
   // Wildlife (renderer/b/fauna.js and fx/whaleblow.py, renderer/tools/render_fauna.sh and install_fauna.py; ART_GUIDE Batch 60):
   // one strip of square frames per kind and pose, facing right; `scale` is the frame's width in the kind's size (K.size x
   // zoom), `anchor` the body's centre (the feet, perched). -shadow: the fliers' ground shadow; -glow: a seam's light. A

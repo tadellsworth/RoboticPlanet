@@ -39,7 +39,7 @@ const NATFX = {
   // The wind in the grass: how bright the crests are (by day; graded with the ground), their tint.
   sheen: { a: 0.32, tint: '255,248,214', shade: '58,54,40' },
   // How grassy each biome's open ground is (0: nothing to bend); a decorative plant adds `plant`.
-  grass: { savanna: 1, autumn: 0.7, jungle: 0.55, swamp: 0.55, tropical: 0.5, springs: 0.7, alien: 0.45, desert: 0.22, polar: 0.2, volcanic: 0, lunar: 0, hollow: 0, plant: 0.25 },
+  grass: { savanna: 1, autumn: 0.7, jungle: 0.55, swamp: 0.55, tropical: 0.5, springs: 0.7, alien: 0.45, desert: 0.22, polar: 0.2, volcanic: 0, lunar: 0, hollow: 0, geode: 0, salt: 0, plant: 0.25 },
   // Blasts that push the vegetation outward: tiles of reach (a 'boom' or 'flash' grows with its own size).
   blast: { boom: 2.6, flash: 2.2, fuelblast: 4.5, nuke: 15, crater: 3.2, collapse: 3, domefall: 6 },
   wetFor: 220,     // seconds the ground takes to dry after rain (the wetness falls by e each wetFor)
@@ -50,7 +50,7 @@ const NATFX = {
   haze: {
     desert: '206,150,104', jungle: '128,164,150', polar: '206,220,236', autumn: '200,150,108', savanna: '214,184,128',
     swamp: '126,142,124', volcanic: '82,74,72', lunar: '22,22,30', alien: '120,88,164', springs: '176,198,190',
-    tropical: '126,196,210', hollow: '14,10,20', seafloor: '58,92,96',
+    tropical: '126,196,210', hollow: '14,10,20', seafloor: '58,92,96', geode: '34,28,40', salt: '206,222,238',
   },
   ring: ['200,210,232', '214,214,226', '188,206,236', '222,212,230'], // the Ring's light, by planet
   aurora: { polar: ['90,255,170', '80,200,255', '170,120,255'], alien: ['200,110,255', '255,120,210', '120,90,255'], lunar: ['150,200,255', '190,170,255', '120,240,220'] },
@@ -70,8 +70,8 @@ function natState() {
 /** Reduced motion: the sway, gusts, twinkles and waves hold still. */
 function natStill() { return typeof LESS_MOTION !== 'undefined' && !!LESS_MOTION && LESS_MOTION.matches; }
 function natSaver() { return typeof gfxStep === 'function' && gfxStep() === 'saver'; }
-/** The biome's look outdoors (the Hollow is underground, the Grey Sound under the sea: no sky). */
-function natSky() { return !(S.hollow || S.ocean || viewBiome() === 'hollow'); }
+/** The biome's look outdoors (the Hollow and the Geode are underground, the Gray Sound under the sea: no sky; the Salt Mirror draws its own). */
+function natSky() { return !(S.hollow || S.ocean || S.geode || S.salt || viewBiome() === 'hollow'); }
 
 /* ------------------------------------------------------------------ the wind */
 
@@ -479,7 +479,7 @@ function natureFrost() {
 
 /** Seconds into the day's cycle as shown now (null when it's held at day or always night). */
 function natDayPos() {
-  if (TOD.over != null && todForced() !== 'night') return ((TOD.over % TOD_LEN) + TOD_LEN) % TOD_LEN;
+  if (TOD.over != null && !todFixed()) return ((TOD.over % TOD_LEN) + TOD_LEN) % TOD_LEN;
   const m = todMode();
   if (m !== 'cycle' || todHeld() || !S) return null;
   if (S.mn) return mnClock(R.cam.x, R.cam.y); // (Moving night: where you're looking)
@@ -532,15 +532,14 @@ function natFrostLayers() {
 
 /** Frost over the land in view (and the plants and roads on it; not on open water), as heavy as `f` (0..1). */
 function natFrost(ctx, ox, oy, z, f) {
-  if (R.land && typeof lakeFrost === 'function' && lakeFrost(ctx, ox, oy, z, f)) return; // (the natural ground's: js/land-water.js)
+  if (R.land && typeof lakeFrost === 'function') { lakeFrost(ctx, ox, oy, z, f); return; } // (the natural ground has its own, js/land-water.js, and never these crystals)
   // (lv 0..1: the first layer fades in; above, each layer crossfades into the next, so nothing pops in or out)
   const L = natFrostLayers(), lv = f * 4, k = Math.min(2, Math.max(0, Math.floor(lv - 1))), mix = clamp(lv - 1 - k, 0, 1);
   // Only the land: a rectangle for each run of land tiles along each row in view.
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h);
   const i0 = Math.max(0, Math.floor(v0.x)), i1 = Math.min(S.W - 1, Math.ceil(v1.x)), j0 = Math.max(0, Math.floor(v0.y)), j1 = Math.min(S.H - 1, Math.ceil(v1.y));
-  const land = new Path2D(), drawn = R.land && landFirmPath(i0, j0, i1, j1); // (window.NEWLAND: along the drawn outline, js/land-look.js)
-  if (drawn) land.addPath(drawn, new DOMMatrix([z, 0, 0, z, ox, oy]));
-  else for (let j = j0; j <= j1; j++) {
+  const land = new Path2D();
+  for (let j = j0; j <= j1; j++) {
     let run = -1;
     for (let i = i0; i <= i1 + 1; i++) {
       const ok = i <= i1 && S.terrain[j * S.W + i] !== T_WATER;
@@ -683,12 +682,21 @@ function natWaterMask() {
   const N = NAT;
   if (N.water && R.time - N.waterAt < 8 && N.water.width === S.W * 4) return N.water;
   N.waterAt = R.time;
+  // (on the natural ground the light ends at the shore as it is drawn: what is land of the water's tiles is cut out again; and nothing is made twice)
+  const firm = R.land && R.land.of === S ? [...R.land.blocks.values()].filter((B) => B.firm) : null;
+  if (firm) {
+    let sig = 0; for (let t = 0; t < S.W * S.H; t++) if (natWaterTile(t)) sig = (Math.imul(sig, 31) + t + 1) | 0;
+    const was = N.waterFirm; N.waterFirm = firm;
+    if (was && N.waterSig === sig && N.water.width === S.W * 4 && was.length === firm.length && firm.every((B, k) => B === was[k])) return N.water;
+    N.waterSig = sig;
+  } else N.waterFirm = null;
   const c = N.water || (N.water = document.createElement('canvas'));
   c.width = S.W * 4; c.height = S.H * 4;
   const g = c.getContext('2d');
   g.fillStyle = '#fff';
   let n = 0;
   for (let t = 0; t < S.W * S.H; t++) if (natWaterTile(t)) { g.fillRect((t % S.W) * 4, ((t / S.W) | 0) * 4, 4, 4); n++; }
+  if (firm && n) { g.globalCompositeOperation = 'destination-out'; g.scale(4, 4); for (const B of firm) g.fill(B.firm); }
   N.hasWater = n > 0;
   return c;
 }
@@ -914,7 +922,7 @@ function natSoftShore(soft, rnd, i, j, ox, oy, z, T, q) {
 /* ------------------------------------------------------------------ the planet view */
 
 /** The haze colour of the land here ('r,g,b'). */
-function natHaze() { return NATFX.haze[viewBiome()] || NATFX.haze.desert; }
+function natHaze() { return NATFX.haze[S.salt ? 'salt' : viewBiome()] || NATFX.haze.desert; }
 
 /**
  * Beyond the map's edges (called by drawOffMap): the land carries on, unplayable and faded: the map's own ground mirrored
@@ -1006,6 +1014,7 @@ function natOffMend(C, z, haze) {
 
 /** Draw the land beyond the map into ctx (a view vw × vh px, the map's corner at (ox, oy), device pixels d a px). */
 function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
+  if (S.geode && gemOffDraw(ctx, ox, oy, z, vw, vh, d)) return; // (the Geode's rind and the rock round it: js/geode-ui.js)
   const mw = S.W * z, mh = S.H * z;
   ctx.save();
   ctx.setTransform(d, 0, 0, d, 0, 0);

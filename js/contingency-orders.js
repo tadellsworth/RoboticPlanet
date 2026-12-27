@@ -33,15 +33,15 @@ const CONT_FX = {
 /** The callsigns, in CONT_CS_NAMES' order: style, icon (CG_ICONS), founding strengths, weakness, milestone, and their orders' keys. */
 const CONT_FACTIONS = [
   { icon: 'road', style: 'Roads, movement, supply',
-    battle: ['The Paved Front', 'Roads, bridges and tunnels cost 25% less and go down 25% faster.'],
-    globe: ['Through Road', 'A Command Group can redeploy two borders through land you hold. Attacks still cross one.'],
+    battle: ['The Paved Front', 'Roads, bridges and tunnels cost 25% less and are built 25% faster.'],
+    globe: ['Through Road', 'A Command Group can move two borders through land you hold. It can still attack only across one.'],
     weak: 'Fortifying costs 7 Reserve a level, not 5.',
     mile: 'Link 6 territories to your home, by land or sea', need: 6, unit: 'territories linked to your home',
     orders: [['seawall', 'interstate'], ['supply', 'convoys'], ['trunk', 'engineers']] },
   { icon: 'pick', style: 'Industry, heavy armies',
     battle: ['Deep Seams', 'Ore Mines and Smelters work 15% faster.'],
-    globe: ['Iron Ranks', 'A beaten Command Group keeps its stars. Everyone else\'s loses one.'],
-    weak: 'Bio Farms work 20% slower, and the Murmur spreads into your land half again as often.',
+    globe: ['Iron Ranks', 'Your Command Groups keep their stars when they lose a battle. Everyone else\'s lose one.'],
+    weak: 'Bio Farms work 20% slower, and the Murmur spreads into your land 50% more often.',
     mile: 'Win 4 battles', need: 4, unit: 'battles won',
     orders: [['foundries', 'shafts'], ['patterns', 'salvage'], ['works', 'siege']] },
   { icon: 'leaf', style: 'Growth, holding ground, clearing the Murmur',
@@ -60,28 +60,28 @@ const CONT_FACTIONS = [
 /** The sealed orders: name, icon, what it does; cs and tier (0 to 2) from the table above. `use`: one you call yourself (contOrderUse). */
 const CONT_ORDERS = {
   seawall:    { name: 'Seawall Standard', icon: 'anchor', desc: 'Sea battles start with a Port. Each coastal territory you hold pays +1 Reserve, up to +5.' },
-  interstate: { name: 'Interstate', icon: 'speed', desc: 'Turbo Motors are done before you land: wheels and rails run 15% faster. Your first 40 road tiles are free.' },
+  interstate: { name: 'Interstate', icon: 'speed', desc: 'Every battle starts with Turbo Motors: ground and rail robots move 15% faster. Your first 40 road tiles are free.' },
   supply:     { name: 'Supply Lines', icon: 'net', desc: '+1 Reserve a year for every 2 territories linked by land to your home, up to +5.' },
-  convoys:    { name: 'Relay Convoys', icon: 'truck', desc: 'Fighting next to land you hold, a Troop Carrier drives in at 3 minutes with 4 more warbots.' },
+  convoys:    { name: 'Relay Convoys', icon: 'truck', desc: 'In battles next to land you hold, a Troop Carrier brings 4 more warbots at 3 minutes.' },
   trunk:      { name: 'The Grand Trunk', icon: 'trunk', desc: 'Once a year, one Command Group can cross any distance of linked land and attack from there.' },
   engineers:  { name: 'Accord Engineers', icon: 'bridge', desc: 'Bridges, tunnels and viaducts cost half. A territory you take from a rival keeps its fortifications and gains a level.' },
   foundries:  { name: 'War Foundries', icon: 'factory', desc: 'Bot Foundries build 30% faster in every battle.' },
-  shafts:     { name: 'Deep Shafts', icon: 'drill', desc: 'Each territory with a resource pays +1 Reserve, up to +5, and lands twice the goods in your battles.' },
-  patterns:   { name: 'Heavy Patterns', icon: 'shield', desc: 'Warbots and Bulwarks fight at Mk II from the first minute, and a Bulwark lands with every Command Group.' },
+  shafts:     { name: 'Deep Shafts', icon: 'drill', desc: 'Each territory with a resource pays +1 Reserve, up to +5, and gives twice the goods at the start of your battles.' },
+  patterns:   { name: 'Heavy Patterns', icon: 'shield', desc: 'Every battle starts with your warbots and Bulwarks at Mk II, and one Bulwark for every Command Group.' },
   salvage:    { name: 'Salvage Rights', icon: 'wrench', desc: 'Each battle you win pays 1 Reserve for every 2 enemy buildings destroyed, up to 8. An auto-resolved win pays 3.' },
   works:      { name: 'Mountain Works', icon: 'keep', desc: 'Every battle starts with a Keep. New Command Groups cost 7 Reserve, not 14.' },
-  siege:      { name: 'Siege Doctrine', icon: 'siege', desc: 'Your attacks meet enemy fortifications one level lower.' },
-  firebreak:  { name: 'Firebreak', icon: 'flame', desc: 'The Murmur can\'t spread into your land, guarded or not. The Torch Doctrine refit comes free.' },
+  siege:      { name: 'Siege Doctrine', icon: 'siege', desc: 'Enemy fortifications count as one level lower when you attack.' },
+  firebreak:  { name: 'Firebreak', icon: 'flame', desc: 'The Murmur can\'t spread into your land, guarded or not. You get the Torch Doctrine refit free.' },
   greenbelt:  { name: 'Green Belt', icon: 'belt', desc: 'Old Growth starts after 3 years and pays up to +8.' },
-  regrowth:   { name: 'Regrowth', icon: 'sprout', desc: 'Nanite Repair is done before you land: robots and buildings mend themselves. One territory a year gains a fortification level.' },
+  regrowth:   { name: 'Regrowth', icon: 'sprout', desc: 'Every battle starts with Nanite Repair: robots and buildings repair themselves. One territory a year gains a fortification level.' },
   biofuel:    { name: 'Biofuel', icon: 'fuel', desc: 'Every battle starts with a Generator beside your base and 40 Fuel.' },
-  garden:     { name: 'The Garden Holds', icon: 'dome', use: true, desc: 'Once, raise an Atmosphere Engine on land you hold for 20 Reserve. The Murmur meter falls 3 a year, not 1.' },
+  garden:     { name: 'The Garden Holds', icon: 'dome', use: true, desc: 'Once a campaign, build an Atmosphere Engine on land you hold for 20 Reserve. The Murmur meter falls by 3 a year, not 1.' },
   harvest:    { name: 'Last Harvest', icon: 'wheat', use: true, desc: 'Once a campaign, every territory you hold pays double for a year.' },
   station:    { name: 'Station Keepers', icon: 'sat', desc: 'Orbital Drops cost half, and any territory you hold can launch to Argos.' },
   keepers:    { name: 'Ledger Keepers', icon: 'ledger', desc: 'A Trade Post pays 8 Reserve a year, not 4.' },
   codes:      { name: 'Pathfinder Codes', icon: 'codes', desc: 'Hold the Uplinks for 2 years to win, not 3.', short: 'Hold 4 Uplinks for one turn to win, or 3 for two.' },
   crews:      { name: 'Contract Crews', icon: 'crew', desc: 'In a battle, pay 6 Reserve to land 4 warbots by your base. Twice a battle.' },
-  broker:     { name: 'Truce Broker', icon: 'scales', use: true, desc: 'Once a campaign, a five year truce that no rival can refuse or break.', short: 'Once a campaign, a six year truce that no rival can refuse or break.' },
+  broker:     { name: 'Truce Broker', icon: 'scales', use: true, desc: 'Once a campaign, a five-year truce that no rival can refuse or break.', short: 'Once a campaign, a six-year truce that no rival can refuse or break.' },
   strike:     { name: 'Orbital Strike', icon: 'strike', use: true, desc: 'Every third year, a ringfall on any territory: −1 fortification, and its Command Groups lose a star.', short: 'Every turn, a ringfall on any territory: −1 fortification, and its Command Groups lose a star.' },
 };
 CONT_FACTIONS.forEach((F, cs) => F.orders.forEach((o, tier) => o.forEach((k) => { CONT_ORDERS[k].cs = cs; CONT_ORDERS[k].tier = tier; })));
@@ -167,7 +167,7 @@ function contPickOrder(run, s, k) {
 /** The person's pick, said in the year's report. */
 function contKeepOrder(run, s, k) {
   if (!contPickOrder(run, s, k)) return false;
-  contLog(run, `Sealed order ${CONT_ORDER_N[CONT_ORDERS[k].tier]} opened: ${CONT_ORDERS[k].name}. The other is struck from the file.`, s, true);
+  contLog(run, `Sealed order ${CONT_ORDER_N[CONT_ORDERS[k].tier]} opened: ${CONT_ORDERS[k].name}. You can no longer pick the other.`, s, true);
   return true;
 }
 /**
@@ -187,7 +187,7 @@ function contOrdersTurn(run) {
     }
     CONT_ORDER_AT.forEach((at, k) => { if (me && at <= run.turn && at > run.turn - contPace(run).years && F.p[k] === null && F.early !== k) ours[s].push(`Order ${CONT_ORDER_N[k]} opens on its date. Pick one of the two.`); });
     const why = {};
-    if (!S.human) for (const k of contAiPicks(run, s, why)) theirs.push(`${contSideName(run, s)} opened ${CONT_ORDERS[k].name}${why[k] ? `, having heard ${contCite(why[k])}` : ''}. ${contOrderDesc(run, k)}`);
+    if (!S.human) for (const k of contAiPicks(run, s, why)) theirs.push(`${contSideName(run, s)} opened ${CONT_ORDERS[k].name}${why[k] ? `, in response to ${contCite(why[k])}` : ''}. ${contOrderDesc(run, k)}`);
   }
   const R = run.reports[run.reports.length - 1];
   if (!R) return;
@@ -239,7 +239,7 @@ function contRegrow(run) {
     const t = contHeld(run, s).filter((i) => run.t[i].fort < CONT.maxFort).sort((a, b) => worth(b) - worth(a) || a - b)[0];
     if (t === undefined) continue;
     run.t[t].fort++;
-    contLog(run, `Regrowth: the works at ${contName(t)} have grown to level ${run.t[t].fort}.`, s);
+    contLog(run, `Regrowth: the fortification at ${contName(t)} is now level ${run.t[t].fort}.`, s);
   }
 }
 
@@ -301,7 +301,7 @@ function contRoutes(run, id) {
 /** Can side s call order k (one with `use`) now: '' if so, or why not. */
 function contOrderWhy(run, s, k) {
   const O = CONT_ORDERS[k], F = contFile(run, s), last = F.u[k] || 0;
-  if (!O || !O.use || !contHas(run, s, k)) return 'Not in your file.';
+  if (!O || !O.use || !contHas(run, s, k)) return 'Not one of your orders.';
   if (k === 'strike') { const left = last ? last + CONT_FX.strikeEvery - run.turn : 0; if (left > 0) return `Ready again at T+${run.turn + left}.`; }
   else if (last) return `Used at T+${last}.`;
   if (run.phase !== 'plan') return `Only while you plan the ${contTurnWord(run)}.`;
@@ -326,7 +326,7 @@ function contOrderUse(run, s, k, target) {
   if (k === 'harvest') { const n = contHarvest(run, s); S.reserve += n; contLog(run, `Last Harvest: every territory pays double this ${contTurnWord(run)}. Reserve +${n}.`, s, true); }
   if (k === 'broker') {
     run.truces.push({ a: s, b: target, left: contPace(run).truce, fickle: false, firm: true, since: run.turn });
-    contLog(run, `Truce Broker: ${contPace(run).truce} years of truce with ${contSideName(run, target)}, sealed by the ledger. Neither side can break it.`, s, true, [target]);
+    contLog(run, `Truce Broker: ${contPace(run).truce} years of truce with ${contSideName(run, target)}. Neither side can break it.`, s, true, [target]);
   }
   if (k === 'strike') {
     const T = run.t[target];
@@ -444,7 +444,7 @@ function contWardenWalls(run, s, usual, most) {
     const facing = contHeld(run, s).filter((t) => run.t[t].fort >= usual(t) && run.t[t].fort < Math.min(most, usual(t) + 1) && CONT_MAP.links[t].some((L) => L.kind !== 'below' && run.t[L.to].owner === by.s));
     const up = facing.sort((a, b) => run.t[b].fort - run.t[a].fort || a - b).slice(0, CONT_ANSWER.walls).filter((t) => contFortify(run, s, t));
     if (!up.length) continue;
-    contLog(run, `${contCite([by])} noted. Walls raised at ${up.map(contName).join(' and ')}.`, s, true);
+    contLog(run, `Fortification raised at ${up.map(contName).join(' and ')}, in response to ${contCite([by])}.`, s, true);
     return;
   }
 }
@@ -486,7 +486,7 @@ function contAiPicks(run, s, why = {}) {
 /** The rival calls its once-only orders when they're worth it (contAiPlan). */
 function contAiOrders(run, s) {
   const why = {};
-  for (const k of contAiPicks(run, s, why)) contLog(run, `Sealed order opened: ${CONT_ORDERS[k].name}${why[k] ? `, having heard ${contCite(why[k])}` : ''}.`, s, true); // (a campaign saved before the factions: its orders open as the year is ended)
+  for (const k of contAiPicks(run, s, why)) contLog(run, `Sealed order opened: ${CONT_ORDERS[k].name}${why[k] ? `, in response to ${contCite(why[k])}` : ''}.`, s, true); // (a campaign saved before the factions: its orders open as the year is ended)
   const S = run.sides[s], strong = (r) => contStrength(run, r), ready = (k) => contHas(run, s, k) && !contOrderWhy(run, s, k);
   if (ready('harvest') && (run.turn >= 22 || contHeld(run, s).length >= 9)) contOrderUse(run, s, 'harvest');
   if (ready('garden') && S.reserve >= CONT_FX.garden + 6) {

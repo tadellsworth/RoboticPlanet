@@ -42,7 +42,7 @@ function stormDoes(k) { return STORM_DOES[k] + (k === 'sea' && S.terr && S.terr.
 function noSkiesWhy(shape) {
   const SH = SHAPE_PRESETS[shape || 0] || {};
   if (SH.ocean) return `Not on ${SH.name}: it lies under the sea.`;
-  if (SH.hollow || SH.caves || SH.alwaysNight) return `Not on ${SH.name}: it lies underground.`;
+  if (SH.hollow || SH.caves || SH.alwaysNight || SH.geode) return `Not on ${SH.name}: it lies underground.`;
   if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `Not on ${SH.name}: it lies above the sky.`;
   return '';
 }
@@ -144,7 +144,7 @@ function mnWarn() {
     for (const b of S.buildings) if (!b.dead && b.owner === P.id && !BDEFS[b.type].barrier) for (const e of nests) { const d = dist2(b.x, b.y, e.x, e.y); if (d < bd) { bd = d; at = b; } }
     if (!at) continue;
     S.mn.w[P.id] = S.time;
-    postMsg(P.id, `${S.uc && S.uc.open ? 'On the surface the' : 'The'} Murmur are stirring: night is rolling in from the east and reaches your ${BDEFS[at.type].name} in about a minute. They come up only where it is dark. Bring your bots in close and man the guns.`, at.x, at.y, 'warn');
+    postMsg(P.id, `Night reaches your ${BDEFS[at.type].name} from the east in about a minute${S.uc && S.uc.open ? ' on the surface' : ''}. The Murmur come out only where it is dark. Bring your bots in close and get your guns ready.`, at.x, at.y, 'warn');
     if (isMe(P.id)) sfx('alert');
   }
 }
@@ -223,7 +223,7 @@ function stormNear(k, x, y, ahead = 0, pad = 0) {
 /** Why a Missile can't fly from (x0, y0) to (x1, y1) now, or ''. */
 function stormMissile(x0, y0, x1, y1) {
   const a = stormNear('dust', x0, y0), b = a || stormNear('dust', x1, y1);
-  return b ? `A dust storm over ${a ? 'the silo' : 'the target'} grounds the Missile: about ${Math.ceil(b.left)}s until it blows over.` : '';
+  return b ? `A dust storm over ${a ? 'the silo' : 'the target'} grounds the Missile: about ${Math.ceil(b.left)}s until it ends.` : '';
 }
 /** Seconds aircraft bound from Airfield or Mast a to (x, y) must wait for a blizzard over either (0: they can go). */
 function stormGround(a, x, y) { const e = stormNear('blizzard', a.x + 0.5, a.y + 0.5) || stormNear('blizzard', x, y); return e ? Math.max(1, Math.ceil(e.left)) : 0; }

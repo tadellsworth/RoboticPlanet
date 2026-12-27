@@ -1,4 +1,4 @@
-// The deposits of the Grey Sound (js/ocean-bed-ui.js, seaDeposit; tools/render_seabed.sh deposits): Stone, Ore and
+// The deposits of the Gray Sound (js/ocean-bed-ui.js, seaDeposit; tools/render_seabed.sh deposits): Stone, Ore and
 // Crystals, three of each, so a field of them never shows the same one side by side. The land's own scene (b/deposits.js)
 // is lit by the sun, and what the sea's teal light leaves of it was a flat dark cut-out: these are made for the deep.
 //   ?c=boulder|ore|crystal  &v=1..3   &light=day (plain light: what a lamp shows, and what the ground's own light darkens)

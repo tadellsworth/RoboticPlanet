@@ -15,15 +15,15 @@
 
 /** The Terraform tab's tools: key, name, what it does (the build menu's cards and the banner). */
 const TF_TOOLS_UI = {
-  raise: { card: 'Up a level.', key: 'r', name: 'Raise', glyph: '▲', how: 'Raise a tile a level. Drag over tiles.' },
-  lower: { card: 'Down a level: Stone out.', key: 'l', name: 'Lower', glyph: '▼', how: 'Lower a tile a level (the earth comes out as Stone). Drag over tiles.' },
-  flatten: { card: 'An area to one level.', key: 'f', name: 'Flatten', glyph: '▬', how: 'Drag a rectangle: every tile in it goes to the level of the tile you started on.' },
-  fill: { card: 'Water beside land to land.', key: 'h', name: 'Fill shallows', glyph: '◢', how: `Water beside land becomes land, up to ${TERRA.reach} tiles from the original shore. Drag out from the shore for a land bridge.` },
-  dig: { card: 'Land beside water to water.', key: 'c', name: 'Dig channel', glyph: '≈', how: 'Land beside water becomes water: moats, canals for ships, and irrigation ditches a Water Pump fills. Drag in from the shore.' },
-  unramp: { card: 'A Ramp, yours or a foe\'s, dug out.', key: 'y', name: 'Break Ramp', glyph: '⟋', how: `Mark a Ramp, yours or an enemy's (in their land too): a Grader drives there and digs it out in about ${TERRA.time} s (${TERRA.dug} Stone out), and the cliff is a wall again. The road on it goes with it, and an enemy's track; take up your own track first. On an enemy's Ramp the Grader works under fire: escort it.` },
+  raise: { card: 'Raises ground a level.', key: 'r', name: 'Raise', glyph: '▲', how: 'Raise a tile a level. Drag over tiles.' },
+  lower: { card: 'Lowers it, gives Stone.', key: 'l', name: 'Lower', glyph: '▼', how: 'Lower a tile a level (you get Stone from it). Drag over tiles.' },
+  flatten: { card: 'Levels an area.', key: 'f', name: 'Flatten', glyph: '▬', how: 'Drag a rectangle: every tile in it goes to the level of the tile you started on.' },
+  fill: { card: 'Turns water into land.', key: 'h', name: 'Fill shallows', glyph: '◢', how: `Water beside land becomes land, up to ${TERRA.reach} tiles from the original shore. Drag out from the shore to make a land bridge.` },
+  dig: { card: 'Turns land into water.', key: 'c', name: 'Dig channel', glyph: '≈', how: 'Land beside water becomes water. Use it for moats, for ship canals, and for irrigation ditches a Water Pump fills. Drag in from the shore.' },
+  unramp: { card: 'Removes a Ramp, yours or an enemy\'s.', key: 'y', name: 'Break Ramp', glyph: '⟋', how: `Mark a Ramp, yours or an enemy's (in their land too): a Grader drives there and digs it out in about ${TERRA.time} s (you get ${TERRA.dug} Stone), and the cliff can't be climbed there anymore. A road on it is removed too, and so is an enemy's track. Remove your own track first. On an enemy's Ramp the Grader works under fire: escort it.` },
   // Stage 2 (SOIL): the Grader's soil jobs.
-  soil: { card: 'Barren ground richer.', key: 'o', name: 'Spread soil', glyph: '▦', how: `Spread humus over a tile: it grows a step richer (barren, improving, rich). ${SOIL.spread.fiber} Fiber and ${SOIL.spread.stone} Stone a tile. Drag over tiles.` },
-  reclaim: { card: 'Craters and scorch to ground.', key: 'e', name: 'Reclaim', glyph: '✚', how: 'Clear a crater, scorched or burned ground, or a grove back to usable ground. Drag over tiles.' },
+  soil: { card: 'Makes soil richer.', key: 'o', name: 'Spread soil', glyph: '▦', how: `Spread humus over a tile: it grows a step richer (barren, improving, rich). ${SOIL.spread.fiber} Fiber and ${SOIL.spread.stone} Stone a tile. Drag over tiles.` },
+  reclaim: { card: 'Clears damaged ground.', key: 'e', name: 'Reclaim', glyph: '✚', how: 'Clear a crater, scorched or burned ground, or a grove back to usable ground. Drag over tiles.' },
 };
 
 /** The tab's button and its cards (openBuildMenu). */
@@ -34,7 +34,7 @@ function tfCards() {
     const T = TF_TOOLS_UI[k];
     return `<button class="bcard tf-card" data-tf="${k}" data-g="terra" title="${T.name}: ${T.how.replace(/"/g, '&quot;')}"><kbd data-tab="${BUILD_TAB_KEYS.terra}" data-key="${T.key.toUpperCase()}">${T.key.toUpperCase()}</kbd>` +
       `<div class="tf-glyph tf-${k}" aria-hidden="true">${T.glyph}</div><div class="bname">${T.name}</div><div class="bhave">${T.card}</div></button>`;
-  }).join('') + (typeof t2Cards === 'function' ? t2Cards() : '') + (typeof t3Cards === 'function' ? t3Cards() : '') + (typeof t4Cards === 'function' ? t4Cards() : '') + `<p class="tf-note" data-g="terra">${n ? `${n} Grader${n === 1 ? '' : 's'} to do the work.` : 'A <b>Grader</b> does the work: order one at the Bot Foundry.'} Not on a rival's land, nor under buildings, roads, track, pipes or resources (Break Ramp aside: any foe's Ramp).</p>`;
+  }).join('') + (typeof t2Cards === 'function' ? t2Cards() : '') + (typeof t3Cards === 'function' ? t3Cards() : '') + (typeof t4Cards === 'function' ? t4Cards() : '') + `<p class="tf-note" data-g="terra">${n ? `${n} Grader${n === 1 ? '' : 's'} to do the work.` : 'A <b>Grader</b> does the work: order one at the Bot Foundry.'} Not on a rival's land, or under buildings, roads, track, pipes or resources (except Break Ramp, which works on any enemy's Ramp).</p>`;
 }
 function tfBind(body) { for (const el of body.querySelectorAll('.bcard[data-tf]')) el.onclick = () => tfStart(el.dataset.tf); }
 
@@ -84,7 +84,7 @@ function tfBanner() {
   const T = TF_TOOLS_UI[F.tool], P = F.prev, n = P.plan.size;
   const graders = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].grader).length;
   const seg = `<span class="seg tf-seg" id="tf-seg">${TF_TOOLS.map((k) => `<button data-tf="${k}" class="${k === F.tool ? 'on' : ''}"><kbd>${TF_TOOLS_UI[k].key.toUpperCase()}</kbd>${TF_TOOLS_UI[k].name}</button>`).join('')}</span>`;
-  const lv = F.tool === 'flatten' ? (tfTarget() !== null ? ` To <b>level ${tfTarget()}</b> (the first tile's).` : ' Start on open ground: its level is the one the rest go to.') : '';
+  const lv = F.tool === 'flatten' ? (tfTarget() !== null ? ` To <b>level ${tfTarget()}</b> (the first tile's).` : ' Start on open ground: the rest is changed to its level.') : '';
   const sum = n ? `<b>${n}</b> tile${n === 1 ? '' : 's'}${P.stone || P.fiber ? ` · costs ${P.fiber ? `<b>${P.fiber}</b> Fiber${P.stone ? ', ' : ''}` : ''}${P.stone ? `<b>${P.stone}</b> Stone` : ''}` : ''}${P.yieldN ? ` · yields <b>${P.yieldN}</b> Stone` : ''} · about <b>${fmtClock(P.time / Math.max(1, graders))}</b> of Grader work` : 'Nothing planned yet.';
   const warn = (P.why ? ` <span class="err">${P.why}</span>` : '') + (P.over ? ` <span class="err">A plan takes ${TERRA.most} tiles at most.</span>` : '') +
     (!graders ? ' <span class="err">No Grader: order one at the Bot Foundry.</span>' : '');
@@ -184,7 +184,7 @@ const TF_FRESH = 180; // (seconds of game time new ground takes to weather into 
 const TF_SOIL = {
   desert: [138, 88, 62], jungle: [98, 74, 56], polar: [112, 98, 88], autumn: [112, 78, 54], savanna: [134, 96, 64],
   swamp: [74, 58, 44], volcanic: [72, 60, 54], lunar: [116, 112, 108], alien: [112, 82, 92], springs: [150, 118, 84],
-  tropical: [168, 142, 104], hollow: [78, 62, 66], seafloor: [84, 88, 82],
+  tropical: [168, 142, 104], hollow: [78, 62, 66], seafloor: [84, 88, 82], geode: [104, 92, 108], salt: [176, 142, 98],
 };
 function tfSaver() { return typeof gfxStep === 'function' && gfxStep() === 'saver'; }
 

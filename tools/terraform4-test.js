@@ -352,10 +352,10 @@ const sap = run(cP, `
   let tremorAt = -1, tremorMsg = null;
   until(() => { if (tremorAt < 0 && S.players[1].tremor) { tremorAt = h.sap.dug; tremorMsg = S.players[1].stats.tremors; } return h.sap.exit; }, 200);
   const e = getE(h.sap.exit);
-  return { bad: bad.why, diag: diag.why, notMine: notMine.why, r: r.why, seen, dug3, tremorAt, tremor: S.players[1].tremor, raided: !!S.players[1].raided, tremorMsg: !!tremorMsg, mine: S.msgs.some((m) => /tremor/.test(m.text) && m.p === 0),
+  return { bad: bad.why, diag: diag.why, notMine: notMine.why, r: r.why, seen, dug3, tremorAt, tremor: S.players[1].tremor, raided: !!S.players[1].raided, tremorMsg: !!tremorMsg, mine: S.msgs.some((m) => /digging a tunnel under/.test(m.text) && m.p === 0),
     exit: e ? [e.x, e.y, e.owner, e.type] : null, end: [route[route.length - 1] % S.W, (route[route.length - 1] / S.W) | 0], t: S.time, status: h.status };
 `);
-check('a sap route runs a tile at a time from beside the Sap Head (no gaps, no diagonals), and only its owner can plan it', /hold together|a tile at a time/.test(sap.bad) && /a tile at a time/.test(sap.diag) && /isn't your/.test(sap.notMine) && sap.r === '', sap);
+check('a sap route runs a tile at a time from beside the Sap Head (no gaps, no diagonals), and only its owner can plan it', /gap in it|share a side/.test(sap.bad) && /share a side/.test(sap.diag) && /isn't your/.test(sap.notMine) && sap.r === '', sap);
 check('only its owner sees the sap\'s route', sap.seen.me && !sap.seen.rival, sap.seen);
 check(`it digs a tile every ${SAP.dig} s`, Math.abs(sap.dug3 - 3 * SAP.dig) < 1, sap);
 check('passing under a rival\'s building, the rival feels a tremor near it (told, and its forts answer); its owner hears nothing', sap.tremorAt >= 3 && sap.tremorAt <= 6 && sap.tremor && sap.raided && !!sap.tremorMsg && !sap.mine, sap);

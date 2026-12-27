@@ -36,7 +36,7 @@ const CGS_FILE = [
   { key: 'card', label: 'Its own card', of: (k) => { const C = CONT_CARDS[CONT_CALLSIGNS[k].card]; return { name: C.name, text: `${C.desc[0].toUpperCase()}${C.desc.slice(1)}.` }; } },
 ];
 /** What each difficulty means, in a line. */
-const CGS_DIFF = { easy: 'Builds slowly, attacks late.', medium: 'Later, smaller attacks.', normal: 'A fair fight.', hard: 'Fast, attacks early and often.', warlord: 'Faster still, never lets up.' };
+const CGS_DIFF = { easy: 'Builds slowly, attacks late.', medium: 'Later, smaller attacks.', normal: 'A fair fight.', hard: 'Fast, attacks early and often.', warlord: 'Fastest, attacks all the time.' };
 const CGS_TURN = 0.42 * Math.PI / 180; // the globe's slow turn, radians a second
 const CGS_WIDE = { w: 1000, h: 560 };  // the deck beside the globe from this size; smaller, or taller than wide, it scrolls under it
 /** The globe's moves: the turn asked for (yaw, pitch, moon) and how far it is there; fly: the start's one timed move. */
@@ -179,7 +179,7 @@ function cgNewRun() {
   [0, 1, 2, 3].filter((c) => c !== CGN.cs).forEach((c, k) => {
     h += `<label class="cg-row"><span class="cgs-dn" style="--c:${CONT_CS_COLORS[c]}"><img src="${cgsEmblem(c, true)}" alt=""><span>${CONT_CS_NAMES[c]}</span></span><select data-doc="${k}" aria-label="${CONT_CS_NAMES[c]}'s doctrine"><option value="random">Random</option>${CONT_DOCTRINES.map((d) => `<option value="${d}" ${CGN.docs[k] === d ? 'selected' : ''}>${docLabel(d)}</option>`).join('')}</select></label>`;
   });
-  h += '<p class="hint">How each rival builds and fights. Random: dealt as the run starts.</p>';
+  h += '<p class="hint">How each rival builds and fights. Random: picked when the run starts.</p>';
   h += `</fieldset><fieldset><legend class="cg-lbl">The run</legend><div class="cg-row"><span>The Murmur</span><div class="seg" role="radiogroup" aria-label="The Murmur">${['off', 'normal', 'rampant'].map((m) => `<button type="button" ${cgsRadio(CGN.murmur === m)} class="${CGN.murmur === m ? 'on' : ''}" data-x="murmur" data-k="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>`;
   h += `<label class="cg-row"><span>Events</span><input type="checkbox" id="cg-o-events" ${CGN.events ? 'checked' : ''}></label>`;
   h += `<label class="cg-row"><span>Turn cap <small>The run ends at T+31</small></span><input type="checkbox" id="cg-o-cap" ${CGN.cap ? 'checked' : ''}></label>`;
@@ -187,7 +187,7 @@ function cgNewRun() {
   h += `<label class="cg-row"><span>Run seed <small>Blank: a new one</small></span><input type="text" inputmode="numeric" id="cg-o-seed" value="${esc(CGN.seed)}" maxlength="10" size="10"></label>`;
   h += '</fieldset></div></section>';
   h += '<section class="cgs-adv cgs-dos" id="cgs-dos" role="group" aria-label="Sealed orders" hidden></section>';
-  h += `<button type="button" class="cg-start" data-x="start"><span class="cgs-seal" id="cgs-seal">${cgsImg(CGN.cs)}</span><span class="cgs-startt"><small>${rep ? `Replaces ${CONT_CS_NAMES[rep.cs]}, T+${rep.turn}` : 'Break the seal'}</small><b>Start the run</b></span><span class="cgs-chev" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
+  h += `<button type="button" class="cg-start" data-x="start"><span class="cgs-seal" id="cgs-seal">${cgsImg(CGN.cs)}</span><span class="cgs-startt"><small>${rep ? `Replaces ${CONT_CS_NAMES[rep.cs]}, T+${rep.turn}` : 'Open your orders'}</small><b>Start the run</b></span><span class="cgs-chev" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
   return h + '</footer></div>';
 }
 function cgReadNew() {
@@ -280,7 +280,7 @@ function cgSlotsSheet() {
   const ix = contSlots(), list = cgsList(), n = list.length;
   let h = `<div class="cgs-deck cgs-camps" id="cgs-deck" data-n="${n}">` + cgsHead('Main menu', 'Contingency · Ithaca I', 'Campaigns', `${n} of ${CONT.slots}`);
   // (news of a campaign deleted, loaded or not kept takes the lead's place, so five cards still fit)
-  h += CG.note ? `<p class="cg-note cg-lede" role="status">${esc(CG.note)}</p>` : `<p class="cg-lede">Each campaign is its own war for Ithaca I, saved after every step. Keep up to ${CONT.slots} on this device, and switch between them from the globe's <b>Campaigns</b> button.</p>`;
+  h += CG.note ? `<p class="cg-note cg-lede" role="status">${esc(CG.note)}</p>` : `<p class="cg-lede">Each campaign is separate and is saved after every step. Keep up to ${CONT.slots} on this device, and switch between them from the globe's <b>Campaigns</b> button.</p>`;
   h += '<ul class="cg-slots">';
   list.forEach((x, i) => {
     const name = CONT_CS_NAMES[x.cs] || '?', act = x.id === ix.active || (!list.some((y) => y.id === ix.active) && !i);
@@ -291,7 +291,7 @@ function cgSlotsSheet() {
         `<button type="button" class="btn ghost cg-tap" data-x="del" data-id="${x.id}" aria-label="Delete ${name} T+${x.turn}">Delete</button>`);
   });
   h += '</ul>';
-  if (!n) h += '<div class="cgs-none"><b>No campaigns yet.</b><p>Four vanguards hold the same sealed orders. Take a callsign, and Ithaca I is yours to win.</p></div>';
+  if (!n) h += '<div class="cgs-none"><b>No campaigns yet.</b><p>Pick one of four vanguards and conquer Ithaca I territory by territory, against the other three.</p></div>';
   h += `<footer class="cgs-go"><button type="button" class="btn big ${n ? '' : 'primary cg-focus'} cg-tap" data-x="new-camp">New campaign</button><button type="button" class="btn big ghost cg-tap" data-x="m-room">Play with others</button><button type="button" class="btn big ghost cg-tap" data-x="load-file">Load from file</button></footer>`;
   if (n >= CONT.slots) h += `<p class="hint">All ${CONT.slots} slots are taken: a new campaign replaces one, and you pick which.</p>`;
   return h + '</div>';

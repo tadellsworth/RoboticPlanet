@@ -147,7 +147,7 @@ function cgmFightOver(withdrew) {
   cgmSaveBack();
   toMenu();
   if (!R) { openContingency(); CG.note = 'That battle was part of a shared campaign, and its room is closed: it doesn\'t count.'; cgSheet(CG.sheet); return; }
-  cgmReturn(b ? b.at : -1, out ? `${contNameCap(b.at)}: ${out.winner === me ? `won, ${out.survivors[me]} warbot${out.survivors[me] === 1 ? '' : 's'} standing` : withdrew ? 'you withdrew' : 'lost'}.` : '');
+  cgmReturn(b ? b.at : -1, out ? `${contNameCap(b.at)}: ${out.winner === me ? `won, ${out.survivors[me]} warbot${out.survivors[me] === 1 ? '' : 's'} left` : withdrew ? 'you withdrew' : 'lost'}.` : '');
 }
 /** Withdraw, with others in the battle: given up, for everyone to see, or (sharing an ally's base, or out of it) back to the globe while they go on. True: seen to. */
 function cgmWithdraw() {

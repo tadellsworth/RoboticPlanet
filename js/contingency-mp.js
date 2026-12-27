@@ -605,9 +605,9 @@ function cgmTick(G) {
 /** What person s is doing, for the bar of names: { text, kind: 'go' done, 'no' still at it, '' }. */
 function cgmStatus(G, s) {
   const R = G.base, C = G.C, S = R.sides[s];
-  if (!S.alive) return { text: 'Carrier dark', kind: '' };
+  if (!S.alive) return { text: 'Out of the campaign', kind: '' };
   if (!S.human) return { text: PERSONALITIES[S.doctrine || 'balanced'].name, kind: '' };
-  if (S.away) return { text: 'Away: ground held', kind: '' };
+  if (S.away) return { text: 'Away: computer plays', kind: '' };
   if (!G.up[s]) return { text: 'Reconnecting', kind: 'no' };
   if (C.stage === 'plan') return (s === G.me ? cgmReadyNow(G) : C.ready.includes(s)) ? { text: 'Ready', kind: 'go' } : { text: 'Planning', kind: 'no' };
   if (C.stage === 'reveal') return { text: 'Ready', kind: 'go' };

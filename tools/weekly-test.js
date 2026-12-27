@@ -19,7 +19,7 @@ const store = {};
 const ctx = { console, Promise, TextEncoder, TextDecoder, sfx: () => {}, audioUnlock: () => {}, performance: { now: () => 0 }, document: undefined,
   localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } } };
 vm.createContext(ctx);
-const modules = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'polish3', 'weekly'];
+const modules = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'polish3', 'weekly'];
 vm.runInContext(modules.map(js).join('\n') + `
 ;var MP = { on: false }, UI = {}, BOX = null, ASSIST = false;
 function scarsPref() { return 'full'; }
@@ -180,11 +180,11 @@ check('one or two twists each: more rivals, a level above Warlord, or those name
 const now = T.weekOf(), old = T.later(now, -7);
 check("a broken save's week is refused", T.badSave('<b>') && T.badSave(5) && !T.badSave(now) && !T.badSave(undefined));
 let e = T.end(now, false, 900);
-check('a loss is a try, counted once', e.rec.tries === 1 && e.rec.best === null && /not this time \(1 try\)\. Rematch plays it again\. .* left\.$/.test(e.says), e);
+check('a loss is a try, counted once', e.rec.tries === 1 && e.rec.best === null && /lost \(1 try\)\. Rematch plays it again\. .* left\.$/.test(e.says), e);
 e = T.end(now, true, 3000.7); check('the first win is the best time', e.rec.tries === 2 && e.rec.wins === 1 && e.rec.best === 3000 && /won in 50:00: your time this week/.test(e.says), e);
 e = T.end(now, true, 3600); check('a slower win leaves it', e.rec.best === 3000 && e.rec.wins === 2 && /won in 60:00; your best is 50:00/.test(e.says), e);
 e = T.end(now, true, 2400); check('a faster one beats it', e.rec.best === 2400 && e.rec.tries === 4 && /a new best, 40:00 \(was 50:00\)/.test(e.says), e);
-e = T.end(now, true, 60, { diffLow: 'normal' }); check('rivals turned down: said, not counted', e.rec.tries === 4 && e.rec.best === 2400 && /turned down to Colonist, so this game isn't counted/.test(e.says), e);
+e = T.end(now, true, 60, { diffLow: 'normal' }); check('rivals turned down: said, not counted', e.rec.tries === 4 && e.rec.best === 2400 && /set to the lower level Colonist, so this game isn't counted/.test(e.says), e);
 e = T.end(now, true, 60, { assist: true }); check('Boosts: said, not counted', e.rec.tries === 4 && /isn't counted/.test(e.says), e);
 e = T.end(now, true, 60, { mp: true }); check('nothing in multiplayer', e.rec.tries === 4 && !e.says, e);
 e = T.end(old, true, 5000); check("last week's game, won this week, counts for last week", e.rec.best === 5000 && e.says.includes(`Weekly Planet of ${T.nice(old)} won`) && !/left/.test(e.says) && JSON.parse(store['terrafall.weekly'])[now].best === 2400, e);

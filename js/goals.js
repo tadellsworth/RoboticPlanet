@@ -135,7 +135,7 @@ const COLONY_GOALS = [
       }
       return 0;
     } },
-  { id: 'generator', tier: 0, name: 'Power on', text: 'Run a Generator among your factories.', n: 1,
+  { id: 'generator', tier: 0, name: 'Power on', text: 'Run a Generator near your factories.', n: 1,
     hint: 'Build → Make → Generator: it burns a Fuel every 40 s, and factories within 4 tiles work a third faster.', build: 'generator',
     count: () => metaOwn('generator').length },
   { id: 'depot', tier: 0, name: 'Forward stores', text: 'Give a Depot supply orders.', n: 1,
@@ -161,7 +161,7 @@ const COLONY_GOALS = [
     hint: 'An Outpost near a nest, filled with armed Warbots; then tap the nest and attack it.', nest: true,
     count: (P) => P.stats.captured || 0 },
 
-  { id: 'ropeway', tier: 2, name: 'Cable crossing', text: 'Run a Ropeway.', n: 1, when: () => !S.ocean, // (it doesn't work on The Grey Sound: seaOff)
+  { id: 'ropeway', tier: 2, name: 'Cable crossing', text: 'Run a Ropeway.', n: 1, when: () => !S.ocean, // (it doesn't work on The Gray Sound: seaOff)
     hint: 'Paths → Ropeways: a station by your roads, then a far end up to 14 tiles off, across cliffs, water or rock.', paths: 'ropeway',
     count: () => S.buildings.filter((b) => !b.dead && b.owner === ME && b.type === 'ropeway' && b.far).length },
   { id: 'viaduct', tier: 2, name: 'Level span', get text() { return S && S.ocean ? 'Span a trench with a Viaduct.' : 'Span a valley with a Viaduct.'; }, n: 1, when: () => metaCliffs() || (!!S.ocean && !S.ice),
@@ -190,7 +190,7 @@ const COLONY_GOALS = [
     hint: 'More stations along your lines; each Rail yard builds Freight Trains (5 rounds of parts each).', at: ['station'], build: 'station',
     count: () => metaBots('freight') },
   { id: 'alloy', tier: 3, name: 'Foundry output', text: 'Make 100 Alloy a minute.', n: 100, unit: '/min',
-    hint: 'A Smelter makes 12 a minute flat out: two or three Ore Mines keep each one busy. Generators and feed links help.', at: ['smelter'], build: 'smelter',
+    hint: 'A Smelter makes up to 12 a minute: two or three Ore Mines keep each one busy. Generators and feed links help.', at: ['smelter'], build: 'smelter',
     count: () => Math.floor(goodRates(ME).alloy.made) },
   { id: 'robots', tier: 3, name: 'We make more of us', text: 'Have 100 robots.', n: 100,
     hint: 'Order more at the Bot Foundry. Colony games have room for 150.', at: ['foundry'], build: 'foundry',
@@ -337,7 +337,7 @@ function refreshGoalsSheet() {
         }).join('') + '</div>';
     }).join('');
     wrap.innerHTML = `<div class="sheet-title"><div><h3>Colony goals</h3></div></div>
-      <p class="desc">Optional steps into the colony's deeper systems, in four tiers: <b id="gl-sum"></b>. A goal once met stays met.</p>
+      <p class="desc">Optional goals that introduce the more advanced buildings and systems, in four tiers: <b id="gl-sum"></b>. A goal you have met stays met.</p>
       <div class="gl-land" id="gl-land"></div>${rows}`;
     for (const btn of wrap.querySelectorAll('[data-go]')) {
       btn.onclick = () => { const g = COLONY_GOALS.find((x) => x.id === btn.dataset.go), a = g && goalAction(g); sfx('click'); if (a) a[1](); };
@@ -391,7 +391,7 @@ const ACHIEVEMENTS = [
   { id: 'win-warlord', name: 'No further instructions', text: 'Win against a Warlord rival (or a Sovereign).' },
   { id: 'win-sovereign', name: 'Position not held', text: 'Win against a Sovereign rival, the one that is given bonuses.' },
   { id: 'no-turret', name: 'Open roads', text: 'Win against a Colonist rival or harder without building a Pulse Turret.' },
-  { id: 'storm', name: 'Full escort', text: `Capture a rival Command Base with ${STORM_MIN} or more of your warbots round it (not against a Settler).` },
+  { id: 'storm', name: 'Full escort', text: `Capture a rival Command Base with ${STORM_MIN} or more of your warbots around it (not against a Settler).` },
   { id: 'ffa', name: 'Last colony standing', text: 'Win a free-for-all against two or three rivals.' },
   { id: 'domination', name: 'Settlement priority', text: 'Win by Domination.', lore: 'ls-standards' },
   { id: 'uplinks', name: 'One voice', text: 'Win on the Uplinks.', lore: 'ls-neutral' },
@@ -419,7 +419,7 @@ const ACHIEVEMENTS = [
   { id: 'horde-25', name: 'Directive unchanged', text: 'Clear wave 25 in an Endless Horde game.' },
   { id: 'horde-maw', name: 'Source silenced', text: 'Destroy the Maw in a Horde game.', lore: 'ls-murmur' },
   { id: 'horde-boss', name: 'No structural losses', text: 'Clear a Horde boss wave without losing a building.' },
-  { id: 'horde-guns', name: 'Fixed emplacements', text: 'Clear a Harrow-led wave with no army robots of yours up, start to finish: guns only.' },
+  { id: 'horde-guns', name: 'Fixed emplacements', text: 'Clear a wave led by a Harrow with guns only: you have no army robots from its start to its end.' },
   { id: 'horde-coop', name: 'Shared directive', text: 'Win a Horde game in co-op, with a friend.' },
 ];
 

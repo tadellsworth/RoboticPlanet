@@ -172,7 +172,7 @@ function rtEntry(path, me, cover, mover) {
   let dry = false;
   for (let k = Math.max(0, k0 - 2); k < Math.min(path.length, k0 + RT_DEPTH); k++) {
     const t = path[k], c = cover[t];
-    if ((c & 3) === 2) return { entry: path[k0], state: 'held', why: mover === 'air' ? 'a Flak Gun covers it' : 'a defence covers it' };
+    if ((c & 3) === 2) return { entry: path[k0], state: 'held', why: mover === 'air' ? 'a Flak Gun covers it' : 'a defense covers it' };
     if (c & 4) return { entry: path[k0], state: 'held', why: 'a manned garrison covers it' };
     if ((c & 3) === 1) dry = true;
   }
@@ -471,7 +471,7 @@ function routesOver(ctx, ox, oy, z) {
     ctx.fillStyle = '#1a0b0b'; ctx.font = `800 ${Math.round(s * 1.05)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('!', x, y + s * 0.12);
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
-    if (z >= 12) rtTag2(ctx, x, y + s * 1.35, r.state === 'open' ? 'Back door: unguarded' : 'Guns out of ammo', col);
+    if (z >= 12) rtTag2(ctx, x, y + s * 1.35, r.state === 'open' ? 'Unguarded way in' : 'Guns out of ammo', col);
   }
 }
 
@@ -553,11 +553,11 @@ function rtCard() {
   } else if (d && d.of === S && d.mover === RT.mover) {
     const doors = rtBackDoors(d), open = doors.filter((r) => r.state === 'open').length, dry = doors.length - open;
     line = d.note ? esc(d.note) : `${d.routes.length} approach route${d.routes.length === 1 ? '' : 's'}: ` +
-      (doors.length ? `<b class="rt-bad">${open ? `${open} back door${open === 1 ? '' : 's'} unguarded` : ''}${open && dry ? ', ' : ''}${dry ? `${dry} covered by guns with no ammo` : ''}</b>` : '<b class="rt-ok">every way in is covered</b>') + '.';
+      (doors.length ? `<b class="rt-bad">${open ? `${open} unguarded way${open === 1 ? '' : 's'} in` : ''}${open && dry ? ', ' : ''}${dry ? `${dry} covered by guns with no ammo` : ''}</b>` : '<b class="rt-ok">every way in is covered</b>') + '.';
     if (doors.length) line += ' <button type="button" class="btn small" data-act="show">Show</button>';
   }
   const html = `<div class="rt-head"><b>Terrain routes</b><span class="seg rt-seg">${seg}</span><button type="button" class="rt-x" data-act="close" aria-label="Close Terrain routes" title="Close (Shift+R)">×</button></div>` +
-    `<div class="rt-key">${key}${RT.mover === 'ground' ? '' : '; <i class="rk route"></i>approach route <i class="rk door"></i>back door'}</div><div class="rt-line">${line}</div>`;
+    `<div class="rt-key">${key}${RT.mover === 'ground' ? '' : '; <i class="rk route"></i>approach route <i class="rk door"></i>unguarded way in'}</div><div class="rt-line">${line}</div>`;
   liveHtml(el, html);
   rtDodge();
 }
@@ -572,7 +572,7 @@ function rtShowNext() {
   const r = doors[RT.pick];
   centerOn((r.entry % S.W) + 0.5, ((r.entry / S.W) | 0) + 0.5);
   if (typeof sfx === 'function') sfx('click');
-  if (typeof toast === 'function') toast(`Back door ${RT.pick + 1} of ${doors.length}: the way in from the ${r.from.label.toLowerCase()} to your ${r.to.label}. ${r.why[0].toUpperCase() + r.why.slice(1)}: a Pulse Turret, a Wall across it or a manned Outpost here closes it.`, 'warn');
+  if (typeof toast === 'function') toast(`Unguarded way in ${RT.pick + 1} of ${doors.length}: the way in from the ${r.from.label.toLowerCase()} to your ${r.to.label}. ${r.why[0].toUpperCase() + r.why.slice(1)}: a Pulse Turret, a Wall across it or a manned Outpost here covers it.`, 'warn');
 }
 
 /** Once a second: the tag and the card follow the game (hidden off the map, in Observer mode, at the end). */

@@ -43,7 +43,7 @@ const artGroupOf = (src) => { const d = src.split('/')[0]; return ART_GROUPS.inc
 // (landFetch in js/land-ready.js). Its Uranium and its Titanium are four each, metal-<resource>-<biome>-<quarters left>.js, one for how
 // far a deposit is dug down (4: whole), each loaded when the first deposit is that far (js/landmetal.js). The old pictures they all replace are in
 // biome-<biome>-old.js, loaded only by a map that keeps the old ground (landOld).
-const landDepOf = (key) => { const m = /^(?:boulder|ore|crystal)-[123](?:-glow|-rich)?-([a-z]+)$/.exec(key); return m && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/landres.js: LAND_DEP_KEY; The Grey Sound's are its own)
+const landDepOf = (key) => { const m = /^(?:boulder|ore|crystal)-[123](?:-glow|-rich)?-([a-z]+)$/.exec(key); return m && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/landres.js: LAND_DEP_KEY; The Gray Sound's are its own)
 const landOldOf = (key) => { const m = /^(?:ground|water|rock|cliff|(?:boulder|ore|crystal|uranium-[1-4])(?:-glow)?)-([a-z]+)$/.exec(key); return m && m[1] !== 'desert' && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/land-ready.js: LAND_SPARE)
 const landData = {}, webp = (src) => `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art', src)).toString('base64')}`;
 const inlined = {}, biomeData = {}, murmurData = { day: {}, morning: {}, evening: {}, night: {} }, lmData = { day: {}, morning: {}, evening: {}, night: {} }, spaceData = { day: {}, morning: {}, evening: {}, night: {} }, advData = { day: {}, morning: {}, evening: {}, night: {} }, artData = {};
@@ -191,7 +191,7 @@ let walkerBytes = 0;
 }
 
 // The ocean floor's pictures (art/sea: the list, sea-art.js, and the pictures) go in a bundle of their own beside the page
-// (dist/sea-art.js, loaded for a game on The Grey Sound: see ensureSeaArt in js/ocean-ui.js).
+// (dist/sea-art.js, loaded for a game on The Gray Sound: see ensureSeaArt in js/ocean-ui.js).
 let seaBytes = 0;
 {
   const sb = { window: {} }, dir = path.join(root, 'art/sea'), data = {};
@@ -212,6 +212,30 @@ let forestBytes = 0;
   const js = `window.FOREST_ART = ${JSON.stringify({ ...sb.window.FOREST_ART, data })};\n`;
   fs.writeFileSync(path.join(root, 'dist', 'forest-art.js'), js);
   forestBytes = js.length;
+}
+
+// The Geode's pictures (art/geode: the list, geode-art.js, and the pictures) likewise (dist/geode-art.js, loaded for a game on
+// that map: see ensureGeodeArt in js/geode-ui.js).
+let geodeBytes = 0;
+{
+  const sb = { window: {} }, dir = path.join(root, 'art/geode'), data = {};
+  vm.runInNewContext(read('art/geode/geode-art.js'), sb);
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.webp')) data[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
+  const js = `window.GEODE_ART = ${JSON.stringify({ ...sb.window.GEODE_ART, data })};\n`;
+  fs.writeFileSync(path.join(root, 'dist', 'geode-art.js'), js);
+  geodeBytes = js.length;
+}
+
+// The Salt Mirror's pictures (art/salt: the list, salt-art.js, and the pictures) likewise (dist/salt-art.js, loaded for a game on
+// that map: see ensureSaltArt in js/salt-ui.js).
+let saltBytes = 0;
+{
+  const sb = { window: {} }, dir = path.join(root, 'art/salt'), data = {};
+  vm.runInNewContext(read('art/salt/salt-art.js'), sb);
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.webp')) data[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
+  const js = `window.SALT_ART = ${JSON.stringify({ ...sb.window.SALT_ART, data })};\n`;
+  fs.writeFileSync(path.join(root, 'dist', 'salt-art.js'), js);
+  saltBytes = js.length;
 }
 
 // The Ring's backdrop (art/ring: the list and layout, ring-art.js, and its pictures) goes in a bundle of its own beside the
@@ -262,6 +286,11 @@ for (const f of fs.readdirSync(path.join(root, 'art/news'))) if (f.endsWith('.we
 const newsJs = `window.NEWS_PICS = ${JSON.stringify(newsPics)};\n`;
 fs.writeFileSync(path.join(root, 'dist', 'news-art.js'), newsJs);
 
+// The special maps' pictures (art/maps/, a preset's `pic` in js/defs.js) go in one too, maps-art.js, fetched when the map picker opens (mapPages in js/ui.js).
+const mapPics = {};
+for (const f of fs.readdirSync(path.join(root, 'art/maps'))) if (f.endsWith('.webp')) mapPics[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/maps', f)).toString('base64')}`;
+fs.writeFileSync(path.join(root, 'dist', 'maps-art.js'), `window.MAP_PICS = ${JSON.stringify(mapPics)};\n`);
+
 // The build number (index.html's terrafall-build tag, "dev" in the repository): this commit's short hash and the date,
 // as the publishing workflow writes it, marked as the one-file build (Send feedback names it).
 let build = '';
@@ -287,9 +316,9 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>\n/, '')
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icon}" type="image/png">`)
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`)
-  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.FOREST_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.NEWS_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
+  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.MAPS_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.FOREST_BUNDLE = true;\nwindow.GEODE_BUNDLE = true;\nwindow.SALT_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.NEWS_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'terrafall.html');
 fs.writeFileSync(out, html);
-console.log(`wrote ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, ${Object.keys(inlined).length} custom art files, ${loreN} Lore pictures) and dist/lore.js (${Math.round(loreBytes / 1024)} KB) and dist/tod-{morning,evening,night}.js (${Math.round(todBytes / 1024)} KB) and dist/art-{buildings,bots,effects,other}.js (${Math.round(artBytes / 1024)} KB) and dist/biome-*.js (${Math.round(biomeBytes / 1024)} KB) and dist/land-*.js, dist/metal-*.js (${Math.round(landBytes / 1024)} KB) and dist/murmur.js (${Math.round(murmurJs.length / 1024)} KB) and dist/landmarks.js (${Math.round(lmJs.length / 1024)} KB) and dist/space-art.js (${Math.round(spaceJs.length / 1024)} KB) and dist/titanium-art.js (${Math.round(advJs.length / 1024)} KB) and dist/town.js (${Math.round(townBytes / 1024)} KB) and dist/walker-art.js (${Math.round(walkerBytes / 1024)} KB) and dist/orbital-art.js (${Math.round(orbitalBytes / 1024)} KB) and dist/ring-art.js (${Math.round(ringBytes / 1024)} KB) and dist/sea-art.js (${Math.round(seaBytes / 1024)} KB) and dist/forest-art.js (${Math.round(forestBytes / 1024)} KB) and dist/globe{,-hd}.js (${Math.round(globeBytes / 1024)} KB) and dist/menu-colony.js (${Math.round(colonyJs.length / 1024)} KB) and dist/news-art.js (${Math.round(newsJs.length / 1024)} KB)`);
+console.log(`wrote ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, ${Object.keys(inlined).length} custom art files, ${loreN} Lore pictures) and dist/lore.js (${Math.round(loreBytes / 1024)} KB) and dist/tod-{morning,evening,night}.js (${Math.round(todBytes / 1024)} KB) and dist/art-{buildings,bots,effects,other}.js (${Math.round(artBytes / 1024)} KB) and dist/biome-*.js (${Math.round(biomeBytes / 1024)} KB) and dist/land-*.js, dist/metal-*.js (${Math.round(landBytes / 1024)} KB) and dist/murmur.js (${Math.round(murmurJs.length / 1024)} KB) and dist/landmarks.js (${Math.round(lmJs.length / 1024)} KB) and dist/space-art.js (${Math.round(spaceJs.length / 1024)} KB) and dist/titanium-art.js (${Math.round(advJs.length / 1024)} KB) and dist/town.js (${Math.round(townBytes / 1024)} KB) and dist/walker-art.js (${Math.round(walkerBytes / 1024)} KB) and dist/orbital-art.js (${Math.round(orbitalBytes / 1024)} KB) and dist/ring-art.js (${Math.round(ringBytes / 1024)} KB) and dist/sea-art.js (${Math.round(seaBytes / 1024)} KB) and dist/forest-art.js (${Math.round(forestBytes / 1024)} KB) and dist/geode-art.js (${Math.round(geodeBytes / 1024)} KB) and dist/salt-art.js (${Math.round(saltBytes / 1024)} KB) and dist/globe{,-hd}.js (${Math.round(globeBytes / 1024)} KB) and dist/menu-colony.js (${Math.round(colonyJs.length / 1024)} KB) and dist/news-art.js (${Math.round(newsJs.length / 1024)} KB)`);

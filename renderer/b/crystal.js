@@ -3,15 +3,17 @@
 // bent as it goes in, bounced off the faces from inside, coloured by how far it goes.
 //   ?v=a Amethyst   ?v=b Selenite   ?v=c Tourmaline
 //   ?c=ridge&n=1..6   a heap of points, 5 x 6 tiles of picture (a wall is these laid over one another)
-//   ?c=turn&n=0..7    one big crystal that points n eighths of a turn round (0: right, 2: down), 5 x 5 tiles
+//   ?c=turn&n=0..7    one big crystal that points n eighths of a turn round (0: right, 2: down; between two of them while it
+//             is turned: n=0.5), 5 x 5 tiles. grow=0..1: as it grows back, from its broken foot
 //   ?c=heart&n=0..7   the Heart: the biggest, hanging just off the floor, 8 x 8 tiles
-//             n=8 stands up, pointing at the roof
+//             n=8 stands up, pointing at the roof; up=0..1: between lying as n says and that
 //   ?c=facet&n=0..7   a crystal of the wall, cut flat: it can't be turned, 4 x 4 tiles
-//   ?c=burst&n=1..3   a round heap that blows up, 4 x 4 tiles
+//   ?c=burst&n=1..3   a round heap that blows up, 4 x 4 tiles; grow=0: what is left of one
 //   ?c=bits&n=1..4    small points on the floor, 2 x 2 tiles
+//   ?c=shard&n=1..6   a splinter, broken at both ends, 1.2 x 1.2 tiles (hot=1: of a heap)
 // Passes: col, mask, shade (its shadow on the floor), light (what it gives off when a beam goes through it).
-const Q = new URLSearchParams(location.search), V = Q.get('v') || 'a', C = Q.get('c') || 'ridge', NO = +(Q.get('n') || 1), PPT = +(Q.get('ppt') || 128), SS = +(Q.get('ss') || 2);
-const [TW, TH, LOW] = { ridge: [5, 6, 1.35], turn: [5, 5, 0.55], heart: [8, 8, 0.9], facet: [4, 4, 0.6], burst: [4, 4, 0.6], bits: [2, 2, 0.15] }[C];
+const Q = new URLSearchParams(location.search), V = Q.get('v') || 'a', C = Q.get('c') || 'ridge', NO = +(Q.get('n') || 1), PPT = +(Q.get('ppt') || 128), SS = +(Q.get('ss') || 2), GROW = +(Q.get('grow') ?? 1), UP = +(Q.get('up') ?? 0), HOT = Q.get('hot') === '1';
+const [TW, TH, LOW] = { ridge: [5, 6, 1.35], turn: [5, 5, 0.55], heart: [8, 8, 0.9], facet: [4, 4, 0.6], burst: [4, 4, 0.6], bits: [2, 2, 0.15], shard: [1.2, 1.2, 0.3] }[C];
 export const config = { pad: false, lights: false, w: Math.round(TW * PPT), h: Math.round(TH * PPT) };
 const GREEN = V === 'c' && ((C === 'ridge' && NO > 3) || (C === 'bits' && NO === 3));
 const LOOK = {
@@ -45,18 +47,27 @@ export default async function (L) {
   if (C === 'ridge') {
     if (V === 'b') { for (let k = 0; k < 9; k++) { const a = k * 2.4 + NO * 1.3, d = 0.75 * Math.sqrt((k + 0.2) / 9); one(Math.cos(a) * d * 1.15, 0, Math.sin(a) * d * 0.8, R(1.5, 3.1) * (1.12 - 0.35 * d), R(0.16, 0.34), R(0.25, 0.95), a + R(-1.4, 1.4)); } crumbs(20, 1.45, 1.0, 0.05, 0.13, 0.3, 0.9, 0.55); }
     else { const n = 22; for (let k = 0; k < n; k++) { const a = k * 2.4 + NO * 1.1, d = 1.12 * Math.sqrt((k + 0.15) / n), far = d / 1.12, big = R(0, 1) ** 2.2; one(Math.cos(a) * d * 1.12, 0, Math.sin(a) * d * 0.8, (1.15 + 1.55 * big) * (1.25 - 0.62 * far), (0.20 + 0.25 * big) * S * (1.12 - 0.30 * far), 0.08 + 0.80 * far + R(-0.12, 0.16), a + R(-0.45, 0.45)); } crumbs(26, 1.5, 1.05, 0.05, 0.13, 0.2, 0.55, 0.72); }
-  } else if (C === 'turn') {
-    const yaw = NO * Math.PI / 4; one(-Math.cos(yaw) * 0.85, 0.42, -Math.sin(yaw) * 0.85, 2.7, 0.46 * (V === 'b' ? 0.9 : 1), Math.PI / 2 - 0.36, yaw, { twist: 0.52, flat: 0, k: 1, deep: 0.05 });
-    for (let k = 0; k < 13; k++) { const a = k / 13 * 6.283 + R(-0.15, 0.15), g = Math.cos(a - yaw); if (g > 0.72) continue; one(Math.cos(a) * 0.78, 0, Math.sin(a) * 0.62, R(0.4, 0.85) * (g < -0.3 ? 1.25 : 0.85), R(0.11, 0.2) * S, R(0.25, 0.75), a + R(-0.3, 0.3)); }
+  } else if (C === 'turn') { // (the small ones round it draw in their points as it swings over them)
+    const yaw = NO * Math.PI / 4, ss = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); }, big = 0.10 + 0.90 * GROW;
+    if (GROW > 0) one(-Math.cos(yaw) * 0.85, 0.42 * GROW, -Math.sin(yaw) * 0.85, 2.7 * big, 0.46 * (V === 'b' ? 0.9 : 1) * (0.35 + 0.65 * GROW), Math.PI / 2 - 0.36 - (1 - GROW) * 0.5, yaw, { twist: 0.52, flat: 0, k: 1, deep: 0.05 });
+    else for (let k = 0; k < 9; k++) { const a = k * 2.4, d = 0.42 * Math.sqrt(k / 9); one(Math.cos(a) * d, 0, Math.sin(a) * d, R(0.16, 0.42), R(0.13, 0.24), R(0.1, 0.8), a + R(-0.8, 0.8), { k: 1, cut: 1 }); }
+    for (let k = 0; k < 13; k++) { const a = k / 13 * 6.283 + R(-0.15, 0.15), g = Math.cos(a - yaw), l = R(0.4, 0.85), r = R(0.11, 0.2), t = R(0.25, 0.75), w = a + R(-0.3, 0.3), duck = GROW > 0 ? ss(0.90, 0.62, g) : 1; if (duck > 0.12) one(Math.cos(a) * 0.78, 0, Math.sin(a) * 0.62, l * duck * (0.85 + 0.40 * ss(-0.1, -0.5, g)) * (GROW < 0.05 ? 0.6 : 1), r * S * (0.55 + 0.45 * duck), t, w); }
     crumbs(18, 1.05, 0.85, 0.04, 0.09, 0.12, 0.34, 0.8);
   } else if (C === 'heart') {
-    const yaw = NO * Math.PI / 4; if (NO === 8) one(0.1, 0.5, 0, 4.6, 0.98, 0.10, 0.6, { twist: 0.3, flat: 0, k: 1, both: 1 }); else one(-Math.cos(yaw) * 2.35, 0.95, -Math.sin(yaw) * 2.35, 5.0, 0.98, Math.PI / 2 - 0.10, yaw, { twist: 0.52, flat: 0, k: 1, both: 1 });
+    const yaw = NO * Math.PI / 4, k = NO === 8 ? 1 : UP, m = (a, b) => a + (b - a) * k;
+    if (NO === 8) one(0.1, 0.5, 0, 4.6, 0.98, 0.10, 0.6, { twist: 0.3, flat: 0, k: 1, both: 1 });
+    else { // (rising: what it leans to and which way its faces look go over to how it stands)
+      const tl = m(Math.PI / 2 - 0.10, 0), u = [Math.cos(yaw) * Math.sin(tl) + k * Math.cos(0.6) * 0.0998, Math.cos(tl), Math.sin(yaw) * Math.sin(tl) + k * Math.sin(0.6) * 0.0998], l = Math.hypot(...u), tilt = Math.acos(u[1] / l), az = Math.atan2(u[2], u[0]);
+      const full = (0.3 + az * 1) % 1.0472, turn = ((full - 0.52) % 1.0472 + 1.5708) % 1.0472 - 0.5236; one(m(-Math.cos(yaw) * 2.35, 0.1), m(0.95, 0.5), m(-Math.sin(yaw) * 2.35, 0), m(5.0, 4.6), 0.98, tilt, az, { twist: 0.52 + turn * k, flat: 0, k: 1, both: 1 });
+    }
     for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283 + R(-0.1, 0.1), d = R(0.95, 1.1); one(Math.cos(a) * 2.35 * d, 0, Math.sin(a) * 1.95 * d, R(0.45, 1.15), R(0.12, 0.26) * S, R(0.2, 0.7), a + R(-0.4, 0.4)); }
     crumbs(34, 2.75, 2.25, 0.04, 0.11, 0.14, 0.42, 0.85);
   } else if (C === 'facet') {
     const yaw = NO * Math.PI / 4; one(-Math.cos(yaw) * 0.95, 0.35, -Math.sin(yaw) * 0.95, 1.75, 0.74, Math.PI / 2 - 0.42, yaw, { twist: 0.52, k: 1, cut: 1 });
     for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283 + R(-0.15, 0.15), g = Math.cos(a - yaw); if (g > 0.6) continue; one(Math.cos(a) * 0.85, 0, Math.sin(a) * 0.68, R(0.5, 1.15), R(0.14, 0.26) * S, R(0.2, 0.7), a + R(-0.3, 0.3)); }
     crumbs(12, 1.05, 0.85, 0.04, 0.09, 0.12, 0.34, 0.85);
+  } else if (C === 'shard') { one(-0.30, 0.30, 0.02, R(0.62, 0.92), R(0.09, 0.19), Math.PI / 2 - R(0.05, 0.3), R(-0.3, 0.3), { both: 1, cut: NO % 2, k: HOT ? 2 : 0 }); if (NO > 3) one(0.05, 0.28, 0.06, R(0.3, 0.45), R(0.07, 0.12), 1.3, R(0.5, 1.4), { cut: 1, k: HOT ? 2 : 0 });
+  } else if (C === 'burst' && !GROW) { for (let k = 0; k < 16; k++) { const a = k * 2.4 + NO, d = 0.9 * Math.sqrt((k + 0.5) / 16); one(Math.cos(a) * d, 0, Math.sin(a) * d * 0.8, R(0.08, 0.26), R(0.07, 0.17), R(0.2, 1.5), a + R(-1.5, 1.5), { k: 2, cut: 1 }); }
   } else if (C === 'burst') { for (let k = 0; k < 13; k++) { const a = k * 2.4 + NO, d = 0.62 * Math.sqrt((k + 0.1) / 13), far = d / 0.62; one(Math.cos(a) * d, 0, Math.sin(a) * d * 0.8, R(0.9, 1.35) * (1.2 - 0.6 * far), R(0.2, 0.3), 0.05 + 0.95 * far, a + R(-0.3, 0.3), { k: 2 }); } crumbs(14, 0.95, 0.75, 0.04, 0.1, 0.12, 0.36, 0.8); }
   else { for (let k = 0; k < 9; k++) { const a = k * 2.4 + NO, d = 0.5 * Math.sqrt((k + 0.2) / 9); one(Math.cos(a) * d, 0, Math.sin(a) * d, R(0.16, 0.5), R(0.05, 0.12), R(0.1, 0.9), a + R(-0.6, 0.6)); } }
 

@@ -149,7 +149,7 @@ const START = (players, seed, size = 1, extra = '') => `newGame({ shape: SHAPE_P
   check('save in winter: still winter, the ice still ground', J(b, 'return S.sn.w === 1 && S.tidal.every((v, t) => !v || S.terrain[t] === T_GROUND);'));
   // To the thaw's warning, its closing, the thaw.
   for (const x of [a, b]) run(x, 'S.sn.next = S.time + 62; runFor(4);');
-  check('thaw: the warning a minute ahead', J(a, 'return S.msgs.some((m) => /thaw is coming/.test(m.text));'));
+  check('thaw: the warning a minute ahead', J(a, 'return S.msgs.some((m) => /river ice breaks up in/.test(m.text));'));
   for (const x of [a, b]) run(x, `const u = getE(U0); if (u) { u.task = { type: 'idle' }; u.path = null; } runFor(S.sn.next - S.time - 25);`);
   check('thaw: the rival\'s rally moved off the ice to the bank', J(a, 'const r = S.rallies.find((q) => q.id === RY.id); return !r || (!S.tidal[tIdx(Math.floor(r.x), Math.floor(r.y))] && walkable(tIdx(Math.floor(r.x), Math.floor(r.y))));'));
   run(a, 'runFor(6);'); run(b, 'runFor(6);');
@@ -160,7 +160,7 @@ const START = (players, seed, size = 1, extra = '') => `newGame({ shape: SHAPE_P
     const t = S.tidal.findIndex((q, k) => q && S.terrain[k] === T_GROUND && !S.road[k]), v = addBot(0, 'warbot', t % S.W, (t / S.W) | 0); globalThis.U0 = v.id; runFor(1);`);
   const th = J(a, `const u = getE(U0), t = u ? tIdx(Math.floor(u.x), Math.floor(u.y)) : -1;
     return { w: S.sn.w, n: S.sn.n, water: S.tidal.every((v, k) => !v || S.terrain[k] === T_WATER), alive: !!u && !u.dead, ashore: t >= 0 && !S.tidal[t] && walkable(t), hp: u ? u.hp / u.maxHp : 0,
-      msg: S.msgs.some((m) => /The thaw/.test(m.text)), left: S.sn.next - S.time, stranded: S.bots.filter((q) => !q.dead && !q.inside && !BOTS[q.type].air && !walkable(tIdx(Math.floor(q.x), Math.floor(q.y)))).length };`);
+      msg: S.msgs.some((m) => /river ice has melted/.test(m.text)), left: S.sn.next - S.time, stranded: S.bots.filter((q) => !q.dead && !q.inside && !BOTS[q.type].air && !walkable(tIdx(Math.floor(q.x), Math.floor(q.y)))).length };`);
   check('thaw: the rivers are water again', th.w === 0 && th.n === 2 && th.water && th.msg, th);
   check('thaw: the robot left on the ice thrown ashore, alive, a third down', th.alive && th.ashore && th.hp > 0.6 && th.hp < 0.72, th);
   check('thaw: no ground robot left on open water', th.stranded === 0, th);

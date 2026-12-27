@@ -160,7 +160,7 @@ const ORDERS = {
     const b = ownB(p, id);
     if (!b) return { ok: false, reason: 'That Maglev Terminal is gone.' };
     if (hx != null && hy != null) return placeMagRoute(p, b, bi | 0, bj | 0, hx | 0, hy | 0);
-    if (bends != null && !(Array.isArray(bends) && bends.length <= MAGLEV.bends && bends.every((q) => Array.isArray(q) && q.length === 2))) return { ok: false, reason: 'Those bends can\'t be had.' };
+    if (bends != null && !(Array.isArray(bends) && bends.length <= MAGLEV.bends && bends.every((q) => Array.isArray(q) && q.length === 2))) return { ok: false, reason: 'Those bends aren\'t possible.' };
     return placeMagLine(p, b, bi | 0, bj | 0, (bends || []).map((q) => [q[0] | 0, q[1] | 0]));
   },
   /**
@@ -171,7 +171,7 @@ const ORDERS = {
   magRebend(p, id, to, bends) {
     const b = ownB(p, id), o = ownB(p, to);
     if (!b || !o) return { ok: false, reason: 'That Maglev Terminal is gone.' };
-    if (!(Array.isArray(bends) && bends.length <= MAGLEV.bends && bends.every((q) => Array.isArray(q) && q.length === 2))) return { ok: false, reason: 'Those bends can\'t be had.' };
+    if (!(Array.isArray(bends) && bends.length <= MAGLEV.bends && bends.every((q) => Array.isArray(q) && q.length === 2))) return { ok: false, reason: 'Those bends aren\'t possible.' };
     return placeMagRebend(p, b, o, bends.map((q) => [q[0] | 0, q[1] | 0]));
   },
   /** Link Mooring Mast `id` to Mast `to` (an Airship line), or (to 0) unlink it. '' or why not. */
@@ -203,7 +203,7 @@ const ORDERS = {
    */
   focus(p, ids, tid) {
     const all = [...new Set(Array.isArray(ids) ? ids.slice(0, 64) : [ids])].map((id) => ownB(p, id)).filter((b) => b), bs = all.filter((b) => canFocus(BDEFS[b.type]));
-    if (!bs.length) return { n: 0, why: all.length ? focusWhy(all[0], null) : 'That defence is gone.' };
+    if (!bs.length) return { n: 0, why: all.length ? focusWhy(all[0], null) : 'That defense is gone.' };
     if (!tid) { for (const b of bs) clearFocus(b); return { n: bs.length, why: '' }; }
     const t = liveE(tid);
     let n = 0, why = '';
@@ -328,7 +328,7 @@ const ORDERS = {
   },
   demolish(p, id) { const b = ownB(p, id); return b && b.type !== 'lander' ? demolish(b) : null; },
   repair(p, id) { const b = ownB(p, id); return b ? requestRepair(p, b) : 'That building is gone.'; },
-  /** A dome's glass (The Grey Sound): mend it for Cement, or (`raise`) put it up again once broken. Mend every flooded factory under it. */
+  /** A dome's glass (The Gray Sound): mend it for Cement, or (`raise`) put it up again once broken. Mend every flooded factory under it. */
   seaGlass(p, id, raise) { const b = ownB(p, id); return b ? seaGlassWork(p, b, !!raise) : 'That building is gone.'; },
   seaMendAll(p, id) { const b = ownB(p, id); return b ? seaMendAll(p, b) : 'That building is gone.'; },
   /** Lay the shortest road from storage to building `id` (its panel's Lay road). */
@@ -674,7 +674,7 @@ const ORDERS = {
   outpost(p, uid, i, j) { const u = ownU(p, uid, 'craft'); return u ? orderShuttleOutpost(p, u, i | 0, j | 0) : 'That Shuttle is gone.'; },
   /** Craft uid back to its pad (a job not yet under way called off). */
   craftHome(p, uid) { const u = ownU(p, uid, 'craft'); return !!u && recallCraft(u); },
-  /** Submarines `ids` turn their engines off (`off`), or on again (The Grey Sound). How many did. */
+  /** Submarines `ids` turn their engines off (`off`), or on again (The Gray Sound). How many did. */
   subQuiet(p, ids, off) { return S.ocean ? subQuiet(p, ownIds(p, Array.isArray(ids) ? ids : []), !!off) : 0; },
   /** Destroyers `ids`: 'move' to (i, j), 'hold', 'attack' enemy tid, 'escort' p's ship tid, 'patrol' to (i, j) and back, 'home' to a Port. How many took it. */
   navy(p, ids, kind, tid, i, j) { if (!['move', 'hold', 'attack', 'escort', 'patrol', 'home'].includes(kind)) return 0; return orderNavy(p, ownIds(p, Array.isArray(ids) ? ids : []), kind, tid | 0, i | 0, j | 0); },
@@ -702,6 +702,12 @@ const ORDERS = {
   treeBurn(p, ids, k) { agManual(p, ownIds(p, ids).map(getE)); return S.forest ? woodBurnOrder(p, ownIds(p, ids), k | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (Torches set tree k alight)
   trunkCut(p, ids, t) { agManual(p, ownIds(p, ids).map(getE)); return S.forest ? woodGapOrder(p, ownIds(p, ids), t | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (Torches cut through the fallen trunk on tile t)
   treeShoot(p, ids, k) { return S.forest && Array.isArray(ids) ? woodShoot(p, ids, k | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (Mortar Pits shoot tree k down)
+  gemTurn(p, ids, k, a) { const l = Array.isArray(ids) ? ids : []; agManual(p, ownIds(p, l).map(getE).filter(isArmy)); return S.geode ? gemTurnOrder(p, l, k, a) : { n: 0, why: 'There are no big crystals here.' }; }, // (The Geode: a Worker or Warbot turns crystal k to point the way a)
+  gemShoot(p, ids, c) { agManual(p, ownIds(p, ids).map(getE)); return S.geode ? gemShootOrder(p, Array.isArray(ids) ? ids : [], c) : { n: 0, why: 'There are no big crystals here.' }; }, // (robots with guns and Mortar Pits shoot crystal or heap c till it blows up)
+  /** The Salt Mirror: the army robots `ids` go to (i, j) side by side; follow the enemy's trail on tile (i, j); shoot the crust on tile t till it breaks (Mortar Pits too). { n, why } */
+  saltSpread(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltSpreadOrder(p, ownIds(p, ids), i | 0, j | 0) : { n: 0, why: 'There is no salt crust here.' }; },
+  saltFollow(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltFollowOrder(p, ownIds(p, ids), i | 0, j | 0) : { n: 0, why: 'There are no trails here.' }; },
+  saltBreak(p, ids, t) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltBreakOrder(p, Array.isArray(ids) ? ids : [], t | 0) : { n: 0, why: 'There is no salt crust here.' }; },
   trunkClear(p, t) { return S.forest ? woodClearOrder(p, t | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (a Worker clears the fallen trunk on tile t)
   park(p, ids, i, j) { return orderPark(p, ownIds(p, ids), i, j); },
   /**
@@ -805,9 +811,9 @@ const ORDERS = {
   /** Call Atmosphere Engine `id`'s Storm Front off. */
   atmosStormOff(p, id) { const b = ownB(p, id); if (b && BDEFS[b.type].atmos) atmosStormOff(b); },
   /** Terraforming stage 5: aim Leveller `id` at the hill under tile t (setLevelAim). '' or why not. */
-  levelAim(p, id, t) { const b = ownB(p, id); return b && BDEFS[b.type].lvl ? setLevelAim(b, Number.isInteger(t) ? t : -1) : 'That Leveller is gone.'; },
+  levelAim(p, id, t) { const b = ownB(p, id); return b && BDEFS[b.type].lvl ? setLevelAim(b, Number.isInteger(t) ? t : -1) : 'That Leveler is gone.'; },
   /** Terraforming stage 5: Leveller `id` raises a ridge along `line` (tile indices, each beside the last: setLevelRidge). '' or why not. */
-  levelRidge(p, id, line) { const b = ownB(p, id); return b && BDEFS[b.type].lvl ? setLevelRidge(b, Array.isArray(line) && line.length <= LVL.ridgeMost ? line.slice() : line) : 'That Leveller is gone.'; },
+  levelRidge(p, id, line) { const b = ownB(p, id); return b && BDEFS[b.type].lvl ? setLevelRidge(b, Array.isArray(line) && line.length <= LVL.ridgeMost ? line.slice() : line) : 'That Leveler is gone.'; },
   /** Call Leveller `id` off its hill or its ridge. */
   levelStop(p, id) { const b = ownB(p, id); if (b && BDEFS[b.type].lvl) levelStop(b); },
   /** Call off Lance `id`'s charge (the charge is lost). */
@@ -1079,7 +1085,7 @@ const ORDER_ARGS = {
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
-  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
+  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
   trainArmor: 'id', trainStream: 'id', trainLong: 'id', trainStrip: 'id TRAIN_UPS', trainAssault: 'id n n ids', trainAssaultOff: 'id', trainCar: 'id CARS', trainDeploy: 'id n n', trainLay: 'id on',
   trains: 'ids stream|long|armor|car|strip|lay upgradeOrOn?', allyCmd: 'n ALLY_KINDS goodOrN? n? id?', sendAttack: 'id n on?', fireMissile: 'id', missileAt: 'id n n', nukeAt: 'id n n',
   lanceAim: 'id n n', lanceReactor: 'id on', lanceStop: 'id', liftCall: 'id DROPS', liftSend: 'id GOOD on', liftReserve: 'id GOOD n', liftDir: 'id n', gupBegin: 'id', gupStop: 'id', mandateAim: 'id n', mandateStop: 'id',

@@ -52,9 +52,9 @@ if (want('rules')) {
         const R = r.reports[r.reports.length - 1];
         if (!R || !R.by) return;
         for (const s of contPeople(r)) {
-          const L = contReportOf(R, s), a = L.indexOf('§ Our lines'), z = L.findIndex((x, i) => i > a && x[0] === '§');
+          const L = contReportOf(R, s), a = L.indexOf('§ Our side'), z = L.findIndex((x, i) => i > a && x[0] === '§');
           if (a >= 0) { own++; if (L.slice(a, z).some((x) => x.startsWith(contSideName(r, s) + ':') )) us++; }
-          const f = L.indexOf('§ Long-range listening');
+          const f = L.indexOf('§ Other sides');
           if (f >= 0 && L.slice(f + 1, L.findIndex((x, i) => i > f && x[0] === '§')).some((x) => /^(Our |We |Your )/.test(x))) foreign++;
         }
       });
@@ -84,7 +84,7 @@ if (want('rules')) {
           if (contGroups(run, 1).some((g) => (run.moved || []).includes(g.id))) moved++;
           while (run.phase !== 'plan' && run.phase !== 'over') { for (const b of run.battles.slice()) if (!b.result) contAutoResolve(run, b); if (run.battles.every((b) => b.result)) contAdvance(run); }
           if (run.phase === 'over' || !run.sides[1].alive) break;
-          if (run.sides[1].reserve < res && !contReportOf(run.reports[run.reports.length - 1], 1).some((x) => /abandoned/.test(x))) spent++;
+          if (run.sides[1].reserve < res && !contReportOf(run.reports[run.reports.length - 1], 1).some((x) => /Home territory lost/.test(x))) spent++;
           if (run.sides[1].cards.length < cards) spent++;
           if (contFile(run, 1).p.some(Boolean)) picked++;
           had++;
@@ -259,7 +259,7 @@ for (const part of ['room', 'play', 'back', 'deals'].filter(want)) {
       R.tick(20); R.link(2); ok(R.same() && !A.base.sides[2].away, 'back within the minute: nothing lost');
       const y = A.base.turn; R.drop(2); for (const p of [0, 1]) cgmReady(R.dev[p].G, true); R.deliver(); R.tick(50); const waited = A.base.turn === y && A.C.stage === 'plan';
       R.tick(20); ok(waited && A.base.sides[2].away === 1 && (A.base.turn > y || A.C.stage === 'battles'), 'out for a minute: the computer holds their ground and the year goes on without them', { waited, away: A.base.sides[2].away, y, turn: A.base.turn });
-      year(R, r); year(R, r); ok(R.same() && cgmStatus(A, 2).text === 'Away: ground held', 'for as long as it takes');
+      year(R, r); year(R, r); ok(R.same() && cgmStatus(A, 2).text === 'Away: computer plays', 'for as long as it takes');
       R.link(2); R.tick(3); ok(R.same() && !A.base.sides[2].away && R.dev[2].G.base.turn === A.base.turn, 'and hands it back the moment they are here', { same: R.same(), a: A.base.sides[2].away }); 
       cgmBye(R.dev[1].G); R.deliver(); R.drop(1); ok(A.base.sides[1].away === 1, 'somebody leaving is covered at once');
       year(R, r); ok(R.same(), 'and the others play on'); }
@@ -400,7 +400,7 @@ for (const part of ['room', 'play', 'back', 'deals'].filter(want)) {
       // the last person isn't there; the first has an older copy
       const seats = [0, 1, 2, 3].map((s) => (s < n - 1 || n === 2 && s < 2 ? 'P' + s : null)), Q = again(n, o, now.map((c, p) => (p ? c : old[p])), seats), A = Q.live()[0];
       if (Q.live().length !== seats.filter(Boolean).length || !Q.same() || A.base.turn !== now[0].turn) { off.push(['back', k, Q.live().length, A && A.base.turn, now[0].turn]); continue; }
-      if (n > 2 && (A.base.sides[n - 1].away !== 1 || cgmStatus(A, n - 1).text !== (A.base.sides[n - 1].alive ? 'Away: ground held' : 'Carrier dark'))) off.push(['held', k, A.base.sides[n - 1].away, A.base.sides[n - 1].alive, cgmStatus(A, n - 1).text]);
+      if (n > 2 && (A.base.sides[n - 1].away !== 1 || cgmStatus(A, n - 1).text !== (A.base.sides[n - 1].alive ? 'Away: computer plays' : 'Out of the campaign'))) off.push(['held', k, A.base.sides[n - 1].away, A.base.sides[n - 1].alive, cgmStatus(A, n - 1).text]);
       for (let y = 0; y < 2; y++) year(Q, r);
       if (!Q.same()) off.push(['on', k]);
       if (n > 2 && A.base.phase !== 'over') { // the missing one comes, by the code: the whole log, and their own old copy

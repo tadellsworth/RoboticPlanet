@@ -84,7 +84,7 @@ const GAMES = [
         const el = document.getElementById(id === 'm-start' ? 'm-start-list' : id);
         if (el.tagName === 'SELECT') { if (el.disabled || !el.getClientRects().length) return id; el.value = String(v); el.dispatchEvent(new Event('change')); return ''; }
         if (el.type === 'checkbox') return el.checked === v ? '' : press(el.closest('label'));
-        if (el.classList.contains('m-pick')) { const no = press(el), card = document.querySelector(`#m-picker-body [data-v="${v}"]`); if (no) return no; card.scrollIntoView({ block: 'center' }); return press(card); }
+        if (el.classList.contains('m-pick')) { const no = press(el), card = document.querySelector(`#m-picker-body [data-v="${v}"]`), page = card && card.closest('.mk-page'); if (no) return no; if (page && page.hidden) { const t = press(document.getElementById(page.getAttribute('aria-labelledby'))); if (t) return t; } card.scrollIntoView({ block: 'center' }); return press(card); }
         return press(el.querySelector(`[data-v="${v}"]`));
       };
     });
@@ -175,7 +175,7 @@ const GAMES = [
     UI.menu.mode = 'versus'; UI.menu.shape = SHAPE_PRESETS.findIndex((p) => p.ocean); syncMenu(); l.push(row.querySelector('.m-why').textContent, opts());
     return l;
   });
-  check('Titanium: off unless picked, and then in the game, the Global War too; not in Horde or The Grey Sound, and it says so', JSON.stringify(ti) === JSON.stringify(['none', '', true, 1, '', true, 'Not in Horde', 'none', '', true, 'Not on this map', 'none']), ti);
+  check('Titanium: off unless picked, and then in the game, the Global War too; not in Horde or The Gray Sound, and it says so', JSON.stringify(ti) === JSON.stringify(['none', '', true, 1, '', true, 'Not in Horde', 'none', '', true, 'Not on this map', 'none']), ti);
   // By hand, with the mouse and the keys: names, Reset and Undo, Esc and Back.
   await get(() => { UI.menu = JSON.parse(window.fresh); showSetupView('first'); syncMenu(); });
   await p.click('#m-adv-toggle');

@@ -2,7 +2,7 @@
 // Rejoin is offered:
 //  - The Orbital platforms: with a Gunship selected the bar's tip is a Gunship's; a warbot's as ever. A Drop Outpost's panel has a Shuttle
 //    land it (on Crossroads a Cargo Plane, as ever).
-//  - A Dropship there and a Troop Sub on The Grey Sound: the Land buttons say how many can go, by themselves as warbots come and go, on the
+//  - A Dropship there and a Troop Sub on The Gray Sound: the Land buttons say how many can go, by themselves as warbots come and go, on the
 //    panel, in the Army panel's tab and in the banner; a press with nobody to go says why; a real press and landing takes that many.
 //  - A multiplayer game (a stand-in for the relay and the other device): Rejoin is remembered while it goes on, forgotten once its end is
 //    shown, and stays forgotten when the line comes back (a shared campaign's only once the campaign is over); a restore point taken after all remembers it again.
@@ -65,7 +65,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check(`${name}: the Land button says how many can go, by itself as they come and go`, three === 'Land 3 Warbots' && one === 'Land 1 Warbot' && six === 'Land 6 Warbots' && none === 'Land Warbots', [three, one, six, none]);
     await page.click('#sh-sp-sq-w'); await page.waitForTimeout(300);
     const no = await page.evaluate(() => ({ mode: R.mode, sheet: !!document.getElementById('sh-sp-sq-w') })), why = await lastToast(page);
-    check(`${name}: a press with nobody to go says why and picks nothing`, no.mode !== 'space' && no.sheet && why === `No armed warbots to spare that can get to its ${key === 'ocean' ? 'Sub Pen' : 'Launch Pad'}.`, [no, why]);
+    check(`${name}: a press with nobody to go says why and picks nothing`, no.mode !== 'space' && no.sheet && why === `No free armed warbots can reach its ${key === 'ocean' ? 'Sub Pen' : 'Launch Pad'}.`, [no, why]);
     await page.evaluate(() => { __men(2); openArmySheet('air'); });
     const row = await comes(page, '[data-act="spsquad"][data-k="warbot"]', '2 Warbots');
     check(`${name}: the Army panel's row says it too`, row === '2 Warbots', row);
@@ -88,7 +88,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.screenshot({ path: path.join(out, 'gunship.png') });
       const fit = await page.evaluate(() => { const r = document.querySelector('.sel-mouse').getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
       const both = await page.evaluate(() => { selectBots([__g, __w]); }) || await tip(page), w = await page.evaluate(() => { selectBots([__w]); }) || await tip(page), usual = await page.evaluate(() => SEL_MOUSE_HINT);
-      check('A Gunship selected: the tip says how it attacks, holds over space and goes home, and it fits', /Gunships attack it; open space or ground, and they hold there\. Right-click a Launch Pad of yours/.test(t) && !/Barracks/.test(t) && fit, [t, fit]);
+      check('A Gunship selected: the tip says how it attacks, holds over space and goes home, and it fits', /Gunships attack it\. Right-click open space or ground and they hold there\. Right-click a Launch Pad of yours/.test(t) && !/Barracks/.test(t) && fit, [t, fit]);
       check('Warbots selected, with a Gunship or without: the usual tip', both === usual && w === usual, [both, w]);
       const desc = await page.evaluate(() => { const L = getE(S.players[ME].lander); selectBots([]); const D = addBuilding(ME, 'dropost', L.x + 5, L.y + 5, true); D.airSupply = true; D.keep = { fuel: 3 }; openBuildingSheet(D); refreshSheet(); return [document.querySelector('#sheet .desc').textContent, document.getElementById('sh-keep-hint').textContent]; });
       await page.screenshot({ path: path.join(out, 'drop-outpost.png') });
@@ -140,7 +140,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const menu = await page.evaluate(() => { const b = document.getElementById('m-rejoin'); return { hidden: b.hidden, info: netRejoinInfo() }; });
     check('The page reloaded from the end screen: the main menu has no Rejoin button', menu.hidden && !menu.info, menu);
   };
-  await Promise.all([craft('orbital', 'launchpad', 'dropship', 'Orbital platforms, Dropship'), craft('ocean', 'subpen', 'troopsub', 'The Grey Sound, Troop Sub'), rejoin()]); // (three pages side by side)
+  await Promise.all([craft('orbital', 'launchpad', 'dropship', 'Orbital platforms, Dropship'), craft('ocean', 'subpen', 'troopsub', 'The Gray Sound, Troop Sub'), rejoin()]); // (three pages side by side)
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

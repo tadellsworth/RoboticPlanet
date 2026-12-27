@@ -173,7 +173,7 @@ const BIOME_LOOK = {
     mm: { ground: [70, 64, 84], water: [14, 15, 26], rock: [28, 26, 34], ramp: [106, 94, 124] },
     tex: { ground: ['#2a2632', '#4e4858', '#7a7286'], water: ['#05060a', '#10121e', '#2a2840'], rock: ['#0e0d12', '#22202a', '#46424e'] },
   },
-  // The Grey Sound's sea bed: grey silt and dark rock (its light is laid over them: js/ocean-bed-ui.js). It is never seen
+  // The Gray Sound's sea bed: grey silt and dark rock (its light is laid over them: js/ocean-bed-ui.js). It is never seen
   // by day, so the overviews show it as it looks down there, in the sea's teal (mmOwn: not the pictures' own colours).
   seafloor: {
     level: [['#4a5250', '#555e5b'], ['#59625f', '#656e6a'], ['#656e6a', '#717a75'], ['#717a75', '#7e8782'], ['#7e8782', '#8b948e']],
@@ -184,6 +184,26 @@ const BIOME_LOOK = {
     tex: { ground: ['#3c4440', '#65706a', '#a4aea5'], water: ['#04090c', '#0b1c24', '#1c3c46'], rock: ['#161b1d', '#3a4346', '#7c8886'] },
     mm: { ground: [44, 78, 82], water: [9, 26, 36], rock: [18, 32, 38], ramp: [84, 122, 122], chasm: [3, 11, 20], fertile: [62, 96, 60], cave: [27, 50, 56] }, mmOwn: true,
     plantScale: [1.3, 1.25, 1.3, 1.1, 1.3, 1.2],
+  },
+  // The Geode: grey-violet stone and dark rock (its own floor is laid over it: js/geode-ui.js).
+  geode: {
+    level: [['#6e6672', '#7a7280'], ['#7e7582', '#8a818e'], ['#867c88', '#968c98'], ['#928894', '#a096a2'], ['#9c929e', '#aaa0ac']],
+    theme: { cliffTop: '#5c4e6e', cliffBottom: '#221a2c', slope: '#8a7e96', water: '#16121e', waterEdge: '#40345a',
+      rock: '#2e2832', rockTop: '#40364a', rockHi: '#7a6a90', rockShadow: '#120e16' },
+    hi: '236,226,248', lo: 'rgba(18,10,28,0.22)',
+    grain: ['rgba(30,20,40,0.2)', 'rgba(240,230,255,0.16)', 'rgba(150,136,164,0.45)', 'rgba(16,10,24,0.28)'],
+    mm: { ground: [122, 112, 128], water: [22, 18, 30], rock: [40, 34, 46], ramp: [142, 132, 148] },
+    tex: { ground: ['#5a5260', '#8a808e', '#c4b8c8'], water: ['#0a0810', '#16121e', '#30284a'], rock: ['#1a161e', '#2e2832', '#6a5e74'] }, mmOwn: true,
+  },
+  // The Salt Mirror: pale salt and desert soil (its own ground is laid in their place: js/salt-ui.js).
+  salt: {
+    level: [['#a08058', '#ac8b62'], ['#ad8d64', '#ba9a70'], ['#b89668', '#c6a578'], ['#c4a478', '#d2b488'], ['#cfb088', '#dcc09a']],
+    theme: { cliffTop: '#a07c52', cliffBottom: '#4e3a26', slope: '#c0a074', water: '#2b98a8', waterEdge: '#f1f6f9',
+      rock: '#80603e', rockTop: '#98764e', rockHi: '#c8a67a', rockShadow: '#382818' },
+    hi: '255,244,222', lo: 'rgba(60,40,20,0)',
+    grain: ['rgba(80,54,30,0.16)', 'rgba(255,240,214,0.18)', 'rgba(170,140,100,0.4)', 'rgba(50,34,20,0.24)'],
+    mm: { ground: [168, 204, 230], water: [30, 136, 150], rock: [128, 96, 62], ramp: [200, 170, 126], chasm: [30, 136, 150] },
+    tex: { ground: ['#8fb4cf', '#a8cce6', '#eaf3f9'], water: ['#0e5670', '#2b98a8', '#8fdce0'], rock: ['#5a4028', '#80603e', '#c8a67a'] }, mmOwn: true,
   },
   polar: {
     level: [['#9fb0c2', '#aebfd0'], ['#c3d0dd', '#d3dee9'], ['#d6e0ea', '#e4ecf3'], ['#e2eaf2', '#eef3f8'], ['#ecf2f7', '#f8fbfd']],
@@ -200,8 +220,8 @@ const MM_DESERT = {};
 
 /** The textures, palette and overview colours for one region of a mixed planet. */
 function biomeRegion(key) {
-  const biome = artBiome(key), look = BIOME_LOOK[biome] || BIOME_LOOK.desert;
-  const nl = typeof landNew === 'function' && landNew(); // (the natural ground: js/land-ready.js)
+  const biome = artBiome(key), look = BIOME_LOOK[key] || BIOME_LOOK[biome] || BIOME_LOOK.desert;
+  const nl = typeof landNew === 'function' && landNew(); if (nl) landStandIn(biome); // (the natural ground: js/land-ready.js)
   if (!nl || !landFar(biome)) { // (Ithaca I: a region far from the first view is sent for later)
     ensureBiomeArt(biome);
     if (nl) { ensureLandArt(biome); ensureLandMetal(biome); landFetch('ground-nl-' + biome, `biomes/${biome}/land-ground.webp`); } else {
@@ -237,7 +257,7 @@ function mixBiomeRGB(a, b, weight) {
 function applyBiome() {
   if (typeof wildOn === 'function' && wildOn()) ensureMurmurArt();
   if (typeof advOn === 'function' && advOn()) ensureAdvArt(); // (Titanium)
-  if (S && ((S.landmarks && S.landmarks.length) || S.town || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
+  if (S && ((S.landmarks && S.landmarks.length) || S.town || S.dam || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
   if (S && spaceMap() && typeof ensureSpaceArt === 'function') ensureSpaceArt(); // (js/space.js: the space maps only)
   if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp, chasm: MM_COLORS.chasm, fertile: MM_COLORS.fertile, [R_BOULDER]: MM_COLORS[R_BOULDER] }); }
   const L = R.world = typeof worldLook === 'function' ? worldLook() : null; // (Ithaca I: every region's, js/worldview.js)
@@ -254,8 +274,10 @@ function applyBiome() {
   if (second) for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
     R.biomeMix[tIdx(i, j)] = S.caves ? (S.cave[tIdx(i, j)] ? 1 : 0) : biomeMixAt(i, j, S.W, S.H, S.seed, S.settings.biomeBoundary);
   }
-  if (!S.ocean && typeof seaBedDrop === 'function') seaBedDrop(); // (The Grey Sound's light let go: js/ocean-bed-ui.js)
+  if (!S.ocean && typeof seaBedDrop === 'function') seaBedDrop(); // (The Gray Sound's light let go: js/ocean-bed-ui.js)
   if (!S.forest && typeof woodDrop === 'function') woodDrop(); // (likewise the Giant Forest's pictures: js/forest-ui.js)
+  if (!S.geode && typeof gemDrop === 'function') gemDrop(); // (and the Geode's: js/geode-ui.js)
+  if (!S.salt && typeof saltDrop === 'function') saltDrop(); // (and the Salt Mirror's: js/salt-ui.js)
   if (S.ug && typeof ensureCaveArt === 'function') { R.ugL = null; ensureCaveArt(); } // (caves under the map: the looks its biomes call for, js/caves-ui.js)
 }
 
@@ -514,7 +536,7 @@ function loadArtKey(key, entry) {
       }
       if (key.startsWith('icon-')) applyGoodIcons();
       if (onChange) onChange(key);
-    }, () => { artFailed++; if (baked) { artBakedLeft--; ART_WAIT.delete(key); if (typeof landLost === 'function') landLost(key); } console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Grey Sound's ground, with its own pictures: ensureSeaArt)
+    }, () => { artFailed++; if (baked) { artBakedLeft--; ART_WAIT.delete(key); } if (typeof landLost === 'function') landLost(key, entry.src); console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Gray Sound's ground, with its own pictures: ensureSeaArt)
   }
 }
 
@@ -811,6 +833,7 @@ function gpuReset() {
   if (R.radfx) R.radfx.ruin = {};
   if (R.ruinfx) R.ruinfx.debris = {};
   if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
+  if (typeof damForget === 'function') damForget(); // (js/dam.js)
   empty(WORK_TOOLS); empty(GOODS_CRATES); CITY_LED.clear(); _megaNightLayers = new WeakMap();
   if (typeof MM === 'object') { zap(MM, 'tiles', 'base', 'baseCtx'); MM.dirty = true; }
   // The time of day's (js/daynight.js), the sunset's (js/sunset.js) and the land beyond the map's (js/nature.js).
@@ -828,6 +851,8 @@ function gpuReset() {
   if (typeof RSP === 'object') { RSP.spr = {}; RSP.fit.clear(); zap(RSP, 'rocks', 'far', 'tiles'); }
   if (typeof ORBV === 'object') { zap(ORBV, 'far'); ORBV.tint = {}; }
   if (typeof woodDrop === 'function') woodDrop();
+  if (typeof gemDrop === 'function') gemDrop();
+  if (typeof saltDrop === 'function') saltDrop();
   if (typeof UI === 'object' && UI.icons) UI.icons = {}; // (the build menu's pictures, drawn from the art)
   // The map, baked again on new canvases (the old ones may not be back yet).
   zap(R, 'map', 'mapCtx', 'glowMap', 'terr', 'terrCtx');
@@ -984,7 +1009,7 @@ function bakeMap() {
   if (typeof landBaked === 'function') landBaked(); // (js/land-ready.js)
   R.roadPc.clear();
   R.ugS = R.ugBase = null; // (the caves under the map: js/caves-ui.js)
-  R.seaFloors = null; // (the floors of the Grey Sound's domes, which show the roads as baked: js/ocean-ui.js)
+  R.seaFloors = null; // (the floors of the Gray Sound's domes, which show the roads as baked: js/ocean-ui.js)
   // A completely flat map uses the mid-level colours.
   let maxElev = 0;
   for (let t = 0; t < S.W * S.H; t++) if (S.elev[t] > maxElev) maxElev = S.elev[t];
@@ -1023,7 +1048,7 @@ function bakeMap() {
     drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
     drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
   }
-  bakeGlow();
+  bakeGlow(!!R.land && Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0) < 0.02); // (by day a piece's follows its ground: landStep)
   if (typeof duskSilReset === 'function') duskSilReset(); // (the plants' sunset silhouettes are made again for the new map)
   if (!R.terr) R.terr = document.createElement('canvas');
   R.terr.width = S.W; R.terr.height = mapRows();
@@ -1052,7 +1077,6 @@ function flushTiles() {
   }
   if (!S.dirtyTiles.length) { if (R.land) landLater(); return; } // (what waits, a little a frame: js/land-look.js)
   MM.dirty = true;
-  if (R.land) S.dirtyTiles.forEach(landSeen); // (js/land-ready.js)
   const seen = new Set(), done = R.land && landChanged(S.dirtyTiles); // (js/land-look.js: these are painted over the next frames)
   const many = R.land && S.dirtyTiles.length > 4 ? [] : null; // (many at once: landMany)
   for (const t of S.dirtyTiles) {
@@ -1070,6 +1094,7 @@ function flushTiles() {
       for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { const u = inMap(a, b) ? tIdx(a, b) : -1; if (u >= 0 && !seen.has(u)) R.scarLater.q.add(u); }
     }
   }
+  if (R.land && R.scarLater && R.scarLater.q.size) { landMany(R.scarLater.q); R.scarLater.q.clear(); } // (with the changed tiles, not after them: each piece is painted once)
   S.dirtyTiles.length = 0;
   if (R.land) landLater(true);
 }
@@ -1089,7 +1114,6 @@ function roadsRepaint(seen) {
 
 /** Paint tile t again everywhere it's baked: the map, its glow and sunset silhouettes, and the sharp chunks. */
 function repaintTile(t) {
-  if (typeof landSeen === 'function') landSeen(t); // (js/land-ready.js)
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const ch of R.hd.chunks.values()) if (ch.j0 >= S.H + 16 && i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; } // (below ground; a chunk that begins above that is the land's own bottom edge: hdBake)
   if (R.land && (!R.mapCtx || landTouch(i, j))) return; // (nothing is baked yet: the bake will paint it; or it's painted a little at a time: js/land-look.js)
@@ -1128,7 +1152,7 @@ function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on t
   const g = alone ? 0 : 1;
   i0 = Math.max(0, i0 - g); j0 = Math.max(0, j0 - g); i1 = Math.min(S.W - 1, i1 + g); j1 = Math.min(S.H - 1, j1 + g);
   const ctxs = [R.mapCtx];
-  if (R.hd && !alone) for (const ch of R.hd.chunks.values()) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
+  if (R.hd && !alone) for (const ch of [...R.hd.chunks.values(), ...(R.land && LANDR.job ? LANDR.job.made.values() : [])]) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
   for (const ctx of ctxs) {
     if (R.land) landBake(ctx, i0, j0, i1, j1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) drawTile(i, j, ctx);
@@ -1140,7 +1164,6 @@ function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on t
     ctx.restore();
   }
   if (alone) return;
-  if (typeof LANDR === 'object' && LANDR.change) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) landSeen(tIdx(i, j));
   if (R.glowMap) glowTiles(i0, j0, i1, j1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i0, j0, i1, j1);
   MM.dirty = true;
@@ -1152,7 +1175,7 @@ function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on t
  * map of its own, GLOW_PX a tile, which is added on at night (drawBiomeGlow).
  */
 const GLOW_PX = 16;
-function bakeGlow(bare) { // (bare: nothing painted yet, js/land-ready.js)
+function bakeGlow(bare) { // (bare: nothing painted yet)
   const old = R.glowMap && R.glowMap.c, oldG = R.glowMap && R.glowMap.g;
   R.glowMap = null;
   const biomes = R.world ? R.world.reg.filter(Boolean).map((g) => g.biome) : R.secondRegion ? [R.biome, R.secondRegion.biome] : [R.biome];
@@ -1172,8 +1195,13 @@ function bakeGlow(bare) { // (bare: nothing painted yet, js/land-ready.js)
   for (let n = 1; n <= PLANT_KINDS && !g; n++) if (biomes.some((b) => ART[`plant-${b}-${n}-glow`])) g = oldG || document.createElement('canvas');
   if (g) { g.width = c.width; g.height = c.height; } else if (oldG) oldG.width = oldG.height = 0;
   R.glowMap = { c, ctx, occ: new Uint8Array(S.W * S.H), g, gctx: g && g.getContext('2d') };
-  if (g && R.biome === 'seafloor') R.glowMap.bare = { ctx: R.glowMap.gctx, occ: new Uint8Array(S.W * S.H) }; // (the Grey Sound: which tiles glow without their plants, so close up next to nothing is laid over the screen)
+  if (g && R.biome === 'seafloor') R.glowMap.bare = { ctx: R.glowMap.gctx, occ: new Uint8Array(S.W * S.H) }; // (the Gray Sound: which tiles glow without their plants, so close up next to nothing is laid over the screen)
   if (!bare) glowTiles(0, 0, S.W - 1, S.H - 1);
+}
+/** Region b's pictures have come in after the map was baked (landRenew, js/land-ready.js): if its plants glow, theirs is kept apart from now on (bakeGlow's g; what glows so far is none of theirs), or it would stay blurred close up. */
+function glowApart(b) {
+  const G = R.glowMap; if (!G || G.g) return;
+  for (let n = 1; n <= PLANT_KINDS && !G.g; n++) if (ART[`plant-${b}-${n}-glow`]) { const g = G.g = document.createElement('canvas'); g.width = G.c.width; g.height = G.c.height; G.gctx = g.getContext('2d'); G.gctx.drawImage(G.c, 0, 0); }
 }
 
 /** Redraw the night glow of tiles i0..i1 × j0..j1 (ground, water, and any plant's glow reaching them). */
@@ -1523,7 +1551,7 @@ function drawMapLayer(ctx, ox, oy, z) {
 }
 /** (drawMapLayer, inside: rows 0 to `rows` of the grid, from the whole bake or in sharp chunks.) */
 function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
-  if (!level && R.land && !under) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z); // (what is about to be shown is painted first: js/land-look.js)
+  if (!level && R.land && !under) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z); // (what isn't painted yet of what is shown comes first: js/land-look.js)
   if (!level) { ctx.drawImage(base, ox, oy + (under ? S.ug.k * z : 0), S.W * z, S.H * z); return; }
   if (!R.hd) hdReset();
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;
@@ -1622,6 +1650,7 @@ function drawTile(i, j, ctx = R.mapCtx) {
   try {
     paintTile(ctx, i, j, other, Math.min(mix, 1 - mix));
     if (S.scrap) paintScrapTile(ctx, i, j);
+    if (S.geode && typeof gemStandTile === 'function') gemStandTile(ctx, i, j); // (The Geode: the crystals of its walls: js/geode-ui.js)
   } finally {
     if (local !== primary) {
       R.biome = primary.biome; R.look = primary.look; R.tex = primary.tex; THEME = primary.theme;
@@ -1649,7 +1678,7 @@ function blendTexture(ctx, art, weight, i, j, x, y) {
 
 function paintTile(ctx, i, j, other, blend) {
   const x = i * TP, y = j * TP, t = tIdx(i, j);
-  const terr = pillarAt(t) || S.forest ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js)
+  const terr = pillarAt(t) || S.forest || S.geode || S.salt ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js; the Geode's walls too: js/geode-ui.js; and the Salt Mirror's rocks, brine and holes: js/salt-ui.js)
   if (terr === T_CHASM && R.void) { if (R.land) landTile(ctx, i, j); else drawVoidTile(ctx, i, j, x, y); return; }
   const fertArt = R.land ? landTile(ctx, i, j) : paintGround(ctx, i, j, x, y, t, terr, other, blend); // (window.NEWLAND: js/land-look.js)
   if (lavaAnywhere() && !R.land) lavaCorners(ctx, i, j, x, y);
@@ -1664,7 +1693,7 @@ function paintTile(ctx, i, j, other, blend) {
   if (R.meadow && !R.land && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y); // (R.land: landMeadow)
   if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
   if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
-  const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Grey Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
+  const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Gray Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
   if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t) && !(R.land && !ctx.over && landScarred())) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
   if ((S.ewK || S.caveIn) && typeof t4PaintTile === 'function') t4PaintTile(ctx, i, j, x, y, t); // (an earthwork, a caved-in tunnel's groove: js/terraform4.js)
   if (R.land) drawSeepTile(ctx, i, j, x, y, t, false); // (window.NEWLAND: under everything that is built or grows there; on open land it is in the ground's own picture already)
@@ -1704,14 +1733,15 @@ function paintTile(ctx, i, j, other, blend) {
 /** (paintTile, first part) The bare ground of tile (i, j): its texture, water, rock, cliffs and shores. True where its fertile soil is painted. */
 function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
   const n = fbm(i / 6, j / 6, 991, 3);
-  if (!ctx.over) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
+  if (!ctx.over && !S.salt) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
   const tex = R.tex || {}, look = R.look || BIOME_LOOK.desert;
   let fertArt = false;
   if (ctx.over) { /* (its floor is there already) */ }
   else if (R.grave && (terr === T_GROUND || terr === T_ROCK)) { graveDeckPaint(ctx, i, j, x, y, t); } // (The Graveyard: a hulk's plating, its torn edges and wreckage: js/grave.js)
   else if ((R.orbital || (R.vf && vfStationAt(i, j))) && (terr === T_GROUND || terr === T_ROCK)) { orbDeckPaint(ctx, i, j, x, y, t); } // (Orbital platforms, and The Void Fleet's home stations: a deck's plating and railing over the ground)
   else if (tex.ground) {
-    drawTexture(ctx, tex.ground, i, j, x, y);
+    if (S.salt) saltGround(ctx, i, j, x, y); // (The Salt Mirror's, clear where the sky shows in the water: js/salt-ui.js)
+    else if (!(S.geode && gemGround(ctx, i, j, x, y))) drawTexture(ctx, tex.ground, i, j, x, y); // (The Geode's own floor: js/geode-ui.js)
     if (blend && terr === T_GROUND && other.tex.ground) blendTexture(ctx, other.tex.ground, blend, i, j, x, y);
     if (R.biome === 'seafloor' && terr === T_GROUND) seaDrifts(ctx, i, j, x, y); // (the silt's drifts and ripples: js/ocean-bed-ui.js)
     if (terr === T_GROUND) fertArt = paintFertile(ctx, i, j, x, y, t, other, blend); // (fertile soil from its art, soft-edged, under the level's tint, the cliffs and the ramps)
@@ -1762,7 +1792,7 @@ function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
       ctx.beginPath(); ctx.moveTo(rx, ry); ctx.quadraticCurveTo(rx + 4, ry - 3, rx + 8, ry); ctx.stroke();
     }
   } else if (terr === T_CHASM) {
-    if (S.ocean) seaDeepTile(ctx, i, j, x, y); else drawChasm(ctx, i, j, x, y); // (The Grey Sound's trenches: js/ocean-deep-ui.js)
+    if (S.ocean) seaDeepTile(ctx, i, j, x, y); else drawChasm(ctx, i, j, x, y); // (The Gray Sound's trenches: js/ocean-deep-ui.js)
   } else if (terr === T_ROCK && !R.grave) { // (The Graveyard's crags are piles of wreckage: graveDeckPaint)
     if (S.ocean && S.cave[t]) { seaDrifts(ctx, i, j, x, y); seaDeepTile(ctx, i, j, x, y); } // (the rock of a sea cave: js/ocean-deep-ui.js)
     else if (tex.rock && R.biome === 'seafloor') { seaDrifts(ctx, i, j, x, y); seaScars(ctx, i, j, x, y, t); if (seaRockAt(i, j)) seaCrag(ctx, i, j, x, y, tex.rock); } // (a crag worn and rounded, standing in the silt: js/ocean-bed-ui.js)
@@ -1799,7 +1829,7 @@ function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
   if (terr === T_GROUND && !ctx.over && !S.road[t] && !R.orbital && !(R.grave && gvReady()) && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
   // Sky islands: the canyon floor lies far below the mesas, in their shade.
   if (terr !== T_WATER && S.elev[t] <= 1 && R.skyFloor) { ctx.fillStyle = S.elev[t] ? 'rgba(20,10,6,0.2)' : 'rgba(20,10,6,0.32)'; ctx.fillRect(x, y, TP, TP); }
-  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j)) && !(R.grave && gvReady())) drawElevation(ctx, i, j, x, y, t, n); }
+  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j)) && !(S.salt && saltLevel(i, j)) && !(R.grave && gvReady())) drawElevation(ctx, i, j, x, y, t, n); }
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   if (!ctx.over) shoreCorners(ctx, i, j, x, y, blend); // (over: only what lies on a cave's floor is wanted)
@@ -1814,6 +1844,7 @@ function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
 function drawPlant(ctx, v, i, j, x, y, glow) {
   if (S.ocean && seaBare(tIdx(i, j))) return; // (nothing grows in a sea cave, on a natural bridge or a hot vent)
   if (S.forest && !forestPlant(i, j)) return; // (js/forest-ui.js)
+  if (S.salt && !saltPlant(i, j)) return; // (nothing grows on the salt: js/salt-ui.js)
   const mix = R.biomeMix?.[tIdx(i, j)] || 0;
   const local0 = (R.land && landFlora(i, j)) || (R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion); // (landFlora: window.NEWLAND, as the ground is drawn)
   // (Ground the biome shift moved on grows its new biome's scenery: js/terraform2.js)
@@ -2744,7 +2775,7 @@ function drawChasm(ctx, i, j, x, y) {
 
 /** Crumbled rims on the clifftop's edges over a sheer drop (3+ levels, or a canyon) to the north, west or east. */
 function drawRimLips(ctx, i, j, x, y, e) {
-  if (S.ocean || !canyonArt('chasm-lip-n')) return; // (The Grey Sound's trenches have rims of their own: js/ocean-deep-ui.js)
+  if (S.ocean || !canyonArt('chasm-lip-n')) return; // (The Gray Sound's trenches have rims of their own: js/ocean-deep-ui.js)
   const drop = (di, dj) => {
     if (!inMap(i + di, j + dj)) return false;
     const u = tIdx(i + di, j + dj);
@@ -2928,7 +2959,7 @@ const ROAD_SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W
 const ROAD_VERGE = {
   desert: ['#2e2014', 0.34], polar: ['#f4f8fb', 0.6], volcanic: ['#0c0a0a', 0.5], jungle: ['#2a2412', 0.3], forest: ['#2a2214', 0.3],
   autumn: ['#2e2014', 0.32], savanna: ['#3a2a16', 0.32], swamp: ['#1e1a10', 0.34], lunar: ['#2a2a2e', 0.36], alien: ['#1c1424', 0.34],
-  springs: ['#2a2214', 0.3], tropical: ['#3a2c18', 0.3], hollow: ['#141012', 0.4], seafloor: ['#1c2626', 0.36],
+  springs: ['#2a2214', 0.3], tropical: ['#3a2c18', 0.3], hollow: ['#141012', 0.4], seafloor: ['#1c2626', 0.36], geode: ['#1e1626', 0.34], salt: ['#4a4238', 0.3],
 };
 
 /** Which of road tile t's sides (N E S W) join on to a road it can drive to (as the code's drawRoad finds them). */
@@ -2937,7 +2968,7 @@ function roadJoinsRaw(t) {
   return ROAD_SIDES.map(([di, dj]) => inMap(i + di, j + dj) && (roadLike(tIdx(i + di, j + dj)) && canStep(t, tIdx(i + di, j + dj)) || roadSoon(t, tIdx(i + di, j + dj))));
 }
 
-/** The same as they are drawn: on The Grey Sound a road runs out on to the stone of a natural bridge (js/ocean-deep-ui.js). */
+/** The same as they are drawn: on The Gray Sound a road runs out on to the stone of a natural bridge (js/ocean-deep-ui.js). */
 function roadJoins(t) { return S.ocean ? seaRoadMeet(t, roadJoinsRaw(t)) : roadJoinsRaw(t); }
 
 /**
@@ -3011,7 +3042,7 @@ function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) 
       ctx.globalAlpha = 0.9; lit(ctx, ART[pc.key], (a) => ctx.drawImage(artMip(a, px), x, y, z, z));
       if (on > 0.01) { const o = wayOwner(t), line = roadTint(pc.mask + '-strip', (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', px); if (line) { ctx.globalAlpha = on * 0.7; ctx.drawImage(line, x, y, z, z); } } // (and its kerbs lit again, as drawRoadGlow lit them)
     }
-    for (const t of S.ocean ? [...list, ...near.keys()] : list) { // (The Grey Sound: its floor is dark, a laid tile painted afresh shows as a pale square: just the sketch's own end, as far as the laid road)
+    for (const t of S.ocean ? [...list, ...near.keys()] : list) { // (The Gray Sound: its floor is dark, a laid tile painted afresh shows as a pale square: just the sketch's own end, as far as the laid road)
       const i = t % W, j = (t / W) | 0;
       if (!inView(i, j, 1)) continue;
       const pc = at(t), x = ox + i * z, y = oy + j * z, by = near.get(t), c = typeof col === 'function' ? col(by ?? t) : col, end = S.ocean && by !== undefined && pc ? seaSketchEnd(pc, t, K, px) : null;
@@ -3033,7 +3064,7 @@ function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) 
  * piece, its first and last tiles the ones narrowed to meet the straight (diag-a, diag-b); fewer are drawn as bends.
  */
 function roadPiece(t) {
-  const nb = roadJoins(t), tier = S.pave[nb.from ?? t] || 1; // (from: The Grey Sound's, seaRoadMeet)
+  const nb = roadJoins(t), tier = S.pave[nb.from ?? t] || 1; // (from: The Gray Sound's, seaRoadMeet)
   if (tier === 3) return xlPiece(t, nb);
   const n = nb[0] + nb[1] + nb[2] + nb[3], T = tier === 2 ? 'asphalt' : 'road', ow = tier === 2 && S.road[t] >= 2 ? '-1w' : '';
   let p, q = 0;
@@ -3097,7 +3128,7 @@ function roadArt(t) {
   pc.mask = pc.key.startsWith('asphalt-') ? pc.key.replace(/^asphalt-/, 'road-').replace('-1w-', '-') : pc.key;
   return pc;
 }
-/** What roadPc keeps of piece pc: its key, and on The Grey Sound the side on which it runs out into a bridge. */
+/** What roadPc keeps of piece pc: its key, and on The Gray Sound the side on which it runs out into a bridge. */
 function roadPcId(pc) { return pc ? pc.key + (pc.nb?.run ?? '') : undefined; }
 
 /**
@@ -3126,7 +3157,7 @@ function drawRoadArt(ctx, i, j, x, y, t) {
   const pc = roadArt(t);
   if (pc && ctx === R.mapCtx) R.roadPc.set(t, roadPcId(pc)); // (what's painted there: roadsRepaint)
   if (!pc) return false;
-  const px = TP * (ctx.hdScale || 1) * (R.drawScale || 1), vc = ROAD_VERGE[R.biome] || ROAD_VERGE.desert;
+  const px = TP * (ctx.hdScale || 1) * (R.drawScale || 1), vc = ROAD_VERGE[S.geode ? 'geode' : S.salt ? 'salt' : R.biome] || ROAD_VERGE.desert;
   const run = S.ocean && pc.nb.run !== undefined, vg = run ? seaRunOut(roadTint(pc.mask + '-verge', vc[0], px), pc) : roadTint(pc.mask + '-verge', vc[0], px); // (run: out into the stone of a natural bridge, js/ocean-deep-ui.js)
   if (vg) { ctx.save(); ctx.globalAlpha = vc[1]; ctx.drawImage(vg, x, y, TP, TP); ctx.restore(); }
   const d = S.ramp[t] ? slopeDir(i, j) : null;
@@ -4223,7 +4254,7 @@ function railGlowTile(ctx, i, j, t) {
   if (S.terrain[t] === T_ROCK && !S.road[t]) { railTunnelGlow(ctx, i, j, t); return; } // (a tunnel's dim strip, vent lamps and portals)
   const pc = railPiece(t), col = railPowerColor(wayOwner(t)), x = i * TP, y = j * TP, key = railArtKey(t, pc), rock = S.ocean && seaRoofAt(t);
   ctx.save();
-  if (rock) seaUnderRock(ctx, rock, 0, 0, TP); // (The Grey Sound: under the rock of a cave's mouth, as roadGlowTile)
+  if (rock) seaUnderRock(ctx, rock, 0, 0, TP); // (The Gray Sound: under the rock of a cave's mouth, as roadGlowTile)
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'butt';
   if (key && ART[key + '-strip']) { // (the track art, Batch 66: its strip and curbs' lines, a soft halo, a pale core; the buffer's lamps)
@@ -4365,7 +4396,7 @@ function drawRailPower(ctx, ox, oy, z, v0, v1) {
   // the pantograph's arcing lights the ground under it.
   for (const [u, run] of railTrainsInView(v0, v1)) {
     const col = railPowerColor(u.owner), pool = lightPool(col);
-    ctx.globalAlpha = (0.14 + 0.4 * on) * (S.ocean ? 0.4 : 1); // (a dry-suited train has its own lights: less of it on The Grey Sound)
+    ctx.globalAlpha = (0.14 + 0.4 * on) * (S.ocean ? 0.4 : 1); // (a dry-suited train has its own lights: less of it on The Gray Sound)
     for (const d of [0.1, -0.7, -1.4, -2.1]) { const p = railGlide(u, d); ctx.drawImage(pool, p.x - 0.6, p.y - 0.6, 1.2, 1.2); }
     if (on > 0.02 && run) {
       const p = railGlide(u, -0.25);
@@ -5092,7 +5123,7 @@ function biomeRes(type) { return type === R_BOULDER || type === R_ORE || type ==
 function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // A Stalk is a clump of Lantern Cane drawn in code for its stage (js/reedcane.js; on the map drawStalks draws them, after
   // the ground round them). Here, as an icon (drawDepletedRes), its foot is set a little low so the clump sits in the middle.
-  if (type === R_STALK && S.ocean && typeof kelpIcon === 'function' && kelpIcon(ctx, cx, cy, s)) return; // (The Grey Sound's is Lantern Kelp)
+  if (type === R_STALK && S.ocean && typeof kelpIcon === 'function' && kelpIcon(ctx, cx, cy, s)) return; // (The Gray Sound's is Lantern Kelp)
   if (type === R_STALK && typeof reedArt === 'function') { drawArt(ctx, reedArt(0, reedState(grow, amt), 'art'), cx, cy + s * 0.28, s); return; }
   const crop = type === R_CROP && landCropOn() ? landCrop(grow, i, j) : null; // (window.NEWLAND: js/land-cane.js)
   const art = crop || (biomeRes(type) ? resArt(type, i, j, false, amt) : ART[RES[type].key]) ||
@@ -6943,7 +6974,7 @@ function drawFreightTrain(ctx, u, sx, sy, s, g, way) {
   });
   const heading = Math.atan2(at(-0.25).y - at(0.25).y, at(-0.25).x - at(0.25).x);
   u.face = heading; // (the locomotive's art, lights and brakes turned with it)
-  if (S.ocean && typeof suitTrain === 'function' && suitTrain(ctx, u, sx, sy, s, at, NW)) return heading; // (The Grey Sound: js/ocean-robots-ui.js)
+  if (S.ocean && typeof suitTrain === 'function' && suitTrain(ctx, u, sx, sy, s, at, NW)) return heading; // (The Gray Sound: js/ocean-robots-ui.js)
   if (u.stream) { drawStreamliner(ctx, u, sx, sy, s, at); return heading; } // (TRAIN_STREAM: its art, ART_GUIDE Batch 50)
   const n = u.carry ? u.carryN || 1 : 0;
   // The art: each car is 8 of its frame's 10 units coupler to coupler (0.62 tiles), so cars sit 0.62
@@ -7366,7 +7397,7 @@ function drawCrawlerArt(ctx, face, x, y, s, owner, deployed, odo, e) {
  * its treads roll (odo); deployed it stands on four outrigger legs with charging pads lit on its deck.
  */
 function drawCrawler(ctx, face, x, y, s, owner, deployed, odo, working, e) {
-  if (S && S.ocean && typeof suitCrawler === 'function' && suitCrawler(ctx, face, x, y, s, owner, deployed, odo, e)) return; // (The Grey Sound: js/ocean-robots-ui.js)
+  if (S && S.ocean && typeof suitCrawler === 'function' && suitCrawler(ctx, face, x, y, s, owner, deployed, odo, e)) return; // (The Gray Sound: js/ocean-robots-ui.js)
   if (ART['crawler@' + owner + '-f0']) { drawCrawlerArt(ctx, face, x, y, s, owner, deployed, odo, e); return; }
   const color = PLAYER_COLORS[owner], L = s * 1.5, W = s * 0.95;
   ctx.save();
@@ -9026,7 +9057,7 @@ function drawBot(ctx, u, sx, sy, s) {
   } else if (art) {
     const size = s * (art.suit ? art.suit.size : u.type === 'bulwark' ? 0.68 : isArmy(u) ? 0.6 : 0.5);
     if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.42, size * 0.3);
-    if (art.suit) suitDraw(ctx, u, art, sx, sy + bob, size, s); // (its Dry Suit on The Grey Sound: js/ocean-robots-ui.js)
+    if (art.suit) suitDraw(ctx, u, art, sx, sy + bob, size, s); // (its Dry Suit on The Gray Sound: js/ocean-robots-ui.js)
     else drawArt(ctx, art, sx, sy + bob, size, u.face);
     if (art === own && !art.suit) drawDriveOverlays(ctx, u, sx, sy + bob, size);
     // (a Bulwark's shield and a Torch's pilot flame light their way at night instead of headlights)
@@ -9165,7 +9196,7 @@ const FRAME_STEP = 1 / 12;
 
 /** The driving frame bot u shows now ('<type>@<team>-f0' …), or null if it has no frames. */
 function driveFrame(u) {
-  if (S && S.ocean && typeof suitFrame === 'function') { const a = suitFrame(u); if (a) return a; } // (The Grey Sound: in its Dry Suit, js/ocean-robots-ui.js)
+  if (S && S.ocean && typeof suitFrame === 'function') { const a = suitFrame(u); if (a) return a; } // (The Gray Sound: in its Dry Suit, js/ocean-robots-ui.js)
   const base = u.type + '@' + artTeam(u.owner) + '-f';
   if (!ART[base + '0']) return null;
   let n = 1;
@@ -9247,7 +9278,7 @@ function drawWorkUnder(ctx, u, pose, ox, oy, z) {
   const horiz = Math.abs(Math.cos(u.face)) >= Math.abs(Math.sin(u.face));
   const back = horiz ? (Math.cos(u.face) >= 0 ? 0 : 1) : (Math.sin(u.face) >= 0 ? 0 : 1); // fill starts at the edge behind it
   const p = pose.prog, w = z * 0.62, inset = (z - w) / 2;
-  const sea = S.ocean && S.cave[pose.tile] !== 1 && !seaGlass(pose.tile); // (out in the dark of The Grey Sound)
+  const sea = S.ocean && S.cave[pose.tile] !== 1 && !seaGlass(pose.tile); // (out in the dark of The Gray Sound)
   const fill = pose.kind === 'asphalt' ? (sea ? '#101a1e' : '#25282d') : sea ? '#466068' : pose.kind === 'deck' ? '#8a929a' : '#a9afb6'; // (fresh: darker than it dries)
   ctx.fillStyle = fill;
   if (horiz) {
@@ -9887,7 +9918,7 @@ function drawHarvest(ctx, u, pose, sx, sy, z) {
 /** A Freight Truck seen from above: a team-coloured cab and a flatbed with its load of crates (over its art, if any). */
 function drawTruck(ctx, u, sx, sy, s, color, art) {
   const L = s * 0.62, Wd = s * 0.3;
-  if (art && art.suit) { suitDraw(ctx, u, art, sx, sy, s * art.suit.size, s); suitLoad(ctx, u, art, sx, sy, s); return; } // (The Grey Sound: js/ocean-robots-ui.js)
+  if (art && art.suit) { suitDraw(ctx, u, art, sx, sy, s * art.suit.size, s); suitLoad(ctx, u, art, sx, sy, s); return; } // (The Gray Sound: js/ocean-robots-ui.js)
   if (art) {
     // The art's flatbed (inside the side rails) runs from 10% to 64% of the image's width.
     const size = s * 0.9;
@@ -9975,7 +10006,7 @@ function drawCarrierLamps(ctx, u, sx, sy, size, n) {
  * art has loaded (or if it fails) it is drawn in code, below: the same parts in flat shapes.
  */
 function drawCarrier(ctx, u, sx, sy, s) {
-  if (S && S.ocean && typeof suitCarrier === 'function' && suitCarrier(ctx, u, sx, sy, s)) return; // (The Grey Sound: js/ocean-robots-ui.js)
+  if (S && S.ocean && typeof suitCarrier === 'function' && suitCarrier(ctx, u, sx, sy, s)) return; // (The Gray Sound: js/ocean-robots-ui.js)
   const nAboard = u.aboard ? u.aboard.length : 0, art = carrierFrame(u, nAboard);
   if (art) {
     const size = s * 0.9;
@@ -10066,7 +10097,7 @@ function smokeReady(key, every) {
 }
 
 function addPuff(x, y, sheet, size, life, rise, steam, exhaust = false) {
-  if (S.ocean && seaPuff(x, y, size, steam, exhaust)) return; // (The Grey Sound: bubbles, in open water: js/ocean-fx-ui.js)
+  if (S.ocean && seaPuff(x, y, size, steam, exhaust)) return; // (The Gray Sound: bubbles, in open water: js/ocean-fx-ui.js)
   if (!ART[sheet]) return;
   const puffs = exhaust ? SMOKE.exhaust : SMOKE.puffs;
   puffs.push({ x, y, t0: S.time, sheet, sz: size * (0.85 + Math.random() * 0.3), life, rise, steam });
@@ -10113,7 +10144,7 @@ function drawSmokePuffs(ctx, ox, oy, z, inView, puffs, opacity) {
   if (!puffs.length) return;
   ctx.save();
   ctx.globalAlpha *= opacity;
-  const now = S.time, tod = TOD.active && !S.ocean ? TOD.state.a : 'day'; // (The Grey Sound has smoke only under lit glass and in its dry caves)
+  const now = S.time, tod = TOD.active && !S.ocean ? TOD.state.a : 'day'; // (The Gray Sound has smoke only under lit glass and in its dry caves)
   let keep = 0;
   for (const p of puffs) {
     const age = now - p.t0;
@@ -10255,7 +10286,7 @@ function drawRoadTrain(ctx, u, sx, sy, s) {
     const e = tr[tr.length - 1];
     return { x: e.x, y: e.y };
   };
-  if (S.ocean && typeof suitRoadTrain === 'function' && suitRoadTrain(ctx, u, sx, sy, s, at, ux, uy)) return; // (The Grey Sound: js/ocean-robots-ui.js)
+  if (S.ocean && typeof suitRoadTrain === 'function' && suitRoadTrain(ctx, u, sx, sy, s, at, ux, uy)) return; // (The Gray Sound: js/ocean-robots-ui.js)
   const n = cargoCount(u), cab = Math.min(8, n), rest = n - cab, t1 = Math.min(11, rest), t2 = rest - t1;
   // The art: the tractor, then two flatbeds, each trailer's kingpin on the fifth wheel of the one in
   // front (5.3 of the frame's 10 units apart: 0.477 tiles at the Freight Truck's size), drawn in that
@@ -10914,7 +10945,7 @@ function refreshOverlay(type) {
 
 /** Night pools fade when their source is lost, disabled or in a Murmur blackout. */
 function buildingNightOn(b) {
-  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y) || (S.uc && ucBroken(b)) || b.sunk || (S.ocean && typeof seaOver === 'function' && seaOver(b))) return false; // (The Grey Sound: under a dome's own light, or flooded)
+  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y) || (S.uc && ucBroken(b)) || b.sunk || (S.ocean && typeof seaOver === 'function' && seaOver(b))) return false; // (The Gray Sound: under a dome's own light, or flooded)
   const def = BDEFS[b.type];
   if (def.mega && megaOut(b)) return false; // (a megastructure knocked out or offline: dark, but for its amber lamp)
   return !def.viaduct && !def.pylon && !def.ramp;
@@ -11032,13 +11063,13 @@ function render(dtReal) {
   const inView = ug ? (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m && ugKnownAt(Math.floor(x), Math.floor(y)) : (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
 
   if (ug) ugOffMap(ctx, ox, oy, z);
-  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (R.void) { ringSpace(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else drawOffMap(ctx, ox, oy, z); // (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
+  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (R.void) { ringSpace(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else { if (S.salt) saltSky(ctx, ox, oy, z); drawOffMap(ctx, ox, oy, z); } // (The Salt Mirror: the sky in its water, js/salt-ui.js) (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
   drawMapLayer(ctx, ox, oy, z);
   if (!ug) drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
   if (!ug && typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
   if (!R.terrOff && ug && dlAll(oy, z)) dlLand(ctx, ox, oy, z, v0, v1); // (js/deep-look.js)
   else if (!R.terrOff) { if (ug) { ctx.save(); ugClipFloor(ctx, ox, oy, z); } ctx.drawImage(R.terr, ox, oy, S.W * z, mapRows() * z); if (ug) ctx.restore(); }
-  const pipeRock = S.ocean && seaUnderRocks(ctx, ox, oy, z, v0, v1, S.pipe); // (The Grey Sound: a pipe goes in under the rock of a cave's mouth)
+  const pipeRock = S.ocean && seaUnderRocks(ctx, ox, oy, z, v0, v1, S.pipe); // (The Gray Sound: a pipe goes in under the rock of a cave's mouth)
   drawPipes(ctx, ox, oy, z, inView); // (graded with the ground at dusk and night)
   if (pipeRock) ctx.restore();
   if (S.tun) drawTunnels(ctx, ox, oy, z); // the Murmur's tunnels (graded with the ground too)
@@ -11053,11 +11084,14 @@ function render(dtReal) {
   if (R.void) { ctx.save(); ringClipLand(ctx, ox, oy, z); } // (The Ring: the day's light is on the asteroids only)
   if (typeof tfGround === 'function') tfGround(ctx, ox, oy, z, inView); // (the ground of Earthworks being dug and filled, fresh soil, track marks: js/terraform.js)
   if ((S.grove || S.wet) && typeof t2Ground === 'function') t2Ground(ctx, ox, oy, z, v0, v1); // (groves, sprinklers and their spray, graded with the ground: js/terraform2.js)
+  if (S.geode && typeof geodeUnder === 'function') geodeUnder(ctx, ox, oy, z, v0, v1); // (The Geode: the big crystals that turn: js/geode-ui.js)
+  if (S.salt && typeof saltUnder === 'function') saltUnder(ctx, ox, oy, z, v0, v1); // (The Salt Mirror: trails, cracks, holes, rocks and cacti: js/salt-ui.js)
   if (S.forest && typeof forestUnder === 'function') forestUnder(ctx, ox, oy, z, v0, v1); // (The Giant Forest: its ravine, trunks, stumps, ferns and mushrooms, graded with the ground: js/forest-ui.js)
   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
   if (S.ug) ugOpenings(ctx, ox, oy, z, v0, v1); // (the natural openings, and their foot below)
   if (ug) { dlFloor(ctx, ox, oy, z, v0, v1); ugLight(ctx, ox, oy, z, v0, v1); ugMapEdge(ctx, ox, oy, z); } // (the cave's own light)
   else if (S.caves) caveGrade(ctx, ox, oy, z); else if (S.ocean && typeof seaBedLight === 'function') seaBedLight(ctx, ox, oy, z, v0, v1); else if (R.void && SPACE_NEW.light) spaceBedLight(ctx, ox, oy, z, v0, v1); else if (SKY.on && (SKY.mixed || SKY.dusk)) skyGround(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
+  if (S.salt) saltNight(ctx, ox, oy, z); // (the stars and the Ring in the water: js/salt-ui.js)
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (Hollowgate: the sky's light, sunset and weather stay out of the caves)
   if (!ug && !(R.void && SPACE_NEW.light) && typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
   if (S.caves) ctx.restore();
@@ -11069,6 +11103,8 @@ function render(dtReal) {
     drawLavaLife(ctx, ox, oy, z, a, b); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
   }, 3, SKY.mixed ? lavaBox(v0, v1) : undefined);
   lava();
+  if (!ug && S.dam && typeof damLow === 'function') damLow(ctx, ox, oy, z, inView); // (the rocks, pools and foam at the dams' feet: js/dam.js)
+  if (!ug && ((S.landmarks && S.landmarks.length) || pathfinderHull()) && typeof lmApron === 'function') lmApron(ctx, ox, oy, z, inView); // (the earth and sand round the wrecks and the hull, the Breach Fields' shafts: js/landmarks.js)
   if (SKY.mixed) skyGlowMap(ctx, ox, oy, z); else if (!ug) drawBiomeGlow(ctx, ox, oy, z);
   drawResGlow(ctx, ox, oy, z, v0, v1); // (ore, crystals and the rest: at the screen's sharpness, each by the night where it lies)
   drawPlantGlow(ctx, ox, oy, z, v0, v1); // (and zoomed in, the glowing plants, the same)
@@ -11087,11 +11123,11 @@ function render(dtReal) {
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
-  if (S.ocean && typeof drawSeaCurrents === 'function') { drawSeaDepths(ctx, ox, oy, z, v0, v1); drawSeaCurrents(ctx, ox, oy, z, v0, v1); } // (The Grey Sound: its trenches and vents, js/ocean-deep-ui.js; its currents, js/ocean-fx-ui.js)
-  if (S.ocean && typeof drawSeaFloor === 'function') drawSeaFloor(ctx, ox, oy, z, inView); // (The Grey Sound's domes: their lit floors and rings: js/ocean-ui.js)
+  if (S.ocean && typeof drawSeaCurrents === 'function') { drawSeaDepths(ctx, ox, oy, z, v0, v1); drawSeaCurrents(ctx, ox, oy, z, v0, v1); } // (The Gray Sound: its trenches and vents, js/ocean-deep-ui.js; its currents, js/ocean-fx-ui.js)
+  if (S.ocean && typeof drawSeaFloor === 'function') drawSeaFloor(ctx, ox, oy, z, inView); // (The Gray Sound's domes: their lit floors and rings: js/ocean-ui.js)
   if (S.ocean && typeof seaFloorLamps === 'function') seaFloorLamps(ctx, ox, oy, z); // (the robots' headlamps on a flooded one: js/ocean-robots-ui.js)
   if (S.ocean && typeof seaLitter === 'function') seaLitter(ctx, ox, oy, z); // (scrap on the sea floor, and the Carrier's pod: js/ocean-robots-ui.js)
-  if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 0); // (The Grey Sound's fish and sharks: their shadows, js/ocean-life-ui.js)
+  if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 0); // (The Gray Sound's fish and sharks: their shadows, js/ocean-life-ui.js)
   if (S.ocean && typeof drawKelp === 'function') { drawHideKelp(ctx, ox, oy, z, v0, v1, false); drawKelp(ctx, ox, oy, z, v0, v1); } // (its hiding kelp, js/ocean-hide-ui.js, and its Fiber, js/ocean-kelp-ui.js)
   drawRoadGlow(ctx, ox, oy, z, v0, v1);
   const railRock = S.ocean && seaUnderRocks(ctx, ox, oy, z, v0, v1, S.rail); // (and its track's power too)
@@ -11099,14 +11135,14 @@ function render(dtReal) {
   if (railRock) ctx.restore();
   if (!ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
   if (R.void) { ctx.restore(); if (SPACE_NEW.light) spaceLamps(ctx, ox, oy, z, v0, v1); }
-  if (S.ocean && typeof seaRoofsKeep === 'function') seaRoofsKeep(ctx, ox, oy, z, v0, v1); // (The Grey Sound: the roofs of the sea caves' mouths, to lie over the robots: js/ocean-deep-ui.js)
+  if (S.ocean && typeof seaRoofsKeep === 'function') seaRoofsKeep(ctx, ox, oy, z, v0, v1); // (The Gray Sound: the roofs of the sea caves' mouths, to lie over the robots: js/ocean-deep-ui.js)
   if (S.caves && typeof mouthsUnder === 'function') mouthsUnder(ctx, ox, oy, z); // (the cave mouths' throats, the light through them and their cheeks of rock)
 
   // Territory borders
   if (ug) { ctx.save(); ugClipFloor(ctx, ox, oy, z); }
   ctx.lineWidth = Math.max(1.5, z * 0.07);
   ctx.setLineDash([z * 0.28, z * 0.18]);
-  const domes = S.ocean && typeof seaBorderDomes === 'function' ? seaBorderDomes(inView) : null; // (The Grey Sound: none across a dome's floor or its wall: js/ocean-ui.js)
+  const domes = S.ocean && typeof seaBorderDomes === 'function' ? seaBorderDomes(inView) : null; // (The Gray Sound: none across a dome's floor or its wall: js/ocean-ui.js)
   for (let p = 0; p < S.players.length && !R.terrOff; p++) {
     ctx.strokeStyle = PLAYER_COLORS[p];
     ctx.globalAlpha = 0.85;
@@ -11227,10 +11263,11 @@ function render(dtReal) {
   if (typeof drawRemains === 'function') drawRemains(ctx, ox, oy, z, inView); // (what fights leave behind, overgrowing: js/ambient.js)
   if (typeof drawRuinGround === 'function') drawRuinGround(ctx, ox, oy, z, inView); // (the soot and rubble round buildings' ruins: js/ruins.js)
   if (typeof drawWarGround === 'function') drawWarGround(ctx, ox, oy, z, v0, v1); // (shockwaves and fires creeping over scorched grass: js/warfx.js)
-  if (S.ocean && typeof drawSubFloor === 'function') drawSubFloor(ctx, ox, oy, z, inView); // (The Grey Sound's wrecks, and its Troop Subs' ramps under the robots walking off them: js/ocean-freight-ui.js)
+  if (S.ocean && typeof drawSubFloor === 'function') drawSubFloor(ctx, ox, oy, z, inView); // (The Gray Sound's wrecks, and its Troop Subs' ramps under the robots walking off them: js/ocean-freight-ui.js)
   drawPostHold(ctx, ox, oy, z, inView);
+  if (S.landmarks && S.landmarks.length && typeof lmLow === 'function') lmLow(ctx, ox, oy, z, inView); // (the Clock Geyser's terraces, walked on: js/landmarks.js)
   if (typeof faunaGround === 'function') faunaGround(ctx, ox, oy, z, v0, v1); // the wildlife on the ground and in the trees (looks only: js/wildlife.js)
-  const planRock = S.ocean && seaUnderRocks(ctx, ox, oy, z, v0, v1); // (The Grey Sound: what's planned goes in under the rock of a cave's mouth, as it will when it's laid)
+  const planRock = S.ocean && seaUnderRocks(ctx, ox, oy, z, v0, v1); // (The Gray Sound: what's planned goes in under the rock of a cave's mouth, as it will when it's laid)
   drawPlans(ctx, ox, oy, z, inView);
   if (planRock) ctx.restore();
   drawTide(ctx, ox, oy, z, inView); // (the Bloom tide over the ground, roads and track: BLOOM_TIDE)
@@ -11351,7 +11388,7 @@ function render(dtReal) {
   sortItemsBy(items, sortY);
   // At dusk and night, every finished building's lights spill onto the ground round its pad.
   // Walls glow a little along their live rail, Gates more; Pulse Turrets sweep searchlights.
-  // (The Grey Sound's are in the sea bed's own light, seaBedLamps; on Saver, which hasn't that, they are laid on here.
+  // (The Gray Sound's are in the sea bed's own light, seaBedLamps; on Saver, which hasn't that, they are laid on here.
   // On the space maps the buildings' and robots' are in the decks' own light, spaceBedLight; all the others' are laid on here.)
   const spaceLit = R.void && SPACE_NEW.light && gfxStep() !== 'saver';
   if (SKY.mixed ? SKY.pools > 0.01 : TOD.active && TOD.state.pools > 0.01 && !(S.ocean && gfxStep() !== 'saver')) {
@@ -11384,12 +11421,12 @@ function render(dtReal) {
       }
       if (spaceLit || !buildingNightOn(e)) continue;
       const def = BDEFS[e.type], pc = bCentre(e);
-      if (S.ocean && def.sea && typeof penPool === 'function' && penPool(ctx, e, ox + pc.x * z, oy + pc.y * z, z, pool)) continue; // (The Grey Sound's pens and turrets: js/ocean-pen-ui.js)
+      if (S.ocean && def.sea && typeof penPool === 'function' && penPool(ctx, e, ox + pc.x * z, oy + pc.y * z, z, pool)) continue; // (The Gray Sound's pens and turrets: js/ocean-pen-ui.js)
       const size = def.foot ? def.foot * 1.05 : def.long ? 1.55 : e.type === 'lander' ? 1.7 : e.type === 'wall' ? 0.45 : e.type === 'gate' ? 0.8 : 1.2;
       // (a Leech drinking from it: its lights dim; so do a colony's while its Lance charges, flickering)
       let dim = S.wildlife ? drunkLight(pc.x, pc.y) : 1;
       if (e.owner >= 0 && lanceDim(e.owner) && e.type !== 'lance') dim *= 0.3 + 0.12 * Math.sin(R.time * 23 + e.id) + 0.08 * Math.sin(R.time * 7.3 + e.id * 3);
-      if (S.ocean && e.type === 'crawlerbase') dim *= 0.4; // (The Grey Sound: in its suit it has lights of its own)
+      if (S.ocean && e.type === 'crawlerbase') dim *= 0.4; // (The Gray Sound: in its suit it has lights of its own)
       if (dim < 1) ctx.globalAlpha *= dim;
       if (e.type === 'lift') { const c4 = [[0.2, 0.2], [2.8, 0.2], [0.2, 2.8], [2.8, 2.8]]; const ga0 = ctx.globalAlpha; ctx.globalAlpha = ga0 * 0.55; for (const [a, c] of c4) pool(ox + (e.x + a) * z, oy + (e.y + c) * z, z * 1.1, '#f4f8ff'); pool(ox + pc.x * z, oy + pc.y * z, z * 1.8, PLAYER_COLORS[e.owner] || '#ffd9a0'); ctx.globalAlpha = ga0; if (dim < 1) ctx.globalAlpha /= dim; continue; } // (the Orbital Lift: white floodlights at its pad's corners, its owner's glow under the cable)
       if (e.type === 'atmos' && e.built) { const ga0 = ctx.globalAlpha, M = ATMOS_MARKS; ctx.globalAlpha = ga0 * 0.55; pool(ox + pc.x * z, oy + (pc.y + 0.6) * z, z * 2.8, '#f4f8ff'); if (e.working || (e.aeStage || 0) >= 2) { ctx.globalAlpha = ga0 * 0.5; pool(ox + (pc.x + M.throat[0]) * z, oy + (pc.y + M.throat[1] + 0.8) * z, z * 2.4, '#8fe8ff'); } ctx.globalAlpha = ga0; if (dim < 1) ctx.globalAlpha /= dim; continue; } // (the Atmosphere Engine: its floods, and the plume's cyan from its throat)
@@ -11414,7 +11451,7 @@ function render(dtReal) {
   if (S.walker && typeof walkerBody === 'function') walkerBody(ctx, ox, oy, z); // (the Walking Factory's legs and deck, under the robots aboard: js/walker.js)
   for (const e of items) {
     skyAt(e.x + 0.5, e.y + 0.5); // (Moving night: in the light where it stands)
-    if (S.ocean && typeof seaLight === 'function') { seaLight(e); seaWake(e); } // (The Grey Sound: under whole glass by its lamps, flooded in the dark: js/ocean-ui.js)
+    if (S.ocean && typeof seaLight === 'function') { seaLight(e); seaWake(e); } // (The Gray Sound: under whole glass by its lamps, flooded in the dark: js/ocean-ui.js)
     if (e.ent === 'lamp') { drawStreetLamp(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'gantry') { drawGantry(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'deep') { dlDraw(ctx, e, ox, oy, z, v0, v1); continue; }
@@ -11522,6 +11559,7 @@ function render(dtReal) {
         if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
         if (S.ocean || S.forest) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
         if (S.ocean && typeof suitAt === 'function') suitAt(e, jx, jy); // (its headlamps on the ground and the silt it stirs: js/ocean-robots-ui.js)
+        if (S.salt && e.saltT) saltSunk(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); else // (stuck where the salt broke: half under the brine, js/salt-ui.js)
         drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
         if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
         if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
@@ -11544,7 +11582,7 @@ function render(dtReal) {
   if (S.caves && typeof mouthsOver === 'function') mouthsOver(ctx, ox, oy, z); // (the cave mouths' roof edges, over the robots passing under them)
   if (S.ocean && typeof drawSeaRoofs === 'function') drawSeaRoofs(ctx, ox, oy, z, v0, v1); // (and here they do, with the vents' plumes)
   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 1); // (the lantern fish low in the kelp)
-  if (S.ocean && typeof drawKelp === 'function') { drawKelpOver(ctx, ox, oy, z, v0, v1); drawHideKelp(ctx, ox, oy, z, v0, v1, true); } // (The Grey Sound: the kelp in front of the robots in it)
+  if (S.ocean && typeof drawKelp === 'function') { drawKelpOver(ctx, ox, oy, z, v0, v1); drawHideKelp(ctx, ox, oy, z, v0, v1, true); } // (The Gray Sound: the kelp in front of the robots in it)
   drawFeeds(ctx, ox, oy, z, inView);
   if (advOn() && typeof partsDrawOver === 'function') partsDrawOver(ctx, ox, oy, z, inView); // (js/parts.js)
   drawSmoke(ctx, ox, oy, z, inView);
@@ -11552,11 +11590,13 @@ function render(dtReal) {
   if (R.world || R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
   if (typeof faunaAir === 'function') faunaAir(ctx, ox, oy, z); // birds in flight, and the night's glows (js/wildlife.js)
   drawDomes(ctx, ox, oy, z, inView); // (Shield Domes over their bases)
-  if (S.ocean && typeof drawSeaDomes === 'function') drawSeaDomes(ctx, ox, oy, z, inView); // (The Grey Sound's glass domes: js/ocean-ui.js)
+  if (S.ocean && typeof drawSeaDomes === 'function') drawSeaDomes(ctx, ox, oy, z, inView); // (The Gray Sound's glass domes: js/ocean-ui.js)
   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 2); // (its fish and sharks: js/ocean-life-ui.js)
   if (S.ocean && typeof iceOn === 'function' && iceOn()) iceShafts(ctx, ox, oy, z); // (Under the Ice: daylight down the holes, js/ocean-ice-ui.js)
   if (R.void) spaceDust(ctx, ox, oy, z); // (and dust and ice adrift in the sun: js/space-look.js)
   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
+  if (S.geode && typeof geodeOver === 'function') geodeOver(ctx, ox, oy, z, v0, v1); // (The Geode: its light, and the beams: js/geode-ui.js)
+  if (S.salt && typeof saltOver === 'function') saltOver(ctx, ox, oy, z, v0, v1); // (The Salt Mirror: robots stuck in a hole, and the shimmer: js/salt-ui.js)
   if (S.forest && typeof forestOver === 'function') forestOver(ctx, ox, oy, z, v0, v1); // (The Giant Forest: the light under the trees, and the treetops: js/forest-ui.js)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
@@ -14579,6 +14619,8 @@ function drawEffects(ctx, ox, oy, z) {
     const x = ox + f.x * z, y = oy + f.y * z;
     skyAt(f.x, f.y); // (Moving night: in the light there)
     if (S.forest && woodFx(ctx, f, x, y, z, k)) continue; // (js/forest-ui.js)
+    if (S.geode && gemFx(ctx, f, x, y, z, k)) continue; // (js/geode-ui.js)
+    if (S.salt && saltFx(ctx, f, x, y, z, k)) continue; // (js/salt-ui.js)
     if (S.ocean && (k >= 1 || suitFx(ctx, f, x, y, ox, oy, z, k) || seaFx(ctx, f, x, y, z, k))) { ctx.globalAlpha = 1; continue; } // (over: it's only waiting to be cleared away. Else as it looks in open water: shots and blasts js/ocean-robots-ui.js, the rest js/ocean-fx-ui.js)
     // A fuel blast (renderer/fx/fuelblast.py): ground zero is 2/3 down its frame; the fireball spans about
     // 0.55 of the frame, so the frame is drawn 3.6 blast radii wide.
@@ -14992,6 +15034,8 @@ function rebuildMinimapBase() {
       if (key) c = mixBiomeRGB(c, R.secondRegion.mm[key], blend);
     }
     if (S.forest && !S.res[t] && typeof woodMiniColor === 'function') c = woodMiniColor(t, c); // (js/forest-ui.js)
+    if (S.geode && !S.res[t] && typeof gemMiniColor === 'function') c = gemMiniColor(t, c); // (js/geode-ui.js)
+    if (S.salt && !S.res[t] && typeof saltMiniColor === 'function') c = saltMiniColor(t, c); // (js/salt-ui.js)
     if (terr === T_GROUND && (S.grove || S.wet || S.shift || S.rsvBank) && typeof t2MiniColor === 'function') c = t2MiniColor(t, c); // (groves, irrigated and shifted land: js/terraform2.js)
     if (terr === T_GROUND && (S.ewK || S.fld || S.caveIn) && typeof t4MiniColor === 'function') c = t4MiniColor(t, c); // (earthworks, a flood, a groove: js/terraform4.js)
     if (terr === T_GROUND && (S.seams || S.sbed) && typeof t3MiniColor === 'function') c = t3MiniColor(t, c); // (found seams and Crystal Seedbeds: js/terraform3.js)
@@ -15081,7 +15125,7 @@ function minimapDetail(team) {
     if (i === 0 || S.owner[t - 1] !== o) g.fillRect(x, y, bw, K);
     if (i === W - 1 || S.owner[t + 1] !== o) g.fillRect(x + K - bw, y, bw, K);
   }
-  if (S.ocean && typeof kelpMini === 'function') kelpMini(g, K); // (The Grey Sound's hiding kelp: js/ocean-kelp-ui.js)
+  if (S.ocean && typeof kelpMini === 'function') kelpMini(g, K); // (The Gray Sound's hiding kelp: js/ocean-kelp-ui.js)
   // resources: a dot each, in its colour with a dark rim
   for (let t = 0; t < W * H; t++) {
     const r = S.res[t];
@@ -15158,6 +15202,7 @@ function minimapOverlay(ctx, k) {
   ctx.drawImage(MM.base, 0, 0, MM.w, MM.h);
   if (S.mn) skyMinimap(ctx, MM.w, MM.h); // (Moving night: js/skies-draw.js)
   if (S.ls) stormsMinimap(ctx, MM.w, MM.h); // (Local storms)
+  if (S.salt && typeof saltMiniTrails === 'function') saltMiniTrails(ctx, sx); // (The Salt Mirror's trails: js/salt-ui.js)
   ctx.imageSmoothingEnabled = false;
   // The Murmur's tunnels, violet threads (brighter at night).
   const mmT = S.tun ? minimapTunnels() : null;
@@ -16405,7 +16450,7 @@ function drawAirLayer(ctx, ox, oy, z, inView) {
     drawPlane(ctx, u, ox + u.x * z, oy + u.y * z, z, planeAlt(u));
     drawRefitMark(ctx, refitTiers(u), ox + u.x * z - z * 0.42, oy + u.y * z - z * 0.4, z); // (refitted: its marks, by its health bar)
   }
-  if (S.ocean && typeof seaDrawAir === 'function') seaDrawAir(ctx, ox, oy, z, inView); // (The Grey Sound: submarines and torpedoes: js/ocean-subs-ui.js)
+  if (S.ocean && typeof seaDrawAir === 'function') seaDrawAir(ctx, ox, oy, z, inView); // (The Gray Sound: submarines and torpedoes: js/ocean-subs-ui.js)
   if (S.space && typeof spaceDrawAir === 'function') spaceDrawAir(ctx, ox, oy, z, inView); // (space: drifting rocks, derelicts, spacecraft, lasers and tracers: js/space.js)
   drawFlakSearchlights(ctx, ox, oy, z, inView, 'lit');
   drawFlakTracers(ctx, ox, oy, z, inView);
@@ -18304,7 +18349,7 @@ function paintScars(ctx, i, j, x, y, t) {
   // The ground: the grass dying back round the fighting, light scorch, ash or glass, torn earth and churned mud, painted
   // pixel by pixel from fields that run smoothly across the tiles and a noise of the world, so they meet with no seams
   // and end in ragged, organic edges (paintScarGround).
-  if (!ctx.holes) paintScarGround(ctx, i, j, x, y); // (ctx.holes: only what is over it, for The Grey Sound: seaScars)
+  if (!ctx.holes) paintScarGround(ctx, i, j, x, y); // (ctx.holes: only what is over it, for The Gray Sound: seaScars)
   // Shell holes: each a dark bowl with a lighter lip of thrown earth (light from the upper left).
   scarHoles(ctx, i, j, x, y, lo);
   // The big craters reaching this tile (its own and its neighbours'), clipped to it.
@@ -18329,9 +18374,6 @@ function scarHoles(ctx, i, j, x, y, lo, art) {
     scarHole(ctx, px, py, r, art);
   }
 }
-
-/** Is a tile beside (i, j) painted with scars? */
-function scarBeside(i, j) { for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && scarPainted(tIdx(a, b))) return true; return false; }
 
 /**
  * Fill tile (x, y) with `fill`, flush to each side whose neighbour is the same (same(u)), ragged and pulled in where it
@@ -18369,6 +18411,8 @@ const SCAR_LAYERS = [
   [59, 53, 48],   // ash (glass: SCAR_GLASS)
   [85, 64, 43],   // torn earth, churned mud
 ];
+const SCAR_LAYERS_GEM = [[98, 86, 104], [56, 46, 62], [52, 47, 58], [92, 80, 98]]; // (The Geode: stone and crystal dust, no earth)
+const SCAR_LAYERS_SALT = [[196, 204, 208], [96, 100, 104], [74, 76, 80], [206, 200, 188]]; // (The Salt Mirror: dirty salt)
 const SCAR_GLASS = [20, 19, 22];
 
 /** A 256 x 256 tileable value-noise field (0..1, made once): the grain of the scarred ground. */
@@ -18402,7 +18446,7 @@ function scarNz(T, x, y) {
 /** Is tile u painted with scars (the test drawTile uses)? */
 function scarPainted(u) {
   const i = u % S.W, j = (u / S.W) | 0;
-  return S.terrain[u] === T_GROUND && (S.ash[u] || S.crater[u] || scarSpill(i, j) || scarBlight(i, j) >= 2) && (!S.ramp[u] || (R.land && landScarred())) && !pillarAt(u);
+  return (S.terrain[u] === T_GROUND || S.geode || S.salt) && (S.ash[u] || S.crater[u] || scarSpill(i, j) || scarBlight(i, j) >= 2) && (!S.ramp[u] || (R.land && landScarred())) && !pillarAt(u);
 }
 
 /** The scar fields at tile (i, j)'s middle: [painted, blight, scorch, ash, mud, glass (0/1), churned (0/1)]. */
@@ -18469,7 +18513,7 @@ function paintScarGround(ctx, i, j, x, y) {
         let a = sm((p - 0.5) * 2.4 + (nl - 0.5) * 1.7 + 0.5) * str * e;
         if (a <= 0.003) continue;
         const grain = 0.86 + 0.28 * n2;
-        let cr = SCAR_LAYERS[L][0] * grain, cg = SCAR_LAYERS[L][1] * grain, cb = SCAR_LAYERS[L][2] * grain;
+        const C = (S.geode ? SCAR_LAYERS_GEM : S.salt && S.salt.firm[tIdx(i, j)] !== 1 ? SCAR_LAYERS_SALT : SCAR_LAYERS)[L]; let cr = C[0] * grain, cg = C[1] * grain, cb = C[2] * grain;
         if (L === 2) {
           const gl = (A[5] * wa + B[5] * wb + Cc[5] * wc + Dd[5] * wd);
           if (gl > 0) { const sheen = sm((scarNz(T, wx * 24 + 11, wy * 200) - 0.68) * 6) * 0.35; cr = cr + (SCAR_GLASS[0] + 100 * sheen - cr) * gl; cg = cg + (SCAR_GLASS[1] + 120 * sheen - cg) * gl; cb = cb + (SCAR_GLASS[2] + 128 * sheen - cb) * gl; }
@@ -18573,7 +18617,7 @@ function scarIndex() {
  * frame is all that's left.
  */
 function drawScrap(ctx, s) {
-  if (S.ocean && typeof seaScrap === 'function') return; // (The Grey Sound: it lies on the floor, lit: js/ocean-robots-ui.js)
+  if (S.ocean && typeof seaScrap === 'function') return; // (The Gray Sound: it lies on the floor, lit: js/ocean-robots-ui.js)
   if (scrapArt(ctx, s)) return;
   const x = s.x * TP, y = s.y * TP, cut = s.cut && s.n < 1, n = cut ? 1 : Math.min(7, s.c || 1);
   const col = PLAYER_COLORS[s.o] || '#9aa2ab', h = (k) => hash2(s.id % 4096, k, 811);
@@ -18727,7 +18771,7 @@ function scrapRubble(ctx, h, k) {
 
 /** An animal's bleached bones where it fell: a curved spine, ribs, the skull at one end, a leg bone or two (by its size, k). */
 function drawBones(ctx, b) {
-  if (S.ocean && typeof drawSeaBones === 'function') return; // (The Grey Sound's are fish, lying on the lit floor: js/ocean-scars-ui.js)
+  if (S.ocean && typeof drawSeaBones === 'function') return; // (The Gray Sound's are fish, lying on the lit floor: js/ocean-scars-ui.js)
   // (the art, Batch 62 "Bleached skeleton": a whole skeleton on its side, a fox's or hare's, a deer's, a bison's; two of each)
   if (leftoverPut(ctx, `bones-${b.k | 0}-${1 + (hash2(Math.round(b.x * 100), Math.round(b.y * 100), 841) < 0.5 ? 0 : 1)}`, b.x * TP, b.y * TP, 1.4)) return;
   const s = [0.5, 0.85, 1.25][b.k] || 0.6, u = (TP / 32) * s, x = b.x * TP, y = b.y * TP, h = (k) => hash2(Math.round(b.x * 100), Math.round(b.y * 100) + k, 841);

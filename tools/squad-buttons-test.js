@@ -1,6 +1,6 @@
 // Headless checks for what a Dropship's and a Troop Sub's Land buttons say (squadReady and squadSays in js/space-ui.js): the number
 // on the button is the number of robots that board when it is pressed (orderSquad in js/sim.js), over many colonies made at random on
-// the Orbital platforms and The Grey Sound: warbots spread over garrisons, some out of Ammo, some stationed, some in an Army Group, a Keep
+// the Orbital platforms and The Gray Sound: warbots spread over garrisons, some out of Ammo, some stationed, some in an Army Group, a Keep
 // to stay at home, Workers busy, carrying or on other ground. Also the selection bar's tip with nothing but spacecraft selected
 // (spaceSelHint), and the Drop Outpost's words out in space.
 // Run: node tools/squad-buttons-test.js   (JS_DIR picks the js folder)
@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const dir = process.env.JS_DIR || path.join(__dirname, '..', 'js');
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'space-ui'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'space-ui'];
 const source = files.map((f) => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n');
 const c = { console, Math, JSON, Map, Set, WeakMap, WeakSet, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, sfx: () => {} };
 vm.createContext(c);
@@ -17,7 +17,7 @@ const run = (code) => JSON.parse(vm.runInContext(`(() => JSON.stringify((() => {
 let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
 
-for (const [map, key, padType, craftType] of [['Orbital platforms', 'orbital', 'launchpad', 'dropship'], ['The Grey Sound', 'ocean', 'subpen', 'troopsub']]) {
+for (const [map, key, padType, craftType] of [['Orbital platforms', 'orbital', 'launchpad', 'dropship'], ['The Gray Sound', 'ocean', 'subpen', 'troopsub']]) {
   const r = run(`
     const shape = SHAPE_PRESETS.findIndex((s) => s.${key}), out = [], said = new Set();
     newGame({ seed: 5, mode: 'versus', shape, size: 1 }); for (const P of S.players) P.ai = false;
@@ -64,7 +64,7 @@ for (const [map, key, padType, craftType] of [['Orbital platforms', 'orbital', '
     out.post = SPACE_DROPOST; out.old = BDEFS.dropost.desc;
     return out;
   `);
-  check('Gunships selected: attack, hold over space, home to a Launch Pad; nothing of Outposts, Barracks or Repair Stations', /Gunships attack it; open space or ground, and they hold there\. Right-click a Launch Pad/.test(r.gunship) && !/Outpost|Barracks|Repair|Flagship/.test(r.gunship), r.gunship);
+  check('Gunships selected: attack, hold over space, home to a Launch Pad; nothing of Outposts, Barracks or Repair Stations', /Gunships attack it\. Right-click open space or ground and they hold there\. Right-click a Launch Pad/.test(r.gunship) && !/Outpost|Barracks|Repair|Flagship/.test(r.gunship), r.gunship);
   check('With a Flagship flying, they can join its wing and Line Ships escort it', /Flagship to join its wing/.test(r.wing) && /Flagship to escort it/.test(r.escort) && !/Flagship/.test(r.line), r);
   check('Gunships of its wing: a Launch Pad calls them back to the Flagship; with the wing full, nothing of joining it', /call them back to your Flagship/.test(r.inWing) && !/join/.test(r.inWing) && /send them home\./.test(r.full) && !/join/.test(r.full), r);
   check('A Colony game out in space: the same tips, but no asteroid to tow (none drift there)', !r.colony[0] && r.colony[1] && /land a Drop Outpost/.test(r.colony[2]) && !/asteroid/.test(r.colony[2]) && /Gunships attack/.test(r.colony[3]) && /tow an asteroid/.test(r.shuttle) && !r.sea, r.colony);

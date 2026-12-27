@@ -162,7 +162,7 @@ function startWeekly() {
 /** The briefing's word on it (startNewGame, before the briefing opens): which week, who and what is against you. */
 function weeklyBriefing(o) {
   const t = weeklyTwists(o), biome = planetBiome(o), sov = DIFFICULTY[o.difficulty].boon;
-  postMsg(ME, `The Weekly Planet, ${weeklyNice(o.weekly)}: ${weeklyMap(o)}${biome ? `, ${BIOMES[biome].name}` : ''}. Against you: ${weeklyRivals(o).replace(/^T/, 't')}.${t.length ? ` This week's twist${t.length > 1 ? 's' : ''}: ${t.join(', ')}.` : ''} ` +
+  postMsg(ME, `The Weekly Planet, ${weeklyNice(o.weekly)}: ${weeklyMap(o)}${biome ? `, ${BIOMES[biome].name}` : ''}. Against you: ${weeklyRivals(o).replace(/^T/, 't')}.${t.length ? ` This week's special rule${t.length > 1 ? 's' : ''}: ${t.join(', ')}.` : ''} ` +
     (sov ? 'Sovereign is the one level that is given bonuses: more income, more robots, a tougher army. ' : '') +
     'The same planet for everyone this week. Win as fast as you can: your best time is kept on this device. You can save it and come back.', 0, 0, 'warn');
   S.msgs.unshift(S.msgs.pop()); // (ahead of the rules: the briefing puts it right after who landed)
@@ -182,7 +182,7 @@ function weeklyOver(won) {
   const again = UI.lastGame && UI.lastGame.s === S ? 'Rematch plays it again.' : now ? 'Its card on the main menu starts it again.' : '';
   let line;
   if (typeof metaAssisted === 'function' && metaAssisted()) line = `${name}: Boosts or Unlimited resources were used, so this game isn't counted.`;
-  else if (DIFF_ORDER.indexOf(S.diffLow || S.difficulty) < DIFF_ORDER.indexOf(level)) line = `${name}: the rivals were turned down to ${DIFFICULTY[S.diffLow || S.difficulty].label}, so this game isn't counted.`;
+  else if (DIFF_ORDER.indexOf(S.diffLow || S.difficulty) < DIFF_ORDER.indexOf(level)) line = `${name}: the rivals were set to the lower level ${DIFFICULTY[S.diffLow || S.difficulty].label}, so this game isn't counted.`;
   else {
     rec.tries++;
     if (won) {
@@ -190,7 +190,7 @@ function weeklyOver(won) {
       rec.wins = (rec.wins || 0) + 1;
       if (was == null || t < was) rec.best = t;
       line = (was == null ? `${name} won in ${fmtTime(t)}: your time ${now ? 'this' : 'that'} week.` : t < was ? `${name}: a new best, ${fmtTime(t)} (was ${fmtTime(was)}).` : `${name} won in ${fmtTime(t)}; your best is ${fmtTime(was)}.`) + left;
-    } else line = `${name}: not this time (${rec.tries} ${rec.tries > 1 ? 'tries' : 'try'}). ${again}${left}`.trim();
+    } else line = `${name} lost (${rec.tries} ${rec.tries > 1 ? 'tries' : 'try'}). ${again}${left}`.trim();
     rec.at = Date.now();
     all[w] = rec;
     weeklySave(all);

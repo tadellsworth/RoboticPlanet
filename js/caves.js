@@ -26,10 +26,12 @@
 /** Why map type `shape` has no caves under it ('' if it can): the maps out in space, and the two that are caves already. */
 function ugWhyNot(shape) {
   const P = SHAPE_PRESETS[shape || 0] || {};
-  if (P.hollow || P.caves) return `${P.name} is caves already.`;
-  if (P.asteroids || P.orbital || P.graveyard || P.vfleet) return `No ground to dig in on ${P.name}.`;
-  if (P.ocean) return `Nothing digs under the sea bed on ${P.name}.`;
-  if (P.forest) return `The giant trees' roots fill the ground under ${P.name}.`;
+  if (P.hollow || P.caves) return `${P.name} already has caves.`;
+  if (P.asteroids || P.orbital || P.graveyard || P.vfleet) return `No caves on ${P.name}: the map is in space.`;
+  if (P.ocean) return `No caves on ${P.name}: robots can't dig under the sea bed.`;
+  if (P.forest) return `No caves on ${P.name}: tree roots fill the ground.`;
+  if (P.geode) return `No caves on ${P.name}: the ground is solid crystal.`;
+  if (P.salt) return `No caves on ${P.name}: there is only brine under the crust.`;
   return '';
 }
 
@@ -317,7 +319,7 @@ function ugSurveyOrder(p, u) {
   if (!u || u.dead || u.owner !== p || !BOTS[u.type].tunneler) return 'That isn\'t your Tunneler.';
   if (!S.ug) return 'No hollow ground lies under this map.';
   if (u.tnF || u.tnI) return 'It is underground: it surveys from the surface.';
-  if (S.uc && ucRow(u.y)) return `Nothing lies under ${ucThe()}.`;
+  if (S.uc && ucRow(u.y)) return `There is nothing under ${ucThe()}.`;
   cancelTask(u);
   u.task = { type: 'survey', w: 0 }; u.path = null; u.post = null; u.vel = 0;
   return '';
@@ -335,7 +337,7 @@ function ugSurveyStep(u, t, dt) {
   if (S.players[u.owner].stats) S.players[u.owner].stats.surveys = (S.players[u.owner].stats.surveys || 0) + 1;
   const x = Math.floor(u.x), y = Math.floor(u.y);
   if (fresh.length) postMsg(u.owner, `Survey: hollow ground below. ${fresh.length === 1 ? 'A cave lies' : `${fresh.length} caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'} on the Underground view (U). Bore into it to open it.`, x, y, 'good');
-  else postMsg(u.owner, near.length ? 'Survey: no more hollow ground here than you know of.' : `Survey: solid rock within ${UG.reach} tiles. Try somewhere else.`, x, y, 'info');
+  else postMsg(u.owner, near.length ? 'Survey: no more hollow ground here than you know of.' : `Survey: solid rock within ${UG.reach} tiles. Survey somewhere else.`, x, y, 'info');
 }
 
 /** Why colony p can't bore into the cave at tile x: a reason, '' for one it only has a rough patch of (it finds the floor as it digs), or null: judge the tile itself. */
@@ -402,7 +404,7 @@ function ugBrokeIn(T, e) {
   }
   if (isMe(T.o)) sfx('breakin'); else sfx('breakin', e.x, e.y);
   const nest = ugNest(c);
-  postMsg(T.o, `Your tunnel broke into a cave: ${c.n} tiles of floor${what.length ? `, with rich ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]}` : ''}. ${first ? 'Mine and build down there as on the surface. ' : ''}Its portals let anyone in: guard them.${nest ? ' Something is moving down there: the Murmur have a nest in it.' : ''}${hum}`, e.x, e.y, nest ? 'warn' : 'good');
+  postMsg(T.o, `Your tunnel broke into a cave: ${c.n} tiles of floor${what.length ? `, with rich ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]}` : ''}. ${first ? 'Mine and build down there as on the surface. ' : ''}Anyone can enter through its portals, so guard them.${nest ? ' There is a Murmur nest in it.' : ''}${hum}`, e.x, e.y, nest ? 'warn' : 'good');
 }
 
 /* ------------------------------------------------------------------ who knows what */
@@ -456,7 +458,7 @@ function ugWarn(inside) {
     const c = S.ug.c[id - 1];
     if (S.players[p].absent || S.players[p].out || S.time - ((c.al && c.al[p]) ?? -1e9) < UG.warn) continue;
     const l = (inside.get(id) || []).filter((u) => foes(u.owner, p));
-    if (l.length) { tell(p, c, `${who(l)} ${l.length === 1 ? 'is' : 'are'} ${c.deep ? `in ${ucThe()} with you` : 'inside your cave'}! Send warbots down (U shows ${c.deep ? 'it' : 'the cave'}) before your buildings there fall.`, l[0].x, l[0].y); continue; }
+    if (l.length) { tell(p, c, `${who(l)} ${l.length === 1 ? 'is' : 'are'} ${c.deep ? `in ${ucThe()} with you` : 'inside your cave'}! Send warbots down (U shows ${c.deep ? 'it' : 'the cave'}) to defend your buildings there.`, l[0].x, l[0].y); continue; }
     for (const T of S.tunnels) {
       const t = T.p[0], w = T.p[T.p.length - 1], up = t < S.W * S.H ? t : w; // (its end on the surface)
       if (up >= S.W * S.H || !T.op || (ugCaveAt(t) !== c && ugCaveAt(w) !== c)) continue;

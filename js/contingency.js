@@ -74,42 +74,42 @@ const CONT_CALLSIGNS = [
 const CONT_REFITS = {
   heavy:    { name: 'Heavier Kit', cost: 16, desc: '+2 warbots in every battle' },
   outpost:  { name: 'Forward Outpost', cost: 12, desc: 'battles start with an Outpost built' },
-  research: { name: 'Sealed Research', cost: 14, desc: 'one Research Lab upgrade, done in every battle (picked as you fit it)' },
+  research: { name: 'Sealed Research', cost: 14, desc: 'one Research Lab upgrade, already done in every battle. You pick which one when you fit it' },
   foundry:  { name: 'Foundry Pattern', cost: 18, desc: 'start every battle with a Bot Foundry' },
-  torch:    { name: 'Torch Doctrine', cost: 10, desc: 'Torches do more to the Murmur' },
+  torch:    { name: 'Torch Doctrine', cost: 10, desc: 'Torches do 50% more damage to the Murmur' },
   lift:     { name: 'Orbital Lift Charter', cost: 12, desc: 'moves to Argos cost 1 Reserve instead of 3' },
 };
 /** Cards: one use each. battle: played in a battle (in auto-resolve, a strength bonus); else used on the globe. own: a callsign's. */
 const CONT_CARDS = {
   drop:     { name: 'Orbital Drop', cost: 7, battle: 1.15, desc: 'reinforcements land mid-battle, at a spot you choose' },
   ringfall: { name: 'Called Ringfall', cost: 6, battle: 1.08, globe: 'fort', desc: 'a ringfall strike mid-battle, or −1 fortification on a territory next to yours' },
-  ledger:   { name: 'Accord Ledger Deal', cost: 4, globe: 'ledger', desc: 'a big trade at old Accord rates: +10 Reserve while you hold a Trade Post' },
-  flare:    { name: 'Corvane Flare', cost: 5, battle: 1.1, desc: 'enemy batteries drain at the start of a battle' },
+  ledger:   { name: 'Accord Ledger Deal', cost: 4, globe: 'ledger', desc: '+10 Reserve at once. You must hold a Trade Post to use it' },
+  flare:    { name: 'Corvane Flare', cost: 5, battle: 1.1, desc: 'drains every enemy robot\'s battery to 20% when you play it' },
   silent:   { name: 'Silent Running', cost: 5, globe: 'silent', desc: 'one Command Group moves two borders this turn' },
   road:     { name: 'Road Standard', cost: 5, battle: 1.06, own: 0, desc: 'the battle starts with your base linked to its nearest Stone and Ore by road' },
   surge:    { name: 'Foundry Surge', cost: 6, battle: 1.1, own: 1, desc: 'for the first 5 minutes the Bot Foundry builds at double speed' },
-  reseed:   { name: 'Reseed', cost: 6, globe: 'reseed', own: 2, desc: 'a territory you hold loses all its Murmur and grows +1 income for 3 turns' },
+  reseed:   { name: 'Reseed', cost: 6, globe: 'reseed', own: 2, desc: 'a territory you hold loses all its Murmur and pays +1 Reserve for 3 turns' },
   credit:   { name: 'Ledger Credit', cost: 4, globe: 'credit', own: 3, desc: 'buy any card at half price this turn' },
 };
 const CONT_MEGA = {
-  lance:    { name: 'Lance of Corvane', desc: 'every 3 turns, strikes a territory 2 borders away: −1 fortification, and its Command Groups lose a star (yours: you pick the target)' },
-  ray:      { name: 'Sundering Ray', desc: 'every 2 turns, quakes a neighbour: −1 Murmur, or −1 enemy fortification (yours: you pick which)' },
-  dome:     { name: 'Shield Dome', desc: 'enemy cards can\'t touch this territory; defending here, auto-resolve counts as +1 star' },
+  lance:    { name: 'Lance of Corvane', desc: 'every 3 turns, strikes a territory 2 borders away: −1 fortification, and its Command Groups lose a star. Its owner picks the target' },
+  ray:      { name: 'Sundering Ray', desc: 'every 2 turns, hits a neighboring territory: −1 Murmur, or −1 enemy fortification. Its owner picks which' },
+  dome:     { name: 'Shield Dome', desc: 'enemy cards can\'t target this territory. In auto-resolved battles, its defenders count as +1 star' },
   city:     { name: 'Arrival City', desc: '+3 Reserve a turn; counts as fortification level 3' },
-  lift:     { name: 'Orbital Lift', desc: 'orbital launch from here (reach Argos), and Orbital Drops cost half' },
-  atmos:    { name: 'Atmosphere Engine', desc: 'this territory and its neighbours +1 Reserve; the Murmur can\'t spread into them; rivals\' neighbouring territories −1' },
-  deepcore: { name: 'Deep Core', desc: '+3 Reserve, but +1 Murmur on its neighbours each turn' },
+  lift:     { name: 'Orbital Lift', desc: 'your Command Groups can launch to Argos from here, and Orbital Drops cost half' },
+  atmos:    { name: 'Atmosphere Engine', desc: '+1 Reserve here and in your neighboring territories. The Murmur can\'t spread into them. Rivals\' neighboring territories pay −1 Reserve' },
+  deepcore: { name: 'Deep Core', desc: '+3 Reserve, but +1 Murmur in neighboring territories each turn' },
   uplink:   { name: 'Great Uplink', desc: 'counts as two Uplinks toward victory' },
 };
 const CONT_EVENTS = {
-  ringfall: { name: 'Ringfall season', line: 'Forecast: a ringfall season. Fresh Ore and Crystal expected in the strike zones; strike sites will pay double. Listen for the Murmur.',
-    now: 'Ringfall season. Fresh Crystal in the strike zones: strike sites pay double this year.' },
-  flare:    { name: 'Flare year', line: 'Forecast: a Corvane flare year. Battery reserves will drain; every battle will start low. Nothing to do but wait.',
-    now: 'Corvane flare year. Battery reserves draining. Every landing starts low.' },
-  wren:     { name: 'A Wren year', line: 'Forecast: the Wren is on approach. On schedule, as always. Trade Post deals at half price.',
-    now: 'The Wren in orbit, on schedule, as always. Its cargo list: seed stock, school tablets, 4,000 pairs of children\'s shoes. Trade Post deals at half price.' },
-  dust:     { name: 'Dust year', line: 'Forecast: Rust front inbound. Visibility zero across the Rust; attacks there will falter. Haulers, hold position.',
-    now: 'Dust year. Visibility zero across the Rust. Haulers, hold position.' },
+  ringfall: { name: 'Ringfall season', line: 'Forecast: a ringfall season. Crystal territories in the Cinderlands will pay double Reserve.',
+    now: 'Ringfall season. Crystal territories in the Cinderlands pay double this year.' },
+  flare:    { name: 'Flare year', line: 'Forecast: a Corvane flare year. All robots will start every battle with low batteries.',
+    now: 'Corvane flare year. All robots start every battle with low batteries.' },
+  wren:     { name: 'A Wren year', line: 'Forecast: the Wren, a trader ship, is on approach. The Accord Ledger Deal card will cost half.',
+    now: 'The Wren, a trader ship, is in orbit. The Accord Ledger Deal card costs half this year.' },
+  dust:     { name: 'Dust year', line: 'Forecast: a dust year. Attackers in the Rust will be weaker in auto-resolved battles.',
+    now: 'Dust year. Attackers in the Rust are weaker in auto-resolved battles.' },
 };
 /** Each region's resources, dealt to its territories (one each) from the run's seed, and its battle map shapes. */
 const CONT_REGION_RES = {
@@ -362,7 +362,7 @@ function contTruceAnswer(run, rival, s, price) {
   if (contTruce(run, rival, s) || contAllies(run, rival).includes(s)) return { yes: false, line: 'A truce is already in force.' };
   if (run.sides[s].streak >= 1 || R.streak >= 1) return { yes: false, line: `${R.streak >= 1 ? 'We are' : 'You are'} transmitting. No truce until it is settled.` }; // (it would end at once: contTruceNotice)
   const heard = (...k) => k.find((x) => contHeard(run, s, x)); // (what side s has opened, once everyone has read of it: CONT_ANSWER)
-  if (d === 'rusher') return { yes: false, line: 'Arrival in one day. No delay authorised.' };
+  if (d === 'rusher') return { yes: false, line: 'Arrival in one day. No delay authorized.' };
   if (d === 'balanced') {
     const clears = heard('garden', 'firebreak'), yes = contStrength(run, s) >= contStrength(run, rival) * 1.25 || run.meter >= (clears ? 30 : 50);
     return { yes, line: yes && clears ? `${CONT_ORDERS[clears].name} serves the settlement clause. A truce is logged.` : yes ? 'Accord clause 4: parties shall settle disputes by arbitration. A truce is logged.' : 'The tribunal finds no grounds for a truce at this time.' };
@@ -372,7 +372,7 @@ function contTruceAnswer(run, rival, s, price) {
     const near = !gate && home >= 0 && !!heard('siege') && CONT_MAP.links[home].some((L) => at(L.to)); // (Siege Doctrine: two borders off is too near)
     return { yes: !gate && !near, line: gate ? 'You stand at our gate. No truce.' : near ? 'Siege Doctrine, two borders from our gate. No truce.' : `Line held. Truce accepted. Day ${contWardenDay(run)}.` };
   }
-  if (d === 'tycoon') { const good = heard(...CONT_ANSWER.pays), ask = good ? CONT_ANSWER.askLess : 6; return { yes: price >= ask, price: ask, line: price >= ask ? (good ? `${CONT_ORDERS[good].name}: a sound neighbour. Terms accepted.` : 'A sound investment. Terms accepted.') : `Peace has a price. ${ask} Reserve.` }; }
+  if (d === 'tycoon') { const good = heard(...CONT_ANSWER.pays), ask = good ? CONT_ANSWER.askLess : 6; return { yes: price >= ask, price: ask, line: price >= ask ? (good ? `${CONT_ORDERS[good].name}: a sound neighbor. Terms accepted.` : 'A sound investment. Terms accepted.') : `Peace has a price. ${ask} Reserve.` }; }
   if (d === 'raider') { const ask = 4; return { yes: price >= ask, price: ask, fickle: true, line: price >= ask ? 'Payment received. We\'ll stay off your roads. For now.' : `Truces cost ${ask}. Everything costs something.` }; }
   return { yes: false, line: '' };
 }
@@ -421,8 +421,8 @@ function contBreakTruce(run, s, rival) {
   run.truces.splice(run.truces.indexOf(T), 1);
   for (const g of contGroups(run, s)) g.stars = Math.max(1, g.stars - 1);
   run.sides[s].trustUntil = run.turn + CONT.distrust; run.sides[s].broke++;
-  const theirs = `${contSideName(run, s)} broke its truce with ${contSideName(run, rival)}. Truce breach logged for review by the Accord tribunal.`;
-  if (contOurs(run, s)) contLog(run, `Truce with ${contSideName(run, rival)} ended by us. Truce breach logged for review by the Accord tribunal.`, s, !!run.mp, run.mp ? [rival] : [], theirs);
+  const theirs = `${contSideName(run, s)} broke its truce with ${contSideName(run, rival)}.`;
+  if (contOurs(run, s)) contLog(run, `Truce with ${contSideName(run, rival)} ended by us. Each of our Command Groups lost a star, and no rival will agree to a truce with us for ${CONT.distrust} years.`, s, !!run.mp, run.mp ? [rival] : [], theirs);
   else contLog(run, theirs, run.mp ? rival : 0);
   return true;
 }
@@ -440,7 +440,7 @@ function contTruceNotice(run) {
     if (left === Infinity || (x.notice && left > 1)) continue;
     const r = (run.mp ? run.sides[x.a].human : x.a === 0) ? x.b : x.a, other = r === x.a ? x.b : x.a, w = contTurnWord(run);
     if (left > 1) { x.notice = true; x.left = Math.min(x.left, contPace(run).years); } else run.truces.splice(run.truces.indexOf(x), 1);
-    contDealLog(run, other, r, (n) => (left > 1 ? `Truce with ${n}: notice served, as an Uplink win is near. It ends next ${w}.` : `Truce with ${n} ended: an Uplink win could be a ${w} away.`), true);
+    contDealLog(run, other, r, (n) => (left > 1 ? `Truce with ${n} ends next ${w}: an Uplink win is near.` : `Truce with ${n} ended: an Uplink win could be a ${w} away.`), true);
   }
 }
 
@@ -512,7 +512,7 @@ function contBuyGroup(run, s, t) {
   if (!contCanBuyGroup(run, s)) return false;
   contSpend(run, s, contGroupCost(run, s));
   const g = contAddGroup(run, s, t, 1);
-  if (contOurs(run, s)) contLog(run, `Reserve Command Base readied at ${contName(t)}.`, s);
+  if (contOurs(run, s)) contLog(run, `New Command Group at ${contName(t)}.`, s);
   return g;
 }
 /** Fortify territory t one level (up to 3). */
@@ -565,7 +565,7 @@ function contUseCard(run, s, k, target) {
   } else if (C.globe === 'ledger') {
     if (!run.t.some((T) => T.owner === s && T.special === 'trade')) return false;
     S.reserve += 10;
-    contLog(run, 'Accord Ledger deal closed at the old rates. Reserve +10.', s);
+    contLog(run, 'Accord Ledger Deal: Reserve +10.', s);
   } else if (C.globe === 'silent') {
     const g = contGroup(run, target);
     if (!g || g.side !== s) return false;
@@ -574,7 +574,7 @@ function contUseCard(run, s, k, target) {
     const T = run.t[target];
     if (!T || T.owner !== s) return false;
     contQuell(run, target, s, 3); T.reseed = 3;
-    contLog(run, `${contNameCap(target)} reseeded. The Bloom burned back; the ground takes.`, s);
+    contLog(run, `${contNameCap(target)} reseeded. Its Murmur is gone, and it pays +1 Reserve for 3 turns.`, s);
   } else if (C.globe === 'credit') {
     S.credit = true;
   }
@@ -655,7 +655,7 @@ function contSideBySide(run) {
       const lead = sides.filter((x) => x === s || contAllies(run, s).includes(x)).sort(first)[0];
       if (lead === s || at[s]) continue;
       for (const g of by[s]) { const P = run.orders[g.id].slice(0, -1); if (P.length) run.orders[g.id] = P; else delete run.orders[g.id]; }
-      contLog(run, `${contNameCap(t)}: ${contSideName(run, lead)} had orders for it too, and goes in. Our Command Group holds next door, to fight beside them.`, s, true, [lead], `${contNameCap(t)}: ${contSideName(run, s)} had orders for it too. Its Command Group holds next door, to fight beside us.`);
+      contLog(run, `${contNameCap(t)}: ${contSideName(run, lead)} was ordered there too, and goes in. Our Command Group stays next to it and fights beside them.`, s, true, [lead], `${contNameCap(t)}: ${contSideName(run, s)} was ordered there too. Its Command Group stays next to it and fights beside us.`);
     }
   }
 }
@@ -826,7 +826,7 @@ function contResolve(run, b, played) {
     contCount(run, W, 1); // (RUBICON's milestone)
     if (contHas(run, W, 'salvage')) {
       const razed = played ? (played.razed && played.razed[W]) || 0 : 0, pay = played ? Math.min(CONT_FX.salvageMax, Math.floor(razed / CONT_FX.salvagePer)) : CONT_FX.salvageAuto;
-      if (pay) { run.sides[W].reserve += pay; contLog(run, `Salvage Rights at ${contName(t)}: ${played ? `${razed} of their buildings stripped` : 'the field stripped'}. Reserve +${pay}.`, W); }
+      if (pay) { run.sides[W].reserve += pay; contLog(run, `Salvage Rights at ${contName(t)}: ${played ? `${razed} enemy buildings destroyed` : 'a win'}. Reserve +${pay}.`, W); }
     }
   }
   // the winner: a star for a played win, half a star for an auto-resolved one; maybe a star off on a close one
@@ -852,7 +852,7 @@ function contResolve(run, b, played) {
       const o = T.owner;
       if (T.home === o) contHomeLost(run, o);
       T.owner = -1; T.fort = 0; T.murmur = Math.max(T.murmur, 2); T.mega = null;
-      contLog(run, `${contNameCap(t)} overrun by a Murmur surge. Contact lost.`, o, true);
+      contLog(run, `${contNameCap(t)} lost to a Murmur surge.`, o, true);
     } else contLog(run, `${contNameCap(t)}: the landing failed. The Murmur hold the ground.`, b.sides[0], true);
     return;
   }
@@ -861,7 +861,7 @@ function contResolve(run, b, played) {
   if (was !== W) {
     if (!played && T.fort > 0 && !keeps) T.fort--;
     contTake(run, t, W, b.kind, !!(played && played.keepMega));
-  } else contLog(run, `${contNameCap(t)} held${b.sides.length > 2 ? ' against ' + b.sides.filter((s) => s !== W).map((s) => contSideName(run, s)).join(' and ') : b.sides.length === 2 ? ' against ' + contSideName(run, b.sides.find((s) => s !== W)) : ''}.${b.result.scarred ? ' Losses heavy.' : ''}`, W, true, b.sides);
+  } else contLog(run, `${contNameCap(t)} held${b.sides.length > 2 ? ' against ' + b.sides.filter((s) => s !== W).map((s) => contSideName(run, s)).join(' and ') : b.sides.length === 2 ? ' against ' + contSideName(run, b.sides.find((s) => s !== W)) : ''}.${b.result.scarred ? ' Heavy losses: Command Group rank reduced.' : ''}`, W, true, b.sides);
   contQuell(run, t, W);
   // a megastructure finished in the battle (played), or now and then in an auto-resolved one
   const megaChance = run.sides[W].doctrine === 'tycoon' ? CONT.megaChanceArchitect : CONT.megaChance;
@@ -877,13 +877,13 @@ function contRetreat(run, b, g) {
   if (to < 0) for (const L of CONT_MAP.links[t]) if (L.kind !== 'orbit' && L.kind !== 'below' && run.t[L.to].owner === s && L.to !== t) { to = L.to; break; }
   if (to < 0 || g.stars <= 1) {
     run.groups.splice(run.groups.indexOf(g), 1);
-    contLog(run, `Command Group ${g.id} lost at ${contName(t)}${to < 0 ? '. No line of retreat' : ''}.`, s, true, b.sides);
+    contLog(run, `Command Group ${g.id} lost at ${contName(t)}${to < 0 ? '. It had no territory to retreat to' : ''}.`, s, true, b.sides);
     return;
   }
   const iron = contIsCs(run, s, 1); // (Iron Ranks)
   if (!iron) g.stars--;
   g.xp = 0; g.at = to;
-  contLog(run, `${contNameCap(t)}: Command Group ${g.id} withdrew to ${contName(to)}. ${iron ? 'Its rank stands' : 'Rank reduced'}.`, s, true, b.sides);
+  contLog(run, `${contNameCap(t)}: Command Group ${g.id} withdrew to ${contName(to)}. ${iron ? 'It keeps its stars' : 'It lost a star'}.`, s, true, b.sides);
 }
 
 /** Side s takes territory t (by a battle won, or walking in). Its megastructure is wrecked in the fighting, unless the winner seized it in a battle played (keepMega). */
@@ -893,22 +893,22 @@ function contTake(run, t, s, how, keepMega) {
   if (was >= 0 && T.home === was) contHomeLost(run, was);
   T.owner = s; T.reseed = 0; T.since = run.turn;
   if (was >= 0 && contHas(run, s, 'engineers')) T.fort = Math.min(CONT.maxFort, T.fort + 1);
-  if (T.mega && was >= 0 && keepMega) contLog(run, `${CONT_MEGA[T.mega].name} at ${contName(t)} seized intact. It answers to the Sponsor now.`, s, true, [was]);
+  if (T.mega && was >= 0 && keepMega) contLog(run, `${CONT_MEGA[T.mega].name} at ${contName(t)} captured intact.`, s, true, [was]);
   else if (T.mega && was >= 0) { contLog(run, `${CONT_MEGA[T.mega].name} at ${contName(t)} destroyed in the fighting.`, s, true, [was]); T.mega = null; }
-  if (was >= 0) contLog(run, `${contNameCap(t)} taken from ${contSideName(run, was)}. Command authority transferred.`, s, true, [was]);
-  else contLog(run, `${contNameCap(t)} claimed for the Sponsor${how === 'walk' ? '. Uncontested' : ''}.${T.uplink ? ' Uplink secured. Listening on all channels. No response.' : ''}`, s, how !== 'walk');
+  if (was >= 0) contLog(run, `${contNameCap(t)} taken from ${contSideName(run, was)}.`, s, true, [was]);
+  else contLog(run, `${contNameCap(t)} claimed${how === 'walk' ? ' without a battle' : ''}.${T.uplink ? ' It has an Uplink.' : ''}`, s, how !== 'walk');
 }
 function contHomeLost(run, s) {
   const S = run.sides[s], lose = Math.floor(S.reserve * CONT.homeLoss);
   S.reserve -= lose;
   const theirs = `${contSideName(run, s)} lost its home territory.`;
-  contLog(run, contOurs(run, s) ? `Home territory lost. Command core transferred to the Carrier. Reserve stock abandoned: ${lose}.` : theirs, s, true, [], theirs);
+  contLog(run, contOurs(run, s) ? `Home territory lost, and ${lose} Reserve with it.` : theirs, s, true, [], theirs);
 }
 function contHollowFalls(run, s) {
   run.hollowDone = run.turn;
   run.t.forEach((T, t) => { if (T.owner === s) contQuell(run, t, s, 3); T.murmur = 0; });
   run.meter = Math.floor(run.meter / 2);
-  const say = (what) => `${what}. The murmur has stopped. … Faint signal, region unknown.`, theirs = say(contSideName(run, s) + ' destroyed the Deep\'s mound');
+  const say = (what) => `${what}. Every territory's Murmur falls to 0.`, theirs = say(contSideName(run, s) + ' destroyed the Deep\'s mound');
   contLog(run, contOurs(run, s) ? say('The Deep\'s mound destroyed') : theirs, s, true, [], theirs);
 }
 
@@ -974,7 +974,7 @@ function contMurmurSpread(run) {
     const T = run.t[t];
     if (T.murmur >= 3) continue;
     T.murmur++;
-    if (T.owner >= 0) contLog(run, `Ground sensors: the murmur under ${contName(t)} growing. Level ${T.murmur}.`, T.owner);
+    if (T.owner >= 0) contLog(run, `The Murmur at ${contName(t)} grew to level ${T.murmur}.`, T.owner);
   }
   // they never go away for good: after the Deep's mound falls, the Hollow fills again, slowly
   if (run.hollowDone && run.t[M.hollow].murmur < 3 && contRand(run) < 0.25) run.t[M.hollow].murmur++;
@@ -985,7 +985,7 @@ function contMurmurSpread(run) {
     if (contRand(run) >= CONT.spread.answer * (run.opts.murmur === 'rampant' ? 1.4 : 1)) continue;
     const o = T.owner;
     contNewBattle(run, t, 'surge', [o, CONT_MURMUR], o, { [o]: contGroupAt(run, t, o).map((g) => g.id) }, {});
-    contLog(run, `The ground under ${contName(t)} answers the Uplink's signal. Murmur surge. Hold until dawn.`, o, true);
+    contLog(run, `The Uplink's signal drew a Murmur surge to ${contName(t)}. Hold until dawn.`, o, true);
   }
   // surges: a level-3 territory may send one into a neighbour someone holds
   for (let t = 0; t < M.n; t++) {
@@ -996,7 +996,7 @@ function contMurmurSpread(run) {
     if (run.battles.some((b) => b.at === at)) continue;
     const o = run.t[at].owner;
     contNewBattle(run, at, 'surge', [o, CONT_MURMUR], o, { [o]: contGroupAt(run, at, o).map((g) => g.id) }, {});
-    contLog(run, `Murmur surge out of ${contName(t)} into ${contName(at)}. Hold until dawn.`, o, true);
+    contLog(run, `Murmur surge from ${contName(t)} into ${contName(at)}. Hold until dawn.`, o, true);
   }
 }
 
@@ -1021,10 +1021,10 @@ function contYearEnd(run) {
       contLog(run, `Lance of Corvane fired on ${contName(i)}${how}. Fortification and rank reduced.`, s, true, [run.t[i].owner]);
     } else if (shot.mode === 'murmur') {
       contQuell(run, i, s);
-      contLog(run, `Sundering Ray quake under ${contName(i)}${how}. Murmur activity down.`, s);
+      contLog(run, `Sundering Ray hit ${contName(i)}${how}. Murmur reduced.`, s);
     } else {
       run.t[i].fort--;
-      contLog(run, `Sundering Ray quake under ${contName(i)}${how}. Their walls cracked.`, s, true, [run.t[i].owner]);
+      contLog(run, `Sundering Ray hit ${contName(i)}${how}. Fortification reduced.`, s, true, [run.t[i].owner]);
     }
   });
   for (const T of run.t) if (T.reseed > 0) T.reseed--;
@@ -1045,8 +1045,8 @@ function contYearEnd(run) {
     }
   }
   for (const A of run.pacts ? run.pacts.slice() : run.alliance ? [run.alliance] : []) if (A.ending && A.ending <= run.turn) {
-    if (run.pacts) { run.pacts.splice(run.pacts.indexOf(A), 1); contDealLog(run, A.a, A.b, (n) => `Alliance with ${n} ended, as notified.`, true); } else {
-      contLog(run, `Alliance with ${contSideName(run, A.a === 0 ? A.b : A.a)} ended, as notified.`, 0, true);
+    if (run.pacts) { run.pacts.splice(run.pacts.indexOf(A), 1); contDealLog(run, A.a, A.b, (n) => `Alliance with ${n} ended.`, true); } else {
+      contLog(run, `Alliance with ${contSideName(run, A.a === 0 ? A.b : A.a)} ended.`, 0, true);
       run.alliance = null;
     }
   }
@@ -1063,17 +1063,17 @@ function contYearEnd(run) {
     const held = contHeld(run, s).length, gs = contGroups(run, s).length;
     run.stats.peak[s] = Math.max(run.stats.peak[s], held);
     if (!held && !gs && run.mp && S.human) continue; // (a person's: below)
-    if (!held && !gs) { S.alive = false; S.out = run.turn; contLogAll(run, `${contSideName(run, s)}: carrier signal lost. “${contVoice(run, s, 'surrender')}”`, true); }
+    if (!held && !gs) { S.alive = false; S.out = run.turn; contLogAll(run, `${contSideName(run, s)} is out of the campaign. “${contVoice(run, s, 'surrender')}”`, true); }
   }
   for (const s of run.mp ? contPeople(run) : [0]) if (run.sides[s].alive && !contGroups(run, s).length && (run.sides[s].reserve < contGroupCost(run, s) || !contHeld(run, s).length)) {
     run.sides[s].alive = false; run.sides[s].out = run.turn;
-    if (run.mp) contLog(run, 'Reserve exhausted. Carrier dark. From here we can only listen.', s, true, [0, 1, 2, 3].filter((x) => x !== s), 'carrier signal lost.');
+    if (run.mp) contLog(run, 'You are out of the campaign: no Command Groups left, and no way to buy one. You can still watch.', s, true, [0, 1, 2, 3].filter((x) => x !== s), 'out of the campaign.');
   }
   // the Uplink count and the win checks
   for (let s = 0; s < 4; s++) { const S = run.sides[s]; S.streak = S.alive && contUplinksToward(run, s) >= CONT.uplinksToWin ? S.streak + 1 : 0; }
   for (const A of run.pacts || (run.alliance ? [run.alliance] : [])) if (!A.ending && [A.a, A.b].some((s) => run.sides[s].streak >= 1)) {
     A.ending = run.turn + contPace(run).years;
-    contDealLog(run, run.mp ? A.a : 0, run.mp ? A.b : 0, () => `Alliance notice served: an Uplink win is near. The alliance ends next ${contTurnWord(run)}.`, true);
+    contDealLog(run, run.mp ? A.a : 0, run.mp ? A.b : 0, () => `The alliance ends next ${contTurnWord(run)}: an Uplink win is near.`, true);
   }
   contCheckWin(run);
   if (!run.over) contTruceNotice(run);
@@ -1147,7 +1147,7 @@ function contCheckWin(run) {
   }
   if (run.opts.turnCap && run.turn === CONT.lastTurn - contPace(run).years) {
     run.window = true;
-    contLogAll(run, `Arrival clock: T+${run.turn}. The window opens: every Uplink territory will be fought over. Whoever holds the most at T+31 speaks for Ithaca I.`, true);
+    contLogAll(run, `Arrival clock: T+${run.turn}. The last turn begins. Whoever holds the most Uplinks at the end of it wins, so expect attacks on them.`, true);
   }
   if (run.turn >= CONT.maxTurns) {
     const best = alive.sort((a, b) => land(b) - land(a) || a - b)[0];
@@ -1207,28 +1207,28 @@ function contReportFor(run, me) {
   if (run.event) lines.push(contByTurn(run, CONT_EVENTS[run.event].now));
   const who = (L) => (L.s !== me && L.s >= 0 && L.s < 4 ? contSideName(run, L.s) + ': ' : ''), say = (L) => who(L) + contWhose(run, L.s !== me && L.heard ? L.heard : L.line, me, !!who(L));
   const own = ours.filter((L) => !forecast.includes(L));
-  if (own.length) { lines.push('§ Our lines'); for (const L of own) lines.push(say(L)); }
-  if (heard.length) { lines.push('§ Long-range listening'); for (const L of heard) lines.push(say(L)); }
+  if (own.length) { lines.push('§ Our side'); for (const L of own) lines.push(say(L)); }
+  if (heard.length) { lines.push('§ Other sides'); for (const L of heard) lines.push(say(L)); }
   // the rivals' lines: who fought us this year speaks
   const said = new Set(), voices = [];
   for (const b of run.year || []) if (b.sides.includes(me)) for (const s of b.sides) if (s !== me && s !== CONT_MURMUR && !said.has(s) && run.sides[s].doctrine) {
     said.add(s);
     voices.push(`${contSideName(run, s)}: “${contVoice(run, s, b.winner === s ? 'attack' : b.winner === me ? 'surrender' : 'attack')}”`);
   }
-  if (voices.length) { lines.push('§ On open channels'); lines.push(...voices); }
+  if (voices.length) { lines.push('§ Messages from rivals'); lines.push(...voices); }
   lines.push('§ Standing');
   if (S.alive) {
     lines.push(`Reserve: ${S.reserve}. Territories held: ${contHeld(run, me).length} of ${CONT_MAP.n}. Command Groups: ${contGroups(run, me).length}.`);
     const u = contUplinksToward(run, me);
-    lines.push(u ? `Uplinks held: ${u} of 5.${S.streak ? ` Transmitting: ${contTurnWord(run)} ${S.streak} of ${contUplinkYears(run, me)}.` : ''} Listening on all channels. No response.` : 'Uplinks held: none. Nothing to listen with.');
+    lines.push(u ? `Uplinks held: ${u} of 5.${S.streak ? ` Uplink win: ${contTurnWord(run)} ${S.streak} of ${contUplinkYears(run, me)}.` : ''}` : 'Uplinks held: none.');
   }
   const lead = contLeaders(run, me);
-  for (const s of lead) lines.push(`Warning: ${contSideName(run, s)} transmitting on ${contUplinksToward(run, s)} Uplinks. ${run.opts.short ? 'Turn' : 'Year'} ${run.sides[s].streak} of ${contUplinkYears(run, s)}.`);
+  for (const s of lead) lines.push(`Warning: ${contSideName(run, s)} holds ${contUplinksToward(run, s)} Uplinks. Uplink win: ${run.opts.short ? 'turn' : 'year'} ${run.sides[s].streak} of ${contUplinkYears(run, s)}.`);
   const infested = run.t.filter((T, i) => T.murmur > 0 && i !== CONT_MAP.hollow).length;
-  lines.push(`Murmur meter: ${Math.round(run.meter)}. ${infested ? `Ground sensors register them under ${infested} territor${infested === 1 ? 'y' : 'ies'}.` : 'The ground is quiet.'}`);
+  lines.push(`Murmur meter: ${Math.round(run.meter)}. ${infested ? `Murmur in ${infested} territor${infested === 1 ? 'y' : 'ies'}.` : 'No Murmur in any territory.'}`);
   if (!run.over) for (const L of forecast) lines.push(L.line);
   if (run.over) { lines.push('§ The end of the run'); lines.push(...contEnding(run, me)); }
-  else lines.push(`Probability of contact: ${contContact(run.turn).toFixed(1)}%. Still counting.`);
+  else lines.push(`Probability of contact: ${contContact(run.turn).toFixed(1)}%.`);
   return lines;
 }
 /** The other sides transmitting on their Uplinks (side me's allies aside), as side me is warned of them. */
@@ -1253,18 +1253,18 @@ function contEnding(run, me = contMe(run)) {
     out.push('Reserve exhausted. Carrier dark.');
   }
   if (!won && O.winner >= 0 && (run.mp || run.sides[me].alive)) {
-    const how = { uplinks: `transmitting on ${contUplinks(run, O.winner)} Uplinks for ${contUplinkYears(run, O.winner) === 1 ? 'a turn' : `${contUplinkYears(run, O.winner)} ${contTurnWord(run)}s`}`, conquest: 'holding every landing', window: 'holding the most Uplinks when the window closed' }[O.how];
+    const how = { uplinks: `after holding ${contUplinks(run, O.winner)} Uplinks for ${contUplinkYears(run, O.winner) === 1 ? 'a turn' : `${contUplinkYears(run, O.winner)} ${contTurnWord(run)}s`}`, conquest: 'by conquest', window: 'with the most Uplinks at the end' }[O.how];
     out.push(`${contSideName(run, O.winner)} speaks for Ithaca I, ${how}. Command authority transferred. Hold position.`);
   }
   // each beaten rival's on-defeat line (beaten: every rival when we win; else those whose carriers went dark)
   for (let s = 0; s < 4; s++) {
     const R = run.sides[s];
     if (s === me || (run.mp && (R.human || contTeam(run, me).includes(s))) || s === O.winner || !(won || !R.alive)) continue;
-    out.push(`${contSideName(run, s)}${R.alive ? '' : `, carrier dark at T+${R.out}`}: “${contVoice(run, s, 'surrender')}”`);
+    out.push(`${contSideName(run, s)}${R.alive ? '' : `, out of the campaign at T+${R.out}`}: “${contVoice(run, s, 'surrender')}”`);
   }
   const st = run.stats, auto = st.battles - st.played;
   out.push(`Years: ${year}. Battles: ${st.battles} (${st.played} played, ${auto} auto-resolved). Territories held at most: ${st.peak[me]} of ${CONT_MAP.n}. Uplinks at the end: ${contUplinks(run, me)} of 5. Murmur meter at its highest: ${Math.round(run.meterMax)}.`);
-  if (run.hollowDone) out.push(`The Deep's mound fell at T+${run.hollowDone}. The murmur stopped. They never go away for good.`);
+  if (run.hollowDone) out.push(`The Deep's mound was destroyed at T+${run.hollowDone}.`);
   return out;
 }
 

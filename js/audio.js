@@ -17,7 +17,7 @@
  * water, a volcano's rumble, the weather (rain and thunder, storms, embers), and near a nest or a tunnel exit (and at
  * night over their tunnels), the Murmur in the ground, and the Murmur themselves, each form with a voice of its own
  * (MURMUR_VOICES, murmurVoices); and at night (nightSounds) a cricket chorus, owls, night birds,
- * peepers and frogs, the leaves stirring and the dry wind. On the ocean floor (The Grey Sound) there is none of the open
+ * peepers and frogs, the leaves stirring and the dry wind. On the ocean floor (The Gray Sound) there is none of the open
  * air: a low swell, bubbles, creaks and something calling far off (seaSounds), the submarines' engines (subHum), and all
  * of it heard through water (AUDIO.waterLP).
  *
@@ -110,7 +110,7 @@ function buildAudioGraph(ac) {
   comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
   A.master.connect(comp).connect(ac.destination);
 
-  // What The Grey Sound is heard through: one lowpass over the effects and the land's sounds together, wide open on every
+  // What The Gray Sound is heard through: one lowpass over the effects and the land's sounds together, wide open on every
   // other map (at half the sample rate it changes nothing). See SEA_HEARD.
   A.waterLP = ac.createBiquadFilter();
   A.waterLP.type = 'lowpass'; A.waterLP.Q.value = -6; A.waterLP.frequency.value = ac.sampleRate / 2;
@@ -268,6 +268,8 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   torpfire: 0.12, torphit: 0.12, castoff: 0.5, dock: 0.5, engoff: 0.3, engon: 0.3, subsink: 0.5, seastone: 0.8,
   icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
   treecreak: 0.8, treefall: 0.5, treefire: 0.7, treeburn: 0.9, logbreak: 0.3, // (The Giant Forest)
+  gemblow: 0.12, gemturn: 0.4, gemgrow: 1, // (The Geode)
+  saltcrack: 0.25, saltbreak: 0.15, flamingos: 1.2, // (The Salt Mirror)
   glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
@@ -297,9 +299,11 @@ const BLAST_SIZE = {
   deepstage: 1.8, // (a Deep Core reaching a new depth: heard off screen, near by)
   atmosstage: 1.8, // (an Atmosphere Engine reaching a new stage: heard off screen, near by)
   stormbolt: 1.6, // (lightning out of a Storm Front: a crack and a roll, heard off screen near by)
-  torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Grey Sound: a torpedo's hit is a gun's 1)
+  torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Gray Sound: a torpedo's hit is a gun's 1)
   icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
   treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
+  gemblow: 1.8, gemturn: 1.4, gemgrow: 0.6, // (a big crystal or a heap blowing up, one turned, one grown back)
+  saltcrack: 0.6, saltbreak: 1.2, flamingos: 1.3, // (the crust cracking, and breaking under something; a flock of flamingos taking off)
   glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
   squidrise: 3, squidnear: 1, squidgrip: 1.6, squidsink: 1.2, // (the squid coming up under your own submarine is heard wherever you look; under anyone else's, near by)
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
@@ -641,7 +645,7 @@ function sfxReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDIO.c
 /** As sfxReady, for the land's own sounds: the Ambience volume, not the Effects one. */
 function natureReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDIO.ctx.state === 'running' && AUDIO.amb > 0; }
 
-/** What the shared code's sounds of the open air are on The Grey Sound ('': nothing; a submarine casting off is seaCraftSounds'). */
+/** What the shared code's sounds of the open air are on The Gray Sound ('': nothing; a submarine casting off is seaCraftSounds'). */
 const SEA_SFX = { takeoff: '', planefall: 'subsink', drizzle: 'seastone' };
 
 /**
@@ -1248,7 +1252,7 @@ function sfx(name, dest, y, dur) {
       o.start(t0); o.stop(t0 + 4.9);
       break;
     }
-    // The Grey Sound. A torpedo leaving its tube: a thud of air, the water rushing in after it, its screw whirring off.
+    // The Gray Sound. A torpedo leaving its tube: a thud of air, the water rushing in after it, its screw whirring off.
     case 'torpfire':
       _tone(110, 0.32, 'sine', 0.13, 52, 0, D);
       _noise(0.1, 0.16, { freq: 620, to: 180, attack: 0.002, dest: D });
@@ -1369,6 +1373,57 @@ function sfx(name, dest, y, dur) {
       for (let k = 0; k < 14; k++) list.push({ at: 0.03 + Math.pow(Math.random(), 1.4) * 0.8, len: 0.02 + Math.random() * 0.05, amp: 0.3 + Math.random() * 0.35, f: 500 + Math.random() * 1500 });
       grains(D, list, 'bandpass', 3.5);
       bubbles(D, 7, 0.2, 0.9, 0.03, 200, 700);
+      break;
+    }
+    // The Salt Mirror. The crust cracking: dry snaps running away from under the wheels.
+    case 'saltcrack': {
+      const list = [];
+      _noise(0.03, 0.3, { type: 'highpass', freq: 1700, attack: 0.001, dest: D }); _tone(130, 0.22, 'sine', 0.06, 70, 0, D);
+      for (let k = 0; k < 12; k++) list.push({ at: 0.02 + Math.pow(Math.random(), 1.3) * 0.5, len: 0.006 + Math.random() * 0.014, amp: 0.18 + Math.random() * 0.25, f: 1900 + Math.random() * 2600 });
+      grains(D, list, 'bandpass', 4);
+      break;
+    }
+    // ...and breaking: plates of salt going down, and the brine under them slapping up and settling.
+    case 'saltbreak': {
+      const list = [];
+      _noise(0.05, 0.5 * (1 - 0.4 * far), { type: 'highpass', freq: 900, attack: 0.001, dest: D }); _tone(88, 0.5, 'sine', 0.2, 40, 0, D);
+      for (let k = 0; k < 20; k++) list.push({ at: 0.01 + Math.pow(Math.random(), 1.6) * 0.6, len: 0.012 + Math.random() * 0.035, amp: 0.3 + Math.random() * 0.4, f: 700 + Math.random() * 2100 });
+      grains(D, list, 'bandpass', 3.4);
+      _noise(0.7, 0.45 * (1 - 0.3 * far), { freq: 1900, to: 320, attack: 0.03, delay: 0.06, dest: D });
+      bubbles(D, 14, 0.25, 1.4, 0.045, 160, 640);
+      break;
+    }
+    // ...and a flock of flamingos taking off: honks, one over another, feet over the water, and wings (made ahead: js/flamingo-voice.js).
+    case 'flamingos': {
+      const d = flamingoTake(); if (!d) break;
+      const ac = AUDIO.ctx, buf = ac.createBuffer(1, d.length, FLAMINGO.sr), src = ac.createBufferSource(), g = ac.createGain();
+      buf.copyToChannel(d, 0); src.buffer = buf; g.gain.value = 0.18; src.connect(g); g.connect(D); src.start(now);
+      break;
+    }
+    // The Geode. A big crystal or a heap blowing up: the crack, a thump through the floor, and glass by the bucket ringing as it rains down.
+    case 'gemblow': {
+      const list = [], ring = [];
+      _noise(0.06, 0.6 * (1 - 0.5 * far), { type: 'highpass', freq: 1500, attack: 0.001, dest: D }); _tone(82, 1.1, 'sine', 0.3, 30, 0, D); _tone(170, 0.35, 'triangle', 0.13, 60, 0, D); _noise(0.8, 0.7 * (1 - 0.3 * far), { freq: 1500, to: 120, attack: 0.003, dest: D });
+      for (let k = 0; k < 40; k++) list.push({ at: 0.04 + Math.pow(Math.random(), 1.6) * 1.5, len: 0.006 + Math.random() * 0.02, amp: 0.2 + Math.random() * 0.4, f: 2400 + Math.random() * 4200 });
+      grains(D, list, 'bandpass', 9);
+      for (let k = 0; k < 9; k++) ring.push([1500 + Math.random() * 3200, 0.05 + Math.random() * 1.1]);
+      for (const [f, dl] of ring) _tone(f, 0.5, 'sine', 0.022, f * 0.985, dl, D);
+      duckMusic(0.5, 1.2);
+      break;
+    }
+    // A big crystal turned to point another way: stone grinding round in its socket, and the note it gives when the light finds it again.
+    case 'gemturn': {
+      mvRough(D, { type: 'bandpass', freq: 210, to: 300, q: 5, dur: 0.8, rate: 17, rateTo: 9, wave: 'square', depth: 0.6, vol: 0.75, attack: 0.05 });
+      _noise(0.12, 0.3, { freq: 420, to: 130, attack: 0.002, delay: 0.78, dest: D });
+      for (const [f, dl, v] of [[660, 0.8, 0.06], [990, 0.86, 0.045], [1482, 0.92, 0.03], [2640, 0.98, 0.014]]) _tone(f, 1.9, 'sine', v, f * 1.002, dl, D);
+      break;
+    }
+    // One grown back: ticks of new crystal, higher and closer together, into a soft chime.
+    case 'gemgrow': {
+      const list = [];
+      for (let k = 0; k < 26; k++) { const at = 1 - Math.pow(1 - k / 26, 1.7); list.push({ at, len: 0.008 + Math.random() * 0.012, amp: 0.12 + 0.2 * at, f: 1400 + at * 3000 + Math.random() * 500 }); }
+      grains(D, list, 'bandpass', 10);
+      for (const [f, dl] of [[880, 0.9], [1320, 1], [1980, 1.1]]) _tone(f, 1.1, 'sine', 0.03, f, dl, D);
       break;
     }
     // The Giant Forest. A tree about to fall (three seconds): its trunk groans lower and lower as it leans, and its fibres snap one by one, then all at once.
@@ -1666,7 +1721,7 @@ function oilRoar(k, pan, n) {
 }
 
 /*
- * Submarines under way on screen (The Grey Sound): the soft hum of their motors, and the screw's slow beat in it, faster
+ * Submarines under way on screen (The Gray Sound): the soft hum of their motors, and the screw's slow beat in it, faster
  * and a little higher the faster the nearest one goes (v 0..1), panned to it (pan -1..1) and as loud as it is near the
  * camera (k 0..1; 0 stops it: none on screen, or their engines are off). One voice for them all, as the trains', a little
  * more with more of them (n). On the Effects volume.
@@ -1835,7 +1890,7 @@ const WORK_SOUNDS = {
   refinery: ['pumpthump', 'furnace'], tap: ['pumpthump'], roadworks: ['clank'], generator: ['pumpthump'], repair: ['clank'],
 };
 
-/** How far down The Grey Sound's water dulls what is heard, in Hz: everything on the map and its interface (AUDIO.waterLP), and the music less. */
+/** How far down The Gray Sound's water dulls what is heard, in Hz: everything on the map and its interface (AUDIO.waterLP), and the music less. */
 const SEA_HEARD = { all: 3000, music: 6500 };
 
 /** Every frame: the music's mood, and the sounds of what's on screen (a few times a second). */
@@ -1848,7 +1903,7 @@ function audioTick(dt) {
   const inGame = typeof UI !== 'undefined' && UI.inGame && S;
   // Paused: the music sounds far away.
   const muffle = !!(inGame && UI.paused), under = !!(inGame && S.ocean);
-  if (under !== !!WORLD.under) { // (The Grey Sound: through water, all of it; and not any more)
+  if (under !== !!WORLD.under) { // (The Gray Sound: through water, all of it; and not any more)
     const f = AUDIO.waterLP.frequency, t = ac.currentTime;
     WORLD.under = under; WORLD.muffled = null; WORLD.subs = WORLD.groan = null; // (nor is that game held on to)
     f.cancelScheduledValues(t); f.setTargetAtTime(under ? SEA_HEARD.all : ac.sampleRate / 2, t, 0.3);
@@ -1927,7 +1982,7 @@ function audioTick(dt) {
       if (k > ok) { ok = k; op = (p.x / R.w) * 2 - 1; }
     }
     oilRoar(ok, op, on);
-    // Submarines under way on screen, their engines on (The Grey Sound): their hum, from the one nearest the middle.
+    // Submarines under way on screen, their engines on (The Gray Sound): their hum, from the one nearest the middle.
     let uk = 0, up = 0, uv = 0, un = 0;
     if (live && S.ocean) for (const u of S.bots) {
       if (u.dead || !BOTS[u.type].sub || u.inside || u.quiet || !subUp(u)) continue;
@@ -2143,7 +2198,7 @@ function at(u, name, vol, dur) {
 }
 
 /**
- * The Grey Sound, with each look at the screen (audioTick; on(x, y): is that spot on it?): everyone's submarines there
+ * The Gray Sound, with each look at the screen (audioTick; on(x, y): is that spot on it?): everyone's submarines there
  * casting off, coming in and setting down, and their engines going off and on, told from how each was the last time;
  * the hull creaking of one a squid has hold of; and a squid's groan breaking off when it sinks away before it got there.
  */
@@ -2200,7 +2255,7 @@ function updateBeds(live, dt) {
   const below = typeof ugOn === 'function' && ugOn(); // (the view is in the caves: no wind, weather or creatures of the land, but the cave's own sounds)
   const b = below ? 'cave' : typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
   const wind = { desert: [480, 0.7, 0.03], jungle: [320, 0.6, 0.016], polar: [1100, 2.2, 0.035], volcanic: [180, 0.5, 0.03], lunar: [70, 0.4, 0.0025],
-    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
+    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], geode: [150, 0.4, 0.006], salt: [560, 0.8, 0.02], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
   const wx = live && !below ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
   B.gust -= dt;
   if (B.gust <= 0) {
@@ -2578,7 +2633,7 @@ function ucxHumBed(live, dt, zl) {
 }
 
 /**
- * The sea floor (The Grey Sound), over the swell: every few seconds a few bubbles let go, or something creaks far off in the
+ * The sea floor (The Gray Sound), over the swell: every few seconds a few bubbles let go, or something creaks far off in the
  * dark; and once in a minute or two, a long way away, something large calls. Quiet, all of it, and never the same twice.
  */
 const SEA_AIR = { t: 3, call: 35 };

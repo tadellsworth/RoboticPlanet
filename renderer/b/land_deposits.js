@@ -1,5 +1,5 @@
 // The land's Stone, Ore and Crystal as real rock (js/landres.js draws them; tools/render_land_deposits.sh): three of each for
-// each biome, so a field never shows the same one side by side. Built the way the Grey Sound's are (b/sea_deposits.js): blocks
+// each biome, so a field never shows the same one side by side. Built the way the Gray Sound's are (b/sea_deposits.js): blocks
 // broken along flat faces, bedding, cracks, rubble; but in the land's daylight, and with what the biome lays on them grown or
 // settled there: sand banked at the foot, moss in the cracks, snow lying on the ledges.
 //   ?c=boulder|ore|crystal  &bio=desert|jungle|polar|autumn|savanna|tropical|springs|swamp|volcanic|lunar|alien|hollow  &v=1..3

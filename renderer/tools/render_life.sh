@@ -1,5 +1,5 @@
 #!/bin/bash
-# The Grey Sound's animals in the game (js/ocean-life-ui.js): tools/render_life.sh [../art/sea]
+# The Gray Sound's animals in the game (js/ocean-life-ui.js): tools/render_life.sh [../art/sea]
 # Sixteen pictures of a stroke each, straight down, head to the right: silver00..15 the silver shoals' fish and big00..15 their
 # big slow one (b/sea_fish.js, look A), lantern00..15 the lantern fish (look B), shark00..15 the lantern shark (b/sea_shark.js,
 # look B). Then tools/install_life.py puts them in the folder. About forty minutes, one at a time (the shark over a minute a picture).

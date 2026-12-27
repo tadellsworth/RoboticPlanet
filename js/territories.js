@@ -47,9 +47,11 @@ const TERR_NAMES = ['First Stake', 'Long Acre', 'Orchard Tract', 'School Field',
 /** Why a map type has no territories ('' if it has): the maps in space (rocks and decks), and the caves the Pathfinder never mapped. */
 function noTerrWhy(shape) {
   const SH = SHAPE_PRESETS[shape || 0] || {};
-  if (SH.hollow || SH.caves) return `No territories on ${SH.name}: the Pathfinder never mapped the caves.`;
-  if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `No territories on ${SH.name}: it is not surveyed ground.`;
-  if (SH.ocean) return `No territories on ${SH.name}: the Pathfinder never sounded it.`;
+  if (SH.hollow || SH.caves) return `No territories on ${SH.name}.`;
+  if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `No territories on ${SH.name}.`;
+  if (SH.ocean) return `No territories on ${SH.name}.`;
+  if (SH.geode) return `No territories in ${SH.name}.`;
+  if (SH.salt) return `No territories on ${SH.name}.`;
   return '';
 }
 
@@ -431,7 +433,7 @@ function ttyClock() {
   if (T.post) ttyPostTick();
   const held = ttyCounts(), need = ttyNeed();
   if (S.time < TERR.online) return;
-  if (!T.on) { T.on = 1; postMsg(ME, `The relay masts are answering: from now on, whoever holds ${need} of the ${T.m.length} territories runs the winning clock.`, undefined, undefined, 'info'); }
+  if (!T.on) { T.on = 1; postMsg(ME, `The winning clock is open. Whoever holds ${need} of the ${T.m.length} territories starts it.`, undefined, undefined, 'info'); }
   let lead = -1;
   held.forEach((n, s) => { if (n >= need) lead = s; });
   T.clk = T.clk.map((v, s) => (s === lead ? v + 1 : Math.max(0, v - TERR.back)));
@@ -441,9 +443,9 @@ function ttyClock() {
     const was = T.lead, w = lead >= 0 ? lead : was, m = lead >= 0 ? ttyWeak(lead) : null;
     T.lead = lead; T.wn = lead >= 0 ? left : 999;
     if (lead >= 0) {
-      if (mine) postMsg(ME, `You hold ${held[lead]} of the ${T.m.length} territories: hold ${need} for ${fmtSecs(left)} more and the planet is yours.`, undefined, undefined, 'good');
+      if (mine) postMsg(ME, `You hold ${held[lead]} of the ${T.m.length} territories: hold ${need} for ${fmtSecs(left)} more to win.`, undefined, undefined, 'good');
       else { postMsg(ME, `${ttySide(lead)} ${S.teams ? 'hold' : 'holds'} ${held[lead]} of the ${T.m.length} territories and wins in ${fmtSecs(left)}! Take one back to stop the clock.`, m ? m.x : undefined, m ? m.y : undefined, 'bad'); sfx('alert'); }
-    } else postMsg(ME, w === teamOf(ME) && !S.watch ? `${T.sup ? `Fewer than ${need} of your territories count` : `You hold fewer than ${need} territories`}: your winning clock is running back.` : `${ttySide(w)} no longer ${S.teams ? 'hold' : 'holds'} ${need} territories${T.sup ? ' that count' : ''}: the winning clock is running back.`, undefined, undefined, w === teamOf(ME) && !S.watch ? 'warn' : 'good');
+    } else postMsg(ME, w === teamOf(ME) && !S.watch ? `${T.sup ? `Fewer than ${need} of your territories count` : `You hold fewer than ${need} territories`}: your winning clock is counting back.` : `${ttySide(w)} no longer ${S.teams ? 'hold' : 'holds'} ${need} territories${T.sup ? ' that count' : ''}: the winning clock is counting back.`, undefined, undefined, w === teamOf(ME) && !S.watch ? 'warn' : 'good');
   }
   if (lead < 0) return;
   if (left <= 0) {
@@ -455,7 +457,7 @@ function ttyClock() {
     if (left > w || T.wn <= w) continue;
     T.wn = w;
     const m = ttyWeak(lead);
-    postMsg(ME, mine ? `${fmtSecs(w)} more and the planet is yours: hold your territories.` : `${ttySide(lead)} ${S.teams ? 'win' : 'wins'} in ${fmtSecs(w)}: take a territory back now!`, mine || !m ? undefined : m.x, mine || !m ? undefined : m.y, mine ? 'good' : 'bad');
+    postMsg(ME, mine ? `${fmtSecs(w)} more to win. Hold your territories.` : `${ttySide(lead)} ${S.teams ? 'win' : 'wins'} in ${fmtSecs(w)}: take a territory back now!`, mine || !m ? undefined : m.x, mine || !m ? undefined : m.y, mine ? 'good' : 'bad');
     if (!mine) sfx('alert');
     break;
   }
@@ -703,7 +705,7 @@ function supWhy(m, G) {
 function supBecause(w) {
   const q = ttyName(S.terr.m[w[1] - 1]);
   return w[0] === 1 ? `${q} was lost` : w[0] === 2 ? `an enemy Destroyer blocks the sea lane to ${q}` : w[0] === 3 ? `the sea lane to ${q} lost a Port` : w[0] === 4 ? `the Airship line to ${q} stopped`
-    : w[0] === 5 ? `the crossing to ${q} is gone` : w[0] === 7 ? 'the Command Base there is gone' : w[0] === 8 ? `the way through the caves to ${q} is cut` : 'no unbroken line leads to a Command Base';
+    : w[0] === 5 ? `the crossing to ${q} is gone` : w[0] === 7 ? 'the Command Base there is gone' : w[0] === 8 ? `the way through the caves to ${q} is cut` : 'no supply line reaches a Command Base';
 }
 /** Territories by name: 'Long Acre', 'Long Acre and Ring View', 'Long Acre, Ring View and 3 more'. */
 function supNames(l) { const n = l.map(ttyName); return n.length < 2 ? n[0] || '' : n.length < 4 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`; }

@@ -416,7 +416,7 @@ function ucBeenIn(p) {
 /** What a colony's first robot in its first cave notices: the end of that message (ugBrokeIn, ugTick), '' if it isn't the first. Call it before the colony learns of cave c. */
 function ucHumLine(p, c) {
   if (c.deep || (S.uc && S.uc.heard[p]) || S.ug.c.some((q) => q !== c && !q.deep && ugKnows(p, q) >= 3)) return '';
-  return wildOn() ? ' A low hum comes up through the floor. A Tunneler down here can Survey for it.' : ' The floor rings hollow. A Tunneler down here can Survey for it.';
+  return wildOn() ? ' There is a hum from below. Survey here with a Tunneler to find the source.' : ' There is a hollow space below. Survey here with a Tunneler to find it.';
 }
 /** S.uc, made with the first Survey that hears it (or by a mission's setup). */
 function ucMake() {
@@ -432,9 +432,9 @@ function ucHeard(u) {
   ucMake();
   const again = S.uc.heard[p], c = ucCave(), d = ucDigBy(p), secs = UC.digSecs - (d ? d.w : 0); // (d: a mission's, begun before)
   S.uc.heard[p] = 1;
-  if (ucWays().some((T) => T.by === p)) postMsg(p, `Survey: nothing under this cave but ${ucThe()}. You have a way down already.`, x, y, 'info');
-  else if (again || (c && ugKnows(p, c) >= 3)) postMsg(p, `Survey: ${ucThe()} lies far below here. Dig down (on the Tunneler's panel) makes a way of your own into it.`, x, y, 'good');
-  else postMsg(p, `Survey: something vast and hollow lies far below this cave, much too deep for a Bore. Dig down (on the Tunneler's panel) gets there in ${secs < 90 ? `${Math.ceil(secs)} seconds` : `${Math.round(secs / 60)} minutes`}.`, x, y, 'good');
+  if (ucWays().some((T) => T.by === p)) postMsg(p, `Survey: only ${ucThe()} is under this cave. You have a way down already.`, x, y, 'info');
+  else if (again || (c && ugKnows(p, c) >= 3)) postMsg(p, `Survey: ${ucThe()} is far below here. Use Dig down (on the Tunneler's panel) to make your own way into it.`, x, y, 'good');
+  else postMsg(p, `Survey: a huge cavern is far below this cave, too deep for a Bore. Dig down (on the Tunneler's panel) reaches it in ${secs < 90 ? `${Math.ceil(secs)} seconds` : `${Math.round(secs / 60)} minutes`}.`, x, y, 'good');
   if (isMe(p)) sfx('ucheard', u.x, u.y);
 }
 
@@ -491,7 +491,7 @@ function ucDigPlan(p, uid) {
   const at = own && own.u ? getE(own.u) : null;
   if (at && !at.dead && at.task && at.task.type === 'ucdig') return no(at === u ? 'It is digging already.' : 'Another Tunneler of yours is digging down.');
   if (back) { R.from = own.f; return R; } // (on with the one begun: from anywhere it can drive there)
-  if (ucRow(u.y)) return no('Nothing lies under this.');
+  if (ucRow(u.y)) return no('There is nothing under this.');
   if (!ucIn(u)) return no('Too deep from here: dig down from a cave.', 'Drive it into a cave of yours');
   R.from = ucDigSpot(u);
   return R.from < 0 ? no('No open floor in reach here to dig down from.') : R;
@@ -607,7 +607,7 @@ function ucBreak(d) {
   addFx('dustcloud', x + 0.5, y + 0.5, { r: 1.6 });
   if (isMe(p)) sfx('ucopen'); else sfx('ucopen', x + 0.5, y + 0.5);
   const S2 = S.players[p].stats; if (S2) S2.deepWays = (S2.deepWays || 0) + 1;
-  postMsg(p, `${first ? `Your Tunneler broke through into the dark: ${UC.name}.` : `Your Tunneler broke through into ${ucThe()}.`} Walk down, or lay road or track over both ends of the way. Leave guards at home: from down here nobody is back up in time. ${wildOn() ? `The hum is louder down there: ${UC.free} drills can work in peace, more will wake what makes it.` : `The roof is old: ${UC.free} drills can work in peace, more will bring it down.`}`, e % W, (e / W) | 0, 'good');
+  postMsg(p, `${first ? `Your Tunneler broke through into a huge cavern: ${UC.name}.` : `Your Tunneler broke through into ${ucThe()}.`} Walk down, or lay road or track over both ends of the way. Keep guards at your base: robots down here can't get back in time to defend it. ${wildOn() ? `The Murmur are down there: ${UC.free} drills can work without risk, but more will wake them.` : `The roof is weak: ${UC.free} drills can work without risk, but more will make rock fall.`}`, e % W, (e / W) | 0, 'good');
 }
 
 /* ------------------------------------------------------------------ the hum: how far the Murmur are roused */
@@ -660,7 +660,7 @@ function ucShake() {
   const c = ucCave(), T = ucWays()[0], W = S.W, fresh = ucColonies().filter((P) => ugKnows(P.id, c) < 3);
   for (const P of fresh) {
     c.kn[P.id] = 3;
-    if (T) { const e = T.p[0], a = ugCaveAt(e); if (a) ugLearn(P.id, a); postMsg(P.id, `The ground shook. Someone has dug down into something vast, far under the caves: ${UC.name}. U shows its way in, down in the caves.`, e % W, (e / W) | 0, 'warn'); }
+    if (T) { const e = T.p[0], a = ugCaveAt(e); if (a) ugLearn(P.id, a); postMsg(P.id, `Someone has dug down into a huge cavern far under the caves: ${UC.name}. U shows the way in, down in the caves.`, e % W, (e / W) | 0, 'warn'); }
   }
   return fresh.length > 0;
 }
@@ -668,20 +668,20 @@ function ucShake() {
 function ucLost(u) {
   if (!BOTS[u.type].tunneler || u.owner < 0 || !ugRow(u.y) || ucRow(u.y) || u.tnF || u.tnI) return;
   const d = ucDigBy(u.owner);
-  postMsg(u.owner, `Your Tunneler was lost in ${ugCaveAt(tIdx(Math.floor(u.x), Math.floor(u.y))) ? 'a cave' : 'the caves'}${wildOn() && S.buildings.some((b) => !b.dead && isWild(b.owner) && ugRow(b.y) && dist2(b.x, b.y, u.x, u.y) < 400) ? ', to the Murmur nest there. Send warbots down to clear it before the next one' : ''}.${d && d.w > 0 ? ' What it dug stays dug: another can go on.' : ''}`, Math.floor(u.x), Math.floor(u.y), 'bad');
+  postMsg(u.owner, `Your Tunneler was lost in ${ugCaveAt(tIdx(Math.floor(u.x), Math.floor(u.y))) ? 'a cave' : 'the caves'}${wildOn() && S.buildings.some((b) => !b.dead && isWild(b.owner) && ugRow(b.y) && dist2(b.x, b.y, u.x, u.y) < 400) ? ', to the Murmur nest there. Send warbots down to clear it before the next one' : ''}.${d && d.w > 0 ? ' Its progress is kept: another Tunneler can go on.' : ''}`, Math.floor(u.x), Math.floor(u.y), 'bad');
 }
 /** Drill b has just been beaten down to its last armor (by them, or `rock`): it stands still until it is mended (ucBroken). Its Worker stays in, out of their reach, until they are gone (ucTick); then it can mend. Word of the first one; the rest is told when it is over (ucLeft). */
 function ucStill(b, rock) {
   if (!ucBroken(b)) return;
   if (BDEFS[b.type].staff && S.uc.ph !== 'wake') unstaff(b);
   b.working = false; b.chg = 0;
-  if (!rock && !ucDrills(b.owner).some((o) => o !== b && ucBroken(o))) postMsg(b.owner, `They broke your ${BDEFS[b.type].name} in ${ucThe()}: it stands still until it is mended.`, b.x, b.y, 'bad');
+  if (!rock && !ucDrills(b.owner).some((o) => o !== b && ucBroken(o))) postMsg(b.owner, `They broke your ${BDEFS[b.type].name} in ${ucThe()}. It won't work until it is repaired.`, b.x, b.y, 'bad');
 }
 /** What is left broken of colony p's when it is over, and what to do about it: '' if nothing is. */
 function ucLeft(p) {
   const H = ucHurt(p); if (!H.broken) return '';
   const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
-  return `${H.still === H.broken ? `${n(H.broken, 'drill')} of yours ${H.broken === 1 ? 'is' : 'are'} broken` : H.still ? `${n(H.still, 'drill')} of yours ${H.still === 1 ? 'is' : 'are'} broken and ${n(H.broken - H.still, 'more building')} badly damaged` : `${n(H.broken, 'building')} of yours ${H.broken === 1 ? 'is' : 'are'} broken`}.${H.cost ? ` Mend all, on the card: ${H.cost} Cement.` : ' Workers are on their way to mend.'}`;
+  return `${H.still === H.broken ? `${n(H.broken, 'drill')} of yours ${H.broken === 1 ? 'is' : 'are'} broken` : H.still ? `${n(H.still, 'drill')} of yours ${H.still === 1 ? 'is' : 'are'} broken and ${n(H.broken - H.still, 'more building')} badly damaged` : `${n(H.broken, 'building')} of yours ${H.broken === 1 ? 'is' : 'are'} broken`}.${H.cost ? ` Press Repair on the card: ${H.cost} Cement.` : ' Workers are on their way to repair them.'}`;
 }
 
 /** Its clock (tunTick, twice a second): the digs, then how loud the hum is and what comes of it. */
@@ -709,7 +709,7 @@ function ucTick() {
     if (!q.stir) q.by.fill(0);
     if (q.ph === 'calm' && q.stir >= UC.loud) {
       q.ph = 'loud';
-      ucTell(() => (off ? `The roof of ${ucThe()} creaks under your drilling. Stop drills for a while, or some of it comes down.` : `The hum in ${ucThe()} is loud now. Stop drills for a while, or be ready: they are close to waking.`), 'warn');
+      ucTell(() => (off ? `Your drilling has put the roof of ${ucThe()} under heavy strain. Stop drills for a while, or rock will fall.` : `The hum in ${ucThe()} is loud now. The Murmur will attack soon. Stop drills for a while, or prepare to defend.`), 'warn');
     } else if (q.ph === 'loud' && q.stir < UC.loud - 5) q.ph = 'calm';
     if (q.stir >= 100) {
       q.foe = q.by.reduce((m, v, p) => (v > q.by[m] ? p : m), 0);
@@ -717,15 +717,15 @@ function ucTick() {
       q.ph = 'hush'; q.phT = T + (off ? UC.groan : UC.hush); q.wakes++;
       if (off) {
         q.rocks = ucRocks(work, q.phT);
-        ucTell(() => `The roof of ${ucThe()} groans. Rock falls on the marked spots in ${UC.groan} seconds: get your robots off them. Stop drills halves what it does to them.`, 'bad');
-      } else ucTell((p) => `The hum in ${ucThe()} has stopped. ${p === q.foe ? 'Your' : `${playerName(q.foe)}'s`} drilling woke them: they come along the ${ucDir(q.root)} root.`, 'bad');
+        ucTell(() => `Rock will fall from the roof of ${ucThe()} on the marked spots in ${UC.groan} seconds. Get your robots off them. Stop drills halves the damage to your drills.`, 'bad');
+      } else ucTell((p) => `The hum in ${ucThe()} has stopped. ${p === q.foe ? 'Your' : `${playerName(q.foe)}'s`} drilling woke the Murmur. They will attack along the ${ucDir(q.root)} root.`, 'bad');
       sfx(off ? 'ucgroan' : 'uchush');
     }
     return;
   }
   if (T < q.phT && q.ph !== 'wake') return;
   if (q.ph === 'hush') {
-    const told = ucShake() ? ` The ground shook far and wide: every colony knows of ${ucThe()} now.` : '';
+    const told = ucShake() ? ` Every colony felt it and now knows of ${ucThe()}.` : '';
     if (off) {
       const whole = ucDrills().filter((b) => !ucBroken(b));
       for (const r of q.rocks) rockfall(r, true);
@@ -737,7 +737,7 @@ function ucTick() {
     }
     q.ph = 'wake'; q.phT = T + UC.last; q.up = ucWave(T);
     sfx('ucwake');
-    ucTell(() => `They are coming up in ${ucThe()}, at the mound's foot, along the ${ucDir(q.root)} root.${told}`, 'bad');
+    ucTell(() => `The Murmur are attacking in ${ucThe()}. They come from the foot of the mound, along the ${ucDir(q.root)} root.${told}`, 'bad');
     return;
   }
   if (q.ph === 'wake') {
@@ -751,7 +751,7 @@ function ucTick() {
     if (T < q.phT && !ucHeld().some((b) => !BDEFS[b.type].barrier) && !S.bots.some((u) => !u.dead && !u.deep && ucRow(u.y) && !u.inside)) q.phT = Math.min(q.phT, T + 6);
     if (T < q.phT && S.bots.some((u) => u.deep && !u.dead)) return;
     for (const b of ucDrills()) if (ucBroken(b)) unstaff(b);
-    ucTell((p) => { const l = ucLeft(p); return l ? `They are gone from ${ucThe()}. ${l}` : `They are gone from ${ucThe()}. The hum is back, low.`; }, (p) => (ucLeft(p) ? 'bad' : 'good'));
+    ucTell((p) => { const l = ucLeft(p); return l ? `The Murmur are gone from ${ucThe()}. ${l}` : `The Murmur are gone from ${ucThe()}. The hum is low again.`; }, (p) => (ucLeft(p) ? 'bad' : 'good'));
     ucRest();
     return;
   }
@@ -952,7 +952,7 @@ function ucRoadOrder(p, id) {
 function ucMendOrder(p) {
   const R = { why: '', n: 0, cost: 0, left: 0 };
   if (!S.uc || !S.uc.open) return { ...R, why: `Nobody has a way down to ${ucThe()}.` };
-  const l = ucHurt(p).l; if (!l.length) return { ...R, why: `Nothing of yours in ${ucThe()} wants mending.` };
+  const l = ucHurt(p).l; if (!l.length) return { ...R, why: `Nothing of yours in ${ucThe()} needs repairs.` };
   for (const b of l) { const c = repairCost(b), w = requestRepair(p, b); if (w) { R.left++; if (!R.why) R.why = w; } else { R.n++; R.cost += c; } }
   if (R.n) R.why = '';
   return R;

@@ -74,7 +74,7 @@ function refreshAllySheet() {
     ${inb.length ? `<div class="ally-inbound" id="al-inbound">${inb.map((r) => `<div class="kv"><span><b>${r.n} ${r.g}</b> from <b style="color:${PLAYER_COLORS[r.q]}">${callsign(r.q)}</b></span><span>${r.how}${r.eta >= 0 ? `, about ${fmtClock(r.eta)}` : ''}</span></div>`).join('')}</div>` : ''}
     <div class="army-cmds ally-goods">${ALLY_GOODS.map((g) => `<button class="btn small ghost" data-g="${g}">${GOOD[g].name}</button>`).join('')}</div>
     <div class="army-cmds"><button class="btn ghost" id="al-cancel" data-c="cancel">Back to its own plan</button></div>
-    <p class="hint"><b>Attack here</b>: tap an enemy building, robot or spot and its army goes for it, then home. <b>Defend this area</b>: tap ground for part of its army to hold (about ten minutes). <b>Help me</b>: to your army's fight, or your base. <b>Hold back</b>: no attacks for ten minutes.</p>`;
+    <p class="hint"><b>Attack here</b>: tap an enemy building, robot or spot and its army attacks it, then goes back. <b>Defend this area</b>: tap ground for part of its army to hold (about ten minutes). <b>Help me</b>: to your army's fight, or your base. <b>Hold back</b>: no attacks for ten minutes.</p>`;
   body.innerHTML = h;
   markSheetKeys();
 }

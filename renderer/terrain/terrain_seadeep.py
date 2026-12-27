@@ -1,4 +1,4 @@
-"""The dry floor of the Grey Sound's caves (js/ocean-deep-ui.js): 512 seamless over 4 x 4 tiles.
+"""The dry floor of the Gray Sound's caves (js/ocean-deep-ui.js): 512 seamless over 4 x 4 tiles.
 
 Pale stone, worn flat, that has been dry for ages: broad plates with fine cracks between them, dust and sand in the low
 places, a little rust and the scuffs of feet and tracks. Lit as a work lamp shows it.

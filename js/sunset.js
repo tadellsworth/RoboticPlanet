@@ -156,6 +156,14 @@ const DUSK_BIOMES = {
       { sun: [226, 120, 160], tint: [162, 90, 152], shade: [80, 70, 152] },
     ], glitter: 0.5, shafts: 1, k: 0.95, ring: true,
   },
+  // The Salt Mirror: the whole ground is sky, so the light over it is thin: rose and violet, sun glittering on the water.
+  salt: {
+    dusk: [
+      { sun: [255, 214, 160], tint: [255, 196, 170], shade: [168, 156, 214] },
+      { sun: [255, 160, 150], tint: [248, 158, 178], shade: [136, 120, 206] },
+      { sun: [236, 124, 176], tint: [176, 112, 190], shade: [92, 84, 180] },
+    ], glitter: 1.2, k: 0.62, ring: true,
+  },
   // Argos: no air, no sunset. The light stays white and hard, and the terminator sweeps across the land.
   lunar: {
     dusk: [
@@ -206,7 +214,7 @@ function duskWatch(ms) {
 function duskClock() {
   if (typeof S === 'undefined' || !S || typeof TOD === 'undefined') return null;
   if (S.settings && (S.settings.biome === 'hollow' || S.ocean)) return null;
-  if (TOD.over != null && todForced() !== 'night') return ((TOD.over % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
+  if (TOD.over != null && !todFixed()) return ((TOD.over % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
   if (todMode() !== 'cycle' || todHeld()) return null;
   if (S.mn) return mnClock(R.cam.x, R.cam.y); // (Moving night: where you're looking)
   return ((S.time % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
@@ -263,7 +271,7 @@ function duskFrame(z) {
   DUSK.lite = auto ? clamp(DUSK.lite + (DUSK.liteOn ? 1 : -1) * dt / DUSK_LITE.fade, 0, 1) : 0;
   DUSK.mix += clamp(want - DUSK.mix, -dt * 0.8, dt * 0.8);
   if (!b2) DUSK.mix = 0;
-  const B1 = DUSK_BIOMES[b1], B2 = b2 ? DUSK_BIOMES[b2] : null;
+  const B1 = DUSK_BIOMES[S.salt ? 'salt' : b1], B2 = b2 ? DUSK_BIOMES[b2] : null;
   if (!B1 && !B2) return null; // (the Hollow)
   const P = (B) => (B ? duskStops(dawn ? B.dawn || DUSK_DAWN : B.dusk, h) : null);
   let pal = P(B1 || B2);

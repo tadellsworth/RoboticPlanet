@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's submarines (the map's own rules are in js/ocean.js; their look and panels in js/ocean-subs-ui.js).
+ * The Gray Sound's submarines (the map's own rules are in js/ocean.js; their look and panels in js/ocean-subs-ui.js).
  * They take the place of planes: a Sub Pen (BDEFS.subpen) builds them and is home to two, and they go straight over
  * trenches, Walls and rock. They are spacecraft underneath (BOTS craft: js/sim.js, "spacecraft"): the same way of casting
  * off, sailing, setting down, refuelling and mending, and the same jobs. What is theirs alone is here:
@@ -75,7 +75,7 @@ function subTick(u, dt) {
 /** Why a Pike's torpedoes can do nothing to e, an enemy's building or robot ('' if they can). */
 function torpWhy(e) {
   const i = e.ent === 'b' ? e.x : Math.floor(e.x), j = e.ent === 'b' ? e.y : Math.floor(e.y), t = inMap(i, j) ? tIdx(i, j) : -1;
-  if (t >= 0 && S.cave[t] === 1 && !subUp(e)) return 'No torpedo gets into a sea cave: robots have to go in.';
+  if (t >= 0 && S.cave[t] === 1 && !subUp(e)) return 'Torpedoes can\'t reach into a sea cave. Send robots in.';
   if (e.ent !== 'b') return subUp(e) || !seaMiss(e) ? '' : seaMissWhy(e);
   if (seaGlass(t)) return '';
   if (e.sunk) return 'It\'s flooded: torpedoes can\'t finish it off. Send robots in.';
@@ -148,7 +148,7 @@ function subFetch(b, vs) {
 function subsHome(p, us, b) {
   if (!b || b.dead || b.owner !== p || !BDEFS[b.type].pad || !us.length || us.some((u) => !BOTS[u.type].sub)) return null;
   const n = us.filter((u) => (u.sf || u.mission || u.task) && recallCraft(u)).length;
-  return { kind: 'craft', n, guns: 0, squad: 0, caps: 0, home: n, why: n ? '' : 'In a Sub Pen, or on the way to one, already.' };
+  return { kind: 'craft', n, guns: 0, squad: 0, caps: 0, home: n, why: n ? '' : 'It is already in a Sub Pen, or on its way to one.' };
 }
 /** Cargo or Troop Sub u, under way, turns back for its pen with what it carries (recallCraft): the squad climbs out there, supplies go back into it, a Drop Outpost's kit into storage. */
 function subBack(u) {
@@ -252,7 +252,7 @@ function pikeTick(u, dt) {
   // Out of torpedoes, low on Fuel or holed: home, whatever it was sent to do (an order given on the way it carries out once it's loaded).
   if (!u.rl && (u.torp <= 0 || u.bat < SPACE.low || u.hp < u.maxHp * SPACE.hurt)) {
     u.rl = 1;
-    if (u.task && isMe(u.owner) && S.time - (u.lowMsg ?? -99) > 30) { u.lowMsg = S.time; postMsg(u.owner, `A Pike is heading home to ${u.torp <= 0 ? 'load torpedoes' : u.bat < SPACE.low ? 'refuel' : 'mend'}.`, Math.floor(u.x), Math.floor(u.y), 'info'); }
+    if (u.task && isMe(u.owner) && S.time - (u.lowMsg ?? -99) > 30) { u.lowMsg = S.time; postMsg(u.owner, `A Pike is heading home to ${u.torp <= 0 ? 'load torpedoes' : u.bat < SPACE.low ? 'refuel' : 'repair'}.`, Math.floor(u.x), Math.floor(u.y), 'info'); }
     u.task = null;
   }
   let goal = u.rl ? null : gunshipGoal(u);
@@ -361,7 +361,7 @@ function subPenSay(b) {
 const SEA_WORDS = [
   ['Dropship\'s pad', 'Troop Sub\'s pen'], ['parked on its Launch Pad', 'in its Sub Pen'], ['stalk groves', 'Lantern Kelp'],
   ['open ground on a deck or hulk nobody holds', 'open floor nobody holds'], ['flat, free ground anywhere', 'open floor, not in a sea cave or under a dome'],
-  ['Point-Defence Turret', 'Torpedo Turret'], ['Launch Pad', 'Sub Pen'], ['Dropship', 'Troop Sub'], ['Shuttle', 'Cargo Sub'], ['Gunship', 'Pike'],
+  ['Point-Defense Turret', 'Torpedo Turret'], ['Launch Pad', 'Sub Pen'], ['Dropship', 'Troop Sub'], ['Shuttle', 'Cargo Sub'], ['Gunship', 'Pike'],
   ['(no building, slope, bridge or deposit)', '(not in a cave or under glass; no building, bridge or deposit)'], ['(no building, road, deposit or slope)', '(not in a cave or under glass; no building, road or deposit)'],
   ['Land it on a deck or a hulk: open, flat ground.', 'Set it down on the open sea floor.'], ['The pad is full: it is home to', 'The pen is full: it is home to'], ['its pad', 'its pen'],
   ['You shot down', 'You sank'], ['was shot down', 'was sunk'], ['lifted off the', 'cast off from the'], ['lifted off', 'cast off'], ['lifts off', 'casts off'], ['spacecraft', 'submarines'],

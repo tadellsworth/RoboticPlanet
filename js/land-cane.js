@@ -1,7 +1,7 @@
 'use strict';
 /*
  * The Stalks' cane and the energy crops on the natural land look (window.NEWLAND; with it off nothing here runs, and js/reedcane.js's drawn cane
- * and art/resources/crop.webp are used as ever; the Grey Sound has its kelp). Both are real plants, made in three dimensions (renderer/cane/,
+ * and art/resources/crop.webp are used as ever; the Gray Sound has its kelp). Both are real plants, made in three dimensions (renderer/cane/,
  * finished by renderer/post/land_cane.py) and lit as the land is: a clump of tall jointed blue-green cane with long narrow leaves,
  * its shadow lying down to the right; rows of low leafy plants with a head of rose-red pods.
  *

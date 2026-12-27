@@ -44,20 +44,23 @@ const TOD_MODE_NAMES = { cycle: 'Cycle', day: 'Always day', night: 'Always night
  * the Murmur in the game it can't be always day (they live by the night: the cycle shows instead), and an
  * always-night map (the Hollow) is always night. The game's own logic never reads any of this (see murmurNight).
  */
-function todMode() { const f = todForced(); return f === 'night' ? 'night' : f === 'moving' || (f === 'murmur' && TOD.mode === 'day') ? 'cycle' : TOD.mode; }
+function todMode() { const f = todForced(); return f === 'night' || f === 'day' ? f : f === 'moving' || (f === 'murmur' && TOD.mode === 'day') ? 'cycle' : TOD.mode; }
 /** The setting as kept on this device, whatever the game overrules. */
 function todStored() { return TOD.mode; }
 /**
  * Does the game overrule the setting? 'night': a map where it's always night (the Hollow: no daylight underground but
  * down the breach shafts; SHAPE_PRESETS alwaysNight), whatever the setting and photo mode's slider; 'murmur': the
- * Murmur are in the game, so no always day (TOD.force, set by ui.js); 'moving': Moving night, always the cycle; else ''. Looks only: the game itself never asks
+ * Murmur are in the game, so no always day (TOD.force, set by ui.js); 'moving': Moving night, always the cycle; 'day': the Geode, always day; else ''. Looks only: the game itself never asks
  * what the light is (the Murmur's nights and surges come from its clock: murmurNight).
  */
 function todForced() {
   if (typeof S !== 'undefined' && S && S.settings && typeof SHAPE_PRESETS !== 'undefined' && (SHAPE_PRESETS[S.settings.shape || 0] || {}).alwaysNight && !todHeld()) return 'night';
+  if (typeof S !== 'undefined' && S && S.geode && !todHeld()) return 'day'; // (The Geode: its daylight comes in by the cracks in the roof, always: js/geode-ui.js)
   if (typeof S !== 'undefined' && S && S.mn && !todHeld()) return 'moving'; // (Moving night: every place has its hour, and the guns go by it: js/skies.js)
   try { return typeof TOD.force === 'function' ? TOD.force() || '' : ''; } catch (e) { return ''; }
 }
+/** Is it always the same time of day here, whatever photo mode's slider says? */
+function todFixed() { const f = todForced(); return f === 'night' || f === 'day'; }
 function setTodMode(m) {
   TOD.mode = TOD_MODES.includes(m) ? m : 'cycle';
   TOD.on = TOD.mode !== 'day';
@@ -94,7 +97,7 @@ function todNow() { return typeof ugOn === 'function' && ugOn() ? ugTod() : type
 /** The time of day on the surface, whichever level is shown (the clock's). */
 function todSky() {
   // (Photo mode's slider shows another time of day, but not where it's always night: the Hollow has no daylight.)
-  if (TOD.over != null && todForced() !== 'night') return todAt(TOD.over);
+  if (TOD.over != null && !todFixed()) return todAt(TOD.over);
   const m = todMode();
   if (m === 'night') return todMix('night', 'night', 0);
   if (typeof skyMoving === 'function' && skyMoving()) return skyStateAt(R.cam.x, R.cam.y); // (Moving night: where you're looking)
@@ -114,7 +117,7 @@ function todFrame() {
   TOD.state = st;
   TOD.active = st.a !== 'day' || st.b !== 'day';
   const moving = typeof skyFrame === 'function' && S && (skyFrame(), SKY.on);
-  const over = TOD.over != null && todForced() !== 'night'; // (photo mode's time of day: its sets load whatever the setting)
+  const over = TOD.over != null && !todFixed(); // (photo mode's time of day: its sets load whatever the setting)
   const m = todMode();
   if (typeof ugOn === 'function' && ugOn()) { todLoadSet('night'); todLoadShared(); todWarm(); return; } // (below ground, whatever the setting: the night's art, lamps lit)
   if (!S || (!over && ((m === 'day' && !(S.ecl && S.ecl.t1 > 0)) || (todHeld() && m !== 'night')))) { for (const name in TOD.sets) todDropSet(name); return; } // (switched off, or held at day: nothing is kept)
@@ -360,7 +363,7 @@ function todGrade(ctx, x, y, w, h, mul, add, mask) {
  */
 function todGradeGround(ctx, sky) {
   if (!TOD.active) return;
-  const st = TOD.state;
+  const st = S.salt ? saltGrade(TOD.state) : TOD.state; // (the Salt Mirror's evening is paler: js/salt-ui.js)
   if (sky && sky.a > 0) {
     const k = 1 - sky.a;
     todGrade(ctx, 0, 0, R.w, R.h, st.mul.map((v) => v * k), st.add.map((v, i) => v * k + sky.rgb[i] * sky.a), null);
@@ -374,7 +377,7 @@ function todGradeGround(ctx, sky) {
  * centred on the vehicle and turned with it, added on top.
  */
 function drawHeadlights(ctx, kind, x, y, spritePx, angle) {
-  if (typeof S !== 'undefined' && S && S.ocean) return; // (The Grey Sound: every robot's lamps are in the sea bed's own light, js/ocean-bed-ui.js)
+  if (typeof S !== 'undefined' && S && S.ocean) return; // (The Gray Sound: every robot's lamps are in the sea bed's own light, js/ocean-bed-ui.js)
   if (!TOD.active || !(TOD.state.headlights > 0.01)) return;
   const img = TOD.shared[kind + '-headlights'];
   if (!img) return;
@@ -575,7 +578,7 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
-  if (S.ocean) { for (const k of kerbs) k.push(seaRoofAt(k[0])); kerbs.sort((a, b) => (a[2] ? a[2].i0 * W + a[2].j0 + 1 : 0) - (b[2] ? b[2].i0 * W + b[2].j0 + 1 : 0)); } // (The Grey Sound: those by a cave's mouth last, cave by cave, under its rock: js/ocean-deep-ui.js)
+  if (S.ocean) { for (const k of kerbs) k.push(seaRoofAt(k[0])); kerbs.sort((a, b) => (a[2] ? a[2].i0 * W + a[2].j0 + 1 : 0) - (b[2] ? b[2].i0 * W + b[2].j0 + 1 : 0)); } // (The Gray Sound: those by a cave's mouth last, cave by cave, under its rock: js/ocean-deep-ui.js)
   let under = null;
   for (const [t, on, rock] of kerbs) {
     if (rock && rock !== under) { if (under) ctx.restore(); ctx.save(); seaUnderRock(ctx, rock, ox, oy, z); under = rock; }

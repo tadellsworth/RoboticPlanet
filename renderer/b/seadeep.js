@@ -1,4 +1,4 @@
-// The deep places of the Grey Sound (js/ocean-deep-ui.js; tools/render_deep.sh, tools/install_deep.py): the rock of its
+// The deep places of the Gray Sound (js/ocean-deep-ui.js; tools/render_deep.sh, tools/install_deep.py): the rock of its
 // trenches and sea caves, the natural bridges, and what stands in them. All but the chimney is in plain light, as the
 // ground's art is: the game's own sea light, or a cave's lamps, make it dark or warm.
 //   ?c=wall             the trench's wall: a sheer face of dark rock seen from the south, 16 tiles along (it joins up with

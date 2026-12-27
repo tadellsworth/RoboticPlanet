@@ -34,6 +34,8 @@ function tileCost(t, dx, dy, offMul, lane) {
   if (S.fs && S.fs.on && fsAt(t)) return offMul / FLOOD.slow; // Flood season's flood: no road there, wading at half speed (FLOOD)
   if (S.ice) { const c = iceCost(t); if (c) return offMul * c; } // (Under the Ice: broken ice at half speed, and not where more is about to fall)
   if (S.forest) { const c = woodCost(t); if (c) return offMul * c; } // (The Giant Forest: not under a tree on fire, if there is another way)
+  if (S.geode) { const c = gemCost(t); if (c) return offMul * c; } // (The Geode: not through burning light, if there is another way)
+  if (S.salt) { const c = saltCost(t); if (c) return offMul * c; } // (The Salt Mirror: around cracked salt)
   const r = S.road[t];
   if (r) {
     // (An Express lane's service path, for a bot barred from the lane: either way, at Asphalt speed: onShoulder.)
@@ -102,7 +104,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const safe = (opts && opts.safe) || null, level = !!(opts && opts.level);
   const cover = opts && opts.coverMap ? opts.coverMap : opts && opts.cover !== undefined && S.players[opts.cover] ? dangerMap(opts.cover) : null;
   const grv = opts && opts.grove !== undefined && S.grove ? opts.grove : -1;
-  const sea = !!S.ocean && who !== undefined; // (The Grey Sound: a foe's whole dome is shut, js/ocean.js)
+  const sea = !!S.ocean && who !== undefined; // (The Gray Sound: a foe's whole dome is shut, js/ocean.js)
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
   const W = S.W, H = mapRows(), N = W * H, ov = anyOverpass();
   _pf.work = 0;

@@ -1,6 +1,7 @@
 // The region pictures of the Lore guide and the menus' backdrops (art/lore/region-<biome>.webp; regionPic in js/ui.js):
 // one photograph of each region, all real game, taken in photo mode at the place, the hour and the weather in SHOTS below.
-// Run it again when the ground, the plants or the animals are redrawn, then look at every picture.
+// Run it again when the ground, the plants or the animals are redrawn, then look at every picture. tools/retake-pictures.js
+// does that for these and every other picture that shows the land (it takes its rows and its page's helpers from here).
 //
 //   node tools/region-shots.js outDir [biome,biome...]
 //       the chosen pictures: <outDir>/region-<biome>.png
@@ -28,15 +29,15 @@ const SHOTS = {
   desert: { seed: 482, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 32.4, y: 22.9, z: 80, hour: 358, wx: 0, run: 2, dice: 5 },
   jungle: { seed: 1419, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 11, y: 61, z: 80, hour: 209, wx: 0, run: 3, dice: 2 },
   polar: { seed: 2328, shape: 'Lakes', size: 3, rough: 2, rich: 0, x: 12.2, y: 50.8, z: 88, hour: 118, wx: 0, run: 3, dice: 12 },
-  autumn: { seed: 3391, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 29, y: 59.5, z: 84, hour: 310, wx: 0, run: 2, dice: 2 },
+  autumn: { seed: 3391, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 29, y: 59.5, z: 84, hour: 275, wx: 0, run: 2, dice: 2 },
   savanna: { seed: 4461, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 51, y: 73.8, z: 84, hour: 306, wx: 0, run: 2, dice: 5 },
-  swamp: { seed: 5328, shape: 'Lakes', size: 3, rough: 1, rich: 0, x: 29.8, y: 31, z: 90, hour: 209, wx: 0, run: 2, dice: 1 },
+  swamp: { seed: 5329, shape: 'Lakes', size: 3, rough: 1, rich: 0, x: 42, y: 57.5, z: 84, hour: 209, wx: 0, run: 2, dice: 3 },
   volcanic: { seed: 6377, shape: 'Volcano', size: 3, rough: 2, rich: 0, x: 49, y: 32.4, z: 84, hour: 209, wx: 0, run: 2, dice: 1 },
   springs: { seed: 7349, shape: 'Plateaus', size: 3, rough: 2, rich: 0, x: 45.9, y: 32.6, z: 80, hour: 300, wx: 0, run: 3, dice: 5, jets: 1 },
   tropical: { seed: 8178, shape: 'Lakes', size: 3, rough: 1, rich: 0, x: 49, y: 14, z: 72, hour: 209, wx: 0, run: 2, dice: 4, clock: 500 },
   alien: { seed: 9157, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 14.8, y: 57.3, z: 82, hour: 470, wx: 0, run: 2, dice: 2 },
   lunar: { seed: 10398, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 34.5, y: 50.4, z: 100, hour: 209, wx: 0, run: 2, dice: 1 },
-  seafloor: { seed: 21, shape: 'The Grey Sound', size: 1, rough: 2, rich: 0, x: 19, y: 41, z: 84, hour: 120, wx: 0, run: 3, dice: 3 },
+  seafloor: { seed: 21, shape: 'The Gray Sound', size: 1, rough: 2, rich: 0, x: 19, y: 41, z: 84, hour: 120, wx: 0, run: 3, dice: 3 },
 };
 
 /* Where to look for each region, and what makes a good picture of it (see `measure` below for what q holds). */
@@ -66,9 +67,9 @@ const FIND = {
 };
 const ALL = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'springs', 'tropical', 'alien', 'lunar', 'seafloor'];
 
+module.exports = { SHOTS, kit };
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; };
 const out = argv[0] || '.', only = argv[1] && !argv[1].startsWith('--') ? argv[1].split(',') : null;
-fs.mkdirSync(out, { recursive: true });
 
 /** What runs in the page: the game's own functions, driven a frame at a time so that a picture comes out the same again. */
 function kit() {
@@ -152,13 +153,19 @@ function kit() {
       if (n > up) { up = n; best = t; }
     }
     window.jetsUp = `${up} of ${vents.length}`;
-    return best - (s.run ?? 2);
+    return best - (s.run ?? 2) + 0.35; // (well up: at the first instant of a jet there is only a bubble)
+  };
+  /** The night's light on the ground in view, worked out now: in a game it follows a little a frame, long after the map (js/land-look.js landStep). */
+  window.glowNow = () => {
+    if (!R.land || !R.glowMap) return; const G = R.land, rx = R.w / R.cam.z / 2 + 1, ry = R.h / R.cam.z / 2 + 1;
+    for (let b = Math.max(0, Math.floor((R.cam.y - ry) / 8)); b * 8 < Math.min(G.H, R.cam.y + ry); b++) for (let a = Math.max(0, Math.floor((R.cam.x - rx) / 8)); a * 8 < Math.min(G.W, R.cam.x + rx); a++) { const id = b * 4096 + a; if (G.blocks.has(id) && !G.dim.has(id) && !G.later.has(id)) continue; landReady(a, b, Infinity); G.dim.delete(id); glowTiles(a * 8, b * 8, Math.min(G.W, a * 8 + 8) - 1, Math.min(G.H, b * 8 + 8) - 1); }
   };
   /** Frames until the ground is sharp all over the view (its chunks are drawn a few a frame). */
   window.sharpen = () => { let n = -1, k = 0; while (k++ < 80 && R.hd && R.hd.chunks.size !== n) { n = R.hd ? R.hd.chunks.size : 0; tick(1); } return k; };
 }
 
-(async () => {
+if (require.main === module) (async () => {
+  fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
   const p = await (await b.newContext({ viewport: { width: W / DPR, height: H / DPR }, deviceScaleFactor: DPR })).newPage();
   p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
@@ -173,7 +180,7 @@ function kit() {
   const shoot = async (biome, s, file) => {
     const map = JSON.stringify([biome, s.seed, s.shape, s.size, s.rough, s.rich]);
     if (map !== on) { on = map; await p.evaluate((m) => land(m), { biome, ...s }); await p.evaluate(() => { tick(16); tick(16); }); await settle(); }
-    await p.evaluate((q) => { aim(q); sharpen(); aim(q); }, s);
+    await p.evaluate((q) => { aim(q); glowNow(); sharpen(); aim(q); }, s);
     const n = Math.max(2, Math.round((s.run ?? 2) * 15));
     for (let k = 0; k < n; k += 5) await p.evaluate((m) => { for (let i = 0; i < m; i++) tick(1000 / 15); }, Math.min(5, n - k));
     const url = await p.evaluate(() => { const u = R.canvas.toDataURL('image/png'); diceOn(false); return u; });

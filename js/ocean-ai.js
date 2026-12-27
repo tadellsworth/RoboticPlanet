@@ -1,6 +1,6 @@
 'use strict';
 /*
- * How a rival plays The Grey Sound (js/ai.js runs the rest of it, and asks here for what this map alone has; every line
+ * How a rival plays The Gray Sound (js/ai.js runs the rest of it, and asks here for what this map alone has; every line
  * that asks starts with S.ocean, so nothing changes on any other map):
  *   - Its domes come first (seaAi, every think). Broken glass is raised again as soon as no enemy stands inside the ring,
  *     then every flooded factory is mended; cracked glass is mended for Cement. From AI_SEA.keep.from s it keeps the

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound: war on the ocean floor (SHAPE_PRESETS ocean; the owner's idea and rules, Dec 23 2026, in IDEAS.md
+ * The Gray Sound: war on the ocean floor (SHAPE_PRESETS ocean; the owner's idea and rules, Dec 23 2026, in IDEAS.md
  * "War on the ocean floor"). Two colonies on the sea bed, always in the dark: a shelf at each end, a trench across the
  * planet in front of each, and the Middle Ground between the two trenches. One half of the map is the other turned half
  * a turn. This file holds the map (oceanMap), what a game keeps of it (S.ocean) and the readers the rest of the game
@@ -70,7 +70,7 @@ const OCEAN = {
 
 /* ------------------------------------------------------------------ the map */
 
-/** The Grey Sound (generateMap): what generateMap returns, with `cave` and `ocean`. */
+/** The Gray Sound (generateMap): what generateMap returns, with `cave` and `ocean`. */
 function oceanMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ice) return iceMap(seed, W, H, cfg); // (Under the Ice: js/ocean-ice.js)
   const O = OCEAN, N = W * H, RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
@@ -179,7 +179,7 @@ function oceanMap(seed, W, H, cfg) {
 /* ------------------------------------------------------------------ a new game, and a save */
 
 /**
- * What a new game on The Grey Sound may ask for: no planetary events, moving night or storms (nothing of the sky gets down
+ * What a new game on The Gray Sound may ask for: no planetary events, moving night or storms (nothing of the sky gets down
  * there but the Ring's small pieces), no Murmur logged there, no missiles or megastructures, nothing under the sea bed, no Titanium, and Capture or Domination.
  */
 function oceanOpts(o) {
@@ -230,12 +230,12 @@ function seaVent(t) { return seaAt(t) === SEA_VENT; }
 
 /** Why nothing is built, and no road, track or pipe laid, on tile t ('' if it can be): a bridge, a vent, hiding kelp, the rock round a cave. */
 function seaKeepWhy(t) {
-  if (S.cave[t] === 2) return 'The rock round a sea cave: nothing cuts it.';
+  if (S.cave[t] === 2) return 'You can\'t cut the rock around a sea cave.';
   const k = seaAt(t), ice = S.ice ? iceKeepWhy(t) : '';
   if (ice) return ice;
-  return k === SEA_BRIDGE ? 'A natural bridge: it carries its road and nothing else.'
+  return k === SEA_BRIDGE ? 'You can\'t build on a natural bridge.'
     : k === SEA_VENT ? 'A hot vent: build a Thermal Plant right beside it.'
-    : k === SEA_HIDE ? 'Hiding kelp: it can\'t be cut, so nothing is built in it.' : '';
+    : k === SEA_HIDE ? 'You can\'t build in hiding kelp, and it can\'t be cut.' : '';
 }
 
 /* ------------------------------------------------------------------ what works down there */
@@ -243,15 +243,15 @@ function seaKeepWhy(t) {
 /** Why building `type` is not on the ocean floor at all ('' if it is): spaceOff asks, so the build menu leaves it out. */
 function seaOff(type) {
   const d = BDEFS[type];
-  if (d.airfield || d.mast) return 'Nothing flies under the sea.';
-  if (d.flak) return 'No Flak Gun under the sea: nothing flies here.';
-  if (type === 'munitions' || d.missile || d.nukeSilo || d.nuke) return 'No missiles under the sea.';
-  if (d.port || d.coast) return 'Ships stay up on the surface.';
+  if (d.airfield || d.mast) return 'No aircraft under the sea.';
+  if (d.flak) return 'No Flak Gun under the sea: there are no aircraft.';
+  if (type === 'munitions' || d.missile || d.nukeSilo || d.nuke) return 'No Missiles under the sea.';
+  if (d.port || d.coast) return 'No ships under the sea.';
   if (d.mega) return 'No megastructures under the sea.';
   if (d.ropeway || d.magterm || d.pylon || d.mdriver || d.catcher) return `The ${d.name} doesn't work under the sea.`;
-  if (d.terminal) return 'No Trade Posts under the sea: the Pathfinder never mapped the sea floor.';
-  if (d.space) return `The ${d.name} is for space: The Ring and Orbital platforms.`;
-  if (d.saphead || d.sapexit || d.portal) return 'Nothing digs under the sea bed.';
+  if (d.terminal) return 'No Trade Posts under the sea.';
+  if (d.space) return `The ${d.name} can only be built on the space maps.`;
+  if (d.saphead || d.sapexit || d.portal) return 'No tunnels under the sea bed.';
   if (d.t2 || d.seamdrill || d.seedmast || d.sluice || d.earthwork) return 'No terraforming under the sea.';
   if (type === 'viaduct' && S && S.ice) return 'No Viaducts under the ice: there is no trench to cross.';
   return '';
@@ -278,10 +278,10 @@ function seaMouth(t) {
 function seaSpotWhy(type, t) {
   const d = BDEFS[type];
   if (S.cave[t] === 1) {
-    if (type === 'grower' || d.farm) return 'Nothing grows in a sea cave: no light reaches the floor.';
-    if (!d.barrier && seaMouth(t)) return 'The way into a sea cave: robots and roads go through it. Only a Wall or a Gate stands there.';
-    if (d.pad) return 'No submarine gets in under the rock of a sea cave: build it in open water.';
-    if (d.war && (d.gun || d.range || d.mortar || d.minigun || d.disrupt) && !d.barrier) return 'No guns in a sea cave: there is no line of fire from under the rock. A Wall or a Gate can shut its mouth.';
+    if (type === 'grower' || d.farm) return 'Nothing can grow in a sea cave: there is no light.';
+    if (!d.barrier && seaMouth(t)) return 'This is the way into a sea cave. Only roads, a Wall or a Gate can be built here.';
+    if (d.pad) return 'Submarines can\'t get into a sea cave. Build it in open water.';
+    if (d.war && (d.gun || d.range || d.mortar || d.minigun || d.disrupt) && !d.barrier) return 'No guns in a sea cave: they can\'t fire from under the rock. Close the way in with a Wall or a Gate.';
   }
   return '';
 }
@@ -332,7 +332,7 @@ function seaIn(u) { if (subUp(u)) return null; const i = Math.floor(u.x), j = Ma
 /** Can no one shoot at robot u where it is (it stands under whole glass, or is hidden in the kelp: js/ocean-hide.js)? Every gun and robot that picks a target asks. */
 function seaMiss(u) { return u.kh === 1 || !!seaIn(u); }
 /** ...and why, in words. */
-function seaMissWhy(u) { return seaIn(u) ? 'It\'s safe under whole glass: break the dome first.' : 'It\'s out of sight in the kelp: a robot has to walk right up to it.'; }
+function seaMissWhy(u) { return seaIn(u) ? 'Whole glass protects it. Break the dome first.' : 'It\'s hidden in the kelp. Only a robot right beside it can see it.'; }
 /** Does whole glass stand between two spots: one of them is under it and the other isn't? No shot gets through. */
 function seaApart(x0, y0, x1, y1) {
   const at = (x, y) => { const i = Math.floor(x), j = Math.floor(y); return inMap(i, j) ? seaGlass(tIdx(i, j)) : null; };
@@ -347,7 +347,7 @@ function seaShut(p, from, to) { const d = seaGlass(to); return d && foes(d.owner
 
 /** The glass goes up over building b, whole: a new game's Command Bases, a finished Pressure Dome, one raised again. */
 function seaUp(b) {
-  if (!b.gl && b.type !== 'lander' && seaFlooded(b).length) postMsg(b.owner, 'The new dome is up over your flooded factories: press Mend the factories to have Workers mend them, free.', b.x, b.y, 'good');
+  if (!b.gl && b.type !== 'lander' && seaFlooded(b).length) postMsg(b.owner, 'The new dome is up over your flooded factories. Press Repair factories: Workers do it for free.', b.x, b.y, 'good');
   b.gl = { hp: seaRing(b).hp, up: 1, fix: 0, hit: -99 };
   if (S.time > 1) sfx('domeup', b.x + 0.5, b.y + 0.5); // (not the ones a game starts with)
   S.roadVer++; // (a road under it carries no foe's robots from now on: roadLikeFor)
@@ -370,7 +370,7 @@ function seaHurt(d, dmg, by) {
   sfx(G.hp <= seaRing(d).hp / 2 && G.hp + dmg > seaRing(d).hp / 2 ? 'glasscrack' : 'glasshit', d.x + 0.5, d.y + 0.5); // (it cracks at half its strength: domeLook)
   if (S.time - (d.lastAlert || -99) > 12) {
     d.lastAlert = S.time;
-    postMsg(d.owner, `${enemy && S.players[by] ? playerName(by) : 'Something'} is breaking the glass of ${seaCalled(d)}! Mend it with Cement while it stands.`, d.x, d.y, 'bad');
+    postMsg(d.owner, `${enemy && S.players[by] ? playerName(by) : 'Something'} is breaking the glass of ${seaCalled(d)}! Repair it with Cement before it breaks.`, d.x, d.y, 'bad');
     if (isMe(d.owner)) sfx('alert');
   }
 }
@@ -388,7 +388,7 @@ function seaBreak(d, by) {
   sfx('seabreak', d.x + 0.5, d.y + 0.5);
   if (DANGER.on) updateDanger(); // (guns reach in again)
   const lost = n ? ` ${n === 1 ? 'One factory' : `${n} factories`} under it flooded.` : '';
-  postMsg(d.owner, `The glass of ${seaCalled(d)} is broken!${lost} Drive them off, then raise it again for ${costText(OCEAN.dome.raise.cost)}.`, d.x, d.y, 'lost');
+  postMsg(d.owner, `The glass of ${seaCalled(d)} is broken!${lost} Drive the enemy off, then raise it again for ${costText(OCEAN.dome.raise.cost)}.`, d.x, d.y, 'lost');
   if (by >= 0 && S.players[by] && foes(by, d.owner)) postMsg(by, `You broke the glass of ${playerName(d.owner, true)}'s ${d.type === 'lander' ? 'Command Base dome' : 'Pressure Dome'}.${lost}`, d.x, d.y, 'good');
 }
 /** The sea comes in under d's ring: every finished factory there floods. How many did. */
@@ -417,9 +417,9 @@ function seaDry(b) {
 }
 /** A flooded factory's status line. */
 function seaFlSay(b) {
-  if (!seaOver(b)) { const d = seaDome(tIdx(b.x, b.y)); return !d ? 'Flooded: build a Pressure Dome over it, then mend it' : d.built ? 'Flooded: raise the dome over it again, then mend it' : 'Flooded: it can be mended once the new dome over it is up'; }
+  if (!seaOver(b)) { const d = seaDome(tIdx(b.x, b.y)); return !d ? 'Flooded: build a Pressure Dome over it, then repair it' : d.built ? 'Flooded: raise the dome over it again, then repair it' : 'Flooded: it can be repaired once the new dome over it is up'; }
   const w = b.fixLeft > 0 ? getE(b.fixer) : null;
-  return !(b.fixLeft > 0) ? 'Flooded: mend it (free) and it runs again' : w && w.task && w.task.phase === 'work' ? 'Flooded: a Worker is mending it' : 'Flooded: waiting for a Worker to mend it';
+  return !(b.fixLeft > 0) ? 'Flooded: repair it (free) and it works again' : w && w.task && w.task.phase === 'work' ? 'Flooded: a Worker is repairing it' : 'Flooded: waiting for a Worker to repair it';
 }
 /** updateBuilding asks for each finished building: a flooded factory does nothing, and an Airlock only says how its glass is. Is that all b does? */
 function seaIdle(b) {
@@ -431,8 +431,8 @@ function seaIdle(b) {
 /** How dome b's glass is, in a line. */
 function seaGlassSay(b) {
   const G = b.gl, w = seaPend(b) > 0 ? getE(b.fixer) : null, at = w && w.task && w.task.phase === 'work';
-  if (G.up) return `Glass: ${Math.ceil(G.hp)} of ${seaRing(b).hp}` + (seaPend(b) > 0 ? (at ? ', a Worker is mending it' : ', waiting for a Worker to mend it') : '');
-  if (seaPend(b) > 0) return seaFoeIn(b) ? 'The glass is broken: enemy robots or buildings stand where it goes' : at ? 'A Worker is raising the glass again' : 'Waiting for a Worker to raise the glass again';
+  if (G.up) return `Glass: ${Math.ceil(G.hp)} of ${seaRing(b).hp}` + (seaPend(b) > 0 ? (at ? ', a Worker is repairing it' : ', waiting for a Worker to repair it') : '');
+  if (seaPend(b) > 0) return seaFoeIn(b) ? 'The glass is broken: enemy robots or buildings are in the way' : at ? 'A Worker is raising the glass again' : 'Waiting for a Worker to raise the glass again';
   return `The glass is broken: raise it again for ${costText(OCEAN.dome.raise.cost)}`;
 }
 /** Building b is going (destroyBuilding: dismantled, or destroyed): with whole glass, the sea comes in. */
@@ -443,7 +443,7 @@ function seaGone(b) {
   const n = seaFloodAll(b);
   addFx('seabreak', b.x + 0.5, b.y + 0.5, { life: 1.4, r: seaRing(b).r, seed: b.id });
   sfx('seabreak', b.x + 0.5, b.y + 0.5);
-  if (n) postMsg(b.owner, `The dome is gone: ${n === 1 ? 'one factory' : `${n} factories`} under it flooded. Build a Pressure Dome over ${n === 1 ? 'it' : 'them'} to mend ${n === 1 ? 'it' : 'them'}.`, b.x, b.y, 'warn');
+  if (n) postMsg(b.owner, `The dome is gone: ${n === 1 ? 'one factory' : `${n} factories`} under it flooded. Build a Pressure Dome over ${n === 1 ? 'it' : 'them'} to repair ${n === 1 ? 'it' : 'them'}.`, b.x, b.y, 'warn');
   if (DANGER.on) updateDanger();
 }
 
@@ -454,7 +454,7 @@ function seaFoeIn(d) {
 }
 /** Why nothing can be done at construction site b for now ('' if it can): siteReady, doBuild and its status ask. */
 function seaHold(b) {
-  if (BDEFS[b.type].glass) return seaFoeIn(b) ? 'Waiting: enemy robots or buildings stand where its glass goes' : '';
+  if (BDEFS[b.type].glass) return seaFoeIn(b) ? 'Waiting: enemy robots or buildings are where its glass goes' : '';
   if (SEA_DRY.has(b.type) && S.cave[tIdx(b.x, b.y)] !== 1 && !seaOver(b)) return 'Waiting: it needs a whole dome over it';
   return '';
 }
@@ -482,8 +482,8 @@ function seaGlassWork(owner, b, raise) {
   }
   if (!G.up) return 'Its glass is broken: raise it again.';
   const n = seaMendCost(b);
-  if (!n) return seaPend(b) > 0 ? 'A Worker is mending it already.' : 'Its glass is whole.';
-  if (!canPay(owner, { cement: n })) return `Mending it takes ${n} Cement.`;
+  if (!n) return seaPend(b) > 0 ? 'A Worker is already repairing it.' : 'Its glass is whole.';
+  if (!canPay(owner, { cement: n })) return `Repairing it takes ${n} Cement.`;
   takeGood(owner, 'cement', n);
   const was = seaPend(b), want = (seaRing(b).hp - G.hp) * (FIX_RATE / O.pace);
   b.fixLeft = (b.fixLeft || 0) - was + want; G.fix = want;
@@ -505,7 +505,7 @@ function seaMendAll(owner, b) {
   if (!b.gl.up) return 'Raise the dome first.';
   let n = 0;
   for (const f of seaFlooded(b)) if (!seaMend(owner, f)) n++;
-  return n || 'Nothing under it waits to be mended.';
+  return n || 'Nothing under it needs repairs.';
 }
 
 /** Worker u works dt seconds at building b (doFix): a flooded factory, or a dome's glass. */
@@ -527,7 +527,7 @@ function seaFix(u, b, dt) {
     if (!G.up) {
       seaUp(b);
       const n = seaFlooded(b).length;
-      postMsg(b.owner, `The glass of ${seaCalled(b)} is up again.${n ? ` ${n === 1 ? 'One factory' : `${n} factories`} under it can be mended now, free: press Mend the factories.` : ''}`, b.x, b.y, 'good');
+      postMsg(b.owner, `The glass of ${seaCalled(b)} is up again.${n ? ` ${n === 1 ? 'One factory' : `${n} factories`} under it can be repaired now for free: press Repair factories.` : ''}`, b.x, b.y, 'good');
       if (isMe(b.owner)) sfx('complete');
     }
     if (b.fixLeft > 0.01) return; // (its armor next: doFix)
@@ -602,7 +602,7 @@ function seaPlaceWhy(owner, type, t) {
   }
   return R && seaNoGlass(type) ? `No ${def.name} under a dome: ${def.barrier || def.station || def.viaduct ? 'it would run through the glass' : def.pad ? 'no submarine gets through the glass' : 'the glass stops its shots'}. Build it outside.` : '';
 }
-const SEA_WALL = 'The dome\'s wall stands here: build a tile or two further out, or inside it.';
+const SEA_WALL = 'The dome\'s wall stands here: build a tile or two farther out, or inside it.';
 /** Why a Pressure Dome can't stand with its Airlock on tile t: it needs open floor for its ring and the wall round it, clear of other domes and of what can't be under glass. */
 function seaRingWhy(owner, t) {
   const O = OCEAN.dome, r = O.pdome.r, x = t % S.W, y = (t / S.W) | 0, R = Math.floor(r + O.wall);
@@ -619,14 +619,14 @@ function seaRingWhy(owner, t) {
       if (k === SEA_BRIDGE) why = 'Too close to a natural bridge: a dome keeps one tile clear of it.';
       else if (k === SEA_HIDE) why = 'Too close to hiding kelp: a dome keeps one tile clear of it.';
       else if (S.cave[u] === 1) why = 'Too close to a sea cave: a dome keeps one tile clear of its mouth.';
-      else if (S.terrain[u] !== T_GROUND) why = 'A dome needs open floor all round it, 4 tiles out.';
+      else if (S.terrain[u] !== T_GROUND) why = 'A dome needs open floor all around it, 4 tiles out.';
     }
     if (why) return;
     if (S.owner[u] >= 0 && foes(S.owner[u], owner)) why = 'The dome would reach into a rival\'s land.';
     else if ((S.rail && S.rail[u]) || (S.railPlan && S.railPlan[u])) why = 'A dome can\'t stand over track.';
     else if (b && foes(b.owner, owner)) why = 'A rival\'s building stands where it goes.';
     else if (b && wall) why = `Your ${BDEFS[b.type].name} stands where its wall goes.`;
-    else if (b && seaNoGlass(b.type)) why = `Your ${BDEFS[b.type].name} would be under its glass: it can't be.`;
+    else if (b && seaNoGlass(b.type)) why = `Your ${BDEFS[b.type].name} would be under its glass. It has to stand outside a dome.`;
   });
   return why;
 }

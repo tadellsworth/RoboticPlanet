@@ -116,7 +116,7 @@ function haulWhy(g, cons, have, who) {
   }
   if (shunned(cons)) {
     const gun = gunOver(ME, cons.x, cons.y);
-    return { text: gun ? `an enemy ${BDEFS[gun.type].name} covers ${who}, so haulers keep clear` : `enemy robots are about ${who}, so haulers keep clear`, at: gun ? gun.id : cons.id, now: !!gun };
+    return { text: gun ? `an enemy ${BDEFS[gun.type].name} covers ${who}, so haulers keep clear` : `enemy robots are near ${who}, so haulers keep clear`, at: gun ? gun.id : cons.id, now: !!gun };
   }
   if (linked.every((s) => shunned(s))) return { text: `enemy guns or robots cover the storage holding your ${G}, so haulers keep clear`, at: linked[0].id };
   if (haulShy(cons)) return { text: `haulers turning back: Murmur near the road to ${who}. Send warbots to clear the road`, at: cons.id };
@@ -164,24 +164,24 @@ function insLostRecently(types) {
 /** Why maker p (yours, built) isn't making anything: { text, at, build, ok, dry } or null (nothing wrong seen). */
 function makerWhy(p, depth, seen) {
   const def = BDEFS[p.type], name = `your ${def.name}`, st = p.status || '';
-  if (p.sunk) return { text: `${name} is flooded`, at: p.id }; // (The Grey Sound)
+  if (p.sunk) return { text: `${name} is flooded`, at: p.id }; // (The Gray Sound)
   if (p.paused) return { text: `${name} is paused`, at: p.id };
-  if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
+  if (p.cut) return { text: `${name} is cut off inside a rival's land`, at: p.id };
   if (underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id, now: true }; }
-  if (foesAt(p) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its ${noHand(p) ? 'machines stay in' : 'worker stays inside'}`, at: p.id };
-  if (p.depleted && advOn() && !canGather(p, 1, true) && tiShut(p)) return { text: `the Titanium in reach of ${name} lies ${tiShut(p)}`, at: p.id };
+  if (foesAt(p) || /nearby: its worker waits/.test(st)) return { text: `enemy robots are near ${name}, so its ${noHand(p) ? 'machines stay in' : 'worker stays inside'}`, at: p.id };
+  if (p.depleted && advOn() && !canGather(p, 1, true) && tiShut(p)) return { text: `the Titanium in reach of ${name} is ${tiShut(p)}`, at: p.id };
   if (def.gather && !def.bedrock && (p.depleted || /left in reach|growing back/.test(st))) {
     const L = insLeft(p), res = RES[gatherRes(p.type)].name.toLowerCase() + 's';
     // (one it may go to after all, the gun gone or the border moved: it says none is left until its worker looks again, 3 s at most)
     if (canGather(p, 1, true)) return { text: `${name} goes back to ${p.type === 'mine' && advOn() ? 'work' : `the ${res} in reach`} in a moment`, at: p.id, ok: true };
     if (L.safe && !L.ripe) return { text: `the new ${res} in reach of ${name} are still growing`, at: p.id, ok: true };
-    return { at: p.id, dry: true, text: !L.all ? `${name} ran dry${insAgo(p.dryAt)}` : !L.own ? `the last ${res} in reach of ${name} lie on a rival's land`
+    return { at: p.id, dry: true, text: !L.all ? `${name} used up everything in reach${insAgo(p.dryAt)}` : !L.own ? `the last ${res} in reach of ${name} are on a rival's land`
       : `enemy guns cover the ${res} in reach of ${name}` };
   }
   if (/^Another Mine is digging/.test(st)) return { text: `another Mine is digging the Titanium by ${name}`, at: p.id };
   if (def.farm && /^No fertile/.test(st)) return { text: `${name} has no fertile soil left in reach`, at: p.id, dry: true };
   if (def.farm && /ripening/.test(st)) return { text: `${name}'s crops are still ripening`, at: p.id, ok: true };
-  if (def.pump && pumpDry(p)) return { text: `${name}'s oil seep has run dry`, at: p.id, dry: true };
+  if (def.pump && pumpDry(p)) return { text: `${name}'s oil seep is empty`, at: p.id, dry: true };
   if (/^Stopped/.test(st)) return { text: `${name} is stopped at its stock limit`, at: p.id };
   if (def.staff && !p.staff && !noHand(p)) {
     if (p.staffInc) return { text: `${name}'s ${def.crew ? BOTS[def.crew].name : 'worker'} is on the way`, at: p.id, ok: true };
@@ -207,8 +207,8 @@ function siteWhy(site, depth, seen) {
   const name = `your new ${BDEFS[site.type].name}`, st = site.status || '';
   if (site.unlinked || /^No road/.test(st)) return { text: `${name} has no road to storage yet`, at: site.id, road: true };
   if (/^Waiting for a builder/.test(st)) { const w = workerWhy(); return { text: `${name} is waiting for a builder, and ${w.text}`, at: w.ok ? site.id : w.at || site.id, ok: w.ok }; }
-  if (/^Under construction/.test(st)) return { text: `${name} is going up`, at: site.id, ok: true };
-  if (S.ocean && seaHold(site)) return { text: BDEFS[site.type].glass ? `${name} can't go up while an enemy stands where its glass goes` : `${name} is waiting for a whole dome over it`, at: site.id };
+  if (/^Under construction/.test(st)) return { text: `${name} is being built`, at: site.id, ok: true };
+  if (S.ocean && seaHold(site)) return { text: BDEFS[site.type].glass ? `${name} can't be finished while an enemy stands inside its dome area` : `${name} is waiting for an undamaged dome over it`, at: site.id };
   const c = siteCost(site);
   for (const g in c) {
     if ((site.stock[g] || 0) + (site.inc[g] || 0) >= c[g] || goodTotal(ME, g) >= 1 || seen.has(g) || depth >= 3) continue;
@@ -252,7 +252,7 @@ function goodWhy(g, cons, depth, seen, who) {
     if (c.ok) { soft = soft || c; continue; }
     // The last of them dry: is a new one coming?
     if (c.dry && built.every((b) => b === p || !insWorking(b))) {
-      if (sites.length) { const s = siteWhy(sites[0], depth, seen); return { ...c, text: `${c.text}, and ${s.ok ? 'a new one is going up' : s.text}`, at: s.ok ? c.at : s.at }; }
+      if (sites.length) { const s = siteWhy(sites[0], depth, seen); return { ...c, text: `${c.text}, and ${s.ok ? 'a new one is being built' : s.text}`, at: s.ok ? c.at : s.at }; }
       return { ...c, text: `${c.text} and no new one is being built${full}`, build };
     }
     return c;
@@ -270,7 +270,7 @@ function outWhy(b) {
     const capped = stores.find((s) => !storeTakes(s, g));
     if (stores.length && stores.every((s) => !storeTakes(s, g)) && capped) return { text: `Every storage this road reaches that takes ${GOOD[g].name} is at its cap (Hold at most): raise a cap, or build another Depot.`, at: capped.id };
   }
-  if (shunned(b)) { const gun = gunOver(ME, b.x, b.y); return { text: gun ? `An enemy ${BDEFS[gun.type].name} covers it, so haulers keep clear.` : 'Enemy robots are about, so haulers keep clear.', at: gun ? gun.id : b.id, now: !!gun }; }
+  if (shunned(b)) { const gun = gunOver(ME, b.x, b.y); return { text: gun ? `An enemy ${BDEFS[gun.type].name} covers it, so haulers keep clear.` : 'Enemy robots are nearby, so haulers keep clear.', at: gun ? gun.id : b.id, now: !!gun }; }
   if (haulShy(b)) return { text: 'Haulers turning back: Murmur near the road. Send warbots to clear the road; each turn-back in a row makes the next Hauler wait longer.', at: b.id };
   let n = 0, idle = 0;
   for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].haul && !BOTS[u.type].tanker && !BOTS[u.type].sea && !BOTS[u.type].rail) { n++; if (!u.carry && (!u.task || u.task.type === 'home')) idle++; }
@@ -345,7 +345,7 @@ function whyShort(b) {
   if (!g) return null;
   const c = goodWhy(g, b, 0, new Set([g]), 'this building');
   if (!c) return null;
-  const head = !BDEFS[b.type].store ? `No ${goodN(g, 2)} here` : b.keep && b.keep[g] ? `Its supply order of ${GOOD[g].name} is empty` : `It has no ${GOOD[g].name} for the buildings round it`;
+  const head = !BDEFS[b.type].store ? `No ${goodN(g, 2)} here` : b.keep && b.keep[g] ? `Its supply order of ${GOOD[g].name} is empty` : `It has no ${GOOD[g].name} for the buildings around it`;
   return { ...c, text: `${head}: ${c.text}.` + whyPrio(b, c) };
 }
 
@@ -488,8 +488,8 @@ function reportMoments() {
   for (const e of L) {
     if (!(e.t >= 0)) continue;
     if (e.k === 'bot' && e.p === ME && BOTS[e.u]) out.push({ t: e.t, kind: 'good', w: 20, text: `Your first robot: ${aOrAn(BOTS[e.u].name)} from the Bot Foundry.` });
-    else if (e.k === 'def' && e.p === ME && BDEFS[e.b]) out.push({ t: e.t, kind: 'good', w: 19, text: `Your first defence: ${aOrAn(BDEFS[e.b].name)}.` });
-    else if (e.k === 'hit' && e.p === ME && e.q >= 0) out.push({ t: e.t, kind: 'bad', w: 21, text: e.b ? `First attack on you: ${insWho(e.q)}'s robots hit your ${bname(e.b)}.` : `First attack on you: ${insWho(e.q)} struck your colony from afar.` });
+    else if (e.k === 'def' && e.p === ME && BDEFS[e.b]) out.push({ t: e.t, kind: 'good', w: 19, text: `Your first defense: ${aOrAn(BDEFS[e.b].name)}.` });
+    else if (e.k === 'hit' && e.p === ME && e.q >= 0) out.push({ t: e.t, kind: 'bad', w: 21, text: e.b ? `First attack on you: ${insWho(e.q)}'s robots hit your ${bname(e.b)}.` : `First attack on you: ${insWho(e.q)} hit your colony with a long-range weapon.` });
     else if (e.k === 'hit' && e.q === ME && e.p >= 0) out.push({ t: e.t, kind: 'good', w: 20, text: e.b ? `Your first attack: your robots hit ${insWho(e.p)}'s ${bname(e.b)}.` : `Your first strike on ${insWho(e.p)}.` });
     else if (e.k === 'lost' && e.p === ME) {
       const span = e.t1 - e.t > 40 ? ` (to ${fmtTime(e.t1)})` : '';
@@ -497,14 +497,14 @@ function reportMoments() {
     } else if (e.k === 'lost' && e.q === ME) out.push({ t: e.t, kind: 'good', w: 1 + e.n * 2, n: e.n, p: e.p, t1: e.t1, text: `Your robots destroyed or took ${e.n === 1 ? 'one' : e.n} of ${insWho(e.p, true)}'s buildings: ${insTypes(e.ty)}.` });
     else if (e.k === 'lost' && e.n >= 4) out.push({ t: e.t, kind: 'info', w: e.n, n: e.n, p: e.p, t1: e.t1, text: `${insWho(e.p)} lost ${e.n} buildings${e.q >= 0 ? ` to ${insWho(e.q, true)}` : ''}.` });
     else if (e.k === 'city' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'good' : e.q === ME ? 'bad' : 'info', w: 20, text: e.p === ME ? `You took Arrival City${e.q >= 0 ? ` from ${insWho(e.q)}` : ''}.` : `${insWho(e.p)} took Arrival City${e.q === ME ? ' from you' : e.q >= 0 ? ` from ${insWho(e.q)}` : ''}.` });
-    else if (e.k === 'cityDown' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'bad' : 'good', w: 12, text: e.p === ME ? 'Your Arrival City was knocked out: dark, and open to seizing.' : `${insWho(e.p)}'s Arrival City was knocked out.` });
-    else if (e.k === 'megaDown' && e.p >= 0 && BDEFS[e.b]) out.push({ t: e.t, kind: e.p === ME ? 'bad' : e.q === ME ? 'good' : 'info', w: 12, text: e.p === ME ? `Your ${bname(e.b)} was knocked out${e.q >= 0 ? ` by ${insWho(e.q, true)}` : ''}: dark, and open to seizing.` : `${insWho(e.p)}'s ${bname(e.b)} was knocked out${e.q === ME ? ' by your robots' : ''}.` });
+    else if (e.k === 'cityDown' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'bad' : 'good', w: 12, text: e.p === ME ? 'Your Arrival City was knocked out: it stopped working, and enemies could seize it.' : `${insWho(e.p)}'s Arrival City was knocked out.` });
+    else if (e.k === 'megaDown' && e.p >= 0 && BDEFS[e.b]) out.push({ t: e.t, kind: e.p === ME ? 'bad' : e.q === ME ? 'good' : 'info', w: 12, text: e.p === ME ? `Your ${bname(e.b)} was knocked out${e.q >= 0 ? ` by ${insWho(e.q, true)}` : ''}: it stopped working, and enemies could seize it.` : `${insWho(e.p)}'s ${bname(e.b)} was knocked out${e.q === ME ? ' by your robots' : ''}.` });
     else if (e.k === 'megaTaken' && e.p >= 0 && BDEFS[e.b]) out.push({ t: e.t, kind: e.p === ME ? 'good' : e.q === ME ? 'bad' : 'info', w: 18, text: e.p === ME ? (e.q === ME ? `You took your ${bname(e.b)} back.` : `You seized ${insWho(e.q, true)}'s ${bname(e.b)}.`) : `${insWho(e.p)} seized ${e.q === ME ? 'your' : e.q === e.p ? 'back its' : `${insWho(e.q, true)}'s`} ${bname(e.b)}.` });
-    else if (e.k === 'reactorDown' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'bad' : e.q === ME ? 'good' : 'info', w: 14, text: e.p === ME ? `Your Nuclear Reactor was breached${e.q >= 0 ? ` by ${insWho(e.q, true)}` : ''}: radiation over your ground for minutes.` : e.q === ME ? `You breached ${insWho(e.p, true)}'s Nuclear Reactor: radiation over its ground for minutes.` : `${insWho(e.p)}'s Nuclear Reactor was breached.` });
-    else if (e.k === 'liftFall' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'bad' : e.q === ME ? 'good' : 'info', w: 18, text: e.p === ME ? `Your Orbital Lift was destroyed${e.q >= 0 ? ` by ${insWho(e.q, true)}` : ''}, and its cable came down across your land.` : e.q === ME ? `You brought down ${insWho(e.p, true)}'s Orbital Lift: its cable fell across its land.` : `${insWho(e.p)}'s Orbital Lift came down.` });
+    else if (e.k === 'reactorDown' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'bad' : e.q === ME ? 'good' : 'info', w: 14, text: e.p === ME ? `Your Nuclear Reactor was breached${e.q >= 0 ? ` by ${insWho(e.q, true)}` : ''}: radiation on your land for several minutes.` : e.q === ME ? `You breached ${insWho(e.p, true)}'s Nuclear Reactor: radiation on its land for several minutes.` : `${insWho(e.p)}'s Nuclear Reactor was breached.` });
+    else if (e.k === 'liftFall' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'bad' : e.q === ME ? 'good' : 'info', w: 18, text: e.p === ME ? `Your Orbital Lift was destroyed${e.q >= 0 ? ` by ${insWho(e.q, true)}` : ''}, and its cable came down across your land.` : e.q === ME ? `You destroyed ${insWho(e.p, true)}'s Orbital Lift: its cable fell across its land.` : `${insWho(e.p)}'s Orbital Lift was destroyed.` });
     else if (e.k === 'liftDrop' && e.p === ME) out.push({ t: e.t, kind: 'good', w: 6, text: `A climber came down your Orbital Lift with ${LIFT.drops[e.g] ? LIFT.drops[e.g].name.toLowerCase() : 'a drop'} from the Carrier.` });
-    else if (e.k === 'gupStop' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME || allies(e.p, ME) ? 'warn' : 'good', w: 8, text: e.p === ME ? 'Your Great Uplink stood down.' : `${insWho(e.p)}'s Great Uplink stood down.` });
-    else if (e.k === 'mdTake' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME || allies(e.p, ME) ? 'good' : 'bad', w: 18, text: e.p === ME ? `Your Mandate Array took ${insWho(e.q)}.` : e.q === ME ? `${insWho(e.p)}'s Mandate Array took your command channel.` : `${insWho(e.p)}'s Mandate Array took ${insWho(e.q)}.` });
+    else if (e.k === 'gupStop' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME || allies(e.p, ME) ? 'warn' : 'good', w: 8, text: e.p === ME ? 'Your Great Uplink stopped transmitting.' : `${insWho(e.p)}'s Great Uplink stopped transmitting.` });
+    else if (e.k === 'mdTake' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME || allies(e.p, ME) ? 'good' : 'bad', w: 18, text: e.p === ME ? `Your Mandate Array took ${insWho(e.q)}.` : e.q === ME ? `${insWho(e.p)}'s Mandate Array took control of your colony.` : `${insWho(e.p)}'s Mandate Array took ${insWho(e.q)}.` });
     else if (e.k === 'mdFree' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'bad' : 'good', w: 12, text: e.p === ME ? `${insWho(e.q)} broke free of your Mandate Array.` : `${insWho(e.q)} broke free of ${insWho(e.p)}'s Mandate Array.` });
     else if (e.k === 'gup' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME || allies(e.p, ME) ? 'good' : 'bad', w: 16, text: e.p === ME ? 'Your Great Uplink began transmitting.' : `${insWho(e.p)}'s Great Uplink began transmitting.` });
     else if (e.k === 'lanceFire' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'good' : 'bad', w: 22, text: e.p === ME ? 'Your Lance of Corvane fired across the map.' : `${insWho(e.p)}'s Lance of Corvane fired across the map.` });
@@ -553,21 +553,21 @@ function reportTip(won, moments) {
   const tips = [];
   const firstHit = moments.find((m) => m.kind === 'bad' && /^First attack on you/.test(m.text));
   const hadDef = (S.log || []).some((e) => e.k === 'def' && e.p === ME);
-  if (war && !won && P.out && (S.time < 15 * 60 || (firstHit && firstHit.t < 8 * 60))) tips.push([100, 'a garrison early: keep a few Warbots with Ammo at home (an Ammo Plant first), and put an Outpost or a Pulse Turret where the rival comes in. An early rush beats a colony with no one home.']);
-  if (war && !hadDef && (st.lostBld || 0) >= 3) tips.push([50 + st.lostBld, 'defences: you lost buildings and never built a gun. A Pulse Turret or two (Crystal for ammo) and a Bunker where raids come in, with Walls to slow them down.']);
+  if (war && !won && P.out && (S.time < 15 * 60 || (firstHit && firstHit.t < 8 * 60))) tips.push([100, 'a garrison early: keep a few Warbots with Ammo at home (an Ammo Plant first), and put an Outpost or a Pulse Turret where the rival comes in. An early rush beats a colony with no defenders.']);
+  if (war && !hadDef && (st.lostBld || 0) >= 3) tips.push([50 + st.lostBld, 'defenses: you lost buildings and never built a gun. A Pulse Turret or two (Crystal for ammo) and a Bunker where raids come in, with Walls to slow them down.']);
   const SHORT_TIP = {
     fiber: 'more Harvesters by fresh stalk groves, and a Grove Planter beside them so Fiber never runs out',
     stone: 'a second Quarry by boulders and a rock face: Stone makes Cement, and new Cement Works',
     ore: 'more Ore Mines on fresh veins: one Smelter keeps two or three busy',
-    crystal: 'a second Crystal Tap on a fresh field before the first runs dry: Chips (and so robots) need Crystal',
+    crystal: 'a second Crystal Tap on a fresh field before the first runs out: Chips (and so robots) need Crystal',
     alloy: 'more Ore Mines and a second Smelter: Alloy goes into Chips, robots and most buildings',
-    chip: 'a steady Chip supply: a Crystal Tap and the Alloy to go with it for the Chip Fab, or a second Chip Fab',
+    chip: 'more Chips: a Crystal Tap and enough Alloy for the Chip Fab, or a second Chip Fab',
     cement: 'a second Quarry and Cement Works: nearly everything is built from Cement',
-    fuel: 'Fuel to spare: Bio Farms on fertile soil, or an Oil Pump and a Refinery, so Fuel Stations never run dry',
+    fuel: 'more Fuel: Bio Farms on fertile soil, or an Oil Pump and a Refinery, so Fuel Stations never run out',
   };
   if (worst && short[worst] >= 240 && SHORT_TIP[worst]) tips.push([short[worst] / 10, `${S.ocean ? seaDesc(SHORT_TIP[worst]) : SHORT_TIP[worst]}. You were out of ${goodN(worst, 2)} for ${insDur(short[worst])} in all.`]);
   if ((st.lostAboard || 0) >= 15) tips.push([30 + st.lostAboard / 2, `guarding your supply roads: raiders destroyed robots carrying ${st.lostAboard} goods. An Outpost or a turret where they cross, or Walls with a Gate.`]);
-  if (war && hadDef && (st.lostBld || 0) >= 8) tips.push([20 + st.lostBld, `more defences where the attacks came from: you lost ${st.lostBld} buildings in all. A Keep toughens the Walls and guns round it.`]);
+  if (war && hadDef && (st.lostBld || 0) >= 8) tips.push([20 + st.lostBld, `more defenses where the attacks came from: you lost ${st.lostBld} buildings in all. A Keep strengthens the Walls and guns around it.`]);
   if (won) tips.push([5, S.mission ? 'the next mission, or this one at a harder level.' : diffAtLeast('warlord') ? 'another map type or doctrine: every one plays differently.' : 'a harder rival: you won this one.']);
   tips.push([1, 'Statistics and graphs: flat stretches in your goods and output show where the colony stalled.']);
   tips.sort((a, c) => c[0] - a[0]);

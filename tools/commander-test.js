@@ -133,7 +133,7 @@ function help() {
     return { phs, strikers, spread, taken: b.dead || b.owner === 0, left: live(us).length, says: [...says], doing: agDoing(g), built: S.buildings.filter((x) => x.owner === 0 && x !== b).length - B0, near: agMembers(g).filter((u) => dist(u.x, u.y, T[0], T[1]) < 8).length, msgs: S.msgs ? S.msgs.length : 0 };`);
   check('Push: gather, go, strike, then keep', r.phs.filter(Boolean).join().startsWith('gather,go,strike') && r.phs.includes('keep'), r.phs);
   check('they go in together: every robot, within 4 tiles of each other', r.strikers === 10 && r.spread < 4, r);
-  check('the target is taken and held', r.taken && /holding it|Meeting/.test(r.doing) && r.near >= r.left * 0.5, r);
+  check('the target is taken and held', r.taken && /holding it|Fighting off/.test(r.doing) && r.near >= r.left * 0.5, r);
   check('it says what it does', r.says.some((s) => /^Gathering \d+ of 10/.test(s)) && r.says.some((s) => /Attacking|Knocking out/.test(s)), r.says);
   check('it built nothing', r.built === 0, r.built);
 }
@@ -154,10 +154,10 @@ function help() {
     const off = () => us.filter((u) => !u.dead && !u.inside).map((u) => { let d = 1e9; for (const p of g.ord.fit.parts) for (let k = 0; k + 1 < p.pts.length; k++) d = Math.min(d, cmdSegDist2(u.x, u.y, p.pts[k][0] + 0.5, p.pts[k][1] + 0.5, p.pts[k + 1][0] + 0.5, p.pts[k + 1][1] + 0.5)); return Math.sqrt(d); }), along = () => { const L = P[2][0] - P[0][0], M = P[2][1] - P[0][1], l = Math.sqrt(L * L + M * M), q = live(us).map((u) => ((u.x - P[0][0]) * L + (u.y - P[0][1]) * M) / l).sort((p, z) => p - z); return q[q.length - 1] - q[0]; };
     const o = { doing: agDoing(g), off: Math.max(...off()), most: off().sort((p, q) => p - q)[Math.floor(live(us).length * 0.8) - 1], along: along() }; // (a few stand farther back: long guns, and the reserve)
     const en = put(1, 5, P[2][0] + dcos(a) * 10, P[2][1] + dsin(a) * 10), eg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [eg, 'attack', [P[2]], 8]);
-    let met = '', out = 0; o.dead = sec(90, () => { if (/Meeting/.test(agDoing(g))) met = agDoing(g); out = Math.max(out, ...off()); return !live(en).length; });
+    let met = '', out = 0; o.dead = sec(90, () => { if (/Fighting off/.test(agDoing(g))) met = agDoing(g); out = Math.max(out, ...off()); return !live(en).length; });
     sec(40); o.met = met; o.out = out; o.after = agDoing(g); o.off2 = Math.max(...off()); o.left = live(us).length; o.along2 = along(); return o;`);
   check('Hold: robots stand along the line, end to end', r.doing === 'Holding the line' && r.off < 6 && r.most < 2.6 && r.along > 8, r);
-  check('an attack is met and beaten', r.dead && /^Meeting an attack: \d+ against \d+/.test(r.met), r);
+  check('an attack is met and beaten', r.dead && /^Fighting off an attack: \d+ against \d+/.test(r.met), r);
   check('nobody chases far past the line; after it they go back to their places', r.out < 9 && r.after === 'Holding the line' && r.along2 > 7, r);
 }
 
@@ -298,10 +298,10 @@ function help() {
     return o;`);
   check('Harass: it wrecks the mines nobody guards', r.hit[0] && r.hit[1] && r.bl >= 2 && r.lost === 0 && r.co === 1, r);
   check('...and keeps off the one under a gun', !r.hit[2] && !r.k && r.near > 3, [r.near, r.k]);
-  check('its card says where it goes, what it raids and what it has had', r.say.includes('Off') && r.say.includes('Raiding') && /2 buildings/.test(r.tally), [r.say, r.tally]);
+  check('its card says where it goes, what it raids and what it has had', r.say.includes('On') && r.say.includes('Raiding') && /2 buildings/.test(r.tally), [r.say, r.tally]);
   check('it tears up the road there too', r.roads > 0, r.roads);
-  check('a stronger force coming: it leaves before the fight', r.left && /Leaving: \d+ coming/.test(r.words) && r.after[1] >= r.after[0] - 2, [r.left, r.words, r.after]);
-  check('an area with nothing in it: it waits, and says so', r.area === -1 && /Nothing left|guarded/.test(r.quiet[0]) && r.quiet[1] === 0, r.quiet);
+  check('a stronger force coming: it leaves before the fight', r.left && /Leaving: \d+ enemies coming/.test(r.words) && r.after[1] >= r.after[0] - 2, [r.left, r.words, r.after]);
+  check('an area with nothing in it: it waits, and says so', r.area === -1 && /No targets left|guarded/.test(r.quiet[0]) && r.quiet[1] === 0, r.quiet);
   check('the colony gone: it says so and stays home', r.out[2] === 'gone' || r.out[1] >= 0, r.out);
   const w = run(mk(), `const o = {}; field(); const E = getE(S.players[1].lander), us = put(0, 6, F[0], F[1] - 3), s = agSpot(T[0] - 3, T[1]); addBuilding(1, 'mine', s[0], s[1], true); computeZones(); computeTerritory();
     const fp = findPath; findPath = (a, b, c, d, e, po) => (po && po.safe && po.noRope ? null : fp(a, b, c, d, e, po)); const id = ord('cmdSet', 0, ids(us), 'harass', [[E.x, E.y]], E.id, 1), g = agById(id), say = new Set(); sec(40, () => { say.add(g.ord.say); }); o.no = agDoing(g); o.n = (g.ord.pk || []).length; o.gone = say.has('gone'); findPath = fp; o.then = sec(60, () => (g.ord.pk || []).length > 0); return o;`);
@@ -373,13 +373,13 @@ function help() {
   check('a bare spot is taken once they stand on it, not on the way', Y.d0 > 10 && Y.took && Y.d <= 5, Y);
 
   // 13. Wiped out.
-  const X = run(mk(), `field(5); const o = { m: [] }, take = () => { for (const m of S.msgs.splice(0)) if (/is lost/.test(m.text)) o.m.push([m.text, m.x, m.y]); }, us = put(0, 3, F[0], F[1] - 3), more = put(0, 6, F[0] - 3, F[1] - 3), b = foe(); computeZones(); computeTerritory(); S.msgs = [];
+  const X = run(mk(), `field(5); const o = { m: [] }, take = () => { for (const m of S.msgs.splice(0)) if (/was destroyed: /.test(m.text)) o.m.push([m.text, m.x, m.y]); }, us = put(0, 3, F[0], F[1] - 3), more = put(0, 6, F[0] - 3, F[1] - 3), b = foe(); computeZones(); computeTerritory(); S.msgs = [];
     const id = ord('cmdSet', 0, ids(us), 'line', [[F[0] - 3, F[1] - 5], [F[0] + 3, F[1] - 5]], 0, 1); sec(4); for (const u of us.slice(0, 2)) damageBot(u, 999); sec(3); take(); o.two = o.m.length; o.dl = !!agById(id).dl; const save = serializeGame(), h = hash(); deserializeGame(save); o.same = h === hash();
     const u3 = agMembers(agById(id))[0]; o.at = [Math.floor(u3.x), Math.floor(u3.y)]; damageBot(u3, 999); sec(10); take(); o.once = o.m.length; o.dl2 = !!agById(id).dl;
     o.bad = [[0, 1], [1], ['x', 2], [1, 'x']].map((v) => { const y = JSON.parse(save); y.agroups[0].dl = v; try { deserializeGame(JSON.stringify(y)); return 1; } catch { return 0; } }); deserializeGame(save); S.msgs = [];
     const G2 = ord('agNew', ids(more.slice(0, 3))); sec(1); ord('move', ids(more.slice(0, 3)), F[0], F[1]); ord('agLeave', ids(more.slice(0, 3))); sec(3); take(); o.moved = o.m.length - o.once;
     return o;`);
-  check('an army wiped out says so once, with what it was doing and where (GO)', X.two === 0 && X.dl && X.once === 1 && !X.dl2 && X.m[0][0] === 'The 1st is lost: 3 robots, defending your line. It waits for new robots.' && Math.hypot(X.m[0][1] - X.at[0], X.m[0][2] - X.at[1]) <= 2, X);
+  check('an army wiped out says so once, with what it was doing and where (GO)', X.two === 0 && X.dl && X.once === 1 && !X.dl2 && X.m[0][0] === 'The 1st was destroyed: 3 robots lost defending your line. It waits for new robots.' && Math.hypot(X.m[0][1] - X.at[0], X.m[0][2] - X.at[1]) <= 2, X);
   check('...never when you took its robots out; its count is saved, and a broken one refused', X.moved === 0 && X.same && X.bad.every((v) => !v), X);
   // (part of the way to its target when the last one falls: the game must still save and load, and new robots go on)
   const X2 = run(mk(), `field(5); const us = put(0, 8, F[0], F[1] - 3), b = foe(), o = {}; computeZones(); computeTerritory(); const id = ord('cmdSet', 0, ids(us), 'push', [[b.x, b.y]], b.id, 1), g = agById(id);
@@ -401,7 +401,7 @@ function help() {
   const len = (w, from = [24, 53]) => w.reduce((a, p, k) => a + Math.hypot(p[0] - (k ? w[k - 1] : from)[0], p[1] - (k ? w[k - 1] : from)[1]), 0);
   check('a loop in it is cut; there and back is not walked; one point alone does', len(P2.loop.w) < 48 && P2.loop.w.every((p) => p[0] >= 23) && P2.loop.dw === 1 && len(P2.there.w) < 36 && P2.one.dw === 1 && len(P2.one.w) < 36, [P2.loop, P2.there, P2.one]);
   check('one that starts away from the army is joined there', P2.away.w.some((p) => Math.hypot(p[0] - 40, p[1] - 50) <= 3) && P2.away.w.some((p) => Math.hypot(p[0] - 42, p[1] - 36) <= 3), P2.away);
-  check('drawn over a massif, it bends round it; through a cliff, by the gap; inside rock alone, they pick their own way, and say so', P2.rock.dw === 1 && P2.rock.w.every((p) => p[0] < 8 || p[0] > 40 || p[1] < 30 || p[1] > 40) && P2.ledge.dw === 1 && P2.ledge.w.some((p) => p[0] >= 29 && p[0] <= 33 && p[1] >= 34 && p[1] <= 37) && P2.inRock.dw === 2 && P2.inRock.w.length > 2 && P2.m.filter((m) => /can't be walked now, so they pick their own way/.test(m[0])).length === 1, P2);
+  check('drawn over a massif, it bends round it; through a cliff, by the gap; inside rock alone, they pick their own way, and say so', P2.rock.dw === 1 && P2.rock.w.every((p) => p[0] < 8 || p[0] > 40 || p[1] < 30 || p[1] > 40) && P2.ledge.dw === 1 && P2.ledge.w.some((p) => p[0] >= 29 && p[0] <= 33 && p[1] >= 34 && p[1] <= 37) && P2.inRock.dw === 2 && P2.inRock.w.length > 2 && P2.m.filter((m) => /is blocked now, so they choose their own way/.test(m[0])).length === 1, P2);
   check('to a spot: taken there, by that path', P2.spot.done === 1 && P2.spot.off <= 3 && P2.spot.end >= 6 && /spot is taken/.test(P2.spot.m[0]), P2.spot);
   // (beaten back, it tries again by the same path; new robots come; a new goal and it is gone)
   const P3 = run(mk(), `bare(); const us = put(0, 9, 24, 53), o = {}; sec(1); const id = along(us, ${ARC}), g = agById(id); let en = null; const w = watchIt(g, 200, (q) => { if (!en && q.ph === 'strike') { en = put(1, 26, 24, 20); const e = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [e, 'attack', [[24, 18]]]); } return q.ph === 'back'; });
@@ -460,13 +460,13 @@ function help() {
     const two = (i0, i1) => { bare(); paint(0, 36, S.W - 1, 38, 'rock'); paint(36, 36, 40, 38, 'x'); paint(i0, 36, i1, 38, 'x'); return shut([[24, 53], [38, 46], [38, 30], [26, 18]], [24, 16], D.id, [24, 53], (m) => m.y < 49, () => paint(36, 36, 40, 38, 'rock')); };
     o.far = two(1, 4); o.other = two(10, 14); return o;`);
   check('a path up one side of a ridge and down the other, a spot of it closed on the march: round that spot and on along it, not across to the way back', N4.ridge.done === 1 && Math.min(...N4.ridge.w.map((p) => p[1])) < 12 && N4.ridge.t - N4.ridge.at > 80 && N4.ridge.m.length === 1 && /then back onto your path/.test(N4.ridge.m[0][0]), N4.ridge);
-  check('the only other gap far off: it says so all the same, with where', N4.far.done === 1 && N4.far.w.some((p) => p[0] < 8) && N4.far.m.length === 1 && /blocked at one spot now. They go round it, then back/.test(N4.far.m[0][0]) && Math.hypot(N4.far.m[0][1] - 38, N4.far.m[0][2] - 37) <= 4, N4.far);
-  check('they never come back onto it: then it does not say they do', N4.other.done === 1 && N4.other.m.length === 1 && /blocked at one spot now. They go round it by another way\./.test(N4.other.m[0][0]), N4.other);
+  check('the only other gap far off: it says so all the same, with where', N4.far.done === 1 && N4.far.w.some((p) => p[0] < 8) && N4.far.m.length === 1 && /blocked at one spot now. They go around it, then back/.test(N4.far.m[0][0]) && Math.hypot(N4.far.m[0][1] - 38, N4.far.m[0][2] - 37) <= 4, N4.far);
+  check('they never come back onto it: then it does not say they do', N4.other.done === 1 && N4.other.m.length === 1 && /blocked at one spot now. They go around it by another way\./.test(N4.other.m[0][0]), N4.other);
   // (a target over a river without a bridge, close by the near bank; a scribble)
   const N5 = run(mk(), `bare(); paint(0, 18, S.W - 1, 20, 'water'); ready(); const us = put(0, 12, 24, 53), o = {}; sec(1); const g = agById(along(us, [[24, 53], [38, 46], [36, 30], [24, 17]])); o.way = g.ord.way || 0; sec(30); o.say = g.ord.say; o.y = cmdMiddle(us).y; ord('agDisband', g.id);
     bare(); const u2 = put(0, 8, 24, 53), zig = (n) => Array.from({ length: n }, (_, k) => [k % 2 ? 45 : 4, 50 - k]); sec(1); o.n = (S.agroups || []).length; o.long = along(u2, zig(30)); o.left = (S.agroups || []).length; const n0 = S.time; o.ok = typeof along(u2, zig(6)); return o;`);
   check('the target is over a river without a bridge, right by the near bank: no way there on foot, as without a path; they stay', !N5.way && N5.say === 'noway' && N5.y > 48, N5);
-  check('a scribble longer than robots can walk is refused, with words', typeof N5.long === 'string' && /too long for one march/.test(N5.long) && N5.left === N5.n && N5.ok === 'number', N5);
+  check('a scribble longer than robots can walk is refused, with words', typeof N5.long === 'string' && /path is too long: robots would run out of charge/.test(N5.long) && N5.left === N5.n && N5.ok === 'number', N5);
 
   console.log(fails ? `\ncommander-test: ${fails} FAILED` : '\ncommander-test: all passed');
   process.exit(fails ? 1 : 0);

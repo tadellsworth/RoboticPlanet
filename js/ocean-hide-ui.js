@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's hiding kelp on screen (its rules: js/ocean-hide.js): the dark patches, the lanterns that flicker when
+ * The Gray Sound's hiding kelp on screen (its rules: js/ocean-hide.js): the dark patches, the lanterns that flicker when
  * something moves in them, and who is shown there. Looks only: nothing here is part of the simulation. It is Lantern Kelp
  * (js/ocean-kelp-ui.js: its pictures, and how they sway), taller, thicker and nearly black, its lanterns out: two clumps a
  * tile, one behind the robots there and one in front. The lit lanterns are pictures of their own laid over the dark ones,
