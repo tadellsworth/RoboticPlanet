@@ -391,7 +391,7 @@ function* spKeel(k) {
 function spKeelRock(k) {
   const c = k.shade, P = 32, out = landCanvas(c.width / 12 * P, c.height / 12 * P), t = out.getContext('2d'), rock = landScaled('rock', 256, 256); t.imageSmoothingQuality = 'high';
   for (const op of ['source-over', 'lighter']) { t.globalCompositeOperation = op; t.globalAlpha = op === 'lighter' ? 0.30 : 1; for (let y = -((k.y0 * P) % 256); y < out.height; y += 256) for (let x = -((k.x0 * P) % 256); x < out.width; x += 256) t.drawImage(rock, x, y); }
-  t.globalAlpha = 1; t.globalCompositeOperation = 'multiply'; t.drawImage(c, 0, 0, out.width, out.height); k.pic = out; k.id = ''; if (landIn('rock-nl-' + R.land.b)) k.shade = null; // (nothing better to come)
+  t.globalAlpha = 1; t.globalCompositeOperation = 'multiply'; t.drawImage(c, 0, 0, out.width, out.height); k.pic = out; k.id = ''; if (landIn('rock-nl-' + R.land.b) && !LANDR.fresh.has(R.land.b)) k.shade = null; // (nothing better to come)
 }
 /** (landRenew, js/land-ready.js) The land's own pictures have come in. */
 function spKeelsNew() { if (SPL.isleFor === S && SPL.isles) for (const k of SPL.isles) if (k.pic && k.shade) spKeelRock(k); }
@@ -400,7 +400,7 @@ function spKeels(ctx, ox, oy, z, v0, v1) {
   if (!SPACE_NEW.keel || !R.land || R.land.of !== S || !(ART['ground-nl-' + R.land.b] || ART['rock-nl-' + R.land.b])) return;
   const L = spRocks(), firm = ringFirm(), t0 = performance.now(), T = spHour(SPACE_NEW.hullLit), id = T.map((v) => Math.round(v * 24)).join(), seen = (k) => !(k.x0 - 1 > v1.x || k.x0 + k.w + 2 < v0.x || k.y0 - 1 > v1.y || k.y0 + k.h + 5 < v0.y); if (!SPL.isleAt) SPL.isleAt = t0;
   const till = t0 + (t0 - SPL.isleAt < 4000 ? 45 : 5); let k; const made = (o) => { if (!o.made) { o.by = o.by || [...new Set([...o.on].flatMap((t) => [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((a) => [t % S.W + a, ((t / S.W) | 0) + b]))).filter(([i, j]) => inMap(i, j)).map(([i, j]) => (j >> 3) * 4096 + (i >> 3)))]; o.made = o.by.every((b) => R.land.blocks.has(b)); } return o.made; }; // (made: its outline runs by plain tiles where a block of the land isn't drawn yet, and bulges into the blocks beside it)
-  const go = (o) => !o.done && !(o.next > t0) && made(o); while (performance.now() < till && (k = L.find((o) => seen(o) && go(o)) || L.find(go))) if ((k.work || (k.work = spKeel(k))).next().value) k.next = t0 + 45; // (what comes in softly, a step at a time: spTop)
+  const go = (o) => !o.done && !(o.next > t0) && made(o); while (performance.now() < till && (k = L.find((o) => seen(o) && go(o)) || L.find(go))) { k.seen = seen(k); if ((k.work || (k.work = spKeel(k))).next().value) k.next = t0 + 45; } // (what comes in softly, a step at a time: spTop)
   for (const k of L) {
     if (k.done) k.work = null; if (!k.pic || !seen(k)) continue;
     if (k.id !== id || k.firm !== firm) {
@@ -449,7 +449,7 @@ function* spTop(k) {
     const l = clamp(lean, 0, 1) * (1 - Math.min(1, up * 6)), low = clamp(((at(x - 7, y, z) + at(x + 7, y, z) + at(x, y - 7, z) + at(x, y + 7, z)) / 4 - z) * 1.4, 0, 1), p = o * 4; // (low: a hollow, with dust in it)
     A[p] = 255; A[p + 1] = 247; A[p + 2] = 232; A[p + 3] = 255 * Math.min(0.74, 1.05 * l + 0.14 * low); B[p] = 9; B[p + 1] = 14; B[p + 2] = 32; B[p + 3] = 255 * Math.min(0.60, 0.72 * clamp(-lean, 0, 1) + 0.42 * Math.min(1, up * 4));
   } }
-  const pics = two.map((i) => { const c = landCanvas(w, h); c.getContext('2d').putImageData(i, 0, 0); return c; }), N = LESS_MOTION && LESS_MOTION.matches ? 1 : 8;
+  const pics = two.map((i) => { const c = landCanvas(w, h); c.getContext('2d').putImageData(i, 0, 0); return c; }), N = !k.seen || LESS_MOTION && LESS_MOTION.matches ? 1 : 8; // (all at once where nobody looks: the light kept for the screen is made again at each step)
   for (k.step = 1; k.step <= N; k.step++) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 / N; pics.forEach((c, n) => g.drawImage(c, x0 + n * W * q, y0)); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; if (k.step < N) yield 1; } // (added up softly, so it doesn't jump in; drawn, not put: a rock's box may reach over its neighbour's)
 }
 /** The same into the light's picture b (spaceBedLight), under the lamps: x0, y0, q: the map's corner and a tile in it. amb: the hour's light (in the dark there is little to catch). */
