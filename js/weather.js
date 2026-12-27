@@ -30,6 +30,7 @@ function weatherAt(t) {
   if (!kind || (S.ls && (kind === 'sand' || kind === 'snow' || kind === 'rain'))) return null; // (Local storms: those come as storms of their own)
   const near = S.region ? clamp((R.cam.z - 8) / 9, 0, 1) : 1; // (Ithaca I: one region's weather is not the whole planet's; it thins as you zoom out)
   if (!near) return null;
+  if (WEATHER.over && WEATHER.over.of === S) { const o = WEATHER.over; return o.k > 0 ? { kind, k: o.k * near, front: 1, dir: 1, slot: 1, x: 60 } : null; } // (a scene behind the menu: the weather it asks for, js/menuscenes.js)
   const n = Math.floor(t / WEATHER.slot), seed = (S.seed || 1) | 0;
   if (n < 1 || hash2(seed, n, 71) >= WEATHER.chance) return null;
   const t0 = n * WEATHER.slot + 40 + hash2(seed, n, 72) * 160, len = 80 + hash2(seed, n, 73) * 90;

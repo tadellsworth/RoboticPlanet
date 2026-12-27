@@ -1218,9 +1218,9 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   `grave-arbdeck`), with a torn, burnt edge wherever space lies beyond (`gvRim`), rubble under the deposits and heaps of wreckage for its crags (`gvStrewn`, `grave-heap`);
   what hangs from the torn edges and the ship's flank below a southern one are drawn each frame before the map (`spaceHull`, `grave-skirt`, `hull-grave-face`).
   Things adrift and the relay throw their own silhouette as a shadow (`spaceShadow`, as the craft do), not a dark oval. The Arbiter's relay
-  (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb@T` held, its beacon pulsing, a ring around the relay in its holder's color,
+  (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb-held` held, its beacon pulsing on its mast, a ring around the relay in its holder's color,
   flashing red while jammed); salvage and debris (`drawGraveRock`, from `drawRock`); a diamond on the minimap (`graveMinimap`); the Arbiter's
-  panel (`openArbSheet`). Art: ART_GUIDE.md, Batch 44.
+  panel (`openArbSheet`). Art: ART_GUIDE.md, "Space: the loose pieces".
 
 **The Void Fleet** (`SHAPE_PRESETS` `vfleet`, Special, under Space, two players; flat, `noMurmur`; space expansion phase 3, the owner's
 design, Nov 2026) is open void out past the Ring with almost no ground, where each colony's **Flagship**, its vanguard Carrier's tender, fights
@@ -5565,7 +5565,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   to download is tried once more a moment later (`loadImg`), and one that still fails draws nothing or the shape drawn
   in code: a missing canyon lip, Viaduct tower, Freight Train wagon or crossing barrier no longer makes the map throw
   (a Rift or Sky islands map could not start).
-- **The menu's backdrop:** the planet turning (see **Wind, water, sky and the planet view**); under it an AI-vs-AI demo game plays on, drawn whenever the planet isn't showing. It opens 150 s into its game, fast-forwarded
+- **The menu's backdrop:** **Classic** plays the scenes of `js/menuscenes.js` (see **The scenes behind the menu**). When none can be opened, and on the one-file game without its bundles, a new game between
+  computers plays instead (`demoGame`, `demoPlay` in js/main.js), as it did until Dec 27 2026: it opens 150 s into its game, fast-forwarded
   a slice each frame (`DEMO_WARM`, at most `WARM_MS` of a frame, in daylight: `TOD.dayHold`), so the page never waits
   for it at launch or on Save and quit (it ran all 4,500 steps at once: seconds on a phone).
 - **Gates on track:** a Gate can stand across railway track (`canPlace`; a wall line crossing track puts one there,
@@ -8513,30 +8514,49 @@ clouds' drift (`natureCloudTime`).
   left of the rail, between the title and the dock; across the top on an upright screen), its lit side toward you:
   Corvane is behind its left limb, the light fixed from the front, a little left and above (`mplState`), so the thin
   night side on the right shows the colonies' lights. It turns west to east (the land moves to the right), opening with
-  the Rust toward you; its face is the atlas (LORE.md: The atlas):
-  `art/lore/ithaca-map.webp`, the planet made small by `tools/atlas/make.py pack` (512×256, no labels or borders), its alpha the colonies' night lights (towns
-  along the coasts and in the territories' hearts; `mplAtlas` reads it; inline as `window.ITHACA_MAP` in the one-file
-  build), drawn up smoothly into a 1024 × 512 map, its color then sharpened from the Contingency globe's
-  `art/globe/ithaca-2048.webp` and its lights from `ithaca-night.webp` when those come (`mplHd`; not in the one-file build; till then the small atlas's own lights, softened: `mplSoften`). The clouds are the globe's
-  (`mplClouds`), else made from a fixed seed (`mplMakeMap`, a few rows a frame at launch, at half the map's resolution), and so is a face of its own
-  (the old coral patchwork) until the picture comes, at most `MPLANET.atlasWait` seconds, or if it can't be had (a page
-  opened from a file, whose canvas can't be read). It is shaded per
-  pixel in an image up to `MPLANET.res` (520) across, 300 on Graphics Saver, from its normals (`mplShade`; the light's
-  part, which holds still, is worked out once per size in `mplLightPrep`, so a frame only looks up the map and clouds;
-  Argos's shadow, where the line from Argos away from the star meets the planet, works it out again there). Corvane's corona, bloom and flares (`mplStar`), the Ring (`mplRing`), Argos (`mplMoon`), the four
+  the Rust toward you. **The planet and its Ring** (`js/menuplanet-face.js`) are the ones behind the space maps
+  (`tools/ringsky/ringsky.py`), turning: the same ground, seen from the same latitude (26, the north pole leaning right), the
+  Ring 28 degrees from the equator and in the same cream, and the same light, worked out in linear light (warm where the day
+  ends, blue air toward the limb and a thin edge of it around the planet, the Ring's shadow, the glint on the sea). It is drawn
+  at the canvas's own pixels, one to one (before Dec 27 2026: 520 px across from a 1024 px map without smoothing, then
+  drawn up). Two ways that look alike:
+  - On the **graphics card** (`mpfGl`, `mpfDrawGl`, one fragment shader on a canvas of its own): up to two pixels a css px
+    (`MPLANET.dpr`), and from `MFACE.hdAt` (660) device px across the 4096 ground instead of the 2048 one.
+  - **Per pixel** (`mpfShade`) without one, when the first draws there take too long (`MFACE.slowMs`), or when the card is
+    lost: the 2048 ground and three half sizes of it, smoothed between their cells; where each pixel lies and its light are
+    worked out once per size (`mpfPrep`), so a frame only looks up the ground, clouds and towns. At most `MFACE.res` (600)
+    across, 300 on Graphics Saver, and 1.5 pixels a css px.
+
+  The Ring holds still, so it is two pictures made once per size (`mpfRing`: the half behind the planet and the half before
+  it). Change its look or the light in `ringsky.py` too. **What it fetches**, only when Planet is chosen (`mpfPictures`):
+  first the small atlas `art/lore/ithaca-map.webp` (512×256, 36 KB, shown until the rest is there; inline as
+  `window.ITHACA_MAP` in the one-file build), then `art/globe/ithaca-2048.webp` (320 KB) or, where the planet is large,
+  `ithaca-4096.webp` (936 KB), `ithaca-clouds-2048.webp` (95 KB) and `ithaca-night.webp` (27 KB): the ground and the towns are
+  the Contingency globe's files, so whoever has played that has them already (the one-file build takes them from its
+  bundles, and its clouds are the 1024 ones inside it). A face of its own, made from a fixed seed (`mplMakeMap`, a few rows a
+  frame at launch: the old coral patchwork), shows if no picture has come after `MPLANET.atlasWait` seconds or none can be
+  had (a page opened from a file, whose canvas can't be read); the Contingency globe without WebGL uses the same. Then
+  Corvane's corona, bloom and flares (`mplStar`), Argos (`mplMoon`), the four
   vanguard Carriers (`mplCarriers`), ringfall (`mplRingfall`) and the Wren coming in on its loop (`mplWren`). The war on
   the surface (`mplWarTick`, `mplWarDraw`): fronts near the colonies' lights flicker with bursts and the odd bigger
   boom, leave fires (smoke by day), missiles' lines arc between colonies, a big strike about every half minute (busier since Nov 21 2026: up to 4 fronts, more bursts and missiles), all placed on
   the map and turning with the planet, hidden past the limb; and after `MPLANET.nukeFirst` seconds on the menu, at most
   once every `MPLANET.nukeGap`, a nuclear blast on the night side (`mplNuke`, also `MPL.nukeNow()` for testing).
-  Sprites (glows, flashes, the sky) are made once. A dozen frames a second; on Graphics Saver five, the sphere shaded
+  Sprites (glows, flashes, the sky, the Ring) are made once. A dozen frames a second; on Graphics Saver five, the planet drawn
   every other one, fewer flashes, no ringfall, Wren, drifting stars or lens rings; with reduced motion near-still
   (`MPLANET` time at 3%) with no flashes, just steady fires. Stops while the menu is hidden or the tab is in the
-  background. While it shows, the demo game behind the menu plays on but isn't drawn (`menuPlanetCovers` in
+  background. While it shows, no scene behind the menu is fetched or played (`mscCovered`), and none is drawn (`menuPlanetCovers` in
   `drawNeeded`). Only with **Menu background** on **Planet** (`menuBg` /
-  `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows the demo game through its dimmed
-  gradient, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
+  `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows its scenes, dark under the title, the console and the rail, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
+- **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): 21 colonies that were played by the computer for 14 to 26 minutes and saved (`art/menu/<id>.gz`, 20 to 50 KB
+  each, 600 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Giant Forest, The Geode and The Salt Mirror.
+  Most show a landmark. The game in a scene plays on. After `MSCENE.stay` (3 minutes) the picture fades out and the next one in, 1.5 s each; the order is
+  shuffled, kept on the device (`terrafall.menuscenes`), and no scene comes twice until all have been seen (`mscPick`). The next one is fetched, unpacked, baked (`bakeSteps`) and drawn once out of sight
+  (`mscWarm`), a piece a frame, while the last picture fades, and if its file or pictures aren't here yet the old scene stays. The night pictures of its buildings and robots come before it does (`mscLit`). A first visit opens in the Rust by day (`mscEasy`), so it needs hardly more pictures than before; later scenes fetch their own map's
+  pictures one at a time when nothing else is on its way (`artQuiet`, js/render.js), and what a region's pictures took is let go after it (`landRegionDrop`). One scene only, and nothing more fetched, on Graphics
+  Saver, with the browser's data saver on and on a slow line (`mscSaver`; under 250 KB a second, measured by `mscLine`); one still view with reduced motion. Nothing moves or is fetched while a screen covers the menu or the tab is hidden (`mscCovered`).
+  `menuSceneOff` (at the head of `enterGame`) ends it at any moment. A file that can't be had or read gives way to another scene (offline, to one seen before, which the installed game keeps), and only after four of them to a new game between computers, which a scene follows once the line is back. How to add a scene: the head of `js/menuscenes.js` and ART_GUIDE.md.
 - **Colony at night** (`js/menucolony.js`; a **Menu background**, `colony`, the default from Dec 10 to Dec 12 2026, when the owner put **Classic**, the demo game, back as the default): a still of the
   core of a big colony around its Command Base after dark (`art/menu/colony-night.webp`, 3840×2160, 650 KB), made from
   the game's own renderer, on its own canvas (`#menu-colony`, `.has-colony` shading the menu's edges a little deeper).
@@ -8836,7 +8856,7 @@ js/main.js                boot and main loop
 art/art-manifest.js       register custom art here
 art/lore/                 the Lore guide's pictures (the planet, the atlas, the regions, the Murmur), and the menu planet's
                           face (ithaca-map.webp, the atlas made small)
-art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
+art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds (the 2048 ones for the menu's planet) and night lights
 art/contingency/          the four callsigns' emblems (renderer/post/contingency_emblems.py), 512 px and 128 px (-s) (inline in the one-file build)
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Contingency; tools/retake-pictures.js: Missions, Co-op scenarios; the Main Campaign's a crop of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)
@@ -8911,6 +8931,10 @@ tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return; What's new: its pictures come from
                           js/news.js, open the right line and are in nothing's way at any size (Playwright)
+tools/menu-scenes.js      the scenes behind the main menu: lists and checks their files; with a scene's id (or `all`) plays it again and writes its file
+tools/menu-scenes-shots.js  ...pictures of them behind the real menu, along their camera paths, at any size (Playwright)
+tools/menu-scenes-test.js  ...every file opens and plays on, the order, the change from one to the next, leaving the menu in the middle of it, a file that can't be
+                          read, reduced motion, the savers, and that the menu's words read over a white scene (Playwright; `--files` without)
 tools/map-picker-e2e.js   the map picker: every map in its tab once, nothing cut off at four sizes and on a phone, players that don't fit, New, Random,
                           the keys, Observer's (Playwright)
 tools/help-coverage-test.js  How to play names every building and robot; Recent updates and its What's new cards are in order (run it before pushing)

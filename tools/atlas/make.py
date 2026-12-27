@@ -33,14 +33,15 @@ def pack():
         a = Image.fromarray((224 + 31 * lm).astype(np.uint8)).resize((w, w // 2), Image.BILINEAR); p = p.copy(); p.putalpha(a)
         p.save(os.path.join(ART, 'globe', 'ithaca-%d.webp' % w), quality=q, method=6, alpha_quality=60)
     c = once('clouds.npy', lambda: SK.clouds(2048))
-    Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).resize((1024, 512), Image.LANCZOS).convert('RGB').save(os.path.join(ART, 'globe', 'ithaca-clouds.webp'), quality=45, method=6)
+    c = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)); c.convert('RGB').save(os.path.join(ART, 'globe', 'ithaca-clouds-2048.webp'), quality=30, method=6)     # (as drawn: the menu's planet)
+    c.resize((1024, 512), Image.LANCZOS).convert('RGB').save(os.path.join(ART, 'globe', 'ithaca-clouds.webp'), quality=45, method=6)
     n = once('night.npy', lambda: SK.lights(D)).max(-1)
     N = n[:2048].reshape(1024, 2, 2048, 2); N = .5 * N.mean((1, 3)) + .5 * N.max((1, 3)); Image.fromarray((np.clip(N, 0, 1) * 255).astype(np.uint8)).convert('RGB').save(os.path.join(ART, 'globe', 'ithaca-night.webp'), quality=35, method=6)
     # the menu planet's face: small, its alpha the lights (255 none, 254 down to 225 ever brighter)
     s = np.asarray(im.resize((512, 256), Image.LANCZOS)); b = n.reshape(256, 8, 512, 8).mean((1, 3)); on = b == nd.maximum_filter(b, 3, mode=('nearest', 'wrap')); on &= b > np.sort(b[on])[-1300:][0]
     a = np.where(on, 254 - np.clip((b.argsort(None).argsort().reshape(b.shape) / b.size - .95) / .05 * 29, 0, 29), 255).astype(np.uint8)
     Image.fromarray(np.dstack([s, a]), 'RGBA').save(os.path.join(ART, 'lore', 'ithaca-map.webp'), quality=82, method=6, alpha_quality=100, exact=True)
-    for f in ('globe/ithaca-2048.webp', 'globe/ithaca-4096.webp', 'globe/ithaca-clouds.webp', 'globe/ithaca-night.webp', 'lore/ithaca-map.webp'): print(f, os.path.getsize(os.path.join(ART, f)))
+    for f in ('globe/ithaca-2048.webp', 'globe/ithaca-4096.webp', 'globe/ithaca-clouds.webp', 'globe/ithaca-clouds-2048.webp', 'globe/ithaca-night.webp', 'lore/ithaca-map.webp'): print(f, os.path.getsize(os.path.join(ART, f)))
 def lines():
     import lines as LI
     if os.path.exists(O('lines.npy')): os.remove(O('lines.npy'))

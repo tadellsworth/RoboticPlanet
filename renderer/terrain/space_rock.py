@@ -3,6 +3,7 @@
   python3 renderer/terrain/space_rock.py <out dir>
 
 writes
+  (mod-solar and the rock-*-turn sheets here are the old ones: the game's come from renderer/blend/space_game.py now)
   rock-plain-turn.webp   4 x 4 cells of 160 px: the same rock turned by 0, 22.5, 45 ... degrees, the light always from the
                          upper left (the game shows two neighbouring turns, one fading into the other: js/space-look.js)
   rock-ore-turn, rock-crystal-turn   the same with its deposit, in the resource's own colours

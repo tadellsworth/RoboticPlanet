@@ -15,7 +15,7 @@ const SPACE_LIT = {
   on: true, turns: 24, ms: 4, keep: 420, steps: 10, // (keep: pictures kept; steps: how finely a change of light is followed)
   sun: [-0.62, -0.58, 0.53], // (as SUN in renderer/terrain/space_hf.py: across, down, out of the screen)
   // How high the tallest point of each picture stands, as a share of its width (space_things.py writes them).
-  tall: { flagship: 0.0489, 'flagship-launch': 0.0543, line: 0.0695, 'line-fireL': 0.0724, 'line-fireR': 0.0722, 'flagship-gun': 0.12, shuttle: 0.0852, 'shuttle-park': 0.1111, dropship: 0.1224, 'dropship-park': 0.2057, 'dropship-ramp1': 0.2057, 'dropship-ramp2': 0.2108, gunship: 0.081, 'gunship-park': 0.081, 'mod-solar': 0.0628, 'mod-dock': 0.0786, 'mod-hulk': 0.1622, 'mod-hulk-held': 0.1817, 'grave-salvage-0': 0.3358, 'grave-salvage-0-tow': 0.2874, 'grave-salvage-1': 0.2938, 'grave-salvage-1-tow': 0.2536, 'grave-junk': 0.1806, 'grave-arb': 0.3917, 'rock-tow': 0.0198 },
+  tall: { flagship: 0.0489, 'flagship-launch': 0.0543, line: 0.0695, 'line-fireL': 0.0724, 'line-fireR': 0.0722, 'flagship-gun': 0.12, shuttle: 0.0852, 'shuttle-park': 0.1111, dropship: 0.1224, 'dropship-park': 0.2057, 'dropship-ramp1': 0.2057, 'dropship-ramp2': 0.2108, gunship: 0.081, 'gunship-park': 0.081, 'grave-salvage-0': 0.225, 'grave-salvage-0-tow': 0.2086, 'grave-salvage-1': 0.1968, 'grave-salvage-1-tow': 0.1685, 'grave-junk': 0.3813, 'rock-tow-1': 0.2006, 'rock-tow-2': 0.2636, 'rock-tow-3': 0.2266 },
   // The light at each hour: the sun's, the soft light from everywhere else, how strongly the lamps shine (HOUR in space_lit.py is the same).
   hour: {
     morning: [1.03, 0.86, 0.74, 0.37, 0.41, 0.53, 0.65], day: [1.10, 1.08, 1.04, 0.40, 0.47, 0.60, 0.62],

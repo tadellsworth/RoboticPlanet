@@ -26,7 +26,7 @@
  * landmarks' and the Murmur's do. In a single-file copy it's a bundle beside the page (space-art.js: the day art and
  * each time's set). Until it's in, everything here is drawn plainly in code.
  */
-const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^(flagship|line|shuttle|dropship|gunship|mod|grave|rock)(-[a-zA-Z\d-]+)?-(paint|form)$|^obox(-up)?(@\d)?$|^orb-(seg|hinge|truss|soil|tray|plate|wear|rim|cap|rubble)$|^hull-orb-(face|lamps)$|^grave-(hulk|arbdeck|rim|skirt|heap)$|^hull-grave-(face|lamps)$|^rock-(plain|ore|crystal)-turn$/;
+const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^(flagship|line|shuttle|dropship|gunship|mod|grave|rock)(-[a-zA-Z\d-]+)?-(paint|form)$|^obox(-up)?(@\d)?$|^orb-(seg|hinge|truss|soil|tray|plate|wear|rim|cap|rubble)$|^hull-orb-(face|lamps)$|^grave-(hulk|arbdeck|rim|skirt|heap)$|^hull-grave-(face|lamps)$|^rock-(plain|ore|crystal)(-[23])?-turn$/;
 // (of these, the ones the map is baked from: the station deck, the drawbridge's deck, the hull under a south edge, the
 // Graveyard's wreckage piles. bakedArt takes them, so their arriving bakes the map again: ART_GUIDE Batch 68.)
 const SPACE_BAKED = /^(orb-(seg|soil|tray|plate|wear|rim|cap|rubble)$|grave-(hulk|arbdeck|rim|skirt|heap)$|hull-(orb|grave)-face$)/;
@@ -58,6 +58,7 @@ function ensureSpaceArt() {
 const SPACE_LOOK = {
   frame: { shuttle: 1.8, dropship: 1.8, gunship: 1.5 },
   rockFrame: 12 / 7, towFrame: 16 / 7, // (the rock's frame over its width: s=7 in a W=12 frame, W=16 in harness)
+  towAt: 0.775, // (how far ahead of a towed rock's middle its harness's eye is, in rock widths)
   modFrame: 2.6,
   laser: { core: '#f3eeff', glow: '#7d5cff', flare: '#b8a4ff' },
   tracer: { core: '#fff3fd', glow: '#ffb8ff' },
@@ -161,6 +162,7 @@ function spaceDrawBuilding(ctx, type, cx, cy, s, owner, b) {
 /** Where drifting asteroid r is on screen this frame (rockPos, smoothed between steps by nothing more than the sim's own). */
 function drawRock(ctx, r, ox, oy, z) {
   if (typeof drawGraveRock === 'function' && drawGraveRock(ctx, r, ox, oy, z)) return; // (The Graveyard's salvage and debris: js/grave.js)
+  const shape = r.id % 3 + 1, kind = r.k + (shape > 1 ? '-' + shape : ''), net = 'rock-tow-' + shape; // (three shapes of each: looks only)
   const p = rockPos(r), x = ox + p.x * z, y = oy + p.y * z, d = 2 * DRIFT.r[r.k] * z;
   if (r.tow) {
     const u = getE(r.tow), art = ART['rock-' + r.k + '-tow'];
@@ -169,15 +171,15 @@ function drawRock(ctx, r, ox, oy, z) {
     if (u) {
       const cx = ox + (u.x - Math.cos(u.face || 0) * 0.75) * z, cy = oy + (u.y - Math.sin(u.face || 0) * 0.75) * z - (u.alt || 0) * z * 0.35;
       ctx.strokeStyle = 'rgba(20,22,26,0.9)'; ctx.lineWidth = Math.max(1, z * 0.04);
-      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * d * 0.55, y - Math.sin(a) * d * 0.55); ctx.lineTo(cx, cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * d * SPACE_LOOK.towAt, y - Math.sin(a) * d * SPACE_LOOK.towAt); ctx.lineTo(cx, cy); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,166,50,0.55)'; ctx.lineWidth = Math.max(0.5, z * 0.012); ctx.stroke();
     }
-    if (SPACE_NEW.rock && ART['rock-tow-paint'] && ART['rock-' + r.k + '-turn']) { spaceCast(ctx, null, art, p.x, p.y, 0.5, ox, oy, z, d * SPACE_LOOK.towFrame, a, 0.4); spaceRock(ctx, r.k, x, y, d * SPACE_LOOK.rockFrame, a); drawLit(ctx, 'rock-tow', -1, x, y, d * SPACE_LOOK.towFrame, a); return; } // (the same rock as before it was caught, the harness round it)
+    if (SPACE_NEW.rock && ART[net + '-paint'] && ART['rock-' + kind + '-turn']) { spaceCast(ctx, null, art, p.x, p.y, 0.5, ox, oy, z, d * SPACE_LOOK.towFrame, a, 0.4); spaceRock(ctx, kind, x, y, d * SPACE_LOOK.rockFrame, a); drawLit(ctx, net, -1, x, y, d * SPACE_LOOK.towFrame, a); return; } // (the same rock as before it was caught, the harness round it)
     if (art) { spaceShadow(ctx, art, x, y, d * SPACE_LOOK.towFrame, a, d * 0.25, d * 0.36, 0.3); drawArt(ctx, art, x, y, d * SPACE_LOOK.towFrame, a); return; }
   }
   const art = ART['rock-' + r.k];
   const spin = spaceTime() * 0.05 * (r.id % 2 ? 1 : -1) + r.id * 1.7;
-  if (spaceRock(ctx, r.k, x, y, d * SPACE_LOOK.rockFrame, spin)) return; // (no shadow: there is nothing under it to fall on)
+  if (spaceRock(ctx, kind, x, y, d * SPACE_LOOK.rockFrame, spin)) return; // (no shadow: there is nothing under it to fall on)
   // its shadow on the void below, faint: its own shape
   spaceShadow(ctx, art, x, y, d * SPACE_LOOK.rockFrame, spin, d * 0.25, d * 0.36, 0.3);
   if (art) drawArt(ctx, art, x, y, d * SPACE_LOOK.rockFrame, spin);
@@ -203,8 +205,7 @@ function drawSpaceMod(ctx, m, ox, oy, z) {
   const held = modHolder(m), bob = Math.sin(spaceTime() * 0.6 + m.id) * 0.04 * z;
   const x = ox + (m.x + 1) * z, y = oy + (m.y + 1) * z + bob, F = SPACE_LOOK.modFrame * z;
   const art = held >= 0 ? artFor('mod-' + m.k, held) : ART['mod-' + m.k];
-  const turn = m.k === 'dock' ? 0 : m.tw % 2 ? Math.PI : 0;
-  const key = 'mod-' + m.k + (m.k === 'hulk' && held >= 0 ? '-held' : '');
+  const key = 'mod-' + m.k + (held >= 0 ? '-held' : ''), turn = 0; // (mended and lit once someone holds it; seen at a lean, as the buildings are, so it never turns)
   if (drawLit(ctx, key, held, x, y, F, turn)); else if (art) drawArt(ctx, art, x, y, F, turn);
   else { ctx.fillStyle = '#b9b6ad'; ctx.fillRect(x - F * 0.35, y - F * 0.15, F * 0.7, F * 0.3); }
   if (m.k === 'hulk' && m.done) { ctx.save(); ctx.globalAlpha *= 0.5; litShadow(ctx, key, x, y, F, turn); ctx.restore(); } // (cut up: nothing left in it, dark)
