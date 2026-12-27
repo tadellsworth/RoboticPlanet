@@ -46,14 +46,15 @@ const ORB_SKY = {
 const ORB_TOD = { day: 'orbit-day', morning: 'orbit-morning', evening: 'orbit-dusk', night: 'orbit-night' };
 
 /** Load the backdrop's list for an Orbital platforms map, and the wisps' cloud (once). */
-function ensureOrbArt() {
+/** (pics: those wanted first, for a scene behind the main menu, in place of the hour a game starts in) */
+function ensureOrbArt(pics) {
   if (ORBV.art || typeof document === 'undefined') return;
   ORBV.art = 'loading';
   const go = () => {
     const A = window.ORBITAL_ART;
     if (!A) { ORBV.art = 'failed'; return; }
     ORBV.art = 'in';
-    orbImg(ORB_TOD[spaceHour()]); // (the hour a game starts in, first of all: ensureSkyArt, js/ring.js)
+    if (pics && pics.map) pics.forEach(orbImg); else orbImg(ORB_TOD[spaceHour()]); // (the hour a game starts in, first of all: ensureSkyArt, js/ring.js)
     orbImg('orbit-cloud');
   };
   if (window.ORBITAL_ART) { go(); return; }
@@ -407,7 +408,7 @@ function drawOrbBox(ctx, cx, cy, z, b) {
     const lr = z * 0.42; ctx.globalAlpha = 0.9; ctx.drawImage(glowDisc(up ? '#ff5a4a' : '#4ae27a'), cx + (0.211 - 0.5) * s - lr / 2, cy + (0.280 - 0.6145) * s - lr / 2, lr, lr);
     if (b.owner >= 0 && lit > 0.02) { const sr = z * 0.7; ctx.globalAlpha = lit * 0.45 * pulse; ctx.drawImage(glowDisc(col), cx - 0.048 * s - sr / 2, cy - 0.205 * s - sr / 2, sr, sr); }
     ctx.restore();
-    if (z >= 30) {
+    if (z >= 30 && !R.clean) {
       const label = b.owner >= 0 ? `BRIDGE · ${playerName(b.owner).toUpperCase()}` : 'BRIDGE';
       ctx.save(); ctx.font = `600 ${Math.round(Math.max(9, z * 0.16))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(label, cx, cy + z * 0.4);
@@ -431,7 +432,7 @@ function drawOrbBox(ctx, cx, cy, z, b) {
   ctx.strokeStyle = '#e8edf5'; ctx.lineWidth = Math.max(1.5, z * 0.05);
   ctx.beginPath(); ctx.moveTo(cx + z * 0.14, cy - z * 0.2); ctx.lineTo(cx + z * 0.14, cy - z * (B && B.up ? 0.46 : 0.3)); ctx.stroke();
   ctx.fillStyle = B && (B.up || B.mv) ? '#ff5a4a' : '#4ae27a'; ctx.beginPath(); ctx.arc(cx + z * 0.14, cy - z * (B && B.up ? 0.46 : 0.3), z * 0.05, 0, Math.PI * 2); ctx.fill();
-  if (z >= 30) {
+  if (z >= 30 && !R.clean) {
     const label = b.owner >= 0 ? `BRIDGE · ${playerName(b.owner).toUpperCase()}` : 'BRIDGE';
     ctx.font = `600 ${Math.round(Math.max(9, z * 0.16))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(label, cx, cy + z * 0.34);

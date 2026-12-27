@@ -25,7 +25,7 @@ if (!server || !out) { console.log('node tools/menu-scenes-shots.js <server> <fo
     await p.waitForFunction((id) => MSC.phase === 'on' && (!MSC.show || MSC.show.id === id), id, { polling: 200 });
     if (await p.evaluate(() => !MSC.show)) { console.log(`${id}: could not be opened`); process.exitCode = 1; continue; }
     const shot = async (u, name) => {
-      await p.evaluate((u) => { MSC.cur.t = u * (MSCENE.stay + 2 * MSCENE.fade); }, u); await p.waitForTimeout(3000);
+      await p.evaluate((u) => { MSC.cur.t = u * (MSCENE.stay + 2 * MSCENE.fade); mscCam = (e) => { const c = mscView(e, u); R.cam.x = c.x; R.cam.y = c.y; R.cam.z = c.z; }; }, u); await p.waitForTimeout(3000);
       await p.waitForFunction(() => !artPending() && !ARTQ.q.length && !ARTQ.busy, null, { polling: 200 }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `${id}-${name}.jpg`), type: 'jpeg', quality: 80 });
     };
     const menu = (on) => p.evaluate((on) => { document.getElementById('screen-menu').style.visibility = on ? '' : 'hidden'; }, on);

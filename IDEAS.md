@@ -22,6 +22,9 @@ Waiting: Global War for four players, until the owner has played the two-player 
   keep them apart? And Reset takes this device's Time of day, Graphics and Weather along with the rest of Advanced (Undo
   brings them back): leave those out?
 
+**Skins**
+- Custom skins earned by levels and achievements, and premium skins for donors (the owner's idea, Dec 27 2026; for the future) (*Skins*).
+
 **The Mandate Array**
 - Its rival use for Sovereign alone (the owner's ask): written and benched Dec 18 2026, left off: on his saves it cost Sovereign's armies more than it won; a cheaper rival-side Array or a lock with no Foundry rest next (*The Mandate Array*).
 
@@ -177,6 +180,26 @@ maps' own sections; ART_GUIDE.md, *Space: the shared look* and the parts after i
 - **By night big towns look like clusters of dots**, and **some pale ground in the Rust is about as bright as deck plates**. Both were accepted as they are.
 - **The planet doesn't turn**, and its night side shows the towns but not the war on them. Ringfall crosses the sky in code. Nothing asked for yet.
 - **The menus' space scenes** can use these maps now.
+
+## Skins (owner's idea, Dec 27 2026; for the future, not started)
+
+The owner: "some custom skins for users who surpass certain levels / achievements, and then some premium skins for donors."
+
+Two kinds:
+- **Earned:** a player unlocks a skin by passing certain levels or achievements (the list in js/goals.js is a start: Every chapter,
+  Survey complete, Perimeter held and so on).
+- **Premium:** for people who donate (the Ko-fi page behind Support the game).
+
+Suggestions, for the owner to decide on when it's picked up:
+- Looks only, never strength, so that nobody can buy or earn an advantage in multiplayer.
+- What a skin covers: robots, buildings, or the whole colony. A set of new pictures for everything is a lot of art and download; a
+  paint pattern, trim or emblem over the pictures there are is far cheaper. The looks not chosen for the Contingency's special
+  units are already drawn and could be the first skins (Open list, Contingency).
+- A side's color must still be plain to see at a glance, whatever the skin.
+- Other players should see yours: the choice travels with the lobby, outside the simulation, so games stay in step.
+- Where they're kept: with the signed-in account, so they follow the player to another device.
+- Donors: today the game doesn't learn who has donated. It needs a way to tie a donation to an account (a code sent to the
+  donor, or Ko-fi telling the server), and a line in the privacy notice, which the owner approves first.
 
 ## High Relay (built Dec 18 2026)
 
@@ -2190,6 +2213,8 @@ also the Grader and Earthworks and The Ring's backdrop. Left, in order:
 **The Ring's space backdrop**: settled with the space maps' new look (below, *The space maps' look: what is left*).
 
 ## The Walking Factory (built Nov 23 2026)
+
+Taken out of the game Dec 27 2026: the owner doesn't like the map. The code, art and mission are kept (README, Removed map types).
 
 Open: a loop that pauses at each colony's side, or a figure-eight through the middle for two players; let colonies build
 inside the loop, or allow roads only; other output (robots by stage of the game, crates dropped as it walks, production

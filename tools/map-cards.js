@@ -109,7 +109,7 @@ const CARDS = {
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; };
 const root = path.resolve(opt('root', path.join(__dirname, '..'))), out = path.resolve(opt('out', path.join(__dirname, '..', 'art', 'maps')));
-const names = argv[0] && !argv[0].startsWith('--') ? argv[0].split(',') : Object.keys(CARDS), over = JSON.parse(opt('row', '{}'));
+const names = argv[0] && !argv[0].startsWith('--') ? argv[0].split(',') : Object.keys(CARDS).filter((k) => k !== 'the-walking-factory'), over = JSON.parse(opt('row', '{}')); // (The Walking Factory is out of the game: its row and picture wait here)
 fs.mkdirSync(out, { recursive: true });
 
 /** What runs in the page: the game's own functions, a frame at a time, so that a picture comes out the same again. */

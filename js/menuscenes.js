@@ -58,10 +58,12 @@ const MENU_SCENES = [
   { id: 'giant-forest', name: 'The Giant Forest: a colony in a clearing', make: { shape: 'The Giant Forest', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, path: [[42, 13, 38], [39, 16, 36], [38, 19, 40]] },
   { id: 'geode', name: 'The Geode: a colony in the light beams', make: { shape: 'The Geode', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, path: [[36, 19, 40], [31, 22, 36], [27, 25, 36]] },
   { id: 'salt-mirror', name: 'The Salt Mirror: a road over the mirror at sundown', make: { shape: 'The Salt Mirror', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, time: 'golden', path: [[36, 12, 40], [34, 18, 36], [29, 23, 38]] },
+  { id: 'platforms', name: 'Orbital platforms: a colony on its decks, high over the planet', make: { shape: 'Orbital platforms', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 25 }, path: [[31, 9, 38], [25, 15, 32], [19, 21, 32]] },
 ];
 
 const MSCENE = {
   stay: 180,       // seconds a scene stays
+  pan: 0.42,       // tiles a second: how fast the camera moves along its path (some 17 pixels: as fast, on average, as over the demo that was here until Dec 2026)
   fade: 1.5,       // seconds to fade out, and to fade in
   settle: 12,      // seconds a scene has shown before anything is fetched for the next
   wait: 8,         // seconds an opening waits for its file before the menu's old way takes over...
@@ -229,9 +231,19 @@ function mscLitIn(name, set) {
   for (const k in P.imgs) if (!set.imgs[k]) { set.imgs[k] = P.imgs[k]; set.n++; const a = ART[k]; if (a && a.graded && a.graded[name]) { todFree(a.graded[name]); delete a.graded[name]; } }
 }
 /** The special maps' own pictures the game in S needs: [their folder, what sends for them]. */
-function mscSets() { return [[S.ocean, 'sea', ensureSeaArt], [S.geode, 'geode', ensureGeodeArt], [S.salt, 'salt', ensureSaltArt], [S.forest, 'forest', ensureForestArt]].filter((x) => x[0]).map((x) => [`art/${x[1]}/`, x[2]]); }
+function mscSets() { return [[S.ocean, 'sea', ensureSeaArt], [S.geode, 'geode', ensureGeodeArt], [S.salt, 'salt', ensureSaltArt], [S.forest, 'forest', ensureForestArt], [S.orb, 'orbital', mscOrbArt]].filter((x) => x[0]).map((x) => [`art/${x[1]}/`, x[2]]); }
 /** Are they here, or given up on? */
-function mscSetsIn() { return (!S.ocean || seaArtIn()) && (!S.geode || geodeArtIn()) && (!S.salt || saltArtIn()) && (!S.forest || forestArtIn()); }
+function mscSetsIn() { return (!S.ocean || seaArtIn()) && (!S.geode || geodeArtIn()) && (!S.salt || saltArtIn()) && (!S.forest || forestArtIn()) && (!S.orb || mscOrbIn()); }
+/** (Orbital platforms) The planet's pictures (js/orbital.js, orbImg) for the light the scene of the game in S goes through. */
+function mscOrbPics() {
+  const e = (MSC.job && MSC.job.S === S ? MSC.job.e : MSC.show) || {}, on = new Set(); if (todMode() !== 'cycle' || todFixed()) return [ORB_TOD[spaceHour()]];
+  for (let q = 0; q <= MSCENE.stay * GAME_PACE; q += 15) { const st = todAt(MSCENE.times[e.time || 'day'] + q); on.add(ORB_TOD[st.a]); on.add(ORB_TOD[st.b]); } return [...on];
+}
+function mscOrbArt() { const L = mscOrbPics(); ensureOrbArt(L); if (ORBV.art === 'in') L.forEach(orbImg); }
+function mscOrbIn() {
+  if (ORBV.art === 'failed') return true; if (ORBV.art !== 'in') return false; const L = mscOrbPics(); L.forEach(orbImg);
+  return L.every((n) => ORBV.img[n] || (!ARTQ.q.some((q) => /^art\/orbital\//.test(q[0])) && !ARTQ.busy && !artPending())); // (one that didn't come: without it)
+}
 /** Is the picture of any building or robot in it still on its way? (On a slow line the first scene would show plain signs in their place.) */
 function mscBare() { for (const L of [S.buildings, S.bots]) for (const e of L) for (const k of [e.type + '@0', e.type]) if (ART_MANIFEST[k] && !Object.prototype.hasOwnProperty.call(ART, k)) return true; return false; }
 /** Is any picture of these regions on its way that a map is painted from? */
@@ -241,7 +253,7 @@ function menuSceneSkips(key) { if (!menuSceneOn() || !MSC.show) return false; if
 /** (artQuietSort, how) Is a picture in line of the map in S: at once (1), or of another region or special map: later, when nothing else is on its way (0)? `off`: the menu is left, and what was for a scene's light alone isn't wanted any more (-1). */
 function mscWanted(off) {
   const on = S.region ? null : new Set(landBiomes()), sets = mscSets().map((x) => x[0]); if (on && lavaAnywhere()) on.add('volcanic');
-  return (src, tag) => { if (tag === 'lit') return off ? -1 : 0; const b = /^art\/biomes\/(\w+)\//.exec(src), d = /^art\/(sea|geode|salt|forest)\//.exec(src); return b ? (!on || on.has(b[1]) ? 1 : 0) : d ? (sets.includes(d[0]) ? 1 : 0) : 1; };
+  return (src, tag) => { if (tag === 'lit') return off ? -1 : 0; const b = /^art\/biomes\/(\w+)\//.exec(src), d = /^art\/(sea|geode|salt|forest|orbital)\//.exec(src); return b ? (!on || on.has(b[1]) ? 1 : 0) : d ? (sets.includes(d[0]) ? 1 : 0) : 1; };
 }
 /** Region b's pictures come for a scene, not for the player: they may go with it. */
 function mscClaim(b) { if (!landRegionHere(b)) MSC.mine.add(b); }
@@ -249,6 +261,7 @@ function mscClaim(b) { if (!landRegionHere(b)) MSC.mine.add(b); }
 function mscLetGo() {
   const on = new Set(mscBiomes(MSC.show || MSC.cur.e).map((b) => artBiome(b))); if (S.ug) on.add('lunar');
   for (const b of MSC.mine) if (!on.has(b) && b !== LANDR.likely && !(MSC.job && MSC.job.need.includes(b))) { MSC.mine.delete(b); landRegionDrop(b); }
+  if (!S.orb && !(MSC.job && MSC.job.S && MSC.job.S.orb)) for (const n in ORBV.asked) if (n !== 'orbit-cloud') { delete ORBV.asked[n]; delete ORBV.img[n]; } // (the planet under Orbital platforms: 42 MB each)
 }
 /** What was made for the last map and is drawn from no more is emptied now, not when the browser gets round to it: tinted roads and tracks, lava, the Murmur's tunnels, the sharp chunks, the large pictures of regions that aren't on this one. */
 function mscSweep() {
@@ -273,17 +286,31 @@ function mscGlow(till) {
 function mscZoom(z) { return z * clamp(Math.sqrt((R.w * R.h) / (1366 * 768)), MSCENE.zoom[0], MSCENE.zoom[1]); }
 /** Where on the screen the path's point is shown, as shares of its width and height: the middle of what the menu leaves free. */
 function mscSpot() { return R.h > R.w ? [0.45, 0.28] : R.h < 520 ? [0.68, 0.36] : [0.55, 0.33]; }
-/** (With its game in S) The view of scene e at u (0 to 1) of its path: { x, y, z } for R.cam; always filled by the map, where that is large enough. */
+/** (With its game in S) The view of scene e at u (0 to 1) of its path: { x, y, z } for R.cam; always filled by the map, where that is large enough (over Orbital platforms it may look past the edge: there is the planet). */
 function mscView(e, u) {
   const P = e.path, n = P.length - 1, at = clamp(u, 0, 1) * n, k = Math.min(Math.max(0, n - 1), Math.floor(at)), f = at - k, q = (d) => P[clamp(k + d, 0, n)];
   const cr = (c) => { const [a, b, d, g] = [q(-1)[c], q(0)[c], q(1)[c], q(2)[c]]; return b + 0.5 * f * (d - a + f * (2 * a - 5 * b + 4 * d - g + f * (3 * (b - d) + g - a))); }; // (a curve through the points: Catmull and Rom's)
   const z = clamp(Math.max(mscZoom(cr(2)), R.w / (S.W - 1), R.h / (S.H - 1)), 8, maxZoom()), hw = R.w / 2 / z, hh = R.h / 2 / z, [sx, sy] = mscSpot();
-  const mid = (v, half, all) => (all - 1 <= 2 * half ? all / 2 : clamp(v, half + 0.5, all - half - 0.5));
+  const mid = (v, half, all) => (S.orb ? v : all - 1 <= 2 * half ? all / 2 : clamp(v, half + 0.5, all - half - 0.5));
   return { x: mid(cr(0) + 0.5 + (0.5 - sx) * 2 * hw, hw, S.W), y: mid(cr(1) + 0.5 + (0.5 - sy) * 2 * hh, hh, S.H), z };
 }
-/** The camera where scene e has it after t seconds: along its path while it stays, starting and ending at rest, then back again; at the path's start with reduced motion. */
+/** (With its game in S) How far the view has come at each of 97 points of scene e's path, in tiles, on this screen; kept till the scene, the map or the window changes. */
+function mscWay(e) {
+  const W = MSC.way; if (W && W.e === e && W.S === S && W.w === R.w && W.h === R.h) return W.at;
+  const at = [0]; let p = mscView(e, 0); for (let k = 1; k <= 96; k++) { const q = mscView(e, k / 96); at.push(at[k - 1] + Math.hypot(q.x - p.x, q.y - p.y)); p = q; }
+  MSC.way = { e, S, w: R.w, h: R.h, at }; return at;
+}
+/** The camera where scene e has it after t seconds: along its path at one slow, even speed from the first moment (MSCENE.pan), round gently at its end and back again, for as long as it shows; at the path's start with reduced motion. */
 function mscCam(e, t) {
-  const T = MSCENE.stay + 2 * MSCENE.fade, k = mscStill() ? 0 : t / T, v = k % 2, f = v > 1 ? 2 - v : v, c = mscView(e, f * f * (3 - 2 * f)); R.cam.x = c.x; R.cam.y = c.y; R.cam.z = c.z;
+  let u = 0;
+  if (!mscStill()) {
+    const at = mscWay(e), all = at[96], v = Math.min(MSCENE.pan, all / 12), a = v * 2; // (a: the tiles in which it slows down for a turn. A path hardly seen, on a very wide screen, is walked slower)
+    if (all > 0.01) {
+      const x = (a + v * t) % (2 * all); let d = x > all ? 2 * all - x : x; if (d < a) d = a / 2 + d * d / (2 * a); else if (all - d < a) d = all - a / 2 - (all - d) ** 2 / (2 * a);
+      let k = 0; while (k < 95 && at[k + 1] < d) k++; u = (k + clamp((d - at[k]) / Math.max(1e-6, at[k + 1] - at[k]), 0, 1)) / 96;
+    }
+  }
+  const c = mscView(e, u); R.cam.x = c.x; R.cam.y = c.y; R.cam.z = c.z;
 }
 /** The light and the weather scene e asks for, t seconds in (the player's own settings, always day, always night, or no weather, come first), and none of the marks a game has. */
 function mscLook(e, t) {

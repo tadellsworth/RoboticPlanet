@@ -84,8 +84,12 @@ async function page() {
     for (const id of ids) {
       await open({ seen: but(id) }); const ok = await at('on'), v = await look(); check(`${id}: opens behind the menu`, ok && v.show === id && v.ai && v.opacity === 1 && v.clean === 2, v);
       const out = await p.evaluate(() => { // (R.w and R.h for each screen, the whole path)
-        const w = R.w, h = R.h, bad = []; for (const [a, b] of [[390, 844], [844, 390], [768, 1024], [1366, 768], [1920, 1080], [2560, 1080], [3440, 1440]]) { R.w = a; R.h = b; for (let u = 0; u <= 1; u += 0.05) { const c = mscView(MSC.show, u), x = a / 2 / c.z, y = b / 2 / c.z; if (c.x - x < 0 || c.y - y < 0 || c.x + x > S.W || c.y + y > S.H || !(c.z >= 8 && c.z <= 80)) { bad.push([a, b, u, c]); break; } } } R.w = w; R.h = h; return bad;
-      }); check(`${id}: its view stays inside the map on every screen`, !out.length, out); clean(id);
+        const w = R.w, h = R.h, bad = []; for (const [a, b] of [[390, 844], [844, 390], [768, 1024], [1366, 768], [1920, 1080], [2560, 1080], [3440, 1440]]) { R.w = a; R.h = b; for (let u = 0; u <= 1; u += 0.05) { const c = mscView(MSC.show, u), x = a / 2 / c.z, y = b / 2 / c.z; if (!S.orb && (c.x - x < 0 || c.y - y < 0 || c.x + x > S.W || c.y + y > S.H) || !(c.z >= 8 && c.z <= 80)) { bad.push([a, b, u, c]); break; } } } R.w = w; R.h = h; return bad;
+      }); check(`${id}: its view stays inside the map on every screen (over Orbital platforms it may look past the edge)`, !out.length, out);
+      const pan = await p.evaluate(() => { // (how far the picture moves, in pixels, in its first 5 seconds and in every second it shows)
+        const c0 = { ...R.cam }, at = (t) => { mscCam(MSC.show, t); return [R.cam.x * R.cam.z, R.cam.y * R.cam.z, R.cam.x, R.cam.y, R.cam.z]; }; let p = at(0), most = 0, far = 0; const five = at(5), first = Math.hypot(five[2] - p[2], five[3] - p[3]) * p[4];
+        for (let t = 1; t <= 183; t++) { const q = at(t), d = Math.hypot(q[2] - p[2], q[3] - p[3]) * q[4]; most = Math.max(most, d); far += d; p = q; } Object.assign(R.cam, c0); return { first: Math.round(first), most: +most.toFixed(1), mean: +(far / 183).toFixed(1) };
+      }); check(`${id}: the camera is on its way from the first moment, slowly and evenly`, pan.first >= 60 && pan.mean >= 12 && pan.most < 24, pan); if (process.argv.includes('--pan')) console.log(id, JSON.stringify(pan)); clean(id);
     }
   }
 
