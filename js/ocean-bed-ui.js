@@ -362,7 +362,7 @@ function seaVariant(art) {
   const cache = art.todv || (art.todv = {});
   if (cache.sea) return cache.sea;
   const key = (art.key || '').replace(/@[23](?![0-9])/, '@1'), set = TOD.sets.night, M = SEA_BED.made;
-  if (!set || !set.imgs[key] || !todKeySet().has(key)) return todGraded(art, 'sea');
+  if (!set || !set.imgs[key] || !todKeySet().has(key)) { if (set && set.asked) todAsk('night', set, key); return todGraded(art, 'sea'); }
   const night = todVariant(art, 'night');
   if (!night.relit) return todGraded(art, 'sea');
   if (M.t !== R.time) { M.t = R.time; M.n = 0; }

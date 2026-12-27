@@ -1664,7 +1664,8 @@ atlas, replacing the first globe (Nov 23 2026). Drawn by `js/contingency-draw.js
 | `globe/ithaca-2048.webp` | 2048×1024 | The surface, equirectangular (longitude −180° at the left edge, north up): each region's own ground (the Rust's red dunes and mesas, Greenreach's deep forest, Emberwood's reds, the Long Grass, Blackwater's wetlands, the Cinderlands' ash, Ringfall Basin and Cinder Rift, the Steamwells' pale terraces, the Shoals' reefs, the Bloom's violet), snow on the high ranges, rivers and lakes, the caps' ice and floes, the relief baked in as light from the upper left. Alpha is the land (255; 224 the sea), for the sea's glint. About 320 KB: the one fetched first. |
 | `globe/ithaca-4096.webp` | 4096×2048 | The same, sharper: fetched only when the globe is over `CGL.hdAt` (660) device px across (a desktop screen) and the GPU takes it. About 940 KB. |
 | `globe/ithaca-clouds.webp` | 1024×512 | The clouds' cover as gray (the trade winds' puffs, the winter storms' decks and swirls), turned 0.45 of the way around on the globe at the start (`CGL.cloudShift`), then drifting slowly east over the ground (below); half as thick over land (`CGL.landCloud`). It wraps left to right, so it can turn for ever. About 42 KB. |
-| `globe/ithaca-night.webp` | 1024×512 | The towns' lights as gray: along the coasts, the rivers and in the territories' hearts, few in the Bloom and none on the ice. Shown on the night side, faint where nobody holds the ground, bright where a colony does (`CGL.lights`). About 27 KB. |
+| `globe/ithaca-clouds-2048.webp` | 2048×1024 | The same clouds at the size they are drawn (`sky.py`), for the main menu's planet, which shows them as fine as its ground. About 95 KB; fetched only with **Menu background** on **Planet**. |
+| `globe/ithaca-night.webp` | 2048×1024 | The towns' lights as gray: along the coasts, the rivers and in the territories' hearts, few in the Bloom and none on the ice. Shown on the night side, faint where nobody holds the ground, bright where a colony does (`CGL.lights`). About 27 KB. |
 
 How they're made (reproducible, fixed seeds): `python3 tools/atlas/make.py all` remakes the planet from nothing, about 20
 minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
@@ -1685,7 +1686,8 @@ minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
 drawn from its picture: `python3 tools/atlas/finer.py GROUND`, then `python3 renderer/post/orbital_sky.py GROUND art/orbital`, `GROUND=GROUND python3 tools/ringsky/ringsky.py`,
 `python3 tools/menu_icons.py . art/menu`, then `GROUND=GROUND python3 tools/ringsky/ringsky.py lore tools/atlas/out/orbit` and `python3 tools/atlas/make.py orbit thennow`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
 `js/contingency-draw.js`; the per-pixel globe in `cglShade2d` mirrors it: change both). In the one-file build the pictures
-are `dist/globe.js` (2048, clouds and lights) and `dist/globe-hd.js` (4096), fetched when Contingency first opens.
+are `dist/globe.js` (2048, clouds and lights) and `dist/globe-hd.js` (4096), fetched when Contingency first opens or
+**Menu background** is on **Planet**.
 
 **The clouds drift** (the owner's loose end, Nov 23 2026): they are a layer of their own over the ground, turning a
 little faster than it, east, so the globe reads as having weather: `CGL.cloudDrift` (1/1100 of the way around a second,
@@ -1707,13 +1709,36 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 | `lore/ithaca.webp` | 1280×720 | Ithaca I from orbit: the planet by day with the Ring across it, Argos, a few ringfall streaks and Corvane top left. The Ring map's own planet painted in full daylight (`GROUND=GROUND python3 tools/ringsky/ringsky.py lore tools/atlas/out/orbit`), put together by `python3 tools/atlas/make.py orbit`, which also crops `art/menu/campaign.webp` from it. |
 | `lore/ithaca-then-now.webp` | 1600×840 | Ithaca I, then and now, on the guide's Ithaca I page (Dec 23 2026; it replaced the catalog plate, whose numbered planets read as "Corvane IV"): two globes in two plates, the same face (longitude −106°, latitude 16°), size and light. Left, as the survey found it at T−60: coral rock, dust and ice, the Bloom in wide bands along the ringfall belt and either side of it (LORE.md: Before the garden), hardly any of it in the Rust, which is the same bare ground in both. Right, as it is now: the Contingency globe's own face. Made by `python3 tools/atlas/make.py thennow` (`tools/atlas/then_now.py`, fixed seeds, under two minutes) from `globe/ithaca-4096.webp`, the clouds and `tools/atlas/data/territory.png`: the relief is read off the globe's own picture and lit again over bare ground, so coasts, mountains, rivers, seas, caps and the Cinderlands are the same in both. `FACE`, `LIGHT` and the Ring's `OPEN` and `SLANT` are at its top, the bands in `bloom`. No words in it: the page writes the dates over it, and shows it as two halves (`.lp-pair` in style.css), cut closer on a phone so the globes are bigger. About 180 KB. |
 | `lore/atlas.webp` | 2400×1620 | The atlas of Ithaca I (LORE.md: The atlas, approved by the owner): every region, territory, sea and named place, the ringfall belt, Argos in the corner. The planet's own picture lettered, made by `python3 tools/atlas/make.py atlas` (`tools/atlas/atlas.py`: where each name goes, the legend, Argos); shown on the guide's The atlas page, a tap enlarging it. `lore/atlas-globe.webp` (1760×680): three sides of the globe, from the same command. |
-| `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face (`js/menuplanet.js`, and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
+| `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face for the first moment, till the sharp ground is there (`js/menuplanet.js`; and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
 | `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`, `seafloor`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. WebP, quality 70, each under about 170 KB. The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn: `node tools/retake-pictures.js regions-1,regions-2 --install` (last: Dec 26 2026, for the natural land). |
 | `lore/region-colony.webp` | 1600×900 | Not in the guide: a colony at night in autumn forest, the About screen's picture and backdrop. A real game in photo mode, 62 px a tile (`node tools/retake-pictures.js region-colony --install`). |
 | `lore/murmur-<class>.webp` | 480×360 | The Scuttler, Brute, Leech (feeding, with the power line it drinks from), Spitter and Sapper at night, 3/4 view, built to LORE.md's art brief. Made with `renderer/b/murmur_moles.js` (`hero=1&hi=2&tod=night`, the Leech `pose=feed`), bloomed with `compose_any.py --b1 12 --b2 34 --glow 1.3`, then cropped around the animal to 480×360 WebP by `renderer/post/murmur_lore.py`. The exact jobs are in `renderer/jobs.txt`; `tools/rerender.py 'lore/murmur-'` remakes them. |
 
 The guide also shows the game's own `buildings/lander@0`, `lander@1`, the night Trade Post, Uplink, Command Base and
 *Wren* (`tod/night/...`); the four callsign emblems are inline SVG in the page.
+
+### The scenes behind the main menu (`art/menu/*.gz`, `js/menuscenes.js`)
+
+Not pictures but real colonies, played by the computer and saved, each shown along its own slow camera path (**Settings, Menu background: Classic**). To add one:
+
+1. **A line in `MENU_SCENES`** (`js/menuscenes.js`): `{ id, name, make, time, weather, path }`. `make` is the game to play: a `biome` (`'polar'`) or a map type by its name (`shape: 'The Geode'`), `seed`, `size`,
+   `mode: 'colony'` for a large colony at peace (20 to 40 `minutes`) or a battle (8 to 15: somebody wins sooner or later). `far: true` lands the colony at the top of the map, which suits the free upper part of the
+   screen; `landmark: ['spire', 36, 9]` puts a landmark near that tile. `time` and `weather` may be left out: a clear day.
+2. **Make its file:** `node tools/menu-scenes.js <id>` (a few minutes; it says round which tiles the colonies stand). To look for a good seed first: `node tools/menu-scenes.js --try '{"biome":"polar","seed":7,"size":2,"mode":"colony","minutes":30}'`.
+3. **Look at it:** serve the folder (`python3 -m http.server 8000`), then `node tools/menu-scenes-shots.js http://127.0.0.1:8000/ <folder> <id> --map` takes the whole map and the view at each point of the path behind the real menu;
+   `--bare` leaves the menu out, `--size 390x844` or `--size 3440x1440` shows other screens.
+4. **Set the path** by those pictures: two to four points `[x, y, zoom]`, a tile and how many pixels a tile is wide at 1366 × 768. The point stands in the free part of the screen, between the title and the rail and above the console.
+   Changing the path needs no new file.
+5. `node tools/menu-scenes-test.js`.
+
+What looks good: the middle of the frame full of buildings, roads and moving robots, with a shore, a cliff, lava or a landmark at its edge; 34 to 46 pixels a tile; a path of 5 to 20 tiles (the camera takes three minutes
+along it, slowest at both ends). What doesn't: open ground or fog of a map's empty side, a path that ends on nothing, and very bright ground behind the title (the shading holds over pure white, but the picture looks washed out).
+The light moves on by about two and a half of the day's twelve minutes while a scene shows, so choose the hour by both ends of the path: `late` ends in golden light, `afternoon` in the first red of evening (it turns brown and red ground flat red), `golden` in the evening with the lamps on,
+`blue` begins with a lit colony at night and ends in full morning light (good for a landmark at the end), `night` stays night. `dusk` soon gets too dark for violet, brown and red ground. Weather over 0.3 grays the picture.
+Buildings are lost in a dark ground without lamps, and a landmark at the start of a path must stand right of the title: at least 16 tiles from the map's left edge.
+
+**The set** (Dec 27 2026): 22 scenes, 620 KB. Two of the Rust by day (the first visit's), the other eleven regions, three on Ithaca I and the five special maps The Gray Sound, Under the Ice, The Giant Forest, The Geode and The
+Salt Mirror. Maps of size 2 with the "Lakes" shape give the best coasts; from about minute 16 the colonies have rail. Of the space maps, Orbital platforms is in it (its planet's picture comes with the scene, `mscOrbArt`, and its camera may look past the map's edge); the others are not.
 
 ### Batch 16: the Hollow, the Murmur's tunnels, and new Fiber and Oil (installed)
 
@@ -4133,7 +4158,7 @@ frame with a dark edge and brighter corners.
 ### Wind, water, sky and the planet view (drawn in code; no images)
 
 The owner's theme for these: the immense beauty of the planet, being torn apart by war. All of it is drawn in code
-(`js/nature.js`, `js/menuplanet.js`) and none of it takes art, but these are the looks to keep if any of it is ever
+(`js/nature.js`, `js/menuplanet.js`) and none of it takes art of its own (the menu's planet wears the Contingency globe's), but these are the looks to keep if any of it is ever
 redrawn as images:
 
 - **Wind.** One wind for the whole map, blowing the way the clouds drift. Up close the trees and plants lean a few
@@ -4158,18 +4183,18 @@ redrawn as images:
   tilts a little and the far side is a little lost in haze.
 - **The main menu: Corvane's system** (only what LORE.md has in the sky). Beside the card (across the top on a phone),
   Corvane glows orange-white with a breathing corona, a thin anamorphic streak and faint lens rings, flaring now and then.
-  Ithaca I goes around it on a slow, flattened orbit (four minutes), bigger on the near side, passing behind the star's
-  glare on the far side, its lit side always toward Corvane, turning west to east. Its face is the atlas (LORE.md: The
-  atlas; `art/lore/ithaca-map.webp`): the three continents and their seas, the regions' colors blended softly across
-  their seams, the ringfall belt's craters, polar ice, under the Contingency globe's own clouds (`art/globe/ithaca-clouds.webp`,
-  their shadows a little east of them), lit as that globe is (since Nov 2026: a soft terminator with a warm band, the sun's
-  glint on the seas, the blue haze of air toward the limb and a blue halo around it, thicker toward Corvane), and on the
+  Ithaca I sits large and still, Corvane behind its left limb, turning west to east. It is the planet behind the space maps
+  and has to stay so (since Dec 27 2026; `js/menuplanet-face.js`, the numbers those of `tools/ringsky/ringsky.py`): the same
+  ground (`art/globe/ithaca-2048.webp`, 4096 where it is large) seen from 26 degrees north with the pole leaning right, sharp at
+  the screen's own pixels, white clouds thinner over land with their shadows on it, a warm band where the day ends, the sun's
+  glint on the seas, blue air thickening toward the limb and a thin bright edge of it (never a wide glow), and on the
   night side the colonies' lights along the coasts and in the territories' hearts (few in the Bloom, none on the ice). The war is down there, kept distant: small orange-white bursts in a few
   fronts near the lights, a red glow (and by day a smudge of smoke) where they fought, now and then a missile's thin
   line arcing between colonies and a brighter strike with a fading ring; after a few minutes on the menu, rarely, a
   nuclear blast (a white flash lighting the night side and the Ring, a pale ring spreading, an orange glow fading over
-  half a minute). The Ring in cream bands, brightest toward the star; Argos going around with its shadow crossing the
-  planet, drawn sharp at the screen's own pixels, never soft like a glow (since Nov 26 2026: `mplMoonMap`, `mplMoonShade`):
+  half a minute). The Ring is the space maps' too: cream to pale coral, fine ringlets and clean gaps, 28 degrees from the
+  equator, the planet's shadow across its far side; Argos going around, drawn sharp at the screen's own pixels, never soft
+  like a glow (since Nov 26 2026: `mplMoonMap`, `mplMoonShade`):
   pale cool-gray highlands (about `#cdcac4` lit), darker brown-gray maria (about `#6a6866`, mostly on the face toward
   Ithaca I, as it's tidally locked), craters of every size with dark bowls and bright rims, a few young ones with rays;
   airless, so a hard terminator with crater walls catching the low light, a thin warm-white rim on the limb toward

@@ -1249,7 +1249,8 @@ const MAP_GROUPS = [
 // Removed map types (`removed`, at the owner's request, Nov 28 2026: Fault line, Canyon maze, Pinwheel) keep their slot,
 // because a save, a saved planet, a multiplayer game and the Contingency store a map type as its index here: they are
 // offered nowhere (shapeLive), a new game asked for one gets the map named in `now` instead (liveShape), and a save made
-// on one still loads (the save holds the whole map; the fault's earthquake still runs from it: updateQuake in sim.js).
+// on one still loads (The Walking Factory, Dec 27 2026, for now: all of it is still here, and it comes back by taking `removed`
+// and `now` away and moving its mission from MISSIONS_HELD into MISSIONS; the save holds the whole map; the fault's earthquake still runs from it: updateQuake in sim.js).
 const SHAPE_PRESETS = [
   { name: 'Standard', kind: 'classic', group: 'open', line: 'Open ground with hills and cliffs.', blurb: 'Open ground with hills, cliffs and resource fields between the bases. Up to four players: with four, a colony in each corner.', w: 1, h: 1, ffa: true, players: 4, std4: true,
     tip: 'Standard: open ground with hills and cliffs. Your starter fields are around your landing site. Richer Ore and Crystal and an oil seep are just past your border. You and your rival will both want the fields in the middle. Build an Outpost early to claim more land, and watch the ramps up the cliffs.',
@@ -1299,7 +1300,7 @@ const SHAPE_PRESETS = [
   // The Walking Factory: an old Accord mobile factory, dormant in the middle of the map, that walks a loop round it once
   // it's claimed (walkerSetup in world.js, the rules in sim.js, the look in js/walker.js). Two colonies face each other
   // across it; three ring a round planet; four take a corner each of a square one (turned 90°).
-  { name: 'The Walking Factory', kind: 'special', group: 'surface', line: 'Hold the walking factory and it builds Warbots for you.', pic: 'the-walking-factory', blurb: 'An old Accord mobile factory stands in the middle of the map, shut down. Put warbots aboard to claim it. It then walks a slow loop around the middle and builds warbots for whoever holds it.', w: 1, h: 1, walker: true, flat: true, players: 4,
+  { name: 'The Walking Factory', kind: 'special', group: 'surface', removed: true, now: 'Passenger Town', line: 'Hold the walking factory and it builds Warbots for you.', pic: 'the-walking-factory', blurb: 'An old Accord mobile factory stands in the middle of the map, shut down. Put warbots aboard to claim it. It then walks a slow loop around the middle and builds warbots for whoever holds it.', w: 1, h: 1, walker: true, flat: true, players: 4,
     tip: 'The Walking Factory: the old Accord machine in the middle of the map builds a Warbot every 50 seconds for whoever holds it. From 4 minutes in, send armed robots aboard: select them and tap its deck, or tap it and Send warbots aboard. With no enemies aboard, they claim it in about 15 seconds. It then walks toward you and starts its loop around the middle. Robots on board move with it, and the Warbots it builds join them. Enemy robots aboard stop it, then take it, so keep guards on its deck. Nothing can be built on its yard.',
     quadTip: 'The Walking Factory: a colony in each corner, and an old Accord factory in the middle, shut down. From 4 minutes in, send armed robots aboard to claim it (select them and tap its deck). It walks a loop around the middle, past every colony, and builds a Warbot for its holder every 50 seconds. Enemy robots aboard stop it, then take it. Nothing can be built on its yard.' },
   // The Dam (the owner's idea, approved Nov 2026): a raised shelf runs from the middle toward each colony, holding a

@@ -249,7 +249,7 @@ function landAheadOne(k, px) {
 /** (worldLook) Its regions, from the nearest to the landing site: those the first view can't reach wait their turn. dist: how far each is from it, squared. */
 function landNear(L, dist) {
   if (!window.NEWLAND) return;
-  const r = landReach(), q = L.order.filter((k) => dist.get(k) > r * r).map((k) => BIOME_ORDER[k]); LANDR.far = { of: S, q };
+  const r = landReach(), q = (typeof menuSceneFar === 'function' && menuSceneFar(L)) || L.order.filter((k) => dist.get(k) > r * r).map((k) => BIOME_ORDER[k]); LANDR.far = { of: S, q };
 }
 /** How far from the landing site the first view shows, with a little to spare, tiles. */
 function landReach() { return Math.hypot(R.w, R.h) / 2 / landZoom() + 6; }
@@ -260,6 +260,24 @@ function landFarNext() {
   const F = LANDR.far; if (!F) return; if (F.of !== S || !F.q.length) { LANDR.far = null; return; }
   const t = tIdx(clamp(Math.floor(R.cam.x), 0, S.W - 1), clamp(Math.floor(R.cam.y), 0, S.H - 1)), here = R.world && BIOME_ORDER[R.world.loc[t]], k = Math.max(0, F.q.indexOf(here)), b = F.q.splice(k, 1)[0];
   biomeRegion(b); landArt(b);
+}
+
+/* Regions behind the main menu (js/menuscenes.js). */
+
+/** Are region b's pictures here, or sent for? */
+function landRegionHere(b) { return b === 'desert' || !!_biomeArt[b] || !!_landArt[b]; }
+/** Region b's pictures are let go, with all that was made of them; whatever wants them next sends for them again (from the browser's own store). Not the Desert's: its deposits and plants stand in for others'. */
+function landRegionDrop(b) {
+  if (b === 'desert' || !LAZY_BIOMES.includes(b)) return; const own = (k) => k.endsWith('-' + b) || k.startsWith(`plant-${b}-`);
+  for (const k of ART_WAIT) if (own(k)) return; // (some are still on their way: they stay)
+  for (const k of Object.getOwnPropertyNames(ART)) if (own(k)) {
+    const a = Object.getOwnPropertyDescriptor(ART, k).value; if (a) { for (const V of [a.todv, a.graded]) for (const n in V || {}) if (V[n] !== a) todFree(V[n]); if (!a.small) todFree(a); } delete ART[k];
+  }
+  if (R.artSeen) R.artSeen = R.artSeen.filter((a) => !own(a.key || ''));
+  for (const L of [_biomeKeys, LANDR.sent]) for (const k of [...L]) if (own(k)) L.delete(k); for (const k of [...LANDR.lost.keys()]) if (own(k)) LANDR.lost.delete(k);
+  for (const L of [_tiArt, LAND_METAL.in]) for (const k in L) if (k === b || own(k) || k.includes(`-${b}-`)) delete L[k];
+  delete _biomeArt[b]; delete _landArt[b]; delete LAND_DEP.in[b]; LANDR.sent.delete('old:' + b); LANDR.stood.delete(b); LANDR.fresh.delete(b); landPicsDrop(b);
+  for (const k in R.texCache || {}) if (k.startsWith(b + ':')) { R.texCache[k].img.width = 0; delete R.texCache[k]; }
 }
 
 /* ------------------------------------------------------------------ the start */
@@ -361,7 +379,7 @@ function landView(till) {
 /* ------------------------------------------------------------------ behind the main menu */
 
 /** The menu's backdrop out of sight (it fades back in: #game.veil in index.html), or in it again. */
-function landVeil(on) { const el = document.getElementById('game'); if (el) el.classList.toggle('veil', on); }
+function landVeil(on) { if (typeof menuSceneVeils === 'function' && menuSceneVeils()) return; const el = document.getElementById('game'); if (el) el.classList.toggle('veil', on); }
 /** (landTick) The backdrop's map (startDemo) is painted, a little a frame, before it is shown at all: with its own pictures where they come in LANDR.most ms, else with the small ones. */
 function landMenu(M, gap) {
   if (M.of !== S || UI.inGame) { LANDR.back = null; if (UI.inGame) landVeil(false); return; }
@@ -412,7 +430,7 @@ function landRenew(b) {
     if (b === '-scar') for (const o of [...(S.scrap || []), ...(S.bones || [])]) if (inMap(o.x | 0, o.y | 0)) L.push(tIdx(o.x | 0, o.y | 0));
     if (L.length) landMany(L); return;
   }
-  const n = G.looks.findIndex((l) => l.b === b), l = G.looks[n], g = biomeRegion(b); l.in = landArt(b);
+  const n = G.looks.findIndex((l) => l.b === b), l = G.looks[n], g = biomeRegion(b); l.in = !landFar(b) && landArt(b); // (a far one: its water may have come for a lake of lava elsewhere)
   Object.assign(l.reg.tex, g.tex); Object.assign(l.reg.mm, g.mm); if (R.primaryRegion === l.reg) Object.assign(MM_COLORS, g.mm); R.terrVer = -1; // (in place: R.tex and the rest look at these)
   if (LAND.pics) landPicsDrop(b); if (G.warm) G.warm[n] = 0; G.ahead = null; glowApart(b); spKeelsNew();
   for (let q = 0; q * 8 < G.H; q++) for (let p = 0; p * 8 < G.W; p++) if (!G.bare.has(q * 4096 + p) && landWears(n, p * 8, q * 8, p * 8 + 8, q * 8 + 8)) G.later.add(q * 4096 + p);
@@ -462,7 +480,8 @@ function landTick() {
   if (!window.NEWLAND) return; const t = performance.now(), gap = Math.min(400, t - (LANDR.tick || t)); LANDR.tick = t; if (R.spate && R.spate.late) R.dirty = true; // (pictures of the flood still to make: lakeSpate)
   if (!UI.inGame && t - LANDR.asked > 300 && !(LANDR.point && !(typeof LAUNCH === 'object' && LAUNCH.on))) { LANDR.asked = t; try { landGuess(); } catch (e) { if (typeof frameError === 'function') frameError(e); } }
   if (LANDR.hold) { landHold(LANDR.hold, gap); return; }
-  if (LANDR.far && !landWaits()) landFarNext();
+  if (typeof menuSceneBakes === 'function' && menuSceneBakes()) return; // (the next scene behind the menu is being laid out: js/menuscenes.js)
+  if (LANDR.far && !landWaits() && !(typeof menuSceneOn === 'function' && menuSceneOn())) landFarNext(); // (a scene shows only some of Ithaca I)
   if (LANDR.back) { landMenu(LANDR.back, gap); return; }
   if (!UI.inGame) landIdle(t);
   if (LANDR.job) landRenewStep(LANDR.job); else landFreshen(t);

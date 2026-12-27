@@ -8,14 +8,15 @@
  * goes on: fronts flickering with gunfire near the lights, fires
  * lingering where they fought, a missile's line arcing between two colonies, a rare bright strike, and after the menu has
  * been open a while, once in a long while, a nuclear blast. The Ring circles the planet, catching the light; Argos goes
- * round it and its shadow crosses the planet; the four vanguard Carriers are tiny lit specks in orbit; ringfall streaks
+ * round it; the four vanguard Carriers are tiny lit specks in orbit; ringfall streaks
  * down into the atmosphere; now and then the Wren comes in on its supply loop from the edge of the system.
  *
  * Drawn on its own canvas (#menu-planet), under the menu card, with a soft vignette behind the card so it stays clear. The
- * planet's face is the atlas (LORE.md: The atlas): art/lore/ithaca-map.webp, made by tools/atlas/make.py, its colour the
- * map and its alpha the colonies' lights (mplAtlas); its clouds, and the face itself if the picture can't be had, are
- * made once from a fixed seed (mplMakeMap), a few rows a frame at launch; the sphere is shaded from it per
- * pixel in a small image; the sky, the star's glow and the flashes are sprites made once. A dozen frames a second at most,
+ * planet itself and the Ring are js/menuplanet-face.js: the planet behind the space maps, turning, on the graphics card where
+ * there is one, else per pixel. Its first face is a light picture, the atlas made small (LORE.md: The atlas;
+ * art/lore/ithaca-map.webp, made by tools/atlas/make.py, its color the map and its alpha the colonies' lights: mplAtlas),
+ * till the sharp ones come; if that can't be had, one made from a fixed seed (mplMakeMap), a few rows a frame at launch. The
+ * sky, the star's glow and the flashes are sprites made once. A dozen frames a second at most,
  * fewer on Graphics Saver (with fewer flashes, and no ringfall, Wren or drifting stars); stopped while the menu is hidden
  * or the tab is in the background; near-still with reduced motion (no flashes: the fires just glow). While it shows, the
  * demo game behind the menu isn't drawn (menuPlanetCovers: main.js).
@@ -26,10 +27,10 @@
  */
 
 const MPLANET = {
-  texW: 1024, texH: 512,  // the planet's map (longitude × latitude): the atlas picture (art/lore/ithaca-map.webp) drawn up smoothly,
-                          // then the Contingency globe's sharper colour (art/globe/ithaca-2048.webp) when it comes (mplHd)
+  texW: 1024, texH: 512,  // the first face's map (longitude × latitude): the atlas picture (art/lore/ithaca-map.webp) drawn up smoothly
   atlasWait: 3,           // seconds the planet waits for that picture at launch before it shows its own face
-  res: 520, resSaver: 300, // the most pixels across the shaded sphere is made at (it's drawn larger, smoothly), and on Graphics Saver
+  dpr: [1.5, 2],          // the canvas at most this many pixels a css px without a graphics card, and with one
+  t0: 128,                // the clock as the menu opens (the Rust toward you: MFACE.lon in js/menuplanet-face.js)
   fps: 12, fpsSaver: 5,   // frames a second
   orbit: 240,             // seconds for Ithaca I to go once round Corvane
   turn: 150,              // ...to turn once
@@ -43,7 +44,7 @@ const MPLANET = {
   nukeGap: [150, 150],
 };
 
-const MPL = { c: null, g: null, raf: 0, last: 0, t: 0, open: 0, map: null, sky: null, sphere: null, geo: null, w: 0, h: 0, dpr: 1, on: false,
+const MPL = { c: null, g: null, raf: 0, last: 0, t: 0, open: 0, map: null, sky: null, w: 0, h: 0, dpr: 1, on: false,
   war: { fronts: [], fires: [], flashes: [], tracers: [], strikes: [], nextFront: 0, nextStrike: 20, nextTracer: 6, nuke: null, nextNuke: 0 },
   falls: [], nextFall: 4, spr: {} };
 
@@ -72,9 +73,11 @@ function mplNoise(x, y, z, seed) {
 }
 function mplFbm(x, y, z, seed, oct) { let s = 0, a = 0.5, f = 1, n = 0; for (let o = 0; o < oct; o++) { s += a * mplNoise(x * f, y * f, z * f, seed + o * 17); n += a; a *= 0.5; f *= 2; } return s / n; }
 
+/** The first face's map. Contingency's globe without WebGL shows it too till its own picture comes (cgDraw2d in
+ * js/contingency-draw.js). */
 function mplMakeMap() {
   const W = MPLANET.texW, H = MPLANET.texH, seed = 9241;
-  const tex = new Uint8ClampedArray(W * H * 3), cloud = new Uint8ClampedArray(W * H), lights = new Uint8ClampedArray(W * H), land = new Uint8ClampedArray(W * H).fill(255);
+  const tex = new Uint8ClampedArray(W * H * 3), lights = new Uint8ClampedArray(W * H);
   const BIO = [
     [204, 88, 60], [218, 120, 80], [188, 74, 54], [196, 100, 70], // the Rust (red desert, four tones: it's the coral world)
     [210, 96, 66], [84, 124, 66],                 // more of the Rust; Greenreach forest
@@ -90,15 +93,11 @@ function mplMakeMap() {
     cells.push({ x: r * Math.cos(a), y: z, z: r * Math.sin(a), b: BIO[Math.floor(hash2(k, 3, seed) * BIO.length)], city: hash2(k, 4, seed) });
   }
   // (a face of its own, at half the map's resolution, each texel made once and copied to its neighbours: dup)
-  const dup = (t) => { for (const u of [t + 1, t + W, t + W + 1]) { if (M.clouds !== 'ok') cloud[u] = cloud[t]; lights[u] = lights[t]; tex[u * 3] = tex[t * 3]; tex[u * 3 + 1] = tex[t * 3 + 1]; tex[u * 3 + 2] = tex[t * 3 + 2]; } };
+  const dup = (t) => { for (const u of [t + 1, t + W, t + W + 1]) { lights[u] = lights[t]; tex[u * 3] = tex[t * 3]; tex[u * 3 + 1] = tex[t * 3 + 1]; tex[u * 3 + 2] = tex[t * 3 + 2]; } };
   const doRow = (j) => {
     const lat = (0.5 - (j + 1) / H) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
     for (let i = 0; i < W; i += 2) {
       const lon = ((i + 0.5) / W) * Math.PI * 2, x = cl * Math.cos(lon), y = sl, z = cl * Math.sin(lon), t = j * W + i;
-      // cloud: drifting bands, thicker toward the mid-latitudes
-      const cn = mplFbm(x * 3.2 + 7, y * 6, z * 3.2, seed + 21, 3);
-      if (M.clouds !== 'ok') cloud[t] = clamp((cn - 0.52) * 3.2, 0, 1) * 220; // (until the globe's own clouds come: mplClouds)
-      if (M.atlas === 'ok') { if (M.clouds !== 'ok') cloud[t + 1] = cloud[t + W] = cloud[t + W + 1] = cloud[t]; continue; } // (the face is the atlas's)
       // the nearest centre (and how near the next, for the seams between regions)
       let b1 = null, b2 = null, d1 = 9, d2 = 9;
       const q = 0.42, wx = x + q * (mplFbm(x * 2.5, y * 2.5, z * 2.5, seed + 5, 2) - 0.5), wy = y + q * (mplFbm(x * 2.5 + 9, y * 2.5, z * 2.5, seed + 6, 2) - 0.5), wz = z + q * (mplFbm(x * 2.5, y * 2.5 + 9, z * 2.5, seed + 7, 2) - 0.5);
@@ -134,37 +133,16 @@ function mplMakeMap() {
   // Made a few rows at a time (step: ms of a frame), so the menu answers at once while it's made. The atlas picture is
   // asked for at once; until it comes (or if it can't: mplAtlas) the rows make a face of their own too, and the planet
   // waits for it at most MPLANET.atlasWait seconds.
-  const M = { tex, cloud, lights, land, W, H, row: 0, done: false, atlas: 'wait', clouds: 'wait', t0: performance.now() };
+  const M = { tex, lights, W, H, row: 0, done: false, atlas: 'wait', img: null, t0: performance.now() };
   M.step = (ms) => {
     const t0 = performance.now();
-    if (M.atlas === 'ok' && M.clouds === 'ok') M.row = H; // (both pictures here: nothing left to make)
+    if (M.atlas === 'ok') M.row = H; // (the picture is here: nothing left to make)
     while (M.row < H && performance.now() - t0 < ms) { doRow(M.row); M.row += 2; }
     M.done = M.row >= H && (M.atlas !== 'wait' || performance.now() - M.t0 > MPLANET.atlasWait * 1000);
     return M.done;
   };
   mplAtlas(M);
-  mplClouds(M);
-  mplHd(M);
   return M;
-}
-
-/** The clouds: the Contingency globe's own (art/globe/ithaca-clouds.webp; in the one-file build inline as
- * window.ITHACA_CLOUDS), so the menu planet wears the same weather; the noise clouds stay if the picture can't be had. */
-function mplClouds(M) {
-  const img = new Image();
-  img.onload = () => {
-    try {
-      const c = document.createElement('canvas');
-      c.width = M.W; c.height = M.H;
-      const g = c.getContext('2d');
-      g.drawImage(img, 0, 0, M.W, M.H);
-      const d = g.getImageData(0, 0, M.W, M.H).data;
-      for (let t = 0; t < M.W * M.H; t++) M.cloud[t] = Math.min(255, d[t * 4] * 1.05);
-      M.clouds = 'ok';
-    } catch (e) { M.clouds = 'no'; }
-  };
-  img.onerror = () => { M.clouds = 'no'; };
-  img.src = (typeof window !== 'undefined' && window.ITHACA_CLOUDS) || 'art/globe/ithaca-clouds.webp';
 }
 
 /** The face from the atlas picture (art/lore/ithaca-map.webp; in the one-file build, inline as window.ITHACA_MAP): its
@@ -184,11 +162,9 @@ function mplAtlas(M) {
         const a = d[t * 4 + 3];
         M.tex[t * 3] = d[t * 4]; M.tex[t * 3 + 1] = d[t * 4 + 1]; M.tex[t * 3 + 2] = d[t * 4 + 2];
         M.lights[t] = a < 255 && a >= 200 ? Math.min(255, 140 + (254 - a) * 4) : 0;
-        const r = d[t * 4], gg = d[t * 4 + 1], b = d[t * 4 + 2];
-        M.land[t] = b > r + 14 && b >= gg - 6 && r < gg && gg < 170 ? 0 : 255; // (the sea, for the sun's glint on it: not the Bloom's violet, nor the ice)
       }
       mplSoften(M);
-      M.atlas = 'ok';
+      M.img = img; M.atlas = 'ok';
     } catch (e) { M.atlas = 'no'; }
   };
   img.onerror = () => { M.atlas = 'no'; };
@@ -196,39 +172,11 @@ function mplAtlas(M) {
 }
 
 /** The atlas's lights are single texels: each spread over its neighbours, falling off, so a town is a glow and not a block.
- * (Till the finer picture of them comes, mplHd, and for good in the one-file build.) */
+ * (Contingency's, till its own come; on the menu, where the war picks its spots: mplLitSpot.) */
 function mplSoften(M) {
   const { W, H, lights } = M, K = [1, 4, 6, 4, 1], a = new Float32Array(W * H);
   for (let t = 0; t < W * H; t++) if (lights[t]) { const j = t - t % W; for (let k = 0; k < 5; k++) a[j + (t - j + k - 2 + W) % W] += lights[t] * K[k] / 16; }
   for (let t = 0; t < W * H; t++) { let v = 0; for (let k = 0; k < 5; k++) v += (a[t + (k - 2) * W] || 0) * K[k] / 16; lights[t] = v < 8 ? 0 : v * 1.4; }
-}
-
-/** The sharper colour for the big planet of the menu's Home: the Contingency globe's surface (art/globe/ithaca-2048.webp,
- * the same map), drawn into the map's colour once both it and the atlas are in, and its night lights with it (the atlas keeps the sea).
- * Not in the one-file build, which carries only the small atlas inline: there the atlas, drawn up smoothly, is the face. */
-function mplHd(M) {
-  if (typeof window !== 'undefined' && window.ITHACA_MAP) return;
-  const into = (src, set) => {
-    const img = new Image();
-    img.onload = () => {
-      const put = () => {
-        if (M.atlas === 'wait') { setTimeout(put, 200); return; }
-        if (M.atlas !== 'ok') return;
-        try {
-          const c = document.createElement('canvas');
-          c.width = M.W; c.height = M.H;
-          const g = c.getContext('2d');
-          g.drawImage(img, 0, 0, M.W, M.H);
-          const d = g.getImageData(0, 0, M.W, M.H).data;
-          for (let t = 0; t < M.W * M.H; t++) set(t, d, t * 4);
-        } catch (e) { /* (a page opened from a file: the atlas stays) */ }
-      };
-      put();
-    };
-    img.src = src;
-  };
-  into('art/globe/ithaca-2048.webp', (t, d, k) => { M.tex[t * 3] = d[k]; M.tex[t * 3 + 1] = d[k + 1]; M.tex[t * 3 + 2] = d[k + 2]; });
-  into('art/globe/ithaca-night.webp', (t, d, k) => { M.lights[t] = d[k] < 24 ? 0 : Math.min(255, d[k] * 1.5); });
 }
 
 /** Sprites, made once: a soft disc in colour rgb with alpha falling to the edge (hard: a brighter core). */
@@ -293,108 +241,22 @@ function mplMarks(Lo) {
   el.style.width = 4 * r + 'px'; el.style.height = 2.6 * r + 'px';
 }
 
-/** The per-pixel geometry of the sphere image (n × n): each pixel's normal, latitude and longitude. */
-function mplGeometry(n) {
-  const nx = new Float32Array(n * n), ny = new Float32Array(n * n), nz = new Float32Array(n * n), lat = new Float32Array(n * n), lon = new Float32Array(n * n), edge = new Float32Array(n * n);
-  const axis = 0.32, ca = Math.cos(axis), sa = Math.sin(axis); // (the planet's axis leans a little)
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = ((i + 0.5) / n) * 2 - 1, y = ((j + 0.5) / n) * 2 - 1, rr = x * x + y * y, k = j * n + i;
-    if (rr > 1) { edge[k] = -1; continue; }
-    const z = Math.sqrt(1 - rr);
-    nx[k] = x; ny[k] = y; nz[k] = z;
-    edge[k] = Math.min(1, (1 - Math.sqrt(rr)) * n * 0.5);
-    const px = x * ca + y * sa, py = -x * sa + y * ca;
-    lat[k] = Math.asin(clamp(-py, -1, 1));
-    lon[k] = Math.atan2(px, z);
-  }
-  return { n, nx, ny, nz, lat, lon, edge, ca, sa };
-}
-
 /** Where map point (u 0..1 round, lat) is on the sphere now: { x, y, z } (unit sphere, z toward you), turned by rot. */
 function mplOnSphere(u, lat, rot) {
-  const G = MPL.geo, lo = u * Math.PI * 2 + rot, cl = Math.cos(lat);
-  const px = cl * Math.sin(lo), z = cl * Math.cos(lo), py = -Math.sin(lat);
-  return { x: px * G.ca - py * G.sa, y: px * G.sa + py * G.ca, z };
+  const V = MPF_VIEW, lo = u * Math.PI * 2 + rot, cl = Math.cos(lat), p = [cl * Math.cos(lo), cl * Math.sin(lo), Math.sin(lat)], on = (a) => p[0] * a[0] + p[1] * a[1] + p[2] * a[2];
+  return { x: on(V.right), y: on(V.down), z: on(V.to) };
 }
 
 /** The state of the system at time t: the planet's place, size and light, Argos, the Carriers. */
 function mplState(t, Lo) {
   // (Home holds it still in front of the star, lit from the front: mplLayout. It turns, its clouds drift, Argos goes round.)
   const th = 0, px = Lo.px, py = Lo.py, r = Lo.r, L = Lo.L;
-  const rot = (t / MPLANET.turn) * Math.PI * 2, front = true;
+  const rot = ((t - MPLANET.t0) / MPLANET.turn - (MFACE.lon + 180) / 360) * Math.PI * 2, front = true; // (it turns west to east: the land moves to the right)
   // Argos: round the planet in the Ring's plane, a little inclined
   const ph = (t / MPLANET.moon) * Math.PI * 2 + 0.8, tc = Math.cos(MPLANET.tilt), ts = Math.sin(MPLANET.tilt);
   const mx0 = 3.1 * Math.cos(ph), my0 = 0.5 * Math.sin(ph), mz = 3.1 * Math.sin(ph);
   const moon = { x: mx0 * tc - my0 * ts, y: mx0 * ts + my0 * tc, z: mz };
   return { th, px, py, r, L, rot, front, moon };
-}
-
-/** The light's part of the shading, per pixel, for a light that holds still (Home's: mplLayout): made once for the
- * geometry and the light, so a frame only looks up the map and the clouds. Each pixel: s (the light on it), day, lit, the
- * warm terminator, the haze toward the limb, the night and the sea's glint, as mplLit works them out. */
-function mplLightPrep(G, L) {
-  const key = G.n + ':' + L.join(',');
-  if (G.prep && G.prep.key === key) return G.prep;
-  const N = G.n * G.n, P = { key, s: new Float32Array(N), day: new Float32Array(N), lit: new Float32Array(N), warm: new Float32Array(N), fk: new Float32Array(N), air: new Float32Array(N), night: new Float32Array(N), spec: new Float32Array(N) };
-  for (let k = 0; k < N; k++) if (G.edge[k] >= 0) mplLit(P, k, G.nx[k] * L[0] + G.ny[k] * L[1] + G.nz[k] * L[2], G.nx[k], G.ny[k], G.nz[k], L);
-  return (G.prep = P);
-}
-/** One pixel's light terms (into P at k) for light s on a pixel with normal (nx, ny, nz), as the Contingency globe is lit. */
-function mplLit(P, k, s, nx, ny, nz, L) {
-  const sm = clamp((s + 0.18) / 0.73, 0, 1), day = sm * sm * (3 - 2 * sm);
-  P.s[k] = s; P.day[k] = day;
-  P.lit[k] = 0.035 + day * (0.55 + 0.45 * Math.max(s, 0)) * 1.02;
-  P.warm[k] = clamp(1 - Math.abs(s - 0.04) * 5, 0, 1);
-  const fres = Math.pow(1 - nz, 2.2);
-  P.fk[k] = 1 - 0.35 * fres; P.air[k] = 0.55 * fres * clamp(s + 0.35, 0, 1);
-  P.night[k] = clamp(-s * 3 + 0.1, 0, 1);
-  let Hx = L[0], Hy = L[1], Hz = L[2] + 1; const hl = Math.hypot(Hx, Hy, Hz) || 1; Hx /= hl; Hy /= hl; Hz /= hl;
-  const ndh = Math.max(0, nx * Hx + ny * Hy + nz * Hz), p12 = ndh ** 12;
-  P.spec[k] = day > 0 ? (p12 ** 5.8 * 0.38 + p12 * 0.1) * day * 255 : 0;
-}
-
-/** The sphere's image now, lit from L: the day side, a warm terminator, the night side dark with the colonies' lights,
- * and Argos's shadow if it falls on the planet. (The light's part is made once: mplLightPrep.) */
-function mplShade(t, st) {
-  const M = MPL.map, G = MPL.geo, n = G.n, img = MPL.sphere.img || (MPL.sphere.img = MPL.sphere.ctx.createImageData(n, n)), px = img.data;
-  const rot = st.rot, crot = (t / MPLANET.clouds) * Math.PI * 2, W = M.W, H = M.H, TAU = Math.PI * 2, [Lx, Ly, Lz] = st.L;
-  const P = mplLightPrep(G, st.L);
-  // Argos's shadow: where the line from it away from Corvane meets the planet (unit sphere), if it does.
-  let sh = null;
-  const m = st.moon, md = m.x * Lx + m.y * Ly + m.z * Lz;
-  if (md > 0) { const q = m.x * m.x + m.y * m.y + m.z * m.z, disc = md * md - (q - 1); if (disc > 0) { const tt = md - Math.sqrt(disc); sh = [m.x - Lx * tt, m.y - Ly * tt, m.z - Lz * tt]; } }
-  const shr2 = 0.13 * 0.13, Q = MPL.shq || (MPL.shq = { s: [0], day: [0], lit: [0], warm: [0], fk: [0], air: [0], night: [0], spec: [0] });
-  const rotU = rot / TAU, crotU = crot / TAU;
-  for (let k = 0; k < n * n; k++) {
-    const e = G.edge[k];
-    if (e < 0) continue;
-    const v = Math.min(H - 1, Math.max(0, ((0.5 - G.lat[k] / Math.PI) * H) | 0)), lo = G.lon[k] / TAU;
-    let u = (lo - rotU) % 1; if (u < 0) u += 1; // (it turns west to east: the land moves to the right)
-    let uc = (lo - crotU) % 1; if (uc < 0) uc += 1;
-    const ti = v * W + ((u * W) | 0), tc = v * W + ((uc * W) | 0), ts = v * W + ((((uc + 0.004) % 1) * W) | 0);
-    // (under Argos's shadow the light is worked out again for the darker s)
-    let L0 = P, j = k;
-    if (sh) {
-      const nx = G.nx[k], ny = G.ny[k], nz = G.nz[k], d2 = (nx - sh[0]) ** 2 + (ny - sh[1]) ** 2 + (nz - sh[2]) ** 2;
-      if (d2 < shr2) { const s0 = P.s[k]; mplLit(Q, 0, s0 - (1 - d2 / shr2) * Math.max(0, s0) * 0.85, nx, ny, nz, st.L); L0 = Q; j = 0; }
-    }
-    const day = L0.day[j], cl = M.cloud[tc] / 255, csh = M.cloud[ts] / 255;
-    let r = M.tex[ti * 3], g = M.tex[ti * 3 + 1], b = M.tex[ti * 3 + 2];
-    const shade = (1 - 0.28 * csh * (1 - cl) * day) * (1 - 0.2 * cl); // (a cloud's shadow falls a little east of it)
-    r *= shade; g *= shade; b *= shade;
-    r += (247 - r) * cl * 0.92; g += (247 - g) * cl * 0.92; b += (250 - b) * cl * 0.92;
-    const lit = L0.lit[j], warm = L0.warm[j] * (0.6 + 0.4 * (1 - cl));
-    r *= lit + 0.3 * warm; g *= lit + 0.1 * warm; b *= lit - 0.02 * warm;
-    if (!M.land[ti] && day > 0) { const sp = L0.spec[j] * (1 - cl); r += sp; g += sp * 0.95; b += sp * 0.85; }
-    const fk = L0.fk[j], air = L0.air[j];
-    r = r * fk + 77 * air; g = g * fk + 140 * air; b = b * fk + 255 * air;
-    const night = L0.night[j];
-    if (night > 0) { const Lt = M.lights[ti] / 255; if (Lt) { const a = Lt * night * fk * fk * (1 - 0.7 * cl); // (dimmer toward the edge, through more air)
-      r += 255 * a; g += 190 * a; b += 110 * a; } }
-    const o = k * 4;
-    px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255 * e;
-  }
-  MPL.sphere.ctx.putImageData(img, 0, 0);
 }
 
 /* ------------------------------------------------------------------ the war down there */
@@ -480,7 +342,7 @@ function mplWarDraw(g, st, still) {
     const s = r * 0.07 * (0.6 + 0.4 * p.z), fl = still ? 1 : 0.8 + 0.2 * Math.sin(MPL.t * 7 + f.u * 50);
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, f.a * 2) * p.night * 0.5 * fl * p.z;
     g.drawImage(fire, p.x - s, p.y - s, s * 2, s * 2);
-    if (p.night < 0.7) { g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, f.a * 2) * (1 - p.night) * 0.35 * p.z; g.drawImage(smoke, p.x - s * 1.6 + s * 0.6, p.y - s * 0.7, s * 3.2, s * 1.4); }
+    if (p.night < 0.7) { g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, f.a * 2) * (1 - p.night) * 0.4 * p.z; for (let k = 0; k < 4; k++) { const d = s * (0.12 + 0.07 * k), x = p.x + s * 0.16 * k, y = p.y - s * 0.1 * k * (1 + 0.3 * k); g.drawImage(smoke, x - d, y - d * 0.8, d * 2, d * 1.6); } } // (a thin plume leaning with the wind: one wide puff was a gray smudge on the sharp sea)
   }
   g.globalCompositeOperation = 'lighter';
   // gunfire and shells: small sharp bursts
@@ -552,25 +414,11 @@ function mplStar(g, Lo, t, saver) {
   g.restore();
 }
 
-/** The Ring round the planet, `half` 'back' or 'front', brightest on the side toward Corvane. */
+/** The Ring round the planet, `half` 'back' or 'front' (js/menuplanet-face.js: mpfRing); a nuclear blast lights it a moment. */
 function mplRing(g, st, half) {
-  const { px, py, r, L } = st;
-  g.save();
-  g.translate(px, py); g.rotate(MPLANET.tilt);
-  const bands = [[1.92, 0.09, 0.16], [1.81, 0.04, 0.46], [1.69, 0.07, 0.3], [1.56, 0.03, 0.18], [1.46, 0.05, 0.24]];
-  const ang = Math.atan2(L[1], L[0]) - MPLANET.tilt, lx = Math.cos(ang), ly = Math.sin(ang);
-  const gr = g.createLinearGradient(-lx * r * 2, -ly * r * 2, lx * r * 2, ly * r * 2);
-  const lit = 0.55 + 0.45 * Math.max(0, -L[2]); // (back-lit, the Ring glows through)
-  gr.addColorStop(0, 'rgba(120,110,120,0.5)'); gr.addColorStop(1, `rgba(244,230,206,${lit})`);
-  const nk = MPL.war.nuke && MPL.war.nuke.p < 0.08 ? (1 - MPL.war.nuke.p / 0.08) : 0; // (the blast lights the Ring a moment)
-  for (const [rk, wk, a] of bands) {
-    g.globalAlpha = Math.min(1, a * 1.8 + nk * 0.4); g.strokeStyle = nk > 0.3 ? 'rgba(250,250,255,0.9)' : gr; g.lineWidth = Math.max(1, r * wk);
-    g.beginPath();
-    if (half === 'back') g.ellipse(0, 0, r * rk, r * rk * 0.22, 0, Math.PI, Math.PI * 2);
-    else g.ellipse(0, 0, r * rk, r * rk * 0.22, 0, 0, Math.PI);
-    g.stroke();
-  }
-  g.restore();
+  mpfPaint(g, half, st.L);
+  const N = MPL.war.nuke;
+  if (N && N.p < 0.08) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= 0.7 * (1 - N.p / 0.08); mpfPaint(g, half, st.L); g.restore(); }
 }
 
 /** Argos's face, made once: an equirectangular map (MPLANET.moonTex wide) of grey regolith, the darker, smoother maria
@@ -794,13 +642,7 @@ function mplDraw(dt, still, saver) {
     if (st.moon.z < 0) mplMoon(g, st);
     mplCarriers(g, st, t, false);
     mplRing(g, st, 'back');
-    // the halo of air: blue, as the Contingency globe's, thicker on the side toward Corvane
-    const hx = st.px + st.L[0] * st.r * 0.07, hy = st.py + st.L[1] * st.r * 0.07;
-    const atm = g.createRadialGradient(hx, hy, st.r * 0.94, hx, hy, st.r * 1.2);
-    atm.addColorStop(0, 'rgba(110,170,255,0.55)'); atm.addColorStop(0.25, 'rgba(92,150,255,0.22)'); atm.addColorStop(1, 'rgba(92,150,255,0)');
-    g.fillStyle = atm; g.beginPath(); g.arc(hx, hy, st.r * 1.2, 0, Math.PI * 2); g.fill();
-    g.imageSmoothingEnabled = true;
-    g.drawImage(MPL.sphere.c, st.px - st.r, st.py - st.r, st.r * 2, st.r * 2);
+    mpfPaint(g, 'planet');
     mplWarDraw(g, st, still);
     mplRing(g, st, 'front');
     if (!saver && !still) mplRingfall(g, st, dt);
@@ -817,22 +659,16 @@ function mplDraw(dt, still, saver) {
 function menuPlanetCovers() { return ((!!MPL.c && MPL.on) || (typeof MCO !== 'undefined' && MCO.on)) && !document.hidden; } // (Colony at night too: js/menucolony.js)
 
 function mplResize() {
-  const c = MPL.c, box = c.parentElement.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 1.5);
+  const c = MPL.c, box = c.parentElement.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, MPLANET.dpr[MPF.gl ? 1 : 0]);
   const w = Math.max(1, Math.round(box.width)), h = Math.max(1, Math.round(box.height));
   const sv = typeof gfxStep === 'function' && gfxStep() === 'saver';
   if (w === MPL.w && h === MPL.h && d === MPL.dpr && sv === MPL.saver) return false;
   MPL.w = w; MPL.h = h; MPL.dpr = d; MPL.saver = sv;
   c.width = Math.round(w * d); c.height = Math.round(h * d);
   MPL.sky = mplMakeSky(c.width, c.height);
-  const saver = typeof gfxStep === 'function' && gfxStep() === 'saver';
-  const Lo = mplLayout(w, h), n = Math.max(48, Math.min(saver ? MPLANET.resSaver : MPLANET.res, Math.round(Lo.r * 2 * d)));
+  const Lo = mplLayout(w, h);
   mplMarks(Lo);
-  if (!MPL.geo || MPL.geo.n !== n) {
-    MPL.geo = mplGeometry(n);
-    const sc = document.createElement('canvas');
-    sc.width = sc.height = n;
-    MPL.sphere = { c: sc, ctx: sc.getContext('2d'), img: null };
-  }
+  mpfSize(Lo, d, sv);
   return true;
 }
 
@@ -846,14 +682,14 @@ function mplFrame(now) {
   const dt = MPL.last ? Math.min(0.25, (now - MPL.last) / 1000) : 0;
   MPL.last = now;
   const resized = mplResize();
-  if (!MPL.map.done) { MPL.map.step(7); const g = MPL.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(MPL.sky, 0, 0); MPL.last = 0; return; } // (the sky while the planet is made)
+  if (!MPL.map.done || (!MPL.fade && mpfMake(mplLayout(MPL.w, MPL.h).L))) { if (!MPL.map.done) MPL.map.step(7); const g = MPL.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(MPL.sky, 0, 0); MPL.last = 0; return; } // (the sky while the planet is made)
   MPL.fade = Math.min(1, (MPL.fade || 0) + dt * 1.5);
   MPL.open += dt;
   MPL.t += still ? dt * 0.03 : dt; // (reduced motion: near-still)
   const Lo = mplLayout(MPL.w, MPL.h);
   MPL.st = mplState(MPL.t, Lo);
   mplWarTick(dt, still, saver);
-  if (!saver || resized || (MPL.frame = (MPL.frame || 0) + 1) % 2 === 0) mplShade(MPL.t, MPL.st);
+  if (!saver || resized || MPF.gl || !MPF.pic || (MPL.frame = (MPL.frame || 0) + 1) % 2 === 0) mpfFace(MPL.t, MPL.st);
   mplDraw(dt, still, saver);
 }
 
@@ -881,8 +717,9 @@ function mplMake(menu) {
   c.setAttribute('aria-hidden', 'true');
   menu.insertBefore(c, menu.firstChild);
   MPL.c = c; MPL.g = c.getContext('2d');
+  mpfGl();
   MPL.map = mplMakeMap();
-  MPL.t = 128; // (it opens with the Rust, the coral world, toward you)
+  MPL.t = MPLANET.t0;
   MPL.nukeNow = mplNuke; // (a debug hook: the rare blast, at once)
 }
 

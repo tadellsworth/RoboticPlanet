@@ -818,13 +818,31 @@ function lmHoldRing(ctx, L, ox, oy, z) {
 /** Glass Lake's or the crater's picture with its drifted rim taken off the deposits beside it, which it would half bury (made again when one is dug out; kept: only drawing asks). */
 const _lmDug = new WeakMap();
 function lmDug(L, art) {
-  let key = ''; const at = [];
+  let key = (R.gpuResets || 0) + '/'; const at = [];
   for (let j = Math.max(0, L.y - 5); j <= Math.min(S.H - 1, L.y + 5); j++) for (let i = Math.max(0, L.x - 7); i <= Math.min(S.W - 1, L.x + 7); i++) { const t = tIdx(i, j); if (S.res[t] && S.res[t] !== R_OIL && !L.area.includes(t)) { at.push([i - L.x, j - L.y]); key += t + ','; } }
   if (!at.length || !(art.img.naturalWidth || art.img.width)) return art;
   let o = _lmDug.get(L); if (o && o.key === key && o.of === art && o.made === R.gpuResets) return o.art;
   const c = document.createElement('canvas'), w = c.width = art.img.naturalWidth || art.img.width, h = c.height = art.img.naturalHeight || art.img.height, g = c.getContext('2d'), k = w / (art.scale || 1); g.drawImage(art.img, 0, 0); g.globalCompositeOperation = 'destination-out';
   for (const [x, y] of at) { const X = w / 2 + x * k, Y = h / 2 + y * k, r = 0.95 * k, f = g.createRadialGradient(X, Y, 0, X, Y, r); f.addColorStop(0, '#000'); f.addColorStop(0.5, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(X - r, Y - r, 2 * r, 2 * r); }
   _lmDug.set(L, (o = { key, of: art, made: R.gpuResets, art: { ...art, img: c, mips: null } })); return o.art;
+}
+/** Tracks and roads laid over Glass Lake or the crater, drawn over its picture, which covers the ones in the ground's own (a canvas of them, made again when one of them changes; kept: only drawing asks). */
+const _lmWays = new WeakMap(), LM_WAYS = { lake: [6, 4], crater: [4, 4] }; // (how far the picture reaches, in tiles)
+function lmWays(ctx, L, ox, oy, z) {
+  const [rx, ry] = LM_WAYS[L.id], x0 = Math.max(0, L.x - rx), y0 = Math.max(0, L.y - ry), x1 = Math.min(S.W, L.x + rx + 1), y1 = Math.min(S.H, L.y + ry + 1), px = hdLevel(z) || 32;
+  let key = px + (ART['rail-straight-0'] ? 'r' : '') + (ART['road-straight-0'] ? 'o' : '') + '/' + (S.roadVer || 0) + '/' + (S.railVer || 0) + '/' + (R.gpuResets || 0), o = _lmWays.get(L);
+  if (!o || o.ver !== key) {
+    const at = []; for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const t = tIdx(i, j); if ((S.road[t] || (S.rail && S.rail[t])) && !S.bAt[t] && S.terrain[t] === T_GROUND && ((i - L.x) / (rx + 0.2)) ** 2 + ((j - L.y) / (ry + 0.2)) ** 2 <= 1) at.push(t); }
+    if (o && o.c) o.c.width = 0; o = { ver: key, at, sig: null, c: null }; _lmWays.set(L, o);
+  }
+  if (!o.at.length) return;
+  let sig = ''; for (const t of o.at) sig += wayOwner(t) + ',' + (S.pave[t] || 0) + ',' + (S.wear ? (S.wear[t] / 250) | 0 : 0) + ';'; // (whose it is, its surface, how worn)
+  if (sig !== o.sig) {
+    o.sig = sig; const c = o.c || (o.c = document.createElement('canvas')), g = c.getContext('2d'), k = px / TP, prev = R.drawScale, was = R.inMap;
+    c.width = (x1 - x0) * px; c.height = (y1 - y0) * px; g.hdScale = k; g.setTransform(k, 0, 0, k, -x0 * px, -y0 * px); R.drawScale = k; R.inMap = true;
+    try { for (const t of o.at) { const i = t % S.W, j = (t / S.W) | 0; if (S.road[t]) drawRoad(g, i, j, i * TP, j * TP); if (S.rail && S.rail[t]) drawRail(g, i, j, i * TP, j * TP, t); } } finally { R.inMap = was; R.drawScale = prev; }
+  }
+  ctx.drawImage(o.c, ox + x0 * z, oy + y0 * z, (x1 - x0) * z, (y1 - y0) * z);
 }
 /** The flat ones, drawn with the ground (before its light, which grades them with it): Glass Lake's ice, Silent Crater, the town's lawns and street, the geyser's terraces, a wreck's furrow. */
 function lmGround(ctx, ox, oy, z, inView) {
@@ -836,6 +854,7 @@ function lmGround(ctx, ox, oy, z, inView) {
     const art = flat && lmArt(flat);
     if (art) {
       drawArtRaw(ctx, L.id === 'lake' || L.id === 'crater' ? lmDug(L, art) : art, cx, cy, z); // (as it is: the ground's light grades it after)
+      if (L.id === 'lake' || L.id === 'crater') lmWays(ctx, L, ox, oy, z);
       if (L.id === 'town' && !old) { // (its buildings' shadows, each time of day's own; Moving night: the time it is there)
         skyAt(L.x + 0.5, L.y + 0.5);
         for (const k of small ? ['n'] : ['n', 's']) { const sh = lmArt('lm-pt-shade-' + k); if (sh) drawArt(ctx, sh, cx, cy, z); }
