@@ -93,7 +93,7 @@ RHO0, RHO1, RN = 1.30, 2.16, 8192                # the Ring's profile, one line 
 
 def ring_profile():
     """The Ring from its inner edge to its outer one: its optical depth and its color, [tau, r, g, b] by radius, and softer and softer copies
-    of it (each twice as soft): bands, some thousand ringlets of every width, two clean gaps, grey grit in the thin parts, coral dust in the thick."""
+    of it (each twice as soft): bands, some thousand ringlets of every width, two clean gaps, gray grit in the thin parts, coral dust in the thick."""
     rho = np.linspace(RHO0, RHO1, RN); t = sum(d * np.exp(-((rho - r0) / w) ** 2) for r0, w, d in RING_BANDS); rng = np.random.default_rng(77)
     def lines(f, n): return np.interp(rho * f, np.arange(int(RHO1 * f) + 3), rng.normal(0, 1, int(RHO1 * f) + 3)) * n
     fine = sum(lines(f, 0.17 * (30 / f) ** 0.18) for f in (22, 41, 77, 140, 260, 430))
