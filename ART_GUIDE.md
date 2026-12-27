@@ -1683,7 +1683,7 @@ minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
 
 `node tools/contingency-atlas-test.js` checks the same from the game's side. After a change to the planet also remake what is
 drawn from its picture: `python3 tools/atlas/finer.py GROUND`, then `python3 renderer/post/orbital_sky.py GROUND art/orbital`, `GROUND=GROUND python3 tools/ringsky/ringsky.py`,
-`python3 tools/menu_icons.py . art/menu`, then `python3 tools/atlas/make.py orbit thennow`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
+`python3 tools/menu_icons.py . art/menu`, then `GROUND=GROUND python3 tools/ringsky/ringsky.py lore tools/atlas/out/orbit` and `python3 tools/atlas/make.py orbit thennow`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
 `js/contingency-draw.js`; the per-pixel globe in `cglShade2d` mirrors it: change both). In the one-file build the pictures
 are `dist/globe.js` (2048, clouds and lights) and `dist/globe-hd.js` (4096), fetched when Contingency first opens.
 
@@ -1704,7 +1704,7 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 
 | File | Size | What, and how it was made |
 |---|---|---|
-| `lore/ithaca.webp` | 1280×720 | Ithaca I from orbit: the planet by day with the Ring across it, Argos, a few ringfall streaks and Corvane top left. Put together from the Ring map's own pictures (`art/ring/`) by `python3 tools/atlas/make.py orbit`, which also crops `art/menu/campaign.webp` from it. |
+| `lore/ithaca.webp` | 1280×720 | Ithaca I from orbit: the planet by day with the Ring across it, Argos, a few ringfall streaks and Corvane top left. The Ring map's own planet painted in full daylight (`GROUND=GROUND python3 tools/ringsky/ringsky.py lore tools/atlas/out/orbit`), put together by `python3 tools/atlas/make.py orbit`, which also crops `art/menu/campaign.webp` from it. |
 | `lore/ithaca-then-now.webp` | 1600×840 | Ithaca I, then and now, on the guide's Ithaca I page (Dec 23 2026; it replaced the catalog plate, whose numbered planets read as "Corvane IV"): two globes in two plates, the same face (longitude −106°, latitude 16°), size and light. Left, as the survey found it at T−60: coral rock, dust and ice, the Bloom in wide bands along the ringfall belt and either side of it (LORE.md: Before the garden), hardly any of it in the Rust, which is the same bare ground in both. Right, as it is now: the Contingency globe's own face. Made by `python3 tools/atlas/make.py thennow` (`tools/atlas/then_now.py`, fixed seeds, under two minutes) from `globe/ithaca-4096.webp`, the clouds and `tools/atlas/data/territory.png`: the relief is read off the globe's own picture and lit again over bare ground, so coasts, mountains, rivers, seas, caps and the Cinderlands are the same in both. `FACE`, `LIGHT` and the Ring's `OPEN` and `SLANT` are at its top, the bands in `bloom`. No words in it: the page writes the dates over it, and shows it as two halves (`.lp-pair` in style.css), cut closer on a phone so the globes are bigger. About 180 KB. |
 | `lore/atlas.webp` | 2400×1620 | The atlas of Ithaca I (LORE.md: The atlas, approved by the owner): every region, territory, sea and named place, the ringfall belt, Argos in the corner. The planet's own picture lettered, made by `python3 tools/atlas/make.py atlas` (`tools/atlas/atlas.py`: where each name goes, the legend, Argos); shown on the guide's The atlas page, a tap enlarging it. `lore/atlas-globe.webp` (1760×680): three sides of the globe, from the same command. |
 | `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face (`js/menuplanet.js`, and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
@@ -3434,9 +3434,9 @@ true Ithaca I, every coast, range, river and town where the atlas has it, and sh
 | File (`art/ring/`) | Size | What |
 |---|---|---|
 | `sky.webp` | 2048×1280, opaque | The deep sky: a blue-black, nearly one colour (about 20 of 255), the galaxy's band as faint folded cloud with lanes of dust before it, a hint of violet, the Ring's own far rubble strewn across it in drifts, a grain of faint stars. Scaled to cover the view. About 60 KB |
-| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1392×1392, alpha | Ithaca I, 648 px in radius, for each time of day, seen from over 26° north, 90° west (`view` in `ring-art.js`): the Rust with its rivers toward you on the left, the Spine's snow down the middle, Greenreach to its right, the tan east and the strait beyond, the ice cap at the top, the Shoals' teal shallows at the lower right. Every place is where `tools/atlas/view.py` says, its color and height read from the finer ground ("Ithaca I's finer ground"), its slopes lit from the picture's own sun, so the relief turns over between evening and morning. A little real weather over it, off the coasts, ranges and ice that make the face known: fronts drawn out along the wind and wound round a few storms, thin high ice cloud in threads, flocks of small fair-weather clouds over Greenreach, each lit and throwing its shadow. The air: blue toward the limb, warm along the line between day and night, a thin rim of light that is gone on the far side. After dark just enough light from the Ring to know the coasts, and the towns as hundreds of small amber lights, thickest at each town's heart. The Ring's part that passes in front is in this picture, with its shadow on the ground. Mean brightness about 60 of 255 by day, 34, 17 and 32 at evening, night and morning. 150 to 300 KB each |
+| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1392×1392, alpha | Ithaca I, 648 px in radius, for each time of day, seen from over 26° north, 90° west (`view` in `ring-art.js`): the Rust with its rivers toward you on the left, the Spine's snow down the middle, Greenreach to its right, the tan east and the strait beyond, the ice cap at the top, the Shoals' teal shallows at the lower right. Every place is where `tools/atlas/view.py` says, its color and height read from the finer ground ("Ithaca I's finer ground"), its slopes lit from the picture's own sun, so the relief turns over between evening and morning. A little real weather over it, off the coasts, ranges and ice that make the face known: fronts drawn out along the wind and wound round a few storms, thin high ice cloud in threads, each lit and throwing its shadow; the continents that make the face known (the Rust, Greenreach, the Long Grass) lie clear. The snow of the ranges lies on worn ridges with a ragged edge (`snows`). The air: blue toward the limb, warm along the line between day and night, a thin rim of light that is gone on the far side. After dark just enough light from the Ring to know the coasts, and the towns as hundreds of small amber lights, thickest at each town's heart. The Ring's part that passes in front is in this picture, with its shadow on the ground. Mean brightness about 60 of 255 by day, 34, 17 and 32 at evening, night and morning. 150 to 300 KB each |
 | `ring-day.webp`, `ring-evening.webp`, `ring-night.webp`, `ring-morning.webp` | 2472×1032, alpha | The whole Ring as a picture of its own (the planet 600 px in radius), drawn behind the planet: three gaps and many ringlets, coral cream, grayer inside, the planet's shadow falling across it with a soft edge, slanted −0.32 rad as everywhere else. Nothing is painted where the planet will hide it. Solid under the bands, falling off in 16 soft steps toward its edges and gaps; its color is worked out for the sky it's laid on (`SKY`), so that it runs on without a step into the part that passes before the planet. 47 to 57 KB each |
-| `argos-day.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110): highlands, darker maria, craters, a few rayed, in a dark grey; lit, and backlit as a thin crescent with coral planetshine. 5 and 3 KB |
+| `argos-day.webp`, `argos-morning.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110): highlands, darker maria, craters, a few rayed, in a dark grey; lit from the left by day and in the evening, from the right in the morning, as the planet is, and backlit as a thin crescent with coral planetshine. 5, 5 and 3 KB |
 | `corvane.webp` | 384×384, additive | The star: a small white disc too bright to look at, a tight glow going orange outward, short faint threads of glare. Drawn with `lighter`. 7 KB |
 | `rocks.webp` | 960×480, alpha | Six drifting Ring rocks, a row each, at 12 turns (80 px cells) with the light always from the upper left; the near rocks' recipe (`renderer/terrain/space_rock.py`), darker and a step out of focus. The game shows two neighbouring turns, one fading into the other. 52 KB |
 | `ring-art.js` | | `window.RING_ART`: each picture's size (and the middle and radius of the planet, the Ring and Argos), `view` (which side of the planet it is and where the light comes from) and the layout: where the planet and Argos sit and how big (a share of the view's shorter side; `wide` and `tall` for an upright phone), Corvane's place for each time of day in the planet's radii from its middle (night: behind it), its size, how many rocks |
@@ -3452,17 +3452,19 @@ pan, darkened as the rocks go into the shadow) and the ringfall streaks. Graphic
 reduced motion: nothing moves. Loaded only for The Ring, The Graveyard and The Void Fleet (`ensureRingArt`); in the one-file build
 `dist/ring-art.js`. Of the planet and the Ring only this time of day's pictures and those due in the next 45 seconds are loaded and kept
 (`ringKeep`; the night's too once a Ring eclipse is announced, and all four under Moving night); after a jump in photo mode the last ones stay till the new are in.
-The planet is laid on whole pixels, the Ring round its middle to a part of one, so that the two always meet. Till they're in (or if they fail), a plain deep sky
-and the planet's dark disc.
+The planet is laid on whole pixels, the Ring round its middle to a part of one, so that the two always meet. They are sent for as soon as one of these
+maps is chosen, the planet of the hour a game starts in before any other picture (`ensureSkyArt`, `spaceHour`). Till they're in (or if they fail), a plain deep sky
+and the planet's dark disc; then they fade in over 0.6 seconds (`farKeep`, `farDraw`; at once under reduced motion).
 One set serves every screen: drawn 1 to 1 at 1440×900 with a pixel ratio of 2, smaller on 2560×1440 and 1920×1080.
 
 To change it: first the finer ground, once (`python3 tools/atlas/finer.py folder disc`), then `GROUND=folder python3 tools/ringsky/ringsky.py
 [look] [folder] [names]` (numpy, scipy, Pillow; about a minute a planet, 2 GB) paints every picture, or only the ones named, and writes
 `ring-art.js` into `art/ring/`; `RP=300 SS=1` before it paints small quick ones, to try things. Then `python3 tools/planet-check.py` has to
 pass: it lays the atlas over the finished pictures and says whether the regions' colors, the coasts, the ice, the towns, the brightness and
-the grain are right. How bright each hour is: `expo` in its line of `LOOK` (`lights` the towns, `ring` the Ring).
+the grain are right. How bright each hour is: `expo` in its line of `LOOK` (`lights` the towns, `ring` the Ring, `ice` the ice cap, `glint` the sun on the water,
+`red` how red the low sun). The look `lore` paints the same planet in full daylight, for the Lore guide.
 The cloud is one height map (`weather`), placed by hand over the true map (longitude, latitude, half its width and height in degrees, turn,
-how much): `FRONTS` the banks, `WISPS` the high veils, `PUFFS` the small ones, `STORMS` where it winds up, `CLEAR` what stays free of it;
+how much): `FRONTS` the banks, `WISPS` the high veils, `PUFFS` the small ones (few: from this far a scatter of them reads as dust), `STORMS` where it winds up, `CLEAR` what stays free of it;
 `cloud_light` works out how much it hides, its light and the shadow it casts. Paint all four hours
 after a change, or the clouds change shape as the day turns. The light directions, the planet's turn, the Ring's tilt and opening, the
 layout and Corvane's places are in the `LOOK` blocks at the end; the Ring's bands in `RING_BANDS`; the sky's band and
@@ -3489,19 +3491,22 @@ Greenreach behind them, out to the limb. Look the same places up on the atlas an
 1. *The ground without its light* (`skin`). The atlas paints a soft light from the upper left into its ground. It is worked out
    again from the heights and divided out of the colors, so each hour can light the ground from where Corvane really stands. The
    flat faces that the rivers' carving leaves on the steepest slopes are rounded, their edges bent a little, and gullies run down
-   them. No hill, coast or river is added or moved.
+   them. The camera stands nearer to the Rust than the painting's finest detail bears, so there the dry ground is worn once more (`rust`):
+   side valleys and stream beds, ragged sheets of dark rock, dunes, a few fields along the rivers, and the rivers half as wide with clean banks. The snow lies on
+   the crests with a ragged edge (`snow`), and every coast comes down to the water with a thin line of sand (`shore`). No range, coast or
+   river is moved.
 2. *The hour's light* (`VIEW`, `LIGHT`). Corvane's place in the sky gives the lit and dark sides and the cast shadows
    (`planet.c`), redder the lower it stands; the sky fills the shade; the water has a soft sheen. By night the Ring's light shows a
    trace of the land, and the towns are the atlas's own lights, gathered along streets, none of them on the water.
-3. *Weather* (`WEATHER`): one small storm over the deep strait, a few flocks of fair-weather heads and a thin veil or two, each
-   placed off the coasts and ranges that tell you where you are. It covers about 4% of the planet and casts its shadow on the ground.
+3. *Weather* (`WEATHER`): one small storm over the deep strait, wound round its eye, a few soft white banks and a thin veil or two, each
+   placed off the coasts and ranges that tell you where you are, the same at every hour. It covers about 2% of the planet and casts its shadow on the ground.
 4. *Air*: a thin blue veil that thickens toward the limb, the glow along the limb, and the Ring with its bands and its gaps. (The Ring's own
    shadow on the ground is left out. By this geometry the whole view would lie in its soft edge by day, an even dimming that would
    not read as a shadow.)
 
 ```
 python3 tools/atlas/finer.py GROUND                                 # once: the finer ground, kept out of git
-python3 renderer/post/orbital_sky.py GROUND art/orbital             # all four hours, about 15 minutes
+python3 renderer/post/orbital_sky.py GROUND art/orbital             # all four hours, about 25 minutes
 python3 renderer/post/orbital_sky.py GROUND DRAFT 1600 day dusk     # a half-size draft of some hours
 python3 tools/planet-check.py orb-day orb-dusk orb-night orb-morning    # is it still the true planet?
 ```
@@ -3516,7 +3521,7 @@ stand out by their cool gray, their smooth plates and their bright rims. Don't l
 
 | File | What | How it's drawn |
 |---|---|---|
-| `art/orbital/orb-day.webp` (3200 × 2000) | The whole view by day, opaque: space, the limb, the planet, the Ring | Behind the decks, drawn to cover the screen 1.2 × over (`ORB_SKY.cover`: 1.08 screen pixels to a painted one at most, on a 1440 × 900 screen at twice the pixels), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
+| `art/orbital/orb-day.webp` (4096 × 2560) | The whole view by day, opaque: space, the limb, the planet, the Ring | Behind the decks, drawn to cover the screen 1.2 × over (`ORB_SKY.cover`: 1.08 screen pixels to a painted one at most, on a 1440 × 900 screen at twice the pixels), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
 | `orb-dusk.webp` | Evening: Corvane low on the left, the east already dark, the first towns lit | Evening |
 | `orb-night.webp` | Night: the towns' lights, the Ring still sunlit | Night |
 | `orb-morning.webp` | Morning: Corvane low on the right, the west still dark | Morning. A picture of its own: dusk's mirrored would put the east where the west is |
@@ -3530,7 +3535,8 @@ down by whole pixels: 1 ms a frame without a graphics chip. **Graphics Saver** d
 lightning, no drift); **reduced motion** holds everything still.
 
 **Loading.** Only for an Orbital platforms map, and only the pictures the hour needs (`orbKeep`): this light's and, from 45 seconds
-before the light turns, the next one's; the others are let go. One open picture takes 26 MB, so the game holds 26 to 51 MB of them. A
+before the light turns, the next one's; the others are let go. One open picture takes 42 MB, so the game holds 42 to 84 MB of them. The first is sent for as soon as the map is chosen
+(`ensureSkyArt`, js/ring.js), before any other picture, and fades in over 0.6 seconds (`farDraw`; at once under reduced motion). A
 game starts in the morning, so its first picture is `orb-morning.webp` (181 KB). While a picture loads the last light's stays; before
 the first is in there is a dark planet under the same stars (`orbFar`, `ORB_SKY.wait`). In the one-file build all of them are in a
 bundle beside the page (`dist/orbital-art.js`, `window.ORBITAL_BUNDLE`).
@@ -5201,7 +5207,8 @@ somewhere else (with their `ring-art.js` and `orbital-art.js`), `--js FILE` at a
   can be told apart, the ice cap is white and there, snow ranges are brighter than the ground beside them, the sea is blue and its shallows turquoise and brighter than the deep.
 - **Always:** the coasts and ranges lie where the globe has them (1.5 px at most), the north pole is on this side, the Ring swings
   28 degrees from the equator as the ringfall belt says and is coral cream, by night the towns stand out, no picture is brighter or darker than the decks before it bear.
-- **Sharp:** drawn at most 1.1 times its painted size at 1440 × 900 on a 2x screen, 1920 × 1080 and 2560 × 1440, and with real detail in its finest pixels.
+- **Sharp:** drawn at most 1.1 times its painted size at 1440 × 900 on a 2x screen, 1920 × 1080 and 2560 × 1440, and with real detail in its finest pixels; from Orbital
+  platforms also where the ground is nearest (the Rust as rich there as Greenreach and the Shoals).
 
 It finds the views in the art lists, so write them there when you paint: `view` in `ring-art.js` is `{lon, lat, roll, tilt, open, light: {day: [x, y, z], ...}}`, in
 `orbital-art.js` `{lon, lat, heading, h, pitch, fov, sun: {day: [azimuth, elevation], dusk: ..., night: ..., morning: ...}, ring: [lon, lat]}` (`ring` is the axis of the Ring).

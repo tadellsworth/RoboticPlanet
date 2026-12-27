@@ -5,7 +5,7 @@
 #   python3 tools/atlas/make.py lines   js/contingency-globe.js, and the places in js/contingency-atlas.js
 #   python3 tools/atlas/make.py data    tools/atlas/data/: the land as small files other tools read (the Global War map)
 #   python3 tools/atlas/make.py atlas   the Lore guide's art/lore/atlas.webp and atlas-globe.webp (atlas.py)
-#   python3 tools/atlas/make.py orbit   the Lore guide's art/lore/ithaca.webp, from the Ring map's pictures (after tools/ringsky/ringsky.py; not in all)
+#   python3 tools/atlas/make.py orbit   the Lore guide's art/lore/ithaca.webp, from the Ring map's own planet (after tools/ringsky/ringsky.py lore tools/atlas/out/orbit; not in all)
 #   python3 tools/atlas/make.py thennow the Lore guide's art/lore/ithaca-then-now.webp, from art/globe/ (then_now.py; after pack, not in all)
 #   python3 tools/atlas/make.py check   the land borders are the rules' own; every marker and landmark stands on its territory
 #   python3 tools/atlas/make.py all     every step in turn

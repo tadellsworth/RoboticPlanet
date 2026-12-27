@@ -16,7 +16,7 @@ import view as V
 OLD_DISC = dict(lon=-136.8, lat=0, roll=18.33, tilt=-.32, open=.22, light=dict(day=[-.66, -.46, .50], evening=[-.86, -.36, -.30], night=[-.30, -.22, -.93], morning=[.84, .30, -.35]))
 OLD_ORBIT = dict(lon=-108, lat=-32, heading=42, h=.32, pitch=55, fov=64, sun=dict(day=[-74, 17], dusk=[-38, -26], night=[-30, -74]))
 LIMITS = dict(
-    hue=28, weak=.50, strong=1.7, share=.55,    # a region: its middle hue within this many degrees of the globe's, its strength between these times the globe's, and this share of its spots its own color
+    hue=28, weak=.50, strong=1.7, share=.55, dusk=.40,    # a region: its middle hue within this many degrees of the globe's, its strength between these times the globe's, and this share of its spots its own color
     apart=.55,                                  # the Rust and Greenreach: at least this much of the globe's own difference between them
     white=.085, ice=1.7, capshare=.010,         # the ice cap: this near white, this much brighter than the Rust in the same light, this much of the disc
     snow=1.22,                                  # the snow ranges: this much brighter than the ground beside them
@@ -24,6 +24,7 @@ LIMITS = dict(
     shallow=1.15,                               # the shallows: this much brighter than the deep
     off=1.5, fit=(.45, .35),                    # the coasts: at most this far off (px at a planet 420 px in radius; the orbit picture: at 2048 wide), and this good a fit (by day, in low light)
     stretch=1.10, grain=(.80, .70),             # drawn at most this much bigger than painted; the finest detail against the next finest (from afar, from close above)
+    near=4.2, even=.8,                          # the ground up close (the lower half of the picture from orbit), where a player looks down on it: its finest detail at least this strong (0..255), and the Rust's this much of the greatest region's there
     slant=(22, 34), ringhue=25, ringwarm=.022,   # the Ring: how far its plane swings from the equator (the ringfall belt's 28 degrees); coral cream, this near and this strong
     towns=1.6,                                  # by night the towns stand out from the land beside them by this much
     light=dict(day=(50, 80, 168), evening=(8, 40, 125), morning=(8, 40, 125), night=(4, 24, 95), **{'orb-day': (40, 66, 128), 'orb-dusk': (8, 34, 90), 'orb-morning': (8, 34, 90), 'orb-night': (7, 22, 80)}))   # brightness 0..255 over the planet: the mean between the first two, the 99th percentile under the third
@@ -59,9 +60,11 @@ def check(name, im, lon, lat, facing, sun, T, scale, night):
         for k, n in enumerate(T.names):
             m = lit & (kind == k); share = m.sum() / tot; full = T.full[n]
             if n == 'polar': continue
-            if share < .008: continue
+            if share < .008 and not (n == 'grass' and name == 'day'): continue
+            if n == 'grass' and name == 'day': m = see & (sun > .08) & (kind == k); share = m.sum() / tot     # (The Long Grass lies along the evening line: only its lit edge can show its gold)
+            if m.sum() < 200: continue
             a, b = med(ab, m), med(gab, m); d = (ab[m] * b).sum(-1) / size(b) ** 2; e = size_(ab[m] - b * d[:, None]) / size(b); own = ((d > .4) & (e < .75 * np.maximum(d, .4))).mean(); got[n] = a, b
-            say(turn(ang(a), ang(b)) <= lim['hue'] and lim['weak'] <= size(a) / size(b) <= lim['strong'] and own >= lim['share'], '%-15s %4.1f%% of the planet: hue %4.0f, on the globe %4.0f; strength %.2f of the globe\'s; %2.0f%% of it shows its own color' % (full, 100 * share, ang(a), ang(b), size(a) / size(b), 100 * own))
+            say(turn(ang(a), ang(b)) <= lim['hue'] and (lim['dusk'] if n == 'grass' else lim['weak']) <= size(a) / size(b) <= lim['strong'] and own >= lim['share'], '%-15s %4.1f%% of the planet: hue %4.0f, on the globe %4.0f; strength %.2f of the globe\'s; %2.0f%% of it shows its own color' % (full, 100 * share, ang(a), ang(b), size(a) / size(b), 100 * own))
         if 'rust' in got and 'green' in got: a = size(got['rust'][0] - got['green'][0]) / size(got['rust'][1] - got['green'][1]); say(a >= lim['apart'], 'the Rust against Greenreach: %.2f of the globe\'s difference' % a)
         else: say(False, 'the Rust and Greenreach are not both in view')
         cap = lit & (kind == T.names.index('polar')); rust = lit & (kind == T.names.index('rust'))
@@ -89,6 +92,15 @@ def check(name, im, lon, lat, facing, sun, T, scale, night):
         if a.sum() > 40: v = (y[a].mean() + 2) / (y[b].mean() + 2); say(v >= lim['towns'], 'the towns: %.1f times as bright as the land beside them' % v)
     lo_, hi_, top = lim['light'][name]; v = y[on & (f > .05)]; say(lo_ <= v.mean() <= hi_ and np.percentile(v, 99) <= top, 'brightness: mean %.0f (%d to %d), brightest hundredth %.0f (at most %d)' % (v.mean(), lo_, hi_, np.percentile(v, 99), top))
     if not night: G1, G2 = nd.gaussian_filter(y, .8), nd.gaussian_filter(y, 1.6); k = nd.binary_erosion(lit & (kind >= 0) & (f > .5), iterations=3); v = (y - G1)[k].std() / (G1 - G2)[k].std(); say(v >= lim['grain'][name[:3] == 'orb'], 'detail: the finest grain is %.2f of the next finest' % v)
+def upclose(im, lon, lat, facing, T):
+    """The lower half of the picture from orbit is right under the platforms: is there ground to look at, in every region of it? (Any picture is looked at 4096 wide, in squares of 64 px.)"""
+    H, W = im.shape[:2]; k = 4096 / W; W, H = 4096, round(H * k); big = lambda a, how: np.asarray(Image.fromarray(a.astype(np.float32)).resize((W, H), how)); y = big((im @ [.299, .587, .114]) * 255, Image.BICUBIC); lon, lat, facing = (big(a, Image.NEAREST) for a in (lon, lat, facing)); d = y - nd.gaussian_filter(y, 2); r = np.where(np.isnan(facing), -1, T.at(T.reg, np.nan_to_num(lon), np.nan_to_num(lat))); got = {}
+    for j in range(H // 2, H - 63, 64):
+        for i in range(0, W - 63, 64):
+            k = r[j:j + 64, i:i + 64]
+            if k[0, 0] >= 0 and (k == k[0, 0]).all(): got.setdefault(T.names[k[0, 0]], []).append(d[j:j + 64, i:i + 64].std())
+    v = {n: float(np.median(a)) for n, a in got.items() if len(a) >= 12}; top = max(v.values(), default=0)
+    say('rust' in v and min(v.values()) >= LIMITS['near'] and v['rust'] >= LIMITS['even'] * top, 'the ground up close, strength of its finest detail: %s (at least %.1f, the Rust at least %.2f of the most)' % (', '.join('%s %.1f' % (T.full[n], a) for n, a in sorted(v.items())), LIMITS['near'], LIMITS['even']))
 def ringcolor(im, m, what):
     m = m & (im[..., 3] > .35); v = (im[..., :3] @ [.299, .587, .114]); m &= v > np.percentile(v[m], 50) if m.sum() > 200 else m
     if m.sum() < 200: return say(False, what + ': not in view')
@@ -123,6 +135,7 @@ def main():
         if not want(n) or not os.path.exists(os.path.join(orb, n + '.webp')): continue
         im = rd(os.path.join(orb, n + '.webp'))[..., :3]; H, W = im.shape[:2]; y, x = np.mgrid[0:H, 0:W]; lon, lat, mu = C.ground((x + .5) / W, (y + .5) / H); az, el = math.radians(az), math.radians(el); l = math.cos(el) * (math.cos(az) * C.ahead + math.sin(az) * C.right) + math.sin(el) * C.up; sun = np.where(np.isnan(mu), -1, V.vec(np.nan_to_num(lon), np.nan_to_num(lat)) @ l); T.capwanted = False
         say_(n); check(n, im, lon, lat, mu, sun, T, W / 2048, t != 'day')
+        if t == 'day': upclose(im, lon, lat, mu, T)
         if fig: outline(fig, im, lon, lat, mu, T, n)
     print('\n' + ('FAIL: %d of these are not as they should be' % len(bad) if bad else 'PASS')); sys.exit(1 if bad else 0)
 if __name__ == '__main__': main()

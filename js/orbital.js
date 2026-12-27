@@ -22,7 +22,7 @@
  * Graphics Saver draws the picture and the stars only (no wisps, no lightning, no motion); reduced motion holds everything still.
  */
 
-const ORBV = { of: null, last: 0, t: 0, ver: -1, art: '', img: {}, asked: {}, tint: {}, far: null };
+const ORBV = { of: null, last: 0, t: 0, ver: -1, art: '', img: {}, asked: {}, tint: {}, far: null, old: null, since: 0 };
 
 /** Called once a frame on an orbital map: the day's grading is clipped to the decks (ringClipLand), so its outline is made again when a bridge moves. */
 function orbitalFrame() {
@@ -38,9 +38,9 @@ function orbitalFrame() {
  */
 const ORB_SKY = {
   cover: 1.2, slide: 0.1,
-  wisps: { n: 5, par: 0.05, vx: 3.4, vy: 0.5, alpha: 0.3 },
+  wisps: { n: 5, par: 0.05, vx: 3.4, vy: 0.5, alpha: { day: 0.14, night: 0.2 } },
   stars: { day: 0.45, dusk: 0.8, night: 1 },
-  wait: { w: 3200, h: 2000, limb: { cx: 0.5, cy: 0.79345, r: 0.68353 } },
+  wait: { w: 4096, h: 2560, limb: { cx: 0.5, cy: 0.79345, r: 0.68353 } },
 };
 /** Which picture each time of day shows. */
 const ORB_TOD = { day: 'orb-day', morning: 'orb-morning', evening: 'orb-dusk', night: 'orb-night' };
@@ -53,10 +53,12 @@ function ensureOrbArt() {
     const A = window.ORBITAL_ART;
     if (!A) { ORBV.art = 'failed'; return; }
     ORBV.art = 'in';
+    orbImg(ORB_TOD[spaceHour()]); // (the hour a game starts in, first of all: ensureSkyArt, js/ring.js)
     orbImg('orb-cloud');
   };
   if (window.ORBITAL_ART) { go(); return; }
   const s = document.createElement('script');
+  s.fetchPriority = 'high';
   s.src = window.ORBITAL_BUNDLE ? 'orbital-art.js' : 'art/orbital/orbital-art.js';
   s.onload = go;
   s.onerror = () => { ORBV.art = 'failed'; }; // (no pictures: the dark sky)
@@ -67,13 +69,13 @@ function orbImg(n) {
   if (ORBV.asked[n]) return;
   ORBV.asked[n] = true;
   const A = window.ORBITAL_ART;
-  loadImg((A.data && A.data[n]) || `art/orbital/${n}.webp`, (img) => { if (ORBV.asked[n]) ORBV.img[n] = img; });
+  loadImg((A.data && A.data[n]) || `art/orbital/${n}.webp`, (img) => { if (ORBV.asked[n]) ORBV.img[n] = img; }, null, n !== 'orb-cloud');
 }
 /** Are the pictures that light st (todNow) shows in? */
 function orbHas(st) { return !!(st && ORBV.img[ORB_TOD[st.a]] && ORBV.img[ORB_TOD[st.b]]); }
 /**
  * The pictures light st needs and the next light's, looked up 45 s ahead (as todFrame does its sets); the others are let go, since each takes
- * 26 MB once open. After a jump in time the old ones stay till the new are in, and while photo mode's slider moves the light they all stay.
+ * 42 MB once open. After a jump in time the old ones stay till the new are in, and while photo mode's slider moves the light they all stay.
  */
 function orbKeep(st) {
   const soon = S && TOD.over == null && todMode() === 'cycle' && !todHeld() ? todAt(S.time + 45) : st, want = new Set([st.a, st.b, soon.a, soon.b].map((n) => ORB_TOD[n]));
@@ -91,7 +93,7 @@ function orbWisps(key) {
   return (ORBV.tint[key] = [[0, 0.1], [0.45, 0.55], [0.2, 0.8]].map(([u, v]) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); g.drawImage(src, u * n, v * n, n * 1.4, n * 0.7, 0, 0, w, h);
-    g.globalCompositeOperation = 'source-atop'; g.fillStyle = key === 'day' ? 'rgba(74,84,108,0.8)' : key === 'dusk' ? 'rgba(70,52,50,0.88)' : 'rgba(20,28,50,0.9)'; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = key === 'day' ? 'rgba(150,158,172,0.8)' : key === 'dusk' ? 'rgba(70,52,50,0.88)' : 'rgba(20,28,50,0.9)'; g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'destination-in'; g.translate(w / 2, h / 2); g.scale(w / 2, h / 2);
     const m = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (let k = 0; k <= 8; k++) m.addColorStop(k / 8, `rgba(0,0,0,${(1 - (k / 8) ** 2) ** 1.5})`);
     g.fillStyle = m; g.fillRect(-1, -1, 2, 2); return c;
@@ -109,7 +111,7 @@ function skyWeather(ctx, lx, ly, lr, T, dark, z) {
   for (let i = 0; i < P.n; i++) {
     const h = (j) => hash2(i, j, 6161), w = mn * (0.26 + 0.20 * h(1)), hh = w * 0.42, fw = W + w * 1.2, fh = H + hh * 1.6;
     const x = ((((h(2) * fw - camx * P.par + T * P.vx * (0.7 + 0.6 * h(3))) % fw) + fw) % fw) - w * 0.6, y = ((((h(4) * fh - camy * P.par + T * P.vy) % fh) + fh) % fh) - hh * 0.8;
-    const a = P.alpha * (1 - 0.35 * dark) * under(x, y - hh * 0.3); if (a < 0.03) continue;
+    const a = (P.alpha.day * (1 - dark) + P.alpha.night * dark) * under(x, y - hh * 0.3); if (a < 0.03) continue;
     ctx.globalAlpha = a; ctx.drawImage(tiles[i % 3], x - w / 2, y - hh / 2, w, hh);
   }
   ctx.restore();
@@ -146,7 +148,7 @@ function orbitalSky(ctx, ox, oy, z) {
   const T = calm ? 0 : ORBV.t, d = Math.min(R.dpr || 1, 2), F = orbFar(st, R.w, R.h, d);
   const fx = clamp((R.cam.x / S.W) * 2 - 1, -1, 1), fy = clamp((R.cam.y / S.H) * 2 - 1, -1, 1);
   const x0 = Math.round(-F.mx * (1 + fx) * d) / d, y0 = Math.round(-F.my * (1 + fy) * d) / d;
-  ctx.drawImage(F.c, x0, y0, F.w, F.h);
+  farDraw(ctx, ORBV, x0, y0, F.w, F.h);
   if (!saver && F.st) skyWeather(ctx, x0 + F.lx, y0 + F.ly, F.lr, T, 1 - orbDaylight(F.st), z);
 }
 
@@ -163,7 +165,7 @@ function orbFar(st, W, H, d) {
   const P = ORB_SKY, A = st ? window.ORBITAL_ART : P.wait, sc = Math.max(W / A.w, H / A.h) * P.cover, DW = A.w * sc, DH = A.h * sc, L = Math.max(W, H) * P.slide;
   const mx = Math.floor(Math.min((DW - W) / 2, L)), my = Math.floor(Math.min((DH - H) / 2, L)), cw = W + 2 * mx, ch = H + 2 * my;
   const c = (ORBV.far && ORBV.far.c) || document.createElement('canvas'), pw = Math.round(cw * d), ph = Math.round(ch * d);
-  if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+  if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; ORBV.old = null; } else if (st && ORBV.far && !ORBV.far.st) farKeep(ORBV, c); // (the first picture's just in: it fades in over the dark planet)
   const g = c.getContext('2d'), x0 = (cw - DW) / 2, y0 = (ch - DH) / 2;
   g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   // The limb, and the stars above it: sharp at any size, brighter as the light goes.

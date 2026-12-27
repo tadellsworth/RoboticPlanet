@@ -26,7 +26,7 @@
  *     drifting rocks, ringfall or lens ghosts; reduced motion: everything holds still.
  */
 
-const RSP = { of: null, tiles: null, spr: {}, fit: new Map(), falls: [], next: 0, last: 0, t: 0, landFor: null, rocks: null, far: null, shown: null };
+const RSP = { of: null, tiles: null, spr: {}, fit: new Map(), falls: [], next: 0, last: 0, t: 0, landFor: null, rocks: null, far: null, shown: null, old: null, since: 0 };
 const _ra = { state: '', img: new Map() };
 
 /** Load The Ring's pictures (art/ring/ring-art.js: window.RING_ART, the list and layout; the pictures beside it). */
@@ -37,10 +37,12 @@ function ensureRingArt() {
     const A = window.RING_ART;
     if (!A) { _ra.state = 'failed'; return; }
     _ra.state = 'in';
+    for (const n of ['planet-', 'ring-']) ringImg(n + spaceHour()); // (the hour a game starts in, first of all)
     for (const name in A) if (A[name] && A[name].w && !/^(planet|ring)-/.test(name)) ringImg(name); // (the planet's: ringKeep)
   };
   if (window.RING_ART) { go(); return; }
   const s = document.createElement('script');
+  s.fetchPriority = 'high';
   s.src = window.RING_BUNDLE ? 'ring-art.js' : 'art/ring/ring-art.js';
   s.onload = go;
   s.onerror = () => { _ra.state = 'failed'; }; // (no pictures: the plain sky)
@@ -54,9 +56,41 @@ function ringImg(name) {
     e = { img: null };
     _ra.img.set(name, e);
     const A = window.RING_ART, d = A && A.data;
-    if (A && A[name]) loadImg(d && d[name] ? d[name] : `art/ring/${name}.webp`, (img) => { e.img = img; });
+    if (A && A[name]) loadImg(d && d[name] ? d[name] : `art/ring/${name}.webp`, (img) => { e.img = img; }, null, /^(planet|ring|sky)/.test(name));
   }
   return e.img;
+}
+
+/** The time of day a game starts in ('day', 'night', …), for the pictures sent for before there is one. */
+function spaceHour() { const m = typeof todMode === 'function' ? todMode() : 'day'; return m === 'night' ? 'night' : m === 'cycle' && typeof todAt === 'function' ? todAt(0).a : 'day'; }
+/** The planet's pictures for a space map (P: its SHAPE_PRESETS entry, or the game itself), sent for as soon as it's chosen: they're most of what the screen shows, and everything else takes its turn after them. */
+function ensureSkyArt(P) {
+  if (!P || typeof document === 'undefined') return;
+  if (P.orbital || P.orb) ensureOrbArt(); else if (P.asteroids || P.graveyard || P.vfleet || P.space) ensureRingArt();
+}
+
+/**
+ * The far layer's pictures come in softly the first time (FAR_FADE seconds; at once under reduced motion). V keeps that layer (V.far.c) and, for
+ * the while, what it showed before (V.old): farKeep is called just before the layer is painted again with something new in it, farDraw lays it down.
+ */
+const FAR_FADE = 0.6;
+function farIn(V) { return V.old ? clamp((performance.now() - V.since) / 1000 / FAR_FADE, 0, 1) : 1; }
+function farKeep(V, c) {
+  if (LESS_MOTION && LESS_MOTION.matches) { V.old = null; return; }
+  let o = V.old;
+  if (!o || o.width !== c.width || o.height !== c.height) { o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); } else { const g = o.getContext('2d'); g.globalAlpha = farIn(V); g.drawImage(c, 0, 0); g.globalAlpha = 1; }
+  V.old = o; V.since = performance.now();
+}
+function farDraw(ctx, V, x, y, w, h) {
+  const k = farIn(V);
+  if (k >= 1) V.old = null; else ctx.drawImage(V.old, x, y, w, h);
+  ctx.save(); ctx.globalAlpha = k * k * (3 - 2 * k); ctx.drawImage(V.far.c, x, y, w, h); ctx.restore();
+}
+/** The plain deep sky there is till the pictures are in. */
+function rspPlain(g, W, H) {
+  const bg = g.createLinearGradient(0, 0, W * 0.4, H);
+  bg.addColorStop(0, '#0b1124'); bg.addColorStop(0.5, '#070b17'); bg.addColorStop(1, '#04060d');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
 }
 
 /**
@@ -191,13 +225,15 @@ function rspLayout(A, day, W, H) {
 function rspFar(A, day, W, H, d) {
   const m = Math.round(Math.max(W, H) * 0.04), q = (v) => Math.round(v * 24), show = ringKeep(A, day), order = Object.keys(show).sort((a, b) => show[b] - show[a]);
   let got = order.join(' ');
-  for (const [n, e] of _ra.img) if (e.img && !/^(planet|ring)-/.test(n)) got += ' ' + n;
+  const has = new Set(order.length ? ['planet'] : []);
+  for (const [n, e] of _ra.img) if (e.img && !/^(planet|ring)-/.test(n)) { got += ' ' + n; has.add(n); }
   const key = [W, H, d, got, q(day.day), q(day.morning), q(day.evening), q(day.night)].join(',');
   if (RSP.far && RSP.far.key === key) return RSP.far;
   const c = (RSP.far && RSP.far.c) || document.createElement('canvas'), cw = W + 2 * m, ch = H + 2 * m;
-  if (c.width !== Math.round(cw * d) || c.height !== Math.round(ch * d)) { c.width = Math.round(cw * d); c.height = Math.round(ch * d); }
+  if (c.width !== Math.round(cw * d) || c.height !== Math.round(ch * d)) { c.width = Math.round(cw * d); c.height = Math.round(ch * d); RSP.old = null; } else if (RSP.far && [...has].some((n) => !RSP.far.has.has(n))) farKeep(RSP, c); // (something's just in)
   const g = c.getContext('2d');
   g.setTransform(d, 0, 0, d, 0, 0);
+  if (!RSP.far) { rspPlain(g, cw, ch); farKeep(RSP, c); }
   // the deep sky
   const sky = A.sky;
   if (ringImg('sky')) {
@@ -232,12 +268,13 @@ function rspFar(A, day, W, H, d) {
   g.setTransform(d, 0, 0, d, m * d, m * d);
   // Argos, lit, or backlit as the rocks go into the planet's shadow
   const M = A['argos-day'], mk = Lo.mr / M.r, mw = M.w * mk, mh = M.h * mk, dark = day.night + 0.5 * (day.evening + day.morning);
-  const ma = rspFit('argos-day', mw * d, mh * d), mb = A['argos-night'] && rspFit('argos-night', mw * d, mh * d);
+  const ma = rspFit('argos-day', mw * d, mh * d), mb = A['argos-night'] && rspFit('argos-night', mw * d, mh * d), am = day.morning && A['argos-morning'] ? day.morning / (1 - day.night || 1) : 0, mc = am > 0.01 && rspFit('argos-morning', mw * d, mh * d); // (in the morning Corvane stands on the other side)
   g.globalAlpha = 1;
   if (ma) g.drawImage(ma, Lo.mx - M.cx * mk, Lo.my - M.cy * mk, mw, mh);
+  if (mc) { g.globalAlpha = Math.min(1, am); g.drawImage(mc, Lo.mx - M.cx * mk, Lo.my - M.cy * mk, mw, mh); g.globalAlpha = 1; }
   if (mb && dark > 0.01) { g.globalAlpha = dark; g.drawImage(mb, Lo.mx - M.cx * mk, Lo.my - M.cy * mk, mw, mh); }
   g.globalAlpha = 1;
-  return (RSP.far = { key, c, m, Lo });
+  return (RSP.far = { key, c, m, Lo, has });
 }
 
 /**
@@ -253,9 +290,7 @@ function ringSpace(ctx, ox, oy, z) {
   const T = still ? 0 : RSP.t, d = Math.min(R.dpr || 1, 2), W = R.w, H = R.h, A = _ra.state === 'in' ? window.RING_ART : null;
   const camx = (R.cam.x - S.W / 2) * z, camy = (R.cam.y - S.H / 2) * z; // (how far the view has moved from the middle of the map, px)
   if (!A) { // (till the pictures are in: a plain deep sky)
-    const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
-    bg.addColorStop(0, '#0b1124'); bg.addColorStop(0.5, '#070b17'); bg.addColorStop(1, '#04060d');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    rspPlain(ctx, W, H);
     rspFalls(ctx, dt, calm);
     return;
   }
@@ -263,7 +298,7 @@ function ringSpace(ctx, ox, oy, z) {
   // the far layer, slid a little against the pan (the asteroids move with the view, it hardly at all)
   // (by whole pixels of the screen: laid down so, a layer this size costs a twentieth of what it does a fraction of a pixel off)
   const fx = Math.round(clamp(-camx * 0.02, -F.m, F.m) * d) / d, fy = Math.round(clamp(-camy * 0.02, -F.m, F.m) * d) / d;
-  ctx.drawImage(F.c, fx - F.m, fy - F.m, W + 2 * F.m, H + 2 * F.m);
+  farDraw(ctx, RSP, fx - F.m, fy - F.m, W + 2 * F.m, H + 2 * F.m);
   const sx = Lo.sx + fx, sy = Lo.sy + fy;
   // Corvane flares now and then (LORE.md), and when it's out the lens catches it: a long thin streak and a few faint ghosts toward the middle
   if (Lo.clear > 0.01) {

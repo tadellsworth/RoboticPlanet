@@ -971,7 +971,7 @@ plants on the decks (`S.decor` cleared). The look is js/orbital.js (display only
 under thin blue air, with the Ring past the curved limb; a picture each for day, dusk, night with the towns' lights and morning, crossfaded by the time of day;
 stars above the limb, a few wisps of nearer cloud and lightning in the dark drawn in code; slow parallax as the view pans; loaded only for this map and
 only the hours in use, `ensureOrbArt`, `orbKeep`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md,
-Batch 39; till the first picture is in, a dark planet, `orbFar`), `orbDeckPaint` (worn plates, `spDeck`, with soil in
+Batch 39; sent for as soon as the map is chosen, `ensureSkyArt`; till the first picture is in, a dark planet, `orbFar`, and it fades in), `orbDeckPaint` (worn plates, `spDeck`, with soil in
 trays, rubble round the deposits and a pale coaming along every edge, js/space-look.js, baked with the ground; a bridge's tiles its ribbed deck, `orb-seg`,
 `orbSegCell`), `spaceHull` (the hull below every southern edge and the girders under a bridge, drawn each frame before the map),
 `orbitalBridges` (the swinging leaves of `orb-seg` cells hanging from the hinge housing `orb-hinge`, the corner posts, `orb-cap`, with their lamps lit in code,

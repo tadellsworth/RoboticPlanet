@@ -1471,7 +1471,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
     return;
   }
   const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', wood = forced === 'forest', hollow = !!forced && !ring && !sea && !wood, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
-  if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
+  if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); ensureSkyArt(SHAPE_PRESETS[shape]); }
   if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
   if (wood) { rnd = false; biome = BIOME_ORDER.indexOf('jungle'); ensureForestArt(); } // (The Giant Forest is Greenreach's; its pictures: js/forest-ui.js)
   if (sea) { rnd = false; ensureBiomeArt('seafloor'); }
@@ -4694,6 +4694,7 @@ function continueGame() {
 function enterGame(unsaved) {
   if (S.ocean) ensureSeaArt(); // (before anything else is sent for)
   if (S.forest) ensureForestArt(); // (likewise: js/forest-ui.js)
+  if (S.space) ensureSkyArt(S); // (likewise the planet behind a space map: js/ring.js)
   if (typeof landEnter !== 'function' || !landEnter()) bakeMap(); // (landEnter: the natural ground, shown once its pictures are in: js/land-ready.js)
   { const el = $('sea-alarm'); if (el) { el.hidden = true; el._sig = ''; } } // (a squid's alarm from the last game)
   UI.inGame = true; UI.paused = false; UI.plan = false; UI.overShown = false;

@@ -6,7 +6,7 @@ ground is divided out and each hour lights the heights anew, with cast shadows; 
 after dark and the Ring.
 
   python3 tools/atlas/finer.py GROUND                                 first, once (needs tools/atlas/make.py land)
-  python3 renderer/post/orbital_sky.py GROUND art/orbital             all four hours, 3200 x 2000 (about 15 minutes, 2.2 GB)
+  python3 renderer/post/orbital_sky.py GROUND art/orbital             all four hours, 4096 x 2560 (about 25 minutes, 2.4 GB)
   python3 renderer/post/orbital_sky.py GROUND DIR 1600 day dusk       smaller, or only some hours (day dusk night morning)
   python3 renderer/post/orbital_sky.py GROUND DIR skin                only the ground without its light, again (after a change to it)
   python3 renderer/post/orbital_sky.py GROUND DIR cloud               only the drifting cloud tile, orb-cloud.webp
@@ -39,10 +39,10 @@ STEEP = 1.25            # how steep a height of 1 over a degree looks (tools/atl
 # the screen. dark: what the night side still shows of its ground (the Ring's light);
 # steep: how steep its heights look, and shade how dark their shadows (a low sun makes too much of both).
 LIGHT = dict(
-    day=dict(sun=0.245, sky=0.031, air=0.185, cloud=0.228, ring=0.20, town=0.0, dark=0.0, steep=1.0, shade=.8, space=1.0),
-    dusk=dict(sun=0.155, sky=0.032, air=0.22, cloud=0.15, ring=0.19, town=0.20, dark=1.0, steep=.45, shade=.5, space=.7),
-    night=dict(sun=0.20, sky=0.020, air=0.24, cloud=0.20, ring=0.16, town=0.20, dark=1.1, steep=1.0, shade=.5, space=.5),
-    morning=dict(sun=0.42, sky=0.050, air=0.30, cloud=0.26, ring=0.19, town=0.20, dark=1.0, steep=.48, shade=.5, space=.7))
+    day=dict(sun=0.245, sky=0.031, air=0.185, cloud=0.330, ring=0.20, town=0.0, dark=0.0, steep=1.0, shade=.8, space=1.0),
+    dusk=dict(sun=0.155, sky=0.032, air=0.22, cloud=0.15, ring=0.058, town=0.20, dark=1.0, steep=.45, shade=.5, space=.7),
+    night=dict(sun=0.20, sky=0.020, air=0.24, cloud=0.20, ring=0.030, town=0.20, dark=1.1, steep=1.0, shade=.5, space=.5),
+    morning=dict(sun=0.42, sky=0.050, air=0.30, cloud=0.26, ring=0.090, town=0.20, dark=1.0, steep=.48, shade=.5, space=.7))
 AIR = np.array([0.16, 0.36, 0.80])                      # the blue of the air (the menu planet's and the globe's halo)
 THIN = np.array([0.0045, 0.0105, 0.0240])               # how much of each color one straight-down thickness of air takes
 RED = np.array([0.020, 0.052, 0.115])                   # ... and what a low sun loses on its long way in
@@ -113,6 +113,8 @@ def skin(G, n):
     lit = 1 + (np.maximum(.30 + .714 * lit / .669, .26) ** 1.12 - 1) * ss(.03, .22, inn)
     c = np.load(os.path.join(G, n + '-color.npy')).astype(np.float32) / 255 / lit[..., None]
     del lit, gx, gy
+    seed = lambda f, o, s, mode=0, gain=.55: noise_on(PL, lon, lat, f, o, s, mode, gain)
+    shore(c, inn, dl, seed)
     # where the ranges stand steep, away from the shore
     low = blur(h, .30)
     a, b = slopes(blur(h, .10), dl, cl)
@@ -159,12 +161,169 @@ def skin(G, n):
     del dx, dy, X, Y, a, b
     h += (r + e * .060 * np.clip(s, 0, 1.2) - h) * steep
     del r, e, s
-    gx, gy = slopes(h + .4 * (h - blur(h, .045)), dl, cl)       # (the finest folds a little stronger: they show through all that air)
-    k = .35 + .65 * ss(.02, .25, inn)                      # (the atlas draws every coast as a step up: no cliff round the whole continent)
-    c *= (1 - .16 * np.clip((blur(h, .12) - h) / .10, -.3, 1))[..., None]
+    dry = rust(PL, c, h, inn, steep, lon, lat, dl)
+    snow(PL, c, h, lon, lat, dl)
+    c *= (1 - (.16 * (1 - dry)) * np.clip((blur(h, .12) - h) / .10, -.3, 1))[..., None]
+    gx, gy = slopes(h + .4 * (1 - dry) * (h - blur(h, .045)), dl, cl)       # (the finest folds a little stronger: they show through all that air)
+    k = ss(.01, .20, inn)                                  # (the atlas draws every coast as a step up: here the land comes down to the water, or a cliff ran round every island)
+    h *= ss(0, .20, inn)
     for m, v in (('alb', (np.clip(c, 0, 1.25) / 1.25 * 65535).astype(np.uint16)), ('gx', (gx * k).astype(np.float16)), ('gy', (gy * k).astype(np.float16)), ('h', h.astype(np.float16))):
         np.save(os.path.join(G, 'skin-%s-%s.npy' % (n, m)), v)
     say('skin', n, 'done')
+
+
+def noise_on(PL, lon, lat, f, o, seed, mode=0, gain=.55):
+    """Noise over the window lon x lat, made a strip at a time (its points would take more memory than all the rest)."""
+    out = np.empty((len(lat), len(lon)), np.float32)
+    lo, la = np.radians(lon), np.radians(lat)
+    for j in range(0, len(lat), 256):
+        b = la[j:j + 256, None]
+        P = [PL.f4(np.cos(b) * np.cos(lo)), PL.f4(np.cos(b) * np.sin(lo)), PL.f4(np.repeat(np.sin(b), len(lo), 1))]
+        q = np.empty_like(P[0])
+        PL.L.noise(q.size, *P, f, o, gain, 2.03, seed, mode, q)
+        out[j:j + 256] = q
+    return out
+
+
+def shore(c, inn, dl, noise):
+    """The painting's wide pale beaches, which read as a rim of stone from here, become a thin line of sand: the land's own color runs on nearly
+    to the water. (Changes c, the ground without its light.) inn: degrees in from the shore."""
+    w = np.minimum(inn / .30, 1) ** 3 + 1e-6
+    k = nd.gaussian_filter(w, .13 / dl)
+    m = np.stack([nd.gaussian_filter(c[..., i] * w, .13 / dl) / k for i in range(3)], -1)
+    del k, w
+    grey = lambda a: a @ np.array([.3, .59, .11], np.float32)
+    # (only where it is paler than the land behind it: rocks and river mouths stay)
+    t = ss(1.02, 1.25, grey(c) / np.maximum(grey(m), .02)) * ss(.42, .16, inn) * (inn > 0)
+    c += (m * (1 + .10 * noise(900, 3, 741))[..., None] - c) * t[..., None]
+    del m
+    beach = ss(.05, .6, nd.gaussian_filter(t, .12 / dl) * 4)
+    sand = ss(.036, .010, inn) * (inn > 0) * np.maximum(beach, ss(.10, .35, noise(34, 4, 742)))
+    c += (np.array([1.10, 1.01, .79], np.float32) - c) * (.80 * sand)[..., None]
+
+
+def rust(PL, c, h, inn, steep, lon, lat, dl):
+    """The Rust's dry ground as streams and wind leave it, down to a pixel: valleys that branch, beds of rock whose edges wind along the slopes,
+    sheets of dark rock where the painting has its dark stains, pale dry stream beds, dunes on the flats, and the big rivers at half the painting's width.
+    The hills, the colors and the rivers' courses stay the map's. Changes c and h; returns where (0..1)."""
+    H, W = h.shape
+    N = .010986328125 / dl                                 # (sizes below are in px of the finest layer)
+    blur = lambda a, px: nd.gaussian_filter(a, px * N, mode='nearest')
+    grey = lambda a: a @ np.array([.3, .59, .11], np.float32)
+    wide = [blur(c[..., i], 40) for i in range(3)]
+    ratio = wide[0] / np.maximum(wide[1], .02)
+    lum = blur(grey(c), 3)
+    snow = blur(((lum > .72) & (blur(c[..., 2], 3) > .80 * lum)).astype(np.float32), 5)
+    dry = ss(1.10, 1.28, ratio) * ss(0, .16, inn) * (1 - ss(0, .3, snow)) * (1 - .92 * ss(.15, .75, steep))
+    del wide, snow, lum
+    i1 = min(W, int(np.nonzero(dry.mean(0) > .01)[0].max(initial=0)) + 64)
+    j1 = min(H, int(np.nonzero(dry.mean(1) > .01)[0].max(initial=0)) + 64)
+    z = (slice(0, j1), slice(0, i1))
+    full = np.zeros((H, W), np.float32)
+    full[z] = dry[z]
+    c0, h0, C, S = c, h, c[z].copy(), h[z]
+    dry, ratio, inn, lon, lat = dry[z], ratio[z], inn[z], lon[:i1], lat[:j1]
+    H, W = S.shape
+    f = lambda px: 57.3 / .010986328125 / px                # (a noise whose shapes are px across)
+    noise = lambda px, o, seed, mode=0, gain=.55: noise_on(PL, lon, lat, f(px), o, seed, mode, gain)
+    fine = max(1, int(round(1 / N)))                       # (octaves the coarser layer cannot hold)
+    octaves = lambda o: max(1, o - (fine > 1))
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    moved = lambda a, dx, dy: nd.map_coordinates(a, [y + dy, x + dx], order=1, mode='nearest', output=np.float32)
+    # the rivers: found in the painting (greener and darker than what lies beside them), taken out, and drawn again at half their width
+    s = [blur(C[..., i], 1.2) for i in range(3)]
+    rg, lm = s[0] / np.maximum(s[1], .02), .3 * s[0] + .59 * s[1] + .11 * s[2]
+    near = blur(rg, 14)
+    low = (lm < .985 * blur(lm, 8)) & (inn > .05) & (lm < .62)
+    riv = (rg < .90 * near) & low & (ratio > 1.16)
+    riv |= (rg < .945 * near) & low & nd.binary_dilation(riv, iterations=max(1, int(4 * N)))
+    riv = nd.binary_closing(riv, iterations=max(1, int(4 * N)))
+    lab, _ = nd.label(riv, np.ones((3, 3)))
+    riv = (np.bincount(lab.ravel()) > 900 * N)[lab] & (lab > 0)
+    del s, rg, lm, near, low, lab, ratio
+    out = nd.binary_dilation(riv, iterations=max(2, int(6 * N)))
+    keep = (~out).astype(np.float32)
+    k = blur(keep, 10) + 1e-4
+    for i in range(3):
+        C[..., i] = np.where(out, blur(C[..., i] * keep, 10) / k, C[..., i])
+    del out, keep, k
+    d = nd.distance_transform_edt(riv).astype(np.float32)
+    m = blur(nd.maximum_filter(d, size=int(17 * N) | 1), 5)
+    dx, dy = noise(34, 3, 720) * 7 * N, noise(34, 3, 721) * 7 * N      # (its course wanders a little from the painted one, as rivers do at every size)
+    water = np.clip(moved(d - .50 * m, dx, dy) + .5, 0, 1) * ss(.55, 1.0, moved(m, dx, dy))
+    away = nd.distance_transform_edt(water < .5).astype(np.float32) / N
+    del riv, d, m, dx, dy
+    # the relief: the map's own hills, worn by streams down to a pixel, more where the ground is broken than on its plains
+    lay = lambda a: np.hypot(*np.gradient(a)) / dl
+    base = blur(S, 7)
+    wild = ss(-.30, .35, noise(210, 5, 703) + .9 * (lay(blur(S, 8)) - .28))
+    cl = PL.f4(np.cos(np.radians(lat)))
+    cx, cy, one = PL.f4(dl * cl), PL.f4(np.full(H, dl)), np.ones((H, W), np.float32)
+    sea = np.ascontiguousarray(inn <= 0).astype(np.uint8)
+    q = PL.f4(np.maximum(base + (noise(26, 5, 701, 0, .6) * (.010 + .022 * wild) + noise(60, 3, 702, 1, .5) * .020 * wild) * ss(0, .12, inn), 1e-4))
+    q[sea > 0] = 0
+    PL.L.erode(W, H, q, PL.f4(0 * one), PL.f4(3.5 + 6 * wild), one, sea, 0, cx, cy, .05, 3, 1.1, 8192, None)
+    A, r, g = np.empty_like(q), np.empty((H, W), np.int32), np.empty_like(q)
+    PL.L.flow(W, H, q, one, sea, 0, cx, cy, 5, None, A, r, g)
+    A = np.log10(np.maximum(nd.maximum_filter(A, 3 if fine < 2 else 1) / (dl * dl) / N ** 2, 1))      # (what drains through a spot, in cells of the finest layer)
+    del r, g, sea, one
+    worn = base + (q - blur(q, 14)) + (S - base) * .15
+    del q
+    # the rock: beds lying nearly level, each its own shade
+    t = blur(worn, 1.0) * 26 + 1.6 * noise(220, 4, 711) + .10 * noise(9, octaves(3), 712)
+    k = np.floor(t).astype(np.int64)
+    tone = np.random.default_rng(9).random(4096).astype(np.float32)
+    bed = tone[k % 4096] + (tone[(k + 1) % 4096] - tone[k % 4096]) * ss(.78, 1.0, (t - k).astype(np.float32))
+    del t, k
+    L = grey(C)
+    w = blur(L, 60)
+    pale = blur(L, 7) / np.maximum(w, .02)
+    q = moved(pale + .17 * noise(90, 4, 713, 0, .6) + .08 * (bed - .5) + .12 * (wild - .5), noise(46, 6, 731, 0, .72) * 46 * N, noise(46, 6, 732, 0, .72) * 46 * N)
+    dark = ss(.980, .910, q)
+    g = (1.06 - .28 * dark) * (.90 + .20 * bed) * (1 + .10 * noise(14, octaves(5), 714, 0, .62))
+    del q, dark, bed, L
+    flat = (1 - wild) * ss(.45, .15, lay(blur(worn, 3))) * ss(-.10, .25, noise(160, 5, 715) + (pale - 1) * 1.6)
+    dune = np.sin(((x / N) * .42 + (y / N) * 1.02 + noise(160, 3, 716) * 36) * 1.25 + 2.6 * noise(9, 2, 717)) if fine < 2 else 0
+    dx, dy = noise(30, 3, 722) * 9 * N, noise(30, 3, 723) * 9 * N
+    bedsand = moved(nd.gaussian_filter(ss(2.7, 3.9, A) * ss(6.5, 5.0, A), .6), dx * flat, dy * flat)
+    del A, dx, dy
+    s = [blur(C[..., i], 22) for i in range(3)]
+    ls = np.maximum(.3 * s[0] + .59 * s[1] + .11 * s[2], .02)
+    g = g * (w * .55 + ls * .45) / ls * (1 + flat * dune * .05)
+    sand = np.clip(.6 * bedsand + .45 * flat, 0, 1)
+    fields = .85 * ss(16, 3, away) * ss(-.25, .2, noise(16, 3, 718)) * ss(0, .5, blur(water, 6) * 6)
+    for i, (sa, fi, wa) in enumerate(((1.24, .80, .20), (1.32, 1.02, .30), (1.30, .86, .34))):
+        a = s[i] * g * (1 + (sa - 1) * sand) * (1 + (fi - 1) * fields)
+        a = a * (1 - water) + wa * water
+        c0[z + (i,)] = C[..., i] + (a - C[..., i]) * dry
+    S += (worn - .004 * water - S) * dry
+    return full
+
+
+def snow(PL, c, h, lon, lat, dl):
+    """The snow of the high ranges: the painting's lies on them as a blurred white smear. Here it keeps to the crests and the upper valleys, ends in a
+    ragged line, and lets bare rock through where the ground is steepest."""
+    blur = lambda a, deg: nd.gaussian_filter(a, deg / dl)
+    L, hi, lo = c @ np.array([.3, .59, .11], np.float32), c.max(-1), c.min(-1)
+    m = ((hi - lo) / np.maximum(hi, .02) < .26) & (L > .50) & (blur(h, .1) > .22)
+    m = nd.binary_opening(m, iterations=2)
+    if not m.any():
+        return
+    w = blur(m.astype(np.float32), .26)
+    keep = (blur(m.astype(np.float32), .08) < .02).astype(np.float32)
+    k = blur(keep, .30) + 1e-4
+    rock = np.stack([blur(c[..., i] * keep, .30) / k for i in range(3)], -1)
+    n = lambda f, o, s, mode=0, gain=.6: noise_on(PL, lon, lat, f, o, s, mode, gain)
+    cl = np.cos(np.radians(lat)).astype(np.float32)
+    gx, gy = slopes(blur(h, .02), dl, cl)
+    crest = np.clip((h - blur(h, .22)) / .09, -1, 1)
+    fold = n(150, 6, 765, 1, .62)                                              # (sharp crests with gullies between them)
+    on = ss(.36, .66, w + .42 * n(170, 7, 761, 0, .70) + .38 * crest + .55 * (fold - .55))
+    bare = ss(.40, 1.2, np.hypot(gx, gy)) * ss(-.20, .15, n(420, 4, 762)) * .7
+    white = np.array([.95, .965, .99], np.float32) * (.86 + .55 * (fold - .5) + .22 * crest + .12 * n(380, 4, 763))[..., None]
+    new = rock * (.92 + .5 * n(160, 5, 764))[..., None]
+    new += (white - new) * (on * (1 - bare))[..., None]
+    c += (new - c) * ss(.01, .06, w)[..., None]
 
 
 def ground(G, hour=None, sun=None):
@@ -201,16 +360,17 @@ SUNLIT = dict(day=(-88, 2), dusk=(-98, 3), night=(-88, 2), morning=(-62, 0))    
 
 # ---- weather ---------------------------------------------------------------------------------------------------------------------------
 
-# Where weather stands (longitude, latitude, how far it reaches in degrees, how thick): over open sea and over the insides of the continents, never
-# on a coast, a range or a river that says where you are. storm: arms wound round an eye; heads: fair-weather heads in flocks; veil: thin high streaks.
+# Where weather stands (longitude, latitude, how far it reaches in degrees, how thick): a little of it, over open sea and over the insides of the
+# continents, never on a coast, a range or a river that says where you are. storm: arms wound round an eye; bank: soft fair-weather cloud;
+# veil: thin high streaks.
 WEATHER = dict(
-    storm=[(-76.9, -4.6, 3.0, 1, .95)],                                       # (longitude, latitude, reach, which way it winds, how thick)
-    heads=[(-82.5, 12.5, 4.2, .56), (-77, 14, 3.0, .5), (-64.5, 1.0, 3.4, .5), (-61, -5, 2.4, .5), (-97.5, -5.5, 3.2, .36), (-55, 6, 4, .6), (-73, 11, 2.4, .4), (-66, -9, 3, .45)],
-    veil=[(-99, -6, 6, .8), (-91, -9, 5, .7), (-56, 10, 5, .8), (-86, 15, 5, .5)])
+    storm=[(-76.6, -5.4, 2.0, 1, 1.0)],                                       # (longitude, latitude, reach, which way it winds, how thick)
+    bank=[(-83.0, 14.5, 3.4, .80), (-63.5, 3.0, 2.8, .72), (-72.5, 15.5, 3.2, .8), (-69.8, -13.0, 2.6, .85), (-54, 8, 4, .9), (-99.5, -13.0, 2.4, .55)],
+    veil=[(-56, 12, 5, .8), (-79.5, -12.0, 3.4, .8), (-90, 17, 5, .6)])
 
 
 def weather(cam, sun, W, H, hour=None):
-    """The weather on the picture's own px: how much cloud covers each spot, how brightly the sun lights its heads, how much a thin veil
+    """The weather on the picture's own px: how much cloud covers each spot, how brightly the sun lights its tops, how much a thin veil
     covers, and how much sunlight gets past it all to the ground."""
     import planet as PL
     import view as V
@@ -219,46 +379,55 @@ def weather(cam, sun, W, H, hour=None):
     on = ~np.isnan(face)
     lon, lat = np.nan_to_num(lon), np.nan_to_num(lat)
     p = V.vec(lon, lat).astype(np.float32)
+    del x, y, lon, lat, face
     P = [np.ascontiguousarray(p[..., i]) for i in range(3)]
-    def noise(f, o, seed, mode=0, gain=.55, at=None):
+    def noise(at, f, o, seed, mode=0, gain=.55):
         q = np.empty_like(P[0])
-        PL.L.noise(q.size, *(at or P), f, o, gain, 2.03, seed, mode, q)
+        PL.L.noise(q.size, *at, f, o, gain, 2.03, seed, mode, q)
         return q
-    w = [noise(12, 5, 900 + i, gain=.6) for i in range(3)]
-    at = [PL.f4(P[i] + .035 * w[i]) for i in range(3)]
     def reach(kind, at):
         m = np.zeros_like(P[0])
         for lo, la, r, k in WEATHER[kind]:
             c = V.vec(lo, la)
             m = np.maximum(m, k * np.exp(-1.2 * sum((at[i] - c[i]) ** 2 for i in range(3)) * (57.3 / r) ** 2))
         return m
-    big, mid = noise(22, 6, 910, at=at, gain=.6), noise(80, 6, 915, at=at, gain=.66)
-    a2 = [PL.f4(P[i] + .008 * w[i]) for i in range(3)]
-    lump, fine = noise(130, 6, 920, 2, .62, a2), noise(560, 4, 925, 2, .6, a2)          # (round heads with creases between them)
-    high, veil = np.zeros_like(big), np.zeros_like(big)
-    # storms: arms wound round an eye, thick at the heart and drawn out into streaks
+    def tops(at, seed):
+        """Round heads with soft folds between them, 0..1: big ones made of smaller ones."""
+        return np.clip(1.12 - 1.15 * noise(at, 95, 5, seed, 2, .52) * 1.6, 0, 1)
+    w = [noise(P, 11, 5, 900 + i, 0, .58) for i in range(3)]
+    at = [PL.f4(P[i] + .030 * w[i]) for i in range(3)]
+    # fair-weather cloud: one soft-edged sheet of heads in the middle of each bank, torn to nothing round it
+    body = reach('bank', at)
+    body = np.where(body > .02, body + .85 * noise(at, 19, 4, 910, 0, .52) + .50 * noise(at, 70, 6, 912, 0, .60) - .52, -1)
+    head = tops(at, 920)
+    thick = np.clip(body * 2.0 + .55 * (head - .55) * (body > -.2), 0, 1.15) * ss(0, .12, body + .06)
+    # storms: the same cloud wound round an eye, tighter toward it, in bands with clear air between
+    veil = np.zeros_like(body)
     for lo, la, r, turn, k in WEATHER['storm']:
         c = V.vec(lo, la)
         e = np.cross([0, 0, 1.], c); e /= np.linalg.norm(e); n = np.cross(c, e)
-        q = [P[i] + .010 * w[i] for i in range(3)]
-        u, v = sum(q[i] * e[i] for i in range(3)) * 57.3 / r, sum(q[i] * n[i] for i in range(3)) * 57.3 / r
-        d = np.sqrt(u * u + v * v) + 1e-3
-        a = np.arctan2(v, u) + turn * 2.9 * np.log(d + .10)
-        s = np.empty_like(P[0])                             # (noise that follows the arms: long round the eye, short across)
-        PL.L.noise(s.size, PL.f4(np.cos(a) * .7), PL.f4(np.sin(a) * .7), PL.f4(np.log(d + .10) * 1.9), 1.7, 7, .66, 2.03, 940, 0, s)
-        arm = .5 + .5 * np.cos(2 * a + 1.1 * s)
-        body = np.exp(-(d * 1.45) ** 2) * .55 + np.exp(-(d * .95) ** 2.4) * (.62 * arm ** 1.6 - .16) + .62 * s * np.exp(-d * d * .8) + .30 * mid * np.exp(-d * d * .6) - .17 - .9 * np.exp(-(d / .055) ** 2)
-        high = np.maximum(high, k * (1 - np.exp(-np.maximum(body, 0) / .30)) * (.36 + 1.3 * lump + .8 * fine))
-        veil = np.maximum(veil, k * ss(-.22, .20, body) * np.exp(-(d / 1.3) ** 4) * .9)
-    # fair-weather heads in loose flocks, thicker and taller toward the middle of each; the smallest stand alone round it
-    field = reach('heads', at) + .60 * big + .45 * mid - .22
-    head = np.clip((1.15 * lump + .55 * fine - .46 + .55 * field) / .30, 0, 1) * ss(-.02, .14, field)
-    high = np.maximum(high, head * (.42 + .45 * ss(.05, .55, field)))
+        u, v = sum(P[i] * e[i] for i in range(3)) * 57.3 / r, sum(P[i] * n[i] for i in range(3)) * 57.3 / r
+        u, v = u + .16 * w[0], v + .16 * w[1]
+        d = np.sqrt(u * u + v * v) + 1e-4
+        near = d < 2.6
+        a = np.arctan2(v, u)
+        t = a + turn * 2.35 * np.log(d + .06)                                 # (along an arm t stays the same)
+        ld = np.log(d + .06)
+        q = [PL.f4(np.cos(t)), PL.f4(np.sin(t)), PL.f4(ld * .85)]     # (cloud drawn out along the arms)
+        s1, s2, fine = noise(q, 1.5, 4, 940, 0, .55), noise(q, 4.5, 5, 941, 0, .60), noise(at, 110, 7, 943, 0, .68)
+        arms = .5 + .5 * np.cos(2 * t + 1.6 * s1)
+        b = 1.10 * np.exp(-(d / .52) ** 2) + (1.25 * arms ** 1.5 - .22) * np.exp(-(d / 1.02) ** 2.6) + (.75 * s1 + .60 * s2 + .75 * fine) * np.exp(-(d / 1.35) ** 2) - .30 * ss(.9, 1.8, d) - .16
+        b = np.where(near, b - 1.6 * np.exp(-(d / .060) ** 2), -1)             # (its eye)
+        t = np.clip(b * 1.45, 0, 1) * (.70 + .50 * (head - .4) + 1.0 * fine + .25 * s2) * k
+        thick = np.maximum(thick, np.clip(t, 0, 1.15))
+        veil = np.maximum(veil, k * ss(-.45, .30, b) * np.exp(-(d / 1.5) ** 4) * .80)
+        del u, v, d, a, t, ld, q, s1, s2, fine, arms, b, near
     # high streaks, drawn out by the wind
     st = [PL.f4(P[0] * .30 + .025 * w[0]), PL.f4(P[1] * .30 + .025 * w[1]), PL.f4((P[2] + .25 * P[1]) * 2.6 + .025 * w[2])]
-    veil = np.maximum(veil, reach('veil', at) * ss(-.05, .45, noise(16, 7, 930, at=st, gain=.66) + .25 * mid))
-    high, veil = np.clip(high, 0, 1.2) * on, np.clip(veil, 0, 1) * on
-    # its light: each head bright toward the sun and dark behind, the tall ones' shade over the low
+    veil = np.maximum(veil, reach('veil', at) * ss(-.02, .50, noise(st, 16, 7, 930, 0, .60)))
+    del st, at, w, P, body, head
+    high, veil = nd.gaussian_filter(thick, .5 * W / 4096) * on, np.clip(veil, 0, 1) * on
+    # its light: tops bright toward the sun and softly shaded behind, the tall ones' shade over the low, and all of its shadow on the ground
     s3, o3 = sun.astype(np.float32), cam.o.astype(np.float32)
     mu = p @ s3
     along = s3 - p * mu[..., None]
@@ -268,14 +437,11 @@ def weather(cam, sun, W, H, hour=None):
         q = p + along * t - o3
         d = q @ cam.f.astype(np.float32)
         return nd.map_coordinates(im, [(.5 - (q @ cam.upc.astype(np.float32)) / d / cam.ty * .5) * H - .5, ((q @ cam.right.astype(np.float32)) / d / cam.tx * .5 + .5) * W - .5], order=1, mode='nearest', output=np.float32)
-    k = 2048 / W
-    rise = (toward(-.0006 * k, high) - toward(.0006 * k, high)) * 1.5 + (toward(-.0020, high) - toward(.0020, high)) * .8
-    shade = np.zeros_like(high)
-    for t in (.0016, .0034, .0060):
-        shade = np.maximum(shade, toward(t, high) - high - t * 60)
-    puff = np.clip(.84 + 1.2 * rise, .34, 1.45) * (1 - .45 * ss(0, .5, shade)) * (.70 + .42 * ss(.1, 1, high))
-    cover = ss(.0, .42, high) * .93
-    sun_in = (1 - .55 * ss(.03, .5, np.maximum(toward(.0024, high), .8 * toward(.0044, high)))) * (1 - .12 * toward(.0030, veil))
+    soft = nd.gaussian_filter(high, 5 * W / 4096)
+    rise = (toward(-.0005, high) - toward(.0005, high)) * .55 + (toward(-.0030, soft) - toward(.0030, soft)) * .9
+    puff = np.clip(.93 + rise, .50, 1.18) * (.80 + .24 * ss(.15, .95, high))
+    cover = ss(.0, .62, high) * .96
+    sun_in = (1 - .60 * ss(.04, .6, np.maximum(toward(.0030, soft), .8 * toward(.0052, soft)))) * (1 - .12 * toward(.0030, veil))
     say(hour, 'weather: covers %.0f%% of the planet, a third or more of a spot\'s light' % (100 * (np.maximum(cover, .4 * veil)[on] > .33).mean()))
     return cover, puff, veil, sun_in
 
@@ -300,8 +466,8 @@ def ringlets():
 RINGLETS = ringlets()
 
 
-def paint(G, hour, W, SS=2):
-    """One hour's picture, W across."""
+def paint(G, hour, W, SS=2, box=(0, 0, 1, 1), sky=True):
+    """One hour's picture, W across; box: only this part of it (left, top, right and bottom, 0..1), sky False: without its weather, to try things."""
     import planet as PL
     import view as V
     v, Q = VIEW, LIGHT[hour]
@@ -315,13 +481,17 @@ def paint(G, hour, W, SS=2):
     g = ground(G, hour, sun)
     say(hour, 'the ground and its shadows are in')
 
-    cover, puff, veil, under = weather(cam, sun, W, H, hour)
+    if sky:
+        cover, puff, veil, under = weather(cam, sun, W, H, hour)
+    else:
+        cover, puff, veil, under = np.zeros((4, H, W), np.float32) + np.array([0, 0, 0, 1], np.float32)[:, None, None]
+    I0, J0, I1, J1 = (int(round(b * n)) for b, n in zip(box, (W, H, W, H)))
     up = lambda a, X, Y: nd.map_coordinates(a, [Y * H - .5, X * W - .5], order=1, mode='nearest', output=np.float32)
     out = np.empty((H, W, 3), np.uint8)
     dither = np.random.default_rng(5)
-    for j in range(0, H, 80):
-        J = min(H, j + 80)
-        y, x = np.mgrid[j * SS:J * SS, 0:W * SS]
+    for j in range(J0, J1, 80):
+        J = min(J1, j + 80)
+        y, x = np.mgrid[j * SS:J * SS, I0 * SS:I1 * SS]
         X, Y = (x + .5) / SS / W, (y + .5) / SS / H
         lon, lat, face = cam.ground(X, Y)
         on = ~np.isnan(face)
@@ -393,13 +563,15 @@ def paint(G, hour, W, SS=2):
         dark = np.where(b < 0, 1 - ss(.94, 1.06, np.sqrt(np.maximum((q * q).sum(-1) - b * b, 0))), 0)
         k = k * (t > 0) * .92
         space = space * (1 - k)[..., None] + rc * (k * Q['ring'] * (1 - .86 * dark))[..., None] + edge
-        q = np.where(on[..., None], col, space).reshape(J - j, SS, W, SS, 3).mean((1, 3))
+        q = np.where(on[..., None], col, space).reshape(J - j, SS, I1 - I0, SS, 3).mean((1, 3))
         q = np.clip(q, 0, 1) ** (1 / 2.2) * 255
-        out[j:J] = np.clip(q + dither.random(q.shape[:2])[..., None], 0, 255).astype(np.uint8)
+        if hour != 'day':                                                     # (a little grain in the dark: without it the still water breaks into squares when the picture is packed)
+            q += dither.normal(0, GRAIN, q.shape[:2])[..., None]
+        out[j:J, I0:I1] = np.clip(q + dither.random(q.shape[:2])[..., None], 0, 255).astype(np.uint8)
         if j % 400 == 0:
             say(hour, 'row', j, 'of', H)
     from PIL import ImageFilter
-    return Image.fromarray(out).filter(ImageFilter.UnsharpMask(.8 * W / 3200, 55, 0)), cam
+    return Image.fromarray(out[J0:J1, I0:I1]).filter(ImageFilter.UnsharpMask(.8 * W / 3200, 55, 0)), cam
 
 
 def limb(cam):
@@ -511,7 +683,7 @@ def cloud_tile(size, seed=4711):
 def main():
     a = sys.argv[1:]
     G, out, rest = a[0], a[1], a[2:]
-    W = int(rest.pop(0)) if rest and rest[0].isdigit() else 3200
+    W = int(rest.pop(0)) if rest and rest[0].isdigit() else 4096
     os.makedirs(out, exist_ok=True)
     if 'cloud' in rest:
         Image.fromarray(cloud_tile(512), 'RGBA').save(os.path.join(out, 'orb-cloud.webp'), quality=80, method=6)
@@ -531,7 +703,8 @@ def main():
         fh.write('window.ORBITAL_ART = ' + json.dumps(dict(w=W, h=W * 5 // 8, limb=limb(cam), cloud=512, names=['orb-' + h for h in HOURS] + ['orb-cloud'], view=VIEW)) + ';\n')
 
 
-QUALITY = dict(day=80, dusk=82, night=82, morning=82)
+QUALITY = dict(day=80, dusk=84, night=90, morning=84)
+GRAIN = .8
 
 if __name__ == '__main__':
     main()
