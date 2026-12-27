@@ -126,7 +126,7 @@ def facts(name, work, quick=False):
     for m in bpy.data.materials:                      # (the lamps are only marked: the game lights them)
         for n in m.node_tree.nodes if m.node_tree else ():
             if n.bl_idname == 'ShaderNodeEmission': n.inputs[1].default_value = 0.02
-    X.camera(wide, down)
+    X.camera(wide, down, (-.12, 0, 0) if model == 'hulk' else (0, 0, 0))    # (its engines reach further left)
     flat_world(1.0)
     cam = np.array(bpy.context.scene.camera.rotation_euler.to_matrix())   # (columns: right, up, toward the eye)
     A = passes(out * over, 12 if quick else 28)
