@@ -22,6 +22,9 @@ Waiting: Global War for four players, until the owner has played the two-player 
   keep them apart? And Reset takes this device's Time of day, Graphics and Weather along with the rest of Advanced (Undo
   brings them back): leave those out?
 
+**Steam**
+- Terrafall on Steam, as a desktop app: a goal of the owner's (Dec 27 2026) (*Terrafall on Steam*).
+
 **Skins**
 - Custom skins earned by levels and achievements, and premium skins for donors (the owner's idea, Dec 27 2026; for the future) (*Skins*).
 
@@ -180,6 +183,21 @@ maps' own sections; ART_GUIDE.md, *Space: the shared look* and the parts after i
 - **By night big towns look like clusters of dots**, and **some pale ground in the Rust is about as bright as deck plates**. Both were accepted as they are.
 - **The planet doesn't turn**, and its night side shows the towns but not the war on them. Ringfall crosses the sky in code. Nothing asked for yet.
 - **The menus' space scenes** can use these maps now.
+
+## Terrafall on Steam (a goal of the owner's, Dec 27 2026; not started)
+
+The owner: "i think steam is a great platform for distribution, perhaps the best one... a goal of ours should be to get it onto steam."
+
+How: the game wrapped as a desktop app (Electron or the like), with its files on the player's computer. That ends the host's download limit
+and the long first load, and gives real full screen, saves as files and all the keys. Big battles don't get much faster by it: it's still a
+browser engine.
+
+To do when it's picked up:
+- A Steam developer account (a fee per game, about $100; check the current terms), a store page with pictures and a trailer, Valve's review.
+- Google sign-in, multiplayer, the leaderboards and saves tested inside the app (sign-in by Google may need the player's own browser).
+- Versions: multiplayer needs both players on the same one, so the website and Steam must be updated together, or play apart.
+- Steam's rules on the Ko-fi link, and on premium skins for donors (see Skins).
+- Builds for Windows and Mac, and whether achievements and friends' invitations go through Steam.
 
 ## Skins (owner's idea, Dec 27 2026; for the future, not started)
 

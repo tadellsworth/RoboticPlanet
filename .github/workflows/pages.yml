@@ -53,6 +53,10 @@ jobs:
           grep -q "content=\"$BUILD\"" index.html && echo "Build $BUILD" || echo "::warning::index.html has no terrafall-build tag to stamp"
           # The same, for the relay to read (relay/src/leaders.js): a leaderboard takes times from the version being served, not older pages.
           echo "$BUILD" > build.txt
+      # Each file's fingerprint, for the service worker (sw.js): it asks the server only for the files that changed. Should this ever fail,
+      # the site is published without the list, and the game asks for every file, as it used to.
+      - name: List the files
+        run: node tools/files-list.js || { rm -f files.json; echo "::warning::files.json was not written"; }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

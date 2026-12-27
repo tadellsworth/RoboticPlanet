@@ -63,7 +63,6 @@ const MENU_SCENES = [
 
 const MSCENE = {
   stay: 180,       // seconds a scene stays
-  pan: 0.42,       // tiles a second: how fast the camera moves along its path (some 17 pixels: as fast, on average, as over the demo that was here until Dec 2026)
   fade: 1.5,       // seconds to fade out, and to fade in
   settle: 12,      // seconds a scene has shown before anything is fetched for the next
   wait: 8,         // seconds an opening waits for its file before the menu's old way takes over...
@@ -294,23 +293,12 @@ function mscView(e, u) {
   const mid = (v, half, all) => (S.orb ? v : all - 1 <= 2 * half ? all / 2 : clamp(v, half + 0.5, all - half - 0.5));
   return { x: mid(cr(0) + 0.5 + (0.5 - sx) * 2 * hw, hw, S.W), y: mid(cr(1) + 0.5 + (0.5 - sy) * 2 * hh, hh, S.H), z };
 }
-/** (With its game in S) How far the view has come at each of 97 points of scene e's path, in tiles, on this screen; kept till the scene, the map or the window changes. */
-function mscWay(e) {
-  const W = MSC.way; if (W && W.e === e && W.S === S && W.w === R.w && W.h === R.h) return W.at;
-  const at = [0]; let p = mscView(e, 0); for (let k = 1; k <= 96; k++) { const q = mscView(e, k / 96); at.push(at[k - 1] + Math.hypot(q.x - p.x, q.y - p.y)); p = q; }
-  MSC.way = { e, S, w: R.w, h: R.h, at }; return at;
-}
-/** The camera where scene e has it after t seconds: along its path at one slow, even speed from the first moment (MSCENE.pan), round gently at its end and back again, for as long as it shows; at the path's start with reduced motion. */
+/**
+ * The camera where scene e has it after t seconds: along its path while it stays, starting and ending at rest, then back again; at the path's start
+ * with reduced motion. (A slow drift, as the owner wants it: on Dec 27 2026 some 17 pixels a second was tried for an hour, "moves too fast".)
+ */
 function mscCam(e, t) {
-  let u = 0;
-  if (!mscStill()) {
-    const at = mscWay(e), all = at[96], v = Math.min(MSCENE.pan, all / 12), a = v * 2; // (a: the tiles in which it slows down for a turn. A path hardly seen, on a very wide screen, is walked slower)
-    if (all > 0.01) {
-      const x = (a + v * t) % (2 * all); let d = x > all ? 2 * all - x : x; if (d < a) d = a / 2 + d * d / (2 * a); else if (all - d < a) d = all - a / 2 - (all - d) ** 2 / (2 * a);
-      let k = 0; while (k < 95 && at[k + 1] < d) k++; u = (k + clamp((d - at[k]) / Math.max(1e-6, at[k + 1] - at[k]), 0, 1)) / 96;
-    }
-  }
-  const c = mscView(e, u); R.cam.x = c.x; R.cam.y = c.y; R.cam.z = c.z;
+  const T = MSCENE.stay + 2 * MSCENE.fade, k = mscStill() ? 0 : t / T, v = k % 2, f = v > 1 ? 2 - v : v, c = mscView(e, f * f * (3 - 2 * f)); R.cam.x = c.x; R.cam.y = c.y; R.cam.z = c.z;
 }
 /** The light and the weather scene e asks for, t seconds in (the player's own settings, always day, always night, or no weather, come first), and none of the marks a game has. */
 function mscLook(e, t) {

@@ -9,3 +9,4 @@ music-export/
 renderer/herd/herd
 tools/atlas/out/
 __pycache__/
+/files.json
