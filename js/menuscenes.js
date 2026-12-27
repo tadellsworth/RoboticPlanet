@@ -197,6 +197,7 @@ function mscPictures(J) {
     J.need = mscBiomes(J.e).map((b) => artBiome(b)); for (const b of J.need) mscClaim(b);
     artQuiet(() => {
       const own = landNew(); for (const b of J.need) { ensureBiomeArt(b); if (own) landArt(b); else landOld(b); ensureLandArt(b); ensureLandMetal(b); }
+      if (own && S.region) lakeArt('volcanic'); // (Ithaca I: its lava is asked for wherever the camera is)
       if (wildOn()) ensureMurmurArt(); if (advOn()) ensureAdvArt(); if ((S.landmarks && S.landmarks.length) || S.town || S.dam) ensureLandmarkArt(); if (spaceMap()) ensureSpaceArt();
       mscLit(J);
     });
@@ -252,7 +253,7 @@ function mscLetGo() {
 /** What was made for the last map and is drawn from no more is emptied now, not when the browser gets round to it: tinted roads and tracks, lava, the Murmur's tunnels, the sharp chunks, the large pictures of regions that aren't on this one. */
 function mscSweep() {
   const empty = (v, deep) => { if (!v || typeof v !== 'object') return; if (v.getContext) v.width = 0; else if (deep) for (const q of v instanceof Map ? v.values() : Array.isArray(v) ? v : Object.values(v)) empty(q, deep - 1); };
-  for (const k of ['roadTint', 'railTint', 'leftTint']) if (R[k]) { empty(R[k], 1); R[k] = null; }
+  for (const k of ['roadTint', 'railTint']) if (R[k]) { empty(R[k], 1); R[k] = null; } // (never leftTint: the crates, R.lootArt, draw from its pictures)
   if (R.lavaArt) { for (const k of ['mips', 'hot', 'cracks']) empty(R.lavaArt[k], 1); R.lavaArt = null; } if (R.tunL) { empty(R.tunL.c); R.tunL = null; } if (R.hd) hdReset();
   if (LAND.pics && !S.region) { const on = landBiomes(); for (const b of [...LAND.pics.keys()]) if (!on.includes(b)) landPicsDrop(b); }
 }

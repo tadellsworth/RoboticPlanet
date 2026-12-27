@@ -93,8 +93,10 @@ async function page() {
   if (want('change')) {
     await open({ seen: [ids[0]] }); await at('on'); const quiet = await p.evaluate(() => new Promise((ok) => { const f = () => (artPending() ? setTimeout(f, 200) : ok(true)); f(); })); net.log.length = 0; net.most = [];
     await p.evaluate(() => { window.track = []; const was = mscPhase; mscPhase = (ph) => { was(ph); track.push([ph, MSC.show && MSC.show.id, +(+getComputedStyle(document.getElementById('game')).opacity).toFixed(2)]); }; const draw = render; render = (dt) => { if (!menuSceneDraws() && R.ctx.canvas === R.canvas) track.push(['DRAWN', MSC.phase]); return draw(dt); }; fast(); });
+    const crates = () => p.evaluate(() => { const g = document.createElement('canvas').getContext('2d'); try { for (const k in GOOD) drawCrate(g, 9, 9, 9, k); return !!ART['loot-crate']; } catch (e) { return e.message; } }), box = await crates();
     const was = (await look()).show; await until(() => track.filter((t) => t[0] === 'on').length > 0); const v2 = await look(), tr = await p.evaluate(() => track);
     check('change: another scene, faded out and in', quiet && v2.show !== was && tr.map((t) => t[0]).join().startsWith('bake,paint,warm,out,seat,in,on') && tr[0][2] > 0.9 && tr[4][2] < 0.1 && v2.opacity > 0.99, { was, v2, tr });
+    const box2 = await crates(); check('change: a picture that was made for the last scene and is still used stays', box === true && box2 === true, [box, box2]);
     const pics = net.log.filter((u) => /\.(webp|png)$/.test(u)); check('change: its pictures came one at a time (but for a new robot\'s suit in the scene that shows)', net.most.length <= 2, { most: net.most, n: pics.length }); check('change: nothing drawn that is not painted', !tr.some((t) => t[0] === 'DRAWN'), tr); clean('change');
   }
 

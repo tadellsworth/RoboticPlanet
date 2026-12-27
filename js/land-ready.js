@@ -430,7 +430,7 @@ function landRenew(b) {
     if (b === '-scar') for (const o of [...(S.scrap || []), ...(S.bones || [])]) if (inMap(o.x | 0, o.y | 0)) L.push(tIdx(o.x | 0, o.y | 0));
     if (L.length) landMany(L); return;
   }
-  const n = G.looks.findIndex((l) => l.b === b), l = G.looks[n], g = biomeRegion(b); l.in = landArt(b);
+  const n = G.looks.findIndex((l) => l.b === b), l = G.looks[n], g = biomeRegion(b); l.in = !landFar(b) && landArt(b); // (a far one: its water may have come for a lake of lava elsewhere)
   Object.assign(l.reg.tex, g.tex); Object.assign(l.reg.mm, g.mm); if (R.primaryRegion === l.reg) Object.assign(MM_COLORS, g.mm); R.terrVer = -1; // (in place: R.tex and the rest look at these)
   if (LAND.pics) landPicsDrop(b); if (G.warm) G.warm[n] = 0; G.ahead = null; glowApart(b); spKeelsNew();
   for (let q = 0; q * 8 < G.H; q++) for (let p = 0; p * 8 < G.W; p++) if (!G.bare.has(q * 4096 + p) && landWears(n, p * 8, q * 8, p * 8 + 8, q * 8 + 8)) G.later.add(q * 4096 + p);
