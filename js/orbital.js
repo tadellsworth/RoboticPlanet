@@ -14,7 +14,7 @@
  *     the list is art/orbital/orbital-art.js, in the one-file build the bundle dist/orbital-art.js). Till the next light's are in, the
  *     last one stays; before the first, a dark sky with a dark limb.
  *   - orbDeckPaint (baked with the ground): the station's worn plates and the coaming along every edge that has space beyond it (a
- *     bridge's head has none while the bridge is down), by js/space-look.js; a lowered bridge's own deck (orb-seg). In code till they're in.
+ *     bridge's head has none while the bridge is down), by js/space-look.js; a lowered bridge's own deck (orb-ramp). In code till they're in.
  *   - orbVoidPaint (baked): the hull below a deck's southern edge, in code, only till its pictures are in: then spaceHull (js/space-look.js) hangs it there.
  *   - orbitalBridges (every frame): the drawbridge leaves. A raised bridge stands up at its hinge; one being raised flashes amber
  *     (the warning), then the leaf swings up; one being lowered swings down; lamps at its corners show red (up or moving) or green.
@@ -43,7 +43,7 @@ const ORB_SKY = {
   wait: { w: 4096, h: 2560, limb: { cx: 0.5, cy: 0.79345, r: 0.68353 } },
 };
 /** Which picture each time of day shows. */
-const ORB_TOD = { day: 'orb-day', morning: 'orb-morning', evening: 'orb-dusk', night: 'orb-night' };
+const ORB_TOD = { day: 'orbit-day', morning: 'orbit-morning', evening: 'orbit-dusk', night: 'orbit-night' };
 
 /** Load the backdrop's list for an Orbital platforms map, and the wisps' cloud (once). */
 function ensureOrbArt() {
@@ -54,7 +54,7 @@ function ensureOrbArt() {
     if (!A) { ORBV.art = 'failed'; return; }
     ORBV.art = 'in';
     orbImg(ORB_TOD[spaceHour()]); // (the hour a game starts in, first of all: ensureSkyArt, js/ring.js)
-    orbImg('orb-cloud');
+    orbImg('orbit-cloud');
   };
   if (window.ORBITAL_ART) { go(); return; }
   const s = document.createElement('script');
@@ -69,7 +69,7 @@ function orbImg(n) {
   if (ORBV.asked[n]) return;
   ORBV.asked[n] = true;
   const A = window.ORBITAL_ART;
-  loadImg((A.data && A.data[n]) || `art/orbital/${n}.webp`, (img) => { if (ORBV.asked[n]) ORBV.img[n] = img; }, null, n !== 'orb-cloud');
+  loadImg((A.data && A.data[n]) || `art/orbital/${n}.webp`, (img) => { if (ORBV.asked[n]) ORBV.img[n] = img; }, null, n !== 'orbit-cloud');
 }
 /** Are the pictures that light st (todNow) shows in? */
 function orbHas(st) { return !!(st && ORBV.img[ORB_TOD[st.a]] && ORBV.img[ORB_TOD[st.b]]); }
@@ -81,13 +81,13 @@ function orbKeep(st) {
   const soon = S && TOD.over == null && todMode() === 'cycle' && !todHeld() ? todAt(S.time + 45) : st, want = new Set([st.a, st.b, soon.a, soon.b].map((n) => ORB_TOD[n]));
   for (const n of want) orbImg(n);
   if (TOD.over != null || !orbHas(st)) return;
-  for (const n in ORBV.asked) if (n !== 'orb-cloud' && !want.has(n)) { delete ORBV.asked[n]; delete ORBV.img[n]; }
+  for (const n in ORBV.asked) if (n !== 'orbit-cloud' && !want.has(n)) { delete ORBV.asked[n]; delete ORBV.img[n]; }
 }
 
 /** Three wisps of cloud cut from the cloud tile, their edges soft, tinted for a light ('day', 'dusk' or 'night'), made once each. */
 function orbWisps(key) {
   if (ORBV.tint[key]) return ORBV.tint[key];
-  const src = ORBV.img['orb-cloud'];
+  const src = ORBV.img['orbit-cloud'];
   if (!src) return null;
   const n = src.width / 2, w = 384, h = 192;
   return (ORBV.tint[key] = [[0, 0.1], [0.45, 0.55], [0.2, 0.8]].map(([u, v]) => {
@@ -193,7 +193,7 @@ function orbDeckPaint(ctx, i, j, x, y, t) {
   const h = hash2(i, j, 311), h2 = hash2(i + 5, j * 3, 17), bridge = orbTile(t);
   // The art (ART_GUIDE "Space: the shared look"): a bridge's tile is a cell of its own deck (its kerbs and lamps with it: no railing here); any other the
   // station's plates with their wear, soil, rubble and rim (js/space-look.js). In code till it's in.
-  const seg = bridge && ART['orb-seg'];
+  const seg = bridge && ART['orb-ramp'];
   if (seg) { const B = S.orb.br[orbBridgeAt(t)]; orbSegCell(ctx, seg, B, i, j, x, y, TP, TP, TP * (ctx.hdScale || 1)); return; }
   if (!bridge && SPACE_NEW.deck && ART['orb-plate']) { spDeck(ctx, i, j, x, y); if (SPACE_NEW.rim && ART['orb-rim'] && ART['orb-cap']) { spRim(ctx, i, j, x, y, orbVoidAt); return; } } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
   // A kerb and railing along every side that has space beyond it.
@@ -213,7 +213,7 @@ function orbDeckPaint(ctx, i, j, x, y, t) {
 function orbVoidAt(a, b) { return inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHASM; }
 
 /**
- * One tile of bridge B's deck (orb-seg, renderer/terrain/space_bridge.py: 9 tiles along by 3 across, joining up along it, once lit
+ * One tile of bridge B's deck (orb-ramp, renderer/terrain/space_bridge.py: 9 tiles along by 3 across, joining up along it, once lit
  * for a west-east bridge and once for a north-south one) for tile (i, j), into the box (x, y, w, h): along is the tile's place down
  * the strip, across its edge or a middle row; turned a quarter for a north-south bridge. The baked plates and the leaf as it swings
  * both use it. px: how wide a tile of it is drawn.
@@ -309,11 +309,11 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
     }
     ctx.save();
     // The leaf, hinged at the strip's low end (north or west), foreshortened as it rises, its far end lifted up the screen.
-    // With the art it's one leaf from its hinge to its far end: a north-south one folds up the screen till its underside faces us, a
+    // With the art it's one leaf from its hinge to its far end: a north-south one folds up till it stands on edge, a narrow bar (any more and it lay over the deck and the road north of it), a
     // west-east one leans up as it narrows; its far edge and its side have their own thickness, and it stands in the hour's light.
-    const seg = ART['orb-seg'];
+    const seg = ART['orb-ramp'];
     if (L.p < 1 && seg) {
-      const th = (1 - L.p) * Math.PI / 2, cos = Math.cos(th), rise = Math.sin(th) * 0.30, a = spTinted('orb-seg', '', 9 * z * (R.dpr || 1)), T = Math.max(1.5, z * 0.13), cell = (i, j, x, y, cw, ch) => orbSegCell(ctx, a, B, i, j, x, y, cw, ch);
+      const th = (1 - L.p) * Math.PI / 2, cos = Math.cos(th), rise = Math.sin(th) * (vert ? 0.07 : 0.30), a = spTinted('orb-ramp', '', 9 * z * (R.dpr || 1)), T = Math.max(1.5, z * 0.13), cell = (i, j, x, y, cw, ch) => orbSegCell(ctx, a, B, i, j, x, y, cw, ch);
       if (vert) {
         const s = cos - rise, face = s < 0 ? -1 : 1, end = Math.abs(s) * len * z, step = end / len; ctx.translate(X, Y); if (face < 0) ctx.scale(1, -1);
         for (let k = 0; k < len; k++) for (let n = 0; n < wid; n++) cell(B.x0 + n, B.y0 + k, n * z, k * step, z, step + 0.6);
@@ -358,7 +358,7 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
     ctx.restore();
     // Pylons at the four corners of the strip (lamps), the hinge's housing, the catch at the far end. With the art: the hinge
     // barrel across the low end and the coaming's own corner blocks, their lamps lit in code.
-    const hinge = ART['orb-hinge'], cap = ART['orb-cap'], dpr = R.dpr || 1;
+    const hinge = ART['orb-barrel'], cap = ART['orb-cap'], dpr = R.dpr || 1;
     if (hinge && cap) {
       const H = wid * z, m = artMip(hinge, 2 * H * dpr), hw = m.width / 2; // (two pictures side by side: its light for each way it lies)
       ctx.save();

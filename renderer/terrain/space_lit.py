@@ -177,9 +177,9 @@ def form(c, band=None, scale=2, lift=None, still=False):
     return out
 
 
-def fill_out(p, a, n=6):
-    """The paint carried a little way out past its edge, so a smaller copy never takes in black."""
-    i = ndi.distance_transform_edt(a < 0.5, return_distances=False, return_indices=True); return np.where((a < 0.5)[..., None], p[tuple(i)], p)
+def fill_out(p, a, least=0.5):
+    """The paint carried a little way out past its edge (where there is less than `least` of it), so a smaller copy never takes in black."""
+    i = ndi.distance_transform_edt(a < least, return_distances=False, return_indices=True); return np.where((a < least)[..., None], p[tuple(i)], p)
 
 
 def write(f, out, key, q=88, qf=88):

@@ -77,7 +77,7 @@ function landIn(key) { return !!ART[key] && !ART[key].small; }
 /** Until biome b's own pictures are in, the small ones stand in their place in ART, for whatever draws them (each made when it's first drawn); what comes in takes its place from them. */
 function landStandIn(b) {
   if (!LANDR.small || LANDR.stood.has(b)) return; LANDR.stood.add(b);
-  const put = (key, from = key) => { if (ART[key]) return; let c = null; const c0 = LAND_SMALL.at[from]; ART[key] = { get img() { if (!c) { c = landSmallPic(from); c.kept = true; } return c; }, scale: 0, anchor: '', shadow: false, key, frames: 0, cols: 0, slice: false, small: true }; if (c0.length > 4) ART[key].avg = c0.slice(4); }; // (avg: avgColor, worked out beforehand)
+  const put = (key, from = key) => { if (ART[key]) return; let c = null, made; const c0 = LAND_SMALL.at[from]; ART[key] = { get img() { if (!c || made !== R.gpuResets) { made = R.gpuResets; c = landSmallPic(from); c.kept = true; } return c; }, scale: 0, anchor: '', shadow: false, key, frames: 0, cols: 0, slice: false, small: true }; if (c0.length > 4) ART[key].avg = c0.slice(4); }; // (avg: avgColor, worked out beforehand)
   for (const key in LAND_SMALL.at) if (key.endsWith('-' + b) || key.startsWith(`plant-${b}-`)) { put(key); const m = /^(.+)-1-([a-z]+)$/.exec(key); if (m) for (const n of [2, 3]) put(`${m[1]}-${n}-${m[2]}`, key); } // (one shape of a deposit for all three)
   for (const key of ['cane-nl', 'crop-nl', 'crop-nl-light']) put(key); if (b === 'volcanic') put('lava-life-nl'); if (b === 'polar') put('water-nl-ice');
 }
@@ -447,6 +447,14 @@ function landJobOff() { const J = LANDR.job; LANDR.job = null; if (J) for (const
 function landLetGo(G, shared) {
   const drop = (v) => { if (v && v.getContext) v.width = 0; }; for (const k in G) drop(G[k]); for (const k in G.lakes) drop(G.lakes[k]); for (const F of [G.rime, G.rimeWas]) if (F) drop(F.c); // (js/land-water.js)
   for (const O of G.over.values()) for (const p of O) landFree(p.B); if (!shared) for (const B of G.blocks.values()) landFree(B);
+}
+
+/** The graphics chip was reset (gpuReset): what was drawn for the land and kept is empty now. All of it goes, the map's own land too: the map is baked again with new. */
+function landForget() {
+  landJobOff(); if (R.land) landLetGo(R.land); R.land = R.spate = null;
+  if (LAND.pics) for (const b of [...LAND.pics.keys()]) landPicsDrop(b);
+  LAND.sheets = LAND.patch = LAND.dust = LAND.glowPat = LAND.glowC = LAND.skins = null; LANDR.blank = LANDR.grit = null;
+  if (typeof LAND_CANE === 'object') LAND_CANE.cache.clear(); if (typeof LAND_SEEP === 'object') LAND_SEEP.glint = null; if (typeof SEEP === 'object') for (const sp of SEEP.list || []) sp.la = null;
 }
 
 /** Each frame, before anything is drawn (main.js). */

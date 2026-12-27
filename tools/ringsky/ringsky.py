@@ -4,7 +4,7 @@
 #   look    'shadow' (the installed one: Shadow pass, the planet's light following the day), or the two other concepts
 #           from the design canvas, 'crescent' and 'ringplane'
 #   outDir  art/ring by default: writes the pictures (.webp) and ring-art.js (the list, sizes and where each goes)
-#   name    only these pictures (sky, planet-day, ring-day, argos-day, rocks ...); the rest of ring-art.js then stays as it is
+#   name    only these pictures (sky, ithaca-day, ring-day, argos-day, drift ...); the rest of ring-art.js then stays as it is
 # Set before it:
 #   GROUND=folder   the finer ground, made first (python3 tools/atlas/finer.py folder disc; not in the repository). Without it the
 #                   planet is painted from art/globe and comes out soft
@@ -475,7 +475,7 @@ def planet(view, how):
     art['view'] = {**view, 'light': {t: list(h['light']) for t, h in how.items()}}
     for t, h in how.items():
         h = dict(h); L = h.pop('light'); rk = h.pop('ring', 0.42)
-        put('planet-' + t, lambda: planet_picture(RP, L, view, ring_glow=rk, **h), q=90, aq=80, r=RP)
+        put('ithaca-' + t, lambda: planet_picture(RP, L, view, ring_glow=rk, **h), q=90, aq=80, r=RP)
         put('ring-' + t, lambda: ring_picture(RR, L, view, rk), q=82, aq=100, r=RR)
 RR = min(RP, 600)                     # (the Ring's own picture is softer ground: a little smaller will do)
 def sky(*a): return lambda: np.concatenate([sky_layer(2048, 1280, *a), np.ones((1280, 2048, 1))], -1)
@@ -493,7 +493,7 @@ if LOOK == 'shadow':
     for tod, L, ps in [('day', (-0.66, -0.46, 0.50), 0.3), ('night', (0.3, 0.2, -0.93), 1.0), ('morning', (0.76, 0.26, 0.42), 0.3)]:
         put('argos-' + tod, lambda: moon_layer(110, L, ps and 0.12, planetshine=ps), cx=112, cy=112, r=110)
     put('corvane', lambda: corvane_layer(384))
-    put('rocks', rocks_layer, q=80, cell=80, n=6, turns=12)
+    put('drift', rocks_layer, q=80, cell=80, n=6, turns=12)
     art['layout'] = {
         # where the planet sits and how big (its radius as a share of the view's shorter side), wide and upright
         'wide': {'planet': [0.79, 0.62, 0.36], 'argos': [0.2, 0.3, 0.075]},
@@ -516,7 +516,7 @@ elif LOOK == 'crescent':
     planet({'lon': -108, 'lat': 0, 'roll': 18.3, 'tilt': -0.42, 'open': 0.3}, {'day': dict(light=L, expo=0.29, lights=0.28)})
     put('argos-day', lambda: moon_layer(110, L, 0.1, planetshine=0.6), cx=112, cy=112, r=110)
     put('corvane', lambda: corvane_layer(384))
-    put('rocks', rocks_layer, q=80, cell=80, n=6, turns=12)
+    put('drift', rocks_layer, q=80, cell=80, n=6, turns=12)
     art['layout'] = {
         'wide': {'planet': [0.86, 0.9, 0.52], 'argos': [0.58, 0.2, 0.06]},
         'tall': {'planet': [0.8, 0.88, 0.62], 'argos': [0.25, 0.2, 0.08]},
@@ -531,7 +531,7 @@ elif LOOK == 'ringplane':
     planet({'lon': 162, 'lat': 0, 'roll': 18.3, 'tilt': 0.18, 'open': 0.045}, {'day': dict(light=L, expo=0.4, lights=0.2)})
     put('argos-day', lambda: moon_layer(110, L, 0.3, planetshine=0.4), cx=112, cy=112, r=110)
     put('corvane', lambda: corvane_layer(384))
-    put('rocks', rocks_layer, q=80, cell=80, n=6, turns=12)
+    put('drift', rocks_layer, q=80, cell=80, n=6, turns=12)
     art['layout'] = {
         'wide': {'planet': [0.27, 0.36, 0.3], 'argos': [0.84, 0.74, 0.06]},
         'tall': {'planet': [0.4, 0.3, 0.36], 'argos': [0.8, 0.8, 0.08]},

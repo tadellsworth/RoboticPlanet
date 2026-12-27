@@ -1,5 +1,5 @@
 'use strict';
-/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, gvArb, gvLamps, gvReady, gvTorn, fertDrawn, hash2, inMap, landCanvas, landDeck, landScaled, natStill, orbBridgeAt, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
+/* global R, S, ART, TP, T_CHASM, T_GROUND, T_ROCK, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, gvArb, gvLamps, gvReady, gvTorn, fertDrawn, hash2, inMap, landCanvas, landDeck, landScaled, natStill, orbBridgeAt, orbTile, orbVoidAt, railArtKey, railPiece, roadArt, roadTint, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
 /*
  * The space maps' look (ART_GUIDE.md, "Space: the shared look"): worn plates that never repeat, a coaming round every deck, the
  * hull below it, rubble under what lies on the plates, the broken underside of every asteroid, one light over it
@@ -15,7 +15,7 @@ const SPACE_NEW = {
   hullLow: { morning: [0.92, 0.75, 0.67], day: [1, 1, 1], evening: [0.74, 0.58, 0.50], night: [0.20, 0.25, 0.38] },
   hullHigh: { morning: [0.88, 0.80, 0.77], day: [1, 1, 1], evening: [0.72, 0.60, 0.56], night: [0.20, 0.25, 0.38] },
   get hullLit() { return R.orbital ? this.hullLow : this.hullHigh; },
-  crowd: 0.3, road: [150, 158, 172], // (how much less each building throws for every one close beside it; what a road takes of the light in the dark)
+  crowd: 0.3, road: [150, 158, 172], track: 0.4, // (how much less each building throws for every one close beside it; what a road takes of the light in the dark; how much of its own colors a railroad keeps by day)
   sides: { morning: 0.6, day: 0, evening: 1, night: 1 }, past: [0.4, 0.16], // (how strongly each building throws its own side's color round itself; past: and how far past the ground's own paint, and on The Graveyard's pale hull)
   warm: [255, 214, 160], cool: [150, 200, 255], white: [255, 255, 255], amber: [255, 200, 96], crystal: [150, 120, 255],
   dust: { auto: 70, high: 110, ultra: 160 },
@@ -210,7 +210,7 @@ function spLightStill(P, on, line) {
     const r = S.res[tIdx(i, j)]; if (!r) continue; if (r === 4) spLightPut(P, i + 0.5, j + 0.5, 1.6, 0.4, C.crystal);
     b.globalAlpha = r === R_OIL ? own * Math.max(0, 1 - 3 * dark) : own; b.drawImage(spOwn(), x0 + (i - 0.35) * q, y0 + (j - 0.35) * q, 1.7 * q, 1.7 * q); // (a deposit keeps its own colors, by day all of them; oil after dark none, or the haze would turn it gray)
   }
-  return near;
+  spLightTracks(P); return near;
 }
 /** The lamps of `bots` (spLightBots) into P. In the dark each throws a small pool of its own side's color too, so friend and foe are told apart at a glance; by day the ground under a robot is a little lighter, or its dark back would sink into it. */
 function spLightRobots(P, bots) {
@@ -220,11 +220,32 @@ function spLightRobots(P, bots) {
     b.globalAlpha = Math.min(1, 0.72 * lamp); b.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), x0 + x * q, y0 + y * q); b.drawImage(spCone(), 0.2 * q, -L * 0.4, L, L * 0.8); b.setTransform(1, 0, 0, 1, 0, 0);
   }
 }
-/** What the roads take of P's light in the dark: a road is far paler than the plates and has lamps and lit kerbs of its own. Last of all. */
+/** The road pieces on tiles v0 .. v1: [i, j, its picture's key, or '' for a whole tile (a drawbridge's deck, all road)]; `wait`: a tile whose picture isn't in yet. */
+function spRoads(v0, v1) {
+  const L = []; L.wait = -1;
+  for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, v1.y); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, v1.x); i++) {
+    const t = tIdx(i, j); if (!S.road[t] || S.terrain[t] === T_ROCK) continue; // (rock: a tunnel, the road is out of sight)
+    if (S.orb && orbBridgeAt(t) >= 0) { L.push([i, j, '']); continue; }
+    const pc = roadArt(t); if (pc) L.push([i, j, pc.key]); else L.wait = t;
+  }
+  return L;
+}
+/** What the roads take of P's light in the dark: a road is far paler than the plates and has lamps and lit kerbs of its own. Only the road itself, not its whole tile: the plates beside it keep their light. Last of all. */
 function spLightRoads(P) {
-  const { b, x0, y0, q, v0, v1 } = P, { dark } = P.N; if (dark <= 0.05) return;
-  b.globalAlpha = 1; b.globalCompositeOperation = 'multiply'; b.fillStyle = `rgb(${SPACE_NEW.road.map((v) => Math.round(255 - (255 - v) * Math.min(1, dark))).join()})`;
-  for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, v1.y); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, v1.x); i++) if (S.road[tIdx(i, j)]) b.fillRect(x0 + i * q, y0 + j * q, q, q);
+  const { b, x0, y0, q, v0, v1 } = P, dark = Math.min(1, P.N.dark); if (dark <= 0.05) return;
+  const col = `rgb(${SPACE_NEW.road.join()})`; b.globalAlpha = dark; b.globalCompositeOperation = 'multiply'; b.fillStyle = col;
+  for (const [i, j, key] of P.roads || spRoads(v0, v1)) if (key) b.drawImage(roadTint(key, col, q), x0 + i * q, y0 + j * q, q, q); else b.fillRect(x0 + i * q, y0 + j * q, q, q);
+  b.globalAlpha = 1;
+}
+/** What a railroad keeps of its own colors by day, as a deposit does: its bed is as dark as the plates, and in the plates' light it was lost on them. */
+function spLightTracks(P) {
+  const { b, x0, y0, q, v0, v1 } = P, a = SPACE_NEW.track * (1 - Math.min(1, P.N.dark)); if (a < 0.02 || !S.rail) return;
+  b.globalCompositeOperation = 'screen'; b.globalAlpha = a;
+  for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, v1.y); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, v1.x); i++) {
+    const t = tIdx(i, j); if (!S.rail[t] || S.bAt[t] || S.terrain[t] === T_ROCK) continue;
+    const key = railArtKey(t, railPiece(t)); if (key) b.drawImage(roadTint(key, '#fff', q), x0 + i * q, y0 + j * q, q, q);
+  }
+  b.globalAlpha = 1;
 }
 /** The canvas kept in SPL under that name, w x h px: its context. */
 function spLightSheet(name, w, h) { const c = SPL[name] || (SPL[name] = document.createElement('canvas')); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c.getContext('2d'); }
@@ -251,12 +272,12 @@ function spLightKept(ctx, ox, oy, z, st, bots, past) {
   const mark = () => {
     let h = 7; const add = (v) => { h = Math.imul(h ^ v, 0x01000193); h ^= h >>> 15; };
     K.on = spLightOn(K.v0, K.v1); for (const [x, y, s, w, o] of K.on) { const e = spSide(o); add(x * 4); add(y * 4); add(s * 8 + (w < 1 ? 1 : 0)); add(e[0] << 16 | e[1] << 8 | e[2]); }
-    for (let j = Math.max(0, Math.floor(K.v0.y) - 2); j < Math.min(S.H, K.v1.y + 2); j++) for (let i = Math.max(0, Math.floor(K.v0.x) - 2), t = tIdx(i, j); i < Math.min(S.W, K.v1.x + 2); i++, t++) if (S.res[t] || S.road[t]) { add(t); add(S.res[t] * 2 + (S.road[t] ? 1 : 0)); }
+    for (let j = Math.max(0, Math.floor(K.v0.y) - 2); j < Math.min(S.H, K.v1.y + 2); j++) for (let i = Math.max(0, Math.floor(K.v0.x) - 2), t = tIdx(i, j); i < Math.min(S.W, K.v1.x + 2); i++, t++) if (S.res[t] || S.road[t] || (S.rail && S.rail[t])) { add(t); add(S.res[t] * 64 + (S.road[t] ? 1 + (S.pave ? S.pave[t] * 2 : 0) : 0)); add(S.rail ? S.rail[t] : 0); }
     return h;
   };
-  let made = K.of === S && K.id === id && K.lamps === lamps && sx0 >= K.gx && sy0 >= K.gy && sx1 <= K.gx + K.w && sy1 <= K.gy + K.h && mark() === K.mark;
+  let made = K.of === S && K.id === id && K.lamps === lamps && sx0 >= K.gx && sy0 >= K.gy && sx1 <= K.gx + K.w && sy1 <= K.gy + K.h && !(K.roads.wait >= 0 && roadArt(K.roads.wait)) && mark() === K.mark;
   const paint = (all) => { // (the small picture: what stays put, the robots' lamps, the roads)
-    const P = K.P = { b: spLightSheet('keptNow', K.w, K.h), w: K.w, h: K.h, x0: -K.gx, y0: -K.gy, q, v0: K.v0, v1: K.v1, N: K.N }; P.b.globalAlpha = 1; P.b.globalCompositeOperation = 'copy'; P.b.drawImage(SPL.keptStill, 0, 0);
+    const P = K.P = { b: spLightSheet('keptNow', K.w, K.h), w: K.w, h: K.h, x0: -K.gx, y0: -K.gy, q, v0: K.v0, v1: K.v1, N: K.N, roads: K.roads }; P.b.globalAlpha = 1; P.b.globalCompositeOperation = 'copy'; P.b.drawImage(SPL.keptStill, 0, 0);
     spLightRobots(P, all); spLightRoads(P); return SPL.keptNow;
   };
   const grow = (g, pic) => g.drawImage(pic, 0, 0, K.w, K.h, 0, 0, K.w * c, K.h * c), fresh = !made;
@@ -264,7 +285,7 @@ function spLightKept(ctx, ox, oy, z, st, bots, past) {
     if (K.n - K.at < SP_KEPT.wait) return null;
     const m = Math.ceil(SP_KEPT.margin * d / c), w = Math.min(lx1 - lx0, Math.ceil(cw / c) + 2 * m + 1), h = Math.min(ly1 - ly0, Math.ceil(ch / c) + 2 * m + 1); // (always the same size at one zoom, so that its canvases are kept)
     Object.assign(K, { of: S, id, lamps, at: K.n, w, h, gx: clamp(Math.floor(-X / c) - m, lx0, lx1 - w), gy: clamp(Math.floor(-Y / c) - m, ly0, ly1 - h), N: spLightNow({ a: st.a, b: st.b, f }) });
-    K.v0 = { x: K.gx / q, y: K.gy / q }; K.v1 = { x: (K.gx + w) / q, y: (K.gy + h) / q }; K.mark = mark();
+    K.v0 = { x: K.gx / q, y: K.gy / q }; K.v1 = { x: (K.gx + w) / q, y: (K.gy + h) / q }; K.mark = mark(); K.roads = spRoads(K.v0, K.v1);
     K.near = spLightStill({ b: spLightSheet('keptStill', w, h), w, h, x0: -K.gx, y0: -K.gy, q, v0: K.v0, v1: K.v1, N: K.N }, K.on, past ? (b) => duskLinePast(b, ...past, w, h) : null);
     K.big = spLightSheet('keptBig', w * c, h * c); K.big.imageSmoothingEnabled = true; K.big.globalCompositeOperation = 'source-over';
     made = true;
@@ -297,6 +318,8 @@ function spLightKept(ctx, ox, oy, z, st, bots, past) {
 }
 /** The kept light's canvases given back: on a map that isn't in space they'd only take room (bakeMap, js/render.js). */
 function spLightDrop() { for (const k of ['keptBig', 'keptStill', 'keptNow']) if (SPL[k]) { SPL[k].width = SPL[k].height = 1; SPL[k] = null; } SPL.kept = null; }
+/** The graphics chip was reset (gpuReset): every picture kept here is empty now, and made again when it's next wanted (what stays: where the lamps, the hulls and the girders are). */
+function spForget() { spLightDrop(); SPL.pool.clear(); for (const k of ['buf', 'pat', 'patFor', 'own', 'cone', 'tinted', 'rockPic', 'isleFor', 'isles', 'tops']) SPL[k] = null; }
 /** The light over the decks and all that lies on them, in one small picture: the hour's own times the patches, then every lamp; multiplied over the ground. */
 function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   const C = SPACE_NEW, st = typeof todNow === 'function' && TOD.active ? todNow() : { a: 'day', b: 'day', f: 0 }, N = spLightNow(st), { lamp, dark, glow } = N;

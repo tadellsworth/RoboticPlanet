@@ -37,8 +37,8 @@ function ensureRingArt() {
     const A = window.RING_ART;
     if (!A) { _ra.state = 'failed'; return; }
     _ra.state = 'in';
-    for (const n of ['planet-', 'ring-']) ringImg(n + spaceHour()); // (the hour a game starts in, first of all)
-    for (const name in A) if (A[name] && A[name].w && !/^(planet|ring)-/.test(name)) ringImg(name); // (the planet's: ringKeep)
+    for (const n of ['ithaca-', 'ring-']) ringImg(n + spaceHour()); // (the hour a game starts in, first of all)
+    for (const name in A) if (A[name] && A[name].w && !/^(ithaca|ring)-/.test(name)) ringImg(name); // (the planet's: ringKeep)
   };
   if (window.RING_ART) { go(); return; }
   const s = document.createElement('script');
@@ -56,7 +56,7 @@ function ringImg(name) {
     e = { img: null };
     _ra.img.set(name, e);
     const A = window.RING_ART, d = A && A.data;
-    if (A && A[name]) loadImg(d && d[name] ? d[name] : `art/ring/${name}.webp`, (img) => { e.img = img; }, null, /^(planet|ring|sky)/.test(name));
+    if (A && A[name]) loadImg(d && d[name] ? d[name] : `art/ring/${name}.webp`, (img) => { e.img = img; }, null, /^(ithaca|ring|sky)/.test(name));
   }
   return e.img;
 }
@@ -100,15 +100,15 @@ function rspPlain(g, W, H) {
  * mode) what showed last.
  */
 function ringKeep(A, day) {
-  const want = new Set(Object.keys(day).filter((n) => day[n] > 0.02 && A['planet-' + n])), on = [...want], moving = typeof skyMoving === 'function' && skyMoving();
+  const want = new Set(Object.keys(day).filter((n) => day[n] > 0.02 && A['ithaca-' + n])), on = [...want], moving = typeof skyMoving === 'function' && skyMoving();
   if (typeof todMode === 'function' && S && todMode() === 'cycle' && !todHeld()) { const p = todAt((TOD.over != null ? TOD.over : S.time) + 45); want.add(p.a); want.add(p.b); }
   if (S && S.ecl && S.ecl.t1 > 0) want.add('night');
-  const both = (n) => { const p = ringImg('planet-' + n), r = ringImg('ring-' + n); return p && r; }; // (both asked for at once)
-  for (const n of want) if (A['planet-' + n]) both(n);
+  const both = (n) => { const p = ringImg('ithaca-' + n), r = ringImg('ring-' + n); return p && r; }; // (both asked for at once)
+  for (const n of want) if (A['ithaca-' + n]) both(n);
   const got = on.filter(both), out = {};
   if (!got.length) return RSP.shown || out;
   for (const n of got) out[n] = day[n];
-  if (!moving) for (const n of Object.keys(day)) if (!want.has(n)) for (const k of ['planet-' + n, 'ring-' + n]) { _ra.img.delete(k); RSP.fit.delete(k); }
+  if (!moving) for (const n of Object.keys(day)) if (!want.has(n)) for (const k of ['ithaca-' + n, 'ring-' + n]) { _ra.img.delete(k); RSP.fit.delete(k); }
   return (RSP.shown = out);
 }
 
@@ -197,7 +197,7 @@ function rspDay() {
 /** The drifting rocks' picture, and the same darkened for the planet's shadow (made once). */
 function rspRockSheets(A) {
   if (RSP.rocks && RSP.rocks.of === A) return RSP.rocks;
-  const img = ringImg('rocks');
+  const img = ringImg('drift');
   if (!img) return null;
   const dark = document.createElement('canvas'); dark.width = img.width; dark.height = img.height;
   const g = dark.getContext('2d');
@@ -226,7 +226,7 @@ function rspFar(A, day, W, H, d) {
   const m = Math.round(Math.max(W, H) * 0.04), q = (v) => Math.round(v * 24), show = ringKeep(A, day), order = Object.keys(show).sort((a, b) => show[b] - show[a]);
   let got = order.join(' ');
   const has = new Set(order.length ? ['planet'] : []);
-  for (const [n, e] of _ra.img) if (e.img && !/^(planet|ring)-/.test(n)) { got += ' ' + n; has.add(n); }
+  for (const [n, e] of _ra.img) if (e.img && !/^(ithaca|ring)-/.test(n)) { got += ' ' + n; has.add(n); }
   const key = [W, H, d, got, q(day.day), q(day.morning), q(day.evening), q(day.night)].join(',');
   if (RSP.far && RSP.far.key === key) return RSP.far;
   const c = (RSP.far && RSP.far.c) || document.createElement('canvas'), cw = W + 2 * m, ch = H + 2 * m;
@@ -257,9 +257,9 @@ function rspFar(A, day, W, H, d) {
   // Ithaca I: the Ring first, whole, and the planet over it with the part of the Ring that passes before it in its own picture; the time
   // of day's crossfaded into the next. The planet lies on whole pixels of the screen (or it would go soft), the Ring round its middle to a part of one
   if (!order.length) { g.fillStyle = '#070b14'; g.beginPath(); g.arc(Lo.px, Lo.py, Lo.pr, 0, Math.PI * 2); g.fill(); } // (the first moments, till they're in: its dark disc, so Corvane never shines through it)
-  const P0 = A['planet-day'], pk = (Lo.pr * d) / P0.r, mid = [[Lo.px, P0.cx], [Lo.py, P0.cy]].map(([v, c]) => Math.round((v + m) * d - c * pk) + c * pk); // (device px)
+  const P0 = A['ithaca-day'], pk = (Lo.pr * d) / P0.r, mid = [[Lo.px, P0.cx], [Lo.py, P0.cy]].map(([v, c]) => Math.round((v + m) * d - c * pk) + c * pk); // (device px)
   g.setTransform(1, 0, 0, 1, 0, 0);
-  for (const kind of ['ring-', 'planet-']) order.forEach((n, i) => {
+  for (const kind of ['ring-', 'ithaca-']) order.forEach((n, i) => {
     const Q = A[kind + n], k = (Lo.pr * d) / Q.r, x = mid[0] - Q.cx * k, y = mid[1] - Q.cy * k, ix = Math.floor(x + 1e-6), iy = Math.floor(y + 1e-6), pc = rspFit(kind + n, Q.w * k, Q.h * k, Math.max(0, x - ix), Math.max(0, y - iy));
     if (!pc) return;
     g.globalAlpha = i === 0 ? 1 : show[n] / (show[n] + show[order[0]]);
@@ -320,13 +320,13 @@ function ringSpace(ctx, ox, oy, z) {
   // a few of the Ring's rocks drifting by, nearer than the rest, in the planet's shadow at night
   const n = saver ? 0 : (A.layout.rocks || 7), rk = n && rspRockSheets(A);
   if (rk) {
-    const cell = A.rocks.cell, m = 80, mn = Math.min(W, H), dark = day.night + 0.5 * (day.evening + day.morning);
+    const cell = A.drift.cell, m = 80, mn = Math.min(W, H), dark = day.night + 0.5 * (day.evening + day.morning);
     for (let i = 0; i < n; i++) {
       const h = (j) => hash2(i, j, 5151), par = 0.08 + 0.22 * h(1), sz = (10 + 34 * h(2) ** 2) * (0.6 + par * 2) * (mn / 900 + 0.4);
       const vx = (h(3) - 0.5) * 7, vy = (h(4) - 0.35) * 4, fw = W + 2 * m, fh = H + 2 * m;
       const x = ((((h(5) * fw - camx * par + T * vx) % fw) + fw) % fw) - m, y = ((((h(6) * fh - camy * par + T * vy) % fh) + fh) % fh) - m;
       // (its picture nearest this turn, the next one fading in over it: the light stays on its own side as it turns)
-      const nt = A.rocks.turns || 1, st = (Math.PI * 2) / nt, rot = h(7) * 6.28 + T * (h(8) - 0.5) * 0.12, tn = Math.floor(rot / st), f = rot / st - tn, ci = i % (A.rocks.n || 8);
+      const nt = A.drift.turns || 1, st = (Math.PI * 2) / nt, rot = h(7) * 6.28 + T * (h(8) - 0.5) * 0.12, tn = Math.floor(rot / st), f = rot / st - tn, ci = i % (A.drift.n || 8);
       ctx.save(); ctx.translate(x, y);
       for (const [img, al] of dark > 0.01 ? [[rk.img, 1], [rk.dark, dark]] : [[rk.img, 1]]) for (const [k, turn, a] of [[tn, f * st, 1], [tn + 1, (f - 1) * st, f]]) {
         if (a * al < 0.02) continue;

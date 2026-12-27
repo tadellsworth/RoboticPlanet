@@ -2368,8 +2368,8 @@ the sprites drawn each frame are graded copies at dusk and night (`drawArt`, `wi
 
 | Key | File | What, and how it's drawn |
 |---|---|---|
-| `orb-seg` | `space/`, 384×384 | C **"Armored ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white curbs with blue lamps and a yellow center line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its curbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
-| `orb-hinge` | `space/`, 384×384 | The ramp's hinge housing across the strip's low end (north or west), drawn each frame (`withTod`) Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
+| `orb-ramp` | `space/`, 864×576 | C **"Armored ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white curbs with blue lamps and a yellow center line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its curbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
+| `orb-barrel` | `space/`, 576×288 | The ramp's hinge housing across the strip's low end (north or west), drawn each frame (`withTod`) Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
 | `flagship-gun@T` | `space/`, 256×256 | A **"Twin barbette"**: an armored drum on a barbette ring, a team light ring, two long barrels with muzzle brakes, straight down, barrels east. `drawCapBattery`: drawn 2.9 tiles across (the design's 2.4, a fifth bigger, as its notes suggested), turned to its aim (forward when quiet) and kicked back as it fires; the muzzle flash and smoke in code (`capMuzzle`) 0.45 of its frame out; at dusk and night its team ring lit in code (the graded art goes dark) |
 | `obox`, `obox-up` (+ `@T`) | `space/`, 256×256 | A **"Lever console"**: an armored console on a hazard plinth, its screen in the holder's color (pale while no one holds it), a big throw lever, thrown up with a red knob while the bridge is up or moving (`-up`); the buildings' 57° view, anchor 0.5, 0.6145, size a tile / 0.75. `drawOrbBox`: unheld `obox`, held `obox@T` (`artFor`); in code the state lamp's glow (red or green) at its lamp mark, the screen's light in the holder's color at dusk and night, and the BRIDGE label; the pool on the deck is the buildings' pools' (render.js), as before Repainted in the space look on Dec 26 (`renderer/terrain/space_box.py`): same design, files, size and anchor |
 
@@ -3474,11 +3474,11 @@ true Ithaca I, every coast, range, river and town where the atlas has it, and sh
 | File (`art/ring/`) | Size | What |
 |---|---|---|
 | `sky.webp` | 2048×1280, opaque | The deep sky: a blue-black, nearly one color (about 20 of 255), the galaxy's band as faint folded cloud with lanes of dust before it, a hint of violet, the Ring's own far rubble strewn across it in drifts, a grain of faint stars. Scaled to cover the view. About 60 KB |
-| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1392×1392, alpha | Ithaca I, 648 px in radius, for each time of day, seen from over 26° north, 90° west (`view` in `ring-art.js`): the Rust with its rivers toward you on the left, the Spine's snow down the middle, Greenreach to its right, the tan east and the strait beyond, the ice cap at the top, the Shoals' teal shallows at the lower right. Every place is where `tools/atlas/view.py` says, its color and height read from the finer ground ("Ithaca I's finer ground"), its slopes lit from the picture's own sun, so the relief turns over between evening and morning. A little real weather over it, off the coasts, ranges and ice that make the face known: fronts drawn out along the wind and wound around a few storms, thin high ice cloud in threads, each lit and throwing its shadow; the continents that make the face known (the Rust, Greenreach, the Long Grass) lie clear. The snow of the ranges lies on worn ridges with a ragged edge (`snows`). The air: blue toward the limb, warm along the line between day and night, a thin rim of light that is gone on the far side. After dark just enough light from the Ring to know the coasts, and the towns as hundreds of small amber lights, thickest at each town's heart. The Ring's part that passes in front is in this picture, with its shadow on the ground. Mean brightness about 62 of 255 by day, 33, 17 and 31 at evening, night and morning; the Ring before it about 110 by day, 50 at evening and in the morning. 145 to 300 KB each |
+| `ithaca-day.webp`, `ithaca-evening.webp`, `ithaca-night.webp`, `ithaca-morning.webp` | 1392×1392, alpha | Ithaca I, 648 px in radius, for each time of day, seen from over 26° north, 90° west (`view` in `ring-art.js`): the Rust with its rivers toward you on the left, the Spine's snow down the middle, Greenreach to its right, the tan east and the strait beyond, the ice cap at the top, the Shoals' teal shallows at the lower right. Every place is where `tools/atlas/view.py` says, its color and height read from the finer ground ("Ithaca I's finer ground"), its slopes lit from the picture's own sun, so the relief turns over between evening and morning. A little real weather over it, off the coasts, ranges and ice that make the face known: fronts drawn out along the wind and wound around a few storms, thin high ice cloud in threads, each lit and throwing its shadow; the continents that make the face known (the Rust, Greenreach, the Long Grass) lie clear. The snow of the ranges lies on worn ridges with a ragged edge (`snows`). The air: blue toward the limb, warm along the line between day and night, a thin rim of light that is gone on the far side. After dark just enough light from the Ring to know the coasts, and the towns as hundreds of small amber lights, thickest at each town's heart. The Ring's part that passes in front is in this picture, with its shadow on the ground. Mean brightness about 62 of 255 by day, 33, 17 and 31 at evening, night and morning; the Ring before it about 110 by day, 50 at evening and in the morning. 145 to 300 KB each |
 | `ring-day.webp`, `ring-evening.webp`, `ring-night.webp`, `ring-morning.webp` | 2472×1032, alpha | The whole Ring as a picture of its own (the planet 600 px in radius), drawn behind the planet: three gaps and many ringlets, coral cream, grayer inside, the planet's shadow falling across it with a soft edge, slanted −0.32 rad as everywhere else. Nothing is painted where the planet will hide it. Solid under the bands, falling off in 16 soft steps toward its edges and gaps; its color is worked out for the sky it's laid on (`SKY`), so that it runs on without a step into the part that passes before the planet. 34 to 57 KB each |
 | `argos-day.webp`, `argos-morning.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110): highlands, darker maria, craters, a few rayed, in a dark gray; lit from the left by day and in the evening, from the right in the morning, as the planet is, and backlit as a thin crescent with coral planetshine. 5, 5 and 3 KB |
 | `corvane.webp` | 384×384, additive | The star: a small white disc too bright to look at, a tight glow going orange outward, short faint threads of glare. Drawn with `lighter`. 7 KB |
-| `rocks.webp` | 960×480, alpha | Six drifting Ring rocks, a row each, at 12 turns (80 px cells) with the light always from the upper left; the near rocks' recipe (`renderer/terrain/space_rock.py`), darker and a step out of focus. The game shows two neighboring turns, one fading into the other. 52 KB |
+| `drift.webp` | 960×480, alpha | Six drifting Ring rocks, a row each, at 12 turns (80 px cells) with the light always from the upper left; the near rocks' recipe (`renderer/terrain/space_rock.py`), darker and a step out of focus. The game shows two neighboring turns, one fading into the other. 52 KB |
 | `ring-art.js` | | `window.RING_ART`: each picture's size (and the middle and radius of the planet, the Ring and Argos), `view` (which side of the planet it is and where the light comes from) and the layout: where the planet and Argos sit and how big (a share of the view's shorter side; `wide` and `tall` for an upright phone), Corvane's place for each time of day in the planet's radii from its middle (night: behind it), its size, how many rocks |
 
 How they're drawn (`js/ring.js`): the sky, two tiles of crisp code-drawn stars, Corvane, the Ring, the planet over it (the time of day's
@@ -3548,7 +3548,7 @@ Greenreach behind them, out to the limb. Look the same places up on the atlas an
 python3 tools/atlas/finer.py GROUND                                 # once: the finer ground, kept out of git
 python3 renderer/post/orbital_sky.py GROUND art/orbital             # all four hours, about 25 minutes
 python3 renderer/post/orbital_sky.py GROUND DRAFT 1600 day dusk     # a half-size draft of some hours
-python3 tools/planet-check.py orb-day orb-dusk orb-night orb-morning    # is it still the true planet?
+python3 tools/planet-check.py orbit-day orbit-dusk orbit-night orbit-morning    # is it still the true planet?
 ```
 
 Fixed seeds: the same command makes the same pictures. Paint all four hours after a change, or the clouds change shape as the day
@@ -3561,11 +3561,11 @@ decks stand out by their cool gray, their smooth plates and their bright rims. D
 
 | File | What | How it's drawn |
 |---|---|---|
-| `art/orbital/orb-day.webp` (4096 × 2560) | The whole view by day, opaque: space, the limb, the planet, the Ring | Behind the decks, drawn to cover the screen 1.2 × over (`ORB_SKY.cover`: 1.08 screen pixels to a painted one at most, on a 1440 × 900 screen at twice the pixels), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
-| `orb-dusk.webp` | Evening: Corvane low on the left, the east already dark, the first towns lit | Evening |
-| `orb-night.webp` | Night: the towns' lights, the Ring still sunlit | Night |
-| `orb-morning.webp` | Morning: Corvane low on the right, the west still dark | Morning. A picture of its own: dusk's mirrored would put the east where the west is |
-| `orb-cloud.webp` (512², tileable, RGBA) | Cloud (`orbital_sky.py GROUND DIR cloud`) | Three soft-edged wisps are cut from it and tinted for each light (`orbWisps`); five of them drift over the planet, a little faster than the picture (`ORB_SKY.wisps`), faint near the limb |
+| `art/orbital/orbit-day.webp` (4096 × 2560) | The whole view by day, opaque: space, the limb, the planet, the Ring | Behind the decks, drawn to cover the screen 1.2 × over (`ORB_SKY.cover`: 1.08 screen pixels to a painted one at most, on a 1440 × 900 screen at twice the pixels), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
+| `orbit-dusk.webp` | Evening: Corvane low on the left, the east already dark, the first towns lit | Evening |
+| `orbit-night.webp` | Night: the towns' lights, the Ring still sunlit | Night |
+| `orbit-morning.webp` | Morning: Corvane low on the right, the west still dark | Morning. A picture of its own: dusk's mirrored would put the east where the west is |
+| `orbit-cloud.webp` (512², tileable, RGBA) | Cloud (`orbital_sky.py GROUND DIR cloud`) | Three soft-edged wisps are cut from it and tinted for each light (`orbWisps`); five of them drift over the planet, a little faster than the picture (`ORB_SKY.wisps`), faint near the limb |
 | `orbital-art.js` | `window.ORBITAL_ART`: the size, the limb circle (as fractions of the width), the names, and `view`, the camera and Corvane at each hour | The stars are clipped above the limb with the circle; `planet-check.py` reads the view |
 
 Drawn in code (`js/orbital.js`): **the stars** above the limb (`rspStarTile`, sharp at any size, brighter as the light goes), and
@@ -3577,7 +3577,7 @@ lightning, no drift); **reduced motion** holds everything still.
 **Loading.** Only for an Orbital platforms map, and only the pictures the hour needs (`orbKeep`): this light's and, from 45 seconds
 before the light turns, the next one's; the others are let go. One open picture takes 42 MB, so the game holds 42 to 84 MB of them. The first is sent for as soon as the map is chosen
 (`ensureSkyArt`, js/ring.js), before any other picture, and fades in over 0.6 seconds (`farDraw`; at once under reduced motion). A
-game starts in the morning, so its first picture is `orb-morning.webp` (315 KB; day is 623, dusk 290, night 334). While a picture loads the last light's stays; before
+game starts in the morning, so its first picture is `orbit-morning.webp` (315 KB; day is 623, dusk 290, night 334). While a picture loads the last light's stays; before
 the first is in there is a dark planet under the same stars (`orbFar`, `ORB_SKY.wait`). In the one-file build all of them are in a
 bundle beside the page (`dist/orbital-art.js`, `window.ORBITAL_BUNDLE`).
 
@@ -5292,6 +5292,13 @@ whatever is added to the light and can change must be told of: in the list of wh
 if it moves, with the robots. Anything else goes stale in the picture. `SP_KEPT.on = false` draws the old way, to compare: the two may differ by at most
 0.3 of 255 on average.
 
+**What the light follows is a shape, never a tile's square.** A road is dimmed by its own picture's outline (`spLightRoads`, `spRoads`), a
+track keeps part of its own colors by its outline (`spLightTracks`, `SPACE_NEW.track`), and the ground's edge is known from the first rough
+picture of a block on (`landEdge`, kept in `G.edge` when the block is let go), so no square shows against the sky while the ground sharpens.
+A drop shadow in a building's picture holds the shadow's own dark in its half-clear pixels (`fill_out` with `least`, `renderer/terrain/space_lit.py`),
+never the nearest edge's color, or pale streaks run out of the walls. **After a graphics reset** every kept canvas is let go (`gpuReset` calls
+`spForget` and `landForget`): a new kept picture must be let go there too.
+
 **The pictures.** Everything seen from straight above is a height map (`renderer/terrain/space_hf.py`), lit from the upper left:
 `space_deck.py` the plates (`orb-plate`, 16 x 16 tiles in four blocks laid in any order) and their wear (`orb-wear`, gray, laid in
 `overlay` over 24 tiles, so it never comes around with the plates); `space_hull.py` the coaming (`orb-rim`: four strips of 16
@@ -5300,8 +5307,8 @@ outline) and its lamps (`hull-orb-lamps`); `space_rock.py` a rock at 16 turns (`
 light stays put as it turns), the solar array and rubble (`orb-rubble`). `space_wreck.py` The Graveyard's: the dead ships' plates
 (`grave-hulk`) and the Arbiter's (`grave-arbdeck`), a hulk's torn edge (`grave-rim`: four strips of lip, then four of what is gone, cut out
 of the deck), what hangs from it (`grave-skirt`), its flank (`hull-grave-face`) and six heaps of wreckage (`grave-heap`). `space_bridge.py` the
-drawbridges (`orb-seg`, 9 x 3 tiles twice: a sheet turned a quarter needs its light turned back, so it's painted once for each way a bridge
-lies; `orb-hinge`; `orb-truss`, the girders below). `space_soil.py` fertile soil and the trays it lies in on a deck. `space_box.py` the control
+drawbridges (`orb-ramp`, 9 x 3 tiles twice: a sheet turned a quarter needs its light turned back, so it's painted once for each way a bridge
+lies; `orb-barrel`; `orb-truss`, the girders below). `space_soil.py` fertile soil and the trays it lies in on a deck. `space_box.py` the control
 boxes. Run each with a folder, look, then copy into `art/space/`
 under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (`js/space.js`) and `spaceArtKey`
 (`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it: a start then waits for it, as it has no small copy (`landDecked`, `js/land-ready.js`). The planet: Batches 39 and 40,
@@ -5380,7 +5387,7 @@ layers join without a seam. Another view needs another box in `LAYERS`.
 ### Is it the true planet? (Dec 27 2026)
 
 `python3 tools/planet-check.py` lays the atlas over the finished pictures of the space maps' planet and says what a player can make out
-there. It ends in PASS or FAIL. `python3 tools/planet-check.py day orb-day` looks at those only, `--ring DIR` and `--orbital DIR` at drafts
+there. It ends in PASS or FAIL. `python3 tools/planet-check.py day orbit-day` looks at those only, `--ring DIR` and `--orbital DIR` at drafts
 somewhere else (with their `ring-art.js` and `orbital-art.js`), `--js FILE` at a draft of `js/orbital.js` (it reads how large the picture is drawn and whether one is mirrored), `--map FILE.png` also draws the regions' borders over each picture, to look at.
 
 - **By day:** every region that is well in view has its own hue (within 28 degrees of the globe's, with the light taken out), the Rust and Greenreach

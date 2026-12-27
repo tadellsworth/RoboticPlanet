@@ -987,9 +987,9 @@ under thin blue air, with the Ring past the curved limb; a picture each for day,
 stars above the limb, a few wisps of nearer cloud and lightning in the dark drawn in code; slow parallax as the view pans; loaded only for this map and
 only the hours in use, `ensureOrbArt`, `orbKeep`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md,
 Batch 39; sent for as soon as the map is chosen, `ensureSkyArt`; till the first picture is in, a dark planet, `orbFar`, and it fades in), `orbDeckPaint` (worn plates, `spDeck`, with soil in
-trays, rubble around the deposits and a pale coaming along every edge, js/space-look.js, baked with the ground; a bridge's tiles its ribbed deck, `orb-seg`,
+trays, rubble around the deposits and a pale coaming along every edge, js/space-look.js, baked with the ground; a bridge's tiles its ribbed deck, `orb-ramp`,
 `orbSegCell`), `spaceHull` (the hull below every southern edge and the girders under a bridge, drawn each frame before the map),
-`orbitalBridges` (the swinging leaves of `orb-seg` cells hanging from the hinge housing `orb-hinge`, the corner posts, `orb-cap`, with their lamps lit in code,
+`orbitalBridges` (the swinging leaves of `orb-ramp` cells hanging from the hinge housing `orb-barrel`, the corner posts, `orb-cap`, with their lamps lit in code,
 the RAISING / LOWERING word) and `drawOrbBox` (the Lever console, `obox` / `obox-up`, held `@T`, its state lamp and night light in code);
 ART_GUIDE.md, "Space: the shared look", each drawn in code while its art is missing. **Economy**: as The Ring's: the standard colony's starter fields (Stalk, fertile
 soil for a Bio Farm, Stone, Ore, Crystal) and three oil fields on each home deck, more fields on the other decks the bigger they are (`scatter`: Ore,

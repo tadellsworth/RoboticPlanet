@@ -151,7 +151,7 @@ def stand(work, name, only=False):
         for m in (0, 1):
             p, a = sl.photo(c, hour, m, n // t['out'], t.get('spill', 1.0))
             if only: row.append(p * a[..., None] + 0.2 * (1 - a[..., None])); continue
-            im = Image.fromarray((np.dstack([np.clip(sl.fill_out(p, a), 0, 1), np.clip(a, 0, 1)]) * 255 + 0.5).astype(np.uint8), 'RGBA')
+            im = Image.fromarray((np.dstack([np.clip(sl.fill_out(p, a, 0.02), 0, 1), np.clip(a, 0, 1)]) * 255 + 0.5).astype(np.uint8), 'RGBA')
             for k in (name,):
                 q = f"{ART}/{'' if hour == 'day' else 'tod/' + hour + '/'}buildings/{k}@{m}.webp"; assert os.path.exists(q), q; im.save(q, quality=80, alpha_quality=88, method=6); b += os.path.getsize(q)
     if only: Image.fromarray((np.concatenate([np.concatenate(row[0::2], 1), np.concatenate(row[1::2], 1)], 0) * 255).astype(np.uint8)).save(f'{work}/look-{name}.jpg', quality=90)

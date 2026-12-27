@@ -2,10 +2,10 @@
 
   python3 renderer/terrain/space_bridge.py <out dir> [px a tile, 96]
 
-  bridge-seg.webp    9 tiles along by 6: three rows (one edge, the middle, the other edge) lit for a bridge that lies west to east, and
+  orb-ramp.webp      9 tiles along by 6: three rows (one edge, the middle, the other edge) lit for a bridge that lies west to east, and
                      the same three lit for one that lies north to south, which the game turns a quarter (orbSegCell, js/orbital.js)
-  bridge-hinge.webp  two pictures of 3 x 3 tiles, the hinge line half a tile in from the left: lit for each way as above
-  bridge-truss.webp  8 tiles by 1: the girders under a bridge's south side
+  orb-barrel.webp    two pictures of 3 x 3 tiles, the hinge line half a tile in from the left: lit for each way as above
+  orb-truss.webp     8 tiles by 1: the girders under a bridge's south side
 
 Along a bridge all three join up with themselves. Needs space_hf.py beside it.
 """
@@ -90,7 +90,7 @@ def truss(T):
     k, r = T / 96, hf.rng(941); w, h = 8 * T, T; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); H = np.full((h, w), -14 * k, np.float32); al = np.zeros((h, w), np.float32); C = np.ones((h, w, 1)) * STEEL; bare = np.zeros((h, w), np.float32)
     def bar(x0, y0, x1, y1, t, top, c=1.0):
         for o in (-w, 0, w):
-            L = np.hypot(x1 - x0, y1 - y0); u = np.clip(((xx - x0 - o) * (x1 - x0) + (yy - y0) * (y1 - y0)) / L ** 2, 0, 1); d = t - np.hypot(xx - x0 - o - u * (x1 - x0), yy - y0 - u * (y1 - y0)); m = d > 0; H[m] = np.maximum(H, top + 2.5 * k * np.clip(d / (2 * k), 0, 1))[m]; C[m] = STEEL * c; al[m] = 1
+            L = np.hypot(x1 - x0, y1 - y0); u = np.clip(((xx - x0 - o) * (x1 - x0) + (yy - y0) * (y1 - y0)) / L ** 2, 0, 1); d = t - np.hypot(xx - x0 - o - u * (x1 - x0), yy - y0 - u * (y1 - y0)); m = d > 0; H[m] = np.maximum(H, top + 2.5 * k * np.clip(d / (2 * k), 0, 1))[m]; C[m] = STEEL * c; np.maximum(al, np.clip(d + 0.5, 0, 1), out=al)      # (soft by a pixel at its edges: hard ones showed as steps)
     for q in range(16):                                         # the far side's lattice first, dimmer, then the near one's
         x = q * T / 2; bar(x, 0.18 * T, x + T / 2, 0.58 * T, 3.0 * k, -10 * k, 0.38); bar(x + T / 2, 0.18 * T, x, 0.58 * T, 3.0 * k, -10 * k, 0.38)
     for q in range(8):
@@ -99,17 +99,17 @@ def truss(T):
     m = (yy > 0.62 * T) & (yy < 0.74 * T); H[m] = np.where(np.abs(yy - 0.68 * T) > 0.038 * T, 6 * k, 1 * k)[m]; C[m] = STEEL * 0.9; al[m] = 1
     m = yy < 0.25 * T; H[m] = np.where((yy > 0.20 * T) | (yy < 0.05 * T), 7 * k, 0)[m]; C[m] = STEEL; al[m] = 1; bare[m] = (0.5 * np.exp(-((yy - 0.21 * T) / (1.6 * k)) ** 2))[m]
     for x in np.arange(0, w, T / 2): m = (np.abs(((xx - x + w / 2) % w) - w / 2) < 2.6 * k) & (yy < 0.25 * T); H[m] = 5 * k
-    for q, c in ((0.79, (0.40, 0.25, 0.14)), (0.84, (0.28, 0.31, 0.35))): z = (yy / T - q - 0.02 * np.cos(xx * 2 * np.pi / T)) / 0.020; m = np.abs(z) < 1; H[m] = (-2 * k + 3 * k * np.sqrt(np.clip(1 - z * z, 0, 1)))[m]; C[m] = np.array(c); al[m] = 1
+    for q, c in ((0.79, (0.40, 0.25, 0.14)), (0.84, (0.28, 0.31, 0.35))): z = (yy / T - q - 0.02 * np.cos(xx * 2 * np.pi / T)) / 0.020; m = np.abs(z) < 1; H[m] = (-2 * k + 3 * k * np.sqrt(np.clip(1 - z * z, 0, 1)))[m]; C[m] = np.array(c); np.maximum(al, np.clip((1 - np.abs(z)) * 0.020 * T + 0.5, 0, 1), out=al)
     p = finish(H, C, bare, 0.25 + 0 * H, 944, k); f = (0.66 - 0.40 * yy / T)[..., None]
     return p * f, al * (1 - 0.35 * hf.smooth(0.6, 1.0, yy / T))
 
 
 if __name__ == '__main__':
     out = sys.argv[1]; T = int(sys.argv[2]) if len(sys.argv) > 2 else 96; os.makedirs(out, exist_ok=True)
-    S = seg(T); a = np.concatenate([finish(*S[:4], 917, S[4]), finish(*S[:4], 917, S[4], turned=True)]); print('seg: mean', (a.mean((0, 1)) * 255).round(1)); hf.save(os.path.join(out, 'bridge-seg.webp'), a, q=78)
+    S = seg(T); a = np.concatenate([finish(*S[:4], 917, S[4]), finish(*S[:4], 917, S[4], turned=True)]); print('seg: mean', (a.mean((0, 1)) * 255).round(1)); hf.save(os.path.join(out, 'orb-ramp.webp'), a, q=78)
     H, C, b, d, k = hinge(T); on = H > -0.5; P, A = [], []
     for t in (False, True):
         P.append(finish(np.maximum(H, 0), C, b, d, 937, k, wrap=False, turned=t)); hf.SUN = TURNED if t else SUN; s = hf.blur(1 - hf.shadow(np.maximum(H, 0), 26 * k, wrap=False), 1.6 * k, False); hf.SUN = SUN
         A.append(np.where(on, 1, np.clip(0.75 * s + 0.35 * hf.blur(on.astype(np.float32), 5 * k, False), 0, 0.8))); P[-1] = np.where(on[..., None], P[-1], np.array([0.02, 0.026, 0.04]))
-    hf.save(os.path.join(out, 'bridge-hinge.webp'), np.concatenate(P, 1), np.concatenate(A, 1), q=80)
-    p, al = truss(T); hf.save(os.path.join(out, 'bridge-truss.webp'), p, al, q=76)
+    hf.save(os.path.join(out, 'orb-barrel.webp'), np.concatenate(P, 1), np.concatenate(A, 1), q=80)
+    p, al = truss(T); hf.save(os.path.join(out, 'orb-truss.webp'), p, al, q=76)

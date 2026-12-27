@@ -431,9 +431,9 @@ const ART_MANIFEST = {
   'grave-arb': 'space/grave-arb.webp', 'grave-arb@0': 'space/grave-arb@0.webp', 'grave-arb@1': 'space/grave-arb@1.webp',
   // The space maps' last code-drawn parts (ART_GUIDE Batch 68; renderer/b/spaceparts.js, renderer/tools/render_spaceparts.sh,
   // install_spaceparts.py), loaded with the space art: baked with the ground,
-  // the drawbridge deck (orb-seg, 9 by 3 tiles for each way it lies: renderer/terrain/space_bridge.py); every frame, the drawbridge's hinge (orb-hinge) and
+  // the drawbridge deck (orb-ramp, 9 by 3 tiles for each way it lies: renderer/terrain/space_bridge.py); every frame, the drawbridge's hinge (orb-barrel) and
   // girders (orb-truss), the Flagship's battery turret and the bridge control boxes (57 degree view, lever down or up: renderer/terrain/space_box.py).
-  'orb-seg': 'space/orb-seg.webp', 'orb-hinge': 'space/orb-hinge.webp', 'orb-truss': 'space/orb-truss.webp',
+  'orb-ramp': 'space/orb-ramp.webp', 'orb-barrel': 'space/orb-barrel.webp', 'orb-truss': 'space/orb-truss.webp',
   // The space maps' shared look (js/space-look.js; renderer/terrain/space_deck.py, space_hull.py, space_rock.py): worn plates (16 by 16
   // tiles) and their wear (grey, over 24), the coaming and its corner block, the hull below (16 by 2) and its lamps, rubble, a rock at 16 turns.
   'orb-plate': 'space/orb-plate.webp', 'orb-wear': 'space/orb-wear.webp', 'orb-rim': 'space/orb-rim.webp', 'orb-cap': 'space/orb-cap.webp', 'orb-rubble': 'space/orb-rubble.webp', 'orb-soil': 'space/orb-soil.webp', 'orb-tray': 'space/orb-tray.webp',

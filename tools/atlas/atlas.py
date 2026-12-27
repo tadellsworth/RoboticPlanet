@@ -111,7 +111,7 @@ def orbit():
         for k in range(40): t = k / 40; d.line([x + l * .62 * t, y + l * t, x + l * .62 * (t + .03), y + l * (t + .03)], fill=int(235 * t ** 1.6), width=2 + (t > .8))
     im.paste((255, 226, 196), (0, 0), f.filter(ImageFilter.GaussianBlur(.9)))
     art = json.loads(open(os.path.join(D, 'ring-art.js')).read().split('window.RING_ART = ', 1)[1].rstrip().rstrip(';'))
-    for n in ('ring-day', 'planet-day'):                        # (the Ring first, then the planet with the Ring's front over it; Ithaca I 420 px in radius)
+    for n in ('ring-day', 'ithaca-day'):                        # (the Ring first, then the planet with the Ring's front over it; Ithaca I 420 px in radius)
         q = art[n]; k = 420 / q['r']; p = A(n + '.webp').resize((round(q['w'] * k), round(q['h'] * k)), Image.LANCZOS); im.alpha_composite(p, (round(X - q['cx'] * k), round(Y - q['cy'] * k)))
     m = A('argos-day.webp').resize((136, 136), Image.LANCZOS); im.alpha_composite(m, (2200, 76))
     im = im.convert('RGB').resize((1280, 720), Image.LANCZOS); c = im.crop((748 - 232, 372 - 232, 748 + 232, 372 + 232)).resize((160, 160), Image.LANCZOS)

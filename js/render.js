@@ -824,7 +824,7 @@ function gpuReset() {
       if (!a) continue;
       const tm = /@([23])(?![0-9])/.exec(k);
       if (tm && a.img && a.img.getContext && ART[k.replace(tm[0], '@1')]) { delete ART[k]; artTeamLater(k.replace(tm[0], '@1'), +tm[1]); continue; }
-      a.mips = null; a.slices = null; delete a.todv; delete a.graded; delete a.dark; delete a.caveLit;
+      a.mips = null; a.slices = null; delete a.todv; delete a.graded; delete a.dark; delete a.caveLit; delete a.calm;
     }
   }
   // Kept on R by render.js, fx.js, ambient.js, warfx.js, weather.js and the rest.
@@ -840,7 +840,7 @@ function gpuReset() {
   if (typeof TOD === 'object') { zap(TOD, 'street', 'glowDisc', 'cityBuf'); TOD.poolTint = {}; }
   if (typeof DUSK === 'object') { zap(DUSK, 'dots', 'cast', 'castC', 'water'); DUSK.gc = {}; DUSK.shafts = {}; if (typeof duskSilReset === 'function') duskSilReset(); }
   if (typeof duskHazeCv !== 'undefined') duskHazeCv = null;
-  if (typeof NAT === 'object') zap(NAT, 'off', 'veg', 'water', 'frost', 'puffs', 'warp', 'buf', 'buf2');
+  if (typeof NAT === 'object') zap(NAT, 'off', 'veg', 'water', 'waterFirm', 'frost', 'puffs', 'warp', 'buf', 'buf2');
   // The rest, file by file.
   if (typeof REED === 'object') REED.cache.clear();
   if (typeof SEEP === 'object') SEEP.sprite = null;
@@ -850,6 +850,9 @@ function gpuReset() {
   if (typeof _tfSoil !== 'undefined') { empty(_tfSoil); empty(_tfHeap); empty(_tfStake); empty(_graderArt); }
   if (typeof RSP === 'object') { RSP.spr = {}; RSP.fit.clear(); zap(RSP, 'rocks', 'far', 'tiles'); }
   if (typeof ORBV === 'object') { zap(ORBV, 'far'); ORBV.tint = {}; }
+  if (typeof spForget === 'function') spForget(); // (the space maps' light, their rocks' undersides: js/space-look.js)
+  if (typeof landForget === 'function') landForget(); // (the natural ground: js/land-ready.js)
+  if (typeof _lmFx !== 'undefined') { _lmFx.pic = {}; _lmFx.tint.clear(); zap(_lmFx, 'run', 'jet'); }
   if (typeof woodDrop === 'function') woodDrop();
   if (typeof gemDrop === 'function') gemDrop();
   if (typeof saltDrop === 'function') saltDrop();

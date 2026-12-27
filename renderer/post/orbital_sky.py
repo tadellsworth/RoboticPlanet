@@ -9,7 +9,7 @@ after dark and the Ring.
   python3 renderer/post/orbital_sky.py GROUND art/orbital             all four hours, 4096 x 2560 (about 25 minutes, 2.4 GB)
   python3 renderer/post/orbital_sky.py GROUND DIR 1600 day dusk       smaller, or only some hours (day dusk night morning)
   python3 renderer/post/orbital_sky.py GROUND DIR skin                only the ground without its light, again (after a change to it)
-  python3 renderer/post/orbital_sky.py GROUND DIR cloud               only the drifting cloud tile, orb-cloud.webp
+  python3 renderer/post/orbital_sky.py GROUND DIR cloud               only the drifting cloud tile, orbit-cloud.webp
 
 GROUND also keeps the ground without its light (skin-*.npy, made the first time). DIR gets orb-<hour>.webp and
 orbital-art.js, the list the game loads: the size, the limb's circle (fractions of the width) for the stars, and "view", which
@@ -686,7 +686,7 @@ def main():
     W = int(rest.pop(0)) if rest and rest[0].isdigit() else 4096
     os.makedirs(out, exist_ok=True)
     if 'cloud' in rest:
-        Image.fromarray(cloud_tile(512), 'RGBA').save(os.path.join(out, 'orb-cloud.webp'), quality=80, method=6)
+        Image.fromarray(cloud_tile(512), 'RGBA').save(os.path.join(out, 'orbit-cloud.webp'), quality=80, method=6)
         return
     for n in LAYERS:
         if 'skin' in rest or not os.path.exists(os.path.join(G, 'skin-%s-h.npy' % n)):
@@ -695,12 +695,12 @@ def main():
         return
     for hour in [h for h in HOURS if h in rest] or HOURS:
         im, cam = paint(G, hour, W)
-        fn = os.path.join(out, 'orb-%s.webp' % hour)
+        fn = os.path.join(out, 'orbit-%s.webp' % hour)
         im.save(fn, quality=QUALITY[hour], method=6)
         say(fn, im.size, os.path.getsize(fn))
     with open(os.path.join(out, 'orbital-art.js'), 'w') as fh:
         fh.write("// Orbital platforms' backdrop (renderer/post/orbital_sky.py writes this file; ART_GUIDE.md, Batch 39): the pictures, the limb and the view they were painted from.\n")
-        fh.write('window.ORBITAL_ART = ' + json.dumps(dict(w=W, h=W * 5 // 8, limb=limb(cam), cloud=512, names=['orb-' + h for h in HOURS] + ['orb-cloud'], view=VIEW)) + ';\n')
+        fh.write('window.ORBITAL_ART = ' + json.dumps(dict(w=W, h=W * 5 // 8, limb=limb(cam), cloud=512, names=['orbit-' + h for h in HOURS] + ['orbit-cloud'], view=VIEW)) + ';\n')
 
 
 QUALITY = dict(day=80, dusk=84, night=90, morning=84)

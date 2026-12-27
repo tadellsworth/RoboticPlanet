@@ -88,7 +88,7 @@ function landStart() {
   if (!LANDR.small && !looks.some((l) => l.in)) return; // (nothing at all to paint with)
   for (const l of looks) landStandIn(l.b);
   const N = S.W * S.H, names = looks.map((l) => l.b).join();
-  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), due: new Map(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), dim: new Set(), fine: false, show: 0, draft: null, warm: null, jobs: [], cells: new Map(), rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null, tops: null };
+  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), edge: new Map(), edges: 0, over: new Map(), redo: new Set(), due: new Map(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), dim: new Set(), fine: false, show: 0, draft: null, warm: null, jobs: [], cells: new Map(), rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null, tops: null };
   if (LAND.pics) for (const [b, M] of LAND.pics) if (M.half || !looks.some((l) => l.b === b)) landPicsDrop(b); // (the last map's; and what was made while this look's own pictures were on their way)
   if (looks.length > 1) landRegions(G);
   G.pond = landPonds();
@@ -97,7 +97,7 @@ function landStart() {
   let same = old && old.of === S && old.names === names && old.top === G.top && old.sig.length === N;
   for (let t = 0; t < N; t++) { const v = G.sig[t] = landSig(t); if (same && old.sig[t] !== v) same = false; }
   if (G.at) { G.cls = new Uint8Array(N); for (let t = 0; t < N; t++) G.cls[t] = landClass(t); }
-  if (same) { G.blocks = old.blocks; for (const id of old.redo) { G.blocks.delete(id); old.shores.delete(id); } G.shores = old.shores; G.stale = old.stale; G.skin = old.skin; } // (the same land baked again, for its pictures' sake: its outlines stand)
+  if (same) { G.blocks = old.blocks; for (const id of old.redo) { G.blocks.delete(id); old.shores.delete(id); } G.edge = old.edge; G.edges = old.edges; G.shores = old.shores; G.stale = old.stale; G.skin = old.skin; } // (the same land baked again, for its pictures' sake: its outlines stand)
   else if (G.at) landSkins(G);
 }
 /** Paint with look n of the map's (G.b, G.L, G.reg: the look now in hand). */
@@ -648,7 +648,7 @@ function landWash() {
 function landPiece(id) {
   const G = R.land, n = LAND.piece, i = id % 4096 * n, j = (id >> 12) * n, i1 = Math.min(G.W, i + n), j1 = Math.min(G.H, j + n); let all = 1; G.bare.delete(id);
   for (let b = j >> 3; b * 8 < j1 && all; b++) for (let a = i >> 3; a * 8 < i1; a++) if (!G.blocks.has(b * 4096 + a)) { all = 0; break; }
-  if (!all) G.draft = landDraft(i, j, i1, j1); try { landOn(R.mapCtx, [i, j, i1, j1]); } finally { if (G.draft) landFree(G.draft); G.draft = null; }
+  if (!all) G.draft = landDraft(i, j, i1, j1); try { landOn(R.mapCtx, [i, j, i1, j1]); } finally { if (G.draft) { if (n === 8) landEdge(id, G.draft); landFree(G.draft); } G.draft = null; }
   if (all) for (let b = j >> 3; b * 8 < j1; b++) for (let a = i >> 3; a * 8 < i1; a++) { G.later.delete(b * 4096 + a); G.dim.add(b * 4096 + a); } // (finished, but for its light at night)
 }
 /** One step towards the finished blocks of piece `id`; true once they're all there. */
@@ -825,9 +825,11 @@ function landReady(a, b, till) { const G = R.land, id = b * 4096 + a; if (!G || 
 /** Block `id` is worked out, as the land is now: B. */
 function landKeep(id, B) {
   const G = R.land, was = G.blocks.get(id); if (was) { landFree(was); G.blocks.delete(id); }
-  if (G.blocks.size >= LAND.keep) for (const [k, o] of G.blocks) if (!G.over.has(k) && !G.redo.has(k)) { landFree(o); G.blocks.delete(k); break; }
+  if (G.blocks.size >= LAND.keep) for (const [k, o] of G.blocks) if (!G.over.has(k) && !G.redo.has(k)) { landEdge(k, o); landFree(o); G.blocks.delete(k); break; }
   G.blocks.set(id, B); if (G.redo.delete(id)) { G.due.delete(id); G.over.delete(id); G.caves = G.firm = null; if (G.shores.has(id)) G.stale.add(id); if (G.any & 1 << O_LAVA && (B.flow || was && was.flow) && !(was && was.flowed === B.flowed)) R.lavaRndVer = (R.lavaRndVer || 0) + 1; } // (the living lava takes its shape again: js/fx.js)
 }
+/** Block `id`'s outline (landFirmPath's), kept without the block: from the draft that is painted till it's worked out, and once it is let go. */
+function landEdge(id, B) { const G = R.land; G.edge.set(id, { firm: B.firm, dry: B.dry }); G.edges++; }
 function landFree(o) { for (const c of [o.gloom, o.fray, ...o.looks.flatMap((l) => [l.light, l.mask, ...(l.tide || [])]), ...(o.ramps || []).flatMap((r) => r.dark)]) if (c) c.width = 0; }
 /** Lay the changed piece B of tiles r over the blocks it lies in, till they're worked out again. */
 function landOver(r, B) {
@@ -1974,7 +1976,7 @@ function landChanged(tiles) {
     if (!edge) { if (moved) { done.add(t); F.push([i - 2, j - 2, i + 3, j + 3]); } continue; }
     const p = landPondMoved(i, j), x0 = Math.min(i, p[0]), y0 = Math.min(j, p[1]), x1 = Math.max(i, p[2]), y1 = Math.max(j, p[3]); // (a pond changes as a whole)
     const off = (v) => (v & 31) === 0 || (v & 31) >= 20, wet = off(s) !== off(was) || p[0] <= p[2], due = wet ? 0 : performance.now() + LAND.quiet; if (wet) landWaterLevels(G.wl, x0 - 2, y0 - 2, x1 + 2, y1 + 2); // (wet: what lies open has another shape, which the shorelines, the frost and the living lava take from the block: at once)
-    for (let b = Math.max(0, y0 - 3) >> 3; b <= Math.min(H - 1, y1 + 5) >> 3; b++) for (let a = Math.max(0, x0 - 3) >> 3; a <= Math.min(W - 1, x1 + 5) >> 3; a++) { const id = b * 4096 + a; if (G.making && G.making.id === id) G.making = null; if (G.blocks.has(id)) { G.redo.add(id); G.due.set(id, G.due.get(id) === 0 ? 0 : due); } } // (as far as a tile's shape reaches: landMake's margins)
+    for (let b = Math.max(0, y0 - 3) >> 3; b <= Math.min(H - 1, y1 + 5) >> 3; b++) for (let a = Math.max(0, x0 - 3) >> 3; a <= Math.min(W - 1, x1 + 5) >> 3; a++) { const id = b * 4096 + a; if (G.making && G.making.id === id) G.making = null; if (G.blocks.has(id)) { G.redo.add(id); G.due.set(id, G.due.get(id) === 0 ? 0 : due); } if (G.edge.delete(id)) G.edges++; } // (as far as a tile's shape reaches: landMake's margins)
     for (const J of G.jobs) if (J.make && G.making2 && G.making2.id === J && x1 >= J.make[0] - 4 && x0 < J.make[2] + 4 && y1 >= J.make[1] - 5 && y0 < J.make[3] + 4) G.making2 = null; // (begun with the land as it was: from the start again)
     // (on level ground a tile's shape reaches one tile round it, and two down; where the land steps, a tall face and its shade reach a tile further)
     let far = 0; for (let b = j - 2; b <= j + 2 && !far; b++) for (let a = i - 2; a <= i + 2; a++) if (inMap(a, b)) { const u = tIdx(a, b); if (S.elev[u] !== S.elev[t] || S.terrain[u] === T_CHASM) { far = 1; break; } }
@@ -1997,14 +1999,14 @@ function landTurn(tiles) {
   for (let k = 0; k < tiles.length; k++) { const t = tiles[k]; if (t < G.sig.length && S.tidal[t] && landSig(t) === G.sig[t] && !S.road[t] && !(S.rail && S.rail[t]) && !S.bAt[t]) { const i = t % G.W, j = (t / G.W) | 0; for (const [a, b] of [[i, j], [i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (inMap(a, b)) { G.turn.add((b >> 3) * 4096 + (a >> 3)); G.sea = 1; } } else tiles[n++] = t; } // (sea: the shorelines moved too)
   tiles.length = n;
 }
-/** The land (all but what lies open) in and round tiles i0..i1 x j0..j1 along its drawn outline, for what's laid over it on the screen (the frost: js/nature.js); by tiles where a block isn't made yet. Kept till the view or the land changes. */
+/** The land (all but what lies open) in and round tiles i0..i1 x j0..j1 along its drawn outline, for what's laid over it on the screen (the frost: js/nature.js); where a block isn't made yet by its draft's (landEdge), and by tiles where there is none either: there the ground shows square tiles too. Kept till the view or the land changes. */
 function landFirmPath(i0, j0, i1, j1) {
   const G = R.land, a0 = i0 >> 3, b0 = j0 >> 3, a1 = Math.min(G.W - 1, i1) >> 3, b1 = Math.min(G.H - 1, j1) >> 3; let n = 0;
   for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) if (G.blocks.has(b * 4096 + a)) n++;
-  const key = a0 + ',' + b0 + ',' + a1 + ',' + b1 + ',' + n; if (G.firm && G.firm.key === key) return G.firm.P;
+  const key = a0 + ',' + b0 + ',' + a1 + ',' + b1 + ',' + n + ',' + G.edges; if (G.firm && G.firm.key === key) return G.firm.P;
   const P = new Path2D();
   for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
-    const B = G.blocks.get(b * 4096 + a), x1 = Math.min(G.W, a * 8 + 8), y1 = Math.min(G.H, b * 8 + 8);
+    const B = G.blocks.get(b * 4096 + a) || G.edge.get(b * 4096 + a), x1 = Math.min(G.W, a * 8 + 8), y1 = Math.min(G.H, b * 8 + 8);
     if (B && B.firm) P.addPath(B.firm); else if (B ? B.dry : 0) P.rect(a * 8, y1, x1 - a * 8, b * 8 - y1); // (squares run round the way the outlines do: laid over each other they add up, ringClipLand in js/ring.js)
     else if (!B) for (let j = b * 8; j < y1; j++) for (let i = a * 8, r = -1; i <= x1; i++) { const on = i < x1 && !landOpen(j * G.W + i); if (on && r < 0) r = i; else if (!on && r >= 0) { P.rect(r, j + 1, i - r, -1); r = -1; } }
   }
