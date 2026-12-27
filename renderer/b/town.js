@@ -1,4 +1,4 @@
-// Passenger Town (the city map, js/city.js): its buildings as 3D sprites (installed Nov 23 2026: tools/render_town.sh, tools/install_town.py).
+// Passenger Town (the city map, js/city.js): its buildings as 3D sprites (in the game Nov 23 to Dec 27 2026; the ones there now are blend/town_game.py).
 // The owner's art direction (ART_GUIDE.md, Passenger Town): the mood of the dense sci-fi cities of Industries of Titan,
 // our own buildings: chunky blocky forms of varied heights, rooftop clutter (vents, tanks, fans, pads, antennas), many
 // small warm windows, cool cyan strips, a few red or orange sign panels and glyph signs; weathered, dust at the foot,

@@ -19,6 +19,7 @@
  */
 const NEWS = [
   { at: '2026-12-27', when: 'December 27', title: 'A new look for the land and the space maps, and leaderboards', items: [
+    ['A new look for Passenger Town', 'Every building in the empty town is redrawn: dark stacked blocks with roof fans, pipes, red signs and lit windows at night.', 'small'],
     ['A new look for the space maps', 'The Ring, Orbital platforms, The Graveyard and The Void Fleet are redrawn: decks, wrecks, asteroids and lights. The planet behind them shows Ithaca I\'s real map.', { card: 'space', name: 'Space Maps', line: 'A new look for all four, with the real Ithaca I below' }],
     ['New stations, asteroids and wrecks', 'Solar arrays, docks, wrecked stations, the Arbiter and its salvage are redrawn, and asteroids come in nine shapes. A station is repaired and lit once you hold it.', 'small'],
     ['A new look for the land', 'All twelve regions are redrawn to look like real ground, with cliffs of layered rock, winding shores and new plants. Ore, Crystal and the other deposits look new too.', { card: 'land', name: 'The New Land', line: 'All twelve regions, with real-looking cliffs and shores' }],

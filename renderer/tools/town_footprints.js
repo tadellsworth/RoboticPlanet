@@ -1,6 +1,6 @@
 // Passenger Town's lots (the sizes of building townSetup lays, js/world.js): every kind and footprint it lays over many
 // seeds, sizes and 2, 3 and 4 colonies, with how often, as renderer/tools/town_footprints.json (what
-// tools/render_town.sh renders: the town's art has a sprite for each). Run from renderer/ when the town's layout changes:
+// blend/town_game.py makes: the town's art has a sprite for each). Run from renderer/ when the town's layout changes:
 //   node tools/town_footprints.js > tools/town_footprints.json
 const { readFileSync } = require('node:fs');
 const path = require('node:path');

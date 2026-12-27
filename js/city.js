@@ -8,7 +8,7 @@
  * tanks, fans, pads, antennas), many small warm windows and a few cool accent strips and red or cyan signs, wide
  * streets with lane dashes and kerbs, street lamps, a plaza or two, low haze over it all that thickens at dusk and
  * night. By day muted greys, browns and teal panels with the lights off; at night the lights still run on automatic.
- * The buildings are rendered 3D sprites (renderer/b/town.js: see the buildings below); the ground is drawn in code, in
+ * The buildings are rendered 3D sprites (renderer/blend/town.py: see the buildings below); the ground is drawn in code, in
  * the game's projection (straight down; the buildings stand up toward the camera on their lots).
  *
  *   townGround   the streets, kerbs, lane dashes, plazas, parking lots and stripped lots, and every building's shadow
@@ -182,7 +182,7 @@ function townGround(ctx, ox, oy, z) {
 /* ------------------------------------------------------------------ the buildings */
 
 /*
- * The buildings are rendered 3D sprites (renderer/b/town.js, installed by renderer/tools/install_town.py; ART_GUIDE.md,
+ * The buildings are rendered 3D sprites (renderer/blend/town.py, made for the game by renderer/blend/town_game.py; ART_GUIDE.md,
  * Passenger Town): every lot townSetup lays (kind and size) has one to three looks, each by day and at night (lights on
  * automatic) and stripped (scaffold, then the bare frame), with its shadow alone. They load only for a Passenger Town
  * map (ensureTownArt): art/town/town-art.js lists them (window.TOWN_ART), and in the one-file copy of the game they're

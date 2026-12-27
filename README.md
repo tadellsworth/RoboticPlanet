@@ -800,7 +800,7 @@ claws at it, `TOWN.murmur` (0.5) of its bite a second (`townTick`, three times a
 (bit 2), so robots that don't fight keep out of it; a guarded building can't be ordered stripped. A rival (`aiTown` in
 js/ai.js) orders one building at a time stripped, up to `TOWN.ai.max` (2), every `TOWN.ai.every` (20) s: the unguarded
 one nearest the line from its base to its enemy's within `TOWN.ai.reach` of its land, the richer the better.
-The look (js/city.js; ART_GUIDE.md, Batch 33): the buildings are rendered sprites (`renderer/b/town.js`, a look for
+The look (js/city.js; ART_GUIDE.md, Batch 33): the buildings are rendered sprites (`renderer/blend/town.py`, the Deep Stack look, a picture for
 each kind and lot size, by day, at night and stripped twice: `townState` maps the eighths of `townStep` onto them), loaded
 only for this map (`ensureTownArt`: `art/town/town-art.js` and the pictures of the lots in play; one-file:
 `dist/town.js`), morning and evening made from day and night; of a lot's looks the one nearest the building's `hgt`
@@ -8841,7 +8841,7 @@ art/contingency/          the four callsigns' emblems (renderer/post/contingency
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Contingency; tools/retake-pictures.js: Missions, Co-op scenarios; the Main Campaign's a crop of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)
 art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
-art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
+art/town/                 Passenger Town's buildings (renderer/blend/town_game.py; town-art.js lists them): loaded only
                           for that map
 tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
                           pictures (paint.py, sky.py), the outlines and places (lines.py), the atlas (atlas.py); data/ is the

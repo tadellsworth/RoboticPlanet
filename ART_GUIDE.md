@@ -3829,50 +3829,47 @@ plaza or two; low haze over it, thickest at dusk and night, deeper toward the ma
 lights still running on automatic (LORE: empty, waiting). By day the same forms in muted grays, browns and teal panels,
 lights off. A stripped building leaves a cleared lot: a foundation slab, rubble and rebar.
 
-**The buildings** are rendered with `renderer/b/town.js` (concepts approved by the owner Nov 23 2026: "looks great";
-`renderer/preview/town_concept.py` and `town_sheet.py` make the concept pictures). One building on its lot, at true
-scale (10 world units a tile), in the buildings' 57-degree view but orthographic, 128 px a tile, so neighboring lots
-join exactly; the lot's front-left corner (`lotFL`) is put on the lot's front-left corner on the game's ground.
-`?k=` the kind (`TOWN_KINDS`), `w`/`h` the lot, `v` the look, `strip=1|2` being stripped, `tod=night` lights on.
+**The buildings** have been the *Deep Stack* look since Dec 27 2026 (the owner's pick of three): dark blocks of weathered concrete and steel piled up,
+long ribbon windows, pipes and ducts, great roof fans, hanging signs and cyan light strips. They are 3D models in Blender's Python
+(`renderer/blend/town.py`, with `kit.py`; the two looks not picked, `a` New Arrivals and `b` Old Quarter, are still in it). One building on its lot, square on
+in the buildings' 57-degree view, y stretched to make up for the lean, so neighboring lots join exactly; the lot's front-left corner (`fl`) is put on
+the lot's front-left corner on the game's ground. A building is the same one by day and at night: draw its random numbers either way.
 
 | Kind | What |
 | --- | --- |
-| `house` (walk-up flats) | A row of two or three narrow walk-ups of four to six floors, each its own color (brick reds, cream, browns), balconies with pale rails, a stair tower and antenna; a deep lot gets a taller block behind |
-| `shop` (shopfront) | A tall glazed ground floor under an awning and a sign band in Accord script, shutters half down on some; two or three floors over it set back, condenser units on the ledge |
-| `flats` (apartment block) | A front slab with balconies, a taller back slab, a lift core taller still in teal panels with a cyan strip; a billboard or big tank on the roof |
-| `tower` (residential tower) | A podium of shops, a shaft of 12 to 16 stories with a cyan strip and a red bar sign, a lower annex, a crown with a landing pad or a lift house, an antenna with a red light |
-| `school` | An L of three stories around a yard with a painted court, a yellow band, the clock over the door, solar panels and an observatory dome |
-| `hall` (civic hall) | A podium and steps, a colonnade, a high chamber with a stepped copper-green roof and the clock, a bare flagpole, skylights |
-| `spire` (civic tower) | The tallest thing in town: stepped, cyan light fins up its corners, the beacon's lens toward the sky road, a red-tipped mast |
-| `arcade` | A glass barrel roof on thin steel ribs over the street (the owner: thin ribs), kiosks lit by night |
-| `car` | A dusty town runabout, flat tires, a rust patch |
+| `house` (walk-up flats) | A narrow block of four to six floors a tile of its front, rooms hung on it, a downpipe, a hanging sign, a lamp over the door; a deep lot climbs toward its back |
+| `shop` (shopfront) | A glazed ground floor, some shutters down, under a cyan strip and a sign; three to five floors set back over it with a tall red sign and a row of condensers |
+| `flats` (apartment block) | A front block with balconies and a cyan strip down its middle, a taller one behind, a lift house on that |
+| `tower` (residential tower) | A podium of shops with a roof garden, a shaft of 13 to 15 stories between two fins, two walkways and a red sign down it, an annex, a landing pad on top |
+| `school` | An L of two and three floors around a fenced court, a stair tower with the clock, an observatory dome |
+| `hall` (civic hall) | A row of piers with cyan strips along its front, steps, long roof lights, a high chamber with a great fan on it and the clock |
+| `spire` (civic tower) | The tallest thing in town: four steps with cyan corners, a red sign, a lattice mast with the beacon and a red light |
+| `arcade` | A stepped glass roof on dark steel over the street, fans along its ridge, stalls under it |
+| `car` | A dusty wedge of a runabout in three colors |
 
-Being stripped (`strip=1`): the top floors gone, panels out, scaffold and a green net over the front, girders over a
-dark hole where the roof was, crates of salvage at its foot; `strip=2`: only the frame left (columns and slabs), rubble.
+Being stripped (`Lot.stripped`, made from the standing building's own blocks): `s1`, the top floors off, scaffold and a green net over the front, girders
+over a dark hole, columns still up; `s2`, only the frame, some of its slabs, rubble and rebar.
 
-`renderer/tools/render_town.sh` renders every lot in `renderer/tools/town_footprints.json` (each kind and size
-townSetup lays, with how often: `node tools/town_footprints.js` writes it again when the layout changes), in three
-looks for the commonest lots (a 2 x 2 walk-up, a car), two for any lot at least 0.3% of the town and one for the rare
-ones; each by day and at night, and the first look stripped twice by day (`tools/install_town.py jobs` lists the jobs).
-Then `python3 tools/install_town.py` blooms them, takes them down 2x, crops them and writes `art/town/` at 96 px a tile
-(72 for a rare lot: under 0.1% of the town, the civic halls, schools and long arcades), the stripped looks at 64: about
-3.7 MB in all (day and night 2.55 MB, stripped 1 MB, shadows and the list 0.17 MB; the web game loads only the lots in
-play, the stripped ones once stripping starts):
+`renderer/blend/town_game.py` makes every lot in `renderer/tools/town_footprints.json` (each kind and size townSetup lays, with how often:
+`node tools/town_footprints.js` writes it again when the layout changes), in three looks for the commonest lots (a 2 x 2 walk-up, a car), two for any lot
+at least 0.3% of the town and one for the rare ones. 96 px a tile (72 for a rare lot: under 0.1% of the town), the stripped looks 64, shadows 16:
+
+    python town_game.py jobs [kind ...]              the 520 pictures, one a line
+    python town_game.py render <work> <job> ...      makes them, skipping what's there (THREADS=1, four at once: about an hour)
+    python town_game.py install <work>               crops them and writes art/town/ and town-art.js
 
 | File | What |
 | --- | --- |
-| `<kind>-<w>x<h>-<v>.webp`, `-n.webp` | By day; at night, lights on automatic, lifted with 13% of the day render (`NIGHT_LIFT`) so the roofs read, brighter than the shared very dark night (the owner) |
+| `<kind>-<w>x<h>-<v>.webp`, `-n.webp` | By day; at night, lights on automatic, under a moon bright enough that the roofs read |
 | `<kind>-<w>x<h>-1-s1.webp`, `-s2.webp` | Stripped, scaffold and frame, by day only, the lot's first look whichever look it was (the scaffold covers the change): their lights are cut, so the game grades them at night (`TOWN_NIGHT`, a little lighter than the land) |
 | `-sh.webp` | The shadow alone (black, its alpha the shadow) at 16 px a tile, as the town's ground |
-| `town-art.js` | `window.TOWN_ART`: each lot's looks and their marks in the sprite's pixels: `fl` (the lot's corner), `roof`/`roofG` (the sentry's post and the ground under it: the drawn height), `mast` (a tower's red light), `beacon` (the civic tower's), and at night `flick` (a few lit windows the game lets falter) |
+| `town-art.js` | `window.TOWN_ART`: each lot's looks and their marks in the sprite's pixels: `fl` (the lot's corner), `roof`/`roofG` (the sentry's post, which the roof keeps clear, and the ground under it: the drawn height), `mast` (a tower's red light), `beacon` (the civic tower's), and at night `flick` (a few lit windows the game lets falter) |
 
 All of it loads only for a Passenger Town map (`ensureTownArt` in js/city.js: the list first, then the pictures of the
 lots that town has, the stripped ones once stripping starts); in the one-file copy it's a bundle beside the page
 (`dist/town.js`). Morning and evening are made in the game: the day render graded for the time, and at evening the night
 render laid over it at the share the lights are on. A lot size the art doesn't have uses its kind's nearest, stretched
-across; with no art at all (still loading) a building is a plain block. To regenerate: change `b/town.js`, run
-`tools/render_town.sh` (about an hour on four cores; delete `out/town` after), `tools/install_town.py`, and look over
-`tools/install_town.py --sheet <png>`.
+across; with no art at all (still loading) a building is a plain block.
 
 **The rest is drawn in code** (`js/city.js`):
 
