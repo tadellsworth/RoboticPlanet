@@ -1366,11 +1366,12 @@ rule, 214 and 218 killed. Only 2 of the 21 play out differently. The mark was cl
 and 30 robots, 4 seeds each. Every storm of 22 or more takes it, whatever one gun is added. One more gun of any kind is worth about 3 to 4 attackers.
 A Disruptor Tower in place of the second Pit is worse against an attacker who shoots the Tower first, as a player would: 14 robots are enough then.
 
-## The new rival against the live one, and a faster opening, Dec 26 2026 (neither passed alone, not shipped)
+## The new rival against the live one, and a faster opening, Dec 26 2026 (not shipped)
 
 **In short.** The turtler set no longer tells versions apart (the live Warlord wins 93 in 100 of its games), so a changed Warlord now plays the live
 one, each map twice with the sides swapped. Two changes were tried that way and both came out level: the storm bundle 21.5 of 45, a faster
-opening 24.5 of 47.
+opening 24.5 of 47. With four faults mended the opening beat the live Warlord 32.5 to 13.5 on other maps, but did worse against the turtler (42 of 49), so
+it isn't in the game. Three of the four fixes on their own change nearly nothing.
 
 **The method.** 24 seeds on Standard (Immense) and Long haul (Huge), both sides, 96 games of up to 75 minutes; even is 48. Marks set before the first
 game: 55 of 96 and the pairs of games 2 standard errors over half; at 48 games it stops with 26 or fewer. Always swap the sides: colony 1 won 26
@@ -1424,6 +1425,26 @@ puts one next, behind a missing Smelter, Chip Fab or Bot Foundry; the extra Harv
 was seen standing off for good over that, with 28 Alloy in store). At minute 10 against the opening without them: The Ring, 20 maps, +3.0 +/- 0.8 fighting robots;
 10 new ones, +3.3 +/- 1.3; 12 Standard and Long haul maps, the same game. Dropped: calling a Worker from a building with plenty of its goods in store to an empty Smelter or Chip Fab.
 It added nothing on The Ring (-0.0 +/- 0.9) and cost 1.6 +/- 0.9 Alloy on the other 12.
+
+*The opening with its four fixes, full games.* Marks set before each set.
+
+| against | maps | score | mark | |
+|---|---|---|---|---|
+| the live Warlord, sides swapped | The Ring (8 seeds) and 15 other map types, one seed each | 29 won, 10 lost, 7 drawn: **32.5 of 46**, pairs +0.41 +/- 0.15 | 28, and 2 SE over half | passed |
+| the turtler, 1.3 and 1.5 times its economy | Standard and Long haul | 40 won, 5 lost, 4 drawn: **42 of 49** | 89.5 of 96, what live has | failed, stopped there |
+
+On the 43 turtler games live has played too: 36.5 to live's 40.5 (11 games differ; 1.4 SE, so luck isn't ruled out). At minute 10 it stood 4 to 6 fighting robots ahead of live, at minute 15
+level or behind. It wins as many games by minute 20 (10 to live's 8 of the first 38) and fewer of the long ones. Twin Valleys gave no game: the bench places its sites for two colonies only.
+
+*Not a way out:* playing the opening only where Fiber is short. Within 9 tiles of the Command Base stand 16 to 62 Fiber on every map type of the set, and Standard and Long haul (16 to 30) are at
+the low end, not the high one.
+
+*Three of the fixes on the live rival, without the opening* (the crossing, the late Ammo Plant, no spot for one; the fourth needs the opening's extra Harvester): The Ring, 20 maps, minute 10:
+**+0.05 +/- 0.08 fighting robots**, up on 1, down on 1, and 16 of the 20 the same game throughout. The mark was 2 SE over 0: dropped, no full games. The crossing fix is worth 3 robots only on top
+of the opening. A live rival with no spot for an Ammo Plant still stands off for good; that is rare.
+
+*Big early leads* (291 turtler games of all versions): a Warlord 15 or more fighting robots ahead at minute 10 or 15 wins 92 % of its games, one 5 to 9 ahead 77 %, one 0 to 4 ahead 80 %. Nearly all are won in the
+end, so the turtler leaves little room to show that a rival has got better.
 
 ## A smaller crew at the robot limit, Dec 26 2026 (four versions, not shipped)
 
