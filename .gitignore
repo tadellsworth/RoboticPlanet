@@ -7,3 +7,4 @@ dist/
 music-export/
 renderer/herd/herd
 tools/atlas/out/
+__pycache__/
