@@ -2527,38 +2527,6 @@ const MISSIONS = [
         ui: '#btn-attack, #ar-select' },
     ],
   },
-  // The Walking Factory (SHAPE_PRESETS walker): boarding the old Accord machine, claiming it, holding it while it walks
-  // its loop and builds Warbots, and taking it back from a rival.
-  {
-    id: 'walker', name: 'The Walking Factory', chapter: 'First Contact',
-    brief: 'An old Accord mobile factory stands shut down between you and a rival. Board it, claim it, and hold it while it walks and builds Warbots for you.',
-    intro: [
-      'The machine in the middle of the map is the Walking Factory. It stays shut down until someone claims it.',
-      'Armed robots on its deck (inside its ring) count as aboard. With no enemy aboard, they claim it. One robot takes 15 seconds; more are faster.',
-      'Tap it → <b>Send warbots aboard</b> (<kbd>E</kbd>), or select warbots and tap its deck. Robots sent aboard walk with it.',
-      'Once claimed, it starts up, walks a loop around the middle of the map, and builds you a Warbot every 50 seconds.',
-      'Enemy robots aboard stop it from building, then take your claim away. Keep guards on its deck.',
-    ],
-    mode: 'versus', seed: 5150, size: 0, rough: 1, rich: 3, biome: 'savanna', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((p) => p.walker),
-    rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 25],
-    setup(S, diff) {
-      kit(S, [...KIT8, 'armory'], 4); // (the colony so far, with an Ammo Plant)
-      const L = getE(S.players[0].lander);
-      for (let k = 0; k < mPick([4, 3, 2], diff); k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
-      S.players[0].stats.startBots = S.players[0].stats.bots;
-    },
-    goals: [
-      { kind: 'board', text: 'Send warbots aboard the Walking Factory', count: (P, S) => (S.walker && S.bots.some((u) => u.owner === 0 && walkerAboard(u)) ? 1 : 0),
-        hint: 'Tap the Walking Factory in the middle of the map → <b>Send warbots aboard</b> (<kbd>E</kbd>).',
-        ui: '#sh-board' },
-      { kind: 'claim', text: 'Claim the Walking Factory', count: (P) => P.stats.walkerClaims || 0,
-        hint: 'Keep armed robots on its deck, with no enemy aboard, until the ring around it fills in your color.',
-        ui: '#sh-board' },
-      { kind: 'walkerbots', n: [2, 3, 4], text: ['Let it build you a Warbot', 'Let it build you {n} Warbots'], count: (P) => P.stats.walkerBots || 0,
-        hint: 'Hold it: keep guards on its deck (tap it → <b>Send warbots aboard</b>, <kbd>E</kbd>). Its line stops while enemies are aboard.',
-        ui: '#sh-board' },
-    ],
-  },
   // The Dam (SHAPE_PRESETS dam): a dam over your valley to guard and shore up, and the rival's to wreck with warbots.
   {
     id: 'dam', name: 'The Dam', chapter: 'First Contact',
@@ -3919,7 +3887,41 @@ const MISSIONS = [
  * the tests and a look at one: before the Missions list opens). To show one for good, move it into MISSIONS behind `after`,
  * and add its id to tools/mission-data-test.js, its name to the README's and the guide's lists.
  */
-const MISSIONS_HELD = [];
+const MISSIONS_HELD = [
+  // The Walking Factory (SHAPE_PRESETS walker): boarding the old Accord machine, claiming it, holding it while it walks
+  // its loop and builds Warbots, and taking it back from a rival.
+  // Held since its map was taken out of the game (Dec 27 2026: `removed` in SHAPE_PRESETS): it can't be started till the map is back.
+  {
+    id: 'walker', after: 'ruins', name: 'The Walking Factory', chapter: 'First Contact',
+    brief: 'An old Accord mobile factory stands shut down between you and a rival. Board it, claim it, and hold it while it walks and builds Warbots for you.',
+    intro: [
+      'The machine in the middle of the map is the Walking Factory. It stays shut down until someone claims it.',
+      'Armed robots on its deck (inside its ring) count as aboard. With no enemy aboard, they claim it. One robot takes 15 seconds; more are faster.',
+      'Tap it → <b>Send warbots aboard</b> (<kbd>E</kbd>), or select warbots and tap its deck. Robots sent aboard walk with it.',
+      'Once claimed, it starts up, walks a loop around the middle of the map, and builds you a Warbot every 50 seconds.',
+      'Enemy robots aboard stop it from building, then take your claim away. Keep guards on its deck.',
+    ],
+    mode: 'versus', seed: 5150, size: 0, rough: 1, rich: 3, biome: 'savanna', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((p) => p.walker),
+    rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 25],
+    setup(S, diff) {
+      kit(S, [...KIT8, 'armory'], 4); // (the colony so far, with an Ammo Plant)
+      const L = getE(S.players[0].lander);
+      for (let k = 0; k < mPick([4, 3, 2], diff); k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    goals: [
+      { kind: 'board', text: 'Send warbots aboard the Walking Factory', count: (P, S) => (S.walker && S.bots.some((u) => u.owner === 0 && walkerAboard(u)) ? 1 : 0),
+        hint: 'Tap the Walking Factory in the middle of the map → <b>Send warbots aboard</b> (<kbd>E</kbd>).',
+        ui: '#sh-board' },
+      { kind: 'claim', text: 'Claim the Walking Factory', count: (P) => P.stats.walkerClaims || 0,
+        hint: 'Keep armed robots on its deck, with no enemy aboard, until the ring around it fills in your color.',
+        ui: '#sh-board' },
+      { kind: 'walkerbots', n: [2, 3, 4], text: ['Let it build you a Warbot', 'Let it build you {n} Warbots'], count: (P) => P.stats.walkerBots || 0,
+        hint: 'Hold it: keep guards on its deck (tap it → <b>Send warbots aboard</b>, <kbd>E</kbd>). Its line stops while enemies are aboard.',
+        ui: '#sh-board' },
+    ],
+  },
+];
 
 /** Puts held mission `id` in its place among MISSIONS, for this page only: its index there, or -1. */
 function showHeld(id) {

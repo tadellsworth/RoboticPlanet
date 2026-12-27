@@ -63,7 +63,7 @@ const MENU_SCENES = [
 
 const MSCENE = {
   stay: 180,       // seconds a scene stays
-  pan: 0.22,       // tiles a second: how fast the camera moves along its path (about 8 pixels)
+  pan: 0.42,       // tiles a second: how fast the camera moves along its path (some 17 pixels: as fast, on average, as over the demo that was here until Dec 2026)
   fade: 1.5,       // seconds to fade out, and to fade in
   settle: 12,      // seconds a scene has shown before anything is fetched for the next
   wait: 8,         // seconds an opening waits for its file before the menu's old way takes over...

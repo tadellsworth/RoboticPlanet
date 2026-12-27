@@ -89,7 +89,7 @@ async function page() {
       const pan = await p.evaluate(() => { // (how far the picture moves, in pixels, in its first 5 seconds and in every second it shows)
         const c0 = { ...R.cam }, at = (t) => { mscCam(MSC.show, t); return [R.cam.x * R.cam.z, R.cam.y * R.cam.z, R.cam.x, R.cam.y, R.cam.z]; }; let p = at(0), most = 0, far = 0; const five = at(5), first = Math.hypot(five[2] - p[2], five[3] - p[3]) * p[4];
         for (let t = 1; t <= 183; t++) { const q = at(t), d = Math.hypot(q[2] - p[2], q[3] - p[3]) * q[4]; most = Math.max(most, d); far += d; p = q; } Object.assign(R.cam, c0); return { first: Math.round(first), most: +most.toFixed(1), mean: +(far / 183).toFixed(1) };
-      }); check(`${id}: the camera is on its way from the first moment, slowly and evenly`, pan.first >= 20 && pan.mean >= 4 && pan.most < 14, pan); if (process.argv.includes('--pan')) console.log(id, JSON.stringify(pan)); clean(id);
+      }); check(`${id}: the camera is on its way from the first moment, slowly and evenly`, pan.first >= 60 && pan.mean >= 12 && pan.most < 24, pan); if (process.argv.includes('--pan')) console.log(id, JSON.stringify(pan)); clean(id);
     }
   }
 

@@ -2191,6 +2191,8 @@ also the Grader and Earthworks and The Ring's backdrop. Left, in order:
 
 ## The Walking Factory (built Nov 23 2026)
 
+Taken out of the game Dec 27 2026: the owner doesn't like the map. The code, art and mission are kept (README, Removed map types).
+
 Open: a loop that pauses at each colony's side, or a figure-eight through the middle for two players; let colonies build
 inside the loop, or allow roads only; other output (robots by stage of the game, crates dropped as it walks, production
 that speeds up the longer it's held); armour that guns can knock down to stall it for a while; B's lit deck ring and knee
