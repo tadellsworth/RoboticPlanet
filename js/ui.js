@@ -6025,8 +6025,8 @@ function showStrikeBanner(problem) {
   }
   const at = R.napalmAt, n = at ? napalmSoil(at.i, at.j) : 0;
   strikeBanner(err + (at
-    ? `<b>Drop napalm here?</b> ${n ? `It burns ${n} patch${n === 1 ? '' : 'es'} of fertile soil for good (no Bio Farm grows crops there again), and` : 'There\'s no fertile soil here: it'} sets the ground on fire for ${NAPALM.burn} seconds.`
-    : `Tap any ground in reach. <b>Napalm</b> (${BOMBER.fuel + NAPALM.fuel} Fuel on top of its tank, the sortie's ${BOMBER.fuel} and ${NAPALM.fuel} more; no Ammo) sets everything within ${NAPALM.radius} tiles on fire for ${NAPALM.burn} seconds, burning enemy robots and buildings a little, and scorches fertile soil there <b>for good</b>: no Bio Farm grows crops on it again. It reaches ${planeReach(u)} tiles from its Airfield.`), at ? 'Napalm' : null);
+    ? `<b>Drop napalm here?</b> ${n ? `It burns ${n} patch${n === 1 ? '' : 'es'} of fertile soil (no crops there until a Grader reclaims it) and` : 'There\'s no fertile soil here: it'} sets the ground on fire for ${NAPALM.burn} seconds.`
+    : `Tap any ground in reach. <b>Napalm</b> (${BOMBER.fuel + NAPALM.fuel} Fuel on top of its tank, the sortie's ${BOMBER.fuel} and ${NAPALM.fuel} more; no Ammo) sets everything within ${NAPALM.radius} tiles on fire for ${NAPALM.burn} seconds, burning enemy robots and buildings a little, and burns fertile soil there: no crops grow on it until a Grader reclaims it. It reaches ${planeReach(u)} tiles from its Airfield.`), at ? 'Napalm' : null);
 }
 
 /** A tap or click on the map with Napalm picked: a click (or the banner's Napalm, under a finger) sends the bomber. */
@@ -6051,7 +6051,7 @@ function sendNapalm(i, j) {
     const wait = sortieWait(u, i + 0.5, j + 0.5, true, UI.bomberAuto);
     sfx('order'); setMode('normal');
     addFx('ring', i + 0.5, j + 0.5, { color: '#ff8a2a', r: NAPALM.radius + 0.3 });
-    toast(`Napalm ordered: the bomber loads ${BOMBER.fuel + NAPALM.fuel} Fuel and takes off.${n ? ` ${n} patch${n === 1 ? '' : 'es'} of fertile soil will burn for good.` : ''}${wait}`, wait ? 'warn' : 'good');
+    toast(`Napalm ordered: the bomber loads ${BOMBER.fuel + NAPALM.fuel} Fuel and takes off.${n ? ` ${n} patch${n === 1 ? '' : 'es'} of fertile soil will burn.` : ''}${wait}`, wait ? 'warn' : 'good');
   });
 }
 
@@ -6092,7 +6092,7 @@ function napalmFromPanel(i, j, what) {
   act('napalm', [u.id, i, j], (why) => {
     if (why) { sfx('error'); toast(why, 'warn'); return; }
     const wait = sortieWait(u, i + 0.5, j + 0.5, true, true);
-    sfx('order'); toast(`Napalm ordered on ${what}: a bomber loads ${BOMBER.fuel + NAPALM.fuel} Fuel and takes off.${n ? ` ${n} patch${n === 1 ? '' : 'es'} of fertile soil will burn for good.` : ''}${wait}`, wait ? 'warn' : 'good');
+    sfx('order'); toast(`Napalm ordered on ${what}: a bomber loads ${BOMBER.fuel + NAPALM.fuel} Fuel and takes off.${n ? ` ${n} patch${n === 1 ? '' : 'es'} of fertile soil will burn.` : ''}${wait}`, wait ? 'warn' : 'good');
     refreshSheet();
   });
 }
@@ -6121,8 +6121,8 @@ function showScorchBanner(problem) {
   const who = n === 1 ? 'the <b>Torch</b> walks there and empties its tank on it'
     : `your <b>${n} Torches</b> (${ready} with a full enough tank) each take a patch there or next to it and empty their tanks on it`;
   showBanner(err + (R.scorchAt
-    ? `<b>Scorch this soil?</b> It's burned for good: no Bio Farm grows crops there again.`
-    : `Tap fertile soil (the dark farmland Bio Farms grow crops on): ${who}, ${TORCH.scorch} seconds of fire. The soil is <b>burned for good</b>: no Bio Farm grows crops there again. Then ${n === 1 ? 'it goes' : 'they go'} back to refill (1 Fuel a tank).`), R.scorchAt ? 'Scorch' : null, 'Cancel');
+    ? `<b>Scorch this soil?</b> No crops grow there until a Grader reclaims it.`
+    : `Tap fertile soil (the dark farmland Bio Farms grow crops on): ${who}, ${TORCH.scorch} seconds of fire. No crops grow there until a Grader reclaims it. Then ${n === 1 ? 'it goes' : 'they go'} back to refill (1 Fuel a tank).`), R.scorchAt ? 'Scorch' : null, 'Cancel');
 }
 
 /** A tap or click on the map while picking soil to scorch: a click (or the banner's Scorch, under a finger) sends them. */
@@ -6154,7 +6154,7 @@ function refreshScorchButton(u) {
   btn.disabled = !ready || u.owner !== ME;
   btn.textContent = us.length > 1 ? `Scorch the earth (${us.length} Torches)` : 'Scorch the earth';
   hint.textContent = busy ? 'It\'s on its way to burn a patch of farmland.'
-    : ready ? `Tap fertile soil: ${us.length > 1 ? 'each Torch walks to a patch' : 'it walks there'} and empties its tank on it (${TORCH.scorch} seconds). The soil is burned for good: no Bio Farm can grow crops there again. Then it refills (1 Fuel).`
+    : ready ? `Tap fertile soil: ${us.length > 1 ? 'each Torch walks to a patch' : 'it walks there'} and empties its tank on it (${TORCH.scorch} seconds). No crops grow there until a Grader reclaims it. Then it refills (1 Fuel).`
       : `It takes a nearly full tank (${Math.round(TORCH.scorchMin * 100)}%): it has ${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} of ${refitVal(u.owner, 'torch', 'tank')} seconds of fire. It refills with Fuel at storage or a Fuel Station.`;
 }
 
@@ -11221,7 +11221,7 @@ function refreshBuildingSheet(b) {
     if (el.dataset.sig !== sig && !pressIn(el)) {
       el.dataset.sig = sig;
       el.innerHTML = bs.length ? bs.map((u, k) => `<div class="kv trade-row"><span>Bomber ${k + 1}<small>${planeStatus(u)} · Fuel tank ${Math.round(u.bat ?? 100)}%</small>${fuelGauge(u)}</span>${strikeWaiting(u) ? `<button class="btn small" data-cancel="${u.id}" title="Cancel the strike: the bomb's Ammo goes back into the Airfield">Cancel strike</button>` : `<button class="btn small primary" data-b="${u.id}" ${u.mission || u.flight ? 'disabled' : ''}>Strike</button>`}</div>`).join('') +
-        `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it, or a pipeline joined to the Airfield). It can't take off without both. After landing, a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> cancels a sortie (any Ammo it loaded is refunded). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil for good. Or open a rival building and tap <b>Drop bomb</b> or <b>Drop napalm</b>.</p>`
+        `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it, or a pipeline joined to the Airfield). It can't take off without both. After landing, a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> cancels a sortie (any Ammo it loaded is refunded). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil. Or open a rival building and tap <b>Drop bomb</b> or <b>Drop napalm</b>.</p>`
         : '<p class="hint">None based here: order Vulcan Bombers in the hangar below (two fit).</p>';
       for (const btn of el.querySelectorAll('button[data-b]')) btn.onclick = () => { const u = getE(+btn.dataset.b); if (u && !u.dead) { sfx('click'); startStrike(u); } };
       for (const btn of el.querySelectorAll('button[data-cancel]')) btn.onclick = () => callOffStrike(+btn.dataset.cancel);
@@ -11592,7 +11592,7 @@ function botActivity(u) {
       if (t.type === 'garrison') return `Marching to the ${nm(t.bld)}`;
       if (t.type === 'stand') return t.target ? `Holding its ground, firing at the rival ${nm(t.target)}` : 'Holding its ground (Hold)';
       if (t.type === 'tideburn' && t.ice) return t.on ? 'Cutting through the ice wall' : 'Going to cut through the ice wall'; // (js/ocean-ice.js)
-      if (t.type === 'scorch') return t.spray > 0 ? 'Scorching the earth: burning a patch of farmland for good' : 'Going to scorch a patch of farmland';
+      if (t.type === 'scorch') return t.spray > 0 ? 'Scorching the earth: burning a patch of farmland' : 'Going to scorch a patch of farmland';
       if (t.wait > S.time) return 'Waiting to set off with its squad'; // (staggered departure: paceSquad)
       if (t.type === 'attack' && t.reload) return u.type === 'torch' ? 'Tank empty: refilling it, then back to the attack' : 'Out of Ammo: reloading, then back to the attack';
       if (t.type === 'attack') return `Attacking the rival ${nm(t.target)}`;
@@ -11696,7 +11696,7 @@ function refreshBombButton(t) {
   if ($('sh-napalm') && BDEFS[t.type]) {
     const n = napalmSoil(t.x, t.y);
     $('sh-napalm').disabled = !readyNapalm(t.x, t.y);
-    if (!$('sh-napalm').disabled) $('sh-bomb-hint').textContent += ` Or Napalm: ${BOMBER.fuel + NAPALM.fuel} Fuel and no Ammo; the ground around it burns for ${NAPALM.burn} s${n ? `, and ${n} patch${n === 1 ? '' : 'es'} of fertile soil there for good` : ''}.`;
+    if (!$('sh-napalm').disabled) $('sh-bomb-hint').textContent += ` Or Napalm: ${BOMBER.fuel + NAPALM.fuel} Fuel and no Ammo; the ground around it burns for ${NAPALM.burn} s${n ? `, and ${n} patch${n === 1 ? '' : 'es'} of fertile soil there` : ''}.`;
   }
 }
 
@@ -12328,7 +12328,7 @@ function openSoilSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const i = t % S.W, j = (t / S.W) | 0;
   const html = `<div class="sheet-title"><div><h3>Fertile soil</h3></div></div>
-    <p class="desc">A Bio Farm within ${BDEFS.farm.radius} tiles plants energy crops here and harvests them into Fuel for your Fuel Stations. Paths and buildings on it leave less room to farm. Burned (by napalm, or a Torch's Scorch the earth), it's lost for good.</p>` +
+    <p class="desc">A Bio Farm within ${BDEFS.farm.radius} tiles plants energy crops here and harvests them into Fuel for your Fuel Stations. Paths and buildings on it leave less room to farm. If napalm or a Torch burns it, no crops grow here until a Grader reclaims it.</p>` +
     napalmSection(t);
   openSheet('soil', t, html);
   if ($('sh-napalm')) { $('sh-napalm').onclick = () => napalmFromPanel(i, j, 'the farmland'); refreshNapalmSection(t); }
@@ -12338,7 +12338,7 @@ function openSoilSheet(t) {
 function openBurntSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   openSheet('soil', t, `<div class="sheet-title"><div><h3>Burned farmland</h3></div></div>
-    <p class="desc">This was fertile soil until napalm or a Torch burned it. Bio Farms can never plant energy crops on it again. You can still build roads and buildings on it.</p>`);
+    <p class="desc">This was fertile soil until napalm or a Torch burned it. No crops grow on it now. A Grader's <b>Reclaim</b> clears it (Build → Terraform). Soil that was made rich is farmland again at once; other soil also needs a Composter or Spread soil. You can build roads and buildings on it.</p>`);
 }
 
 /** Crude left in the oil seep tiles around (i, j) that an Oil Pump there would draw from. */
