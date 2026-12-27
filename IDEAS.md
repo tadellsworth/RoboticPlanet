@@ -12,8 +12,7 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
-**Next, in order (the owner, Dec 23 2026; the first two of them, cave hubs and the Underway, are in the game, to be tuned after he has played them: *Caves under the map*, *Next*, and *The Underway*):**
-1. Leaderboards: on their branch, not out yet; the Weekly Planet is in the game (*Global leaderboards*, *Polish rounds 1 to 3*).
+**Next, in order (the owner, Dec 23 2026; all three of them, cave hubs, the Underway and the leaderboards, are in the game, to be tuned after he has played them: *Caves under the map*, *Next*, *The Underway* and *Leaderboards for the Daily and the Weekly Planet*).**
 
 Waiting: Global War for four players, until the owner has played the two-player one.
 
@@ -86,7 +85,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Under the Ice: a second underwater map, a dark sea beneath a frozen ceiling that blasts break open. The owner wants it, later (*War on the ocean floor*, at its end).
 - An asymmetric Dam (*The Dam*).
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
-- Leaderboards: the Daily Planet's board and the Weekly's (the Weekly Planet itself is built, Dec 23 2026) (*Global leaderboards*, *Polish rounds 1 to 3*).
+- Leaderboards: all-time boards, streaks and Mission times; the Daily's and the Weekly's boards are in the game (Dec 26 2026) (*Global leaderboards*).
 - Neutral sites (*Neutral sites*).
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
 - Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*).
@@ -2268,7 +2267,14 @@ season (the planetary event) and a dam that can be opened on purpose (a spillway
   round it as the core bursts?).
 - **The bolder Murmur on Active** (built Nov 22). Open: whether the late horde should grow past the 7th night; whether
   the Harrow should lead a horde; the hunt in missions other than *What Comes Up*.
-- **Global leaderboards (the owner, Nov 21 2026: for later, for when the game goes public).** Built on the relay's
+- **Leaderboards for the Daily and the Weekly Planet: in the game since Dec 26 2026** (`js/leaders.js`, `relay/src/leaders.js`; README.md, *Leaderboards*). They use
+  Sign in with Google in place of a hidden player ID, so a person has one entry and can delete it from any device. A time is judged by the
+  server's clock and its recording at once; the best three of a board are played again by a GitHub Action every six hours, as the
+  free plan has no room to run the game. Open: check more than three (Actions time is free, so the limit is only patience); going back less than three minutes in a save, or to
+  a save on another device, isn't noticed; a time past the tenth place loses its recording, so one that comes up again later can't be checked: it stands without a tick, and the check's run fails and names it until the owner takes it off (`remove`) or lets it stand (`back`); all-time boards, streaks and per-Mission times (below) are not built; whether a Weekly with
+  a Sovereign should show it on its board's tab; **Watch** plays a game with today's version of the game, so one from before an update
+  that changed the rules goes another way (the replay's bar says it may): keep the winning games' own versions on the site?
+- **Global leaderboards (the owner, Nov 21 2026: for later, for when the game goes public): the first plan.** Built on the relay's
   Cloudflare Worker (a small table of scores + a page to read them). Scores are proved, not trusted: the game is
   deterministic, so a submission carries the day's setup and the player's orders, and the server (or a nightly job)
   replays it and only then accepts the time. Steps: (1) the Daily Planet board, no accounts: a hidden player ID made on
@@ -2341,7 +2347,7 @@ Open:
 - Camera spots: Shift+F1–F4 needs fn on a Mac laptop: is another pair (say Shift+Z..V) worth it?
 - "Storage nearly full": should a Fuel Tank (it has a cap) warn too, or a Depot's supply orders?
 - Save slots live in localStorage; if browsers start refusing, the slots could move to IndexedDB.
-- **Daily Planet leaderboard** (see *Global leaderboards*); one for the Weekly Planet too (built Dec 23 2026: `js/weekly.js`). The Weekly's order of maps repeats after 30 weeks:
+- **The Weekly's order of maps** repeats after 30 weeks:
   a second plan for July 2027 on, and new map types and biomes from then (`WEEKLY_PLANS`, `DAILY_POOLS`).
 - **Pings in a free-for-all** go nowhere (team-only): should a 1 vs 1 or FFA allow pinging for yourself, as a marker?
 - **Colours beyond the four teams** would need more recolours (`recolorArt`).
