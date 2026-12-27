@@ -404,7 +404,7 @@ function landRenew(b) {
   }
   const n = G.looks.findIndex((l) => l.b === b), l = G.looks[n], g = biomeRegion(b); l.in = landArt(b);
   Object.assign(l.reg.tex, g.tex); Object.assign(l.reg.mm, g.mm); if (R.primaryRegion === l.reg) Object.assign(MM_COLORS, g.mm); R.terrVer = -1; // (in place: R.tex and the rest look at these)
-  if (LAND.pics) landPicsDrop(b); if (G.warm) G.warm[n] = 0; G.ahead = null;
+  if (LAND.pics) landPicsDrop(b); if (G.warm) G.warm[n] = 0; G.ahead = null; glowApart(b);
   for (let q = 0; q * 8 < G.H; q++) for (let p = 0; p * 8 < G.W; p++) if (!G.bare.has(q * 4096 + p) && landWears(n, p * 8, q * 8, p * 8 + 8, q * 8 + 8)) G.later.add(q * 4096 + p);
   if (typeof duskSilReset === 'function') duskSilReset(); R.lavaRndVer = (R.lavaRndVer || 0) + 1;
   if (!R.hd) return; const hid = !!LANDR.back || LANDR.hold && !LANDR.hold.done, seen = !hid && hdLevel(R.cam.z) && !(typeof ugOn === 'function' && ugOn());

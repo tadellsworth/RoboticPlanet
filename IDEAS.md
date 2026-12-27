@@ -162,6 +162,10 @@ made*). It settles two older questions: rock no longer stands in squares, and la
 - **The size**: a first visit downloads 24.7 MB (22.7 before), and each region's own pictures are 1.2 to 2.5 MB (0.2 to 1.1 before;
   counted Dec 26 2026, without the 0.25 MB of small copies; ART_GUIDE.md, *The natural land's pictures*). If the land stays soft for long on slow
   lines, make the crags and drifts smaller before anything else.
+- **Small faults left** (the last check before the release, Dec 27 2026): a seep beside which a ramp is cut draws back from it only once it is pumped or the
+  game is loaded again (`landSeepField` is kept by `sp.sig`, which doesn't know the tiles round the seep: `landSeepShut`); on Argos (seed 10398, Sky islands,
+  lower right) a tongue of rock ends in a straight cut; and in the first minute after a big save is loaded, while the map is still being finished, a big fight's frames take about half as long
+  again as with the old look (without a graphics card, `landLater`).
 
 ## High Relay (built Dec 18 2026)
 
