@@ -9535,7 +9535,7 @@ function updateDepleted(b, def) {
       const shut = def.gather && !none && typeof tiShut === 'function' ? tiShut(b) : ''; // (Titanium it will dig again: not to be dismantled)
       postMsg(b.owner, shut ? `Your ${def.name} has stopped: the Titanium in its reach lies ${shut}. It starts digging again when that changes.` : def.gather
         ? `Your ${def.name} has no ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a new deposit.`
-        : burntIn(b.x, b.y, def.radius) ? 'Your Bio Farm has no fertile soil left in reach: its fields were burned, and crops can\'t grow there again. Dismantle it and build one beside open fertile soil.'
+        : burntIn(b.x, b.y, def.radius) ? 'Your Bio Farm has no fertile soil left in reach: its fields were burned. Bring them back with a Grader\'s Reclaim, or dismantle it and build one beside open fertile soil.'
           : 'Your Bio Farm has no fertile soil left in reach. Dismantle it and build one beside open fertile soil.', b.x, b.y, 'warn');
     }
     if (!b.depleted) b.dryMsg = 0;
@@ -10930,7 +10930,7 @@ function scorchSoil(t, by, quiet) {
   if (P) { P.stats.scorched = (P.stats.scorched || 0) + 1; if (foe) P.stats.scorchedFoe = (P.stats.scorchedFoe || 0) + 1; }
   if (!quiet && foe) {
     const Q = S.players[who];
-    if (S.time - (Q.burnMsg ?? -999) > 30) { Q.burnMsg = S.time; postMsg(who, 'Enemy Torches are burning your farmland. Crops can never grow on burned soil again.', i, j, 'lost'); }
+    if (S.time - (Q.burnMsg ?? -999) > 30) { Q.burnMsg = S.time; postMsg(who, 'Enemy Torches are burning your farmland. No crops grow on burned soil until a Grader reclaims it.', i, j, 'lost'); }
   }
   return true;
 }
@@ -31941,8 +31941,8 @@ function napalmImpact(m) {
   (S.fires || (S.fires = [])).push({ i: ci, j: cj, owner: m.owner, until: S.time + NAPALM.burn, next: S.time });
   const P = S.players[m.owner];
   if (P) P.stats.napalm = (P.stats.napalm || 0) + 1;
-  if (n) postMsg(m.owner, `Napalm burned ${n} patch${n === 1 ? '' : 'es'} of farmland. Crops can never grow there again.`, ci, cj, 'good');
-  for (const [who, k] of lost) if (foes(who, m.owner)) postMsg(who, `Enemy napalm burned ${k} patch${k === 1 ? '' : 'es'} of your farmland. Crops can never grow there again.`, ci, cj, 'lost');
+  if (n) postMsg(m.owner, `Napalm burned ${n} patch${n === 1 ? '' : 'es'} of farmland. No crops grow there until a Grader reclaims it.`, ci, cj, 'good');
+  for (const [who, k] of lost) if (foes(who, m.owner)) postMsg(who, `Enemy napalm burned ${k} patch${k === 1 ? '' : 'es'} of your farmland. No crops grow there until a Grader reclaims it.`, ci, cj, 'lost');
 }
 
 /** The burning napalm (S.fires): every NAPALM.tick s it hurts enemy robots and buildings on its tiles, until it burns out. */
