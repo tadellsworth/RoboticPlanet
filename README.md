@@ -433,7 +433,8 @@ how goods move.
   won or lost, and a later battle there has `got` 2. Hover or tap: `lmSheet`; the names in faded atlas lettering zoomed
   out and over the one hovered (`lmLabels`). Art: `lm-*` keys, loaded only in a battle with a landmark
   (`ensureLandmarkArt`; one-file: `dist/landmarks.js`), Passenger Town's own (`lm-pt-*`) only in a game with that town,
-  ART_GUIDE Batch 32. Headless tests: `lh/contingency-landmark-test.js`, and `node tools/landmark-town-test.js [seeds]`
+  ART_GUIDE Batch 32 (the natural ones drawn by `renderer/nature/landmarks.py`; what moves in the falls and the geyser,
+  `lmFalls` and `lmGeyserPlume`, looks only and still under reduced motion). Headless tests: `lh/contingency-landmark-test.js`, and `node tools/landmark-town-test.js [seeds]`
   (Passenger Town: its shape, its place on Ithaca I from the seed, robots driving through, saves from before it was rebuilt).
   Browser test: `lh/contingency-bridge-test.js`. Headless test: `lh/contingency-test.js` in the test kit (50
   whole runs auto-resolved, determinism, saves).
@@ -1707,7 +1708,8 @@ any other game.
   ```
 
 - **Single file:** `node tools/build-single.js` writes `dist/terrafall.html`, the whole game in one file you
-  can open directly or send to someone.
+  can open directly or send to someone, with the bigger pictures in bundles beside it (keep them in the same folder), each
+  loaded only when a game needs it.
 
 In a game with computer colonies, use **Rival difficulty** in the pause menu. Settler, Pioneer, Colonist, Commander, Warlord and
 Sovereign (with its bonuses, `P.boon`, from then on) apply to all computer colonies from that point in the match (`rivalDifficultyTargets` in `js/orders.js`). In multiplayer only the
@@ -1735,7 +1737,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 |---|---|
 | Harvester | A worker cuts teal stalk groves into **Fiber** |
 | Quarry | A worker breaks boulders into **Stone**; with none left it cuts Stone from a rock face in reach, or digs it (never runs out) |
-| Ore Mine | A worker digs **Ore** from dark veins, two at a time (`dig`) |
+| Ore Mine | A worker digs **Ore** from dark rocks with bright orange veins, two at a time (`dig`) |
 | Crystal Tap | A worker taps violet clusters for **Crystal** |
 | Grove Planter | A worker plants new stalk groves |
 | Smelter | 2 Ore + 2 Fiber → 3 **Alloy** (15 s; it keeps 6 of each on hand, `hopper`) |
@@ -6962,7 +6964,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   9 px, twenty under a fingertip): tap to drop the crosshair, drag it to adjust (`mapGrab`, a drag that starts on it;
   elsewhere a drag moves the map), and only Fire launches (a second tap on the spot fires only with a mouse). A bomber's
   strike is picked by a tap, ringed, then confirmed on the banner (`pickTarget`).
-- **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green, each a dark rock with one shard more than the Uranium left in it (up to five). An Ore Mine within 4 tiles
+- **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green: shards in black rock, fewer as it is dug. An Ore Mine within 4 tiles
   digs Uranium before ore; a Nuclear Reactor enriches it (2 → 1) and a Nuclear Silo assembles a missile from 6 Enriched
   Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. It lands `NUKE.flight` (30) s after it's fired (the target is warned and sees the blast
   ring; the **Evacuate** button on the incoming-nuke card, or the AI by itself, sends every robot in the ring plus
@@ -7897,15 +7899,15 @@ light pools at dusk and night) and the Pulse Turret's twin violet laser and hit 
 posts along the top with live arcs crackling over it now and then, and steel blast-door Gates that slide open into
 the towers, layered per tile), the
 Viaduct's abutment tiles (`viaduct-abut-*`) and the working loops of the Oil Pump (its beam nodding over `pump-base`),
-Refinery and Smelter, the Hollow's own set and the Murmur's tunnel exits (ART_GUIDE Batch 16). Hollowgate's cave mouths are the Rock Arch (`js/mouths.js`, `renderer/b/cavemouth.js`, ART_GUIDE Batch 41): one wall section in the terrain's projection for each way the map faces, cut and closed up to each mouth's width, its cheeks under the robots and its span over them, with the throat's shadow, the light through it and the minimap's mouth bars drawn in code. Fiber's Stalks have no art: each is a clump
+Refinery and Smelter, the Hollow's own set and the Murmur's tunnel exits (ART_GUIDE Batch 16). Hollowgate's cave mouths are the Rock Arch (`js/mouths.js`, `renderer/b/cavemouth.js`, ART_GUIDE Batch 41): one wall section in the terrain's projection for each way the map faces, cut and closed up to each mouth's width, its cheeks under the robots and its span over them, with the throat's shadow, the light through it and the minimap's mouth bars drawn in code. Fiber's Stalks have no art (on the natural land they do, and so do the energy crops: `js/land-cane.js`, *The natural land* below; the growth stages are these): each is a clump
 of **Lantern Cane** drawn in code (`js/reedcane.js`; ART_GUIDE Batch 34): tall jointed mint-teal canes, 1.5 tiles tall,
 a look for each growth stage (`reedState`: a quarter grown mostly pale stumps, then canes regrowing a joint at a time,
 then ripe with mint rings; a ripe clump being cut shows a third, then two thirds of its canes as stumps, from `S.amt`),
 one of three clumps a tile by its position (`reedVariant`), each look drawn once and cached (`REED.cache`) and baked with
 the ground after the tiles around it (`drawStalks`); at night the rings glow, a halo in the night glow map and, zoomed in,
 each ring's own light (`drawReedLights`), dimmer the less grown. An oil seep
-has no art at all: it is a puddle of crude made in code from its tiles (`js/seep.js`: one glossy black shape across the
-seep with a white rim light, sheen and droplets, baked with the ground and gleaming faintly at night; it recedes from a
+has no art at all: it is a puddle of crude made in code from its tiles (`js/seep.js` holds its shape, `js/land-seep.js` paints it on the natural land as thick wet crude
+with no outline; with the old look, one glossy black shape with a white rim light; baked with the ground and gleaming faintly at night; it recedes from a
 pump as it is pumped and breaks into pools) (ART_GUIDE Batch 20). The crash sites aircraft leave when they're shot down are rendered too: the broken,
 burnt airframes of the Cargo Plane, the Vulcan Bomber and the Airship (`wreck-cargoplane`, `wreck-bomber`,
 `wreck-airship`, every time of day, from `renderer/b/wreck.js`; ART_GUIDE Batch 19). The **Grader** is the owner's
@@ -7923,6 +7925,8 @@ it on screen: `drawResGlow`). Fertile fields have soft, natural edges
 (`paintFertile`, `fertMask`): the farmland around each tile is blended between tile centers, so outside corners are
 rounded and inside ones filled, the edge wanders by noise and fades into the ground; baked with the ground, and the tiles
 around a changed one are painted again when farmland comes or goes (`fertNear`).
+What this and the next paragraphs say of the look of farmland, fords, flats, Stone, Ore, Crystal, Uranium and Titanium is the old look's, which is
+only seen with `?oldland` and on the maps that keep their own ground; how they are drawn now is under *The natural land* below.
 Batch 58 (the owner's picks): a River delta's fords are "stepping stones" on a gravel bar seen through the shallows
 (`ford`, see-through: `drawFord`), the Tidal flats wet sand with weed, shells and pools (`flat`: `drawFlat`; at high tide
 the same image at 40% under the water, in place of the old pale tint), both edged with the fertile soil's soft mask built
@@ -7954,7 +7958,7 @@ the tile's own region's version (two-biome maps pick per tile), else the Desert'
 The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own gray one not loaded (the owner,
 Dec 21 2026: the resources there were gray and hard to see); through Argos's colorless dawn and dusk grade the deposits
 in view are drawn again in `color` blend (`duskResColour` in js/sunset.js) so they keep their colors, and Argos's
-minimap Boulder dots are warm sandstone.
+minimap Boulder dots are warm sandstone (pale gray on the natural land, whose Stone there is a neutral gray).
 Uranium is dressed for each biome the same way (ART_GUIDE Batch 70, the owner's pick B, about 630 KB, 74 of them loaded in
 every game and about 50 more with each biome, 80 with the Bloom or the Hollow): the old code drawing's low dark rock and fan of lime shards, in the Ore's
 finish. A picture for 4, 3, 2 and 1 left (`uranium-<left>-<b>`, the Desert's `uranium-<left>`, picked by `resArt`), drawn
@@ -7994,6 +7998,41 @@ the good's color (`loot-crate` + `-team`), loose cargo per good (`load-<good>`),
 (`feed-belt-f0…3`, `feed-pipe`), bridge bends and junctions a curved deck (`<bridge|skybridge|railbridge>-j-<arms>`) and
 armored trains riveted skirts with their guns (`armor-*`); modeled in `renderer/b/maw.js`, `crude.js`, `bridgej.js` and
 `dead.js` (`renderer/tools/render_crude.sh`, `install_crude.py`), the code drawing kept as each one's fallback.
+**The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `land-soil.js`, `land-seep.js`, `land-scar.js`, `land-cane.js`, `landres.js`,
+`landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
+`js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
+page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard, The Gray Sound, Under the Ice,
+The Geode and The Salt Mirror keep their own ground (with the new deposits on it, but for the two on the sea bed). `js/land-ready.js` has its pictures there before a map is seen:
+- **The old look is never seen**, not for a moment. Every picture has a very small one that comes with the game's code (`js/land-small.js`, 251 KB
+  for all twelve biomes, made by `tools/land-small.py`), and stands in for it from the first (`landStandIn`): the same land in its own colors and shapes, only softer.
+- A map is painted a piece of 8 by 8 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
+  frames, the nearest first. Until a piece is painted its colors are there (`landWash`), or, where whoever plays is looking, a draft,
+  which takes its finished form before anything further off is painted.
+- The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
+  Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on. And before that, when the pointer rests for a moment, or the keys
+  stop, on something that starts a game (`landPoint`): the Daily or the Weekly Planet, a mission, a map type or a biome, a saved game, Continue, Play. For
+  the Global War they are those around its landing sites (`landWantWorld`). In the menus' idle moments the likeliest map's ground, rock,
+  cliffs and beds are made ahead too, a few ms at a time (`landIdle`).
+- A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 2.6
+  seconds at most (`LANDR.most`), less where nothing comes in. The land's outlines, which need no pictures, are worked out meanwhile. Then what is in view is painted and finished,
+  with the small pictures where the own ones aren't in, and the cover goes (`landFinish`); what is out of view follows. A game for one stands still meanwhile
+  (`landHolds`); a multiplayer game never does, its clock is everyone's.
+- What comes later is painted in where it belongs, a region at a time once all of that region's are in (`landRenew`): what is in view is made anew
+  beside what is on the screen and changes in one go, so the land only gets crisper.
+- A picture that never comes (offline, a broken download) leaves its small one standing for the whole game (`landLost`, `landGot`); the next start asks for it again.
+- The main menu's backdrop is painted out of sight and fades in when it is done (`landMenu`).
+- The old pictures the new ones replace are fetched only for a map that keeps the old ground (`landSpare`, `landOld`), except the Desert's, which
+  load with the page.
+- On Ithaca I the regions in the first view come first, the others one at a time (`landFar`).
+- `node tools/land-start-e2e.js` starts games in the real page, on a first visit and on a second one, as fast as this machine goes or at a given line's speed, and says
+  when each came into view, when it was sharp, and whether the old look was ever seen.
+- What lies in the caves and in The Underway is drawn from Argos' bare set, sent for when the view first goes below ground (`landBare`,
+  `js/landres.js`); a single pillar of rock there is a standing stone (`landPillars`).
+- Beyond the map's edge its colors sink into haze as wide as the screen is (`natFarPic`, `js/nature.js`), and the minimap has rock and water
+  colors of its own (`LAND_MINI`, `js/land-ready.js`).
+
+ART_GUIDE.md, "The natural land's pictures", has the file names and the one-file game's bundles.
+
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
@@ -8259,7 +8298,7 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
 ### The Shoals (tropical coasts) and lava effects
 
 Choose a naval map to enable **the Shoals** (tropical islands) in the biome picker. It uses coral sand, palms,
-reef water and pale shallows. Gulls bank on broad, black-tipped wings and tuck in to land. Red crabs sidestep along the beaches. Small waves drift across open water. On naval maps, dolphins arch out of open water and leave a splash where they dive back in. Fish leap and
+reef water and pale shallows (how its ground and water are drawn: *The natural land*, above). Gulls bank on broad, black-tipped wings and tuck in to land. Red crabs sidestep along the beaches. Small waves drift across open water. On naval maps, dolphins arch out of open water and leave a splash where they dive back in. Fish leap and
 whales sometimes surface to blow. Frozen water and lava have their own scenery.
 **Living lava** (Nov 2026; `js/fx.js`, ART_GUIDE Batch 46): on the Volcano and in the Cinderlands the lava moves. The
 crater turns slowly, the rivers run down the flanks away from it, a long lake or river elsewhere drifts along its length
@@ -8269,10 +8308,12 @@ open and close on the glow, highlights run with the flow and, zoomed in, bubbles
 and pop with a spark. Small fumaroles (cinder cones crusted with sulfur, their throats glowing at dusk and night: the `vent` art, ART_GUIDE
 Batch 58) stand on the banks here and there with steam rising off them on the wind, wisps
 rise off the lava's edges, and where lava meets water a bank of steam hisses along the edge (`drawLavaVents`). Only
-what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
+what's on screen is drawn (a pattern fill a body a chunk; on the natural land one a body over all the chunks in view, `lavaWhole`, so that no line shows where two
+chunks meet; bubbles and plumes capped). All of it is scenery: the
 fumaroles stand on no real ground of their own (anything built there hides them) and nothing in the game changes. On
 **Saver** (and with reduce motion) the lava is the old still art with its glow.
-Lava's shores are rounded as water's are (Nov 28 2026; `lavaRounds` in `js/render.js`): a lava tile's corner with
+On the natural land lava's banks wander like every other edge, under a broken black crust lit from below (`js/land-look.js`). With the old look (`?oldland`)
+lava's shores are rounded as water's are (Nov 28 2026; `lavaRounds` in `js/render.js`): a lava tile's corner with
 ground, or water, on both sides and beyond is filled with it, and a bank's corner with lava on both sides and beyond is
 filled with lava, in the same quarter circles as water's shores. The baked tiles, the dark crust at the banks, the moving
 lava and its light (clipped to the rounded shape), the glow and its halo, the steam where lava meets water and the night
@@ -8282,9 +8323,10 @@ which tiles are lava, the map and the game are unchanged.
 
 ### Steamwells (geothermal basin)
 
-Select **Steamwells** under **Custom Game → Biome**. The geothermal basin has sulfur-stained
-limestone textures, mineral bands along lake shores, and six terrain decorations, including steaming
-vents and periodic geysers. The mini pools are decorations cleared by construction. The selected
+Select **Steamwells** under **Custom Game → Biome**. The geothermal basin has layered, sulfur-stained
+limestone, turquoise lakes, and six terrain decorations, including steaming
+vents and periodic geysers. The mini pools are decorations cleared by construction; they have run
+dry (rust, ochre and cream crust: `landDry` in `js/land-look.js`), so that blue there always means water that blocks. The selected
 map type still determines water crossings and resource placement. The terrain and Sky islands
 cliffs are rendered by `renderer/terrain/terrain_springs.py` and load in their own biome bundle.
 
@@ -8311,7 +8353,8 @@ clouds' drift (`natureCloudTime`).
   buildings (`natWetNight`). The spells are the weather's (`weatherAt`), so it needs no state.
 - **Frost** (`natureFrost`): on the Polar Caps and Argos, and lightly on Emberwood (toned down: the owner, Nov 21), rime creeps over the land in the last of the night,
   is thickest at dawn and melts by midday, following the time of day as shown. Four layers of crystals, each with more
-  than the last; not on open water, not on Saver.
+  than the last; not on open water, not on Saver. On the natural land it is one film of ice instead (`lakeFrost`, js/land-water.js), from the
+  region's `land-frost` picture, or its small copy until that is in; those crystals belong to the old look alone.
 - **The night sky** (`natNightSky`): the Ring's faint silver light on the land, its strength, angle and tint by planet
   (`natRing`), and on the Polar Caps, Argos and the Bloom a slow aurora's light drifting over the ground (not on Saver).
   Without an aurora (and outside Hollowgate's caves and The Ring) the Ring's light is folded into the ground's grade
@@ -8320,7 +8363,7 @@ clouds' drift (`natureCloudTime`).
 - **Water** (`natWater`): the sun's sparkle by day (thickest up the view, toward the sun), the Ring's band and Argos
   mirrored by night with stars on clear nights (fixed on the view, as reflections are), and small waves lapping along
   the shores (`natShores`). Not on lava or Argos; none of the sky in the Hollow.
-- **The planet view** (`natureOffMap`, `natureView`): past the map's edge its own ground carries on, mirrored, faded and
+- **The planet view** (`natureOffMap`, `natureView`): past the map's edge its own ground carries on (the natural land: `natFarPic`, above), mirrored, faded and
   sinking into a haze of the biome's color (`NATFX.haze`) that thickens outward. Zoomed far out (below
   `NATFX.tilt.from` times the furthest zoom) the camera tilts a little (`natureTiltAt`, at most `NATFX.tilt.most`): the
   finished frame is redrawn in strips, each row as wide as its distance makes it (a true perspective: straight lines stay
@@ -8769,7 +8812,7 @@ art/lore/                 the Lore guide's pictures (the planet, the atlas, the 
                           face (ithaca-map.webp, the atlas made small)
 art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
 art/contingency/          the four callsigns' emblems (renderer/post/contingency_emblems.py), 512 px and 128 px (-s) (inline in the one-file build)
-art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Missions, Contingency, Co-op scenarios; the rest 160 px crops of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
+art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Contingency; tools/retake-pictures.js: Missions, Co-op scenarios; the Main Campaign's a crop of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)
 art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
@@ -8845,6 +8888,8 @@ tools/map-picker-e2e.js   the map picker: every map in its tab once, nothing cut
 tools/help-coverage-test.js  How to play names every building and robot; Recent updates and its What's new cards are in order (run it before pushing)
 tools/map-cards.js        takes the pictures on the Special maps' cards in the map picker, a row for each map (ART_GUIDE.md; Playwright)
 tools/news-card.js        cuts the picture of a What's new card from a screenshot and shows it on the menu's row (dist/news-card.jpg; Playwright)
+tools/retake-pictures.js  takes the pictures of the game again, a part at a time, when the land or the buildings are drawn anew: the regions, the menu's
+                          cards, the link preview, the guide's screenshots (ART_GUIDE.md, Taking the pictures of the game again; Playwright)
 tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
                           still, and can be read under a long goal card and beside the widest panels (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)

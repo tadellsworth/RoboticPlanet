@@ -6,7 +6,7 @@
  * each British spelling left and exits with code 1. `node tools/american-test.js --fix` puts the American word in its place
  * (look at the changes afterwards: "round" and "around" above all). A few seconds, no browser.
  *
- * What is read: the string literals of js/*.js (not comments, names or keys), the text and the title, aria-label, alt,
+ * What is read: the string literals of js/*.js (not comments, names or keys, nor js/land-small.js, which is pictures), the text and the title, aria-label, alt,
  * placeholder and data-info attributes of index.html, tools/guide/template.html and privacy.html, and the words of the
  * docs below. How to play and the rest of the guide come from the template (tools/guide/build.py).
  */
@@ -104,7 +104,7 @@ function readable(f, s) {
 
 // ---------------------------------------------------------------- go through them
 const cased = (from, to) => (from.length > 1 && from === from.toUpperCase() ? to.toUpperCase() : /^[A-Z]/.test(from) ? to[0].toUpperCase() + to.slice(1) : to);
-const files = [...fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js')).sort().map((f) => 'js/' + f), ...PAGES, ...DOCS];
+const files = [...fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js') && f !== 'land-small.js').sort().map((f) => 'js/' + f), ...PAGES, ...DOCS];
 let bad = 0, read = 0; const t0 = Date.now();
 for (const f of files) {
   const p = path.join(ROOT, f); if (!fs.existsSync(p)) { console.log(`not there: ${f}`); bad++; continue; }

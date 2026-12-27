@@ -18,6 +18,10 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
+  { at: '2026-12-27', when: 'December 27', title: 'A new look for the land', items: [
+    ['A new look for the land', 'All twelve regions are redrawn to look like real ground, with cliffs of layered rock, winding shores and new plants. Ore, Crystal and the other deposits look new too.', { card: 'land', name: 'The New Land', line: 'All twelve regions, with real-looking cliffs and shores' }],
+    ['New-look landmarks', 'The landmarks are redrawn to match: the Pathfinder\'s hull, the Ring Shard Spire, the Stone Forest, the Clock Geyser, the walls of The Dam and more.', 'small'],
+  ] },
   { at: '2026-12-26', when: 'December 26', title: 'The Salt Mirror, The Geode, The Giant Forest and Under the Ice', items: [
     ['The Salt Mirror', 'A new map for two, on a salt flat under an inch of water. Robots are hidden from a distance, but every robot leaves a trail.', { card: 'salt-mirror', name: 'The Salt Mirror', line: 'A new map, where every robot leaves a trail' }],
     ['Follow Trail, Spread Out and Break the Crust', 'On The Salt Mirror, Warbots follow a rival\'s trail, cross the salt side by side so it holds, and break it under a rival\'s army.', 'small'],

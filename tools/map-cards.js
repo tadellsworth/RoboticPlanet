@@ -212,6 +212,7 @@ function kit() {
       await p.evaluate((q) => { bakeMap(); aim(q); sharpen(); aim(q); }, s); await settle();
       for (let k = 0, n = Math.max(2, Math.round((s.run ?? 2) * 15)); k < n; k += 5) await p.evaluate(() => { for (let i = 0; i < 5; i++) tick(1000 / 15); });
       if (last) await p.evaluate(`(${last})()`);
+      await p.evaluate(() => { if (R.land) landSettle(); tick(1); sharpen(); }); // (the ground's work that waits, all of it: a flood's shores, a crater)
       const got = await p.evaluate(([w, h, most, png]) => {
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.canvas, 0, 0, w, h);

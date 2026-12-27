@@ -1267,7 +1267,7 @@ function syncSizeChoices(el, shape, players, random) {
 
 /** Bring every control in the menu up to date with UI.menu (and the device's time of day and weather). */
 function syncMenu() {
-  if (typeof ensureBiomeArt === 'function') ensureBiomeArt(BIOME_ORDER[UI.menu.biome || 0]); // the chosen biome's swatch
+  if (typeof swatchArt === 'function') swatchArt(BIOME_ORDER[UI.menu.biome || 0]); // the chosen biome's swatch (the rest of its art once Custom Game is open: landGuess, js/land-ready.js)
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
   const mark = (b, on) => { b.classList.toggle('on', on); if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', on ? 'true' : 'false'); };
   const gwar = gwarOn();
@@ -1527,7 +1527,7 @@ function openPicker(kind, ctx = menuPickCtx()) {
   $('m-picker-close').hidden = maps;
   if (maps) mapPages();
   else {
-    for (const b of BIOME_ORDER) ensureBiomeArt(b); // their swatches fill in as it arrives
+    if (typeof swatchArt === 'function') for (const b of BIOME_ORDER) swatchArt(b); // their swatches fill in as it arrives
     const inner = (name, desc) => `<canvas class="pc-swatch" aria-hidden="true"></canvas><span class="pc-name">${name}</span><span class="pc-blurb">${desc}</span>`;
     body.innerHTML = '<div class="pgrid">' + pickCard('rnd', ctx.biomeRnd, inner('Random', 'Any biome, picked when you land.'), 'rnd')
       + BIOME_ORDER.map((k, i) => biomeAllowed(k, ctx.shapeRnd ? -1 : ctx.shape) ? pickCard(i, !ctx.biomeRnd && i === (ctx.biome || 0), inner(BIOMES[k].name, `<b>${BIOMES[k].kind}.</b> ${BIOMES[k].desc || ''}`), '', `${BIOMES[k].kind}: ${BIOMES[k].desc}`) : '').join('') + '</div>';
@@ -2203,6 +2203,7 @@ function roundRect(ctx, x, y, w, h, r) {
 /** The biome's ground texture: its own art, or the desert's recoloured to its palette (render.js), or null. */
 function biomeGround(b) {
   b = artBiome(b); // (a biome drawn with another's art: the Hollow)
+  if (typeof landTexture === 'function' && window.NEWLAND && landTexture(b, 'ground')) return landTexture(b, 'ground'); // (the natural ground's: js/land-ready.js)
   const own = b === 'desert' ? ART.ground : ART['ground-' + b];
   if (own || !biomeLook(b) || typeof biomeTexture !== 'function') return own || null;
   try { return biomeTexture(b, 'ground'); } catch (e) { return null; }
@@ -4821,7 +4822,7 @@ function enterGame(unsaved) {
   if (S.forest) ensureForestArt(); // (likewise: js/forest-ui.js)
   if (S.geode) ensureGeodeArt(); // (js/geode-ui.js)
   if (S.salt) ensureSaltArt(); // (js/salt-ui.js)
-  bakeMap();
+  if (typeof landEnter !== 'function' || !landEnter()) bakeMap(); // (landEnter: the natural ground, shown once its pictures are in: js/land-ready.js)
   { const el = $('sea-alarm'); if (el) { el.hidden = true; el._sig = ''; } } // (a squid's alarm from the last game)
   UI.inGame = true; UI.paused = false; UI.plan = false; UI.overShown = false;
   UI.sel = []; UI.groups = {}; UI.lastAlert = null;
@@ -13188,9 +13189,9 @@ const OBJECTIVES = [
   { get text() { return hollowOn() ? 'No stalk groves on this map. Tap <b>Build</b> and place a <b>Harvester</b> beside the violet <b>Bloom veins</b>: it cuts Fiber from them.' : S.ocean ? 'Tap <b>Build</b> and place a <b>Harvester</b> beside the <b>Lantern Kelp</b>: it cuts Fiber from it.' : 'Tap <b>Build</b> and place a <b>Harvester</b> beside the teal stalk groves.'; },
     build: ['harvester'], done: () => hasBuilt('harvester') || hasAny('harvester') },
   { text: '<b>Haulers only drive on roads.</b> Tap <b>Paths</b>, sketch a road from the one around your Command Base to the Harvester site and tap <b>Build</b> (or tap the site and choose <b>Lay road</b>). Free workers pave it.', done: () => hasBuilt('harvester') || S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'harvester' && !b.unlinked) },
-  { text: 'Build a <b>Quarry</b> near the gray boulders to get Stone.', build: ['quarry'], done: () => hasBuilt('quarry') },
+  { text: 'Build a <b>Quarry</b> near the boulders to get Stone.', build: ['quarry'], done: () => hasBuilt('quarry') },
   { get text() { return S.ocean ? 'Build a <b>Cement Works</b> under the glass dome around your Command Base. It turns Stone into <b>Cement</b>, which nearly every building and every road needs. Factories only work under an unbroken dome or in a sea cave.' : 'Build a <b>Cement Works</b> near your Command Base. It turns Stone into <b>Cement</b>, which nearly every building and every road needs.'; }, build: ['kiln'], done: () => hasBuilt('kiln') },
-  { get text() { return `Build an <b>Ore Mine</b> by the ${S.ocean ? 'orange ore' : 'dark ore veins'} and a <b>Crystal Tap</b> by the violet crystals.`; }, build: ['mine', 'tap'], done: () => hasBuilt('mine') && hasBuilt('tap') },
+  { get text() { return `Build an <b>Ore Mine</b> by the ${S.ocean ? 'orange ore' : 'orange ore veins'} and a <b>Crystal Tap</b> by the violet crystals.`; }, build: ['mine', 'tap'], done: () => hasBuilt('mine') && hasBuilt('tap') },
   { text: 'Build a <b>Smelter</b>: it turns Ore and Fiber into Alloy.', build: ['smelter'], done: () => hasBuilt('smelter') },
   { text: 'Build a <b>Chip Fab</b>: it turns Crystal and Alloy into Chips.', build: ['fab'], done: () => hasBuilt('fab') },
   { text: 'Build a <b>Bot Foundry</b> so you can make more workers.', build: ['foundry'], done: () => hasBuilt('foundry') },
@@ -13758,7 +13759,7 @@ function briefingTick() {
   if (!UI.briefing) return;
   if (!UI.inGame) { closeBriefing(); return; }
   const b = UI.briefing, now = performance.now();
-  if (S.ocean && now - (b.at || (b.at = now)) < 6000 && !seaArtIn()) b.t0 = now; // (The Gray Sound: its time starts once the sea's first pictures are in, or after 6 s; a tap closes it as ever)
+  if (S.ocean && now - (b.at || (b.at = now)) < 6000 && !seaArtIn() || (typeof landHolds === 'function' && landHolds())) b.t0 = now; // (or while the map is still covered; The Gray Sound: its time starts once the sea's first pictures are in, or after 6 s; a tap closes it as ever)
   if (S.forest && now - (b.at || (b.at = now)) < 6000 && !forestArtIn()) b.t0 = now; // (The Giant Forest: likewise)
   if (S.geode && now - (b.at || (b.at = now)) < 6000 && !geodeArtIn()) b.t0 = now; // (and The Geode)
   if (S.salt && now - (b.at || (b.at = now)) < 6000 && !saltArtIn()) b.t0 = now; // (and The Salt Mirror)

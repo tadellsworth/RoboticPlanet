@@ -278,16 +278,19 @@ function ringSpace(ctx, ox, oy, z) {
  * space stays as it is. Call between ctx.save() and ctx.restore(); the map's drawing resumes in screen space after it.
  */
 function ringClipLand(ctx, ox, oy, z) {
-  if (RSP.landFor !== S || !RSP.land) {
-    RSP.landFor = S;
+  // (window.NEWLAND: rock ends at its drawn outline, js/land-look.js; its underside, as far as it's seen, in the same light)
+  const firm = R.land && !R.orbital ? landFirmPath(0, 0, S.W - 1, S.H - 1) : null;
+  if (RSP.landFor !== S || !RSP.land || RSP.firm !== firm) {
+    RSP.landFor = S; RSP.firm = firm;
     const p = new Path2D(), W = S.W, H = S.H;
-    const land = (i, j) => inMap(i, j) && S.terrain[j * W + i] !== T_CHASM;
+    if (firm) for (const d of [0, 0.4, 0.8, 1.15]) p.addPath(firm, new DOMMatrix([1, 0, 0, 1, 0, d]));
+    const land = (i, j) => inMap(i, j) && S.terrain[j * W + i] !== T_CHASM && (!firm || landDeck(j * W + i));
     for (let j = 0; j < H; j++) {
       let i0 = -1;
       for (let i = 0; i <= W; i++) {
         const on = i < W && (land(i, j) || land(i, j - 1)); // (the ground and the first tile of rock face under it: the fading second tile is left to the sky)
         if (on && i0 < 0) i0 = i;
-        else if (!on && i0 >= 0) { p.rect(i0, j, i - i0 + 0.04, 1.04); i0 = -1; }
+        else if (!on && i0 >= 0) { if (firm) p.rect(i0, j + 1.04, i - i0 + 0.04, -1.04); else p.rect(i0, j, i - i0 + 0.04, 1.04); i0 = -1; } // (round the way the outline runs, or the two would cancel out)
       }
     }
     RSP.land = p;

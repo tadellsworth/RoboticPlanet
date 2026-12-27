@@ -1525,12 +1525,20 @@ function faunaGroundDraw(ctx, ox, oy, z, v0, v1) {
     ctx.globalAlpha = 1;
   }
   faunaWater(ctx, ox, oy, z);
-  for (const a of F.list) {
+  faunaStanding(ctx, ox, oy, z, null);
+  skyFaunaBack();
+  ctx.restore();
+}
+
+/** The animals on the ground: all of them, or those with their feet in box [x0, y0, x1, y1] (tiles). */
+function faunaStanding(ctx, ox, oy, z, box) {
+  for (const a of FAUNA.list) {
     if (a.done || a.vis <= 0) continue;
     const D = FAUNA_DRAW[a.K.draw];
     for (const m of a.m) {
       if (m.h > 0.25 && a.K.mode !== 'herd' && a.K.mode !== 'small') continue; // (in the air: faunaAir)
       if (a.K.mode === 'soar' || a.K.mode === 'vee' || a.K.mode === 'flit') continue;
+      if (box && !(m.x > box[0] && m.y > box[1] && m.x < box[2] && m.y < box[3])) continue;
       const x = ox + m.x * z, y = oy + m.y * z;
       if (x < -z || y < -z || x > R.w + z || y > R.h + z) continue;
       ctx.globalAlpha = clamp(a.vis, 0, 1);
@@ -1538,6 +1546,14 @@ function faunaGroundDraw(ctx, ox, oy, z, v0, v1) {
       D(ctx, x, y, Math.max(2, a.K.size * z), m, a, false);
     }
   }
+}
+
+/** Those standing in front of something that is drawn after them (the Clock Geyser's cone), over it again: the caller clips to it. */
+function faunaInFront(ctx, ox, oy, z, box) {
+  const F = FAUNA;
+  if (F.broken || !S || !F.k || !F.life || F.of !== S) return;
+  ctx.save();
+  try { faunaStanding(ctx, ox, oy, z, box); } catch (e) { faunaBroke(e); }
   skyFaunaBack();
   ctx.restore();
 }
@@ -1589,6 +1605,7 @@ function faunaWorms(c) {
     const i = tt % S.W, j = (tt / S.W) | 0, sides = ARM_DIRS.filter(([di, dj]) => inMap(i + di, j + dj) && S.terrain[(j + dj) * S.W + i + di] === T_GROUND);
     for (let k = 0; k < 2 && sides.length; k++) {
       const [di, dj] = sides[(hash2(tt, k, 78) * sides.length) | 0];
+      if (R.land && R.land.of === S) { const in_ = 0.06 + 0.24 * hash2(tt, k, 81), a = (hash2(tt, k, 79) - 0.5) * 0.7; c.worms.push({ h: hash2(tt, k, 77), x: i + 0.5 + di * in_ + (dj ? a : 0), y: j + 0.5 + dj * in_ + (di ? a : 0) }); continue; } // (window.NEWLAND: rock ends at an outline that wanders: a little way in from it, so none hangs in the air beside it)
       c.worms.push({ h: hash2(tt, k, 77), x: i + 0.5 + di * 0.46 + (hash2(tt, k, 79) - 0.5) * (dj ? 0.9 : 0.1), y: j + 0.5 + dj * 0.46 + (hash2(tt, k, 80) - 0.5) * (di ? 0.9 : 0.1) - 0.12 });
     }
   }

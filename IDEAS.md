@@ -147,6 +147,26 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Archives that fill with logs; a narrator in missions; rivals' voices on their own events (*Lore expansions*).
 - The somber theme for LORE.md (*Fauna and the living world*).
 
+## The natural land: what is left (Dec 26 2026)
+
+The new look of all twelve regions on land is built and approved (README, *The natural land*; ART_GUIDE.md, *The natural land: how it is drawn and
+made*). It settles two older questions: rock no longer stands in squares, and lava, water and rock follow one outline. Open:
+
+- **The landmarks redrawn for it** (Contingency's and the missions') are in. Look at each on its own ground, at noon and at midnight.
+- **Pictures of the game** come from one script, `node tools/retake-pictures.js` (it lists them): run it again, a part at a time, whenever the land,
+  the roads or the buildings change their look.
+- **The Graveyard, The Gray Sound, Under the Ice, The Geode and The Salt Mirror** keep their own ground, and so do the metal decks of the space maps.
+- **`?oldland`** and the old ground, rock, water and deposit pictures stay for now, to compare with. When a new picture can't be fetched its small copy
+  stands in (`js/land-small.js`), not the old one, so only `?oldland` and the maps that keep their own ground still need them. Once nobody compares
+  any more, the switch can go, and with it every old picture those maps don't use.
+- **The size**: a first visit downloads 24.7 MB (22.7 before), and each region's own pictures are 1.2 to 2.5 MB (0.2 to 1.1 before;
+  counted Dec 26 2026, without the 0.25 MB of small copies; ART_GUIDE.md, *The natural land's pictures*). If the land stays soft for long on slow
+  lines, make the crags and drifts smaller before anything else.
+- **Small faults left** (the last check before the release, Dec 27 2026): a seep beside which a ramp is cut draws back from it only once it is pumped or the
+  game is loaded again (`landSeepField` is kept by `sp.sig`, which doesn't know the tiles round the seep: `landSeepShut`); on Argos (seed 10398, Sky islands,
+  lower right) a tongue of rock ends in a straight cut; and in the first minute after a big save is loaded, while the map is still being finished, a big fight's frames take about half as long
+  again as with the old look (without a graphics card, `landLater`).
+
 ## High Relay (built Dec 18 2026)
 
 The owner's pick from the map brainstorm: one tall peak holds the only Uplink, with switchback roads up its sides.
@@ -2401,8 +2421,6 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 - **Biome: Boiling Springs.** A geothermal basin: vibrant, mineral-hued hot springs and steaming geysers among
   sulfur-stained limestone terraces (colours: turquoise, ochre, rust-orange, white sinter; steam; its own plants,
   animals, ambience, music-less night glow). A standard biome entry (`BIOMES`, ART_GUIDE, a lazy `biome-*` bundle).
-- **Lava** (built Nov 28): a molten glow in Fault Line's chasm is moot (the map is removed); rounding lava and water
-  against rock and three-way corners is a change for water and lava alike (the owner's call).
 - **Voice** (built Nov 26: the Carrier at the start, the Command core at the end, Settings → Voice lines). **Both off
   for now** (owner: the opening Dec 10, the ending on the end screen Dec 17 2026); bring them back with `VOICE_OPENING_ON` /
   `VOICE_ENDING_ON` in js/voice.js (and the Voice lines texts in How to play, README and the guide). A 'droid'
@@ -2709,7 +2727,7 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   link a far foothold home by Airship line, and should rivals then learn to cut a line (Flak under its path, a raid on a
   Mast)? Also: lines of more than two Masts (a route of stops), an Airship you can fly by hand (a one-off drop of riders,
   like a Ferry's beach landing), vehicles aboard (a truck in the pod?).
-- **The oil seeps' look** (done Nov 18 2026). Open: a bubble that swells and pops now and then, if the shimmer is too
+- **The oil seeps** (repainted with the natural land, Dec 26 2026). Open: a bubble that swells and pops now and then, if the shimmer is too
   quiet. The shimmer's timing check measures a full redraw when the seep is on screen: separate the two.
 - **The rival doctrines' texts** (owner: on hold until the owner has finished fine-tuning the rivals). Then play each
   doctrine again, measure what it really does, and rewrite its text to match (the Architect's text promises a nuke it
@@ -2815,8 +2833,6 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   - **Carrier** (late, joins the naval war): a ship that launches and refuels aircraft.
   Counters: Interceptor beats bombers and Gunships; Flak and SAM beat low Interceptors; Gunship beats warbots; Radar
   makes every air defence better. First pair to build: Interceptor + Radar Station.
-- **Graphics.** Rock outcrops (crags) stay square: rounded crags were tried in November and the owner preferred the
-  square look. Worth another look when new art comes in.
 - **The Fuel Tank** (built). For the owner to check: the cap (120), the cost, the blast size, the 4 feed links and the
   doubled pipeline rate are first guesses.
 
