@@ -30,7 +30,7 @@ const LD_WAIT = [60e3, 5 * 60e3, 30 * 60e3, 3 * 3600e3];
 const LD_HASH = 1800, LD_CHUNK = 300, LD_MOST = 20000, LD_PARTS = 400; // ticks between fingerprints; orders packed at a time; the most a recording holds, of orders and of times it was taken up again
 const LD_BACK = 3 * 1800;                              // ticks: a game taken up this far back, or less, still counts (a crash, the last autosave)
 const LD_ASK = [0, 12e3, 35e3, 70e3];                  // when the stamp is asked for, from the game's start (the server allows a minute and a half)
-const LD = { memo: null, tab: 'day', busy: false, wait: 0, fails: 0, over: null, tell: '', far: null, full: {}, fullAt: {}, say: '', bad: false, edit: false, leave: false, sending: false, painted: '', at: 0, mine: 0, meBusy: false, packing: new WeakSet(), first: WEEKLY_PLANS[0].from }; // (first: the first Weekly there was)
+const LD = { memo: null, tab: 'day', busy: false, wait: 0, fails: 0, clock: false, over: null, tell: '', far: null, full: {}, fullAt: {}, say: '', bad: false, edit: false, leave: false, sending: false, painted: '', at: 0, mine: 0, meBusy: false, packing: new WeakSet(), first: WEEKLY_PLANS[0].from }; // (first: the first Weekly there was)
 
 /* ------------------------------------------------------------------ what this device remembers */
 
@@ -98,7 +98,8 @@ async function ldFetch(path, body, auth) {
     if (o.ok && /^\/(finish|join|leave)$/.test(path)) LD.mine = ldNow();
     if (r.status === 401 && me && acctMe() && acctMe().token === me.token) acctSignedOut('Your sign-in on this device ended. Sign in again to keep syncing.');
     if (r.status === 404 && !path.startsWith('/run')) { ldMemo().ok = 0; ldFailed(); } // (a server that has none, or has them no more)
-    else if (o.why === 'reply' || r.status >= 500) ldFailed(); else { LD.fails = 0; LD.wait = 0; if (o.ok) ldMemo().ok = ldNow(); }
+    // (a reading that's refused is no answer either: a device whose clock is wrong asks for a board there isn't, and would ask every second)
+    else if (o.why === 'reply' || r.status >= 500 || (!o.ok && r.status !== 401 && (path[0] === '?' || path === '/me'))) ldFailed(); else { LD.fails = 0; LD.wait = 0; if (o.ok) ldMemo().ok = ldNow(); }
     return { ...o, status: r.status };
   } catch (e) { ldFailed(); return { ok: false, status: 0, why: 'net' }; } finally { clearTimeout(t); }
 }
@@ -111,6 +112,7 @@ async function ldRead(ids, brief, fresh) {
   const m = ldMemo(), who = () => (ldOn() ? m.pid : ''), pid = who(), now = ldNow();
   const r = await ldFetch(`?b=${ids.join(',')}${brief ? '&top=1' : ''}${pid ? '&me=' + pid : ''}${fresh ? '&fresh=1' : ''}`);
   LD.busy = false;
+  LD.clock = r.why === 'board'; // (today, by this device, is no day the server knows)
   if (!r.ok || !r.boards) { ldPaint(); return false; }
   const at = who() === pid ? now : 0; // (who is asking became known meanwhile: their own place isn't in this, so it's read again at once)
   for (const id of ids) {
@@ -250,7 +252,7 @@ function ldRunOk(r) {
 
 const LD_WHY = {
   counts: 'Boosts were used in this game', level: 'the rivals\' level was changed', back: 'you went back more than three minutes to an earlier save', gap: 'part of this game was played in another version',
-  old: 'this page is an older version of the game. Refresh it before the next one', shut: 'it had closed when you won', late: 'the server couldn\'t be reached when it began', closed: 'that planet\'s board was already closed when it began', long: 'it was too long to record', over: 'it had already been won',
+  old: 'this page is an older version of the game. Refresh it before the next one', shut: 'it had closed when you won', late: 'the server couldn\'t be reached when it began', closed: 'that planet\'s board was already closed when it began', long: 'it was too long to record', over: 'it had already been won', torn: 'the game\'s recording is damaged',
 };
 
 /**
@@ -280,7 +282,7 @@ function ldOver(won) {
     await ldRead([r.b], false);
     o.state = 'could';
     ldOverPaint();
-  });
+  }).catch((e) => { console.warn(e); if (!o.own) { o.no = 'torn'; o.state = 'no'; ldOverPaint(); } }); // (orders in a save that can't be read)
   ldOverPaint();
 }
 
@@ -328,9 +330,9 @@ async function ldSend(id) {
 
 /** Join the boards as `name` (or take another name): whatever is waiting is sent with it. */
 async function ldJoin(name) {
-  const s = name.replace(/\s+/g, ' ').trim();
+  const s = name.replace(/\s+/g, ' ').replace(/[\u2018\u2019\u02bb\u02bc]/g, "'").trim(); // (as boardName in relay/src/names.js, which has the last word)
   LD.bad = false;
-  if (!/^[\p{L}\p{N}](?:[\p{L}\p{N} _.'-]{0,14}[\p{L}\p{N}.])$/u.test(s)) { LD.say = 'A name is 2 to 16 letters or numbers (spaces and . - _ \' may stand between them).'; LD.bad = true; return false; }
+  if (!/^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N} _.'-]{0,14}[\p{L}\p{M}\p{N}.])$/u.test(s)) { LD.say = 'A name is 2 to 16 letters or numbers (spaces and . - _ \' may stand between them).'; LD.bad = true; return false; }
   LD.say = 'Asking the server…';
   ldSay();
   const r = await ldFetch('/join', JSON.stringify({ name: s }), true);
@@ -368,6 +370,7 @@ function ldTick() {
   const now = ldNow();
   if (Math.abs(now - LD.at) < 1000) return; // (either way: the device's clock may be set back)
   LD.at = now;
+  if (LD.wait - now > LD_WAIT[3]) { LD.wait = 0; LD.clock = false; ldPaint(); } // (the clock was put right)
   if (LD.tell && !UI.briefing) { if (UI.inGame && !RP.on) toast(LD.tell, 'warn'); LD.tell = ''; } // (a toast is under the briefing)
   if (LD.over && LD.over.state === 'could' && !$('screen-over').hidden && LD.over.painted !== ldOverKey()) { if (ldOn() === null && ldUp()) ldAskMe(); else if (ldOn()) ldSend(LD.over.id); else ldOverPaint(); }
   if (UI.inGame || document.hidden || !ldMay() || now < LD.wait) return;
@@ -462,10 +465,14 @@ function ldOverPaint() {
   box.classList.toggle('ask', o.state === 'could' && !!o.ask && ldUp());
   box.hidden = false;
   const inp = box.querySelector('#lb-in');
+  let going = false; // (Enter pressed twice asks once)
   const go = async () => {
+    if (going) return;
+    going = true;
     for (const b of box.querySelectorAll('button')) b.disabled = true;
     const ok = await ldJoin(inp.value);
     if (ok) { sfx('place'); ldSend(o.id); return; }
+    going = false;
     for (const b of box.querySelectorAll('button')) b.disabled = false;
     ldSay(); inp.focus();
   };
@@ -556,6 +563,7 @@ function ldRender() {
   if (!some) {
     const say = !may ? navigator.onLine === false ? ['You are offline', 'The leaderboards need the internet. You can still play both planets: your best times are kept on this device.'] : ['No leaderboards', 'This copy of the game has no leaderboards. Your best times are kept on this device.']
       : !b && (LD.busy || (LD.wait < now && !LD.fullAt[id])) ? ['Reading the board…', '']
+        : !b && LD.clock ? ['The boards can\'t be read', 'The date or time on this device looks wrong. Set it right, then open the leaderboards again. You can still play both planets: your best times are kept on this device.']
         : !b ? ['The boards can\'t be reached', 'The server isn\'t answering. You can still play both planets: your best times are kept on this device.']
           : live ? ['No times yet', B.kind === 'w' ? 'Nobody has a time on this week\'s planet. The first win takes first place.' : 'Nobody has a time on today\'s planet. The first win takes first place.']
             : ['No times', 'Nobody put a time on this planet.'];
@@ -602,6 +610,7 @@ function ldRenderMe(on, may, id, live) {
       sign: () => openAccount(), edit: () => { LD.edit = true; LD.say = ''; ldRender(); el.querySelector('#lb-in').focus(); }, leave: () => { LD.leave = true; LD.say = ''; ldRender(); }, stay: () => { LD.edit = LD.leave = false; LD.say = ''; ldRender(); },
       gone: async () => { hold(true); await ldLeave(); LD.leave = false; el._k = ''; ldRender(); ldMenu(); const k = ldTabs()[LD.tab]; ldRead([k], false, true); },
       join: async () => {
+        if (held) return; // (Enter pressed twice)
         hold(true);
         const ok = await ldJoin(inp.value);
         if (!ok) { hold(false); ldSay(); if (inp.isConnected) inp.focus(); return; }
@@ -610,7 +619,8 @@ function ldRenderMe(on, may, id, live) {
         ldRead([ldTabs()[LD.tab]], false, true);
       },
     };
-    const hold = (v) => { for (const b of el.querySelectorAll('button')) b.disabled = v; };
+    let held = false;
+    const hold = (v) => { held = v; for (const b of el.querySelectorAll('button')) b.disabled = v; };
     for (const b of el.querySelectorAll('button[data-a]')) b.onclick = () => { sfx('click'); acts[b.dataset.a](); };
     if (inp) inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); acts.join(); } };
     if (document.activeElement === document.body && topScreen() === $('screen-leaders')) $('screen-leaders').focus({ preventScroll: true }); // (the button that was pressed is gone)
@@ -628,12 +638,12 @@ async function ldWatch(id, rid, btn) {
     const r = await fetch(acctBaseUrl().replace(/\/account$/, '/leaders') + '/run/' + rid, { credentials: 'omit' });
     if (!r.ok) throw new Error('gone');
     const run = JSON.parse(await gunzBytes(new Uint8Array(await r.arrayBuffer()))), int = Number.isInteger;
-    if (!run || run.board !== id || !int(run.end) || !Array.isArray(run.orders) || !Array.isArray(run.hashes) || !run.orders.every((x) => Array.isArray(x) && int(x[0]) && x[1] === 0 && typeof x[2] === 'string' && Array.isArray(x[3])) || !run.hashes.every((h) => Array.isArray(h) && int(h[0]) && int(h[1])) || !(run.parts === undefined || Array.isArray(run.parts))) throw new Error('damaged');
+    if (!run || run.board !== id || !int(run.end) || !Array.isArray(run.orders) || !Array.isArray(run.hashes) || !run.orders.every((x) => Array.isArray(x) && int(x[0]) && x[1] === 0 && typeof x[2] === 'string' && Array.isArray(x[3])) || !run.hashes.every((h) => Array.isArray(h) && int(h[0]) && int(h[1]))) throw new Error('damaged');
     const prev = S;
     let start;
     try { newGame({ ...ldSetup(id), scars: scarsOk(run.scars) ? run.scars : 'full' }); start = await gzBytes(serializeGame()); } finally { S = prev; }
     audioUnlock();
-    const same = [run.build, ...(run.parts || []).map((w) => w && w[2])].every((v) => v === ldBuild()); // (played in this version throughout; if not, the bar says it may go another way)
+    const same = run.build === ldBuild() && !run.mixed; // (played in this version throughout; if not, the bar says it may go another way)
     await rpOpen({ meta: { me: 0, ver: same ? recVersion() : 'another', time0: 0 }, t0: 0, h0: null, endTick: run.end, orders: run.orders, hashes: run.hashes, marks: [], cps: [], start, grow: true });
     $('screen-leaders').hidden = true;
   } catch (e) {

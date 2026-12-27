@@ -5351,7 +5351,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`ldRecording`): sent at once if you have joined, else kept on this device until the board closes, with the choice on the end screen
   (`#o-board`; put once: going on without an answer is one). Won offline it is kept and sent from the menu later; a better time still waiting
   goes first. A time that waits for the server's check, or was set aside, says so on the end screen, in your row and in the card. **Watch** (`ldWatch`, boards that are over) makes the planet from its date and gives the recording to `rpOpen`; a recording has
-  no checkpoints, so they are made as it plays. The menu reads both boards at most every quarter of an hour.
+  no checkpoints, so they are made as it plays. The menu reads both boards at most every quarter of an hour. A reading that isn't answered, or is
+  refused, is tried again after 1 minute, then 5, 30 and 180 (`ldFailed`); a device whose date is wrong asks for a board there isn't, and
+  the screen says so (`LD.clock`).
 - **Cloud saves** (`js/cloud.js`, `#screen-cloud`): **Save to the cloud** (pause menu, `cloudSave`; hidden in multiplayer
   and Observer mode) gzips `saveFileText()` in the browser (`CompressionStream`) and sends it to the relay's `POST /save`,
   or `PUT /save/<code>` with the key when this device already has a code for this game (`terrafall.cloud` in

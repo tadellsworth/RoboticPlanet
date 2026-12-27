@@ -107,8 +107,12 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   check('a name with a bad word is refused', await until(() => /can't be used/.test($('ob-say').textContent)));
   await p.fill('#lb-in', 'marlow'); await p.click('#o-board [data-a="join"]');
   check('...and one that\'s taken', await until(() => /already/.test($('ob-say').textContent)));
-  await p.fill('#lb-in', 'Bram'); await p.press('#lb-in', 'Enter');
+  let joins = 0;
+  p.on('request', (q) => { if (q.method() === 'POST' && q.url().endsWith('/leaders/join')) joins++; });
+  const twice = (sel) => p.evaluate((sel) => { for (let i = 0; i < 2; i++) document.querySelector(sel).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); }, sel);
+  await p.fill('#lb-in', 'Bram'); await twice('#lb-in');
   check('joined: the place on the end screen, among the others', await until(() => /2nd/.test($('o-board').querySelector('.ob-place') && $('o-board').querySelector('.ob-place').textContent) && /Bram/.test($('o-board').textContent) && /Marlow/.test($('o-board').textContent)), await p.evaluate(() => $('o-board').textContent));
+  check('...Enter pressed twice asked once', joins === 1, joins);
   await shot('e2e-end');
   await p.click('#o-board [data-a="open"]');
   check('the board has them, marked, with their own row below', await until(() => /Bram/.test($('lb-pod').querySelector('.me') && $('lb-pod').querySelector('.me').textContent) && !$('lb-you').hidden && /Bram/.test($('lb-you').textContent) && /behind Marlow/.test($('lb-you').textContent)));
@@ -153,9 +157,10 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
     check(`the Leaderboards at ${w} x ${h}: all of it in sight`, side.over <= 1 && side.low < 0 && !side.wide.length, side);
   }
   // The recording the server has is the game's own, whole.
-  const kept = env.LEADERS.objs.get('leaders').state.db.prepare("SELECT r.b AS b, e.t AS t FROM runs r JOIN entries e ON e.rid = r.rid JOIN members m ON m.who = e.who WHERE m.name = 'Bram'").get();
+  const kept = env.LEADERS.objs.get('leaders').state.db.prepare("SELECT r.b AS b, r.parts AS parts, e.t AS t FROM runs r JOIN entries e ON e.rid = r.rid JOIN members m ON m.who = e.who WHERE m.name = 'Bram'").get();
   const run = JSON.parse(require('zlib').gunzipSync(kept.b));
-  check(`its recording is there (${kept.b.length} bytes): every order, to the winning tick`, run.end === kept.t && run.end === g.t && run.orders.length >= 22 && run.hashes.length === 3 && run.orders.every((o) => o[1] === 0) && run.parts.length === 1 && !/Bea|agName|stamp/.test(JSON.stringify(run)), { end: run.end, n: run.orders.length });
+  check(`its recording is there (${kept.b.length} bytes): every order, to the winning tick`, run.end === kept.t && run.end === g.t && run.orders.length >= 22 && run.hashes.length === 3 && run.orders.every((o) => o[1] === 0) && !/Bea|agName|stamp|parts|mixed/.test(JSON.stringify(run)), { end: run.end, n: run.orders.length });
+  check('...where it was taken up again is beside it, for the check alone', JSON.parse(kept.parts).length === 1, kept.parts);
 
   // ...and the check (tools/boards-check.js) finds the same game in it, here in Node: every fingerprint, to the last. (Won it isn't: that was declared.)
   const again = require('./boards-check.js').playRun(run, path.join(ROOT, 'js'));
@@ -188,6 +193,15 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   const old = await p.evaluate(() => { const json = serializeGame(), m = ldMemo(); m.far[S.run.i] = S.tick + LD_BACK + 1; deserializeGame(json); ldLoaded(); const far = S.run.no; m.far = {}; LD.far = null; deserializeGame(json); S.run.t--; ldLoaded(); const gap = S.run.no; deserializeGame(json.replace(/"run":\{"b":"d:/, '"run":{"b":"x:')); return { far, gap, bad: S.run === undefined, on: S.players.length > 1 }; });
   check('an earlier save, a gap in the orders: neither counts; a damaged one leaves the game whole', old.far === 'back' && old.gap === 'gap' && old.bad && old.on, old);
   await p.evaluate(() => toMenu());
+
+  // Orders in the save that can't be read: the end screen says so, and doesn't wait for ever.
+  await begin();
+  await until(() => S.run && S.run.s);
+  await play(31);
+  await p.evaluate(() => { S.run.z.push('gz:not a recording'); });
+  await win();
+  check('a damaged recording: not on the board, and it says why', await until(() => /Not on today's board: the game's recording is damaged\./.test($('o-board').textContent)) && await p.evaluate((id) => !ldMemo().send[id], today), await p.evaluate(() => $('o-board').textContent));
+  await menu();
 
   /* What the checks before the release found. */
   const admin = (o) => real(relay.url + '/leaders/admin', { method: 'POST', headers: { authorization: 'Bearer ' + env.BOARDS_KEY }, body: JSON.stringify(o) }).then((x) => x.json());
@@ -264,8 +278,11 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   await p.route(/\/leaders\?b=/, async (r) => { await new Promise((done) => setTimeout(done, 2500)); await r.continue(); }, { times: 1 });
   await p.evaluate(() => { const m = ldMemo(); for (const k of ['sub', 'on', 'name', 'pid', 'meAt']) delete m[k]; m.boards = {}; LD.full = {}; LD.fullAt = {}; openLeaders('day'); });
   check('on a device that doesn\'t know them yet: their place, not "no time"', await until(() => /1st/.test(($('lb-me').querySelector('.lb-places li') || {}).textContent || '') && !!$('lb-pod').querySelector('.me'), null, 15000), await p.evaluate(() => $('lb-me').textContent));
-  await p.click('#lb-me [data-a="edit"]'); await p.fill('#lb-in', 'Bram V.'); await p.click('#lb-me [data-a="join"]');
-  check('another name takes the old one\'s place on the board', await until(() => /Bram V\./.test($('lb-pod').textContent) && /Bram V\./.test($('lb-me').textContent)));
+  await p.click('#lb-me [data-a="edit"]'); await p.fill('#lb-in', 'Bram V.'); joins = 0; await twice('#lb-me #lb-in');
+  check('another name takes the old one\'s place on the board', await until(() => /Bram V\./.test($('lb-pod').textContent) && /Bram V\./.test($('lb-me').textContent)) && joins === 1, joins);
+  // Names of every script the server takes get past the page's own look at them too.
+  const shapes = await p.evaluate(async () => { const was = ldFetch, said = []; ldFetch = async (path, body) => { said.push(JSON.parse(body).name); return { ok: false, status: 409, why: 'taken' }; }; for (const n of ['\u0e2a\u0e21\u0e28\u0e23\u0e35', '\u0905\u092e\u093f\u0924', 'O\u2019Neill', '\u0301Bram', '.Bram']) await ldJoin(n); ldFetch = was; LD.say = ''; LD.bad = false; return said; });
+  check('Thai and Hindi names and a curly apostrophe are sent; a stray sign isn\'t', JSON.stringify(shapes) === JSON.stringify(['\u0e2a\u0e21\u0e28\u0e23\u0e35', '\u0905\u092e\u093f\u0924', "O'Neill"]), shapes);
   await p.click('#lb-me [data-a="leave"]');
   check('leaving is asked about first', await until(() => /deleted for good/.test($('lb-me').textContent)));
   await p.click('#lb-me [data-a="gone"]');
@@ -301,6 +318,18 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   check('without the internet and not joined: the card promises nothing', await until(() => /Your best times are kept on this device\./.test($('lb-me').textContent)) && await p.evaluate(() => !/until the boards can be reached/.test($('lb-me').textContent)), await p.evaluate(() => $('lb-me').textContent));
   await p.evaluate(() => closeLeaders());
   await ctx.setOffline(false);
+
+  /* A device whose date is wrong asks for a day there isn't: it's told, and the server isn't asked every second. */
+  let reads = 0;
+  p.on('request', (q) => { if (/\/leaders\?b=/.test(q.url())) reads++; });
+  await until(() => !LD.busy);
+  await p.evaluate(() => { window.__was = Date.now; Date.now = () => window.__was() + 3 * 864e5; LD.wait = 0; LD.fails = 0; openLeaders('day'); });
+  check('a wrong date on the device: it says so', await until(() => /The date or time on this device looks wrong/.test($('lb-none').textContent), null, 20000), await p.evaluate(() => $('lb-none').textContent));
+  await p.waitForTimeout(8000);
+  check('...and asks once, not every second', reads === 1, reads);
+  await p.evaluate(() => { Date.now = window.__was; });
+  check('...set right, the boards are there again', await until(() => /Marlow/.test($('lb-pod').textContent) && $('lb-none').hidden, null, 20000), await p.evaluate(() => [LD.wait - Date.now(), $('lb-none').textContent, $('lb-pod').textContent]));
+  await p.evaluate(() => closeLeaders());
 
   /* Somebody the owner keeps off the boards deletes their account: told what stays. */
   await call('/join', '{"name":"Bram"}', token);

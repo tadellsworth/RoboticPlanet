@@ -2247,7 +2247,7 @@ season (the planetary event) and a dam that can be opened on purpose (a spillway
   Sign in with Google in place of a hidden player ID, so a person has one entry and can delete it from any device. A time is judged by the
   server's clock and its recording at once; the best three of a board are played again by a GitHub Action every six hours, as the
   free plan has no room to run the game. Open: check more than three (Actions time is free, so the limit is only patience); going back less than three minutes in a save, or to
-  a save on another device, isn't noticed; a time past the tenth place loses its recording, so one that comes up again later can't be checked and stands without a tick; all-time boards, streaks and per-Mission times (below) are not built; whether a Weekly with
+  a save on another device, isn't noticed; a time past the tenth place loses its recording, so one that comes up again later can't be checked: it stands without a tick, and the check's run fails and names it until the owner takes it off (`remove`) or lets it stand (`back`); all-time boards, streaks and per-Mission times (below) are not built; whether a Weekly with
   a Sovereign should show it on its board's tab; **Watch** plays a game with today's version of the game, so one from before an update
   that changed the rules goes another way (the replay's bar says it may): keep the winning games' own versions on the site?
 - **Global leaderboards (the owner, Nov 21 2026: for later, for when the game goes public): the first plan.** Built on the relay's
