@@ -1679,6 +1679,7 @@ minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
 | `make.py atlas` | The Lore guide's two atlas pictures. |
 | `make.py thennow` | The Lore guide's Ithaca I, then and now (`then_now.py`), from `art/globe/`; not part of `all`. |
 | `make.py check` | The land borders on the ground are the rules' own, and every marker and landmark stands on its territory. |
+| `finer.py OUT` | The same ground 2, 4 and 8 times finer where the space maps look down on it ("Ithaca I's finer ground"); not part of `all`, kept out of git. |
 
 `node tools/contingency-atlas-test.js` checks the same from the game's side. After a change to the planet also remake what is
 drawn from its picture: `python3 renderer/post/orbital_sky.py art/orbital A 2048 deep`, `python3 tools/ringsky/ringsky.py`,
@@ -5084,7 +5085,8 @@ drawbridges (`orb-seg`, 9 x 3 tiles twice: a sheet turned a quarter needs its li
 lies; `orb-hinge`; `orb-truss`, the girders below). `space_soil.py` fertile soil and the trays it lies in on a deck. `space_box.py` the control
 boxes. Run each with a folder, look, then copy into `art/space/`
 under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (`js/space.js`) and `spaceArtKey`
-(`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it. The planet: Batches 39 and 40.
+(`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it. The planet: Batches 39 and 40,
+"Ithaca I's finer ground" and "Is it the true planet?" below.
 
 **The light's numbers** (`SPACE_NEW`): `amb` is what the pale ground is multiplied by at each hour (`high`: the same for the three maps
 out among the Ring's rocks, where no air reddens the low sun), `lamps` how strong the lamps are, `own` the white pool that keeps a
@@ -5120,6 +5122,56 @@ over itself until its edge is firm; a plain multiply leaves a pale line there.
 
 **From far off.** A sheet drawn at 24 px a tile shows its seams as a net. `spCalm` gives the ground's own sharpness a copy whose dark lines let up
 toward the plates beside them; close up the seams are as painted.
+
+### Ithaca I's finer ground (Dec 27 2026)
+
+The globe's picture (`art/globe/ithaca-4096.webp`) has 11.4 px to a degree: enough for Contingency, too few for a planet that hangs behind
+a space map on a sharp screen, or lies right below Orbital platforms. `tools/atlas/finer.py` makes the same planet with more detail where the
+space maps look at it. It is not a new planet and nothing is blown up: the coasts, the ice and the regions come from the same shape asked at
+more points, the rivers go on wearing the mountains `make.py land` left, with smaller valleys and brooks, and `paint.py` paints it as it paints the globe.
+At the end each layer is corrected by whatever it differs from the globe once shrunk to it, so the two show the same coast in the same pixel.
+
+```
+nice -n 15 python3 tools/atlas/make.py land      # once: 8 minutes, 1.2 GB (tools/atlas/out/, not in git)
+nice -n 15 python3 tools/atlas/finer.py OUT      # the layers: 20 to 60 minutes, under 2.5 GB (OUT anywhere outside the repository, about 400 MB)
+python3 tools/atlas/finer.py OUT check           # how well each lines up with the globe
+```
+
+| Layer | Longitude, latitude | Finer than the globe | What for |
+|---|---|---|---|
+| `disc` | -176 to -16, 90 to -52 | 2 times, 22.8 px a degree | the side of the planet The Ring, The Graveyard and The Void Fleet show |
+| `orbit` | -118 to -38, 42 to -20 | 4 times, 45.5 px a degree | everything seen from Orbital platforms |
+| `near` | -111 to -50, 13 to -18 | 8 times, 91 px a degree | the ground closest below the decks |
+
+Each layer has a color (the globe's own soft light from the upper left in it), land and sea, the height, and the towns' lights: the towns of
+`ithaca-night.webp`, drawn with a finer pen. **Read them with `tools/atlas/view.py`**, which also says how the planet lies in a picture
+(`Disc` from far off, `Orbit` from close above: spot to longitude and latitude, and back):
+
+```
+import view as V
+G = V.Ground(OUT)                                        # or V.Ground(): the globe's own pictures only
+lon, lat, facing = V.Disc(-90, 26, 7.9).ground(x, y)     # x, y in the planet's radii from its middle; nan off the disc
+rgb = G.read('color', lon, lat, need)                    # also 'land', 'height', 'night'; need: samples you take per degree
+```
+
+`need` keeps a layer much finer than your picture out of it (it would sparkle). Beyond the layers the globe answers, and the
+layers join without a seam. Another view needs another box in `LAYERS`.
+
+### Is it the true planet? (Dec 27 2026)
+
+`python3 tools/planet-check.py` lays the atlas over the finished pictures of the space maps' planet and says what a player can make out
+there. It ends in PASS or FAIL. `python3 tools/planet-check.py day orb-day` looks at those only, `--ring DIR` and `--orbital DIR` at drafts
+somewhere else (with their `ring-art.js` and `orbital-art.js`), `--map FILE.png` also draws the regions' borders over each picture, to look at.
+
+- **By day:** every region that is well in view has its own hue (within 28 degrees of the globe's, with the light taken out), the Rust and Greenreach
+  can be told apart, the ice cap is white and there, snow ranges are brighter than the ground beside them, the sea is blue and its shallows turquoise and brighter than the deep.
+- **Always:** the coasts and ranges lie where the globe has them (1.5 px at most), the north pole is on this side, the Ring swings
+  28 degrees from the equator as the ringfall belt says and is coral cream, by night the towns stand out, no picture is brighter or darker than the decks before it bear.
+- **Sharp:** drawn at most 1.1 times its painted size at 1440 × 900 on a 2x screen, 1920 × 1080 and 2560 × 1440, and with real detail in its finest pixels.
+
+It finds the views in the art lists, so write them there when you paint: `view` in `ring-art.js` is `{lon, lat, roll, tilt, open, light: {day: [x, y, z], ...}}`, in
+`orbital-art.js` `{lon, lat, heading, h, pitch, fov, sun: {day: [azimuth, elevation], dusk: ..., night: ..., morning: ...}, ring: [lon, lat]}` (`ring` is the axis of the Ring).
+The limits are one table, `LIMITS`, at the top of the file. It can't see whether a picture is beautiful, or whether decks and robots stand out from it: look at it in the game.
 
 ### Space: what floats and flies (Dec 26 2026)
 

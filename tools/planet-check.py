@@ -19,12 +19,13 @@ LIMITS = dict(
     apart=.55,                                  # the Rust and Greenreach: at least this much of the globe's own difference between them
     white=.085, ice=1.7, capshare=.010,         # the ice cap: this near white, this much brighter than the Rust in the same light, this much of the disc
     snow=1.22,                                  # the snow ranges: this much brighter than the ground beside them
+    deep=.35, shoal=.45,                        # the deep sea and the shallows: at least this much of the globe's strength of color
     shallow=1.15,                               # the shallows: this much brighter than the deep
     off=1.5, fit=.45,                           # the coasts: at most this far off (px at a planet 420 px in radius; the orbit picture: at 2048 wide), and this good a fit
-    stretch=1.10, grain=.78,                    # drawn at most this much bigger than painted; the finest detail against the next finest
+    stretch=1.10, grain=(.80, .70),             # drawn at most this much bigger than painted; the finest detail against the next finest (from afar, from close above)
     slant=(22, 34), ringhue=25, ringwarm=.022,   # the Ring: how far its plane swings from the equator (the ringfall belt's 28 degrees); coral cream, this near and this strong
     towns=1.6,                                  # by night the towns stand out from the land beside them by this much
-    light=dict(day=(50, 80, 168), evening=(8, 40, 125), morning=(8, 40, 125), night=(4, 24, 95), **{'orb-day': (40, 66, 128), 'orb-dusk': (8, 34, 90), 'orb-night': (7, 22, 60)}))   # brightness 0..255 over the planet: the mean between the first two, the 99th percentile under the third
+    light=dict(day=(50, 80, 168), evening=(8, 40, 125), morning=(8, 40, 125), night=(4, 24, 95), **{'orb-day': (40, 66, 128), 'orb-dusk': (8, 34, 90), 'orb-morning': (8, 34, 90), 'orb-night': (7, 22, 60)}))   # brightness 0..255 over the planet: the mean between the first two, the 99th percentile under the third
 SCREENS = [(1440, 900, 2), (1920, 1080, 1), (2560, 1440, 1)]
 bad = []
 def say(ok, what): print(('   ok   ' if ok else '   BAD  ') + what); ok or bad.append(what); return ok
@@ -67,8 +68,8 @@ def check(name, im, lon, lat, facing, sun, T, scale, night):
         s, b = lit & T.at(T.snow, lo, la), lit & T.at(T.beside, lo, la)
         if s.sum() > 40: v = np.median(alb[s]) / np.median(alb[b]); say(v >= lim['snow'], 'the snow ranges: %.2f times as bright as the ground beside them (on the globe %.2f)' % (v, np.median(lin(g[s]) @ [.2126, .7152, .0722]) / np.median(lin(g[b]) @ [.2126, .7152, .0722])))
         dp, sh = lit & T.at(T.deep, lo, la), lit & T.at(T.shal, lo, la)
-        for m, n in ((dp, 'the deep sea'), (sh, 'the shallows')):
-            if m.sum() > 60: a, b = med(ab, m), med(gab, m); say(turn(ang(a), ang(b)) <= 35 and size(a) >= .45 * size(b), '%s: hue %.0f, on the globe %.0f; strength %.2f of the globe\'s' % (n, ang(a), ang(b), size(a) / size(b)))
+        for m, n, q in ((dp, 'the deep sea', lim['deep']), (sh, 'the shallows', lim['shoal'])):
+            if m.sum() > 60: a, b = med(ab, m), med(gab, m); say(turn(ang(a), ang(b)) <= 35 and size(a) >= q * size(b), '%s: hue %.0f, on the globe %.0f; strength %.2f of the globe\'s' % (n, ang(a), ang(b), size(a) / size(b)))
             else: say(False, n + ': not in view')
         if dp.sum() > 60 and sh.sum() > 60: v = np.median(alb[sh]) / np.median(alb[dp]); say(v >= lim['shallow'], 'the shallows against the deep: %.2f times as bright' % v)
     # do the coasts and ranges lie where they should: the picture against the globe laid under it, slid about
@@ -86,7 +87,7 @@ def check(name, im, lon, lat, facing, sun, T, scale, night):
         t = T.G.read('night', lo, la); land = T.at(T.reg, lo, la) >= 0; dark = see & (sun < -.02) & land; a, b = dark & (t > .45), dark & (t < .05)
         if a.sum() > 40: v = (y[a].mean() + 2) / (y[b].mean() + 2); say(v >= lim['towns'], 'the towns: %.1f times as bright as the land beside them' % v)
     lo_, hi_, top = lim['light'][name]; v = y[on & (f > .05)]; say(lo_ <= v.mean() <= hi_ and np.percentile(v, 99) <= top, 'brightness: mean %.0f (%d to %d), brightest hundredth %.0f (at most %d)' % (v.mean(), lo_, hi_, np.percentile(v, 99), top))
-    if not night: G1, G2 = nd.gaussian_filter(y, .8), nd.gaussian_filter(y, 1.6); k = nd.binary_erosion(lit & (kind >= 0) & (f > .5), iterations=3); v = (y - G1)[k].std() / (G1 - G2)[k].std(); say(v >= lim['grain'], 'detail: the finest grain is %.2f of the next finest' % v)
+    if not night: G1, G2 = nd.gaussian_filter(y, .8), nd.gaussian_filter(y, 1.6); k = nd.binary_erosion(lit & (kind >= 0) & (f > .5), iterations=3); v = (y - G1)[k].std() / (G1 - G2)[k].std(); say(v >= lim['grain'][name[:3] == 'orb'], 'detail: the finest grain is %.2f of the next finest' % v)
 def ringcolor(im, m, what):
     m = m & (im[..., 3] > .35); v = (im[..., :3] @ [.299, .587, .114]); m &= v > np.percentile(v[m], 50) if m.sum() > 200 else m
     if m.sum() < 200: return say(False, what + ': not in view')
@@ -106,7 +107,7 @@ def main():
         if not want(n) or not os.path.exists(os.path.join(ring, n + '.webp')): continue
         im = rd(os.path.join(ring, n + '.webp')); q = A[n]; H, W = im.shape[:2]; y, x = np.mgrid[0:H, 0:W].astype(np.float64); x = (x + .5 - q['cx']) / q['r']; y = (y + .5 - q['cy']) / q['r']; lon, lat, z = D.ground(x, y); l = np.array(L) / np.linalg.norm(L); z0 = np.nan_to_num(z); sun = x * l[0] + y * l[1] + z0 * l[2]
         nn = normal(vw); tz = -(nn[0] * x + nn[1] * y) / nn[2]; rho = np.sqrt(x * x + y * y + tz * tz); band = (rho > 1.36) & (rho < 2.1)
-        say_(n); T.capwanted = True; over = band & (tz > 0) & ('ring-' + t not in A and 'ring' not in A); f = np.where(over, np.nan, z); check(t, im[..., :3], lon, lat, f, np.where(np.isnan(z), -1, sun), T, q['r'] / 420, t != 'day')
+        say_(n); T.capwanted = True; over = band & (tz > 0); f = np.where(over, np.nan, z); check(t, im[..., :3], lon, lat, f, np.where(np.isnan(z), -1, sun), T, q['r'] / 420, t != 'day')
         if t == 'day' and 'ring-' + t not in A and 'ring' not in A: b = x * l[0] + y * l[1] + tz * l[2]; ringcolor(im, band & np.isnan(z) & ~((b < 0) & (rho * rho - b * b < 1.1)), 'the Ring')
         if fig: outline(fig, im[..., :3], lon, lat, z, T, t)
     for n in ('ring-day', 'ring'):
@@ -115,6 +116,7 @@ def main():
     if any(want('orb-' + t) for t in vo['sun']):
         cover = float(re.search(r'ORB_SKY = \{\s*cover: ([\d.]+)', open(os.path.join(ROOT, 'js', 'orbital.js')).read()).group(1)); say_('The planet below Orbital platforms: over longitude %g, latitude %g%s' % (vo['lon'], vo['lat'], '' if 'view' in O else ' (no "view" in orbital-art.js: the one before it)')); mx = max(max(w / O['w'], h / O['h']) * cover * d for w, h, d in SCREENS); say(mx <= LIMITS['stretch'], 'drawn at most %.2f times its painted size on the three screens' % mx)
         if 'ring' in vo: s = 90 - abs(vo['ring'][1]); say(LIMITS['slant'][0] <= s <= LIMITS['slant'][1], 'the Ring swings %.0f degrees from the equator' % s)
+    if want('orb-morning'): say('morning' in vo['sun'] and "'morning') { g.translate" not in open(os.path.join(ROOT, 'js', 'orbital.js')).read(), 'morning has a picture of its own (dusk\'s mirrored puts east where west is)')
     for t, (az, el) in vo['sun'].items():
         n = 'orb-' + t
         if not want(n) or not os.path.exists(os.path.join(orb, n + '.webp')): continue

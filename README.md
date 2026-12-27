@@ -8714,7 +8714,9 @@ art/town/                 Passenger Town's buildings (renderer/tools/install_tow
                           for that map
 tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
                           pictures (paint.py, sky.py), the outlines and places (lines.py), the atlas (atlas.py); data/ is the
-                          land as small files for other tools; world_table.py makes the Global War's map of them (js/worldmap.js)
+                          land as small files for other tools; world_table.py makes the Global War's map of them (js/worldmap.js); finer.py
+                          makes the ground finer where the space maps show it, view.py says how it lies in their pictures
+tools/planet-check.py     is the planet behind the space maps the true Ithaca I, and sharp? (python3; ART_GUIDE.md)
 tools/contingency-atlas-test.js Contingency's territories, borders and crossings are what they always were; markers and taps
                           land on the right territory (Node)
 tools/contingency-factions-test.js the factions and their sealed orders: the rules, the battles, the balance (rules |
