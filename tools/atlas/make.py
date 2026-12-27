@@ -9,6 +9,7 @@
 #   python3 tools/atlas/make.py thennow the Lore guide's art/lore/ithaca-then-now.webp, from art/globe/ (then_now.py; after pack, not in all)
 #   python3 tools/atlas/make.py check   the land borders are the rules' own; every marker and landmark stands on its territory
 #   python3 tools/atlas/make.py all     every step in turn
+#   python3 tools/atlas/finer.py OUT    the same ground 2 to 8 times finer where the space maps show it (after land; ART_GUIDE.md: Ithaca I's finer ground)
 # The shape is drawn in shape.py, the ground's colours in paint.py. Needs numpy, scipy, Pillow and gcc. Fixed seeds: the same planet each time.
 import os, sys, json, re, numpy as np
 from scipy import ndimage as nd
