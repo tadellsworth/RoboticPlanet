@@ -133,6 +133,7 @@ T['rock-tow'] = dict(W=16, out=256, band=192, sheet='craft', tones=NAVY, how=dic
 SLAB = {**CRAFT, '#857e73': (0.65, 0.675, 0.70), '#9a9285': (0.59, 0.615, 0.645), '#3f4449': (0.36, 0.385, 0.415), '#5a5d60': (0.50, 0.52, 0.55), '#c7c2b6': (0.62, 0.61, 0.585), '#c9c4b8': (0.62, 0.61, 0.585), '#1c1814': (0.17, 0.162, 0.158), '#434a52': (0.42, 0.45, 0.49), '#33393f': (0.36, 0.39, 0.43), '#23272b': (0.22, 0.24, 0.27), '#4a4f55': (0.42, 0.45, 0.49), '#101214': (0.10, 0.11, 0.12)}
 P3 = {'launchpad': dict(W=11.6, out=512, spill=4.2, sheet='slab', tones={**SLAB, '#857e73': (0.70, 0.725, 0.75), '#9a9285': (0.65, 0.675, 0.70), '#5a5d60': (0.60, 0.62, 0.65), '#ff8a1e': (0.85, 0.78, 1.0)}, scorch=[(0, 0, 3.4, 0.55), (-3.7, -3.4, 1.4, 0.3)], how=dict(wear=1.3, rust=0.6, frost=0.3, flow=0.0), post=edge)}
 for k in range(8): P3[f'pdturret-{k}'] = dict(W=11.6, out=256, sheet='slab', tones={**SLAB, '#ff8a1e': (1.0, 0.72, 1.0)}, scorch=[(3.4 * np.cos(k * np.pi / 4), 3.4 * np.sin(k * np.pi / 4), 1.6, 0.4)], how=dict(wear=1.3, rust=0.6, frost=0.3, grow=1, flow=0.0), post=edge)
+# (The modules, wreckage, relay and tow harness are 3D models now, renderer/blend/space_game.py: made here only if named, and naming one overwrites the model's pictures.)
 HELD = ('mod-solar', 'mod-dock', 'grave-arb')                 # (one picture serves both: with no holder its team's lamps are dark)
 T['flagship-launch'] = T['flagship']; T['line-fireL'] = T['line-fireR'] = T['line']
 
@@ -170,7 +171,7 @@ def look(work, name, t, f, k=1.0):
 
 
 if __name__ == '__main__':
-    a = sys.argv[1:]; only_look = '--look' in a; a = [v for v in a if v != '--look']; work, names = a[0], a[1:] or list(T); total, talls = 0, {}
+    a = sys.argv[1:]; only_look = '--look' in a; a = [v for v in a if v != '--look']; work, names = a[0], a[1:] or [k for k in T if not k.startswith(('mod-', 'grave-', 'rock-'))]; total, talls = 0, {}
     if not a[1:]: names += list(P3)
     for name in names:
         if name in P3: b = stand(work, name, only_look); total += b; print(f'{name}: {b} bytes', flush=True); continue

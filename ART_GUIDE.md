@@ -3307,7 +3307,7 @@ team color once held. The backdrop is The Ring's ("Shadow pass", Batch 40), the 
 | Art | What | Sizes |
 |---|---|---|
 | (`space/grave-plate-0..2`, the hulks' plating, was replaced on Dec 26: `grave-hulk`, `grave-arbdeck`, "Space: the shared look") | | |
-| `space/grave-salvage-0`, `-1` | the towable wreckage straight down, 12 units | 256 |
+| `space/grave-salvage-0`, `-1` (these four rows: modeled anew on Dec 27, "Space: the loose pieces") | the towable wreckage straight down, 12 units | 256 |
 | `space/grave-salvage-0-tow`, `-1-tow` | the same in its tow harness, 14 units (turned to its Shuttle) | 256 |
 | `space/grave-junk` | a debris lane's shards, 24 units | 256 |
 | `space/grave-arb`, `grave-arb@T` | the Arbiter's relay straight down, 46 units: derelict (no team), and held | 448 |
@@ -5331,7 +5331,7 @@ tiles, north, south, west, east), its corner block (`orb-cap`), the hull below (
 outline) and its lamps (`hull-orb-lamps`); `space_rock.py` a rock at 16 turns (`rock-*-turn`: two neighbors cross-faded, so the
 light stays put as it turns), the solar array and rubble (`orb-rubble`). `space_wreck.py` The Graveyard's: the dead ships' plates
 (`grave-hulk`) and the Arbiter's (`grave-arbdeck`), a hulk's torn edge (`grave-rim`: four strips of lip, then four of what is gone, cut out
-of the deck), what hangs from it (`grave-skirt`), its flank (`hull-grave-face`) and six heaps of wreckage (`grave-heap`). `space_bridge.py` the
+of the deck), what hangs from it (`grave-skirt`) and its flank (`hull-grave-face`). The rocks and the heaps are models now ("Space: the loose pieces"). `space_bridge.py` the
 drawbridges (`orb-ramp`, 9 x 3 tiles twice: a sheet turned a quarter needs its light turned back, so it's painted once for each way a bridge
 lies; `orb-barrel`; `orb-truss`, the girders below). `space_soil.py` fertile soil and the trays it lies in on a deck. `space_box.py` the control
 boxes. Run each with a folder, look, then copy into `art/space/`
@@ -5456,7 +5456,26 @@ deck plate clamped and bolted down, in place of the beige concrete. The slab is 
 and a lamp in the owner's color at each corner keep its foot plain after dark, when the lamps' light on the plates grows (`photo`, `dark`);
 shadows that lie flat on it are soft-edged and never under a third of the sun. **Drifting rocks** are tinted once per change of light from their
 sheet of 16 turns (`spRockSheet`); Ore and Crystal keep more of their own color at night. A towed one is the same rock with the
-harness (`rock-tow`) around it.
+harness made for its shape (`rock-tow-1..3`) around it.
+
+### Space: the loose pieces (Dec 27 2026)
+
+The owner's picks from three looks each: stations **B "Work Yard"** (dark steel, yellow girders and tanks, a cargo hauler broken in two),
+asteroids **B "Shard"** (sharp layered rock like the floating islands' cliffs, three shapes each of plain, Ore and Crystal), and The Graveyard's
+**B "Warship"** (the Arbiter, two kinds of salvage: an engine block and a gun turret; drifting junk; heaps of girders and crushed containers).
+The decks, hull sides, bridges and control boxes stay as "Space: the shared look" has them. The other looks are still in the models.
+
+They are 3D models in Blender's Python (`renderer/blend/space.py`, with `spacekit.py` and `kit.py`). `space_game.py <work> <name> ...` makes what
+the game needs and `space_game.py <work> install` writes `art/space/` and their heights in `SPACE_LIT.tall`:
+
+| Name | What | How it is seen |
+|---|---|---|
+| `mod-solar`, `mod-dock`, `mod-hulk`, `grave-arb`, each also `-held` | paint and form, lit by `js/space-lit.js`. Derelict: torn, rusty, dead lamps. `-held`: repaired, its lamps in its holder's color | at the buildings' lean, so **never turned** (`drawSpaceMod`, `drawArb`); the sixth picture of the form is how much sun reaches each px |
+| `grave-salvage-0`, `-1`, each also `-tow`; `grave-junk`; `rock-tow-1..3` | paint and form | straight down; turned as it drifts. In tow: two yellow straps and a bridle to an eye ahead (`SPACE_LOOK.towAt`, `GRAVE_LOOK.towAt`: where the Shuttle's cable takes hold) |
+| `rock-<plain, ore, crystal>-turn`, `-2-turn`, `-3-turn` | 4 x 4 turns, the light always from the upper left | straight down; the shape is `r.id % 3`, a look only |
+| `grave-heap` | six heaps, 3 x 2, each 2.5 tiles across, with its shadow | baked into the deck at the lean |
+
+The `paint` is the model under an even white light (its own paint, darker in its creases), so the game's sun is the only sun on it.
 
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 

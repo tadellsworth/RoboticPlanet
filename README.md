@@ -1218,9 +1218,9 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   `grave-arbdeck`), with a torn, burnt edge wherever space lies beyond (`gvRim`), rubble under the deposits and heaps of wreckage for its crags (`gvStrewn`, `grave-heap`);
   what hangs from the torn edges and the ship's flank below a southern one are drawn each frame before the map (`spaceHull`, `grave-skirt`, `hull-grave-face`).
   Things adrift and the relay throw their own silhouette as a shadow (`spaceShadow`, as the craft do), not a dark oval. The Arbiter's relay
-  (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb@T` held, its beacon pulsing, a ring around the relay in its holder's color,
+  (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb-held` held, its beacon pulsing on its mast, a ring around the relay in its holder's color,
   flashing red while jammed); salvage and debris (`drawGraveRock`, from `drawRock`); a diamond on the minimap (`graveMinimap`); the Arbiter's
-  panel (`openArbSheet`). Art: ART_GUIDE.md, Batch 44.
+  panel (`openArbSheet`). Art: ART_GUIDE.md, "Space: the loose pieces".
 
 **The Void Fleet** (`SHAPE_PRESETS` `vfleet`, Special, under Space, two players; flat, `noMurmur`; space expansion phase 3, the owner's
 design, Nov 2026) is open void out past the Ring with almost no ground, where each colony's **Flagship**, its vanguard Carrier's tender, fights
@@ -6268,7 +6268,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **The narrator** (`NARRATOR`, `narrate(p, key, x, y, every)` in `js/world.js`): your Command AI's dry lines, as toasts
   of kind `narr` (italic, a gray edge): the first road (`layRoad`), the first nightfall (`nightfallLine`, UI-side, with
   the day/night cycle on), the first Uplink taken, a rival Command Base captured (or one changing hands between two
-  others), and the landing line on the briefing card (`landingLog`: "Terrafall complete... Landing site: the Rust.")
+  others), and the landing line in the pause menu's Game info (`landingLog`: "Terrafall complete... Landing site: the Rust.")
   and the end screen's last line (`#o-log`: the region secured, or lost on the Uplinks, "another colony speaks for Ithaca
   I", or on land, "settlement priority lost"), and the *Wren*'s arrival, each visit. **Doctrine voices** (`PERSONALITIES[k].voice`, `doctrineVoice(p, to, what)`):
   a computer rival speaks to the colony it hits, under its callsign, as toasts of kind `voice`, after the alert it goes
@@ -6722,7 +6722,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     any Ore (5 on crowded maps), and the Resources setting changes nothing. An Ore Mine within 4 tiles digs it, one Mine to a deposit:
     20 s of work each (Ore 3.5), about 1.85 a minute, so a deposit lasts some two hours. A Mine keeps 6, and leaves it alone while 40
     are in store (`rest`), digging Ore if any is in reach. Nothing paves, clears, floods or digs a deposit away ("Nothing can be built
-    over Titanium, and it can't be cleared."). The briefing card names the one nearest home on foot (`tiNearest`). A Mine stops while the deposit lies on an
+    over Titanium, and it can't be cleared."). Game info in the pause menu names the one nearest home on foot (`tiNearest`). A Mine stops while the deposit lies on an
     enemy's land, so an Outpost beside it takes it.
   - **In the Global War** (Ithaca I: `tiWorld`, `TITANIUM.world`; Dec 25 2026) nothing is alike and the six pairs of landing sites are uneven, so the spots
     are looked for on each planet, for the two sites the game uses (`worldSeats`; in Colony the other one stays empty). **Each side's own**, one deposit,

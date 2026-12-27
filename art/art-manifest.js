@@ -439,10 +439,10 @@ const ART_MANIFEST = {
   'orb-plate': 'space/orb-plate.webp', 'orb-wear': 'space/orb-wear.webp', 'orb-rim': 'space/orb-rim.webp', 'orb-cap': 'space/orb-cap.webp', 'orb-rubble': 'space/orb-rubble.webp', 'orb-soil': 'space/orb-soil.webp', 'orb-tray': 'space/orb-tray.webp',
   'grave-hulk': 'space/grave-hulk.webp', 'grave-arbdeck': 'space/grave-arbdeck.webp', 'grave-rim': 'space/grave-rim.webp', 'grave-skirt': 'space/grave-skirt.webp', 'grave-heap': 'space/grave-heap.webp', 'hull-grave-face': 'space/hull-grave-face.webp', 'hull-grave-lamps': 'space/hull-grave-lamps.webp',
   'hull-orb-face': 'space/hull-orb-face.webp', 'hull-orb-lamps': 'space/hull-orb-lamps.webp',
-  ...Object.fromEntries(['plain', 'ore', 'crystal'].map((k) => [`rock-${k}-turn`, `space/rock-${k}-turn.webp`])),
+  ...Object.fromEntries(['plain', 'ore', 'crystal'].flatMap((k) => ['', '-2', '-3'].map((v) => [`rock-${k}${v}-turn`, `space/rock-${k}${v}-turn.webp`]))), // (three shapes of each)
   // What floats and flies there, lit as it turns (js/space-lit.js; renderer/terrain/space_things.py): each one's paint, and its form.
   ...Object.fromEntries(['flagship', 'flagship-launch', 'line', 'line-fireL', 'line-fireR', 'flagship-gun', 'shuttle', 'shuttle-park', 'dropship', 'dropship-park', 'dropship-ramp1', 'dropship-ramp2', 'gunship', 'gunship-park',
-    'mod-solar', 'mod-dock', 'mod-hulk', 'mod-hulk-held', 'grave-salvage-0', 'grave-salvage-1', 'grave-salvage-0-tow', 'grave-salvage-1-tow', 'grave-junk', 'grave-arb', 'rock-tow'].flatMap((k) => ['paint', 'form'].map((p) => [`${k}-${p}`, `space/${k}-${p}.webp`]))),
+    'mod-solar', 'mod-solar-held', 'mod-dock', 'mod-dock-held', 'mod-hulk', 'mod-hulk-held', 'grave-salvage-0', 'grave-salvage-1', 'grave-salvage-0-tow', 'grave-salvage-1-tow', 'grave-junk', 'grave-arb', 'grave-arb-held', 'rock-tow-1', 'rock-tow-2', 'rock-tow-3'].flatMap((k) => ['paint', 'form'].map((p) => [`${k}-${p}`, `space/${k}-${p}.webp`]))),
   'flagship-gun@0': 'space/flagship-gun@0.webp', 'flagship-gun@1': 'space/flagship-gun@1.webp',
   ...Object.fromEntries(['obox', 'obox-up'].flatMap((k) => ['', '@0', '@1'].map((t) => [k + t, { src: `space/${k}${t}.webp`, anchor: [0.5, 0.6145] }]))),
   // The Void Fleet's capital ships (renderer/b/capital.js; tools/render_capital.sh, tools/install_capital.py), straight down,

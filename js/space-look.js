@@ -541,17 +541,17 @@ function spRockSheet(kind, A, px) {
   if (!e) { e = { c: document.createElement('canvas') }; e.c.width = W; e.c.height = h; (SPL.rockPic = SPL.rockPic || new Map()).set(id, e); }
   const g = e.c.getContext('2d', { willReadFrequently: true }); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, h); g.drawImage(m, 0, 0);
   try {
-    const im = g.getImageData(0, 0, W, h), q = im.data, shine = kind === 'crystal' ? 0.34 * lamp : 0.10 * lamp;
+    const im = g.getImageData(0, 0, W, h), q = im.data, ore = kind.startsWith('ore'), gem = kind.startsWith('crystal'), shine = gem ? 0.34 * lamp : 0.10 * lamp;
     for (let o = 0; o < q.length; o += 4) {
       if (!q[o + 3]) continue;
-      const r = q[o], v = q[o + 1], u = q[o + 2], own = kind === 'ore' ? clamp((r - u * 1.35) / 50, 0, 1) : kind === 'crystal' ? clamp((u - v * 1.2) / 45, 0, 1) : 0, k = own * 0.45, s = own * shine;
+      const r = q[o], v = q[o + 1], u = q[o + 2], own = ore ? clamp((r - u * 1.35) / 50, 0, 1) : gem ? clamp((u - v * 1.2) / 45, 0, 1) : 0, k = own * 0.45, s = own * shine;
       q[o] = r * (c[0] + (1 - c[0]) * k + s); q[o + 1] = v * (c[1] + (1 - c[1]) * k + s); q[o + 2] = u * (c[2] + (1 - c[2]) * k + s);
     }
     g.putImageData(im, 0, 0);
   } catch (err) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(6,9,20,${0.8 * (1 - (c[0] + c[1] + c[2]) / 3)})`; g.fillRect(0, 0, W, h); }
   e.hour = H; e.for = R.gpuResets || 0; SLIT.spent += performance.now() - t0; return e.c;
 }
-/** A drifting rock, turned by `spin`: the two of its 16 pictures nearest that turn, one fading into the other, so the light stays where it is. */
+/** A drifting rock (`kind`: plain, ore, crystal; -2 and -3 its other shapes), turned by `spin`: the two of its 16 pictures nearest that turn, one fading into the other, so the light stays where it is. */
 function spaceRock(ctx, kind, x, y, size, spin) {
   const A = SPACE_NEW.rock && ART['rock-' + kind + '-turn']; if (!A) return false;
   const st = Math.PI / 8, n = Math.floor(spin / st), f = spin / st - n, m = spRockSheet(kind, A, size * 4 * (R.dpr || 1)), c = m.width / 4, one = (k, turn, al) => { const v = ((k % 16) + 16) % 16; ctx.save(); ctx.globalAlpha *= al; ctx.translate(x, y); ctx.rotate(turn); ctx.drawImage(m, (v % 4) * c, (v >> 2) * c, c, c, -size / 2, -size / 2, size, size); ctx.restore(); };
