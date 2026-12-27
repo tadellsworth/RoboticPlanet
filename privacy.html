@@ -42,7 +42,9 @@
       <li><b>What we don't keep:</b> your email address, your picture, your full name or anything else from Google.
         Google sends the game a sign-in token with some of these in it; the game's server checks it and throws the rest
         away.</li>
-      <li><b>Where:</b> on the game's server, a Cloudflare Worker with Durable Objects (Cloudflare, Inc. hosts it).</li>
+      <li><b>Where:</b> on the game's server, a Cloudflare Worker with Durable Objects (Cloudflare, Inc. hosts it).
+        Cloudflare can restore the server's data from the last 30 days, so what you delete may stay in its recovery copies for
+        up to 30 days.</li>
       <li><b>How long:</b> until you delete it, or 400 days after the account was last used, when it deletes itself.</li>
       <li><b>Deleting it:</b> main menu, your account (top of the right-hand rail), <i>Delete my account's data</i>. That
         removes everything the server keeps for you at once; what's on your device stays.</li>
@@ -73,18 +75,20 @@
     <p>The best times on the Daily and the Weekly Planet are shown to everyone who plays. Yours are among them only if you
       join, which takes signing in with Google and picking a name for the boards.</p>
     <ul>
-      <li><strong>What everyone sees:</strong> that name, your place and your best time on each planet; and, once a day or
-        a week is over, its ten best games (the orders given in them). Never your Google name or your email.</li>
+      <li><strong>What everyone sees:</strong> that name, your place and your best time on each planet, with a check mark once the time has been
+        checked; and, once a day or a week is over, its ten best games (the orders given in them, and the game's version and
+        settings). Never your Google name or your email.</li>
       <li><strong>What we keep:</strong> that name; a scrambled form of the number Google gives your account, so your
-        times can be found and deleted; when you joined and last played for a board; and, for each board, your best time,
-        when it was sent, the game's version and, for the ten best, the orders of the game.</li>
+        times can be found and deleted; when you joined and last played for a board; and, for each board, your best time, when
+        it was sent, whether it has been checked, the game's version and, for the ten best, the orders and settings of the game.</li>
       <li><strong>How long:</strong> a board and everything on it goes three weeks after its day or week ends, and your
         name 400 days after you last used it.</li>
       <li><strong>Leaving:</strong> Leaderboards, then Leave, deletes your name and all your times at once. So does
         deleting your account's data. An account taken off the boards for cheating or for its name keeps only the
-        scrambled number, for a year, so that it stays off.</li>
+        scrambled number and the date, for a year, so that it stays off.</li>
       <li><strong>Checking the times:</strong> the best games are played again by a program that runs at GitHub (GitHub,
-        Inc.). It gets the orders and the time, not your name.</li>
+        Inc.). It gets the orders, the time, and the game's board, place, version and settings, not your name. Its results, without
+        names, stay on a public page there.</li>
       <li><strong>If you don't join:</strong> starting one of these planets tells the server only that somebody began it,
         and with which version of the game. The server uses your internet address for a minute, to limit how often one
         place asks, and doesn't keep it.</li>
