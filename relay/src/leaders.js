@@ -34,12 +34,14 @@
  *      [[tick, 0, name, args]], hashes: [[tick, fingerprint]], parts?: [[n, tick, build]] (each time it was saved and taken up
  *      again: after how many orders, when, by which version) }. One that isn't whole, isn't this try's, gives orders for the
  *      rivals, holds words of the player's own (an army's name) or uses what doesn't count (Boosts, a lower level:
- *      NOT_ALLOWED) is refused here. What is kept of it is written anew from those fields, without the stamp.
+ *      NOT_ALLOWED) is refused here. What is kept of it is written anew from those fields, without the stamp; its parts are
+ *      kept beside it, for the check alone (who watches it is told `mixed`: 1, when more than one version played it).
  *   4. The check. A Worker has no room to run the game, so the orders are played again elsewhere: every few hours a GitHub
  *      Action (tools/boards-check.js, .github/workflows/boards.yml) plays the best few of each board and says here whether
  *      the game is won, at that tick. If it isn't, the time is set aside: off the board, and its player's page says so. From
  *      then on, while a time of theirs is set aside, what that player sends among a board's best waits for the check before
- *      anyone sees it (and for the rest of the day if they leave and join again: `caught`).
+ *      anyone sees it (and for the rest of the day if that time is gone: they left and joined again, or sent a slow one, past
+ *      the best ten, in its place: `caught`).
  *   5. The rest of the players. When a board is over, its best RECS recordings can be watched by anyone. Not before, or the
  *      winning game could be copied order for order.
  *   6. The owner (admin): list, take an entry off, or keep a person off.
@@ -72,7 +74,9 @@ export const LEAD = {
   least: 30, most: 12 * 3600,    // seconds: a win faster than this isn't one (four Warbots at the rival's Command Base can take 1:48), a longer one isn't taken
   dayGrace: 6 * HOUR, weekGrace: DAY,
   keep: 21 * DAY, idle: 400 * DAY, keptOff: 365 * DAY,
-  body: 320 << 10, open: 6 << 20, lists: 250e3, orders: 20000, hashes: 2000, parts: 400, // a recording: packed, unpacked (as sent and as kept), its lists and objects (each takes room here: a small file can hold millions), and what's in it
+  body: 320 << 10, open: 6 << 20, orders: 20000, hashes: 2000, parts: 400, // a recording: packed, unpacked (as sent and as kept), and what's in it
+  lists: 250e3, names: 120e3, items: 800e3, // the same by its lists and objects, the names in those, and everything in them (each takes room here, and a small file can hold millions)
+  line: 24,                      // recordings waiting to be opened, one at a time and one a person (the object has 128 MB for everything)
   oldFor: 30 * MIN, unsure: HOUR, builds: 200, // a version counts this long after the next one is out; how long to wait for the site to name one we don't know; versions remembered
   finishes: 30, joins: 6,        // a person, a day (as far as the memory goes)
   time: { lot: 100, all: 4000 }, // times taken a day, from one lot of players and from everyone: the free plan's writes (a time is about a dozen rows of its 100,000)
@@ -264,15 +268,15 @@ async function read(url, now, ask, cors) {
 
 /* ------------------------------------------------------------------ the object */
 
-/** A recording's bytes → { run, keep } or { why }: whole, one game's, its orders the player's own, in order, and none that don't count. `keep`: those fields and no others, written anew, to be kept. */
+/** A recording's bytes → { run: { board, stamp, build, end, parts }, keep } or { why }: whole, one game's, its orders the player's own, in order, and none that don't count. `keep`: what everyone may watch of it, written anew, to be kept; `parts`: as text, '' when it was played in one go. */
 export async function readRun(bytes) {
   let o;
   try {
     const raw = await capped(new Response(bytes).body.pipeThrough(new DecompressionStream('gzip')), LEAD.open);
     if (!raw) return { why: 'big' };
-    let lists = 0;
-    for (const c of raw) if (c === 91 || c === 123) lists++; // ([ and {, counted before anything is made of them)
-    if (lists > LEAD.lists) return { why: 'big' };
+    const n = new Uint32Array(256);
+    for (const c of raw) n[c]++;
+    if (n[91] + n[123] > LEAD.lists || n[58] > LEAD.names || n[44] > LEAD.items) return { why: 'big' }; // (its [ and {, its : and its commas, counted before anything is made of them)
     o = JSON.parse(new TextDecoder().decode(raw));
   } catch (e) { return { why: 'body' }; }
   const int = Number.isInteger, tick = (t) => int(t) && t >= 0 && t <= o.end;
@@ -297,9 +301,9 @@ export async function readRun(bytes) {
   for (const h of o.hashes) { if (!Array.isArray(h) || h.length !== 2 || !tick(h[0]) || h[0] <= last || !int(h[1])) return { why: 'body' }; last = h[0]; }
   // (a game with nobody giving orders, or without the fingerprints on the way, isn't one that was played)
   if (!o.orders.length || o.hashes.length < Math.floor(o.end / 1800) - 1) return { why: 'body' };
-  const { v, board, build, scars, end, orders, hashes } = o, keep = JSON.stringify({ v, board, build, scars, end, orders, hashes, ...(parts.length ? { parts } : {}) });
+  const { v, board, stamp, build, scars, end, orders, hashes } = o, keep = JSON.stringify({ v, board, build, scars, end, orders, hashes, ...(parts.some((q) => q[2] !== build) ? { mixed: 1 } : {}) });
   if (keep.length > LEAD.open) return { why: 'big' }; // (written anew it can be longer: 1e20 is 21 characters. What is kept is what the check has to open)
-  return { run: o, keep };
+  return { run: { board, stamp, build, end, parts: parts.length ? JSON.stringify(parts) : '' }, keep }; // (not the orders themselves: they'd stay in memory as long as this does)
 }
 const packed = async (text) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 
@@ -308,6 +312,7 @@ export class Leaders {
     this.state = state;
     this.sql = state.storage.sql;
     this.today = { day: 0, n: new Map() }; // how often each person joined and sent today (in memory: not kept, so gone when the object rests)
+    this.line = new Map(); // who has a recording waiting to be opened, or open now → done with it
     this.init();
   }
 
@@ -319,9 +324,9 @@ export class Leaders {
     this.sql.exec('CREATE INDEX IF NOT EXISTS entries_t ON entries (board, t, at)');
     // (a board as it's read: how many are on it, how many off it (`aside`), its best rows; one row to read, not hundreds)
     this.sql.exec('CREATE TABLE IF NOT EXISTS boards (board TEXT PRIMARY KEY, n INTEGER NOT NULL, aside INTEGER NOT NULL, top TEXT NOT NULL)');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS runs (rid TEXT PRIMARY KEY, b BLOB NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS runs (rid TEXT PRIMARY KEY, b BLOB NOT NULL, parts TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS used (nonce TEXT PRIMARY KEY, until INTEGER NOT NULL)');
-    // k: 'time:<lot>', 'name:<lot>': how many were taken from it today; 'caught:<lot>': somebody of it left with a time set aside
+    // k: 'time:<lot>', 'name:<lot>': how many were taken from it today; 'caught:<lot>': somebody of it had a time set aside that is gone
     this.sql.exec('CREATE TABLE IF NOT EXISTS counts (k TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (k, day))');
   }
 
@@ -355,6 +360,25 @@ export class Leaders {
     return '';
   }
   tally(k, day) { this.sql.exec('INSERT INTO counts (k, day, n) VALUES (?, ?, 1) ON CONFLICT (k, day) DO UPDATE SET n = n + 1', k, day); }
+  /** The mark of a time set aside goes with that time: for the rest of the day, whoever is in this player's lot has their best times wait for the check. */
+  caught(who, now) { this.tally('caught:' + lotOf(who), Math.floor(now / DAY)); }
+
+  /**
+   * A recording opened and packed anew (readRun) → { run, bytes } or { why }. One at a time, whoever sends them: a file of a few
+   * kilobytes may open to 6 MB and take several times that while it's read, and the object has 128 MB. One a person, so that nobody
+   * holds up the rest; and past LEAD.line of them, `busy`: the page sends its time again later.
+   */
+  async open(bytes, who) {
+    if (this.line.has(who) || this.line.size >= LEAD.line) return { why: 'busy' };
+    const before = [...this.line.values()].pop();
+    let done;
+    this.line.set(who, new Promise((ok) => { done = ok; }));
+    try {
+      await before;
+      const { run, keep, why } = await readRun(bytes);
+      return run ? { run, bytes: await packed(keep) } : { why };
+    } finally { this.line.delete(who); done(); }
+  }
 
   /** The versions the site has served, by when each was last put up: [[build, since]] (`b`: the one it serves now). */
   builds(b, now) {
@@ -410,9 +434,9 @@ export class Leaders {
    */
   trim(board) {
     let freed = 0;
-    for (const x of this.all('SELECT rid, state FROM entries WHERE board = ? AND state != 2 ORDER BY t, at LIMIT 5 OFFSET ?', board, LEAD.recs)) {
+    for (const x of this.all('SELECT rid, who, state FROM entries WHERE board = ? AND state != 2 ORDER BY t, at LIMIT 5 OFFSET ?', board, LEAD.recs)) {
       this.sql.exec('DELETE FROM runs WHERE rid = ?', x.rid);
-      if (x.state === 3) { this.sql.exec('UPDATE entries SET state = 0 WHERE rid = ?', x.rid); freed++; }
+      if (x.state === 3) { this.sql.exec('UPDATE entries SET state = 0 WHERE rid = ?', x.rid); this.caught(x.who, Date.now()); freed++; }
     }
     return freed;
   }
@@ -477,7 +501,7 @@ export class Leaders {
   leave(who, now) {
     const mine = this.mine(who), m = this.member(who);
     // (leaving isn't a way around the check: whoever comes back today, from this lot of players, has their best times wait for it)
-    if (now && mine.some((e) => e.state >= 2)) this.tally('caught:' + lotOf(who), Math.floor(now / DAY));
+    if (now && mine.some((e) => e.state >= 2)) this.caught(who, now);
     for (const e of mine) this.drop(e.rid);
     this.sql.exec('DELETE FROM members WHERE who = ? AND off = 0', who);
     return reply(200, { ok: true, ...(m && m.off ? { kept: true } : {}) });
@@ -487,14 +511,14 @@ export class Leaders {
     let m = this.member(who);
     if (!m || m.off) return no(403, m ? 'off-board' : 'join');
     if (!this.often('finish ' + who, LEAD.finishes, now)) return no(429, 'often');
-    const { run, keep, why } = await readRun(bytes);
-    if (!run) return no(why === 'big' ? 413 : 400, why);
+    const { run, bytes: kept, why } = await this.open(bytes, who);
+    if (!run) return no(why === 'busy' ? 503 : why === 'big' ? 413 : 400, why);
     // The stamp: ours, this board's and this version's, not used before.
     const [board, ms, build, nonce, sig] = run.stamp.split('.'), B = boardOf(board), began = +ms;
     if (!B || !nonce || sig !== (await mac(this.key(), `stamp ${board}.${ms}.${build}.${nonce}`)) || board !== run.board || build !== run.build) return no(400, 'stamp');
     // (one win, one name for its recording, so the same win sent again is known without keeping whose it was. Nothing is waited
     // for between here and the entry being written, but the alarm: another request may be let in at any other wait.)
-    const rid = await mac(this.key(), 'run ' + nonce), bytesOf = await packed(keep);
+    const rid = await mac(this.key(), 'run ' + nonce);
     m = this.member(who);
     if (!m || m.off) return no(403, m ? 'off-board' : 'join'); // (left meanwhile)
     const was = this.one('SELECT until FROM used WHERE nonce = ?', nonce);
@@ -517,7 +541,8 @@ export class Leaders {
     if (best && (mine.some((x) => x.state >= 2) || this.one('SELECT n FROM counts WHERE k = ? AND day = ?', 'caught:' + lotOf(who), Math.floor(now / DAY)))) e.state = 3;
     if (old) this.sql.exec('DELETE FROM runs WHERE rid = ?', old.rid);
     this.sql.exec('INSERT INTO entries (board, who, t, at, rid, state, build) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (board, who) DO UPDATE SET t = excluded.t, at = excluded.at, rid = excluded.rid, state = excluded.state, build = excluded.build', board, who, e.t, now, e.rid, e.state, build);
-    if (best) this.sql.exec('INSERT INTO runs (rid, b) VALUES (?, ?)', e.rid, bytesOf);
+    if (old && old.state === 2 && !e.state) this.caught(who, now); // (a slow time isn't a way around the check either: it takes the one set aside, and its mark, off the board)
+    if (best) this.sql.exec('INSERT INTO runs (rid, b, parts) VALUES (?, ?, ?)', e.rid, kept, run.parts);
     const place = this.placeOf(e), on = (x) => +(!!x && x.state < 2), off = (x) => +(!!x && x.state >= 2), freed = best ? this.trim(board) : 0;
     // (a better time leaves a worse place, perhaps one of those shown: only a first time can be sure to be below them)
     this.changed(board, on(e) - on(old) + freed, off(e) - off(old) - freed, !old && place > LEAD.top);
@@ -537,11 +562,11 @@ export class Leaders {
 
   /**
    * The owner's and the check's (POST /leaders/admin). op:
-   *   list { board, n, names }  a board as it stands, set aside too: [{ place, rid, t, state, build, at, run }], and each one's
-   *                       name if `names` (a script on GitHub never asks: privacy.html)
-   *   todo { n }          what to check: { rows: [{ board, place, rid, t, build, run }] }: of each board, any among the best n
-   *                       that hasn't been (run: 0, its recording isn't kept any more: it was past the best ten once), and those
-   *                       that wait for the check (place 0)
+   *   list { board, n, names }  a board as it stands, set aside too: [{ place, rid, t, state, build, run }], and each one's
+   *                       name and when it came (at) if `names` (a script on GitHub never asks: privacy.html)
+   *   todo { n }          what to check: { rows: [{ board, place, rid, t, build, run, parts }] }: of each board, any among the
+   *                       best n that hasn't been (run: 0, its recording isn't kept any more: it was past the best ten once), and
+   *                       those that wait for the check (place 0)
    *   run { rid }         that recording
    *   checked { rid } · aside { rid } (its recording deleted: not one of the best any more) · back { rid } (on the board
    *                       again, as checked; its game can't be watched)
@@ -549,13 +574,13 @@ export class Leaders {
    *   offs                who is kept off, a number each, and since when      on { n }  number n may join again
    */
   admin(o, now) {
-    const row = (id, where, n) => this.all(`SELECT e.rid AS rid, m.name AS name, e.t AS t, e.state AS state, e.build AS build, e.at AS at, (SELECT COUNT(*) FROM runs r WHERE r.rid = e.rid) AS run FROM entries e JOIN members m ON m.who = e.who WHERE e.board = ? AND ${where} ORDER BY e.state >= 2, e.t, e.at LIMIT ?`, id, n)
+    const row = (id, where, n) => this.all(`SELECT e.rid AS rid, m.name AS name, e.t AS t, e.state AS state, e.build AS build, e.at AS at, r.rid IS NOT NULL AS run, r.parts AS parts FROM entries e JOIN members m ON m.who = e.who LEFT JOIN runs r ON r.rid = e.rid WHERE e.board = ? AND ${where} ORDER BY e.state >= 2, e.t, e.at LIMIT ?`, id, n)
       .map((x, i) => ({ board: id, place: x.state >= 2 ? 0 : i + 1, ...x }));
-    if (o.op === 'list') return boardOf(o.board) ? reply(200, { ok: true, rows: row(o.board, '1', Math.min(1000, +o.n || LEAD.top)).map(({ name, ...x }) => (o.names ? { ...x, name } : x)) }) : no(400, 'board');
-    if (o.op === 'todo') { // (the orders and the time are all the check gets)
+    if (o.op === 'list') return boardOf(o.board) ? reply(200, { ok: true, rows: row(o.board, '1', Math.min(1000, +o.n || LEAD.top)).map(({ name, at, parts, ...x }) => (o.names ? { ...x, name, at } : x)) }) : no(400, 'board');
+    if (o.op === 'todo') { // (the orders and the time, and what it takes to play them again, are all the check gets)
       const ids = this.all('SELECT board FROM boards').map((x) => x.board), n = Math.max(1, Math.min(LEAD.recs, +o.n || 3));
       const rows = ids.flatMap((id) => row(id, 'e.state < 2', n).filter((x) => x.state === 0)).concat(ids.flatMap((id) => row(id, 'e.state = 3', LEAD.recs)));
-      return reply(200, { ok: true, rows: rows.map(({ board, place, rid, t, build, run }) => ({ board, place, rid, t, build, run })) });
+      return reply(200, { ok: true, rows: rows.map(({ board, place, rid, t, build, run, parts }) => ({ board, place, rid, t, build, run, ...(parts ? { parts: JSON.parse(parts) } : {}) })) });
     }
     if (o.op === 'offs') return reply(200, { ok: true, rows: this.all('SELECT rowid AS n, used FROM members WHERE off = 1') }); // (a number of the list's own: the scrambled one never leaves here)
     if (o.op === 'on') return this.one('SELECT off FROM members WHERE rowid = ? AND off = 1', +o.n || 0) ? (this.sql.exec('DELETE FROM members WHERE rowid = ? AND off = 1', +o.n), reply(200, { ok: true })) : no(404, 'none');

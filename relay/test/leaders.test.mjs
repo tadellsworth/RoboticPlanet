@@ -59,6 +59,16 @@ test('Without the binding (or before it): the path isn\'t there, and nothing els
   assert.equal((await call(env, 'DELETE', '/account', { token: t })).ok, true);
 });
 
+test('Switched off (BOARDS_OFF): the path isn\'t there, and a deleted account still takes its name and times with it', async () => {
+  const env = setup(), t = await person(env, 1);
+  await join(env, t, 'Marlow');
+  await win(env, t, TODAY, 1500);
+  env.BOARDS_OFF = '1';
+  assert.equal((await call(env, 'GET', '/leaders?b=' + TODAY)).status, 404);
+  assert.equal((await call(env, 'DELETE', '/account', { token: t })).ok, true);
+  for (const x of ['members', 'entries', 'runs']) assert.equal(db(env).prepare(`SELECT COUNT(*) AS n FROM ${x}`).get().n, 0, x);
+});
+
 test('Only the game\'s own pages, and the right methods', async () => {
   const env = setup();
   assert.equal((await call(env, 'GET', '/leaders?b=' + TODAY, { origin: 'https://evil.example' })).status, 403);
@@ -105,15 +115,19 @@ test('Joining: signed in only, a name of one\'s own, the word filter, no two ali
 test('Names: nobody blank, nobody in another\'s letters, no bad word dressed up, nobody who passes for the game', () => {
   const c = (...x) => String.fromCodePoint(...x), why = (s) => boardName(s).why, fold = (s) => boardName(s).fold;
   // People's names in the letters they write them in.
-  for (const n of ['Marlow', 'Bram V.', 'Ana L.', "O'Neill", 'Colonist 104', 'x_Kai_x', 'José', 'Søren', 'Łukasz', 'Işıl', 'Thanh Hằng', 'Anais', 'Scunthorpe', 'Stafford', 'Иван Петров', 'Ελένη', '太郎', 'Taro 太郎', '김민수', 'ひろし', 'עידו', 'محمد', 'สมชาย']) assert.equal(why(n), undefined, n);
+  for (const n of ['Marlow', 'Bram V.', 'Ana L.', "O'Neill", 'Colonist 104', 'x_Kai_x', 'José', 'Søren', 'Łukasz', 'Işıl', 'Thanh Hằng', 'Anais', 'Scunthorpe', 'Stafford', 'Иван Петров', 'Ελένη', '太郎', 'Taro 太郎', '김민수', 'ひろし', 'עידו', 'محمد', 'สมชาย', 'สมศรี', 'น้ำฝน', 'अमित', 'প্রিয়া', 'கவிதா', 'O\u2019Neill', 'Дем\u02bcян']) assert.equal(why(n), undefined, n);
+  // Ordinary names a word filter trips over: a short word made by two names side by side, or by i and l taken for one.
+  for (const n of ['Nazlı', 'Nazli K.', 'Nazil', 'Rizwan Khan', 'Marwan Khalil', 'Rowan K.', 'Rowan King', 'Ewan Kelly', 'Obi-Wan Kenobi', 'Wan K.', 'Wan K. Lee', 'Wan Khairul', 'Orbit Chief', 'Rabbit Chaser', 'Koenig Gerard', 'Matthew Horen', 'Whit Lerner', 'Dido']) assert.equal(why(n), undefined, n);
   // Invisible letters, a phrase in one letter, small capitals, wide letters, two scripts in a name.
-  for (const n of [c(0x3164, 0x3164), c(0x115f, 0x1160), 'Marlow' + c(0x3164), 'Mar' + c(0x115f) + 'low', c(0xfdfa).repeat(16), c(0x1242b).repeat(4), c(0x1d0d, 0x1d00, 0x280, 0x29f, 0x1d0f, 0x1d21), c(0xff2d, 0xff41), 'M' + c(0x430) + 'rlow', 'Marl' + c(0x3bf) + 'w', c(0x202e) + 'wolraM', 'Ma\u200brlow']) assert.equal(why(n), 'name', n);
+  for (const n of [c(0x3164, 0x3164), c(0x115f, 0x1160), 'Marlow' + c(0x3164), 'Mar' + c(0x115f) + 'low', c(0xfdfa).repeat(16), c(0x1242b).repeat(4), c(0x1d0d, 0x1d00, 0x280, 0x29f, 0x1d0f, 0x1d21), c(0xff2d, 0xff41), 'M' + c(0x430) + 'rlow', 'Marl' + c(0x3bf) + 'w', c(0x202e) + 'wolraM', 'Ma\u200brlow', 'Mar' + c(0x4e28) + 'ow', 'Terrafa' + c(0x4e28, 0x4e28), 'ก' + c(0xe49).repeat(4), 'Marlow' + c(0x301).repeat(3)]) assert.equal(why(n), 'name', n);
   // What reads the same is the same name.
   assert.deepEqual([...new Set(['Marlow', 'MarIow', 'Mar1ow', 'M\u00e0rlow', 'M.A.R.L.O.W', 'marl0w', 'Marlovv', 'Mar low'].map(fold))], ['marlow']);
   assert.equal(fold(c(0x421, 0x43e, 0x441, 0x43e)), fold('Coco')); // (all in Cyrillic)
   assert.notEqual(fold('Marlow 2'), fold('Marlow'));
-  for (const n of ['sh it', 's h i t', 'sh\u0131thead', 'bull shit', 'shlthead', 'bull sh1t', 'BuIIshit', 'sh1thead', 'x_shithead_x']) assert.equal(why(n), 'word', n);
-  for (const n of ['Admin', 'Adm1n', '4dmin', 'AdmIn 2', 'The Admin', 'Terrafall', 'TerrafaII', 'T3rrafall', '7err4fa11', 'Terra fall', 'Terrafall Team', 'Moderator', 'System', 'You']) assert.equal(why(n), 'word', n);
+  assert.notEqual(fold('สมศรี'), fold('สมศร')); // (in Thai and in India's scripts a vowel sign is a letter of the name)
+  assert.equal(boardName('O\u2019Neill').name, "O'Neill");
+  for (const n of ['sh it', 's h i t', 'sh\u0131thead', 'bull shit', 'shlthead', 'bull sh1t', 'BuIIshit', 'sh1thead', 'x_shithead_x', 'sh_it head', 'bi tch', 'bit ch', 'Naz1', 'NazIi']) assert.equal(why(n), 'word', n);
+  for (const n of ['Admin', 'Adm1n', '4dmin', 'AdmIn 2', 'The Admin', 'Terrafall', 'TerrafaII', 'T3rrafall', '7err4fa11', 'Terra fall', 'Terrafall Team', 'Moderator', 'System', 'You', 'Админ', '管理员 2']) assert.equal(why(n), 'word', n);
 });
 
 test('A win goes on the board: its place, one best a person, and what everyone reads', async () => {
@@ -223,14 +237,44 @@ test('A recording is measured as it is kept, and by what it takes to open: nothi
   assert.equal((await call(env, 'POST', '/leaders/finish', { token: a, raw: long })).ok, true, String(long.length));
 });
 
-test('What is kept of a recording: the fields the check needs, no stamp, nothing slipped in', async () => {
+test('Small files that open to big ones, many at once: opened one at a time, one a person, and the rest told to come back', async () => {
   const env = setup(), a = await person(env, 1);
   await join(env, a, 'Marlow');
+  const s = await start(env, TODAY), D = globalThis.DecompressionStream, obj = env.LEADERS.objs.get('leaders').obj;
+  now += HOUR;
+  // (a file of 6 KB: 6 MB of numbers, neither lists nor objects; the same with names in one object)
+  const sent = (args) => gzipSync(JSON.stringify(rec(TODAY, s.stamp, 600)).replace('["quarry",5,6]', args));
+  assert.equal((await call(env, 'POST', '/leaders/finish', { token: a, raw: sent(`[["a",${Array(1.4e6).fill('0.5')}]]`) })).why, 'big');
+  assert.equal((await call(env, 'POST', '/leaders/finish', { token: a, raw: sent(`[{${Array.from({ length: 3e5 }, (_, i) => `"${i % 9}":1`)}}]`) })).why, 'big');
+  // (an army of two hundred given three thousand orders is a game like any other)
+  const army = rec(TODAY, s.stamp, 600);
+  army.orders = Array.from({ length: 3000 }, (_, i) => [i * 6, 0, 'command', [Array.from({ length: 200 }, (_, k) => 1000 + k * 7), { i: i % 180, j: 9 }]]);
+  assert.equal((await call(env, 'POST', '/leaders/finish', { token: a, raw: packed(army) })).ok, true);
+  let begun = 0, ended = 0, most = 0;
+  globalThis.DecompressionStream = class extends D { constructor(f) { super(f); most = Math.max(most, ++begun - ended); } };
+  const all = await Promise.all(['one', 'one', ...Array.from({ length: LEAD.line + 1 }, (_, i) => 'p' + i)].map((who) => obj.open(packed(rec(TODAY, s.stamp, 600)), who).then((q) => { ended++; return q.why || 'ok'; })));
+  globalThis.DecompressionStream = D;
+  assert.deepEqual(all, ['ok', 'busy', ...Array(LEAD.line - 1).fill('ok'), 'busy', 'busy']);
+  assert.ok(most <= 2 && obj.line.size === 0, String(most)); // (the next one begins a moment before the one before has said so)
+  obj.line.set('x', 0); for (let i = 1; i < LEAD.line; i++) obj.line.set('x' + i, 0);
+  const r = await win(env, a, TODAY, 500);
+  assert.deepEqual([r.status, r.why], [503, 'busy']); // (the page keeps the time and sends it again)
+  obj.line.clear();
+  assert.equal((await win(env, a, TODAY, 500)).ok, true);
+});
+
+test('What is kept of a recording: the orders and what it takes to play them, no stamp, nothing slipped in; where it was taken up again is the check\'s alone', async () => {
+  const env = setup(), a = await person(env, 1), b = await person(env, 2);
+  await join(env, a, 'Marlow'); await join(env, b, 'Ines');
   const parts = [[1, 1000, 'abc1234'], [2, 9000, 'new5678']];
   assert.equal((await win(env, a, TODAY, 900, { parts, note: 'hello', more: { mail: 'x' } })).ok, true);
   const rid = db(env).prepare('SELECT rid FROM entries').get().rid, run = JSON.parse(gunzipSync((await admin(env, { op: 'run', rid })).bytes));
-  assert.deepEqual(Object.keys(run).sort(), ['board', 'build', 'end', 'hashes', 'orders', 'parts', 'scars', 'v']);
-  assert.deepEqual(run.parts, parts);
+  assert.deepEqual(Object.keys(run).sort(), ['board', 'build', 'end', 'hashes', 'mixed', 'orders', 'scars', 'v']);
+  assert.deepEqual((await admin(env, { op: 'todo' })).rows.map((x) => x.parts), [parts]);
+  assert.equal((await win(env, b, TODAY, 950, { parts: [[1, 1000, 'abc1234']] })).ok, true); // (one version throughout: nothing to say to who watches)
+  now = Date.UTC(2026, 11, 24, 7);
+  const seen = await Promise.all((await read(env, 'b=' + TODAY)).boards[TODAY].top.map(async (x) => JSON.parse(gunzipSync((await call(env, 'GET', '/leaders/run/' + x.r)).bytes))));
+  assert.deepEqual(seen.map((x) => [x.mixed, 'parts' in x]), [[1, false], [undefined, false]]);
 });
 
 test('Versions: an older page is told so and gets no stamp; the one before the last counts for half an hour, whoever is asked', async () => {
@@ -452,7 +496,8 @@ test('The check and the owner: list, checked, set aside, back, removed, kept off
   assert.equal((await admin({ ...env, BOARDS_KEY: undefined }, { op: 'list', board: TODAY })).status, 503);
   const todo = (await admin(env, { op: 'todo', n: 3 })).rows;
   assert.deepEqual(todo.map(({ rid, ...x }) => x), [{ board: TODAY, place: 1, t: 18000, build: 'abc1234', run: 1 }, { board: TODAY, place: 2, t: 45000, build: 'abc1234', run: 1 }]); // (no names)
-  assert.ok(!/Marlow|Ines/.test(JSON.stringify(await admin(env, { op: 'list', board: TODAY })))); // (nor in a list, unless they're asked for)
+  assert.ok(!/Marlow|Ines|"at"/.test(JSON.stringify(await admin(env, { op: 'list', board: TODAY })))); // (nor in a list, unless they're asked for; nor when a time was sent)
+  assert.deepEqual((await admin(env, { op: 'list', board: TODAY, names: 1 })).rows.map((x) => [x.name, x.at > 1e12]), [['Marlow', true], ['Ines', true]]);
   assert.equal(JSON.parse(gunzipSync((await admin(env, { op: 'run', rid: todo[0].rid })).bytes)).end, 18000); // (before the board is over, too)
   assert.equal((await admin(env, { op: 'checked', rid: todo[1].rid })).ok, true);
   assert.equal((await admin(env, { op: 'aside', rid: todo[0].rid, note: 'no win' })).ok, true);
@@ -499,7 +544,7 @@ test('The check and the owner: list, checked, set aside, back, removed, kept off
   assert.equal((await join(env, await person(env, 1), 'Marlow')).ok, true);
 });
 
-test('A false time set aside can\'t come straight back: not sent again, nor by leaving and joining again', async () => {
+test('A false time set aside can\'t come straight back: not sent again, nor by leaving and joining again, nor after a slow one', async () => {
   const env = setup(), a = await person(env, 1), b = await person(env, 2);
   await join(env, a, 'Marlow'); await join(env, b, 'Ines');
   await win(env, b, TODAY, 1500);
@@ -522,6 +567,10 @@ test('A false time set aside can\'t come straight back: not sent again, nor by l
   await admin(env, { op: 'aside', rid });
   const low = await win(env, a, TODAY, 2000);
   assert.deepEqual([low.place, low.waits], [12, undefined]);
+  // (that slow one took the place of the one set aside, and the mark went with it: still, the next one among the best waits)
+  assert.equal((await win(env, a, TODAY, 180)).waits, 1);
+  assert.equal(await top().then((x) => x.startsWith('Colonist 0,')), true);
+  db(env).exec("DELETE FROM counts WHERE k LIKE 'caught:%'");
   // One that waits among the best ten and is passed by ten others can't be checked any more: it's on the board like those down there.
   const c = await person(env, 3), C = await join(env, c, 'Okoro');
   await win(env, c, WEEK, 900);
@@ -530,6 +579,7 @@ test('A false time set aside can\'t come straight back: not sent again, nor by l
   for (let i = 0; i < 10; i++) await win(env, await person(env, 50 + i), WEEK, 3000 + i);
   const w = (await read(env, `b=${WEEK}&fresh=1&me=${C.pid}`)).boards[WEEK];
   assert.deepEqual([w.n, w.me], [11, { place: 11, t: 150000, c: 0 }]);
+  assert.equal((await win(env, c, WEEK, 800)).waits, 1); // (...but no way out for them)
 });
 
 test('Ten recordings a board, whatever is set aside and put back; one of the best without its recording is still listed to check', async () => {

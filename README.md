@@ -9418,27 +9418,37 @@ ends, a player's name after 400 days unused, all of it at once when they leave o
 sent with a stamp that is that try's, not faster than the clock since it allows (2.55 game seconds in a real one, with a quarter of the
 time as slack, a minute and a half at most), from 30 seconds to 12 hours, with the whole game's orders and a fingerprint a minute, from a
 version the site served when the try began (`build.txt`; the versions of the last days are remembered, by when each was last put up, as
-the site is published several times a day), with no Boosts, bans, painting or lowered level; one a person a board. A day takes 4,000 in
+the site is published several times a day), with no Boosts, bans, painting or lowered level; one a person a board. Recordings are
+opened one at a time, and counted before anything is made of them (`LEAD.lists`, `names`, `items`): a file of 6 KB can open to 6 MB, and
+the object has 128 MB for everything. Past 24 waiting the answer is `busy`, and the page sends its time later. A day takes 4,000 in
 all, 30 a person (counted in memory, never written) and 100 from a *lot*: players are put in 64 lots by their scrambled number and only
 the lot's count is written, so one person can't use up the day and nothing of any person is noted. *Names* (`relay/src/names.js`): 2 to 16
-letters of one alphabet, digits and a few signs; those that look alike are one name (`MarIow`, `Mar1ow`); bad words however they're
-dressed up (`badLook` in `relay/src/words.js`) and names that pass for the game's own (Admin, Terrafall) are refused.
+letters of one alphabet (Thai's and India's with their vowel signs), digits and a few signs; those that look alike are one name
+(`MarIow`, `Mar1ow`); bad words however they're dressed up (`badLook` in `relay/src/words.js`; across a gap only from the start of a word
+to the end of one, so that Rizwan Khan has his name) and names that pass for the game's own (Admin, Terrafall) are refused.
 A game saved and taken up again, by a newer version too, still counts: the recording says after which order and at which tick
-(`parts`). Army names a player types aren't in it. *Checked:* `.github/workflows/boards.yml` runs `tools/boards-check.js` every
+(`parts`, kept beside it for the check; who watches the game is told only `mixed`, when more than one version played it). Army names a
+player types aren't in it. *Checked:* `.github/workflows/boards.yml` runs `tools/boards-check.js` every
 six hours: the best three of each board are played again from their orders by the game's own code of that version (each part by
 its own). One that doesn't come out is played once more by that version's own page in Chrome (GitHub's computers have it), and set aside,
 which deletes the recording, only if it doesn't there either: so a fault of the check costs nobody their time, and any number of
 false ones go. What it can't check for now (a call lost, git or Chrome not answering, after a few tries) stays as it is, the rest is
-checked, and the run fails, so GitHub writes to the owner; so it does when four or more are set aside and few come out. While somebody
-has a time set aside, what they send among a board's best ten *waits*: nobody sees it before the check has played it. (If they leave
-with one, their lot's best times wait for the rest of that day.) The owner takes an entry off, or a player, by the same workflow's
+checked, and the run fails, so GitHub writes to the owner; so it does when four or more are set aside and few come out. A game gets
+eight minutes at first, and an hour after all the others have had theirs; the whole check ends after four, and says what it didn't get to.
+It fails too, every time, while one of the best three *can't* be checked: its orders aren't kept any more (it was past the tenth place, and
+the ten before it have gone, which is also how a false time could hide), or it takes over an hour. The owner takes such a one off
+(`remove`) or lets it stand as checked (`back`). While somebody
+has a time set aside, what they send among a board's best ten *waits*: nobody sees it before the check has played it. (If that time goes,
+because they leave or send a slow one in its place, their lot's best times wait for the rest of that day.) The owner takes an entry off, or
+a player, by the same workflow's
 **Run workflow** (`list` there shows places, times and entry numbers, `offs` a number each; no names, no scrambled numbers). **A new simulation file** goes in `MODULES` in
 `tools/boards-check.js`; `tools/lint.js` and its test say so when it's missing. The check needs the Actions secret
 `BOARDS_KEY` (any long random text; the top of `relay.yml`), handed to the relay by **Deploy multiplayer relay**; without it times
 stand unchecked. *Free plan:* about 7 Worker requests a player a day (four readings, a start or two, a finish), each board read from
 the object at most once a minute, about a dozen rows written a win. *Either order:* an older page never asks; this page on a relay
-without boards (404), or with none in reach, shows nothing of them. *Taking it back:* delete the `LEADERS` binding alone in
-`relay/wrangler.toml` and deploy; the `v6` migration and the class must stay (that file says how). Tests: `node relay/test/leaders.test.mjs`,
+without boards (404), or with none in reach, shows nothing of them. *Taking it back:* set `BOARDS_OFF` in
+`relay/wrangler.toml` and deploy (that file says how): a deleted account still takes its name and times with it; the binding, the `v6`
+migration and the class must stay. Tests: `node relay/test/leaders.test.mjs`,
 `node tools/boards-check-test.js`.
 
 *Owner's steps.* (1) Deploy: pushing this change to `relay/` runs **Deploy multiplayer relay** by itself (or run it from

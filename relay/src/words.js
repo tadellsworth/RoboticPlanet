@@ -24,9 +24,16 @@ function plain(w) {
   return /\p{L}/u.test(s) ? s.replace(/[013457@$!](?=[\d@$!]*[a-z])/g, (c) => LEET[c]).replace(/[^a-z]/g, '') : '';
 }
 const bad = (w) => { const p = plain(w); return !!p && (RE_WHOLE.test(p) || (RE_ANY.test(p) && !FINE.test(p))); };
-/* The same for letters that look alike: i, l and 1 are one, vv is w (a name on the leaderboards: names.js). (One left out: with an i it's a name, Anais.) */
-const alike = (w) => w.replace(/[i1!|]/g, 'l').replace(/vv/g, 'w'), RE_ANY_LOOK = new RegExp(ANY.map(alike).map(stem).join('|')), FINE_LOOK = new RegExp(FINE.source.split('|').map(alike).join('|'));
-const RE_WHOLE_LOOK = new RegExp('^(?:' + WHOLE.concat(EXACT).filter((w) => w !== rot('nany')[0]).map(alike).map(stem).join('|') + ')s?$');
+/*
+ * The same for letters that look alike (a name on the leaderboards: names.js): i, l and 1 are one, vv is w. A run of them in a word
+ * is as many letters as it was written with, unless it's one letter held down: Nazli and Nazil are names. `gap`: across gaps too,
+ * and then only from the start of a word to the end of one, with an ending: Rizwan Khan, Orbit Chief and Koenig Gerard are people
+ * (and so is Wan K.). (One word left out of WHOLE: with an i it's a name, Anais.)
+ */
+const alike = (w, gap = '') => w.match(/[il]+|[^il]/g).map((g) => (/[il]/.test(g) ? (g.length > 1 ? `[il](?:${gap}[il]){${g.length - 1},}` : `(?:i(?:${gap}i)*|l(?:${gap}l)*)`) : `${g}(?:${gap}${g})*`)).join(gap);
+const RE_ANY_LOOK = new RegExp(ANY.map((w) => alike(w)).join('|')), FINE_LOOK = new RegExp(FINE.source.split('|').map((w) => alike(w)).join('|')), WHOLES = WHOLE.concat(EXACT).filter((w) => w !== rot('nany')[0]);
+const RE_WHOLE_LOOK = new RegExp('^(?:' + WHOLES.map((w) => alike(w)).join('|') + ')s?$');
+const RE_GAP_LOOK = new RegExp('(?<![a-z])(?!wan k(?![a-z]))(?:' + ANY.map((w) => alike(w, ' ?')).join('|') + ')(?: ?(?:s|es|ed|er|ers|[il]ng|y|you|off|head|face))?(?![a-z])');
 const hide = (w) => w[0] + '*'.repeat(Math.max(1, w.replace(/[\s._-]/g, '').length - 1));
 
 const WORD = /[\p{L}\p{N}@$!]*[\p{L}\p{N}@$]/gu;
@@ -44,7 +51,6 @@ export function badName(s) {
 
 /** ...and by what it looks like? `s`: small letters, those that look like others already as those (names.js). A strong word is found across gaps too (fu ck), any of them in a name of scraps (sh it). */
 export function badLook(s) {
-  const words = s.split(/[^a-z0-9]+/).filter(Boolean).map((w) => alike(w.replace(/[03457](?=\d*[a-z])/g, (c) => LEET[c])).replace(/[^a-z]/g, '')), all = words.join('');
-  const strong = (w) => RE_ANY_LOOK.test(w) && !FINE_LOOK.test(w);
-  return words.some((w) => strong(w) || RE_WHOLE_LOOK.test(w)) || strong(all) || (words.every((w) => w.length < 3) && RE_WHOLE_LOOK.test(all));
+  const words = s.split(/[^a-z0-9]+/).map((w) => w.replace(/[03457](?=\d*[a-z])/g, (c) => LEET[c]).replace(/1/g, 'i').replace(/vv/g, 'w').replace(/[^a-z]/g, '')).filter(Boolean);
+  return words.some((w) => (RE_ANY_LOOK.test(w) && !FINE_LOOK.test(w)) || RE_WHOLE_LOOK.test(w)) || (words.length > 1 && RE_GAP_LOOK.test(words.join(' '))) || (words.every((w) => w.length < 3) && RE_WHOLE_LOOK.test(words.join('')));
 }

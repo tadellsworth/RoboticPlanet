@@ -7,8 +7,8 @@
 //  3. a version's files come from git whole, or not at all;
 //  4. against the relay's own code (relay/test/objects.mjs): the honest time gets its mark, the false one goes off the board
 //     and the next comes up, a time of an unknown version is left; any number of false times go; a fault of the check's own
-//     costs nobody their time; and whatever goes wrong with one (a call lost, a better time sent meanwhile, a recording that
-//     can't be opened), the others have their turn.
+//     costs nobody their time; whatever goes wrong with one (a call lost, a better time sent meanwhile, a recording that can't
+//     be opened, one that takes hours), the others have their turn; and what can't be checked at all is said, and fails the run.
 // Run: node tools/boards-check-test.js [part]   (play: 1 and 2, git: 3, round and faults: the two halves of 4; all of them without a word.
 //      Node 22.13+, git, Chrome or Chromium; about three minutes; port 8807, or BOARDS_PORT)
 'use strict';
@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { playRun, verdict, judge, check, gameAt, boardName, chrome, MODULES, WAITS } = require('./boards-check.js');
+const { playRun, verdict, judge, check, gameAt, boardName, chrome, MODULES, WAITS, LIMIT } = require('./boards-check.js');
 
 const JS = path.join(__dirname, '..', 'js'), PORT = +process.env.BOARDS_PORT || 8807;
 const PART = process.argv[2] || '', part = (p) => !PART || PART === p;
@@ -94,6 +94,7 @@ const gone = (dir) => fs.rmSync(path.dirname(dir), { recursive: true, force: tru
   /* A version as git has it: whole, or not at all. */
   if (part('git')) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'boards-git-')), git = (...q) => String(execFileSync('git', q, { cwd: path.join(__dirname, '..') })).trim(), PATH = process.env.PATH, GIT = String(execFileSync('sh', ['-c', 'command -v git'])).trim();
+    ok('...a version that isn\'t one of main\'s: none', await gameAt('0123456', tmp) === null && await gameAt('zzz', tmp) === null);
     const b = git('rev-parse', '--short=8', 'origin/main'), all = git('ls-tree', '--name-only', 'origin/main:js').split('\n').join();
     // (a git that loses its connection the first `n` times it's asked for files, one of them on the disk already)
     fs.mkdirSync(path.join(tmp, 'bin'));
@@ -108,7 +109,15 @@ exec ${GIT} "$@"
     const at = await gameAt(b, path.join(tmp, 'b'));
     ok('...that come at the third try: every one of them, and the page', !!at && fs.readdirSync(at).join() === all && fs.existsSync(path.join(at, '../index.html')));
     process.env.PATH = PATH;
-    ok('...a version that isn\'t one of main\'s: none', await gameAt('0123456', tmp) === null && await gameAt('zzz', tmp) === null && await gameAt(b, tmp, '0123456') === null);
+    ok('...one older than the version it was begun in: none', await gameAt(b, tmp, '0123456') === null);
+    // Published while the check was running: main is asked for again before a version is called unknown.
+    const src = path.join(tmp, 'src'), own = path.join(tmp, 'own'), at2 = (d, ...q) => String(execFileSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@example.com', ...q], { cwd: d, stdio: ['ignore', 'pipe', 'ignore'] })).trim();
+    fs.mkdirSync(path.join(src, 'js'), { recursive: true }); fs.mkdirSync(path.join(src, 'tools'));
+    fs.copyFileSync(path.join(__dirname, 'boards-check.js'), path.join(src, 'tools/boards-check.js')); fs.writeFileSync(path.join(src, 'js/util.js'), '1'); fs.writeFileSync(path.join(src, 'index.html'), 'x');
+    at2(src, 'init', '-q', '-b', 'main'); at2(src, 'add', '.'); at2(src, 'commit', '-qm', 'one'); at2(tmp, 'clone', '-q', src, own);
+    fs.writeFileSync(path.join(src, 'js/util.js'), '2'); at2(src, 'commit', '-qam', 'two');
+    const later = require(path.join(own, 'tools/boards-check.js')), two = await later.gameAt(at2(src, 'rev-parse', '--short=7', 'HEAD'), path.join(tmp, 'c'), at2(src, 'rev-parse', '--short=7', 'HEAD~1'));
+    ok('a version published while the check was running is found', !!two && fs.readFileSync(path.join(two, 'util.js'), 'utf8') === '2', two);
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
@@ -145,15 +154,17 @@ exec ${GIT} "$@"
   await send('Elsewhere', upTo(4000), 'zzz');
   got = await check(at);
   const seen = await call(`?b=${board}&fresh=1`);
-  ok('one checked, one set aside, one left', got.checked === 1 && got.aside === 1 && got.left === 1 && !got.lost && !got.odd && !got.many, got);
+  ok('one checked, one set aside, one left, and the run says so', got.checked === 1 && got.aside === 1 && got.left === 1 && got.lost === 1 && !got.blind && !got.odd && !got.many, got);
   ok('the board: the false time is off it, the honest one has its mark', await said() === 'Elsewhere,1,0 Honest,2,1 Typed,0,2', await said());
   ok('...for its readers too', seen.boards[board].n === 2 && seen.boards[board].top[1].c === 1, seen.boards[board]);
-  ok('a second time there is nothing new but the one it can\'t play', JSON.stringify(await check(at)) === JSON.stringify({ checked: 0, aside: 0, left: 1, lost: 0, odd: 0 }));
+  ok('a second time there is nothing new but the one it can\'t play', JSON.stringify(await check(at)) === JSON.stringify({ checked: 0, aside: 0, left: 1, lost: 1, blind: 0, odd: 0 }));
+  await admin({ op: 'remove', rid: (await rows('Elsewhere')).rid });
+  ok('...and with that one off, nothing', JSON.stringify(await check(at)) === JSON.stringify({ checked: 0, aside: 0, left: 0, lost: 0, blind: 0, odd: 0 }));
 
   // Many false times at once: every one goes, and the owner is told to look.
   for (let i = 0; i < 5; i++) await send('Many' + i, { ...upTo(3700 + i), hashes: [[1800, 5 + i], [3600, 6]] });
   got = await check(at);
-  ok('five false times at once: all set aside', got.aside === 5 && got.many === 1 && !got.lost && await said() === 'Elsewhere,1,0 Honest,2,1 ' + [0, 1, 2, 3, 4].map((i) => `Many${i},0,2`).join(' ') + ' Typed,0,2', [got, await said()]);
+  ok('five false times at once: all set aside', got.aside === 5 && got.many === 1 && !got.lost && await said() === 'Honest,1,1 ' + [0, 1, 2, 3, 4].map((i) => `Many${i},0,2`).join(' ') + ' Typed,0,2', [got, await said()]);
   // Sent again by the same: nobody sees it before it's checked.
   const re = await send('Typed', upTo(3890));
   ok('...one of them sent again waits for the check, and goes again', re.waits === 1 && (await check(at)).aside === 1 && (await rows('Typed')).state === 2, re);
@@ -162,11 +173,23 @@ exec ${GIT} "$@"
   await send('Backwards', { ...upTo(3910), parts: [[n90, 2700, 'fedcba9']] });
   got = await check(at);
   ok('a game taken up again by a version nobody published is set aside', got.aside === 1 && !got.lost, got);
+  // Taken up again by this one, honestly: the check is told where.
+  await send('Evenings', { ...base, parts: [[n90, 2700, 'abc1234']] });
+  got = await check(at);
+  ok('a game saved and taken up again is checked', got.checked === 1 && !got.aside && !got.lost, got);
 
+  // Ten false times push the orders of every other off the board, and leave: what stands can't be checked, and the owner is told.
+  await send('Late', { ...base, end: END + 1 }); // (honest or not: nobody can say)
+  for (let i = 0; i < 10; i++) await send('Wave' + i, upTo(3600 + i));
+  for (let i = 0; i < 10; i++) await call('/leave', '{}', toks['Wave' + i]);
+  got = await check(at);
+  ok('times whose orders are gone: left, and the run fails', got.blind === 1 && got.left === 1 && !got.lost && !got.checked && !got.aside, [got, await said()]);
+  await admin({ op: 'back', rid: (await rows('Late')).rid });
+  ok('...until the owner says they stay', JSON.stringify(await check(at)) === JSON.stringify({ checked: 0, aside: 0, left: 0, lost: 0, blind: 0, odd: 0 }));
+  for (const q of await rows()) await admin({ op: 'remove', rid: q.rid }); // (the next part begins with an empty board, as when it's run alone)
   }
   if (part('faults')) {
   // A fault of the check's own: a file of the game that it doesn't know. The game's page has it, and there the honest time comes out.
-  if (part('round')) await admin({ op: 'remove', rid: (await rows('Elsewhere')).rid });
   const more = copy({ 'weekly.js': winAt }), page = path.join(more, '../index.html');
   fs.writeFileSync(path.join(more, 'newer.js'), '\n;BOTS.worker.speed *= 1.5;\n');
   fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<script src="js/polish3.js">', '<script src="js/newer.js"></script><script src="js/polish3.js">'));
@@ -203,6 +226,21 @@ exec ${GIT} "$@"
     met.b === 1 && met.l === 1 && got.lost === 1 && got.left === 1 && got.checked === 1 && got.aside === 2 && (await rows('Honest2')).state === 1 && (await rows('Torn')).state === 2 && (await rows('Lost')).state === 0 && (await rows('Better')).state === 2 && (await rows('Leaver')).gone, [got, await said()]);
   got = await check(at, 6);
   ok('...and has its turn at the next check', got.aside === 1 && !got.lost && (await rows('Lost')).state === 2, got);
+
+  // Two that take for ever, on the board's first places: the honest one behind them is checked, they are left, and it's said.
+  const stuck = copy({ 'weekly.js': `${winAt};{ const step = simStep; simStep = (dt) => { while (S.tick === 3000 && S.run2) {} step(dt); }; const n2 = newGame; newGame = (o) => { n2(o); S.run2 = o.scars === 'light'; }; }\n` }), was2 = { ...LIMIT };
+  for (let i = 0; i < 2; i++) await send('Stuck' + i, { ...upTo(3810 + i), scars: 'light', hashes: [[3700, 5]] });
+  await send('Behind', base);
+  Object.assign(LIMIT, { first: 25e3, game: 30e3 });
+  got = await check(async () => stuck, 6);
+  ok('two that never end, ahead of an honest time: it is checked, and they are left and said', got.checked === 1 && got.blind === 2 && got.left === 2 && !got.lost && !got.aside && (await rows('Behind')).state === 1, [got, await said()]);
+  Object.assign(LIMIT, { first: 25e3, game: 600e3, all: 80e3 });
+  await send('Behind2', base);
+  const t1 = Date.now();
+  got = await check(async () => stuck, 6);
+  ok('no time for all of them: what wasn\'t looked at is said, and the check ends when it should', got.checked === 1 && got.left === 2 && got.lost === 2 && !got.blind && !got.aside && Date.now() - t1 < 120e3, [got, Date.now() - t1]);
+  Object.assign(LIMIT, was2);
+  gone(stuck);
 
   // A recording the game can't be played by, and a page that can't be played by at all.
   const bad = copy({ 'weekly.js': '\n;{ const step = simStep; simStep = (dt) => { if (S.tick > 600) throw new Error(\'no more\'); step(dt); }; }\n' }), none = copy({ 'weekly.js': '\n;simStep = () => { throw new Error(\'no more\'); };\n' }), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'boards-judge-'));
