@@ -43,6 +43,7 @@ class Piece(Wk.Work):
 def new(seed=5):
     s = Piece(seed); Wk.common(s, 'b')
     for i, c in enumerate(('#6b5238', '#75593c', '#5f4a34', '#7d6244')): s.m[f'plank{i}'] = skin(f'plank{i}', c, .9, tone=.32, grime=.5, edge=.25, dust=('#6f6552', .3))
+    s.m['asphalt'] = skin('asphalt', '#121317', .92, tone=.12, grime=.35, dust=('#2c2a27', .12))
     s.m['strip'] = skin('strip', '#c3ccd1', .35, .3, edge=.2, grime=.2); s.m['red2'] = s.m.get('red2') or skin('red2', '#a8322a', .5)
     return s
 
@@ -86,6 +87,26 @@ def edge(s, P, N, L, deep):
 
 def plank(s, Q, m=None):
     Q = Wk.sorted_ccw(Q); s.prism(m or f'plank{int(s.R.integers(4))}', Q, -.045, s.rnd(-.004, 0), .006); c = Q.mean(0); s.prism('black', c + (Q - c) * 1.06, -.06, -.02)
+
+
+def paved(s, arms, W, ramp=None):
+    """A road deck: asphalt in one sheet (the owner, Dec 28 2026: road bridges in asphalt, not planks), a narrow steel joint at the tile's edge. `ramp`: its half toward the land in steel plate."""
+    r = .5 - W; two = len(arms) == 2 and arms not in ('ew', 'ns'); ns = 'e' not in arms and 'w' not in arms; lay = lambda Q, m='asphalt': s.prism(m, Wk.sorted_ccw(Q) if len(Q) == 4 else Q, -.06, 0, 0)
+    if two:
+        c = np.array(ARMS[arms[0]]) * .5 + np.array(ARMS[arms[1]]) * .5; sg = np.sign(c); k = np.linspace(0, math.pi / 2, 25); D = lambda t: np.array([-sg[0] * math.cos(t), -sg[1] * math.sin(t)])
+        for a, b in zip(k[:-1], k[1:]): lay([c + D(a) * (.5 + W), c + D(b) * (.5 + W), c + D(b) * r, c + D(a) * r])
+        lay([(-W, sg[1] * .5), (W, sg[1] * .5), (W, sg[1] * .75), (-W, sg[1] * .75)]); lay([(sg[0] * .5, -W), (sg[0] * .75, -W), (sg[0] * .75, W), (sg[0] * .5, W)])
+    elif ramp:
+        for t0, t1 in ((-.75, -.02), (-.02, .75)):
+            m = ramp((t0 + t1) / 2, 0) if not ns else ramp(0, (t0 + t1) / 2); lay([(t0, -W), (t1, -W), (t1, W), (t0, W)] if not ns else [(-W, t0), (W, t0), (W, t1), (-W, t1)], m or 'asphalt')
+    else:
+        if not ns: lo, hi = -.75 if 'w' in arms else -W, .75 if 'e' in arms else W; lay([(lo, -W), (hi, -W), (hi, W), (lo, W)])
+        for d, sy in (('n', 1), ('s', -1)):
+            if d not in arms: continue
+            X = lambda y, side: W if side not in arms or y >= .5 else .5 - math.sqrt(max(0, r * r - (.5 - y) ** 2)); e = [0, .75] if ns else [*np.linspace(W, .5, 13), .75]
+            for y0, y1 in zip(e[:-1], e[1:]): lay([(-X(y0, 'w'), sy * y0), (X(y0, 'e'), sy * y0), (X(y1, 'e'), sy * y1), (-X(y1, 'w'), sy * y1)])
+    for a in arms:  # the joints
+        x, y = np.array(ARMS[a]) * .5; s.box('iron', x - (.007 if x else W - .03), x + (.007 if x else W - .03), y - (.007 if y else W - .03), y + (.007 if y else W - .03), 0, .003)
 
 
 def deck(s, arms, W, ramp=None):
@@ -133,7 +154,7 @@ def bridge(style, piece):
     if piece.startswith('ramp'):  # its half toward the land in ribbed steel plate, running down
         v = ARMS[side]; ramp = lambda x, y: 'iron2' if x * v[0] + y * v[1] > -.02 else None
         s.q = dict(w=0, n=1, e=2, s=3)[side]; [s.box('yellow' if k % 4 == 0 else 'steel', -.03 - k * .03125, -.022 - k * .03125, -W + .05, W - .05, -.002, .007) for k in range(8)]; s.q = 0
-    deck(s, arms, W, ramp); E = edges(arms, W); [edge(s, *e, deep) for e in E]
+    (deck if style == 'railbridge' else paved)(s, arms, W, ramp); E = edges(arms, W); [edge(s, *e, deep) for e in E]
     if style != 'railbridge' and not ramp: lane(s, arms)
     for x in np.arange(-.75, .76, .25):  # cross beams under the deck
         if arms == 'ew' or 's' not in arms and 'e' in arms and 'w' in arms: s.rod('rust', (x, -W, -DEEP[style]), (x, W, -DEEP[style]), .02, 6)
@@ -172,7 +193,7 @@ def abut(side):
     """A Viaduct's tile on the cliff top, its span leaving toward `side`."""
     s = new(6); W = .36; s.q = dict(w=0, n=1, e=2, s=3)[side]
     s.prism('conc', [(-.2, -.47), (.44, -.47), (.47, -.44), (.47, .44), (.44, .47), (-.2, .47)], -.1, .02, .02); [s.box('conc', -.8, -.2, *sorted((e * W, e * .47)), -.1, .02) for e in (-1, 1)]; s.box('asphalt', -.18, .8, -W, W, .0, .026)
-    for i in range(-12, -3): plank(s, [(i / 16 + .004, -W), (i / 16 + .0585, -W), (i / 16 + .0585, W), (i / 16 + .004, W)])
+    s.box('asphalt', -.8, -.18, -W, W, -.06, .0)
     s.box('iron', -.21, -.16, -W, W, .0, .034); [s.box('yellow', x - .06, x + .06, -.011, .011, .026, .03) for x in (0, .25, .5)]; [s.box('yellow', x - .06, x + .06, -.011, .011, .002, .006) for x in (-.5, -.27)]
     for e in (-1, 1):
         s.box('yellow', -.8, .44, *sorted((e * W, e * (W + .035))), 0, .06); [s.rod('yellow', (x, e * (W + .018), 0), (x, e * (W + .018), .14), .010, 6) for x in np.arange(-.625, .4, .25)]; [s.rod('yellow', (-.8, e * (W + .018), z), (.40, e * (W + .018), z), .0085, 6) for z in (.08, .14)]
