@@ -4238,6 +4238,7 @@ function aiRailMend(p) {
   P.railCut = P.railCut.filter((t) => {
     if (S.rail[t] || wayPlanBy('railPlan', t, p)) return false;
     const i = t % S.W, j = (t / S.W) | 0;
+    if (roadKept(p, t)) return true; // (a foe's Grader cleared it: not for now, roadKeepOff)
     if (gunCovers(p, t) || nearestEnemyBot(p, i + 0.5, j + 0.5, 7, false, false, true, armedThreat)) return true; // (later)
     if (railBlocked(p, t)) return false; // (something stands there now)
     queueRail(p, t);

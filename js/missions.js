@@ -412,6 +412,23 @@ const KIT7 = [...KIT6, 'farm'];
 const KIT8 = [...KIT7, 'grower'];
 
 /**
+ * An old road nobody owns, `n` tiles in a line on level open ground just outside lander L's land, where robots can walk to
+ * it (for Clear road): the nearest place there is. A line runs along a row or a column with open ground on one side.
+ */
+function oldRoad(S, L, n) {
+  let best = null, bd = Infinity;
+  const z = S.zone[tIdx(L.x, L.y + 2)], ok = (i, j) => { const t = inMap(i, j) ? tIdx(i, j) : -1; return t >= 0 && S.terrain[t] === T_GROUND && S.owner[t] < 0 && !S.bAt[t] && !S.res[t] && !S.ramp[t] && !S.road[t] && S.zone[t] === z && walkable(t); };
+  for (let j = 1; j < S.H - 1; j++) for (let i = 1; i < S.W - 1; i++) for (const [di, dj] of [[1, 0], [0, 1]]) {
+    const d = (i + di * n / 2 - L.x) ** 2 + (j + dj * n / 2 - L.y) ** 2;
+    if (d >= bd) continue;
+    let fine = true;
+    for (let k = 0; k < n && fine; k++) fine = ok(i + di * k, j + dj * k) && ok(i + di * k + dj, j + dj * k + di) && S.elev[tIdx(i + di * k, j + dj * k)] === S.elev[tIdx(i, j)];
+    if (fine) { bd = d; best = [i, j, di, dj]; }
+  }
+  if (best) for (let k = 0; k < n; k++) setRoad(best[0] + best[2] * k, best[1] + best[3] * k, true, -1);
+}
+
+/**
  * For a mission's setup: the colony the player has built so far. Each building of `types`, finished, where the rival
  * AI would put it (aiFindSpot), joined to the roads (a Fuel Station with 4 Fuel in it); a type with no spot is
  * skipped. Then an Agribot for each Bio Farm and Grove Planter beyond the one the colony lands with, and `workers`
@@ -1772,12 +1789,13 @@ const MISSIONS = [
     id: 'earthworks', name: 'Cut and Fill', chapter: 'Sea and Sky',
     brief: 'The ground the Pathfinder surveyed has moved in seventy-one years. Order a Grader, level the land and fill the shallows out to the island.',
     intro: [
-      '<b>Build → Terraform</b> (<kbd>6</kbd>) plans earthworks: Raise, Lower, Flatten, Fill shallows, Dig channel and Break Ramp.',
+      '<b>Build → Terraform</b> (<kbd>6</kbd>) plans earthworks: Raise, Lower, Flatten, Fill shallows, Dig channel, Break Ramp and Clear road.',
       'A <b>Grader</b>, ordered at the Bot Foundry, does the work (and builds Ramps, if one is free nearby); Workers never do Terraform jobs.',
       'Dug earth comes out as Stone crates for the Haulers. Raised and filled ground takes Stone.',
       'Fill shallows turns water beside land into land, up to 6 tiles out from the shore: drag out from the shore for a land bridge.',
       'Dig channel does the reverse: use it for a moat in front of your walls, or a canal that lets ships sail inland.',
       '<b>Break Ramp</b> (<kbd>Y</kbd>) removes a Ramp, yours or an enemy\'s, so robots can no longer climb the cliff there. Use it to stop an enemy army. A new Ramp (Paths → Ramps) opens the way again.',
+      '<b>Clear road</b> (<kbd>J</kbd>) removes an enemy\'s road or track, or an old one nobody owns, on any land: do it first where one is in the way of your earthworks.',
       'Planned tiles show a dashed outline and the job\'s mark; an orange dash and a Stone pip mean it waits for Stone, a gray bar fills as the Grader works.',
       'Graders pick their own jobs, but you can also give one orders: <kbd>Shift</kbd>+<kbd>J</kbd> finds it, even resting in a building. Right-click ground and it waits there; right-click a site and it works that one. <b>Back to automatic</b> on its panel.',
     ],
@@ -1786,6 +1804,7 @@ const MISSIONS = [
       kit(S, KIT6, 4);
       const L = getE(S.players[0].lander);
       L.stock.stone += 60; L.stock.alloy += 6; L.stock.chip += 6; L.stock.fuel += 10;
+      oldRoad(S, L, 4); // (to clear: no colony's)
     },
     goals: [
       { kind: 'bots', type: 'grader', n: 1, at: 'foundry',
@@ -1807,6 +1826,10 @@ const MISSIONS = [
         count: (P) => P.stats.tfunramp || 0,
         hint: '<b>Terraform</b> → <b>Break Ramp</b> (<kbd>Y</kbd>): tap a Ramp (a slope up a cliff), then <b>Terraform</b>.',
         ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-tf='unramp'], #tf-seg [data-tf='unramp'], #banner-ok" },
+      { kind: 'unroad', n: [2, 3, 4], text: 'Clear {n} tiles of old road',
+        count: (P) => P.stats.tfunroad || 0,
+        hint: '<b>Terraform</b> → <b>Clear road</b> (<kbd>J</kbd>): drag along the old road, then <b>Terraform</b>.',
+        ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-tf='unroad'], #tf-seg [data-tf='unroad'], #banner-ok" },
       { kind: 'graderHand', n: 1, text: 'Send a Grader by hand',
         count: (P) => P.stats.grHand || 0,
         hint: '<kbd>Shift</kbd>+<kbd>J</kbd> selects a Grader, even one resting; then right-click ground or a Terraform site.',

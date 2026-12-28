@@ -2898,7 +2898,7 @@ const BUILD_KEYS = {
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
   // and stage 3's: the Seam drIll (I), the Seed Mast (G, for Grow: S pans), the Thermal Plant (T); stage 4's: the Earth banK (K),
   // the Fire Trench (X, as Walls), Dragon's Teeth (Z), caVe in (V) and the slUice (U). (The Sap Head, Q, left the menu for the Tunneler: old saves keep theirs.)
-  terra: { 'tf-raise': 'r', 'tf-lower': 'l', 'tf-flatten': 'f', 'tf-fill': 'h', 'tf-dig': 'c', 'tf-unramp': 'y', 'tf-soil': 'o', 'tf-reclaim': 'e', composter: 'm', nursery: 'n', wpump: 'p', seamdrill: 'i', seedmast: 'g', thermal: 't', 'tf-bank': 'k', 'tf-trench': 'x', 'tf-teeth': 'z', 'tf-cave': 'v', sluice: 'u' },
+  terra: { 'tf-raise': 'r', 'tf-lower': 'l', 'tf-flatten': 'f', 'tf-fill': 'h', 'tf-dig': 'c', 'tf-unramp': 'y', 'tf-unroad': 'j', 'tf-soil': 'o', 'tf-reclaim': 'e', composter: 'm', nursery: 'n', wpump: 'p', seamdrill: 'i', seedmast: 'g', thermal: 't', 'tf-bank': 'k', 'tf-trench': 'x', 'tf-teeth': 'z', 'tf-cave': 'v', sluice: 'u' },
 };
 const BUILD_TAB_KEYS = { gather: '1', make: '2', move: '3', defend: '4', mega: '5', terra: '6' };
 /**
@@ -4772,7 +4772,7 @@ function menuMsg(m) { $('m-import-msg').textContent = m; $('m-import-msg').hidde
  * If it can't be started, the menu comes back and it's false.
  */
 function enterLoaded(prev) {
-  try { enterGame(true); updateHUD(); return true; } catch (e) {
+  try { enterGame(true); updateHUD(); countResume(); return true; } catch (e) {
     console.error('Terrafall: a save loaded but could not be started.', e);
     S = prev;
     toMenu();
@@ -7664,7 +7664,7 @@ function viaductTap(i, j) {
 
 function buildingAtTap(i, j, wx, wy) {
   let at = inMap(i, j) && S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
-  if (!at && inMap(i, j)) at = rampBreakAt(tIdx(i, j)); // (a Break Ramp plan: off the building layer)
+  if (!at && inMap(i, j)) at = rampBreakAt(tIdx(i, j)) || roadClearAt(tIdx(i, j)); // (a Break Ramp or Clear road plan: off the building layer)
   if (!at) for (const b of S.buildings) {
     if (!b.dead && b.type === 'lander' && dist2(b.x + 0.5, b.y + 0.5, wx, wy) < 1.1) { at = b; break; }
   }
@@ -13758,7 +13758,7 @@ function briefList(b, list, narr) {
  * countdown (COUNT_IN seconds, from when the map is drawn; the owner, Dec 27 2026: "loads in but doesn't start for like 5
  * seconds"). A mission and a co-op scenario keep the card: it says what to do. Multiplayer counted down already (mpLaunch).
  */
-const COUNT_IN = 5, COUNT_GO = 0.6;
+const COUNT_IN = 5, COUNT_BACK = 3, COUNT_GO = 0.6;
 function showBriefing(log) {
   const items = S.msgs.splice(0), auto = typeof navigator !== 'undefined' && navigator.webdriver && !window.BOTFALL_BRIEF;
   // (who landed where first, then the rest as they came: the map, the rivals, the Trade Posts, the rules)
@@ -13770,16 +13770,7 @@ function showBriefing(log) {
   if (auto) { voiceOpening(); S.msgs.push(...items); return; }
   if (!S.mission && !S.scen) {
     if (MP.on) { voiceOpening(); return; }
-    const st = S.settings, P = SHAPE_PRESETS[st.shape] || {};
-    $('ci-eye').textContent = [S.weekly ? 'Weekly Planet' : S.daily ? 'Daily Planet' : S.contingency ? 'Contingency' : S.horde ? 'Horde' : S.mode === 'colony' ? 'Colony' : 'Versus', S.mode !== 'colony' && !S.contingency && DIFFICULTY[S.difficulty] ? DIFFICULTY[S.difficulty].label : ''].filter(Boolean).join(' · ');
-    $('ci-map').textContent = S.contingency ? $('br-title').textContent : P.name || '';
-    $('ci-n').textContent = 'Loading';
-    $('ci-hint').textContent = '';
-    $('countin').className = 'countin loading';
-    $('countin').hidden = false;
-    if (document.activeElement) document.activeElement.blur();
-    UI.briefing = { count: true, t: 0, last: performance.now(), n: 0, paused: true };
-    UI.paused = true;
+    countStart(COUNT_IN);
     return;
   }
   voiceOpening(); // (the Carrier's line as the lander comes down: js/voice.js)
@@ -13793,6 +13784,24 @@ function showBriefing(log) {
   $('br-fill').style.width = '100%';
   $('briefing').hidden = false;
 }
+/** A saved game taken up again (enterLoaded): it stands still while the map loads, then counts down from COUNT_BACK (the owner, Dec 27 2026). */
+function countResume() {
+  if (MP.on || UI.watch || S.winner >= 0 || (typeof navigator !== 'undefined' && navigator.webdriver && !window.BOTFALL_BRIEF)) return;
+  countStart(COUNT_BACK, true);
+}
+/** The countdown over the paused game, `from` seconds of it; `back`: into a game begun before. */
+function countStart(from, back) {
+  const st = S.settings, P = SHAPE_PRESETS[st.shape] || {};
+  $('ci-eye').textContent = [S.mission ? 'Mission' : S.weekly ? 'Weekly Planet' : S.daily ? 'Daily Planet' : S.contingency ? 'Contingency' : S.horde ? 'Horde' : S.mode === 'colony' ? 'Colony' : 'Versus', S.mode !== 'colony' && !S.mission && !S.contingency && DIFFICULTY[S.difficulty] ? DIFFICULTY[S.difficulty].label : ''].filter(Boolean).join(' · ');
+  $('ci-map').textContent = back ? (S.mission && missionDef(S.mission) || P).name || '' : S.contingency ? $('br-title').textContent : P.name || '';
+  $('ci-n').textContent = 'Loading';
+  $('ci-hint').textContent = '';
+  $('countin').className = 'countin loading';
+  $('countin').hidden = false;
+  if (document.activeElement) document.activeElement.blur();
+  UI.briefing = { count: true, from, back: !!back, t: 0, last: performance.now(), n: 0, paused: true };
+  UI.paused = true;
+}
 function closeBriefing() {
   const b = UI.briefing;
   if (!b) return;
@@ -13800,20 +13809,20 @@ function closeBriefing() {
   $('briefing').hidden = true;
   if (b.count) {
     const el = $('countin');
-    if (UI.inGame) { el.classList.add('out'); setTimeout(() => { if (!UI.briefing) el.hidden = true; }, 450); voiceOpening(); } else el.hidden = true;
+    if (UI.inGame) { el.classList.add('out'); setTimeout(() => { if (!UI.briefing) el.hidden = true; }, 450); if (!b.back) voiceOpening(); } else el.hidden = true;
   }
   if (b.paused && UI.inGame) UI.paused = false;
 }
 /** A click or a key during the countdown: start now (not while the map is still loading, nor by the click that began the game). */
-function countSkip() { const b = UI.briefing; if (b && b.count && b.t > 0.5 && b.t < COUNT_IN) b.t = COUNT_IN; }
+function countSkip() { const b = UI.briefing; if (b && b.count && b.t > 0.5 && b.t < b.from) b.t = b.from; }
 /** The countdown's clock: it stands while the map loads and while the page is out of sight. */
 function countTick(b, waits, now) {
   const dt = Math.min(0.25, (now - b.last) / 1000), el = $('countin'), num = $('ci-n');
   b.last = now;
   if (waits) return;
   b.t += dt;
-  if (b.t >= COUNT_IN + COUNT_GO) { closeBriefing(); return; }
-  const n = Math.ceil(COUNT_IN - b.t), say = n > 0 ? String(n) : 'Go';
+  if (b.t >= b.from + COUNT_GO) { closeBriefing(); return; }
+  const n = Math.ceil(b.from - b.t), say = n > 0 ? String(n) : 'Go';
   if (num.textContent === say) return;
   num.textContent = say;
   el.className = 'countin' + (n > 0 ? '' : ' go');
