@@ -21,6 +21,7 @@ const TF_TOOLS_UI = {
   fill: { card: 'Turns water into land.', key: 'h', name: 'Fill shallows', glyph: '◢', how: `Water beside land becomes land, up to ${TERRA.reach} tiles from the original shore. Drag out from the shore to make a land bridge.` },
   dig: { card: 'Turns land into water.', key: 'c', name: 'Dig channel', glyph: '≈', how: 'Land beside water becomes water. Use it for moats, for ship canals, and for irrigation ditches a Water Pump fills. Drag in from the shore.' },
   unramp: { card: 'Removes a Ramp, yours or an enemy\'s.', key: 'y', name: 'Break Ramp', glyph: '⟋', how: `Mark a Ramp, yours or an enemy's (in their land too): a Grader drives there and digs it out in about ${TERRA.time} s (you get ${TERRA.dug} Stone), and the cliff can't be climbed there anymore. A road on it is removed too, and so is an enemy's track. Remove your own track first. On an enemy's Ramp the Grader works under fire: escort it.` },
+  unroad: { card: 'Removes an enemy\'s road.', key: 'j', name: 'Clear road', glyph: '⌿', how: `Drag along an enemy's road or track, on any land, or an old road nobody owns: a Grader tears it up, about ${TERRA.road} s a tile, so you can terraform or build there. Take up your own roads in Paths. Bridges and tunnels stay. On an enemy's road the Grader works under fire: escort it.` },
   // Stage 2 (SOIL): the Grader's soil jobs.
   soil: { card: 'Makes soil richer.', key: 'o', name: 'Spread soil', glyph: '▦', how: `Spread humus over a tile: it grows a step richer (barren, improving, rich). ${SOIL.spread.fiber} Fiber and ${SOIL.spread.stone} Stone a tile. Drag over tiles.` },
   reclaim: { card: 'Clears damaged ground.', key: 'e', name: 'Reclaim', glyph: '✚', how: 'Clear a crater, scorched or burned ground, or a grove back to usable ground. Drag over tiles.' },
@@ -34,7 +35,7 @@ function tfCards() {
     const T = TF_TOOLS_UI[k];
     return `<button class="bcard tf-card" data-tf="${k}" data-g="terra" title="${T.name}: ${T.how.replace(/"/g, '&quot;')}"><kbd data-tab="${BUILD_TAB_KEYS.terra}" data-key="${T.key.toUpperCase()}">${T.key.toUpperCase()}</kbd>` +
       `<div class="tf-glyph tf-${k}" aria-hidden="true">${T.glyph}</div><div class="bname">${T.name}</div><div class="bhave">${T.card}</div></button>`;
-  }).join('') + (typeof t2Cards === 'function' ? t2Cards() : '') + (typeof t3Cards === 'function' ? t3Cards() : '') + (typeof t4Cards === 'function' ? t4Cards() : '') + `<p class="tf-note" data-g="terra">${n ? `${n} Grader${n === 1 ? '' : 's'} to do the work.` : 'A <b>Grader</b> does the work: order one at the Bot Foundry.'} Not on a rival's land, or under buildings, roads, track, pipes or resources (except Break Ramp, which works on any enemy's Ramp).</p>`;
+  }).join('') + (typeof t2Cards === 'function' ? t2Cards() : '') + (typeof t3Cards === 'function' ? t3Cards() : '') + (typeof t4Cards === 'function' ? t4Cards() : '') + `<p class="tf-note" data-g="terra">${n ? `${n} Grader${n === 1 ? '' : 's'} to do the work.` : 'A <b>Grader</b> does the work: order one at the Bot Foundry.'} Not on a rival's land, or under buildings, roads, track, pipes or resources (except Break Ramp and Clear road, which work on any enemy's Ramp or road).</p>`;
 }
 function tfBind(body) { for (const el of body.querySelectorAll('.bcard[data-tf]')) el.onclick = () => tfStart(el.dataset.tf); }
 
@@ -94,6 +95,57 @@ function tfBanner() {
   if (typeof bannerMissionHint === 'function') bannerMissionHint();
 }
 
+/**
+ * Break Ramp: the tile meant by tile t, itself if it's a Ramp, else a Ramp right beside it that can be broken (a road hides
+ * the slope under it, so a click a tile off still finds it; the owner, Dec 27 2026). Other tools: t.
+ */
+function tfSnap(tool, t) {
+  if (tool !== 'unramp' || t < 0 || S.ramp[t]) return t;
+  const near = tfSides(t).filter((u) => S.ramp[u] && !rampBreakJob(ME, u).why);
+  return near.find((u) => S.road[t] && S.road[u]) ?? near[0] ?? t;
+}
+/** Does a drag with `tool` take tile t up? Break Ramp only Ramps and Clear road only others' roads: what lies between is passed over. */
+function tfDragTakes(tool, t) {
+  if (tool === 'unramp') return !!S.ramp[t];
+  if (tool === 'unroad') return !!(S.road[t] || (S.rail && S.rail[t])) && wayOwner(t) !== ME && !crossTile(t);
+  return true;
+}
+/** What Break Ramp or Clear road can work on in the whole map, looked over twice a second: [tiles]. */
+function tfTargets(tool) {
+  const C = R.tfTargets;
+  if (C && C.of === S && C.tool === tool && Math.abs(R.time - C.at) < 0.5) return C.list;
+  const list = [], job = tool === 'unramp' ? rampBreakJob : roadClearJob;
+  for (let t = 0, N = S.W * mapRows(); t < N; t++) if ((tool === 'unramp' ? S.ramp[t] : tfDragTakes(tool, t)) && !job(ME, t).why) list.push(t);
+  R.tfTargets = { of: S, tool, at: R.time, list };
+  return list;
+}
+/** With Break Ramp or Clear road picked, everything it can work on is lit: a Ramp under a road can't be seen otherwise. */
+function tfDrawTargets(ctx, ox, oy, z, inView, F) {
+  if (F.tool !== 'unramp' && F.tool !== 'unroad') return;
+  const ramp = F.tool === 'unramp';
+  ctx.save();
+  ctx.strokeStyle = TF_COL.unramp; ctx.fillStyle = TF_COL.unramp; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const t of tfTargets(F.tool)) {
+    const i = t % S.W, j = (t / S.W) | 0;
+    if (!inView(i, j, 1) || F.list.includes(t)) continue;
+    const x = ox + i * z, y = oy + j * z;
+    ctx.globalAlpha = ramp ? 0.34 : 0.26; ctx.fillRect(x, y, z, z);
+    if (!ramp) continue;
+    ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.strokeRect(x + z * 0.03, y + z * 0.03, z * 0.94, z * 0.94);
+    // Two chevrons up the slope.
+    const up = tfSide(t, (u) => S.terrain[u] === T_GROUND && S.elev[u] === S.elev[t] + 1), dn = up ? null : tfSide(t, (u) => S.terrain[u] === T_GROUND && S.elev[u] === S.elev[t] - 1);
+    const [dx, dy] = up || (dn ? [-dn[0], -dn[1]] : [0, -1]);
+    if (z < 14) continue;
+    ctx.beginPath();
+    for (const o of [-0.16, 0.12]) {
+      const cx = x + z / 2 + dx * o * z, cy = y + z / 2 + dy * o * z, a = z * 0.2, b = z * 0.14;
+      ctx.moveTo(cx - dy * a - dx * b / 2, cy + dx * a - dy * b / 2); ctx.lineTo(cx + dx * b, cy + dy * b); ctx.lineTo(cx + dy * a - dx * b / 2, cy - dx * a - dy * b / 2);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** A drag on the map in the Terraform mode (from onRoadPaint). */
 function tfPaint(i, j, first) {
   const F = UI.tf;
@@ -108,7 +160,7 @@ function tfPaint(i, j, first) {
   } else {
     if (first) F.last = null;
     const from = F.last || { i, j };
-    for (const [x, y] of tileLine(from.i, from.j, i, j)) { const u = tIdx(x, y); if (!F.list.includes(u)) F.list.push(u); }
+    for (const [x, y] of tileLine(from.i, from.j, i, j)) { const u = tIdx(x, y); if (!F.list.includes(u) && tfDragTakes(F.tool, u)) F.list.push(u); }
     F.last = { i, j };
   }
   tfBanner();
@@ -120,7 +172,7 @@ function tfTap(i, j) {
   if (!F || !inMap(i, j)) return;
   if (F.tool === 'sap') { sapTap(i, j); return; }
   if (F.tool === 'ridge') { ridgeTap(i, j); return; }
-  const t = tIdx(i, j);
+  const t = tfSnap(F.tool, tIdx(i, j));
   if (F.tool === 'flatten') {
     if (F.start < 0 || F.list.length > 1 || F.start === t) { F.start = t; F.end = t; F.list = [t]; }
     else { F.end = t; F.list = tfRect(F.start, t); }
@@ -178,7 +230,7 @@ function tfKey(k) {
  */
 
 /** The jobs' tints and glyph colours (the canvas legend): raise warm, lower cool, flatten pale, fill and dig blue. */
-const TF_COL = { unramp: '#ff8f6a', up: '#ffc46e', down: '#8fd8ff', flatten: '#ecf0f4', fill: '#78c8ff', dig: '#5fc8ff', soil: '#c8925a', clear: '#a6e08c', bank: '#d49a6a', trench: '#b9b2a6', teeth: '#e6e2da', ewfix: '#ffd166', cave: '#c8a8ff' };
+const TF_COL = { unramp: '#ff8f6a', unroad: '#ff8f6a', up: '#ffc46e', down: '#8fd8ff', flatten: '#ecf0f4', fill: '#78c8ff', dig: '#5fc8ff', soil: '#c8925a', clear: '#a6e08c', bank: '#d49a6a', trench: '#b9b2a6', teeth: '#e6e2da', ewfix: '#ffd166', cave: '#c8a8ff' };
 const TF_FRESH = 180; // (seconds of game time new ground takes to weather into the biome's)
 /** Fresh, turned soil for each biome (RGB): the Rust's red-brown earth, darker and browner in the forests and swamps. */
 const TF_SOIL = {
@@ -297,7 +349,7 @@ function tfInfo(b) {
     const side = b.tf.k === 'fill' ? tfSide(t, (u) => S.terrain[u] === T_GROUND) : b.tf.k === 'dig' ? tfSide(t, (u) => S.terrain[u] === T_WATER) : null;
     if (side) I.dir = [-side[0], -side[1]]; else if (b.tf.k === 'fill' || b.tf.k === 'dig') I.dir = [1, 0];
   }
-  if (b.tf.k === 'down' || b.tf.k === 'up' || b.tf.k === 'soil' || b.tf.k === 'clear' || b.tf.k === 'unramp') {
+  if (b.tf.k === 'down' || b.tf.k === 'up' || b.tf.k === 'soil' || b.tf.k === 'clear' || rampBreakSite(b)) {
     // A cut starts on the side its Grader works from and moves away from it (west to east until one is there).
     const g = tfGrader(b);
     if (g && g.task.phase !== 'go' && !I.locked) { const di = Math.sign(Math.round(b.x + 0.5 - g.x)), dj = Math.sign(Math.round(b.y + 0.5 - g.y)); if (di || dj) { I.dir = di ? [di, 0] : [0, dj]; I.locked = true; } }
@@ -387,7 +439,7 @@ function tfSiteGround(ctx, b, x, y, z, ox, oy, saver) {
   };
   const along = (a, c = 0.5) => (di ? [di > 0 ? x + a * z : x + z - a * z, y + c * z] : [x + c * z, dj > 0 ? y + a * z : y + z - a * z]);
   const heap = (kind, a, c, r, v) => { const [hx, hy] = along(a, c), img = tfHeap(kind, bio, v); ctx.drawImage(img, hx - r * z * 1.39, hy - r * z * 1.39, r * z * 2.78, r * z * 2.78); };
-  if (J.k === 'down' || J.k === 'unramp') { // (Break Ramp: the slope cut back the same way)
+  if (J.k === 'down' || J.k === 'unramp' || J.k === 'unroad') { // (Break Ramp: the slope cut back the same way; Clear road: the road scraped off)
     if (k <= 0) return; // (planned, not started: the ground as it is)
     // Lower (and Flatten down): the cut opens from the Grader's side, its face moving across; a spoil heap grows
     // beside it. The pit's far walls lit, the near ones in shade (light from the upper left).
@@ -529,6 +581,10 @@ function tfPlanTile(ctx, x, y, z, k, prog, owed, mine, dir, work) {
       both([[cx + s * 0.05, cy - s * 0.25], [cx + s * 0.45, cy - s * 0.05], [cx + s * 0.45, cy - s * 0.95], [cx + s * 1.25, cy - s * 0.95]]);
       both([[cx - s * 0.35, cy - s * 0.55], [cx - s * 0.05, cy - s * 0.85]]);
       both([[cx - s * 0.05, cy + s * 0.55], [cx + s * 0.3, cy + s * 0.85]]);
+    } else if (k === 'unroad') { // (Clear road: a road's two edges, struck through)
+      both([[cx - s * 1.2, cy - s * 0.6], [cx + s * 1.2, cy - s * 0.6]]);
+      both([[cx - s * 1.2, cy + s * 0.6], [cx + s * 1.2, cy + s * 0.6]]);
+      both([[cx - s * 0.7, cy + s * 1.15], [cx + s * 0.7, cy - s * 1.15]]);
     } else if (k === 'flatten') {
       for (const o of [-0.5, 0, 0.5]) both([[cx - s * 1.2, cy + o * s * 1.1], [cx + s * 1.2, cy + o * s * 1.1]]);
     } else if (k === 'fill') {
@@ -580,7 +636,7 @@ function tfPointer() {
  * a sap's or a ridge's start, a white tile outline. A tile already in the plan is left to the plan.
  */
 function tfDrawPointer(ctx, ox, oy, z, F) {
-  const t = tfPointer();
+  const t = tfSnap(F.tool, tfPointer());
   if (t < 0 || F.list.includes(t)) return;
   const x = ox + (t % S.W) * z, y = oy + ((t / S.W) | 0) * z;
   ctx.save();
@@ -603,6 +659,7 @@ function tfDrawPointer(ctx, ox, oy, z, F) {
 function tfDrawPlan(ctx, ox, oy, z, inView) {
   const F = typeof UI !== 'undefined' && UI.tf;
   if (R.mode !== 'terra' || !F) return;
+  tfDrawTargets(ctx, ox, oy, z, inView, F);
   tfDrawPointer(ctx, ox, oy, z, F);
   if (!F.prev || F.tool === 'sap' || F.tool === 'ridge') return; // (a sap's route: t4Marks; a ridge: t5Marks)
   ctx.save();
@@ -619,7 +676,7 @@ function tfDrawPlan(ctx, ox, oy, z, inView) {
     }
     const k = F.tool === 'flatten' ? 'flatten' : J.k, dir = J.k === 'dig' ? tfSide(t, (u) => tfWet(u, F.prev.plan) && u !== t) : null;
     tfPlanTile(ctx, x, y, z, k, 0, false, true, dir, false);
-    if (z >= 22 && J.k !== 'dig' && J.k !== 'soil' && J.k !== 'clear' && J.k !== 'unramp') { // (its new level, small in the corner)
+    if (z >= 22 && J.k !== 'dig' && J.k !== 'soil' && J.k !== 'clear' && J.k !== 'unramp' && J.k !== 'unroad') { // (its new level, small in the corner)
       ctx.font = `700 ${Math.max(9, z * 0.2)}px system-ui, sans-serif`;
       ctx.fillStyle = 'rgba(10,12,16,0.75)'; ctx.fillText(String(J.to), x + z * 0.8 + 1, y + z * 0.22 + 1);
       ctx.fillStyle = '#fff'; ctx.fillText(String(J.to), x + z * 0.8, y + z * 0.22);
@@ -632,7 +689,7 @@ function tfDrawPlan(ctx, ox, oy, z, inView) {
     ctx.strokeRect(x + z * 0.04, y + z * 0.04, z * 0.92, z * 0.92); ctx.setLineDash([]);
   }
   // The tile under the pointer: its level (what Flatten would level to).
-  if (R.hover >= 0 && z >= 14) {
+  if (R.hover >= 0 && z >= 14 && F.tool !== 'unramp' && F.tool !== 'unroad') {
     const t = R.hover, i = t % S.W, j = (t / S.W) | 0, lv = tfLevel(t);
     const lab = lv === null ? (S.terrain[t] === T_WATER ? 'water' : '—') : `level ${lv}`;
     ctx.globalAlpha = 0.95; ctx.font = `600 ${Math.max(10, z * 0.26)}px system-ui, sans-serif`;
@@ -688,7 +745,7 @@ function graderPose(u) {
   if (t && t.type === 'build' && t.phase !== 'go') {
     const s = getE(t.site), k = s && s.tf ? s.tf.k : 'up';
     if (s && s.progress > 0.86) return 'finishing';
-    return k === 'dig' || k === 'clear' || k === 'unramp' ? 'cutting' : k === 'down' ? (s.tf.n > 1 ? 'pushing' : 'cutting') : k === 'soil' ? 'pushing' : 'filling';
+    return k === 'dig' || k === 'clear' || k === 'unramp' || k === 'unroad' ? 'cutting' : k === 'down' ? (s.tf.n > 1 ? 'pushing' : 'cutting') : k === 'soil' ? 'pushing' : 'filling';
   }
   return u.path && u.pi < u.path.length ? 'driving' : 'idle';
 }

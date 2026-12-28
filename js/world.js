@@ -6350,9 +6350,18 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
  */
 function pylonAt(t) { return !!(S.bAt[t] && getE(S.bAt[t])?.type === 'magpylon'); }
 
+/** Does rival p leave tile t alone for now: a foe's Grader cleared a road there or close by (roadKeepOff in js/sim.js), off its own land? */
+function roadKept(p, t) {
+  const K = p >= 0 && S.players[p] && S.players[p].roadKeep;
+  if (!K || !K.length || S.owner[t] === p) return false;
+  const i = t % S.W, j = (t / S.W) | 0;
+  return K.some((k) => k.until > S.time && Math.abs(k.t % S.W - i) <= ROAD_KEEP.near && Math.abs(((k.t / S.W) | 0) - j) <= ROAD_KEEP.near);
+}
+
 function canRoad(owner, i, j, extra) {
   if (!inMap(i, j)) return false;
   const t = tIdx(i, j);
+  if (roadKept(owner, t)) return false;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !bridgeable(t)) return false; // (another's ground: only a bridge goes there. Asked first: on a big map late in a game that is most of what a road search asks about)
   if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t] && !riverOpen(t)) || liftWreckAt(t)) return false; // (The Hard Crossing: a bridge over the river's open water, never a road on its ice)
   if (voidTile(t)) return false; // (the void of The Ring: no road, bridge or tunnel)
@@ -8448,7 +8457,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const c of ['stock', 'inc']) if (b[c] != null) { if (!obj(b[c])) bad(); for (const g in b[c]) if (!ownKey(GOOD, g)) bad(); }
     if (b.route != null) deal(b.route); // a Trade Terminal's route
     // an Earthworks site's job (TERRA): raise or lower to a level, fill or dig
-    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.high && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.high)) bad();
+    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp', 'unroad'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.high && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.high)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)

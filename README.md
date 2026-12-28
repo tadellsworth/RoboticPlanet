@@ -2109,7 +2109,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   robots on the tile step off (ships to water: `moveOff`), routes over it are dropped. The tiles changed are kept in
   `S.tfTiles` (1 or 2, see above) and hashed (`hashState`: their terrain, level and ramp; with each site's job), so a game with none hashes
   as before. Rivals don't terraform yet (but they break and repair Ramps: below). Later stages (IDEAS.md): blasting cliffs, landslides, flooding. The mission
-  **Cut and Fill** (Sea and Sky) teaches it: a Grader, then Flatten, Fill shallows, Dig channel and Break Ramp, and last
+  **Cut and Fill** (Sea and Sky) teaches it: a Grader, then Flatten, Fill shallows, Dig channel, Break Ramp and Clear road (an old road
+  `oldRoad` lays by the start), and last
   a Grader sent by hand (`P.stats.grHand`). Stage 2 adds the Grader's Spread soil (O) and Reclaim (E): see the next entry.
   - **Graders by hand** (`GRADER_HAND` in `js/sim.js`; the owner's ask, Dec 10 2026, for micro-managing): Graders are
     `selectable` (a click; `Shift+J`/`nextGrader` in `js/ui.js` goes to each in turn, centering on the building one rests
@@ -2126,6 +2127,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     both. `gPost`, `gJob` and the `'gpark'` task's tile are hashed (`hashState`, marker -71) and checked by `checkSave`.
     Tests: tools/grader-hand-test.js (orders, waiting, a job worked, release, take-over, charging first, save/load,
     the fingerprint, two devices over the lockstep).
+  - **Clear road** (Dec 27 2026; tool `unroad`, key **J**: `roadClearJob`, `roadClearAt` in `js/sim.js`). A Grader tears up a tile of a
+    foe's road or track, or a road nobody owns, on any land, in `TERRA.road` (8) s, free (`wreckRoad`, `wreckRail`;
+    `P.stats.tfunroad`). Its site stands off the building layer, under fire, as Break Ramp's does (`rampBreakSite` is
+    true for both). A Ramp under the road stays. Refused: your own (Paths gives its goods back), an ally's, bridges and
+    tunnels, Passenger Town's streets, Trade Posts and other neutral sites. `tfWhere` names the tool where another
+    colony's road stops earthworks. A rival that is the clearer's foe plans no road or track within 2 tiles for 300 s, its own
+    land aside (`ROAD_KEEP`, `roadKeepOff`, `roadKept`; hashed). Both tools light up all they can work on (`tfTargets`, `tfDrawTargets` in
+    `js/terraform.js`), and a click beside a Ramp finds it (`tfSnap`). `tfApproach` has a Grader on the tile's own level
+    keep off the far side of a cliff. Test: tools/clear-road-test.js.
   - **Break Ramp** (Dec 2026; tool `unramp`, key **Y**: `rampBreakJob`, `rampBreak`, `rampBreakAt` in `js/sim.js`;
     `aiRamps`, `aiRampMend`, `aiRampBreak` in `js/ai.js`). A Grader digs a Ramp out (a map's or one built in Paths;
     the player's own anywhere, a foe's in its land too) in `TERRA.time` (24) s for `TERRA.dug` (2) Stone, nothing paid:
