@@ -451,11 +451,11 @@ how goods move.
   with a ghost that turns; every site and road is planned at once.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
-Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
+The Narrows, The Vale, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
 Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: see The map picker below). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played; Dec 27 2026, for now: The Walking Factory, slot 26, its stand-in Passenger Town) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
-with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
+with the map that stands in for each in `now` (Rift, The Narrows, Crossroads), because saves, saved planets, multiplayer
 settings, Observer mode's setup and the Contingency keep a map type as its index: every later index stays put. They are
 offered nowhere (`shapeLive`: the map picker, Random, Survey complete); `newGame` plays a removed one's
 stand-in (`liveShape`: a remembered menu choice, Observer setup or rematch on one gets it, and so does a Daily or Weekly Planet); a saved planet on one is left
@@ -3989,17 +3989,23 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`BOT_ACCEL`, `BOT_BRAKE`, `BOT_CORNER` in `js/defs.js`; trucks have their own, slower values).
 - **Frontier riches:** boulders, ore, crystal and oil hold more the further they are from the bases, up to 2.2× in the
   middle of the map; rich deposits sparkle. **Map shape: Long haul** on the new-game screen makes a narrow, long planet
-  (75% as wide, 170% as long) with the bases far apart, its Ore veins and Crystal clusters holding half as much again (`haulRich` 1.5, on Long Haul 2v2 too: the economy audit of Nov 26 2026, where the late game ran short of Chips because a colony's near fields worked out and the next lay far up the map); **Chokepoint** (the Narrows:
+  (75% as wide, 170% as long) with the bases far apart, its Ore veins and Crystal clusters holding half as much again (`haulRich` 1.5, on Long Haul 2v2 too: the economy audit of Nov 26 2026, where the late game ran short of Chips because a colony's near fields worked out and the next lay far up the map); **The Narrows** (Chokepoint until Dec 28 2026, `choke`:
   `narrowsPlan` and `narrowsShape` in js/world.js, its numbers in `NARROWS`) is two mountains that leave one wide neck
   in the middle, a third of the map or more. A steep hill stands in the neck, a ramp toward each colony, with rich
   Crystal and the Trade Post on it, and a lane 4 to 12 tiles wide (by map size) passes on either side. A shelf road 3 to 5
-  tiles wide, a level up, runs round each mountain: along the neck's edge at the middle line, over the lane, then out to a
+  tiles wide, a level up, runs around each mountain: along the neck's edge at the middle line, over the lane, then out to a
   ramp in the mountain's foot on each side. Rich Ore and an oil field lie at the neck's corners. Everything else is the planet's
   own ground, evened out toward the shape. The shape is laid out from the seed (its own `makeRng`), mirrored left to right
   on a coin toss; the outlines, the shelf roads' ends and the hill's lean differ by seed, the widths don't. `S.choke` holds
   the shelf roads' mouths (the row at the top of each ramp, the bottom half's: where a Wall shuts them), `S.chokeWide` the two lanes and the
   hill, never walled; `chokeKeepOff` keeps landmarks, nests and cave openings off all of them (tools/choke-test.js). Terrain
   Flat keeps its ground level but for the hill and the shelves. A save from before Dec 2026 keeps its belt of crags and channels.
+  **The Vale** (`vale`, two players; `VALE`, `valePlan` and `valeShape` in js/world.js) puts each colony behind its own ridge with a
+  wide gate and a narrow one down into a low valley, where most of the Ore, Crystal and Oil lies (half as rich again) with the
+  Trade Post on its middle. My wide gate faces the rival's narrow one. From Medium up two rocks (`VALE.block`) part the valley into three
+  lanes: gate to gate on each side, and one past the Trade Post. The seed deals which side the wide gate is on, how the valley bends and
+  the ridges' outline; the gates' width and column never change. `S.choke` holds the tiles that shut the narrow gate, `S.chokeWide`
+  the wide one's, `S.vale` the valley's depth and the gates (tools/vale-test.js).
   **Islands** (a taller map) puts each base on its own island, with two or three medium islands in the middle (by the
   seed: a facing pair, or one in the middle and a pair out to the sides; one on a Small map; for a free-for-all, three
   between the homes out toward the rim, sized to leave as much sea as a two-way map, around an islet in the middle) and
@@ -5646,7 +5652,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   through the walls on its routes says so to the player who gave it (`squadBreach`, `breachCheck`: the armor to shoot
   away against what the squad carries, `breachShots`, counting one reload near the wall for an attack, see
   `startReload`; a Bulwark never runs dry); the rival can ask before it orders (`attackBreach(owner, target, count, all)`
-  gives `{ need, shots, sent }`), and `sendToRally` returns it as `breach`. On Chokepoint maps the AI walls the mouth
+  gives `{ need, shots, sent }`), and `sendToRally` returns it as `breach`. On The Narrows and The Vale the AI walls the mouth
   of each shelf road on its side (in older saves, each channel) on every difficulty but Easy (a Warden on Easy too: `aiWalls`), from 8 minutes in
   (`AI_SHELF_WALLS`) out on no-one's land too. Its Gate goes on a mouth
   tile its bots can walk to from the Command Base without going through another mouth, and get on from to the middle
@@ -5699,7 +5705,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   an Easy Warden's came to 11, more than its army ever grew to). The **Steward** (`balanced`) is the plain AI with a little more of everything (Nov 26 2026: `econ` 1.1, `army` 1.15, `armyFrom` 0.8; as the plain AI it won 4 of 16 doctrine games, its economy lasting but its army never catching up; see docs/economy-balance-audit.md). The **Warden** (`turtle`):
   rare raids, a square ring of Walls and Gates six tiles around its Command Base (`aiTurtleWalls`: once it has
   `AI_TURTLE_KEEP` (3) Outposts, the side facing its rival first, at most `AI_TURTLE_WALLS` (12) pieces standing,
-  Chokepoint's narrow gate included; with the Murmur Active not before `AI_TURTLE_ACTIVE`, 20 minutes, and its `army` 1.15
+  The Vale's narrow gate included; with the Murmur Active not before `AI_TURTLE_ACTIVE`, 20 minutes, and its `army` 1.15
   there, `AI_ACTIVE_STYLE` over its doctrine in `aiStyle`: the parity pass of Nov 2026, when it won 3 of 16 on Active
   against 7 on Quiet, their Sappers breaking the ring its Cement went into; with it, 7 of 16), up to three Keeps from seven minutes (its first waits for 3 turrets and 3 Outposts),
   four Pulse Turrets (one every six minutes) and three front guns, no bombers, and its big push (`aiPush`, `push`): before

@@ -618,7 +618,7 @@ function aiFortWalls(p) {
 /**
  * A Turtle walls its base in: a square ring six tiles out from its Command Base, a Wall on each free tile and a Gate
  * where a road crosses, a few pieces at a time while Cement allows, the side facing its rival first, and no more than
- * AI_TURTLE_WALLS pieces standing in all (Chokepoint mouths included). (Balance audit, Nov 2026: with no cap it sank
+ * AI_TURTLE_WALLS pieces standing in all (The Narrows' and The Vale's mouths included). (Balance audit, Nov 2026: with no cap it sank
  * its Cement into 26 to 39 pieces by 18 minutes, built two turrets of its six, fell behind on Outposts and won 1.5 games
  * in 16.)
  */
@@ -4596,7 +4596,7 @@ function aiViaductSpot(p, home, E, onto) {
   return best;
 }
 
-/** From how long (s) into a game a rival walls off Chokepoint's shelf roads out on no-one's land too (aiWalls). */
+/** From how long (s) into a game a rival walls off The Narrows' shelf roads out on no-one's land too (aiWalls). */
 const AI_SHELF_WALLS = 480;
 
 /**
@@ -4701,7 +4701,7 @@ function aiWallGate(p, L, tiles, others, bottom, walls) {
   const home = new Uint8Array(W * S.H);
   for (const t of others) home[t] = 1;
   for (const t of tiles) home[t] = 1;
-  // (Chokepoint's lanes stay open: only our own half counts as home ground there, or it would run round through the
+  // (The Narrows' lanes and The Vale's wide gate stay open: only our own half counts as home ground there, or it would run round through the
   // lanes into the shelf road from its far end.)
   const m0 = Math.floor(S.H / 2) * W, far = S.chokeWide ? [bottom ? 0 : m0, bottom ? m0 : W * S.H] : null;
   if (far) home.fill(1, far[0], far[1]);

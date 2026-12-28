@@ -56,7 +56,7 @@ function webpSize(b) {
 
 // The map picker (js/ui.js) shows a map by its kind, group, line, picture and date: the comment over MAP_KINDS in js/defs.js says
 // what each is. A map still being built (hidden) is in no picker, so it needs none of it before it goes live.
-const PIC = { w: 800, h: 450, most: 60000 }, lacks = [], dated = SHAPE_PRESETS.findIndex((P) => P.added), pics = path.join(root, 'art/maps');
+const PIC = { w: 800, h: 450, most: 60000 }, lacks = [], dated = SHAPE_PRESETS.findIndex((P) => P.added && P.kind === 'special'), pics = path.join(root, 'art/maps');
 SHAPE_PRESETS.forEach((P, k) => {
   if (P.removed || P.hidden) return;
   const no = (what) => lacks.push(`${P.name} (SHAPE_PRESETS in js/defs.js) ${what}`), special = P.kind === 'special', f = path.join(pics, `${P.pic}.webp`);

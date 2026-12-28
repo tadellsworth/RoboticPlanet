@@ -1,4 +1,4 @@
-// Chokepoint (narrowsPlan, narrowsShape): on every size, over many seeds and the Terrain settings, the planet is crossed on
+// The Narrows (narrowsPlan, narrowsShape): on every size, over many seeds and the Terrain settings, the planet is crossed on
 // foot only by its five ways (the two lanes, the hill between them, the two shelf roads), each as wide as NARROWS says and
 // open by itself; the hill and the shelves are climbed only by their own ramps; every way is reached from its colony; no
 // ground near the shape is shut in; its fields lie where they should, and the map is the same turned half round.
@@ -12,7 +12,7 @@ const source = files.map((name) => readFileSync(path.join(__dirname, '..', 'js',
 
 const cases = new Function('assert', 'sfx', 'SEEDS', source + `
   const shape = SHAPE_PRESETS.findIndex((s) => s.choke);
-  assert.equal(shape, 2, 'Chokepoint keeps its index (saves, weekly planets and the Contingency store it)');
+  assert.equal(shape, 2, 'The Narrows keeps Chokepoint\'s index (saves, weekly planets and the Contingency store it)');
   let cases = 0;
   const bad = [], check = (ok, what) => { if (!ok) bad.push(what); };
   for (let size = 0; size < SIZE_PRESETS.length; size++) {

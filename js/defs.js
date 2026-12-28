@@ -1721,7 +1721,7 @@ const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, {
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
 const CHOKE_BAND = 3;   // Chokepoint, saves from before the channels only: rows of crags each side of the middle line (chokePass)
 /**
- * Chokepoint, the Narrows (narrowsPlan in js/world.js): two mountains leave one wide neck in the middle, a steep hill
+ * The Narrows (narrowsPlan in js/world.js): two mountains leave one wide neck in the middle, a steep hill
  * stands in it, a lane runs each side of the hill, and a shelf road runs round each mountain. One number for each map size,
  * Small to Planetary, in tiles.
  *   lane   a lane's width between hill and mountain        hw, hl  half the hill's width and length

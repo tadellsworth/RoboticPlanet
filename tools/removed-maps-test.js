@@ -16,13 +16,13 @@ const source = files.map((name) => readFileSync(path.join(__dirname, '..', 'js',
 const out = new Function('assert', 'sfx', source + `
   const at = (name) => SHAPE_PRESETS.findIndex((p) => p.name === name);
   // 1) The indices, as saves made before the removal hold them.
-  const was = ['Standard', 'Long haul', 'Chokepoint', 'Islands', 'Crater', 'Plateaus', 'Sky islands', 'Rift', 'Ring valley', 'Oases',
+  const was = ['Standard', 'Long haul', 'The Narrows', 'Islands', 'Crater', 'Plateaus', 'Sky islands', 'Rift', 'Ring valley', 'Oases',
     'Crossroads', 'Lakes', 'Tidal flats', 'River delta', 'Volcano', 'Fault line', 'Canyon maze', 'The Wheel', 'Three Mesas', 'Pinwheel',
     'Four Isles', 'Twin Valleys', 'Long Haul 2v2', 'The Hollow', 'Grand Canyon', 'Passenger Town', 'The Walking Factory', 'The Dam',
     'The Ring', 'Hollowgate', 'Orbital platforms', 'The Graveyard', 'The Void Fleet'];
   was.forEach((name, k) => assert.equal(SHAPE_PRESETS[k].name, name, 'map type ' + k + ' keeps its index'));
   // 2) Offered nowhere; a new game on one gets its stand-in.
-  const gone = { 'Fault line': 'Rift', 'Canyon maze': 'Chokepoint', 'Pinwheel': 'Crossroads', 'The Walking Factory': 'Passenger Town' };
+  const gone = { 'Fault line': 'Rift', 'Canyon maze': 'The Narrows', 'Pinwheel': 'Crossroads', 'The Walking Factory': 'Passenger Town' };
   assert.deepEqual(SHAPE_PRESETS.filter((p) => p.removed).map((p) => p.name).sort(), Object.keys(gone).sort());
   for (const [name, now] of Object.entries(gone)) {
     assert.equal(shapeLive(at(name)), false, name + ' is not offered');
