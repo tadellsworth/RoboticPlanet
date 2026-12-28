@@ -734,7 +734,7 @@ quarter turn for four: `quadMap`/`quadShape` take `summit` with four). `PEAK` (j
   or four, within two steps with three); Ore and Crystal on the slopes; no Trade Post on the peak; the same map from the
   same seed. tools/map-symmetry-test.js checks it with the other maps.
 
-**The Spine** (`SHAPE_PRESETS` `spine`, Classic, under Divided, two players, `minLevels` 4; the owner's idea from IDEAS.md) is a
+**The Spine** (`SHAPE_PRESETS` `spine`, Classic, under High ground, two players, `minLevels` 4; the owner's idea from IDEAS.md) is a
 range of solid rock across the middle, laid by `spineShape` (js/world.js) over the finished levels and ramps, on the
 bottom half with each tile's half-turn twin: `Tb` = 7.5% of the height (3 to 9) rows each side of the middle line,
 up to two more where it wobbles, `Tc` = `Tb` + 1 at the crossings. No robot crosses it on foot but by its three ways

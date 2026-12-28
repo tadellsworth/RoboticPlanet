@@ -12,7 +12,7 @@ const source = files.map((name) => readFileSync(path.join(__dirname, '..', 'js',
 
 const cases = new Function('assert', 'sfx', 'SEEDS', source + `
   const shape = SHAPE_PRESETS.findIndex((s) => s.choke);
-  assert.equal(shape, 2, 'The Narrows keeps Chokepoint\'s index (saves, weekly planets and the Contingency store it)');
+  assert.equal(shape, 2, 'The Narrows keeps the index Chokepoint had (saves, weekly planets and the Contingency store it)');
   let cases = 0;
   const bad = [], check = (ok, what) => { if (!ok) bad.push(what); };
   for (let size = 0; size < SIZE_PRESETS.length; size++) {

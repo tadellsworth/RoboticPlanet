@@ -2625,14 +2625,15 @@ function generateMap(seed, W, H, cfg) {
     let parted = false;
     if (B.u[vale.z]) {
       const x = ccx + vale.flip * B.u[vale.z], hw = B.hw[vale.z], least = (c) => { let m = H; for (let i = Math.floor(c - hw - 2); i <= Math.ceil(c + hw + 2); i++) m = Math.min(m, col(i)); return m; }, p = least(x), q = least(W - 1 - x), y = ccy + (p - q) / 2, hl = Math.min(B.hl[vale.z], (p + q) / 2 - VALE.room), ph = cr() * 6.28;
-      if (hl >= 1.4) {
+      if (hl >= 0.9) {
         parted = true;
         const q = new Set();
         for (let j = Math.floor(y - hl - 1); j <= Math.ceil(y + hl + 1); j++) for (let i = Math.floor(x - hw - 1); i <= Math.ceil(x + hw + 1); i++) {
           const a = datan2((j - y) / hl, (i - x) / hw);
           if (dhypot((i - x) / hw, (j - y) / hl) <= 1 + 0.1 * dsin(2 * a + ph) + 0.07 * dsin(3 * a + ph * 1.7)) q.add(id(i, j));
         }
-        for (const t of [...q]) if ((q.has(t - 1) || q.has(t + 1)) && (q.has(t - W) || q.has(t + W))) set(t, T_ROCK, baseLevel - 1); // (no spur a tile wide)
+        const heart = (t) => Math.abs((t % W) - x) <= hw * 0.85 && Math.abs(((t / W) | 0) - y) <= 1.1; // (its middle stands however short it is)
+        for (const t of [...q]) if (heart(t) || ((q.has(t - 1) || q.has(t + 1)) && (q.has(t - W) || q.has(t + W)))) set(t, T_ROCK, baseLevel - 1); // (no spur a tile wide)
         for (let k = -1; k <= 1; k++) for (const [lx, ly] of [[x, y + k * hl * 0.6], [W - 1 - x, H - 1 - y - k * hl * 0.6]]) laid.push({ x: lx, y: ly, r: hw });
       }
     }

@@ -71,8 +71,8 @@ const out = new Function('assert', 'sfx', 'SEEDS', 'FIRST', source + `
       // The vale is low and level, all of it, and the fields lie where they should, at least half their tiles, in reach.
       const cx = (W - 1) / 2, cy = (H - 1) / 2, f = S.vale.gates[0].x + S.vale.gates[0].w / 2 > W / 2 ? 1 : -1, e = 0.8 * W / 2, deep = (u) => S.vale.edge[clamp(Math.round(cx + f * u), 0, W - 1)];
       const lu = V.block.u[size] * 0.36, lv = (u) => Math.max(3 + 0.6 * size, deep(u) - V.soil[size] - 0.6);
-      // From Medium up two rocks part it into three lanes: along the middle row three stretches of open ground, each four tiles or wider.
-      if (size) { const runs = []; for (let i = 0, n = 0; i <= W; i++) { if (i < W && S.terrain[half * W + i] === T_GROUND) n++; else { if (n) runs.push(n); n = 0; } } ok(runs.length === 3 && Math.min(...runs) >= 4 || V.tors[size] + V.tarns[size] > 0 && runs.length >= 3, 'three lanes: ' + runs); }
+      // From Medium up two rocks part it into three lanes: along the middle rows (one rock may stand a little above the other) three stretches of open ground, each four tiles or wider.
+      if (size) { const runs = []; for (let i = 0, n = 0; i <= W; i++) { if (i < W && [-2, -1, 0, 1].every((r) => S.terrain[(half + r) * W + i] === T_GROUND)) n++; else { if (n) runs.push(n); n = 0; } } ok(runs.length === 3 && Math.min(...runs) >= 4 || V.tors[size] + V.tarns[size] > 0 && runs.length >= 3, 'three lanes: ' + runs); }
       for (const [nm, u, v, r, kind] of [['Ore', e, 0.45 * deep(e), V.ore[size], R_ORE], ['Crystal', -e, 0.45 * deep(-e), V.crystal[size], R_CRYSTAL], ...(size ? [['Oil', lu, lv(lu), V.oil[size], R_OIL], ['soil', -lu, lv(-lu), V.soil[size], 0]] : [['Oil', 4, 1, V.oil[size], R_OIL], ['soil', -4, V.mid[size] / 2, V.soil[size], 0]])]) {
         let all = 0, on = 0;
         for (let j = Math.floor(cy + v - r); j <= Math.ceil(cy + v + r); j++) for (let i = Math.floor(cx + f * u - r); i <= Math.ceil(cx + f * u + r); i++) if (dist2(i, j, cx + f * u, cy + v) <= r * r) { all++; const t = tIdx(i, j); if (open[t] >= 0 && (kind ? S.res[t] === kind : S.fert[t])) on++; }

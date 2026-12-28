@@ -2048,7 +2048,7 @@ function drawShapeThumb(cv, P) {
     crags = 0;
   }
   if (P.choke) {
-    // The Narrows: a mountain in from each side, a shelf road round each (its two ramps), and in the neck between them the
+    // The Narrows: a mountain in from each side, a raised road around each (its two ramps), and in the neck between them the
     // hill with a ramp toward each colony, Crystal on it and the Trade Post in the middle.
     const turn = (pts, s) => (s > 0 ? pts : pts.map(([u, v]) => [1 - u, 1 - v]));
     const poly = (pts, col) => { ctx.beginPath(); pts.forEach(([u, v], k) => (k ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v)))); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
@@ -2075,6 +2075,7 @@ function drawShapeThumb(cv, P) {
     for (const l of [far, half(far)]) fill(l, THUMB.rock);
     for (const [u, w] of [[0.77, 0.085], [0.23, 0.15]]) for (const [a, v] of [[u, 0.295], [1 - u, 0.705]]) fill([[a - w / 2, v - 0.075], [a + w / 2, v - 0.075], [a + w / 2, v + 0.075], [a - w / 2, v + 0.075]], THUMB.ground);
     for (const [u, v, k] of [[0.12, 0.58, 1], [0.88, 0.58, 2], [0.6, 0.54, 3]]) for (const [a, b] of [[u, v], [1 - u, 1 - v]]) { ctx.fillStyle = k === 3 ? '#15110f' : THUMB.res[k]; ctx.beginPath(); ctx.arc(X(a), Y(b), Math.max(1, U * 0.028), 0, 7); ctx.fill(); }
+    for (const a of [0.3, 0.7]) { ctx.fillStyle = THUMB.rock; ctx.beginPath(); ctx.ellipse(X(a), Y(0.5), U * 0.045, U * 0.075, 0, 0, 7); ctx.fill(); } // (the two rocks that part it into three lanes)
     crags = 0;
   }
   if (P.rift) {
