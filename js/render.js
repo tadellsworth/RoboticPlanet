@@ -4697,7 +4697,7 @@ function drawBridgeRigging(ctx, ox, oy, z, inView) {
     const below = inMap(i, j + 1) ? tIdx(i, j + 1) : -1;
     const ew = arms[1] || arms[3] || !arms.some(Boolean);
     // Piers below a deck whose south side is open (every other tile along a straight run).
-    if (ew && !arms[2] && below >= 0 && bridgeable(below) && !onBridge(below) && (i % 2 === 0 || !(arms[1] && arms[3]))) {
+    if (ew && !arms[2] && below >= 0 && bridgeable(below) && !onBridge(below) && (arms[1] && arms[3] ? i % 2 === 0 : !arms[0])) { // (none under a bend: its deck curves away from the tile's foot)
       // The art's pier: one tile wide, two tall, its top on the deck tile's centre line (the top
       // quarter hides behind the deck, so only what hangs below the tile is drawn).
       const kind = S.road[t] ? (deep ? 'skybridge' : 'bridge') : 'railbridge', part = (deep && ART[kind + '-pier-high']) || ART[kind + '-pier'];
