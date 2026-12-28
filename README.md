@@ -7029,7 +7029,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   strike is picked by a tap, ringed, then confirmed on the banner (`pickTarget`).
 - **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green: shards in black rock, fewer as it is dug. An Ore Mine within 4 tiles
   digs Uranium before ore; a Nuclear Reactor enriches it (2 → 1) and a Nuclear Silo assembles a missile from 6 Enriched
-  Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. It lands `NUKE.flight` (30) s after it's fired (the target is warned and sees the blast
+  Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. Placed or selected, the Mine circles every deposit it can dig, Uranium and Titanium too (`gatherTypes`). It lands `NUKE.flight` (30) s after it's fired (the target is warned and sees the blast
   ring; the **Evacuate** button on the incoming-nuke card, or the AI by itself, sends every robot in the ring plus
   `EVAC_MARGIN` out of it and holds jobs there until the blast: `startEvac`, `evacSweep`, `doFlee`; spacecraft and
   capital ships keep their orders: `evacCraft` gets those parked or landed in the ring off the ground (a job still loading is

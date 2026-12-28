@@ -13402,11 +13402,10 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
     // Highlight the nodes this building can reach.
     ctx.strokeStyle = 'rgba(255,255,255,0.75)';
     ctx.lineWidth = 1.5;
-    const rad = def.radius, r2 = rad * rad + 0.3;
+    const rad = def.radius, r2 = rad * rad + 0.3, kinds = gatherTypes(type); // (an Ore Mine: Uranium and Titanium too)
     for (let j = Math.max(0, y - rad); j <= Math.min(mapRows() - 1, y + rad); j++) {
       for (let i = Math.max(0, x - rad); i <= Math.min(S.W - 1, x + rad); i++) {
-        const r0 = S.res[j * S.W + i];
-        if ((r0 === gatherRes(type) || (r0 === R_TITANIUM && type === 'mine')) && dist2(i, j, x, y) <= r2) {
+        if (kinds.includes(S.res[j * S.W + i]) && dist2(i, j, x, y) <= r2) {
           ctx.beginPath(); ctx.arc(ox + (i + 0.5) * z, oy + (j + 0.5) * z, z * 0.42, 0, Math.PI * 2); ctx.stroke();
         }
       }
