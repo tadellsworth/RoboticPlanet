@@ -22142,7 +22142,7 @@ function fairShare() {
   const ccx = (W - 1) / 2, ccy = (H - 1) / 2, SEC = (2 * Math.PI) / 3;
   const sector = (x, y) => { let a = datan2(y - ccy, x - ccx) - Math.PI / 6; a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.floor(a / SEC) % 3; };
   const quad = !alone && quadMap(S.settings); // (four quarters: each spot is turned onto the other three)
-  const h4 = !alone && haul4Map(S.settings); // (Long Haul 2v2: each spot mirrored onto the other three)
+  const h4 = !alone && (haul4Map(S.settings) || pairMap(S.settings)); // (Long Haul 2v2: each spot mirrored onto the other three. The Narrows and The Vale with four: the same, though left and right only their landing sites are alike)
   const L0 = getE(S.players[0].lander), v12 = !alone && (vs12Map(S.settings) || S.region) && L0 ? (S.region ? [1] : [1, 2]).map((p) => getE(S.players[p].lander)).filter(Boolean) : null;
   const mine = (i, j) => alone || (S.region && v12 && v12[0] ? dist2(i, j, L0.x, L0.y) <= dist2(i, j, v12[0].x, v12[0].y) : false) || (S.region ? !v12 : (quad || h4 ? i < W / 2 && j >= H / 2 : np === 2 || v12 ? j >= H / 2 : sector(i, j) === 0));
   // (The Redoubt: the shares are the edge sites' (layoutSeats), the first one's, player 1's, the one to copy; a spot within
@@ -23608,7 +23608,7 @@ function uplinkOrbit(t) {
   const W = S.W, H = S.H, N = W * H, np = fortMap(S.settings) ? layoutSeats(S.settings) : nColonies(), SH = SHAPE_PRESETS[S.settings.shape || 0]; // (The Redoubt: the edge sites' symmetry)
   if (SH.world) return [t]; // (Ithaca I: no two parts of the planet are the same)
   if (haul4Map(S.settings)) { const i = t % W, j = (t / W) | 0; return [t, j * W + (W - 1 - i), N - 1 - t, (H - 1 - j) * W + i]; } // (Long Haul 2v2: mirrored both ways)
-  if (np === 2 || SH.twin) return [t, N - 1 - t]; // (Twin Valleys: only the half turn)
+  if (np === 2 || SH.twin || pairMap(S.settings)) return [t, N - 1 - t]; // (Twin Valleys: only the half turn)
   if (quadShape(SH, np)) { const r4 = (u) => { const i = u % W, j = (u / W) | 0; return i * W + (W - 1 - j); }; return [t, r4(t), r4(r4(t)), r4(r4(r4(t)))]; }
   const ccx = (W - 1) / 2, ccy = (H - 1) / 2, i = t % W, j = (t / W) | 0, out = [t];
   for (let k = 1; k < 3; k++) {
@@ -23735,7 +23735,8 @@ function placeUplinks(seed, anyGround, close) {
   //    every colony as the others. Not there (a rift, the sea): two pairs out on the flanks instead.
   // (Here a field of stone or ore doesn't rule a spot out: the Uplink's own tile is cleared, with its twins.)
   let mid = null;
-  if ((n === 2 || quad) && !SH.fort) { // (not on The Redoubt: its middle is the hill, player 0's)
+  const pair = pairMap(S.settings) && n === 4; // (2 vs 2 on The Narrows and The Vale: placed as for two, each team's nearer colony counting)
+  if ((n === 2 || quad || pair) && !SH.fort) { // (not on The Redoubt: its middle is the hill, player 0's)
     let bs = -Infinity;
     for (let j = Math.floor(cy - 5); j <= Math.ceil(cy + 5); j++) for (let i = Math.floor(cx - 5); i <= Math.ceil(cx + 5); i++) {
       if (!inMap(i, j)) continue;
@@ -23749,6 +23750,7 @@ function placeUplinks(seed, anyGround, close) {
       if (room < 10) continue;
       const d = costs.map((c) => c[t]);
       if (d.some((v) => !(v < Infinity))) continue;
+      if (pair) d.splice(0, 4, Math.min(d[0], d[1]), Math.min(d[2], d[3]));
       const unfair = Math.max(...d) - Math.min(...d);
       if (unfair > (quad ? 6 : 3)) continue;
       const s = -unfair - dc * 1.5 - (S.res[t] ? 1 : 0);
@@ -23758,7 +23760,7 @@ function placeUplinks(seed, anyGround, close) {
   }
   // 2) The rest, an orbit at a time: the fairest band the map has (between the two nearest colonies), and in it
   //    as far out from the middle and each other as can be, not too far from home.
-  const want = n === 2 ? (mid !== null ? 1 : 2) : SH.twin || SH.fort ? 2 : 1; // (Twin Valleys' twins are pairs: two of them; The Redoubt's, with no middle one, two sets)
+  const want = n === 2 || pair ? (mid !== null ? 1 : 2) : SH.twin || SH.fort ? 2 : 1; // (Twin Valleys' twins are pairs: two of them; The Redoubt's, with no middle one, two sets)
   let got = 0;
   for (let k = 0; k < want; k++) {
     let best = null;
@@ -23771,7 +23773,7 @@ function placeUplinks(seed, anyGround, close) {
       if (pass === 2) apart = Math.max(7, span * 0.1);
       for (let t = 0; t < W * H; t++) {
         if (!ok[t] || used(t) || roomAt[t] < (pass ? 9 : 16) || (pass < 2 && ok[t] < 2)) continue;
-        const d = costs.map((c) => c[t]).slice().sort((a, b) => a - b), unfair = d[1] - d[0];
+        const d = (pair ? [Math.min(costs[0][t], costs[1][t]), Math.min(costs[2][t], costs[3][t])] : costs.map((c) => c[t])).sort((a, b) => a - b), unfair = d[1] - d[0];
         if (unfair > lim) continue;
         const o = orbitOk(t);
         if (!o || o.some((u) => used(u))) continue;

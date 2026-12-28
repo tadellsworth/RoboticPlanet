@@ -81,7 +81,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const card = (n) => get((n) => { const c = document.querySelector(`.pcard[data-v="${n}"]`); return { off: c.classList.contains('off'), tip: c.title, on: c.hasAttribute('aria-current') }; }, n);
   const cards = async (...l) => { const r = []; for (const n of l) r.push(await card(n.startsWith('rnd') ? n : String(await name(n)))); return r; };
   await open({ players: 4, teams: 0 }); await pick('Volcano'); await p.click('#m-shape');
-  s = await cards('Volcano', 'The Narrows', 'Standard', 'Four Isles', 'rnd');
+  s = await cards('Volcano', 'The Spine', 'Standard', 'Four Isles', 'rnd');
   check('a map for fewer players: it and the others for as many are bright, and a pick that goes back to four says so', await get(() => menuPlayers()) === 2 && s[0].on && !s[0].off && !s[1].off && !/^Picking|changes/.test(s[0].tip + s[1].tip) && !s[2].off && /^Picking it changes Players to 4\. /.test(s[2].tip) && s[3].off && /^3 or 4 players only: picking it changes Players to 4\. /.test(s[3].tip) && /^Picking it changes Players to 4\. Any map with room for four, /.test(s[4].tip), s);
   await open({ players: 2 }); await pick('Three Mesas'); await p.click('#m-shape');
   s = await cards('Three Mesas', 'The Wheel', 'Volcano');
