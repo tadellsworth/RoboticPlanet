@@ -2464,7 +2464,28 @@ owner's late save (Immense, 1191 road tiles; headless software rendering, four r
 (bakeMap about 780 → 750 ms; the night glow map's share about 50 → 60 ms with the roads in it), frames are flat by day
 (about 18 ms at normal zoom, 28 ms far out) and a little lower at night (about 44 → 40 ms: the per-frame road lines gone).
 
-### Batch 66: the rail track, a colony guideway (installed)
+### Batch 78: bridges, track, pipes and the loot crate, redrawn (installed)
+
+The owner's picks from three looks each (Dec 28 2026): bridges B "Steel And Timber", track C "Dark And Lit", pipes A and
+loot crates A "Pale Concrete". Modeled and rendered in Blender's Cycles from Python (`renderer/blend/works_game.py`; the
+looks not picked are in `works.py`), 256 px a tile, each turn a picture of its own so the light stays top left. Bridges
+and pipes are seen from the buildings' 57 degrees with the ground kept square; the track straight down. They replace the
+pictures of Batches 13, 65 and 66 under the same names; there are no separate morning, evening and night copies (the
+game grades them with the ground).
+
+| Key | File | What, and how it's drawn |
+|---|---|---|
+| `<bridge\|skybridge\|railbridge>-<ew\|ns\|end-*\|ramp-*\|j-*>` | `bridges/`, 256×256 | A plank deck (0.72 of a tile wide, 0.80 for rail) with a yellow curb and railing on a rusty truss; at a landing a concrete abutment, iron posts and red lamps; a ramp is ribbed steel plate. `drawBridge`, a Viaduct's `drawViaductDeckArt` |
+| `<style>-<ew\|end-w\|end-e\|ramp-w\|ramp-e\|j-ne\|j-nw\|j-new>-under` | `bridges/`, 256×128 | The foot of the truss, over the upper half of the tile below where that is open (`drawBridgeRigging`) |
+| `bridge-pier`, `railbridge-pier`, `skybridge-pier`, `railbridge-pier-high` | `bridges/`, 256×512 | A steel trestle on a concrete footing: in water, or tall for canyons and Viaducts. Its top quarter is hidden behind the deck |
+| `skybridge-tower`, `skybridge-tower-ns` (+ `-lamp`) | `bridges/`, 256×512 | The suspension tower astride an east-west or a north-south deck, and its two red lamps, blinked by the code. The cables hang from its heads (`drawTowerArt`) |
+| `viaduct-abut-<w\|e\|n\|s>` | `bridges/`, 256×256 | A Viaduct's tile on the cliff top |
+| `rail-<piece>-<q>` (+ `-strip`), `rail-end-<q>-glow` | `rail/`, 256×256 (glow 64×64) | A dark guideway with pale curbs, lit lines in them and a power strip; pieces, masks and drawing as in Batch 66. `rail-barrier-up`, `-down` and `rail-lights-on` go with it |
+| `pipe-<straight\|corner\|tee\|cross\|end>-<q>` | `pipes/`, 256×256 | White pipe with orange bands on concrete feet (`pipePiece`, `drawPipes`) |
+| `pipe-<raised\|raised-m\|raised-a>-<q>` | `pipes/`, 256×320 | Over a road, track or water: up and down again on one tile; high all along; up at one end (a quarter tile taller, drawn from its foot). What flows is drawn 0.163 of a tile further up there (`PIPE_LIFT`) |
+| `loot-crate` (+ `-team`) | `effects/`, 256×256 | A white molded case with straps, latches and handles, its lid painted the good's color. `drawCrate`: 2.4 × the box's size, the room for its shadow included |
+
+### Batch 66: the rail track, a colony guideway (redrawn in Batch 78)
 
 The owner's pick C "Colony guideway" from three rendered track looks (Dec 20 2026), folding the code-drawn guideway of
 "Electrified track" into the art: a low composite trough (0.59 of a tile wide, mid-gray so the dark trains separate from
@@ -4719,8 +4740,8 @@ Under the Ice, The Geode and The Salt Mirror have ground of their own.
   tips) and `BUILDING_EMITTERS` (chimneys and vents, from the animation brief's `building-emitters.json`). Smoke and
   black smoke and steam use the exhaust sheets for now; flame, sparks and dust points wait for their own sheets.
   Rendered here with `renderer/`: the **pipe pieces** (`art/pipes/pipe-straight`, `-corner`, `-tee`, `-cross`,
-  `-end`, `-raised`: 256 px tiles, straight down, from `renderer/b/pipe.js`; the game picks the piece and turns it from
-  the pipe's neighbors, and uses the raised one on a gantry where the pipe crosses a road, track or water) and the
+  `-end`, `-raised`: redrawn in Batch 78; the game picks the piece from the pipe's neighbors, and uses the raised one
+  where the pipe crosses a road, track or water) and the
   **fuel blast** (`fx-fuel-blast`, 16 frames in a 4 x 4 grid from `renderer/fx/fuelblast.py`, played over 1.15 s
   and scaled to the blast). Still to make: `oil-scorch` (the blast leaves the ordinary scorch mark for now).
   Rendered here for the oil blocs: the **Fuel Tank** (`fueltank@0/@1`, every time of day, from `renderer/b/fueltank.js`

@@ -4019,7 +4019,7 @@ function drawViaductDeckArt(ctx, ox, oy, z, a, b, frac, building) {
   ctx.fillStyle = 'rgba(15,8,4,0.26)';
   for (let k = 1; k <= built; k++) ctx.fillRect(X(k) + h * 0.35 + (ew ? 0 : z * 0.22), Y(k) + h * 0.6 + (ew ? z * 0.22 : 0), ew ? z : z * 0.56, ew ? z * 0.56 : z);
   // Piers under an east–west deck, stretched down to the ground.
-  const pier = ART[style + 'pier'];
+  const pier = ART[style + 'pier-high'] || ART[style + 'pier'];
   if (ew && pier) {
     withTod(ctx, pier, (v) => {
       const img = artMip(v, z * (R.drawScale || 1));
@@ -4033,6 +4033,8 @@ function drawViaductDeckArt(ctx, ox, oy, z, a, b, frac, building) {
   for (let k = 1; k <= built; k++) {
     const art = ART[style + piece(k)] || ART[style + (ew ? 'ew' : 'ns')];
     if (art) withTod(ctx, art, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), X(k), Y(k), z, z));
+    const under = ew && ART[style + piece(k) + '-under']; // (its truss's foot, below the tile)
+    if (under) withTod(ctx, under, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), X(k), Y(k) + z, z, z / 2));
     if (rail && railArtKey(-1, vpc)) { // (the straight track piece, pre-turned, and its power strip in the owner's colour)
       withTod(ctx, ART[railArtKey(-1, vpc)], (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), X(k), Y(k), z, z));
       const img = railStripTint(railArtKey(-1, vpc), railPowerColor(wayOwner(ta)), z * (R.drawScale || 1));
@@ -4123,21 +4125,37 @@ function strokeSegs(ctx, segs, filter) {
  * clockwise): it joins the pipe of the same owner beside it and the buildings it feeds. Pipe over a road,
  * track or water is the raised piece.
  */
+const PIPE_LIFT = 0.163; // (how far up the screen a raised run shows, in tiles: works_game.py LIFT)
 const PIPE_SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N, E, S, W
-function pipePiece(t, has) {
-  const own = has(t), i = t % S.W, j = (t / S.W) | 0, on = [];
-  for (let d = 0; d < 4; d++) {
-    const [di, dj] = PIPE_SIDES[d];
-    if (!inMap(i + di, j + dj)) { on.push(false); continue; }
+function pipeHigh(t) { return !!(S.road[t] || (S.rail && S.rail[t]) || bridgeable(t)); }
+/** Is tile t a raised straight run of `own`'s pipe, east-west (ew) or north-south? */
+function pipeRun(t, has, own, ew) {
+  if (t < 0 || t >= S.W * mapRows() || !pipeHigh(t) || has(t) !== own) return false;
+  const on = pipeSides(t, has);
+  return ew ? on[1] && on[3] && !on[0] && !on[2] : on[0] && on[2] && !on[1] && !on[3];
+}
+/** Which sides of tile t its pipe joins: N, E, S, W. */
+function pipeSides(t, has) {
+  const own = has(t), i = t % S.W, j = (t / S.W) | 0;
+  return PIPE_SIDES.map(([di, dj]) => {
+    if (!inMap(i + di, j + dj)) return false;
     const u = tIdx(i + di, j + dj), b = S.bAt[u] && getE(S.bAt[u]);
-    on.push(has(u) === own || !!(b && b.owner === own - 1 && pipeEnd(b)));
-  }
+    return has(u) === own || !!(b && b.owner === own - 1 && pipeEnd(b));
+  });
+}
+function pipePiece(t, has) {
+  const own = has(t), on = pipeSides(t, has);
   const n = on.filter(Boolean).length;
   if (n === 4) return { key: 'pipe-cross', q: 0 };
   if (n === 3) return { key: 'pipe-tee', q: on.indexOf(false) };
   if (n === 2) {
-    if (on[1] && on[3]) return { key: S.road[t] || (S.rail && S.rail[t]) || bridgeable(t) ? 'pipe-raised' : 'pipe-straight', q: 0 };
-    if (on[0] && on[2]) return { key: S.road[t] || (S.rail && S.rail[t]) || bridgeable(t) ? 'pipe-raised' : 'pipe-straight', q: 1 };
+    const ew = on[1] && on[3];
+    if (ew || (on[0] && on[2])) {
+      if (!pipeHigh(t)) return { key: 'pipe-straight', q: ew ? 0 : 1 };
+      // up over a road and down again, or on at that height where the next tile's straight run is raised too
+      const u = ew ? 1 : S.W, back = pipeRun(t - u, has, own, ew), on2 = pipeRun(t + u, has, own, ew);
+      return back && on2 ? { key: 'pipe-raised-m', q: ew ? 0 : 1 } : on2 ? { key: 'pipe-raised-a', q: ew ? 0 : 1 } : back ? { key: 'pipe-raised-a', q: ew ? 2 : 3 } : { key: 'pipe-raised', q: ew ? 0 : 1 };
+    }
     // the art's elbow joins W and S; turned q quarters it joins (3 + q) % 4 and (2 + q) % 4
     for (let q = 0; q < 4; q++) if (on[(3 + q) % 4] && on[(2 + q) % 4]) return { key: 'pipe-corner', q };
   }
@@ -4148,20 +4166,25 @@ function pipePiece(t, has) {
 function drawPipes(ctx, ox, oy, z, inView) {
   if (!S.pipe) return;
   const net = pipeNet();
-  if (net.n && ART['pipe-straight']) {
-    // The rendered tiles (renderer/b/pipe.js), then Crude pulsing along lines that are flowing.
+  if (net.n && ART['pipe-straight-0']) {
+    // The rendered tiles (renderer/blend/works_game.py; each turn its own picture, so the light stays top left), then Crude pulsing along lines that are flowing.
     const has = (t) => S.pipe[t];
     for (let t = 0; t < S.W * mapRows(); t++) {
       if (!S.pipe[t]) continue;
       const i = t % S.W, j = (t / S.W) | 0;
       if (!inView(i, j, 1)) continue;
-      const pc = pipePiece(t, has), art = ART[pc.key] || ART['pipe-straight'];
-      const img = artMip(art, z * (R.drawScale || 1));
-      ctx.save(); ctx.translate(ox + (i + 0.5) * z, oy + (j + 0.5) * z); if (pc.q) ctx.rotate((pc.q * Math.PI) / 2);
-      ctx.drawImage(img, -z / 2, -z / 2, z, z);
-      ctx.restore();
+      const pc = pipePiece(t, has), art = ART[pc.key + '-' + pc.q] || ART['pipe-straight-0'];
+      const tall = pc.key.startsWith('pipe-raised') ? 0.25 * z : 0; // (a raised piece's picture reaches a quarter tile further up)
+      ctx.drawImage(artMip(art, z * (R.drawScale || 1)), ox + i * z, oy + j * z - tall, z, z + tall);
     }
-    const { segs } = pipeSegments(has, inView, ox, oy, z, true);
+    // (what flows runs along the pipe as it is drawn: PIPE_LIFT of a tile further up where it is raised)
+    const up = (t) => (pipeHigh(t) && pipePiece(t, has).key.startsWith('pipe-raised') ? PIPE_LIFT * z : 0), segs = [];
+    for (const g of pipeSegments(has, inView, ox, oy, z, true).segs) {
+      const dx = Math.round((g[2] - g[0]) / z), dy = Math.round((g[3] - g[1]) / z), u = tIdx((g[4] % S.W) + dx, ((g[4] / S.W) | 0) + dy), a = up(g[4]), b = S.pipe[u] ? up(u) : a;
+      if (!a && !b) { segs.push(g); continue; }
+      const mx = (g[0] + g[2]) / 2, my = (g[1] + g[3]) / 2;
+      segs.push([g[0], g[1] - a, mx, my - a, g[4]], [mx, my - b, g[2], g[3] - b, g[4]]);
+    }
     pipePulses(ctx, net, segs, z);
   } else if (net.n) {
     const { segs, posts, caps } = pipeSegments((t) => S.pipe[t], inView, ox, oy, z, true);
@@ -4624,17 +4647,19 @@ function drawCrossingGates(ctx, ox, oy, z, inView) {
  * the towers, the south one (37% down to the 78% line) in front.
  */
 function drawTowerArt(ctx, towers, z) {
-  const tower = ART['skybridge-tower'], cable = ART['skybridge-cable'], lamp = ART['skybridge-tower-lamp'];
+  const cable = ART['skybridge-cable'];
   // East–west spans: one cable pair per span, from its west tower.
   const spans = towers.filter((tw) => tw.landed && tw.dj === 0 && tw.di < 0);
   const cab = (tw, north) => {
     if (!cable) return;
     const x0 = tw.x, x1 = tw.x + (tw.L - 1) * z, top = tw.y - z / 2;
-    const y0 = north ? top - 0.84 * z : top - 0.26 * z, h = north ? 1.06 * z : 1.04 * z;
+    const y0 = north ? top - 0.83 * z : top - 0.02 * z, h = north ? 1.0 * z : 0.98 * z; // (from the tower's two heads, a deck's width apart)
     withTod(ctx, cable, (v) => ctx.drawImage(artMip(v, (x1 - x0) * (R.drawScale || 1)), x0, y0, x1 - x0, h));
   };
   for (const tw of spans) cab(tw, true);
-  if (tower) for (const tw of towers) {
+  for (const tw of towers) {
+    const ns = tw.dj && ART['skybridge-tower-ns'] ? '-ns' : '', tower = ART['skybridge-tower' + ns], lamp = ART['skybridge-tower' + ns + '-lamp']; // (astride a north-south deck: its legs east and west)
+    if (!tower) continue;
     const x = tw.x - z / 2, y = tw.y + z / 2 - 2 * z;
     withTod(ctx, tower, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), x, y, z, 2 * z));
     if (lamp && Math.sin(R.time * 2.4 + tw.x * 0.01) > -0.2) ctx.drawImage(artMip(lamp, z * (R.drawScale || 1)), x, y, z, 2 * z);
@@ -4675,7 +4700,7 @@ function drawBridgeRigging(ctx, ox, oy, z, inView) {
     if (ew && !arms[2] && below >= 0 && bridgeable(below) && !onBridge(below) && (i % 2 === 0 || !(arms[1] && arms[3]))) {
       // The art's pier: one tile wide, two tall, its top on the deck tile's centre line (the top
       // quarter hides behind the deck, so only what hangs below the tile is drawn).
-      const part = ART[(S.road[t] ? (deep ? 'skybridge' : 'bridge') : 'railbridge') + '-pier'];
+      const kind = S.road[t] ? (deep ? 'skybridge' : 'bridge') : 'railbridge', part = (deep && ART[kind + '-pier-high']) || ART[kind + '-pier'];
       if (part) {
         withTod(ctx, part, (v) => { const img = artMip(v, z * (R.drawScale || 1)); ctx.drawImage(img, 0, img.height * 0.25, img.width, img.height * 0.75, x, y + z, z, z * 1.5); });
       } else if (deep) {
@@ -4701,6 +4726,11 @@ function drawBridgeRigging(ctx, ox, oy, z, inView) {
         ctx.strokeStyle = 'rgba(220,240,240,0.35)'; ctx.lineWidth = Math.max(1, u);
         ctx.beginPath(); ctx.ellipse(cx, y + z + 6 * u, 7 * u, 2 * u, 0, 0, Math.PI * 2); ctx.stroke();
       }
+    }
+    // The foot of the truss, hanging into the tile below where that is open water or canyon (the art's -under half tile).
+    if (ew && !arms[2] && below >= 0 && bridgeable(below) && !onBridge(below)) {
+      const under = ART[(S.road[t] ? (deep ? 'skybridge-' : 'bridge-') : 'railbridge-') + (bridgePiece(i, j, arms[1] || arms[3] ? arms : [false, true, false, true], deckLevel(t)) || 'j-' + BRIDGE_ARMS[(arms[0] ? 1 : 0) | (arms[1] ? 2 : 0) | (arms[3] ? 8 : 0)]) + '-under'];
+      if (under) withTod(ctx, under, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), x, y + z, z, z / 2));
     }
     if (!deep) continue;
     // Towers: at a canyon span's landing ends, where the span runs straight on for 3+ tiles.
@@ -13564,8 +13594,8 @@ function drawHaulMove(ctx, u, sx, sy, z) {
 }
 
 /**
- * A crate of good g (side s px): loot on the battlefield and on the robots carrying it. With its art (Batch 65, "Salvage
- * crate": loot-crate, seen from 70 degrees, its lid's -team mask painted the good's colour, leftoverTint) 1.9 s across;
+ * A crate of good g (side s px): loot on the battlefield and on the robots carrying it. With its art (Batch 34, a molded
+ * case: loot-crate, seen from 70 degrees, its lid's -team mask painted the good's colour, leftoverTint) 2.4 s across, its shadow's room included;
  * else a brown box with the good's colour on it.
  */
 const LOOT_PAINT = { paint: 0.9, lift: 0.3 };
@@ -13577,7 +13607,7 @@ function drawCrate(ctx, cx, cy, s, g) {
       const col = (GOOD[g] && GOOD[g].color) || '#ffffff';
       a = A[g] = { img: ART['loot-crate-team'] ? leftoverTint('loot-crate', col, LOOT_PAINT.paint, LOOT_PAINT.lift) : ART['loot-crate'].img, scale: 0, anchor: '', key: 'loot-crate:' + g };
     }
-    drawArtRaw(ctx, todSoftArt(a, 0.5), cx, cy, s * 1.9); // (graded half way, so the good's colour reads at night)
+    drawArtRaw(ctx, todSoftArt(a, 0.5), cx, cy, s * 2.4); // (graded half way, so the good's colour reads at night)
     return;
   }
   ctx.fillStyle = 'rgba(0,0,0,0.35)';

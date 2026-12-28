@@ -591,8 +591,8 @@ const ART_MANIFEST = {
   ...files('scars', ['scrap-bits-1', 'scrap-bits-2', 'scrap-bits-3', 'scrap-hull-1', 'scrap-hull-2', 'scrap-hull-3', 'scrap-wreck-1', 'scrap-wreck-2']
     .flatMap((k) => [k, k + '-team'])),
   ...files('scars', ['scrap-rubble-1', 'scrap-rubble-2', 'scrap-cut-1', 'scrap-cut-2', 'bones-0-1', 'bones-0-2', 'bones-1-1', 'bones-1-2', 'bones-2-1', 'bones-2-2', 'heal-order']),
-  // Pipeline tiles (renderer/b/pipe.js), 256 px straight down, turned to fit like the rail pieces.
-  ...files('pipes', ['pipe-straight', 'pipe-corner', 'pipe-tee', 'pipe-cross', 'pipe-end', 'pipe-raised']),
+  // Pipeline tiles (ART_GUIDE Batch 78, renderer/blend/works_game.py), 256 px a tile, each turn its own picture; the raised ones a quarter tile taller.
+  ...files('pipes', [['straight', 2], ['corner', 4], ['tee', 4], ['cross', 1], ['end', 4], ['raised', 2], ['raised-m', 2], ['raised-a', 4]].flatMap(([p, n]) => Array.from({ length: n }, (_, q) => `pipe-${p}-${q}`))),
   'smoke-exhaust-heavy': { src: 'effects/fx-exhaust-heavy.webp', frames: 12, cols: 4 },
   // The last crude code drawings rendered (ART_GUIDE Batch 65, the owner's picks; renderer/b/crude.js, made by
   // renderer/tools/render_crude.sh and install_crude.py). The code drawing stays the fallback for each.
@@ -785,7 +785,9 @@ const ART_MANIFEST = {
     .flatMap(([p, n]) => Array.from({ length: n }, (_, q) => `rail-${p}-${q}`)).flatMap((k) => [k, k + '-strip'])
     .concat([0, 1, 2, 3].map((q) => `rail-end-${q}-glow`))),
   ...files('rail', ['rail-barrier-up', 'rail-barrier-down', 'rail-lights-on']),
-  ...files('bridges', ['bridge', 'skybridge', 'railbridge'].flatMap((k) => ['ew', 'ns', 'end-w', 'end-e', 'end-n', 'end-s', 'ramp-w', 'ramp-e', 'ramp-n', 'ramp-s', 'pier'].map((p) => `${k}-${p}`)).concat(['skybridge-tower', 'skybridge-tower-lamp', 'skybridge-cable'])),
+  ...files('bridges', ['bridge', 'skybridge', 'railbridge'].flatMap((k) => ['ew', 'ns', 'end-w', 'end-e', 'end-n', 'end-s', 'ramp-w', 'ramp-e', 'ramp-n', 'ramp-s', 'pier'].map((p) => `${k}-${p}`)).concat(['railbridge-pier-high', 'skybridge-tower', 'skybridge-tower-lamp', 'skybridge-tower-ns', 'skybridge-tower-ns-lamp', 'skybridge-cable'])),
+  // The foot of a deck's truss where its south side is open, half a tile, drawn over the tile below (drawBridgeRigging).
+  ...files('bridges', ['bridge', 'skybridge', 'railbridge'].flatMap((k) => ['ew', 'end-w', 'end-e', 'ramp-w', 'ramp-e', 'j-ne', 'j-nw', 'j-new'].map((p) => `${k}-${p}-under`))),
   // Bridge bends and junctions (ART_GUIDE Batch 65, the owner's pick C "Curved deck": renderer/b/bridgej.js v=c), where a
   // bridge's arms run both ways (drawBridge): one piece per set of arms (n e s w in that order), on bridge.js's grid so
   // they meet the straight pieces at the tile edge; not turned (lit from the upper left).

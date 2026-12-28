@@ -796,6 +796,14 @@ additive `-glow` layers; `--teammask` the crate's lid mask) into `<work>/stage`;
 ../art` writes the game's WebP (sizes in its header; the tunnels' lamp glow brightened there).
 
 
+## Bridges, track, pipes and the loot crate (ART_GUIDE Batch 78)
+
+`blend/works_game.py` (Python with Blender's `bpy` module, not the browser) makes every piece in the game now:
+`python works_game.py <out> all 0/1` renders all 114 (or `<k>/<n>` a share, to run several side by side; about 40 s a
+piece on one core), `<out> <name> ...` some of them (`list` names them, `px=128` a quick look), `<out> install` writes the
+WebP into `art/`. `blend/works.py` has the three looks the owner chose from. The scenes below made the art before.
+
+
 ## The rail track (ART_GUIDE Batch 66)
 
 `b/railset.js` is the whole track tileset, straight down (10 units a tile, lit from the top left), in three looks

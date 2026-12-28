@@ -8008,6 +8008,12 @@ slabs on a low dark rock, dressed for each biome the same way, with a silver-vei
 A picture for 4, 3, 2 and 1 quarters left (`titanium-<left>-<b>`), each with its light at night (`-glow`), and nothing
 of it loaded unless the game has Titanium on (`ensureTiArt`; `biome-titanium.js` in the one-file copy). On the minimap
 and in FIND it is a silver dot, on the minimap in a dark ring. Made by `renderer/tools/render_titanium.sh`.
+Bridges, track, pipes and the loot crate were redrawn on Dec 28 2026 (ART_GUIDE Batch 78, the owner's picks): bridges a
+plank deck on a rusty steel truss with yellow railings (its foot drawn over the open tile below, `-under`), track a dark
+guideway with pale curbs and lit lines, pipes white with orange bands (each turn its own picture; `pipe-raised`, `-m` and
+`-a` over roads and water), the crate a white molded case. Made by `renderer/blend/works_game.py`. The next paragraphs
+tell of the art before, whose names and drawing they kept.
+
 The rail track is a rendered tileset (ART_GUIDE Batch 66, the owner's pick C "Colony guideway", about 60 KB): a low
 composite trough on a gravel shoulder with lit curbs, rails on a rubber strip and a center power rail, one render per
 piece and turn (`rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q>`, drawn unrotated so the light stays
