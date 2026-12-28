@@ -2672,7 +2672,7 @@ const MISSIONS = [
       { kind: 'built', type: 'turret', n: [1, 2, 2],
         hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Pulse Turret</b> (<kbd>T</kbd>) by your Outpost, facing the neck. Then tap its site → <b>Lay road</b> (<kbd>R</kbd>).',
         ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='turret'], #sh-layroad" },
-      // (A Gate counts: it's what a wall line gets where it crosses a road.)
+      // (A Gate counts: it's what a wall line gets where it crosses a road. The wide gate is 5 tiles across, the narrow one 3.)
       { kind: 'walls', n: [4, 6, 8], text: 'Build {n} Walls',
         count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && (b.type === 'wall' || b.type === 'gate')).length,
         hint: '<b>Walls</b> (<kbd>X</kbd>): a row across each shelf road, above its ramp, then <b>Build</b>. <kbd>Shift</kbd>+<kbd>R</kbd>, click: can bots walk there?',

@@ -53,7 +53,7 @@ const WEEKLY_PLANS = [
     { map: 30, size: 3, n: 2, biomes: ['lunar'], mods: ['head'] },                            // Orbital platforms
     { map: 8, size: 4, n: 2, biomes: ['swamp', 'savanna'], victory: 'territories', night: 1 }, // Ring valley
     { map: 18, size: 3, n: 3, biomes: ['autumn', 'desert'], mods: ['crystal'] },              // Three Mesas
-    { map: 2, size: 3, n: 2, biomes: ['polar', 'autumn'], level: 'sovereign' },               // Chokepoint
+    { map: 2, size: 3, n: 2, biomes: ['polar', 'autumn'], level: 'sovereign' },               // The Narrows
     { map: 26, size: 3, n: 3, biomes: ['alien'], events: 1 },                                 // The Walking Factory
     { map: 13, size: 3, n: 2, biomes: ['jungle', 'swamp'], victory: 'territories', mods: ['head'] }, // River delta
     { map: 27, size: 3, n: 2, biomes: ['springs', 'jungle'], events: 1, mods: ['fuel'] },     // The Dam

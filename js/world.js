@@ -52,11 +52,11 @@ function getE(id) { return id ? S.byId.get(id) || null : null; }
 
 /* ------------------------------------------------------------------ map generation */
 
-/* What a tile of Chokepoint's shape is (narrowsPlan): 0 the land outside it. */
+/* What a tile of The Narrows's shape is (narrowsPlan): 0 the land outside it. */
 const NK_ROCK = 1, NK_SHELF = 2, NK_HILL = 3, NK_RAMP = 4, NK_OPEN = 5, NK_TARN = 6;
 
 /**
- * Chokepoint, the Narrows (NARROWS): its whole shape on a W x H planet, worked out from the seed alone. Two mountains come
+ * The Narrows, the Narrows (NARROWS): its whole shape on a W x H planet, worked out from the seed alone. Two mountains come
  * in from the sides and leave one wide neck in the middle of the planet, where a steep hill stands with a ramp toward each
  * colony; a shelf road, a step up, runs round each mountain: along the neck's edge at the middle line (a balcony over the
  * lane), then out in a slow S to a door in the mountain's foot on either side. Below the neck lies an open forecourt, and an
@@ -187,6 +187,141 @@ function narrowsPlan(seed, W, H) {
     ore, oil, crystal, home, scree: [0, 1].map((s) => [s, doors[s] + side + 2]), balcony: tile(0, nw + (mw > 9 ? side : side - 1), 1), tile };
 }
 
+/* ------------------------------------------------------------------ The Vale */
+
+/**
+ * The Vale (SHAPE_PRESETS vale): each colony lives behind its own mountain ridge, with a wide gate and a narrow one
+ * down through it into the low, green vale between the two ridges, where the riches are. VALE holds what grows with the
+ * planet, one number for each map size (SIZE_PRESETS): `mid` and `end`, how deep my half of the vale is at the middle of
+ * the map and out by the gates and beyond (rows); `sway`, how far the vale bends to one side of the middle line; `ridge`,
+ * how thick a ridge is (rows); `gate`, how far each gate lies from the middle of the map; `wide` and `slim`, the two
+ * gates' widths (tiles); `foot`, how near the ridge may come to the landing site (rows); `warp`, how ragged its outline is;
+ * and the fields down in the vale (radius): Ore, Crystal, Oil and fertile ground; on the bigger planets a few tarns and
+ * tors down there (how many a half, and how big), so that so much level ground is no bare plain.
+ */
+const VALE = {
+  mid: [3, 5, 7, 9, 14, 22], end: [4, 7, 11, 14, 22, 34], sway: [0.6, 1.4, 2.2, 3, 5, 8], ridge: [2.8, 4.2, 5.6, 7, 9.6, 13],
+  gate: [8, 11, 14, 17, 24, 34], wide: [4, 5, 6, 7, 9, 12], slim: [3, 3, 3, 3, 4, 5], foot: [8, 10, 11, 13, 17, 22], warp: [0.5, 0.9, 1.3, 1.6, 2.2, 3],
+  ore: [1.5, 1.8, 2.1, 2.5, 3.2, 4.2], crystal: [1.3, 1.6, 1.9, 2.2, 2.8, 3.8], oil: [1, 1.2, 1.2, 1.5, 1.8, 2.2], soil: [1.2, 1.6, 2, 2.4, 3, 4],
+  tarns: [0, 0, 1, 1, 1, 2], tors: [0, 0, 0, 1, 2, 3], bulk: [0, 0, 1.5, 1.9, 2.7, 3.7],
+  // The two rocks that part the valley into three lanes, one from each gate to the gate facing it and one past the Trade
+  // Post: how far each is from the middle of the map, half its width and half its length at most (0: none, Small is too shallow).
+  block: { u: [0, 6.3, 8, 9.7, 13.6, 19.5], hw: [0, 1.7, 2.3, 3, 4.6, 7.5], hl: [0, 2.6, 3.8, 5, 9, 15] }, room: 3.5, // (room: rows left free past each end)
+  rich: 1.5, // (a deposit in the valley holds this much more)
+};
+/** What a tile of player 0's (bottom) half is on The Vale (valePlan's `zone`): the colony's land, the vale, a ridge, a gate's floor, the ramp at its foot, the level ground in front of it. */
+const VZ_HOME = 0, VZ_VALE = 1, VZ_RIDGE = 2, VZ_GATE = 3, VZ_RAMP = 4, VZ_APRON = 5;
+
+/**
+ * The vale's plan on player 0's (bottom) half of the map, for generateMap; the half turn lays the other half, so the
+ * rival's narrow gate opens across the vale from my wide one. The seed deals which side the wide gate is on, which way the
+ * vale bends and the outline of the ridge; the gates' width and place never change. Rows count down from the middle line.
+ *   zone    what each tile is (VZ_*), from the middle row down; free: how far each tile is left to the usual hills, crags
+ *           and ponds (0 on the ways between the landing site and the gates, 1 out in the open)
+ *   edge    the vale's depth in each column (rows); gates: the wide one and the narrow one, { wide, x, w, y0, y1 } (its middle
+ *           column, its width, its rows from the ramp to the last one through the ridge); wide, narrow: the row of tiles
+ *           across each where a line of Walls shuts it, as S.chokeWide and S.choke hold them
+ */
+function valePlan(seed, W, H) {
+  let z = 0;
+  SIZE_PRESETS.forEach((s, k) => { if (Math.abs(s.w - W) < Math.abs(SIZE_PRESETS[z].w - W)) z = k; });
+  const V = {}; for (const k in VALE) V[k] = Array.isArray(VALE[k]) ? VALE[k][z] : VALE[k];
+  const half = H >> 1, cx = (W - 1) / 2, rng = makeRng((seed ^ 0x3d5a17c9) >>> 0), sN = seed * 47 + 13;
+  const by = H - 7 - half, bx = Math.floor(W / 2); // (the landing site: rows below the middle line)
+  const flip = rng() < 0.5 ? -1 : 1, bend = (rng() < 0.5 ? -1 : 1) * V.sway * (0.55 + 0.45 * rng()); // (flip: the side the wide gate is on)
+  const smooth = (x) => smoothstep01(clamp(x, 0, 1));
+  const noise = (x, k) => (fbm(x, k * 7.3, sN + k * 101, 2) - 0.5) * 2; // (along the ridge: about -0.7 to 0.7)
+  const gates = [1, -1].map((s) => { const w = s > 0 ? V.wide : V.slim, x0 = Math.round(cx + flip * s * V.gate - (w - 1) / 2 - flip * 1e-6); return { wide: s > 0, x: x0 + (w - 1) / 2, w }; });
+  // How far tile column i is from the nearest gate's posts (0 in a gate), and how much the outline may wander there.
+  const post = (i) => Math.max(0, Math.min(...gates.map((g) => Math.abs(i - g.x) - (g.w - 1) / 2)));
+  // (Nor much along the two rocks between the lanes, or a spur of the ridge would shut the way past one.)
+  const past = (i) => (V.block.u[z] ? smooth((Math.abs(Math.abs(i - cx) - V.block.u[z]) - V.block.hw[z] - 1.5) / 2.5) : 1);
+  const loose = (i) => smooth((post(i) - 0.6) / (2.4 + z * 0.7)) * (0.2 + 0.8 * past(i));
+  const wave = W / 5.5; // (tiles from one spur of the ridge to the next, about)
+  const deep = (i) => {
+    const u = i - cx, q = clamp(Math.abs(u) / (V.gate + 1), 0, 1);
+    return V.mid + (V.end - V.mid) * smooth(q) + bend * dsin((clamp(u / V.gate, -1.35, 1.35) * Math.PI) / 2);
+  };
+  // (The outline by the gates is level for a few columns, so their ramps lie in one row.)
+  const at = (i) => { let e = deep(i); for (const g of gates) { const k = 1 - smooth((Math.abs(i - g.x) - (g.w - 1) / 2 - 0.8) / 2.6); e += (deep(g.x) - e) * k; } return e; };
+  const edgeOf = (i) => at(i) + V.warp * 1.5 * (noise(i / wave, 1) * 0.8 + noise(i / (wave * 0.45), 4) * 0.45) * loose(i);
+  const most = (i) => by - V.foot - 0.5 + Math.max(0, Math.abs(i - bx) - 6) * 0.8; // (the ridge keeps off the landing site)
+  const thickOf = (i) => {
+    const out = smooth((Math.abs(i - cx) - V.gate - V.wide / 2) / (W / 2 - V.gate - V.wide / 2));
+    const n = noise(i / wave + 31, 2) * 0.8 + noise(i / (wave * 0.4) + 7, 3) * 0.4;
+    return clamp(V.ridge * (0.95 + 0.3 * loose(i) + 1.05 * n * (0.35 + 0.65 * loose(i)) + 0.45 * out * loose(i)), Math.max(2.2, V.ridge * 0.6), V.ridge * 2.2);
+  };
+  const top = [], foot = [];
+  for (let i = -8; i < W + 8; i++) { const e = edgeOf(i); top[i + 8] = e; foot[i + 8] = Math.max(e + 2.2, Math.min(e + thickOf(i), Math.max(most(i), e + Math.max(2.2, V.ridge * 0.7)))); }
+  const pick = (a, x) => { x = clamp(x + 8, 0, W + 14.99); const k = Math.floor(x), f = x - k; return a[k] + (a[k + 1] - a[k]) * f; };
+  const rows = H - half, zone = new Uint8Array(rows * W), free = new Float32Array(rows * W), wx = (i, j, k) => (fbm(i / 3.4, j / 3.4, sN + k * 517, 2) - 0.5) * 2;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < W; i++) {
+    // (Its outline is the two lines above, pulled about a little in both directions: spurs and gullies, not steps.)
+    const v = j + 0.5, k = V.warp * loose(i), a = i + k * 1.1 * wx(i, j, 1), b = v + k * wx(i, j, 2), e = pick(top, a), f = pick(foot, a);
+    const mid = (pick(top, i) + pick(foot, i)) / 2, core = Math.abs(v - mid) < 1.15; // (never thinner than a couple of rows)
+    zone[j * W + i] = b >= e && b < f || core ? VZ_RIDGE : b < e ? VZ_VALE : VZ_HOME;
+  }
+  // The gates: level ground through the ridge at the base's level, as wide as said in every row, a long one bending a
+  // little on its way; it opens out toward the colony. The ramp down lies between the gate's posts, a row in from the vale.
+  const tiles = [];
+  for (const g of gates) {
+    const x0 = Math.round(g.x - (g.w - 1) / 2), y0 = Math.round(at(g.x)), x1 = x0 + g.w - 1;
+    let y1 = y0 + 1; for (let i = x0 - 1; i <= x1 + 1; i++) if (i >= 0 && i < W) for (let j = rows - 1; j > y1; j--) if (zone[j * W + i] === VZ_RIDGE) { y1 = Math.max(y1, j); break; }
+    const len = y1 - y0 + 1, sway = len >= 7 ? Math.min(2.4, (len - 5) * 0.3) * (rng() < 0.5 ? -1 : 1) : 0;
+    const shift = (j) => Math.round(sway * dsin((Math.PI * clamp((j - y0 - 1) / (len - 1), 0, 1))));
+    const open = (j) => { const q = (j - y0) / len; return q > 0.6 && len > 3 ? Math.round((q - 0.6) * 2.5 * Math.min(3, V.warp + 0.6)) : 0; };
+    Object.assign(g, { x0, y0, y1 });
+    for (let j = 0; j <= y1; j++) for (let i = x0 - 5; i <= x1 + 5; i++) {
+      if (i < 0 || i >= W) continue;
+      const t = j * W + i, s = [shift(j - 2), shift(j - 1), shift(j), shift(j + 1)], lo = x0 + Math.min(...s), hi = x1 + Math.max(...s); // (where it bends, three rows are a tile wider: a road or track three wide goes round)
+      if (j < y0) { if (i >= x0 && i <= x1) zone[t] = VZ_VALE; continue; }
+      if (i >= lo && i <= hi) { zone[t] = j === y0 ? VZ_RAMP : VZ_GATE; continue; }
+      if (i >= lo - open(j) && i <= hi + open(j)) { zone[t] = VZ_GATE; continue; }
+      if ((j <= y0 + 1 && i >= x0 - 1 && i <= x1 + 1) || (zone[t] === VZ_VALE && i >= x0 - 3 && i <= x1 + 3)) zone[t] = VZ_RIDGE; // (its posts: the vale never comes up beside it)
+    }
+    // The apron: level ground in front of it.
+    const e = shift(y1), wide = 2 + (len > 3 ? open(y1) : 0);
+    for (let j = y1 + 1; j <= Math.min(rows - 2, y1 + 3); j++) for (let i = x0 + e - wide; i <= x1 + e + wide; i++) if (i >= 1 && i < W - 1 && zone[j * W + i] !== VZ_VALE) zone[j * W + i] = VZ_APRON;
+    g.ax = g.x + e; g.ay = y1 + 2; g.turn = (rng() - 0.5) * 0.22 * dist(g.ax, g.ay, bx, by);
+    const j = Math.min(y1, y0 + 1 + (len >= 6 ? 1 : 0)), s = [shift(j - 2), shift(j - 1), shift(j), shift(j + 1)];
+    g.wall = []; for (let i = x0 + Math.min(...s); i <= x1 + Math.max(...s); i++) g.wall.push((j + half) * W + i);
+    tiles.push(g.wall);
+  }
+  // No loose bits: a scrap of ridge off the range, or a scrap of the vale or of the colony's land shut up in it, goes to
+  // what is round it.
+  const near = (t, f) => { const i = t % W; if (i > 0) f(t - 1); if (i < W - 1) f(t + 1); if (t >= W) f(t - W); if (t + W < zone.length) f(t + W); };
+  const patches = (is) => {
+    const seen = new Uint8Array(zone.length), out = [];
+    for (let t = 0; t < zone.length; t++) { if (seen[t] || !is(t)) continue; const q = [t]; seen[t] = 1; for (let h = 0; h < q.length; h++) near(q[h], (u) => { if (!seen[u] && is(u)) { seen[u] = 1; q.push(u); } }); out.push(q); }
+    return out.sort((a, b) => b.length - a.length);
+  };
+  for (const kind of [VZ_VALE, VZ_HOME]) {
+    const is = kind === VZ_VALE ? (t) => zone[t] === VZ_VALE || zone[t] === VZ_RAMP : (t) => zone[t] !== VZ_VALE && zone[t] !== VZ_RIDGE && zone[t] !== VZ_RAMP;
+    const main = kind === VZ_VALE ? 0 : by * W + bx;
+    for (const q of patches(is)) if (!q.includes(main)) for (const t of q) zone[t] = VZ_RIDGE;
+  }
+  for (const q of patches((t) => zone[t] === VZ_RIDGE)) {
+    if (q.length > V.ridge * 4) continue;
+    let vale = 0, home = 0; for (const t of q) near(t, (u) => { if (zone[u] === VZ_VALE) vale++; else if (zone[u] !== VZ_RIDGE) home++; });
+    if (!vale || !home) for (const t of q) zone[t] = vale ? VZ_VALE : VZ_HOME;
+  }
+  // The ways from the landing site to each gate, kept clear and at the base's own level.
+  for (let j = 0; j < rows; j++) for (let i = 0; i < W; i++) {
+    const t = j * W + i;
+    if (zone[t] !== VZ_HOME) continue;
+    let d = Math.max(0, dist(i, j, bx, by) - 7.5);
+    for (const g of gates) {
+      // (A way winds: as far to one side as `turn` says, and not at its two ends.)
+      const ex = bx + Math.sign(g.x - bx) * 5, ey = by - 1, dx = g.ax - ex, dy = g.ay - ey, l = dhypot(dx, dy), q = clamp(((i - ex) * dx + (j - ey) * dy) / (l * l), 0, 1);
+      const off = g.turn * dsin(q * Math.PI) + (noise(q * l / 9, g.wide ? 5 : 6)) * Math.min(3.5, l * 0.09) * dsin(q * Math.PI);
+      d = Math.min(d, Math.max(0, dist(i, j, ex + dx * q - (dy / l) * off, ey + dy * q + (dx / l) * off) - Math.max(z ? 2.7 : 2.3, 1.9 + 0.2 * z - wx(i, j, 4) * V.warp * 0.9)), Math.max(0, Math.abs(i - g.ax) - g.w / 2 - 2, Math.abs(j - g.ay) - 1.5));
+    }
+    free[t] = smooth(d / (3.2 + 0.6 * z));
+  }
+  const edge = []; for (let i = 0; i < W; i++) { let j = 0; while (j < rows && (zone[j * W + i] === VZ_VALE || zone[j * W + i] === VZ_RAMP)) j++; edge.push(j); }
+  return { z, V, flip, bend, zone, free, edge, gates: gates.map((g) => ({ wide: g.wide ? 1 : 0, x: g.x0, w: g.w, y0: g.y0 + half, y1: g.y1 + half, ax: Math.round(g.ax), ay: g.ay + half })), wide: [tiles[0]], narrow: [tiles[1]], rows, half, by, bx, cx };
+}
+
 /**
  * Generates a point-symmetric map (rotated 180°) so both sides are equally fair.
  * Player 0 starts near the bottom, player 1 near the top.
@@ -272,28 +407,46 @@ function generateMap(seed, W, H, cfg) {
   const step = L >= 5 ? 0.07 : L >= 4 ? 0.085 : 0.1;
   for (let k = 0; k < L - 1; k++) thresholds.push(0.5 + (k - (L - 2) / 2) * step);
   const baseLevel = Math.floor((L - 1) / 2);
+  const midE = L < 2 ? 0.5 : 0.5 + (baseLevel - (L - 1) / 2) * step; // (the middle of the base level's span of heights)
   const dens = RPR.density;
-  // Chokepoint (two players): its shape (the Narrows: narrowsPlan). The land outside it is the planet's own, evened out
+  // The Narrows (two players): its shape (the Narrows: narrowsPlan). The land outside it is the planet's own, evened out
   // toward the shape's ground: no crags or water in the neck and the ways, every cliff as far off as it has levels to climb,
   // and the ground rising toward the mountains' feet.
   const NK = np === 2 && SH.choke ? narrowsPlan(seed, W, H) : null;
-  const midE = 0.5 + (baseLevel - (L - 1) / 2) * step; // (the middle of the bases' level)
 
+  const vale = np === 2 && SH.vale ? valePlan(seed, W, H) : null; // (The Vale: the valley, its two ridges and their gates)
   // 1) Terrain and elevation for the bottom half.
   for (let j = half; j < H; j++) {
     for (let i = 0; i < W; i++) {
       let h = fbm(i / 8.5, j / 8.5, sH, 4);
       const t = id(i, j), f = NK ? smoothstep01(clamp(NK.dz[t] / NK.b, 0, 1)) : 1;
       if (NK) h = NK.kind[t] === NK_ROCK ? 1 : NK.kind[t] === NK_TARN ? 0 : 0.5 + (h - 0.5) * f;
+      const k = vale ? vale.free[t - half * W] : 1; // (The Vale: by the ways from the landing site to the gates the land levels out to the base's own level, and no crag or pond stands in them.)
+      if (vale) h = 0.5 + (h - 0.5) * k;
       terrain[t] = h > TPR.rock ? T_ROCK : h < 0.29 ? T_WATER : T_GROUND;
       let e = fbm(i / TPR.scale, j / TPR.scale, sE, 3);
       if (NK) e = midE + (e - midE + 0.07 * clamp(1 - (NK.dm[t] - 1) / NK.b, 0, 1)) * f;
+      if (vale) e = midE + (e - midE) * k;
       let lv = 0;
       for (const th of thresholds) if (e >= th) lv++;
       elev[t] = flatRest ? baseLevel : lv;
       if (NK) { minE[t] = minE[mir(t)] = Math.max(0, baseLevel - NK.dz[t]); elev[t] = clamp(elev[t], minE[t], baseLevel + NK.dz[t]); }
     }
   }
+  // The Vale: the ridges, the valley (a level below the bases) and the gates, laid before the fields so nothing is dealt a
+  // place in the rock (and laid again over the finished levels: valeShape, after step 6). valeAt: what tile t is.
+  const valeAt = (i, j) => vale.zone[(j - half) * W + i];
+  const valeGround = () => {
+    for (let t = half * W; t < N; t++) {
+      const k = vale.zone[t - half * W];
+      if (k === VZ_HOME) continue;
+      terrain[t] = k === VZ_RIDGE ? T_ROCK : T_GROUND;
+      elev[t] = k === VZ_VALE || k === VZ_RAMP ? baseLevel - 1 : baseLevel;
+      if (k !== VZ_VALE) { res[t] = R_NONE; fert[t] = 0; }
+      if (k !== VZ_RIDGE) for (const u of orbit(t)) minE[u] = elev[t];
+    }
+  };
+  if (vale) valeGround();
   // Islands: the sea covers everything but a home island round each base, two or three medium
   // islands between and a few islets, so the ways across are ships or long bridges. Land is kept at least
   // ISLE_GAP tiles from any other island's shore. Applied to the bottom half after the fields are
@@ -579,6 +732,27 @@ function generateMap(seed, W, H, cfg) {
   const crysX = bx + 4 + jit(); field(crysX, by - 5, 1.3, R_CRYSTAL, 0.9 * stampDens, true);
   field(bx + 2, by + 4, 1.2, R_BOULDER, 0.7 * stampDens, true);
   field(bx, by - 7.5, 2.0, F_FERTILE, 0.85, true);
+  // The Vale: a field on the colony's own land as near (u, v) as it fits (from the middle of the map, u toward the wide
+  // gate's side): all of it on home ground, a tile clear of the ridge, of the ways to the gates and of the other fields.
+  const valeRoom = (x, y, r, gap) => {
+    if (x - r < 1 || x + r > W - 2 || y + r > H - 2 || fields.some((o) => dist2(x, y, o.x, o.y) < sq(o.r + r + gap))) return false;
+    for (let j = Math.floor(y - r - 1); j <= Math.ceil(y + r + 1); j++) for (let i = Math.floor(x - r - 1); i <= Math.ceil(x + r + 1); i++) {
+      if (dist2(i, j, x, y) > sq(r + 1) || i < 0 || i >= W || j >= H) continue;
+      if (j < half || valeAt(i, j) !== VZ_HOME || (vale.free[(j - half) * W + i] === 0 && dist2(i, j, x, y) <= r * r && dist2(i, j, bx, by) > 58)) return false;
+    }
+    return !nearHome(x, y, 3.6 + r);
+  };
+  const valeHome = ([u, v], r, type, fill) => {
+    const x0 = ccx + vale.flip * u, y0 = ccy + v;
+    let best = null, bd = Infinity;
+    for (let y = half + 4; y < H - 2; y += 0.5) for (let x = 2; x < W - 2; x += 0.5) { const d = dist2(x, y, x0, y0); if (d < bd && valeRoom(x, y, r, 0.6)) { bd = d; best = [x, y]; } }
+    if (!best) return;
+    field(best[0], best[1], r, type, fill, true);
+    // (At least three tiles of it, whatever the dice said.)
+    const c = []; for (let j = Math.floor(best[1] - r); j <= Math.ceil(best[1] + r); j++) for (let i = Math.floor(best[0] - r); i <= Math.ceil(best[0] + r); i++) { const d = dist2(i, j, best[0], best[1]); if (d <= r * r) c.push([d, id(i, j)]); }
+    c.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let n = c.filter((q) => res[q[1]] === type).length; for (const [, t] of c) if (n < 3 && res[t] !== type) { res[t] = type; n++; }
+  };
   // Richer fields just beyond the starting border reward expanding with Outposts. (In a corner
   // quarter, they lie out toward the middle of the map, turned 45° and a little closer on small maps.)
   // (Long Haul 2v2: squeezed into the colony's half of the width, and stretched up the map.)
@@ -595,11 +769,17 @@ function generateMap(seed, W, H, cfg) {
     const f = m.rc + 4.5;
     field(m.ox + m.dx * f - m.dy * 3.2, m.oy + m.dy * f + m.dx * 3.2, 1.1, R_OIL, 0.9, true);
   } else if (NK) {
-    // (Chokepoint: on the mirrored side if its shape is, and out of the mountains' way on Small and Medium: NARROWS.home.)
+    // (The Narrows: on the mirrored side if its shape is, and out of the mountains' way on Small and Medium: NARROWS.home.)
     const m = NK.home, d = NK.flip ? -1 : 1;
     field(...(m.ore || beyond(d * (8 + jit()), -11 + jit())).slice(0, 2), 1.6, R_ORE, 0.8 * stampDens, true);
     field(...(m.crystal || beyond(d * (-9 + jit()), -10 + jit())).slice(0, 2), 1.5, R_CRYSTAL, 0.8 * stampDens, true);
     field(...(m.oil || beyond(d + jit(), -13)).slice(0, 2), 1.1, R_OIL, 0.9, true);
+  } else if (vale) {
+    // The Vale: a second Ore and Crystal field and an oil seep at home, behind the ridge, clear of the ways to the gates.
+    const z = vale.z, at = z === 0 ? [[11.5, 10], [-11.5, 10], [12, 14.5]] : z === 1 ? [[13.5, 14.5], [-13.5, 14.5], [2, 11.5]] : [[8.5, H - 18 - ccy], [-8.5, H - 17 - ccy], [1.5, H - 20 - ccy]];
+    valeHome(at[0], 1.6, R_ORE, 0.8 * stampDens);
+    valeHome(at[1], 1.5, R_CRYSTAL, 0.8 * stampDens);
+    valeHome(at[2], 1.1, R_OIL, 0.9);
   } else {
     // (Long Haul: Seas: these are a thin home land's only fields past the starter ones: a little bigger, for the crossing.)
     field(...beyond(8 + jit(), -11 + jit()), SH.seas ? 2.1 : 1.6, R_ORE, 0.8 * stampDens, true);
@@ -649,7 +829,9 @@ function generateMap(seed, W, H, cfg) {
     field(...at(Math.PI / 2 - side, rr), 1.7, R_CRYSTAL, 0.85, true);
     field(...at(Math.PI / 2 + (np === 3 ? 0.42 : 0), rr + (np === 3 ? 3 : 1)), 1.1, R_OIL, 0.9, true);
   } else if (NK) {
-    // (Chokepoint: its own fields, on the hill and in the forecourts, go down with the shape: narrowsShape.)
+    // (The Narrows: its own fields, on the hill and in the forecourts, go down with the shape: narrowsShape.)
+  } else if (vale) {
+    // (The Vale: they lie down in the valley: valeFields, once the levels are done.)
   } else if (np === 2) {
     field(Math.floor(W / 2) - 6, half + 3, 1.7, R_ORE, 0.85, true);
     field(Math.floor(W / 2) + 5, half + 2, 1.4, R_CRYSTAL, 0.85, true);
@@ -673,6 +855,14 @@ function generateMap(seed, W, H, cfg) {
   add(2, R_CRYSTAL, 1.2, 1.6, 0.8);
   add(4, R_BOULDER, 1.4, 2.0, 0.75);
   add(5, R_STALK, 2.2, 3.0, 0.75);
+  // (The Vale: past the fields above, a colony's own land holds Stone, Fiber and fertile soil, and only on the bigger
+  // planets a little more Ore and Crystal: the rest, and Oil, lies down in the vale. valeBag: what lies there.)
+  const valeBag = [], valeSpare = { [R_ORE]: vale ? [0, 0, 1, 1, 2, 4][vale.z] : 0, [R_CRYSTAL]: vale ? [0, 0, 1, 1, 2, 4][vale.z] : 0 };
+  if (vale) for (const f of bag.splice(0)) {
+    const [x, y] = [rng(), rng()]; // (as often down in the vale as its share of the land)
+    const down = f.type === R_OIL || ((f.type === R_ORE || f.type === R_CRYSTAL) && !(valeSpare[f.type]-- > 0)) || (f.type !== R_BOULDER && y < 0.3);
+    (down ? valeBag : bag).push(f);
+  }
   for (const f of bag) {
     for (let tries = 0, gap = 1.5; tries < 80; tries++) {
       if (tries === 30) gap = 0; // crowded map: let fields sit closer together
@@ -680,6 +870,7 @@ function generateMap(seed, W, H, cfg) {
       const [x, y] = np === 2 ? [2 + rng() * (W - 5), half + 1 + rng() * (H - half - 3)] : canonPoint(rng, 3);
       if (terrain[id(Math.floor(x), Math.floor(y))] !== T_GROUND) continue;
       if (nearHome(x, y, 8) || offHill(x, y) < f.r + 1) continue;
+      if (vale && !valeRoom(x, y, f.r, Math.min(gap, 0))) continue; // (The Vale: on the colony's own land)
       // (Long Haul: Seas: the home land is thin: Ore, Crystal and oil only out on the islands.)
       if (SH.seas && y >= seaHomeY && (f.type === R_ORE || f.type === R_CRYSTAL || f.type === R_OIL)) continue;
       if (fields.some((o) => dist2(x, y, o.x, o.y) < sq(o.r + f.r + gap))) continue;
@@ -689,7 +880,7 @@ function generateMap(seed, W, H, cfg) {
   }
 
   // Nuclear race: a few single uranium deposits, mostly out towards the middle of the map.
-  if (cfg.nuke && !SH.grandCanyon) {
+  if (cfg.nuke && !SH.grandCanyon && !vale) {
     let placed = 0;
     for (let tries = 0; tries < 600 && placed < URANIUM_DEPOSITS; tries++) {
       const [x, y] = np === 2 ? [1 + Math.floor(rng() * (W - 2)), half + 1 + Math.floor(rng() * (H - half - 2))] : canonPoint(rng, 2).map(Math.floor);
@@ -731,6 +922,7 @@ function generateMap(seed, W, H, cfg) {
   field(bx, by, 3.4, -1, 0, true);
   fields.pop();
   if (isleCut) isleCut(); // fields that spilled into the sea are trimmed back to the shore
+  if (vale) valeGround(); // (a field cuts nothing out of a ridge)
 
   // 4) Mirror the bottom half onto the top half.
   // Four quarters: each tile of the other three takes the value of its twin in the bottom-left quarter.
@@ -804,7 +996,7 @@ function generateMap(seed, W, H, cfg) {
   const symmetrize = np === 2 ? mirror : quad ? turn4 : h4 ? mirror4 : turn;
   symmetrize();
 
-  // Chokepoint: the shape again over the fields (a field cuts itself open ground): the mountains solid, the hill and the
+  // The Narrows: the shape again over the fields (a field cuts itself open ground): the mountains solid, the hill and the
   // shelf roads rock too for now (narrowsShape cuts them once the levels are done, so no other ramp climbs them), the neck and the
   // ways open at the bases' level, nothing lying in the neck. Then what the planet's own land left by it is tidied: loose
   // rocks and puddles go, ground shut in behind crags or water becomes crag, or gets a way out if it is wide.
@@ -1727,6 +1919,17 @@ function generateMap(seed, W, H, cfg) {
     }
   }
 
+  // The Vale: by the ways to the gates the ground steps at most a level a tile, so smoothing never wears them away.
+  if (vale) {
+    const q = [];
+    for (let t = half * W; t < N; t++) if (valeAt(t % W, (t / W) | 0) === VZ_HOME && vale.free[t - half * W] === 0) { for (const u of orbit(t)) { elev[u] = baseLevel; minE[u] = baseLevel; } }
+    for (let t = half * W; t < N; t++) if (minE[t] >= 0 && valeAt(t % W, (t / W) | 0) !== VZ_VALE) q.push(t);
+    for (let h = 0; h < q.length; h++) orth(q[h], (u) => {
+      if (u < half * W || valeAt(u % W, (u / W) | 0) !== VZ_HOME || minE[u] >= minE[q[h]] - 1) return;
+      for (const w of orbit(u)) { minE[w] = minE[q[h]] - 1; elev[w] = Math.max(elev[w], minE[w]); }
+      if (minE[u] > 0) q.push(u);
+    });
+  }
   // 6) Shape the levels into clean terraces, then connect them with ramps.
   if (L > 1 && !SH.grandCanyon) {
     const levelComponents = () => {
@@ -1751,7 +1954,7 @@ function generateMap(seed, W, H, cfg) {
       const { comp, sizes } = levelComponents();
       const hist = new Map();
       for (let t = 0; t < N; t++) {
-        if (!ground(t) || sizes[comp[t]] >= (NK ? 26 : 10)) continue; // (Chokepoint: bigger patches too, so the land in front of the neck reads at a glance)
+        if (!ground(t) || sizes[comp[t]] >= (NK ? 26 : 10)) continue; // (The Narrows: bigger patches too, so the land in front of the neck reads at a glance)
         const hc = hist.get(comp[t]) || {};
         orth(t, (u) => { if (ground(u) && elev[u] !== elev[t]) hc[elev[u]] = (hc[elev[u]] || 0) + 1; });
         hist.set(comp[t], hc);
@@ -2288,7 +2491,7 @@ function generateMap(seed, W, H, cfg) {
     return { rich, bore: both(bore), neck: both(neck), mouths: mouths.map((m) => m.slice()), flank: both(flank) };
   };
   const spine = SH.spine && np === 2 ? spineShape() : null;
-  // Chokepoint: the hill and the shelf roads, cut a step up into the finished land, each reached only by its own ramps; then
+  // The Narrows: the hill and the shelf roads, cut a step up into the finished land, each reached only by its own ramps; then
   // the shape's fields (NARROWS), Stone at the mountains' feet, and Uranium on the balconies in a Nuclear race. Returns
   // which tiles hold its rich Ore and Crystal.
   const narrowsShape = () => {
@@ -2335,6 +2538,156 @@ function generateMap(seed, W, H, cfg) {
     return rich;
   };
   const narrowsRich = NK ? narrowsShape() : null;
+  // The Vale, over the finished levels: the ridges, the vale and the gates as planned (valePlan), a ramp right across the
+  // foot of each gate; no ground left that nobody can walk to; no loose crags by a gate; then the vale's own fields, and
+  // stone lying as scree along the foot of the ridge. Player 0's half, each tile with its twin.
+  const valeShape = () => {
+    const cr = makeRng((seed ^ 0x71c3ab5d) >>> 0), rich = new Uint8Array(N), V = vale.V, from = half * W;
+    const set = (t, kind, lv) => { for (const u of orbit(t)) { terrain[u] = kind; res[u] = R_NONE; fert[u] = 0; ramp[u] = 0; if (lv !== undefined) elev[u] = lv; } };
+    for (let t = from; t < N; t++) {
+      const k = vale.zone[t - from];
+      if (k === VZ_HOME) continue;
+      set(t, k === VZ_RIDGE ? T_ROCK : T_GROUND, k === VZ_VALE || k === VZ_RAMP ? baseLevel - 1 : baseLevel);
+      if (k === VZ_RAMP) for (const u of orbit(t)) ramp[u] = 1;
+    }
+    // (On the colony's side of the gates: level all the way; where a cliff still crosses the way, the ramp up it is as wide as the way.)
+    const patch = (is) => {
+      const seen = new Uint8Array(N), out = [];
+      for (let t = from; t < N; t++) { if (seen[t] || !is(t)) continue; const q = [t]; seen[t] = 1; for (let h = 0; h < q.length; h++) orth(q[h], (u) => { if (u >= from && !seen[u] && is(u)) { seen[u] = 1; q.push(u); } }); out.push(q); }
+      return out;
+    };
+    const homely = (t) => valeAt(t % W, (t / W) | 0) === VZ_HOME;
+    const levelled = () => { // (the colony's land in patches of one level)
+      const seen = new Uint8Array(N), out = [];
+      for (let t = from; t < N; t++) { if (seen[t] || !homely(t) || !ground(t)) continue; const q = [t]; seen[t] = 1; for (let h = 0; h < q.length; h++) orth(q[h], (u) => { if (u >= from && !seen[u] && ground(u) && elev[u] === elev[t]) { seen[u] = 1; q.push(u); } }); out.push(q); }
+      return out;
+    };
+    // Loose crags: a few tiles of rock on their own out on the colony's land go, and any within 6 tiles of a gate's mouth.
+    for (const q of patch((t) => terrain[t] === T_ROCK)) {
+      if (q.some((t) => !homely(t))) continue;
+      if (q.length >= 6 && !q.some((t) => vale.gates.some((g) => dist(t % W, (t / W) | 0, g.ax, g.ay) < 6 + g.w / 2))) continue;
+      for (const t of q) {
+        let lv = -1; orth(t, (u) => { if (ground(u)) lv = Math.max(lv, elev[u]); });
+        set(t, T_GROUND, lv < 0 ? baseLevel : lv);
+      }
+    }
+    // (And puddles of a few tiles are filled in.)
+    for (const q of patch((t) => terrain[t] === T_WATER)) if (q.length < 5) for (const t of q) { let lv = -1; orth(t, (u) => { if (ground(u)) lv = Math.max(lv, elev[u]); }); set(t, T_GROUND, lv < 0 ? baseLevel : lv); }
+    // (A shelf or a hollow of a few tiles comes level with the ground round it; a ramp that led up to one goes.)
+    for (let n = 0; n < 2; n++) for (const q of levelled()) {
+      if (q.length >= 14 + 3 * vale.z) continue;
+      const by = {}; for (const t of q) orth(t, (u) => { if (u >= from && ground(u) && elev[u] !== elev[t]) by[elev[u]] = (by[elev[u]] || 0) + 1; });
+      const ks = Object.keys(by).map(Number), lv = ks.length === 1 && Math.abs(ks[0] - elev[q[0]]) === 1 ? ks[0] : -1; // (not a step between a lower and a higher one)
+      if (lv >= 0) for (const t of q) for (const u of orbit(t)) { elev[u] = lv; ramp[u] = 0; }
+    }
+    // (Nor does a pit lie shut in between the ridge's foot and the colony: it comes level with the ground round it.)
+    for (let n = 0; n < 4; n++) for (const q of levelled()) {
+      const lv = elev[q[0]];
+      if (lv >= baseLevel || q.length > 40 + 30 * vale.z) continue;
+      let foot = 0, to = baseLevel, low = 0;
+      for (const t of q) orth(t, (u) => { if (u < from) return; if (vale.zone[u - from] === VZ_RIDGE) foot++; else if (ground(u) && elev[u] < lv) low = 1; else if (ground(u) && elev[u] > lv) to = Math.min(to, elev[u]); });
+      if (foot > 2 && !low) for (const t of q) for (const u of orbit(t)) { elev[u] = to; ramp[u] = 0; }
+    }
+    for (let t = from; t < N; t++) if (ramp[t] && homely(t)) { let up = 0; orth(t, (u) => { if (ground(u) && elev[u] === elev[t] + 1) up = 1; }); if (!up) for (const u of orbit(t)) ramp[u] = 0; }
+    // Ground the colony cannot reach: shut in by crags, it is crag; else by water, it is water; a shelf with no ramp up gets one.
+    for (let n = 0; n < 6; n++) {
+      const R = reachable(true), lost = patch((t) => ground(t) && !R[t]);
+      if (!lost.length) break;
+      for (const q of lost) {
+        let up = -1, rock = 0, wet = 0;
+        for (const t of q) orth(t, (u) => { if (R[u] && ground(u) && Math.abs(elev[u] - elev[t]) === 1 && up < 0) up = elev[u] < elev[t] ? u : t; if (terrain[u] === T_ROCK) rock++; else if (terrain[u] === T_WATER) wet++; });
+        if (up >= 0 && q.length >= 10) for (const u of orbit(up)) { ramp[u] = 1; res[u] = R_NONE; }
+        else if (up >= 0) { const rise = q.includes(up) ? 1 : -1; for (const t of q) for (const u of orbit(t)) { elev[u] += rise; ramp[u] = 0; } } // (a small shelf comes level with the ground beside it)
+        else if (!wet && rock < 3 && q.length < 10) { let lv = baseLevel; for (const t of q) orth(t, (u) => { if (R[u]) lv = elev[u]; }); for (const t of q) set(t, T_GROUND, lv); }
+        else for (const t of q) set(t, wet > rock ? T_WATER : T_ROCK);
+      }
+    }
+    // The vale's fields, half as rich again: by the wide gate Ore and by the narrow one Crystal, each out in the bowl at that
+    // end; Oil and fertile soil near the middle; then what the seed dealt it (valeBag), clear of the ramps and the middle.
+    const laid = [], inVale = (i, j, m) => { for (let y = Math.floor(j - m); y <= Math.ceil(j + m); y++) for (let x = Math.floor(i - m); x <= Math.ceil(i + m); x++) { if (dist2(x, y, i, j) > m * m + 0.01) continue; if (x < 0 || x >= W || y >= H) return false; const c = y >= half ? valeAt(x, y) : vale.zone[(H - 1 - y - half) * W + W - 1 - x]; if (c !== VZ_VALE) return false; } return true; };
+    const stamp = (x, y, r, type, fill, least = 0) => {
+      const put = (t) => { for (const u of orbit(t)) { if (type === F_FERTILE) { fert[u] = 1; res[u] = R_NONE; } else { res[u] = type; fert[u] = 0; rich[u] = 1; } } };
+      const gaps = []; let n = 0; // (`least`: the share of its tiles a field has whatever the dice say)
+      laid.push({ x, y, r }, { x: W - 1 - x, y: H - 1 - y, r });
+      for (let j = Math.floor(y - r); j <= Math.ceil(y + r); j++) for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) {
+        const d2 = dist2(i, j, x, y);
+        if (d2 > r * r || i < 1 || j < 1 || i >= W - 1 || j >= H - 1) continue;
+        const t = id(i, j), on = cr() < fill * (1 - 0.3 * d2 / (r * r + 0.01));
+        if (!ground(t) || ramp[t] || !inVale(i, j, 0)) continue;
+        if (on) { put(t); n++; } else gaps.push([d2, t]);
+      }
+      gaps.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const all = n + gaps.length;
+      for (const [, t] of gaps) if (n < all * least) { put(t); n++; }
+    };
+    // (The two rocks between the lanes, each the other turned half round, set midway between the ridges: longer than wide.)
+    const B = VALE.block, col = (x) => vale.edge[clamp(Math.round(x), 0, W - 1)];
+    let parted = false;
+    if (B.u[vale.z]) {
+      const x = ccx + vale.flip * B.u[vale.z], hw = B.hw[vale.z], least = (c) => { let m = H; for (let i = Math.floor(c - hw - 2); i <= Math.ceil(c + hw + 2); i++) m = Math.min(m, col(i)); return m; }, p = least(x), q = least(W - 1 - x), y = ccy + (p - q) / 2, hl = Math.min(B.hl[vale.z], (p + q) / 2 - VALE.room), ph = cr() * 6.28;
+      if (hl >= 1.4) {
+        parted = true;
+        for (let j = Math.floor(y - hl - 1); j <= Math.ceil(y + hl + 1); j++) for (let i = Math.floor(x - hw - 1); i <= Math.ceil(x + hw + 1); i++) {
+          const a = datan2((j - y) / hl, (i - x) / hw);
+          if (dhypot((i - x) / hw, (j - y) / hl) <= 1 + 0.1 * dsin(2 * a + ph) + 0.07 * dsin(3 * a + ph * 1.7)) set(id(i, j), T_ROCK, baseLevel - 1);
+        }
+        for (let k = -1; k <= 1; k++) for (const [lx, ly] of [[x, y + k * hl * 0.6], [W - 1 - x, H - 1 - y - k * hl * 0.6]]) laid.push({ x: lx, y: ly, r: hw });
+      }
+    }
+    // (And the lanes themselves, gate to gate: nothing but the fields lies in them.)
+    for (const g of vale.gates) for (let y = H - 1 - g.y0; y <= g.y0; y += 2) laid.push({ x: g.x + (g.w - 1) / 2, y, r: g.w / 2 + 0.5, lane: 1 }, { x: W - 1 - g.x - (g.w - 1) / 2, y: H - 1 - y, r: g.w / 2 + 0.5, lane: 1 });
+    const out = 0.8 * W / 2, deep = (u) => vale.edge[clamp(Math.round(ccx + vale.flip * u), 0, W - 1)];
+    const lay = (u, v, r, type, fill = 0.92) => stamp(ccx + vale.flip * u, ccy + v, r, type, fill, 0.75);
+    lay(out, 0.45 * deep(out), V.ore, R_ORE);
+    lay(-out, 0.45 * deep(-out), V.crystal, R_CRYSTAL);
+    // (With the rocks in: Oil and soil side by side before my ridge in the middle lane, clear of the Trade Post.)
+    if (parted) { const v = (u) => Math.max(3 + 0.6 * vale.z, deep(u) - V.soil - 0.6), u = B.u[vale.z] * 0.36; lay(u, v(u), V.oil, R_OIL); lay(-u, v(-u), V.soil, F_FERTILE, 0.95); }
+    else { lay(4 + 0.8 * vale.z, 1, V.oil, R_OIL); lay(-(4 + 1.2 * vale.z), V.mid / 2, V.soil, F_FERTILE, 0.95); }
+    laid.push({ x: ccx, y: ccy, r: 2.5 });
+    for (const g of vale.gates) for (const [x, y] of [[g.x + (g.w - 1) / 2, g.y0 - 1.5], [W - 1 - g.x - (g.w - 1) / 2, H - 1 - g.y0 + 1.5]]) laid.push({ x, y, r: g.w / 2 + 1, gate: 1 });
+    // (The tarns and tors: each a ragged round of water or crag, well clear of the gates, the fields and the middle, the
+    // vale's walls and their own twins, so the way past is never less than four tiles.)
+    for (let k = 0; k < V.tarns + V.tors; k++) for (let n = 0; n < 80; n++) {
+      const r = V.bulk * (k % 2 ? 0.6 + 0.35 * cr() : 1 + 0.45 * cr()), x = 2 + cr() * (W - 5), y = half + 1 + cr() * (H - half) * 0.6, kind = k < V.tarns ? T_WATER : T_ROCK, ph = cr() * 6.28, flat = 0.6 + 0.3 * cr();
+      if (!inVale(x, y, r * 1.25 + 4) || dist2(x, y, W - 1 - x, H - 1 - y) < sq(2.5 * r + 5) || laid.some((o) => dist2(x, y, o.x, o.y) < sq(o.r + r * 1.25 + 2 + (o.gate ? 4 : 0)))) continue;
+      const q = [];
+      for (let j = Math.floor(y - r * 1.3); j <= Math.ceil(y + r * 1.3); j++) for (let i = Math.floor(x - r * 1.3); i <= Math.ceil(x + r * 1.3); i++) {
+        const a = datan2((j - y) / flat, i - x);
+        if (dhypot(i - x, (j - y) / flat) <= r * (1 + 0.16 * dsin(2 * a + ph) + 0.1 * dsin(3 * a + ph * 1.7))) q.push(id(i, j));
+      }
+      const one = [id(Math.round(x), Math.round(y))]; for (let h = 0; h < one.length; h++) orth(one[h], (u) => { if (q.includes(u) && !one.includes(u)) one.push(u); });
+      if (one.length < 7) continue; // (in one piece, and no speck)
+      for (const t of one) set(t, kind, baseLevel - 1);
+      laid.push({ x, y, r: r * 1.1 }, { x: W - 1 - x, y: H - 1 - y, r: r * 1.1 });
+      break;
+    }
+    for (const f of valeBag) for (let n = 0; n < 60; n++) {
+      const x = 1.5 + cr() * (W - 4), y = half + 0.5 + cr() * (H - half) * 0.6, gap = n < 35 ? 1.2 : 0.4;
+      if (!inVale(x, y, f.r + 0.4) || dist2(x, y, W - 1 - x, H - 1 - y) < sq(2 * f.r + gap) || laid.some((o) => dist2(x, y, o.x, o.y) < sq(o.r + f.r + gap))) continue;
+      stamp(x, y, f.r, f.type, f.fill);
+      break;
+    }
+    // Stone, as scree along the foot of the ridge on the colony's side.
+    const clear = (t) => ground(t) && !res[t] && !fert[t] && !ramp[t] && homely(t) && vale.free[t - from] > 0;
+    for (const s of [1, -1]) {
+      const c = [];
+      for (let t = from; t < N; t++) { if (!clear(t) || Math.sign((t % W) - ccx) !== s) continue; let r = 0; orth(t, (u) => { if (u >= from && vale.zone[u - from] === VZ_RIDGE) r = 1; }); if (r) c.push(t); }
+      if (!c.length) continue;
+      const by1 = (t) => { for (const w of [t - 1, t + 1, t - W, t + W, t - 2 * W, t - W - 1, t - W + 1]) if (w >= from && w < N && vale.zone[w - from] === VZ_RIDGE) return true; return false; };
+      const q = [c[Math.floor(cr() * c.length)]], n = 3 + Math.floor(cr() * 4);
+      for (let k = 0; k < 40 && q.length < n; k++) { const u = q[Math.floor(cr() * q.length)] + [1, -1, W, -W, W + 1, W - 1][Math.floor(cr() * 6)]; if (u >= from && u < N && !q.includes(u) && clear(u) && by1(u)) q.push(u); }
+      for (const t of q) for (const u of orbit(t)) res[u] = R_BOULDER;
+    }
+    // Nuclear race: a deposit of Uranium in each bowl, on the middle line, and the rest scattered over the vale.
+    if (cfg.nuke) {
+      let n = 0;
+      const ura = (t) => { if (!ground(t) || ramp[t] || fert[t]) return; for (const u of orbit(t)) { res[u] = R_URANIUM; rich[u] = 0; } n++; };
+      ura(id(Math.round(ccx + vale.flip * out), half));
+      for (let k = 0; k < 600 && n < Math.min(URANIUM_DEPOSITS, 2 + vale.z); k++) { const x = 1 + Math.floor(cr() * (W - 2)), y = half + Math.floor(cr() * (H - half) * 0.6), t = id(x, y); if (inVale(x, y, 0) && !res[t] && dist(x, y, ccx, ccy) > 3) ura(t); }
+    }
+    return { rich };
+  };
+  if (vale) vale.rich = valeShape().rich;
 
   // Islands: specks of land too small to hold anything (left by the shoreline's wobble) go under.
   if (SH.islands && !SH.sky) {
@@ -2425,9 +2778,10 @@ function generateMap(seed, W, H, cfg) {
     const haulRich = SH.haulRich && (res[t] === R_ORE || res[t] === R_CRYSTAL) && !(j >= seaHomeY || j <= H - 1 - seaHomeY) ? SH.haulRich : 1;
     // (The Spine: the fields by the range and in its crossings hold half as much again.)
     const spineRich = spine && spine.rich[t] && (res[t] === R_ORE || res[t] === R_CRYSTAL) ? 1.5 : 1;
+    const valeRich = vale && vale.rich[t] ? vale.V.rich : 1; // (The Vale: what lies down in the valley)
     const peakRich = peak && peak.rich[t] ? PEAK.rich : 1; // (High Relay: the slope fields)
-    const chokeRich = narrowsRich && narrowsRich[t] ? NARROWS.rich : 1; // (Chokepoint: the fields on the hill and in the forecourts)
-    amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich * spineRich * peakRich * chokeRich), 1, 255);
+    const chokeRich = narrowsRich && narrowsRich[t] ? NARROWS.rich : 1; // (The Narrows: the fields on the hill and in the forecourts)
+    amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich * spineRich * peakRich * chokeRich * valeRich), 1, 255);
   }
   const grow = new Float32Array(N).fill(1);
   // Sky islands: no water anywhere. The islands are towering mesas (the middle one and the islets a
@@ -2758,7 +3112,7 @@ function generateMap(seed, W, H, cfg) {
   }
   const any = (arr) => { for (let t = 0; t < N; t++) if (arr[t]) return arr; return null; };
   const out = {
-    terrain, res, amt, grow, elev, ramp, fert, bases: hillB ? [hillB, ...bases].slice(0, cfg.players) : spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: NK ? NK.mouths : null, chokeWide: NK ? NK.wide : null,
+    terrain, res, amt, grow, elev, ramp, fert, bases: hillB ? [hillB, ...bases].slice(0, cfg.players) : spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: NK ? NK.mouths : vale ? vale.narrow : null, chokeWide: NK ? NK.wide : vale ? vale.wide : null, vale: vale ? { lv: baseLevel - 1, edge: vale.edge, gates: vale.gates } : null,
     lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: null, volcano: volcanoAt,
     spine: spine ? { bore: spine.bore, neck: spine.neck, mouths: spine.mouths, flank: spine.flank } : null,
     summit: peak ? { x: peak.x, y: peak.y, r: peak.r, rm: peak.rm, rd: peak.rd, top: peak.top, roads: peak.roads.map((r) => r.slice()) } : null,
@@ -4771,7 +5125,7 @@ function layGame(opts) {
   if (settings.biome2) settings.biomeBoundary = biomeBoundary(m.terrain, W, H, seed);
   S = {
     v: 1, mode, seed, W, H, settings, difficulty: diff, time: 0, nextId: 1, winner: -1, milestone: 0,
-    terrain: m.terrain, res: m.res, amt: m.amt, grow: m.grow, elev: m.elev, ramp: m.ramp, fert: m.fert, choke: m.choke,
+    terrain: m.terrain, res: m.res, amt: m.amt, grow: m.grow, elev: m.elev, ramp: m.ramp, fert: m.fert, choke: m.choke, ...(m.vale ? { chokeWide: m.chokeWide, vale: m.vale } : null),
     lava: m.lava || null, ford: m.ford || null, tidal: m.tidal || null, fault: m.fault || null,
     road: new Uint8Array(W * H), rail: new Uint8Array(W * H), pave: new Uint8Array(W * H), wear: new Uint16Array(W * H), paveMark: new Uint8Array(W * H), xdir: new Uint8Array(W * H), oneRoad: true, roadVer: 0, lights: {}, over: {}, sig: {}, scorch: {}, burnt: {}, green: {}, aeFade: [], drought: {}, fires: [],
     plan: new Uint8Array(W * H), planVer: 0, paveRes: {}, owe: new Uint8Array(W * H), railPlan: new Uint8Array(W * H), planQ: [], junPlan: {},
@@ -4816,7 +5170,7 @@ function layGame(opts) {
   const duo = mode === 'versus' && (vs12Map(settings) || (!!opts.teams && fortMap(settings) && S.players.length === 3));
   if (duo) S.teams = [0, 1, 1];
   if (opts.scenDef) scenInit(opts.scenDef, opts, m); // (a co-op scenario: S.scen, its teams, and Relief column's waves: js/scenarios.js)
-  if (m.chokeWide) S.chokeWide = m.chokeWide; // Chokepoint: the two lanes and the hill between them (narrowsPlan)
+  if (m.chokeWide) S.chokeWide = m.chokeWide; // The Narrows: the two lanes and the hill between them (narrowsPlan)
   if (m.spare) S.spare = { x: m.spare.x, y: m.spare.y }; // Crossroads for three: the free quarter's corner
   // The Hollow: its breaches, floating Crystal masses, the Murmur's nest sites and the pillars (see hollowMap).
   // Hollowgate: the cave mask (S.cave) and where its seats, entrances and the Murmur's nest sites are (see cavesMap).
@@ -5223,6 +5577,13 @@ function breachAt(x, y, pad) {
   return null;
 }
 
+/** Is tile t down in The Vale's valley (S.vale: its level, and how deep it is in each column of the bottom half, the top half its twin turned half round)? */
+function valeTile(t) {
+  const V = S.vale;
+  if (!V || S.elev[t] !== V.lv || S.terrain[t] !== T_GROUND || t >= S.W * S.H) return false;
+  if (t < S.W * (S.H >> 1)) t = S.W * S.H - 1 - t;
+  return ((t / S.W) | 0) - (S.H >> 1) < V.edge[t % S.W];
+}
 /** The fertile meadows and their grassy edges on the Grand Canyon's floor. */
 function canyonMeadow(t) {
   if (S.elev[t] !== 0 || !S.fert) return false;
@@ -5246,7 +5607,7 @@ function makeDecor() {
     if (S.terrain[t] !== T_GROUND || S.res[t] || S.fert[t] || S.ramp[t] || S.road[t] || S.plan[t] || S.bAt[t] || (S.tidal && S.tidal[t])) continue;
     if (j > 0 && S.terrain[t - W] === T_GROUND && S.elev[t - W] > S.elev[t]) continue; // the foot of a cliff
     const local = S.region ? BIOMES[worldPlants(i, j)] : second && (S.caves ? S.cave[t] : secondBiomePlant(i, j, S.seed, biomeMixAt(i, j, W, H, S.seed, S.settings.biomeBoundary))) ? second : primary;
-    const dens0 = canyon && canyonMeadow(t) ? Math.max(0.38, local.plants) : local.plants;
+    const dens0 = (canyon && canyonMeadow(t)) || (S.vale && valeTile(t)) ? Math.max(0.38, local.plants) : local.plants; // (and The Vale's valley is the greener ground)
     const patch = fbm(i / 5, j / 5, sd + 77, 2), dens = sky && S.elev[t] <= 1 ? Math.max(0.16, dens0 * 2.5) : dens0;
     if (hash2(i, j, sd + 501) > dens * (0.25 + 1.5 * patch)) continue;
     const r = hash2(i * 3 + 1, j * 5 + 2, sd + 733);
@@ -5350,10 +5711,10 @@ function ropeLink(t) {
   return o && !o.dead && o.built ? o.y * S.W + o.x : -1;
 }
 
-/** Chokepoint maps: where the pass runs through the crags (columns p0..p1, rows top..bot), or null. */
+/** The Narrows maps: where the pass runs through the crags (columns p0..p1, rows top..bot), or null. */
 function chokePass() {
   const sh = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0];
-  if (!sh || !sh.choke) return null;
+  if (!sh || !(sh.choke || sh.vale)) return null;
   const half = Math.floor(S.H / 2);
   // The mouths on each side: where a Wall shuts a shelf road (in older saves, a channel through the crags). The bottom
   // half's come from the map generator, the top's are their twins. The wide ways are in S.chokeWide: nothing walls them.
@@ -5367,8 +5728,19 @@ function chokePass() {
   return { mouths };
 }
 
+/** The Vale's gates, all four as rectangles of tiles from the ramp to the level ground in front: { x0, x1, y0, y1, wide } (none on a save from before the vale). */
+function valeGates() {
+  if (!S.vale || !S.vale.gates) return [];
+  return S.vale.gates.flatMap((g) => {
+    const a = { x0: Math.min(g.x, g.ax - (g.w >> 1)), x1: Math.max(g.x + g.w - 1, g.ax + (g.w >> 1)), y0: g.y0, y1: g.y1 + 3, wide: g.wide };
+    return [a, { x0: S.W - 1 - a.x1, x1: S.W - 1 - a.x0, y0: S.H - 1 - a.y1, y1: S.H - 1 - a.y0, wide: g.wide }];
+  });
+}
+/** Is (x, y) within `pad` tiles of one of those gates? (What is put on the map by itself, a landmark, a Trade Post, a cave's opening, keeps off them.) */
+function nearValeGate(x, y, pad) { return !!S.vale && valeGates().some((g) => x >= g.x0 - pad && x <= g.x1 + pad && y >= g.y0 - pad && y <= g.y1 + pad); }
+
 /**
- * Chokepoint: is tile t in one of its ways through, or within `r` tiles (0 to 2) of one: a shelf road's mouth (S.choke), a lane
+ * The Narrows: is tile t in one of its ways through, or within `r` tiles (0 to 2) of one: a shelf road's mouth (S.choke), a lane
  * beside the hill or the hill itself (S.chokeWide), on either half? Nothing the game sets down by itself goes there: no
  * landmark, no nest, no way down to the caves.
  */

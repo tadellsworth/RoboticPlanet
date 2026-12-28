@@ -4600,10 +4600,11 @@ function aiViaductSpot(p, home, E, onto) {
 const AI_SHELF_WALLS = 480;
 
 /**
- * Chokepoint maps (Normal and Hard): once the mouth of a shelf road on our side (the top of its ramp: S.choke; in older
- * saves a channel through the crags) is inside our border, or on no-one's land after a while (AI_SHELF_WALLS), wall it
- * off, with a Gate where our own bots still get through it to the middle of the map (see aiWallGate: an existing Gate,
- * our road through it, or the middle tile), and put back any piece the enemy breaks.
+ * The Narrows and The Vale (Normal and Hard): once a narrow way through on our side (S.choke: on The Narrows the mouth of a
+ * shelf road, the top of its ramp; on The Vale the narrow gate in our own ridge; in older saves a channel through the crags)
+ * is inside our border, or for a shelf road on no-one's land after a while (AI_SHELF_WALLS), wall it off, with a Gate where
+ * our own bots still get through it to the middle of the map (see aiWallGate: an existing Gate, our road through it, or the
+ * middle tile), and put back any piece the enemy breaks.
  * A mouth no Gate would keep open is left alone: a Wall on the one tile that leads on, and the Gate on a spur beside
  * it, shut the colony's own warbots in. On The Spine, its flank crossings instead (aiSpineWalls).
  * Cement for the colony comes first.
@@ -4620,12 +4621,15 @@ function aiWalls(p) {
   // (A mouth with every piece in place is looked at again twice a minute, in case it's one that was walled shut.)
   const recheck = S.time - (P.gateChk || -99) > 30;
   if (recheck) P.gateChk = S.time;
+  // (The Vale's wide gate is never walled, but it is a way round the narrow one: aiWallGate's walk from home stops at it.
+  // Our narrow gate is ours to wall once our land reaches it, all of it or a part, as a Wall goes anywhere our robots walk.)
+  const wide = (S.chokeWide || []).flatMap((ts) => (bottom ? ts : ts.map((t) => S.W * S.H - 1 - t))), ours = (tiles) => (S.vale ? tiles.some((t) => S.owner[t] === p) && !tiles.some((t) => S.owner[t] >= 0 && S.owner[t] !== p) : !tiles.some((t) => S.owner[t] !== p));
   for (const tiles of mouths) {
-    // (A shelf road's mouth, S.chokeWide, lies well out from the base: from AI_SHELF_WALLS s on, no-one's land will do too.)
-    const free = S.chokeWide && S.time >= AI_SHELF_WALLS;
-    if (tiles.some((t) => S.owner[t] !== p && !(free && S.owner[t] < 0)) || (!recheck && tiles.every((t) => S.bAt[t]))) continue;
+    // (A shelf road's mouth lies well out from the base: from AI_SHELF_WALLS s on, no-one's land will do too.)
+    const free = S.chokeWide && !S.vale && S.time >= AI_SHELF_WALLS;
+    if (!(free ? !tiles.some((t) => S.owner[t] !== p && S.owner[t] >= 0) : ours(tiles)) || (!recheck && tiles.every((t) => S.bAt[t]))) continue;
     if (!recheck && spendable(p).cement < BDEFS.wall.cost.cement + 10) return; // (nothing to place yet: no need to walk the ground)
-    const others = mouths.filter((m) => m !== tiles).flat();
+    const others = mouths.filter((m) => m !== tiles).flat().concat(wide);
     const gate = aiWallGate(p, L, tiles, others, bottom, false);
     if (gate < 0) {
       // Shut by a Wall of our own (a save from before the Gate was checked): the piece that stands in the way comes
