@@ -14108,7 +14108,7 @@ function openAgSheet(g) {
     <div class="section-label">Target size and priority <span class="label-note">new robots fill the armies in priority order</span></div>
     <div class="ag-row"><button class="btn" id="ag-size-down" aria-label="Smaller">−</button><b class="ag-n" id="ag-size"></b><button class="btn" id="ag-size-up" aria-label="Bigger">+</button></div>
     <div class="ag-row"><span id="ag-prio" class="ag-prio"></span><span class="ag-sep"></span><button class="btn" id="ag-up" aria-label="Higher priority">▲ Up</button><button class="btn" id="ag-down" aria-label="Lower priority">▼ Down</button></div>
-    <div class="ag-row" id="ag-reinfs"><span class="label-note">Reinforce:</span><button class="btn small" id="ag-reinf-1" data-v="1">On</button><button class="btn small" id="ag-reinf-0" data-v="0">Off</button></div>
+    <div class="ag-row" id="ag-reinfs"><span class="label-note">Rally point for new robots:</span><button class="btn small" id="ag-reinf-1" data-v="1">On</button><button class="btn small" id="ag-reinf-0" data-v="0">Off</button></div>
     <p class="hint" id="ag-reinf-how"></p>
     <div class="ag-row" id="ag-rides"><span class="label-note">Ride carriers:</span><button class="btn small" id="ag-ride-1" data-v="1">On</button><button class="btn small" id="ag-ride-0" data-v="0">Off</button></div>
     <p class="hint" id="ag-ride-how"></p>
@@ -14133,7 +14133,7 @@ function openAgSheet(g) {
   $('ag-up').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, -1], () => { refreshAgSheet(); refreshAgCards(); }); } };
   $('ag-down').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, 1], () => { refreshAgSheet(); refreshAgCards(); }); } };
   for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agRide', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} rides Troop Carriers and trains with a Troop Car on long marches when that's quicker.` : `The ${q.name} always walks.`, 'info'); refreshAgSheet(); }); };
-  for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agReinf', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} takes new ${S.ocean ? 'Pikes' : `Gunships${S.space ? '' : ' (on a space map)'}`} and new warbots before your other armies.` : `The ${q.name} no longer gets reinforcements first.`, 'info'); refreshAgSheet(); }); };
+  for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (q) armyNewSet(q, !!+b.dataset.v); };
   for (const b of $('ag-orders').children) b.onclick = () => agOrderButton(G(), b.dataset.k);
   for (const b of $('ag-rads').querySelectorAll('[data-r]')) b.onclick = () => {
     const q = G(); if (!q) return;
@@ -14197,7 +14197,7 @@ function refreshAgSheet() {
   for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === (g.walk ? 0 : 1));
   { const riding = agMembers(g).filter((u) => u.ferryWait && u.ferryWait.car).length, nc = S.bots.filter((u) => !u.dead && u.owner === g.owner && BOTS[u.type].troop).length;
     set('ag-ride-how', g.walk ? 'Off: it always walks, at any distance.' : riding ? `On: ${riding} of it riding Troop Carriers now.` : nc ? `On: on a long march (${TROOP.min} tiles or more) free Troop Carriers from your nearest Barracks drive it there when that is clearly quicker, and let it out before any enemies on the way.` : 'On, but you have no Troop Carriers: order them in a Barracks\' vehicle bay.'); }
-  set('ag-reinf-how', S.ocean ? (g.reinf ? 'On: new Pikes from your Sub Pens join this army while it is under its size, and new warbots fill it before your other armies.' : 'Off: new warbots fill your armies in priority order; new Pikes stay in their pen.') : g.reinf ? `On: new Gunships from your Launch Pads join this army while it is under its size (not your Flagship's wing), and new warbots fill it before your other armies.` : 'Off: new warbots fill your armies in priority order; new Gunships stay on their pad (or join your Flagship\'s wing).');
+  set('ag-reinf-how', g.reinf ? `On: every new army robot joins this army and goes to where it is, before your garrisons and other armies. Its size grows with it, up to ${AGROUP.maxSize}. ${S.ocean ? 'New Pikes from your Sub Pens join it too.' : spaceMap() ? `New Gunships from your Launch Pads join it too, once your Flagship's wing is full.` : ''}` : 'Off: new robots fill your garrisons, then your armies in priority order. Only one army at a time can take them all.');
   for (const b of $('ag-rels').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === B.rel);
   for (const b of $('ag-sts').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === B.st);
   const noRep = !S.buildings.some((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].repair);

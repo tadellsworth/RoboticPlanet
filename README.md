@@ -1260,7 +1260,7 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   (`wingJoin`, order `wing` [ids, fid]: as many as it has room for, out of any Army Group; `fid` 0 leaves the wing for a pad): the Gunship
   panel's Join the Flagship's wing / Leave the wing, a right-click on your own Flagship (`spaceCommand` `s.flag`: Line Ships escort it). A new
   Gunship from a pad (`gunshipNew`, from `launchFromYard`) joins the wing while it has room (the wing fills first: the owner's call, Nov 28 2026), else
-  the first Army Group set to Reinforce (`agReinforcing`). **Formation**: its escorts (Line Ships with no order or rearming, `inForm` in `updateLine`; its wing, `wingHold` setting
+  the Army Group set to Rally (`agReinforcing`). **Formation**: its escorts (Line Ships with no order or rearming, `inForm` in `updateLine`; its wing, `wingHold` setting
   `sf.face`) keep its heading: `capFly` and `craftFly` turn them to `sf.face` close to their slot and slide them onto it with small
   corrections; a Line Ship turns its broadside to a target only while firing and never while the Flagship is under way.
 - **The Line Ship** (`BOTS.line`: `craft`, `capital`, `war`; 240 hull, 140 shield; 5 rounds of 2 Alloy, 1 Chip and 1 Fuel: `updateYard` takes
@@ -1321,13 +1321,13 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   battery's reach and joins in while its hull is `duel` (45 %) or more, else a lone Line Ship could never outfight your Flagship's battery and the game would stall), its wing goes for your Line Ships. Every order is given again each
   `every` s, a strike that has not dented your Flagship in `strikeMax` s is called off and the next waits `strikeGap` s, so it never waits on
   a state that never comes (the lessons of `tools/ai-persistence-test.js`).
-- **State, saves and lockstep.** Orders: `capital`, `fyard`, `wing`, `agReinf` (an Army Group's Reinforce, `g.reinf`: checked by `checkSave`,
+- **State, saves and lockstep.** Orders: `capital`, `fyard`, `wing`, `agReinf` (an Army Group's Rally, `g.reinf`: checked by `checkSave`,
   in `hashState`; `agPickFor` fills groups set to it first). `S.vf` is saved and checked (`vfCheckSave`); `hashState` takes in every capital
   ship's shield, magazine, deck and orders, every wing Gunship's Flagship and each colony's Flagship, only where they exist. Tests:
   `tools/void-fleet-test.js` (the map at every size and its twins, shields, recharge, the Disruptor's drain, the Flagship victory, the deck,
   the wing and aura, a pad's Line Ship and the cap, a broadside and rearming, Gunships in an Army Group, Line Ships on The Ring, the mission's
   setup, a save mid-fight and two runs alike, rivals left to it; the Flagship's battery in and out of reach and its duels, the siege's reach,
-  the wing joined and left by order and right-click and by itself, the wing filled before Reinforce, escorts within 10 degrees of the Flagship's heading on a straight
+  the wing joined and left by order and right-click and by itself, the wing filled before Rally, escorts within 10 degrees of the Flagship's heading on a straight
   run); `map-audit` and `map-symmetry` take it in with every map.
 - **The look and panels** (js/fleet.js, display only): the ships from the top, nose east (`drawCapital`: `flagship@T`, `flagship-launch@T` while
   a Gunship goes up off its rails, `line@T`, `line-fireL@T` / `line-fireR@T` for a broadside), the Flagship's battery turrets
@@ -4958,10 +4958,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `stationWarbots`); Ferries don't board them unless selected. **Reinforcements** (`agPickFor` in `spawnFromFoundry`):
   the Reserve (the old way: the rally point, else the Command Base) while the garrisons' keeps aren't covered by the
   Command Base's free warbots (with no rally point set); else the first group by priority under its size that the
-  Foundry's zone reaches, groups set to **Reinforce** (`g.reinf`, order `agReinf`, off by default; on a space map they take new
-  Gunships from the pads too, once a Flagship's wing is full: `gunshipNew`) before the rest, as a recruit (`u.grpNew`) that waits at the Reserve until `AGROUP.batch` (3) are ready or as many
+  Foundry's zone reaches, as a recruit (`u.grpNew`) that waits at the Reserve until `AGROUP.batch` (3) are ready or as many
   as the group lacks, or `AGROUP.batchWait` (30) s (`agBatch`), then marches out (`u.grpGo` until within 4 tiles:
-  `P.stats.agJoined`). In `hashState` (only when there are groups, or a unit has `u.grp`), saves and `checkSave`.
+  `P.stats.agJoined`). **Rally** (`g.reinf`, order `agReinf`, off by default, one group a player; the owner, Dec 28 2026: "a
+  setting per army group that is like a rally point for new warbots"): that group takes every new army robot, before garrisons and
+  commanders (`agReinforcing`), its size growing with it (`agGrow`) to `AGROUP.maxSize`, new Gunships too once a Flagship's wing is full
+  (`gunshipNew`); while it is paused (direct orders) its recruits march to where most of it is (`agMuster`). The switch is on its card
+  (`armyNewBtn`) and in its panel. tools/army-rally-test.js. In `hashState` (only when there are groups, or a unit has `u.grp`), saves and `checkSave`.
   Keys: Alt/⌥ + 1-6 selects a group (twice: the camera to it), with Shift its panel; Ctrl/⌘/Shift + 1-9 (and Alt + 7-9)
   still save control groups. Cards (`#agcards`, `js/armies.js`, see Armies below): tap selects, again jumps, right-click or a 550 ms hold
   opens the panel (`openAgSheet`), a drag onto the map or minimap gives an Attack order to that tile (`agSendTo`); map
@@ -5240,7 +5243,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     for robots before one, it tries another. It walks only (no Ferries).
   - *Shares of new robots* (`cmdTurn` in `agPickFor`): garrisons first; then every commander's share (tens of percent,
     100 between them), dealt evenly (`ord.acc`, `P.cmdAcc`), a full or cut-off one passed over; the rest as without
-    commanders (Reinforce groups, priority, Reserve, fronts). A front's Auto passes over one a commander leads; **Send
+    commanders (priority, Reserve, fronts; a group set to Rally comes before the shares). A front's Auto passes over one a commander leads; **Send
     here** on it adds the recruits to the commander's group.
   - *Interface*: the goals' menu, the picks on the map and the cards are in `js/armies.js` (see Armies above), with the robots stationed
     on a front offered by kind of building, one staying in each (`cmdFrontTakes`); its part of the army's panel, the requests

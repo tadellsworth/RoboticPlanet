@@ -133,7 +133,7 @@ function armySay(g, s) {
   if (g.paused) return cmdOn(g) ? 'Commander paused' : 'Its order is paused';
   const doing = armyDoing(g);
   if (cmdOn(g)) { const B = CMD_BRIEF[g.ord.say], full = CMD_SAYS[g.ord.say]; return B && full && full(g.ord) === doing ? B(g.ord) : doing; }
-  if (!s.n) return g.size ? `Waits for ${robotsWord(g.size).replace(/ (robots?)$/, ' new $1')}` : 'No robots in it';
+  if (!s.n) return g.reinf ? 'All new robots join it' : g.size ? `Waits for ${robotsWord(g.size).replace(/ (robots?)$/, ' new $1')}` : 'No robots in it';
   if (g.ord.k !== 'hold') return doing.replace(/ \(point.*\)$/, '');
   const b = agHomeB(g), at = b ? (b.type === 'lander' ? 'the base' : `the ${BDEFS[b.type].name}`) : 'its flag';
   return `${at.length > 11 ? 'At' : 'Holding at'} ${at}`; // (two short lines beside the button)
@@ -193,11 +193,25 @@ function armyCardHtml(g, sel, whole) {
   return `<div class="agcard army${lit ? ' on' : ''}${asked ? ' ask' : ''}${g.paused ? ' paused' : ''}${on ? ' cmdr' : ''}${s.n ? '' : ' empty'}${AGK.flashN === g.n && performance.now() < AGK.flash ? ' flash' : ''}" data-g="${g.n}" style="--agc:${c}" title="${tip}">` +
     `<div class="ag-r1"><button class="ag-sel" data-a="sel" aria-label="${name}, ${robotsWord(s.n)}, ${doing}"><span class="ag-badge">${g.n}</span><b class="ag-name">${name}</b></button>` +
     `${add ? '' : ammo}${g.paused && (add || !ammo) ? '<span class="ag-yours" title="You gave some of its robots a different order, so the army\'s own order is paused. Resume puts them all back on it.">Your orders</span>' : add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}${advOn() && !add ? advArmyLine(g, !!(ammo || g.paused)) : ''}<i class="ag-gap"></i>` +
-    `${add ? `<button class="ag-add" data-a="add" title="Put the ${robotsWord(add)} you have selected into the ${name}">Add ${add}</button>` : ''}<span class="ag-count" title="${robotsWord(s.n)}">${s.n}${AG_BOT}</span></div>` +
+    `${add ? '' : armyNewBtn(g)}${add ? `<button class="ag-add" data-a="add" title="Put the ${robotsWord(add)} you have selected into the ${name}">Add ${add}</button>` : ''}<span class="ag-count" title="${robotsWord(s.n)}">${s.n}${AG_BOT}</span></div>` +
     `<div class="ag-r2">${on ? cmdFace(g.n, c) : ''}<span class="ag-lines">${on && !g.paused ? `<b class="ag-goal">${cmdGoalIcon(g.ord.goal)}<span>${esc(cmdGoalShort(g.ord).replace(/^Push: (?=.{15})/, ''))}</span></b>` : ''}${g.paused && !on ? '' : `<span class="ag-doing">${esc(armySay(g, s))}</span>`}</span>` +
     `${g.paused ? '<button class="ag-back" data-a="back" title="You gave some of its robots a different order. This puts them all back on the army\'s order.">Resume</button>' : ''}` +
     `<button class="ag-cmdr" data-a="cmd" title="${cmdTip}" aria-label="${on ? 'Change its goal' : 'Assign a commander'}: the ${name}">${on ? 'Goal' : '<i aria-hidden="true">+</i>Assign a commander'}</button></div>` +
     `<span class="ag-hp ${hpc}"><i style="width:${s.n ? s.hp : 0}%"></i></span>${on ? cmdCardExtra(g) : ''}</div>`;
+}
+/** The switch on army g's card for new robots: all of them join it, or not (one army at a time: ORDERS.agReinf). */
+function armyNewBtn(g) {
+  const on = !!g.reinf, t = on ? `Rally point is on: every new army robot joins the ${g.name} and goes to where it is. Click to turn it off.` : `Rally point: send all new army robots to the ${g.name}, wherever it is (one army at a time).`;
+  return `<button class="ag-newb${on ? ' on' : ''}" data-a="newb" aria-pressed="${on}" aria-label="All new robots join the ${esc(g.name)}" title="${esc(t)}"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6h7M5.4 2.6 8.8 6 5.4 9.4M11 1h3.4v10H11" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>Rally</button>`;
+}
+/** That switch pressed, on the card or in the panel. */
+function armyNewSet(g, on) {
+  const was = agMine().find((q) => q.reinf && q !== g);
+  sfx('click');
+  act('agReinf', [g.id, on ? 1 : 0], () => {
+    toast(on ? `All new army robots join the ${g.name} now and go to where it is.${was ? ` The ${was.name} no longer gets them.` : ''}` : `New robots no longer all go to the ${g.name}.`, on ? 'good' : 'info');
+    refreshAgCards(); refreshAgSheet();
+  });
 }
 /** Nobody among these robots with a gun: a callsign's special unit alone (js/contingency-units.js), which leaves a commander's army it would be the whole of. */
 function armyNoGun(ids) { return ids.length > 0 && ids.every((id) => { const u = getE(id); return !u || !!BOTS[u.type].special; }); }
@@ -390,6 +404,7 @@ function armyColumnAct(b, c) {
   if (a === 'place') { sfx('click'); frontMenu(+b.dataset.f, r.left, r.bottom); return; }
   if (a === 'cmd' && g) { cmdMenuToggle({ gid: g.id }, c); return; }
   if (a === 'back' && g) { sfx('order'); act('agResume', [g.id], () => { toast(`The ${g.name} is back on its order.`, 'info'); refreshAgCards(); }); return; }
+  if (a === 'newb' && g) { armyNewSet(g, !g.reinf); return; }
   if (a === 'add' && g) { armyAdd(g, armyPicked().filter((id) => getE(id).grp !== g.id)); return; }
   if (a === 'new') { agNewGroup([]); return; }
   if (a === 'below') { const el = $('agcards'); el.scrollTop += Math.max(60, el.clientHeight - 60); return; }

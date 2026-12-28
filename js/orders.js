@@ -990,7 +990,6 @@ const ORDERS = {
   cmdDismiss(p, gid) { const g = agById(gid); return !!g && g.owner === p && cmdOn(g) && !agSetOrder(g, 'hold', []); },
   /** Group gid's behaviours: ret (Retreat when weak: 0, 25 or 50 % health), rel (Reload rotation: 0 or 1), st (Stance: 'agg', 'def' or 'hold'); null leaves one as it is. The behaviours. */
   agBeh(p, gid, ret, rel, st) { const g = agById(gid); if (!g || g.owner !== p) return null; return agSetBeh(g, ret == null ? null : ret | 0, rel == null ? null : rel | 0, st == null ? null : String(st)); },
-  /** Group gid's Reinforce: on (1), new Gunships from your Launch Pads join it (and new warbots fill it before your other groups); off (0). */
   /** Army Group gid's "Ride carriers": on (the default), its long marches ride Troop Carriers when that's quicker; off, it always walks. */
   agRide(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) delete g.walk; else { g.walk = 1; for (const R of (S.rides || []).slice()) if (R.g === g.id && R.ph === 'meet') rideEnd(R); for (const R of (S.trides || []).slice()) if (R.g === g.id && R.ph === 'meet') trideEnd(R); } return true; },
   /** Troop Carrier cid drives to (i, j), off any ride of its own: it lets its riders out there (short of danger); empty, it waits there. '' or why not. */
@@ -1003,7 +1002,8 @@ const ORDERS = {
   tcOut(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierOut(p, c) : 'That Troop Carrier is gone.'; },
   /** Troop Carrier cid goes home to its Barracks, with anyone aboard (an Army Group's get out where it is and walk on). '' or why not. */
   tcHome(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierHome(p, c) : 'That Troop Carrier is gone.'; },
-  agReinf(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) g.reinf = 1; else delete g.reinf; return true; },
+  /** Group gid takes all of p's new army robots (and Gunships from the pads): on (1; one group at a time, the others' goes off), or off (0). */
+  agReinf(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; for (const q of agList(p)) delete q.reinf; if (on) g.reinf = 1; return true; },
   /** A Raid's Repeat (1) or Once (0), the raid going on as it is. */
   agRaidRep(p, gid, rep) { const g = agById(gid); if (!g || g.owner !== p || g.ord.k !== 'raid') return false; g.ord.rep = rep ? 1 : 0; if (rep) delete g.ord.done; return true; },
   /** Back to order: group gid's standing order goes on, its units back on it. */
