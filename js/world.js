@@ -52,6 +52,141 @@ function getE(id) { return id ? S.byId.get(id) || null : null; }
 
 /* ------------------------------------------------------------------ map generation */
 
+/* What a tile of Chokepoint's shape is (narrowsPlan): 0 the land outside it. */
+const NK_ROCK = 1, NK_SHELF = 2, NK_HILL = 3, NK_RAMP = 4, NK_OPEN = 5, NK_TARN = 6;
+
+/**
+ * Chokepoint, the Narrows (NARROWS): its whole shape on a W x H planet, worked out from the seed alone. Two mountains come
+ * in from the sides and leave one wide neck in the middle of the planet, where a steep hill stands with a ramp toward each
+ * colony; a shelf road, a step up, runs round each mountain: along the neck's edge at the middle line (a balcony over the
+ * lane), then out in a slow S to a door in the mountain's foot on either side. Below the neck lies an open forecourt, and an
+ * open valley runs from it home. Laid out on player 0's (bottom) half, each tile with its twin turned half round.
+ * kind: what each tile is (NK_*). dz: how many steps it is from the shape's own ground (the neck, hill, shelves and ways),
+ * dm: from the mountains. mouths: for each shelf road the row of tiles at the top of its ramp (the bottom half's), where a
+ * Wall shuts it. wide: the two lanes and the hill (the bottom half's), too wide to wall. ore, crystal, oil, home: its fields
+ * [x, y, radius] on the bottom half; scree: a place at each mountain's foot; balcony: a tile on one balcony.
+ */
+function narrowsPlan(seed, W, H) {
+  const P = NARROWS, N = W * H, half = H >> 1, hW = W >> 1, r = makeRng((seed ^ 0x6c3a9e15) >>> 0), sN = seed * 47 + 29;
+  let z = 0;
+  SIZE_PRESETS.forEach((s, k) => { if (Math.abs(s.w - W) < Math.abs(SIZE_PRESETS[z].w - W)) z = k; });
+  const hw = P.hw[z], hl = P.hl[z], nw = hw + P.lane[z], side = P.side[z], mw = hW - nw, ta = P.ta[z], te = P.te[z], bR = H - 7 - half;
+  const flip = r() < 0.5, kind = new Uint8Array(N), sc = 2.6 + z * 0.55;
+  // A tile by its side (0 or 1, right or left before the mirror), its column out from the middle and its row down from the
+  // middle line: its middle lies k + 0.5 across and row + 0.5 down.
+  const tile = (s, k, row) => (half + row) * W + ((s === 0) !== flip ? hW + k : hW - 1 - k);
+  const mid = (u, v) => [(W - 1) / 2 + (flip ? -u : u), (H - 1) / 2 + v]; // (a place, not a tile)
+  const noise = (s, k, row, n) => fbm(k / sc, row / sc, sN + s * 101 + n * 1009, 3) - 0.5;
+  // The mountains' outline: how far down each reaches at column k.
+  const reach = [0, 1].map(() => ta + (te - ta) * (P.reach[0] + (P.reach[1] - P.reach[0]) * r()));
+  const T = (s, k) => { const q = clamp((k + 0.5 - nw) / mw, 0, 1); return ta + (reach[s] - ta) * q * (1.25 - 0.25 * q); };
+  const doors = [0, 1].map(() => clamp(Math.round(nw + mw * (P.door[0] + (P.door[1] - P.door[0]) * r()) - side / 2), nw + 1, hW - side - 1));
+  const rows = [0, 0], mouths = [], put = (t, v) => { kind[t] = v; }, spur = [0, 0]; // (spur: how far down the crags between shelf and forecourt reach, at the neck)
+  for (let s = 0; s < 2; s++) {
+    const a = doors[s];
+    // The door's row: the first one clear of the mountain right across the shelf and a tile either side.
+    let rd = side + 2;
+    for (let k = a - 1; k <= a + side; k++) rd = Math.max(rd, Math.ceil(T(s, k) - 0.5));
+    rows[s] = rd = Math.min(rd, bR - 5);
+    for (let k = nw; k < hW; k++) for (let row = 0; row < half - 1; row++) {
+      const far = clamp((k - a - side) / 3, 0, 1);
+      if (row + 0.5 < T(s, k) + P.rough[z] * 3 * noise(s, k, row, 0) * far) put(tile(s, k, row), NK_ROCK);
+    }
+    // The shelf: a block side x side tiles slid along its way, so a road, a track and a file of robots fit all along it.
+    const led = Math.round(side / 2 + 0.4), last = rd - side, from = new Int16Array(rd).fill(99), to = new Int16Array(rd).fill(-1);
+    let at = nw;
+    for (let row = 0; row <= last; row++) {
+      const f = clamp((row - led + 1) / (last - led + 1), 0, 1);
+      const back = P.wind[z] * Math.max(0, 0.4 + 5 * noise(s, 0, row * 1.4, 11)) * clamp(row / 2, 0, 1) * (1 - f); // (its edge draws back from the lane here and there)
+      const x = Math.min(a, Math.round(nw + back + (a - nw) * (0.35 * f * (2 - f) + 0.65 * smoothstep01(Math.min(1, f * 1.15)))));
+      const early = !z && row ? 1 : 0; // (on Small it moves over a row sooner, which rounds the shelf's corner off)
+      for (let y = row - early; y < row - early + side; y++) { from[y] = Math.min(from[y], at, x); to[y] = Math.max(to[y], at + side - 1, x + side - 1); }
+      if (early) { from[row + side - 1] = x; to[row + side - 1] = x + side - 1; }
+      at = x;
+    }
+    if (mw > 9) for (let y = 0; y < led; y++) to[y]++; // (the balcony: a tile deeper)
+    // Between the shelf and the forecourt a spur of crags, from the balcony's end to the door (too thin on Small: open there).
+    const end = ta + 0.7 * (rd - ta), rise = (rd - 0.6 - end) / Math.max(1, a - nw), foot = (k) => end + (k + 0.5 - nw) * rise + (z > 1 ? P.rough[z] * noise(s, k, 0, 9) : 0) - (k === nw ? 1 : 0), crags = [];
+    // (Its face to the lane is ragged, and opens out toward the forecourt.)
+    const face = (y) => clamp((y - led) / 3, 0, 1) * (P.wind[z] * clamp(0.5 + 7 * noise(s, 0, y * 1.3, 13), 0, 2) + (z > 1 ? 0.3 * (a - nw) * (y - led) / (rd - led) : 0)) - 0.5;
+    for (let y = led; y < rd - 1; y++) for (let k = nw; k < from[y]; k++) if (y + 0.5 < foot(k) && k - nw >= face(y)) crags.push(y * hW + k);
+    const spurs = crags.length >= 5;
+    spur[s] = spurs ? foot(nw + 1) - 0.5 : ta;
+    for (let y = 0; y < rd; y++) {
+      for (let k = nw; k < from[y]; k++) put(tile(s, k, y), spurs && crags.includes(y * hW + k) ? NK_ROCK : NK_OPEN);
+      for (let k = from[y]; k <= to[y]; k++) put(tile(s, k, y), NK_SHELF);
+      for (let k = to[y] + 1; k <= to[y] + 2 && k < hW; k++) put(tile(s, k, y), NK_ROCK); // (the mountain behind it, all along)
+    }
+    for (let k = a - 1; k <= a + side; k++) for (let y = rd; y < rd + 3; y++) put(tile(s, k, y), y === rd && k >= a && k < a + side ? NK_RAMP : NK_OPEN);
+    mouths.push(Array.from({ length: side }, (_, k) => tile(s, a + k, rd - 1)).sort((x, y) => x - y));
+  }
+  // The neck, the hill in it and the hill's ramp. The hill leans over to one side a little, never nearer the lanes' far edges.
+  const r0 = Math.ceil(ta + 3), rw = P.ramp[z] / 2, wide = [[], [], []], lean = P.lean[z] * r(), hu = Math.sqrt(hw * hw - sq(lean * hl)), off = Math.round(lean * hl * 0.6);
+  for (let s = 0; s < 2; s++) for (let row = 0; row < r0; row++) for (let k = 0; k < nw; k++) {
+    const u = (s ? -1 : 1) * (k + 0.5), a = Math.abs(u - lean * (row + 0.5)) / hu, b = (row + 0.5) / hl, t = tile(s, k, row), c = Math.abs(u - off);
+    const hill = row < hl && k < hw && (row > 0 && row >= hl - 2 && c < rw + 1 || a * a * a + b * b * b + (z ? 1.8 * Math.max(0, noise(s, k, row, 3)) * clamp(row / 3, 0, 1) : 0) < 1);
+    put(t, hill ? NK_HILL : row === hl && c < rw ? NK_RAMP : NK_OPEN);
+  }
+  // The forecourt, narrowing into the valley home, which winds a little.
+  const ph = r() * 6.283, bend = P.bend[z] * (r() < 0.5 ? -1 : 1), span = Math.max(1, bR - 6 - r0);
+  const cx = (row) => bend * dsin(Math.PI * clamp((row - r0) / span, 0, 1)) + 0.25 * bend * dsin(2 * Math.PI * clamp((row - r0) / span, 0, 1) + ph) * (row > r0 ? 1 : 0);
+  const open = (t) => { if (!kind[t] || kind[t] === NK_ROCK) kind[t] = NK_OPEN; };
+  const uOf = (s, k) => (s ? -1 : 1) * (k + 0.5);
+  for (let s = 0; s < 2; s++) for (let row = r0; row <= bR; row++) for (let k = 0; k < hW; k++) {
+    const f = clamp(1 - (row - r0 - P.lane[z]) / (0.9 * nw), 0, 1);
+    if (Math.abs(uOf(s, k) - cx(row)) <= P.way[z] + (nw - P.way[z]) * f * f + 2 * noise(s, k, row, 5) * (1 - f)) open(tile(s, k, row));
+  }
+  // From each door a way slants in to the valley.
+  const strip = (x0, y0, x1, y1, w) => {
+    for (let s = 0; s < 2; s++) for (let row = Math.max(0, Math.floor(Math.min(y0, y1) - w)); row <= Math.min(half - 2, Math.ceil(Math.max(y0, y1) + w)); row++) for (let k = 0; k < hW - 1; k++) {
+      const x = uOf(s, k), y = row + 0.5, l2 = sq(x1 - x0) + sq(y1 - y0), f = clamp(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / l2, 0, 1);
+      if (dist2(x, y, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f) <= w * w) open(tile(s, k, row));
+    }
+  };
+  for (let s = 0; s < 2; s++) {
+    const u = (s ? -1 : 1) * (doors[s] + side / 2), v = rows[s] + 2.5, end = Math.min(bR - 2, Math.round(rows[s] + 3 + (Math.abs(u) - P.way[z]) * 0.8));
+    strip(u, v, cx(end), end, side * 0.71 + 0.6);
+  }
+  // The fields' places, open round them.
+  const fieldAt = (u, v, rad, gap) => { strip(u, v, u, v + 0.01, rad + gap); return [...mid(u, v), rad]; };
+  const ore = fieldAt(-(nw + 0.5), spur[1] + P.ore.off[z], P.ore.r[z], 0.8), oil = fieldAt(nw + 0.5, spur[0] + P.oil.off[z], P.oil.r[z], 0.8);
+  const crystal = [...mid(hw - P.crystal.u[z], hl * P.crystal.v), P.crystal.r[z]], home = {};
+  for (const key in P.home[z] || {}) { const [u, v] = P.home[z][key]; home[key] = fieldAt(u, v, key === 'oil' ? 1.1 : 1.6, 1); }
+  // Its twin for every tile, then the mountains' outline smoothed: no lone tile sticks out of it, no notch one tile wide.
+  for (let t = 0; t < N / 2; t++) kind[t] = kind[N - 1 - t];
+  const near = (t, f) => { const i = t % W; let n = 0; if (i === 0 || f(t - 1)) n++; if (i === W - 1 || f(t + 1)) n++; if (t < W || f(t - W)) n++; if (t >= N - W || f(t + W)) n++; return n; };
+  for (let pass = 0; pass < 3; pass++) {
+    const was = kind.slice();
+    for (let t = 0; t < N; t++) {
+      if (was[t] === NK_ROCK && near(t, (u) => was[u] === NK_ROCK || was[u] === NK_SHELF) <= 1) kind[t] = 0;
+      else if (!was[t] && near(t, (u) => was[u] === NK_ROCK) >= 3) kind[t] = NK_ROCK;
+      else if (was[t] === NK_OPEN && near(t, (u) => was[u] === NK_HILL) >= 3) kind[t] = NK_HILL;
+      else if (was[t] === NK_HILL && near(t, (u) => was[u] === NK_HILL) <= 1) kind[t] = NK_OPEN;
+    }
+  }
+  for (let s = 0; s < 2; s++) for (let row = 0; row < hl; row++) for (let k = 0; k < nw; k++) { const t = tile(s, k, row); wide[kind[t] === NK_HILL ? 2 : s].push(t); }
+  const steps = (from) => {
+    const d = new Int16Array(N).fill(-1), q = [];
+    for (let t = 0; t < N; t++) if (from(kind[t])) { d[t] = 0; q.push(t); }
+    for (let h = 0; h < q.length; h++) { const t = q[h], i = t % W; for (const u of [i ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) if (u >= 0 && u < N && d[u] < 0) { d[u] = d[t] + 1; q.push(u); } }
+    return d;
+  };
+  // A small lake high in each mountain, from Large up: well inside it, so nobody walks to it.
+  if (z > 1) {
+    const inn = steps((k) => k !== NK_ROCK), s = r() < 0.5 ? 0 : 1, spots = [];
+    for (let row = 1; row < half - 1; row++) for (let k = nw; k < hW - 3; k++) { const t = tile(s, k, row); if (inn[t] >= 4) spots.push([s, k, row]); }
+    if (spots.length) {
+      const [, k0, y0] = spots[Math.floor(r() * spots.length)], rad = 1.3 + z * 0.45;
+      for (let row = 0; row < half - 1; row++) for (let k = nw; k < hW; k++) {
+        const t = tile(s, k, row);
+        if (inn[t] >= 3 && dhypot(k - k0, (row - y0) * 1.25) + 5 * noise(s, k, row, 7) < rad) kind[t] = kind[N - 1 - t] = NK_TARN;
+      }
+    }
+  }
+  return { z, flip, b: P.blend[z], kind, dz: steps((k) => k >= NK_SHELF && k <= NK_OPEN), dm: steps((k) => k === NK_ROCK), mouths, wide, neck: r0,
+    ore, oil, crystal, home, scree: [0, 1].map((s) => [s, doors[s] + side + 2]), balcony: tile(0, nw + (mw > 9 ? side : side - 1), 1), tile };
+}
+
 /**
  * Generates a point-symmetric map (rotated 180°) so both sides are equally fair.
  * Player 0 starts near the bottom, player 1 near the top.
@@ -138,17 +273,25 @@ function generateMap(seed, W, H, cfg) {
   for (let k = 0; k < L - 1; k++) thresholds.push(0.5 + (k - (L - 2) / 2) * step);
   const baseLevel = Math.floor((L - 1) / 2);
   const dens = RPR.density;
+  // Chokepoint (two players): its shape (the Narrows: narrowsPlan). The land outside it is the planet's own, evened out
+  // toward the shape's ground: no crags or water in the neck and the ways, every cliff as far off as it has levels to climb,
+  // and the ground rising toward the mountains' feet.
+  const NK = np === 2 && SH.choke ? narrowsPlan(seed, W, H) : null;
+  const midE = 0.5 + (baseLevel - (L - 1) / 2) * step; // (the middle of the bases' level)
 
   // 1) Terrain and elevation for the bottom half.
   for (let j = half; j < H; j++) {
     for (let i = 0; i < W; i++) {
-      const h = fbm(i / 8.5, j / 8.5, sH, 4);
-      const t = id(i, j);
+      let h = fbm(i / 8.5, j / 8.5, sH, 4);
+      const t = id(i, j), f = NK ? smoothstep01(clamp(NK.dz[t] / NK.b, 0, 1)) : 1;
+      if (NK) h = NK.kind[t] === NK_ROCK ? 1 : NK.kind[t] === NK_TARN ? 0 : 0.5 + (h - 0.5) * f;
       terrain[t] = h > TPR.rock ? T_ROCK : h < 0.29 ? T_WATER : T_GROUND;
-      const e = fbm(i / TPR.scale, j / TPR.scale, sE, 3);
+      let e = fbm(i / TPR.scale, j / TPR.scale, sE, 3);
+      if (NK) e = midE + (e - midE + 0.07 * clamp(1 - (NK.dm[t] - 1) / NK.b, 0, 1)) * f;
       let lv = 0;
       for (const th of thresholds) if (e >= th) lv++;
       elev[t] = flatRest ? baseLevel : lv;
+      if (NK) { minE[t] = minE[mir(t)] = Math.max(0, baseLevel - NK.dz[t]); elev[t] = clamp(elev[t], minE[t], baseLevel + NK.dz[t]); }
     }
   }
   // Islands: the sea covers everything but a home island round each base, two or three medium
@@ -451,6 +594,12 @@ function generateMap(seed, W, H, cfg) {
     field(cx, cy, 1.5, R_CRYSTAL, 0.8 * stampDens, true);
     const f = m.rc + 4.5;
     field(m.ox + m.dx * f - m.dy * 3.2, m.oy + m.dy * f + m.dx * 3.2, 1.1, R_OIL, 0.9, true);
+  } else if (NK) {
+    // (Chokepoint: on the mirrored side if its shape is, and out of the mountains' way on Small and Medium: NARROWS.home.)
+    const m = NK.home, d = NK.flip ? -1 : 1;
+    field(...(m.ore || beyond(d * (8 + jit()), -11 + jit())).slice(0, 2), 1.6, R_ORE, 0.8 * stampDens, true);
+    field(...(m.crystal || beyond(d * (-9 + jit()), -10 + jit())).slice(0, 2), 1.5, R_CRYSTAL, 0.8 * stampDens, true);
+    field(...(m.oil || beyond(d + jit(), -13)).slice(0, 2), 1.1, R_OIL, 0.9, true);
   } else {
     // (Long Haul: Seas: these are a thin home land's only fields past the starter ones: a little bigger, for the crossing.)
     field(...beyond(8 + jit(), -11 + jit()), SH.seas ? 2.1 : 1.6, R_ORE, 0.8 * stampDens, true);
@@ -499,6 +648,8 @@ function generateMap(seed, W, H, cfg) {
     field(...at(Math.PI / 2 + side, rr), 1.9, R_ORE, 0.85, true);
     field(...at(Math.PI / 2 - side, rr), 1.7, R_CRYSTAL, 0.85, true);
     field(...at(Math.PI / 2 + (np === 3 ? 0.42 : 0), rr + (np === 3 ? 3 : 1)), 1.1, R_OIL, 0.9, true);
+  } else if (NK) {
+    // (Chokepoint: its own fields, on the hill and in the forecourts, go down with the shape: narrowsShape.)
   } else if (np === 2) {
     field(Math.floor(W / 2) - 6, half + 3, 1.7, R_ORE, 0.85, true);
     field(Math.floor(W / 2) + 5, half + 2, 1.4, R_CRYSTAL, 0.85, true);
@@ -653,79 +804,49 @@ function generateMap(seed, W, H, cfg) {
   const symmetrize = np === 2 ? mirror : quad ? turn4 : h4 ? mirror4 : turn;
   symmetrize();
 
-  // Chokepoint maps: a ragged belt of crags across the middle of the planet, a few tiles thick (more
-  // here, less there), with scattered outcrops in front of it, and one to three narrow channels winding
-  // through it, different every game. The channels come out into a gallery along the middle line, so
-  // whichever mouth you go in by, you come out by one of the rival's. Built on player 0's (bottom) half
-  // and copied onto the other, turned half round: both sides get the same crags. Its own random
-  // numbers (from the seed), so carving it again after a corridor is cut gives the same belt.
-  const choke = np === 2 && !!(SHAPE_PRESETS[cfg.shape || 0] && SHAPE_PRESETS[cfg.shape || 0].choke);
-  const chokeInfo = [];
-  const chokeBand = () => {
-    const cr = makeRng(seed ^ 0x6c3a9e15), set = (t, kind, lv) => {
-      for (const u of [t, mir(t)]) {
-        terrain[u] = kind; res[u] = R_NONE; fert[u] = 0;
-        if (kind === T_GROUND && lv !== undefined) elev[u] = lv;
+  // Chokepoint: the shape again over the fields (a field cuts itself open ground): the mountains solid, the hill and the
+  // shelf roads rock too for now (narrowsShape cuts them once the levels are done, so no other ramp climbs them), the neck and the
+  // ways open at the bases' level, nothing lying in the neck. Then what the planet's own land left by it is tidied: loose
+  // rocks and puddles go, ground shut in behind crags or water becomes crag, or gets a way out if it is wide.
+  const narrowsLand = () => {
+    const comps = (is, f) => {
+      const seen = new Uint8Array(N);
+      for (let t = 0; t < N; t++) {
+        if (seen[t] || !is(t)) continue;
+        const q = [t];
+        seen[t] = 1;
+        for (let h = 0; h < q.length; h++) orth(q[h], (u) => { if (!seen[u] && is(u)) { seen[u] = 1; q.push(u); } });
+        f(q);
       }
     };
-    chokeInfo.length = 0;
-    const a1 = cr() * 6.28, a2 = cr() * 6.28, f1 = 0.18 + cr() * 0.12, f2 = 0.45 + cr() * 0.2;
-    const thick = (i) => clamp(Math.round(3 + 1.3 * (0.65 * dsin(i * f1 + a1) + 0.35 * dsin(i * f2 + a2))), 2, 5);
-    // The level the passes run at: the commonest ground just in front of the belt.
-    const count = {};
-    for (let i = 0; i < W; i++) for (let j = half + thick(i); j < Math.min(H, half + thick(i) + 4); j++) { const t = id(i, j); if (terrain[t] === T_GROUND) count[elev[t]] = (count[elev[t]] || 0) + 1; }
-    const lv = +(Object.keys(count).sort((a, b) => count[b] - count[a])[0] ?? elev[id(Math.floor(W / 2), Math.min(H - 1, half + 6))]);
-    // The belt, and rough outcrops in front of it (thinning out with distance).
-    for (let i = 0; i < W; i++) {
-      const th = thick(i);
-      for (let j = half; j < half + th && j < H; j++) set(id(i, j), T_ROCK);
-      [0.42, 0.24, 0.1].forEach((pr, d) => { const j = half + th + d; if (j < H && cr() < pr) set(id(i, j), T_ROCK); });
+    for (let t = 0; t < N; t++) {
+      const k = NK.kind[t];
+      if (!k) continue;
+      const solid = k <= NK_HILL;
+      terrain[t] = solid ? T_ROCK : k === NK_TARN ? T_WATER : T_GROUND;
+      elev[t] = k === NK_ROCK ? Math.min(L - 1, baseLevel + (NK.dz[t] > 2 ? 2 : 1)) : solid || k === NK_TARN ? baseLevel + 1 : baseLevel;
+      const row = Math.abs(2 * ((t / W) | 0) - H + 1) / 2;
+      if (solid || k === NK_TARN || k === NK_RAMP || row < NK.neck) { res[t] = R_NONE; fert[t] = 0; }
     }
-    // The channels: their mouths spread across the belt, each winding up to the middle line.
-    const n = 1 + (cr() < 0.65 ? 1 : 0) + (W >= 46 && cr() < 0.3 ? 1 : 0);
-    const mouths = [];
-    for (let tries = 0; mouths.length < n && tries < 200; tries++) {
-      const x = 3 + Math.floor(cr() * (W - 6));
-      if (mouths.every((m) => Math.abs(m - x) >= Math.max(5, W / (n + 1.5)))) mouths.push(x);
-    }
-    const ca = Math.floor((W - 1) / 2), cb = Math.ceil((W - 1) / 2), carved = new Set(), channels = [];
-    const cut = (t, mine) => { set(t, T_GROUND, lv); carved.add(t); mine.add(t); };
-    for (const x0 of mouths) {
-      let x = x0;
-      const tiles = new Set();
-      // Clear the way up to the mouth through the outcrops.
-      for (let j = half + thick(x0); j < Math.min(H, half + thick(x0) + 3); j++) for (let di = -1; di <= 1; di++) {
-        const i = x0 + di;
-        if (i >= 0 && i < W && Math.abs(di) + (j - half - thick(x0)) <= 2) set(id(i, j), T_GROUND, lv);
+    for (const [kind, least] of [[T_ROCK, 6], [T_WATER, 5]]) comps((t) => terrain[t] === kind, (q) => { if (q.length < least && q.some((t) => NK.dz[t] <= 8 || NK.dm[t] <= 5)) for (const t of q) if (!NK.kind[t]) terrain[t] = T_GROUND; });
+    let cut = 0;
+    for (let pass = 0; pass < 4; pass++) {
+      const home = reachable(false), pockets = [];
+      comps((t) => terrain[t] === T_GROUND && !home[t], (q) => pockets.push(q));
+      if (!pockets.length) break;
+      for (const q of pockets) if (q.length <= 24) for (const t of q) { terrain[t] = T_ROCK; res[t] = R_NONE; fert[t] = 0; }
+      for (const q of pockets) if (q.length > 24 && q[0] <= N - 1 - q[0]) {
+        // (The shortest way out to ground the colony walks to, three tiles wide, never through the mountains.)
+        const from = new Int32Array(N).fill(-1), w = q.slice();
+        let end = -1;
+        for (const t of w) from[t] = t;
+        for (let h = 0; h < w.length && end < 0; h++) orth(w[h], (u) => { if (end >= 0 || from[u] >= 0 || (NK.kind[u] && NK.kind[u] !== NK_OPEN)) return; from[u] = w[h]; if (home[u]) end = u; else w.push(u); });
+        if (end < 0) { for (const t of q) for (const u of [t, mir(t)]) { terrain[u] = T_ROCK; res[u] = R_NONE; fert[u] = 0; } continue; }
+        for (let t = from[end]; terrain[t] !== T_GROUND; t = from[t]) for (const u of [t, t - 1, t + 1, t - W, t + W]) if (u >= 0 && u < N && Math.abs((u % W) - (t % W)) <= 1 && terrain[u] !== T_GROUND && !NK.kind[u]) { terrain[u] = terrain[mir(u)] = T_GROUND; cut++; }
       }
-      for (let j = half + thick(x0) - 1; j >= half; j--) {
-        cut(id(x, j), tiles);
-        // Sometimes two tiles wide.
-        if (cr() < 0.3) { const w = x + (cr() < 0.5 ? -1 : 1); if (w > 0 && w < W - 1) cut(id(w, j), tiles); }
-        if (j > half) {
-          const nx = clamp(x + (cr() < 0.25 ? -1 : cr() < 0.33 ? 1 : 0), 2, W - 3);
-          if (nx !== x) { cut(id(nx, j), tiles); x = nx; }
-        }
-      }
-      // Along the middle line to the centre, where it meets the rival's half of the gallery.
-      for (let i = Math.min(x, ca); i <= Math.max(x, cb); i++) cut(id(i, half), tiles);
-      channels.push(tiles);
     }
-    // Each channel's mouth: its tiles that open onto ground outside the channels on this side (where
-    // a wall closes it off; the AI walls them, see aiWalls).
-    for (const tiles of channels) {
-      const mouth = [];
-      for (const t of tiles) {
-        if (((t / W) | 0) <= half) continue;
-        let open = false;
-        orth(t, (u) => { if (((u / W) | 0) >= half && terrain[u] === T_GROUND && !carved.has(u)) open = true; });
-        if (open) mouth.push(t);
-      }
-      if (mouth.length) chokeInfo.push(mouth.sort((a, b) => a - b));
-    }
+    return cut;
   };
-  if (choke) chokeBand();
-
   // Rift, Ring valley, Oases, Crossroads and Lakes (two players): laid over the whole map, each tile with
   // its twin turned half round, and laid again after a corridor is cut (so it can't cut through them).
   // Each uses its own random numbers from the seed, so laying it again gives the same map. `links` are
@@ -1257,6 +1378,8 @@ function generateMap(seed, W, H, cfg) {
   };
   const joinedAll = (useElev) => { const seen = reachable(useElev); return bases.every((b) => seen[id(b.x, b.y)]) && (!hillB || seen[id(hillB.x, hillB.y)]); };
 
+  if (NK) narrowsLand();
+
   // 5) Make sure the two bases are connected by land; carve a winding corridor if not (except on
   //    Islands, where bridges are the only way across).
   if (!SH.islands && np === 3 && !joinedAll(false)) {
@@ -1301,12 +1424,9 @@ function generateMap(seed, W, H, cfg) {
         }
       }
       y -= 1;
-      // Up to the middle of the map, or on Chokepoint maps to a channel's mouth (where the way through is).
-      const tx = choke && chokeInfo.length && chokeInfo[0].length ? chokeInfo[0][0] % W : W / 2;
-      x += clamp((tx - x) * 0.25 + (rng() - 0.5) * 1.5, -1, 1);
+      x += clamp((W / 2 - x) * 0.25 + (rng() - 0.5) * 1.5, -1, 1);
     }
     mirror();
-    if (choke) chokeBand(); // the corridor never cuts a second way through the crags
     shapeExtras(); // ...nor through a rift, a massif or a ridge (which are then linked up again)
   }
 
@@ -1631,7 +1751,7 @@ function generateMap(seed, W, H, cfg) {
       const { comp, sizes } = levelComponents();
       const hist = new Map();
       for (let t = 0; t < N; t++) {
-        if (!ground(t) || sizes[comp[t]] >= 10) continue;
+        if (!ground(t) || sizes[comp[t]] >= (NK ? 26 : 10)) continue; // (Chokepoint: bigger patches too, so the land in front of the neck reads at a glance)
         const hc = hist.get(comp[t]) || {};
         orth(t, (u) => { if (ground(u) && elev[u] !== elev[t]) hc[elev[u]] = (hc[elev[u]] || 0) + 1; });
         hist.set(comp[t], hc);
@@ -2168,6 +2288,53 @@ function generateMap(seed, W, H, cfg) {
     return { rich, bore: both(bore), neck: both(neck), mouths: mouths.map((m) => m.slice()), flank: both(flank) };
   };
   const spine = SH.spine && np === 2 ? spineShape() : null;
+  // Chokepoint: the hill and the shelf roads, cut a step up into the finished land, each reached only by its own ramps; then
+  // the shape's fields (NARROWS), Stone at the mountains' feet, and Uranium on the balconies in a Nuclear race. Returns
+  // which tiles hold its rich Ore and Crystal.
+  const narrowsShape = () => {
+    const cr = makeRng((seed ^ 0x4e7a21) >>> 0), rich = new Uint8Array(N), up = baseLevel + 1, K = NK.kind;
+    const high = (t) => K[t] === NK_SHELF || K[t] === NK_HILL;
+    for (let t = 0; t < N; t++) if (K[t] && K[t] !== NK_ROCK && K[t] !== NK_TARN) {
+      terrain[t] = T_GROUND; elev[t] = high(t) ? up : baseLevel; ramp[t] = 0;
+      if (high(t) || K[t] === NK_RAMP) { res[t] = R_NONE; fert[t] = 0; }
+    }
+    for (let t = 0; t < N; t++) if (high(t)) orth(t, (u) => { if (!high(u)) ramp[u] = 0; });
+    for (let t = 0; t < N; t++) if (K[t] === NK_RAMP) ramp[t] = 1;
+    // Ground beside the shape that the levels cut off from its colony: a ramp where one step parts it from ground that isn't, else crag.
+    for (let pass = 0; pass < 60; pass++) {
+      const R = reachable(true);
+      let at = -1;
+      for (let t = 0; t < N && at < 0; t++) if (ground(t) && !R[t]) orth(t, (u) => { if (at < 0 && ground(u) && R[u] && !high(t) && !high(u) && Math.abs(elev[u] - elev[t]) === 1) at = elev[u] < elev[t] ? u : t; });
+      if (at < 0) { for (let t = 0; t < N; t++) if (ground(t) && !R[t]) { terrain[t] = T_ROCK; res[t] = R_NONE; fert[t] = 0; ramp[t] = 0; } break; }
+      for (const u of [at, mir(at)]) { ramp[u] = 1; res[u] = R_NONE; }
+    }
+    const R = reachable(true);
+    const lay = (t, type) => { for (const u of [t, mir(t)]) { res[u] = type; fert[u] = 0; if (type === R_ORE || type === R_CRYSTAL) rich[u] = 1; } };
+    const stamp = ([x, y, rad], type, ok) => {
+      for (let j = Math.max(half, Math.floor(y - rad)); j <= Math.min(H - 2, Math.ceil(y + rad)); j++) for (let i = Math.max(1, Math.floor(x - rad)); i <= Math.min(W - 2, Math.ceil(x + rad)); i++) {
+        const t = id(i, j), d2 = dist2(i, j, x, y);
+        if (d2 <= rad * rad && ground(t) && R[t] && !ramp[t] && ok(t, i, j) && (d2 < 1.2 || rad < 1.6 || cr() < 0.88)) lay(t, type);
+      }
+    };
+    const low = (t) => elev[t] === baseLevel;
+    stamp(NK.crystal, R_CRYSTAL, (t, i, j) => K[t] === NK_HILL && !(Math.abs(i - ccx) < 2 && Math.abs(j - ccy) < 2));
+    stamp(NK.oil, R_OIL, low);
+    stamp(NK.ore, R_ORE, low);
+    // Scree: Stone against each mountain's foot, out past its door.
+    for (const [s, k0] of NK.scree) {
+      const spots = [];
+      for (let j = half; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+        const t = id(i, j);
+        if (ground(t) && R[t] && !K[t] && !res[t] && !fert[t] && !ramp[t] && NK.dm[t] >= 1 && NK.dm[t] <= 2 && ((i > ccx) === (NK.tile(s, 0, 0) % W > ccx)) && Math.abs(i - ccx) >= k0) spots.push(t);
+      }
+      if (!spots.length) continue;
+      const c = spots[Math.floor(cr() * spots.length)], n = 3 + Math.floor(cr() * 4), d = (t) => dist2(t % W, (t / W) | 0, c % W, (c / W) | 0);
+      for (const t of spots.sort((a, b) => d(a) - d(b) || a - b).slice(0, n)) if (d(t) < 12) lay(t, R_BOULDER);
+    }
+    if (cfg.nuke) lay(NK.balcony, R_URANIUM);
+    return rich;
+  };
+  const narrowsRich = NK ? narrowsShape() : null;
 
   // Islands: specks of land too small to hold anything (left by the shoreline's wobble) go under.
   if (SH.islands && !SH.sky) {
@@ -2259,7 +2426,8 @@ function generateMap(seed, W, H, cfg) {
     // (The Spine: the fields by the range and in its crossings hold half as much again.)
     const spineRich = spine && spine.rich[t] && (res[t] === R_ORE || res[t] === R_CRYSTAL) ? 1.5 : 1;
     const peakRich = peak && peak.rich[t] ? PEAK.rich : 1; // (High Relay: the slope fields)
-    amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich * spineRich * peakRich), 1, 255);
+    const chokeRich = narrowsRich && narrowsRich[t] ? NARROWS.rich : 1; // (Chokepoint: the fields on the hill and in the forecourts)
+    amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich * spineRich * peakRich * chokeRich), 1, 255);
   }
   const grow = new Float32Array(N).fill(1);
   // Sky islands: no water anywhere. The islands are towering mesas (the middle one and the islets a
@@ -2590,7 +2758,7 @@ function generateMap(seed, W, H, cfg) {
   }
   const any = (arr) => { for (let t = 0; t < N; t++) if (arr[t]) return arr; return null; };
   const out = {
-    terrain, res, amt, grow, elev, ramp, fert, bases: hillB ? [hillB, ...bases].slice(0, cfg.players) : spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: choke ? chokeInfo.map((ts) => ts.slice()) : null,
+    terrain, res, amt, grow, elev, ramp, fert, bases: hillB ? [hillB, ...bases].slice(0, cfg.players) : spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: NK ? NK.mouths : null, chokeWide: NK ? NK.wide : null,
     lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: null, volcano: volcanoAt,
     spine: spine ? { bore: spine.bore, neck: spine.neck, mouths: spine.mouths, flank: spine.flank } : null,
     summit: peak ? { x: peak.x, y: peak.y, r: peak.r, rm: peak.rm, rd: peak.rd, top: peak.top, roads: peak.roads.map((r) => r.slice()) } : null,
@@ -4648,6 +4816,7 @@ function layGame(opts) {
   const duo = mode === 'versus' && (vs12Map(settings) || (!!opts.teams && fortMap(settings) && S.players.length === 3));
   if (duo) S.teams = [0, 1, 1];
   if (opts.scenDef) scenInit(opts.scenDef, opts, m); // (a co-op scenario: S.scen, its teams, and Relief column's waves: js/scenarios.js)
+  if (m.chokeWide) S.chokeWide = m.chokeWide; // Chokepoint: the two lanes and the hill between them (narrowsPlan)
   if (m.spare) S.spare = { x: m.spare.x, y: m.spare.y }; // Crossroads for three: the free quarter's corner
   // The Hollow: its breaches, floating Crystal masses, the Murmur's nest sites and the pillars (see hollowMap).
   // Hollowgate: the cave mask (S.cave) and where its seats, entrances and the Murmur's nest sites are (see cavesMap).
@@ -5186,7 +5355,8 @@ function chokePass() {
   const sh = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0];
   if (!sh || !sh.choke) return null;
   const half = Math.floor(S.H / 2);
-  // The channels' mouths on each side (the bottom half's from the map generator, the top's their twins).
+  // The mouths on each side: where a Wall shuts a shelf road (in older saves, a channel through the crags). The bottom
+  // half's come from the map generator, the top's are their twins. The wide ways are in S.chokeWide: nothing walls them.
   if (S.choke) {
     const N = S.W * S.H;
     return { mouths: S.choke.flatMap((ts) => [ts, ts.map((t) => N - 1 - t)]) };
@@ -5195,6 +5365,28 @@ function chokePass() {
   const p0 = Math.floor((S.W - 1) / 2) - 1, p1 = Math.ceil((S.W - 1) / 2) + 1, top = half - CHOKE_BAND, bot = half + CHOKE_BAND - 1, mouths = [];
   for (const row of [top, bot]) { const ts = []; for (let i = p0; i <= p1; i++) ts.push(row * S.W + i); mouths.push(ts); }
   return { mouths };
+}
+
+/**
+ * Chokepoint: is tile t in one of its ways through, or within `r` tiles (0 to 2) of one: a shelf road's mouth (S.choke), a lane
+ * beside the hill or the hill itself (S.chokeWide), on either half? Nothing the game sets down by itself goes there: no
+ * landmark, no nest, no way down to the caves.
+ */
+function chokeKeepOff(t, r = 0) {
+  if (!S.choke) return false;
+  const N = S.W * S.H;
+  if (chokeKeepOff.of !== S.choke) {
+    const near = new Uint8Array(N);
+    for (const ts of [...S.choke, ...(S.chokeWide || [])]) for (const a of ts) for (const u of [a, N - 1 - a]) {
+      const x = u % S.W, y = (u / S.W) | 0;
+      for (let j = Math.max(0, y - 2); j <= Math.min(S.H - 1, y + 2); j++) for (let i = Math.max(0, x - 2); i <= Math.min(S.W - 1, x + 2); i++) {
+        const v = 3 - Math.max(Math.abs(i - x), Math.abs(j - y)), b = j * S.W + i;
+        if (near[b] < v) near[b] = v;
+      }
+    }
+    chokeKeepOff.of = S.choke; chokeKeepOff.near = near;
+  }
+  return chokeKeepOff.near[t] >= 3 - r;
 }
 
 /**

@@ -1714,8 +1714,27 @@ const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, {
   harass: { rad: 12, pack: 6, packs: 3, min: 3, fast: 0.85, see: 9, far: 14, caught: 4, turn: [0.95, 1.1, 1.3], dare: [0.5, 0.75, 1], reach: 7, stay: 40, over: 8, least: 0.6, apart: 12, wide: 6, tries: 4, look: 8, wait: 20, hp: 0.6, ammo: 0.3, hurt: 0.4, out: 300, chase: 4.5, forget: 120, low: [90, 60, 25] },
   ask: { wait: 15, gone: 6, next: 120, open: 180, ignore: 240, dull: 720, sent: 90, most: 12, few: 3, hp: 0.6, ammo: 0.35, quiet: 20, near: 12 } };
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
-const CHOKE_BAND = 3;   // Chokepoint maps: rows of crags each side of the middle line
-const CHOKE_APPROACH = 3; // ...and rows of open ground kept clear each side of the pass
+const CHOKE_BAND = 3;   // Chokepoint, saves from before the channels only: rows of crags each side of the middle line (chokePass)
+/**
+ * Chokepoint, the Narrows (narrowsPlan in js/world.js): two mountains leave one wide neck in the middle, a steep hill
+ * stands in it, a lane runs each side of the hill, and a shelf road runs round each mountain. One number for each map size,
+ * Small to Planetary, in tiles.
+ *   lane   a lane's width between hill and mountain        hw, hl  half the hill's width and length
+ *   ramp   the width of the hill's two ramps               side    the shelf roads' width
+ *   ta, te how far a mountain reaches down its half of the map, at the neck and at the map's edge
+ *   rough  how far a mountain's outline strays             blend   how far from the neck and the ways the land is back to its usual hills and cliffs
+ *   way    half the width of the open valley from the neck home, bend: how far it winds
+ */
+const NARROWS = {
+  lane: [4, 5, 6, 7, 9, 12], hw: [3, 4, 5, 6, 8, 11], hl: [3, 4, 5, 6, 9, 13], ramp: [2, 2, 2, 4, 4, 6], side: [3, 3, 3, 3, 4, 5],
+  ta: [2.5, 4, 5, 6, 8, 12], te: [6.5, 13, 18, 24, 38, 58], rough: [1, 1.8, 2.6, 3.4, 5, 7], blend: [2, 3, 4, 5, 6, 8],
+  way: [2.5, 3, 3.5, 4, 5, 6.5], bend: [0, 0.5, 1.5, 2.5, 5, 8], door: [0.4, 0.6], reach: [0.86, 1.1], wind: [0.7, 1.5, 1.9, 2.2, 2.9, 4], lean: [0, 0.45, 0.45, 0.4, 0.4, 0.4], rich: 1.5,
+  // The fields, for player 0's half before the left-right mirror (its twin half round is the rival's): [across, down, radius].
+  crystal: { u: [0.5, 1, 1.5, 2, 2.5, 3.5], v: 0.4, r: [1.1, 1.1, 1.4, 1.8, 2.2, 3] }, // on the hill, u in from its side
+  ore: { off: [2.5, 2.5, 3.5, 3.5, 4.5, 5.5], r: [1.4, 1.6, 1.7, 2, 2.4, 3] },         // in the forecourt, below a mountain's corner
+  oil: { off: [3.5, 2, 3, 3, 4, 5], r: [1.1, 1.2, 1.2, 1.4, 1.8, 2.2] },                 // ...and below the other one's
+  home: [{ ore: [11, 9.5], crystal: [-11.5, 10], oil: [12, 14] }, { ore: [13.5, 13], crystal: [-13.5, 13] }], // (Small and Medium: the second fields from home; the bigger sizes keep the usual ones)
+};
 const DEEP_SEA = 3;       // Long Haul: Seas: water this many tiles or more from land is the deep sea (deepSea): no bridge, track or pylon
 const ISLE_GAP = 4;       // Islands maps: at least this much sea between islands (a wide sea: ships, or long, dear bridges)
 const SKY_GAP = 1;        // Sky islands: canyons between mesas are narrower (short Viaducts)
