@@ -200,7 +200,8 @@ function lmSetup(id, seed, got, at) {
         }
         if (!ok) break;
       }
-      if (ok && S.choke) for (const m of S.choke) for (const t of m) if (Math.abs((t % S.W) - i) <= ext + 1 && Math.abs(((t / S.W) | 0) - j) <= ext + 1) ok = false;
+      if (ok && S.choke) for (const [dx, dy] of all) if (chokeKeepOff(tIdx(i + dx, j + dy), 1)) { ok = false; break; } // (The Narrows: none in a way through)
+      if (ok && nearValeGate(i, j, ext + 1)) ok = false; // (The Vale: off its gates, the whole way through)
       if (ok) for (const b of S.buildings) if (!b.dead && BDEFS[b.type].wild && Math.max(Math.abs(b.x - i), Math.abs(b.y - j)) <= ext + 2) ok = false;
       if (!ok) continue;
       if (++tries > 300) break;

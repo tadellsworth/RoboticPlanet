@@ -45,7 +45,7 @@ const START = (shape, seed, extra = '') => `newGame({ shape: ${shape}, seed: ${s
 
 // 2. Fair ground: as far on foot from every Command Base, out of every base, on open ground, on many maps and counts.
 {
-  const cases = [['Standard', 2, 3], ['Standard', 2, 9], ['Long haul', 2, 4], ['Chokepoint', 2, 5], ['Crossroads', 4, 6], ['Standard', 3, 7],
+  const cases = [['Standard', 2, 3], ['Standard', 2, 9], ['Long haul', 2, 4], ['The Narrows', 2, 5], ['The Vale', 2, 5], ['Crossroads', 4, 6], ['Standard', 3, 7],
 ['Volcano', 2, 2], ['The Dam', 2, 10], ['River delta', 2, 11], ['Grand Canyon', 2, 12], ['Hollowgate', 2, 13], ['Islands', 2, 14]];
   for (const [map, players, seed] of cases) {
     const c = mk();

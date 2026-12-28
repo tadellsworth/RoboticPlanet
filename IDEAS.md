@@ -82,8 +82,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
 
 **Maps and modes**
-- The Chokepoint map, to be redone (the owner, Dec 26 2026: "it is designed really weird"): a new design for the owner to pick from, with pictures, before it is
-  built; what it is now: `SHAPE_PRESETS` Chokepoint (`choke`) in js/defs.js, `chokeBand` in js/world.js.
+- Chokepoint became two maps, The Narrows and The Vale (Dec 28 2026, the owner's pick of three layouts, with lanes "like a StarCraft map"). Open: how they feel to
+  play. The third layout, the Long Ridge (one range, a pass in its middle and a way around each end), was not picked.
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
@@ -2011,7 +2011,7 @@ first plan's); a rival's plan under a building you put up is refunded to the riv
 ## Removed maps (Nov 28 2026)
 
 Removed at the owner's request (Nov 28 2026): Fault Line, Canyon Maze, Pinwheel (never played). Their slots in
-`SHAPE_PRESETS` stay (marked `removed`, with a stand-in: Rift, Chokepoint, Crossroads); old saves on them still load.
+`SHAPE_PRESETS` stay (marked `removed`, with a stand-in: Rift, The Narrows, Crossroads); old saves on them still load.
 
 ## Logistics gaps (built Nov 28 2026)
 

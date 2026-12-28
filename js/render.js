@@ -1731,7 +1731,7 @@ function paintTile(ctx, i, j, other, blend) {
   else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) { if (!R.land) drawBurnt(ctx, i, j, x, y); } // (R.land: landGrown)
   if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
   if (R.biome === 'seafloor' && terr === T_GROUND && !ctx.over) { if (!S.ocean || !seaBare(t)) seaBits(ctx, i, j, x, y, t); if (S.ocean) seaDeepTile(ctx, i, j, x, y); } // (stones, shells and small things alive on the sea bed; a trench's rim, a bridge, a cave's floor)
-  if (R.meadow && !R.land && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y); // (R.land: landMeadow)
+  if (R.meadow && !R.land && terr === T_GROUND && S.elev[t] === (S.vale ? S.vale.lv : 0)) paintMeadow(ctx, i, j, x, y); // (R.land: landMeadow)
   if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
   if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
   const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Gray Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
@@ -2601,6 +2601,7 @@ function strokeMineralBank(ctx, shade) {
 function meadowAt(i, j) {
   if (!inMap(i, j)) return -1;
   const t = tIdx(i, j);
+  if (S.vale) return !valeTile(t) ? -1 : S.burnt?.[t] ? 0 : (S.fert[t] ? 0.46 : 0.30 * clamp((fbm(i / 5, j / 5, S.seed % 100000, 2) - 0.36) * 5, 0, 1)); // (The Vale's valley)
   if (S.terrain[t] !== T_GROUND || S.elev[t] !== 0) return -1;
   return S.burnt?.[t] || !canyonMeadow(t) ? 0 : (S.fert[t] ? 0.46 : 0.24) * (0.75 + fbm(i / 3, j / 3, S.seed % 100000, 2) * 0.5);
 }
@@ -2613,7 +2614,7 @@ function meadowLay(i, j) {
   const some = i !== undefined, W = S.W * 2 + 1, H = S.H * 2 + 1;
   if (!some) {
     R.meadow = null;
-    if (!S.fert || !SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon) return;
+    if (!S.fert || !(S.vale || SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon)) return; // (and The Vale)
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d'); R.meadow = { c, x, im: x.createImageData(W, H), g: new Float32Array(S.W * S.H) };
   }

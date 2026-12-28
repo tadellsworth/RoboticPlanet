@@ -157,8 +157,15 @@ const LAND_MEADOW = {
 };
 /** How much grass stands on tile t: all of a field, less beside one, a little two tiles off; the floor alone (a tile above it counts as the floor beside it, so the grass runs on to the cliff's drawn foot). */
 function landMeadowAt(t) {
-  const W = S.W, i = t % W, j = (t / W) | 0; if (S.elev[t] === 0) { if (S.burnt && S.burnt[t]) return 0; if (S.fert[t]) return 0.70 + 0.55 * (fbm(i / 2.7, j / 2.7, 6421, 2) - 0.3); } // (thinner here and there, where the furrows show)
+  const W = S.W, i = t % W, j = (t / W) | 0; if (S.vale) return landValeAt(t, i, j); if (S.elev[t] === 0) { if (S.burnt && S.burnt[t]) return 0; if (S.fert[t]) return 0.70 + 0.55 * (fbm(i / 2.7, j / 2.7, 6421, 2) - 0.3); } // (thinner here and there, where the furrows show)
   let v = 0; for (let b = Math.max(0, j - 2); b <= Math.min(S.H - 1, j + 2); b++) for (let a = Math.max(0, i - 2); a <= Math.min(W - 1, i + 2); a++) { const u = b * W + a; if (S.fert[u] && S.elev[u] === 0 && !(S.burnt && S.burnt[u])) { const d = Math.abs(a - i) + Math.abs(b - j); v = Math.max(v, d < 2 ? 0.62 : d < 3 ? 0.36 : 0.14); } } return v * (0.65 + 0.7 * hash2(i, j, 6422)); // (more on one tile than the next, so that a field's straight sides don't show)
+}
+/** The grass of The Vale's valley on tile t: over most of the low ground in loose drifts, thickest on and by the fertile soil, thin where the gates' ramps come down (a tile round it counts as the floor beside it, so the grass runs on to the rock's drawn foot). */
+function landValeAt(t, i, j) {
+  if (!valeTile(t)) { let on = 0; if (S.elev[t] >= S.vale.lv) for (let b = Math.max(0, j - 1); b <= Math.min(S.H - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(S.W - 1, i + 1); a++) if (valeTile(b * S.W + a) && !S.ramp[b * S.W + a]) on = 1; if (!on || S.ramp[t]) return 0; }
+  if (S.burnt && S.burnt[t]) return 0;
+  let near = S.fert[t] ? 1 : 0; for (const u of [t - 1, t + 1, t - S.W, t + S.W]) if (S.fert[u]) near = Math.max(near, 0.6); // (level with the soil's own grass)
+  const q = 6423 + (S.seed % 9973), x = i + 5 * (fbm(i / 5, j / 5, q + 31, 2) - 0.5), y = j + 5 * (fbm(i / 5, j / 5, q + 67, 2) - 0.5), v = clamp((fbm((x * 0.86 + y * 0.5) / 6.2, (y * 0.86 - x * 0.5) / 4.6, q, 3) - (R.land && R.land.b === 'polar' ? 0.43 : 0.30)) * 3.4, 0, 0.95); /* (laid askew and bent, so no drift ends along a row of tiles; in the snow it is moss in patches, with snow between them) */ return Math.max(near * 0.9, S.ramp[t] ? 0 : v) * (0.72 + 0.5 * hash2(i, j, 6422));
 }
 /** The tufts of the look in hand, `px` pixels a tile (64 at most), joined up at the sides: blades in loose clumps, four shades from dark to dry, clear between them. */
 function landTufts(px) {
@@ -182,9 +189,9 @@ function landTufts(px) {
 }
 /** The meadow on tiles i0..i1 x j0..j1 of block B, in the look in hand: a wash of green, then its tufts, thin ones further out than thick ones. */
 function landMeadow(ctx, B, i0, j0, i1, j1, px) {
-  let any = 0; for (let j = Math.max(0, j0 - 1); j < Math.min(S.H, j1 + 1) && !any; j++) for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = tIdx(i, j); if (S.elev[t] === 0 && landMeadowAt(t) > 0) { any = 1; break; } }
+  let any = 0; for (let j = Math.max(0, j0 - 1); j < Math.min(S.H, j1 + 1) && !any; j++) for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = tIdx(i, j); if ((S.vale || S.elev[t] === 0) && landMeadowAt(t) > 0) { any = 1; break; } }
   if (!any) return;
-  const C = LAND_MEADOW, L = C.look[R.land.b] || C.look.desert, up = B.levels && B.levels.find((v) => v.e === 1), pic = landTufts(px), n = pic.width / C.per, tufts = (g, i, j) => { g.imageSmoothingEnabled = true; g.drawImage(pic, (i % C.per) * n, (j % C.per) * n, n, n, 0, 0, TP, TP); };
+  const C = LAND_MEADOW, L = C.look[R.land.b] || C.look.desert, up = B.levels && B.levels.find((v) => v.e === (S.vale ? S.vale.lv : 0) + 1), pic = landTufts(px), n = pic.width / C.per, tufts = (g, i, j) => { g.imageSmoothingEnabled = true; g.drawImage(pic, (i % C.per) * n, (j % C.per) * n, n, n, 0, 0, TP, TP); };
   const F = new Map(), of = (t) => { let v = F.get(t); if (v === undefined) F.set(t, v = landMeadowAt(t)); return v; };
   ctx.save(); if (up) ctx.clip(up.P, 'evenodd');
   landPatches(ctx, i0, j0, i1, j1, px, C.wash, of, (g) => { g.fillStyle = `rgba(${L[0].join()},0.50)`; g.fillRect(0, 0, TP, TP); });

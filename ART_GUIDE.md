@@ -2475,7 +2475,7 @@ game grades them with the ground).
 
 | Key | File | What, and how it's drawn |
 |---|---|---|
-| `<bridge\|skybridge\|railbridge>-<ew\|ns\|end-*\|ramp-*\|j-*>` | `bridges/`, 256×256 | A plank deck (0.72 of a tile wide, 0.80 for rail) with a yellow curb and railing on a rusty truss; at a landing a concrete abutment, iron posts and red lamps; a ramp is ribbed steel plate. `drawBridge`, a Viaduct's `drawViaductDeckArt` |
+| `<bridge\|skybridge\|railbridge>-<ew\|ns\|end-*\|ramp-*\|j-*>` | `bridges/`, 256×256 | An asphalt deck 0.72 of a tile wide (the owner, Dec 28 2026: road bridges in asphalt, not planks; `paved`), or planks 0.80 wide under the rail bridge's track, with a yellow curb and railing on a rusty truss; at a landing a concrete abutment, iron posts and red lamps; a ramp is ribbed steel plate. `drawBridge`, a Viaduct's `drawViaductDeckArt` |
 | `<style>-<ew\|end-w\|end-e\|ramp-w\|ramp-e\|j-ne\|j-nw\|j-new>-under` | `bridges/`, 256×128 | The foot of the truss, over the upper half of the tile below where that is open (`drawBridgeRigging`) |
 | `bridge-pier`, `railbridge-pier`, `skybridge-pier`, `railbridge-pier-high` | `bridges/`, 256×512 | A steel trestle on a concrete footing: in water, or tall for canyons and Viaducts. Its top quarter is hidden behind the deck |
 | `skybridge-tower`, `skybridge-tower-ns` (+ `-lamp`) | `bridges/`, 256×512 | The suspension tower astride an east-west or a north-south deck, and its two red lamps, blinked by the code. The cables hang from its heads (`drawTowerArt`) |

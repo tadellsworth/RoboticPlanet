@@ -228,7 +228,7 @@ function ugOpenSpot(u, bases) {
   const W = S.W, t = ugFold(u), x = t % W, y = (t / W) | 0;
   if (S.terrain[u] !== T_GROUND || S.res[u] || tunEndWhy(t)) return false;
   if (bases.some((L) => dist2(L.x, L.y, x, y) < sq(UG.openBase))) return false;
-  if ((S.choke && S.choke[t]) || (S.lava && S.lava[t]) || (S.ford && S.ford[t]) || (S.fert && S.fert[t]) || worldKeepOff(t)) return false;
+  if (chokeKeepOff(t, 1) || nearValeGate(x, y, 2) || (S.lava && S.lava[t]) || (S.ford && S.ford[t]) || (S.fert && S.fert[t]) || worldKeepOff(t)) return false;
   let n = 0;
   for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
     if (x + di < 1 || y + dj < 1 || x + di >= W - 1 || y + dj >= S.H - 1) return false;

@@ -64,7 +64,7 @@ function inGame() {
   /** Why Custom Game wouldn't offer setup o ([] if it would). */
   function offered(o) {
     const SH = SHAPE_PRESETS[o.shape], bad = [];
-    if (!shapeLive(o.shape)) bad.push('no such map type');
+    if (!shapeLive(liveShape(o.shape))) bad.push('no such map type');
     if (!playersFit(o.shape, o.players)) bad.push(`${o.players} colonies`);
     if (shapeSize(o.shape, mapSizeForPlayers(o.size, o.players)) !== o.size) bad.push('size');
     if (o.rough + 1 < (SH.minLevels || 1)) bad.push('too flat');
@@ -96,7 +96,7 @@ function inGame() {
       const t0 = Date.now(); newGame(o); r.gen = Date.now() - t0;
       const P = S.players.filter((p) => !p.absent); // (the Murmur is a side too, an absent one)
       const st = S.settings, is = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) r.bad.push(`${what}: ${JSON.stringify(a)}, not ${JSON.stringify(b)}`); };
-      is('map', st.shape, o.shape); is('size', st.size, o.size); is('colonies', P.length, o.players); is('level', S.difficulty, o.difficulty); is('victory', S.victory || 'capture', o.victory);
+      is('map', st.shape, liveShape(o.shape)); is('size', st.size, o.size); is('colonies', P.length, o.players); is('level', S.difficulty, o.difficulty); is('victory', S.victory || 'capture', o.victory);
       is('night', !!S.mn, o.movingNight); is('storms', !!S.ls, o.localStorms); is('modifiers', st.mods || [], o.mods); is('territories', !!S.terr, o.victory === 'territories');
       is('allied', S.teams ? S.teams.slice(0, o.players).join() : '', /allied/.test(r.who) ? '0,1,1' : ''); is('yours', P.map((p) => p.ai), P.map((p, k) => k > 0)); if (planetBiome(o)) is('biome', st.biome, o.biome);
       if (o.victory === 'uplinks' && (S.uplinks || []).length < 1) r.bad.push('no Uplinks');

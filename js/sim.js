@@ -23135,7 +23135,7 @@ function placeNestsVersus(seed) {
   if (!C || !Ls.length) return;
   const W = S.W, H = S.H, N = W * H, span = dhypot(W, H);
   const zones = new Set(Ls.map((L) => S.zone[tIdx(L.x, L.y)]));
-  const free = (t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.fert[t] && !S.ramp[t] && !S.road[t] && !S.bAt[t] && S.owner[t] < 0 &&
+  const free = (t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.fert[t] && !S.ramp[t] && !S.road[t] && !S.bAt[t] && S.owner[t] < 0 && !chokeKeepOff(t, 2) &&
     !(S.tidal && S.tidal[t]) && !(S.lava && S.lava[t]) && !(S.fault && S.fault[t]) && !(S.rail && S.rail[t]) &&
     !(S.walker && walkerYard(t % W, (t / W) | 0)); // (nor on the Walking Factory's yard)
   const want = clamp(Math.round(N / (C.perTiles * Math.max(1, Ls.length / 2))), 1, C.orbits);
@@ -23306,10 +23306,25 @@ function placePosts(seed) {
   const walked = walkFrom(Ls[0], true);
   let walkOnly = Ls.length > 1 && Ls.every((L) => walked[tIdx(L.x, L.y)]);
   const wild = S.buildings.filter((b) => !b.dead && BDEFS[b.type].wild);
+  // The Vale: in the middle of the valley, on one of the four middle tiles (or the nearest pair of twins round them that is free): as near both colonies.
+  if (S.vale && Ls.length > 1) {
+    const cx = (S.W - 1) / 2, cy = (S.H - 1) / 2, open = (i, j) => { for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { const u = tIdx(a, b); if (S.terrain[u] !== T_GROUND || S.res[u] || S.fert[u] || S.bAt[u] || S.ramp[u] || S.owner[u] >= 0) return false; } return true; };
+    let best = null;
+    for (let j = Math.floor(cy) - 3; j <= Math.ceil(cy) + 3; j++) for (let i = Math.floor(cx) - 3; i <= Math.ceil(cx) + 3; i++) {
+      const s = dist2(i, j, cx, cy) + hash2(i, j, (seed ^ 0x7a3d) >>> 0) * 0.4;
+      if ((!best || s < best.s) && open(i, j) && !wild.some((n) => dist2(n.x, n.y, i, j) < 49)) best = { i, j, s };
+    }
+    if (best) { S.posts.push({ id: 1, x: best.i, y: best.j }); return; }
+  }
   const free = (u) => S.terrain[u] === T_GROUND && !S.res[u] && !S.bAt[u] && !S.road[u] && !S.ramp[u] && !(S.rail && S.rail[u]);
   const longHaulPairs = haul4Map(S.settings) && Ls.length === 4, teamPairs = !!S.teams && Ls.length === 4 && !longHaulPairs;
   let cands = [], at = new Map(), apart = TRADE_POST.apart;
   if (S.region) { S.posts.push(...worldPosts(seed)); return; } // (Ithaca I: where the atlas has its markets, and one near each home)
+  if (S.chokeWide) { // (The Narrows: on the hill in the neck, one of the planet's four middle tiles: whoever holds the hill trades there)
+    const k = Math.floor(hash2(3, 5, (seed ^ 0x7a3d) >>> 0) * 4);
+    S.posts.push({ id: 1, x: S.W / 2 - (k & 1), y: S.H / 2 - (k >> 1) });
+    return;
+  }
   const twinOf = (c) => at.get(tIdx(S.W - 1 - c.i, S.H - 1 - c.j));
   // The sites at one level of the rules (lv: how far from every base, how far apart, how much open ground round it).
   // (A post's ground never takes the oil seep nearest a colony, within HOME_OIL.r: it would move off it, maybe out of reach.)
@@ -23341,6 +23356,7 @@ function placePosts(seed) {
       if (S.town && !townPostOk(i, j)) continue; // (Passenger Town: only on a square or a parking lot, the town market)
       if (S.walker && walkerYard(i, j)) continue; // (nor on the Walking Factory's yard)
       if (spineKeep && spineKeep[t]) continue; // (nor by The Spine's high pass or its bore's portal)
+      if (nearValeGate(i, j, 5)) continue; // (nor by The Vale's gates)
       if (S.summit && dist2(i, j, S.summit.x, S.summit.y) <= (S.summit.rd + 3) ** 2) continue; // (nor on High Relay's peak or by its foot: the Uplink is fought over)
       if (S.grave && S.grave.core && i >= S.grave.core.x0 - R - 3 && i <= S.grave.core.x1 + R + 3 && j >= S.grave.core.y0 - R - 3 && j <= S.grave.core.y1 + R + 3) continue; // (nor round the Arbiter's relay: it is fought over)
       let room = 0;

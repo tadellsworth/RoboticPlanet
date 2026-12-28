@@ -618,7 +618,7 @@ function aiFortWalls(p) {
 /**
  * A Turtle walls its base in: a square ring six tiles out from its Command Base, a Wall on each free tile and a Gate
  * where a road crosses, a few pieces at a time while Cement allows, the side facing its rival first, and no more than
- * AI_TURTLE_WALLS pieces standing in all (Chokepoint mouths included). (Balance audit, Nov 2026: with no cap it sank
+ * AI_TURTLE_WALLS pieces standing in all (The Narrows' and The Vale's mouths included). (Balance audit, Nov 2026: with no cap it sank
  * its Cement into 26 to 39 pieces by 18 minutes, built two turrets of its six, fell behind on Outposts and won 1.5 games
  * in 16.)
  */
@@ -4596,10 +4596,15 @@ function aiViaductSpot(p, home, E, onto) {
   return best;
 }
 
+/** From how long (s) into a game a rival walls off The Narrows' shelf roads out on no-one's land too (aiWalls). */
+const AI_SHELF_WALLS = 480;
+
 /**
- * Chokepoint maps (Normal and Hard): once the mouth of a channel through the crags on our side is
- * inside our border, wall it off, with a Gate where our own bots still get through it to the middle of the map (see
- * aiWallGate: an existing Gate, our road through it, or the middle tile), and put back any piece the enemy breaks.
+ * The Narrows and The Vale (Normal and Hard): once a narrow way through on our side (S.choke: on The Narrows the mouth of a
+ * shelf road, the top of its ramp; on The Vale the narrow gate in our own ridge; in older saves a channel through the crags)
+ * is inside our border, or for a shelf road on no-one's land after a while (AI_SHELF_WALLS), wall it off, with a Gate where
+ * our own bots still get through it to the middle of the map (see aiWallGate: an existing Gate, our road through it, or the
+ * middle tile), and put back any piece the enemy breaks.
  * A mouth no Gate would keep open is left alone: a Wall on the one tile that leads on, and the Gate on a spur beside
  * it, shut the colony's own warbots in. On The Spine, its flank crossings instead (aiSpineWalls).
  * Cement for the colony comes first.
@@ -4611,15 +4616,20 @@ function aiWalls(p) {
   if (!L) return;
   if (cp.open) { aiSpineWalls(p, cp); return; }
   const bottom = L.y > S.H / 2;
-  // Each channel's mouth on our side of the crags, once it's inside our border.
+  // Each mouth on our side, once it's inside our border. (The neck's lanes and hill, S.chokeWide, are too wide: never walled.)
   const mouths = cp.mouths.map((m) => m.filter((t) => (((t / S.W) | 0) > S.H / 2) === bottom && S.terrain[t] === T_GROUND)).filter((m) => m.length);
   // (A mouth with every piece in place is looked at again twice a minute, in case it's one that was walled shut.)
   const recheck = S.time - (P.gateChk || -99) > 30;
   if (recheck) P.gateChk = S.time;
+  // (The Vale's wide gate is never walled, but it is a way round the narrow one: aiWallGate's walk from home stops at it.
+  // Our narrow gate is ours to wall once our land reaches it, all of it or a part, as a Wall goes anywhere our robots walk.)
+  const wide = (S.chokeWide || []).flatMap((ts) => (bottom ? ts : ts.map((t) => S.W * S.H - 1 - t))), ours = (tiles) => (S.vale ? tiles.some((t) => S.owner[t] === p) && !tiles.some((t) => S.owner[t] >= 0 && S.owner[t] !== p) : !tiles.some((t) => S.owner[t] !== p));
   for (const tiles of mouths) {
-    if (tiles.some((t) => S.owner[t] !== p) || (!recheck && tiles.every((t) => S.bAt[t]))) continue;
+    // (A shelf road's mouth lies well out from the base: from AI_SHELF_WALLS s on, no-one's land will do too.)
+    const free = S.chokeWide && !S.vale && S.time >= AI_SHELF_WALLS;
+    if (!(free ? !tiles.some((t) => S.owner[t] !== p && S.owner[t] >= 0) : ours(tiles)) || (!recheck && tiles.every((t) => S.bAt[t]))) continue;
     if (!recheck && spendable(p).cement < BDEFS.wall.cost.cement + 10) return; // (nothing to place yet: no need to walk the ground)
-    const others = mouths.filter((m) => m !== tiles).flat();
+    const others = mouths.filter((m) => m !== tiles).flat().concat(wide);
     const gate = aiWallGate(p, L, tiles, others, bottom, false);
     if (gate < 0) {
       // Shut by a Wall of our own (a save from before the Gate was checked): the piece that stands in the way comes
@@ -4678,7 +4688,7 @@ function aiSpineWalls(p, cp) {
 }
 
 /**
- * The tile of a channel mouth (`tiles`) for player p's Gate: one its bots can walk to from the Command Base (L)
+ * The tile of a mouth (`tiles`: a shelf road's or a channel's) for player p's Gate: one its bots can walk to from the Command Base (L)
  * without going through any mouth (`others`: the other mouths on its side), and from which, with a Wall on every
  * other free tile of this mouth (road tiles get Gates), they get on across the middle line of the map. A Gate already
  * standing comes first, then our road through the mouth, then the middle tile and outwards. -1 if there is none:
@@ -4691,7 +4701,12 @@ function aiWallGate(p, L, tiles, others, bottom, walls) {
   const home = new Uint8Array(W * S.H);
   for (const t of others) home[t] = 1;
   for (const t of tiles) home[t] = 1;
+  // (The Narrows' lanes and The Vale's wide gate stay open: only our own half counts as home ground there, or it would run round through the
+  // lanes into the shelf road from its far end.)
+  const m0 = Math.floor(S.H / 2) * W, far = S.chokeWide ? [bottom ? 0 : m0, bottom ? m0 : W * S.H] : null;
+  if (far) home.fill(1, far[0], far[1]);
   aiFlood(p, L.y * W + L.x, home, bottom);
+  if (far) home.fill(0, far[0], far[1]);
   const mid = (tiles.length - 1) / 2;
   const order = tiles.map((t, k) => ({ t, s: isGate(t) ? -2 : S.road[t] || S.plan[t] ? -1 : Math.abs(k - mid) })).sort((a, b) => a.s - b.s || a.t - b.t);
   for (const { t } of order) {
