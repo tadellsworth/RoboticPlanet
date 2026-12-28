@@ -51,7 +51,7 @@ function dailySetup(date) {
   const r = (k, n) => dailyHash(date + '|' + k) % n, pool = dailyPool(date);
   const shape = liveShape(pool.shapes[r('shape', pool.shapes.length)]), sh = SHAPE_PRESETS[shape]; // (a map type taken out since: the one standing in for it)
   const lo = minPlayers(shape), hi = maxPlayers(shape);
-  const players = lo >= 3 ? lo : hi >= 3 && !sh.v12 && r('ffa', 3) === 0 ? 3 : 2;
+  const players = lo >= 3 ? lo : hi >= 3 && !sh.v12 && !sh.pair4 && r('ffa', 3) === 0 ? 3 : 2;
   // (each rival a different doctrine: the doctrines in an order from the date)
   const styles = pool.docs.slice().sort((x, y) => dailyHash(date + '|doc|' + x) - dailyHash(date + '|doc|' + y)).slice(0, 3);
   return {

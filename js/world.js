@@ -65,8 +65,9 @@ const NK_ROCK = 1, NK_SHELF = 2, NK_HILL = 3, NK_RAMP = 4, NK_OPEN = 5, NK_TARN 
  * dm: from the mountains. mouths: for each shelf road the row of tiles at the top of its ramp (the bottom half's), where a
  * Wall shuts it. wide: the two lanes and the hill (the bottom half's), too wide to wall. ore, crystal, oil, home: its fields
  * [x, y, radius] on the bottom half; scree: a place at each mountain's foot; balcony: a tile on one balcony.
+ * home2: how far out from the middle each of two allies side by side lands (2 vs 2: pairMap), each with its own valley home; 0 for one colony.
  */
-function narrowsPlan(seed, W, H) {
+function narrowsPlan(seed, W, H, home2 = 0) {
   const P = NARROWS, N = W * H, half = H >> 1, hW = W >> 1, r = makeRng((seed ^ 0x6c3a9e15) >>> 0), sN = seed * 47 + 29;
   let z = 0;
   SIZE_PRESETS.forEach((s, k) => { if (Math.abs(s.w - W) < Math.abs(SIZE_PRESETS[z].w - W)) z = k; });
@@ -132,9 +133,11 @@ function narrowsPlan(seed, W, H) {
   const cx = (row) => bend * dsin(Math.PI * clamp((row - r0) / span, 0, 1)) + 0.25 * bend * dsin(2 * Math.PI * clamp((row - r0) / span, 0, 1) + ph) * (row > r0 ? 1 : 0);
   const open = (t) => { if (!kind[t] || kind[t] === NK_ROCK) kind[t] = NK_OPEN; };
   const uOf = (s, k) => (s ? -1 : 1) * (k + 0.5);
+  // (Two allies: the valley parts below the forecourt, a branch home to each.)
+  const part = (s, row) => (home2 ? (s ? -1 : 1) * home2 * smoothstep01(clamp((row - r0) / span, 0, 1)) : 0);
   for (let s = 0; s < 2; s++) for (let row = r0; row <= bR; row++) for (let k = 0; k < hW; k++) {
     const f = clamp(1 - (row - r0 - P.lane[z]) / (0.9 * nw), 0, 1);
-    if (Math.abs(uOf(s, k) - cx(row)) <= P.way[z] + (nw - P.way[z]) * f * f + 2 * noise(s, k, row, 5) * (1 - f)) open(tile(s, k, row));
+    if (Math.abs(uOf(s, k) - cx(row) * (home2 ? 0.5 : 1) - part(s, row)) <= P.way[z] + (nw - P.way[z]) * f * f + 2 * noise(s, k, row, 5) * (1 - f)) open(tile(s, k, row));
   }
   // From each door a way slants in to the valley.
   const strip = (x0, y0, x1, y1, w) => {
@@ -145,13 +148,14 @@ function narrowsPlan(seed, W, H) {
   };
   for (let s = 0; s < 2; s++) {
     const u = (s ? -1 : 1) * (doors[s] + side / 2), v = rows[s] + 2.5, end = Math.min(bR - 2, Math.round(rows[s] + 3 + (Math.abs(u) - P.way[z]) * 0.8));
-    strip(u, v, cx(end), end, side * 0.71 + 0.6);
+    strip(u, v, cx(end) * (home2 ? 0.5 : 1) + part(s, end), end, side * 0.71 + 0.6);
   }
+  if (home2) strip(-home2, bR, home2, bR, P.way[z] - 0.3); // (level ground between the two allies)
   // The fields' places, open round them.
   const fieldAt = (u, v, rad, gap) => { strip(u, v, u, v + 0.01, rad + gap); return [...mid(u, v), rad]; };
   const ore = fieldAt(-(nw + 0.5), spur[1] + P.ore.off[z], P.ore.r[z], 0.8), oil = fieldAt(nw + 0.5, spur[0] + P.oil.off[z], P.oil.r[z], 0.8);
   const crystal = [...mid(hw - P.crystal.u[z], hl * P.crystal.v), P.crystal.r[z]], home = {};
-  for (const key in P.home[z] || {}) { const [u, v] = P.home[z][key]; home[key] = fieldAt(u, v, key === 'oil' ? 1.1 : 1.6, 1); }
+  if (!home2) for (const key in P.home[z] || {}) { const [u, v] = P.home[z][key]; home[key] = fieldAt(u, v, key === 'oil' ? 1.1 : 1.6, 1); }
   // Its twin for every tile, then the mountains' outline smoothed: no lone tile sticks out of it, no notch one tile wide.
   for (let t = 0; t < N / 2; t++) kind[t] = kind[N - 1 - t];
   const near = (t, f) => { const i = t % W; let n = 0; if (i === 0 || f(t - 1)) n++; if (i === W - 1 || f(t + 1)) n++; if (t < W || f(t - W)) n++; if (t >= N - W || f(t + W)) n++; return n; };
@@ -222,12 +226,12 @@ const VZ_HOME = 0, VZ_VALE = 1, VZ_RIDGE = 2, VZ_GATE = 3, VZ_RAMP = 4, VZ_APRON
  *           column, its width, its rows from the ramp to the last one through the ridge); wide, narrow: the row of tiles
  *           across each where a line of Walls shuts it, as S.chokeWide and S.choke hold them
  */
-function valePlan(seed, W, H) {
+function valePlan(seed, W, H, off = 0) {
   let z = 0;
   SIZE_PRESETS.forEach((s, k) => { if (Math.abs(s.w - W) < Math.abs(SIZE_PRESETS[z].w - W)) z = k; });
   const V = {}; for (const k in VALE) V[k] = Array.isArray(VALE[k]) ? VALE[k][z] : VALE[k];
   const half = H >> 1, cx = (W - 1) / 2, rng = makeRng((seed ^ 0x3d5a17c9) >>> 0), sN = seed * 47 + 13;
-  const by = H - 7 - half, bx = Math.floor(W / 2); // (the landing site: rows below the middle line)
+  const by = H - 7 - half, bx = Math.floor(W / 2), sites = off ? [off, W - 1 - off] : [bx]; // (the landing site: rows below the middle line; `off`: the left one's column, for two allies side by side, one behind each gate: pairMap)
   const flip = rng() < 0.5 ? -1 : 1, bend = (rng() < 0.5 ? -1 : 1) * V.sway * (0.55 + 0.45 * rng()); // (flip: the side the wide gate is on)
   const smooth = (x) => smoothstep01(clamp(x, 0, 1));
   const noise = (x, k) => (fbm(x, k * 7.3, sN + k * 101, 2) - 0.5) * 2; // (along the ridge: about -0.7 to 0.7)
@@ -245,7 +249,7 @@ function valePlan(seed, W, H) {
   // (The outline by the gates is level for a few columns, so their ramps lie in one row.)
   const at = (i) => { let e = deep(i); for (const g of gates) { const k = 1 - smooth((Math.abs(i - g.x) - (g.w - 1) / 2 - 0.8) / 2.6); e += (deep(g.x) - e) * k; } return e; };
   const edgeOf = (i) => at(i) + V.warp * 1.5 * (noise(i / wave, 1) * 0.8 + noise(i / (wave * 0.45), 4) * 0.45) * loose(i);
-  const most = (i) => by - V.foot - 0.5 + Math.max(0, Math.abs(i - bx) - 6) * 0.8; // (the ridge keeps off the landing site)
+  const most = (i) => by - V.foot - 0.5 + Math.max(0, Math.min(...sites.map((x) => Math.abs(i - x))) - 6) * 0.8; // (the ridge keeps off the landing site)
   const thickOf = (i) => {
     const out = smooth((Math.abs(i - cx) - V.gate - V.wide / 2) / (W / 2 - V.gate - V.wide / 2));
     const n = noise(i / wave + 31, 2) * 0.8 + noise(i / (wave * 0.4) + 7, 3) * 0.4;
@@ -282,7 +286,7 @@ function valePlan(seed, W, H) {
     // The apron: level ground in front of it.
     const e = shift(y1), wide = 2 + (len > 3 ? open(y1) : 0);
     for (let j = y1 + 1; j <= Math.min(rows - 2, y1 + 3); j++) for (let i = x0 + e - wide; i <= x1 + e + wide; i++) if (i >= 1 && i < W - 1 && zone[j * W + i] !== VZ_VALE) zone[j * W + i] = VZ_APRON;
-    g.ax = g.x + e; g.ay = y1 + 2; g.turn = (rng() - 0.5) * 0.22 * dist(g.ax, g.ay, bx, by);
+    g.ax = g.x + e; g.ay = y1 + 2; g.turn = (rng() - 0.5) * 0.22 * Math.min(...sites.map((x) => dist(g.ax, g.ay, x, by)));
     const j = Math.min(y1, y0 + 1 + (len >= 6 ? 1 : 0)), s = [shift(j - 2), shift(j - 1), shift(j), shift(j + 1)];
     g.wall = []; for (let i = x0 + Math.min(...s); i <= x1 + Math.max(...s); i++) g.wall.push((j + half) * W + i);
     tiles.push(g.wall);
@@ -309,8 +313,8 @@ function valePlan(seed, W, H) {
   for (let j = 0; j < rows; j++) for (let i = 0; i < W; i++) {
     const t = j * W + i;
     if (zone[t] !== VZ_HOME) continue;
-    let d = Math.max(0, dist(i, j, bx, by) - 7.5);
-    for (const g of gates) {
+    let d = Math.max(0, Math.min(...sites.map((x) => dist(i, j, x, by))) - 7.5);
+    for (const g of gates) for (const bx of sites) {
       // (A way winds: as far to one side as `turn` says, and not at its two ends.)
       const ex = bx + Math.sign(g.x - bx) * 5, ey = by - 1, dx = g.ax - ex, dy = g.ay - ey, l = dhypot(dx, dy), q = clamp(((i - ex) * dx + (j - ey) * dy) / (l * l), 0, 1);
       const off = g.turn * dsin(q * Math.PI) + (noise(q * l / 9, g.wide ? 5 : 6)) * Math.min(3.5, l * 0.09) * dsin(q * Math.PI);
@@ -373,7 +377,8 @@ function generateMap(seed, W, H, cfg) {
   // mirrored left to right and end to end (so its top-right twin is the half turn), tile for tile: every colony the same.
   // Long haul 1 vs 2 (v12): laid out as for two, then the far end split in two (see split12 below).
   const quad = quadMap(cfg), h4 = haul4Map(cfg), v12 = vs12Map(cfg);
-  const np = quad || h4 ? 4 : layoutSeats(cfg) === 3 && !v12 ? 3 : 2;
+  const np = quad || h4 ? 4 : layoutSeats(cfg) === 3 && !v12 ? 3 : 2; // (2 vs 2 on The Narrows and The Vale, pairMap: laid out as for two, with two landing sites a side)
+  const pairX = pairMap(cfg) ? Math.round(W * 0.25) : 0; // (the left one's column; the right one's is as far from the other edge)
   let sheared = false; // (Long haul 1 vs 2, once the far end is split: no twins any more)
   const hw = W / 2; // (quad: W === H, even; h4: W even)
   const lr = (t) => { const i = t % W; return t - i + (W - 1 - i); }; // h4: mirrored left to right
@@ -412,9 +417,9 @@ function generateMap(seed, W, H, cfg) {
   // The Narrows (two players): its shape (the Narrows: narrowsPlan). The land outside it is the planet's own, evened out
   // toward the shape's ground: no crags or water in the neck and the ways, every cliff as far off as it has levels to climb,
   // and the ground rising toward the mountains' feet.
-  const NK = np === 2 && SH.choke ? narrowsPlan(seed, W, H) : null;
+  const NK = np === 2 && SH.choke ? narrowsPlan(seed, W, H, pairX ? (W - 1) / 2 - pairX : 0) : null;
 
-  const vale = np === 2 && SH.vale ? valePlan(seed, W, H) : null; // (The Vale: the valley, its two ridges and their gates)
+  const vale = np === 2 && SH.vale ? valePlan(seed, W, H, pairX) : null; // (The Vale: the valley, its two ridges and their gates)
   // 1) Terrain and elevation for the bottom half.
   for (let j = half; j < H; j++) {
     for (let i = 0; i < W; i++) {
@@ -595,9 +600,10 @@ function generateMap(seed, W, H, cfg) {
   // (Long Haul 2v2: at the south end, about 21 tiles from the ally's base beside it, close enough to share roads.)
   // (Passenger Town for four: each colony on an edge, a little to the left of its middle, in front of an avenue: townQuad.)
   const qc = quad ? Math.max(10, Math.round(hw * 0.42)) : 0, edge4 = quad && (SH.city || SH.dam); // (The Dam for four: each on an edge, at its middle)
-  const bx = edge4 ? hw - 1 - (SH.city ? townQuad(W).off : 0) : quad ? qc : h4 ? clamp(Math.round(hw - 11), 9, hw - 9) : SH.cross ? Math.max(8, Math.round(W * 0.25)) : Math.floor(W / 2), by = quad && !edge4 ? H - 1 - qc : H - 7;
+  const bx = pairX ? pairX : edge4 ? hw - 1 - (SH.city ? townQuad(W).off : 0) : quad ? qc : h4 ? clamp(Math.round(hw - 11), 9, hw - 9) : SH.cross ? Math.max(8, Math.round(W * 0.25)) : Math.floor(W / 2), by = quad && !edge4 ? H - 1 - qc : H - 7;
   const bases = [{ x: bx, y: by }];
-  if (np === 2) bases.push({ x: W - 1 - bx, y: H - 1 - by });
+  if (pairX) bases.push({ x: W - 1 - bx, y: by }, { x: W - 1 - bx, y: H - 1 - by }, { x: bx, y: H - 1 - by }); // (in player order: south-west, south-east, north-east, north-west)
+  else if (np === 2) bases.push({ x: W - 1 - bx, y: H - 1 - by });
   else if (h4) for (const t of orbit(id(bx, by)).slice(1)) bases.push({ x: t % W, y: (t / W) | 0 });
   else if (quad) for (let k = 1, t = id(bx, by); k < 4; k++) { t = r4(t); bases.push({ x: t % W, y: (t / W) | 0 }); }
   else for (let k = 1; k < 3; k++) { const [x, y] = rot(bx, by, k); bases.push({ x: Math.round(x), y: Math.round(y) }); }
@@ -686,14 +692,14 @@ function generateMap(seed, W, H, cfg) {
     return s;
   };
   // Is (x, y) within r of a base's landing ground in the generated part (the Dam for four: the other half of it too)?
-  const nearHome = (x, y, r) => dist2(x, y, bx, by) < r * r || (dam4 && dist2(x, y, bx1, by1) < r * r);
+  const nearHome = (x, y, r) => dist2(x, y, bx, by) < r * r || (!!pairX && dist2(x, y, W - 1 - bx, by) < r * r) || (dam4 && dist2(x, y, bx1, by1) < r * r);
   const stampDens = clamp(dens, 0.7, 1.15);
   const fields = [];
   // force: the field and a ring of ground around it become open land, so it is never cut off by
   // water or crags (used for the guaranteed fields). Fields near the base sit on its terrace.
   const field = (cx, cy, rad, type, fill, force) => {
     fields.push({ x: cx, y: cy, r: rad });
-    const near = dist2(cx, cy, bx, by) < 100;
+    const near = dist2(cx, cy, bx, by) < 100 || (!!pairX && dist2(cx, cy, W - 1 - bx, by) < 100);
     if (force && type !== -1) {
       const m = rad + 1.5;
       for (let j = Math.floor(cy - m); j <= Math.ceil(cy + m); j++) {
@@ -720,38 +726,44 @@ function generateMap(seed, W, H, cfg) {
     }
   };
   const jit = () => Math.floor(rng() * 3) - 1;
-  // The landing zone is one flat terrace so the starter fields are always within easy reach.
-  for (let j = by - 7; j <= Math.min(H - 1, by + 7); j++) {
-    for (let i = bx - 7; i <= bx + 7; i++) if (dist2(i, j, bx, by) <= 49.5 && (!dam4 || src4(i, j) >= 0)) elev[dam4 ? src4(i, j) : id(i, j)] = baseLevel;
+  const homeFields = [], tight = new Set();
+  for (const [bx, d] of pairX ? [[pairX, 1], [W - 1 - pairX, -1]] : [[bases[0].x, 1]]) { // (allies side by side: the right one's fields are the left one's mirrored)
+    // The landing zone is one flat terrace so the starter fields are always within easy reach.
+    for (let j = by - 7; j <= Math.min(H - 1, by + 7); j++) {
+      for (let i = bx - 7; i <= bx + 7; i++) if (dist2(i, j, bx, by) <= 49.5 && (!dam4 || src4(i, j) >= 0)) elev[dam4 ? src4(i, j) : id(i, j)] = baseLevel;
+    }
+    // Starter fields inside the landing zone.
+    field(bx + d * (-6 + jit()), by - 2 + jit(), 2.5, R_STALK, 0.85 * stampDens, true);
+    field(bx + d * -4, by + 4, 1.4, R_STALK, 0.8 * stampDens, true);
+    field(bx + d * (6 + jit()), by + jit(), 1.8, R_BOULDER, 0.8 * stampDens, true);
+    const oreX = bx + d * (-4 + jit()); field(oreX, by - 5, 1.3, R_ORE, 0.9 * stampDens, true);
+    const crysX = bx + d * (4 + jit()); field(crysX, by - 5, 1.3, R_CRYSTAL, 0.9 * stampDens, true);
+    field(bx + d * 2, by + 4, 1.2, R_BOULDER, 0.7 * stampDens, true);
+    field(bx, by - 7.5, 2.0, F_FERTILE, 0.85, true);
+    homeFields.push([oreX, crysX, bx]);
   }
-  // Starter fields inside the landing zone.
-  field(bx - 6 + jit(), by - 2 + jit(), 2.5, R_STALK, 0.85 * stampDens, true);
-  field(bx - 4, by + 4, 1.4, R_STALK, 0.8 * stampDens, true);
-  field(bx + 6 + jit(), by + jit(), 1.8, R_BOULDER, 0.8 * stampDens, true);
-  const oreX = bx - 4 + jit(); field(oreX, by - 5, 1.3, R_ORE, 0.9 * stampDens, true);
-  const crysX = bx + 4 + jit(); field(crysX, by - 5, 1.3, R_CRYSTAL, 0.9 * stampDens, true);
-  field(bx + 2, by + 4, 1.2, R_BOULDER, 0.7 * stampDens, true);
-  field(bx, by - 7.5, 2.0, F_FERTILE, 0.85, true);
   // The Vale: a field on the colony's own land as near (u, v) as it fits (from the middle of the map, u toward the wide
   // gate's side): all of it on home ground, a tile clear of the ridge, of the ways to the gates and of the other fields.
   const valeRoom = (x, y, r, gap) => {
     if (x - r < 1 || x + r > W - 2 || y + r > H - 2 || fields.some((o) => dist2(x, y, o.x, o.y) < sq(o.r + r + gap))) return false;
     for (let j = Math.floor(y - r - 1); j <= Math.ceil(y + r + 1); j++) for (let i = Math.floor(x - r - 1); i <= Math.ceil(x + r + 1); i++) {
       if (dist2(i, j, x, y) > sq(r + 1) || i < 0 || i >= W || j >= H) continue;
-      if (j < half || valeAt(i, j) !== VZ_HOME || (vale.free[(j - half) * W + i] === 0 && dist2(i, j, x, y) <= r * r && dist2(i, j, bx, by) > 58)) return false;
+      if (j < half || valeAt(i, j) !== VZ_HOME || (vale.free[(j - half) * W + i] === 0 && dist2(i, j, x, y) <= r * r && !nearHome(i, j, Math.sqrt(58.5)))) return false;
     }
     return !nearHome(x, y, 3.6 + r);
   };
-  const valeHome = ([u, v], r, type, fill) => {
-    const x0 = ccx + vale.flip * u, y0 = ccy + v;
+  const valeHome = ([u, v], r, type, fill) => homeNear(ccx + vale.flip * u, ccy + v, r, type, fill, valeRoom);
+  // (The nearest place to (x0, y0) on the bottom half that `room` lets a field of radius r lie.)
+  const homeNear = (x0, y0, r, type, fill, room) => {
     let best = null, bd = Infinity;
-    for (let y = half + 4; y < H - 2; y += 0.5) for (let x = 2; x < W - 2; x += 0.5) { const d = dist2(x, y, x0, y0); if (d < bd && valeRoom(x, y, r, 0.6)) { bd = d; best = [x, y]; } }
-    if (!best) return;
+    for (let y = half + 4; y < H - 2; y += 0.5) for (let x = 2; x < W - 2; x += 0.5) { const d = dist2(x, y, x0, y0); if (d < bd && room(x, y, r, 0.6)) { bd = d; best = [x, y]; } }
+    if (!best) return false;
     field(best[0], best[1], r, type, fill, true);
     // (At least three tiles of it, whatever the dice said.)
     const c = []; for (let j = Math.floor(best[1] - r); j <= Math.ceil(best[1] + r); j++) for (let i = Math.floor(best[0] - r); i <= Math.ceil(best[0] + r); i++) { const d = dist2(i, j, best[0], best[1]); if (d <= r * r) c.push([d, id(i, j)]); }
     c.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     let n = c.filter((q) => res[q[1]] === type).length; for (const [, t] of c) if (n < 3 && res[t] !== type) { res[t] = type; n++; }
+    return true;
   };
   // Richer fields just beyond the starting border reward expanding with Outposts. (In a corner
   // quarter, they lie out toward the middle of the map, turned 45° and a little closer on small maps.)
@@ -768,6 +780,19 @@ function generateMap(seed, W, H, cfg) {
     field(cx, cy, 1.5, R_CRYSTAL, 0.8 * stampDens, true);
     const f = m.rc + 4.5;
     field(m.ox + m.dx * f - m.dy * 3.2, m.oy + m.dy * f + m.dx * 3.2, 1.1, R_OIL, 0.9, true);
+  } else if (pairX) {
+    // 2 vs 2 on The Narrows and The Vale: each ally's second Ore and Crystal field and its oil seep as near its own landing
+    // site as they fit, the Ore on its outer side, the right one's the left one's mirrored: behind the ridge, or clear of the mountains.
+    const room = vale ? valeRoom : (x, y, r, gap) => {
+      if (x - r < 1 || x + r > W - 2 || y + r > H - 2 || fields.some((o) => dist2(x, y, o.x, o.y) < sq(o.r + r + gap))) return false;
+      for (let j = Math.floor(y - r - 1); j <= Math.ceil(y + r + 1); j++) for (let i = Math.floor(x - r - 1); i <= Math.ceil(x + r + 1); i++) {
+        if (dist2(i, j, x, y) > sq(r + 1) || i < 0 || i >= W || j >= H) continue;
+        if (j < half + NK.neck + 1 || (NK.kind[id(i, j)] && NK.kind[id(i, j)] !== NK_OPEN)) return false;
+      }
+      return !nearHome(x, y, 3.6 + r);
+    };
+    for (const [type, dx, dy, r, fill] of [[R_ORE, -8, -11, 1.6, 0.8 * stampDens], [R_CRYSTAL, 7, -10, 1.5, 0.8 * stampDens], [R_OIL, -1, -13, 1.1, 0.9]])
+      for (const [x, d] of [[pairX, 1], [W - 1 - pairX, -1]]) if (!homeNear(x + d * dx, by + dy, r, type, fill, room) && !homeNear(x + d * dx, by + dy, 1.1, type, fill, (x, y, r) => room(x, y, r, -0.6))) tight.add(x + ':' + type); // (a tight home on Small: a smaller field closer to the others, or a bigger starter field instead)
   } else if (NK) {
     // (The Narrows: on the mirrored side if its shape is, and out of the mountains' way on Small and Medium: NARROWS.home.)
     const m = NK.home, d = NK.flip ? -1 : 1;
@@ -884,7 +909,7 @@ function generateMap(seed, W, H, cfg) {
     let placed = 0;
     for (let tries = 0; tries < 600 && placed < URANIUM_DEPOSITS; tries++) {
       const [x, y] = np === 2 ? [1 + Math.floor(rng() * (W - 2)), half + 1 + Math.floor(rng() * (H - half - 2))] : canonPoint(rng, 2).map(Math.floor);
-      const t = id(x, y), d = Math.sqrt(dist2(x, y, bx, by));
+      const t = id(x, y), d = Math.sqrt(pairX ? Math.min(dist2(x, y, bx, by), dist2(x, y, W - 1 - bx, by)) : dist2(x, y, bx, by));
       if (terrain[t] !== T_GROUND || res[t] || fert[t] || d < 11 || nearHome(x, y, 11) || offHill(x, y) < 4) continue;
       if (rng() > clamp((d - 8) / 20, 0.25, 1)) continue; // deposits near the base are rarer
       res[t] = R_URANIUM;
@@ -915,12 +940,10 @@ function generateMap(seed, W, H, cfg) {
       if (have >= min) return;
     }
   };
-  floorField(oreX, by - 5, R_ORE, HOME_FIELD);
-  floorField(crysX, by - 5, R_CRYSTAL, HOME_FIELD);
+  for (const [oreX, crysX, x] of homeFields) for (const [fx, type] of [[oreX, R_ORE], [crysX, R_CRYSTAL]]) floorField(fx, by - 5, type, HOME_FIELD + (tight.has(x + ':' + type) ? 3 : 0));
 
   // 3) Player 0 base: a flat landing zone.
-  field(bx, by, 3.4, -1, 0, true);
-  fields.pop();
+  for (const b of pairX ? bases.slice(0, 2) : [bases[0]]) { field(b.x, b.y, 3.4, -1, 0, true); fields.pop(); }
   if (isleCut) isleCut(); // fields that spilled into the sea are trimmed back to the shore
   if (vale) valeGround(); // (a field cuts nothing out of a ridge)
 
@@ -2767,7 +2790,7 @@ function generateMap(seed, W, H, cfg) {
     hf(-7.5, 3.5, 1.5, R_CRYSTAL, 0.9 * stampDens);
   }
   // Richer deposits out towards the middle of the map, so pushing out pays.
-  const ox = W - 1 - bx, oy = H - 1 - by, reach = Math.max(1, (np === 2 ? dist(bx, by, ox, oy) / 2 : dist(bx, by, ccx, ccy)) - RICH_FROM);
+  const ox = pairX ? bx : W - 1 - bx, oy = H - 1 - by, reach = Math.max(1, (np === 2 ? dist(bx, by, ox, oy) / 2 : dist(bx, by, ccx, ccy)) - RICH_FROM);
   for (let t = 0; t < N; t++) {
     if (!res[t]) continue;
     const i = t % W, j = (t / W) | 0;
@@ -4827,6 +4850,13 @@ function quadShape(sh, n) { return !!(sh && (sh.cross || sh.quad4 || ((sh.city |
 function haul4Map(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; return !!st && st.players >= 3 && !!sh.haul4; }
 
 /**
+ * Is this 2 vs 2 on a two-colony map (SHAPE_PRESETS pair4: The Narrows and The Vale with four): two colonies side by side at
+ * each end, in the order south-west, south-east, north-east, north-west, on the next map size up? Only the half turn holds
+ * (the wide gate is on one side), so each colony's twin is the one across from it, players 0 and 2, 1 and 3: the teams are alike.
+ */
+function pairMap(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; return !!st && st.players === 4 && !!sh.pair4; }
+
+/**
  * Is this Long haul 1 vs 2 (SHAPE_PRESETS v12): three colonies on the long, narrow planet of the 1 vs 1 game, at its
  * size, you alone at the south end and the two others, a team, side by side at the far end?
  */
@@ -4861,7 +4891,7 @@ function mapDims(st) {
   return d;
 }
 function mapDims0(st) {
-  const size = shapeSize(st.shape, mapSizeForPlayers(st.size, st.players));
+  const size = Math.min(PLANETARY_SIZE, shapeSize(st.shape, mapSizeForPlayers(st.size, st.players)) + (pairMap(st) ? 1 : 0)); // (2 vs 2 on The Narrows and The Vale: the next size's planet, 78% more ground or so)
   const sz = SIZE_PRESETS[size], sh = SHAPE_PRESETS[st.shape || 0];
   // Crossroads for three or four: a square map in four quarters, 80% more ground than for two.
   if (quadMap(st)) { const side = 2 * Math.round(Math.sqrt(sz.w * sz.h * sh.w * sh.h * 1.8) / 2); return { W: side, H: side }; }
@@ -5335,7 +5365,7 @@ function homeFieldFloor(bases, st, pre, preAmt, solo) {
     return !(S.town && townIn(i, j)) && !(S.walker && walkerYard(i, j));
   };
   const amtOf = (r) => clamp(Math.round(RES[r].amount * (RESOURCE_PRESETS[st.rich ?? DEFAULT_RICH] || RESOURCE_PRESETS[DEFAULT_RICH]).amount * (sh.seas ? 1 : sh.haulRich || 1)), 1, 255); // (Long Haul: Seas: the home land's are plain)
-  const homes = np === 3 ? bases.slice(0, 3) : [bases[0]];
+  const homes = np === 3 ? bases.slice(0, 3) : pairMap(st) ? bases.slice(0, 2) : [bases[0]]; // (2 vs 2 side by side: the south's two, each with its twin across)
   for (const b of homes) {
     if (!b) continue;
     const e = S.elev[b.y * W + b.x];

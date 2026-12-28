@@ -19,7 +19,7 @@
  */
 const NEWS = [
   { at: '2026-12-28', when: 'December 28', title: 'Two new maps, and new bridges, rail track and pipes', items: [
-    ['Two new maps: The Narrows and The Vale', 'They replace Chokepoint, with clear lanes. The Narrows has a hill in its one wide pass. The Vale has a rich valley between two ridges.', { card: 'lanes', name: 'Two New Maps', line: 'The Narrows and The Vale, with clear lanes to fight over' }],
+    ['Two new maps: The Narrows and The Vale', 'They replace Chokepoint, with clear lanes. The Narrows has a hill in its one wide pass. The Vale has a rich valley between ridges. Both take 2 vs 2.', { card: 'lanes', name: 'Two New Maps', line: 'The Narrows and The Vale, with clear lanes to fight over' }],
     ['A new look for bridges, track and pipes', 'Road bridges are asphalt on steel trusses, rail track is a dark guideway with lit edges, and pipes are white with orange bands. Loot crates are redrawn too.', 'small'],
     ['A new countdown sound', 'A quiet burst of data and a rising reactor hum on each number, before every game and in the multiplayer lobby.', 'small'],
   ] },

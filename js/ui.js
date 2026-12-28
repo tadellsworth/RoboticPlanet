@@ -713,7 +713,7 @@ function winLine(n, both, v) {
 /** What the Mode, or a number of players, is, for the line in Start's bar: `n` players, `teams`: 2 vs 2. (Versus with no number: against one rival.) */
 function modeInfo(mode, n, teams) {
   const m = UI.menu, SH = SHAPE_PRESETS[m.shape || 0], quad = !m.shapeRnd && !!(SH.cross || SH.quad4), onCross = n === 4 || quad;
-  const haul = !m.shapeRnd && !!SH.haul4; // (Long Haul 2v2: two colonies side by side at each end)
+  const haul = !m.shapeRnd && !!(SH.haul4 || SH.pair4); // (Long Haul 2v2, The Narrows and The Vale: two colonies side by side at each end)
   const where = m.shapeRnd ? 'a square planet' : quad || SH.city || SH.dam || SH.std4 ? SH.name : 'a square planet';
   const town = !m.shapeRnd && !!SH.city; // (Passenger Town: four on the edges of a square town, three round a round one)
   const dam = !m.shapeRnd && !!SH.dam; // (The Dam: a colony on each side of the high ground, a reservoir over each valley)

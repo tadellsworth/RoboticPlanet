@@ -166,6 +166,10 @@ function ttyPlace(seed, tight) {
   };
   const fort = fortMap(S.settings), even = !fort && !vs12Map(S.settings) && (ttyTwins(tIdx(Ls[0].x, Ls[0].y)) || []).length >= Ls.length; // (three on a map of four quarters: the free quarter's home ground gets a mast too, no one's)
   let homes = even ? homeAt(Ls[0], walks[0], true) : null;
+  if (pairMap(S.settings) && Ls.length === 4) { // (2 vs 2 on The Narrows and The Vale: the south's two, each with its twin across)
+    const a = homeAt(Ls[0], walks[0], true), b = homeAt(Ls[1], walks[1], true);
+    if (a && b && a.every((u) => b.every((v) => near(u, v) >= TERR.apart))) homes = [a[0], b[0], a[1], b[1]];
+  }
   if (!homes) { homes = Ls.map((L, k) => (homeAt(L, walks[k], false) || [-1])[0]); if (homes.includes(-1)) return tight ? null : ttyPlace(seed, true); }
   sets.push(homes);
   // 2) The rest, a set at a time, where the land is furthest from any mast yet.

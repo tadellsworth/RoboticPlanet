@@ -21,7 +21,7 @@ const check = new Function('assert', 'sfx', source + `
     if (shape.caves) return [(x, y) => [width - 1 - x, y]]; // (Hollowgate: mirrored west to east; an inside colony and an outside one differ by design)
     if (shape.fort) return players === 4 ? [] : [half]; // (The Redoubt: the edge sites' symmetry; the hill is player 0's alone)
     if (shape.haul4) return [(x, y) => [width - 1 - x, y], half, (x, y) => [x, height - 1 - y]];
-    if (players === 2 || shape.twin || (shape.isles4 && teams)) return [half];
+    if (players === 2 || shape.twin || shape.pair4 || (shape.isles4 && teams)) return [half]; // (pair4: The Narrows and The Vale with four, two side by side at each end)
     if (shape.cross || shape.quad4 || ((shape.city || shape.walker || shape.dam || shape.std4 || shape.summit) && players === 4)) return [(x, y) => [width - 1 - y, x], half, (x, y) => [y, height - 1 - x]];
     return [];
   }

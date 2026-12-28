@@ -82,7 +82,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
 
 **Maps and modes**
-- Chokepoint became two maps, The Narrows and The Vale (Dec 28 2026, the owner's pick of three layouts, with lanes "like a StarCraft map"). Open: how they feel to
+- Chokepoint became two maps, The Narrows and The Vale (Dec 28 2026, the owner's pick of three layouts, with lanes "like a StarCraft map"). Both take 2 vs 2 since the same day. Open: how they feel to
   play. The third layout, the Long Ridge (one range, a pass in its middle and a way around each end), was not picked.
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).

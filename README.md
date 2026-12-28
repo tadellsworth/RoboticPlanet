@@ -63,7 +63,7 @@ how goods move.
   four-quarter map with four (`quadMap`; a colony in each corner, plain Standard terrain, no `crossShape4`), and stays round
   with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **2 vs 2** (under Players) puts the two western colonies
   against the two eastern ones; on **Long Haul 2v2** (made for it: picking it turns Teams on) the two southern colonies
-  against the two northern ones (see Multiplayer).
+  against the two northern ones (see Multiplayer), as on The Narrows and The Vale with four.
   **Long haul 1 vs 2** (`v12` on Long haul, `vs12Map`): Long haul with three players (the Players choice reads **1 vs 2**)
   keeps the 1 vs 1 planet's size (Large: 38×120; Immense or Planetary: 63×200) and your landing site alone at the south
   end; `generateMap` lays it out as for two, then splits the far end (a shift of the far colony's ground left for the
@@ -3999,13 +3999,20 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   on a coin toss; the outlines, the shelf roads' ends and the hill's lean differ by seed, the widths don't. `S.choke` holds
   the shelf roads' mouths (the row at the top of each ramp, the bottom half's: where a Wall shuts them), `S.chokeWide` the two lanes and the
   hill, never walled; `chokeKeepOff` keeps landmarks, nests and cave openings off all of them (tools/choke-test.js). Terrain
-  Flat keeps its ground level but for the hill and the shelves. A save from before Dec 2026 keeps its belt of crags and channels.
-  **The Vale** (`vale`, two players; `VALE`, `valePlan` and `valeShape` in js/world.js) puts each colony behind its own ridge with a
+  Flat keeps its ground level but for the hill and the shelves. Two or four players (below). A save from before Dec 2026 keeps its belt of crags and channels.
+  **The Vale** (`vale`, two or four players; `VALE`, `valePlan` and `valeShape` in js/world.js) puts each colony behind its own ridge with a
   wide gate and a narrow one down into a low valley, where most of the Ore, Crystal and Oil lies (half as rich again) with the
   Trade Post on its middle. My wide gate faces the rival's narrow one. From Medium up two rocks (`VALE.block`) part the valley into three
   lanes: gate to gate on each side, and one past the Trade Post. The seed deals which side the wide gate is on, how the valley bends and
   the ridges' outline; the gates' width and column never change. `S.choke` holds the tiles that shut the narrow gate, `S.chokeWide`
   the wide one's, `S.vale` the valley's depth and the gates (tools/vale-test.js).
+  **2 vs 2 on The Narrows and The Vale** (the owner's ask, Dec 28 2026; `pair4`, `evenOnly`, `pairMap`): with four players the map
+  is the next size up (`mapDims0`: about 78% more ground) and two colonies land side by side at each end, a quarter of the width in
+  from either edge, in the order south-west, south-east, north-east, north-west. The land is laid out as for two (`np` 2: only the
+  half turn holds), so each colony's twin is the one across from it, 0 and 2, 1 and 3, and the two teams are alike tile for tile.
+  On The Narrows the valley home parts in two, with level ground between the allies, and each has a raised road ahead; on The Vale
+  each stands behind one of the two gates. Each has its own starter fields, second Ore and Crystal field and oil seep
+  (`homeNear`). Strikes, Uplinks, Territories and Titanium use the half turn too. tools/pair-maps-test.js checks it.
   **Islands** (a taller map) puts each base on its own island, with two or three medium islands in the middle (by the
   seed: a facing pair, or one in the middle and a pair out to the sides; one on a Small map; for a free-for-all, three
   between the homes out toward the rim, sized to leave as much sea as a two-way map, around an islet in the middle) and
@@ -9156,9 +9163,9 @@ How it plays opens the whole of it) and taps
   person's colony; each other device asks for the game as a reloaded page does (`want`, a full snap) and takes its
   colony back once caught up (`rejoin`). Multiplayer games still never appear under Continue.
 
-**Teams (2 vs 2).** With four colonies in all (Crossroads, Four Isles, Twin Valleys or Long Haul 2v2), the host can pick **2 vs 2** under Players in the settings: the
+**Teams (2 vs 2).** With four colonies in all (any map that takes four), the host can pick **2 vs 2** under Players in the settings: the
 two western colonies (south-west and north-west) play the two eastern ones (on Long Haul 2v2, where picking the map turns
-Teams on, the two southern colonies play the two northern ones). The lobby shows the two teams, people
+Teams on, and on The Narrows and The Vale, the two southern colonies play the two northern ones). The lobby shows the two teams, people
 first and then computer players, and the host taps a person to move them to the other team (never more than two a
 side). Allies never shoot, shell, raid or capture each other, their turrets and Flak leave each other alone, the
 computer only goes after the other team. A computer ally can send spare Warbots against a raid on your land when its
