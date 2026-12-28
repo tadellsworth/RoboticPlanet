@@ -13828,7 +13828,7 @@ function countTick(b, waits, now) {
   el.className = 'countin' + (n > 0 ? '' : ' go');
   $('ci-hint').textContent = n > 0 ? 'Click or press any key to start now' : '';
   num.classList.remove('hit'); void num.offsetWidth; num.classList.add('hit');
-  sfx(n > 0 ? 'countdown' : 'countgo');
+  sfx(n > 0 ? 'countdown' : 'countgo', null, null, n);
 }
 function briefingTick() {
   if (!UI.briefing) return;

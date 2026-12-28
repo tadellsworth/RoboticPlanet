@@ -20,6 +20,7 @@
 const NEWS = [
   { at: '2026-12-28', when: 'December 28', title: 'New bridges, rail track and pipes', items: [
     ['A new look for bridges, track and pipes', 'Road bridges are asphalt on steel trusses, rail track is a dark guideway with lit edges, and pipes are white with orange bands. Loot crates are redrawn too.', 'small'],
+    ['A new countdown sound', 'A quiet burst of data and a rising reactor hum on each number, before every game and in the multiplayer lobby.', 'small'],
   ] },
   { at: '2026-12-27', when: 'December 27', title: 'A new look for the land and the space maps, and leaderboards', items: [
     ['A new look for Passenger Town', 'Every building in the empty town is redrawn: dark stacked blocks with roof fans, pipes, red signs and lit windows at night.', 'small'],

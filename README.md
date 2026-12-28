@@ -4447,6 +4447,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `prefers-reduced-motion` only fades. `done`: Contingency's battles, the word in the Command Deck's blue (`.blue`, no
   card), then `contBattleOver`. Sound: `sfx('flare')` / `flareDown` beside `win` / `lose`, then the end's music
   (`musicCue(tone, story)`) and the Command core's spoken line (`voiceEnding`), neither for Contact (`gupSilence`). UI only.
+- **Countdown sound** (Dec 28 2026, the owner's pick): `countSound` in `js/audio.js`, played by `sfx('countdown', null, null, n)` with
+  the number and `sfx('countgo')`: a burst of data over a deep pulse, a hum a step higher each number (`COUNT_STEP`).
 - **The end's music (`musicCue`, `cueMood`, `MOODS.victory` / `defeat` / `victoryC` / `defeatC`, `cueMelody` in
   `js/audio.js`):** film-score cues (rescored Nov 26 2026 after the owner listened: grand, not cute; crushing, not
   light), each scored bar by bar (`cue`: each bar's chord `c`, parts `L`, the horns' dynamic `v`, `hold` to let its
