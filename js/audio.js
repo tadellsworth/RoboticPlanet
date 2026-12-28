@@ -641,6 +641,43 @@ function commandVoice(speech) {
   _tone(710, 0.12, 'sine', 0.018, 410, delay);
 }
 
+/**
+ * The countdown before a game (the owner's pick of ten, Dec 28 2026): on each number a short burst of data over a deep
+ * pulse, a reactor's hum rising under it, a step higher each time; on Go (n 0) a soft discharge.
+ */
+const COUNT_STEP = [0, 1.5, 1.26, 1, 0.84, 0.75], COUNT_DATA = [[0, 5, 2, 7, 0], [2, 7, 5, 10, 2], [5, 9, 3, 8, 5], [7, 4, 9, 2, 7], [4, 7, 2, 5, 4], [2, 5, 0, 4, 2]];
+function countSound(dest, n) {
+  const ac = AUDIO.ctx, t = ac.currentTime + 0.01, out = ac.createGain(), room = ac.createConvolver(), wet = ac.createGain();
+  n = Math.min(5, n); const k = COUNT_STEP[n];
+  room.buffer = AUDIO.countRoom || (AUDIO.countRoom = makeImpulse(ac, 1.6));
+  out.gain.value = 0.6; wet.gain.value = 0.3;
+  out.connect(dest); out.connect(room); room.connect(wet); wet.connect(dest);
+  // the deep pulse
+  const o = ac.createOscillator(), g = ac.createGain(), f = n ? 52 : 42, len = n ? 0.35 : 0.9;
+  o.frequency.setValueAtTime(f * 2.2, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.07); o.frequency.exponentialRampToValueAtTime(f * 0.7, t + len);
+  g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(n ? 0.36 : 0.5, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
+  // the data
+  COUNT_DATA[n].forEach((x, i) => { const h = 220 * 2 ** (x / 12); machineTone(out, t + i * 0.034, { f: [h, h * 1.01, h * 0.99], up: 0.004, down: i === 4 ? (n ? 0.2 : 0.6) : 0.03, v: 0.14, cut: [2300, 1700, 500], pan: i < 4 ? (i % 2 ? 0.5 : -0.5) : 0 }); });
+  // the hum, or its discharge
+  if (n) { for (const d of [1, 1.006]) machineTone(out, t, { f: [55 * k * d, 58 * k * d, 76 * k * d], up: 0.12, down: 0.86, v: 0.08, hold: 0.7, cut: [900, 1100, 600], pan: d > 1 ? 0.5 : -0.5 }); return; }
+  for (const d of [1, 1.007, 1.5]) machineTone(out, t, { f: [110 * d, 104 * d, 40 * d], up: 0.04, down: 1.2, v: 0.1, hold: 0.3, cut: [2400, 1800, 160], pan: d === 1 ? -0.5 : d < 1.1 ? 0.5 : 0 });
+  _noise(1, 0.09, { type: 'bandpass', freq: 2200, to: 220, q: 0.6, attack: 0.06, delay: 0.05, dest: out });
+}
+/** A machine's drone: rough voices driven a little, through a filter that closes (f and cut: at the start, at its loudest, at the end). */
+function machineTone(to, t, o) {
+  const ac = AUDIO.ctx, T = o.up + o.down, lp = ac.createBiquadFilter(), sh = ac.createWaveShaper(), g = ac.createGain(), p = ac.createStereoPanner();
+  if (!AUDIO.machineCurve) AUDIO.machineCurve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2));
+  sh.curve = AUDIO.machineCurve; lp.type = 'lowpass'; lp.Q.value = 3; p.pan.value = o.pan || 0;
+  const ramp = (a, v, m) => { a.setValueAtTime(v[0] * m, t); a.exponentialRampToValueAtTime(v[1] * m, t + o.up); a.exponentialRampToValueAtTime(v[2] * m, t + T); };
+  ramp(lp.frequency, o.cut, 1);
+  for (const [m, type] of [[1, 'sawtooth'], [0.5, 'square'], [1.009, 'sawtooth']]) { const q = ac.createOscillator(), a = ac.createGain(); q.type = type; a.gain.value = 0.35; ramp(q.frequency, o.f, m); q.connect(a).connect(sh); q.start(t); q.stop(t + T + 0.03); }
+  g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.v, t + o.up);
+  if (o.hold) g.gain.linearRampToValueAtTime(o.v * o.hold, t + o.up + o.down * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + T);
+  sh.connect(lp).connect(g).connect(p).connect(to);
+}
+
 function sfxReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDIO.ctx.state === 'running' && AUDIO.fx > 0; }
 /** As sfxReady, for the land's own sounds: the Ambience volume, not the Effects one. */
 function natureReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDIO.ctx.state === 'running' && AUDIO.amb > 0; }
@@ -842,9 +879,9 @@ function sfx(name, dest, y, dur) {
       _noise(0.9, 0.08 * (1 - 0.5 * far), { type: 'bandpass', freq: 2400, to: 700, q: 2, attack: 0.02, dest: D });
       duckMusic(0.45, 1.6);
       break;
-    // (a multiplayer game's start: three low strikes, then the chord)
-    case 'countdown': _tone(196, 0.5, 'sawtooth', 0.07, 98, 0, D); _tone(784, 0.09, 'square', 0.035, null, 0, D); _tone(392, 0.28, 'triangle', 0.07, null, 0, D); break;
-    case 'countgo': _tone(98, 0.9, 'sawtooth', 0.1, 49, 0, D); _tone(392, 0.7, 'sawtooth', 0.04, null, 0, D); _tone(587, 0.7, 'sawtooth', 0.035, null, 0.03, D); _tone(784, 0.8, 'triangle', 0.07, null, 0.06, D); _tone(1175, 0.5, 'sine', 0.04, null, 0.1, D); break;
+    // (a game's start: the numbers, `dur` which one, then Go)
+    case 'countdown': countSound(D, dur || 3); break;
+    case 'countgo': countSound(D, 0); break;
     case 'alert': _tone(880, 0.12, 'square', 0.05, null, 0, D); _tone(660, 0.12, 'square', 0.05, null, 0.15, D); break;
     // A co-op ping (js/coop.js): two bright sonar blips, rising, a spot marked for both of you.
     case 'ping': _tone(1320, 0.09, 'sine', 0.07, 1500, 0, D); _tone(1760, 0.16, 'sine', 0.06, 1900, 0.11, D); break;
