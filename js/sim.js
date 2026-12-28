@@ -9823,7 +9823,7 @@ function spawnFromFoundry(b) {
     // (Army Groups: garrisons first, then the first group by priority under its target size, then the Reserve: agPickFor.
     // A recruit waits at the Reserve for its batch.)
     const ag = agPickFor(b.owner, b);
-    if (ag) { u.grp = ag.id; u.grpNew = 1; }
+    if (ag) { u.grp = ag.id; u.grpNew = 1; agGrow(ag); }
     else if (rp && S.zone[tIdx(rp.x, rp.y)] === S.zone[tIdx(b.x, b.y)]) u.post = rp.id;
     goGarrison(u);
   }
@@ -14942,6 +14942,10 @@ function recallRally(id) {
  * hasn't the spare warbots to refill it: garrisons first. Then to the first group, by priority, under its target size,
  * as a recruit (u.grpNew) that waits at the Reserve for its batch (agBatch), then marches out with it (u.grpGo till it
  * gets there: P.stats.agJoined counts them in). With every group full, it stays in the Reserve.
+ *
+ * One group a player can take all the new robots (g.reinf, order agReinf; the owner, Dec 28 2026: "like a rally point for
+ * new warbots"): before garrisons and commanders, whatever its size, which grows with it (agGrow) up to AGROUP.maxSize.
+ * Its recruits go to where it is even while it is under direct orders (paused): agMuster.
  */
 
 /** The orders a group can stand on: what the panel calls each, what the card says it's doing, and the points it takes
@@ -15192,7 +15196,7 @@ function agTick() {
       agBatch(g, r, us);
       if (!O.cmd) agRotate(g, r, us); // (a commander sends its own to reload: cmdCare)
       if (!g.walk && S.time >= (g.rideT || 0) && g.ord.k !== 'raid' && (!O.cmd || g.ord.ph === 'gather')) agRide(g, r, us); // (Troop Carriers for a long march: rideOffer)
-    }
+    } else if (g.reinf) agMuster(g, us);
     // (Hold fire: when one of the group was last hit, so all of it may shoot back.)
     for (const u of us) if (u.hurtT !== undefined && u.hurtT > (g.hitT ?? -99)) g.hitT = u.hurtT;
     // Reinforcements arriving.
@@ -15212,7 +15216,8 @@ function agTick() {
  */
 function agPickFor(owner, f) {
   if (!S.agroups || !S.agroups.length || !usesPosts(owner)) return null;
-  const zone = S.zone[tIdx(f.x, f.y)];
+  const zone = S.zone[tIdx(f.x, f.y)], all = agReinforcing(owner);
+  if (all) { const r = agFlag(all); if (S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))] === zone) return all; } // (the one that takes all of them)
   if (!rallyPostOf(owner)) {
     const L = getE(S.players[owner].lander);
     if (L && !L.dead && L.built && L.owner === owner) {
@@ -15230,8 +15235,7 @@ function agPickFor(owner, f) {
   // Commanders' shares of the new robots come next (cmdTurn); the rest of them go as they would without any commander.
   const turn = cmdTurn(owner, zone, counts);
   if (turn && turn.g) return turn.g;
-  const gs = agList(owner).filter((q) => !cmdOn(q));
-  for (const g of gs.filter((q) => q.reinf).concat(gs.filter((q) => !q.reinf))) { // (groups set to Reinforce first)
+  for (const g of agList(owner).filter((q) => !cmdOn(q))) {
     if ((counts.get(g.id) || 0) >= g.size) continue;
     const r = agFlag(g), t = tIdx(Math.floor(r.x), Math.floor(r.y));
     if (S.zone[t] !== zone) continue; // (it couldn't walk there)
@@ -15240,10 +15244,41 @@ function agPickFor(owner, f) {
   return null;
 }
 
-/** The first of `owner`'s groups set to Reinforce (g.reinf), by priority, still under its target size: where a new Gunship goes once its Flagship's wing is full (gunshipNew). */
+/** The one of `owner`'s groups that takes all new robots (g.reinf), while it has room (AGROUP.maxSize): new Gunships too, once their Flagship's wing is full (gunshipNew). */
 function agReinforcing(owner) {
-  for (const g of agList(owner)) if (g.reinf && agMembers(g).length < g.size) return g;
+  for (const g of agList(owner)) if (g.reinf && agMembers(g).length < AGROUP.maxSize) return g;
   return null;
+}
+/** Group g's size, if it takes all new robots, no smaller than it is. */
+function agGrow(g) { if (g.reinf) g.size = clamp(agMembers(g).length, g.size, AGROUP.maxSize); }
+
+/**
+ * Group g, which takes all new robots, is under direct orders (paused): its recruits, once a batch is ready (as in agBatch),
+ * march to where it is: the flag most of it holds, else the one of it nearest its middle. All of it in buildings (called
+ * home): they wait where they are. Nobody of it left: its own order goes on, with the recruits.
+ */
+function agMuster(g, us) {
+  const pend = us.filter((u) => u.grpNew), men = us.filter((u) => !u.grpNew && !BOTS[u.type].gunship);
+  if (!pend.length) { g.pendT = 0; return; }
+  if (!men.length) { agResume(g); return; }
+  if (!g.pendT) g.pendT = S.time;
+  const ready = pend.filter((u) => agFree(u) && botArmed(u));
+  if (!ready.length || (ready.length < AGROUP.batch && S.time - g.pendT < AGROUP.batchWait)) return;
+  const n = new Map(); let r = null, x = 0, y = 0;
+  for (const u of men) { const t = u.task && u.task.type === 'hold' ? u.task : u.resume && u.resume.type === 'hold' ? u.resume : null, q = t && rallyById(t.rally); if (q) n.set(q, (n.get(q) || 0) + 1); }
+  for (const [q, k] of n) if (!r || k > n.get(r) || (k === n.get(r) && q.id < r.id)) r = q;
+  g.pendT = S.time; // (what stays behind tries again in AGROUP.batchWait)
+  const P = S.players[g.owner], came = (k) => { P.stats.agJoined = (P.stats.agJoined || 0) + k; };
+  if (r && r.id === g.flag) { for (const u of ready) delete u.grpNew; agJoin(g, r, ready); came(ready.length); return; }
+  let at = r ? [r.x, r.y] : null;
+  if (!at) {
+    const out = men.filter((u) => !u.inside && !u.ferryWait); if (!out.length) return;
+    for (const u of out) { x += u.x / out.length; y += u.y / out.length; }
+    let best = null, bd = Infinity; for (const u of out) { const d = dist2(u.x, u.y, x, y); if (d < bd) { bd = d; best = u; } }
+    at = [best.x, best.y];
+  }
+  orderMove(g.owner, ready.map((u) => u.id), Math.floor(at[0]), Math.floor(at[1]));
+  for (const u of ready) if (u.task && u.task.type === 'hold') { delete u.grpNew; came(1); }
 }
 
 /** Take units `us` into group g (out of any other), their post given up: on its flag unless it waits for orders. */
@@ -40894,12 +40929,12 @@ function wingJoin(p, ids, fid) {
   }
   return n;
 }
-/** A Gunship just built at a Launch Pad: its Flagship's wing while it has room (the wing fills first: the owner's call of Nov 28 2026), else the first group set to Reinforce (agReinforcing). What became of it, in words ('' if nothing). */
+/** A Gunship just built at a Launch Pad: its Flagship's wing while it has room (the wing fills first: the owner's call of Nov 28 2026), else the group that takes all new robots (agReinforcing). What became of it, in words ('' if nothing). */
 function gunshipNew(u) {
   const f = flagshipOf(u.owner);
   if (f && wingCraft(f).length < CAPITAL.flagship.wing && wingJoin(u.owner, [u.id], f.id)) return 'joins your Flagship\'s wing';
   const g = agReinforcing(u.owner);
-  if (g) { agTake(g, [u]); return `joins the ${g.name}`; }
+  if (g) { agTake(g, [u]); agGrow(g); return `joins the ${g.name}`; }
   return '';
 }
 

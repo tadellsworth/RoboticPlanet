@@ -187,12 +187,13 @@ function help() {
     ord('cmdShare', A, 50); ord('cmdShare', B, 30); const L = getE(S.players[0].lander), f = { x: F[0], y: F[1] + 1 };
     for (const b of S.buildings) if (b.owner === 0) b.keepW = 0; const deal = (n) => { const k = {}; let run = 0, most = 0, last = null; for (let q = 0; q < n; q++) { const g = agPickFor(0, f), w = g ? g.id : 0; k[w] = (k[w] || 0) + 1; run = w === last ? run + 1 : 1; last = w; most = Math.max(most, run); } return [k[A] || 0, k[B] || 0, k[0] || 0, most]; };
     const o = { a: deal(100) };
-    const R3 = ord('agNew', ids(put(0, 1, F[0] + 3, F[1]))); ord('agSize', R3, 40); ord('agReinf', R3, 1); const k = {}; for (let q = 0; q < 100; q++) { const g = agPickFor(0, f); k[g ? g.id : 0] = (k[g ? g.id : 0] || 0) + 1; } o.b = [k[A], k[B], k[R3] || 0, k[0] || 0];
+    const R3 = ord('agNew', ids(put(0, 1, F[0] + 3, F[1]))); ord('agSize', R3, 40); const all = () => { const k = {}; for (let q = 0; q < 100; q++) { const g = agPickFor(0, f); k[g ? g.id : 0] = (k[g ? g.id : 0] || 0) + 1; } return [k[A] || 0, k[B] || 0, k[R3] || 0, k[0] || 0]; }; o.b = all(); ord('agReinf', R3, 1); o.r = all();
     ord('agDisband', R3); agById(A).size = 3; o.full = deal(80); agById(A).size = 40; ord('cmdShare', A, 0); o.zero = deal(100);
     // (garrisons first: a Keep short of its warbots takes them before any commander)
     const K = addBuilding(0, 'outpost', F[0] - 4, F[1] - 1, true); K.keepW = 4; S.players[0].keepW = 4; o.need = keepAt(K); o.garr = o.need ? deal(6) : null; return o;`);
   check('shares of 50 and 30: of 100 new robots 50, 30 and 20 for the rest, evenly dealt', r.a[0] === 50 && r.a[1] === 30 && r.a[2] === 20 && r.a[3] <= 2, r.a);
-  check('the rest\'s share goes as usual: a group set to Reinforce takes it', r.b[2] === 20 && r.b[3] === 0, r.b);
+  check('the rest\'s share goes as usual: a group under its size takes it', r.b[2] === 20 && r.b[3] === 0, r.b);
+  check('a group set to Rally takes every new robot, before the commanders\' shares', r.r.join() === '0,0,100,0', r.r);
   check('a full commander is passed over', r.full[0] === 0 && r.full[1] === 48 && r.full[2] === 32, r.full);
   check('a share of 0 takes none', r.zero[0] === 0 && r.zero[1] === 30, r.zero);
   check('garrisons that are short come before any commander', r.need > 0 && r.garr[2] === 6, r);

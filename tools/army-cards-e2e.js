@@ -58,7 +58,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const guard = +(/(\d+)(?: more)? on guard/.exec(c0.tail) || [0, 0])[1];
   check('a card for the army, none for a front', c0.cards === 1 && c0.fr === 0, c0);
   check('every robot is counted once', c0.sum + c0.rows.reduce((a, r) => a + r[0], 0) + guard === c0.all, c0);
-  check('the card: number, name, the place, how many, and a button for a commander', /^1 \| 1st \| .*front \| 5 \| Holding [^|]* \| \+? ?\|? ?Assign a commander$/.test(c0.one), c0.one);
+  check('the card: number, name, the place, how many, and a button for a commander', /^1 \| 1st \| .*front \| Rally \| 5 \| Holding [^|]* \| \+? ?\|? ?Assign a commander$/.test(c0.one), c0.one);
   check('robots in no army: a line with the place in words', c0.rows.some((r) => r[0] === 16 && /^16 in no army ?.*front$/.test(r[1])), c0.rows);
   await page.screenshot({ path: `${out}/army-cards-1.png` });
 
@@ -82,7 +82,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('New army: the 3 selected are the 2nd', s.gs.length === 2 && s.gs[1].k === 3 && s.on[0] === 2, s);
   await page.evaluate(() => selectBots([], false));
   await page.click('.ar-head [data-a="new"]');
-  check('an empty army says that it waits, and for how many', /^3 \| 3rd \| 0 \| Waits for 6 new robots \| \+? ?\|? ?Assign a commander$/.test((await text('#agcards .agcard[data-g="3"]'))[0]), await text('#agcards .agcard[data-g="3"]'));
+  check('an empty army says that it waits, and for how many', /^3 \| 3rd \| Rally \| 0 \| Waits for 6 new robots \| \+? ?\|? ?Assign a commander$/.test((await text('#agcards .agcard[data-g="3"]'))[0]), await text('#agcards .agcard[data-g="3"]'));
+  // Rally: new robots all join that army, one army at a time; a second click turns it off
+  const rally = async (n) => { await page.click(`#agcards .agcard[data-g="${n}"] [data-a="newb"]`); await page.waitForTimeout(400); return page.evaluate(() => [agMine().filter((g) => g.reinf).map((g) => g.n).join(), [...document.querySelectorAll('#agcards .ag-newb.on')].map((b) => b.closest('.agcard').dataset.g).join()].join('/')); };
+  const rl = [await rally(3), await rally(1), await rally(1)];
+  check('Rally on a card: one army at a time, off with a second click', rl.join(' ') === '3/3 1/1 /', rl);
   await page.evaluate(() => selectBots(E2E.loose.slice(9, 12), false));
   await page.click('#agcards .agcard[data-g="3"] [data-a="add"]');
   s = await state();
