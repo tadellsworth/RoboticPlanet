@@ -42,6 +42,7 @@ function rhlKind(k) { return RHL_KINDS.find((d) => d.k === k) || null; }
 /** Each tile of kind `d` that the player can see, on the level in view (caves under the map: those it knows): calls f(t, amount). */
 function rhlEach(d, f) {
   const N = S.W * S.H, below = ugOn();
+  if (S.fog) { const g = f; f = (t, a) => { if (!fogDark(t)) g(t, a); }; } // (Fog of war: only on ground you've seen)
   if (below) { if (d.res) for (let t = N; t < S.res.length; t++) if (S.res[t] === d.res && S.amt[t] > 0 && ugKnownAt(t % S.W, (t / S.W) | 0) && ucxSaw(t)) f(t, S.amt[t]); return; } // (in the great cavern: what has been seen of it)
   if (d.res) { for (let t = 0; t < N; t++) if (S.res[t] === d.res && S.amt[t] > 0) f(t, S.amt[t]); }
   else if (d.fert) { if (S.fert) for (let t = 0; t < N; t++) if (S.fert[t] && S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]) f(t, 1); }

@@ -2271,7 +2271,7 @@ function aiThink(p) {
     else if (easyFin) { if (aiEasyFinish(p, lvl, enemy)) return; }
     else if (crushing && enemyBase && !enemyBase.dead && enemyBase.owner === enemy && !aiGraveHomeShut(enemyBase)) tgt = enemyBase;
     else for (const b of S.buildings) {
-      if (b.dead || b.owner !== enemy || !b.built || !BDEFS[b.type].mil || BDEFS[b.type].barracks || aiGraveHomeShut(b)) continue; // (not a Barracks: no land to take)
+      if (b.dead || b.owner !== enemy || !b.built || fogHid(b) || !BDEFS[b.type].mil || BDEFS[b.type].barracks || aiGraveHomeShut(b)) continue; // (not a Barracks: no land to take)
       const d = dist2(b.x, b.y, lander.x, lander.y);
       if (d < bd) { bd = d; tgt = b; }
     }
@@ -2680,7 +2680,7 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
   if (avail < Math.min(4, lvl.threshold) || army < lvl.threshold + 2) return;
   // The beach: a shore tile the Ferry can reach beside an enemy building, scored by how close it is and
   // how little guards it (turrets and garrisons within 6 tiles count against it).
-  let targets = S.buildings.filter((b) => !b.dead && b.owner >= 0 && foes(b.owner, p) && !BDEFS[b.type].wild && S.players[b.owner] && !S.players[b.owner].out);
+  let targets = S.buildings.filter((b) => !b.dead && b.owner >= 0 && foes(b.owner, p) && !fogHid(b) && !BDEFS[b.type].wild && S.players[b.owner] && !S.players[b.owner].out);
   const face = aiFaces(p);
   if (face >= 0 && targets.some((b) => b.owner === face)) targets = targets.filter((b) => b.owner === face);
   if (!targets.length) return;
@@ -2847,8 +2847,8 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
   left = idle().filter((u) => !kept.has(u.id) && !(u.task && u.task.type === 'nattack'));
   // Commander and up, two or more free: shell an enemy Port no Battery or Pulse Turret covers.
   if (left.length >= 2 && DIFF_ORDER.indexOf(S.difficulty) >= DIFF_ORDER.indexOf('hard')) {
-    const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (b.type === 'turret' || BDEFS[b.type].keep)), face = aiFaces(p);
-    const tgt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (face < 0 || b.owner === face) && BDEFS[b.type].port && portComps(b).some((c) => shipComps(left[0]).includes(c)) && !covered(b.x + 0.5, b.y + 0.5, AI_NAVY.portHit + 1) && !guns.some((g) => dist2(g.x, g.y, b.x, b.y) <= 64))
+    const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && !fogHid(b) && (b.type === 'turret' || BDEFS[b.type].keep)), face = aiFaces(p);
+    const tgt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && !fogHid(b) && (face < 0 || b.owner === face) && BDEFS[b.type].port && portComps(b).some((c) => shipComps(left[0]).includes(c)) && !covered(b.x + 0.5, b.y + 0.5, AI_NAVY.portHit + 1) && !guns.some((g) => dist2(g.x, g.y, b.x, b.y) <= 64))
       .sort((a, b) => dist2(a.x, a.y, left[0].x, left[0].y) - dist2(b.x, b.y, left[0].x, left[0].y))[0];
     if (tgt) { orderNavy(p, left.map((u) => u.id), 'attack', tgt.id); for (const u of left) u.navAt = S.time; return; }
   }
@@ -5193,7 +5193,7 @@ function aiMegaPick(p) {
   const P = S.players[p], enemy = rivalOf(p), L = getE(P.lander);
   let score = AI_MEGA_LEAN[P.style] || 0;
   const why = [`doctrine ${score >= 0 ? '+' : ''}${score}`];
-  const theirs = S.buildings.filter((b) => !b.dead && b.built && b.owner === enemy && !BDEFS[b.type].barrier);
+  const theirs = S.buildings.filter((b) => !b.dead && b.built && b.owner === enemy && !fogHid(b) && !BDEFS[b.type].barrier);
   let blast = 0, line = 0;
   const R2 = NUKE.radius * NUKE.radius;
   for (const c of theirs) {
@@ -5207,7 +5207,7 @@ function aiMegaPick(p) {
     line = Math.max(line, m);
   }
   if (line >= blast + 2) { score++; why.push('strung out +1'); } else if (blast >= line + 2) { score--; why.push('bunched -1'); }
-  if (S.buildings.some((b) => !b.dead && b.owner === enemy && BDEFS[b.type].dome)) { score++; why.push('enemy Dome +1'); }
+  if (S.buildings.some((b) => !b.dead && b.owner === enemy && !fogHid(b) && BDEFS[b.type].dome)) { score++; why.push('enemy Dome +1'); }
   if (goodTotal(p, 'uranium') + 2 * goodTotal(p, 'fissile') < 12 && !S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'mine' && reachableRes(b.x, b.y, BDEFS.mine.radius, R_URANIUM) > 0)) { score++; why.push('little Uranium +1'); }
   P.megaWhy = `${why.join(', ')} = ${score} (line ${line}, blast ${blast})`;
   // (The Lance only with half its cost in hand, the owner's call of Nov 22 2026: chosen without it, 28 rivals in 160
@@ -5773,7 +5773,7 @@ function aiFireNuke(p, silo) {
   }
   let best = null, bs = 3;
   for (const c of S.buildings) {
-    if (c.dead || c.owner !== enemy || dist(silo.x, silo.y, c.x, c.y) > NUKE.range || (aiSharp(p) && caveAt(c.x + 0.5, c.y + 0.5))) continue;
+    if (c.dead || c.owner !== enemy || fogHid(c) || dist(silo.x, silo.y, c.x, c.y) > NUKE.range || (aiSharp(p) && caveAt(c.x + 0.5, c.y + 0.5))) continue;
     let s = 0;
     for (const b of S.buildings) {
       const d2 = b.dead ? Infinity : dist2(b.x, b.y, c.x, c.y);
@@ -6038,7 +6038,7 @@ function aiRaid(p, lvl) {
   if (H) for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && u.kh !== 1) guards.push({ x: u.x, y: u.y, r2: 64 });
   // (A Salvager counts what its band can wreck once the road is cut, too: half as much again for each of the enemy's
   // working buildings, Fuel Stations and Depots within 3 tiles.)
-  const econ = H ? S.buildings.filter((b) => !b.dead && b.owner === enemy && b.built && !BDEFS[b.type].mil && (BDEFS[b.type].staff || BDEFS[b.type].charger || BDEFS[b.type].store)) : null;
+  const econ = H ? S.buildings.filter((b) => !b.dead && b.owner === enemy && !fogHid(b) && b.built && !BDEFS[b.type].mil && (BDEFS[b.type].staff || BDEFS[b.type].charger || BDEFS[b.type].store)) : null;
   // (A Salvager's favourite of all: the road the enemy's trade convoys run, its Terminals' lanes (see doHaul), out of
   // the guns' reach. It waits a minute longer there for one.)
   const lanes = H ? aiConvoyLanes(enemy) : null;
@@ -6166,7 +6166,7 @@ function aiRailSpots(p, enemy, guards) {
     if (c >= 0) per.set(c, (per.get(c) || 0) + 1);
   }
   if (!per.size) return [];
-  const sts = S.buildings.filter((b) => !b.dead && b.owner === enemy && BDEFS[b.type].station);
+  const sts = S.buildings.filter((b) => !b.dead && b.owner === enemy && !fogHid(b) && BDEFS[b.type].station);
   const best = new Map();
   for (let t = 0; t < S.W * S.H; t++) {
     if (!S.rail[t] || !per.has(comp[t]) || !railRaidable(t, p) || wayOwner(t) !== enemy) continue;
@@ -7075,7 +7075,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   if (!storm) for (const b of S.buildings) {
     // (Its forts, and the enemy's Arrival City: knocked down and held, it's theirs, land, bonus and all: see cityCapture.)
     if (S.ug && ugHides(p, tIdx(b.x, b.y))) continue; // (nothing in a cave it doesn't know)
-    if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
+    if (b.dead || b.owner !== enemy || !b.built || fogHid(b) || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
     const at = !aiBeaten(P, b, 22) && spotBy(b);
     if (!at) continue;
     // (A march may empty the garrisons far behind the lines; against a rival with next to no army, a small band is
@@ -7176,7 +7176,7 @@ function aiEasyPick(p, lvl, enemy, from, n, shields) {
   const fi = clamp(Math.floor(from.x), 0, S.W - 1), fj = clamp(Math.floor(from.y), 0, S.H - 1);
   const list = [];
   for (const b of S.buildings) {
-    if (b.dead || b.owner !== enemy || !b.built || BDEFS[b.type].barrier || aiGraveHomeShut(b) || aiBeaten(P, b, n)) continue;
+    if (b.dead || b.owner !== enemy || !b.built || fogHid(b) || BDEFS[b.type].barrier || aiGraveHomeShut(b) || aiBeaten(P, b, n)) continue;
     let at = null, ad = Infinity;
     for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
       const i = b.x + di, j = b.y + dj, d = dist2(i + 0.5, j + 0.5, from.x, from.y);
@@ -7208,7 +7208,7 @@ function aiEasyPick(p, lvl, enemy, from, n, shields) {
 function aiEasyRoll(p, lvl, enemy, r) {
   const P = S.players[p], F = AI_EASY_FINISH, g = getE(r.first);
   if (g && !g.dead && g.owner === enemy) return;
-  for (const b of S.buildings) if (!b.dead && b.owner === enemy && !BDEFS[b.type].barrier && dist2(b.x + 0.5, b.y + 0.5, r.x, r.y) <= F.near * F.near) return;
+  for (const b of S.buildings) if (!b.dead && b.owner === enemy && !fogHid(b) && !BDEFS[b.type].barrier && dist2(b.x + 0.5, b.y + 0.5, r.x, r.y) <= F.near * F.near) return;
   const band = rallyMembers(r.id).filter((u) => botArmed(u));
   const sh = band.filter((u) => BOTS[u.type].shield).length;
   const pick = band.length && aiEasyPick(p, lvl, enemy, { x: r.x, y: r.y }, band.length, sh);

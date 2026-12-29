@@ -28,6 +28,7 @@ function simStep(dt) {
   if (S.stilt) stiltTick(dt); // (Stormhold: waves, falling decks, lightning: js/stormhold.js)
   if (S.salt) saltTick(); // (The Salt Mirror: trails, the crust, and who the shimmer hides: js/salt.js)
   if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); hideTick(); } // (The Gray Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
+  if (S.fog && (S.tick % FOG.every === 1 || S.tick < 3)) fogTick(); // (Fog of war)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
   if (S.tick % 60 === 33 && S.decals && S.decals.length) S.decals = S.decals.filter((d) => S.time - d.t0 < d.life); // old ground marks fade away
@@ -116,7 +117,7 @@ function simStep(dt) {
     if (thought) { if (!S.teams) P.aiT = 5 * dt; continue; }
     thought = true;
     P.aiT = DIFFICULTY[S.difficulty].think;
-    aiThink(P.id);
+    if (S.fog) fogThink(P.id); else aiThink(P.id);
   }
   if (S.allyShips && S.allyShips.length && S.tick % 30 === 21) allyShipsTick(); // (goods sent by air from a computer ally: ai.js)
   if (S.allyRuns && S.allyRuns.length && S.tick % 30 === 22) allyRunsTick(); // (and by truck: ai.js)
@@ -34678,6 +34679,7 @@ function hashState() {
   if (S.forest) forestHash(int, num); // (The Giant Forest: its trees, js/forest.js)
   if (S.geode) geodeHash(int, num); // (The Geode: its crystals, js/geode.js)
   if (S.stilt) stiltHash(int, num); // (Stormhold: its decks and weather, js/stormhold.js)
+  if (S.fog) fogHash(int); // (Fog of war)
   if (S.salt) saltHash(int, num); // (The Salt Mirror: its crust and trails, js/salt.js)
   if (S.ocean || S.stilt) seaHash(int, num, str); // (The Gray Sound: submarines, torpedoes, Torpedo Turrets: js/ocean-subs.js)
   if (S.terr) ttyHash(int, num); // (Territories: js/territories.js)
@@ -41499,4 +41501,104 @@ function padLaunchCapital(b, kind) {
   postMsg(b.owner, `A ${BOTS[kind].name} lifted off the Launch Pad.`, b.x, b.y, 'good');
   if (isMe(b.owner)) sfx('complete');
   return u;
+}
+
+/* ------------------------------------------------------------------ fog of war */
+/*
+ * Fog of war (settings.fog, S.fog; Advanced settings, off unless picked). A colony sees the ground round its own and its allies'
+ * robots and buildings. Ground it has seen stays on its map (S.fog.seen), and so does an enemy building once seen (b.fk); an
+ * enemy robot shows only while it is in sight (u.fv). Everyone saw the landings: each colony's Command Base is known from the start.
+ * What shoots at what is the same as ever: every gun sees farther than it shoots. A rival plays by it too (fogThink). The screen's
+ * part, the dark and what it hides, is js/fog-ui.js.
+ */
+const FOG = {
+  block: 2, // tiles a side of the blocks it is kept in
+  every: 10, // ticks between two looks
+  bot: 9, bld: 8, base: 14, mil: 11, air: 12, // tiles seen: a robot, a building, a Command Base, an Outpost and the like, an aircraft
+  past: 2, // ...and a gun at least this much farther than it shoots
+};
+let _fogOf = -1; // (the rival thinking right now, in a game with fog: fogThink)
+
+function fogOn() { return !!(S && S.fog); }
+/** Its blocks: across, down, and how many whole numbers hold a bit for each. (The caves' rows lie under the surface's, and may grow.) */
+function fogGrid() { const w = Math.ceil(S.W / FOG.block), h = Math.ceil(mapRows() / FOG.block); return { w, h, n: (w * h + 31) >> 5 }; }
+/** How far robot or building e sees, in tiles (0: not at all). */
+function fogSight(e) {
+  const b = BDEFS[e.type];
+  if (b) return !e.built ? 0 : e.type === 'lander' ? FOG.base : Math.max(b.mil ? FOG.mil : FOG.bld, (b.range || 0) + FOG.past);
+  const u = BOTS[e.type];
+  return Math.max(u.air ? FOG.air : FOG.bot, (u.range || 0) + FOG.past);
+}
+/** Everything that player p (with their allies) has in sight now: calls f(first block, how many) for the blocks in a row. */
+function fogLook(p, f) {
+  const z = FOG.block, G = fogGrid(), W = G.w, top = Math.ceil(S.H / z), done = new Set();
+  const eye = (x, y, r) => {
+    const a = Math.floor(x / z), b = Math.floor(y / z), k = (b * W + a) * 64 + r;
+    if (a < 0 || a >= W || b < 0 || b >= G.h || done.has(k)) return; done.add(k); // (many stand close together: each block is looked from once)
+    const R = r / z, m = Math.floor(R), y0 = b >= top ? top : 0, y1 = b >= top ? G.h - 1 : top - 1; // (nothing sees through the ground)
+    for (let j = Math.max(y0, b - m); j <= Math.min(y1, b + m); j++) {
+      const s = Math.floor(Math.sqrt(R * R - (j - b) * (j - b))), lo = Math.max(0, a - s);
+      f(j * W + lo, Math.min(W - 1, a + s) - lo + 1);
+    }
+  };
+  for (const b of S.buildings) if (!b.dead && b.owner >= 0 && !isWild(b.owner) && !foes(b.owner, p)) { const r = fogSight(b); if (r) { const c = bCentre(b); eye(c.x, c.y, r); } }
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && !foes(u.owner, p)) eye(u.x, u.y, fogSight(u));
+}
+/** Every third of a second: what each colony sees, what it has seen, and which of its enemies' robots and buildings it knows of. */
+function fogTick() {
+  const F = S.fog, G = fogGrid(), z = FOG.block;
+  for (const u of S.bots) if (!u.dead) u.fv = 0;
+  for (let p = 0; p < S.players.length; p++) {
+    if (S.players[p].absent || isWild(p)) continue;
+    if (!F.seen[p]) F.seen[p] = [];
+    const now = new Uint8Array(G.w * G.h), l = F.seen[p], bit = 1 << p;
+    while (l.length < G.n) l.push(0);
+    fogLook(p, (a, n) => now.fill(1, a, a + n));
+    for (let t = 0; t < now.length; t++) if (now[t]) l[t >> 5] |= 1 << (t & 31);
+    const at = (x, y) => { const a = Math.floor(x / z), b = Math.floor(y / z); return a >= 0 && a < G.w && b >= 0 && b < G.h && now[b * G.w + a] === 1; };
+    for (const u of S.bots) if (!u.dead && (!foes(u.owner, p) || at(u.x, u.y))) u.fv |= bit;
+    for (const b of S.buildings) if (!b.dead && !((b.fk || 0) & bit)) { const c = bCentre(b); if (b.type === 'lander' || !foes(b.owner, p) || at(c.x, c.y)) b.fk = (b.fk || 0) | bit; }
+  }
+}
+/** Does player p know of e: a robot in sight, or a building once seen? */
+function fogKnows(p, e) { return !S.fog || !foes(e.owner, p) || (BDEFS[e.type] ? e.type === 'lander' || !!((e.fk || 0) & (1 << p)) : !!((e.fv || 0) & (1 << p))); }
+/** Has player p seen the ground at tile t? */
+function fogSeen(p, t) {
+  const l = S.fog && S.fog.seen[p]; if (!l) return true;
+  const z = FOG.block, k = Math.floor(((t / S.W) | 0) / z) * Math.ceil(S.W / z) + Math.floor((t % S.W) / z);
+  return !!((l[k >> 5] || 0) & (1 << (k & 31)));
+}
+/** How much of the surface player p has seen, in percent. */
+function fogShare(p) {
+  const l = S.fog && S.fog.seen[p]; if (!l) return 100;
+  const n = Math.ceil(S.W / FOG.block) * Math.ceil(S.H / FOG.block); let k = 0;
+  for (let t = 0; t < n; t++) if ((l[t >> 5] || 0) & (1 << (t & 31))) k++;
+  return Math.floor(k * 100 / n);
+}
+/** While rival p thinks, is e something it doesn't know of? */
+function fogHid(e) { return _fogOf >= 0 && !fogKnows(_fogOf, e); }
+/** Rival p's turn to think, with what it can't see marked as hidden from it (kh, as under the trees and in the kelp). */
+function fogThink(p) {
+  const l = [];
+  for (const L of [S.bots, S.buildings]) for (const e of L) if (!e.dead && e.kh !== 1 && !fogKnows(p, e)) { l.push(e, e.kh); e.kh = 1; }
+  _fogOf = p;
+  try { aiThink(p); } finally {
+    _fogOf = -1;
+    for (let k = 0; k < l.length; k += 2) if (l[k + 1] === undefined) delete l[k].kh; else l[k].kh = l[k + 1];
+  }
+}
+/** Its part of the multiplayer check (hashState). */
+function fogHash(int) {
+  int(-151);
+  for (const l of S.fog.seen) for (const v of l) int(v);
+  for (const u of S.bots) if (!u.dead) int(u.fv || 0);
+  for (const b of S.buildings) if (!b.dead) int(b.fk || 0);
+}
+/** ...and of a save's (checkSave). */
+function fogCheckSave(o, bad) {
+  const F = o.fog, most = Math.ceil(o.W / FOG.block) * Math.ceil((o.ug && Number.isInteger(o.ug.rows) ? o.ug.rows : o.H) / FOG.block), mask = (v) => v === undefined || (Number.isInteger(v) && v >= 0 && v < 256);
+  if (!F || typeof F !== 'object' || !Array.isArray(F.seen) || F.seen.length > o.players.length) return bad();
+  for (const l of F.seen) if (!Array.isArray(l) || l.length > (most + 31) >> 5 || !l.every((v) => Number.isInteger(v) && v >= -2147483648 && v <= 2147483647)) bad();
+  for (const e of o.bots) if (e && !mask(e.fv)) bad();
+  for (const e of o.buildings) if (e && !mask(e.fk)) bad();
 }

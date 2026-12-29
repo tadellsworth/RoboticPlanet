@@ -2892,6 +2892,44 @@ const MISSIONS = [
         ui: '#btn-attack, #ar-nall, #ar-hold' },
     ],
   },
+  // Fog of war (FOG in js/sim.js): scout, find what the rival has, take its base.
+  {
+    id: 'darkmap', name: 'Into the Dark', chapter: 'War',
+    brief: 'You see only the ground around your own robots and buildings. Scout the map, find the rival\'s buildings and capture its base.',
+    intro: [
+      '<b>Fog of war</b> is on. Ground you have never seen is black. Ground you have seen but don\'t see now is dim.',
+      'Enemy robots show only while something of yours sees them. An enemy building stays on your map once you have found it.',
+      'Robots see 9 tiles, buildings 8, your Command Base 14. Every gun sees farther than it shoots.',
+      'Everyone knows where the Command Bases are: they show on the small map. The rival can\'t see through the dark either.',
+      'For your own games it is a switch: Custom Game → <b>Advanced</b> → <b>Murmur, night and storms</b>.',
+    ],
+    mode: 'versus', seed: 20103, size: 0, rough: 1, rich: 3, biome: 'desert', players: 2, style: 'balanced', fog: true,
+    rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 25],
+    setup(S) {
+      const L = getE(S.players[0].lander), R = getE(S.players[1].lander), W = S.W, H = S.H;
+      preBuild(1, 'outpost', Math.floor(W / 2) - 5, Math.floor((H / 2 + R.y) / 2), { reach: 8 });
+      preBuild(1, 'outpost', Math.floor(W / 2) + 5, Math.floor((H / 2 + R.y) / 2), { reach: 8 });
+      kit(S, KIT8, 6);
+      preBuild(0, 'armory', L.x - 3, L.y - 3, { road: true });
+      for (let k = 0; k < 4; k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      L.stock.ammo = (L.stock.ammo || 0) + 20;
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+      computeTerritory();
+    },
+    goals: [
+      { kind: 'scouted', n: [55, 65, 75], text: 'See {n}% of the map',
+        count: () => fogShare(0),
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>2</b> (<kbd>1</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>), then click in the dark: two warbots go.',
+        ui: '#btn-attack, #ar-n2, #ar-hold' },
+      { kind: 'foundBlds', n: [2, 3, 4], text: 'Find {n} of the rival\'s buildings',
+        count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 1 && b.type !== 'lander' && fogKnows(0, b)).length,
+        hint: 'Send a warbot toward the red square on the small map. What it finds stays on your map.',
+        ui: '#btn-attack, #ar-hold' },
+      { kind: 'capture',
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Attack</b> (<kbd>Q</kbd>) → their Command Base. Armor gone, hold it 15 s.',
+        ui: '#btn-attack, #ar-nall, #ar-attack' },
+    ],
+  },
   // Army Groups (sim.js): a standing army with its own order, kept up to strength by the Bot Foundry.
   {
     id: 'standing', name: 'Standing Orders', chapter: 'War',
@@ -4210,6 +4248,7 @@ function missionOptions(k, diff) {
     difficulty: def.rival ? mPick(def.rival, diff) : 'normal',
     // (A map shape, more players, the rival's doctrine and a Nuclear race, for the missions that teach them.)
     movingNight: !!def.movingNight, localStorms: !!def.localStorms, // (js/skies.js)
+    ...(def.fog ? { fog: true } : {}), // (Fog of war: FOG in js/sim.js)
     shape: def.shape || 0, players: def.players, style: def.style, nuke: !!def.nuke, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, upWin: !!def.upWin,
     layout: def.layout, caves: !!def.caves, under: def.under, // (caves under the map: js/caves.js; `under`: what a mission sets up in them)
     setup(S) {
