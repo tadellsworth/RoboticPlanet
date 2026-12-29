@@ -21,6 +21,7 @@ const check = new Function('assert', 'sfx', source + `
     if (shape.caves) return [(x, y) => [width - 1 - x, y]]; // (Hollowgate: mirrored west to east; an inside colony and an outside one differ by design)
     if (shape.fort) return players === 4 ? [] : [half]; // (The Redoubt: the edge sites' symmetry; the hill is player 0's alone)
     if (shape.haul4) return [(x, y) => [width - 1 - x, y], half, (x, y) => [x, height - 1 - y]];
+    if (shape.stilts && players > 2) return [(x, y) => [width - 1 - x, y], half, (x, y) => [x, height - 1 - y]]; // (Stormhold: four corners, each a mirror of the next; with three, one stays empty)
     if (players === 2 || shape.twin || shape.pair4 || (shape.isles4 && teams)) return [half]; // (pair4: The Narrows and The Vale with four, two side by side at each end)
     if (shape.cross || shape.quad4 || ((shape.city || shape.walker || shape.dam || shape.std4 || shape.summit) && players === 4)) return [(x, y) => [width - 1 - y, x], half, (x, y) => [y, height - 1 - x]];
     return [];
@@ -99,6 +100,7 @@ const check = new Function('assert', 'sfx', source + `
     }
     // (The Redoubt: the edge sites only, the hill being its own; with two colonies the far edge site is free.)
     const all = startsOf(game), starts = shape.fort ? all.slice(1) : all;
+    if (shape.stilts && starts.length === 3) starts.push([starts[0][0], height - 1 - starts[0][1]]); // (Stormhold with three: the empty corner)
     const seats = game.spare ? [...starts, [game.spare.x, game.spare.y]] : shape.fort && all.length === 2 ? [...starts, [width - 1 - starts[0][0], height - 1 - starts[0][1]]] : starts;
     if (shape.fort) assert.ok(hill(...all[0]) && game.elev[index(...all[0])] > Math.max(...starts.map(([x, y]) => game.elev[index(x, y)])), 'The Redoubt: player 0 on the hill, above the edge sites');
     assert.equal(new Set(seats.map(([x, y]) => index(x, y))).size, seats.length, 'distinct start spots');
@@ -172,7 +174,7 @@ const check = new Function('assert', 'sfx', source + `
         if (mapSizeForPlayers(size, players) !== size) continue;
         for (const teams of players === 4 && !preset.noTeams ? [false, true] : [false]) {
           for (const seed of [11, 21, 37]) {
-            const mixed = size >= IMMENSE_SIZE && seed === 37 && !preset.hollow && !preset.asteroids && !preset.orbital && !preset.graveyard && !preset.vfleet && !preset.caves && !preset.ocean && !preset.forest && !preset.geode && !preset.salt; // (The Ring is always on Argos: no second biome; the Giant Forest is always in Greenreach; nor Hollowgate, whose caves are the second region)
+            const mixed = size >= IMMENSE_SIZE && seed === 37 && !preset.hollow && !preset.asteroids && !preset.orbital && !preset.graveyard && !preset.vfleet && !preset.caves && !preset.ocean && !preset.forest && !preset.geode && !preset.salt && !preset.stilts; // (The Ring is always on Argos: no second biome; the Giant Forest is always in Greenreach; nor Hollowgate, whose caves are the second region)
             const opts = { seed, shape, players, size, teams, mode: 'versus', victory: 'uplinks',
               murmur: preset.hollow || preset.caves || seed === 37 ? 'active' : 'off', biome: 'desert', biome2: mixed ? 'jungle' : undefined };
             const label = [preset.name, SIZE_PRESETS[size].name, players, teams ? 'Teams' : 'Versus', 'seed ' + seed].join(' / ');

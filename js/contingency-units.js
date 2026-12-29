@@ -59,7 +59,7 @@ function contUnitWhy(p, k) {
 }
 /** Each in a line, for its callsign's file (js/contingency-setup.js, js/contingency-orders-ui.js). */
 const CONT_UNIT_LINE = {
-  quartermaster: 'army robots near it fight better and never run out of Ammo or charge.',
+  quartermaster: 'robots near it fight better, with endless Ammo and charge.',
   crucible: 'every two enemy robots destroyed near it become a new warbot.',
   rainmaker: 'its water jet knocks robots back and disables guns.',
   landbeacon: 'your landing kit and extra warbots land where it stands.',
