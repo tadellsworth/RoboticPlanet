@@ -19,6 +19,8 @@
  */
 const NEWS = [
   { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold, and a base that moves', items: [
+    ['Fog of war', 'Turn it on under Advanced. You see only the ground around your robots and buildings, so you have to scout. Rivals can\'t see through it either.', { card: 'fog', name: 'Fog of War', line: 'Scout the map to see it' }],
+    ['A new mission: Into the Dark', 'Scout a map under fog of war and find the rival. It is in the War chapter.', 'small'],
     ['Move your Command Base', 'Turn it on under Advanced. Once a game, drive your base somewhere new, even into a cave. If its truck is destroyed, you lose.', { card: 'movebase', name: 'Moving Base', line: 'Take your base down into a cave' }],
     ['A new mission: On the Move', 'Pack up your Command Base and set it up in a cave. It is in the First Contact chapter.', 'small'],
     ['A new map: Stormhold', 'Open ocean with no land. You build your ground in decks. Giant waves wash over low decks, and Destroyers can shoot a deck\'s legs away so it falls into the sea.', { card: 'stormhold', name: 'Stormhold', line: 'Decks on a stormy sea, with giant waves' }],

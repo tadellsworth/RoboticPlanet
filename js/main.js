@@ -145,12 +145,12 @@ function step(now) {
     if (UI.inGame) { watchFrameRate(ms); if (typeof duskWatch === 'function') duskWatch(ms); } // (duskWatch: Auto's lighter dusk grade when frames come slowly, js/sunset.js)
     const dtDraw = Math.min(0.1, _drawDt); // (the time since the last frame drawn, so what moves by the clock keeps its pace)
     const t0 = performance.now();
-    woodVeil(() => { if (UI.photo) photoRender(dtDraw); else render(dtDraw); }); // (The Giant Forest: without the enemy's buildings that are out of sight, js/forest-ui.js; photo mode: the picture without the interface's marks, js/photo.js)
+    fogVeil(() => woodVeil(() => { if (UI.photo) photoRender(dtDraw); else render(dtDraw); })); // (The Giant Forest: without the enemy's buildings that are out of sight, js/forest-ui.js; photo mode: the picture without the interface's marks, js/photo.js)
     if (!UI.inGame) _demoMs += (performance.now() - t0 - _demoMs) * 0.1;
     _drawAt = now; _drawDt = 0; R.dirty = false;
   });
   stage('ui', now, () => uiTick(dt));
-  stage('sound', now, () => woodVeil(() => audioTick(dt)));
+  stage('sound', now, () => fogVeil(() => woodVeil(() => audioTick(dt)))); // (fogVeil: Fog of war, js/fog-ui.js)
 }
 
 function boot() {

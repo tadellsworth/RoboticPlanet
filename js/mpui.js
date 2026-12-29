@@ -299,6 +299,7 @@ function mpMenuSettings(final, people) {
     greenWin: colony && m.cgoal !== 'free', // (co-op Colony's Goal, Made ready or Free play: the host's pick, the same game on every device)
     // (The Global War's landing sites: drawn here, once, as the host starts, so every device gets the same. Until then the pair picked, 0: Random; ends: whether it's known who gets which.)
     ...(gwarOn() ? { landing: final ? gwarLanding() : gwarShown(), ends: final || !!m.end } : {}),
+    ...(menuFog() ? { fog: true } : {}), // (Fog of war: likewise)
     ...(mpTitan() ? { advanced: true } : {}), // (Titanium: sent only when it's on)
     sum: mpSummary(size),
   };
@@ -409,6 +410,7 @@ function mpSummary(size = menuSize()) {
   if (m.nuke && !sea) bits.push('Nuclear race');
   if (m.mega !== 0 && m.mega !== false && !sea) bits.push('Megastructures');
   if (mpTitan()) bits.push('Titanium');
+  if (menuFog()) bits.push('Fog of war');
   if (!colony && menuUpWin()) bits.push('Great Uplink win');
   if (m.events && !sea) bits.push('Planetary events');
   if (menuUpgrades() !== upgradesDefault(mode)) bits.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
@@ -894,6 +896,7 @@ function mpGameOpts(s, humans) {
     // (Horde co-op: side by side, or a shared colony with how many running it: see mpHordeSettings)
     horde: s.horde && typeof s.horde === 'object' ? { level: s.horde.level, goal: s.horde.goal, pair: !!s.horde.pair, crew: s.horde.crew | 0 } : undefined,
     scen: s.scen && typeof s.scen === 'object' && typeof s.scen.id === 'string' ? { id: s.scen.id } : undefined, // (a co-op scenario: js/scenarios.js)
+    ...(s.fog === true ? { fog: true } : {}), // (Fog of war)
     ...(s.advanced === true ? { advanced: true } : {}), // (Titanium: a host from before it sent none, and had none)
   };
 }

@@ -141,7 +141,7 @@ const GAMES = [
       }
       return { bad, na, on, all: L.length };
     });
-    check(`${g.name}: all ${r.all} tweaks in view at once; ${r.on} take their clicks, ${r.na} are greyed and say why`, !r.bad.length && r.all === 31, r.bad);
+    check(`${g.name}: all ${r.all} tweaks in view at once; ${r.on} take their clicks, ${r.na} are greyed and say why`, !r.bad.length && r.all === 32, r.bad);
 
     cut.push(...await get(() => cut()));
     if (g.mode === 'versus') { // (and on a small laptop's screen, where everything is still in view at once)
