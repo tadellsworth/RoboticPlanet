@@ -305,6 +305,7 @@ function netIn(text) {
         if (NET.fresh && !NET.seq) NET.seq = m.seq; // (a reloaded page: the game comes as a snap, not from the log)
         while (NET.outbox.length && netRaw(NET.outbox[0])) NET.outbox.shift();
       }
+      if (!m.started && typeof medalSend === 'function') medalSend(); // (js/medals.js)
       netSaid();
       netLink();
       return;

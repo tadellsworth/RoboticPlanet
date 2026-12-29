@@ -100,6 +100,7 @@ for (const l of CAVE_LOOKS) fs.writeFileSync(path.join(root, 'dist', `cave-${l}.
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const code = scripts.map((src) => (src === 'art/art-manifest.js'
   ? `const ART_MANIFEST = ${JSON.stringify(inlined)};\n${Object.entries(sandbox.LAND).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`).join('\n')}`
+  : src === 'js/medals.js' ? `window.MEDAL_ART = ${JSON.stringify(Object.fromEntries(fs.readdirSync(path.join(root, 'art/medals')).map((f) => [f.replace('.webp', ''), webp('medals/' + f)])))};\n${read(src)}`
   : read(src))).join('\n;\n');
 
 // Day and night: each time's re-lit sprites go in a bundle beside the page (dist/tod-<time>.js, loaded

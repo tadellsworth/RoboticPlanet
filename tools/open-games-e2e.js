@@ -2,6 +2,8 @@
 // Browser check for open games and the players-online number (js/online.js), on index.html served from here: several
 // pages, each a person's device with an address of its own, and the real relay's rooms and Board (relay/src) run in this
 // script on the stand-in runtime of relay/test, the pages' sockets led to them by Playwright. Nothing leaves this computer.
+//  - medals: one is picked beside the name, and the others see it on the list, in the lobby and before the start; the creator's by its code,
+//           for the account that has it alone: a page that asks for it without is refused; an older relay gets no word of any of it.
 //  - list:  one hosts and goes public: another sees it appear by itself and joins, it's gone while full, back when a place
 //           opens, gone at the start, and a mute in the game. One hosts private and never shows, and a friend's link leads there. The number goes up and down, on the menu too.
 //  - rude:  the host removes someone, who can't come back by the list or the code; a mute, in the lobby and by the chat
@@ -32,11 +34,11 @@
 //           server's limit for the day reached: Host and Join say so, and single player starts as ever.
 //  - look:  the pictures (with outDir): the menu, the list full and empty, the lobby as host and guest, at 1280, 1600, 1920
 //           and a phone: nothing runs off the screen or its tile, and the lobby's head stays on one row.
-// Usage: node tools/open-games-e2e.js [list|rude|press|line|twice|rest|stop|away|other|look|all] [outDir] [width: that size of look alone]
+// Usage: node tools/open-games-e2e.js [medals|list|rude|press|line|twice|rest|stop|away|other|look|all] [outDir] [width: that size of look alone]
 'use strict';
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const PARTS = ['list', 'rude', 'press', 'line', 'twice', 'rest', 'stop', 'away', 'other', 'look'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const PARTS = ['medals', 'list', 'rude', 'press', 'line', 'twice', 'rest', 'stop', 'away', 'other', 'look'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
 const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -98,6 +100,44 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     return p.evaluate(() => NET.code);
   };
   const shot = async (p, name) => { if (out) { await p.waitForTimeout(700); await p.screenshot({ path: path.join(out, name + '.png') }); } };
+
+  if (want('medals')) {
+    fresh();
+    const { objects, person } = await import('../relay/test/objects.mjs'), { handleAccount, sha } = await import('../relay/src/accounts.js'), { codeText } = await import('../relay/src/medals.js'), env = objects();
+    env.MEDAL_CODES = { [await sha(codeText('ONE-CODE'))]: 'creator' };
+    const [a, b, c] = await Promise.all([page('Ada'), page('Bo'), page('Cy', { w: 1280, h: 720 })]), room = W.room, tok = await person(env, 7), tok2 = await person(env, 8);
+    W.room = (code) => { const r = room(code); r.env = Object.assign(r.env || {}, { ACCOUNTS: env.ACCOUNTS }); return r; };
+    // (the account calls, answered by the relay's own code)
+    for (const [p, t] of [[a, tok], [b, tok2]]) {
+      await p.evaluate(({ t }) => { localStorage.setItem('terrafall.account', JSON.stringify({ token: t, name: 'X', expires: 9e15 })); window.acctFetch = acctFetch = async (path, init = {}) => { const [status, o] = await window.__acct(path, init.method || 'GET', init.body || null, acctMe().token); return { ...o, status }; }; }, { t });
+    }
+    for (const p of [a, b]) await p.exposeFunction('__acct', async (path, method, body, token) => { const R = await handleAccount({ url: 'https://relay.test/account' + path, method, headers: new Headers({ origin: 'https://terrafall.app', authorization: 'Bearer ' + token }), body: body ? new Blob([body]).stream() : null }, env); return [R.status, typeof R.body === 'string' ? JSON.parse(R.body) : await R.json()]; });
+    const see = (p, sel) => p.waitForFunction((s) => [...document.querySelectorAll(s)].every((i) => i.complete), sel, { timeout: 20000 }).catch(() => {}).then(() => p.evaluate((s) => [...document.querySelectorAll(s)].map((i) => i.src.split('/').pop().replace('.webp', '') + (i.complete && i.naturalWidth ? '' : ' (no picture)')), sel));
+    await open(a); await open(b); await open(c);
+    check('medals: everyone has one beside the name from the start', (await see(a, '#mp-medal img')).length === 1 && (await see(c, '#mp-medal img')).length === 1);
+    await b.click('#mp-medal'); await b.click('#md-grid [data-medal="bison"]');
+    check('medals: a pick is taken and the picker closes', (await see(b, '#mp-medal img'))[0] === 'bison' && await b.evaluate(() => document.getElementById('mp-medals').hidden));
+    await c.click('#mp-medal'); await shot(c, 'medals-pick-1280');
+    check('medals: eight to pick from, the creator\'s not among them, no code to type when signed out', (await see(c, '#md-grid img')).length === 8 && !(await see(c, '#md-grid img')).includes('creator') && !(await txt(c, '#md-code')));
+    await c.click('#md-grid [data-medal="murmur"]');
+    await a.click('#mp-medal'); await a.click('#md-code'); await a.fill('#md-in', 'nope'); await a.click('#md-ok');
+    check('medals: a wrong code says so', await until(a, () => /doesn't work/.test(document.getElementById('md-say').textContent)));
+    await a.fill('#md-in', 'one code'); await a.press('#md-in', 'Enter');
+    check('medals: the right one brings the creator\'s', await until(a, () => /yours/.test(document.getElementById('md-say').textContent)) && (await see(a, '#mp-medal img'))[0] === 'creator', await txt(a, '#md-say'));
+    await shot(a, 'medals-creator');
+    await hostGame(a, true);
+    check('medals: the host\'s is on the list', await until(c, () => (document.querySelector('#og-list .og-b .medal') || {}).title === 'The creator of Terrafall')); await shot(c, 'medals-list');
+    await b.click('#og-list .og-join'); await until(b, () => NET.state === 'lobby' && document.querySelectorAll('#mp-lobby .nm .medal').length === 2);
+    check('medals: both show in the lobby, for both', (await see(a, '#mp-lobby .nm .medal')).sort().join() === 'bison,creator' && (await see(b, '#mp-lobby .nm .medal')).sort().join() === 'bison,creator', [await see(a, '#mp-lobby .nm .medal'), await see(b, '#mp-lobby .nm .medal')]);
+    await b.evaluate(() => { netLobbySend({ t: 'icon', ic: 'creator', key: acctMe().token }); netLobbySend({ t: 'icon', ic: 'creator' }); }); await a.waitForTimeout(700);
+    check('medals: a changed page can\'t put the creator\'s on', (await see(a, '#mp-lobby .nm .medal')).filter((x) => x === 'creator').length === 1);
+    await shot(a, 'medals-lobby');
+    await b.evaluate(() => { const r = document.getElementById('mp-ready'); if (r) r.click(); }); await until(a, () => NET.seats.every((s) => s.seat === NET.host || s.ready)); await a.evaluate(() => mpHostStart());
+    check('medals: and before the start', await until(b, () => document.querySelectorAll('#mp-launch .medal').length === 2)); if (out) { await b.waitForTimeout(900); await b.screenshot({ path: path.join(out, 'medals-launch.png') }); }
+    await Promise.all([a, b, c].map((p) => p.close0()));
+    fresh({ old: true }); const d = await page('Dee'); await d.evaluate(() => { NET.onLobby0 = NET.onLobby; window.sent = []; const raw = netRaw; netRaw = (t) => { sent.push(t); return raw(t); }; const can = netCan; netCan = (x) => x !== 'icon' && can(x); });
+    await hostGame(d, false); check('medals: a relay without them hears nothing of it', !(await d.evaluate(() => sent.join())).includes('icon')); await d.close0();
+  }
 
   if (want('list')) {
     fresh();

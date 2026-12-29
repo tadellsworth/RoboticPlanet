@@ -29,7 +29,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Custom skins earned by levels and achievements, and premium skins for donors (the owner's idea, Dec 27 2026; for the future) (*Skins*).
 
 **Player icons**
-- An icon next to each player's name, picked from a set list, with room for ones earned by achievements and ones bought later, as StarCraft does; and one only the owner has, as the game's creator, tied to the owner's signed-in account so nobody can copy it (the owner's idea, Dec 28 2026). Looks first.
+- The medals beside names are in (Dec 29 2026: eight to pick from, and the creator's own). Next, the owner's idea: ones earned by achievements and ones bought later, as StarCraft does (an owned medal and its account check are already there: `OWNED` in `relay/src/medals.js`). Not on the leaderboards: the privacy notice says only a name, place and time show there.
 
 **Fog of war**
 - A fog of war mode for all maps: a switch among the Advanced settings, off by default (the owner's idea, Dec 28 2026; for later, not started). The Underway's small map already shows only what your robots have seen. To settle: whether ground once seen stays drawn, what the rivals may know (they must play by the same rule), Watch and replays, and that each multiplayer device hides only its own view (the simulation stays the same).

@@ -8846,6 +8846,7 @@ js/orders.js              every player action as an order: a name and plain argu
 js/lockstep.js            multiplayer: every device runs the game, only orders travel (see Multiplayer below)
 js/net.js                 multiplayer: the connection to the relay (rooms, reconnecting, catching up)
 js/mpui.js                multiplayer screens: host, join, the lobby, the in-game banner, pause and leave
+js/medals.js              the medal beside a player's name: the picker, and what the lobby and the list show
 js/coop.js                shared colony co-op: the partner's cursor, pings, who-placed-what badges and log lines, roles
 js/feedback.js            Send feedback: the form (main menu and pause menu) that posts to the relay's /feedback
 js/goals.js               Colony goals, Records and achievements: read from the game, kept on the device (display only)
@@ -9528,6 +9529,17 @@ as before (no `open` cap, no `/online`: the number, list and switch don't show).
 alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must stay (that file says how). Tests: `node relay/test/board.test.mjs`,
 `node tools/net-retry-test.js`, `node tools/open-games-e2e.js`, `node tools/host-settings-e2e.js`, `node tools/net-busy-e2e.js`.
 
+**Medals beside names** (`js/medals.js`, `relay/src/medals.js`, `art/medals/<id>.webp`). Each player has one: `#mp-medal`
+beside the name on the Multiplayer screen opens the picker (`#mp-medals`); the first time it's a random one of the eight free
+ones. It's kept in `terrafall.medal` (saved with the account) and shown by `medalHtml(ic)` in the lobby, in the countdown
+and on the list of open games. In each lobby the page says `icon {ic}` (relay cap `icon`; an older relay is told nothing),
+and the seats and the list carry `ic`. An **owned** medal (`OWNED`: the creator's) goes with the account's session, `icon {ic, key}`,
+which the room checks with the account's object each time and passes to nobody. An account gets one by a code
+(`POST /account/medal {code}`, *Have a code?* in the picker when signed in): `CODES` holds only the code's sha-256, and the
+first account to use a code keeps it (the object `medal:<id>` remembers a hash of that account). `GET /account/sync`
+says which ones the account has. A new medal goes in both files' lists. Tests: `node relay/test/medals.test.mjs`,
+`node tools/open-games-e2e.js medals`.
+
 **Relay update for polish round 3 (redeploy needed).** The relay now says what it can do in `hello` (`caps:
 ['chat', 'prefs']`), keeps each seat's `ready` and `color` (the lobby message `prefs`; both are in the lobby's seats),
 passes lobby `chat` lines to the others, and in a game passes `chat`, `mark` and `cur` unnumbered and unlogged, to the
@@ -10191,6 +10203,7 @@ node relay/test/room.test.mjs     # also a room that sleeps and wakes, and the l
 node relay/test/play.test.mjs     # a stranger with a changed page in a game: whole games between make-believe devices (devices.mjs)
 node relay/test/strangers.test.mjs # ...in the lobby and on the list; restarts, dead lines, and what is written and kept
 node relay/test/accounts.test.mjs
+node relay/test/medals.test.mjs   # the medals beside names: free ones, and the creator's for one account only
 node relay/test/leaders.test.mjs  # the leaderboards: joining, times, places, what isn't taken (on relay/test/objects.mjs)
 node tools/boards-check-test.js   # their check: a recording played again, a false one set aside
 node tools/leaders-e2e.js         # a browser wins a Daily, joins the board, sees its place, watches the game, leaves

@@ -152,7 +152,7 @@ function onlineRow(g) {
   const pips = Array.from({ length: places }, (_, k) => `<i${k < taken ? ' class="on"' : ''}></i>`).join('');
   return `<canvas class="og-map" aria-hidden="true"></canvas>`
     + `<span class="og-c og-a"><b>${same ? esc(w.map) : 'Another version'}</b><small>${same ? esc(w.sub) : 'of Terrafall'}</small></span>`
-    + `<span class="og-c og-b"><b>${esc(name)}</b>${same ? `<small>${esc(w.mode)}</small>` : ''}</span>`
+    + `<span class="og-c og-b"><b>${medalHtml(g.ic)}${esc(name)}</b>${same ? `<small>${esc(w.mode)}</small>` : ''}</span>`
     + `<span class="og-c og-p"><span class="og-pips" aria-hidden="true">${pips}</span><small>${taken} of ${places}</small></span>`
     + '<span class="og-c og-t"><b></b></span>'
     + (same ? `<button type="button" class="btn og-join" data-join="${esc(g.code)}" aria-label="Join ${esc(name)}'s game">Join</button>`
