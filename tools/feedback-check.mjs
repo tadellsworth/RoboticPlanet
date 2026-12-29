@@ -40,11 +40,13 @@ else {
 const live = await ask(`${E.RELAY}/feedback`, { method: 'POST', body: '{"text":""}' }), said = live.status === 400 ? await live.json().catch(() => ({})) : {};
 if (live.status === 503) wrong.push('The game\'s server says feedback is not switched on.');
 else if (said.why !== 'short') wrong.push(`The game's server doesn't answer feedback as it should (${live.status || 'no answer'}).`);
+const held = await ask(`${E.RELAY}/feedback`), kept = held.status === 200 ? await held.json().catch(() => ({})) : {};
+if (kept.hours >= 3) wrong.push(`${kept.waiting} report${kept.waiting === 1 ? ' is' : 's are'} waiting on the game's server because GitHub doesn't take them (the oldest for ${kept.hours} hours). They are deleted after 60 days.`);
 
 const here = `${API}/repos/${E.GITHUB_REPOSITORY}`, list = await ask(`${here}/issues?state=open&labels=feedback-check&per_page=20`, {}, E.GITHUB_TOKEN);
 const open = list.status === 200 ? (await list.json()).find((i) => i.title === TITLE) : null, body = `${wrong.map((w) => '- ' + w).join('\n')}
 
-Until this is put right, reports players send may not arrive. A new key, step by step:
+Until this is put right, reports players send may be late, and are lost if this lasts 60 days. A new key, step by step:
 
 1. GitHub, your picture, Settings, Developer settings, Personal access tokens, Fine-grained tokens. Open the feedback key and press **Regenerate token** (choose a late end date), or make a new one for the private feedback repository only, with **Issues** and **Contents** set to **Read and write**.
 2. In this repository: Settings, Secrets and variables, Actions: put it in **FEEDBACK_TOKEN**.

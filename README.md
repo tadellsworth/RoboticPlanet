@@ -9588,15 +9588,16 @@ labeled by type and `from-game`; an attached save is committed to `saves/` there
 with Load a save file to play the bug back), and a picture of the map (a JPEG, PNG or WebP data URL up to 1 MB) to
 `shots/`, shown in the issue. CORS is open (`*`). Other answers: 503 `{ why: 'off' }` until it is set up,
 429 past 5 reports an hour or 20 a day from one address (counted by a hash of it, never stored), 400 for a text under
-3 characters, 413 for a request over 9 MB, 502 if GitHub refuses it. Anything in the hidden `website` field marks a bot:
+3 characters, 413 for a request over 9 MB, 200 `{ ok: true, n: 0, kept: true }` if GitHub is down or refuses it: the Gate keeps the report (in pieces, up to 60 days) and an alarm
+tries again every hour (502 if it can't be kept either). `GET /feedback` says `{ on, waiting, hours }`. Anything in the hidden `website` field marks a bot:
 it is thanked and dropped. Setting it up: add two more Actions secrets, `FEEDBACK_REPO` (the private repository, as
 `owner/name`) and `FEEDBACK_TOKEN` (a fine-grained GitHub token for that repository only, with Issues and Contents read
 and write), then run **Deploy multiplayer relay** again: its summary says whether player feedback is on. Until then the
 form says feedback isn't switched on yet, and keeps what the player wrote.
 **Does it still work?** `.github/workflows/feedback-check.yml` asks every day (`tools/feedback-check.mjs`): GitHub, whether the key opens the
-private repository, may write there and runs out within 14 days; and the live relay, whether feedback is on. It files no report. If
+private repository, may write there and runs out within 14 days; and the live relay, whether feedback is on and no report has waited there for 3 hours. It files no report. If
 something is wrong it opens an issue in this repository for the owner, which says how to make a new key and closes by itself once all is well.
-Tests: `node tools/feedback-check-test.mjs`, `node tools/feedback-e2e.mjs`.
+Tests: `node relay/test/feedback.test.mjs` (the relay's side, the kept reports), `node tools/feedback-check-test.mjs`, `node tools/feedback-e2e.mjs`.
 
 **Cloud saves.** The relay also keeps the games players save to the cloud (`relay/src/saves.js`, whose header has the
 exact contract): `POST /save` (a gzipped save file, at most 256 KB, that gunzips to JSON with `terrafall: 1` and a
@@ -10235,6 +10236,7 @@ node tools/smoke-test.js http://localhost:8000/ .
 node tools/feedback-e2e.mjs        # Send feedback: the page, the relay's code and a stand-in GitHub
 node tools/feedback-check-test.mjs # the daily look at whether feedback still gets through
 node relay/test/saves.test.mjs
+node relay/test/feedback.test.mjs  # player feedback, and reports kept while GitHub is down
 node relay/test/board.test.mjs    # public games, players online, Remove, the word filter
 node relay/test/room.test.mjs     # also a room that sleeps and wakes, and the limits (stand-ins: relay/test/stand-in.mjs)
 node relay/test/play.test.mjs     # a stranger with a changed page in a game: whole games between make-believe devices (devices.mjs)

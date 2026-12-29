@@ -178,7 +178,7 @@ function fbSync() {
   fbCount();
   $('fb-form').hidden = !!FB.sent;
   $('fb-done').hidden = !FB.sent;
-  if (FB.sent) $('fb-thanks').textContent = (FB.sent.n > 0 ? `Thanks! Report #${FB.sent.n} is filed.` : 'Thanks! Your report is filed.') + (FB.sent.note ? ' ' + FB.sent.note : '');
+  if (FB.sent) $('fb-thanks').textContent = (FB.sent.n > 0 ? `Thanks! Report #${FB.sent.n} is filed.` : FB.sent.kept ? 'Thanks! We have your report.' : 'Thanks! Your report is filed.') + (FB.sent.note ? ' ' + FB.sent.note : '');
 }
 
 function fbCount() {
@@ -231,6 +231,7 @@ function feedbackShot() {
 }
 
 /**
+ * (If GitHub can't take it, the relay keeps it and files it later: `kept`.)
  * Send the report: { type, text, contact?, meta, save?, website } as JSON to feedbackUrl(). The text box is emptied
  * only once the relay says the report is filed; on any other answer the form says why, and everything stays as typed.
  */
@@ -265,14 +266,14 @@ async function sendFeedback() {
   fbSay('');
   let res = null, out = {};
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = ctl ? setTimeout(() => ctl.abort(), body.save ? 120000 : 30000) : 0;
+  const timer = ctl ? setTimeout(() => ctl.abort(), body.save || body.shot ? 120000 : 40000) : 0;
   try {
     res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: json, signal: ctl ? ctl.signal : undefined });
     out = await res.json().catch(() => ({}));
   } catch (e) { res = null; }
   clearTimeout(timer);
   fbBusy(false);
-  if (res && res.ok && out && out.ok) { fbFiled(+out.n || 0, note); return; }
+  if (res && res.ok && out && out.ok) { fbFiled(+out.n || 0, (out.kept ? 'It is safe on the game\'s server and will be filed as soon as GitHub is back. ' : '') + note, !!out.kept); return; }
   const kept = ' Your message is still here.';
   if (!res) fbSay((navigator.onLine === false ? 'You\'re offline: connect to the internet and try again.' : 'Couldn\'t reach the feedback server: check your connection and try again.') + kept, 'bad');
   else if (res.status === 503 && out.why === 'off') fbSay('Feedback isn\'t switched on yet: the game\'s maker is still setting it up. Please try again in a few days.' + kept, 'bad');
@@ -283,14 +284,14 @@ async function sendFeedback() {
 }
 
 /** The relay filed report #n: thanks, and a fresh form next time (the email or name stays: the same person). */
-function fbFiled(n, note) {
+function fbFiled(n, note, kept) {
   $('fb-text').value = '';
   FB.saveSet = false; FB.shotSet = false;
-  FB.sent = { n, note };
+  FB.sent = { n, note, kept };
   fbSay('');
   if ($('screen-feedback').hidden) {
     // (sent, then the form was closed before the answer came: in a game the thanks are a message instead)
-    if (UI.inGame) { toast(n > 0 ? `Thanks! Report #${n} is filed.` : 'Thanks! Your report is filed.', 'good'); FB.sent = null; }
+    if (UI.inGame) { toast(n > 0 ? `Thanks! Report #${n} is filed.` : kept ? 'Thanks! We have your report.' : 'Thanks! Your report is filed.', 'good'); FB.sent = null; }
     fbSync();
     return;
   }

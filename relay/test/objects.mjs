@@ -13,7 +13,7 @@ import { Leaders } from '../src/leaders.js';
 export const SITE = 'https://terrafall.app';
 export const rows = { written: 0 };
 
-function fakeState() {
+export function fakeState() {
   const db = new DatabaseSync(':memory:');
   let alarm = null;
   const sql = { exec(q, ...b) { const st = db.prepare(q); const got = /^\s*SELECT/i.test(q) ? st.all(...b) : (rows.written += Number(st.run(...b).changes), []); return { toArray: () => got }; } };
