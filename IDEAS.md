@@ -624,6 +624,9 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   the brine. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
+- **Stormhold** (planned; the owner's idea, Dec 27 2026; waiting for a yes and a look). Open ocean with no land: each colony builds its ground in deck
+  sections, low (cheap, washed over by giant waves) or raised. Resources on the seabed, lightning rods, calm spells, and legs an enemy can shoot away so
+  that a section falls into the sea. Rules, numbers and three looks: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4. Models: renderer/blend/storm.py.
 - **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
   comes back on a clock: reefs that are walls at low water are open to submarines at high water.
 - **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich
