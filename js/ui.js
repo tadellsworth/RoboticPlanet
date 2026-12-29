@@ -8,7 +8,7 @@ const SETTINGS_V = 3;
 
 const UI = {
   inGame: false, paused: false, plan: false, speed: 1, overShown: false,
-  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, titan: 0, movebase: 0, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
+  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, titan: 0, movebase: 0, fog: 0, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
   sheetKind: null, sheetFor: 0, sheetT: 0, hudT: 0,
   icons: {}, attackN: 0, demolishArm: 0, lastPaint: null, placeType: null,
   goodEls: {}, lastGoods: {}, objCollapsed: false, selBot: 0,
@@ -111,7 +111,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'titan', 'movebase', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'titan', 'movebase', 'fog', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -556,7 +556,7 @@ function checkMenuSettings() {
   // is how an earlier build kept them, for players 1 to 3.)
   const st = Array.isArray(m.styles) ? (m.styles.length === 3 ? [null, ...m.styles] : m.styles) : [];
   m.styles = [0, 1, 2, 3].map((p) => (ok(st[p], PERSONALITY_ORDER.length + 1) ? st[p] : null));
-  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'titan', 'movebase', 'unlimited', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
+  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'titan', 'movebase', 'fog', 'unlimited', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
   m.shapeRnd = rndMapsOk(m.shapeRnd);
   m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   m.carrier = m.carrier === 0 ? 0 : 1; // (the Carrier drop: on unless switched off)
@@ -580,7 +580,7 @@ function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
     localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
-      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, titan: m.titan, movebase: m.movebase, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: rndMapsOk(keep ? keep.rnd : m.shapeRnd), biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
+      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, titan: m.titan, movebase: m.movebase, fog: m.fog, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: rndMapsOk(keep ? keep.rnd : m.shapeRnd), biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -656,6 +656,8 @@ function menuCaves() { const m = UI.menu; return m.mode !== 'horde' && ugOffered
 /** Why the game the menu would start can't have Titanium (advOn, js/world.js), in a few words; '' if it can. */
 function menuTitanWhy() { const m = UI.menu; return m.mode === 'horde' ? 'Not in Horde' : (!m.shapeRnd && advWhyNot(m.shape || 0)) || (UI.mpSetup && (m.mode === 'colony' || m.coop) ? 'Not in co-op yet' : ''); }
 /** Why it can't have the Moveable Command Base (BASE_MOVE, js/sim.js), in a few words; '' if it can: Versus against the computer only. */
+/** Fog of war for this game (off unless picked). */
+function menuFog() { return !!UI.menu.fog && UI.menu.mode !== 'horde'; }
 function menuBaseWhy() { const m = UI.menu; return m.mode !== 'versus' ? 'Versus only' : UI.mpSetup ? 'Solo games only' : (!m.shapeRnd && baseMoveWhy(m.shape || 0)) || ''; }
 /** Is it on (off unless picked)? */
 function menuBase() { return !!UI.menu.movebase && !menuBaseWhy(); }
@@ -809,6 +811,7 @@ function menuSummary() {
   if (menuCaves() && !m.caves) extra.push('no caves');
   if (menuTitan()) extra.push('Titanium');
   if (menuBase()) extra.push('Moveable Command Base');
+  if (menuFog()) extra.push('Fog of war');
   if (menuUpgrades() !== upgradesDefault(m.mode === 'versus' ? 'versus' : 'colony')) extra.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (menuTodMode() !== 'cycle' && own !== 'sea') extra.push(menuTodMode() === 'day' ? 'always day' : 'always night');
   if (!weatherOn() && own !== 'sea') extra.push('no weather');
@@ -1014,7 +1017,7 @@ function initMenu() {
   for (const btn of $('m-murmur').children) btn.onclick = pick(() => { UI.menu.murmur = btn.dataset.v; });
   // Upgrades: Off, Lab only or Full, kept for each mode (menuUpgrades).
   for (const btn of $('m-upg').children) btn.onclick = pick(() => { UI.menu.upgrades[UI.menu.mode === 'versus' ? 'versus' : 'colony'] = btn.dataset.v; });
-  for (const [id, k] of [['m-upwin', 'upwin'], ['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-titan', 'titan'], ['m-movebase', 'movebase'], ['m-unlimited', 'unlimited']]) {
+  for (const [id, k] of [['m-upwin', 'upwin'], ['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-titan', 'titan'], ['m-movebase', 'movebase'], ['m-fog', 'fog'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
   // Challenge modifiers (MODS): a switch each, mixed freely.
@@ -1131,6 +1134,7 @@ function advTweaks() {
     { row: 'm-rich-row', v: m.rich, def: DEFAULT_RICH, why: '', say: (v) => RESOURCE_PRESETS[v].name + ' resources', put: (v) => { m.rich = v; } },
     sw('m-unlimited', 'unlimited', 'Unlimited resources', 0, mps ? 'Solo games only' : ''),
     { row: 'm-biome2-row', v: chosenSecondBiome(m, menuSize()), raw: m.biome2 || null, def: null, why: secondBiomeChoices(m, menuSize()).length ? '' : sea ? on : gwar ? 'Every biome is here' : rnd || m.biomeRnd ? 'Not with Random' : menuSize() < IMMENSE_SIZE ? 'Immense maps and up' : biomeForced(rnd, sh) ? on : 'Not on Argos', say: (v) => `${BIOMES[v].name} too`, put: (v) => { m.biome2 = v; } },
+    sw('m-fog', 'fog', 'Fog of war', 0, horde ? 'Not in Horde' : ''),
     sw('m-caves', 'caves', 'Caves', 1, horde ? 'Not in Horde' : menuCaves() ? '' : on),
     sw('m-titan', 'titan', 'Titanium', 0, menuTitanWhy()),
     { row: 'm-upg-row', v: menuUpgrades(), def: upgradesDefault(vs ? 'versus' : 'colony'), why: '', say: (v) => ({ off: 'No upgrades', lab: 'Upgrades: Lab only', full: 'Full upgrades' }[v]), put: (v) => { m.upgrades[vs ? 'versus' : 'colony'] = v; } },
@@ -1189,7 +1193,7 @@ function syncAdvanced() {
   afterPress(box, () => liveHtml(box, html)); // (not under a press: js/ui.js pressIn)
 }
 /** Everything Advanced sets, as it is now (for Reset's Undo): the menu's, and this device's time of day, weather and graphics. */
-const ADV_KEYS = ['victory', 'upwin', 'style', 'styles', 'rough', 'rich', 'unlimited', 'biome2', 'caves', 'titan', 'movebase', 'upgrades', 'nuke', 'mega', 'events', 'carrier', 'eclipse', 'flood', 'bloomtide', 'murmur', 'moving', 'storms', 'mods'];
+const ADV_KEYS = ['victory', 'upwin', 'style', 'styles', 'rough', 'rich', 'unlimited', 'biome2', 'fog', 'caves', 'titan', 'movebase', 'upgrades', 'nuke', 'mega', 'events', 'carrier', 'eclipse', 'flood', 'bloomtide', 'murmur', 'moving', 'storms', 'mods'];
 function advSnap() { return JSON.stringify([ADV_KEYS.map((k) => UI.menu[k] ?? null), todStored(), weatherOn(), gfxStep()]); }
 /** All of Advanced back to its defaults (what doesn't apply just now too); the same button again: as it was before. */
 function resetAdvanced() {
@@ -1398,7 +1402,7 @@ function syncMenu() {
   const upg = menuUpgrades();
   $('m-upg-row').dataset.info = UPGRADE_INFO[upg];
   for (const btn of $('m-upg').children) { mark(btn, btn.dataset.v === upg); btn.dataset.info = UPGRADE_INFO[btn.dataset.v]; }
-  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-caves', m.caves], ['m-titan', m.titan], ['m-movebase', m.movebase], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
+  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-caves', m.caves], ['m-titan', m.titan], ['m-movebase', m.movebase], ['m-fog', m.fog], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
     $(id).checked = !!on;
     $(id + '-row').classList.toggle('on', !!on);
   }
@@ -4265,7 +4269,7 @@ function updateMapTip() {
   if (!b0) {
     let bd = 0.3;
     for (const u of S.bots) {
-      if (u.dead || u.inside || (u.under && !murmurInSight(u)) || (u.kh === 1 && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight, nor a robot hidden in the kelp)
+      if (u.dead || u.inside || (u.under && !murmurInSight(u)) || seaUnseen(u)) continue; // (nor a Sapper underground out of the colony's sight, nor a robot hidden in the kelp)
       const d = dist2(u.x, u.y, w.x, w.y);
       if (d < bd) { bd = d; bot = u; }
     }
@@ -4748,6 +4752,7 @@ function startNewGame(again) {
     victory: UI.menu.victory, teams: menuTeams() || menuFort2(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
     landing: gwarOn() ? gwarLanding() : undefined, // (the Global War's landing sites: js/worldview.js)
+    ...(menuFog() ? { fog: true } : {}), // (Fog of war: likewise)
     ...(menuBase() ? { moveBase: true } : {}), // (the Moveable Command Base: likewise)
     ...(menuTitan() ? { advanced: true } : {}), // (Titanium: written only when it's on)
   };
@@ -7074,7 +7079,7 @@ function focusFoeAt(b, i, j, wx, wy) {
   const air = !!BDEFS[b.type].flak, x = wx ?? i + 0.5, y = wy ?? j + 0.5;
   let best = null, bd = 1.3 * 1.3, any = null, ad = 1.3 * 1.3;
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under || (u.kh === 1 && seaUnseen(u))) continue;
+    if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under || seaUnseen(u)) continue;
     const d = dist2(u.x, u.y, x, y), flying = !!(BOTS[u.type].air && u.flight);
     if (flying === air && d < bd) { bd = d; best = u; }
     if (d < ad) { ad = d; any = u; }
@@ -7762,7 +7767,7 @@ function buildingAtTap(i, j, wx, wy) {
   // A tall one's upper floors and roof (its picture above its tiles): it, when it stands in front of what's on the tile.
   const up = wx === undefined ? null : buildingUpperAt(wx, wy);
   const b = up && (!at || bldSortY(up) > bldSortY(at)) ? up : at;
-  return b && b.kh === 1 && seaUnseen(b) ? null : b; // (The Giant Forest: nothing says that one is hidden there)
+  return b && seaUnseen(b) ? null : b; // (The Giant Forest: nothing says that one is hidden there)
 }
 
 /** Where building b sorts among the robots and buildings as they're drawn (render.js's sortY): further down is in front. */
@@ -7777,7 +7782,7 @@ const UPPER_HEADS = new Set(['turret', 'mortar', 'keep', 'flak', 'minigun', 'lan
 function buildingUpperAt(wx, wy) {
   let best = null;
   for (const b of S.buildings) {
-    if (b.dead || !b.built || wy >= b.y || wy < b.y - 3 || wx < b.x || wx > b.x + 4 || (b.kh === 1 && seaUnseen(b))) continue;
+    if (b.dead || !b.built || wy >= b.y || wy < b.y - 3 || wx < b.x || wx > b.x + 4 || seaUnseen(b)) continue;
     const d = BDEFS[b.type];
     if (!d || ['crawlerbase', 'wall', 'gate', 'magpylon', 'viaduct', 'ramp', 'city', 'lift', 'gup', 'sunder', 'deepcore', 'atmos', 'reservoir', 'leveller'].includes(b.type)) continue; // (drawn in code, or low)
     const w = d.foot || (d.long && b.mdAxis !== 'ns' ? 2 : 1);
@@ -7806,10 +7811,10 @@ function buildingUpperAt(wx, wy) {
  */
 function crossingAtTap(i, j, wx, wy) {
   const v = inMap(i, j) ? viaductOver(i, j) : null;
-  if (v) return v;
+  if (v && !seaUnseen(v)) return v;
   let best = null, bd = 0.25;
   for (const b of S.buildings) {
-    if (b.dead || b.far || b.type !== 'ropeway' || !b.link) continue;
+    if (b.dead || b.far || b.type !== 'ropeway' || !b.link || seaUnseen(b)) continue;
     const o = getE(b.link);
     if (!o || o.dead) continue;
     const ax = b.x + 0.5, ay = b.y + 0.5, dx = o.x - b.x, dy = o.y - b.y;
@@ -7837,7 +7842,7 @@ function onMapTap(i, j, wx, wy) {
     if (UI.strikeKind === 'napalm') { napalmTap(i, j); return; }
     const b = buildingAtTap(i, j, wx, wy);
     let t = b && foes(b.owner, ME) ? b : null, deck = null;
-    if (!t) { let bd = 0.5; for (const v of S.bots) { if (v.dead || !foes(v.owner, ME) || v.inside || BOTS[v.type].air) continue; const d = dist2(v.x, v.y, wx, wy); if (d < bd) { bd = d; t = v; } } }
+    if (!t) { let bd = 0.5; for (const v of S.bots) { if (v.dead || !foes(v.owner, ME) || v.inside || BOTS[v.type].air || seaUnseen(v)) continue; const d = dist2(v.x, v.y, wx, wy); if (d < bd) { bd = d; t = v; } } }
     // A Viaduct's deck: the bomb falls on the tile tapped and counts against the span. A Ropeway's cable: its nearer station.
     if (!t) { const c = crossingAtTap(i, j, wx, wy); if (c && foes(c.owner, ME)) { t = c; if (BDEFS[c.type].viaduct) deck = { i, j }; } }
     if (!t) { sfx('error'); strikeBanner('<span class="err">Tap an enemy building or Viaduct deck, or an enemy vehicle or robot in the open (or switch to Napalm for any ground).</span>'); return; }
@@ -8191,6 +8196,7 @@ function onMapTap(i, j, wx, wy) {
   }
   UI.lastTap = null;
   if (INPUT.mouse && UI.sel.length && !INPUT.shift) selectBots([], false);
+  if (S.fog && inMap(i, j) && fogDark(tIdx(i, j))) { closeSheet(); toast('You haven\'t explored there yet.', 'info'); return; } // (Fog of war)
   if (S.space && spaceTapped(wx, wy)) return; // (a drifting asteroid or a derelict module out in the void: js/space-ui.js)
   if (S.grave && arbAtTap(wx, wy)) { sfx('click'); openArbSheet(); return; } // (The Graveyard: the Arbiter's relay: js/grave.js)
   if (inMap(i, j) && postAt(tIdx(i, j))) { sfx('click'); openPostSheet(postAt(tIdx(i, j))); return; }
@@ -8241,7 +8247,7 @@ function tapStack(rally, b, wx, wy) {
   if (b) out.push({ kind: 'bld', e: b });
   const bots = [];
   for (const u of S.bots) {
-    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME)) || (u.kh === 1 && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
+    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME)) || seaUnseen(u)) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
     // Inside a building: only where it's drawn there (a ship at its dock, a plane at the head of the runway, an Airship at
     // its Mast…: parkedSpot), after the building itself (it comes first in the stack).
     const at = !u.inside ? (BOTS[u.type].wild && typeof murmurDrawnAt === 'function' && murmurDrawnAt(u)) || u : parkedPick(u) ? u : parkedSpot(u); // (a Murmur creature: where its body is drawn, murmurGait)
@@ -12712,7 +12718,7 @@ function showArmyCmdBanner(note) {
 function enemyBotAtTap(i, j) {
   let best = null, bd = 1.3 * 1.3;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !foes(u.owner, ME) || u.owner < 0 || u.dropping || (BOTS[u.type].air && u.flight) || u.under || (u.kh === 1 && seaUnseen(u))) continue; // (a Sapper underground: nothing reaches it)
+    if (u.dead || u.inside || !foes(u.owner, ME) || u.owner < 0 || u.dropping || (BOTS[u.type].air && u.flight) || u.under || seaUnseen(u)) continue; // (a Sapper underground: nothing reaches it)
     const d = dist2(u.x, u.y, i + 0.5, j + 0.5);
     if (d < bd) { bd = d; best = u; }
   }

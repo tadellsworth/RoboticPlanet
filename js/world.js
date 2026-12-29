@@ -5138,6 +5138,7 @@ function layGame(opts) {
   if (opts.advanced === true && !horde && !opts.scen && !opts.contingency && !advWhyNot(settings.shape)) settings.advanced = true;
   // The Moveable Command Base (BASE_MOVE in js/sim.js): only when asked for, in Versus against the computer.
   if (opts.moveBase === true && mode === 'versus' && !opts.scen && !opts.contingency && !opts.mission && !baseMoveWhy(settings.shape)) settings.moveBase = true;
+  if (opts.fog === true) settings.fog = true; // Fog of war (FOG in js/sim.js): only when asked for
   settings.biome = biomeAllowed(opts.biome, settings.shape) && !(horde && !murmurGround(opts.biome)) ? opts.biome : 'desert'; // (Horde: never the silent moon)
   if (secondBiomeAllowed(opts.biome2, settings.biome, settings.size, settings.shape)) settings.biome2 = opts.biome2;
   if (SHAPE_PRESETS[settings.shape].hollow) settings.biome = 'hollow'; // (the Hollow has its own look, whatever the Biome setting)
@@ -5186,6 +5187,7 @@ function layGame(opts) {
     buildings: [], bots: [], fx: [], decals: [], msgs: [], rallies: [], missiles: [], cans: [], liftFalls: [], rads: [], ruins: [], loot: [],
     dirtyTiles: [], territoryVer: 0, tick: 0, hist: newHistory(settings.players),
   };
+  if (settings.fog) S.fog = { seen: S.players.map(() => []) };
   S.farWork = FAR_WORK; // (whose Workers take jobs across a ferry or an Airship line with no charger there: farWorks)
   if (opts.autoplay) S.players[0].mult = DIFFICULTY[diff].mult;
   // Horde: the waves' state (see hordeTick); the Maw goes down at the far end, the absent colony's landing spot.
@@ -8940,6 +8942,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.geode != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).geode) geodeCheckSave(o, bad); // (The Geode: its crystals)
   if (o.stilt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).stilts) stiltCheckSave(o, bad); // (Stormhold: its decks and weather)
   if (o.salt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).salt) saltCheckSave(o, bad); // (The Salt Mirror: its crust and trails)
+  if (o.fog != null) fogCheckSave(o, bad); // (Fog of war)
   if (o.ocean != null) oceanCheckSave(o, bad); // (The Gray Sound: its bridges, vents and hiding kelp)
   // A Contingency battle's landmark (js/landmarks.js): its tiles and its state.
   if (o.landmarks != null) { if (typeof lmCheckSave === 'function') lmCheckSave(o, bad); else bad(); }

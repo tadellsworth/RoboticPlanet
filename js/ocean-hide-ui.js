@@ -15,7 +15,7 @@ const HIDE_LOOK = {
 };
 
 /** Is robot u kept off this screen: hidden in the kelp from the side that looks? (Not in a game being watched or over, where everything shows.) */
-function seaUnseen(u) { return u.kh === 1 && foes(u.owner, ME) && !(typeof UI !== 'undefined' && UI.watch) && S.winner < 0; }
+function seaUnseen(u) { return (S.fog && typeof fogUnseen === 'function' && fogUnseen(u)) || (u.kh === 1 && foes(u.owner, ME) && !(typeof UI !== 'undefined' && UI.watch) && S.winner < 0); }
 
 /** How much of your own hidden robot u is drawn (1: all of it, as of every other robot). */
 function hideAlpha(u) { return u.kh === 1 ? (S.forest ? 0.7 : 0.55) : 1; }

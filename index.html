@@ -404,6 +404,7 @@
               <div class="cu-f" id="m-rich-row"><div class="cu-l"><span class="m-rl" id="m-l-rich">Resources</span></div><div class="seg cu-words" id="m-rich" role="radiogroup" aria-labelledby="m-l-rich"></div></div>
               <label class="tchip" id="m-unlimited-row" data-info="Unlimited resources: for trying things out, 500 of everything and nothing waits on hauling. Rivals play as usual."><input type="checkbox" id="m-unlimited" role="switch"><span>Unlimited resources</span></label>
               <div class="cu-f cu-line" id="m-biome2-row" data-info="Second biome: a very big map can have two, one running into the other. Pick the other one here."><span class="m-rl" id="m-l-biome2">Second biome</span><select class="biome-choice" id="m-biome2" aria-labelledby="m-l-biome2"></select></div>
+              <label class="tchip" id="m-fog-row" data-info="Fog of war: the map starts black, and you see only the ground around your own and your allies' robots and buildings. Enemy robots out of sight are hidden. Everyone's Command Base shows on the small map. Rivals can't see through it either."><input type="checkbox" id="m-fog" role="switch"><span>Fog of war</span></label>
               <label class="tchip" id="m-caves-row" data-info="Caves: under the map lie caves, rich in Ore, Crystal and Uranium. A few have an opening of their own; the rest are sealed until a Tunneler finds them and bores in. U shows them. You mine and build down there as on the surface, and so can anyone who gets in."><input type="checkbox" id="m-caves" role="switch"><span>Caves</span></label>
             </section>
             <section class="cu-g" aria-labelledby="m-h-tech"><h3 id="m-h-tech">Building and research</h3>
@@ -1075,6 +1076,7 @@
           <div class="ht-group" data-icon="turret"><h4>War</h4>
             <a href="#hs-army" data-jump="hs-army">Fighting and the army</a>
             <a href="#hs-agroups" data-jump="hs-agroups">Armies</a>
+            <a href="#hs-fog" data-jump="hs-fog">Fog of war</a>
             <a href="#hs-fronts" data-jump="hs-fronts">Fronts</a>
             <a href="#hs-commander" data-jump="hs-commander">Commanders</a>
             <a href="#hs-carriers" data-jump="hs-carriers">Troop Carriers</a>
@@ -1798,6 +1800,22 @@
         <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
       </section>
 
+      <section id="hs-fog">
+        <h3>Fog of war</h3>
+        <p>A switch in <b>Custom Game</b> (<b>Advanced</b> → <b>The land</b>) and <b>Multiplayer</b>, off by default, for every map. Not in Horde. With it on you see only the ground around your own robots and buildings, and your allies'.</p>
+        <ul class="chain">
+          <li><b>Black</b> is ground you have never seen. <b>Dim</b> is ground you have seen but don't see now: its land, deposits and the enemy buildings you found there stay on your map.</li>
+          <li><b>Enemy robots</b> show only while something of yours sees them. What happens out of sight can't be seen or heard, or clicked.</li>
+          <li><b>How far you see:</b> a robot 9 tiles, a building 8, an Outpost and other army buildings 11, an aircraft 12, a Command Base 14. Every gun sees at least 2 tiles farther than it shoots. A building site sees nothing until it is finished.</li>
+          <li><b>To scout,</b> send a warbot (<kbd>Q</kbd> → <b>Hold ground</b>) or an aircraft, or build an Outpost where you want to keep watch.</li>
+          <li><b>Command Bases</b> are known to everyone from the start: they show on the small map.</li>
+          <li><b>Rivals</b> have the same limits: they attack only what they have found.</li>
+          <li><b>In caves</b> the same rules apply, but the shape of a cave you know always shows, dimmed.</li>
+          <li>Replays and the end of a game show the whole map.</li>
+        </ul>
+        <p>The mission <i>Into the Dark</i> (War) teaches it.</p>
+        <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
+      </section>
       <section id="hs-fronts">
         <h3>Fronts</h3>
         <p>A <b>front</b> is a place where you face an enemy, and it has a name, so you can tell where an army is at a glance: <b>North front</b> on its card. It is not an army, it has no robots of its own, and there is nothing to run there: your armies hold it, or push from it. You draw nothing either: every few seconds the game looks at where your army robots are. Each rival still in the game is an <b>axis</b>, the line from your Command Base to its base, and units out in the field near that line are on that rival's front: one front on <b>Long haul</b>, up to three on a four-colony map (allies never count). Those in or near your base (about 12 tiles from your Command Base, garrisons there too) are <b>At home</b>. A group of 3 or more far from every axis (a raid deep in a corner, a fight with the Murmur) makes a front of its own; one or two stragglers join the nearest. At most <b>4 fronts</b>, and home. Each is named by the compass from your Command Base and the rival it faces: <b>East front (RUBICON)</b>; a second one on the same side is <b>East front 2</b>.</p>
@@ -2448,7 +2466,7 @@
       <section id="hs-maps">
         <h3>Maps, biomes and terrain</h3>
         <p><b>Custom</b> on the main menu opens <b>Custom Game</b>, in two steps. The first screen has what most people pick each time. On the left is the exact planet your settings make, as a slab of land in 3D with its real cliffs, water, trees and deposits, and a beam of light where each colony starts, with <b>New planet</b> and <b>Save</b> under it; beside it the <b>Mode</b> (Versus, Colony, Horde or Global War), the <b>Players</b> (2, 3 or 4, or <b>2 vs 2</b>: you and a computer ally against two rivals), how strong the <b>Rival</b> is, the <b>Map</b>, the <b>Biome</b> and the <b>Size</b>. Colony and Horde have a <b>Goal</b>, Horde its <b>Waves</b>, and Global War its <b>Landing sites</b>. The bar along the bottom says what the option under the mouse does (or the one the keyboard is on), beside <b>Co-op</b> (host the game with a friend) and <b>Start</b>.</p>
-        <p><b>Advanced</b>, the button under them, opens every other setting at once, in eight groups: <b>Victory</b> (how to win, and Moveable Command Base), <b>Rivals</b> (their doctrines), <b>The land</b> (Terrain, Resources, Unlimited resources, Second biome and Caves), <b>Building and research</b> (Upgrades, Nuclear race, Megastructures and Titanium), <b>Events</b> (Planetary events and the four that come with them), <b>Murmur, night and storms</b> (The Murmur, Moving night and Local storms), <b>Challenge</b> and <b>Looks</b> (Time of day, Graphics and Weather, for this device only). You can start from there too.</p>
+        <p><b>Advanced</b>, the button under them, opens every other setting at once, in eight groups: <b>Victory</b> (how to win, and Moveable Command Base), <b>Rivals</b> (their doctrines), <b>The land</b> (Terrain, Resources, Unlimited resources, Second biome, Fog of war and Caves), <b>Building and research</b> (Upgrades, Nuclear race, Megastructures and Titanium), <b>Events</b> (Planetary events and the four that come with them), <b>Murmur, night and storms</b> (The Murmur, Moving night and Local storms), <b>Challenge</b> and <b>Looks</b> (Time of day, Graphics and Weather, for this device only). You can start from there too.</p>
         <ul class="chain">
           <li>A setting that doesn't apply to this game is grayed out, with the reason beside it. Your pick is kept for a game where it does. When it is the <b>Victory</b> you picked that this map or 2 vs 2 can't have, the first screen says so beside <b>Advanced</b> (<b>Capture, not Territories</b>, say): the game is then won by Capture.</li>
           <li>What you change there gets a mark, and the first screen lists it by name beside <b>Advanced</b>: click a name to go to it. <b>Reset to defaults</b> (or <b>Reset</b> beside the names) puts all of Advanced back; the same button then says <b>Undo</b>, until you change something.</li>
@@ -2495,7 +2513,7 @@
         <p><b>Biomes</b> are the regions of Ithaca I, each with its kind of ground under its name: <b>the Rust</b> (red desert), <b>Greenreach</b> (forest), <b>the Polar Caps</b> (polar snow), <b>Emberwood</b> (autumn forest), <b>the Long Grass</b> (savanna), <b>Blackwater</b> (swamp), <b>Cinderlands</b> (volcanic ashlands, where the water glows like lava), <b>the Bloom</b> (alien bloom), <b>Steamwells</b> (geothermal basin), <b>the Shoals</b> (tropical islands, naval maps only) and <b>Argos</b>, Ithaca I's moon. They change the scenery, weather and sounds only (plants never get in the way, and a road or building clears the plants on its tile), with one exception: no Murmur live on Argos. (The Ring is always on Argos's ground, whatever biome you pick, The Gray Sound and Under the Ice on the sea floor, The Giant Forest in Greenreach, and The Geode inside its own purple crystal.)</p>
         <p><b>Steamwells</b> has hot lakes, vents and geysers. The dried-out pools there are only scenery: you can walk and build on them. The map type decides where water blocks the way.</p>
         <p><b>The Shoals</b> (tropical islands) is offered after you pick a naval map. On <b>Volcano</b> maps and in <b>Cinderlands</b> the lava moves and small vents steam on its banks. This is scenery only: vents never block anything. On the <b>Saver</b> graphics setting the lava is still.</p>
-        <p><b>The switches under Advanced</b>: <b>Nuclear race</b> (on by default), <b>Megastructures</b> (on by default: the Lance of Corvane, the Sundering Ray, the Shield Dome, Arrival City, the Orbital Lift, the Deep Core and the Atmosphere Engine), <b>The Murmur</b> (Off, Quiet or Active; never on Argos, the moon, on The Gray Sound, or on the Sky islands and Four Isles maps, which have no room for their nests: see The Murmur), <b>Planetary events</b> (off by default; with them, <b>Bloom tide</b>, on by default, for the Bloom; <b>Carrier drop</b>, <b>Ring eclipse</b> and <b>Flood season</b>, on by default), <b>Caves</b>, <b>Moving night</b> and <b>Local storms</b> (see their own pages), <b>Moveable Command Base</b> (off by default: see <a href="#hs-under" data-jump="hs-under">Caves under the map</a>), <b>Titanium</b> (off by default: see <a href="#hs-titanium" data-jump="hs-titanium">Titanium</a>), <b>Weather</b>, <b>Time of day</b>, <b>Graphics</b>, and <b>Unlimited resources</b> (not in multiplayer): it keeps your Command Base stocked with 500 of every good and gives your sites, factories, chargers and garrisons whatever they're waiting for, while rivals play as usual.</p>
+        <p><b>The switches under Advanced</b>: <b>Nuclear race</b> (on by default), <b>Megastructures</b> (on by default: the Lance of Corvane, the Sundering Ray, the Shield Dome, Arrival City, the Orbital Lift, the Deep Core and the Atmosphere Engine), <b>The Murmur</b> (Off, Quiet or Active; never on Argos, the moon, on The Gray Sound, or on the Sky islands and Four Isles maps, which have no room for their nests: see The Murmur), <b>Planetary events</b> (off by default; with them, <b>Bloom tide</b>, on by default, for the Bloom; <b>Carrier drop</b>, <b>Ring eclipse</b> and <b>Flood season</b>, on by default), <b>Caves</b>, <b>Moving night</b> and <b>Local storms</b> (see their own pages), <b>Moveable Command Base</b> (off by default: see <a href="#hs-under" data-jump="hs-under">Caves under the map</a>), <b>Fog of war</b> (off by default: see <a href="#hs-fog" data-jump="hs-fog">Fog of war</a>), <b>Titanium</b> (off by default: see <a href="#hs-titanium" data-jump="hs-titanium">Titanium</a>), <b>Weather</b>, <b>Time of day</b>, <b>Graphics</b>, and <b>Unlimited resources</b> (not in multiplayer): it keeps your Command Base stocked with 500 of every good and gives your sites, factories, chargers and garrisons whatever they're waiting for, while rivals play as usual.</p>
         <p><b>Challenge</b> in Advanced: modifiers that make a game harder, mixed as you like (in multiplayer too, set by the host). The ones on are named beside the Advanced button, and in the pause menu.</p>
         <ul class="chain">
           <li><b>Half Fuel</b>: Refineries refine and energy crops ripen at half speed, for every colony.</li>
@@ -3805,6 +3823,7 @@
 <script src="js/ocean-squid-ui.js"></script>
 <script src="js/ocean-kelp-ui.js"></script>
 <script src="js/ocean-hide-ui.js"></script>
+<script src="js/fog-ui.js"></script>
 <script src="js/ocean-deep-ui.js"></script>
 <script src="js/ocean-fx-ui.js"></script>
 <script src="js/ocean-bed-ui.js"></script>

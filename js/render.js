@@ -11259,12 +11259,15 @@ function render(dtReal) {
   if (S.ocean && typeof seaRoofsKeep === 'function') seaRoofsKeep(ctx, ox, oy, z, v0, v1); // (The Gray Sound: the roofs of the sea caves' mouths, to lie over the robots: js/ocean-deep-ui.js)
   if (S.caves && typeof mouthsUnder === 'function') mouthsUnder(ctx, ox, oy, z); // (the cave mouths' throats, the light through them and their cheeks of rock)
 
+  const fog = !!S.fog && typeof fogShown === 'function' && fogShown(); // (Fog of war: js/fog-ui.js)
   // Territory borders
   if (ug) { ctx.save(); ugClipFloor(ctx, ox, oy, z); }
   ctx.lineWidth = Math.max(1.5, z * 0.07);
   ctx.setLineDash([z * 0.28, z * 0.18]);
   const domes = S.ocean && typeof seaBorderDomes === 'function' ? seaBorderDomes(inView) : null; // (The Gray Sound: none across a dome's floor or its wall: js/ocean-ui.js)
   for (let p = 0; p < S.players.length && !R.terrOff; p++) {
+    const inside = fog && foes(p, ME); // (Fog of war: an enemy's border shows only on the map, under the dark, not past its edge)
+    if (inside) { ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, S.W * z, mapRows() * z); ctx.clip(); }
     ctx.strokeStyle = PLAYER_COLORS[p];
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
@@ -11284,6 +11287,7 @@ function render(dtReal) {
       ctx.globalAlpha = 0.22 * TOD.state.lights; ctx.lineWidth = Math.max(3, z * 0.22); ctx.stroke();
       ctx.restore();
     }
+    if (inside) ctx.restore();
   }
   if (ug) ctx.restore();
   ctx.setLineDash([]);
@@ -11438,7 +11442,7 @@ function render(dtReal) {
   if (R.ghost) drawRanges(ctx, R.ghost.type, R.ghost.x, R.ghost.y, ox, oy, z, 0);
   if (typeof drawReach === 'function' && R.clean < 2) drawReach(ctx, ox, oy, z); // (a defence or armed robot hovered, the army picked: js/polish.js)
 
-  if (typeof warmapGround === 'function') warmapGround(ctx, ox, oy, z); // (your commanders' orders, laid on the ground: js/warmap.js)
+  if (!fog && typeof warmapGround === 'function') warmapGround(ctx, ox, oy, z); // (your commanders' orders, laid on the ground: js/warmap.js)
 
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
@@ -11811,6 +11815,7 @@ function render(dtReal) {
   if (S.mission && S.mission.hullX != null) drawPathfinderHull(ctx, ox, oy, z); // (Seed Vault: the Pathfinder's hull, half-buried)
   if (S.scen && S.scen.hull && S.scen.dig) drawPathfinderDig(ctx, ox, oy, z); // (Pathfinder salvage: the hull and its dig sites)
   drawLoot(ctx, ox, oy, z, inView);
+  if (fog) { if (typeof drawWarAir === 'function') drawWarAir(ctx, ox, oy, z, v0, v1); drawFog(ctx, ox, oy, z, v0, v1); } // (the dark over what is out of sight; orders and flags are drawn over it)
   drawRallies(ctx, ox, oy, z);
   drawAgPlans(ctx, ox, oy, z); // (Army Groups' routes and areas)
   drawOrderQueues(ctx, ox, oy, z); // (the selected warbots' Shift-queued orders)
@@ -11825,7 +11830,7 @@ function render(dtReal) {
   skyBack();
   if (S.mur && S.mur.husks) drawHarrowDeathFx(ctx, ox, oy, z); // (a Harrow's death: its shards, the dust of its fall, its core bursting)
   if (typeof drawGoodsPops === 'function' && !R.clean) drawGoodsPops(ctx, ox, oy, z); // (+N where goods are made or stored: js/polish.js)
-  if (typeof drawWarAir === 'function') drawWarAir(ctx, ox, oy, z, v0, v1); // (smoke columns, ash and embers, firelight, a big blast's flash: js/warfx.js)
+  if (!fog && typeof drawWarAir === 'function') drawWarAir(ctx, ox, oy, z, v0, v1); // (smoke columns, ash and embers, firelight, a big blast's flash: js/warfx.js)
   if (typeof drawRadAir === 'function') drawRadAir(ctx, ox, oy, z, v0, v1); // (radiation: motes, robots sickening, a hot ruin's smoke and light column, the Geiger crackle: js/radfx.js)
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (the sky's weather and planet events show on the surface only)
   if (S.event && !ug) drawEvent(ctx, ox, oy, z);
@@ -15295,6 +15300,7 @@ function renderMinimap() {
     if (O.width !== MM.canvas.width || O.height !== MM.canvas.height) { O.width = MM.canvas.width; O.height = MM.canvas.height; }
     MM.overAt = R.time; MM.overS = S; MM.overBase = MM.builtAt;
     minimapOverlay(O.getContext('2d'), k);
+    if (S.fog && typeof fogMini === 'function' && !(typeof ugOn === 'function' && ugOn())) { const c = O.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); fogMini(c, MM.w / S.W, MM.h / S.H); } // (Fog of war)
   }
   const ctx = MM.ctx, sx = MM.w / S.W, sy = MM.h / S.H;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'copy';

@@ -34,8 +34,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Medals to buy (the owner, Dec 29 2026: "purchasable ones that look nice and cool like people will want, for like $2 a piece or so"). To do first: designs for the owner to pick from; a way to take payments (the game has none), with refunds, tax and the privacy notice; then each goes to the buyer's account as the creator's does (`OWNED` in `relay/src/medals.js`, checked by the server).
 - Not on the leaderboards: the privacy notice says only a name, place and time show there.
 
-**Fog of war**
-- A fog of war mode for all maps: a switch among the Advanced settings, off by default (the owner's idea, Dec 28 2026; for later, not started). The Underway's small map already shows only what your robots have seen. To settle: whether ground once seen stays drawn, what the rivals may know (they must play by the same rule), Watch and replays, and that each multiplayer device hides only its own view (the simulation stays the same).
+**Fog of war** (built Dec 29 2026; `FOG` in `js/sim.js`, README)
+- Left for later: a destroyed building staying on the map until you look again, and roads and borders as last seen.
 
 **Quick Match and ranked seasons**
 - A Quick Match button that finds an opponent by itself, and ranked play with a rating and seasons (the owner, Dec 29 2026: "Save #5 for later if we have enough people"; not started). Wait until enough people are online that nobody sits in a queue: the live player count and the public games list show when.
