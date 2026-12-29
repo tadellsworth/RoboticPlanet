@@ -1,8 +1,8 @@
 'use strict';
 /*
  * Stormhold's screen (display only; the rules are in js/stormhold.js). Under the ground's own layer lie the sea, the giant wave,
- * the buoys and the decks (stormSea): the ground is baked clear there (stormGround), with only roads, craters and the like on it.
- * Over the robots come the wave's water on low decks, spray, the lamps and the building struck by lightning (stormOver). The rain
+ * the buoys and the decks (sholdSea): the ground is baked clear there (sholdGround), with only roads, craters and the like on it.
+ * Over the robots come the wave's water on low decks, spray, the lamps and the building struck by lightning (sholdOver). The rain
  * is the game's own (js/weather.js, stormWeather). What the player gives orders with: js/stormhold-orders-ui.js.
  */
 const STORM_UI = {
@@ -94,7 +94,7 @@ function stormWeather() {
 /* ------------------------------------------------------------------ under the ground: the sea and the decks */
 
 /** The ground of a tile (paintGround): clear, for what lies under it shows. */
-function stormGround(ctx, x, y) { ctx.clearRect(x, y, TP, TP); }
+function sholdGround(ctx, x, y) { ctx.clearRect(x, y, TP, TP); }
 
 /** Each copy of a picture `side` tiles square ends on a whole pixel, where the next one starts. */
 function stormFill(ctx, im, side, X, Y, z, W, H) {
@@ -102,7 +102,7 @@ function stormFill(ctx, im, side, X, Y, z, W, H) {
   for (let y = y0; y < H; y += s) for (let x = x0; x < W; x += s) ctx.drawImage(im, e(x), e(y), e(x + s) - e(x), e(y + s) - e(y));
 }
 /** The whole screen, before the ground is drawn over it. */
-function stormSea(ctx, ox, oy, z) {
+function sholdSea(ctx, ox, oy, z) {
   const V = stormFrame(), U = STORM_UI, T = natStill() ? 0 : R.time, W = R.w, H = R.h, saver = natSaver(), G = S.stilt;
   ctx.save(); ctx.imageSmoothingEnabled = true;
   ctx.fillStyle = `rgb(${U.mini.sea})`; ctx.fillRect(0, 0, W, H);
@@ -222,7 +222,7 @@ function stormLace(ctx, V, c, x, y, z, T) {
 
 /* ------------------------------------------------------------------ over the robots */
 
-function stormOver(ctx, ox, oy, z, v0, v1) {
+function sholdOver(ctx, ox, oy, z, v0, v1) {
   const V = stormFrame(), G = S.stilt, T = natStill() ? 0 : R.time, w = V.wave, inV = (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
   ctx.save();
   if (w) {

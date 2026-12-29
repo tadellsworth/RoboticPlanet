@@ -370,7 +370,7 @@ function stiltWash(n) {
     else if (b.armor <= 0) { postMsg(b.owner, `The wave destroyed your ${BDEFS[b.type].name}.`, b.x, b.y, 'lost'); destroyBuilding(b, true); }
   }
   for (const p in swept) { const P = S.players[p]; if (P) { P.stats.waveHit = (P.stats.waveHit || 0) + swept[p]; if (lost[p]) { P.stats.waveLost = (P.stats.waveLost || 0) + lost[p][0]; postMsg(+p, `The wave washed ${lost[p][0] === 1 ? 'a robot' : `${lost[p][0]} robots`} into the sea.`, lost[p][1], lost[p][2], 'lost'); } } }
-  for (let c = 0; c < G.k.length; c++) if (line(c) === n && G.k[c] === 1) { const [x, y] = stiltMid(c); addFx('splash', x, y, { r: 1.4, life: 1.6, seed: (c * 0.31) % 1 }); if (c % 3 === 0) sfx('splash', x, y); }
+  for (let c = 0; c < G.k.length; c++) if (line(c) === n && G.k[c] === 1) { const [x, y] = stiltMid(c); addFx('splash', x, y, { r: 1.4, life: 1.6, seed: (c * 0.31) % 1 }); }
 }
 /** Take Cover: player p's robots out on wet decks go to the nearest dry one. { n, why }. */
 function stiltCover(p) {

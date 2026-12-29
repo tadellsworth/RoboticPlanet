@@ -49,7 +49,7 @@ function stormBanner(err) {
   showBanner(err + (C ? `<b>${C.name}</b> (${costText(stormCostOf(A.act))}). Tap ${C.where}.` : 'Tap an <b>enemy deck</b>. When its legs are gone, it falls with everything on it.'), null, C ? 'Done' : 'Cancel');
 }
 /** The cell and side at (x, y): for a sea wall, the nearest edge of the low deck there, or of the one beside that water. */
-function stormSpot(act, x, y) {
+function sholdSpot(act, x, y) {
   if (x < 0 || y < 0 || x >= S.W || y >= S.H) return null;
   let c = stiltOf(x, y); const [i, j] = stiltAt(c), u = x - i, v = y - j, e = [v, 4 - u, 4 - v, u], d = e.indexOf(Math.min(...e));
   if (act !== 'wall' || S.stilt.k[c]) return [c, d];
@@ -57,7 +57,7 @@ function stormSpot(act, x, y) {
 }
 const stormWhyAt = (act, c, d) => (act === 'legs' ? stiltLegWhy(ME, c) : stiltWhy(ME, c, stormJobOf(act, d)));
 function stormAimTap(A, i, j, wx, wy) {
-  A.at = [wx, wy]; const q = stormSpot(A.act, wx, wy), no = (why) => { sfx('error'); showSpaceBanner(why); };
+  A.at = [wx, wy]; const q = sholdSpot(A.act, wx, wy), no = (why) => { sfx('error'); showSpaceBanner(why); };
   if (!q) { no('That is outside the map.'); return; }
   if (A.act === 'legs') { stormLegsSend(A.ids, q[0], () => setMode('normal'), no); return; }
   stormBuild(A.act, q[0], q[1], () => { if (stormAim()) showSpaceBanner(); }, no);
@@ -90,7 +90,7 @@ function stormAimDraw(ctx, ox, oy, z) {
     const [i, j] = stiltAt(c), X = ox + i * z, Y = oy + j * z; if (X > R.w || Y > R.h || X < -4 * z || Y < -4 * z) continue;
     if (A.act === 'wall') { ctx.lineCap = 'butt'; for (let d = 0; d < 4; d++) { const q = stiltNext(c, d); if ((q >= 0 && G.k[q]) || (G.wl[c] & (1 << d))) continue; stormEdge(ctx, X, Y, z, d, 'rgba(150,220,255,0.55)', 0.14); } } else { ctx.fillStyle = 'rgba(140,215,255,0.13)'; ctx.fillRect(X + 0.08 * z, Y + 0.08 * z, 3.84 * z, 3.84 * z); ctx.strokeStyle = 'rgba(160,225,255,0.45)'; ctx.lineWidth = 1.5; ctx.strokeRect(X + 0.08 * z, Y + 0.08 * z, 3.84 * z, 3.84 * z); }
   }
-  const P = gemPointer(A), q = P && stormSpot(A.act, P[0], P[1]);
+  const P = gemPointer(A), q = P && sholdSpot(A.act, P[0], P[1]);
   if (q) {
     const [c, d] = q, [i, j] = stiltAt(c), X = ox + i * z, Y = oy + j * z, key = `${c},${d},${A.act},${S.tick >> 3}`;
     if (A.key !== key) { A.key = key; A.why = stormWhyAt(A.act, c, d); } // (looked at afresh a few times a second)

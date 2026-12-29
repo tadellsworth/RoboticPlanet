@@ -1784,7 +1784,7 @@ function paintTile(ctx, i, j, other, blend) {
 
 /** (paintTile, first part) The bare ground of tile (i, j): its texture, water, rock, cliffs and shores. True where its fertile soil is painted. */
 function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
-  if (S.stilt && !ctx.over) { stormGround(ctx, x, y); return true; } // (Stormhold: its sea and decks lie under this layer, js/stormhold-ui.js)
+  if (S.stilt && !ctx.over) { sholdGround(ctx, x, y); return true; } // (Stormhold: its sea and decks lie under this layer, js/stormhold-ui.js)
   const n = fbm(i / 6, j / 6, 991, 3);
   if (!ctx.over && !S.salt) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
   const tex = R.tex || {}, look = R.look || BIOME_LOOK.desert;
@@ -11156,7 +11156,7 @@ function render(dtReal) {
   const inView = ug ? (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m && ugKnownAt(Math.floor(x), Math.floor(y)) : (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
 
   if (ug) ugOffMap(ctx, ox, oy, z);
-  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (R.void) { ringSpace(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (S.stilt) stormSea(ctx, ox, oy, z); else { if (S.salt) saltSky(ctx, ox, oy, z); drawOffMap(ctx, ox, oy, z); } // (The Salt Mirror: the sky in its water, js/salt-ui.js) (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
+  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (R.void) { ringSpace(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (S.stilt) sholdSea(ctx, ox, oy, z); else { if (S.salt) saltSky(ctx, ox, oy, z); drawOffMap(ctx, ox, oy, z); } // (The Salt Mirror: the sky in its water, js/salt-ui.js) (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
   drawMapLayer(ctx, ox, oy, z);
   if (!ug) drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
   if (!ug && typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
@@ -11690,7 +11690,7 @@ function render(dtReal) {
   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
   if (S.geode && typeof geodeOver === 'function') geodeOver(ctx, ox, oy, z, v0, v1); // (The Geode: its light, and the beams: js/geode-ui.js)
   if (S.salt && typeof saltOver === 'function') saltOver(ctx, ox, oy, z, v0, v1); // (The Salt Mirror: robots stuck in a hole, and the shimmer: js/salt-ui.js)
-  if (S.stilt && typeof stormOver === 'function') stormOver(ctx, ox, oy, z, v0, v1); // (Stormhold: the wave over low decks, spray, lamps: js/stormhold-ui.js)
+  if (S.stilt && typeof sholdOver === 'function') sholdOver(ctx, ox, oy, z, v0, v1); // (Stormhold: the wave over low decks, spray, lamps: js/stormhold-ui.js)
   if (S.forest && typeof forestOver === 'function') forestOver(ctx, ox, oy, z, v0, v1); // (The Giant Forest: the light under the trees, and the treetops: js/forest-ui.js)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
