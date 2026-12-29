@@ -87,7 +87,8 @@ function stiltHomes() {
   for (const c of G.old) { const [i, j] = stiltAt(c); addLoot(i + 4, j + 4, { ...STILT.salvage }, true); }
 }
 /** The setup of a game on it: no other weather, nothing under the ground, and Capture or Domination. */
-function stiltOpts(o) { return { ...o, events: false, movingNight: false, localStorms: false, murmur: 'off', wildlife: false, caves: false, nuke: false, greenWin: false, advanced: false, victory: o.victory === 'domination' ? 'domination' : 'capture' }; }
+function stiltOpts(o) { return { ...o, events: false, movingNight: false, localStorms: false, murmur: 'off', wildlife: false, caves: false, nuke: false, mega: false, upWin: false, greenWin: false, advanced: false, victory: o.victory === 'domination' ? 'domination' : 'capture',
+  mods: Array.isArray(o.mods) ? o.mods.filter((k) => k !== 'dust') : o.mods }; }
 
 /* ------------------------------------------------------------------ cells */
 

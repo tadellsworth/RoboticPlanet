@@ -18,6 +18,10 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
+  { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold', items: [
+    ['A new map: Stormhold', 'Open ocean with no land. You build your ground in decks. Giant waves wash over low decks, and Destroyers can shoot a deck\'s legs away so it falls into the sea.', { card: 'stormhold', name: 'Stormhold', line: 'Build your own ground on a stormy sea' }],
+    ['A new mission: Stormhold', 'Learn decks, giant waves, the Lightning Rod and Shoot Legs. It is in the War chapter.', 'small'],
+  ] },
   { at: '2026-12-28', when: 'December 28', title: 'Two new maps, and new bridges, rail track and pipes', items: [
     ['Two new maps: The Narrows and The Vale', 'They replace Chokepoint, with clear lanes. The Narrows has a hill in its one wide pass. The Vale has a rich valley between ridges. Both take 2 vs 2.', { card: 'lanes', name: 'Two New Maps', line: 'The Narrows and The Vale, with clear lanes to fight over' }],
     ['A new look for bridges, track and pipes', 'Road bridges are asphalt on steel trusses, rail track is a dark guideway with lit edges, and pipes are white with orange bands. Loot crates are redrawn too.', 'small'],

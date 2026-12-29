@@ -587,11 +587,11 @@ function saveSettings() {
 /** Can the Great Uplink win be on with the menu as it is (Megastructures on, not the Hollow)? */
 function menuUpWinOk() { const m = UI.menu; return !!m.mega && !(!m.shapeRnd && noSkyShape(m.shape)); }
 /** Does map type `shape` have no Uplinks and no Great Uplink win (the Hollow, which the Pathfinder never mapped, Hollowgate's caves, The Gray Sound's sea floor, and The Geode under its roof)? */
-function noSkyShape(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return !!(P.hollow || P.caves || P.ocean || P.geode); }
+function noSkyShape(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return !!(P.hollow || P.caves || P.ocean || P.geode || P.stilts); }
 /** Has map type `shape` no Uplinks: the Hollow, Hollowgate, and The Void Fleet (won by Capture or by the Flagship)? */
 function noUplinkShape(shape) { return noSkyShape(shape) || voidShape(shape || 0); }
 /** Why map type `shape` has no Uplinks: the sentence for the menus. */
-function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean) return `No Uplinks on ${SHAPE_PRESETS[shape].name}.`; if ((SHAPE_PRESETS[shape || 0] || {}).geode) return 'No Uplinks in The Geode.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate.' : 'No Uplinks in the Hollow.'; }
+function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean || (SHAPE_PRESETS[shape || 0] || {}).stilts) return `No Uplinks on ${SHAPE_PRESETS[shape].name}.`; if ((SHAPE_PRESETS[shape || 0] || {}).geode) return 'No Uplinks in The Geode.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate.' : 'No Uplinks in the Hollow.'; }
 /** Is the Great Uplink win on for the game the menu would start (Versus)? */
 function menuUpWin() { return UI.menu.mode === 'versus' && !!UI.menu.upwin && menuUpWinOk(); }
 /** Supply lines come with Territories (the owner, Dec 23 2026: no switch): does the game the menu would start have them? */
@@ -747,7 +747,7 @@ function resourceInfo(v) {
 /** Is the menu's map The Gray Sound (flat, always dark, no weather: oceanOpts, js/ocean.js)? */
 function menuSea() { return biomeForced(UI.menu.shapeRnd, menuShownShape()) === 'sea'; }
 /** The challenge modifiers the menu has on, as a new game takes them (none that need a rival in Colony, no dust storm under the sea). */
-function menuMods() { return modList(UI.menu.mods, UI.menu.mode === 'versus' ? 'versus' : 'colony').filter((k) => k !== 'dust' || !menuSea()); }
+function menuMods() { return modList(UI.menu.mods, UI.menu.mode === 'versus' ? 'versus' : 'colony').filter((k) => k !== 'dust' || !(menuSea() || biomeForced(UI.menu.shapeRnd, menuShownShape()) === 'storm')); }
 
 /** The Victory a new game will have: the one picked, but Capture where it can't be played (Teams takes Capture or Territories; a map type without Uplinks, or without room for territories). */
 function menuVictory(teams = menuTeams()) {
@@ -1113,12 +1113,12 @@ function advTweaks() {
   const m = UI.menu, vs = m.mode === 'versus', horde = m.mode === 'horde', gwar = gwarOn(), mps = !!UI.mpSetup, rnd = m.shapeRnd, sh = m.shape || 0, SH = rnd ? {} : SHAPE_PRESETS[sh] || {}, cpus = menuCpuSlots();
   const own = (k, d) => (gwar && GWAR[k] !== undefined ? GWAR[k] : d), low = (n) => (/^(Great|Bloom|Ring|Carrier)/.test(n) ? n : n[0].toLowerCase() + n.slice(1));
   const sw = (id, k, name, d, why) => ({ row: id + '-row', v: m[k] ? 1 : 0, def: own(k, d), why, say: (v) => (v ? name : 'No ' + low(name)), put: (v) => { m[k] = v; } });
-  const on = 'Not on this map', space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sea = !!SH.ocean, sky = horde ? 'Not in Horde' : sea ? on : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
+  const on = 'Not on this map', space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sea = !!SH.ocean, bare = sea || !!SH.stilts, sky = horde ? 'Not in Horde' : bare ? on : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
   const ev = (id, k, name, no) => sw(id, k, name, 1, no || (m.events ? '' : 'Needs events on')); // (Planetary events' four)
   const mur = murmurLevelOk(SH.murmur) ? SH.murmur : 'active';
   return [
     { row: 'm-victory-field', v: menuVictory(), raw: m.victory, def: own('victory', SH.victoryDefault || 'capture'), why: vs ? '' : 'Versus only', note: vs && menuTeams() ? 'Two ways in 2 vs 2' : '', say: (v) => victorySay(v)[0], put: (v) => { m.victory = v; } },
-    sw('m-upwin', 'upwin', 'Great Uplink win', 0, !vs ? 'Versus only' : sea ? on : !m.mega ? 'Needs Megastructures' : menuUpWinOk() ? '' : on),
+    sw('m-upwin', 'upwin', 'Great Uplink win', 0, !vs ? 'Versus only' : bare ? on : !m.mega ? 'Needs Megastructures' : menuUpWinOk() ? '' : on),
     { row: 'm-style-row', v: menuDocAll(), def: 1, why: vs ? '' : 'No rivals here', say: (v) => (v === -1 ? 'Mixed doctrines' : `${v ? docNameOf(v) : 'Random'} rival${cpus.length > 1 ? 's' : ''}`), put: (v) => { m.style = v; m.styles = [null, null, null, null]; } },
     { row: 'm-seats-row', why: !vs ? 'No rivals here' : mps ? 'Set in the lobby' : cpus.length < 2 ? '3 or 4 players' : '' }, // (part of the doctrines: no default of its own)
     { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: sea ? 'The sea bed is flat' : SH.forest || SH.geode || SH.salt ? 'The land here is flat' : SH.stilts ? 'There is no land here' : '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
@@ -1128,17 +1128,17 @@ function advTweaks() {
     sw('m-caves', 'caves', 'Caves', 1, horde ? 'Not in Horde' : menuCaves() ? '' : on),
     sw('m-titan', 'titan', 'Titanium', 0, menuTitanWhy()),
     { row: 'm-upg-row', v: menuUpgrades(), def: upgradesDefault(vs ? 'versus' : 'colony'), why: '', say: (v) => ({ off: 'No upgrades', lab: 'Upgrades: Lab only', full: 'Full upgrades' }[v]), put: (v) => { m.upgrades[vs ? 'versus' : 'colony'] = v; } },
-    sw('m-nuke', 'nuke', 'Nuclear race', 1, sea ? on : ''),
-    sw('m-mega', 'mega', 'Megastructures', 1, sea ? on : ''),
-    sw('m-events', 'events', 'Planetary events', 0, sea ? on : ''),
-    ev('m-carrier', 'carrier', 'Carrier drop', space || sea || SH.hollow ? on : ''),
+    sw('m-nuke', 'nuke', 'Nuclear race', 1, bare ? on : ''),
+    sw('m-mega', 'mega', 'Megastructures', 1, bare ? on : ''),
+    sw('m-events', 'events', 'Planetary events', 0, bare ? on : ''),
+    ev('m-carrier', 'carrier', 'Carrier drop', space || bare || SH.hollow ? on : ''),
     ev('m-eclipse', 'eclipse', 'Ring eclipse', !rnd && noSkiesWhy(sh) ? on : ''),
-    ev('m-flood', 'flood', 'Flood season', space || sea || SH.hollow || SH.islands || SH.world ? on : ''),
-    ev('m-bloomtide', 'bloomtide', 'Bloom tide', sea ? on : gwar || (!m.biomeRnd && BIOME_ORDER[m.biome || 0] !== 'alien') ? 'The Bloom only' : ''),
+    ev('m-flood', 'flood', 'Flood season', space || bare || SH.hollow || SH.islands || SH.world ? on : ''),
+    ev('m-bloomtide', 'bloomtide', 'Bloom tide', bare ? on : gwar || (!m.biomeRnd && BIOME_ORDER[m.biome || 0] !== 'alien') ? 'The Bloom only' : ''),
     { row: 'm-murmur-row', v: menuMurmurLevel(), raw: m.murmur, def: mur, why: horde ? 'Always Active in Horde' : menuMurmur() ? '' : !rnd && !murmurShape(sh) ? on : 'None on Argos', say: (v) => (v === 'off' ? 'No Murmur' : `${MURMUR_NAMES[v]} Murmur`), put: (v) => { m.murmur = v; } },
     sw('m-moving', 'moving', 'Moving night', 0, sky),
     sw('m-storms', 'storms', 'Local storms', 0, sky),
-    ...MOD_ORDER.map((k) => ({ row: `m-mod-${k}-row`, v: m.mods.includes(k) ? 1 : 0, def: 0, why: MODS[k].versus && !vs ? 'Versus only' : sea && k === 'dust' ? on : '', say: () => MODS[k].name, put: (v) => { m.mods = modList(m.mods.filter((x) => x !== k).concat(v ? k : [])); } })),
+    ...MOD_ORDER.map((k) => ({ row: `m-mod-${k}-row`, v: m.mods.includes(k) ? 1 : 0, def: 0, why: MODS[k].versus && !vs ? 'Versus only' : bare && k === 'dust' ? on : '', say: () => MODS[k].name, put: (v) => { m.mods = modList(m.mods.filter((x) => x !== k).concat(v ? k : [])); } })),
     { row: 'm-daynight-row', v: menuTodMode(), raw: todStored(), def: 'cycle', why: sea ? 'Always night here' : '', note: menuSkies() && m.moving ? 'Cycle, with Moving night' : menuMurmurLevel() !== 'off' ? 'No Day with the Murmur' : '', say: (v) => (v === 'day' ? 'Always day' : 'Always night'), put: (v) => { if (todStored() !== v) setTodMode(v); } },
     { row: 'm-gfx-row', v: gfxStep(), def: 'auto', why: '', say: (v) => `${v[0].toUpperCase()}${v.slice(1)} graphics`, put: (v) => { if (gfxStep() !== v) setGfxStep(v); } },
     { row: 'm-weather-row', v: weatherOn() ? 1 : 0, def: 1, why: sea ? on : '', say: () => 'No weather', put: (v) => { if (weatherOn() !== !!v) setWeatherOn(!!v); } },
@@ -3278,7 +3278,7 @@ function renderKeys() {
   const tabs = Object.entries(BUILD_TAB_KEYS).map(([group, key]) => {
     const def = BUILD_GROUPS.find(({ key }) => key === group);
     const title = `${caps([key])} ${def ? def.name : group === 'decks' ? 'Decks (Stormhold)' : 'Terraform'}`;
-    const rows = Object.entries(BUILD_KEYS[group] || {}).filter(([type]) => !(BDEFS[type] && BDEFS[type].adv && !advOn())).map(([type, letter]) => [[letter], BDEFS[type] ? BDEFS[type].name + (BDEFS[type].space ? ' (space maps)' : BDEFS[type].sea ? ' (The Gray Sound)' : '') : group === 'decks' ? STORM_CARDS[type.slice(5)].name : TF_TOOLS_UI[type.slice(3)].name]);
+    const rows = Object.entries(BUILD_KEYS[group] || {}).filter(([type]) => !(BDEFS[type] && BDEFS[type].adv && !advOn())).map(([type, letter]) => [[letter], BDEFS[type] ? BDEFS[type].name + (BDEFS[type].space ? ' (space maps)' : BDEFS[type].sea ? (BDEFS[type].glass ? ' (The Gray Sound)' : ' (The Gray Sound, Stormhold)') : type === 'rod' ? ' (Stormhold)' : '') : group === 'decks' ? STORM_CARDS[type.slice(5)].name : TF_TOOLS_UI[type.slice(3)].name]);
     if (def?.roads) rows.unshift([['r'], 'Roads']);
     if (def?.walls) rows.unshift([['x'], 'Walls']);
     return sub(title, rows);
@@ -4730,7 +4730,7 @@ function startNewGame(again) {
     const L = getE(S.players[ME].lander), near = L ? S.posts.reduce((a, p) => (dist2(p.x, p.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? p : a)) : null;
     postMsg(ME, `${S.posts.length === 1 ? 'There is a neutral Trade Post' : `There are ${S.posts.length} neutral Trade Posts`} on this map (gold on the minimap${near ? (S.posts.length === 1 ? ', ' : ', nearest ') + dirText(L, near) : ''}): build a road to ${S.posts.length === 1 ? 'it' : 'one'} and place a Trade Terminal beside it to trade.` + (S.mode !== 'colony' ? ` Hold the land around ${S.posts.length === 1 ? 'the Post' : 'one'} to keep ${nColonies() > 2 ? 'the rivals' : 'your rival'} from using it.` : ''), near ? near.x : 0, near ? near.y : 0, 'info');
   }
-  if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves || S.ocean || S.geode)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
+  if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves || S.ocean || S.geode || S.stilt)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
   if (S.vf && flagshipOf(ME)) { const F = flagshipOf(ME); postMsg(ME, `Your Flagship is beside your home station. Destroy the rival Flagship or capture their Command Base to win. If you lose your Flagship, you lose. Build Gunships and Line Ships from the Deck on its panel, with goods from your storage.`, Math.floor(F.x), Math.floor(F.y), 'info'); }
   if (S.victory === 'uplinks' && S.uplinks && S.grave) postMsg(ME, `Hold the Arbiter: the old relay ship in the middle of the Graveyard is the only Uplink (a ringed diamond on the minimap). You hold it while your land covers its relay. Build an Outpost on its deck, or land a Drop Outpost there by Shuttle. It comes online ${UPLINK.online / 60} minutes in. From then on your clock runs while you hold it, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots beside its relay jam it and stop your clock.`, ((S.grave.core.x0 + S.grave.core.x1) >> 1), ((S.grave.core.y0 + S.grave.core.y1) >> 1), 'info');
   else if (S.summit && S.uplinks) postMsg(ME, `High Relay: the only Uplink is on the peak in the middle (a ringed dot on the minimap). You hold it while it is in your land. Build an Outpost at the bottom of your switchback road, then one on top. ${uplinkRule()} Enemy warbots right beside it jam it and stop your clock.`, S.uplinks[0].x, S.uplinks[0].y, 'info');
@@ -5785,7 +5785,7 @@ function renderStats(into) {
     bots: { label: 'Workers and vehicles', sub: 'Every robot and vehicle that isn\'t a fighter: Workers, Haulers, trucks, trains, ships, planes.', fn: (h) => h.civ || [] },
   };
   const MIL = {
-    army: { label: 'Army', sub: `Warbots and the other fighters: Bulwarks, Torches, ${S.ocean ? 'Pikes' : 'Vulcan Bombers'}.`, fn: (h) => h.war || [] },
+    army: { label: 'Army', sub: `Warbots and the other fighters: Bulwarks, Torches, ${S.ocean ? 'Pikes' : S.stilt ? 'Vulcan Bombers, Pikes' : 'Vulcan Bombers'}.`, fn: (h) => h.war || [] },
     def: { label: 'Defenses', sub: 'Forts and guns: Outposts, Bunkers, Keeps, Barracks, turrets, Mortar Pits, Silos and the rest.', fn: (h) => h.def || [] },
   };
   const war = warOn();
@@ -13253,19 +13253,19 @@ function refreshSheet() {
 
 const OBJECTIVES = [
   { text: 'Robots run on batteries, and your Command Base can\'t charge them. Tap <b>Build</b> and place a <b>Fuel Station</b> beside the road around your base. It runs on the Fuel you start with.', build: ['charger'], done: () => hasBuilt('charger') || hasAny('charger') },
-  { get text() { return hollowOn() ? 'No stalk groves on this map. Tap <b>Build</b> and place a <b>Harvester</b> beside the violet <b>Bloom veins</b>: it cuts Fiber from them.' : S.ocean ? 'Tap <b>Build</b> and place a <b>Harvester</b> beside the <b>Lantern Kelp</b>: it cuts Fiber from it.' : 'Tap <b>Build</b> and place a <b>Harvester</b> beside the teal stalk groves.'; },
+  { get text() { return hollowOn() ? 'No stalk groves on this map. Tap <b>Build</b> and place a <b>Harvester</b> beside the violet <b>Bloom veins</b>: it cuts Fiber from them.' : S.ocean ? 'Tap <b>Build</b> and place a <b>Harvester</b> beside the <b>Lantern Kelp</b>: it cuts Fiber from it.' : S.stilt ? 'No stalk groves grow here by themselves. Tap <b>Build</b>, place a <b>Grove Planter</b>, and put a <b>Harvester</b> beside it to cut the Fiber.' : 'Tap <b>Build</b> and place a <b>Harvester</b> beside the teal stalk groves.'; },
     build: ['harvester'], done: () => hasBuilt('harvester') || hasAny('harvester') },
   { text: '<b>Haulers only drive on roads.</b> Tap <b>Paths</b>, sketch a road from the one around your Command Base to the Harvester site and tap <b>Build</b> (or tap the site and choose <b>Lay road</b>). Free workers pave it.', done: () => hasBuilt('harvester') || S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'harvester' && !b.unlinked) },
-  { text: 'Build a <b>Quarry</b> near the boulders to get Stone.', build: ['quarry'], done: () => hasBuilt('quarry') },
+  { get text() { return S.stilt ? 'White buoys mark <b>Stone</b> on the seabed. Tap <b>Build</b> → <b>Decks</b>, put a <b>Low Deck</b> over them, then build a <b>Quarry</b> on it.' : 'Build a <b>Quarry</b> near the boulders to get Stone.'; }, build: ['quarry'], done: () => hasBuilt('quarry') },
   { get text() { return S.ocean ? 'Build a <b>Cement Works</b> under the glass dome around your Command Base. It turns Stone into <b>Cement</b>, which nearly every building and every road needs. Factories only work under an unbroken dome or in a sea cave.' : 'Build a <b>Cement Works</b> near your Command Base. It turns Stone into <b>Cement</b>, which nearly every building and every road needs.'; }, build: ['kiln'], done: () => hasBuilt('kiln') },
-  { get text() { return `Build an <b>Ore Mine</b> by the ${S.ocean ? 'orange ore' : 'orange ore veins'} and a <b>Crystal Tap</b> by the violet crystals.`; }, build: ['mine', 'tap'], done: () => hasBuilt('mine') && hasBuilt('tap') },
+  { get text() { return S.stilt ? 'Put decks over the orange and the cyan buoys. Then build an <b>Ore Mine</b> by the Ore and a <b>Crystal Tap</b> by the Crystal.' : `Build an <b>Ore Mine</b> by the ${S.ocean ? 'orange ore' : 'orange ore veins'} and a <b>Crystal Tap</b> by the violet crystals.`; }, build: ['mine', 'tap'], done: () => hasBuilt('mine') && hasBuilt('tap') },
   { text: 'Build a <b>Smelter</b>: it turns Ore and Fiber into Alloy.', build: ['smelter'], done: () => hasBuilt('smelter') },
   { text: 'Build a <b>Chip Fab</b>: it turns Crystal and Alloy into Chips.', build: ['fab'], done: () => hasBuilt('fab') },
   { text: 'Build a <b>Bot Foundry</b> so you can make more workers.', build: ['foundry'], done: () => hasBuilt('foundry') },
   { text: 'Tap your <b>Bot Foundry</b> and order some <b>Workers</b>: it only builds the bots you ask for.', done: () => S.players[ME].stats.bots > S.players[ME].stats.startBots || S.buildings.some((b) => !b.dead && b.owner === ME && hasOrders(b)) },
   { text: 'Build an <b>Outpost</b> near your border to claim more land.', build: ['outpost'], done: () => hasBuilt('outpost') },
   // (The Hollow: no farms underground; Fuel is refined from the oil seep by the base.)
-  { get text() { return hollowOn() ? 'Fuel Stations burn <b>Fuel</b>, and there are no crops on this map. Build an <b>Oil Pump</b> on the dark oil seep and a <b>Refinery</b> to turn its Crude into Fuel.' : 'Fuel Stations burn <b>Fuel</b>. Build a <b>Bio Farm</b> beside the dark fertile soil to grow it (your Agribot runs it).'; },
+  { get text() { return hollowOn() ? 'Fuel Stations burn <b>Fuel</b>, and there are no crops on this map. Build an <b>Oil Pump</b> on the dark oil seep and a <b>Refinery</b> to turn its Crude into Fuel.' : S.stilt ? 'Fuel Stations burn <b>Fuel</b>. Build a <b>Bio Farm</b> on a deck with free tiles around it: crops grow in soil trays (your Agribot runs it).' : 'Fuel Stations burn <b>Fuel</b>. Build a <b>Bio Farm</b> beside the dark fertile soil to grow it (your Agribot runs it).'; },
     get build() { return hollowOn() ? ['pump', 'refinery'] : ['farm']; }, done: () => hasBuilt('farm') || hasBuilt('refinery') || playerGoods(ME).fuel >= 20 },
   { text: 'Busy crossings slow down traffic. In <b>Paths</b>, choose <b>Junctions</b> and put a traffic light on a junction where three or four roads meet.', done: () => Object.keys(S.lights).some((k) => S.lights[k].owner === ME) || !ownJunction() },
   { text: 'Warbots need <b>Ammo</b>. Build an <b>Ammo Plant</b>. Haulers bring Ammo to your Command Base and Outposts, and warbots reload there.', build: ['armory'], done: () => S.mode === 'colony' || hasBuilt('armory') },
@@ -13702,6 +13702,7 @@ function goToAlert(x, y) {
 function toast(text, kind, x, y, ask) {
   if (text == null || text === '') return; // (nothing to say: a message posted without its words)
   text = String(text);
+  if (UI.inGame && S && S.stilt) text = stiltWords(text);
   if (UI.inGame && S && S.ocean) text = seaWords(text); // (The Gray Sound: its submarines take the spacecraft's orders)
   const box = $('toasts'), where = x !== undefined && (x || y);
   if (UI.inGame && S) {
