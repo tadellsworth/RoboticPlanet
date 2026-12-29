@@ -6,7 +6,7 @@
 
 low-1..3 raised-1..3 home old: a deck whole, its top on the game's grid, its legs down to the water. up-<low|raised>-1..3: one going up. fall-<low|raised>-0..13:
 one tipping over and going down. wall-<n|e|s|w>. buoy-<ore|crystal|stone|oil>. rod (and rod-team, the rings its owner's color goes on). tray: the soil under a grove or a crop.
-sea-0..15: the sea, SEA tiles across, repeating across, down and in time. wave-<n|e|s|w>: a stretch of the giant wave, from that side."""
+sea-0..23: the sea, SEA tiles across, repeating across, down and in time. wave-<n|e|s|w>: a stretch of the giant wave, from that side."""
 import json
 import math
 import os
@@ -15,7 +15,7 @@ import sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-SEA, FRAMES, FALL = 16, 16, 14
+SEA, FRAMES, FALL = 16, 24, 14
 P = 96
 
 

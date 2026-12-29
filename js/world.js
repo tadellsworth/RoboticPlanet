@@ -5136,6 +5136,8 @@ function layGame(opts) {
   // Titanium (advOn): only when asked for, so older games, saves and replays read as before. Not in Horde, a co-op scenario,
   // Contingency or under the sea (advWhyNot); a mission says for itself (S.mission.advanced).
   if (opts.advanced === true && !horde && !opts.scen && !opts.contingency && !advWhyNot(settings.shape)) settings.advanced = true;
+  // The Moveable Command Base (BASE_MOVE in js/sim.js): only when asked for, in Versus against the computer.
+  if (opts.moveBase === true && mode === 'versus' && !opts.scen && !opts.contingency && !opts.mission && !baseMoveWhy(settings.shape)) settings.moveBase = true;
   settings.biome = biomeAllowed(opts.biome, settings.shape) && !(horde && !murmurGround(opts.biome)) ? opts.biome : 'desert'; // (Horde: never the silent moon)
   if (secondBiomeAllowed(opts.biome2, settings.biome, settings.size, settings.shape)) settings.biome2 = opts.biome2;
   if (SHAPE_PRESETS[settings.shape].hollow) settings.biome = 'hollow'; // (the Hollow has its own look, whatever the Biome setting)
@@ -9278,6 +9280,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (st.upWin != null && typeof st.upWin !== 'boolean') bad();
     if (st.supply != null && typeof st.supply !== 'boolean') bad();
   }
+  baseMoveCheckSave(o, bad, o.H); // (a Command Base on the move: BASE_MOVE in js/sim.js)
   advCheckSave(o, bad); // (Titanium: its switch, and what js/titanium.js, js/plate.js and js/parts.js keep)
   if (o.farWork !== undefined && o.farWork !== 1 && o.farWork !== 2) bad(); // (farWorks; a save from before has none)
   if (o.region != null || o.world != null) worldCheckSave(o, bad); // (Ithaca I: js/worldmap.js)
@@ -9680,6 +9683,7 @@ function deserializeGame(json) {
       if (BOTS[u.type] && (BOTS[u.type].flank || BOTS[u.type].railgun) && u.ammo === undefined) u.ammo = botMag(u.type, u.owner);
       u.carryN = u.carry ? u.carryN || 1 : 0;
     }
+    baseMoveLoaded(); // (BASE_MOVE in js/sim.js)
     if (typeof sentryRefit === 'function') S.players.forEach((P, p) => sentryRefit(p)); // (Sentry Optics from a save, with the Refit Works on: Defences Mk II)
     // Power Tools from a save before Dec 10 2026: its old 1.15 in P.mult becomes TOOLS_MUL (P.tools marks it as done).
     for (const P of S.players) if (P.tech && P.tech.tools && !P.tools) { P.mult *= TOOLS_MUL / 1.15; P.tools = TOOLS_MUL; }

@@ -510,7 +510,7 @@ function reportMoments() {
     else if (e.k === 'lanceFire' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'good' : 'bad', w: 22, text: e.p === ME ? 'Your Lance of Corvane fired across the map.' : `${insWho(e.p)}'s Lance of Corvane fired across the map.` });
     else if (e.k === 'dry' && e.p === ME && GOOD[e.g] && e.d >= 60) out.push({ t: e.t, kind: 'warn', w: 2 + e.d / 40, text: `Out of ${goodN(e.g, 2)} for ${insDur(e.d)}.`, g: e.g, d: e.d });
     else if (e.k === 'out') {
-      const how = e.how === 'nuke' ? 'destroyed by a nuclear missile from' : e.how === 'surrender' ? 'surrendered to' : 'fell to';
+      const how = e.how === 'nuke' ? 'destroyed by a nuclear missile from' : e.how === 'truck' ? 'destroyed on the move by' : e.how === 'surrender' ? 'surrendered to' : 'fell to';
       const text = e.p === ME ? (e.how === 'surrender' ? `You surrendered to ${insWho(e.q, true)}.` : `Your Command Base ${how} ${insWho(e.q, true)}.`)
         : e.how === 'surrender' ? `${insWho(e.p)} surrendered to ${insWho(e.q, true)}.` : `${insWho(e.p)}'s Command Base ${how} ${insWho(e.q, true)}.`;
       out.push({ t: e.t, kind: e.p === ME ? 'bad' : e.q === ME ? 'good' : 'info', w: 50, out: true, p: e.p, text });

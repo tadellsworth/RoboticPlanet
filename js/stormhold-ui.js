@@ -6,7 +6,7 @@
  * is the game's own (js/weather.js, stormWeather). What the player gives orders with: js/stormhold-orders-ui.js.
  */
 const STORM_UI = {
-  sea: 16, frames: 16, loop: 4.8,   // tiles across the sea's picture, its frames, and the seconds they take
+  sea: 16, frames: 24, loop: 8,     // tiles across the sea's picture, its frames, and the seconds they take (4.8 made the owner dizzy)
   crest: [6, 2.2], long: 16,        // the wave's picture: tiles behind and before its crest, and along it
   fall: 3, lace: 9,                 // s a deck takes to go down; s foam lies on a washed deck
   lamp: { low: [[0.4, 3.5], [3.5, 0.5]], home: [[1.1, 2.2], [10.9, 2.2], [1.1, 9.9], [10.9, 9.9]], old: [[0.6, 0.6], [7.4, 7.3]] }, // where their lamps are, from the corner
@@ -106,10 +106,10 @@ function sholdSea(ctx, ox, oy, z) {
   const V = stormFrame(), U = STORM_UI, T = natStill() ? 0 : R.time, W = R.w, H = R.h, saver = natSaver(), G = S.stilt;
   ctx.save(); ctx.imageSmoothingEnabled = true;
   ctx.fillStyle = `rgb(${U.mini.sea})`; ctx.fillRect(0, 0, W, H);
-  // Two of its frames, one fading into the next.
-  const f = saver ? 0 : (T / U.loop * U.frames) % U.frames, a = Math.floor(f), A = stormPic('sea-' + a) || stormPic('sea-0'), B = f > a ? stormPic('sea-' + (a + 1) % U.frames) : null, px = U.sea * z * R.dpr;
-  if (A) stormFill(ctx, artMip(A, px), U.sea, ox, oy, z, W, H);
-  if (B) { ctx.globalAlpha = f - a; stormFill(ctx, artMip(B, px), U.sea, ox, oy, z, W, H); ctx.globalAlpha = 1; }
+  // Three of its frames at a time, weighed so that the water is as sharp at every moment (two, one fading into the next, pulse).
+  const n = U.frames, f = saver ? 0 : (T / U.loop * n) % n, a = Math.floor(f), u = f - a, px = U.sea * z * R.dpr, lay = saver ? [[0, 1]] : [[a, (1 - u) ** 2 / 2], [a + 1, 0.5 + u - u * u], [a + 2, u * u / 2]];
+  let sum = 0; for (const [k, w] of lay) { const e = stormPic('sea-' + k % n) || (sum ? null : stormPic('sea-0')); if (!e || w < 0.004) continue; sum += w; ctx.globalAlpha = w / sum; stormFill(ctx, artMip(e, px), U.sea, ox, oy, z, W, H); }
+  ctx.globalAlpha = 1;
   // Broad patches of darker and lighter water, so the picture's repeats don't show.
   const s = z / 5;
   wxLayer(ctx, wxTex('10,20,30', 0.36, 0.82), s, s * 0.8, ox + T * 0.35 * z, oy + T * 0.2 * z, 0.55);
@@ -193,7 +193,7 @@ function stormBuoys(ctx, ox, oy, z, T) {
   }
   for (const q of V.buoys) {
     const X = ox + q.x * z, Y = oy + q.y * z; if (X < -2 * z || Y < -2 * z || X > R.w + 2 * z || Y > R.h + 2 * z) continue;
-    const w = V.wave ? stormAlong(V.wave.dir, q.x, q.y) - stormCrest(V) : 99, lift = Math.exp(-((w + 1.2) ** 2) / 3), p = T * 1.5 + q.c;
+    const w = V.wave ? stormAlong(V.wave.dir, q.x, q.y) - stormCrest(V) : 99, lift = Math.exp(-((w + 1.2) ** 2) / 3), p = T * 0.9 + q.c;
     ctx.save(); ctx.translate(X + Math.sin(p * 0.7) * 0.05 * z, Y + (Math.sin(p) * 0.06 - 0.9 * lift) * z); ctx.rotate(Math.sin(p * 0.83 + 1) * 0.07 + 0.35 * lift); stormPut(ctx, 'buoy-' + stormRes(q.r), 0, 0, z, z < 22 ? Math.min(1.7, 22 / z) : 1); ctx.restore();
   }
 }

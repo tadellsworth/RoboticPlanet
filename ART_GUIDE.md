@@ -2464,6 +2464,19 @@ owner's late save (Immense, 1191 road tiles; headless software rendering, four r
 (bakeMap about 780 → 750 ms; the night glow map's share about 50 → 60 ms with the roads in it), frames are flat by day
 (about 18 ms at normal zoom, 28 ms far out) and a little lower at night (about 44 → 40 ms: the per-frame road lines gone).
 
+### Batch 79: the Command Base on the move (installed)
+
+The Moveable Command Base's truck, the owner's pick A of three, the Hauler: one long flatbed on sixteen big wheels with the base's core and its four gun
+bastions aboard. `renderer/b/mcbkit.js` (the truck), `mcb.js` (straight down, facing right, `v=a&f=0..3`, composed with `compose_any.py --b1 6 --b2 16`) and
+`mcbpack.js` (the base packing up in the buildings' own camera, `v=a&p=0..1`, and `part=pad`, composed with `compose.py`). Installed at all four times of day
+by `renderer/tools/install_basetruck.py`. Blue only: rivals never move theirs.
+
+| Key | Size | What |
+|---|---|---|
+| `basetruck-f0@0` … `f3` | 320×320 | Driving, the wheels rolling (`bots/base-truck@0-f*.webp`) |
+| `basetruck-p1@0` … `p12` | 512×512 | Packing up, played backward to set up, in the Command Base's framing (`buildings/base-truck-p*@0.webp`) |
+| `basetruck-pad@0` | 512×512 | The empty pad, which fades as the truck leaves |
+
 ### Batch 78: bridges, track, pipes and the loot crate, redrawn (installed)
 
 The owner's picks from three looks each (Dec 28 2026): bridges B "Steel And Timber", track C "Dark And Lit", pipes A and
@@ -5272,7 +5285,7 @@ The owner's pick of three looks: **A, Slate Storm**, wet gray steel decks and wa
 | `tray` | The tray of soil under a grove or a crop. |
 | `buoy-ore`, `crystal`, `stone`, `oil` | What marks a field on the seabed. |
 | `rod`, `rod-team` | The Lightning Rod, and the rings its owner's color goes on. |
-| `sea-0`…`15` | The sea, 16 tiles across, repeating across, down and in time. |
+| `sea-0`…`23` | The sea, 16 tiles across, repeating across, down and in time (8 s, `STORM_UI.loop`; no ripple goes by more than twice in it, and `sholdSea` blends three at a time, so the water moves slowly and doesn't pulse). |
 | `wave-n`, `e`, `s`, `w` | A stretch of the giant wave, from each side. |
 | `lace`, `froth` | The foam a wave leaves on a deck, and where water breaks. |
 

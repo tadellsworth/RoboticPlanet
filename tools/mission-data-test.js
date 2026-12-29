@@ -75,7 +75,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground liesunder hollow forms seedvault underbloom livefire ruins dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound underice giantforest geode salt stormhold chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground onthemove liesunder hollow forms seedvault underbloom livefire ruins dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound underice giantforest geode salt stormhold chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 // Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
@@ -139,6 +139,9 @@ const controls = [
   ['hollowground', 2, ['Bore (B)', 'Enter'], ['#sh-bore', '#banner-ok']],
   ['hollowground', 3, ['portal', 'Lay road'], ['#sh-tlroad']],
   ['hollowground', 4, ['U', 'Build (B)', 'Ore Mine', 'Lay road'], [".bcard[data-t='mine']", '#sh-layroad', '#banner-ok']],
+  ['onthemove', 1, ['Move the Command Base (M)', 'U'], ['#sh-mbase']],
+  ['onthemove', 2, ['Send it somewhere else (G)', 'U'], ['#sh-bgo']],
+  ['onthemove', 3, ['Build (B)', 'Ore Mine', 'Lay road'], [".bcard[data-t='mine']", '#sh-layroad', '#banner-ok']],
   ['hollowground', 5, ['U', 'Link by rail (L)', 'Link (Enter)'], ['#sh-linkrail', '#banner-ok']],
   ['liesunder', 1, ['U', 'Survey (V)'], ['#sh-survey']],
   ['liesunder', 2, ['Dig on'], ['[data-ucdig]']],

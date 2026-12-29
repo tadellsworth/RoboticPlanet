@@ -2253,6 +2253,34 @@ const MISSIONS = [
         focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: '#sh-linkrail, #banner-ok' },
     ],
   },
+  // The Moveable Command Base (BASE_MOVE in js/sim.js), down a natural opening. A set-up on the surface here doesn't use up the move (baseMoveUsed).
+  {
+    id: 'onthemove', name: 'On the Move', chapter: 'First Contact',
+    brief: 'Pack up your Command Base, drive it down into a cave and start a new colony there.',
+    intro: [
+      'A Command Base normally stays where it landed. With <b>Moveable Command Base</b> on (Custom Game → <b>Advanced</b>), you can move yours <b>once a game</b>. Here it is on.',
+      'It packs up onto a huge, slow truck with all its goods, and sets up where you send it. Its land and the buildings only it covered are given up as it leaves.',
+      'On other planets, guard the truck: <b>if it is destroyed, you lose</b>. In a cave, one way in always has to stay open, and rivals will come for you through it. You are alone here.',
+    ],
+    mode: 'colony', seed: 2, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, moveBase: true, limit: [0, 0, 25],
+    setup(S) {
+      const L = getE(S.players[0].lander);
+      L.stock.cement += 40; L.stock.alloy += 10; L.stock.fuel = (L.stock.fuel || 0) + 20;
+      const T = S.ug && S.tunnels.find((q) => q.nat); if (T) ugLearn(0, ugOfTunnel(T)); // (the cave is seen from the start)
+    },
+    goals: [
+      { kind: 'baseSent', n: 1, text: 'Pack up your Command Base', count: (P) => (P.moved ? 1 : 0),
+        hint: 'Click the <b>Command Base</b> → <b>Move the Command Base</b> (<kbd>M</kbd>), then <kbd>U</kbd>, and click the cave\'s floor.',
+        focus: (S) => ({ e: getE(S.players[0].lander), ui: '#sh-mbase' }), ui: '#sh-mbase' },
+      { kind: 'baseCave', n: 1, text: 'Set it up in the cave', count: (P) => { const L = getE(P.lander); return L && !L.away && L.built && ugRow(L.y) ? 1 : 0; },
+        now: () => (baseMoving(0) ? 'Your Command Base is on its way.' : ''),
+        hint: 'Going elsewhere? Click the <b>truck</b> → <b>Send it somewhere else</b> (<kbd>G</kbd>), <kbd>U</kbd>, and click the cave\'s floor.',
+        focus: () => { const m = baseMoving(0); return m && m.k === 'drive' && !ugRow(m.y) ? { e: getE(m.u), ui: '#sh-bgo' } : null; }, ui: '#sh-bgo, #sh-mbase' },
+      { kind: 'baseMine', n: 1, text: 'Build an Ore Mine beside it in the cave', count: () => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'mine' && ugRow(b.y)).length,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Ore Mine</b> beside the Ore, then <b>Lay road</b> to your Command Base.',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, .bcard[data-t='mine'], #sh-layroad, #banner-ok" },
+    ],
+  },
   // The great cavern under the caves (js/deep.js): heard, dug down to, mined, and what comes of it. The planet and the cave are Hollow Ground's.
   {
     id: 'liesunder', name: 'What Lies Under', chapter: 'First Contact',
@@ -3237,7 +3265,7 @@ const MISSIONS = [
       'Your <b>Flagship</b> waits off your station. Tap it: its <b>Deck</b> builds Line Ships and Gunships from your stores. Its main battery fires back at enemy ships.',
       'A <b>Line Ship</b> fires broadsides out to 7 tiles, 8 at a building: farther than a Point-Defense Turret reaches. Gunships fly as the Flagship\'s <b>wing</b>.',
       'Capital ships carry a blue <b>shield</b>: it takes every hit first, and recharges once nothing has hit it for 6 seconds.',
-      'Destroy the rival Flagship and you win. Lose yours and you lose: alone it can\'t outfight a fleet, so keep escorts by it.',
+      'Destroy the rival Flagship to win. Protect your own: if it is destroyed, the game is over. Alone it can\'t outfight a fleet, so keep escorts by it.',
     ],
     mode: 'versus', seed: 5521, size: 0, rough: 1, rich: 3, biome: 'lunar', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.vfleet),
     rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 30],
@@ -4195,6 +4223,7 @@ function missionOptions(k, diff) {
       }
       // What this mission switches on that missions otherwise leave out (see nukeOn, warOn, labOn, refitOn, updateEvents).
       S.mission = { k, id: def.id, diff, lv5: 1, limit: mLimit(def, diff) * 60, nuke: !!def.nuke, war: !!def.war, lab: !!def.lab, refit: !!def.refit, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, pressOn: !!def.pressOn, bold: !!def.bold };
+      if (def.moveBase) S.settings.moveBase = true; // (the Moveable Command Base: baseMoveOn)
       if (def.advanced) S.mission.advanced = true; // (Titanium: advOn; written only when on, so the other missions' saves read as before)
       // The Murmur, only where the mission asks (its murmur: 'quiet' or 'active'; the older wildlife flag is Active). None on the moon.
       if (def.murmur || def.wildlife) murmurStart(def.murmur || 'active');
