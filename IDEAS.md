@@ -28,6 +28,12 @@ Waiting: Global War for four players, until the owner has played the two-player 
 **Skins**
 - Custom skins earned by levels and achievements, and premium skins for donors (the owner's idea, Dec 27 2026; for the future) (*Skins*).
 
+**Player icons**
+- An icon next to each player's name, picked from a set list, with room for ones earned by achievements and ones bought later, as StarCraft does; and one only the owner has, as the game's creator, tied to the owner's signed-in account so nobody can copy it (the owner's idea, Dec 28 2026). Looks first.
+
+**Fog of war**
+- A fog of war mode for all maps: a switch among the Advanced settings, off by default (the owner's idea, Dec 28 2026; for later, not started). The Underway's small map already shows only what your robots have seen. To settle: whether ground once seen stays drawn, what the rivals may know (they must play by the same rule), Watch and replays, and that each multiplayer device hides only its own view (the simulation stays the same).
+
 **The Mandate Array**
 - Its rival use for Sovereign alone (the owner's ask): written and benched Dec 18 2026, left off: on his saves it cost Sovereign's armies more than it won; a cheaper rival-side Array or a lock with no Foundry rest next (*The Mandate Array*).
 
@@ -624,6 +630,9 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   the brine. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
+- **Stormhold** (planned; the owner's idea, Dec 27 2026; waiting for a yes and a look). Open ocean with no land: each colony builds its ground in deck
+  sections, low (cheap, washed over by giant waves) or raised. Resources on the seabed, lightning rods, calm spells, and legs an enemy can shoot away so
+  that a section falls into the sea. Rules, numbers and three looks: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4. Models: renderer/blend/storm.py.
 - **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
   comes back on a clock: reefs that are walls at low water are open to submarines at high water.
 - **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich
