@@ -1765,6 +1765,7 @@ function resolveRandom() {
 
 /** Size a canvas to its box at the screen's pixel density; returns its context (in CSS pixels) and size. (One not on the page: `box`, its size.) */
 function fitCanvas(cv) {
+  slabOff(cv);
   const [bw, bh] = cv.box || [cv.clientWidth, cv.clientHeight], w = Math.max(1, bw), h = Math.max(1, bh), dpr = Math.min(3, window.devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const ctx = cv.getContext('2d');
@@ -2400,14 +2401,15 @@ function drawPreview() {
     } catch (e) { PV.failed = true; m = null; console.warn('Terrafall: the planet preview fell back to a sketch.', e); }
   }
   if (!m) { drawShapeThumb(cv, SHAPE_PRESETS[p.st.shape]); return; }
-  renderPreview(cv, m, p);
+  $('m-pv').classList.add('busy');
+  renderPreview(cv, m, p, () => { if (PV.drawn === cv.id + ':' + key) $('m-pv').classList.remove('busy'); });
 }
 
-/** A minimap-style picture of a generated map: levels, cliffs, water, rock, resources and the bases (p.colors: theirs, by place). */
-function renderPreview(cv, m, p) {
-  const { ctx, w, h, dpr } = fitCanvas(cv);
-  const W = m.W, H = m.H, pad = w < 150 ? 1 : 8, k = Math.min((w - pad * 2) / W, (h - pad * 2) / H);
-  const mw = W * k, mh = H * k, x0 = Math.round((w - mw) / 2), y0 = Math.round((h - mh) / 2);
+/**
+ * The colours of a generated map's tiles on its picture: { C (the palette), reg (Ithaca I's regions), at(i, j): [colour, how bright] }.
+ */
+function previewPaint(m, p) {
+  const W = m.W, H = m.H, T = m.terrain, E = m.elev, Rp = m.ramp, F = m.fert;
   // Colours: the biome's minimap palette (render.js), the resources' as on the minimap.
   const bio = mapLook(p.st.shape || 0) || p.st.biome; // (the Hollow has its own look; The Ring is on Argos's ground)
   const look = biomeLook(bio) || biomeLook('desert'), mm = (look && look.mm) || {};
@@ -2421,17 +2423,8 @@ function renderPreview(cv, m, p) {
   const caveMask = (!sea && m.cave) || null; // (Hollowgate: the caves are the Hollow's look over their tiles)
   const other = caveMask ? biomeLook('hollow')?.mm : p.st.biome2 ? biomeLook(p.st.biome2)?.mm : null;
   const boundary = other && !caveMask ? biomeBoundary(m.terrain, W, H, p.seed) : 0;
-  const reg = m.region ? BIOME_ORDER.map((b) => (biomeLook(b) || {}).mm || {}) : null, C0 = { ...C };
-  const resCol = (r) => (typeof MM_COLORS === 'object' && MM_COLORS[r]) || [220, 220, 220];
-  // Paint the tiles at about one image pixel per screen pixel, s by s each.
-  const s = clamp(Math.round(k * dpr), 2, 8), IW = W * s, IH = H * s;
-  const off = document.createElement('canvas'); off.width = IW; off.height = IH;
-  const oc = off.getContext('2d'), img = oc.createImageData(IW, IH), px = img.data;
-  const T = m.terrain, E = m.elev, Rs = m.res, Rp = m.ramp, F = m.fert;
-  const isG = (t) => T[t] === T_GROUND;
-  const put = (x, y, c, f) => { const o = (y * IW + x) * 4; px[o] = Math.min(255, c[0] * f); px[o + 1] = Math.min(255, c[1] * f); px[o + 2] = Math.min(255, c[2] * f); px[o + 3] = 255; };
-  const edge = Math.max(1, Math.round(s / 4)), rr = (s * 0.42) ** 2;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+  const reg = m.region ? BIOME_ORDER.map((b) => (biomeLook(b) || {}).mm || {}) : null, C0 = { ...C, water: m.region ? [26, 92, 122] : C.water }; // (Ithaca I: one sea, whatever biome is picked)
+  const at = (i, j) => {
     const t = j * W + i, terr = T[t], n = 0.96 + 0.08 * hash2(i, j, 91);
     let c, f = n;
     if (reg) { const q = reg[m.region[t] & 31]; C.ground = q.ground || C0.ground; C.water = C0.water; C.rock = q.rock || C0.rock; C.ramp = q.ramp || C0.ramp; if (m.region[t] & WORLD_SEA) f = n * 0.8; } // (Ithaca I: each tile its region's)
@@ -2445,6 +2438,47 @@ function renderPreview(cv, m, p) {
       if (key && other[key]) c = mixBiomeRGB(c, other[key], caveMask ? (caveMask[t] ? 1 : 0) : biomeMixAt(i, j, W, H, p.seed, boundary));
     }
     if (sea && (terr === T_GROUND || (m.ocean.ice && sea.has(t)))) { if (sea.has(t)) { c = sea.get(t); f = n; } else if (m.cave[t] === 1) c = C.cave; }
+    return [c, f];
+  };
+  return { C, reg, at, mixed: !!(reg || other || sea) };
+}
+/** Every tile's colour for the tilted picture (js/planet-slab.js), three numbers a tile; `rock`: a cliff's; `mixed`: more than one ground. */
+function previewTiles(m, p) {
+  const W = m.W, H = m.H, P = previewPaint(m, p), col = new Float32Array(W * H * 3), own = m.stilt || m.salt;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const [c, f] = P.at(i, j), o = (j * W + i) * 3; for (let k = 0; k < 3; k++) col[o + k] = Math.min(255, c[k] * f); }
+  if (own) { // (Stormhold's sea and platforms, the Salt Mirror's salt: painted by their own pictures)
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true });
+    if (m.stilt) stormPreview(g, m, 1); else saltPreview(g, m, 1);
+    const d = g.getImageData(0, 0, W, H).data; for (let t = 0; t < W * H; t++) if (d[t * 4 + 3]) for (let k = 0; k < 3; k++) col[t * 3 + k] = d[t * 4 + k];
+  }
+  return { col, rock: P.C.rock, mixed: P.mixed || !!own };
+}
+
+/**
+ * A picture of a generated map, at its place in the menus: a slab of land at a tilt (js/planet-slab.js), or in a small box the flat one.
+ * p.colors: the colonies' colours, by place. `then` is called once it shows.
+ */
+function renderPreview(cv, m, p, then) {
+  const [w, h] = cv.box || [cv.clientWidth, cv.clientHeight], done = () => { if (then) then(); };
+  if (PV.flat || Math.min(w, h) < SLAB.min) { flatPreview(cv, m, p); done(); return; }
+  planetSlab(cv, m, p).then(done, (e) => { console.warn('Terrafall: the planet is drawn flat.', e); flatPreview(cv, m, p); done(); });
+}
+/** The flat picture, as a minimap: levels, cliffs, water, rock, resources and the bases. */
+function flatPreview(cv, m, p) {
+  const { ctx, w, h, dpr } = fitCanvas(cv);
+  const W = m.W, H = m.H, pad = w < 150 ? 1 : 8, k = Math.min((w - pad * 2) / W, (h - pad * 2) / H);
+  const mw = W * k, mh = H * k, x0 = Math.round((w - mw) / 2), y0 = Math.round((h - mh) / 2);
+  const { reg, at } = previewPaint(m, p), resCol = (r) => (typeof MM_COLORS === 'object' && MM_COLORS[r]) || [220, 220, 220];
+  // Paint the tiles at about one image pixel per screen pixel, s by s each.
+  const s = clamp(Math.round(k * dpr), 2, 8), IW = W * s, IH = H * s;
+  const off = document.createElement('canvas'); off.width = IW; off.height = IH;
+  const oc = off.getContext('2d'), img = oc.createImageData(IW, IH), px = img.data;
+  const T = m.terrain, E = m.elev, Rs = m.res, Rp = m.ramp;
+  const isG = (t) => T[t] === T_GROUND;
+  const put = (x, y, c, f) => { const o = (y * IW + x) * 4; px[o] = Math.min(255, c[0] * f); px[o + 1] = Math.min(255, c[1] * f); px[o + 2] = Math.min(255, c[2] * f); px[o + 3] = 255; };
+  const edge = Math.max(1, Math.round(s / 4)), rr = (s * 0.42) ** 2;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const t = j * W + i, terr = T[t], [c, f] = at(i, j);
     const r = terr === T_GROUND && Rs[t] && !reg ? resCol(Rs[t]) : null; // (Ithaca I: too small to make out, and the regions show better)
     // Cliff edges: a dark lip where the ground drops to the tile below or beside, a light one where it rises.
     const below = j < H - 1 ? t + W : -1, right = i < W - 1 ? t + 1 : -1, above = j > 0 ? t - W : -1;

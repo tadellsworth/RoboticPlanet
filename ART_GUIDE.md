@@ -2477,6 +2477,13 @@ by `renderer/tools/install_basetruck.py`. Blue only: rivals never move theirs.
 | `basetruck-p1@0` … `p12` | 512×512 | Packing up, played backward to set up, in the Command Base's framing (`buildings/base-truck-p*@0.webp`) |
 | `basetruck-pad@0` | 512×512 | The empty pad, which fades as the truck leaves |
 
+### Batch 80: the planet on the setup screen (installed)
+
+The owner's look B of three, a slab of land at a tilt. It is drawn in code from the map itself (`js/planet-slab.js`); the art is one small sheet a biome,
+`art/planet/<biome>.webp` (768 by 352: ground, rock and water at 256, then eight cells of 96: Stone, Ore, Crystal, Uranium, two clumps of cane, two empty), cut from
+the game's own art by `python3 tools/planet-art.py`. Run it again after a biome's `land-ground`, `land-crag`, `land-water` or deposits change. `deck.webp` is
+the space stations' plating.
+
 ### Batch 78: bridges, track, pipes and the loot crate, redrawn (installed)
 
 The owner's picks from three looks each (Dec 28 2026): bridges B "Steel And Timber", track C "Dark And Lit", pipes A and
