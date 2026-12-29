@@ -5536,7 +5536,8 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 ### Medals beside player names
 
 `art/medals/<id>.webp`, 128 × 128, round, on nothing: struck gold or silver with colored enamel behind the emblem, lit from
-the upper left (the owner's pick of three looks, Dec 28 2026). They show at 25 to 42 pixels, so an emblem is one bold shape. The creator's
-is larger: a gold sunburst, a blue gem, a crown over a ringed planet on purple. To make one: draw its emblem in `tools/medals/masks.js` (white is
+the upper left (the owner's pick of three looks, Dec 28 2026). They show at 25 to 42 pixels, so an emblem is one bold shape. The creator's,
+**Supreme Commander** (id `creator`, 160 px, shown larger), is the owner's pick of Dec 29 2026: a red enamel star edged in gold, a steel longsword down
+its front, eight gold missiles with red noses behind (`node supreme-masks.js`, then `python3 supreme.py`, in an empty folder). To make one: draw its emblem in `tools/medals/masks.js` (white is
 high, black is the field), add it to `K`, `MA` and `EN` in `tools/medals/medal.py`, run `node masks.js` and then `python3 medal.py` in an empty folder,
 and scale `B-<id>.png` to 128. Then name it in `js/medals.js` and `relay/src/medals.js`.

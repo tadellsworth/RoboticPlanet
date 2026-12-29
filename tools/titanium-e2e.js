@@ -90,7 +90,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   }, army);
   const say = cards.said;
   check("an army's card in Plate: its first row never runs over the edge, with Your orders, a warning about Ammo or Add, up to 48 robots", !cards.bad.length, cards.bad.slice(0, 6));
-  check('and says Plate 14 of 14; Plate 14 beside Your orders or the warning; nothing of it beside Add 9', /Plate 14 of 14/.test(say['0,99,0']) && /Your ordersPlate 1414$/.test(say['1,99,0']) && /14 no AmmoPlate 1414$/.test(say['0,0,0']) && /Add 914$/.test(say['0,99,9']) && !/Plate/.test(say['0,99,9'] + say['1,99,9']), say);
+  check('and says Plate 14 of 14; Plate 14 beside Your orders or the warning; nothing of it beside Add 9', /Plate 14 of 14Rally14$/.test(say['0,99,0']) && /Your ordersPlate 1414$/.test(say['1,99,0']) && /14 no AmmoPlate 1414$/.test(say['0,0,0']) && /Add 914$/.test(say['0,99,9']) && !/Plate/.test(say['0,99,9'] + say['1,99,9']), say);
   const mineSays = await page.evaluate(() => { const L = getE(S.players[0].lander), b = addBuilding(0, 'mine', L.x + 3, L.y + 3, true); openBuildingSheet(b); const t = document.querySelector('#sheet p.desc').textContent; closeSheet(); destroyBuilding(b, true); return t; });
   check("an Ore Mine's panel says it digs Titanium", /digs Ore from nearby veins.*Titanium/.test(mineSays), mineSays);
   const split = await page.evaluate(async () => {

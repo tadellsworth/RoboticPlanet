@@ -3503,6 +3503,7 @@ body.deck .ag-ghost { border-radius: 2px; background: var(--dk-pan); font-family
 .ag-count { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 700 16px/1 var(--dk-mono); color: #fff; font-variant-numeric: tabular-nums; }
 .ag-bot { width: 12px; height: 12px; color: var(--agc); }
 .agcards .ag-newb { flex: none; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid rgba(180, 185, 201, 0.34); color: var(--dk-mut); font: 600 11.5px/1 var(--dk-disp); white-space: nowrap; } .ag-newb svg { width: 14px; height: 10px; } .agcards .ag-newb:hover { border-color: var(--agc); color: #fff; }
+.ag-r1.plated { gap: 4px; } .agcards .ag-r1.plated .ag-newb { padding: 0 4px; gap: 3px; } .ag-r1.full { gap: 3px; } .ag-r1.full .ag-bot, .ag-r1.plated .ag-place { display: none; } /* (Plate on the card: room for it, js/armies.js) */
 .agcards .ag-newb.on { background: var(--agc); border-color: var(--agc); color: #0c111e; font-weight: 700; }
 .agcards .ag-add { flex: none; height: 21px; padding: 0 9px; display: inline-flex; align-items: center; background: var(--dk-c); color: #2a0d06; font: 700 12.5px/1 var(--dk-disp); letter-spacing: 0.02em; white-space: nowrap; } .agcards .ag-add:hover { background: #ff8a6e; }
 .ag-r2 { display: flex; align-items: center; gap: 7px; height: 36px; margin: 0 5px 3px 4px; padding-right: 5px; background: rgba(255, 255, 255, 0.05); }
@@ -5312,10 +5313,10 @@ body #screen-mp#screen-mp .mp-ready.on::before { background: linear-gradient(180
 #screen-mp :is(.mp-field input, .mp-join input, .mp-chatrow input) { border-radius: 0; background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(180, 185, 201, 0.35); color: #fff; min-height: 44px; }
 #screen-mp .mp-callsign input { text-align: center; font: 600 20px/1 var(--mdisp); letter-spacing: 0.04em; min-height: 50px; }
 /* the medal beside a player's name (js/medals.js) */
-.medal { width: 1.6em; height: 1.6em; margin: 0 0.4em 0 0; vertical-align: -0.45em; object-fit: contain; user-select: none; } .medal.own { width: 1.8em; height: 1.8em; vertical-align: -0.55em; margin-right: 0.3em; }
+.medal { width: 1.6em; height: 1.6em; margin: 0 0.4em 0 0; vertical-align: -0.45em; object-fit: contain; user-select: none; } .medal.own { width: 2.1em; height: 2.1em; margin: -0.2em 0.25em -0.2em -0.1em; vertical-align: -0.65em; }
 .mp-namerow { display: flex; gap: 8px; align-items: stretch; } .mp-namerow input { flex: 1; min-width: 0; }
 .mp-medal { flex: none; width: 50px; padding: 0; display: grid; place-items: center; background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(180, 185, 201, 0.35); cursor: pointer; } .mp-medal:is(:hover, [aria-expanded=true]) { border-color: var(--mc); }
-:is(.mp-medal, .md-grid) .medal { width: 42px; height: 42px; margin: 0; display: block; }
+:is(.mp-medal, .md-grid) .medal { width: 42px; height: 42px; margin: 0; display: block; } :is(.mp-medal, .md-grid) .medal.own { width: 48px; height: 48px; }
 .mp-medals { padding: 10px; background: rgba(4, 7, 15, 0.86); border: 1px solid rgba(180, 185, 201, 0.35); letter-spacing: 0; text-transform: none; } .mp-medals[hidden] { display: none; }
 .md-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .md-grid button { min-height: 56px; padding: 0; display: grid; place-items: center; background: none; border: 1px solid transparent; cursor: pointer; }
 .md-grid button:hover { border-color: rgba(180, 185, 201, 0.5); } .md-grid button.on { border-color: var(--mc); background: rgba(255, 107, 74, 0.14); }
