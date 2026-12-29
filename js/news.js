@@ -22,6 +22,7 @@ const NEWS = [
     ['Move your Command Base', 'Turn it on under Advanced. Once a game, drive your base somewhere new, even into a cave. If its truck is destroyed, you lose.', { card: 'movebase', name: 'Moving Base', line: 'Take your base down into a cave' }],
     ['A new mission: On the Move', 'Pack up your Command Base and set it up in a cave. It is in the First Contact chapter.', 'small'],
     ['A new map: Stormhold', 'Open ocean with no land. You build your ground in decks. Giant waves wash over low decks, and Destroyers can shoot a deck\'s legs away so it falls into the sea.', { card: 'stormhold', name: 'Stormhold', line: 'Decks on a stormy sea, with giant waves' }],
+    ['Your medal on the main menu', 'Signed in, the medal you wear now shows beside your name on the main menu.', 'small'],
     ['See your planet before you land', 'Custom Game shows each map as a slab of land in 3D, with its real cliffs, water, trees and deposits.', 'small'],
     ['A new mission: Stormhold', 'Learn decks, giant waves, the Lightning Rod and Shoot Legs. It is in the War chapter.', 'small'],
     ['28 medals to earn', 'Earn them with missions, achievements, Murmur kills and multiplayer wins. See them all and pick one to wear under Your account.', 'small'],
