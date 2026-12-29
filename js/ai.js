@@ -999,6 +999,7 @@ function aiThink(p) {
   // (Long Haul: Seas: Ore or Crystal counts as short only while there is some no-one holds on ground it can reach: its thin
   // home land soon has none, and an Outpost every 40 seconds there only spent the Cement and Fiber its crossing needs.)
   if (seas) P.short = P.short.filter((r) => (r !== R_ORE && r !== R_CRYSTAL) || seaFree[r] > 0);
+  if (S.stilt) P.short = []; // (Stormhold: a deck brings its own land and what is under it, no Outpost needed)
   aiDryUp(p, me, inLand); // (nothing left to dig on its own land: P.noDig)
   const stoneLow = (inLand[R_BOULDER] || 0) < 10;
   const quarrying = me.some((b) => b.type === 'quarry'); // a Quarry always has Stone to cut or dig (see BDEFS.quarry.bedrock)

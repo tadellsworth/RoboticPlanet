@@ -3617,7 +3617,7 @@ const MISSIONS = [
     rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 40],
     setup(S, diff) {
       const G = S.stilt, L = getE(S.players[0].lander), M = S.mission, at = (x, y) => (STILT.small.home[1] + y) * G.cw + STILT.small.home[0] + x, X = (t) => (t % S.W) + 0.5, Y = (t) => ((t / S.W) | 0) + 0.5;
-      M.ore = at(3, 1); M.wet = at(1, 3); M.foe = [at(6, 3), at(7, 3)].slice(0, mPick([1, 1, 2], diff)); M.dry = 0; M.wave = null;
+      M.ore = at(3, 1); M.wet = at(1, 3); M.foe = [at(6, 3), at(7, 3), at(6, 4)].slice(0, mPick([1, 1, 2], diff)); M.dry = 0; M.wave = null;
       stiltSet(M.wet, STILT_JOB.LOW, 0); for (const c of M.foe) stiltSet(c, STILT_JOB.LOW, 1);
       computeTerritory();
       kit(S, ['charger', 'kiln', 'smelter', 'fab'], 4);
