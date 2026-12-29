@@ -29,10 +29,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Custom skins earned by levels and achievements, and premium skins for donors (the owner's idea, Dec 27 2026; for the future) (*Skins*).
 
 **Player icons**
-- The medals beside names are in (Dec 29 2026: eight free, 22 earned, and the creator's own).
+- The medals beside names are in (Dec 29 2026: 16 free, eight of them units; 28 earned, six of them for Murmur kills; and the creator's own).
 - Medals to buy (the owner, Dec 29 2026: "purchasable ones that look nice and cool like people will want, for like $2 a piece or so"). To do first: designs for the owner to pick from; a way to take payments (the game has none), with refunds, tax and the privacy notice; then each goes to the buyer's account as the creator's does (`OWNED` in `relay/src/medals.js`, checked by the server).
-- Free medals of units (the owner, Dec 29 2026: Bulwark, Torch and others): eight are drawn and wait for the owner's yes; the relay already takes their ids.
-- Murmur medals (the owner, Dec 29 2026: "maybe after you kill each murmur type or so"): six are drawn and wait for the owner's yes. The game counts kills by type for the whole game (`S.mur.slain`), not by player: they need a count of your own, outside `S`.
 - Not on the leaderboards: the privacy notice says only a name, place and time show there.
 
 **Fog of war**

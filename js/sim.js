@@ -10196,7 +10196,7 @@ function updateTurret(b, def, dt) {
   shotFx(m.x - dcos(b.aim) * 0.32, m.y - dsin(b.aim) * 0.32, target.x, target.y, { color, pulse: true });
   sfx('pulse', m.x, m.y);
   const gun = def.gun || BDEFS.turret.gun;
-  damageBot(target, gun.damage, b.x + 0.5, b.y + 0.5, false, true);
+  damageFrom(b.owner, target, gun.damage, b.x + 0.5, b.y + 0.5, false, true);
   b.cd = gun.reload * auraRate(b);
   b.chg = 0;
   b.shotAt = S.time; // (the charge-up art's discharge frame)
@@ -10410,7 +10410,7 @@ function shellImpact(m) {
   }
   hit.sort((a, b) => a[0] - b[0]);
   const guard = wildOn() ? hit.find(([, u]) => BOTS[u.type].wild && u.task && u.task.type === 'guard') : null; // (before they're hurt)
-  for (const [d2, u] of hit.slice(0, md.most || hit.length)) damageBot(u, d2 <= 0.36 ? md.damage : md.splashDamage);
+  for (const [d2, u] of hit.slice(0, md.most || hit.length)) damageFrom(m.owner, u, d2 <= 0.36 ? md.damage : md.splashDamage);
   // Aimed at a building (ORDERS.focus): the shell lands on it.
   const t = m.bld ? getE(m.bld) : null;
   if (t && !t.dead && BDEFS[t.type] && S.buildings.includes(t) && foes(t.owner, m.owner) && t.owner >= 0) shellBuilding(t, md.bld, m.owner);
@@ -11299,6 +11299,15 @@ function vetMend(u, dt) {
 
 /** How fast u's weapons come ready again (its rank: VET.reload). */
 function vetReload(u) { return VET.reload[vetRank(u)] || 1; }
+
+/**
+ * Whose shot is landing right now, where no army robot of theirs fires it (a gun, a shell, a missile, a ship): a player, or
+ * -1. Only for who killed one of the Murmur (killBot tells js/goals.js, for that player's medals); nothing in the game
+ * itself may turn on it.
+ */
+let HITBY = -1;
+function damageFrom(p, u, dmg, sx, sy, nat, small) { const was = HITBY; HITBY = p; try { damageBot(u, dmg, sx, sy, nat, small); } finally { HITBY = was; } }
+function killFrom(p, u) { const was = HITBY; HITBY = p; try { killBot(u); } finally { HITBY = was; } }
 
 /** Bot u takes `dmg` (from (sx, sy), for a Bulwark's shield). `nat`: the planet itself (Ringfall, the ground giving way). `small`: small arms (a quarter of it to the Harrow). */
 function damageBot(u, dmg, sx, sy, nat, small) {
@@ -19406,9 +19415,9 @@ function missileImpact(m) {
   if (S.dam) damBlast(m.x1, m.y1, m.owner, 'missile'); // (The Dam: a Missile on or by a foe's dam takes a big piece of it)
   const hitU = m.bot ? getE(m.bot) : null; // (the robot it was locked onto takes the full hit if it's still under it)
   const direct = hitU && !hitU.dead && !hitU.inside && dist2(hitU.x, hitU.y, m.x1, m.y1) <= 0.6 * 0.6 ? hitU : null;
-  if (direct) { hitByNow(direct.owner, m.owner); damageBot(direct, isHarrow(direct) ? HARROW.missile : md.damage); }
+  if (direct) { hitByNow(direct.owner, m.owner); damageFrom(m.owner, direct, isHarrow(direct) ? HARROW.missile : md.damage); }
   for (const u of S.bots) {
-    if (u !== direct && !u.dead && !u.inside && foes(u.owner, m.owner) && dist2(u.x, u.y, m.x1, m.y1) <= sq(md.splash + botBodyR(u))) damageBot(u, isHarrow(u) ? HARROW.missile : md.botDamage);
+    if (u !== direct && !u.dead && !u.inside && foes(u.owner, m.owner) && dist2(u.x, u.y, m.x1, m.y1) <= sq(md.splash + botBodyR(u))) damageFrom(m.owner, u, isHarrow(u) ? HARROW.missile : md.botDamage);
   }
   // The blast craters the roads around it.
   const ci = Math.floor(m.x1), cj = Math.floor(m.y1), R0 = Math.ceil(MISSILE_ROAD);
@@ -19736,7 +19745,7 @@ function nukeImpact(m) {
         destroyBuilding(b, true);
       }
     }
-    for (const u of S.bots) if (!u.dead && !u.inside && dist2(u.x, u.y, cx, cy) <= R2) killBot(u);
+    for (const u of S.bots) if (!u.dead && !u.inside && dist2(u.x, u.y, cx, cy) <= R2) killFrom(m.owner, u);
     for (let dj = -R0; dj <= R0; dj++) for (let di = -R0; di <= R0; di++) {
       const i = ci + di, j = cj + dj;
       if (!inMap(i, j) || di * di + dj * dj > R2) continue;
@@ -28242,7 +28251,7 @@ function trainGuns(u, dt) {
       addFx('pulsebeam', mx, my, { x2: tg.x, y2: tg.y, color, life: 0.35, seed: S.tick + u.id });
       addFx('pulsehit', tg.x, tg.y, { color, life: 0.35, seed: S.tick + u.id * 3 });
       if (isMe(u.owner) || isMe(tg.owner)) sfx('pulse', mx, my);
-      damageBot(tg, A.pulse.damage, x, y, false, true);
+      damageFrom(u.owner, tg, A.pulse.damage, x, y, false, true);
       u.pcd = A.pulse.reload;
     } else u.pcd = 0.3;
   }
@@ -30382,9 +30391,9 @@ function navalImpact(m) {
   // (round where it lands: robots on land only; ships are hit one at a time)
   if (!sea) for (const v of S.bots) {
     if (v === hit || v.dead || v.inside || BOTS[v.type].sea || aloft(v) || !foes(v.owner, m.owner) || dist2(v.x, v.y, m.x1, m.y1) > P.splash * P.splash) continue;
-    damageBot(v, P.splashBot, m.x0, m.y0);
+    damageFrom(m.owner, v, P.splashBot, m.x0, m.y0);
   }
-  damageBot(hit, sea ? P.ship : P.bot, m.x0, m.y0);
+  damageFrom(m.owner, hit, sea ? P.ship : P.bot, m.x0, m.y0);
   if (sea && owner >= 0) {
     const Po = S.players[owner];
     if (hit.dead) {
@@ -31227,7 +31236,7 @@ function railHit(u, v) {
   for (let i = 0; i < 5; i++) addFx('spark', x - 0.3 + 0.6 * hash2(u.id, S.tick, 50 + i), y - 0.3 + 0.6 * hash2(v.id, S.tick, 60 + i), { color: '#ffd98a' });
   if (isMe(u.owner) || isMe(v.owner)) sfx('trainhit', x, y);
   const vo = v.owner;
-  killBot(v);
+  killFrom(u.owner, v);
   if (k === 'big') { u.rstop = S.time + RAIL_SIG.stop; u.vel = 0; }
   damageBot(u, RAIL_SIG.hit[k], undefined, undefined, true);
   S.railHits = (S.railHits || 0) + 1;
@@ -34046,7 +34055,7 @@ function updateMinigun(b, def, dt) {
       bump(b.stock, 'ammo', -1); usedGood(b.owner, 'ammo', 1); b.rounds = g.rounds;
     }
     b.rounds--;
-    damageBot(target, g.damage, b.x + 0.5, b.y + 0.5, false, true);
+    damageFrom(b.owner, target, g.damage, b.x + 0.5, b.y + 0.5, false, true);
     target.pinT = S.time + MINIGUN_PIN.time;
     fired++;
   }
@@ -35460,7 +35469,7 @@ function lanceFire(b) {
       if (band === 2) {
         if (u.owner >= 0 && bots[u.owner] !== undefined) bots[u.owner]++;
         noteDanger(u);
-        killBot(u);
+        killFrom(owner, u);
         continue;
       }
       const dmg = (u.maxHp || u.hp) * LANCE.edgeDmg * (u.armored ? TRAIN_ARMOR.takes : 1);
@@ -36155,7 +36164,7 @@ function liftCrush(f, k) {
     if (!(ui === i && uj === j) && inMap(ui, uj) && line.has(tIdx(ui, uj))) continue;
     hit.add(u.id); f.hit.push(u.id);
     if (u.owner >= 0 && u.owner !== by) hitByNow(u.owner, by);
-    if (ui === i && uj === j) killBot(u); else damageBot(u, LIFT.side);
+    if (ui === i && uj === j) killFrom(by, u); else damageFrom(by, u, LIFT.side);
   }
   if (S.plan[t]) cancelPlan(t);
   if (S.road[t]) wreckRoad(t, S.owner[t], 'The falling cable broke your road');
@@ -37431,7 +37440,7 @@ function sunderLand(w) {
       nests++;
       addFx('dustcloud', b.x + 0.5, b.y + 0.5, { r: 1.4, life: 2.4 });
     }
-    for (const u of S.bots) if (!u.dead && u.under && dist2(u.x, u.y, x, y) <= r * r) { sappers++; killBot(u); }
+    for (const u of S.bots) if (!u.dead && u.under && dist2(u.x, u.y, x, y) <= r * r) { sappers++; killFrom(by, u); }
     if (P) { P.stats.sunderNests = (P.stats.sunderNests || 0) + nests; P.stats.sunderExits = (P.stats.sunderExits || 0) + exits; }
   }
   // A Quake: the colonies' buildings, roads, track, Walls and robots in the circle. (A Shield Dome doesn't stop it.)
@@ -39795,7 +39804,7 @@ function updateGunship(u, dt) {
   addFx('laser', mx, my, { x2: tx, y2: ty, life: 0.26, side });
   if (tg.ent === 'b') laserHit(tg, GUNSHIP.bld, u.owner);
   else if (BOTS[tg.type].craft && (tg.alt || 0) > 0.3) craftHit(tg, GUNSHIP.craft, u.owner, u.x, u.y);
-  else damageBot(tg, GUNSHIP.bot, u.x, u.y);
+  else damageFrom(u.owner, tg, GUNSHIP.bot, u.x, u.y);
   if (isMe(u.owner) || isMe(tg.owner)) sfx('laser', u.x, u.y);
 }
 
@@ -39998,7 +40007,7 @@ function updatePD(b, def, dt) {
   const air = BOTS[tg.type].craft && (tg.alt || 0) > 0.3;
   b.status = air ? `Firing at an enemy ${BOTS[tg.type].name}` : 'Firing at enemy robots';
   b.flash = S.time;
-  if (air) craftHit(tg, PDT.craft, b.owner, cx, cy); else damageBot(tg, PDT.bot, cx, cy, false, true);
+  if (air) craftHit(tg, PDT.craft, b.owner, cx, cy); else damageFrom(b.owner, tg, PDT.bot, cx, cy, false, true);
   // (the look: a pair of tracers from the twin guns, the muzzles' flash)
   const busy = S.fx.length > FX_MAX;
   for (const s of [-1, 1]) {
@@ -40825,7 +40834,7 @@ function capPD(u, dt, pd) {
   // (from the sponson nearest it: one of four along its flanks)
   const a = datan2(tg.y - u.y, tg.x - u.x), loc = wrapAngle(a - (u.face || 0)), fx = (loc > -Math.PI / 2 && loc < Math.PI / 2 ? 0.55 : -0.55) * capR(u), fy = (loc > 0 ? 1 : -1) * capR(u) * 0.3;
   const mx = u.x + dcos(u.face || 0) * fx - dsin(u.face || 0) * fy, my = u.y + dsin(u.face || 0) * fx + dcos(u.face || 0) * fy;
-  if (air) craftHit(tg, pd.craft, u.owner, mx, my); else damageBot(tg, pd.bot, mx, my, false, true);
+  if (air) craftHit(tg, pd.craft, u.owner, mx, my); else damageFrom(u.owner, tg, pd.bot, mx, my, false, true);
   if (S.fx.length < FX_MAX) addFx('pdtracer', mx, my - 0.35, { x2: tg.x + (hash2(u.id, S.tick, 5) - 0.5) * 0.4, y2: tg.y - (air ? 0.35 : 0), life: Math.max(0.08, dist(mx, my, tg.x, tg.y) / 24), cap: 1 });
   if ((isMe(u.owner) || isMe(tg.owner)) && S.time - (u.sfxT || -9) > 0.4) { u.sfxT = S.time; sfx('minigun', mx, my); }
 }
@@ -41143,7 +41152,7 @@ function lineFire(u, tg) {
     if (tg.ent === 'b') lineBld(tg, L.bld, u.owner);
     else if (isCapital(tg)) capHit(tg, L.cap, u.owner, mx, my);
     else if (BOTS[tg.type].craft && (tg.alt || 0) > 0.3) craftHit(tg, L.craft, u.owner, mx, my);
-    else damageBot(tg, L.bot, mx, my);
+    else damageFrom(u.owner, tg, L.bot, mx, my);
   }
   if (isMe(u.owner) || isMe(tg.owner)) sfx('broadside', u.x, u.y);
 }

@@ -8416,6 +8416,7 @@ function killBot(bot, quiet) {
     if (b.builder === bot.id) b.builder = 0;
   }
   if (bot.hw && S.horde) S.horde.kills = (S.horde.kills || 0) + 1; // (one of Horde's waves: hordeTick)
+  if (BOTS[bot.type].wild && !quiet && typeof metaSlew === 'function') metaSlew(bot.type, HITBY >= 0 ? HITBY : DMGBY ? DMGBY.owner : -1); // (for the killer's medals)
   bot.dead = true;
   S.byId.delete(bot.id);
   S.players[bot.owner].stats.lost++;
