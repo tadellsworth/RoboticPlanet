@@ -12000,6 +12000,7 @@ function tickForget() {
   _buildZones.key = _paveM.key = _lay.key = ''; AIRW = null;
   if (typeof _ucSeen !== 'undefined') _ucSeen.tick = -1; // (js/deep.js)
   if (typeof _salt !== 'undefined') _salt.tick = -1; // (js/salt.js)
+  if (typeof _stilt !== 'undefined') _stilt.tick = -1; // (js/stormhold.js)
 }
 /** The game begins to move (a step, an order, a new game laid out), or rests: DANGER.on, with nothing kept for the tick from before (tickForget). */
 function gameMoves(on) { tickForget(); DANGER.on = on; }
