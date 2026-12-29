@@ -83,6 +83,7 @@ function drawRadGround(ctx, ox, oy, z, v0, v1) {
     g.addColorStop(1, 'rgba(206,228,72,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, rr * 1.12, 0, Math.PI * 2); ctx.fill();
+    if (R.clean < 2) { // (photo mode, and the scenes behind the menu: no ring)
     // The edge, shown plainly: a soft band of light and a dashed ring on it, creeping round slowly.
     ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = 'rgba(214,240,80,0.22)'; ctx.lineWidth = Math.max(3, z * 0.22);
@@ -93,6 +94,7 @@ function drawRadGround(ctx, ox, oy, z, v0, v1) {
     ctx.strokeStyle = 'rgba(222,248,92,0.92)'; ctx.lineWidth = Math.max(1.4, z * 0.06);
     ctx.stroke();
     ctx.setLineDash([]);
+    }
     if (z >= 12 && rr > z * 1.2 && !R.clean) radTrefoil(ctx, x, y - rr, Math.max(6, z * 0.26));
     ctx.restore();
   }

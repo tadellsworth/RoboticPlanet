@@ -77,6 +77,9 @@ function warStage(G, at, kind) {
     const a = (n + rnd() * 0.8) / guns * 6.283, d = 3 + rnd() * 3.4, i = Math.round(B.x + Math.cos(a) * d), j = Math.round(B.y + Math.sin(a) * d); if (!open(i, j)) { if (k % 25 === 24) n++; continue; }
     const b = G.addBuilding(0, n % 2 ? 'minigun' : 'turret', i, j, true); if (b) b.stock[n % 2 ? 'ammo' : 'crystal'] = 3; n++;
   }
+  // (And, for the swarm's end, the Nuclear Silo that fires on its own base: mscWarNuke. Out of its own blast, in the free part of the screen.)
+  if (kind === 'swarm') { let best = null, bd = 1e9; for (let j = B.y + 5; j < B.y + 10; j++) for (let i = B.x - 9; i < B.x + 1; i++) { const d = Math.hypot(i - B.x + 5, j - B.y - 7); if (d < bd && open(i, j) && Math.hypot(i - B.x, j - B.y) > 7) { bd = d; best = [i, j]; } }
+    if (best) G.addBuilding(0, 'nukesilo', best[0], best[1], true).armed = 1; }
   const types = ['smelter', 'depot', 'solar', 'turret', 'outpost', 'foundry', 'fuel', 'cementworks', 'bunker', 'solar'].filter((k) => G.BDEFS[k]);
   for (let n = 0, k = 0; n < (kind === 'siege' ? 16 : 9) && k < 400; k++) { const [i, j] = spot(16); if (!open(i, j) || !open(i + 1, j) || !open(i, j + 1)) continue; const b = G.addBuilding(0, types[n % types.length], i, j, true); if (b) { G.destroyBuilding(b, true, true); n++; } }
   for (let k = 0; k < (kind === 'siege' ? 95 : 45); k++) { const [i, j] = spot(18); if (open(i, j)) G.scarBlast(i + rnd(), j + rnd(), k % 4 ? 0.9 + rnd() * 0.7 : 1.7 + rnd() * 0.5); }

@@ -17,6 +17,7 @@
  *                 Two more words are the tool's own: `far: true` lands the colony at the top of the map (the menu leaves the upper part of the screen free),
  *                 and `landmark: ['spire', 36, 9]` puts that landmark (LANDMARKS, js/landmarks.js) as near that tile as it finds room
  *        time     dawn, morning, day (as when it's left out), late (it ends in golden light), afternoon (it ends in the red dusk), golden, dusk, night or blue: MSCENE.times. The light moves on from there while it shows
+ *        war      a scene at war: 'siege' or 'swarm' (MSCWAR), with `stage: [x, y]` in make, the middle of the torn-up ground
  *        weather  0 to 1: how heavy its region's own weather is (rain, snow, sand, ash...); left out, clear
  *        path     two to four points [x, y, zoom]: a tile, and how many pixels a tile is wide on a 1366 x 768 screen (24 to 60 look good). The point is
  *                 shown in the part of the screen the menu leaves free. Other screens show about as much of the map (mscZoom), and never past its edge
@@ -59,7 +60,7 @@ const MENU_SCENES = [
   { id: 'geode', name: 'The Geode: a colony in the light beams', make: { shape: 'The Geode', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, path: [[36, 19, 40], [31, 22, 36], [27, 25, 36]] },
   { id: 'salt-mirror', name: 'The Salt Mirror: a road over the mirror at sundown', make: { shape: 'The Salt Mirror', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, time: 'golden', path: [[36, 12, 40], [34, 18, 36], [29, 23, 38]] },
   { id: 'siege', name: 'Emberwood: a colony under attack, in burned and cratered ground', war: 'siege', from: [1, 0.6], make: { biome: 'autumn', shape: 'Standard', size: 2, rough: 2, seed: 36, players: 2, far: true, rich: 3, difficulty: 'commander', minutes: 18, stage: [25, 11] }, time: 'golden', path: [[22, 9.6, 42], [24, 11.5, 40], [28, 13, 42]] },
-  { id: 'swarm', name: 'The Polar Caps: the Murmur overrun a colony by night', war: 'swarm', make: { biome: 'polar', shape: 'Standard', size: 2, rough: 2, seed: 39, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', murmur: 'active', minutes: 20.4, stage: [25, 11] }, time: 'night', path: [[21, 9.6, 42], [23, 11.5, 40], [27, 13, 42]] },
+  { id: 'swarm', name: 'The Polar Caps: the Murmur overrun a colony by night', war: 'swarm', make: { biome: 'polar', shape: 'Standard', size: 2, rough: 2, seed: 39, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', murmur: 'active', minutes: 20.4, stage: [25, 11] }, time: 'night', path: [[20, 5, 40], [23, 6.5, 42], [26, 8, 40]] },
   { id: 'platforms', name: 'Orbital platforms: a colony on its decks, high over the planet', make: { shape: 'Orbital platforms', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 25 }, path: [[31, 9, 38], [25, 15, 32], [19, 21, 32]] },
 ];
 
@@ -329,6 +330,10 @@ const MSCWAR = {
   fall: 40,        // ...but one every so many seconds
   siege: { up: 90, add: 8, kinds: ['warbot', 'warbot', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner'], missile: 0.8, fires: 3 },
   swarm: { up: 280, add: 18, kinds: ['scuttler', 'scuttler', 'scuttler', 'scuttler', 'scuttler', 'scuttler', 'scuttler', 'brute', 'brute', 'spitter'], harrows: 2, fires: 1 },
+  // The swarm's end (the owner, Dec 28 2026: "like a minute and a half [in] a nuke would be launched on the main base in a sort of suicide bomb to kill lots of them"):
+  // `hit` s into the scene, by the clock on the wall, from the colony's own Nuclear Silo, `flight` s of the game after the alarm. All within `wave` tiles die, the rest dig
+  // down; `quiet` s of the game later they come back, `back` at once at most, and a last few warbots with them
+  nuke: { hit: 90, flight: 20, wave: 13, quiet: 22, back: 70, guard: 10 },
 };
 let _mscWar = null; // { of: the game, at: its next second, x, y, fell, shot, n }
 /** An open tile the fighting can be reached from, d0 to d1 tiles from (x, y), within `wide` radians of the way `a` (or null). */
@@ -339,12 +344,24 @@ function mscWarSpot(W, x, y, d0, d1, a, wide) {
   }
   return null;
 }
+/** The nuclear missile the colony brings down on itself (MSCWAR.nuke), and what it does beyond a missile's own blast. */
+function mscWarNuke(W) {
+  const N = MSCWAR.nuke, L = getE(W.id), at = W.from + N.hit * GAME_PACE - N.flight; if (!L || W.hit || mscStill()) return; // (not where the device asks for less motion: it is a bright flash)
+  if (!W.fired && S.time >= at) {
+    W.fired = 1; const b = S.buildings.find((q) => !q.dead && q.type === 'nukesilo'), x = b ? b.x : L.x - 6, y = b ? b.y : L.y + 7;
+    S.missiles.push(W.nuke = { owner: 0, from: b ? b.id : 0, nuke: true, t: 0, dur: N.flight, x0: x + 0.5, y0: y + 0.5, x1: L.x + 0.5, y1: L.y + 0.5 });
+  }
+  if (!W.nuke || S.missiles.includes(W.nuke)) return;
+  W.hit = S.time; W.nuke = null;
+  for (const u of S.bots) if (!u.dead && u.owner === wildOwner() && dist2(u.x, u.y, L.x, L.y) <= sq(N.wave)) killBot(u);
+  for (const u of S.bots) if (!u.dead && u.war) { addFx('dust', u.x, u.y, { r: 0.45 }); despawnCritter(u); }
+}
 function mscWar(e) {
   if (!e.war || S.winner >= 0) return;
   let W = _mscWar; const K = MSCWAR[e.war], first = !W || W.of !== S;
   if (first) {
     const m = e.path[Math.floor(e.path.length / 2)], L = getE(S.players[0].lander); if (!L) return;
-    W = _mscWar = { of: S, at: 0, x: m[0], y: m[1], fell: S.time, shot: 0, zone: 0, id: L.id };
+    W = _mscWar = { of: S, at: 0, x: m[0], y: m[1], fell: S.time, from: S.time, shot: 0, zone: 0, id: L.id };
     const z = [[1, 0], [0, 1], [-1, 0], [0, -1], [2, 0], [0, 2], [-2, 0], [0, -2]].map(([i, j]) => tIdx(L.x + i, L.y + j)).find((t) => walkable(t) && !S.bAt[t]); W.zone = S.zone[z ?? tIdx(L.x, L.y)];
   }
   for (const P of S.players) { const b = getE(P.lander); if (b && !b.dead) { b.armor = Math.max(b.armor, BDEFS[b.type].armor * 0.7); if (b.sgT) b.sgT = 0; } } // (no Command Base falls)
@@ -354,7 +371,8 @@ function mscWar(e) {
   else if (S.time - W.fell > MSCWAR.fall) { const b = mine.find((q) => q.id !== W.id && !BDEFS[q.type].war && q.armor < low(q)); if (b) W.down = b.id; }
   for (const b of mine) if (b.id !== W.down && b.armor < low(b)) b.armor = low(b);
   for (const u of S.bots) if (!u.dead && u.type === 'harrow' && u.task && u.task.slamAt) u.task.slamAt = S.time + 99; // (its slam levels everything round it)
-  if (S.time < W.at) return; W.at = S.time + 1;
+  if (e.war === 'swarm') mscWarNuke(W);
+  if (S.time < W.at) return; W.at = S.time + 1; if (W.hit && S.time < W.hit + MSCWAR.nuke.quiet) return; // (after the blast: silence)
   const L = getE(W.id), foe = e.war === 'swarm' ? wildOwner() : 1, from = e.from ? Math.atan2(e.from[1], e.from[0]) : 0, wide = e.from ? 0.9 : Math.PI, near = mine.filter((b) => dist2(b.x, b.y, W.x, W.y) < sq(MSCWAR.r + 6));
   let up = 0, guard = 0; for (const u of S.bots) {
     if (u.dead) continue; if (u.owner === 0 || u.war) { u.bat = 100; if (isArmy(u)) u.ammo = botMag(u.type, u.owner); }
@@ -368,7 +386,7 @@ function mscWar(e) {
   if (e.war === 'swarm') { // (left to walk, they'd come up the roads in single file: the far ones dig down, and come up again by the guns)
     let n = first ? 0 : K.add; for (const u of S.bots) if (n > 0 && !u.dead && u.war && u.type !== 'harrow' && dist2(u.x, u.y, L.x, L.y) > sq(11.5) && Math.random() < 0.3) { addFx('dust', u.x, u.y, { r: 0.45 }); despawnCritter(u); up--; n--; }
   }
-  for (let n = Math.min(K.up - up, first ? K.up : K.add); n > 0; n--) {
+  for (let n = W.hit ? Math.min(MSCWAR.nuke.back - up, 3) : Math.min(K.up - up, first ? K.up : K.add); n > 0; n--) {
     const q = e.war === 'swarm' ? mscWarSpot(W, L.x + 0.5, L.y + 0.5, first ? 4 : 6.5, first ? 14 : 12, 0, Math.PI) : first ? mscWarSpot(W, W.x, W.y, 5, 14, from, wide) : mscWarSpot(W, W.x, W.y, 15, 22, from, wide); if (!q) continue;
     if (e.war === 'swarm' && !first) addFx('dust', q[0] + 0.5, q[1] + 0.5, { r: 0.5 });
     const u = addBot(foe, K.kinds[Math.floor(Math.random() * K.kinds.length)], q[0], q[1]); u.x += Math.random() - 0.5; u.y += Math.random() - 0.5; send(u);
@@ -377,12 +395,12 @@ function mscWar(e) {
   for (const u of S.bots) if (!u.dead && u.war && (e.war === 'siege' ? !u.task || u.task.type !== 'attack' || (getE(u.task.target) || { dead: 1 }).dead : !u.task || u.task.type !== 'raid' || u.task.arrived && Math.random() < 0.12)) { u.path = null; send(u); }
   // The last stand: whoever falls is replaced from the Command Base, and no gun runs dry.
   const [g0, g1] = MSCWAR.ring;
-  for (let n = Math.min(MSCWAR.guard - guard, first ? MSCWAR.guard : 3); n > 0; n--) {
+  for (let n = W.hit ? Math.min(MSCWAR.nuke.guard - guard, 1) : Math.min(MSCWAR.guard - guard, first ? MSCWAR.guard : 3); n > 0; n--) {
     const q = mscWarSpot(W, L.x + 0.5, L.y + 0.5, g0, g1, from, e.from ? 1.6 : Math.PI), at = first ? q : mscWarSpot(W, L.x + 0.5, L.y + 0.5, 1, 3, 0, Math.PI); if (!q || !at) continue;
     const u = addBot(0, MSCWAR.guards[(W.n = (W.n || 0) + 1) % MSCWAR.guards.length], at[0], at[1]); u.ammo = botMag(u.type, 0); u.bat = 100; u.task = { type: 'stand', i: q[0], j: q[1] };
   }
   for (const b of mine) { const d = BDEFS[b.type]; if (d.war && d.ammo) b.stock[d.ammo] = Math.max(b.stock[d.ammo] || 0, 3); }
-  if (e.war === 'swarm' && S.bots.filter((u) => !u.dead && u.type === 'harrow').length < K.harrows) {
+  if (e.war === 'swarm' && !W.hit && S.bots.filter((u) => !u.dead && u.type === 'harrow').length < K.harrows) {
     const q = first ? mscWarSpot(W, W.x, W.y, 5, 8, Math.random() * 6, Math.PI) : mscWarSpot(W, W.x, W.y, 11, 15, 0, Math.PI), u = q && !mine.some((b) => dist2(b.x, b.y, q[0], q[1]) < 16) && spawnHarrow(q[0], q[1], 0); if (u) u.charge = 1;
   }
   const old = (S.bruin || []).filter((q) => dist2(q.x, q.y, W.x, W.y) < sq(14)); // (the ruins still burn)

@@ -1737,7 +1737,7 @@ The light moves on by about two and a half of the day's twelve minutes while a s
 `blue` begins with a lit colony at night and ends in full morning light (good for a landmark at the end), `night` stays night. `dusk` soon gets too dark for violet, brown and red ground. Weather over 0.3 grays the picture.
 Buildings are lost in a dark ground without lamps, and a landmark at the start of a path must stand right of the title: at least 16 tiles from the map's left edge.
 
-**The set** (Dec 27 2026): 22 scenes, 620 KB. Two of the Rust by day (the first visit's), the other eleven regions, three on Ithaca I and the five special maps The Gray Sound, Under the Ice, The Giant Forest, The Geode and The
+**The set** (Dec 28 2026): 24 scenes, 690 KB. Two are at war (the owner's ask): `siege` (Emberwood, an army and Missiles) and `swarm` (the Polar Caps by night, the Murmur from every side, ended by a nuclear missile 90 seconds in). Their ground is torn up when the file is made (`warStage`, tools/menu-scenes.js) and the fight kept going while they show (`mscWar`, js/menuscenes.js). The rest: Two of the Rust by day (the first visit's), the other eleven regions, three on Ithaca I and the five special maps The Gray Sound, Under the Ice, The Giant Forest, The Geode and The
 Salt Mirror. Maps of size 2 with the "Lakes" shape give the best coasts; from about minute 16 the colonies have rail. Of the space maps, Orbital platforms is in it (its planet's picture comes with the scene, `mscOrbArt`, and its camera may look past the map's edge); the others are not.
 
 ### Batch 16: the Hollow, the Murmur's tunnels, and new Fiber and Oil (installed)
