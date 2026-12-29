@@ -4,7 +4,7 @@
  * Pictures: art/medals/<id>.webp (128 px; how they're made: tools/medals/). The relay takes an id off its own list
  * (relay/src/medals.js: a new medal goes on both), and an owned one only from an account it was given to.
  */
-const MEDALS = { planet: 'Planet', missile: 'Missile', crystal: 'Crystals', gear: 'Gear', bolt: 'Lightning', murmur: 'Murmur eye', bison: 'Bison', warbot: 'Warbot', creator: 'The Creator' };
+const MEDALS = { planet: 'Planet', missile: 'Missile', crystal: 'Crystals', gear: 'Gear', bolt: 'Lightning', murmur: 'Murmur eye', bison: 'Bison', warbot: 'Warbot', creator: 'Supreme Commander' };
 const MEDALS_OWNED = ['creator'];
 const MEDAL_KEY = 'terrafall.medal', MEDALS_KEY = 'terrafall.medals'; // (the pick; the owned ones the server said this account has: { sub, list })
 
@@ -35,7 +35,7 @@ function medalMine() {
 }
 /** A medal as HTML, '' for none (an older relay or page, or an id this version doesn't have). */
 function medalHtml(id, cls) {
-  return medalOK(id) ? `<img class="medal${cls ? ' ' + cls : ''}${id === 'creator' ? ' own' : ''}" src="${window.MEDAL_ART ? window.MEDAL_ART[id] : `art/medals/${id}.webp`}" alt="" title="${id === 'creator' ? 'The creator of Terrafall' : MEDALS[id]}" draggable="false">` : '';
+  return medalOK(id) ? `<img class="medal${cls ? ' ' + cls : ''}${id === 'creator' ? ' own' : ''}" src="${window.MEDAL_ART ? window.MEDAL_ART[id] : `art/medals/${id}.webp`}" alt="" title="${id === 'creator' ? 'Supreme Commander: the creator of Terrafall' : MEDALS[id]}" draggable="false">` : '';
 }
 
 /** Tell the room (each time we're in a lobby): an owned one with this account's session, for the relay alone to check. */

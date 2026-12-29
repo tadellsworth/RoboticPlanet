@@ -126,7 +126,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('medals: the right one brings the creator\'s', await until(a, () => /yours/.test(document.getElementById('md-say').textContent)) && (await see(a, '#mp-medal img'))[0] === 'creator', await txt(a, '#md-say'));
     await shot(a, 'medals-creator');
     await hostGame(a, true);
-    check('medals: the host\'s is on the list', await until(c, () => (document.querySelector('#og-list .og-b .medal') || {}).title === 'The creator of Terrafall')); await shot(c, 'medals-list');
+    check('medals: the host\'s is on the list', await until(c, () => (document.querySelector('#og-list .og-b .medal') || {}).title === 'Supreme Commander: the creator of Terrafall')); await shot(c, 'medals-list');
     await b.click('#og-list .og-join'); await until(b, () => NET.state === 'lobby' && document.querySelectorAll('#mp-lobby .nm .medal').length === 2);
     check('medals: both show in the lobby, for both', (await see(a, '#mp-lobby .nm .medal')).sort().join() === 'bison,creator' && (await see(b, '#mp-lobby .nm .medal')).sort().join() === 'bison,creator', [await see(a, '#mp-lobby .nm .medal'), await see(b, '#mp-lobby .nm .medal')]);
     await b.evaluate(() => { netLobbySend({ t: 'icon', ic: 'creator', key: acctMe().token }); netLobbySend({ t: 'icon', ic: 'creator' }); }); await a.waitForTimeout(700);

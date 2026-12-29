@@ -5313,10 +5313,10 @@ body #screen-mp#screen-mp .mp-ready.on::before { background: linear-gradient(180
 #screen-mp :is(.mp-field input, .mp-join input, .mp-chatrow input) { border-radius: 0; background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(180, 185, 201, 0.35); color: #fff; min-height: 44px; }
 #screen-mp .mp-callsign input { text-align: center; font: 600 20px/1 var(--mdisp); letter-spacing: 0.04em; min-height: 50px; }
 /* the medal beside a player's name (js/medals.js) */
-.medal { width: 1.6em; height: 1.6em; margin: 0 0.4em 0 0; vertical-align: -0.45em; object-fit: contain; user-select: none; } .medal.own { width: 1.8em; height: 1.8em; vertical-align: -0.55em; margin-right: 0.3em; }
+.medal { width: 1.6em; height: 1.6em; margin: 0 0.4em 0 0; vertical-align: -0.45em; object-fit: contain; user-select: none; } .medal.own { width: 2.1em; height: 2.1em; margin: -0.2em 0.25em -0.2em -0.1em; vertical-align: -0.65em; }
 .mp-namerow { display: flex; gap: 8px; align-items: stretch; } .mp-namerow input { flex: 1; min-width: 0; }
 .mp-medal { flex: none; width: 50px; padding: 0; display: grid; place-items: center; background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(180, 185, 201, 0.35); cursor: pointer; } .mp-medal:is(:hover, [aria-expanded=true]) { border-color: var(--mc); }
-:is(.mp-medal, .md-grid) .medal { width: 42px; height: 42px; margin: 0; display: block; }
+:is(.mp-medal, .md-grid) .medal { width: 42px; height: 42px; margin: 0; display: block; } :is(.mp-medal, .md-grid) .medal.own { width: 48px; height: 48px; }
 .mp-medals { padding: 10px; background: rgba(4, 7, 15, 0.86); border: 1px solid rgba(180, 185, 201, 0.35); letter-spacing: 0; text-transform: none; } .mp-medals[hidden] { display: none; }
 .md-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .md-grid button { min-height: 56px; padding: 0; display: grid; place-items: center; background: none; border: 1px solid transparent; cursor: pointer; }
 .md-grid button:hover { border-color: rgba(180, 185, 201, 0.5); } .md-grid button.on { border-color: var(--mc); background: rgba(255, 107, 74, 0.14); }
