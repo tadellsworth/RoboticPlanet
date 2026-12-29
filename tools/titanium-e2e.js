@@ -1,6 +1,6 @@
 // Browser check for what Titanium (js/titanium.js, js/plate.js; the Titanium switch, advOn) says on the screen, on index.html
 // from file://. Custom Game: the planet's preview says it doesn't draw Titanium, and The Gray Sound says it has none. The
-// briefing card says which way the nearest deposit lies. Picking the Plate Mill too early says when it opens; at 12:00 a message
+// Game info (the pause menu) says which way the nearest deposit lies. Picking the Plate Mill too early says when it opens; at 12:00 a message
 // does. FIND: a deposit behind the open list has an arrow beside the list, clear of the army cards. A button on a panel in two
 // columns stays with the words under it. An army's own panel counts its Plate; so does its card, whose first row never runs over
 // its edge, whatever else it says. An Ore Mine's panel says it digs Titanium. No page errors, no failed frames.
@@ -38,11 +38,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   // The start
   await page.evaluate(() => { startNewGame(); }); await page.waitForFunction(() => UI.inGame && S && S.settings.advanced === true); await page.waitForTimeout(1200);
   const start = await page.evaluate(() => {
-    const L = getE(S.players[0].lander), s = tiSpots().filter((q) => q.ts.length === 1).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0], li = [...document.querySelectorAll('#br-list li')].map((l) => l.textContent).filter((t) => /^Titanium:/.test(t));
+    const L = getE(S.players[0].lander), s = tiSpots().filter((q) => q.ts.length === 1).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0], li = ((gameBrief() || {}).items || []).map((l) => l.text).filter((t) => /^Titanium:/.test(t));
     if (UI.briefing) closeBriefing();
     return [li, dirText(L, s)];
   });
-  check(`the briefing card says where the nearest deposit lies: your own spot, never one in the middle (${start[1]})`, start[0].length === 1 && start[0][0].includes('the nearest ' + start[1]), start);
+  check(`Game info says where the nearest deposit lies: your own spot, never one in the middle (${start[1]})`, start[0].length === 1 && start[0][0].includes('the nearest ' + start[1]), start);
   const early = await page.evaluate(() => { S.players[1].ai = null; enterPlaceMode('platemill'); const t = document.getElementById('banner-text').innerText; return t; });
   check('the Plate Mill picked too early: when it opens', /^The Plate Mill opens 12 minutes into a game/.test(early), early);
   await page.keyboard.press('Escape');

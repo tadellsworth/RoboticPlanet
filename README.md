@@ -4593,6 +4593,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Rival boost (hidden):** tap the clock three times quickly, or press **`**, to give a rival a supply drop, 4 armed
   Warbots or 3 Workers at its Command Base (`BOOST` in `js/defs.js`, `boostRival` in `js/sim.js`), for a game you're
   winning too easily. The game pauses while it's open.
+  - **The planet on the setup screen** (`js/planet-slab.js`): `renderPreview` (`js/ui.js`) shows a map as a slab of land at a tilt, on Custom Game's
+    first screen, in the lobby and in a mission's brief: `slabLand` works out heights and colors from `generateMap`'s own tiles (`previewTiles`, the same
+    colors as the flat picture), `planetSlab` stands it up, `slabFrame` adds cloud shadows, glints on the water and a pulse at each place, 20 times a
+    second while it is on show (none with reduced motion). It works in slices, so the menu keeps moving. A box under `SLAB.min` pixels, or any failure, gets
+    `flatPreview`, the old flat one. Test: `node tools/planet-slab-e2e.js`.
   - **Terrain painter** (its **Paint the terrain**, `js/painter.js`): for fun in a game of your own. The Boosts card
     closes, the game stays paused (`PNT.wasPaused`: closing it resumes unless the game was paused before Boosts opened)
     and a toolbar sits over the map: tools Rock, Clear rock, Raise, Lower, Add Ramp, Delete Ramp, a deposit of Ore,
