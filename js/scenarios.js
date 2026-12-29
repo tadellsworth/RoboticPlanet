@@ -1237,6 +1237,7 @@ function showScenOver() {
   $('o-report').innerHTML = typeof gameReport === 'function' ? gameReport(won) : '';
   $('o-report').hidden = !$('o-report').innerHTML;
   $('o-keep').hidden = true;
+  metaScenOver(won); // (js/goals.js)
   if (typeof syncRematch === 'function') syncRematch();
   overFlare(won ? 'Victory' : 'Defeat', won ? `${def.name} held` : C.why === 'starved' ? (def.id === 'argos' ? 'A base ran out of supplies' : 'The front ran out of supplies') : C.why === 'time' && def.dig ? 'The dig is buried' : `${def.name} lost`, won ? 'win' : 'loss');
 }

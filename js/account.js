@@ -616,10 +616,10 @@ function acctPaint() {
   tile.classList.toggle('is-ask', !!(me && ACCT.asks.length));
   tile.title = me ? `Signed in with Google${me.name ? ' as ' + me.name : ''}: your settings, progress and saves sync to every device you sign in on` : 'Sign in with Google to keep your settings, progress and saves on every device';
   if ($('screen-account').hidden) return;
+  medalShow(); // (js/medals.js)
   $('ac-out').hidden = !!me;
-  $('ac-in').hidden = !me;
-  if (!me) { acctShowButton(); return; }
-  $('ac-av').textContent = initial;
+  $('ac-foot').hidden = !me; $('ac-btns').hidden = !me;
+  if (!me) { $('ac-name').textContent = 'Not signed in'; $('ac-state').textContent = 'Medals and progress are kept on this device'; $('ac-asks').hidden = true; acctShowButton(); return; }
   $('ac-name').textContent = me.name || 'Signed in';
   $('ac-state').textContent = line;
   $('ac-sync').disabled = ACCT.busy;
@@ -704,7 +704,9 @@ function openAccount() {
   if (!acctBaseUrl()) return;
   $('screen-account').hidden = false;
   acctSay(ACCT.msg);
+  medalSel = ''; $('ac-say').textContent = ''; metaCampaign(); metaMulti(false);
   acctPaint();
+  document.querySelector('#screen-account .ac-card').scrollTop = 0;
   if (acctMe() && !ACCT.busy && Date.now() - ACCT.pullAt > 15e3) acctSync(true, 'now');
 }
 function closeAccount() { $('screen-account').hidden = true; }

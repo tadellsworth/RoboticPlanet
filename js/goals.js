@@ -421,7 +421,42 @@ const ACHIEVEMENTS = [
   { id: 'horde-boss', name: 'No structural losses', text: 'Clear a Horde boss wave without losing a building.' },
   { id: 'horde-guns', name: 'Fixed emplacements', text: 'Clear a wave led by a Harrow with guns only: you have no army robots from its start to its end.' },
   { id: 'horde-coop', name: 'Shared directive', text: 'Win a Horde game in co-op, with a friend.' },
+  // Multiplayer (metaMulti: the wins against people are js/stats.js's count, so those from before these existed count)
+  { id: 'mp-win', name: 'First win online', text: 'Win a multiplayer game against another person.' },
+  { id: 'mp-10', name: 'Ten wins online', text: 'Win 10 multiplayer games against other people.', of: () => 10, have: () => Math.min(10, metaMpWins()) },
+  { id: 'mp-50', name: 'Fifty wins online', text: 'Win 50 multiplayer games against other people.', of: () => 50, have: () => Math.min(50, metaMpWins()) },
+  { id: 'mp-ffa', name: 'Free-for-all winner', text: 'Win a multiplayer free-for-all between four colonies.' },
+  { id: 'coop-win', name: 'Co-op winner', text: 'Win a co-op game with a friend.' },
 ];
+
+/** Multiplayer wins against people, on all of this player's devices. */
+function metaMpWins() { const r = statsSum(statsRead()).g.mp; return r ? r.w : 0; }
+/** The multiplayer achievements: the wins counted so far, and (`won`) the game that just ended. */
+function metaMulti(won) {
+  if (won && MP.on && metaWatched()) {
+    statsGameOver(); // (this one counted first; twice does no harm)
+    const mode = statsModeOf(S);
+    if (mode === 'coop') metaEarn('coop-win');
+    if (mode === 'mp' && !S.teams && nColonies() >= 4) metaEarn('mp-ffa');
+  }
+  if (metaAchieved()['horde-coop']) metaEarn('coop-win');
+  const n = metaMpWins();
+  for (const [id, k] of [['mp-win', 1], ['mp-10', 10], ['mp-50', 50]]) if (n >= k) metaEarn(id);
+}
+/** From a co-op scenario's end screen (js/scenarios.js), which keeps no records: the co-op win alone. */
+function metaScenOver(won) {
+  const box = $('o-meta');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  try {
+    const had = !!metaAchieved()['coop-win'];
+    metaMulti(won);
+    const a = ACHIEVEMENTS.find((x) => x.id === 'coop-win');
+    if (box && !had && metaAchieved()['coop-win']) {
+      box.innerHTML = [`Achievement: ${a.name}. ${a.text}`, ...medalsNew()].map((t) => `<div class="om-ach"><i aria-hidden="true">◆</i><span>${esc(t)}</span></div>`).join('');
+      box.hidden = false;
+    }
+  } catch (e) { console.error('Terrafall: the co-op win was missed.', e); }
+}
 
 /** Earn one (once, ever, on this device): a message in a game still going, the end screen's list otherwise. */
 function metaEarn(id) {
@@ -433,7 +468,7 @@ function metaEarn(id) {
   if (mods) (A._mods = A._mods && typeof A._mods === 'object' ? A._mods : {})[id] = mods;
   metaWrite(ACHIEVE_KEY, A);
   if (META.game && META.for === S) { (META.game.f.ach = META.game.f.ach || []).push(id); META.gamesDirty = true; }
-  if (UI.inGame && S && S.winner < 0 && $('screen-over').hidden) { toast(`Achievement: ${a.name}. ${a.text}`, 'good'); sfx('complete'); }
+  if (UI.inGame && S && S.winner < 0 && $('screen-over').hidden) { toast(`Achievement: ${a.name}. ${a.text}${medalFor(id)}`, 'good'); sfx('complete'); }
   return true;
 }
 
@@ -571,6 +606,7 @@ function metaGameOver() {
     if (S.mission) metaCampaign();
     if (S.horde && !S.scen) metaHordeOver(g);
     const won = S.winner === ME || allies(S.winner, ME);
+    metaMulti(won);
     if (!g.f.ended && S.mode === 'versus' && metaCounts()) {
       g.f.ended = 1; META.gamesDirty = true;
       metaRecordsTick();
@@ -628,6 +664,7 @@ function metaGameOver() {
     const fell = RECORD_KINDS.filter(([kind]) => f.fell && f.fell[kind] !== undefined && R0[kind] && R0[kind].k === g.k);
     if (fell.length) lines.push(['rec', (f.fast ? 'And ' : 'New ') + (fell.length > 1 ? 'records: ' : 'record: ') + fell.map(([kind, , said, fmt]) => `${said} ${fmt(R0[kind].v)}`).join(', ') + '.']);
     for (const id of f.ach || []) { const a = ACHIEVEMENTS.find((x) => x.id === id); if (a) lines.push(['ach', `Achievement: ${a.name}. ${a.text}`]); }
+    for (const t of medalsNew()) lines.push(['ach', t]);
     // (Each said once: played on past a victory and then lost, the second end screen has only what's new since.)
     const said = f.said || [], fresh = lines.filter(([, t]) => !said.includes(t));
     f.said = said.concat(fresh.map(([, t]) => t)); META.gamesDirty = true; metaFlush(true);
@@ -714,7 +751,7 @@ function renderRecords() {
 }
 
 function openRecords() {
-  metaCampaign(); // (missions finished before achievements existed count too)
+  metaCampaign(); metaMulti(false); // (missions finished, and games won, before achievements existed count too)
   renderRecords();
   $('screen-records').hidden = false;
   $('rc-body').scrollTop = 0;

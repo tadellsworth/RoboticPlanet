@@ -22,13 +22,21 @@ assert.deepEqual((await (await call(env, 'GET', '/account/sync', { token: tad })
 assert.equal((await (await call(env, 'GET', '/account/sync', { token: sly })).json()).medals, undefined);
 assert.ok(!JSON.stringify(env.ACCOUNTS.objs.get('medal:creator').state.db.prepare('SELECT * FROM meta').all()).includes('111'));
 
+// The account deleted, by its player or after 400 days unused: the same code works again for the same person, and only for them.
+assert.equal((await env.ACCOUNTS.get('google:111').fetch('https://account/forget', { method: 'POST', headers: { 'x-key': await sha(tad.split('.')[1]) } })).status, 200);
+const back = await signin('111');
+assert.equal((await (await call(env, 'GET', '/account/sync', { token: back })).json()).medals, undefined);
+assert.deepEqual(await give(sly, 'ABC-123'), [403, { ok: false, why: 'used' }]);
+assert.deepEqual(await give(back, 'ABC-123'), [200, { ok: true, medals: ['creator'] }]);
+
 const room = new Room(roomState(), env), A = await connect(room, { id: 'a', name: 'Tad', create: '1' }), B = await connect(room, { id: 'b', name: 'Sly' }), ic = (k) => (A.last('lobby').seats.find((q) => q.seat === k) || {}).ic;
 B.say({ t: 'icon', ic: 'bison' }); assert.equal(ic(1), 'bison');
 B.say({ t: 'icon', ic: '<b>' }); B.say({ t: 'icon', ic: 'creator' }); B.say({ t: 'icon', ic: 'creator', key: sly }); B.say({ t: 'icon', ic: 'creator', key: '111.' + 'a'.repeat(32) }); await soon();
 assert.equal(ic(1), 'bison');
-A.say({ t: 'icon', ic: 'creator', key: tad }); await soon();
+B.say({ t: 'icon', ic: 'mp10' }); assert.equal(ic(1), 'mp10'); B.say({ t: 'icon', ic: 'bison' }); // (an earned one, on the page's word)
+A.say({ t: 'icon', ic: 'creator', key: back }); await soon();
 assert.equal(ic(0), 'creator'); assert.equal(ic(1), 'bison');
 assert.ok(!B.got.some((m) => JSON.stringify(m).includes(tad.split('.')[1])), 'the session goes to nobody');
-assert.ok(!JSON.stringify([...room.ctx.data]).includes(tad.split('.')[1]));
+assert.ok(!JSON.stringify([...room.ctx.data]).includes(back.split('.')[1]));
 console.log('medals: all passed');
 process.exit(0);
