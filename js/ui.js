@@ -3006,7 +3006,7 @@ const SHEET_KEYS = {
   'sh-move': ['m', 'Move or cancel move'],
   'sh-pack': ['m', 'Pack up to move'],
   'sh-mbase': ['m', 'Move the Command Base'],
-  'sh-bgo': ['g', 'Send the base truck somewhere else'],
+  'sh-bgo': ['g', 'Place the Command Base'],
   'sh-bset': ['e', 'Set up here'],
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
@@ -3901,7 +3901,8 @@ function refreshSelection() {
   set('selbar-group', `Save<span class="sl-long"> as</span> group ${nextGroupNo()}`);
   // (Graders only: their right-click, GRADER_HAND)
   const mouseHint = bar.querySelector('.sel-mouse'), gOnly = UI.sel.every((id) => { const v = getE(id); return v && BOTS[v.type].grader; });
-  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works on that site. Press Back to automatic on its panel to let it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || (S.ocean && seaSelHint(UI.sel)) || (!S.ocean && spaceMap() && spaceSelHint(UI.sel)) || SEL_MOUSE_HINT;
+  const tOnly = UI.sel.length === 1 && BOTS[(getE(UI.sel[0]) || {}).type || 'hauler'].mcb;
+  const mh = tOnly ? 'Right-click the map: the base truck drives there and waits. Press Place on its panel to choose where your Command Base sets up. Esc clears.' : gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works on that site. Press Back to automatic on its panel to let it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || (S.ocean && seaSelHint(UI.sel)) || (!S.ocean && spaceMap() && spaceSelHint(UI.sel)) || SEL_MOUSE_HINT;
   if (mouseHint.textContent !== mh) mouseHint.textContent = mh;
   $('sel-undo').hidden = !undo;
   // Recycle: these robots to the Bot Foundry, to be taken apart (several: a second tap within 3 s).
@@ -3922,7 +3923,7 @@ function onSelectBox(box, add, armed) {
   const x0 = Math.min(box.x0, box.x1), x1 = Math.max(box.x0, box.x1), y0 = Math.min(box.y0, box.y1), y1 = Math.max(box.y0, box.y1);
   const ids = [], parked = [], inBox = (x, y) => { const p = worldToScreen(x, y); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; };
   for (const u of S.bots) {
-    if (u.dead || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].craft && !BOTS[u.type].destroyer)) continue; // (spacecraft too: spaceCommand; Destroyers: navalCommand)
+    if (u.dead || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].craft && !BOTS[u.type].destroyer && !BOTS[u.type].mcb)) continue; // (spacecraft too: spaceCommand; Destroyers: navalCommand)
     if (u.inside) { if (parkedPick(u) && inBox(u.x, u.y)) parked.push(u.id); continue; }
     if (inBox(u.x, u.y)) ids.push(u.id);
   }
@@ -3997,7 +3998,17 @@ function onMapCommand(i, j, wx, wy, done) {
   // Graders in the selection (GRADER_HAND): on one of your unbuilt Earthworks or Ramp sites they work it (the nearest
   // takes it); anywhere else they drive there and wait. The rest of the selection takes the order as always.
   const gIds = UI.sel.filter((id) => { const v = getE(id); return v && BOTS[v.type] && BOTS[v.type].grader; });
-  const rest = UI.sel.filter((id) => !gIds.includes(id));
+  const bT = UI.sel.find((id) => { const v = getE(id); return v && BOTS[v.type] && BOTS[v.type].mcb; });
+  const rest = UI.sel.filter((id) => !gIds.includes(id) && id !== bT);
+  if (bT) { // (the base truck: it drives there and waits, BASE_MOVE)
+    act('baseDrive', [i, j], (why) => {
+      if (why) { if (!rest.length) { sfx('error'); toast(why, 'warn'); } return; }
+      sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
+      if (done && !rest.length) done();
+      refreshSelection(); refreshSheet();
+    });
+    if (!rest.length && !gIds.length) return;
+  }
   if (gIds.length) {
     const site = b && b.owner === ME && !b.built && (b.tf || BDEFS[b.type].ramp) ? b : null;
     const gx = (site ? site.x : i) + 0.5, gy = (site ? site.y : j) + 0.5, siteName = site ? (site.tf ? 'Earthworks' : 'Ramp') : '';
@@ -7873,12 +7884,12 @@ function onMapTap(i, j, wx, wy) {
   if (R.mode === 'basego') {
     const first = !baseMoving(ME);
     act('baseMove', [i, j], (why) => {
-      if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Tap somewhere else.`, null, 'Cancel'); return; }
+      if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Click somewhere else.`, null, 'Cancel'); return; }
       sfx('order');
       addFx('ring', i + 0.5, j + 0.5, { color: PLAYER_COLORS[ME] });
       setMode('normal');
       const m = baseMoving(ME), u = m && getE(m.u); if (u) openBotSheet(u);
-      if (!first) toast('The base truck is on its way there.', 'info');
+      if (!first) toast('The base truck drives there and sets up your Command Base.', 'info');
     });
     return;
   }
@@ -8170,7 +8181,7 @@ function onMapTap(i, j, wx, wy) {
     else if (s.kind === 'bld') openBuildingSheet(s.e);
     else if (s.kind === 'town') townSheet(s.e);
     else {
-      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].craft || ((BOTS[bot.type].grader || BOTS[bot.type].tunneler) && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND; and the Tunneler: orderPark, TUNNEL)
+      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].craft || ((BOTS[bot.type].grader || BOTS[bot.type].tunneler || BOTS[bot.type].mcb) && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND; and the Tunneler: orderPark, TUNNEL)
       if (mine && !INPUT.mouse) { closeSheet(); touchSelect(bot); return; } // (a finger selects it: its panel is behind Info on the selection bar)
       if (mine) selectBots([bot.id], INPUT.shift);
       openBotSheet(bot);
@@ -8209,6 +8220,7 @@ function onMapHover(i, j) {
   if (R.mode === 'bpplace') { bpHover(i, j); return; }
   if (R.mode === 'aim' || R.mode === 'land' || R.mode === 'airdrop' || R.mode === 'strike' || R.mode === 'scorch' || R.mode === 'mastlink' || R.mode === 'mdaim' || R.mode === 'allyaim' || R.mode === 'focusaim' || (R.mode === 'space' && spaceLands())) { R.aimHover = inMap(i, j) ? { i, j } : null; return; }
   if (R.mode === 'place' && UI.placeType === 'maglev') { if (UI.ropeA && !(R.ropeEnd && R.ropeEnd.tapped) && inMap(i, j)) maglevPreview(i, j, false); return; } // (the line to the pointer, its pylon spots ringed)
+  if (R.mode === 'basego') { baseGhost(i, j); return; }
   if (R.mode !== 'place' || !R.overlay || !UI.placeType || !inMap(i, j)) return;
   R.ghost = { type: UI.placeType, x: i, y: j, ok: !!R.overlay.valid[tIdx(i, j)], hover: true };
 }
@@ -10572,7 +10584,7 @@ function openBuildingSheet(b) {
       if (gateQueued(b)) { const gc = gateUpgradeCost(), have = spendable(ME), lack = Object.keys(gc).filter((g) => (have[g] || 0) < gc[g]).map((g) => GOOD[g].name).join(' and '); html += `<button class="btn" id="sh-gate" data-off="1">Cancel Gate</button><p class="hint">Waiting for goods: it becomes a Gate as soon as ${costText(gateUpgradeCost())} is in storage${lack ? ` (short of ${lack} now)` : ''}, after older plans waiting for goods. Nothing is paid until then.</p>`; }
       else html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage. If you are short, it waits and converts once the goods come in.</p>`;
     }
-    if (b.type === 'lander' && b.owner === ME && b.built && baseMoveOn() && !baseMoveUsed(ME)) html += '<button class="btn" id="sh-mbase">Move the Command Base</button><p class="hint" id="sh-mbase-hint">Once a game. It packs up onto a huge, slow truck, drives where you send it (into a cave too) and sets up there. If the truck is destroyed, you lose.</p>';
+    if (b.type === 'lander' && b.owner === ME && b.built && baseMoveOn() && !baseMoveUsed(ME)) html += '<button class="btn" id="sh-mbase">Move the Command Base</button><p class="hint" id="sh-mbase-hint">Once a game. It packs up onto a huge, slow truck that you drive yourself, into a cave too. Then you place it like a new building. If the truck is destroyed, you lose.</p>';
     if (BDEFS[b.type].mobile) html += '<button class="btn primary" id="sh-pack">Pack up to move</button>';
     else if (b.type !== 'lander' && !(def.city && b.built)) html += `<button class="btn danger" id="sh-demolish">${b.built ? 'Dismantle' : 'Cancel site'}</button>`; // (Arrival City can't be taken down: only captured)
     html += '</div>';
@@ -10620,7 +10632,11 @@ function openBuildingSheet(b) {
       if (b.moving) { act('cancelMove', [b.id], () => { toast(`Move canceled: the ${def.name} stays where it is.`, 'info'); if (!b.dead) openBuildingSheet(b); }); sfx('click'); return; }
       sfx('click'); enterPlaceMode(b.type, b.id);
     };
-    if ($('sh-mbase')) $('sh-mbase').onclick = () => { const why = basePackWhy(ME); if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click'); closeSheet(); basePick(); };
+    if ($('sh-mbase')) $('sh-mbase').onclick = () => { const why = basePackWhy(ME); if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click');
+      if (!(performance.now() - (UI.bpArm || -1e9) < 4000)) { basePackAsk(); return; }
+      UI.bpArm = 0;
+      act('basePack', [], (no) => { if (no) { sfx('error'); toast(no, 'warn'); return; } const m = baseMoving(ME), u = m && getE(m.u); if (u) { if (INPUT.mouse !== false) selectBots([u.id], false); openBotSheet(u); } });
+    };
     if ($('sh-pack')) $('sh-pack').onclick = () => {
       const btn = $('sh-pack');
       if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = 'Tap again: you lose its land and buildings only it covers'; return; }
@@ -11681,7 +11697,7 @@ function murmurActivity(u) {
 function botActivity(u) {
   const t = u.task;
   if (BOTS[u.type].wild) return murmurActivity(u);
-  if (BOTS[u.type].mcb) { const m = baseOfTruck(u.id); return !m || m.k === 'drive' ? 'Driving to where your Command Base will stand' : m.k === 'pack' ? 'Packing up' : 'Setting up'; }
+  if (BOTS[u.type].mcb) { const m = baseOfTruck(u.id); return !m || m.k === 'drive' ? (m && m.w === 2 ? 'Waiting: right-click the map to drive it' : m && m.w ? 'Driving where you sent it' : 'Driving to where your Command Base will stand') : m.k === 'pack' ? 'Packing up' : 'Setting up'; }
   if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
@@ -12058,8 +12074,21 @@ function shieldRows(u) {
 }
 
 /** Does a robot's panel offer Recycle this unit (anything that walks or drives: not a plane, ship or train)? */
+/** Where the Command Base would stand, set down at (i, j): green on the spot it would take, red if it can't go there. */
+function baseGhost(i, j) {
+  if (!inMap(i, j)) { R.ghost = null; return; }
+  const m = baseMoving(ME), o = m ? getE(m.u) : getE(S.players[ME].lander);
+  if (!o) return;
+  const s = baseSpot(ME, i, j, Math.floor(o.x), Math.floor(o.y)), t = s.why ? tIdx(i, j) : s.t;
+  R.ghost = { type: 'lander', x: t % S.W, y: (t / S.W) | 0, ok: !s.why, hover: true };
+}
+/** The Move button: it packs up where it stands, after a second click (it can be done once a game). */
+function basePackAsk() {
+  UI.bpArm = performance.now();
+  $('sh-mbase').textContent = 'Click again to pack up'; $('sh-mbase').classList.add('danger');
+}
 /** Pick where the Command Base goes (BASE_MOVE in js/sim.js): a click on the map, down in a cave too (U shows the caves). */
-function basePick() { setMode('basego'); showBanner(`Click where your <b>Command Base</b> should set up. It needs open ground its truck can drive to.${S.ug ? ' For a cave, press <b>U</b> first.' : ''}`, null, 'Cancel'); }
+function basePick() { setMode('basego'); showBanner(`Click where your <b>Command Base</b> should stand. Green: the truck drives there and sets it up.${S.ug ? ' For a cave, press <b>U</b> first.' : ''}`, null, 'Cancel'); }
 function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.mcb && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital && !bt.sub; }
 
 /** The Recycle section of one of your robots' panels: Recycle this unit (or why not), or Keep this unit while it's on its way. */
@@ -12113,7 +12142,7 @@ function openBotSheet(u) {
       <div class="actions"><button class="btn primary" id="sh-gsel">Select it</button><button class="btn" id="sh-gauto" hidden>Back to automatic</button><button class="btn ghost" id="sh-gnext">Next Grader<kbd>⇧J</kbd></button></div>
       <p class="hint">Graders work automatically. To control one yourself, select it (click it, or <b>Shift+J</b> for each of your Graders in turn, even one resting in a building), then <b>right-click</b> ground: it drives there and waits, and takes no other jobs. <b>Right-click</b> one of your unbuilt Earthworks or Ramp sites: it works on that one, then is automatic again. It still goes to charge when it needs to, then returns. <b>Back to automatic</b> lets it pick its own jobs again.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].tunneler && typeof tunBotButtons === 'function' ? tunBotButtons(u) : ''}
-    ${u.owner === ME && BOTS[u.type].mcb ? '<div class="actions"><button class="btn primary" id="sh-bgo">Send it somewhere else</button><button class="btn" id="sh-bset">Set up here</button></div>' : ''}
+    ${u.owner === ME && BOTS[u.type].mcb ? '<div class="actions"><button class="btn primary" id="sh-bgo">Place the Command Base</button><button class="btn" id="sh-bset">Set up here</button></div><p class="hint">Right-click the map to drive the truck there; it waits for you. <b>Place</b> shows where the Command Base would stand, then the truck goes there and sets it up.</p>' : ''}
     ${u.owner === ME && BOTS[u.type].crawler && !BOTS[u.type].mcb ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tcarmy">Fill with warbots</button><button class="btn" id="sh-tcwk">Take Workers aboard</button><button class="btn" id="sh-tcout" hidden>Let them out here</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
       <p class="hint">It works automatically: your armies ride it on long marches, and Workers ride it to far jobs (if no train does), when riding is quicker (an army's panel can keep it walking). You can also control it yourself. <b>Fill with warbots</b> takes them from its Barracks (away from it, those near the carrier), <b>Take Workers aboard</b> your Workers within ${TROOP.reach} tiles of it (${BOTS.carrier.seats} aboard at most); or select robots and right-click the carrier. Then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Once out, warbots hold there and Workers take jobs there. Your orders come first: <b>Home to its Barracks</b> or <b>Drive somewhere</b> replaces an automatic ride, and everyone aboard goes along. It never drives into enemy guns or warbots. It stops before them and lets everyone out.</p>` : ''}

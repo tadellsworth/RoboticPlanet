@@ -26,6 +26,7 @@ const NEWS = [
     ['See your planet before you land', 'Custom Game shows each map as a slab of land in 3D, with its real cliffs, water, trees and deposits.', 'small'],
     ['A new mission: Stormhold', 'Learn decks, giant waves, the Lightning Rod and Shoot Legs. It is in the War chapter.', 'small'],
     ['16 war medals', 'Rise from Sergeant to Warmaster, earn war feats, or try for one of three legends. See them under Your account.', 'small'],
+    ['Drive your base truck yourself', 'Right-click to send it anywhere, like a warbot. When you place the base, a preview shows where it will stand.', 'small'],
     ['Fewer pop-ups', 'Your first road no longer brings up a message.', 'small'],
     ['28 medals to earn', 'Earn them with missions, achievements, Murmur kills and multiplayer wins. See them all and pick one to wear under Your account.', 'small'],
     ['Eight free unit medals', 'Bulwark, Torch, Skirmisher, Arc Caster, Railgunner, Vulcan Bomber, Tunneler and Destroyer. Anyone can wear them.', 'small'],

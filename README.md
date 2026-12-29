@@ -1618,7 +1618,7 @@ is a schematic from the flags; the Custom Game, the Observer and a multiplayer l
 **Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
 How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
 - **Moveable Command Base** (`settings.moveBase`, `BASE_MOVE` in js/sim.js; Custom Game → Advanced → Victory, off by default; Versus against the computer
-  only, never under the sea, in space or on Stormhold: `baseMoveWhy`). The orders `baseMove(p, i, j)` and `baseSet(p)`. The building leaves the map
+  only, never under the sea, in space or on Stormhold: `baseMoveWhy`). The orders `basePack(p)` (it packs up where it stands), `baseDrive(p, i, j)` (a right-click: the truck drives there and waits, `w` 1 then 2), `baseMove(p, i, j)` (it drives there and sets up; packs up first if it has to) and `baseSet(p)`. Placing it (`basego`) previews it under the pointer (`baseGhost`, by `baseSpot`: the very tile it will take). The building leaves the map
   (`b.away`, out of `S.buildings` and `S.bAt`, still in `S.byId` with its goods) and `BOTS.basetruck` takes its place; `S.mcb` holds each one on the move
   (`k` pack, drive or set), `players[p].moved` says the one move is used. Shots at either land on the truck (`baseTruckHit`); the truck lost, its colony is out
   (`eliminate(p, by, 'truck')`). A landing in a cave tells every rival of that cave (`c.kn` 3), so their attacks find it. The last way into its cave can't be
