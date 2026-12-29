@@ -641,8 +641,11 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
 - **Stormhold** (the owner's idea, Dec 27 2026; built Dec 28 and 29, look A, Slate Storm): README, *Stormhold*, and How to play. Plan page: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4.
   Open: seabirds and a whale (the owner picks their looks).
-- **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
+- **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of color, with the rules of The Gray Sound. The tide goes out and
   comes back on a clock: reefs that are walls at low water are open to submarines at high water.
+  **Planned Dec 29 2026, waiting for the owner's yes:** https://claude.ai/artifact/8CwuZZEkVEDVXas891yJyc (the map, the rules, three looks). The owner
+  asked for "lots of pretty sea life on this one, make it a work of art": fourteen kinds are modeled (renderer/blend/reef/life.py, with the reef and its
+  water beside it). They are only drawn, never part of a rule.
 - **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich
   Ore where they did. Factories beside one work faster until it goes off.
 
