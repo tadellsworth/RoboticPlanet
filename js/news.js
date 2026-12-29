@@ -19,7 +19,7 @@
  */
 const NEWS = [
   { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold', items: [
-    ['A new map: Stormhold', 'Open ocean with no land. You build your ground in decks. Giant waves wash over low decks, and Destroyers can shoot a deck\'s legs away so it falls into the sea.', { card: 'stormhold', name: 'Stormhold', line: 'Build your own ground on a stormy sea' }],
+    ['A new map: Stormhold', 'Open ocean with no land. You build your ground in decks. Giant waves wash over low decks, and Destroyers can shoot a deck\'s legs away so it falls into the sea.', { card: 'stormhold', name: 'Stormhold', line: 'Decks on a stormy sea, with giant waves' }],
     ['A new mission: Stormhold', 'Learn decks, giant waves, the Lightning Rod and Shoot Legs. It is in the War chapter.', 'small'],
   ] },
   { at: '2026-12-28', when: 'December 28', title: 'Two new maps, and new bridges, rail track and pipes', items: [
