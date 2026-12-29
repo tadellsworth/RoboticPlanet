@@ -387,6 +387,9 @@ function saltPaved(S) {
 /** The Salt Mirror: where a goal points once `act` ('follow', 'spread', 'break') is being picked: the marked tile; or null. */
 function saltMarked(S, act) { const A = UI.spaceAct, q = S.mission.saltMark; return A && A.kind === 'salt' && A.act === act && q ? { e: { x: q[0] % S.W, y: (q[0] / S.W) | 0 }, ui: '' } : null; }
 
+/** Stormhold: where a goal points once `act` ('low', 'legs') is being picked: the marked deck; or null. */
+function stormMarked(S, act) { const A = UI.spaceAct, q = S.mission.deckMark; if (!A || A.kind !== 'storm' || A.act !== act || !q) return null; const [i, j] = stiltAt(q[0]); return { e: { x: i + 1.5, y: j + 1.5 }, ui: '' }; }
+
 /** Under the Ice: the plate nearest (x, y) with nothing but open floor under it, no dome and no building (`th`: only one this thick). */
 function icePlateBy(S, x, y, th) {
   let best = 0, bd = Infinity;
@@ -3594,6 +3597,72 @@ const MISSIONS = [
         now(S) { return S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.type === 'tideburn' && u.task.salt !== undefined) ? 'They shoot the salt. It breaks at 20 weight.' : ''; },
         hint: 'Select your <b>Warbots</b> → <b>Break the Crust</b>, then click the marked spot under the rival column.',
         ui: '#btn-attack, #sel-crust' },
+    ],
+  },
+  // Stormhold (js/stormhold.js): a deck over a seabed field, a Lightning Rod, a giant wave with every robot dry, and a rival
+  // deck cut down by Destroyers, against a rival that only defends itself. (setup: S.mission.ore, the marked field's cell; wet,
+  // the low deck the Warbots stand on; foe, the rival decks to cut; wave, the wave it waits for: [its number, robots hit before];
+  // dry, waves with no robot hit; deckMark, what the map marks next: js/stormhold-orders-ui.js.)
+  {
+    id: 'stormhold', name: 'Stormhold', chapter: 'War',
+    brief: 'There is no land here. Build decks on the sea, put up a Lightning Rod, get your robots out of a giant wave, then drop a rival deck into the sea.',
+    intro: [
+      '<b>You build your own ground</b>, in decks of 4 by 4 tiles. Each has to touch one of yours. Buoys mark the Ore, Crystal, Stone and Oil under the water: a deck over them brings them up.',
+      '<b>Low decks</b> are cheap, but giant waves wash over them: robots are swept off and buildings damaged. <b>Raised decks</b>, home platforms and abandoned platforms stay dry.',
+      '<b>Lightning</b> stops the building it strikes for 20 seconds. A <b>Lightning Rod</b> takes every strike within 8 tiles.',
+      '<b>Take Cover</b>, on the wave\'s card, sends your robots to dry decks.',
+      '<b>Destroyers, Pikes and Mortar Pits</b> can shoot the legs out from under a deck. It falls 10 seconds later, with everything on it.',
+    ],
+    mode: 'versus', seed: 11, size: 1, rough: 1, rich: 3, biome: 'storm', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.stilts),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 40],
+    setup(S, diff) {
+      const G = S.stilt, L = getE(S.players[0].lander), M = S.mission, at = (x, y) => (STILT.small.home[1] + y) * G.cw + STILT.small.home[0] + x, X = (t) => (t % S.W) + 0.5, Y = (t) => ((t / S.W) | 0) + 0.5;
+      M.ore = at(3, 1); M.wet = at(1, 3); M.foe = [at(6, 3), at(7, 3)].slice(0, mPick([1, 1, 2], diff)); M.dry = 0; M.wave = null;
+      stiltSet(M.wet, STILT_JOB.LOW, 0); for (const c of M.foe) stiltSet(c, STILT_JOB.LOW, 1);
+      computeTerritory();
+      kit(S, ['charger', 'kiln', 'smelter', 'fab'], 4);
+      L.stock.cement += 60; L.stock.alloy += mPick([40, 34, 26], diff); L.stock.chip += 6; L.stock.fuel += 30; L.stock.ammo = (L.stock.ammo || 0) + 40;
+      // Warbots on the low deck, where the wave will come over.
+      const w = nearestTile(tIdx(...stiltMid(M.wet)), (t) => stiltCell(t) === M.wet && walkable(t) && !S.road[t] && !S.bAt[t]), r = { id: S.nextId++, owner: 0, x: X(w), y: Y(w) };
+      S.rallies.push(r);
+      for (let n = 0; n < 6; n++) { const u = addBot(0, 'warbot', X(w) - 0.3 + 0.3 * (n % 3), Y(w) - 0.2 + 0.4 * ((n / 3) | 0)); u.ammo = botMag('warbot', 0); u.task = { type: 'hold', rally: r.id, slot: n }; }
+      // Two Destroyers off the platform, and the rival's guards on its decks.
+      for (let n = 0; n < 2; n++) { const [x, y] = stiltMid(at(4, 3)), u = addBot(0, 'destroyer', x - 1 + 2 * n, y); u.task = { type: 'nhold', i: Math.floor(u.x), j: Math.floor(u.y) }; }
+      for (const c of M.foe) for (let n = 0; n < 2; n++) { const [x, y] = stiltMid(c), u = addBot(1, 'warbot', x - 0.5 + n, y); u.ammo = botMag('warbot', 1); u.task = { type: 'stand', i: Math.floor(u.x), j: Math.floor(u.y) }; }
+      G.wv.at = 1e6; // (its first wave comes once the deck and the rod are up: tick)
+      computeTerritory();
+      M.deckMark = [M.ore, 'Build a Low Deck here'];
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    /** The wave, once the player is ready for it (another one if robots were hit), and what the map marks next. */
+    tick(S, M) {
+      const G = S.stilt, w = G.wv, s = S.players[0].stats, deck = G.k[M.ore] > 0, rod = S.buildings.some((b) => !b.dead && b.owner === 0 && b.type === 'rod' && b.built), left = M.foe.find((c) => G.k[c]);
+      if (deck && rod && !M.dry && !M.wave) { w.at = S.time + STILT.wave.warn + 5; w.dir = 1; M.wave = [w.n + 1, s.waveHit || 0]; }
+      if (M.wave && w.n === M.wave[0] && !w.said) { if ((s.waveHit || 0) === M.wave[1]) M.dry = 1; M.wave = null; }
+      if (!M.dry && !M.wave && !w.said) w.at = 1e6;
+      M.deckMark = !deck ? [M.ore, 'Build a Low Deck here'] : rod && M.dry && left !== undefined ? [left, 'Shoot these legs'] : null;
+    },
+    goals: [
+      { kind: 'stormdeck', n: 1, text: 'Build a Low Deck over the marked Ore',
+        count: (P, S) => (S.stilt.k[S.mission.ore] ? 1 : 0),
+        focus: (S) => stormMarked(S, 'low'),
+        now(S) { return stiltJob(S.mission.ore) ? 'Your Workers are building the deck.' : ''; },
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Decks</b> (<kbd>6</kbd>) → <b>Low Deck</b> (<kbd>L</kbd>), then click the marked spot.',
+        ui: "#btn-build, #build-tabs [data-g='decks'], .bcard[data-deck='low']" },
+      { kind: 'built', type: 'rod', n: 1,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Lightning Rod</b> (<kbd>L</kbd>) by your Smelter, then <b>Lay road</b> (<kbd>R</kbd>).',
+        ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='rod'], #sh-layroad" },
+      { kind: 'stormdry', n: 1, text: 'Let a giant wave pass with none of your robots hit',
+        count: (P, S) => S.mission.dry,
+        now(S) { return S.stilt.wv.said ? 'The wave is coming from the east. Your Warbots stand on a low deck.' : S.mission.wave ? 'A giant wave comes soon.' : 'The wave comes once the deck and the Lightning Rod are built.'; },
+        hint: 'When the card <b>Giant wave</b> shows, press <b>Take Cover</b>. If a robot is hit, another wave comes.',
+        ui: '#storm-cover' },
+      { kind: 'stormcut', n: [1, 1, 2], text: ['Drop a rival deck into the sea', 'Drop {n} rival decks into the sea'],
+        count: (P) => P.stats.deckCut || 0,
+        focus: (S) => stormMarked(S, 'legs'),
+        now(S) { return S.stilt.tilt.some((q) => q[2] === 0) ? 'The deck is falling.' : S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.type === 'nlegs') ? 'Your Destroyers are shooting at its legs.' : ''; },
+        hint: 'Select your <b>Destroyers</b> → <b>Shoot Legs</b>, then click the marked rival deck.',
+        ui: '#sel-legs' },
     ],
   },
   {

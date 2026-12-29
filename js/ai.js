@@ -8646,7 +8646,7 @@ function aiOverreach(p, i, j, most = AI_WALK.site, guns = true) {
 
 /** Can a Bio Farm of p's standing at (cx, cy) farm tile t (i, j): fertile, free to plant, in reach, on its ground? */
 function aiFarmable(p, t, i, j, cx, cy, zone) {
-  if (!S.fert[t] || (S.res[t] && S.res[t] !== R_CROP) || S.bAt[t] || S.road[t] || S.ramp[t] || S.zone[t] !== zone || (i === cx && j === cy)) return false;
+  if (!(S.stilt ? cropSoil(t) : S.fert[t]) || (S.res[t] && S.res[t] !== R_CROP) || S.bAt[t] || S.road[t] || S.ramp[t] || S.zone[t] !== zone || (i === cx && j === cy)) return false;
   if (S.owner[t] >= 0 && S.owner[t] !== p) return false;
   const r = BDEFS.farm.radius;
   return dist2(i, j, cx, cy) <= r * r + 0.3;

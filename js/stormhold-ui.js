@@ -119,7 +119,6 @@ function stormSea(ctx, ox, oy, z) {
   const mw = S.W * z, mh = S.H * z;
   if (ox > 0 || oy > 0 || ox + mw < W || oy + mh < H) {
     const p = new Path2D(); p.rect(0, 0, W, H); p.rect(ox, oy, mw, mh); ctx.fillStyle = 'rgba(6,11,17,0.55)'; ctx.fill(p, 'evenodd');
-    ctx.strokeStyle = 'rgba(170,196,206,0.22)'; ctx.lineWidth = Math.max(1, z * 0.05); ctx.strokeRect(ox, oy, mw, mh);
   }
   stormBuoys(ctx, ox, oy, z, T);
   const seen = (c, m) => { const [i, j] = stiltAt(c); return ox + (i + 5 + m) * z > 0 && ox + (i - 1) * z < W && oy + (j + 7 + m) * z > 0 && oy + (j - 1.5) * z < H; };

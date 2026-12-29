@@ -375,13 +375,16 @@ function stiltWash(n) {
 function stiltCover(p) {
   const w = S.stilt.wv;
   if (!w.said) return { n: 0, why: 'No wave is coming.' };
-  const groups = new Map(), full = {};
+  const groups = new Map(), full = {}, wet = S.bots.filter((u) => u.owner === p && stiltWet(u));
+  const r = Math.min(3, Math.ceil((Math.sqrt(wet.filter(isArmy).length) + 1) / 2)); // (an army stands spread out round the spot it's sent to: dry all round)
+  const deep = (t) => { const i = t % S.W, j = (t / S.W) | 0; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (!inMap(i + a, j + b) || !stiltDry(stiltCell(tIdx(i + a, j + b)))) return false; return true; };
   let n = 0, out = 0;
-  for (const u of S.bots) {
-    if (u.owner !== p || !stiltWet(u)) continue;
+  for (const u of wet) {
     out++;
     const z = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
-    const to = nearestTile(tIdx(Math.floor(u.x), Math.floor(u.y)), (t) => S.terrain[t] === T_GROUND && walkable(t) && !S.bAt[t] && S.zone[t] === z && stiltDry(stiltCell(t)) && (full[t] || 0) < 3);
+    const at = tIdx(Math.floor(u.x), Math.floor(u.y)), ok = (t) => S.terrain[t] === T_GROUND && walkable(t) && !S.bAt[t] && S.zone[t] === z && stiltDry(stiltCell(t)) && (full[t] || 0) < 3;
+    let to = isArmy(u) ? nearestTile(at, (t) => ok(t) && deep(t)) : -1;
+    if (to < 0) to = nearestTile(at, ok);
     if (to < 0) continue;
     if (isArmy(u)) { const c = stiltCell(to), g = groups.get(c) || [to, []]; g[1].push(u.id); groups.set(c, g); n++; continue; }
     full[to] = (full[to] || 0) + 1;

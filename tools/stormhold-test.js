@@ -6,6 +6,7 @@
 //   legs    shooting legs away, tipping, mending, falling
 //   sky     lightning, Lightning Rods, calm spells, slow aircraft
 //   rivals  what a rival makes of it all (js/stormhold-ai.js)
+//   mission the mission Stormhold, played through at every level
 //   saves   saves and the multiplayer check
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -47,7 +48,7 @@ const mine = () => turn++ % share[1] === share[0];
 const only = process.argv[2], part = (name, fn) => { if (only && only !== name) return; const t = Date.now(); fn(); console.log(`${name}: done in ${((Date.now() - t) / 1000).toFixed(1)} s`); };
 const run = world();
 /** A check: its code says what is wrong (say), nothing if all is well. */
-const is = (code, what) => { if (!mine()) return; let r; try { r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${code}; return bad.join('; ');`); } catch (e) { r = 'threw ' + (e.stack || e).toString().split('\n').slice(0, 4).join(' | '); } ok(!r, `${what}: ${r}`); };
+const is = (code, what) => { if (!mine()) return; let r; try { r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${code}; return bad.join('; ');`); } catch (e) { r = 'threw ' + (e.stack || e).toString().split('\n').slice(0, 9).join(' | '); } ok(!r, `${what}: ${r}`); };
 
 
 part('map', () => {
@@ -106,6 +107,19 @@ part('rivals', () => {
   for (const lv of ['normal', 'sovereign']) is(`start({ humans: [0], difficulty: '${lv}', seed: 5 }); secs(200); const k = G().k.filter((v, c) => v && G().o[c] === 1 && v < 3).length, B = (t) => S.buildings.filter((b) => !b.dead && b.built && b.owner === 1 && b.type === t).length; say(k >= 5, k + ' decks after 200 s'); say(B('mine') && B('smelter') && B('kiln'), 'no mine, Smelter or Cement Works'); G().wv.at = S.time + 41; G().wv.said = 0; secs(38); say((S.players[1].stats.waveCover || 0) > 0, 'no cover');`, 'A rival grows, ' + lv);
   is(`start({ humans: [0], difficulty: 'hard' }); quietSky(); secs(5); const a = deck(by(3, 1), 1), b = deck(by(4, 1), 1), c = deck(by(1, -1), 1); put(0, 'depot', stiltTiles(b)[5]); put(0, 'smelter', stiltTiles(b)[9]); computeTerritory(); say(stiltAiWorth(0, a) > stiltAiWorth(0, c) && stiltAiWorth(0, c) === 0, 'worth'); const [x, y] = stiltMid(by(5, 3)), D = one(1, 'destroyer', x, y); D.mag = 20; stiltAiCut(1, []); say(D.task && D.task.type === 'nlegs' && (D.task.c === b || D.task.c === a), 'sent at ' + JSON.stringify(D.task));`, 'It cuts what costs the most');
   is(`const go = () => { start({ humans: [0], difficulty: 'hard' }); secs(150); return hashState(); }; say(go() === go(), 'two of the same game part');`, 'The same game twice');
+});
+
+part('mission', () => {
+  for (let d = 0; d < 5; d++) is(`globalThis.UI = { sel: [] }; const k0 = MISSIONS.findIndex((m) => m.id === 'stormhold'), Q = MISSIONS[k0]; newGame(missionOptions(k0, ${d}));
+    const M = S.mission, met = (n) => goalState(Q.goals[n], M.diff).done, all = [0, 1, 2, 3], bots = (k) => S.bots.filter((u) => u.owner === 0 && !u.dead && u.type === k);
+    secs(2); say(bots('warbot').length >= 6 && bots('destroyer').length === 2, 'army ' + bots('warbot').length + ' ' + bots('destroyer').length); say(all.every((n) => !met(n)), 'met at the start: ' + all.filter(met)); say(M.deckMark && M.deckMark[0] === M.ore, 'no mark');
+    for (const t of ['smelter', 'fab', 'kiln', 'charger']) say(S.buildings.some((b) => b.owner === 0 && b.type === t && b.built), 'no ' + t);
+    for (const g of Q.goals) { g.now && g.now(S); g.focus && g.focus(S); g.count && g.count(S.players[0], S); }
+    say(ORDERS.deck(0, M.ore, J.LOW) === '', 'deck: ' + ORDERS.deck(0, M.ore, J.LOW)); say(till(() => met(0), 120), 'no deck');
+    say(!G().wv.said, 'the wave came early'); const sm = S.buildings.find((b) => b.owner === 0 && b.type === 'smelter'), s = nearestTile(tIdx(sm.x, sm.y), (t) => canPlace(0, 'rod', t % S.W, (t / S.W) | 0).ok); applyOrder(0, 'place', ['rod', s % S.W, (s / S.W) | 0]); lane(s); say(till(() => met(1), 240), 'no rod: ' + JSON.stringify(S.buildings.filter((b) => b.type === 'rod').map((b) => [b.x, b.y, b.built, b.status])));
+    say(till(() => G().wv.said, 12), 'no wave'); const r = ORDERS.takeCover(0); say(r.n >= 6, 'cover ' + r.n + ' ' + r.why); say(till(() => met(2) || (!G().wv.said && !M.wave), 90) && met(2), 'robots were hit: ' + S.players[0].stats.waveHit);
+    for (let n = 0; n < 3 && !met(3); n++) { secs(1.2); say(!!M.deckMark, 'nothing marked'); if (!M.deckMark) break; const c = M.deckMark[0], q = ORDERS.deckLegs(0, bots('destroyer').map((u) => u.id), c); say(q.n >= 1, q.why); say(till(() => !G().k[c], 200), 'the deck stands: ' + G().leg[c] + ' ' + JSON.stringify(bots('destroyer').map((u) => [u.x | 0, u.y | 0, u.task, u.mag]))); }
+    say(till(() => M.result === 'won', 5), 'not won: ' + M.result + ' ' + all.map(met));`, `the mission on level ${d}`);
 });
 
 part('saves', () => {
