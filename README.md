@@ -7664,8 +7664,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   fastest win per map type and rival level, most robots, most buildings (not Walls, Gates or Ramps), longest game and
   most land held, from single-player Versus and Colony games (`metaCounts`: no mission, no multiplayer, no autopilot,
   and never Boosts, rival bans or Unlimited resources at any point, `metaAssisted`). The end screen (`#o-meta`) lists
-  the records a game beat (one it set where there was none isn't news, except a first win on a map type and level) and
-  the achievements it earned. **Achievements** (`ACHIEVEMENTS`, 39, `terrafall.achievements`): victories from the
+  the records a game beat (one it set where there was none isn't news, except a first win on a map type and level);
+  `#o-won` has a card for each achievement and medal it earned. **Achievements** (`ACHIEVEMENTS`, 45, `terrafall.achievements`): victories from the
   result (a win; on Hard; by Domination; on the Uplinks; by Territories; a free-for-all; on every map type; each doctrine beaten at
   Medium or harder, and all five; no Pulse Turret site placed, Normal or Hard; **Full escort**, a rival Command Base
   taken with `STORM_MIN` (20) of your armed robots within `STORM_R` of it, counted each second before it fell,
@@ -9531,11 +9531,13 @@ alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must
 `node tools/net-retry-test.js`, `node tools/open-games-e2e.js`, `node tools/host-settings-e2e.js`, `node tools/net-busy-e2e.js`.
 
 **Medals beside names** (`js/medals.js`, `relay/src/medals.js`, `art/medals/<id>.webp`). Each player has one: `#mp-medal`
-beside the name on the Multiplayer screen opens the picker (`#mp-medals`); the first time it's a random one of the eight free
-ones. **Earned** ones (`MEDALS_EARNED`, 22: a mission chapter finished, or an achievement, five of them for multiplayer
-wins: `metaMulti` in `js/goals.js`, from the lifetime stats' count) join the picker once earned (`medalsEarned`, read from this
+beside the name on the Multiplayer screen opens the picker (`#mp-medals`); the first time it's a random one of the 16 free
+ones. **Earned** ones (`MEDALS_EARNED`, 28: a mission chapter finished, or an achievement, five of them for multiplayer
+wins, `metaMulti` in `js/goals.js`, from the lifetime stats' count, and six for the first of each kind of Murmur killed) join the picker once earned (`medalsEarned`, read from this
 device's progress each time, so nothing more is stored but which were already told of, `terrafall.medalsSeen`). The end screen
-names a new one (`medalsNew`). **Your account** (`#ac-show`, `medalShow`) lists all of them, what earns each and how far along,
+has a card for each achievement and medal the game earned (`#o-won`, `metaWon`; Wear on it). **Murmur kills:** the killer is known only as the hit lands
+(`HITBY`, set by `damageFrom` and `killFrom` in `js/sim.js` for guns, shells, missiles and ships; `DMGBY` for an army robot's shot): `killBot` tells
+`metaSlew`, which notes it outside `S` for this player alone, and it's earned at the next second's look (`metaDeeds`). A new weapon that can hit the Murmur uses `damageFrom`. **Your account** (`#ac-show`, `medalShow`) lists all of them, what earns each and how far along,
 Wear, the achievements, and *Have a code?*, signed in or not. The relay can't check an earned one and takes the page's word
 (`FREE` in `relay/src/medals.js`). The pick is kept in `terrafall.medal` (saved with the account) and shown by `medalHtml(ic)` in the lobby, in the countdown
 and on the list of open games. In each lobby the page says `icon {ic}` (relay cap `icon`; an older relay is told nothing),

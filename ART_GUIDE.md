@@ -5540,6 +5540,7 @@ the upper left (the owner's pick of three looks, Dec 28 2026). They show at 25 t
 **Supreme Commander** (id `creator`, 160 px, shown larger), is the owner's pick of Dec 29 2026: a red enamel star edged in gold, a steel longsword down
 its front, eight gold missiles with red noses behind (`node supreme-masks.js`, then `python3 supreme.py`, in an empty folder). To make one: draw its emblem in `tools/medals/masks.js` (white is
 high, black is the field), add it to `K`, `MA` and `EN` in `tools/medals/medal.py`, run `node masks.js` and then `python3 medal.py` in an empty folder,
-and scale `B-<id>.png` to 128. The 22 earned ones (the owner's yes, Dec 29 2026) have a frame that says how they were won: a gold laurel wreath for
+and scale `B-<id>.png` to 128. The first 22 earned ones (the owner's yes, Dec 29 2026) have a frame that says how they were won: a gold laurel wreath for
 missions, a gold star for achievements, crossed swords for multiplayer (`node earned-masks.js`, then `python3 earned.py`, with `medal.py` beside it;
-scale `e-<id>.png` to 128). Then name it in `js/medals.js` and `relay/src/medals.js`.
+scale `e-<id>.png` to 128). The six Murmur ones (the owner's yes the same day) have a ring of pewter claws and purple crystals
+(`murmur-masks.js`, `murmur.py`, with `earned.py` beside it), and the eight free unit ones show the unit from above, nose up (`unit-masks.js`, `units.py`). Then name it in `js/medals.js` and `relay/src/medals.js`.

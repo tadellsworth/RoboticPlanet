@@ -118,7 +118,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await b.click('#mp-medal'); await b.click('#md-grid [data-medal="bison"]');
     check('medals: a pick is taken and the picker closes', (await see(b, '#mp-medal img'))[0] === 'bison' && await b.evaluate(() => document.getElementById('mp-medals').hidden));
     await c.click('#mp-medal'); await shot(c, 'medals-pick-1280');
-    check('medals: eight to pick from, the creator\'s not among them, no code to type when signed out', (await see(c, '#md-grid img')).length === 8 && !(await see(c, '#md-grid img')).includes('creator') && !(await txt(c, '#md-code')));
+    check('medals: sixteen to pick from, the creator\'s not among them, no code to type when signed out', (await see(c, '#md-grid img')).length === 16 && !(await see(c, '#md-grid img')).includes('creator') && !(await txt(c, '#md-code')));
     await c.click('#md-grid [data-medal="murmur"]');
     await a.click('#mp-medal'); await a.click('#md-code'); await a.fill('#md-in', 'nope'); await a.click('#md-ok');
     check('medals: a wrong code says so', await until(a, () => /doesn't work/.test(document.getElementById('md-say').textContent)));

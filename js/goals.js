@@ -427,7 +427,20 @@ const ACHIEVEMENTS = [
   { id: 'mp-50', name: 'Fifty wins online', text: 'Win 50 multiplayer games against other people.', of: () => 50, have: () => Math.min(50, metaMpWins()) },
   { id: 'mp-ffa', name: 'Free-for-all winner', text: 'Win a multiplayer free-for-all between four colonies.' },
   { id: 'coop-win', name: 'Co-op winner', text: 'Win a co-op game with a friend.' },
+  // The Murmur: the first of each kind you kill (metaSlew)
+  { id: 'slay-scuttler', name: 'Scuttler killed', text: 'Kill a Scuttler. These small, fast Murmur come out of nests at night.' },
+  { id: 'slay-brute', name: 'Brute killed', text: 'Kill a Brute, the armored Murmur that tears up roads.' },
+  { id: 'slay-leech', name: 'Leech killed', text: 'Kill a Leech, the Murmur that drains power.', tip: 'Set the Murmur to Active to meet one.' },
+  { id: 'slay-spitter', name: 'Spitter killed', text: 'Kill a Spitter, the Murmur that attacks from a distance.', tip: 'Set the Murmur to Active to meet one.' },
+  { id: 'slay-sapper', name: 'Sapper killed', text: 'Kill a Sapper, the Murmur that tunnels under Walls.', tip: 'Set the Murmur to Active to meet one.' },
+  { id: 'slay-harrow', name: 'Harrow killed', text: 'Kill a Harrow, the largest Murmur. It takes a real army or a lot of guns.' },
 ];
+
+/**
+ * One of the Murmur killed by player p (from killBot, inside a simulation step: only noted here, outside S, and earned at
+ * the next second's look). Yours if the last hit was your robot's, gun's, missile's or ship's.
+ */
+function metaSlew(type, p) { if (isMe(p) && UI.inGame) { if (META.slewFor !== S) { META.slewFor = S; META.slew = new Set(); } META.slew.add(type); } }
 
 /** Multiplayer wins against people, on all of this player's devices. */
 function metaMpWins() { const r = statsSum(statsRead()).g.mp; return r ? r.w : 0; }
@@ -447,15 +460,36 @@ function metaMulti(won) {
 function metaScenOver(won) {
   const box = $('o-meta');
   if (box) { box.hidden = true; box.innerHTML = ''; }
+  metaWon(null); // (last game's cards away)
   try {
-    const had = !!metaAchieved()['coop-win'];
+    if (META.for !== S) metaStart();
+    if (metaWatched() && !metaAssisted()) metaDeeds();
     metaMulti(won);
-    const a = ACHIEVEMENTS.find((x) => x.id === 'coop-win');
-    if (box && !had && metaAchieved()['coop-win']) {
-      box.innerHTML = [`Achievement: ${a.name}. ${a.text}`, ...medalsNew()].map((t) => `<div class="om-ach"><i aria-hidden="true">◆</i><span>${esc(t)}</span></div>`).join('');
-      box.hidden = false;
-    }
+    metaWon(META.game.f.ach);
+    metaFlush(true);
   } catch (e) { console.error('Terrafall: the co-op win was missed.', e); }
+}
+
+/**
+ * The end screen's cards (#o-won): each achievement earned in this game (`ach`: their ids) and each new medal, with its
+ * picture; one that brings a medal is one card. Each shown once a game (g.f.saidA).
+ */
+function metaWon(ach) {
+  const box = $('o-won'), f = META.game ? META.game.f : {}, said = f.saidA || [];
+  if (!box) return;
+  const cards = [], put = (key, medal, kick, name, text) => { if (!said.includes(key)) { said.push(key); cards.push([medal, kick, name, text]); } };
+  if (ach) {
+    for (const id of ach) {
+      const a = ACHIEVEMENTS.find((x) => x.id === id), k = medalOf(id);
+      if (a) put(k || id, k, k ? 'New medal' : 'Achievement', k && MEDALS_EARNED[k].row !== 'The Murmur' ? MEDALS[k] : a.name, a.text);
+    }
+    for (const k of medalsNew()) put(k, k, 'New medal', MEDALS[k], medalHow(k, true));
+    if (cards.length) { f.saidA = said; META.gamesDirty = true; }
+  }
+  cards.sort((a, b) => !!b[0] - !!a[0]); // (medals first)
+  box.innerHTML = cards.map(([k, kick, name, text], i) => `<div class="ow${k ? ' ow-m' : ''}" style="--i:${Math.min(i, 8)}">${k ? medalHtml(k) : '<b class="ow-a" aria-hidden="true">★</b>'}<span><small>${kick}</small><b>${esc(name)}</b><em>${esc(text)}</em></span>${k ? `<button type="button" class="btn small" data-wear="${k}">Wear</button>` : ''}</div>`).join('');
+  box.classList.toggle('one', cards.length === 1);
+  box.hidden = !cards.length;
 }
 
 /** Earn one (once, ever, on this device): a message in a game still going, the end screen's list otherwise. */
@@ -524,6 +558,7 @@ function metaHordeOver(g) {
 function metaDeeds() {
   const A = metaAchieved(), P = S.players[ME];
   if (S.horde && !S.scen) metaHordeTick(A, P);
+  if (META.slewFor === S && META.slew.size) { for (const t of META.slew) metaEarn('slay-' + t); META.slew.clear(); }
   if (!A.ropeway && S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'ropeway' && b.far)) metaEarn('ropeway');
   if (!A.train && metaMade(P, 'freight') > 0) metaEarn('train');
   if (!A.nest && S.mode === 'colony' && S.wildlife && (P.stats.captured || 0) > 0) metaEarn('nest');
@@ -592,12 +627,13 @@ function metaTick(dt) {
 /* ------------------------------------------------------------------ the end of a game */
 
 /**
- * From the end screen (showGameOver, showMissionOver): the result's records and achievements, listed under the stats
- * (#o-meta). A game's win counts once, even if the screen comes up again (playing on past a victory, then losing).
+ * From the end screen (showGameOver, showMissionOver): the result's records, listed under the stats (#o-meta), and what
+ * was earned, on cards above them (#o-won: metaWon). A game's win counts once, even if the screen comes up again (playing on past a victory, then losing).
  */
 function metaGameOver() {
   const box = $('o-meta');
   if (box) { box.hidden = true; box.innerHTML = ''; }
+  metaWon(null); // (last game's cards away)
   if (!S || !S.players[ME]) return;
   try {
     if (META.for !== S) metaStart();
@@ -663,8 +699,7 @@ function metaGameOver() {
     if (f.pace) lines.push(['badge', `${metaModNames(f.pace)} changes the pace of a game, so this win isn't counted among the fastest wins.`]);
     const fell = RECORD_KINDS.filter(([kind]) => f.fell && f.fell[kind] !== undefined && R0[kind] && R0[kind].k === g.k);
     if (fell.length) lines.push(['rec', (f.fast ? 'And ' : 'New ') + (fell.length > 1 ? 'records: ' : 'record: ') + fell.map(([kind, , said, fmt]) => `${said} ${fmt(R0[kind].v)}`).join(', ') + '.']);
-    for (const id of f.ach || []) { const a = ACHIEVEMENTS.find((x) => x.id === id); if (a) lines.push(['ach', `Achievement: ${a.name}. ${a.text}`]); }
-    for (const t of medalsNew()) lines.push(['ach', t]);
+    metaWon(f.ach || []);
     // (Each said once: played on past a victory and then lost, the second end screen has only what's new since.)
     const said = f.said || [], fresh = lines.filter(([, t]) => !said.includes(t));
     f.said = said.concat(fresh.map(([, t]) => t)); META.gamesDirty = true; metaFlush(true);
