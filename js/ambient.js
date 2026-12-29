@@ -60,6 +60,7 @@ const AMB_GROW = {
   lunar: { kind: 'dust', fill: '#a2a4a9', shade: '#6c6e73', slow: 1.6 },
   geode: { kind: 'dust', fill: '#a094a8', shade: '#5a4e66', slow: 1.6 },
   salt: { kind: 'dust', fill: '#eef3f6', shade: '#b4c2cc', slow: 1.6 },
+  storm: { kind: 'dust', fill: '#93a1a8', shade: '#4a545a', slow: 1.6 },
   seafloor: { kind: 'dust', fill: '#8a928c', shade: '#4c5654', slow: 1.6 }, // (silt settling over them)
 };
 
@@ -141,7 +142,7 @@ function ambWeather() {
  * on Ultra), each cloud a cluster of soft puffs, then laid over the view in one draw, darkening it a little.
  */
 function drawCloudShadows(ctx, ox, oy, z) {
-  if (!WX_ON || gfxStep() === 'saver' || S.hollow || S.ocean || S.geode || S.salt || viewBiome() === 'lunar' || viewBiome() === 'hollow') return;
+  if (!WX_ON || gfxStep() === 'saver' || S.hollow || S.ocean || S.geode || S.salt || S.stilt || viewBiome() === 'lunar' || viewBiome() === 'hollow') return;
   const sun = ambLight(AMB.sun);
   if (sun < 0.01) return;
   const C = AMB.cloud, wx = ambWeather(), cover = C.cover + C.coverWx * wx, seed = (S.seed || 1) | 0;

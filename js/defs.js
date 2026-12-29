@@ -75,6 +75,8 @@ const BIOMES = {
   // The Geode's own look (js/geode.js): forced by its map type (SHAPE_PRESETS geode), never offered by the biome picker.
   geode: { name: 'The Geode', kind: 'Hollow crystal', region: 'the Geode', plants: 0, silent: true, desc: 'The inside of a hollow crystal, lit by daylight through cracks in the roof. Large crystals redirect the light.' },
   // The Salt Mirror's own look (js/salt.js): forced by its map type (SHAPE_PRESETS salt), never offered by the biome picker.
+  // Stormhold's own look (js/stormhold.js): forced by its map type (SHAPE_PRESETS stilts), never offered by the biome picker.
+  storm: { name: 'The Long Sea', kind: 'Open ocean', region: 'the Long Sea', plants: 0, silent: true, desc: 'Open ocean under a storm that never ends, with steel platforms on legs.' },
   salt: { name: 'The Salt Mirror', kind: 'Salt flat', region: 'the Salt Mirror', plants: 0.1, silent: true, desc: 'A salt flat under an inch of water that reflects the sky. Desert islands, cacti and pools of deep brine.' },
   seafloor: { name: 'The Gray Sound', kind: 'Ocean floor', region: 'the Gray Sound', plants: 0.08, silent: true, desc: 'The floor of the southern sea, always dark: gray sand, glowing kelp, sea caves, hot vents and trenches.' },
 };
@@ -82,7 +84,7 @@ const BIOMES = {
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
  * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's.
  */
-const BIOME_ART = { geode: 'desert', salt: 'desert' }; // (the Geode's floor and rock are its own, laid over the ground: js/geode-ui.js; so is the Salt Mirror's salt: js/salt-ui.js)
+const BIOME_ART = { geode: 'desert', salt: 'desert', storm: 'desert' }; // (the Geode's floor and rock are its own, laid over the ground: js/geode-ui.js; so is the Salt Mirror's salt: js/salt-ui.js)
 /** The biome whose art draws biome b. */
 function artBiome(b) { return BIOME_ART[b] || b; }
 // (New biomes go on the end: the new-game screen saves the choice as its place in this list.)
@@ -92,7 +94,7 @@ function biomeAllowed(key, shape) {
 }
 /** Mixed scenery belongs on the largest surface maps on Ithaca I. Argos is a separate world. */
 function secondBiomeAllowed(key, primary, size, shape) {
-  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.geode && !SHAPE_PRESETS[shape]?.salt && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
+  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.geode && !SHAPE_PRESETS[shape]?.salt && !SHAPE_PRESETS[shape]?.stilts && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
     key !== primary && key !== 'lunar' && BIOME_ORDER.includes(key) && biomeAllowed(key, shape);
 }
 const PLANT_KINDS = 6; // decorative plant varieties per biome
@@ -1402,6 +1404,10 @@ const SHAPE_PRESETS = [
   // The Vale (js/world.js, valePlan): each colony behind its own ridge with two gates, three lanes across the low valley between.
   { name: 'The Vale', kind: 'classic', group: 'divided', line: 'A rich valley between two ridges.', added: '2026-12-28', blurb: 'Each colony is behind its own ridge with two gates, one wide and one narrow. The richest fields and the Trade Post are in the low valley between the ridges. From Medium up, two rocks divide it into three lanes. In 2 vs 2, allies share a ridge, one behind each gate.', w: 1, h: 1, vale: true, minLevels: 3, players: 4, evenOnly: true, pair4: true,
     tip: 'The Vale: a ridge protects your colony, with a wide gate and a narrow one. The richest Ore, Crystal and Oil are in the valley past it. Your wide gate faces your rival\'s narrow gate. Claim the fields with Outposts, and hold the gates with Walls and turrets (Paths, Walls).' },
+  // Stormhold (js/stormhold.js, STILT): open sea with no land, decks on legs, giant waves and lightning. Two to four; one size for two, one for more. Always its own look.
+  { name: 'Stormhold', kind: 'special', group: 'surface', line: 'No land: build decks on the sea.', pic: 'stormhold', added: '2026-12-29', blurb: 'Open ocean with no land. You build your ground in decks. Low decks are cheap, but giant waves wash over them. Raised decks stay dry. Destroyers can shoot the legs out from under a deck, and it falls into the sea with everything on it.', w: 1.8, h: 0.857, stilts: true, naval: true, flat: true, noMurmur: true, players: 4, minSize: 1, maxSize: 1, noRandom: true,
+    look: 'Dark, stormy open ocean with steel platforms on legs.',
+    tip: 'Stormhold: there is no land, so build decks (Build, Decks). Buoys mark deposits on the seabed: build a deck over them to mine them. Giant waves wash over low decks and push robots into the sea. Press Take Cover when one is coming. Destroyers can shoot a deck\'s legs away, and it falls with everything on it.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden: true`, which newGame plays only when a test asks for it by its index)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }
@@ -2739,6 +2745,15 @@ const BDEFS = {
     name: 'Earthworks', desc: 'A job for a Grader (Build → Terraform): ground to raise, lower, fill or dig, or a Ramp to remove. When the Grader is done, the site disappears and the ground stays changed.',
     cost: { stone: 1 }, earthwork: true, armor: 4, buildTime: 20,
   },
+  // (Stormhold, js/stormhold.js: a job on a deck, planned from the Decks tab; its cost and time are its own, its job b.dk. Not in the build menu.)
+  deck: {
+    name: 'Deck', desc: 'A Worker builds this deck, sea wall or leg repair from the deck beside it. It is paid for from storage.',
+    cost: { cement: 12, alloy: 2 }, deck: true, stilts: true, armor: 4, buildTime: 20,
+  },
+  rod: {
+    name: 'Lightning Rod', short: 'Rod', desc: 'Takes every lightning strike within 8 tiles, so your buildings stay on. For 40 seconds after a strike, factories within 4 tiles of it work a third faster.',
+    cost: { alloy: 4, chip: 1 }, stilts: true, armor: 8, buildTime: 10,
+  },
   // Terraforming, stage 2 (SOIL, GROVE, IRR, SHIFT): on the Terraform tab. `t2`: the player's alone (rivals never build them).
   composter: {
     name: 'Composter', desc: 'Improves the soil around it. Haulers bring a Fiber and a Stone for each batch. Every open tile in reach gets richer over time, from barren to improving to rich. Bio Farms can plant on rich soil, and crops on richer soil grow faster and give more Fuel.',
@@ -2993,14 +3008,14 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['pdome', 'harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'rod', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['pdome', 'kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'platemill', 'machineshop', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'terminal', 'portal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'rod', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];

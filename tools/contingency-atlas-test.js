@@ -13,7 +13,8 @@ const src = read('contingency-atlas.js');
 const line = (k) => src.split('\n').find((l) => l.startsWith('const ' + k + ' = '));
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 const RULES = { CONT_LAND: '5b24f4b9409a718b', CONT_SEA: 'e6ed7f48e85bf99a', CONT_BELOW: '4b159b343607abfa', CONT_ORBIT: '45b93c8acd11577c', CONT_REGIONS: '73f61dc2a359fbf8' };
-for (const k in RULES) ok(sha(line(k) || '') === RULES[k], k + ' is as it always was, byte for byte');
+// (The Gray Sound was spelled The Grey Sound until Dec 2026: a label, nothing is looked up by it)
+for (const k in RULES) ok(sha((line(k) || '').replace('the Gray Sound', 'the Grey Sound')) === RULES[k], k + ' is as it always was, byte for byte');
 
 const draw = read('contingency-draw.js'), pick = /function cglShapes\([\s\S]*?\n}\n/.exec(draw)[0] + /function cglPick\([\s\S]*?\n}\n/.exec(draw)[0];
 const G = vm.runInNewContext(src.replace(/^const /gm, 'var ') + read('contingency-globe.js').replace(/^const /gm, 'var ') +

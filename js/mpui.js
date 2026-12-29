@@ -22,7 +22,7 @@ const MP_ERRORS = {
 /** Open the Multiplayer screen (code: a room to join, from a shared link). */
 function openMulti(code) {
   $('screen-mp').hidden = false; $('mp-note').hidden = true;
-  $('mp-name').value = netName();
+  $('mp-name').value = netName(); medalOpen(false);
   if (code) $('mp-code').value = code;
   mpInvite(code || '');
   mpView(NET.state === 'lobby' ? 'lobby' : 'connect');
@@ -97,6 +97,7 @@ function mpName() {
 }
 
 function initMulti() {
+  initMedals();
   $('m-multi').onclick = () => { sfx('click'); openMulti(); };
   $('mp-back').onclick = (e) => { if (mpTwice(e)) return; sfx('click'); if (NET.state === 'lobby' || NET.state === 'connecting') mpLeaveLobby(); closeMulti(); };
   $('mp-host').onclick = () => {
@@ -402,7 +403,7 @@ function mpSummary(size = menuSize()) {
   const otherBiome = chosenSecondBiome(m, size), own = m.shapeRnd ? '' : mapLook(m.shape), sea = own === 'seafloor'; // (own: the map's look, whatever the biome picked)
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
-  else bits.push(m.shapeRnd ? RND_MAPS[rndMapsOk(m.shapeRnd)].say : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' || own === 'geode' || own === 'salt' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
+  else bits.push(m.shapeRnd ? RND_MAPS[rndMapsOk(m.shapeRnd)].say : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' || own === 'geode' || own === 'salt' || own === 'storm' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
   if (!colony && menuVictory() !== 'capture') bits.push(VICTORY[menuVictory()].name);
   if (m.nuke && !sea) bits.push('Nuclear race');
@@ -494,6 +495,7 @@ function mpPlanet(st, places) {
   if (own === 'lunar') ensureSkyArt(SHAPE_PRESETS[st.shape]); // (the space maps' planet)
   if (own === 'geode') ensureGeodeArt();
   if (own === 'salt') ensureSaltArt();
+  if (own === 'storm') ensureStormArt();
   mpBackdrop(known && (own || !st.biomeRnd) && ownKey(BIOMES, own || st.biome) ? own || st.biome : ''); // (a region of the game's own, nothing else a host may send: it becomes a picture's address)
   if (!known) return;
   const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[own || st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
@@ -581,7 +583,7 @@ function renderLobby() {
   const person = (s, col, also, eye) => {
     const at = seated.indexOf(s.seat), c = s.on && at >= 0 ? hues[at] : col;
     return `<li class="${s.on ? '' : 'off'}${host && teams ? ' mp-swap' : ''}${s.ready && s.on ? ' ready' : ''}${s.seat === NET.seat ? ' me' : ''}" data-seat="${s.seat}" style="${mpCardStyle(c)}"><i class="mp-base" aria-hidden="true"></i><span class="dot" style="background:${c}"></span>`
-      + `<span class="mp-who"><small class="mp-sign">${eye || mpSignOf(c)}</small><span class="nm">${esc(s.name)}</span></span><span class="mp-tags">${plates(s)}</span>${also ? `<small class="mp-also">${also}</small>` : ''}${onlineTools(s)}</li>`;
+      + `<span class="mp-who"><small class="mp-sign">${eye || mpSignOf(c)}</small><span class="nm">${medalHtml(s.ic)}${esc(s.name)}</span></span><span class="mp-tags">${plates(s)}</span>${also ? `<small class="mp-also">${also}</small>` : ''}${onlineTools(s)}</li>`;
   };
   // The computer's places, each with its doctrine: the host picks it here (a dropdown), and it goes round with the
   // settings (st.styles, by player slot: a choice stays with its colony), so every device deals the same. The rows are
@@ -918,7 +920,7 @@ function mpLaunch(m) {
     if (k >= cols && !P) continue;
     const share = k >= cols, side = share ? 0 : def ? (P ? 0 : 1) : s.teams ? (k < 2 ? 0 : 1) : s.horde ? (P ? 0 : 1) : k % 2;
     if (s.horde && !P) continue;
-    rows[side].push(`<li style="${mpCardStyle(share ? LOOK_BASE.colors[+(look[s.coopCol || 0] ?? 0)] : c)}" class="${k === NET.me ? 'me' : ''}"><i class="mp-base"></i><span><small>${P ? (share ? 'Co-op partner' : mpSignOf(c)) : 'Computer'}</small><b>${esc(P ? P.name : LOOK_BASE.signs[+(look[k] ?? k)] || 'Computer')}</b></span></li>`);
+    rows[side].push(`<li style="${mpCardStyle(share ? LOOK_BASE.colors[+(look[s.coopCol || 0] ?? 0)] : c)}" class="${k === NET.me ? 'me' : ''}"><i class="mp-base"></i><span><small>${P ? (share ? 'Co-op partner' : mpSignOf(c)) : 'Computer'}</small><b>${P ? medalHtml((NET.seats.find((q) => q.seat === P.seat) || {}).ic) : ''}${esc(P ? P.name : LOOK_BASE.signs[+(look[k] ?? k)] || 'Computer')}</b></span></li>`);
   }
   mpBases();
   for (let c = 0; c < 4; c++) el.style.setProperty('--mpb' + c, $('screen-mp').style.getPropertyValue('--mpb' + c));

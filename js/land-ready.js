@@ -86,7 +86,7 @@ function landStandIn(b) {
 
 /** Does the map in S wear the natural ground (once its pictures are in: landStart)? */
 function landNew() {
-  if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || S.geode || S.salt || graveShape()) return false; // (floors of their own: S.geode, js/geode-ui.js; S.salt, js/salt-ui.js)
+  if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || S.geode || S.salt || S.stilt || graveShape()) return false; // (floors of their own: S.geode, js/geode-ui.js; S.salt, js/salt-ui.js)
   return !!S.region || landBiomes().every((b) => LAND.look[b]);
 }
 /** Is the map in S one of decks or wrecks in space (Orbital Platforms, The Void Fleet's stations, The Graveyard)? */

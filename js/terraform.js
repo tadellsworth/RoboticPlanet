@@ -236,7 +236,7 @@ const TF_FRESH = 180; // (seconds of game time new ground takes to weather into 
 const TF_SOIL = {
   desert: [138, 88, 62], jungle: [98, 74, 56], polar: [112, 98, 88], autumn: [112, 78, 54], savanna: [134, 96, 64],
   swamp: [74, 58, 44], volcanic: [72, 60, 54], lunar: [116, 112, 108], alien: [112, 82, 92], springs: [150, 118, 84],
-  tropical: [168, 142, 104], hollow: [78, 62, 66], seafloor: [84, 88, 82], geode: [104, 92, 108], salt: [176, 142, 98],
+  tropical: [168, 142, 104], hollow: [78, 62, 66], seafloor: [84, 88, 82], geode: [104, 92, 108], salt: [176, 142, 98], storm: [96, 106, 112],
 };
 function tfSaver() { return typeof gfxStep === 'function' && gfxStep() === 'saver'; }
 

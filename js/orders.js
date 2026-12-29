@@ -561,7 +561,7 @@ const ORDERS = {
     // (Space: Gunships in the selection take the order as craft do, and a Dropship picked with robots lands them: spaceCommand.)
     // (Naval maps: Destroyers in the selection take the order as warships do: navalCommand.)
     if (navalOk()) { const nv = navalCommand(p, ids, s); if (nv) { const rest = ids.filter((id) => !isWarship(getE(id))); if (!rest.length) return assigned(nv); ids = rest; } }
-    if (S.space || spaceMap() || S.ocean) { const sp = spaceCommand(p, ids, s); if (sp) { const rest = ids.filter((id) => !BOTS[getE(id).type].craft); if (!rest.length || sp.squad || sp.why) return assigned(sp); ids = rest; } }
+    if (S.space || spaceMap() || S.ocean || S.stilt) { const sp = spaceCommand(p, ids, s); if (sp) { const rest = ids.filter((id) => !BOTS[getE(id).type].craft); if (!rest.length || sp.squad || sp.why) return assigned(sp); ids = rest; } }
     // Shift+right-click (s.queue): the army robots add it to their queues (orderQueue), any others take it as a plain
     // right-click. Anything a queue can't hold (an earthwork, a Ferry, a Troop Carrier...) is a plain right-click.
     const step = s.queue && !s.ew && !s.ferry && !s.carrier && !s.flag ? oqStep(p, s) : null;
@@ -675,7 +675,7 @@ const ORDERS = {
   /** Craft uid back to its pad (a job not yet under way called off). */
   craftHome(p, uid) { const u = ownU(p, uid, 'craft'); return !!u && recallCraft(u); },
   /** Submarines `ids` turn their engines off (`off`), or on again (The Gray Sound). How many did. */
-  subQuiet(p, ids, off) { return S.ocean ? subQuiet(p, ownIds(p, Array.isArray(ids) ? ids : []), !!off) : 0; },
+  subQuiet(p, ids, off) { return S.ocean || S.stilt ? subQuiet(p, ownIds(p, Array.isArray(ids) ? ids : []), !!off) : 0; },
   /** Destroyers `ids`: 'move' to (i, j), 'hold', 'attack' enemy tid, 'escort' p's ship tid, 'patrol' to (i, j) and back, 'home' to a Port. How many took it. */
   navy(p, ids, kind, tid, i, j) { if (!['move', 'hold', 'attack', 'escort', 'patrol', 'home'].includes(kind)) return 0; return orderNavy(p, ownIds(p, Array.isArray(ids) ? ids : []), kind, tid | 0, i | 0, j | 0); },
   sail(p, fid, i, j) { const f = ownU(p, fid, 'ferry'); return f ? orderSail(p, f, i, j) : 'That Ferry is gone.'; },
@@ -705,6 +705,10 @@ const ORDERS = {
   gemTurn(p, ids, k, a) { const l = Array.isArray(ids) ? ids : []; agManual(p, ownIds(p, l).map(getE).filter(isArmy)); return S.geode ? gemTurnOrder(p, l, k, a) : { n: 0, why: 'There are no big crystals here.' }; }, // (The Geode: a Worker or Warbot turns crystal k to point the way a)
   gemShoot(p, ids, c) { agManual(p, ownIds(p, ids).map(getE)); return S.geode ? gemShootOrder(p, Array.isArray(ids) ? ids : [], c) : { n: 0, why: 'There are no big crystals here.' }; }, // (robots with guns and Mortar Pits shoot crystal or heap c till it blows up)
   /** The Salt Mirror: the army robots `ids` go to (i, j) side by side; follow the enemy's trail on tile (i, j); shoot the crust on tile t till it breaks (Mortar Pits too). { n, why } */
+  /** Stormhold (js/stormhold.js): build, raise or mend the deck on cell c, or put a sea wall on a side of it (job: STILT_JOB). '' or why not. */
+  deck(p, c, job) { return S.stilt ? stiltBuild(p, c | 0, job | 0) : 'Decks are only for Stormhold.'; },
+  takeCover(p) { return S.stilt ? stiltCover(p) : { n: 0, why: 'There are no waves here.' }; },
+  deckLegs(p, ids, c) { return S.stilt ? stiltLegsOrder(p, Array.isArray(ids) ? ids : [], c | 0) : { n: 0, why: 'There are no decks here.' }; }, // (Destroyers and Mortar Pits shoot a deck's legs away)
   saltSpread(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltSpreadOrder(p, ownIds(p, ids), i | 0, j | 0) : { n: 0, why: 'There is no salt crust here.' }; },
   saltFollow(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltFollowOrder(p, ownIds(p, ids), i | 0, j | 0) : { n: 0, why: 'There are no trails here.' }; },
   saltBreak(p, ids, t) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltBreakOrder(p, Array.isArray(ids) ? ids : [], t | 0) : { n: 0, why: 'There is no salt crust here.' }; },
@@ -1085,7 +1089,7 @@ const ORDER_ARGS = {
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
-  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
+  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', deck: 'n n', takeCover: '', deckLegs: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
   trainArmor: 'id', trainStream: 'id', trainLong: 'id', trainStrip: 'id TRAIN_UPS', trainAssault: 'id n n ids', trainAssaultOff: 'id', trainCar: 'id CARS', trainDeploy: 'id n n', trainLay: 'id on',
   trains: 'ids stream|long|armor|car|strip|lay upgradeOrOn?', allyCmd: 'n ALLY_KINDS goodOrN? n? id?', sendAttack: 'id n on?', fireMissile: 'id', missileAt: 'id n n', nukeAt: 'id n n',
   lanceAim: 'id n n', lanceReactor: 'id on', lanceStop: 'id', liftCall: 'id DROPS', liftSend: 'id GOOD on', liftReserve: 'id GOOD n', liftDir: 'id n', gupBegin: 'id', gupStop: 'id', mandateAim: 'id n', mandateStop: 'id',

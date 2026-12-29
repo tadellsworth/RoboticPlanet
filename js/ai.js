@@ -892,6 +892,7 @@ function aiThink(p) {
   if (S.ocean) seaAi(p, me, lander, lvl); // (The Gray Sound: its domes, its submarines, js/ocean-ai.js)
   if (S.forest) woodAi(p, lander); // (The Giant Forest: its ambushes, its Torches at the trees, js/forest-ai.js)
   if (S.geode) geodeAi(p, lander); // (The Geode: its light, the Heart, blasts, js/geode-ai.js)
+  if (S.stilt) stiltAi(p, me, lander); // (Stormhold: decks, waves, cutting legs, js/stormhold-ai.js)
   if (S.salt) saltAi(p, lander); // (The Salt Mirror: spreading out, trails, breaking the crust, js/salt-ai.js)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
@@ -998,6 +999,7 @@ function aiThink(p) {
   // (Long Haul: Seas: Ore or Crystal counts as short only while there is some no-one holds on ground it can reach: its thin
   // home land soon has none, and an Outpost every 40 seconds there only spent the Cement and Fiber its crossing needs.)
   if (seas) P.short = P.short.filter((r) => (r !== R_ORE && r !== R_CRYSTAL) || seaFree[r] > 0);
+  if (S.stilt) P.short = []; // (Stormhold: a deck brings its own land and what is under it, no Outpost needed)
   aiDryUp(p, me, inLand); // (nothing left to dig on its own land: P.noDig)
   const stoneLow = (inLand[R_BOULDER] || 0) < 10;
   const quarrying = me.some((b) => b.type === 'quarry'); // a Quarry always has Stone to cut or dig (see BDEFS.quarry.bedrock)
@@ -1051,6 +1053,7 @@ function aiThink(p) {
   const airN = aiAirFields(p, me);
   if (airN && (counts.airfield || 0) < airN) plan = [['airfield', airN]].concat(plan.filter(([t]) => t !== 'airfield'));
   // Out in space: Launch Pads for its craft, and Point-Defence against Gunships (aiSpace).
+  if (S.stilt) plan = stiltPlan(p, me, counts, plan); // (Stormhold: Lightning Rods)
   if (S.ocean) plan = seaPlan(p, me, counts, plan); // (The Gray Sound: Torpedo Turrets, a Sub Pen)
   if (S.space) {
     const padN = aiPads(p, me, counts), pdN = aiPDs(p);
@@ -8644,7 +8647,7 @@ function aiOverreach(p, i, j, most = AI_WALK.site, guns = true) {
 
 /** Can a Bio Farm of p's standing at (cx, cy) farm tile t (i, j): fertile, free to plant, in reach, on its ground? */
 function aiFarmable(p, t, i, j, cx, cy, zone) {
-  if (!S.fert[t] || (S.res[t] && S.res[t] !== R_CROP) || S.bAt[t] || S.road[t] || S.ramp[t] || S.zone[t] !== zone || (i === cx && j === cy)) return false;
+  if (!(S.stilt ? cropSoil(t) : S.fert[t]) || (S.res[t] && S.res[t] !== R_CROP) || S.bAt[t] || S.road[t] || S.ramp[t] || S.zone[t] !== zone || (i === cx && j === cy)) return false;
   if (S.owner[t] >= 0 && S.owner[t] !== p) return false;
   const r = BDEFS.farm.radius;
   return dist2(i, j, cx, cy) <= r * r + 0.3;
@@ -9076,7 +9079,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
           s += Math.min(n, 10);
         }
       } else {
-        s = (S.ocean ? seaSpot(p, type, i, j, dHome, ex, ey) : undefined) ?? -dHome;
+        s = (S.ocean ? seaSpot(p, type, i, j, dHome, ex, ey) : S.stilt ? stiltSpot(p, type, i, j, dHome) : undefined) ?? -dHome;
       }
       s -= Math.min(rc, 30) * (far ? 0.05 : 0.35);
       if (S.ice && iceWeak(tIdx(i, j))) s -= 30; // (Under the Ice: the ice over it is well cracked)

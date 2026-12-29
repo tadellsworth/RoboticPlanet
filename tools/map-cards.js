@@ -103,6 +103,13 @@ const CARDS = {
   'the-salt-mirror': { map: 'The Salt Mirror', x: 24.6, y: 45.3, wide: 15.5, hour: 209, run: 2, set: () => {
     trek(crew('warbot', 0, 0, 9, { cols: 3 }), 1, 3, [32.6, 48.4], [29.6, 45.6], [26.4, 43.5], [21.4, 43]);
   } },
+  'stormhold': { map: 'Stormhold', x: 21.5, y: 26.2, wide: 25, hour: 452, run: 2, set: () => {
+    const h = stiltOf(getE(S.players[0].lander).x, getE(S.players[0].lander).y), w = S.stilt.cw;
+    for (const [c, k] of [[h + 2, 1], [h + 3, 1], [h + 4, 2], [h + 2 + w, 2], [h + 3 + w, 1], [h + 2 - w, 1], [h + 3 - w, 2]]) if (!S.stilt.k[c]) stiltSet(c, k, 0);
+    stiltLand(); camp(0, 9, 29, 14, ['smelter', '', 'foundry', '', 'fab', '', '', '', 'lab'], ['', 'kiln', '', 'charger', '', 'armory', '', '', '', 'rod']); road([20, 28], [20, 22]);
+    put('mine', 19, 24); put('mortar', 25, 25); put('turret', 26, 27); put('tap', 21, 21); put('barracks', 22, 23); crew('warbot', 22.4, 26, 8, { cols: 4, gap: 0.8, face: 0 }); crew('destroyer', 26, 31, 1, { rag: 0, face: -0.5 });
+    Object.assign(S.stilt.wv, { dir: 1, said: 1, at: S.time - (S.W - 30) / STILT.wave.speed }); // (a wave from the east, just past the deck in front)
+  } },
   // On its own
   'ithaca-i': { map: 'Ithaca I', size: 5, rich: 0, x: 100, y: 50, wide: 177.7, hour: 209, run: 2 },
 };

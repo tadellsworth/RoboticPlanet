@@ -25,6 +25,7 @@ function simStep(dt) {
   if (S.tick % 30 === 26) dangerSweep();
   if (S.forest) forestTick(); // (The Giant Forest: trees fall and burn, and hide what is under them: js/forest.js)
   if (S.geode) geodeTick(); // (The Geode: light charges and burns, crystals blow up and grow back: js/geode.js)
+  if (S.stilt) stiltTick(dt); // (Stormhold: waves, falling decks, lightning: js/stormhold.js)
   if (S.salt) saltTick(); // (The Salt Mirror: trails, the crust, and who the shimmer hides: js/salt.js)
   if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); hideTick(); } // (The Gray Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
   if (S.tick % 30 === 9) lineTick();
@@ -5685,6 +5686,7 @@ function completeBuilding(b) {
   if (!storeFunded(b)) { const c = siteCost(b); for (const g in c) usedGood(b.owner, g, c[g]); } // its materials are built in (a Wall's were counted when it was paid for)
   if (def.ramp) { completeRamp(b); return; }
   if (def.earthwork) { completeEarthwork(b); return; }
+  if (b.dk) { stiltBuilt(b); return; } // (Stormhold: a deck, a sea wall, mended legs)
   b.built = true;
   if (def.station) stationRail(b); // (track on two sides of it now runs through it: railThru)
   if (def.portal) tunPortalBuilt(b); // (a Tunnel Portal on a sealed end: TUNNEL)
@@ -9482,6 +9484,7 @@ function updateBuilding(b, dt) {
   if (b.cut) { crumble(b, dt); return; }
   if (b.fldT > S.time && !def.sluice) { b.status = 'Flooded: knocked out until the water goes down'; return; } // (stage 4: a Sluice's flood round it)
   if (S.uc && ucBroken(b)) { b.working = false; b.chg = 0; b.status = 'Broken: it stops until it is repaired, then starts again by itself'; return; } // (a drill far under the caves, beaten to its last armor: js/deep.js)
+  if (S.stilt && stiltIdle(b)) return; // (Stormhold: struck by lightning)
   if (S.ocean && seaIdle(b)) return; // (The Gray Sound: a flooded factory, an Airlock)
   if (b.paused) {
     if (def.dome) b.dUp = 0;
@@ -9494,6 +9497,7 @@ function updateBuilding(b, dt) {
       : b.type === 'turret' ? 'Off: not firing, and saving its Crystal' : 'Paused — its worker is free for other jobs';
     return;
   }
+  if (S.stilt) dt *= stiltSpeed(b); // (Stormhold: a factory near a Lightning Rod that was just struck)
   if (S.geode) dt *= gemSpeed(b); // (The Geode: a building in a beam of light works, and shoots, faster)
   if ((def.out && !def.store) || def.tank) feedStep(b, dt * S.players[b.owner].mult);
   if ((def.station && !def.terminal) || def.magterm) stationStep(b, dt * S.players[b.owner].mult);
@@ -10077,7 +10081,7 @@ function boostRival(p, kind) {
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
 function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
-function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : spaceMap() ? !!(bt.air || bt.sub) : !!bt.craft); }
+function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : S.stilt && kind === 'pike' ? false : spaceMap() ? !!(bt.air || bt.sub) : !!bt.craft); }
 
 /**
  * Stop (on) or allow again every rival making bots of `kind` for the rest of this game. Stopping it calls off
@@ -10355,7 +10359,7 @@ function updateMortar(b, def, dt) {
   b.cd = (b.cd || 0) - dt;
   if (shorted(b)) { b.status = shortWhy(b); return; }
   if (b.cd > 0) return;
-  if (b.iceT !== undefined && (S.geode ? gemMortar(b, def) : S.salt ? saltMortar(b, def) : S.forest ? woodMortar(b, def) : iceMortar(b, def))) return; // (told to shoot the ice: Under the Ice; a tree down: The Giant Forest; or a crystal: The Geode)
+  if (b.iceT !== undefined && (S.geode ? gemMortar(b, def) : S.stilt ? stiltMortar(b, def) : S.salt ? saltMortar(b, def) : S.forest ? woodMortar(b, def) : iceMortar(b, def))) return; // (told to shoot the ice: Under the Ice; a tree down: The Giant Forest; or a crystal: The Geode)
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr, min2 = def.minRange * def.minRange, s2 = m.splash * m.splash;
   const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !((S.forest || S.salt) && leafRoof(u)) && !BOTS[u.type].rail && !aloft(u)); // (no shells for what's up in the air: see damageBot)
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
@@ -10393,6 +10397,7 @@ function updateMortar(b, def, dt) {
 function shellImpact(m) {
   const md = BDEFS.mortar.mortar;
   if (m.ice) { iceShell(m); return; }
+  if (m.legs !== undefined) { stiltShell(m); return; } // (Stormhold: at a deck's legs)
   if (domeCatch(m.x1, m.y1, m.owner, 'shell', m.x0, m.y0)) return; // (fired from outside a Shield Dome over it)
   blastFx(m.x1, m.y1, md.splash * 0.5, { small: true });
   scarBlast(m.x1, m.y1, 0.45, { by: m.owner }); // (a shell hole: see War scars)
@@ -11995,6 +12000,7 @@ function tickForget() {
   _buildZones.key = _paveM.key = _lay.key = ''; AIRW = null;
   if (typeof _ucSeen !== 'undefined') _ucSeen.tick = -1; // (js/deep.js)
   if (typeof _salt !== 'undefined') _salt.tick = -1; // (js/salt.js)
+  if (typeof _stilt !== 'undefined') _stilt.tick = -1; // (js/stormhold.js)
 }
 /** The game begins to move (a step, an order, a new game laid out), or rests: DANGER.on, with nothing kept for the tick from before (tickForget). */
 function gameMoves(on) { tickForget(); DANGER.on = on; }
@@ -23331,7 +23337,7 @@ function placeCaveNests() {
  */
 function placePosts(seed) {
   S.posts = [];
-  if (S.hollow || S.caves || S.ocean || S.geode) return; // (none in the Hollow, the Geode, the caves or on the sea floor: the Pathfinder, which built them, never mapped them)
+  if (S.hollow || S.caves || S.ocean || S.geode || S.stilt) return; // (none in the Hollow, the Geode, the caves or on the sea floor: the Pathfinder, which built them, never mapped them)
   const Ls = S.players.filter((P) => !P.absent && !isWild(P.id)).map((P) => getE(P.lander)).filter((L) => L && !L.dead);
   if (!Ls.length) return;
   const grandCanyon = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0].grandCanyon;
@@ -30077,6 +30083,7 @@ function landingBlocked(owner, f, i, j) {
   if (S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t)) return 'Land them on open ground on the shore.';
   const docks = portDocks(i, j), comps = shipComps(f), comp = seaNet().comp;
   if (!docks.length) return 'Pick a spot right at the water\'s edge.';
+  if (S.stilt && !stiltBeach(t)) return 'A Ferry can only land robots on a low deck.';
   if (!docks.some((d) => comps.includes(comp[d]))) return 'The Ferry can\'t sail there from this Port.';
   return '';
 }
@@ -30095,6 +30102,7 @@ function foundPortBlocked(owner, f, i, j) {
   if (S.wildlife && S.buildings.some((e) => !e.dead && isNestB(e) && Math.max(Math.abs(e.x - i), Math.abs(e.y - j)) <= WILD.clear)) return 'Too close to a Murmur nest.';
   const docks = portDocks(i, j), comps = shipComps(f), comp = seaNet().comp;
   if (!docks.length) return 'A Port goes right at the water\'s edge, beside open water wide enough for ships.';
+  if (S.stilt && stiltPlaceWhy('port', t)) return stiltPlaceWhy('port', t);
   if (!docks.some((d) => comps.includes(comp[d]))) return 'The Ferry can\'t sail there from this Port.';
   return '';
 }
@@ -30354,6 +30362,7 @@ function navalTrack(m) {
 
 /** A naval shell comes down (see navalShell): on its target if it's still there to hit, and a little on what's round it. */
 function navalImpact(m) {
+  if (m.legs !== undefined) { stiltShell(m); return; }
   const P = m.nshell === 2 ? BDEFS.coastal.coast : DESTROYER.gun, e = getE(m.tgt);
   const wet = S.terrain[tIdx(clamp(Math.floor(m.x1), 0, S.W - 1), clamp(Math.floor(m.y1), 0, mapRows() - 1))] === T_WATER;
   if (wet) addFx('splash', m.x1, m.y1, { r: m.nshell === 2 ? 0.7 : 0.5, life: 1.2, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
@@ -30481,7 +30490,8 @@ function updateDestroyer(u, dt) {
   }
   if (t && !navalValid(u, t)) { u.task = t = t.type === 'nhome' || u.inside ? null : { type: 'nhold', i: Math.floor(u.x), j: Math.floor(u.y) }; navalStop(u); }
   const goal = t && (t.type === 'nattack') ? getE(t.target) : null;
-  if (t) navalOrder(u, t, goal, dt);
+  if (t && t.type === 'nlegs') stiltShip(u, t, dt); // (Stormhold: shooting a deck's legs away)
+  else if (t) navalOrder(u, t, goal, dt);
   else if (!u.inside) navalStop(u);
   if (u.path && moveAlong(u, dt)) {
     u.path = null;
@@ -30490,14 +30500,14 @@ function updateDestroyer(u, dt) {
     else if (T && T.type === 'nmove') u.task = { type: 'nhold', i: T.i, j: T.j };
   }
   if (u.inside || u.dead) return;
-  if (warOn()) { destroyerGun(u, goal, dt); destroyerLaser(u, dt); }
+  if (warOn()) { if (!(u.task && u.task.type === 'nlegs')) destroyerGun(u, goal, dt); destroyerLaser(u, dt); }
 }
 
 /** Is Destroyer u's order t still one it can carry out (its target there, on its side of things)? */
 function navalValid(u, t) {
   if (t.type === 'nattack') { const e = getE(t.target); return !!e && !e.dead && foes(e.owner, u.owner) && (e.ent === 'b' ? e.owner >= 0 && S.buildings.includes(e) : !aloft(e) && !e.under); }
   if (t.type === 'escort') { const e = getE(t.target); return !!e && !e.dead && e !== u && e.owner === u.owner && !!BOTS[e.type].sea; }
-  return t.type === 'nmove' || t.type === 'nhold' || t.type === 'patrol' || t.type === 'nhome';
+  return t.type === 'nmove' || t.type === 'nhold' || t.type === 'patrol' || t.type === 'nhome' || (t.type === 'nlegs' && !stiltLegWhy(u.owner, t.c));
 }
 
 /** Destroyer u at its order: where it heads now. */
@@ -30629,6 +30639,7 @@ function navalStatus(u) {
   if (!t) return `Holding (${sh})`;
   if (t.type === 'nhome') return `Heading for a Port to repair, refuel and rearm (${sh})`;
   if (t.type === 'nmove') return `Under way (${sh})`;
+  if (t.type === 'nlegs') return `Shooting at a deck's legs (${sh})`;
   if (t.type === 'nhold') return u.tgt ? `Holding, firing (${sh})` : `Holding (${sh})`;
   if (t.type === 'nattack') return `Attacking the enemy ${nm(e)} (${sh})`;
   if (t.type === 'escort') return t.foe ? `Escorting a ${nm(e)}: engaging an enemy ship (${sh})` : `Escorting a ${nm(e)} (${sh})`;
@@ -31502,7 +31513,7 @@ function movePlane(u, dt) {
 
 /** One step of plane u's flight: 'over' on reaching its spot in the air, 'parked' at the end of its rollout. */
 function flyStep(u, dt) {
-  const F = u.flight, bt = BOTS[u.type], vmax = bt.speed * evSpeed() * (S.ls ? stormPace(u) : 1) * (u.bat > 0.5 ? 1 : BATTERY.slow);
+  const F = u.flight, bt = BOTS[u.type], vmax = bt.speed * evSpeed() * (S.ls ? stormPace(u) : 1) * (S.stilt ? stiltAir() : 1) * (u.bat > 0.5 ? 1 : BATTERY.slow);
   const base = F.base ? getE(F.base) : null, R = base && !base.dead ? runwayEnds(base) : null;
   if (F.ph === 'roll') {
     u.vel = Math.min(vmax, (u.vel || 0) + ROLL_ACCEL * dt);
@@ -32110,6 +32121,7 @@ function bombImpact(m) {
     if (u.dead || u.inside || !foes(u.owner, m.owner) || BOTS[u.type].wild || BOTS[u.type].air || dist2(u.x, u.y, m.x1, m.y1) > s2) continue;
     damageBot(u, u === tg ? BOMBER.botDamage * 2 : BOMBER.botDamage); // a direct hit on a vehicle does double
   }
+  if (S.stilt) stiltBomb(m.x1, m.y1, m.owner); // (Stormhold: a bomb hurts the legs under it)
   if (S.dam) damBlast(m.x1, m.y1, m.owner, 'bomb'); // (The Dam: a bomb by a foe's dam chips it, a little)
 }
 
@@ -32598,7 +32610,7 @@ function flyShip(u, dt) {
   }
   u.bat = Math.max(0, u.bat - AIRSHIP.burn * dt * drainMul(u) * fuelBurn(u));
   const P = D ? { x: D.px, y: D.py, face: D.pf } : BDEFS[to.type].mast ? shipMooring(u, to) : { x: to.x + 0.5, y: to.y + 0.5, face: u.face || 0 }; // (a Mast drop: where it'll moor at the new Mast)
-  const vmax = bt.speed * evSpeed() * (S.ls ? stormPace(u) : 1) * (u.bat > 0.5 ? 1 : BATTERY.slow);
+  const vmax = bt.speed * evSpeed() * (S.ls ? stormPace(u) : 1) * (S.stilt ? stiltAir() : 1) * (u.bat > 0.5 ? 1 : BATTERY.slow);
   const dx = P.x - u.x, dy = P.y - u.y, d = dhypot(dx, dy);
   u.alt = Math.min(1, (u.alt || 0) + dt / AIRSHIP.climb, d / AIRSHIP.settle);
   if (d > 0.02) {
@@ -33281,6 +33293,7 @@ function magBendTry(owner, A, bends, i, j) {
 
 /** The building a Worker stands at to build site s: the Terminal a Maglev line going up is planned from, else the site itself. */
 function siteWorkAt(s) {
+  if (s.dk) return stiltStand(s); // (Stormhold: a deck is built from the one beside it)
   if (s.magFrom) { const A = getE(s.magFrom); if (A && !A.dead) return A; }
   return s;
 }
@@ -34380,8 +34393,9 @@ function hashState() {
   }
   if (S.forest) forestHash(int, num); // (The Giant Forest: its trees, js/forest.js)
   if (S.geode) geodeHash(int, num); // (The Geode: its crystals, js/geode.js)
+  if (S.stilt) stiltHash(int, num); // (Stormhold: its decks and weather, js/stormhold.js)
   if (S.salt) saltHash(int, num); // (The Salt Mirror: its crust and trails, js/salt.js)
-  if (S.ocean) seaHash(int, num, str); // (The Gray Sound: submarines, torpedoes, Torpedo Turrets: js/ocean-subs.js)
+  if (S.ocean || S.stilt) seaHash(int, num, str); // (The Gray Sound: submarines, torpedoes, Torpedo Turrets: js/ocean-subs.js)
   if (S.terr) ttyHash(int, num); // (Territories: js/territories.js)
   if (S.mn || S.ls) skiesHash(int, num); // (Moving night and Local storms: js/skies.js)
   if (S.grave) { int(S.grave.owner); int(S.grave.jam); num(S.grave.held || 0); num(S.grave.acc || 0); int(S.grave.paid || 0); } // (The Graveyard: the Arbiter)
@@ -34508,7 +34522,7 @@ function hashState() {
   if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); int(C.guns0 || 0); int(C.upT || 0); int(C.jamT || 0); int(C.foeLost1 || 0); if (C.hung) for (const k of [0, 1]) { int(C.hung[k] || 0); int(C.warn[k] || 0); } if (C.tx) for (const T of C.tx) for (const g in T) { str(g); int(T[g]); } if (C.ship) for (const x of C.ship) { int(x.p); int(x.q); str(x.g); int(x.n); num(x.at); } if (C.shipT) for (const k in C.shipT) { int(+k); num(C.shipT[k]); } if (C.hull) { int(C.hull.x); int(C.hull.y); } if (C.dig) for (const d of C.dig) { int(d.x); int(d.y); num(d.w); int(d.stop || 0); } if (C.res) for (const k in C.res) { str(k); int(C.res[k]); } if (C.resT) for (const k in C.resT) { int(+k); num(C.resT[k]); } str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
   for (const it of S.planQ || []) if (it[0] === 'g') { int(-62); int(it[1]); int(it[2]); } // (Walls waiting for their goods to become Gates: ORDERS.gate)
-  for (const m of S.missiles) if (m.nshell) { int(-65); int(m.nshell); int(m.owner); int(m.tgt); num(m.t); num(m.dur); num(m.x1); num(m.y1); } // (naval shells in flight: "Warships")
+  for (const m of S.missiles) if (m.nshell) { int(-65); int(m.nshell); if (m.legs !== undefined) int(m.legs); int(m.owner); int(m.tgt); num(m.t); num(m.dur); num(m.x1); num(m.y1); } // (naval shells in flight: "Warships")
   return h >>> 0;
 }
 
@@ -39898,11 +39912,11 @@ function orderGunships(owner, ids, kind, tid, x, y) {
 function spaceCommand(p, ids, s) {
   const us = ids.map(getE).filter((u) => u && !u.dead && u.owner === p);
   const guns = us.filter((u) => BOTS[u.type].gunship), drops = us.filter((u) => BOTS[u.type].lands), rest = us.filter((u) => !BOTS[u.type].craft), caps = us.filter((u) => BOTS[u.type].capital);
-  if (S.ocean && s.b) { const h = subsHome(p, us, getE(s.b)); if (h) return h; } // (submarines sent to a pen of theirs)
+  if ((S.ocean || S.stilt) && s.b) { const h = subsHome(p, us, getE(s.b)); if (h) return h; } // (submarines sent to a pen of theirs)
   if (!guns.length && !drops.length && !caps.length) return null;
   const out = { kind: 'craft', n: 0, guns: 0, squad: 0, caps: 0 };
   const b = s.b ? getE(s.b) : null, foe = !b && s.foe ? getE(s.foe) : null;
-  if (S.ocean && guns.length && !drops.length) { const e = b || foe, no = e && !e.dead && e.owner >= 0 && foes(e.owner, p) ? torpWhy(e) : ''; if (no) return rest.length ? null : Object.assign(out, { why: no }); } // (Pikes at what no torpedo can hurt: warbots picked with them go alone)
+  if ((S.ocean || S.stilt) && guns.length && !drops.length) { const e = b || foe, no = e && !e.dead && e.owner >= 0 && foes(e.owner, p) ? torpWhy(e) : ''; if (no) return rest.length ? null : Object.assign(out, { why: no }); } // (Pikes at what no torpedo can hurt: warbots picked with them go alone)
   const myF = !b && !foe && s.flag ? getE(s.flag) : null, own = myF && !myF.dead && myF.owner === p && myF.type === 'flagship' ? myF : null; // (your own Flagship clicked)
   if (own) {
     out.wing = wingJoin(p, guns.map((u) => u.id), own.id); out.guns = out.wing;
@@ -40002,12 +40016,12 @@ function updatePD(b, def, dt) {
 function padKeep(b) {
   const w = Object.assign({}, airWant(b) || {});
   if (S.bots.some((u) => !u.dead && u.home === b.id && BOTS[u.type].craft)) w.fuel = (w.fuel || 0) + SPACE.padFuel;
-  return S.ocean ? subKeep(b, w) : w; // (and a Sub Pen the Ammo for its Pikes' torpedoes)
+  return S.ocean || S.stilt ? subKeep(b, w) : w; // (and a Sub Pen the Ammo for its Pikes' torpedoes)
 }
 
 /** A Launch Pad's status line (its yard's own, when building). */
 function padStatus(b) {
-  if (S.ocean) return subPenSay(b);
+  if (S.ocean || S.stilt) return subPenSay(b);
   const cs = padCraft(b), here = cs.filter((u) => u.inside === b.id).length;
   return cs.length ? `Home to ${cs.length} spacecraft (${here} parked); ${b.stock.fuel || 0} Fuel for them` : 'No spacecraft yet: order one on its panel';
 }

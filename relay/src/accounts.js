@@ -9,6 +9,8 @@
  *   POST   /account/sync     Authorization; body { items: { key: { v, t, b } } }
  *                                                                    → 200 { ok, rev, done: { key: rev },
  *                                                                        clash: { key: { v, t, rev } }, refused: { key: why } }
+ *   POST   /account/medal    Authorization; body { code }           → 200 { ok, medals } (a medal given by its one-time code:
+ *                                                                        medals.js) or 403 { why: 'code' | 'used' }
  *   POST   /account/signout  Authorization                          → 200 { ok: true } (this device's session ends)
  *   DELETE /account          Authorization                          → 200 { ok: true } (everything kept is deleted, their
  *                                                                        name and times on the leaderboards too: leaders.js;
@@ -45,6 +47,7 @@
 
 import { corsFor } from './saves.js';
 import { verifyGoogleToken, GOOGLE_CLIENT_ID } from './google.js';
+import { CODES, codeText } from './medals.js';
 
 const DAY = 86400e3;
 export const ACCT = {
@@ -52,12 +55,12 @@ export const ACCT = {
   writes: 800, reads: 3000, signins: 40, sessions: 12, sessionLife: 180 * DAY, idle: 400 * DAY,
 };
 const KEY = /^[A-Za-z0-9._:-]{1,64}$/;
-const TOKEN = /^([0-9A-Za-z_-]{1,64})\.([0-9a-f]{32})$/;
+export const TOKEN = /^([0-9A-Za-z_-]{1,64})\.([0-9a-f]{32})$/;
 const PLAIN = { 'content-type': 'application/json', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' };
 
 function reply(status, body, cors) { return new Response(JSON.stringify(body), { status, headers: { ...PLAIN, ...(cors || {}) } }); }
 
-async function sha(s) {
+export async function sha(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -92,7 +95,7 @@ export async function handleAccount(request, env, verify = verifyGoogleToken) {
   }
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
-  const route = { '/account/signin': ['POST'], '/account/sync': ['GET', 'POST'], '/account/signout': ['POST'], '/account': ['DELETE'] }[path];
+  const route = { '/account/signin': ['POST'], '/account/sync': ['GET', 'POST'], '/account/signout': ['POST'], '/account/medal': ['POST'], '/account': ['DELETE'] }[path];
   if (!route) return reply(404, { ok: false, why: 'path' }, cors);
   if (!route.includes(request.method)) return reply(405, { ok: false, why: 'method' }, cors);
   if (!env.ACCOUNTS) return reply(503, { ok: false, why: 'off' }, cors);
@@ -113,6 +116,19 @@ export async function handleAccount(request, env, verify = verifyGoogleToken) {
   const m = TOKEN.exec((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim());
   if (!m) return reply(401, { ok: false, why: 'session' }, cors);
   const headers = { 'x-key': await sha(m[2]) };
+  if (path === '/account/medal') {
+    const text = await readText(request, 1024), codes = env.MEDAL_CODES || CODES; // (MEDAL_CODES: the tests' own)
+    let code = '';
+    try { code = JSON.parse(text).code; } catch (e) { code = ''; }
+    const h = await sha(codeText(code)), medal = Object.prototype.hasOwnProperty.call(codes, h) ? codes[h] : '';
+    const who = await store(m[1]).fetch('https://account/who', { method: 'POST', headers });
+    if (who.status !== 200) return pass(who);
+    if (!medal) return reply(403, { ok: false, why: 'code' }, cors);
+    // (one object for each such medal remembers whose it is, by a hash; no account's own object has a name like this)
+    const claim = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('medal:' + medal)).fetch('https://account/claim', { method: 'POST', body: await sha('medal ' + m[1]) });
+    if (claim.status !== 200) return pass(claim);
+    return pass(await store(m[1]).fetch('https://account/give', { method: 'POST', headers, body: medal }));
+  }
   const op = path === '/account' ? 'forget' : path === '/account/signout' ? 'signout' : request.method === 'GET' ? 'get' : 'put';
   let body = null;
   if (op === 'put') {
@@ -159,6 +175,9 @@ export class Accounts {
   meta(k, d) { const r = this.sql.exec('SELECT v FROM meta WHERE k = ?', k).toArray()[0]; return r ? r.v : d; }
   setMeta(k, v) { this.sql.exec('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', k, v); }
 
+  /** The medals this account was given (medals.js). */
+  medals() { return String(this.meta('medals', '') || '').split(',').filter(Boolean); }
+
   /** One more of `kind` today: false past the day's limit. */
   count(kind, limit, now) {
     const day = Math.floor(now / DAY);
@@ -184,6 +203,12 @@ export class Accounts {
       await this.used(now);
       return answer(200, { ok: true, token: sub + '.' + key, name: name || '', expires: now + ACCT.sessionLife });
     }
+    if (op === 'claim') { // (the object of a medal that only one account has: medals.js)
+      const who = await request.text();
+      if (!this.there) this.init();
+      if (!this.meta('whose')) this.setMeta('whose', who);
+      return this.meta('whose') === who ? answer(200, { ok: true }) : answer(403, { ok: false, why: 'used' });
+    }
     // Everything else needs a live session.
     if (!this.there) return answer(401, { ok: false, why: 'session' });
     const keyhash = request.headers.get('x-key') || '';
@@ -195,6 +220,12 @@ export class Accounts {
     if (now - s.used > 3600e3) this.sql.exec('UPDATE sessions SET used = ? WHERE keyhash = ?', now, keyhash);
 
     if (op === 'who') return answer(200, { ok: true }); // (leaders.js: is this session one of the account's?)
+    if (op === 'medals') return answer(200, { ok: true, medals: this.medals() }); // (a room: may this one wear it?)
+    if (op === 'give') {
+      const had = this.medals(), medal = await request.text();
+      if (!had.includes(medal)) this.setMeta('medals', [...had, medal].join());
+      return answer(200, { ok: true, medals: this.medals() });
+    }
     if (op === 'signout') {
       this.sql.exec('DELETE FROM sessions WHERE keyhash = ?', keyhash);
       return answer(200, { ok: true });
@@ -213,7 +244,7 @@ export class Accounts {
         revs[r.k] = r.rev;
         if (r.rev > since) items[r.k] = { v: r.v, t: r.t, rev: r.rev };
       }
-      return answer(200, { ok: true, name: this.meta('name', ''), rev: this.meta('rev', 0), items, revs });
+      return answer(200, { ok: true, name: this.meta('name', ''), rev: this.meta('rev', 0), items, revs, ...(this.medals().length ? { medals: this.medals() } : {}) });
     }
     if (op !== 'put') return answer(404, { ok: false, why: 'path' });
     let o;

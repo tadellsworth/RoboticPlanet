@@ -100,6 +100,7 @@ for (const l of CAVE_LOOKS) fs.writeFileSync(path.join(root, 'dist', `cave-${l}.
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const code = scripts.map((src) => (src === 'art/art-manifest.js'
   ? `const ART_MANIFEST = ${JSON.stringify(inlined)};\n${Object.entries(sandbox.LAND).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`).join('\n')}`
+  : src === 'js/medals.js' ? `window.MEDAL_ART = ${JSON.stringify(Object.fromEntries(fs.readdirSync(path.join(root, 'art/medals')).map((f) => [f.replace('.webp', ''), webp('medals/' + f)])))};\n${read(src)}`
   : read(src))).join('\n;\n');
 
 // Day and night: each time's re-lit sprites go in a bundle beside the page (dist/tod-<time>.js, loaded
@@ -238,6 +239,18 @@ let saltBytes = 0;
   saltBytes = js.length;
 }
 
+// Stormhold's pictures (art/storm: the list, storm-art.js, and the pictures) likewise (dist/storm-art.js, loaded for a game on
+// that map: see ensureStormArt in js/stormhold-ui.js).
+let stormBytes = 0;
+{
+  const sb = { window: {} }, dir = path.join(root, 'art/storm'), data = {};
+  vm.runInNewContext(read('art/storm/storm-art.js'), sb);
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.webp')) data[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
+  const js = `window.STORM_ART = ${JSON.stringify({ ...sb.window.STORM_ART, data })};\n`;
+  fs.writeFileSync(path.join(root, 'dist', 'storm-art.js'), js);
+  stormBytes = js.length;
+}
+
 // The Ring's backdrop (art/ring: the list and layout, ring-art.js, and its pictures) goes in a bundle of its own beside the
 // page (dist/ring-art.js, loaded for a game on The Ring: see ensureRingArt in js/ring.js).
 let ringBytes = 0;
@@ -324,9 +337,9 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>\n/, '')
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icon}" type="image/png">`)
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`)
-  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.MAPS_BUNDLE = true;\nwindow.MENU_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.FOREST_BUNDLE = true;\nwindow.GEODE_BUNDLE = true;\nwindow.SALT_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.NEWS_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
+  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.MAPS_BUNDLE = true;\nwindow.MENU_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.FOREST_BUNDLE = true;\nwindow.GEODE_BUNDLE = true;\nwindow.SALT_BUNDLE = true;\nwindow.STORM_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.NEWS_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'terrafall.html');
 fs.writeFileSync(out, html);
-console.log(`wrote ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, ${Object.keys(inlined).length} custom art files, ${loreN} Lore pictures) and dist/lore.js (${Math.round(loreBytes / 1024)} KB) and dist/tod-{morning,evening,night}.js (${Math.round(todBytes / 1024)} KB) and dist/art-{buildings,bots,effects,other}.js (${Math.round(artBytes / 1024)} KB) and dist/biome-*.js (${Math.round(biomeBytes / 1024)} KB) and dist/land-*.js, dist/metal-*.js (${Math.round(landBytes / 1024)} KB) and dist/murmur.js (${Math.round(murmurJs.length / 1024)} KB) and dist/landmarks.js (${Math.round(lmJs.length / 1024)} KB) and dist/space-art.js (${Math.round(spaceJs.length / 1024)} KB) and dist/titanium-art.js (${Math.round(advJs.length / 1024)} KB) and dist/town.js (${Math.round(townBytes / 1024)} KB) and dist/walker-art.js (${Math.round(walkerBytes / 1024)} KB) and dist/orbital-art.js (${Math.round(orbitalBytes / 1024)} KB) and dist/ring-art.js (${Math.round(ringBytes / 1024)} KB) and dist/sea-art.js (${Math.round(seaBytes / 1024)} KB) and dist/forest-art.js (${Math.round(forestBytes / 1024)} KB) and dist/geode-art.js (${Math.round(geodeBytes / 1024)} KB) and dist/salt-art.js (${Math.round(saltBytes / 1024)} KB) and dist/globe{,-hd}.js (${Math.round(globeBytes / 1024)} KB) and dist/menu-colony.js (${Math.round(colonyJs.length / 1024)} KB), the menu's scenes, menu-<scene>.js (${Math.round(sceneBytes / 1024)} KB) and dist/news-art.js (${Math.round(newsJs.length / 1024)} KB)`);
+console.log(`wrote ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, ${Object.keys(inlined).length} custom art files, ${loreN} Lore pictures) and dist/lore.js (${Math.round(loreBytes / 1024)} KB) and dist/tod-{morning,evening,night}.js (${Math.round(todBytes / 1024)} KB) and dist/art-{buildings,bots,effects,other}.js (${Math.round(artBytes / 1024)} KB) and dist/biome-*.js (${Math.round(biomeBytes / 1024)} KB) and dist/land-*.js, dist/metal-*.js (${Math.round(landBytes / 1024)} KB) and dist/murmur.js (${Math.round(murmurJs.length / 1024)} KB) and dist/landmarks.js (${Math.round(lmJs.length / 1024)} KB) and dist/space-art.js (${Math.round(spaceJs.length / 1024)} KB) and dist/titanium-art.js (${Math.round(advJs.length / 1024)} KB) and dist/town.js (${Math.round(townBytes / 1024)} KB) and dist/walker-art.js (${Math.round(walkerBytes / 1024)} KB) and dist/orbital-art.js (${Math.round(orbitalBytes / 1024)} KB) and dist/ring-art.js (${Math.round(ringBytes / 1024)} KB) and dist/sea-art.js (${Math.round(seaBytes / 1024)} KB) and dist/forest-art.js (${Math.round(forestBytes / 1024)} KB) and dist/geode-art.js (${Math.round(geodeBytes / 1024)} KB) and dist/salt-art.js (${Math.round(saltBytes / 1024)} KB) and dist/storm-art.js (${Math.round(stormBytes / 1024)} KB) and dist/globe{,-hd}.js (${Math.round(globeBytes / 1024)} KB) and dist/menu-colony.js (${Math.round(colonyJs.length / 1024)} KB), the menu's scenes, menu-<scene>.js (${Math.round(sceneBytes / 1024)} KB) and dist/news-art.js (${Math.round(newsJs.length / 1024)} KB)`);

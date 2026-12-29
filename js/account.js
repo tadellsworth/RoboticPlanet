@@ -48,7 +48,7 @@ const ACCT_TICK = 10e3, ACCT_SETTLE = 4e3, ACCT_SAVE_GAP = 120e3, ACCT_PULL_GAP 
 /** The settings that sync: the newer change wins. (Not the Graphics level: each device keeps its own, the owner's call.) */
 const ACCT_SETTINGS = ['botfall.audio', 'botfall.cursor', 'botfall.daynight', 'botfall.haptics', 'terrafall.menubg', 'terrafall.photo', 'terrafall.hpbars',
   'tf-wallclock', 'terrafall.chatMute', 'botfall.minimap', 'botfall.voice', 'botfall.weather', 'terrafall.fullscreen', 'botfall.scars', 'terrafall.scouts', 'terrafall.blueprints.on',
-  'terrafall.name', 'terrafall.role', 'terrafall.wfPresets', 'botfall.settings', 'terrafall.watch', 'terrafall.contingency.coach'];
+  'terrafall.name', 'terrafall.medal', 'terrafall.role', 'terrafall.wfPresets', 'botfall.settings', 'terrafall.watch', 'terrafall.contingency.coach'];
 
 /* ------------------------------------------------------------------ merging (pure: tools/account-test.js runs these) */
 
@@ -362,6 +362,7 @@ async function acctSync(pull, why) {
         if (!r.ok) throw new Error(r.why || 'sync');
         remote = r.items || {};
         rev = r.rev || 0;
+        if (typeof medalsGot === 'function') medalsGot(r.medals);
         if (r.name != null && r.name !== me.name) { me.name = r.name; acctSet(ACCT_KEY, JSON.stringify(me)); }
         ACCT.pullAt = now;
         if (apply) ACCT.asks = [];

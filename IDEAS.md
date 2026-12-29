@@ -29,7 +29,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Custom skins earned by levels and achievements, and premium skins for donors (the owner's idea, Dec 27 2026; for the future) (*Skins*).
 
 **Player icons**
-- An icon next to each player's name, picked from a set list, with room for ones earned by achievements and ones bought later, as StarCraft does; and one only the owner has, as the game's creator, tied to the owner's signed-in account so nobody can copy it (the owner's idea, Dec 28 2026). Looks first.
+- The medals beside names are in (Dec 29 2026: eight to pick from, and the creator's own). Next, the owner's idea: ones earned by achievements and ones bought later, as StarCraft does (an owned medal and its account check are already there: `OWNED` in `relay/src/medals.js`). Not on the leaderboards: the privacy notice says only a name, place and time show there.
 
 **Fog of war**
 - A fog of war mode for all maps: a switch among the Advanced settings, off by default (the owner's idea, Dec 28 2026; for later, not started). The Underway's small map already shows only what your robots have seen. To settle: whether ground once seen stays drawn, what the rivals may know (they must play by the same rule), Watch and replays, and that each multiplayer device hides only its own view (the simulation stays the same).
@@ -166,7 +166,7 @@ made*). It settles two older questions: rock no longer stands in squares, and la
 - **The landmarks redrawn for it** (Contingency's and the missions') are in. Look at each on its own ground, at noon and at midnight.
 - **Pictures of the game** come from one script, `node tools/retake-pictures.js` (it lists them): run it again, a part at a time, whenever the land,
   the roads or the buildings change their look.
-- **The Graveyard, The Gray Sound, Under the Ice, The Geode and The Salt Mirror** keep their own ground, and so do the metal decks of the space maps.
+- **The Graveyard, The Gray Sound, Under the Ice, The Geode, The Salt Mirror and Stormhold** keep their own ground, and so do the metal decks of the space maps.
 - **`?oldland`** and the old ground, rock, water and deposit pictures stay for now, to compare with. When a new picture can't be fetched its small copy
   stands in (`js/land-small.js`), not the old one, so only `?oldland` and the maps that keep their own ground still need them. Once nobody compares
   any more, the switch can go, and with it every old picture those maps don't use.
@@ -630,9 +630,8 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   the brine. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
-- **Stormhold** (planned; the owner's idea, Dec 27 2026; waiting for a yes and a look). Open ocean with no land: each colony builds its ground in deck
-  sections, low (cheap, washed over by giant waves) or raised. Resources on the seabed, lightning rods, calm spells, and legs an enemy can shoot away so
-  that a section falls into the sea. Rules, numbers and three looks: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4. Models: renderer/blend/storm.py.
+- **Stormhold** (the owner's idea, Dec 27 2026; built Dec 28 and 29, look A, Slate Storm): README, *Stormhold*, and How to play. Plan page: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4.
+  Open: seabirds and a whale (the owner picks their looks).
 - **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
   comes back on a clock: reefs that are walls at low water are open to submarines at high water.
 - **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich
