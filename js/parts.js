@@ -430,11 +430,28 @@ function partsLine(p) {
   return `${n} building${n === 1 ? ' runs by itself' : 's run by themselves'}. ${s} in store.`;
 }
 
+/** Player p's buildings that have Machine Parts in use or are to get some, a kind at a time (so no row changes place as the clocks run). */
+function partsUsers(p) {
+  return S.buildings.filter((b) => !b.dead && b.built && b.owner === p && partsKind(b) && (b.mpOn !== undefined || partsHere(b))).sort((a, b) => PARTS.types.indexOf(a.type) - PARTS.types.indexOf(b.type) || a.id - b.id);
+}
+/** How building b in that list stands, in a few words. */
+function partsSay(b) {
+  const inc = (b.inc && b.inc.mparts) || 0;
+  if (partsHere(b)) return `${partsSpan(partsLeft(b))} left${partsStill(b) ? ', stopped' : ''}`;
+  return partsIn(b) >= 1 ? 'Starting' : inc ? `${inc} on the way` : 'Waiting for more';
+}
+/** The Machine Shop's list: where the Machine Parts are, a row for each building, with Show (partsBind). */
+function partsList(shop) {
+  const L = partsUsers(shop.owner);
+  return `<div class="section-label">Using Machine Parts</div>` + (L.length ? L.map((b) => `<div class="kv army-row mp-use"><span><b>${BDEFS[b.type].name}</b> ${dirText(shop, b)}</span><span>${partsSay(b)} <button class="btn small ghost" data-mpshow="${b.id}" aria-label="Show this ${BDEFS[b.type].name}">Show</button></span></div>`).join('')
+    : `<p class="hint">${S.players[shop.owner].mpOff ? 'None: Machine Parts are off for the colony.' : 'None yet.'}</p>`);
+}
+
 /** Building b's rows: at the Machine Shop how the colony stands, at a mine or factory what its Machine Parts are doing. */
 function partsPanel(b, mine) {
   if (!mine || !b.built) return [];
   const P = S.players[b.owner];
-  if (b.type === 'machineshop') return [`<div class="kv"><span>On Machine Parts</span><span>${partsPlaces(b.owner)} of ${PARTS.most} buildings</span></div>`, `<div class="kv"><span>In store</span><span>${goodTag('mparts', partsStore(b.owner))}</span></div>`];
+  if (b.type === 'machineshop') return [`<div class="kv"><span>On Machine Parts</span><span>${partsPlaces(b.owner)} of ${PARTS.most} buildings</span></div>`, `<div class="kv"><span>In store</span><span>${goodTag('mparts', partsStore(b.owner))}</span></div>`, partsList(b)];
   if (!partsKind(b) || b.depleted || !partsKnown(b.owner)) return [];
   if (noHand(b)) return []; // (its row stands where the Worker's was: partsRow)
   const here = b.stock.mparts || 0, inc = (b.inc && b.inc.mparts) || 0, left = partsLeft(b);
@@ -459,6 +476,10 @@ function partsButtons(b) {
 }
 function partsBind(b) {
   const again = () => { sfx('click'); if (!b.dead) openBuildingSheet(b); };
+  if (b.type === 'machineshop' && $('sh-dyn')) $('sh-dyn').addEventListener('click', (e) => { // (Show in partsList: the rows are made again at every refresh)
+    const k = e.target.closest('[data-mpshow]'), c = k && getE(+k.dataset.mpshow);
+    if (c && !c.dead) { sfx('click'); centerOn(c.x + 0.5, c.y + 0.5); openBuildingSheet(c); }
+  });
   if ($('sh-mpall')) $('sh-mpall').onclick = () => act('selfRunAll', [!!S.players[ME].mpOff], again);
   if ($('sh-mp')) $('sh-mp').onclick = () => act('selfRun', [b.id, !!b.mpOff], again);
 }

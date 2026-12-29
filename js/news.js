@@ -22,6 +22,7 @@ const NEWS = [
     ['A new map: Stormhold', 'Open ocean with no land. You build your ground in decks. Giant waves wash over low decks, and Destroyers can shoot a deck\'s legs away so it falls into the sea.', { card: 'stormhold', name: 'Stormhold', line: 'Decks on a stormy sea, with giant waves' }],
     ['A new mission: Stormhold', 'Learn decks, giant waves, the Lightning Rod and Shoot Legs. It is in the War chapter.', 'small'],
     ['Medals beside player names', 'Pick one of eight on the Multiplayer screen. Others see it in the lobby, on the list of open games and in the countdown.', 'small'],
+    ['See where Machine Parts go', 'The Machine Shop\'s panel lists every building that uses them, with the time left. Show goes to the building.', 'small'],
   ] },
   { at: '2026-12-28', when: 'December 28', title: 'Two new maps, and new bridges, rail track and pipes', items: [
     ['Two new maps: The Narrows and The Vale', 'They replace Chokepoint, with clear lanes. The Narrows has a hill in its one wide pass. The Vale has a rich valley between ridges. Both take 2 vs 2.', { card: 'lanes', name: 'Two New Maps', line: 'The Narrows and The Vale, with clear lanes to fight over' }],
