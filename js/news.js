@@ -31,6 +31,7 @@ const NEWS = [
     ['28 medals to earn', 'Earn them with missions, achievements, Murmur kills and multiplayer wins. See them all and pick one to wear under Your account.', 'small'],
     ['Eight free unit medals', 'Bulwark, Torch, Skirmisher, Arc Caster, Railgunner, Vulcan Bomber, Tunneler and Destroyer. Anyone can wear them.', 'small'],
     ['See what you earned', 'The end screen shows a card for each achievement and medal from that game. Click Wear to put a medal on.', 'small'],
+    ['Player cards', 'Click a name in the multiplayer lobby to see that player\'s rank, record and best medals. You can hide your record under Your account.', 'small'],
     ['Medals beside player names', 'Pick one on the Multiplayer screen. Others see it in the lobby, on the list of open games and in the countdown.', 'small'],
     ['Calmer sea on Stormhold', 'The water moves slower and no longer flickers.', 'small'],
     ['See where Machine Parts go', 'The Machine Shop\'s panel lists every building that uses them, with the time left. Show goes to the building.', 'small'],

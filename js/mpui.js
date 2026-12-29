@@ -97,7 +97,7 @@ function mpName() {
 }
 
 function initMulti() {
-  initMedals();
+  initMedals(); initPlayerCard();
   $('m-multi').onclick = () => { sfx('click'); openMulti(); };
   $('mp-back').onclick = (e) => { if (mpTwice(e)) return; sfx('click'); if (NET.state === 'lobby' || NET.state === 'connecting') mpLeaveLobby(); closeMulti(); };
   $('mp-host').onclick = () => {
@@ -224,7 +224,7 @@ function initMulti() {
   };
   NET.onStart = (m) => {
     if ((document.activeElement && document.activeElement.id === CHAT_IN[P3.at]) || performance.now() - P3.typed < 4000) P3.typed = Infinity; // (a chat line still being typed goes along, however long the start takes: chatMoved)
-    mpLaunch(m);
+    cardClose(); mpLaunch(m);
   };
 
   // A shared link (…?join=CODE) opens the Multiplayer screen with the code filled in.
@@ -583,7 +583,7 @@ function renderLobby() {
   const person = (s, col, also, eye) => {
     const at = seated.indexOf(s.seat), c = s.on && at >= 0 ? hues[at] : col;
     return `<li class="${s.on ? '' : 'off'}${host && teams ? ' mp-swap' : ''}${s.ready && s.on ? ' ready' : ''}${s.seat === NET.seat ? ' me' : ''}" data-seat="${s.seat}" style="${mpCardStyle(c)}"><i class="mp-base" aria-hidden="true"></i><span class="dot" style="background:${c}"></span>`
-      + `<span class="mp-who"><small class="mp-sign">${eye || mpSignOf(c)}</small><span class="nm">${medalHtml(s.ic)}${esc(s.name)}</span></span><span class="mp-tags">${plates(s)}</span>${also ? `<small class="mp-also">${also}</small>` : ''}${onlineTools(s)}</li>`;
+      + `<span class="mp-who"><small class="mp-sign">${eye || mpSignOf(c)}</small><span class="nm">${netCan('card') ? `<button type="button" class="pc-open" data-card="${s.seat}" title="Player card">${medalHtml(s.ic)}${esc(s.name)}</button>` : medalHtml(s.ic) + esc(s.name)}</span></span><span class="mp-tags">${plates(s)}</span>${also ? `<small class="mp-also">${also}</small>` : ''}${onlineTools(s)}</li>`;
   };
   // The computer's places, each with its doctrine: the host picks it here (a dropdown), and it goes round with the
   // settings (st.styles, by player slot: a choice stays with its colony), so every device deals the same. The rows are
@@ -640,6 +640,7 @@ function renderLobby() {
   $('mp-players').style.setProperty('--n', Math.max(1, (html.match(/<li /g) || []).length - (html.match(/class="mp-team/g) || []).length));
   if (UI.mpLobbyHTML !== html || !$('mp-players').children.length) { $('mp-players').innerHTML = html; UI.mpLobbyHTML = html; }
   UI.mpCpuSlots = slots;
+  cardPaint(); // (js/playercard.js: an open player card)
   if (host) for (const sel of $('mp-players').querySelectorAll('select.mp-doc')) sel.onchange = () => {
     const p = +sel.dataset.k;
     UI.menu.styles[p] = +sel.value; UI.mpDocK = p; UI.mpDocOpen = false;

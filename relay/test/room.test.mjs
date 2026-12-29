@@ -13,7 +13,7 @@ const room = new Room(roomState(), {});
 const A = await connect(room, { id: 'a', name: 'Tad', create: '1' });
 const B = await connect(room, { id: 'b', name: 'Sam' });
 const C = await connect(room, { id: 'c', name: 'Kim' });
-assert.deepEqual(A.last('hello').caps, ['chat', 'prefs', 'resume', 'kick', 'icon'], 'hello lists what this relay does');
+assert.deepEqual(A.last('hello').caps, ['chat', 'prefs', 'resume', 'kick', 'icon', 'card'], 'hello lists what this relay does');
 
 // Ready and colour: kept per seat, in the lobby's seats.
 B.say({ t: 'prefs', ready: true, color: 2 });

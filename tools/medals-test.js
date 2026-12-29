@@ -98,6 +98,8 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
   let e = await E(); check('the end screen: a card for each medal and achievement of this game, medals first', !e.hid && ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow'].every((k) => e.medals.includes(k + ':Wear')) && e.cards > e.medals.length, e);
   await p.click('#o-won [data-wear="harrow"]'); e = await E(); check('Wear on a card', e.medals.includes('harrow:Worn') && await p.evaluate(() => medalMine() === 'harrow'), e);
   await p.evaluate(() => metaGameOver()); check('each shown once a game', (await E()).hid);
+  const big = fs.readdirSync(path.join(root, 'art/card')), none = fs.readdirSync(path.join(root, 'art/medals')).filter((f) => !big.includes(f)), last = await p.evaluate(() => Object.keys(MEDALS_EARNED).filter((k) => !CARD_BEST.includes(k)));
+  check('player card: every medal has its large picture, every earned one its place in CARD_BEST', !none.length && !last.length, [none, last]);
   check('no errors on the page', !errs.length, errs);
   await b.close(); srv.close(); console.log(fails ? `${fails} FAILED` : 'medals: all passed'); process.exit(fails ? 1 : 0);
 })();

@@ -17,6 +17,15 @@ export const FREE = ['planet', 'missile', 'crystal', 'gear', 'bolt', 'murmur', '
   'warlord', 'sovereign', 'doctrines', 'maps', 'maw', 'horde', 'colony', 'lab', 'mp1', 'mp10', 'mp50', 'ffa', 'coop',
   // (the war medals: ranks, feats, legends)
   'sergeant', 'captain', 'colonel', 'general', 'warmaster', 'kingbreaker', 'legion', 'doomsday', 'untouched', 'blitz', 'laststand', 'hill', 'exterminator', 'conqueror', 'godslayer', 'onecolony'];
+/**
+ * A player card's record (js/playercard.js), made safe to pass on: whole numbers (career wins, multiplayer wins, Command Bases taken,
+ * robots destroyed, medals earned) and up to six medals by id. The page's own word, as the earned medals are. null: none, or no such thing.
+ */
+export function cardOf(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const num = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1e9, Math.floor(v))) : 0);
+  return { r: num(c.r), w: num(c.w), h: num(c.h), k: num(c.k), n: Math.min(FREE.length, num(c.n)), m: Array.isArray(c.m) ? [...new Set(c.m.slice(0, 6))].filter((k) => FREE.includes(k)) : [] };
+}
 export const OWNED = ['creator'];
 export const CODES = { '988d825993dc674177f4089ac9ce483835fb658821be6fe6b862a9a7759fd945': 'creator' };
 /** A code as typed, as its hash is made: capitals and numbers alone. */

@@ -102,7 +102,8 @@ function medalHtml(id, cls) {
 function medalSend() {
   if (!netCan('icon') || NET.started) return;
   const ic = medalMine(), me = MEDALS_OWNED.includes(ic) ? acctMe() : null;
-  netLobbySend({ t: 'icon', ic, ...(me ? { key: me.token } : {}) });
+  const card = netCan('card') ? cardMine() : null; // (js/playercard.js: none when it's hidden)
+  netLobbySend({ t: 'icon', ic, ...(card ? { card } : {}), ...(me ? { key: me.token } : {}) });
 }
 
 function medalPaint() {
@@ -130,6 +131,7 @@ function medalShow() {
   const btn = (k) => `<button type="button" data-medal="${k}" class="${have(k) ? '' : 'off'}${k === on ? ' on' : ''}${k === medalSel ? ' sel' : ''}" aria-pressed="${k === medalSel}" aria-label="${MEDALS[k]}${k === on ? ', worn' : have(k) ? '' : ', not earned yet'}" title="${MEDALS[k]}">${medalHtml(k)}</button>`;
   const row = (t, L) => `<h4>${t}</h4><div class="ac-mg">${L.map(btn).join('')}</div>`;
   $('ac-worn').innerHTML = medalHtml(on); $('ac-wearing').textContent = `Wearing ${MEDALS[on]}`;
+  cardShow();
   $('ac-mn').textContent = `${won.length} of ${ids.length} earned`;
   $('ac-mgs').innerHTML = row('Yours to wear', [...mine, ...MEDALS_FREE]) + ['Career ranks', 'War feats', 'Legends', 'Missions', 'Achievements', 'The Murmur', 'Multiplayer'].map((t) => row(t, ids.filter((k) => MEDALS_EARNED[k].row === t))).join('');
   $('ac-minfo').innerHTML = `${medalHtml(medalSel)}<span><b>${MEDALS[medalSel]}</b>${esc(medalHow(medalSel))}</span>` +
