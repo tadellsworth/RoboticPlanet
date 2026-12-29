@@ -2096,17 +2096,33 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 
 /* ---- Your account (#screen-account, js/account.js): Sign in with Google, the sync, saves to choose between. As cloud saves. ---- */
 #screen-account { z-index: 35; background: radial-gradient(ellipse at 50% 28%, rgba(20, 33, 61, 0.55), rgba(8, 12, 24, 0.9)); }
-#screen-account .ac-card { width: min(100%, 460px); min-width: 0; display: flex; flex-direction: column; gap: 12px; background: #111b33; border-color: rgba(241, 228, 211, 0.14);
+#screen-account .ac-card { width: min(100%, 1120px); min-width: 0; display: flex; flex-direction: column; gap: 12px; background: #111b33; border-color: rgba(241, 228, 211, 0.14);
   max-height: calc(100dvh - 24px); overflow-y: auto; }
 .ac-out, .ac-in, .ac-asks { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ac-out[hidden], .ac-in[hidden], .ac-asks[hidden] { display: none; }
 .ac-gbtn { display: flex; justify-content: center; min-height: 44px; }
 .ac-gbtn:empty { display: none; }
-.ac-who { display: flex; align-items: center; gap: 12px; margin: 0; }
-.ac-who .ma-av { width: 44px; height: 44px; font-size: 20px; }
-.ac-who > span:last-child { display: flex; flex-direction: column; gap: 2px; }
-.ac-who b { font-size: 18px; }
+.ac-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+#ac-worn .medal { display: block; width: 88px; height: 88px; margin: 0; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.6)); }
+.ac-who { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 3px; margin: 0; }
+.ac-who b { font: 700 25px/1.1 var(--mdisp); color: #fff; overflow-wrap: anywhere; }
+.ac-who i { font: 600 14px/1.3 var(--mdisp); color: #ffb08f; }
 .ac-who small { font-size: 13px; color: var(--muted); }
+#screen-account:not(#z) #ac-btns { flex: none; width: auto; display: flex; flex-wrap: wrap; gap: 8px; } #screen-account:not(#z) #ac-btns[hidden] { display: none; } #screen-account:not(#z) #ac-btns .btn { flex: none; min-width: 0; padding: 10px 18px; font-size: 13px; white-space: nowrap; }
+.ac-show { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 20px; }
+.ac-show section { min-width: 0; display: flex; flex-direction: column; }
+#screen-account:not(#z) .ac-show h3 { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 0; border: 0; font: 600 15px/1.3 var(--mdisp); letter-spacing: 0.08em; text-transform: uppercase; color: #ffb08f; } #screen-account:not(#z) .ac-show h3 span { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.ac-show h4 { margin: 6px 0 2px; font: 600 12.5px/1.3 var(--mdisp); color: var(--muted); }
+.ac-mg { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 3px; } @media (min-width: 900px) { .ac-mg { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+.ac-mg button { padding: 3px; aspect-ratio: 1; background: none; border: 1px solid transparent; cursor: pointer; } .ac-mg button:hover { border-color: rgba(180, 185, 201, 0.35); }
+.ac-mg .medal:not(#z) { display: block; width: 100%; height: 100%; margin: 0; } .ac-mg .off .medal { filter: grayscale(1) brightness(0.55); opacity: 0.6; }
+.ac-mg .sel { border-color: #b4b9c9; } .ac-mg .on { border-color: var(--mc); background: rgba(255, 107, 74, 0.14); }
+.ac-minfo { display: flex; align-items: center; gap: 12px; min-height: 68px; margin-top: 10px; padding: 8px 12px; background: rgba(4, 7, 15, 0.6); border: 1px solid rgba(180, 185, 201, 0.25); }
+.ac-minfo .medal:not(#z) { flex: none; width: 48px; height: 48px; margin: 0; } .ac-minfo span { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; color: #c9cedc; } .ac-minfo b { display: block; font: 600 15px/1.3 var(--mdisp); color: #fff; } .ac-minfo i { flex: none; font: 600 13px/1.3 var(--mdisp); color: var(--muted); } #screen-account:not(#z) .ac-minfo .btn { flex: none; min-width: 0; padding: 9px 18px; font-size: 13px; }
+.ac-al { flex: 1 1 0; min-height: 260px; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; overflow: auto; list-style: none; }
+.ac-al li { position: relative; flex: none; padding: 7px 10px 7px 32px; font-size: 12.5px; line-height: 1.35; color: var(--muted); background: rgba(4, 7, 15, 0.5); } .ac-al b { display: block; font: 600 13.5px/1.3 var(--mdisp); color: #fff; } .ac-al small { font-weight: 500; font-size: 12px; color: var(--muted); }
+.ac-al li::before { content: ''; position: absolute; left: 11px; top: 11px; width: 7px; height: 7px; border: 1.5px solid #6b7389; border-radius: 50%; } .ac-al .y::before { background: #7ee08a; border-color: #7ee08a; } .ac-al li:not(.y) { opacity: 0.78; }
+@media (max-width: 760px) { .ac-show { grid-template-columns: minmax(0, 1fr); } .ac-al { flex: none; max-height: 340px; } }
 .ac-ask-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .ac-ask { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid rgba(255, 196, 87, 0.45); border-radius: 10px; background: rgba(255, 196, 87, 0.05); font-size: 13.5px; line-height: 1.4; }
 .ac-ask .cl-btns { margin-top: 6px; }
@@ -5312,6 +5328,7 @@ body #screen-mp#screen-mp .mp-ready.on::before { background: linear-gradient(180
 #screen-mp .mp-callsign { align-self: center; width: min(100%, 420px); text-align: center; font: 600 12px/1.2 var(--mdisp); letter-spacing: 0.2em; text-transform: uppercase; gap: 8px; }
 #screen-mp :is(.mp-field input, .mp-join input, .mp-chatrow input) { border-radius: 0; background: rgba(4, 7, 15, 0.7); border: 1px solid rgba(180, 185, 201, 0.35); color: #fff; min-height: 44px; }
 #screen-mp .mp-callsign input { text-align: center; font: 600 20px/1 var(--mdisp); letter-spacing: 0.04em; min-height: 50px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* the medal beside a player's name (js/medals.js) */
 .medal { width: 1.6em; height: 1.6em; margin: 0 0.4em 0 0; vertical-align: -0.45em; object-fit: contain; user-select: none; } .medal.own { width: 2.1em; height: 2.1em; margin: -0.2em 0.25em -0.2em -0.1em; vertical-align: -0.65em; }
 .mp-namerow { display: flex; gap: 8px; align-items: stretch; } .mp-namerow input { flex: 1; min-width: 0; }
@@ -5723,7 +5740,7 @@ body.deck .help-toc .ht-group a:is(:hover, :focus-visible) { border-left-color: 
 #screen-watch .m-sec { border-radius: 0; border: 1px solid rgba(255, 107, 74, 0.2); border-top: 2px solid var(--mc); background: linear-gradient(180deg, rgba(255, 107, 74, 0.1), rgba(255, 107, 74, 0.015) 120px); }
 #screen-watch:not(#z) .m-sec h3 { font: 600 13px/1.2 var(--mdisp); letter-spacing: 0.18em; color: var(--mc); } #screen-watch .m-rl { font-family: var(--mdisp); letter-spacing: 0.03em; }
 #screen-watch :is(.seg, .seg button, .m-pick, .m-pick canvas, .tchip, select, .m-seat) { border-radius: 0; } #screen-watch :is(.seg button.on, .tchip:has(input:checked)) { background: rgba(255, 107, 74, 0.2); color: #fff; box-shadow: inset 0 -2px 0 var(--mc); }
-#screen-feedback:not(#z) .fb-card { width: min(100%, 640px); } #screen-cloud:not(#z) .cl-card { width: min(100%, 560px); } #screen-account:not(#z) .ac-card { width: min(100%, 560px); }
+#screen-feedback:not(#z) .fb-card { width: min(100%, 640px); } #screen-cloud:not(#z) .cl-card { width: min(100%, 560px); } #screen-account:not(#z) .ac-card { width: min(100%, 1120px); }
 .dressed .fb-lbl { font-family: var(--mdisp); letter-spacing: 0.04em; } .dressed .fb-check { border-radius: 0; } .dressed .cl-qr { border-radius: 0; }
 @media (min-width: 1000px) { #screen-boost:not(#z) .card { width: min(100%, 900px); } #bo-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; } #bo-body .boost-row { margin: 0; } #bo-body .boost-row:not(:has([data-give])):last-child { grid-column: 1 / -1; } #bo-body .boost-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); } #bo-body .boost-row:last-child .boost-btns { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .dressed *, .dressed *::before, .dressed *::after { animation: none !important; transition: none !important; } }

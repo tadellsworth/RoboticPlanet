@@ -7665,7 +7665,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   most land held, from single-player Versus and Colony games (`metaCounts`: no mission, no multiplayer, no autopilot,
   and never Boosts, rival bans or Unlimited resources at any point, `metaAssisted`). The end screen (`#o-meta`) lists
   the records a game beat (one it set where there was none isn't news, except a first win on a map type and level) and
-  the achievements it earned. **Achievements** (`ACHIEVEMENTS`, 34, `terrafall.achievements`): victories from the
+  the achievements it earned. **Achievements** (`ACHIEVEMENTS`, 39, `terrafall.achievements`): victories from the
   result (a win; on Hard; by Domination; on the Uplinks; by Territories; a free-for-all; on every map type; each doctrine beaten at
   Medium or harder, and all five; no Pulse Turret site placed, Normal or Hard; **Full escort**, a rival Command Base
   taken with `STORM_MIN` (20) of your armed robots within `STORM_R` of it, counted each second before it fell,
@@ -7674,7 +7674,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   missions (`metaCampaign`, from `loadCampaign`), and nine for **Horde** (any Horde game without help, alone or co-op:
   `metaHordeTick` once a second, 10 waves cleared, waves 15 and 25 in Endless, and each wave watched from its launch,
   `META.hw`, for a boss wave cleared with no building lost, `stats.lostBld`, or with no army robot up; `metaHordeOver` at
-  the end, a Fixed win, Commander or harder, the Maw wrecked, a co-op win). The Records screen's **Horde** table: the
+  the end, a Fixed win, Commander or harder, the Maw wrecked, a co-op win), and five for multiplayer (`metaMulti`). The Records screen's **Horde** table: the
   Endless best wave per level (`terrafall.hordeBest`, co-op's under `coop`) and the fastest Fixed win (`R0.horde`,
   `R0.hordeCoop`). Earned in a game they pop up as a message. **Records** in the main
   menu's **More** (`#m-records` opens `#screen-records`, `openRecords`) shows them all; an earned achievement with
@@ -9532,14 +9532,19 @@ alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must
 
 **Medals beside names** (`js/medals.js`, `relay/src/medals.js`, `art/medals/<id>.webp`). Each player has one: `#mp-medal`
 beside the name on the Multiplayer screen opens the picker (`#mp-medals`); the first time it's a random one of the eight free
-ones. It's kept in `terrafall.medal` (saved with the account) and shown by `medalHtml(ic)` in the lobby, in the countdown
+ones. **Earned** ones (`MEDALS_EARNED`, 22: a mission chapter finished, or an achievement, five of them for multiplayer
+wins: `metaMulti` in `js/goals.js`, from the lifetime stats' count) join the picker once earned (`medalsEarned`, read from this
+device's progress each time, so nothing more is stored but which were already told of, `terrafall.medalsSeen`). The end screen
+names a new one (`medalsNew`). **Your account** (`#ac-show`, `medalShow`) lists all of them, what earns each and how far along,
+Wear, the achievements, and *Have a code?*, signed in or not. The relay can't check an earned one and takes the page's word
+(`FREE` in `relay/src/medals.js`). The pick is kept in `terrafall.medal` (saved with the account) and shown by `medalHtml(ic)` in the lobby, in the countdown
 and on the list of open games. In each lobby the page says `icon {ic}` (relay cap `icon`; an older relay is told nothing),
 and the seats and the list carry `ic`. An **owned** medal (`OWNED`: the creator's) goes with the account's session, `icon {ic, key}`,
 which the room checks with the account's object each time and passes to nobody. An account gets one by a code
 (`POST /account/medal {code}`, *Have a code?* in the picker when signed in): `CODES` holds only the code's sha-256, and the
 first account to use a code keeps it (the object `medal:<id>` remembers a hash of that account). `GET /account/sync`
 says which ones the account has. A new medal goes in both files' lists. Tests: `node relay/test/medals.test.mjs`,
-`node tools/open-games-e2e.js medals`.
+`node tools/open-games-e2e.js medals`, `node tools/medals-test.js`.
 
 **Relay update for polish round 3 (redeploy needed).** The relay now says what it can do in `hello` (`caps:
 ['chat', 'prefs']`), keeps each seat's `ready` and `color` (the lobby message `prefs`; both are in the lobby's seats),
