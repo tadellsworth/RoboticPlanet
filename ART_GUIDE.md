@@ -5269,6 +5269,7 @@ The owner's pick of three looks: **A, Slate Storm**, wet gray steel decks and wa
 | `up-low-1`…`3`, `up-raised-1`…`3` | A deck being built: legs, frame, plates. |
 | `fall-low-0`…`13`, `fall-raised-0`…`13` | A deck tipping over and sinking, fourteen steps. |
 | `wall-n`, `e`, `s`, `w` | A sea wall on each side. |
+| `tray` | The tray of soil under a grove or a crop. |
 | `buoy-ore`, `crystal`, `stone`, `oil` | What marks a field on the seabed. |
 | `rod`, `rod-team` | The Lightning Rod, and the rings its owner's color goes on. |
 | `sea-0`…`15` | The sea, 16 tiles across, repeating across, down and in time. |

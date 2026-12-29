@@ -5,7 +5,7 @@
     python storm_game.py install <work>            art/storm/*.webp and art/storm/storm-art.js (window.STORM_ART: name -> [tiles across, tiles down, x and y of the corner of its deck or its spot])
 
 low-1..3 raised-1..3 home old: a deck whole, its top on the game's grid, its legs down to the water. up-<low|raised>-1..3: one going up. fall-<low|raised>-0..13:
-one tipping over and going down. wall-<n|e|s|w>. buoy-<ore|crystal|stone|oil>. rod (and rod-team, the rings its owner's color goes on).
+one tipping over and going down. wall-<n|e|s|w>. buoy-<ore|crystal|stone|oil>. rod (and rod-team, the rings its owner's color goes on). tray: the soil under a grove or a crop.
 sea-0..15: the sea, SEA tiles across, repeating across, down and in time. wave-<n|e|s|w>: a stretch of the giant wave, from that side."""
 import json
 import math
@@ -20,7 +20,7 @@ P = 96
 
 
 def jobs():
-    out = [f'{k}-{v}' for k in ('low', 'raised') for v in (1, 2, 3)] + ['home', 'old', 'rod', 'rod-team'] + [f'wall-{d}' for d in 'nesw'] + [f'buoy-{k}' for k in ('ore', 'crystal', 'stone', 'oil')]
+    out = [f'{k}-{v}' for k in ('low', 'raised') for v in (1, 2, 3)] + ['home', 'old', 'rod', 'rod-team', 'tray'] + [f'wall-{d}' for d in 'nesw'] + [f'buoy-{k}' for k in ('ore', 'crystal', 'stone', 'oil')]
     out += [f'up-{k}-{v}' for k in ('low', 'raised') for v in (1, 2, 3)] + [f'wave-{d}' for d in 'nesw'] + [f'sea-{f}' for f in range(FRAMES)] + [f'fall-{k}-{f}' for k in ('low', 'raised') for f in range(FALL)]
     return out
 
@@ -38,6 +38,7 @@ def job(name):
     if k == 'wall': return base | dict(reg=[-.25, -.75, 4.5, 5.25], decks=[dict(k='low', r=[0, 0, 4, 4], wall=a[0], only='wall')]), (.25, .75)
     if k == 'buoy': return base | dict(reg=[-2, -2, 4, 4], hold=0, spots=[[a[0], 0, 0]]), (2, 2)
     if k == 'rod': return base | dict(reg=[-.5, -2.2, 2, 3], ppt=128, n=48, decks=[dict(k='low', r=[-1.5, -1.5, 4, 4], only='rod', rod=[[2, 2.05, 2.6]])], team=bool(a)), (.5, 2.2)
+    if k == 'tray': return base | dict(reg=[-.25, -.25, 1.5, 1.5], ppt=128, n=48, decks=[dict(k='low', r=[-1.5, -1.5, 4, 4], only='tray', tray=[[2, 2]])]), (.25, .25)
     if k == 'fall':
         f = int(a[1]); u = f / (FALL - 1); lean = 3 + 5 * min(1, u * 4) + 34 * max(0, u - .2) ** 1.35; dz = -.1 - 6.2 * max(0, u - .15) ** 1.6
         return base | dict(reg=[-2, -2, 8, 9], ppt=56, n=14, decks=[dict(k=a[0], r=[0, 0, 4, 4], tilt=[lean, lean * .75, dz])]), (2, 2)

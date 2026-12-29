@@ -132,6 +132,10 @@ def deck(base, d, i, L, pw):
             a, b = x + px, -gy - py - up; s.cyl('olde', a, b, .3, z, z + .2, 20); s.beam('olde', (a, b, z + .1), (a, b + .01, z + 1.5), .2, .16, .2); s.beam('band', (a - .4, b, z + 1.45), (a + 2.1, b - .3, z + .9), .14, .08, .16, .08); s.rod('steel', (a + 2., b - .3, z + .92), (a + 2., b - .3, z + .2), .012); s.box('olde', a + 1.8, a + 2.2, b - .5, b - .1, z, z + .25)
         for px, py, c in d.get('crate', []):
             a, b = x + px, -gy - py - up; s.box(c, a - .26, a + .26, b - .17, b + .17, z, z + .3); s.box('steel', a - .27, a + .27, b - .18, b + .18, z + .13, z + .16)
+        for px, py in d.get('tray', []):
+            a, b = x + px, -gy - py - up; s.slab('edge', a - .47, a + .47, b - .44, b + .44, z, z + .11, .06, .015); s.box('soil2', a - .41, a + .41, b - .38, b + .38, z + .10, z + .115)
+            for _ in range(110): q = R(.012, .04); s.ball('soil2', (a + R(-.38, .38), b + R(-.35, .35), z + .115), q, 8)
+            for v in (-.2, .2): s.rod('steel', (a - .46, b + v, z + .115), (a + .46, b + v, z + .115), .009, 6)
         if d.get('grow'):
             a0, b0, gw, gh = d['grow']
             for r_ in range(gh):

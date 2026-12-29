@@ -141,7 +141,13 @@ function stormSea(ctx, ox, oy, z) {
     if (b && b.dk[1] <= 2) stormRising(ctx, b, k, x, y, z);
     if (k) { if (V.wash.size || V.wave) stormLace(ctx, V, c, x, y, z, T); stormWalls(ctx, G.wl[c], b && b.dk[1] >= STILT_JOB.WALL ? b : null, x, y, z); }
   }
+  stormTrays(ctx, ox, oy, z);
   ctx.restore();
+}
+/** The trays of soil under the groves and crops on the decks. */
+function stormTrays(ctx, ox, oy, z) {
+  const x0 = Math.max(0, Math.floor(-ox / z)), x1 = Math.min(S.W - 1, Math.floor((R.w - ox) / z)), y0 = Math.max(0, Math.floor(-oy / z)), y1 = Math.min(S.H - 1, Math.floor((R.h - oy) / z));
+  for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const r = S.res[j * S.W + i]; if (r === R_STALK || r === R_CROP) stormPut(ctx, 'tray', ox + i * z, oy + j * z, z); }
 }
 /** Which of its kind's three pictures the deck on cell c has: a lamp on every third or so. */
 function stormLook(c) { const h = hash2(c, 7, 23); return h < 0.24 ? 1 : h < 0.44 ? 2 : 3; }
