@@ -18,7 +18,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
     const first = MISSIONS.filter((m) => m.chapter === 'First Steps'), camp = (l) => localStorage.setItem('botfall.campaign', JSON.stringify({ lv: 5, unlocked: 30, done: Object.fromEntries(l.map((m) => [m.id, [false, true, false, false, false]])) }));
     camp(first.slice(1)); o.part = medalsEarned().includes('steps'); o.how = medalHow('steps');
     camp(first); o.whole = medalsEarned().includes('steps'); o.news = medalsNew(); o.again = medalsNew();
-    wins(9); o.w9 = medalsEarned().filter((k) => /^mp/.test(k)); o.how10 = medalHow('mp10'); wins(50); o.w50 = medalsEarned().filter((k) => /^mp/.test(k));
+    wins(9); o.w9 = medalsEarned().filter((k) => /^mp/.test(k)); o.how10 = medalHow('mp10'); wins(50); o.ranks = medalsEarned().filter((k) => MEDALS_EARNED[k].row === 'Career ranks'); o.w50 = medalsEarned().filter((k) => /^mp/.test(k));
     camp(MISSIONS); metaCampaign(); o.all = medalsEarned().filter((k) => MEDALS_EARNED[k].row === 'Missions').length;
     o.links = Object.entries(MEDALS_EARNED).filter(([, m]) => (m.ach ? !ACHIEVEMENTS.some((a) => a.id === m.ach) : !MISSIONS.some((x) => x.chapter === m.ch))).map(([k]) => k);
     o.chapters = [...new Set(MISSIONS.map((m) => m.chapter))].filter((c) => !Object.values(MEDALS_EARNED).some((m) => m.ch === c));
@@ -34,13 +34,34 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
   check('earned before: counted, with no news of it', T.old.join() === 'warlord' && !T.oldNews.length, T);
   check('a chapter not finished earns nothing, and says how far', !T.part && /3 of 4 done|\d+ of \d+ done/.test(T.how), T.how);
   check('a chapter finished: its medal, told once', T.whole && T.news.join() === 'steps' && !T.again.length, [T.news, T.again]);
-  check('9 wins, then 50', T.w9.join() === 'mp1' && /9 of 10/.test(T.how10) && T.w50.join() === 'mp1,mp10,mp50', [T.w9, T.how10, T.w50]);
+  check('9 wins, then 50', T.w9.join() === 'mp1' && /9 of 10/.test(T.how10) && T.w50.join() === 'mp1,mp10,mp50' && T.ranks.join() === 'sergeant,captain,colonel', [T.w9, T.how10, T.w50]);
   check('every mission: all nine', T.all === 9, T.all);
   check('every medal has its achievement or chapter, and every chapter its medal', !T.links.length && !T.chapters.length, [T.links, T.chapters]);
   check('a free-for-all of four won, and a co-op game won', T.ffa && T.notCoop && T.coop, T);
+  // The war medals: single wins, totals over every game, the nuke, the campaign.
+  const W = await p.evaluate(() => {
+    const was = { S, inGame: UI.inGame, ME, stats: localStorage.getItem('terrafall.stats'), ach: localStorage.getItem('terrafall.achievements'), rec: STATS.rec }, A = metaAchieved(), o = {}, fort = SHAPE_PRESETS.findIndex((s) => s.fort);
+    const war = () => Object.keys(A).filter((k) => k.startsWith('war-')).map((k) => k.slice(4)).sort().join(), clear = () => { for (const k of Object.keys(A)) if (k.startsWith('war-')) delete A[k]; };
+    const game = (n, teams, x, st) => { S = { time: 2000, seed: 3, mode: 'versus', settings: { shape: 0 }, buildings: [], bots: [], log: [], winner: 0, teams, players: Array.from({ length: n }, (_, id) => ({ id, ai: id > 0, stats: id ? {} : { lostBld: 3, ...st }, lander: 0 })), byId: new Map(), ...x }; META.for = S; META.game = { k: 'x', f: {}, done: {} }; };
+    try {
+      ME = 0; UI.inGame = true; const win = (d, pace) => { clear(); metaWarWin(d, pace || 0); return war(); };
+      game(2); o.plain = win('warlord'); game(2, null, { time: 900 }, { lostBld: 0 }); o.clean = win('warlord'); o.easy = win('hard'); o.pace = win('warlord', 1);
+      game(3, [0, 1, 1], { settings: { shape: fort } }); o.hill = win('warlord'); o.god = win('sovereign'); game(4, [0, 0, 1, 1]); o.notAlone = win('sovereign'); game(3, null, { settings: { shape: fort } }); o.notAllied = win('sovereign');
+      game(2); META.game.f.brink = 1; o.last = win('normal'); o.lastEasy = win('medium');
+      clear(); game(2, null, { log: [{ k: 'out', p: 1, q: 0, how: 'capture' }] }); metaDeeds(); o.taken = war(); S.log.push({ k: 'out', p: 1, q: 0, how: 'nuke' }); metaDeeds(); o.nuke = war();
+      clear(); metaConquest({ opts: { difficulty: 'hard' } }, true); metaConquest({ opts: { difficulty: 'warlord' } }, false); o.noCamp = war(); metaConquest({ opts: { difficulty: 'warlord' } }, true); o.camp = war();
+      const totals = (r) => { clear(); STATS.dirty = false; STATS.tot = null; localStorage.setItem('terrafall.stats', JSON.stringify({ v: 1, dev: { abcdefgh: { seq: 1, at: 1, ep: 0, ms: 0, pm: {}, g: {}, maps: {}, ...r } } })); metaCareer(); return war(); };
+      o.t0 = totals({ hq: 49, kill: 9999, mur: 4999, ffa: 24 }); o.t1 = totals({ hq: 50, kill: 10000, mur: 5000, ffa: 25 }); o.help = totals({ g: { 'vs:hard': { w: 6, l: 0, d: 0, q: 0 }, 'vs:easy': { w: 99, l: 0, d: 0, q: 0 } }, hlp: 2 }); o.rank = totals({ g: { 'vs:hard': { w: 3, l: 0, d: 0, q: 0 }, 'vs:warlord': { w: 2, l: 0, d: 0, q: 0 } } });
+    } catch (e) { o.err = e.stack; }
+    S = was.S; UI.inGame = was.inGame; ME = was.ME; META.for = null; META.game = null; STATS.S = null; localStorage.setItem('terrafall.stats', was.stats); STATS.tot = null;
+    for (const k of Object.keys(A)) delete A[k]; Object.assign(A, JSON.parse(was.ach)); localStorage.setItem('terrafall.achievements', was.ach); return o;
+  });
+  check('war medals for one win: only by the rules', !W.err && W.plain === '' && W.clean === 'blitz,untouched' && W.easy === '' && W.pace === 'untouched' && W.hill === 'hill' && W.god === 'godslayer,hill' && W.notAlone === '' && W.notAllied === '' && W.last === 'laststand' && W.lastEasy === '', W);
+  check('a nuked Command Base, and a campaign on Warlord', W.taken === '' && W.nuke === 'doomsday' && W.noCamp === '' && W.camp === 'conqueror', W);
+  check('totals: at the number, not one short; wins with help make no rank', W.t0 === '' && W.t1 === 'exterminator,kingbreaker,legion,onecolony' && W.help === '' && W.rank === 'sergeant', W);
   await p.evaluate(() => openAccount()); await p.waitForTimeout(400);
   const look = () => p.evaluate(() => ({ n: document.querySelectorAll('#ac-mgs button').length, off: document.querySelectorAll('#ac-mgs .off').length, info: $('ac-minfo').textContent, wear: !!$('ac-wear'), on: $('ac-wearing').textContent, pics: [...document.querySelectorAll('#ac-mgs img')].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src), code: $('ac-code').hidden }));
-  let v = await look(); check('Your account, signed out: 44 medals with their pictures, the worn one, no code to type', v.n === 44 && !v.pics.length && /Bison/.test(v.on) && v.code, v);
+  let v = await look(); check('Your account, signed out: 60 medals with their pictures, the worn one, no code to type', v.n === 60 && !v.pics.length && /Bison/.test(v.on) && v.code, v);
   await p.click('#ac-mgs [data-medal="maw"]'); v = await look(); check('one not earned: what earns it, no Wear', /Maw/.test(v.info) && /Not earned yet/.test(v.info) && !v.wear, v);
   await p.click('#ac-mgs [data-medal="mp50"]'); await p.click('#ac-wear'); v = await look(); check('an earned one is worn', /50 wins/.test(v.on) && await p.evaluate(() => medalMine() === 'mp50'), v);
   await p.evaluate(() => { localStorage.setItem('terrafall.medal', 'maw'); }); check('one not earned can\'t be worn by its name', await p.evaluate(() => medalMine() !== 'maw'));
@@ -58,6 +79,9 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
     const bot = addBot(ME, 'warbot', at.x + 2, at.y); bot.pow = 1;
     sees('warbot', (u) => { u.x = bot.x + 1; u.y = bot.y; for (let i = 0; i < 300 && !u.dead; i++) { u.hp = Math.min(u.hp, 0.5); u.x = bot.x + 1; u.y = bot.y; simStep(SIM_STEP); } });
     o.out = out;
+    // The totals: a rival's robot and the Murmur, by my gun; not my own robot, not one a rival shot.
+    META.kills = null; damageFrom(ME, addBot(ME, 'warbot', at.x, at.y), 999); o.own = !META.kills || !META.kills.k;
+    META.kills = null; damageFrom(ME, wild('scuttler'), 9); o.mur = META.kills && META.kills.m === 1 && !META.kills.k;
     // One of each: earned at the next second's look, not inside the step; the state itself knows nothing of it.
     META.slew = new Set(); const h = hashState(); META.slew.add('leech'); o.hash = h === hashState(); META.slew.clear();
     for (const k of ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow']) damageFrom(ME, wild(k), 999);
@@ -66,6 +90,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
     medalLS(MEDAL_KEY, 'bison'); S.winner = 1; metaEarn('win'); showGameOver(); return o;
   });
   check('a kill counts for whoever fired: not the planet\'s, not another\'s', K.out.nobody.join() === 'true,' && K.out.theirs.join() === 'true,' && K.out.shell.join() === 'true,scuttler' && K.out.warbot.join() === 'true,scuttler', K.out);
+  check('the Murmur are counted, your own robots are not', K.own && K.mur, K);
   check('one of each kind: six medals, earned after the step, nothing in the game\'s state', K.hash && !K.before && K.got === 6 && K.toast, K);
   await p.waitForFunction(() => !$('screen-over').classList.contains('flaring'), null, { timeout: 20000 }); await p.waitForTimeout(1800);
   const E = () => p.evaluate(() => ({ hid: $('o-won').hidden, medals: [...document.querySelectorAll('#o-won [data-wear]')].map((b) => b.dataset.wear + ':' + b.textContent), cards: document.querySelectorAll('#o-won .ow').length, text: $('o-won').textContent }));

@@ -24,6 +24,10 @@ const MEDALS_EARNED = {
   ffa: { row: 'Multiplayer', name: 'Free-for-all winner', ach: 'mp-ffa' }, coop: { row: 'Multiplayer', name: 'Co-op winner', ach: 'coop-win' },
   scuttler: { row: 'The Murmur', name: 'Scuttler', ach: 'slay-scuttler' }, brute: { row: 'The Murmur', name: 'Brute', ach: 'slay-brute' }, leech: { row: 'The Murmur', name: 'Leech', ach: 'slay-leech' },
   spitter: { row: 'The Murmur', name: 'Spitter', ach: 'slay-spitter' }, sapper: { row: 'The Murmur', name: 'Sapper', ach: 'slay-sapper' }, harrow: { row: 'The Murmur', name: 'Harrow', ach: 'slay-harrow' },
+  // The war medals: career ranks, one hard thing each, and three legends (a glint of light runs over those: medalHtml).
+  sergeant: { row: 'Career ranks', name: 'Sergeant', ach: 'war-sergeant' }, captain: { row: 'Career ranks', name: 'Captain', ach: 'war-captain' }, colonel: { row: 'Career ranks', name: 'Colonel', ach: 'war-colonel' }, general: { row: 'Career ranks', name: 'General', ach: 'war-general' }, warmaster: { row: 'Career ranks', name: 'Warmaster', ach: 'war-warmaster' },
+  kingbreaker: { row: 'War feats', name: 'Kingbreaker', ach: 'war-kingbreaker' }, legion: { row: 'War feats', name: 'Iron Legion', ach: 'war-legion' }, doomsday: { row: 'War feats', name: 'Doomsday', ach: 'war-doomsday' }, untouched: { row: 'War feats', name: 'Untouched', ach: 'war-untouched' }, blitz: { row: 'War feats', name: 'Blitz', ach: 'war-blitz' }, laststand: { row: 'War feats', name: 'Last Stand', ach: 'war-laststand' }, hill: { row: 'War feats', name: 'King of the Hill', ach: 'war-hill' }, exterminator: { row: 'War feats', name: 'Exterminator', ach: 'war-exterminator' },
+  conqueror: { row: 'Legends', name: 'Conqueror of Ithaca', ach: 'war-conqueror' }, godslayer: { row: 'Legends', name: 'Godslayer', ach: 'war-godslayer' }, onecolony: { row: 'Legends', name: 'One Colony Left', ach: 'war-onecolony' },
 };
 const MEDALS = { planet: 'Planet', missile: 'Missile', crystal: 'Crystals', gear: 'Gear', bolt: 'Lightning', murmur: 'Murmur eye', bison: 'Bison', warbot: 'Warbot',
   bulwark: 'Bulwark', torch: 'Torch', skirmisher: 'Skirmisher', arccaster: 'Arc Caster', railgunner: 'Railgunner', bomber: 'Vulcan Bomber', tunneler: 'Tunneler', destroyer: 'Destroyer',
@@ -75,7 +79,7 @@ function medalHow(k, won) {
     return `Finish every mission in the chapter ${m.ch}, at any level. ${n} of ${L.length} done.`;
   }
   const a = ACHIEVEMENTS.find((x) => x.id === m.ach);
-  return a.text + (a.tip && !metaAchieved()[a.id] ? ' ' + a.tip : '') + (a.of && !metaAchieved()[a.id] ? ` ${a.have(metaRecords())} of ${a.of()} so far.` : '');
+  return a.text + (a.tip && !metaAchieved()[a.id] ? ' ' + a.tip : '') + (a.of && !metaAchieved()[a.id] ? ` ${a.have(metaRecords()).toLocaleString('en-US')} of ${a.of().toLocaleString('en-US')} so far.` : '');
 }
 
 /** This player's medal: the one picked, else one of the free ones, drawn once and kept. */
@@ -89,7 +93,9 @@ function medalMine() {
 }
 /** A medal as HTML, '' for none (an older relay or page, or an id this version doesn't have). */
 function medalHtml(id, cls) {
-  return medalOK(id) ? `<img class="medal${cls ? ' ' + cls : ''}${id === 'creator' ? ' own' : ''}" src="${window.MEDAL_ART ? window.MEDAL_ART[id] : `art/medals/${id}.webp`}" alt="" title="${id === 'creator' ? 'Supreme Commander: the creator of Terrafall' : MEDALS[id]}" draggable="false">` : '';
+  const src = medalOK(id) && (window.MEDAL_ART ? window.MEDAL_ART[id] : `art/medals/${id}.webp`);
+  if (src && (MEDALS_EARNED[id] || {}).row === 'Legends') return `<u class="medal leg${cls ? ' ' + cls : ''}" title="${MEDALS[id]}" style="--m:url('${src}')"><img src="${src}" alt=""></u>`;
+  return medalOK(id) ? `<img class="medal${cls ? ' ' + cls : ''}${id === 'creator' ? ' own' : ''}" src="${src}" alt="" title="${id === 'creator' ? 'Supreme Commander: the creator of Terrafall' : MEDALS[id]}" draggable="false">` : '';
 }
 
 /** Tell the room (each time we're in a lobby): an owned one with this account's session, for the relay alone to check. */
@@ -125,12 +131,12 @@ function medalShow() {
   const row = (t, L) => `<h4>${t}</h4><div class="ac-mg">${L.map(btn).join('')}</div>`;
   $('ac-worn').innerHTML = medalHtml(on); $('ac-wearing').textContent = `Wearing ${MEDALS[on]}`;
   $('ac-mn').textContent = `${won.length} of ${ids.length} earned`;
-  $('ac-mgs').innerHTML = row('Yours to wear', [...mine, ...MEDALS_FREE]) + ['Missions', 'Achievements', 'The Murmur', 'Multiplayer'].map((t) => row(t, ids.filter((k) => MEDALS_EARNED[k].row === t))).join('');
+  $('ac-mgs').innerHTML = row('Yours to wear', [...mine, ...MEDALS_FREE]) + ['Career ranks', 'War feats', 'Legends', 'Missions', 'Achievements', 'The Murmur', 'Multiplayer'].map((t) => row(t, ids.filter((k) => MEDALS_EARNED[k].row === t))).join('');
   $('ac-minfo').innerHTML = `${medalHtml(medalSel)}<span><b>${MEDALS[medalSel]}</b>${esc(medalHow(medalSel))}</span>` +
     (medalSel === on ? '<i>Worn</i>' : have(medalSel) ? '<button type="button" id="ac-wear" class="btn primary">Wear</button>' : '<i>Not earned yet</i>');
   $('ac-code').hidden = !medalSub() || mine.length >= MEDALS_OWNED.length;
   $('ac-an').textContent = `${ACHIEVEMENTS.filter((a) => A[a.id]).length} of ${ACHIEVEMENTS.length}`;
-  $('ac-al').innerHTML = [...ACHIEVEMENTS].sort((a, b) => !!A[b.id] - !!A[a.id]).map((a) => `<li class="${A[a.id] ? 'y' : ''}"><b>${esc(a.name)}${!A[a.id] && a.of ? ` <small>${a.have(R0)} of ${a.of()}</small>` : ''}</b>${esc(a.text)}<span class="sr-only">${A[a.id] ? ' Earned.' : ' Not yet.'}</span></li>`).join('');
+  $('ac-al').innerHTML = [...ACHIEVEMENTS].sort((a, b) => !!A[b.id] - !!A[a.id]).map((a) => `<li class="${A[a.id] ? 'y' : ''}"><b>${esc(a.name)}${!A[a.id] && a.of ? ` <small>${a.have(R0).toLocaleString('en-US')} of ${a.of().toLocaleString('en-US')}</small>` : ''}</b>${esc(a.text)}<span class="sr-only">${A[a.id] ? ' Earned.' : ' Not yet.'}</span></li>`).join('');
   if (at) { const b = $('ac-mgs').querySelector(`[data-medal="${at}"]`); if (b) b.focus(); }
 }
 function medalWear(id) { sfx('click'); medalLS(MEDAL_KEY, id); medalPaint(); medalShow(); }

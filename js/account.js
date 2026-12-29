@@ -609,7 +609,7 @@ function acctFace(letter, me) {
   av.classList.toggle('is-g', !me); av.classList.toggle('is-md', !!id);
   if (!id) { av.textContent = letter; return; }
   av.innerHTML = medalHtml(id);
-  av.firstChild.onerror = () => { av.classList.remove('is-md'); av.textContent = letter; };
+  (av.querySelector('img')).onerror = () => { av.classList.remove('is-md'); av.textContent = letter; };
 }
 
 /** The menu tile and the dialog as things are. */

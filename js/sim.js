@@ -4552,7 +4552,6 @@ function layRoad(t, by) {
   if (S.xdir) S.xdir[t] = 0;
   if (xd) { setRoadDir(t % S.W, (t / S.W) | 0, xd); S.paveMark[t] = 2; }
   expressJoins(t);
-  narrate(o, 'road', t % S.W, (t / S.W) | 0); // (a colony's first road: once a game)
   if (crossTile(t)) computeZones(); // a bridge or tunnel joins new land
   if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM) computeTerritory(); // a bridge's landing claims a little ground
 }

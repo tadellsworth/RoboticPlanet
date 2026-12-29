@@ -4013,7 +4013,6 @@ const RECYCLE_TIME = 2;
  */
 const NARRATOR = {
   start: 'Terrafall complete. Region claimed for the Sponsor. Arrival clock: T+31 years.',
-  road: 'Road online. Built to Accord passenger standard.',
   night: 'Street lighting active. Traffic: freight only.',
   uplink: 'Uplink secured. Listening on all channels. No response.',
   captured: 'Command authority transferred. Their buildings report for duty.', // (its robots shut down: eliminate)

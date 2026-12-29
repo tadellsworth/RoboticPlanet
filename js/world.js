@@ -8418,7 +8418,7 @@ function killBot(bot, quiet) {
     if (b.builder === bot.id) b.builder = 0;
   }
   if (bot.hw && S.horde) S.horde.kills = (S.horde.kills || 0) + 1; // (one of Horde's waves: hordeTick)
-  if (BOTS[bot.type].wild && !quiet && typeof metaSlew === 'function') metaSlew(bot.type, HITBY >= 0 ? HITBY : DMGBY ? DMGBY.owner : -1); // (for the killer's medals)
+  if (!quiet && typeof metaSlew === 'function') metaSlew(bot, HITBY >= 0 ? HITBY : DMGBY ? DMGBY.owner : -1); // (for the killer's medals)
   bot.dead = true;
   S.byId.delete(bot.id);
   S.players[bot.owner].stats.lost++;
@@ -8634,7 +8634,7 @@ function postMsg(player, text, x, y, kind, ask) {
  * The story's voices (see NARRATOR and PERSONALITIES[k].voice in defs.js). Text only: a line goes to its player's
  * messages, and S.lore remembers what has been said (when, by key and player) so a line isn't said again too soon.
  * No rule reads S.lore and the multiplayer fingerprint (hashState) leaves it out; it is kept with a save, so a loaded
- * game doesn't say its "first road" twice. Missions keep their own texts: no narrator and no voices there.
+ * game doesn't say its "first Uplink" twice. Missions keep their own texts: no narrator and no voices there.
  */
 function loreDue(key, every) {
   if (!S || S.mission) return false;
