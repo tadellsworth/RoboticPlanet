@@ -2880,6 +2880,7 @@
         <ul class="chain">
           <li><b>Open games</b> on the Multiplayer screen lists the public games waiting for players, as they come and go: the map, region and size, the host, the mode (<i>Global War</i> is the one on the whole planet), the places taken (<i>2 of 4</i>) and how long it has been open. <b>Join</b> takes you into its lobby. A game leaves the list when it fills up, starts or closes. <i>Refresh the page to join</i> means the host has another version of the game. If the connection to the list is lost, the screen says so and keeps trying.</li>
           <li><b>Your medal</b> is the round badge beside your name. Click it on the Multiplayer screen to pick another: 16 are free, eight of them warbots, vehicles and ships, and you can earn 44 more. Others see it by your name in the lobby, on the list of open games when you host, and in the countdown. Some medals are only given out: type the code you got under <b>Have a code?</b> (sign in with Google first).</li>
+          <li><b>Player cards:</b> click a player's name in the lobby to see their medal, career rank, multiplayer wins, wins against Commander rivals or harder, Command Bases taken, robots destroyed and best medals. <b>Mute</b> is on the card too, and <b>Remove</b> if you are the host. See your own with <b>Your player card</b> under <b>Your account</b>. Tick <b>Hide my record from other players</b> there to show only your name and medal.</li>
           <li><b>Private or Public:</b> every game you host starts <b>Private</b>: only people with the room code get in. The host's switch at the top of the lobby makes it <b>Public</b>, so anyone online can see and join it, and back again, until the game starts; everyone in the lobby sees which it is. After you turn it private again, people who saw it on the list may still have its code, so it lets nobody new in (and <b>Share</b> says so, as it does when every place is taken) until you tap <b>Let people in with the code</b> or make it public again. A new game gets a new code. While it's public, <b>Places</b> (2, 3 or 4) says how many people it's for: with that many in, it's full and off the list; pick a higher number to let more in. If the host leaves, whoever has been there longest is the host: the planet and rules are now theirs, everyone taps <b>Ready</b> again, and the game is private until they press <b>Make it public in your name</b>. When someone joins while you're in the menus, you hear it and a line at the top says who. Contingency campaigns and games resumed from a restore point are always private.</li>
           <li><b>Remove and Mute:</b> on each person's card in the lobby, the speech bubble hides their chat on your own screen (so does a click on their name in the chat, in the game too; <b>Unmute</b> at the end of the chat shows their new messages again), and the host's <b>✕</b> removes them: they can't come back to that game. A rude name shows as <i>Player</i>, and rude words in chat are replaced by stars.</li>
           <li><b>Host a game</b> gets you a room code to give the others (<b>Share</b> sends or copies a link that opens the game with <i>You're invited</i> and the code filled in: they just tap <b>Join</b>). They type the code and tap <b>Join</b>; the button says <i>Joining…</i> until they're in. If the host leaves the lobby, whoever has been there longest becomes the host, and the planet and rules are now theirs.</li>
@@ -3562,6 +3563,7 @@
       <p class="ac-who"><b id="ac-name"></b><i id="ac-wearing"></i><small id="ac-state"></small></p>
       <div class="cl-btns" id="ac-btns"><button type="button" id="ac-sync" class="btn">Sync now</button><button type="button" id="ac-life" class="btn">Your stats</button><button type="button" id="ac-signout" class="btn">Sign out</button></div>
     </div>
+    <p class="ac-cardrow"><button type="button" id="ac-card" class="btn">Your player card</button><label><input type="checkbox" id="ac-cardhide"> Hide my record from other players</label></p>
       <div class="ac-asks" id="ac-asks" hidden>
         <p class="cl-lead"><b>Choose which to keep.</b> These saves (or Contingency campaigns) changed on this device and on another one since they last synced. The one you don't keep is replaced; two different campaigns can both stay, if there is a free campaign slot.</p>
         <ul class="ac-ask-list" id="ac-ask-list"></ul>
@@ -3583,6 +3585,9 @@
     <p class="ac-privacy"><b>Privacy:</b> the game's server keeps Google's number for your account, your first name, the game data above and, if you join the leaderboards, your name there and your times; never your email address or picture. On the leaderboards, everyone sees that name, those times and, for the ten best of a planet, the orders of the game. Nothing is sold. An account unused for 400 days is deleted. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>
   </div>
 </div>
+
+<!-- The player card (js/playercard.js): a player's medal, rank, totals and best medals; from the lobby or Your account. -->
+<div id="pcard" role="dialog" aria-modal="true" aria-labelledby="pc-name" hidden><div id="pcard-in" class="warcard"></div></div>
 
 <!-- Leaderboards (js/leaders.js): the best times on the Daily and the Weekly Planet, now and the last one; your own place, and
      the choice to be on them or to leave. -->
@@ -3759,6 +3764,7 @@
 <script src="js/polish3.js"></script>
 <script src="js/weekly.js"></script>
 <script src="js/medals.js"></script>
+<script src="js/playercard.js"></script>
 <script src="js/online.js"></script>
 <script src="js/leaders.js"></script>
 <script src="js/ally.js"></script>

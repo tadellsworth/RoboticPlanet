@@ -22,7 +22,7 @@
  *                  note {why} (a word to one player)
  *                  start {settings, players (null: a computer's colony)}   and every game message, with seq and by
  *                  (the sender's seat).
- * To the relay:    in the lobby: name, icon {ic, key}, leave, ping, prefs {ready, color} and chat, and from the host settings, start,
+ * To the relay:    in the lobby: name, icon {ic, card, key}, leave, ping, prefs {ready, color} and chat, and from the host settings, start,
  *                  public {on, code} and kick {seat};
  *                  in a game: the lockstep's messages (js/lockstep.js), each only when a page that plays straight could say it
  *                  just then, and stamped with who really sent it: play.js decides, and has the list. And a cursor, ping
@@ -33,7 +33,8 @@
  * unnumbered and routed by `to`), 'prefs' (each seat's ready and colour, in the lobby's seats), 'resume' (a game resumed
  * from the host's restore point: the start's `open` places, kept for their people to take once the game is under way,
  * and in a game the lobby's `players`, the seat playing each place), 'kick' (the host can remove a player), 'icon' (the medal beside a
- * player's name, `ic` in the lobby's seats: medals.js) and 'open' (the
+ * player's name, `ic` in the lobby's seats: medals.js), 'card' (the record on a
+ * player's card, sent with the icon and shown in the lobby's seats: cardOf in medals.js) and 'open' (the
  * host can make the game public, and there's a list of those: below). A game that finds no
  * caps is on an older relay: it hides lobby chat and Ready, and its chat in a game goes as a numbered message instead.
  *
@@ -104,7 +105,7 @@ const MAX_MSG = 1 << 20;     // bytes a message: bigger ones are dropped. (The g
                              // a whole game, into pieces: js/net.js NET_PIECE; a piece's JSON escaping can nearly double it.)
 const MAX_LOG = 48 << 20;    // bytes of log kept (the oldest pieces of whole games go first)
 const CODE = /^[A-Z2-9]{4,8}$/;
-const CAPS = ['chat', 'prefs', 'resume', 'kick', 'icon']; // (and 'open', with a Board)
+const CAPS = ['chat', 'prefs', 'resume', 'kick', 'icon', 'card']; // (and 'open', with a Board)
 const CHAT_MAX = 200;        // characters in a chat line
 const CHAT_RATE = [6, 5000]; // chat lines a seat may send in that many ms
 const SETTINGS_MAX = 64 << 10; // characters of the host's settings (real ones are well under 1 KB; more is ignored)
@@ -151,7 +152,7 @@ const SPARK_MAX = 400;       // characters in a cursor or a ping
 import { handleFeedback, Gate } from './feedback.js';
 import { handleSaves, Saves } from './saves.js';
 import { handleAccount, Accounts, TOKEN, sha } from './accounts.js';
-import { FREE, OWNED } from './medals.js';
+import { FREE, OWNED, cardOf } from './medals.js';
 import { Board } from './board.js';
 import { Play } from './play.js';
 import { handleLeaders, Leaders } from './leaders.js';
@@ -345,7 +346,7 @@ export class Room {
     this.stored = true;
     this.savedAt = Date.now();
     this.savedSeq = this.seq;
-    const seats = this.seats.map((s) => (s ? { id: s.id, name: s.name, v: s.v, ready: !!s.ready, color: s.color, ic: s.ic || '', place: s.place, rid: s.rid, ip: s.ip, dev: s.dev, away: s.away || 0, n: s.n } : null));
+    const seats = this.seats.map((s) => (s ? { id: s.id, name: s.name, v: s.v, ready: !!s.ready, color: s.color, ic: s.ic || '', ...(s.card ? { card: s.card } : {}), place: s.place, rid: s.rid, ip: s.ip, dev: s.dev, away: s.away || 0, n: s.n } : null));
     try {
       const p = this.ctx.storage.put('room', { code: this.code, started: this.started, players: this.players, settings: this.settings, startMsg: this.startMsg, open: [...this.open], seq: this.seq, seats, pub: this.pub, pubAt: this.pubAt, wasPub: this.wasPub, pubBy: this.pubBy, door: this.door, led: this.led, banned: this.banned, lost: this.lost.length ? this.lost : undefined, empty: this.empty, listed: this.told !== 'null', past: this.past || undefined, play: this.play && !this.play.cg ? this.play.keep() : null, at: Date.now() });
       if (p && p.catch) p.catch(() => {}); // storage refused: the room still works while it's awake
@@ -797,7 +798,7 @@ export class Room {
     if (passed) { this.pub = false; this.door = false; this.saveSoon(); }
     if (!this.started && h >= 0 && this.since(h) !== this.led) { if (this.led !== null) this.unready(); this.led = this.since(h); this.saveSoon(); }
     this.said = h;
-    const seats = this.seats.map((s, k) => (s ? { seat: k, name: s.name, ...(s.ic ? { ic: s.ic } : {}), on: s.on, v: s.v, ready: !!s.ready, color: Number.isInteger(s.color) ? s.color : -1, ...(s.place >= 0 ? { place: s.place, rid: s.rid } : {}) } : null)).filter(Boolean)
+    const seats = this.seats.map((s, k) => (s ? { seat: k, name: s.name, ...(s.ic ? { ic: s.ic } : {}), ...(s.card ? { card: s.card } : {}), on: s.on, v: s.v, ready: !!s.ready, color: Number.isInteger(s.color) ? s.color : -1, ...(s.place >= 0 ? { place: s.place, rid: s.rid } : {}) } : null)).filter(Boolean)
       .sort((a, b) => (b.seat === h) - (a.seat === h)); // (the host first, whichever seat it is: a page from before this deals the places in this order)
     const msg = { t: 'lobby', code: this.code, host: this.host(), started: this.started, seats, settings: this.settings, pub: this.pub };
     if (!this.started && !this.pub && this.wasPub && !this.door) msg.shut = true; // (nobody new gets in by the code)
@@ -822,6 +823,8 @@ export class Room {
       if (msg.t === 'name') { const n = clean(msg.name); if (n && n !== S.name) { S.name = n; this.saveSoon(); this.presence(); } return; }
       if (msg.t === 'icon') { // (the medal beside the name: medals.js. The session that comes with an owned one goes no further than its account)
         S.want = msg.ic;
+        const c = cardOf(msg.card); // (the player card's record: none when they hide it)
+        if (JSON.stringify(c) !== JSON.stringify(S.card || null)) { S.card = c; this.saveSoon(); this.presence(); }
         if (FREE.includes(msg.ic)) this.wear(S, msg.ic);
         else if (OWNED.includes(msg.ic) && S.ic !== msg.ic) this.owned(msg.ic, msg.key, S).then((ok) => { if (ok && S.want === msg.ic && this.seats.includes(S)) this.wear(S, msg.ic); });
         return;

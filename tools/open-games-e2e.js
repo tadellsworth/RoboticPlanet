@@ -132,7 +132,21 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await b.evaluate(() => { netLobbySend({ t: 'icon', ic: 'creator', key: acctMe().token }); netLobbySend({ t: 'icon', ic: 'creator' }); }); await a.waitForTimeout(700);
     check('medals: a changed page can\'t put the creator\'s on', (await see(a, '#mp-lobby .nm .medal')).filter((x) => x === 'creator').length === 1);
     await shot(a, 'medals-lobby');
+    // Player cards (js/playercard.js)
+    const card = (p) => p.evaluate(() => (document.getElementById('pcard').hidden ? null : document.getElementById('pcard-in').innerText.replace(/\s+/g, ' '))), of = (p, n) => p.evaluate((n) => [...document.querySelectorAll('#mp-players .pc-open')].find((x) => x.textContent === n).click(), n);
+    await b.evaluate(() => { statsTotals = () => ({ rank: 212, g: { mp: { w: 34 } }, hq: 87, kill: 14206 }); medalsEarned = () => ['general', 'captain', 'maw', 'godslayer']; medalSend(); });
+    await until(a, () => NET.seats.some((s) => s.card && s.card.k === 14206)); await of(a, 'Bo');
+    const c1 = await card(a); check('card: a name pressed shows that player\'s rank, totals and medals', /Bo General Multiplayer wins 34 Wins vs Commander or harder 178 Command Bases taken 87 Robots destroyed 14,206 Medals: 4 of 44/.test(c1), c1);
+    check('card: the best medals first, one career rank only', (await see(a, '#pcard .pc-shelf img')).join() === 'godslayer,general,maw' && (await see(a, '#pcard .pc-medal'))[0] === 'bison'); await shot(a, 'card-host');
+    await a.click('#pcard [data-pc="mute"]'); check('card: Mute works from it', /Unmute/i.test(await card(a)) && await a.evaluate(() => P3.muted.size === 1)); await a.click('#pcard [data-pc="mute"]');
+    await a.click('#pcard [data-pc="kick"]'); await a.waitForTimeout(400); check('card: Remove asks first', /for good/i.test(await card(a)) && await a.evaluate(() => NET.seats.length === 2));
+    await a.keyboard.press('Escape'); check('card: Esc closes it and nothing else, back on the name', (await card(a)) === null && await a.evaluate(() => NET.state === 'lobby' && !document.getElementById('screen-mp').hidden && document.activeElement.classList.contains('pc-open')));
+    await b.evaluate(() => { localStorage.setItem('terrafall.cardHide', '1'); medalSend(); }); await until(a, () => NET.seats.every((s) => s.seat === NET.host || !s.card)); await of(a, 'Bo');
+    const c2 = await card(a); check('card: a hidden record stays on its own device', /private/.test(c2) && !/\d/.test(c2.replace(/Remove|Mute/g, '')), c2); await a.click('#pc-x');
+    await of(b, 'Ada'); const c3 = await card(b); check('card: the creator\'s rank, and no Remove for a guest', /Ada Supreme Commander/.test(c3) && !/Remove/i.test(c3) && /Mute/i.test(c3), c3);
+    await b.setViewportSize({ width: 390, height: 780 }); await shot(b, 'card-phone'); await b.setViewportSize({ width: 1440, height: 900 }); // (left open: the start closes it)
     await b.evaluate(() => { const r = document.getElementById('mp-ready'); if (r) r.click(); }); await until(a, () => NET.seats.every((s) => s.seat === NET.host || s.ready)); await a.evaluate(() => mpHostStart());
+    check('card: the start closes it', await until(b, () => document.getElementById('pcard').hidden));
     check('medals: and before the start', await until(b, () => document.querySelectorAll('#mp-launch .medal').length === 2)); if (out) { await b.waitForTimeout(900); await b.screenshot({ path: path.join(out, 'medals-launch.png') }); }
     await Promise.all([a, b, c].map((p) => p.close0()));
     fresh({ old: true }); const d = await page('Dee'); await d.evaluate(() => { NET.onLobby0 = NET.onLobby; window.sent = []; const raw = netRaw; netRaw = (t) => { sent.push(t); return raw(t); }; const can = netCan; netCan = (x) => x !== 'icon' && can(x); });

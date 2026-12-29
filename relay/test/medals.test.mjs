@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { Room } from '../src/index.js';
 import { handleAccount, sha } from '../src/accounts.js';
-import { codeText } from '../src/medals.js';
+import { codeText, FREE } from '../src/medals.js';
 import { objects } from './objects.mjs';
 import { roomState, connect } from './stand-in.mjs';
 
@@ -38,5 +38,13 @@ A.say({ t: 'icon', ic: 'creator', key: back }); await soon();
 assert.equal(ic(0), 'creator'); assert.equal(ic(1), 'bison');
 assert.ok(!B.got.some((m) => JSON.stringify(m).includes(tad.split('.')[1])), 'the session goes to nobody');
 assert.ok(!JSON.stringify([...room.ctx.data]).includes(back.split('.')[1]));
+// The player card's record goes round with the medal, made safe; none at all once it's hidden; and the room keeps it no longer than itself.
+const card = (k) => A.last('lobby').seats.find((q) => q.seat === k).card, good = { r: 212, w: 34, h: 87, k: 14206, n: 27, m: ['general', 'maw'] };
+assert.ok(A.last('hello').caps.includes('card')); assert.equal(card(1), undefined);
+B.say({ t: 'icon', ic: 'bison', card: good }); assert.deepEqual(card(1), good); assert.equal(ic(1), 'bison');
+B.say({ t: 'icon', ic: 'bison', card: { r: -5, w: '<b>', h: 1e99, k: 2.7, n: 999, m: ['maw', 'maw', '<img>', 'creator', 7, 'war', 'mp1', 'mp10'], x: 'y'.repeat(999) } });
+assert.deepEqual(card(1), { r: 0, w: 0, h: 1e9, k: 2, n: FREE.length, m: ['maw', 'war'] });
+B.say({ t: 'icon', ic: 'bison', card: [1] }); assert.equal(card(1), undefined);
+B.say({ t: 'icon', ic: 'bison', card: good }); assert.deepEqual(card(1), good); B.say({ t: 'icon', ic: 'bison' }); assert.equal(card(1), undefined);
 console.log('medals: all passed');
 process.exit(0);

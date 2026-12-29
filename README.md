@@ -8860,6 +8860,7 @@ js/lockstep.js            multiplayer: every device runs the game, only orders t
 js/net.js                 multiplayer: the connection to the relay (rooms, reconnecting, catching up)
 js/mpui.js                multiplayer screens: host, join, the lobby, the in-game banner, pause and leave
 js/medals.js              the medal beside a player's name: the picker, and what the lobby and the list show
+js/playercard.js          the player card: rank, record and best medals, from a name in the lobby or Your account
 js/coop.js                shared colony co-op: the partner's cursor, pings, who-placed-what badges and log lines, roles
 js/feedback.js            Send feedback: the form (main menu and pause menu) that posts to the relay's /feedback
 js/goals.js               Colony goals, Records and achievements: read from the game, kept on the device (display only)
@@ -9562,6 +9563,14 @@ first account to use a code keeps it (the object `medal:<id>` remembers a hash o
 says which ones the account has. A new medal goes in both files' lists. Tests: `node relay/test/medals.test.mjs`,
 `node tools/open-games-e2e.js medals`, `node tools/medals-test.js`.
 
+**Player cards** (`js/playercard.js`, `cardOf` in `relay/src/medals.js`, `art/card/`). A name in the lobby is a button (`.pc-open`) that opens
+`#pcard`: the worn medal, the career rank (*Supreme Commander* with the creator's medal on), four totals from the lifetime stats, the
+six best earned medals (`CARD_BEST`: a new earned medal goes in there), Mute and, for the host, Remove. `cardMine` makes the record,
+`{r, w, h, k, n, m}`, and `medalSend` sends it with the medal, `icon {ic, card}` (relay cap `card`). The relay keeps it with the seat, checks
+its shape only (the numbers are the page's word), passes it on in the lobby's seats, never in the list of open games, and wipes it with the
+room. *Hide my record* under Your account (`terrafall.cardHide`, saved with the account) sends no card, which clears the old one. The privacy
+notice names what a card shows: nothing more goes in it before the notice says so. Tests: as for the medals.
+
 **Relay update for polish round 3 (redeploy needed).** The relay now says what it can do in `hello` (`caps:
 ['chat', 'prefs']`), keeps each seat's `ready` and `color` (the lobby message `prefs`; both are in the lobby's seats),
 passes lobby `chat` lines to the others, and in a game passes `chat`, `mark` and `cur` unnumbered and unlogged, to the
@@ -10225,7 +10234,7 @@ node relay/test/room.test.mjs     # also a room that sleeps and wakes, and the l
 node relay/test/play.test.mjs     # a stranger with a changed page in a game: whole games between make-believe devices (devices.mjs)
 node relay/test/strangers.test.mjs # ...in the lobby and on the list; restarts, dead lines, and what is written and kept
 node relay/test/accounts.test.mjs
-node relay/test/medals.test.mjs   # the medals beside names: free ones, and the creator's for one account only
+node relay/test/medals.test.mjs   # player cards, and the medals beside names: free ones, and the creator's for one account only
 node relay/test/leaders.test.mjs  # the leaderboards: joining, times, places, what isn't taken (on relay/test/objects.mjs)
 node tools/boards-check-test.js   # their check: a recording played again, a false one set aside
 node tools/leaders-e2e.js         # a browser wins a Daily, joins the board, sees its place, watches the game, leaves
