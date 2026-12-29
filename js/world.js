@@ -347,6 +347,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).forest) return forestMap(seed, W, H, cfg); // (The Giant Forest: see js/forest.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).geode) return geodeMap(seed, W, H, cfg); // (The Geode: see js/geode.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).salt) return saltMap(seed, W, H, cfg); // (The Salt Mirror: see js/salt.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).stilts) return stiltMap(seed, W, H, cfg); // (Stormhold: see js/stormhold.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Gray Sound: the ocean floor, see js/ocean.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
@@ -4883,6 +4884,7 @@ function layoutSeats(st) { return fortMap(st) ? (st.players === 4 ? 3 : 2) : st.
 function mapDims(st) {
   const d = mapDims0(st), sh = SHAPE_PRESETS[st.shape || 0];
   if (sh.world) return { W: PLANET.w, H: PLANET.h };
+  if (sh.stilts) return stiltDims(st); // (Stormhold: a grid of deck sections)
   // Hollowgate: an odd width (a middle column to mirror about), and wider for four colonies (two side by side in each half).
   if (sh.caves) return { W: (st.players === 4 ? Math.round(d.W * 1.45) : d.W) | 1, H: d.H };
   // The Redoubt: its bigger planet kept within Planetary's tile budget (Immense for four would be half as big again).
@@ -4983,7 +4985,7 @@ function refitOn() { return !!S && (S.mission ? !!S.mission.refit : !!S.settings
  */
 function advOn() { return !!S && (S.mission ? !!S.mission.advanced : !!S.settings && S.settings.advanced === true); }
 /** Why there is no Titanium on map type `shape`, in a few words ('' if there can be): The Gray Sound's (oceanOpts). */
-function advWhyNot(shape) { const P = SHAPE_PRESETS[shape] || {}; return P.ocean ? 'Not on this map' : ''; }
+function advWhyNot(shape) { const P = SHAPE_PRESETS[shape] || {}; return P.ocean || P.stilts ? 'Not on this map' : ''; }
 /** Can the Plate Mill and the Machine Shop be built yet (ADV.at s into a free-play game; at once in a mission that teaches them)? */
 function advOpen() { return !!S && (!!S.mission || S.time >= ADV.at); }
 /** Why a Plate Mill or a Machine Shop can't be built now ('' if it can): the switch, then the hour. */
@@ -5083,7 +5085,7 @@ function scorched(t) { return !!(S.scorch && S.scorch[t] > S.time); }
 /** Was tile t fertile soil, burned for good by napalm or a Torch (S.burnt: see scorchSoil)? Nothing grows there again. */
 function burntSoil(t) { return !!(S.burnt && S.burnt[t]); }
 /** Can a Bio Farm plant a crop on tile t: fertile soil, or wet ground (a Water Pump's: IRR) not scorched, and no grove on it? */
-function cropSoil(t) { return !!((S.fert[t] || (S.wet && S.wet[t] && S.terrain[t] === T_GROUND && !burntSoil(t))) && !(S.grove && S.grove[t])); }
+function cropSoil(t) { return !!((S.fert[t] || (S.stilt && S.terrain[t] === T_GROUND) /* (Stormhold: a Bio Farm lays soil trays on the deck) */ || (S.wet && S.wet[t] && S.terrain[t] === T_GROUND && !burntSoil(t))) && !(S.grove && S.grove[t])); }
 
 /** Is the resource on tile t a rich deposit (much more than usual, out towards the frontier)? */
 function richRes(t) {
@@ -5119,6 +5121,7 @@ function layGame(opts) {
   const pair = !!(horde && horde.pair);
   settings.shape = horde ? hordeShape(pair) : liveShape(clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1)); // (a removed map type: the one standing in for it)
   if (SHAPE_PRESETS[settings.shape].geode) opts = geodeOpts(opts); // (The Geode: a closed roof, so no events or missiles)
+  if (SHAPE_PRESETS[settings.shape].stilts) opts = stiltOpts(opts); // (Stormhold: its own weather)
   if (SHAPE_PRESETS[settings.shape].ocean) opts = oceanOpts(opts); // (The Gray Sound: no events, missiles or megastructures down there)
   // Free-for-all: three players (you and two rivals) on the map shapes that have room for three, or
   // four (you and three rivals) on Crossroads.
@@ -5143,6 +5146,7 @@ function layGame(opts) {
   if (SHAPE_PRESETS[settings.shape].forest) { settings.biome = 'jungle'; delete settings.biome2; } // (The Giant Forest: Greenreach)
   if (SHAPE_PRESETS[settings.shape].geode) { settings.biome = 'geode'; delete settings.biome2; } // (The Geode: its own look)
   if (SHAPE_PRESETS[settings.shape].salt) { settings.biome = 'salt'; delete settings.biome2; } // (The Salt Mirror: its own look)
+  if (SHAPE_PRESETS[settings.shape].stilts) { settings.biome = 'storm'; delete settings.biome2; } // (Stormhold: its own look)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -5213,6 +5217,7 @@ function layGame(opts) {
   if (m.forest) forestStart(m.forest); // (The Giant Forest: its trees, ravine and mushrooms: js/forest.js)
   if (m.geode) geodeStart(m.geode); // (The Geode: its crystals: js/geode.js)
   if (m.salt) saltStart(m.salt); // (The Salt Mirror: its crust: js/salt.js)
+  if (m.stilt) stiltStart(m.stilt); // (Stormhold: its decks and seabed: js/stormhold.js)
   if (m.ocean) oceanStart(m); // (The Gray Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
@@ -5225,7 +5230,7 @@ function layGame(opts) {
   const preRes = S.res.slice(), preAmt = S.amt.slice(); // (what the town or the yard cuts at home is laid again beside it: homeFieldFloor)
   if (SHAPE_PRESETS[settings.shape].city) townSetup(seed, m.bases); // (Passenger Town: the empty town between the bases)
   if (SHAPE_PRESETS[settings.shape].walker) walkerSetup(m.bases); // (the Walking Factory: its yard and loop round the middle)
-  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world', 'ocean'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
+  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world', 'ocean', 'stilts'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
     // (The Redoubt: the edge sites by their symmetry, the hill on its own.)
     if (fortMap(settings)) { if (m.bases.length > 1) homeFieldFloor(m.bases.slice(1), settings, preRes, preAmt); homeFieldFloor(m.bases.slice(0, 1), settings, preRes, preAmt, true); }
     else homeFieldFloor(m.bases, settings, preRes, preAmt); // (what a later layer cut from the starter fields: see homeFieldFloor)
@@ -5293,6 +5298,7 @@ function layGame(opts) {
     }
     S.players[p].stats.startBots = S.players[p].stats.bots;
   }
+  if (S.stilt) stiltHomes(); // (Stormhold: whose each home platform is, more stock, and the salvage)
   if (S.ocean) for (const b of S.buildings) if (b.type === 'lander') seaUp(b); // (The Gray Sound: a Command Base comes down with its dome)
   modsSetup(humans);
   computeZones();
@@ -5528,7 +5534,9 @@ function spaceOff(type) {
   if (!def || !S || !S.settings) return '';
   if (S.ocean) return seaOff(type); // (The Gray Sound: what doesn't work under the sea: js/ocean.js)
   if (S.geode && gemOff(type)) return gemOff(type); // (The Geode: what a closed roof rules out: js/geode.js)
-  if (def.sea) return `The ${def.name} can only be built on the ocean floor maps.`;
+  if (S.stilt && stiltOff(type)) return stiltOff(type); // (Stormhold: what needs land: js/stormhold.js)
+  if (def.stilts && !S.stilt) return `The ${def.name} can only be built on Stormhold.`;
+  if (def.sea && !S.stilt) return `The ${def.name} can only be built on the ocean floor maps.`;
   if (spaceMap()) {
     if (def.airfield || def.mast) return 'No aircraft in space. Build a Launch Pad for spacecraft.';
     if (def.flak) return 'No Flak Gun in space. Build a Point-Defense Turret instead.';
@@ -6319,6 +6327,7 @@ function computeTerritory() {
     }
   }
   if (ringShape() || S.ocean) for (let t = 0; t < N; t++) if (S.terrain[t] === T_CHASM) S.owner[t] = -1; // (the void of The Ring is no one's land, nor a trench of The Gray Sound)
+  if (S.stilt) stiltLand(); // (Stormhold: a deck no one holds is its builder's)
   S.territoryVer++;
   // Roads, track and pipe a rival left inside our military ring (an Outpost, Keep or the Command Base
   // took the ground) are ours now: we can use them, change them or rip them up, and the rival can't.
@@ -6583,6 +6592,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.forest) { const why = woodKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a tree, or a fallen trunk)
   if (S.geode) { const why = gemPlaceWhy(t); if (why) return { ok: false, reason: why }; } // (The Geode: a crystal, or where the light burns)
   if (S.salt) { const why = saltKeepWhy(t); if (why) return { ok: false, reason: why }; } // (The Salt Mirror: deep brine, or a hole)
+  if (S.stilt) { const why = stiltPlaceWhy(type, t); if (why) return { ok: false, reason: why }; } // (Stormhold: open water, a falling deck)
   if (S.ocean) { const why = seaKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a natural bridge, a hot vent, hiding kelp)
   if (orbTile(t)) return { ok: false, reason: 'You can\'t build on a drawbridge.' };
   if (uplinkAt(t)) return { ok: false, reason: 'A neutral Uplink stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
@@ -6876,7 +6886,7 @@ function siteCount(owner) {
 function sitesLeft(owner) {
   if (typeof MP === 'undefined' || !MP.on || S.players[owner].ai) return Infinity;
   let n = MAX_OPEN;
-  for (const b of S.buildings) if (!b.dead && b.owner === owner && !b.built && (BDEFS[b.type].prepaid || BDEFS[b.type].ramp || BDEFS[b.type].earthwork)) n--;
+  for (const b of S.buildings) if (!b.dead && b.owner === owner && !b.built && (BDEFS[b.type].prepaid || BDEFS[b.type].ramp || BDEFS[b.type].earthwork || BDEFS[b.type].deck)) n--;
   return Math.max(0, n);
 }
 const OPEN_WHY = `${MAX_OPEN} Walls, Gates, Ramps, Viaducts and Earthworks are waiting to be built, the most at once in multiplayer.`;
@@ -8612,6 +8622,7 @@ function teamOf(p) { p = hjBoss(p); return S && S.teams && S.teams[p] !== undefi
 /** A message for player `player`: shown on their device only (the others' messages aren't kept here). `ask`: a commander's request, with its own buttons (cmdAsk). */
 function postMsg(player, text, x, y, kind, ask) {
   if (player !== ME) return;
+  if (S.stilt) text = stiltWords(text);
   if (S.ocean) text = seaWords(text); // (The Gray Sound: its submarines are spacecraft to the shared code)
   S.msgs.push(ask ? { text, x, y, kind: kind || 'info', t: S.time, ask } : { text, x, y, kind: kind || 'info', t: S.time });
 }
@@ -8924,6 +8935,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.vf != null) vfCheckSave(o, bad); // (The Void Fleet: its stations and rocks)
   if (o.forest != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).forest) forestCheckSave(o, bad); // (The Giant Forest: its trees)
   if (o.geode != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).geode) geodeCheckSave(o, bad); // (The Geode: its crystals)
+  if (o.stilt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).stilts) stiltCheckSave(o, bad); // (Stormhold: its decks and weather)
   if (o.salt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).salt) saltCheckSave(o, bad); // (The Salt Mirror: its crust and trails)
   if (o.ocean != null) oceanCheckSave(o, bad); // (The Gray Sound: its bridges, vents and hiding kelp)
   // A Contingency battle's landmark (js/landmarks.js): its tiles and its state.

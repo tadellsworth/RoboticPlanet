@@ -62,7 +62,7 @@ function subTick(u, dt) {
     u.vel = Math.max(0, (u.vel || 0) - BOTS[u.type].brake * 0.6 * dt);
     const s = u.vel * dt;
     if (s > 0) { u.x = clamp(u.x + dcos(u.face || 0) * s, 0.5, S.W - 0.5); u.y = clamp(u.y + dsin(u.face || 0) * s, 0.5, S.H - 0.5); u.moved = 1; }
-    seaDrift(u, dt);
+    if (S.ocean) seaDrift(u, dt);
     return true;
   }
   if (!BOTS[u.type].gunship) return false;
@@ -74,6 +74,7 @@ function subTick(u, dt) {
 
 /** Why a Pike's torpedoes can do nothing to e, an enemy's building or robot ('' if they can). */
 function torpWhy(e) {
+  if (S.stilt) return stiltTorpWhy(e); // (Stormhold: ships, and decks' legs)
   const i = e.ent === 'b' ? e.x : Math.floor(e.x), j = e.ent === 'b' ? e.y : Math.floor(e.y), t = inMap(i, j) ? tIdx(i, j) : -1;
   if (t >= 0 && S.cave[t] === 1 && !subUp(e)) return 'Torpedoes can\'t reach into a sea cave. Send robots in.';
   if (e.ent !== 'b') return subUp(e) || !seaMiss(e) ? '' : seaMissWhy(e);
@@ -116,6 +117,7 @@ function torpScar(m) { const i = Math.floor(m.x1), j = Math.floor(m.y1); if (inM
 
 /** Torpedo m has got where it was going: at e, if that is still there to hit. */
 function torpHit(m, e) {
+  if (S.stilt) { stiltTorp(m, e); return; }
   if (m.k > 2) { iceTorp(m); return; } // (fired at the ice on purpose: Under the Ice)
   addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
   sfx('torphit', m.x1, m.y1);
@@ -215,7 +217,7 @@ function pikeApart(u, T) {
 function pikeTick(u, dt) {
   const K = SUB.pike, base = craftPad(u);
   u.cd = (u.cd || 0) - dt;
-  if (u.task && u.task.type !== 'attack' && u.task.type !== 'hunt' && u.task.type !== 'hold' && !(S.ice && u.task.type === 'ice')) u.task = null; // (nothing else is an order it can carry out)
+  if (u.task && u.task.type !== 'attack' && u.task.type !== 'hunt' && u.task.type !== 'hold' && !(S.ice && u.task.type === 'ice') && !(S.stilt && u.task.type === 'nlegs')) u.task = null; // (nothing else is an order it can carry out)
   if (u.torp === undefined) u.torp = K.tubes; // (new from the yard: loaded)
   if (!u.sf) {
     if (!base || u.inside !== base.id) {
@@ -270,7 +272,7 @@ function pikeTick(u, dt) {
     goal = nb;
   }
   let T = u.rl ? null : u.task;
-  if (T && T.type === 'ice' && !icePike(u, T)) T = u.task = { type: 'hold', x: u.x, y: u.y }; // (down, or through: it hangs where it is)
+  if (T && T.type === 'nlegs' ? !stiltPike(u, T) : T && T.type === 'ice' && !icePike(u, T)) T = u.task = { type: 'hold', x: u.x, y: u.y }; // (down, or through: it hangs where it is)
   if (!T) { if (!u.sf.land || !u.sf.pad) craftHome(u); }
   else if (T.type === 'hold') { if (S.tick % 15 === u.id % 15) pikeApart(u, T); u.sf.tx = T.x; u.sf.ty = T.y; u.sf.land = false; u.sf.pad = 0; if (u.sf.ph === 'down') u.sf.ph = 'up'; }
   else if (goal) {
@@ -291,6 +293,7 @@ function pikeTick(u, dt) {
   // Fire: at what it was sent at and nothing else; holding a spot, at what is in reach; on its way anywhere, at subs alone.
   if ((u.alt || 0) < 0.9 || !warOn() || u.torp <= 0 || u.rl) return;
   if (T && T.type === 'ice') { icePikeFire(u, T, dt); return; }
+  if (T && T.type === 'nlegs') { stiltPikeFire(u, T, dt); return; }
   const tg = goal || squidFoe(u.owner, u.x, u.y, K.range) || (T && T.type !== 'hold' ? null : pikePick(u, !!T && u.sf.ph === 'hold')); // (a squid with a sub of its side before anything but its order)
   if (!tg) return;
   const a = torpAim(tg, u.x, u.y);
