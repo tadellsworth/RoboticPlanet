@@ -601,6 +601,17 @@ function acctAgo(at) {
   return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : 'a while ago';
 }
 
+/** The tile's round picture: the medal you wear once signed in, else the G of Google; the initial if the picture won't load. */
+function acctFace(letter, me) {
+  const av = $('m-acct-av'), id = me ? medalMine() : '', key = id + ':' + letter;
+  if (av.dataset.k === key) return;
+  av.dataset.k = key;
+  av.classList.toggle('is-g', !me); av.classList.toggle('is-md', !!id);
+  if (!id) { av.textContent = letter; return; }
+  av.innerHTML = medalHtml(id);
+  av.firstChild.onerror = () => { av.classList.remove('is-md'); av.textContent = letter; };
+}
+
 /** The menu tile and the dialog as things are. */
 function acctPaint() {
   const me = acctMe(), on = !!acctBaseUrl();
@@ -609,8 +620,7 @@ function acctPaint() {
   tile.hidden = !on;
   const initial = me ? ((me.name || '?').trim()[0] || '?').toUpperCase() : '';
   const line = !me ? 'Google · any device' : ACCT.asks.length ? 'Choose a save' : ACCT.state === 'busy' ? 'Syncing…' : ACCT.state === 'off' ? 'Offline: will sync' : ACCT.at ? 'Synced ' + acctAgo(ACCT.at) : 'Signed in';
-  $('m-acct-av').textContent = me ? initial : 'G';
-  $('m-acct-av').classList.toggle('is-g', !me);
+  acctFace(me ? initial : 'G', !!me);
   $('m-acct-name').textContent = me ? me.name || 'Signed in' : 'Sign in';
   $('m-acct-sub').textContent = line;
   tile.classList.toggle('is-ask', !!(me && ACCT.asks.length));

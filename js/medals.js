@@ -110,6 +110,7 @@ function medalPaint() {
     .map((k) => `<button type="button" data-medal="${k}" class="${k === id ? 'on' : ''}" aria-pressed="${k === id}" title="${MEDALS[k]}">${medalHtml(k)}</button>`).join('');
   $('md-code').hidden = !medalSub() || medalsMine().length >= MEDALS_OWNED.length;
   $('md-all').hidden = !acctBaseUrl();
+  acctPaint(); // (the menu's account tile wears it too)
 }
 
 /* Your account's part (#ac-show): every medal, what earns it, Wear; and the achievements. */
