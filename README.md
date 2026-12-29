@@ -9593,6 +9593,10 @@ it is thanked and dropped. Setting it up: add two more Actions secrets, `FEEDBAC
 `owner/name`) and `FEEDBACK_TOKEN` (a fine-grained GitHub token for that repository only, with Issues and Contents read
 and write), then run **Deploy multiplayer relay** again: its summary says whether player feedback is on. Until then the
 form says feedback isn't switched on yet, and keeps what the player wrote.
+**Does it still work?** `.github/workflows/feedback-check.yml` asks every day (`tools/feedback-check.mjs`): GitHub, whether the key opens the
+private repository, may write there and runs out within 14 days; and the live relay, whether feedback is on. It files no report. If
+something is wrong it opens an issue in this repository for the owner, which says how to make a new key and closes by itself once all is well.
+Tests: `node tools/feedback-check-test.mjs`, `node tools/feedback-e2e.mjs`.
 
 **Cloud saves.** The relay also keeps the games players save to the cloud (`relay/src/saves.js`, whose header has the
 exact contract): `POST /save` (a gzipped save file, at most 256 KB, that gunzips to JSON with `terrafall: 1` and a
@@ -10228,6 +10232,8 @@ node tools/smoke-test.js http://localhost:8000/ .
 ```
 
 ```bash
+node tools/feedback-e2e.mjs        # Send feedback: the page, the relay's code and a stand-in GitHub
+node tools/feedback-check-test.mjs # the daily look at whether feedback still gets through
 node relay/test/saves.test.mjs
 node relay/test/board.test.mjs    # public games, players online, Remove, the word filter
 node relay/test/room.test.mjs     # also a room that sleeps and wakes, and the limits (stand-ins: relay/test/stand-in.mjs)
