@@ -1,0 +1,28 @@
+# Every day: can players' feedback still get through (the key, the private repository, the live server)? See
+# tools/feedback-check.mjs. It files no report. If not, or the key is about to run out, it opens an issue for the owner.
+# (GitHub stops scheduled runs in a public repository with no commits for 60 days, and says so by email.)
+name: Check player feedback
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 14 * * *'
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: feedback-check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/feedback-check.mjs
+          sparse-checkout-cone-mode: false
+      - run: node tools/feedback-check.mjs
+        env:
+          FEEDBACK_TOKEN: ${{ secrets.FEEDBACK_TOKEN }}
+          FEEDBACK_REPO: ${{ secrets.FEEDBACK_REPO }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RELAY: https://terrafall-relay.tadellsworth.workers.dev
