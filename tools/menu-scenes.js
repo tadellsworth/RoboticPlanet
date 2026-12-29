@@ -22,7 +22,7 @@ let script = null;
 function sim() {
   const src = MODULES.map((f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8')).join('\n');
   script = script || new vm.Script(src + `\n;var MP = { on: false }, UI = {}; function scarsPref() { return 'full'; }
-    var FAR = false; generateMap = ((was) => (...a) => { const m = was(...a); if (FAR) m.bases = [m.bases[1], m.bases[0], ...m.bases.slice(2)]; return m; })(generateMap); globalThis.G = { far(on) { FAR = on; }, newGame, simStep, SIM_STEP, serializeGame, deserializeGame, SHAPE_PRESETS, BIOME_ORDER, LANDMARKS, lmSetup, lmDecor, get S() { return S; } };`, { filename: 'terrafall.js' });
+    var FAR = false; generateMap = ((was) => (...a) => { const m = was(...a); if (FAR) m.bases = [m.bases[1], m.bases[0], ...m.bases.slice(2)]; return m; })(generateMap); globalThis.G = { far(on) { FAR = on; }, newGame, simStep, SIM_STEP, serializeGame, deserializeGame, SHAPE_PRESETS, BIOME_ORDER, LANDMARKS, lmSetup, lmDecor, BDEFS, destroyBuilding, addBuilding, scarBlast, addBot, killBot, scrapAdd, get S() { return S; } };`, { filename: 'terrafall.js' });
   const c = { console, sfx: () => {}, performance }; vm.createContext(c); script.runInContext(c); return c.G;
 }
 /** The list in js/menuscenes.js, with what goes with it. */
@@ -33,7 +33,7 @@ function scenes() {
 }
 /** newGame's options for a scene's `make`. */
 function options(G, make) {
-  const { minutes, shape, landmark, far, ...o } = make;
+  const { minutes, shape, landmark, far, stage, ...o } = make;
   if (shape) { o.shape = G.SHAPE_PRESETS.findIndex((s) => s.name === shape); if (o.shape < 0) throw new Error(`No map type "${shape}"`); }
   if (o.biome && !G.BIOME_ORDER.includes(o.biome)) throw new Error(`No biome "${o.biome}"`);
   if (landmark && !G.LANDMARKS[landmark[0]]) throw new Error(`No landmark "${landmark[0]}"`);
@@ -51,7 +51,11 @@ function start(G, make) {
 const file = (id) => path.join(OUT, id + '.gz');
 const read = (id) => zlib.gunzipSync(fs.readFileSync(file(id))).toString();
 /** Played on until `minutes` on its clock, or its end. */
-function play(G, minutes) { while (G.S.time < minutes * 60 && G.S.winner < 0) G.simStep(G.SIM_STEP); return G.S.winner < 0; }
+/** (`war`: no Command Base falls meanwhile, as in the scene itself: mscWar.) */
+function play(G, minutes, war) {
+  while (G.S.time < minutes * 60 && G.S.winner < 0) { if (war) for (const P of G.S.players) { const b = G.S.byId.get(P.lander); if (b && !b.dead) b.armor = G.BDEFS.lander.armor; } G.simStep(G.SIM_STEP); }
+  return G.S.winner < 0;
+}
 /** How each colony stands, and its three densest places. */
 function stand(G) {
   return G.S.players.filter((P) => !P.absent).map((P) => {
@@ -60,12 +64,32 @@ function stand(G) {
     return `    colony ${P.id}: ${L.length} buildings, ${G.S.bots.filter((u) => !u.dead && u.owner === P.id).length} robots; ${at.map((q) => `${q.n} round (${q.x}, ${q.y})`).join(', ')}`;
   }).join('\n');
 }
+/** A scene at war (`war`): the ground within 16 tiles of `at` torn up as after weeks of it: craters, ash, wrecks, and the ruins of what stood there. */
+function warStage(G, at, kind) {
+  const S = G.S, [cx, cy] = at; let r = S.seed * 7919 + 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, lander = S.players[0].lander;
+  const spot = (d) => { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * d; return [Math.floor(cx + Math.cos(a) * q), Math.floor(cy + Math.sin(a) * q * 0.75)]; };
+  const open = (i, j) => { if (i < 2 || j < 2 || i > S.W - 3 || j > S.H - 3) return false; const t = j * S.W + i; return S.terrain[t] === 0 && !S.bAt[t] && !S.road[t] && !(S.rail && S.rail[t]); };
+  const L = S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && b.id !== lander && Math.hypot(b.x - cx, b.y - cy) < 16);
+  for (const b of L) { if (rnd() < 0.22) G.destroyBuilding(b, true, true); else b.armor = Math.max(1, b.armor * (0.35 + rnd() * 0.5)); }
+  // The ring of guns round its Command Base (the owner: "some turrets blazing so it looks like a last stand"): Pulse Turrets and Minigun Nests.
+  const B = S.byId.get(lander), guns = kind === 'siege' ? 9 : 16;
+  for (let n = 0, k = 0; n < guns && k < 600; k++) {
+    const a = (n + rnd() * 0.8) / guns * 6.283, d = 3 + rnd() * 3.4, i = Math.round(B.x + Math.cos(a) * d), j = Math.round(B.y + Math.sin(a) * d); if (!open(i, j)) { if (k % 25 === 24) n++; continue; }
+    const b = G.addBuilding(0, n % 2 ? 'minigun' : 'turret', i, j, true); if (b) b.stock[n % 2 ? 'ammo' : 'crystal'] = 3; n++;
+  }
+  const types = ['smelter', 'depot', 'solar', 'turret', 'outpost', 'foundry', 'fuel', 'cementworks', 'bunker', 'solar'].filter((k) => G.BDEFS[k]);
+  for (let n = 0, k = 0; n < (kind === 'siege' ? 16 : 9) && k < 400; k++) { const [i, j] = spot(16); if (!open(i, j) || !open(i + 1, j) || !open(i, j + 1)) continue; const b = G.addBuilding(0, types[n % types.length], i, j, true); if (b) { G.destroyBuilding(b, true, true); n++; } }
+  for (let k = 0; k < (kind === 'siege' ? 95 : 45); k++) { const [i, j] = spot(18); if (open(i, j)) G.scarBlast(i + rnd(), j + rnd(), k % 4 ? 0.9 + rnd() * 0.7 : 1.7 + rnd() * 0.5); }
+  for (let k = 0; k < 26; k++) { const [i, j] = spot(16); if (open(i, j)) { const u = G.addBot(k % 2, k % 5 ? 'warbot' : 'bulwark', i, j); G.killBot(u, true); G.scrapAdd(i + 0.5, j + 0.5, k % 5 ? 1 : 2, k % 5 ? 1 : 2, k % 2); } }
+  S.loot = (S.loot || []).filter((q) => Math.hypot(q.x - cx, q.y - cy) > 18); S.scarN = (S.scarN || 0) + 1;
+}
 function make(e) {
   const t0 = Date.now(), G = sim(); start(G, e.make);
-  if (!play(G, e.make.minutes)) { console.log(`${e.id}: won after ${(G.S.time / 60).toFixed(1)} minutes: not written`); return false; }
+  if (!play(G, e.make.minutes, e.war)) { console.log(`${e.id}: won after ${(G.S.time / 60).toFixed(1)} minutes: not written`); return false; }
+  if (e.make.stage) warStage(G, e.make.stage, e.war);
   const json = G.serializeGame(), gz = zlib.gzipSync(json, { level: 9 }); console.log(`${e.id}: ${G.S.W} x ${G.S.H}, ${e.make.minutes} minutes\n${stand(G)}`);
   const H = sim(); H.deserializeGame(json);
-  if (!play(H, e.make.minutes + PLAYS_ON)) { console.log(`${e.id}: its war is over ${(H.S.time / 60 - e.make.minutes).toFixed(1)} minutes later: not written`); return false; }
+  if (!play(H, e.make.minutes + PLAYS_ON, e.war)) { console.log(`${e.id}: its war is over ${(H.S.time / 60 - e.make.minutes).toFixed(1)} minutes later: not written`); return false; }
   fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(file(e.id), gz);
   console.log(`    art/menu/${e.id}.gz: ${(gz.length / 1024).toFixed(1)} KB (${(json.length / 1024).toFixed(0)} KB unpacked), in ${Math.round((Date.now() - t0) / 1000)} s`); return true;
 }
