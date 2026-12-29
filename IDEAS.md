@@ -354,6 +354,9 @@ the rival)?
 same grid, and by the owner's calls: caves under each map, natural openings rare, the Tunneler finds the sealed ones, you mine and build there as on the
 surface, one switch between the views, and rivals that settle none but attack yours once they know of them, by the ways anyone can walk in.
 
+**Moveable Command Base (the owner, Dec 29 2026; built, off by default).** For a game fought from below: the base goes down into a cave once a game. Left for
+later: the strongest rivals dig their own way down to it, and the switch in multiplayer.
+
 **The looks: answered (the owner, Dec 23 2026).** All three stay, by biome: layered sandstone under the dry maps, pale limestone under the green and snowy
 ones, black stone and crystal under the Bloom, the volcanic lands and Argos (the table is in ART_GUIDE.md, Batch 73).
 

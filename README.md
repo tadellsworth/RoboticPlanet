@@ -159,7 +159,7 @@ how goods move.
   and Easy, Normal and Hard levels, that teach the game one idea at a time in seven chapters, in order: **First Steps**
   (a building and its road, Stone and Cement, batteries, the first Alloy), **Growing the Colony** (ending with *Rain*, an Atmosphere Engine), **Roads and
   Traffic** (including **Arterial**, an Express pair with on-ramps and Freight Truck deliveries), **Industry and Trade**, **Sea and Sky** (all Colony games, so the economy is learned in peace), then
-  **First Contact** (the Murmur's nests, a cave found, bored into, mined and linked by rail (*Hollow Ground*), the great cavern under it (*What Lies Under*), their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
+  **First Contact** (the Murmur's nests, a cave found, bored into, mined and linked by rail (*Hollow Ground*), a Command Base driven down into one (*On the Move*), the great cavern under it (*What Lies Under*), their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
   repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **Survey Lines** (`masts`), just before **Final Descent**, is a
   Territories game that teaches the masts, supply lines (the rival starts with a chain of three to cut), the commander's goal for them and the winning clock. **King of the Hill**, before it,
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
@@ -175,7 +175,7 @@ how goods move.
   mission before then loads at the matching level, `lv5`), and the list marks the first unfinished one **Next up**. A mission is plain data: `chapter`, `brief`, `intro`
   lines for the briefing card, the planet (`seed`, `size`, `rough`, `biome`, `shape`, `players`), the rival (`rival`
   level per difficulty, `style`, `rivalBonus`, `passive`), `limit` (minutes per difficulty), switches for what
-  missions otherwise leave out (`war`, `lab`, `events`, `wildlife`, `nuke`, `caves`, `advanced`: Titanium), `pressOn` (the rival's trade convoys keep to
+  missions otherwise leave out (`war`, `lab`, `events`, `wildlife`, `nuke`, `caves`, `advanced`: Titanium, `moveBase`), `pressOn` (the rival's trade convoys keep to
   schedule whatever comes: Convoy's), `layout(m, W)` to edit the generated map
   (`placeField`, `placeFertile`, `mapTiles`, `mirrored`), `setup(S, diff)` and up to four `goals`. Built-in goal kinds
   count buildings, goods made, bots made or owned, road tiles, one-way tiles, lights, land, Outposts and the capture;
@@ -1617,6 +1617,13 @@ is a schematic from the flags; the Custom Game, the Observer and a multiplayer l
 
 **Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
 How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
+- **Moveable Command Base** (`settings.moveBase`, `BASE_MOVE` in js/sim.js; Custom Game → Advanced → Victory, off by default; Versus against the computer
+  only, never under the sea, in space or on Stormhold: `baseMoveWhy`). The orders `baseMove(p, i, j)` and `baseSet(p)`. The building leaves the map
+  (`b.away`, out of `S.buildings` and `S.bAt`, still in `S.byId` with its goods) and `BOTS.basetruck` takes its place; `S.mcb` holds each one on the move
+  (`k` pack, drive or set), `players[p].moved` says the one move is used. Shots at either land on the truck (`baseTruckHit`); the truck lost, its colony is out
+  (`eliminate(p, by, 'truck')`). A landing in a cave tells every rival of that cave (`c.kn` 3), so their attacks find it. The last way into its cave can't be
+  dismantled (`baseLastWay`), and shot down it becomes an open shaft (`baseShaft`). Drawn by `drawBaseTruck`; its art loads with Titanium's (`ensureAdvArt`) and
+  only then. Mission: *On the Move*. Tests: `tools/base-move-test.js`, `tools/base-move-e2e.js`.
 - **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → The land), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
   ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles, the Daily
   and Weekly Planets (their setups don't ask for them, so no planet with times on it changes) or a hand-laid map. Only a game asked for with them has them, so older saves, replays and links play as before.

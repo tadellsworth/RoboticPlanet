@@ -272,6 +272,9 @@ const BOTS = {
     desc: 'A slow, heavy warship (space maps only), built at a Launch Pad or your Flagship. Its guns reach 7 tiles and fire at enemy capital ships first, then buildings and robots. Its light point-defense does little damage to Gunships, which counter it. Its shield takes all damage first and recharges once nothing has hit it for a few seconds. It holds 30 shells and rearms beside your Flagship or over a Launch Pad. Four to a colony.' },
   crawler: { name: 'Crawler', plural: 'Crawlers', speed: WORKER_SPEED * 0.45, hp: 80, crawler: true, parts: 6,
     desc: 'A mobile base on tracks. Drive it over any ground it can cross, no road needed. It deploys where it stops and works as a Depot, a Fuel Station and an Outpost in one, claiming the land around it. Pack it up to move on: it takes everything stored in it along.' },
+  // A Command Base on the move (BASE_MOVE in js/sim.js: the Moveable Command Base switch). Never ordered: it is the base itself, packed up.
+  basetruck: { name: 'Base truck', plural: 'Base trucks', speed: WORKER_SPEED * 0.4, hp: 240, crawler: true, mcb: true, special: true, parts: 0,
+    desc: 'Your Command Base, packed up and on the move with everything stored in it. It drives over any ground it can cross and through tunnels, slowly, and sets up where you sent it. It cannot shoot. If it is destroyed, you lose.' },
   // The Troop Carrier (see TROOP; sim.js "Troop Carriers"): built in a Barracks' vehicle bay and based there, it carries
   // army robots and Workers, never goods. It drives like a truck (Fuel, Express lanes), but light: as fast on plain road as on asphalt
   // (no TRUCK_ROAD), about twice a warbot's pace on any road; it crosses open ground at `offSlow` of its speed.

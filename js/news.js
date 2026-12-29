@@ -18,7 +18,9 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold', items: [
+  { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold, and a base that moves', items: [
+    ['Move your Command Base', 'Turn it on under Advanced. Once a game, drive your base somewhere new, even into a cave. If its truck is destroyed, you lose.', { card: 'movebase', name: 'Moving Base', line: 'Take your base down into a cave' }],
+    ['A new mission: On the Move', 'Pack up your Command Base and set it up in a cave. It is in the First Contact chapter.', 'small'],
     ['A new map: Stormhold', 'Open ocean with no land. You build your ground in decks. Giant waves wash over low decks, and Destroyers can shoot a deck\'s legs away so it falls into the sea.', { card: 'stormhold', name: 'Stormhold', line: 'Decks on a stormy sea, with giant waves' }],
     ['A new mission: Stormhold', 'Learn decks, giant waves, the Lightning Rod and Shoot Legs. It is in the War chapter.', 'small'],
     ['28 medals to earn', 'Earn them with missions, achievements, Murmur kills and multiplayer wins. See them all and pick one to wear under Your account.', 'small'],

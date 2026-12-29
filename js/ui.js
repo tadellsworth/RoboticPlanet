@@ -8,7 +8,7 @@ const SETTINGS_V = 3;
 
 const UI = {
   inGame: false, paused: false, plan: false, speed: 1, overShown: false,
-  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, titan: 0, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
+  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, titan: 0, movebase: 0, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
   sheetKind: null, sheetFor: 0, sheetT: 0, hudT: 0,
   icons: {}, attackN: 0, demolishArm: 0, lastPaint: null, placeType: null,
   goodEls: {}, lastGoods: {}, objCollapsed: false, selBot: 0,
@@ -111,7 +111,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'titan', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'titan', 'movebase', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -556,7 +556,7 @@ function checkMenuSettings() {
   // is how an earlier build kept them, for players 1 to 3.)
   const st = Array.isArray(m.styles) ? (m.styles.length === 3 ? [null, ...m.styles] : m.styles) : [];
   m.styles = [0, 1, 2, 3].map((p) => (ok(st[p], PERSONALITY_ORDER.length + 1) ? st[p] : null));
-  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'titan', 'unlimited', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
+  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'titan', 'movebase', 'unlimited', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
   m.shapeRnd = rndMapsOk(m.shapeRnd);
   m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   m.carrier = m.carrier === 0 ? 0 : 1; // (the Carrier drop: on unless switched off)
@@ -580,7 +580,7 @@ function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
     localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
-      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, titan: m.titan, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: rndMapsOk(keep ? keep.rnd : m.shapeRnd), biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
+      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, titan: m.titan, movebase: m.movebase, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: rndMapsOk(keep ? keep.rnd : m.shapeRnd), biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -655,6 +655,10 @@ function menuSkies() { const m = UI.menu; return m.mode !== 'horde' && skiesOffe
 function menuCaves() { const m = UI.menu; return m.mode !== 'horde' && ugOffered(m.shapeRnd ? -1 : m.shape || 0); }
 /** Why the game the menu would start can't have Titanium (advOn, js/world.js), in a few words; '' if it can. */
 function menuTitanWhy() { const m = UI.menu; return m.mode === 'horde' ? 'Not in Horde' : (!m.shapeRnd && advWhyNot(m.shape || 0)) || (UI.mpSetup && (m.mode === 'colony' || m.coop) ? 'Not in co-op yet' : ''); }
+/** Why it can't have the Moveable Command Base (BASE_MOVE, js/sim.js), in a few words; '' if it can: Versus against the computer only. */
+function menuBaseWhy() { const m = UI.menu; return m.mode !== 'versus' ? 'Versus only' : UI.mpSetup ? 'Solo games only' : (!m.shapeRnd && baseMoveWhy(m.shape || 0)) || ''; }
+/** Is it on (off unless picked)? */
+function menuBase() { return !!UI.menu.movebase && !menuBaseWhy(); }
 /** Is Titanium on for it (off unless picked)? */
 function menuTitan() { return !!UI.menu.titan && !menuTitanWhy(); }
 /** The time of day as the menu shows it: always day isn't on offer with the Murmur in the game (they live by the night). */
@@ -804,6 +808,7 @@ function menuSummary() {
   if (menuSkies() && m.storms) extra.push('Local storms');
   if (menuCaves() && !m.caves) extra.push('no caves');
   if (menuTitan()) extra.push('Titanium');
+  if (menuBase()) extra.push('Moveable Command Base');
   if (menuUpgrades() !== upgradesDefault(m.mode === 'versus' ? 'versus' : 'colony')) extra.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (menuTodMode() !== 'cycle' && own !== 'sea') extra.push(menuTodMode() === 'day' ? 'always day' : 'always night');
   if (!weatherOn() && own !== 'sea') extra.push('no weather');
@@ -1009,7 +1014,7 @@ function initMenu() {
   for (const btn of $('m-murmur').children) btn.onclick = pick(() => { UI.menu.murmur = btn.dataset.v; });
   // Upgrades: Off, Lab only or Full, kept for each mode (menuUpgrades).
   for (const btn of $('m-upg').children) btn.onclick = pick(() => { UI.menu.upgrades[UI.menu.mode === 'versus' ? 'versus' : 'colony'] = btn.dataset.v; });
-  for (const [id, k] of [['m-upwin', 'upwin'], ['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-titan', 'titan'], ['m-unlimited', 'unlimited']]) {
+  for (const [id, k] of [['m-upwin', 'upwin'], ['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-titan', 'titan'], ['m-movebase', 'movebase'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
   // Challenge modifiers (MODS): a switch each, mixed freely.
@@ -1119,6 +1124,7 @@ function advTweaks() {
   return [
     { row: 'm-victory-field', v: menuVictory(), raw: m.victory, def: own('victory', SH.victoryDefault || 'capture'), why: vs ? '' : 'Versus only', note: vs && menuTeams() ? 'Two ways in 2 vs 2' : '', say: (v) => victorySay(v)[0], put: (v) => { m.victory = v; } },
     sw('m-upwin', 'upwin', 'Great Uplink win', 0, !vs ? 'Versus only' : bare ? on : !m.mega ? 'Needs Megastructures' : menuUpWinOk() ? '' : on),
+    sw('m-movebase', 'movebase', 'Moveable Command Base', 0, menuBaseWhy()),
     { row: 'm-style-row', v: menuDocAll(), def: 1, why: vs ? '' : 'No rivals here', say: (v) => (v === -1 ? 'Mixed doctrines' : `${v ? docNameOf(v) : 'Random'} rival${cpus.length > 1 ? 's' : ''}`), put: (v) => { m.style = v; m.styles = [null, null, null, null]; } },
     { row: 'm-seats-row', why: !vs ? 'No rivals here' : mps ? 'Set in the lobby' : cpus.length < 2 ? '3 or 4 players' : '' }, // (part of the doctrines: no default of its own)
     { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: sea ? 'The sea bed is flat' : SH.forest || SH.geode || SH.salt ? 'The land here is flat' : SH.stilts ? 'There is no land here' : '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
@@ -1183,7 +1189,7 @@ function syncAdvanced() {
   afterPress(box, () => liveHtml(box, html)); // (not under a press: js/ui.js pressIn)
 }
 /** Everything Advanced sets, as it is now (for Reset's Undo): the menu's, and this device's time of day, weather and graphics. */
-const ADV_KEYS = ['victory', 'upwin', 'style', 'styles', 'rough', 'rich', 'unlimited', 'biome2', 'caves', 'titan', 'upgrades', 'nuke', 'mega', 'events', 'carrier', 'eclipse', 'flood', 'bloomtide', 'murmur', 'moving', 'storms', 'mods'];
+const ADV_KEYS = ['victory', 'upwin', 'style', 'styles', 'rough', 'rich', 'unlimited', 'biome2', 'caves', 'titan', 'movebase', 'upgrades', 'nuke', 'mega', 'events', 'carrier', 'eclipse', 'flood', 'bloomtide', 'murmur', 'moving', 'storms', 'mods'];
 function advSnap() { return JSON.stringify([ADV_KEYS.map((k) => UI.menu[k] ?? null), todStored(), weatherOn(), gfxStep()]); }
 /** All of Advanced back to its defaults (what doesn't apply just now too); the same button again: as it was before. */
 function resetAdvanced() {
@@ -1392,7 +1398,7 @@ function syncMenu() {
   const upg = menuUpgrades();
   $('m-upg-row').dataset.info = UPGRADE_INFO[upg];
   for (const btn of $('m-upg').children) { mark(btn, btn.dataset.v === upg); btn.dataset.info = UPGRADE_INFO[btn.dataset.v]; }
-  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-caves', m.caves], ['m-titan', m.titan], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
+  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-caves', m.caves], ['m-titan', m.titan], ['m-movebase', m.movebase], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
     $(id).checked = !!on;
     $(id + '-row').classList.toggle('on', !!on);
   }
@@ -2965,6 +2971,9 @@ const SHEET_KEYS = {
   'sh-gate': ['g', 'Make a Gate'],
   'sh-move': ['m', 'Move or cancel move'],
   'sh-pack': ['m', 'Pack up to move'],
+  'sh-mbase': ['m', 'Move the Command Base'],
+  'sh-bgo': ['g', 'Send the base truck somewhere else'],
+  'sh-bset': ['e', 'Set up here'],
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
   'sh-seaglass': ['g', 'Ocean floor: Repair a dome\'s glass'],
@@ -4694,6 +4703,7 @@ function startNewGame(again) {
     victory: UI.menu.victory, teams: menuTeams() || menuFort2(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
     landing: gwarOn() ? gwarLanding() : undefined, // (the Global War's landing sites: js/worldview.js)
+    ...(menuBase() ? { moveBase: true } : {}), // (the Moveable Command Base: likewise)
     ...(menuTitan() ? { advanced: true } : {}), // (Titanium: written only when it's on)
   };
   newGame(opts);
@@ -5268,7 +5278,7 @@ function showGameOver() {
   const word = won ? (how === 'contact' ? 'Contact' : 'Victory') : 'Defeat';
   const kick = won ? (S.teams ? 'Your team wins' : { green: 'Ithaca I made ready', domination: 'Domination', uplinks: 'Uplinks held', territories: 'Territories held', contact: 'The planet is yours', mandate: 'Command authority transferred', surrender: 'The rivals surrendered', nuke: 'Nuclear strike', flagship: 'Flagship destroyed' }[how] || 'Capture')
     : how === 'flagship' && S.players[ME].out ? 'Flagship lost' : how === 'surrender' && S.players[ME].out ? 'You surrendered' : how === 'contact' ? 'A rival made contact' : how === 'domination' ? 'Rival domination' : how === 'mandate' ? 'A rival holds the planet' : how === 'territories' ? (S.teams ? 'The rival team held the territories' : 'A rival held the territories') : how === 'uplinks' ? 'A rival held the Uplinks'
-      : S.players[ME].out ? 'Command Base lost' : 'The planet is lost';
+      : S.players[ME].out ? (how === 'truck' ? 'Base truck destroyed' : 'Command Base lost') : 'The planet is lost';
   $('o-text').textContent = won
     ? (how === 'green' ? `${Math.floor(greenShare(ME) * 100)}% of the open land is green: soil, groves, water and graded ground. You win.`
       : how === 'contact' ? `Your Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. The planet is yours.`
@@ -5287,7 +5297,7 @@ function showGameOver() {
       : how === 'uplinks' ? (S.grave ? `${The} held the Arbiter for ${UPLINK.hold / 60} minutes. Regroup and try again.` : `${The} led on the Uplinks for ${upHoldFor() / 60} minutes. Regroup and try again.`)
       : how === 'flagship' && S.players[ME].out ? `${The} destroyed your Flagship. Regroup and try again.`
       : how === 'surrender' && S.players[ME].out ? `You surrendered to ${The === 'The rival' ? 'the rival' : The}: everything you built is theirs. Regroup and try again.`
-      : `${The} ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
+      : `${The} ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : how === 'truck' ? 'destroyed your Command Base on the move' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
   if (S.teams && how === 'contact') $('o-text').textContent = won ? `${S.winner === ME ? 'Your' : `${playerName(S.winner)}'s`} Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact: your team wins.`
     : `The rival team's Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. Regroup and try again.`;
   else if (S.teams && how === 'territories') $('o-text').textContent = `${won ? 'Your team' : 'The rival team'} held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes${won ? ': the planet is yours.' : '. Take one back to stop their clock next time.'}`;
@@ -7823,6 +7833,18 @@ function onMapTap(i, j, wx, wy) {
     act('tcDrive', [u.id, i, j], (why) => {
       if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Tap somewhere else.`, null, 'Cancel'); return; }
       sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: PLAYER_COLORS[ME] }); setMode('normal');
+    });
+    return;
+  }
+  if (R.mode === 'basego') {
+    const first = !baseMoving(ME);
+    act('baseMove', [i, j], (why) => {
+      if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Tap somewhere else.`, null, 'Cancel'); return; }
+      sfx('order');
+      addFx('ring', i + 0.5, j + 0.5, { color: PLAYER_COLORS[ME] });
+      setMode('normal');
+      const m = baseMoving(ME), u = m && getE(m.u); if (u) openBotSheet(u);
+      if (!first) toast('The base truck is on its way there.', 'info');
     });
     return;
   }
@@ -10516,6 +10538,7 @@ function openBuildingSheet(b) {
       if (gateQueued(b)) { const gc = gateUpgradeCost(), have = spendable(ME), lack = Object.keys(gc).filter((g) => (have[g] || 0) < gc[g]).map((g) => GOOD[g].name).join(' and '); html += `<button class="btn" id="sh-gate" data-off="1">Cancel Gate</button><p class="hint">Waiting for goods: it becomes a Gate as soon as ${costText(gateUpgradeCost())} is in storage${lack ? ` (short of ${lack} now)` : ''}, after older plans waiting for goods. Nothing is paid until then.</p>`; }
       else html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage. If you are short, it waits and converts once the goods come in.</p>`;
     }
+    if (b.type === 'lander' && b.owner === ME && b.built && baseMoveOn() && !baseMoveUsed(ME)) html += '<button class="btn" id="sh-mbase">Move the Command Base</button><p class="hint" id="sh-mbase-hint">Once a game. It packs up onto a huge, slow truck, drives where you send it (into a cave too) and sets up there. If the truck is destroyed, you lose.</p>';
     if (BDEFS[b.type].mobile) html += '<button class="btn primary" id="sh-pack">Pack up to move</button>';
     else if (b.type !== 'lander' && !(def.city && b.built)) html += `<button class="btn danger" id="sh-demolish">${b.built ? 'Dismantle' : 'Cancel site'}</button>`; // (Arrival City can't be taken down: only captured)
     html += '</div>';
@@ -10563,6 +10586,7 @@ function openBuildingSheet(b) {
       if (b.moving) { act('cancelMove', [b.id], () => { toast(`Move canceled: the ${def.name} stays where it is.`, 'info'); if (!b.dead) openBuildingSheet(b); }); sfx('click'); return; }
       sfx('click'); enterPlaceMode(b.type, b.id);
     };
+    if ($('sh-mbase')) $('sh-mbase').onclick = () => { const why = basePackWhy(ME); if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click'); closeSheet(); basePick(); };
     if ($('sh-pack')) $('sh-pack').onclick = () => {
       const btn = $('sh-pack');
       if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = 'Tap again: you lose its land and buildings only it covers'; return; }
@@ -10681,6 +10705,7 @@ function openBuildingSheet(b) {
       $('sh-lim-off').onclick = () => set('limit', 0);
     }
     if ($('sh-demolish')) $('sh-demolish').onclick = () => {
+      if (BDEFS[b.type].portal && baseLastWay(ME, tunById(b.tun))) { sfx('error'); toast(BASE_LAST_WAY, 'warn'); return; }
       if (!UI.demolishArm) {
         UI.demolishArm = 1;
         // Co-op: something your partner placed less than a minute ago says so first.
@@ -11622,6 +11647,7 @@ function murmurActivity(u) {
 function botActivity(u) {
   const t = u.task;
   if (BOTS[u.type].wild) return murmurActivity(u);
+  if (BOTS[u.type].mcb) { const m = baseOfTruck(u.id); return !m || m.k === 'drive' ? 'Driving to where your Command Base will stand' : m.k === 'pack' ? 'Packing up' : 'Setting up'; }
   if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
@@ -11998,7 +12024,9 @@ function shieldRows(u) {
 }
 
 /** Does a robot's panel offer Recycle this unit (anything that walks or drives: not a plane, ship or train)? */
-function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital && !bt.sub; }
+/** Pick where the Command Base goes (BASE_MOVE in js/sim.js): a click on the map, down in a cave too (U shows the caves). */
+function basePick() { setMode('basego'); showBanner(`Click where your <b>Command Base</b> should set up. It needs open ground its truck can drive to.${S.ug ? ' For a cave, press <b>U</b> first.' : ''}`, null, 'Cancel'); }
+function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.mcb && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital && !bt.sub; }
 
 /** The Recycle section of one of your robots' panels: Recycle this unit (or why not), or Keep this unit while it's on its way. */
 function refreshRecycle(u) {
@@ -12051,7 +12079,8 @@ function openBotSheet(u) {
       <div class="actions"><button class="btn primary" id="sh-gsel">Select it</button><button class="btn" id="sh-gauto" hidden>Back to automatic</button><button class="btn ghost" id="sh-gnext">Next Grader<kbd>⇧J</kbd></button></div>
       <p class="hint">Graders work automatically. To control one yourself, select it (click it, or <b>Shift+J</b> for each of your Graders in turn, even one resting in a building), then <b>right-click</b> ground: it drives there and waits, and takes no other jobs. <b>Right-click</b> one of your unbuilt Earthworks or Ramp sites: it works on that one, then is automatic again. It still goes to charge when it needs to, then returns. <b>Back to automatic</b> lets it pick its own jobs again.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].tunneler && typeof tunBotButtons === 'function' ? tunBotButtons(u) : ''}
-    ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
+    ${u.owner === ME && BOTS[u.type].mcb ? '<div class="actions"><button class="btn primary" id="sh-bgo">Send it somewhere else</button><button class="btn" id="sh-bset">Set up here</button></div>' : ''}
+    ${u.owner === ME && BOTS[u.type].crawler && !BOTS[u.type].mcb ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tcarmy">Fill with warbots</button><button class="btn" id="sh-tcwk">Take Workers aboard</button><button class="btn" id="sh-tcout" hidden>Let them out here</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
       <p class="hint">It works automatically: your armies ride it on long marches, and Workers ride it to far jobs (if no train does), when riding is quicker (an army's panel can keep it walking). You can also control it yourself. <b>Fill with warbots</b> takes them from its Barracks (away from it, those near the carrier), <b>Take Workers aboard</b> your Workers within ${TROOP.reach} tiles of it (${BOTS.carrier.seats} aboard at most); or select robots and right-click the carrier. Then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Once out, warbots hold there and Workers take jobs there. Your orders come first: <b>Home to its Barracks</b> or <b>Drive somewhere</b> replaces an automatic ride, and everyone aboard goes along. It never drives into enemy guns or warbots. It stops before them and lets everyone out.</p>` : ''}
     ${u.owner === ME && recycleOffered(u) ? '<div class="section-label">Recycle</div><p class="hint" id="sh-recycle-hint"></p><button class="btn big" id="sh-recycle">Recycle this unit</button>' : ''}`;
@@ -12131,6 +12160,8 @@ function openBotSheet(u) {
     $('sh-fland').onclick = () => act('disembark', [u.id], (r) => done(r, 'Landed: they hold the beach, and the Ferry returns to its line.'));
     $('sh-found').onclick = () => { sfx('click'); startLanding(u, 0, 'port'); };
   }
+  if ($('sh-bgo')) $('sh-bgo').onclick = () => { sfx('click'); basePick(); };
+  if ($('sh-bset')) $('sh-bset').onclick = () => act('baseSet', [], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast('Your Command Base sets up here.', 'info'); } });
   if ($('sh-crawl')) $('sh-crawl').onclick = () => { sfx('click'); UI.crawler = u.id; setMode('crawl'); UI.crawler = u.id; showBanner('Tap where the <b>Crawler</b> should go. It drives there (no road needed, but it can\'t climb cliffs or cross water) and deploys when it arrives.', null, 'Cancel'); };
   if ($('sh-deploy')) $('sh-deploy').onclick = () => act('deploy', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else closeSheet(); });
   if ($('sh-tcgo')) $('sh-tcgo').onclick = () => { sfx('click'); UI.carrier = u.id; setMode('tcgo'); UI.carrier = u.id; showBanner('Tap where the <b>Troop Carrier</b> should drive. Everyone aboard gets out there (or before any enemies on the way), and it waits.', null, 'Cancel'); };
@@ -13132,7 +13163,7 @@ function refreshSheet() {
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
       (BOTS[u.type].destroyer ? `<div class="kv"><span>Magazine</span><span>${dMag(u)} / ${DESTROYER.mag} shells${dMag(u) <= 0 ? ' (empty: going to a Port to rearm)' : ''}</span></div>` : '') +
-      (BOTS[u.type].shield ? shieldRows(u) : '') + (BOTS[u.type].special && typeof contUnitRows === 'function' ? contUnitRows(u) : '') +
+      (BOTS[u.type].shield ? shieldRows(u) : '') + (BOTS[u.type].special && !BOTS[u.type].mcb && typeof contUnitRows === 'function' ? contUnitRows(u) : '') +
       (BOTS[u.type].flame ? `<div class="kv"><span>Flame tank</span><span>${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} / ${refitVal(u.owner, 'torch', 'tank')} seconds of fire${(u.gel ?? refitVal(u.owner, 'torch', 'tank')) <= 0.05 ? ' (empty: going to refill with Fuel)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
       (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +

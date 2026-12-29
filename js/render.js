@@ -266,7 +266,7 @@ function mixBiomeRGB(a, b, weight) {
 /** Switch the palette, textures and minimap colours to the current game's biome (at every bake). */
 function applyBiome() {
   if (typeof wildOn === 'function' && wildOn()) ensureMurmurArt();
-  if (typeof advOn === 'function' && advOn()) ensureAdvArt(); // (Titanium)
+  if ((typeof advOn === 'function' && advOn()) || baseMoveOn()) ensureAdvArt(); // (Titanium)
   if (S && ((S.landmarks && S.landmarks.length) || S.town || S.dam || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
   if (S && spaceMap() && typeof ensureSpaceArt === 'function') ensureSpaceArt(); // (js/space.js: the space maps only)
   if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp, chasm: MM_COLORS.chasm, fertile: MM_COLORS.fertile, [R_BOULDER]: MM_COLORS[R_BOULDER] }); }
@@ -465,9 +465,9 @@ function ensureMurmurArt() {
  * Titanium's art (the Plate Mill and the Machine Shop, the icons of Titanium, Plate and Machine Parts) loads only in a game
  * with Titanium on (ensureAdvArt, from applyBiome), and its re-lit sets for the time of day with it (ADV_TOD_KEYS: see
  * todAdvAdd), so a game without it fetches nothing more. In a single-file copy it's a bundle beside the page
- * (titanium-art.js: the day art and each time's set).
+ * (titanium-art.js: the day art and each time's set). The base truck's (the Moveable Command Base: drawBaseTruck) comes with it.
  */
-const ADV_ART = /^(platemill|machineshop)(-|@)|^icon-(titanium|plate|mparts)$/;
+const ADV_ART = /^(platemill|machineshop|basetruck)(-|@)|^icon-(titanium|plate|mparts)$/;
 const _advArt = { state: '' };
 function advArtKey(key) { return ADV_ART.test(key); }
 function ensureAdvArt() {
@@ -7537,6 +7537,33 @@ function drawCrawler(ctx, face, x, y, s, owner, deployed, odo, working, e) {
 }
 
 /**
+ * A Command Base on the move (BASE_MOVE in js/sim.js; the Hauler, art basetruck-*): packing up it plays its twelve frames in the
+ * buildings' own view (p1 the base with its mast coming down, p12 loaded on the truck, facing down the screen), its pad fading
+ * as it leaves; driving, straight down, four wheel frames by distance; at the far end it turns to face down and plays them
+ * backward. Only blue ones: rivals keep theirs where they are (drawn as a Crawler, should there ever be one).
+ */
+const BASE_TRUCK = { size: 2.1, fade: 2.5, turn: 0.18 };
+function drawBaseTruck(ctx, u, x, y, s) {
+  const m = baseOfTruck(u.id), art = (k) => ART['basetruck-' + k + '@' + u.owner];
+  if (!m || !art('f0')) { drawCrawler(ctx, u.face || 0, x, y, s * 1.4, u.owner, false, u.odo || 0, false, u); return; }
+  const q = clamp((S.time - m.t) / (m.k === 'pack' ? BASE_MOVE.pack : BASE_MOVE.set), 0, 1), pad = art('pad');
+  if (m.k === 'pack') R.basePad = { x: u.x, y: u.y, id: u.id };
+  const show = (p) => { const a = art('p' + clamp(Math.ceil(p * 12), 1, 12)); if (a) drawArt(ctx, a, x, y, s, 0); };
+  if (m.k === 'pack') { show(q); return; }
+  if (m.k === 'set' && q > BASE_TRUCK.turn) { show(1 - (q - BASE_TRUCK.turn) / (1 - BASE_TRUCK.turn)); return; }
+  const P = R.basePad, left = 1 - (S.time - m.t) / BASE_TRUCK.fade;
+  if (pad && m.k === 'drive' && P && P.id === u.id && left > 0) { ctx.save(); ctx.globalAlpha *= Math.min(1, left); drawArt(ctx, pad, x + (P.x - u.x) * s, y + (P.y - u.y) * s, s, 0); ctx.restore(); }
+  let f = u.face || 0;
+  if (m.k === 'set') { let d = Math.PI / 2 - f; d = Math.atan2(Math.sin(d), Math.cos(d)); f += d * (q / BASE_TRUCK.turn); }
+  const size = s * BASE_TRUCK.size;
+  ctx.fillStyle = 'rgba(20,10,5,0.3)';
+  ctx.beginPath(); ctx.ellipse(x + s * 0.08, y + s * 0.12, size * 0.46, size * 0.26, f, 0, Math.PI * 2); ctx.fill();
+  if (u.moved && ART['crawler-dust']) { ctx.globalAlpha = 0.75; drawArt(ctx, ART['crawler-dust'], x, y, size, f); ctx.globalAlpha = 1; }
+  drawArt(ctx, art('f' + (Math.floor((u.odo || 0) / (FRAME_STEP * 0.5)) % 4)), x, y, size, f);
+  drawHeadlights(ctx, 'crawler', x, y, size, f);
+}
+
+/**
  * Ropeways: a sagging cable between each pair of stations' wheels (high above everything), gondolas
  * carrying the bots riding it, and a dashed line to the far end while the near station is still a
  * construction site (red while the far end is blocked).
@@ -9120,6 +9147,7 @@ function hpBar(ctx, id, frac, x, y, w, h) {
 
 function drawBot(ctx, u, sx, sy, s) {
   if (u.toss && typeof drawTossed === 'function' && drawTossed(ctx, u, sx, sy, s)) return; // (knocked over by a Rainmaker's jet: js/contingency-units-ui.js)
+  if (BOTS[u.type].mcb) { drawBaseTruck(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (the Command Base on the move)
   if (BOTS[u.type].special && typeof drawSpecial === 'function') { drawSpecial(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (a callsign's own unit)
   if (BOTS[u.type].craft) return; // (spacecraft: drawn over everything, as aircraft are, spaceDrawAir in js/space.js)
   if (BOTS[u.type].wild) { drawCritter(ctx, u, sx, sy, s); return; }
