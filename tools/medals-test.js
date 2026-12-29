@@ -33,18 +33,46 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
   });
   check('earned before: counted, with no news of it', T.old.join() === 'warlord' && !T.oldNews.length, T);
   check('a chapter not finished earns nothing, and says how far', !T.part && /3 of 4 done|\d+ of \d+ done/.test(T.how), T.how);
-  check('a chapter finished: its medal, told once', T.whole && T.news.length === 1 && /First Steps/.test(T.news[0]) && !T.again.length, [T.news, T.again]);
+  check('a chapter finished: its medal, told once', T.whole && T.news.join() === 'steps' && !T.again.length, [T.news, T.again]);
   check('9 wins, then 50', T.w9.join() === 'mp1' && /9 of 10/.test(T.how10) && T.w50.join() === 'mp1,mp10,mp50', [T.w9, T.how10, T.w50]);
   check('every mission: all nine', T.all === 9, T.all);
   check('every medal has its achievement or chapter, and every chapter its medal', !T.links.length && !T.chapters.length, [T.links, T.chapters]);
   check('a free-for-all of four won, and a co-op game won', T.ffa && T.notCoop && T.coop, T);
   await p.evaluate(() => openAccount()); await p.waitForTimeout(400);
   const look = () => p.evaluate(() => ({ n: document.querySelectorAll('#ac-mgs button').length, off: document.querySelectorAll('#ac-mgs .off').length, info: $('ac-minfo').textContent, wear: !!$('ac-wear'), on: $('ac-wearing').textContent, pics: [...document.querySelectorAll('#ac-mgs img')].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src), code: $('ac-code').hidden }));
-  let v = await look(); check('Your account, signed out: 30 medals with their pictures, the worn one, no code to type', v.n === 30 && !v.pics.length && /Bison/.test(v.on) && v.code, v);
+  let v = await look(); check('Your account, signed out: 44 medals with their pictures, the worn one, no code to type', v.n === 44 && !v.pics.length && /Bison/.test(v.on) && v.code, v);
   await p.click('#ac-mgs [data-medal="maw"]'); v = await look(); check('one not earned: what earns it, no Wear', /Maw/.test(v.info) && /Not earned yet/.test(v.info) && !v.wear, v);
   await p.click('#ac-mgs [data-medal="mp50"]'); await p.click('#ac-wear'); v = await look(); check('an earned one is worn', /50 wins/.test(v.on) && await p.evaluate(() => medalMine() === 'mp50'), v);
   await p.evaluate(() => { localStorage.setItem('terrafall.medal', 'maw'); }); check('one not earned can\'t be worn by its name', await p.evaluate(() => medalMine() !== 'maw'));
   await p.keyboard.press('Escape'); check('Esc closes it', await p.evaluate(() => $('screen-account').hidden));
+  // The Murmur: real kills in a real game, by each kind of weapon, credited to whose it was; then the end screen's cards.
+  const K = await p.evaluate(async () => {
+    const o = {}, step = (n) => { for (let i = 0; i < n; i++) simStep(SIM_STEP); };
+    newGame({ seed: 5, mode: 'colony', size: 2, rough: 0, events: false, murmur: 'active' }); UI.inGame = true; META.for = null; META.t = 0; metaTick(1);
+    const L = getE(S.players[ME].lander), at = { id: 0, x: L.x + 5, y: L.y + 5 }, A = metaAchieved(), slain = () => (META.slewFor === S ? [...META.slew].sort().join() : ''), out = {};
+    const wild = (type) => { const u = spawnCritter(at, type, { type: 'guard' }); u.hp = 0.5; return u; };
+    const sees = (k, fn) => { META.slew = new Set(); META.slewFor = S; const u = wild('scuttler'); fn(u); out[k] = [u.dead, slain()]; if (!u.dead) killBot(u, true); };
+    sees('nobody', (u) => damageBot(u, 9, undefined, undefined, true));
+    sees('theirs', (u) => damageFrom(1, u, 9));
+    sees('shell', (u) => shellImpact({ owner: ME, x0: u.x - 5, y0: u.y, x1: u.x, y1: u.y }));
+    const bot = addBot(ME, 'warbot', at.x + 2, at.y); bot.pow = 1;
+    sees('warbot', (u) => { u.x = bot.x + 1; u.y = bot.y; for (let i = 0; i < 300 && !u.dead; i++) { u.hp = Math.min(u.hp, 0.5); u.x = bot.x + 1; u.y = bot.y; simStep(SIM_STEP); } });
+    o.out = out;
+    // One of each: earned at the next second's look, not inside the step; the state itself knows nothing of it.
+    META.slew = new Set(); const h = hashState(); META.slew.add('leech'); o.hash = h === hashState(); META.slew.clear();
+    for (const k of ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow']) damageFrom(ME, wild(k), 999);
+    o.before = !!A['slay-brute']; META.t = 0; metaTick(1);
+    o.got = Object.keys(A).filter((k) => /^slay-/.test(k)).length; o.toast = UI.msgLog.some((m) => /New medal: Brute\./.test(m.text));
+    medalLS(MEDAL_KEY, 'bison'); S.winner = 1; metaEarn('win'); showGameOver(); return o;
+  });
+  check('a kill counts for whoever fired: not the planet\'s, not another\'s', K.out.nobody.join() === 'true,' && K.out.theirs.join() === 'true,' && K.out.shell.join() === 'true,scuttler' && K.out.warbot.join() === 'true,scuttler', K.out);
+  check('one of each kind: six medals, earned after the step, nothing in the game\'s state', K.hash && !K.before && K.got === 6 && K.toast, K);
+  await p.waitForFunction(() => !$('screen-over').classList.contains('flaring'), null, { timeout: 20000 }); await p.waitForTimeout(1800);
+  const E = () => p.evaluate(() => ({ hid: $('o-won').hidden, medals: [...document.querySelectorAll('#o-won [data-wear]')].map((b) => b.dataset.wear + ':' + b.textContent), cards: document.querySelectorAll('#o-won .ow').length, text: $('o-won').textContent }));
+  if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
+  let e = await E(); check('the end screen: a card for each medal and achievement of this game, medals first', !e.hid && ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow'].every((k) => e.medals.includes(k + ':Wear')) && e.cards > e.medals.length, e);
+  await p.click('#o-won [data-wear="harrow"]'); e = await E(); check('Wear on a card', e.medals.includes('harrow:Worn') && await p.evaluate(() => medalMine() === 'harrow'), e);
+  await p.evaluate(() => metaGameOver()); check('each shown once a game', (await E()).hid);
   check('no errors on the page', !errs.length, errs);
   await b.close(); srv.close(); console.log(fails ? `${fails} FAILED` : 'medals: all passed'); process.exit(fails ? 1 : 0);
 })();

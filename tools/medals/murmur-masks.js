@@ -1,0 +1,20 @@
+// Six of the Murmur from above, nose up: k-<id> the body's height, c-<id> its crystals; and the claw frame.
+const { chromium } = require('playwright'); const W='#fff',K='#000',G='#a8a8a8';
+const p=(d,f=W)=>`<path d="${d}" fill="${f}"/>`, l=(d,w=14,c=K)=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, e=(x,y,a,b,f=W)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"/>`;
+const mir=(s)=>s+`<g transform="translate(1000 0) scale(-1 1)">${s}</g>`;
+// a hand: palm and four claws, at x,y, turned a, z times as large
+const hand=(x,y,a,z)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${z})">${p('M-34 20C-44 -20 -30 -52 0 -54C30 -52 44 -20 34 20L20 70H-20Z')}${[-54,-19,17,52].map((t)=>`<g transform="rotate(${t*.62} 0 0)">${p('M-13 -42C-14 -92 -8 -120 2 -142C12 -120 15 -92 13 -42Z')}</g>`).join('')}</g>`;
+const nose=(y,z=1)=>[-60,-36,-12,12,36,60].map((a)=>`<g transform="translate(500 ${y}) rotate(${a}) scale(${z})">${p('M-9 0L-7 -56C-5 -68 5 -68 7 -56L9 0Z')}</g>`).join('');
+const feet=(x,y,z)=>mir(l(`M500 ${y-60}L${x} ${y}`,56,W)+hand(x-8,y+26,205,z));
+const arms=(x,y,z,sh=420)=>mir(l(`M460 ${sh}L${x} ${y}`,74,W)+hand(x-10,y-40,-32,z));
+const star=(x,y,r)=>{let s='';for(let i=0;i<14;i++){const a=i*Math.PI/7,q=i%2?r*.68:r;s+=`${(x+q*Math.cos(a)).toFixed(1)},${(y+q*Math.sin(a)).toFixed(1)} `}return `<polygon points="${s}" fill="${W}"/>`};
+const E={
+ scuttler:[arms(300,330,.95)+feet(350,770,.62)+nose(190)+p('M500 170C590 230 610 340 600 450C590 620 560 760 500 850C440 760 410 620 400 450C390 340 410 230 500 170Z'), [390,480,570,655,730].map((y,i)=>star(500,y,40-i*4)).join('')+mir(star(436,360,30))],
+ brute:[arms(270,340,1.15,430)+feet(330,790,.8)+nose(180,1.1)+p('M500 170C620 200 700 330 710 480C716 660 640 830 500 860C360 830 284 660 290 480C300 330 380 200 500 170Z'), p('M500 300L556 370L540 430L570 500L545 570L560 640L524 700L500 770L476 700L440 640L455 570L430 500L460 430L444 370Z')+mir(star(362,400,40)+star(346,540,40)+star(384,680,34))],
+ leech:[arms(320,320,.85,380)+feet(330,800,.6)+nose(180)+p('M500 165C580 210 600 300 590 400C700 460 730 580 700 690C670 810 590 860 500 860C410 860 330 810 300 690C270 580 300 460 410 400C400 300 420 210 500 165Z')+l('M330 560C400 520 600 520 670 560M318 660C400 620 600 620 682 660M356 760C420 726 580 726 644 760',12), star(500,320,36)+star(500,600,58)+mir(star(405,650,34)+star(430,500,30))],
+ spitter:[arms(230,420,.85,430)+feet(360,790,.62)+nose(200,1.1)+mir(e(345,380,118,140))+p('M500 190C590 220 600 330 590 450C585 620 560 760 500 860C440 760 415 620 410 450C400 330 410 220 500 190Z')+mir(l('M424 270C410 350 410 430 428 500',12)), mir(star(330,380,60)+star(458,540,28)+star(464,630,26)+star(472,715,22))],
+ sapper:[arms(290,400,1.2,450)+feet(370,800,.6)+p('M500 90L590 330H410Z')+l('M462 200L528 224M440 262L556 300',16)+p('M500 320C570 320 596 380 592 470C586 640 556 780 500 870C444 780 414 640 408 470C404 380 430 320 500 320Z')+l('M412 340H588',12), mir(star(448,430,30)+star(446,530,28)+star(456,625,26)+star(470,712,22))],
+ harrow:[arms(215,300,1.45,430)+feet(300,800,.95)+nose(200,1.25)+p('M500 190C600 200 690 260 720 360L790 390L738 450L800 520L742 570L786 650L716 690L720 760L640 790C600 850 560 870 500 875C440 870 400 850 360 790L280 760L284 690L214 650L258 570L200 520L262 450L210 390L280 360C310 260 400 200 500 190Z'), p('M500 290L570 380L548 450L596 520L560 590L590 660L540 730L500 820L460 730L410 660L440 590L404 520L452 450L430 380Z')+mir(star(330,430,48)+star(322,570,42)+star(362,690,36))],
+};
+const claw=()=>{let s='';for(let i=0;i<10;i++)s+=`<g transform="rotate(${i*36} 500 500)">${p('M440 150C452 90 500 40 566 14C548 60 560 104 572 150Z')}</g>`;return s};
+(async()=>{const b=await chromium.launch(),q=await b.newPage({viewport:{width:1000,height:1000}});const shot=async(n,s)=>{await q.setContent(`<body style="margin:0;background:#000"><svg width="1000" height="1000" viewBox="0 0 1000 1000">${s}</svg>`);await q.screenshot({path:n+'.png'})};for(const k in E){await shot('m-'+k,E[k][0]);await shot('c-'+k,E[k][1])}await shot('m-claws',claw());await b.close()})();

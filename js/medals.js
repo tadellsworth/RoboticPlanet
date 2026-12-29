@@ -22,8 +22,12 @@ const MEDALS_EARNED = {
   colony: { row: 'Achievements', name: 'Prepared land', ach: 'colony' }, lab: { row: 'Achievements', name: 'Every upgrade', ach: 'labdone' },
   mp1: { row: 'Multiplayer', name: 'First win', ach: 'mp-win' }, mp10: { row: 'Multiplayer', name: '10 wins', ach: 'mp-10' }, mp50: { row: 'Multiplayer', name: '50 wins', ach: 'mp-50' },
   ffa: { row: 'Multiplayer', name: 'Free-for-all winner', ach: 'mp-ffa' }, coop: { row: 'Multiplayer', name: 'Co-op winner', ach: 'coop-win' },
+  scuttler: { row: 'The Murmur', name: 'Scuttler', ach: 'slay-scuttler' }, brute: { row: 'The Murmur', name: 'Brute', ach: 'slay-brute' }, leech: { row: 'The Murmur', name: 'Leech', ach: 'slay-leech' },
+  spitter: { row: 'The Murmur', name: 'Spitter', ach: 'slay-spitter' }, sapper: { row: 'The Murmur', name: 'Sapper', ach: 'slay-sapper' }, harrow: { row: 'The Murmur', name: 'Harrow', ach: 'slay-harrow' },
 };
-const MEDALS = { planet: 'Planet', missile: 'Missile', crystal: 'Crystals', gear: 'Gear', bolt: 'Lightning', murmur: 'Murmur eye', bison: 'Bison', warbot: 'Warbot', creator: 'Supreme Commander', ...Object.fromEntries(Object.entries(MEDALS_EARNED).map(([k, m]) => [k, m.name])) };
+const MEDALS = { planet: 'Planet', missile: 'Missile', crystal: 'Crystals', gear: 'Gear', bolt: 'Lightning', murmur: 'Murmur eye', bison: 'Bison', warbot: 'Warbot',
+  bulwark: 'Bulwark', torch: 'Torch', skirmisher: 'Skirmisher', arccaster: 'Arc Caster', railgunner: 'Railgunner', bomber: 'Vulcan Bomber', tunneler: 'Tunneler', destroyer: 'Destroyer',
+  creator: 'Supreme Commander', ...Object.fromEntries(Object.entries(MEDALS_EARNED).map(([k, m]) => [k, m.name])) };
 const MEDALS_OWNED = ['creator'];
 const MEDAL_KEY = 'terrafall.medal', MEDALS_KEY = 'terrafall.medals', MEDALS_SEEN = 'terrafall.medalsSeen'; // (the pick; the owned ones the server said this account has: { sub, list }; the earned ones already told of)
 const MEDALS_FREE = Object.keys(MEDALS).filter((k) => !MEDALS_OWNED.includes(k) && !MEDALS_EARNED[k]);
@@ -49,26 +53,29 @@ function medalsEarned() {
   const A = metaAchieved(), done = loadCampaign().done || {}, fin = (m) => Array.isArray(done[m.id]) && done[m.id].some(Boolean);
   return Object.keys(MEDALS_EARNED).filter((k) => { const m = MEDALS_EARNED[k]; return m.ach ? A[m.ach] : MISSIONS.some((x) => x.chapter === m.ch) && MISSIONS.every((x) => x.chapter !== m.ch || fin(x)); });
 }
-/** Lines for the ones earned since this was last asked (an end screen): each told once. */
+/** The ones earned since this was last asked (an end screen): each told once. */
 function medalsNew() {
   let seen = null;
   try { seen = JSON.parse(medalLS(MEDALS_SEEN) || 'null'); } catch (e) { seen = null; }
   const have = medalsEarned(), fresh = Array.isArray(seen) ? have.filter((k) => !seen.includes(k)) : [];
   if (fresh.length || !Array.isArray(seen)) medalLS(MEDALS_SEEN, JSON.stringify(have));
-  return fresh.map((k) => `New medal: ${MEDALS[k]}. Wear it from Your account or the Multiplayer screen.`);
+  return fresh;
 }
+/** The medal an achievement brings, or undefined. */
+function medalOf(ach) { return Object.keys(MEDALS_EARNED).find((x) => MEDALS_EARNED[x].ach === ach); }
 /** An achievement's message, its medal's part: ' New medal: …' or ''. */
-function medalFor(ach) { const k = Object.keys(MEDALS_EARNED).find((x) => MEDALS_EARNED[x].ach === ach); return k ? ` New medal: ${MEDALS[k]}.` : ''; }
-/** What earns it, and how far along. */
-function medalHow(k) {
+function medalFor(ach) { const k = medalOf(ach); return k ? ` New medal: ${MEDALS[k]}.` : ''; }
+/** What earns it, and how far along (`won`: said once it is). */
+function medalHow(k, won) {
   const m = MEDALS_EARNED[k];
   if (!m) return k === 'creator' ? 'Yours alone: the creator of Terrafall.' : 'Free for everyone.';
+  if (m.ch && won) return `You finished every mission in the chapter ${m.ch}.`;
   if (m.ch) {
     const L = MISSIONS.filter((x) => x.chapter === m.ch), done = loadCampaign().done || {}, n = L.filter((x) => Array.isArray(done[x.id]) && done[x.id].some(Boolean)).length;
     return `Finish every mission in the chapter ${m.ch}, at any level. ${n} of ${L.length} done.`;
   }
   const a = ACHIEVEMENTS.find((x) => x.id === m.ach);
-  return a.text + (a.of && !metaAchieved()[a.id] ? ` ${a.have(metaRecords())} of ${a.of()} so far.` : '');
+  return a.text + (a.tip && !metaAchieved()[a.id] ? ' ' + a.tip : '') + (a.of && !metaAchieved()[a.id] ? ` ${a.have(metaRecords())} of ${a.of()} so far.` : '');
 }
 
 /** This player's medal: the one picked, else one of the free ones, drawn once and kept. */
@@ -117,7 +124,7 @@ function medalShow() {
   const row = (t, L) => `<h4>${t}</h4><div class="ac-mg">${L.map(btn).join('')}</div>`;
   $('ac-worn').innerHTML = medalHtml(on); $('ac-wearing').textContent = `Wearing ${MEDALS[on]}`;
   $('ac-mn').textContent = `${won.length} of ${ids.length} earned`;
-  $('ac-mgs').innerHTML = row('Yours to wear', [...mine, ...MEDALS_FREE]) + ['Missions', 'Achievements', 'Multiplayer'].map((t) => row(t, ids.filter((k) => MEDALS_EARNED[k].row === t))).join('');
+  $('ac-mgs').innerHTML = row('Yours to wear', [...mine, ...MEDALS_FREE]) + ['Missions', 'Achievements', 'The Murmur', 'Multiplayer'].map((t) => row(t, ids.filter((k) => MEDALS_EARNED[k].row === t))).join('');
   $('ac-minfo').innerHTML = `${medalHtml(medalSel)}<span><b>${MEDALS[medalSel]}</b>${esc(medalHow(medalSel))}</span>` +
     (medalSel === on ? '<i>Worn</i>' : have(medalSel) ? '<button type="button" id="ac-wear" class="btn primary">Wear</button>' : '<i>Not earned yet</i>');
   $('ac-code').hidden = !medalSub() || mine.length >= MEDALS_OWNED.length;
@@ -161,6 +168,12 @@ function initMedals() {
     $(at + '-in').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') medalCode(at); });
   }
   $('md-all').onclick = () => { sfx('click'); medalOpen(false); openAccount(); };
+  $('o-won').onclick = (e) => {
+    const b = e.target.closest('[data-wear]');
+    if (!b) return;
+    medalWear(b.dataset.wear);
+    for (const x of $('o-won').querySelectorAll('[data-wear]')) { const on = x === b; x.textContent = on ? 'Worn' : 'Wear'; x.classList.toggle('worn', on); }
+  };
   $('ac-mgs').onclick = (e) => { const b = e.target.closest('[data-medal]'); if (b) { sfx('click'); medalSel = b.dataset.medal; medalShow(); } };
   $('ac-minfo').onclick = (e) => { if (e.target.closest('#ac-wear')) { medalWear(medalSel); $('ac-close').focus(); } };
   metaCampaign(); metaMulti(false); medalsNew(); // (what was earned before the medals were: no news of it)
