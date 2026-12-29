@@ -38,6 +38,16 @@ check('its old land is given up as it leaves', m.land0 !== 0, m);
 check('once a game', /already moved once/.test(m.twice), m);
 check('a save on the way loads and plays on the same', m.same, m);
 
+// Packed up where it stands and driven by hand: it waits there, sets up only when told, and a save keeps it.
+const d = run(`mkGame(); quiet(); const L = base(0), was = [L.x, L.y]; const early = applyOrder(0, 'baseDrive', [L.x + 5, L.y]), why = applyOrder(0, 'basePack', []); step(12); const u = getE(S.mcb[0].u);
+  const stood = S.mcb[0].k === 'drive' && Math.floor(u.x) === was[0] && Math.floor(u.y) === was[1];
+  const to = spot(0, 9), go = applyOrder(0, 'baseDrive', to); step(3); const j = serializeGame(), a0 = h(); step(6); const a1 = h(); deserializeGame(j); const b0 = h(); step(6); const b1 = h();
+  const got = step(200, () => S.mcb[0].w === 2), v = getE(S.mcb[0].u), at = [Math.floor(v.x), Math.floor(v.y)]; step(30); const waits = S.mcb && S.mcb[0].k === 'drive' && Math.floor(v.x) === at[0] && Math.floor(v.y) === at[1];
+  const off = applyOrder(0, 'baseDrive', [-3, 0]), foe = applyOrder(1, 'baseDrive', to), next = spot(0, 5), s = mv(0, next[0], next[1]), ok = step(300, () => !S.mcb);
+  return { early, why, stood, to, go, same: a0 === b0 && a1 === b1, got, at, waits, off, foe, s, ok, end: [base(0).x, base(0).y], next };`);
+check('packed up where it stands, it waits for orders', /isn't on the move/.test(d.early) && d.why === '' && d.stood, d);
+check('driven by hand it goes there and waits, and sets up only where it is told to', d.go === '' && d.got && d.at.join() === d.to.join() && d.waits && d.off && /isn't on the move/.test(d.foe) && d.s === '' && d.ok && d.end.join() === d.next.join() && d.same, d);
+
 // 3. The truck lost: the colony is out, the rival has won.
 const l = run(`mkGame(); quiet(); const to = spot(0, 14); mv(0, to[0], to[1]); step(12); const u = getE(S.mcb[0].u), L = base(0);
   const foe = addBot(1, 'warbot', Math.floor(u.x) + 1, Math.floor(u.y)); const hp = u.hp; hitBuilding(L, 5, 1, foe); const took = hp - u.hp, by = S.mcb[0].by;

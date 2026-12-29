@@ -5563,4 +5563,4 @@ high, black is the field), add it to `K`, `MA` and `EN` in `tools/medals/medal.p
 and scale `B-<id>.png` to 128. The first 22 earned ones (the owner's yes, Dec 29 2026) have a frame that says how they were won: a gold laurel wreath for
 missions, a gold star for achievements, crossed swords for multiplayer (`node earned-masks.js`, then `python3 earned.py`, with `medal.py` beside it;
 scale `e-<id>.png` to 128). The six Murmur ones (the owner's yes the same day) have a ring of pewter claws and purple crystals
-(`murmur-masks.js`, `murmur.py`, with `earned.py` beside it), and the eight free unit ones show the unit from above, nose up (`unit-masks.js`, `units.py`). Then name it in `js/medals.js` and `relay/src/medals.js`.
+(`murmur-masks.js`, `murmur.py`, with `earned.py` beside it), and the eight free unit ones show the unit from above, nose up (`unit-masks.js`, `units.py`). The 16 war medals are free shapes built up from parts (guns, skulls, helmets, missiles): `node war-masks.js`, then `python3 war.py`, with `medal.py` beside it, writes `w-<id>.png` at 500, cropped and brought to 128. Then name it in `js/medals.js` and `relay/src/medals.js`.

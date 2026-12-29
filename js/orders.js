@@ -724,6 +724,9 @@ const ORDERS = {
   },
   /** The Command Base packs up and drives to (i, j), or if it's on the move already goes there instead (BASE_MOVE in js/sim.js). '' or why not. */
   baseMove(p, i, j) { return moveBase(p, i, j); },
+  /** The Command Base packs up where it stands, and its truck waits for orders; drive the truck to (i, j) to wait there. '' or why not. */
+  basePack(p) { return basePack(p); },
+  baseDrive(p, i, j) { return driveBase(p, i, j); },
   /** Set the Command Base on the move up where its truck stands. '' or why not. */
   baseSet(p) { return baseSetHere(p); },
   crawl(p, uid, i, j) { const u = ownU(p, uid, 'crawler'); return u ? driveCrawler(u, i, j) : 'That Crawler is gone.'; },
@@ -1093,7 +1096,7 @@ const ORDER_ARGS = {
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
-  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', deck: 'n n', takeCover: '', deckLegs: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', baseMove: 'n n', baseSet: '', deploy: 'id', yardAdd: 'id',
+  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', deck: 'n n', takeCover: '', deckLegs: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', basePack: '', baseDrive: 'n n', baseMove: 'n n', baseSet: '', deploy: 'id', yardAdd: 'id',
   trainArmor: 'id', trainStream: 'id', trainLong: 'id', trainStrip: 'id TRAIN_UPS', trainAssault: 'id n n ids', trainAssaultOff: 'id', trainCar: 'id CARS', trainDeploy: 'id n n', trainLay: 'id on',
   trains: 'ids stream|long|armor|car|strip|lay upgradeOrOn?', allyCmd: 'n ALLY_KINDS goodOrN? n? id?', sendAttack: 'id n on?', fireMissile: 'id', missileAt: 'id n n', nukeAt: 'id n n',
   lanceAim: 'id n n', lanceReactor: 'id on', lanceStop: 'id', liftCall: 'id DROPS', liftSend: 'id GOOD on', liftReserve: 'id GOOD n', liftDir: 'id n', gupBegin: 'id', gupStop: 'id', mandateAim: 'id n', mandateStop: 'id',

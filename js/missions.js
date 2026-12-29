@@ -2259,7 +2259,7 @@ const MISSIONS = [
     brief: 'Pack up your Command Base, drive it down into a cave and start a new colony there.',
     intro: [
       'A Command Base normally stays where it landed. With <b>Moveable Command Base</b> on (Custom Game → <b>Advanced</b>), you can move yours <b>once a game</b>. Here it is on.',
-      'It packs up onto a huge, slow truck with all its goods, and sets up where you send it. Its land and the buildings only it covered are given up as it leaves.',
+      'It packs up onto a huge, slow truck with all its goods, that you drive with a right-click. Then you place the base like a new building. Its land and the buildings only it covered are given up as it leaves.',
       'On other planets, guard the truck: <b>if it is destroyed, you lose</b>. In a cave, one way in always has to stay open, and rivals will come for you through it. You are alone here.',
     ],
     mode: 'colony', seed: 2, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, moveBase: true, limit: [0, 0, 25],
@@ -2270,11 +2270,11 @@ const MISSIONS = [
     },
     goals: [
       { kind: 'baseSent', n: 1, text: 'Pack up your Command Base', count: (P) => (P.moved ? 1 : 0),
-        hint: 'Click the <b>Command Base</b> → <b>Move the Command Base</b> (<kbd>M</kbd>), then <kbd>U</kbd>, and click the cave\'s floor.',
+        hint: 'Click the <b>Command Base</b> → <b>Move the Command Base</b> (<kbd>M</kbd>), and click it again.',
         focus: (S) => ({ e: getE(S.players[0].lander), ui: '#sh-mbase' }), ui: '#sh-mbase' },
       { kind: 'baseCave', n: 1, text: 'Set it up in the cave', count: (P) => { const L = getE(P.lander); return L && !L.away && L.built && ugRow(L.y) ? 1 : 0; },
         now: () => (baseMoving(0) ? 'Your Command Base is on its way.' : ''),
-        hint: 'Going elsewhere? Click the <b>truck</b> → <b>Send it somewhere else</b> (<kbd>G</kbd>), <kbd>U</kbd>, and click the cave\'s floor.',
+        hint: 'Click the <b>truck</b> → <b>Place the Command Base</b> (<kbd>G</kbd>), <kbd>U</kbd>, and click the cave\'s floor.',
         focus: () => { const m = baseMoving(0); return m && m.k === 'drive' && !ugRow(m.y) ? { e: getE(m.u), ui: '#sh-bgo' } : null; }, ui: '#sh-bgo, #sh-mbase' },
       { kind: 'baseMine', n: 1, text: 'Build an Ore Mine beside it in the cave', count: () => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'mine' && ugRow(b.y)).length,
         hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Ore Mine</b> beside the Ore, then <b>Lay road</b> to your Command Base.',

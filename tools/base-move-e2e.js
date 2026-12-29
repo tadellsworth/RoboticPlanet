@@ -19,12 +19,22 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
   await p.waitForFunction(() => ART['basetruck-p12@0'] && ART['basetruck-f0@0'], null, { timeout: 20000 });
   await p.waitForTimeout(500); await shot('1-button');
   check('the Command Base\'s panel has the button', await p.evaluate(() => { const e = document.getElementById('sh-mbase'); return !!e && e.offsetParent !== null; }));
-  await play(`document.getElementById('sh-mbase').click()`); await shot('2-pick');
-  check('it asks for a place', await p.evaluate(() => R.mode === 'basego'));
+  await p.click('#sh-mbase'); await p.waitForTimeout(1200);
+  check('one click only asks', await p.evaluate(() => !S.mcb && /again/.test(document.getElementById('sh-mbase').textContent)), await p.evaluate(() => document.getElementById('sh-mbase').textContent));
+  await p.click('#sh-mbase'); await p.waitForTimeout(500);
+  check('a second packs it up, the truck selected with its panel open', await p.evaluate(() => { const m = baseMoving(0); return !!m && m.w === 2 && UI.sel.join() === String(m.u) && UI.sheetKind === 'bot' && !!document.getElementById('sh-bgo'); }));
+  const near = await p.evaluate(() => { for (let k = 0; k < 300; k++) simStep(SIM_STEP); const u = getE(baseMoving(0).u); for (let r = 4; r < 8; r++) for (let a = 0; a < 30; a++) { const x = Math.round(u.x + r * Math.cos(a / 4.8)), y = Math.round(u.y + r * Math.sin(a / 4.8)), s = worldToScreen(x + 0.5, y + 0.5); if (inMap(x, y) && walkable(tIdx(x, y)) && !S.bAt[tIdx(x, y)] && s.x > 100 && s.x < 900 && s.y > 150 && s.y < 700 && findPath(Math.floor(u.x), Math.floor(u.y), x, y, 0, baseTruckOpts(0, Math.floor(u.x), Math.floor(u.y)))) return [x, y, s.x, s.y]; } });
+  await p.mouse.click(near[2], near[3], { button: 'right' }); await p.waitForTimeout(400);
+  check('a right-click drives it there, like a warbot', await p.evaluate(([x, y]) => { const m = baseMoving(0); return m.w === 1 && m.x === x && m.y === y; }, near), await p.evaluate(() => baseMoving(0) && [baseMoving(0).w, baseMoving(0).x, baseMoving(0).y])); await shot('2-driving');
+  await p.click('#sh-bgo');
+  check('Place asks for a place', await p.evaluate(() => R.mode === 'basego'));
   const to = await p.evaluate(() => { const L = getE(S.players[0].lander); for (let r = 7; r < 14; r++) for (let a = 0; a < 30; a++) { const x = Math.round(L.x + r * Math.cos(a / 4.8)), y = Math.round(L.y + r * Math.sin(a / 4.8)); if (inMap(x, y) && !baseSpot(0, x, y, L.x, L.y).why) return [x, y]; } return null; });
+  { const at = await p.evaluate(([x, y]) => { const s = worldToScreen(x + 0.5, y + 0.5); return [s.x, s.y]; }, to); await p.mouse.move(at[0] - 3, at[1]); await p.mouse.move(...at); await p.waitForTimeout(400);
+    check('the pointer shows the base where it would stand', await p.evaluate(([x, y]) => R.ghost && R.ghost.type === 'lander' && R.ghost.ok && R.ghost.x === x && R.ghost.y === y, to), await p.evaluate(() => R.ghost)); await shot('2-place');
+    const L = await p.evaluate(() => { const t = performance.now(); let n = 0; for (let x = 2; x < S.W - 2; x += 3) for (let y = 2; y < S.H - 2; y += 3) { baseGhost(x, y); n++; } return (performance.now() - t) / n; }); check('and quickly', L < 8, L); console.log('     a preview takes ' + L.toFixed(2) + ' ms'); }
   { const at = await p.evaluate(([x, y]) => { const s = worldToScreen(x + 0.5, y + 0.5); return [s.x, s.y]; }, to); await p.mouse.click(...at); }
   await p.waitForTimeout(400);
-  check('a click sends it, and the truck\'s panel opens', await p.evaluate(() => !!baseMoving(0) && UI.sheetKind === 'bot' && !!document.getElementById('sh-bgo') && !document.getElementById('sh-crawl')), await p.evaluate(() => [R.mode, UI.sheetKind, (S.msgs || []).slice(-1)]));
+  check('a click sends it, and the truck\'s panel opens', await p.evaluate(() => !!baseMoving(0) && !baseMoving(0).w && UI.sheetKind === 'bot' && !!document.getElementById('sh-bgo') && !document.getElementById('sh-crawl')), await p.evaluate(() => [R.mode, UI.sheetKind, (S.msgs || []).slice(-1)]));
   await p.evaluate(() => { R.cam.z = 90; });
   const go = async (sec, n) => { await p.evaluate((s) => { for (let k = 0; k < s * 30; k++) simStep(SIM_STEP); const m = baseMoving(0), o = m ? getE(m.u) : getE(S.players[0].lander); R.cam.x = o.x; R.cam.y = o.y; }, sec); await p.waitForTimeout(700); await shot(n); };
   await go(3.5, '3-packing'); await go(4.2, '4-leaving'); await go(5, '5-driving');

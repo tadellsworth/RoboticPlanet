@@ -855,6 +855,7 @@ function cgOffer() {
 }
 function cgOver() {
   const run = CG.run, me = contMe(run), R = run.reports[run.reports.length - 1], won = contWon(run, me), lines = contReportOf(R, me);
+  metaConquest(run, won); // (its medal: js/goals.js)
   return `<header class="cg-sh-head"><div><p class="cg-lbl">Arrival clock: T+${run.turn}</p><h2>${won ? 'Ithaca I secured' : run.over.winner < 0 ? 'You are out of the campaign' : 'The run is over'}</h2></div></header>
     ${cgLog(R ? lines.slice(Math.max(0, lines.indexOf('§ The end of the run'))) : contEnding(run))}
     <div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="again">New run</button><button type="button" class="btn big" data-x="camps">Campaigns</button><button type="button" class="btn big" data-x="back">Main menu</button></div>`;

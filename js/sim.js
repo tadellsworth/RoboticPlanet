@@ -4552,7 +4552,6 @@ function layRoad(t, by) {
   if (S.xdir) S.xdir[t] = 0;
   if (xd) { setRoadDir(t % S.W, (t / S.W) | 0, xd); S.paveMark[t] = 2; }
   expressJoins(t);
-  narrate(o, 'road', t % S.W, (t / S.W) | 0); // (a colony's first road: once a game)
   if (crossTile(t)) computeZones(); // a bridge or tunnel joins new land
   if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM) computeTerritory(); // a bridge's landing claims a little ground
 }
@@ -14465,7 +14464,7 @@ function orderable(owner, ids) {
 }
 /** Selected units: warbots, spacecraft, Graders (GRADER_HAND) and the Tunneler. */
 function selectable(owner, ids) {
-  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].craft || BOTS[u.type].grader || BOTS[u.type].tunneler || BOTS[u.type].destroyer)); // (and Destroyers: navalCommand) // (and spacecraft: spaceCommand; Graders: orderGrader; the Tunneler: orderPark, ORDERS.bore)
+  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].craft || BOTS[u.type].grader || BOTS[u.type].tunneler || BOTS[u.type].destroyer || BOTS[u.type].mcb)); // (and the base truck: driveBase) // (and Destroyers: navalCommand) // (and spacecraft: spaceCommand; Graders: orderGrader; the Tunneler: orderPark, ORDERS.bore)
 }
 /** A selected Tunneler sent to (i, j): it drives there and waits (updateTunneler). */
 function orderPark(owner, ids, i, j) {
@@ -27808,6 +27807,8 @@ function packCrawler(b) {
  *    The building itself is kept, goods, supply orders and id: S.mcb holds { p, b, u, k, t, x, y }, the colony, the building, the
  *    truck's id, what it is doing ('pack', 'drive', 'set'), since when, and the tile it is going to. getE(P.lander) finds it as
  *    ever, at the truck's place (b.away: 1, not built), so rivals that go for the base go for the truck; its land is given up.
+ *  - Its owner can also pack it up where it stands (ORDERS.basePack) and drive the truck about by hand (ORDERS.baseDrive): m.w is 1 on
+ *    the way and 2 waiting there; it sets up only once it is told where (moveBase, baseSetHere).
  *  - A shot at the building on the move lands on the truck (baseTruckHit). The truck destroyed, the colony is out (eliminate, 'truck').
  *  - There it unfolds into the same building (baseLand), its armor what the truck's was. P.moved: the one move is used.
  *  - A Command Base down in a cave always has a way in (baseWays): its owner can't take down or cave in the last one, and one that is
@@ -27854,12 +27855,17 @@ function moveBase(p, i, j) {
     const u = getE(on.u); if (!u) return 'The base truck is gone.';
     if (u.tnI) return 'The base truck is in a tunnel: wait until it comes out.';
     const s = baseSpot(p, i, j, Math.floor(u.x), Math.floor(u.y)); if (s.why) return s.why;
-    on.x = s.t % S.W; on.y = (s.t / S.W) | 0; on.ry = 0; delete on.no; u.path = null;
+    on.x = s.t % S.W; on.y = (s.t / S.W) | 0; on.ry = 0; delete on.no; delete on.w; u.path = null;
     return '';
   }
   const why = basePackWhy(p); if (why) return why;
   const L = getE(S.players[p].lander), s = baseSpot(p, i, j, L.x, L.y); if (s.why) return s.why;
-  const x = L.x, y = L.y;
+  return basePack(p, s.t);
+}
+/** Colony p packs its Command Base up, to set up at tile t; without t the truck waits where it is for orders. '' or why not. */
+function basePack(p, t) {
+  const why = basePackWhy(p); if (why) return why;
+  const L = getE(S.players[p].lander), x = L.x, y = L.y, at = t === undefined ? tIdx(x, y) : t;
   releaseBotsFrom(L, false);
   siegeEnd(L);
   S.buildings = S.buildings.filter((b) => b !== L);
@@ -27868,11 +27874,28 @@ function moveBase(p, i, j) {
   const u = addBot(p, 'basetruck', x, y);
   S.players[p].stats.bots--; // (the base itself, not a new robot)
   u.hp = Math.max(1, u.maxHp * clamp(L.armor / BDEFS.lander.armor, 0.1, 1));
-  (S.mcb = S.mcb || []).push({ p, b: L, u: u.id, k: 'pack', t: S.time, x: s.t % S.W, y: (s.t / S.W) | 0 });
+  (S.mcb = S.mcb || []).push({ p, b: L, u: u.id, k: 'pack', t: S.time, x: at % S.W, y: (at / S.W) | 0, ...(t === undefined ? { w: 2 } : {}) });
   S.players[p].moved = 1;
   baseGround(x, y);
   postMsg(p, 'Your Command Base is packing up. Guard the truck: if it is destroyed, you lose.', x, y, 'warn');
   if (isMe(p)) sfx('complete');
+  return '';
+}
+/** Colony p drives its base truck to (i, j), or the nearest free tile beside it, to wait there. '' or why not. */
+function driveBase(p, i, j) {
+  const m = baseMoving(p), u = m && getE(m.u);
+  if (!u) return 'Your Command Base isn\'t on the move.';
+  if (m.k === 'set') return 'Your Command Base is setting up already.';
+  if (u.tnI) return 'The base truck is in a tunnel: wait until it comes out.';
+  if (!inMap(i, j)) return 'Outside the map.';
+  const x = Math.floor(u.x), y = Math.floor(u.y), z = S.zone[tIdx(x, y)];
+  let to = -1, bd = Infinity;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    const a = i + di, b = j + dj, d = di * di + dj * dj, t = inMap(a, b) ? tIdx(a, b) : -1;
+    if (t >= 0 && d < bd && walkable(t) && !S.bAt[t] && S.zone[t] === z) { bd = d; to = t; }
+  }
+  if (to < 0 || (to !== tIdx(x, y) && !findPath(x, y, to % S.W, (to / S.W) | 0, p, baseTruckOpts(p, x, y)))) return 'The base truck can\'t get there: it needs open ground, a slope, a bridge or a tunnel all the way.';
+  m.x = to % S.W; m.y = (to / S.W) | 0; m.w = 1; m.ry = 0; delete m.no; u.path = null;
   return '';
 }
 /** The ground at (x, y) changed under a Command Base that left or landed. */
@@ -27893,7 +27916,7 @@ function baseSetHere(p) {
 function updateBaseTruck(u, dt) {
   u.bat = 100; u.moved = 0;
   const m = baseOfTruck(u.id);
-  if (!m || m.k !== 'drive') { u.vel = 0; return; }
+  if (!m || m.k !== 'drive' || m.w === 2) { u.vel = 0; return; } // (2: it waits for orders)
   if (m.no !== undefined && S.time < m.no) { u.vel = 0; return; }
   const r = travel(u, m.x, m.y, dt);
   if (r === null) {
@@ -27902,6 +27925,7 @@ function updateBaseTruck(u, dt) {
     return;
   }
   if (!r) return;
+  if (m.w) { m.w = 2; u.path = null; u.vel = 0; return; } // (sent there by hand: it waits)
   // There: is the spot still clear?
   const s = baseSpot(m.p, m.x, m.y, Math.floor(u.x), Math.floor(u.y));
   if (s.why) { m.no = S.time + BASE_MOVE.retry; if (!m.ry) { m.ry = 1; postMsg(m.p, 'There is no longer room for your Command Base here. Clear it, or send the truck somewhere else.', m.x, m.y, 'warn'); } return; }
@@ -28027,6 +28051,7 @@ function baseMoveCheckSave(o, bad, rows) {
     seen.add(m.p);
     if (!['pack', 'drive', 'set'].includes(m.k) || !num(m.t) || !o.bots.some((u) => u.id === m.u && u.type === 'basetruck' && u.owner === m.p)) bad();
     for (const e of [m, b]) if (!Number.isInteger(e.x) || !Number.isInteger(e.y) || e.x < 0 || e.y < 0 || e.x >= o.W || e.y >= rows) bad();
+    if (m.w != null && m.w !== 1 && m.w !== 2) bad();
     for (const k of ['no', 'ry', 'al', 'by']) if (m[k] != null && !num(m[k])) bad();
     if (!b.stock || typeof b.stock !== 'object' || !Object.keys(b.stock).every((g) => ownKey(GOOD, g) && num(b.stock[g])) || !num(b.armor) || !Array.isArray(b.garrison) || b.garrison.length) bad();
   }
@@ -28035,7 +28060,7 @@ function baseMoveCheckSave(o, bad, rows) {
 function baseMoveLoaded() { for (const m of S.mcb || []) S.byId.set(m.b.id, m.b); }
 function baseMoveHash(int, num, str) {
   for (const P of S.players) if (P.moved) { int(-151); int(P.id); }
-  for (const m of S.mcb || []) { int(-152); int(m.p); int(m.b.id); int(m.b.x); int(m.b.y); num(m.b.armor); int(m.u); str(m.k); num(m.t); int(m.x); int(m.y); num(m.no); for (const g in m.b.stock) { str(g); num(m.b.stock[g]); } }
+  for (const m of S.mcb || []) { int(-152); int(m.p); int(m.b.id); int(m.b.x); int(m.b.y); num(m.b.armor); int(m.u); str(m.k); num(m.t); int(m.x); int(m.y); int(m.w || 0); num(m.no); for (const g in m.b.stock) { str(g); num(m.b.stock[g]); } }
 }
 
 /* ------------------------------------------------------------------ pipelines */

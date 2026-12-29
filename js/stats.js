@@ -20,7 +20,8 @@
  * stats untouched. A game begun before a reset (ss.at, before statsSince) counts nothing afterwards, Continue or not.
  *
  * A rec: ms (real time played, ms), pm (ms by mode), g (by mode: { w, l, d, q } won, lost, drawn, left unfinished),
- * bots, blds, hq (robots built, buildings completed, enemy Command Bases captured), maps (games by map type), long and
+ * bots, blds, hq (robots built, buildings completed, enemy Command Bases captured), kill and mur (enemy robots and Murmur destroyed by you, statsKills),
+ * ffa (multiplayer free-for-alls of four won), hlp (wins with help on, which don't count toward a rank), maps (games by map type), long and
  * fast ({ t: game seconds, map, mode, at }: the longest game, the fastest win). Modes (statsModeOf): 'vs:<difficulty>'
  * (single player against computers), 'mp' (multiplayer against people), 'coop' (people on one side: a shared colony,
  * co-op scenarios and Horde, 2 vs computers), 'colony', 'horde' (alone), 'mission', 'cont' (Contingency battles).
@@ -43,9 +44,12 @@ const STATS_MODES = [
   ['mp', 'Multiplayer'], ['coop', 'Co-op'], ['colony', 'Colony'], ['horde', 'Horde'], ['mission', 'Missions'], ['cont', 'Contingency battles'],
 ];
 
+/** The modes whose wins count toward a career rank (js/goals.js metaCareer). */
+const STATS_RANK = ['vs:hard', 'vs:warlord', 'vs:sovereign', 'mp'];
+
 /* ------------------------------------------------------------------ the counting (pure: tools/stats-test.js runs these) */
 
-function statsBlank() { return { seq: 0, at: 0, ep: 0, ms: 0, pm: {}, g: {}, bots: 0, blds: 0, hq: 0, maps: {}, long: null, fast: null }; }
+function statsBlank() { return { seq: 0, at: 0, ep: 0, ms: 0, pm: {}, g: {}, bots: 0, blds: 0, hq: 0, kill: 0, mur: 0, ffa: 0, hlp: 0, maps: {}, long: null, fast: null }; }
 
 /** A document's reset epoch (0: never reset). */
 function statsEpoch(v) { const r = v && typeof v === 'object' ? +v.reset : 0; return Number.isFinite(r) && r > 0 ? r : 0; }
@@ -96,6 +100,7 @@ function statsResult(rec, ss, res, info) {
   if (ss.st === 'q') row(mode).q -= 1; // (it may have been counted on another device: the sum still comes right)
   else if (info.map) rec.maps[info.map] = (rec.maps[info.map] || 0) + 1;
   row(mode)[res] += 1;
+  if (res === 'w' && info.helped && STATS_RANK.includes(mode)) rec.hlp = (rec.hlp || 0) + 1;
   ss.st = res; ss.md = mode;
   const t = Math.floor(info.t || 0), at = info.now || 0;
   if (t > ((rec.long && rec.long.t) || 0)) rec.long = { t, map: info.map || '', mode, at };
@@ -105,10 +110,11 @@ function statsResult(rec, ss, res, info) {
 
 /** Every device's recs added up, for the Stats screen. */
 function statsSum(doc) {
-  const D = statsDoc(doc), T = { ms: 0, pm: {}, g: {}, bots: 0, blds: 0, hq: 0, maps: {}, long: null, fast: null, devices: 0 };
+  const D = statsDoc(doc), T = { ms: 0, pm: {}, g: {}, bots: 0, blds: 0, hq: 0, kill: 0, mur: 0, ffa: 0, hlp: 0, maps: {}, long: null, fast: null, devices: 0 };
   for (const r of Object.values(D.dev)) {
     T.devices++;
     T.ms += +r.ms || 0; T.bots += +r.bots || 0; T.blds += +r.blds || 0; T.hq += +r.hq || 0;
+    for (const k of ['kill', 'mur', 'ffa', 'hlp']) T[k] += +r[k] || 0;
     for (const [m, v] of Object.entries(r.pm || {})) T.pm[m] = (T.pm[m] || 0) + (+v || 0);
     for (const [m, row] of Object.entries(r.g || {})) {
       const o = T.g[m] = T.g[m] || { w: 0, l: 0, d: 0, q: 0 };
@@ -123,6 +129,7 @@ function statsSum(doc) {
   T.won = all.reduce((s, o) => s + o.w, 0); T.lost = all.reduce((s, o) => s + o.l, 0);
   T.drawn = all.reduce((s, o) => s + o.d, 0); T.left = all.reduce((s, o) => s + o.q, 0);
   T.played = T.won + T.lost + T.drawn + T.left;
+  T.rank = Math.max(0, STATS_RANK.reduce((s, m) => s + ((T.g[m] && T.g[m].w) || 0), 0) - T.hlp);
   T.missions = (T.g.mission && T.g.mission.w) || 0;
   let fav = '', fn = 0;
   for (const [m, v] of Object.entries(T.maps)) if (v > fn) { fav = m; fn = v; }
@@ -213,6 +220,23 @@ function statsNow(G) {
   return { bots: (st.bots || 0) - (st.startBots || 0), blds: st.built || 0, hq };
 }
 
+/** The robots and Murmur you destroyed since the last look (metaSlew, js/goals.js) into this device's rec. */
+function statsKills() {
+  const K = META.kills;
+  if (!K || !(K.k || K.m)) return;
+  if (STATS.on && STATS.S === K.S && S === K.S && !metaAssisted()) { const rec = statsRec(); rec.kill = (rec.kill || 0) + K.k; rec.mur = (rec.mur || 0) + K.m; STATS.dirty = true; }
+  K.k = K.m = 0;
+}
+
+/** Everything counted so far, on all of this player's devices, what isn't written yet included. */
+function statsTotals() {
+  const raw = statsLS(STATS_KEY);
+  if (STATS.tot && STATS.totOf === raw && !STATS.dirty) return STATS.tot;
+  const d = statsRead(), rec = STATS.rec;
+  STATS.totOf = STATS.dirty ? undefined : raw;
+  return (STATS.tot = statsSum(rec && STATS.dirty ? statsMerge(d, { v: 1, dev: { [statsDevice()]: { ...rec, seq: (rec.seq || 0) + 1 } } }) : d));
+}
+
 /** Does this game count: someone at the controls (not a replay, Observer, or the computer on the menu)? */
 function statsCounts() {
   return !!S && UI.inGame && !!S.players[ME] && !S.players[ME].ai && !(typeof RP !== 'undefined' && RP.on) && !UI.watch;
@@ -245,13 +269,14 @@ function statsEnd(res) {
   const G = STATS.S, g = STATS.g;
   if (!STATS.on || !G || !g || !g.ss) { STATS.S = null; return; }
   const rec = statsRec();
+  statsKills();
   if (statsCount(rec, g.ss, statsNow(G))) STATS.dirty = true;
   if (res === 'q' && G.players[STATS.me] && G.players[STATS.me].out) res = 'l'; // (knocked out, the game going on without you)
   if (res !== 'q' || G.time >= STATS_LEFT_MIN) {
     const P = G.players[STATS.me] || {};
     const helped = !!(G.unlimited || P.boosts || G.painted || (G.ban && Object.keys(G.ban).length) || (g.f && g.f.assist));
     const fast = (STATS.mode.startsWith('vs:') || STATS.mode === 'mp') && !helped;
-    if (statsResult(rec, g.ss, res, { mode: STATS.mode, t: G.time, map: STATS.map, fast, now: Date.now() })) STATS.dirty = true;
+    if (statsResult(rec, g.ss, res, { mode: STATS.mode, t: G.time, map: STATS.map, fast, helped, now: Date.now() })) STATS.dirty = true;
   }
   if (typeof META !== 'undefined') META.gamesDirty = true;
   if (typeof metaFlush === 'function') metaFlush(true);
@@ -274,6 +299,7 @@ function statsTick() {
   if (STATS.t > 0) return;
   STATS.t = 1;
   try {
+    statsKills();
     if (statsCount(rec, STATS.g.ss, statsNow(S))) { STATS.dirty = true; META.gamesDirty = true; }
     statsFlush(false);
   } catch (e) { console.error('Terrafall: the stats skipped a beat.', e); }
@@ -344,6 +370,8 @@ function renderLifeStats() {
     tile('Robots built', T.bots.toLocaleString(), 'Beyond your starting crew'),
     tile('Buildings built', T.blds.toLocaleString(), 'Completed'),
     tile('Command Bases captured', T.hq, 'Rival colonies taken'),
+    tile('Enemy robots destroyed', T.kill.toLocaleString(), 'By your side'),
+    tile('Murmur killed', T.mur.toLocaleString(), 'By your side'),
     tile('Longest game', T.long ? clock(T.long.t) : '–', T.long ? where(T.long) : 'None yet'),
     tile('Fastest win', T.fast ? clock(T.fast.t) : '–', T.fast ? where(T.fast) : 'Versus or multiplayer'),
     tile('Favorite map', T.fav ? esc(T.fav.map) : '–', T.fav ? `${T.fav.n} game${T.fav.n === 1 ? '' : 's'}` : 'None yet'),

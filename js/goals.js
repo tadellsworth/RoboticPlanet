@@ -385,6 +385,7 @@ function metaRecordsTick() {
  * Victory ones need a game against the computer that counts (metaCounts); the rest (deeds) any game played without
  * help, multiplayer and missions included.
  */
+const WAR_RANKS = [[5, 'Sergeant'], [15, 'Captain'], [40, 'Colonel'], [100, 'General'], [250, 'Warmaster']];
 const ACHIEVEMENTS = [
   { id: 'win', name: 'Command authority transferred', text: 'Win a game against the computer.' },
   { id: 'win-hard', name: 'Probability revised', text: 'Win against a Commander rival (or a Warlord).' },
@@ -434,13 +435,53 @@ const ACHIEVEMENTS = [
   { id: 'slay-spitter', name: 'Spitter killed', text: 'Kill a Spitter, the Murmur that attacks from a distance.', tip: 'Set the Murmur to Active to meet one.' },
   { id: 'slay-sapper', name: 'Sapper killed', text: 'Kill a Sapper, the Murmur that tunnels under Walls.', tip: 'Set the Murmur to Active to meet one.' },
   { id: 'slay-harrow', name: 'Harrow killed', text: 'Kill a Harrow, the largest Murmur. It takes a real army or a lot of guns.' },
+  // The war medals (metaCareer: totals over every game, from js/stats.js; metaWarWin: one win; metaDeeds, metaConquest)
+  ...WAR_RANKS.map(([n, name]) => ({ id: 'war-' + name.toLowerCase(), name, text: `Win ${n} games against Commander rivals or harder, or against other people.`, of: () => n, have: () => Math.min(n, statsTotals().rank) })),
+  { id: 'war-kingbreaker', name: 'Kingbreaker', text: 'Capture 50 Command Bases.', of: () => 50, have: () => Math.min(50, statsTotals().hq) },
+  { id: 'war-legion', name: 'Iron Legion', text: 'Destroy 10,000 enemy robots.', of: () => 10000, have: () => Math.min(10000, statsTotals().kill) },
+  { id: 'war-doomsday', name: 'Doomsday', text: 'Destroy a rival\'s Command Base with a nuclear missile.' },
+  { id: 'war-untouched', name: 'Untouched', text: 'Beat a Warlord or harder without losing a building.' },
+  { id: 'war-blitz', name: 'Blitz', text: 'Beat a Warlord or harder in under 20 minutes.' },
+  { id: 'war-laststand', name: 'Last Stand', text: 'Win against a Colonist or harder after your Command Base drops below 10% armor.' },
+  { id: 'war-hill', name: 'King of the Hill', text: 'Win The Redoubt from the hill against two allied Warlords or harder.' },
+  { id: 'war-exterminator', name: 'Exterminator', text: 'Kill 5,000 Murmur.', of: () => 5000, have: () => Math.min(5000, statsTotals().mur) },
+  { id: 'war-conqueror', name: 'Conqueror of Ithaca', text: 'Win a Contingency campaign on Warlord.' },
+  { id: 'war-godslayer', name: 'Godslayer', text: 'Beat two allied Sovereigns on your own.' },
+  { id: 'war-onecolony', name: 'One Colony Left', text: 'Win 25 multiplayer free-for-alls between four colonies.', of: () => 25, have: () => Math.min(25, statsTotals().ffa) },
 ];
 
 /**
- * One of the Murmur killed by player p (from killBot, inside a simulation step: only noted here, outside S, and earned at
+ * Robot or Murmur u killed by player p (from killBot, inside a simulation step: only noted here, outside S, and earned at
  * the next second's look). Yours if the last hit was your robot's, gun's, missile's or ship's.
  */
-function metaSlew(type, p) { if (isMe(p) && UI.inGame) { if (META.slewFor !== S) { META.slewFor = S; META.slew = new Set(); } META.slew.add(type); } }
+function metaSlew(u, p) {
+  if (!isMe(p) || !UI.inGame) return;
+  if (!META.kills || META.kills.S !== S) META.kills = { S, k: 0, m: 0 }; // (for the totals: statsKills, js/stats.js)
+  if (!BOTS[u.type].wild) { if (foes(u.owner, p)) META.kills.k++; return; }
+  META.kills.m++;
+  if (META.slewFor !== S) { META.slewFor = S; META.slew = new Set(); }
+  META.slew.add(u.type);
+}
+
+/** The war medals that count over every game: ranks, Command Bases taken, robots and Murmur destroyed, free-for-alls won. */
+function metaCareer() {
+  const A = metaAchieved();
+  for (const a of ACHIEVEMENTS) if (a.of && a.id.startsWith('war-') && !A[a.id] && a.have() >= a.of()) metaEarn(a.id);
+}
+/** The war medals for one win (metaGameOver, in a game that counts), against rivals of `diff` (the weakest of them). */
+function metaWarWin(diff, pace) {
+  const P = S.players[ME], F = S.players.filter((Q) => !Q.absent && Q.ai && foes(Q.id, ME)), alone = !S.players.some((Q) => !Q.absent && Q.id !== ME && allies(Q.id, ME));
+  const pair = alone && F.length === 2 && allies(F[0].id, F[1].id), warlord = diffAtLeast('warlord', diff);
+  if (warlord && !(P.stats.lostBld || 0)) metaEarn('war-untouched');
+  if (warlord && !pace && S.time < 1200) metaEarn('war-blitz');
+  if (diffAtLeast('normal', diff) && META.game.f.brink) metaEarn('war-laststand');
+  if (warlord && pair && ME === 0 && fortMap(S.settings)) metaEarn('war-hill');
+  if (pair && diffAtLeast('sovereign', diff)) metaEarn('war-godslayer');
+}
+/** A Contingency campaign over (js/contingency-ui.js cgOver). */
+function metaConquest(run, won) {
+  if (won && !run.opts.watch && diffAtLeast('warlord', run.opts.difficulty) && metaEarn('war-conqueror')) toast(`New medal: ${MEDALS.conqueror}. Wear it under Your account.`, 'good');
+}
 
 /** Multiplayer wins against people, on all of this player's devices. */
 function metaMpWins() { const r = statsSum(statsRead()).g.mp; return r ? r.w : 0; }
@@ -450,11 +491,16 @@ function metaMulti(won) {
     statsGameOver(); // (this one counted first; twice does no harm)
     const mode = statsModeOf(S);
     if (mode === 'coop') metaEarn('coop-win');
-    if (mode === 'mp' && !S.teams && nColonies() >= 4) metaEarn('mp-ffa');
+    if (mode === 'mp' && !S.teams && nColonies() >= 4) {
+      metaEarn('mp-ffa');
+      if (META.for !== S) metaStart();
+      if (!META.game.f.ffaN) { META.game.f.ffaN = 1; META.gamesDirty = true; const rec = statsRec(); rec.ffa = (rec.ffa || 0) + 1; STATS.dirty = true; statsFlush(true); }
+    }
   }
   if (metaAchieved()['horde-coop']) metaEarn('coop-win');
   const n = metaMpWins();
   for (const [id, k] of [['mp-win', 1], ['mp-10', 10], ['mp-50', 50]]) if (n >= k) metaEarn(id);
+  metaCareer();
 }
 /** From a co-op scenario's end screen (js/scenarios.js), which keeps no records: the co-op win alone. */
 function metaScenOver(won) {
@@ -559,6 +605,7 @@ function metaDeeds() {
   const A = metaAchieved(), P = S.players[ME];
   if (S.horde && !S.scen) metaHordeTick(A, P);
   if (META.slewFor === S && META.slew.size) { for (const t of META.slew) metaEarn('slay-' + t); META.slew.clear(); }
+  if (!A['war-doomsday'] && (S.log || []).some((e) => e && e.k === 'out' && e.how === 'nuke' && e.q === ME && e.p !== ME && foes(e.p, ME))) metaEarn('war-doomsday');
   if (!A.ropeway && S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'ropeway' && b.far)) metaEarn('ropeway');
   if (!A.train && metaMade(P, 'freight') > 0) metaEarn('train');
   if (!A.nest && S.mode === 'colony' && S.wildlife && (P.stats.captured || 0) > 0) metaEarn('nest');
@@ -616,6 +663,9 @@ function metaTick(dt) {
     // (Help at any point keeps the whole game out of the records; a Pulse Turret site of yours is one you built.)
     if (!META.game.f.assist && (S.unlimited || P.boosts || (S.ban && Object.keys(S.ban).length))) { META.game.f.assist = 1; META.gamesDirty = true; }
     if (!META.game.f.turret && S.winner < 0 && S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'turret' && !b.built)) { META.game.f.turret = 1; META.gamesDirty = true; }
+    const home = getE(P.lander);
+    if (!META.game.f.brink && S.winner < 0 && home && !home.dead && home.owner === ME && !home.away && home.armor < BDEFS.lander.armor * 0.1) { META.game.f.brink = 1; META.gamesDirty = true; }
+    if (!((META.carT = (META.carT || 0) + 1) % 10)) metaCareer();
     if (goalsOn()) goalsTick();
     if (metaCounts()) metaRecordsTick();
     if (!metaAssisted()) { metaDeeds(); metaStormTick(); }
@@ -677,6 +727,7 @@ function metaGameOver() {
         if (diffAtLeast('sovereign', diff)) metaEarn('win-sovereign');
         if (diffAtLeast('normal', diff) && !g.f.turret) metaEarn('no-turret');
         if (nColonies() > 2 && !S.teams) metaEarn('ffa');
+        metaWarWin(diff, pace.length);
         if (S.endHow === 'domination') metaEarn('domination');
         if (S.endHow === 'uplinks') metaEarn('uplinks');
         if (S.endHow === 'territories') metaEarn('territories');
