@@ -188,21 +188,23 @@ function armyCardHtml(g, sel, whole) {
   const lit = whole === g || (!s.n && AGK.at === g.n && !UI.sel.length), add = whole ? 0 : sel.filter((id) => getE(id).grp !== g.id).length;
   // (Ammo only when it is the army's trouble: a robot or two short of it go and get some by themselves)
   const ammo = s.empty * 4 >= s.n && s.empty ? `<span class="ag-warn bad" title="${robotsWord(s.empty)} out of Ammo">${s.empty} no Ammo</span>` : (s.empty + s.low) * 2 >= s.n && s.low ? `<span class="ag-warn" title="${robotsWord(s.empty + s.low)} low on Ammo">${s.empty + s.low} low Ammo</span>` : '';
+  const plate = advOn() && !add ? advArmyLine(g, !!(ammo || g.paused)) : ''; // (beside it the row is closer set, and with a warning or Your orders too, Rally is its arrow alone: no room for more)
+  const tight = !!plate && !!(ammo || g.paused);
   const tip = `${name}: ${robotsWord(s.n)}${s.n ? `, health ${s.hp}%, ${agAmmoText(s)}` : ''}. ${doing}. Click to select it, again to go there (F steps through your armies, F then ${g.n} or Alt+${g.n} picks this one); right-click for all its settings; drag it onto the map to send it.`, at = fid > 0 ? esc(frontOn(frontById(fid))) : 'at your Command Base';
   const cmdTip = on ? `${esc(cmdGoalShort(g.ord))} (${CMD_STYLES[g.ord.st]}): ${doing}. Click to change its goal.` : `The ${name} has no commander. Assign one: pick what it should do, then where.`;
   return `<div class="agcard army${lit ? ' on' : ''}${asked ? ' ask' : ''}${g.paused ? ' paused' : ''}${on ? ' cmdr' : ''}${s.n ? '' : ' empty'}${AGK.flashN === g.n && performance.now() < AGK.flash ? ' flash' : ''}" data-g="${g.n}" style="--agc:${c}" title="${tip}">` +
-    `<div class="ag-r1"><button class="ag-sel" data-a="sel" aria-label="${name}, ${robotsWord(s.n)}, ${doing}"><span class="ag-badge">${g.n}</span><b class="ag-name">${name}</b></button>` +
-    `${add ? '' : ammo}${g.paused && (add || !ammo) ? '<span class="ag-yours" title="You gave some of its robots a different order, so the army\'s own order is paused. Resume puts them all back on it.">Your orders</span>' : add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}${advOn() && !add ? advArmyLine(g, !!(ammo || g.paused)) : ''}<i class="ag-gap"></i>` +
-    `${add ? '' : armyNewBtn(g)}${add ? `<button class="ag-add" data-a="add" title="Put the ${robotsWord(add)} you have selected into the ${name}">Add ${add}</button>` : ''}<span class="ag-count" title="${robotsWord(s.n)}">${s.n}${AG_BOT}</span></div>` +
+    `<div class="ag-r1${plate ? ' plated' : ''}${tight ? ' full' : ''}"><button class="ag-sel" data-a="sel" aria-label="${name}, ${robotsWord(s.n)}, ${doing}"><span class="ag-badge">${g.n}</span><b class="ag-name">${name}</b></button>` +
+    `${add ? '' : ammo}${g.paused && (add || !ammo) ? '<span class="ag-yours" title="You gave some of its robots a different order, so the army\'s own order is paused. Resume puts them all back on it.">Your orders</span>' : add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}${plate}<i class="ag-gap"></i>` +
+    `${add ? '' : armyNewBtn(g, tight)}${add ? `<button class="ag-add" data-a="add" title="Put the ${robotsWord(add)} you have selected into the ${name}">Add ${add}</button>` : ''}<span class="ag-count" title="${robotsWord(s.n)}">${s.n}${AG_BOT}</span></div>` +
     `<div class="ag-r2">${on ? cmdFace(g.n, c) : ''}<span class="ag-lines">${on && !g.paused ? `<b class="ag-goal">${cmdGoalIcon(g.ord.goal)}<span>${esc(cmdGoalShort(g.ord).replace(/^Push: (?=.{15})/, ''))}</span></b>` : ''}${g.paused && !on ? '' : `<span class="ag-doing">${esc(armySay(g, s))}</span>`}</span>` +
     `${g.paused ? '<button class="ag-back" data-a="back" title="You gave some of its robots a different order. This puts them all back on the army\'s order.">Resume</button>' : ''}` +
     `<button class="ag-cmdr" data-a="cmd" title="${cmdTip}" aria-label="${on ? 'Change its goal' : 'Assign a commander'}: the ${name}">${on ? 'Goal' : '<i aria-hidden="true">+</i>Assign a commander'}</button></div>` +
     `<span class="ag-hp ${hpc}"><i style="width:${s.n ? s.hp : 0}%"></i></span>${on ? cmdCardExtra(g) : ''}</div>`;
 }
-/** The switch on army g's card for new robots: all of them join it, or not (one army at a time: ORDERS.agReinf). */
-function armyNewBtn(g) {
+/** The switch on army g's card for new robots: all of them join it, or not (one army at a time: ORDERS.agReinf). `short`: its arrow, without the word. */
+function armyNewBtn(g, short) {
   const on = !!g.reinf, t = on ? `Rally point is on: every new army robot joins the ${g.name} and goes to where it is. Click to turn it off.` : `Rally point: send all new army robots to the ${g.name}, wherever it is (one army at a time).`;
-  return `<button class="ag-newb${on ? ' on' : ''}" data-a="newb" aria-pressed="${on}" aria-label="All new robots join the ${esc(g.name)}" title="${esc(t)}"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6h7M5.4 2.6 8.8 6 5.4 9.4M11 1h3.4v10H11" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>Rally</button>`;
+  return `<button class="ag-newb${on ? ' on' : ''}" data-a="newb" aria-pressed="${on}" aria-label="All new robots join the ${esc(g.name)}" title="${esc(t)}"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6h7M5.4 2.6 8.8 6 5.4 9.4M11 1h3.4v10H11" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>${short ? '' : 'Rally'}</button>`;
 }
 /** That switch pressed, on the card or in the panel. */
 function armyNewSet(g, on) {
