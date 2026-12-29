@@ -3237,7 +3237,7 @@ const MISSIONS = [
       'Your <b>Flagship</b> waits off your station. Tap it: its <b>Deck</b> builds Line Ships and Gunships from your stores. Its main battery fires back at enemy ships.',
       'A <b>Line Ship</b> fires broadsides out to 7 tiles, 8 at a building: farther than a Point-Defense Turret reaches. Gunships fly as the Flagship\'s <b>wing</b>.',
       'Capital ships carry a blue <b>shield</b>: it takes every hit first, and recharges once nothing has hit it for 6 seconds.',
-      'Destroy the rival Flagship and you win. Lose yours and you lose: alone it can\'t outfight a fleet, so keep escorts by it.',
+      'Destroy the rival Flagship to win. Protect your own: if it is destroyed, the game is over. Alone it can\'t outfight a fleet, so keep escorts by it.',
     ],
     mode: 'versus', seed: 5521, size: 0, rough: 1, rich: 3, biome: 'lunar', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.vfleet),
     rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 30],

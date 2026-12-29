@@ -5272,7 +5272,7 @@ The owner's pick of three looks: **A, Slate Storm**, wet gray steel decks and wa
 | `tray` | The tray of soil under a grove or a crop. |
 | `buoy-ore`, `crystal`, `stone`, `oil` | What marks a field on the seabed. |
 | `rod`, `rod-team` | The Lightning Rod, and the rings its owner's color goes on. |
-| `sea-0`…`15` | The sea, 16 tiles across, repeating across, down and in time. |
+| `sea-0`…`23` | The sea, 16 tiles across, repeating across, down and in time (8 s, `STORM_UI.loop`; no ripple goes by more than twice in it, and `sholdSea` blends three at a time, so the water moves slowly and doesn't pulse). |
 | `wave-n`, `e`, `s`, `w` | A stretch of the giant wave, from each side. |
 | `lace`, `froth` | The foam a wave leaves on a deck, and where water breaks. |
 

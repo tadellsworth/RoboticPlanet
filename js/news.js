@@ -23,6 +23,7 @@ const NEWS = [
     ['A new mission: Stormhold', 'Learn decks, giant waves, the Lightning Rod and Shoot Legs. It is in the War chapter.', 'small'],
     ['22 medals to earn', 'Earn them with missions, achievements and multiplayer wins. What you did before counts. See them all and pick one to wear under Your account.', 'small'],
     ['Medals beside player names', 'Pick one on the Multiplayer screen. Others see it in the lobby, on the list of open games and in the countdown.', 'small'],
+    ['Calmer sea on Stormhold', 'The water moves slower and no longer flickers.', 'small'],
     ['See where Machine Parts go', 'The Machine Shop\'s panel lists every building that uses them, with the time left. Show goes to the building.', 'small'],
     ['Army cards fit again', 'An army in Plate no longer runs over the edge of its card. With a warning beside it, Rally is an arrow.', 'small'],
   ] },

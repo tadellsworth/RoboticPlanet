@@ -373,7 +373,7 @@ function capButtons(u) {
     return `<div class="section-label">Deck <span class="label-note">parts come from your storage</span></div><div id="fy-rows">${rows}</div><div class="kv"><span id="fy-status"></span></div><div class="bar" id="fy-bar" hidden><div></div></div>
       <p class="hint">A Gunship costs ${rd('gunship')} and flies in the Flagship's wing to guard it (${CAPITAL.flagship.wing} at most). A Line Ship costs ${rd('line')} (${CAPITAL.line.most} at most for each colony). ${L ? '' : ''}</p>
       <div class="actions"><button class="btn primary" id="cap-move">Move: tap where</button><button class="btn" id="cap-stop">Hold here</button></div>
-      <p class="hint">With a mouse, select it and right-click where to send it. It is slow. Its main battery fires at enemy capital ships close by, but it can't beat an escorted fleet alone, so keep your own Line Ships and Gunships around it. If you lose it, you lose the game.</p>`;
+      <p class="hint">With a mouse, select it and right-click where to send it. It is slow. Its main battery fires at enemy capital ships close by, but it can't beat an escorted fleet alone, so keep your own Line Ships and Gunships around it. If it is destroyed, the game is over.</p>`;
   }
   return `<div class="actions"><button class="btn primary" id="cap-atk">Attack: tap a target</button><button class="btn" id="cap-home">${flagshipOf(u.owner) ? 'Escort the Flagship' : 'Stop'}</button></div>
     <p class="hint">Tap an enemy building, robot or ship to attack it, or open space to hold there. With a mouse, select it and right-click, as for warbots. When it is out of shells, it rearms beside your Flagship or over a Launch Pad.</p>`;

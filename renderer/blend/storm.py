@@ -148,7 +148,7 @@ def deck(base, d, i, L, pw):
 
 
 # ------------------------------------------------------------------------------------------------- the sea
-LOOP = None  # (0..1: how far through its loop the sea is)
+LOOP = None  # (0..1: how far through its loop the sea is: 3.6 s of sea, and no ripple goes by more than twice in it, so each picture is much like the one before)
 
 
 def field(n, size, wind, seed, lo, hi, turn=3):
@@ -156,7 +156,7 @@ def field(n, size, wind, seed, lo, hi, turn=3):
     R = np.random.default_rng(seed); k = np.fft.fftfreq(n, size / n) * 2 * math.pi; kx, ky = np.meshgrid(k, k); q = np.hypot(kx, ky); q[0, 0] = 1
     c = np.clip((kx * wind[0] + ky * wind[1]) / q, 0, 1) ** turn + .04; lam = 2 * math.pi / q; P = np.exp(-(lam / hi) ** 2) * (1 - np.exp(-(lam / lo) ** 2)) * c / q ** 3.4
     H = np.sqrt(P) * (R.normal(size=(n, n)) + 1j * R.normal(size=(n, n))); H[0, 0] = 0; h = np.fft.ifft2(H).real; g = 1 / h.std()
-    if LOOP is not None: H = H * np.exp(-2j * math.pi * LOOP * np.round(np.sqrt(9.8 * q * .55) * 4.8 / (2 * math.pi))); H = H * 1.; h = np.fft.ifft2(H).real
+    if LOOP is not None: H = H * np.exp(-2j * math.pi * LOOP * np.minimum(2, np.round(np.sqrt(9.8 * q * .55) * 3.6 / (2 * math.pi)))); H = H * 1.; h = np.fft.ifft2(H).real
     return h * g, np.fft.ifft2(1j * kx / q * H).real * g, np.fft.ifft2(1j * ky / q * H).real * g
 
 
