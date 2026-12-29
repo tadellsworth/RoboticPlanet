@@ -1193,7 +1193,7 @@ function syncAdvanced() {
   afterPress(box, () => liveHtml(box, html)); // (not under a press: js/ui.js pressIn)
 }
 /** Everything Advanced sets, as it is now (for Reset's Undo): the menu's, and this device's time of day, weather and graphics. */
-const ADV_KEYS = ['victory', 'upwin', 'style', 'styles', 'rough', 'rich', 'unlimited', 'biome2', 'fog', 'caves', 'titan', 'movebase', 'upgrades', 'nuke', 'mega', 'events', 'carrier', 'eclipse', 'flood', 'bloomtide', 'murmur', 'moving', 'storms', 'mods'];
+const ADV_KEYS = ['victory', 'upwin', 'style', 'styles', 'rough', 'rich', 'unlimited', 'biome2', 'caves', 'titan', 'movebase', 'fog', 'upgrades', 'nuke', 'mega', 'events', 'carrier', 'eclipse', 'flood', 'bloomtide', 'murmur', 'moving', 'storms', 'mods'];
 function advSnap() { return JSON.stringify([ADV_KEYS.map((k) => UI.menu[k] ?? null), todStored(), weatherOn(), gfxStep()]); }
 /** All of Advanced back to its defaults (what doesn't apply just now too); the same button again: as it was before. */
 function resetAdvanced() {

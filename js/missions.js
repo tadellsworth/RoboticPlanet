@@ -2901,7 +2901,7 @@ const MISSIONS = [
       'Enemy robots show only while something of yours sees them. An enemy building stays on your map once you have found it.',
       'Robots see 9 tiles, buildings 8, your Command Base 14. Every gun sees farther than it shoots.',
       'Everyone knows where the Command Bases are: they show on the small map. The rival can\'t see through the dark either.',
-      'For your own games it is a switch: Custom Game → <b>Advanced</b> → <b>The land</b>.',
+      'For your own games it is a switch: Custom Game → <b>Advanced</b> → <b>Murmur, night and storms</b>.',
     ],
     mode: 'versus', seed: 20103, size: 0, rough: 1, rich: 3, biome: 'desert', players: 2, style: 'balanced', fog: true,
     rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 25],

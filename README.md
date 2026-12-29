@@ -1617,7 +1617,7 @@ is a schematic from the flags; the Custom Game, the Observer and a multiplayer l
 
 **Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
 How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
-- **Fog of war** (`settings.fog`, `S.fog`, `FOG` at the end of js/sim.js; Custom Game → Advanced → The land and Multiplayer, off by default, every map, not
+- **Fog of war** (`settings.fog`, `S.fog`, `FOG` at the end of js/sim.js; Custom Game → Advanced → Murmur, night and storms and Multiplayer, off by default, every map, not
   Horde). Every 10 ticks `fogTick` works out, in blocks of 2 tiles, what each colony and its allies see (`fogLook`, `fogSight`): ground once seen is a bit in
   `S.fog.seen[p]`, `u.fv` has a bit for each player who sees a robot now, `b.fk` one for each who has ever seen a building. Command Bases are known to all.
   Ranges and damage are as ever: every gun sees at least 2 tiles farther than it shoots. A rival thinks through `fogThink`, which marks what it doesn't know of as hidden (`kh`)
