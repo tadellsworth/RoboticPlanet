@@ -6837,7 +6837,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     each, in its own turn, and at once when a round ends, a Part is about to go or the limit is changed: `partsLook`, `b.mpFull`, saved and
     in the fingerprint; in every step it was half of what Titanium cost a big game); in the last minute of the last one a Worker is
     called. A machine digs at a Worker's pace. Off for a building or for the colony by the orders `selfRun` and `selfRunAll`. Never the
-    Bot Foundry: with every Worker gone, nothing could make one.
+    Bot Foundry: with every Worker gone, nothing could make one. The Machine Shop's panel lists the buildings that use them, with the
+    time left and **Show** (`partsList`).
   - **One Mine's worth** (sums, not measured): 1.85 Titanium a minute is Plate for an army of 25 every 9 minutes, or 12 buildings
     without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
     `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first, and

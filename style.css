@@ -1280,6 +1280,8 @@ body.painting #game { cursor: crosshair; }
 .army-row { align-items: center; gap: 6px 8px; flex-wrap: wrap; }
 .army-row > span:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: 0 1 auto; margin-left: auto; }
 .army-row > span:first-child { flex: 1 1 160px; min-width: 0; }
+.army-row.mp-use, .army-row.mp-use > span:last-child { flex-wrap: nowrap; align-items: center; } /* (the Machine Shop's list: a row a building, js/parts.js) */
+.army-row.mp-use > span:first-child { flex-basis: 0; }
 .sub-pic { width: 44px; height: auto; vertical-align: middle; margin: -3px 7px -3px 0; } /* (a submarine's picture on The Gray Sound's panels: subPicture) */
 .yard-row .sub-pic { float: left; margin: 3px 8px 3px 0; }
 #sheet .sheet-title img.sub-pic.big { width: 70px; height: auto; margin: 0 0 0 6px; flex: none; }
