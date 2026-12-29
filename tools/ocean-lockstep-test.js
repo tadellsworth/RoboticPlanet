@@ -7,16 +7,17 @@
 // squid comes at every crossing. Halfway the second device reloads: a fresh one asks for the game, takes the host's
 // snapshot and plays on. Every whole second the two games' fingerprints (hashState) must match, and neither device may see
 // a mismatch (MP.desyncs).
-// Usage: node tools/ocean-lockstep-test.js [minutes] [ice|forest|geode|salt]      ice: the same on Under the Ice (js/ocean-ice.js), with Pikes told to shoot the ice
+// Usage: node tools/ocean-lockstep-test.js [minutes] [ice|forest|geode|salt|storm]      ice: the same on Under the Ice (js/ocean-ice.js), with Pikes told to shoot the ice
 // and Torches cutting a wall, in place of the squid. forest: the same on The Giant Forest (js/forest.js): trees cut down, set on fire and shot, trunks cut and cleared.
 // geode: the same on The Geode (js/geode.js): crystals and the Heart turned, a heap and a crystal shot, robots in burning light.
+// storm: the same on Stormhold (js/stormhold.js): decks built, a giant wave and Take Cover, legs shot by Destroyers and a Mortar Pit until a deck falls.
 // salt: the same on The Salt Mirror (js/salt.js): armies in a column and spread out, trails followed, the crust broken by Warbots and a Mortar Pit.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'lockstep'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'lockstep'];
 const src = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n') + `
-;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, addBuilding, canPlace, enterBuilding, seaBreak, seaHid, walkable, SHAPE_PRESETS, BOTS, BDEFS, SQUID, GEODE, gemAt, saltThin, iceWallAt, iceMid };`;
-const ICE_MAP = process.argv.includes('ice'), WOOD_MAP = process.argv.includes('forest'), GEM_MAP = process.argv.includes('geode'), SALT_MAP = process.argv.includes('salt'), LAND = WOOD_MAP || GEM_MAP || SALT_MAP, minutes = +(process.argv[2] > 0 ? process.argv[2] : 6);
+;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, addBuilding, canPlace, enterBuilding, seaBreak, seaHid, walkable, SHAPE_PRESETS, BOTS, BDEFS, SQUID, GEODE, gemAt, saltThin, stiltOf, stiltMid, stiltNext, stiltWhy, stiltOwn, stiltLegs, stiltSet, iceWallAt, iceMid };`;
+const ICE_MAP = process.argv.includes('ice'), WOOD_MAP = process.argv.includes('forest'), GEM_MAP = process.argv.includes('geode'), SALT_MAP = process.argv.includes('salt'), STORM_MAP = process.argv.includes('storm'), LAND = WOOD_MAP || GEM_MAP || SALT_MAP || STORM_MAP, minutes = +(process.argv[2] > 0 ? process.argv[2] : 6);
 
 function device(send) {
   const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Uint16Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, performance };
@@ -32,7 +33,7 @@ function device(send) {
 }
 
 const pre = device(() => {});
-pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, ...(LAND ? { humans: [] } : {}), mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => (WOOD_MAP ? p.forest : GEM_MAP ? p.geode : SALT_MAP ? p.salt : p.ocean && !!p.ice === ICE_MAP)) });
+pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, ...(LAND ? { humans: [] } : {}), mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => (WOOD_MAP ? p.forest : GEM_MAP ? p.geode : SALT_MAP ? p.salt : STORM_MAP ? p.stilts : p.ocean && !!p.ice === ICE_MAP)) });
 while (pre.getS().time < 540 && pre.getS().winner < 0) pre.simStep(1 / 30);
 for (const P of pre.getS().players) { P.ai = false; delete P.triage; }
 while (pre.getS().time < 545 && pre.getS().winner < 0) pre.simStep(1 / 30);
@@ -57,6 +58,12 @@ for (const p of [0, 1]) {
   }
   for (let k = 0; k < 6; k++) { const u = pre.addBot(p, 'warbot', L.x + 0.5, L.y + 0.5); u.bat = 100; }
   if (LAND) { const at = spot(pre, p, 'mortar', L.x, L.y + (L.y < S.H / 2 ? 6 : -6)); if (at) pre.addBuilding(p, 'mortar', at[0], at[1], true).stock.ammo = 8; L.stock.ammo = 90; }
+  if (STORM_MAP) { // (two Destroyers each, a low deck out toward the rival for them to cut, and a wave on its way)
+    const s = L.y < S.H / 2 ? 1 : -1, x = pre.stiltOf(L.x, L.y); let c = x; while (S.stilt.k[c]) c += s * S.stilt.cw;
+    pre.stiltSet(c, 1, p); const [i, j] = pre.stiltMid(c + s * S.stilt.cw + 2);
+    for (let k = 0; k < 2; k++) { const u = pre.addBot(p, 'destroyer', i + k, j); u.mag = 12; }
+    S.stilt.wv.at = S.time + 70;
+  }
   if (ICE_MAP || WOOD_MAP) for (let k = 0; k < 4; k++) pre.enterBuilding(pre.addBot(p, 'torch', L.x + 0.5, L.y + 0.5), L);
   if (!LAND) pre.seaBreak(L, 0);
 }
@@ -129,7 +136,17 @@ if (SALT_MAP) changes.splice(0, changes.length,
   (d, col) => ['saltBreak', [arms(d, col, 5), flat(d, col, 13)]],
   (d, col) => { const m = pits(d, col); if (!m.length) return null; const b = d.getE(m[0]), S = d.getS(); for (let t = 0; t < S.W * S.H; t++) { const r = (t % S.W - b.x) ** 2 + (((t / S.W) | 0) - b.y) ** 2; if (r > 25 && r < 81 && d.saltThin(t)) return ['saltBreak', [m, t]]; } return null; },
   (d, col) => { const L = lander(d, 1 - col); return ['command', [arms(d, col, 9), { i: L.x, j: L.y + (L.y < d.getS().H / 2 ? 12 : -12) }]]; });
-const prints = [new Map(), new Map()], seen = SALT_MAP ? { hidden: 0, trails: 0, cracked: 0, broke: 0, stuck: 0, spread: 0, hunt: 0, breaking: 0 } : GEM_MAP ? { charge: 0, burn: 0, turning: 0, turned: 0, heart: 0, heap: 0, gone: 0, grown: 0 } : WOOD_MAP ? { hidden: 0, lit: 0, cut: 0, falls: 0, trunk: 0, gap: 0, cleared: 0, fire: 0, spread: 0 } : { ...(ICE_MAP ? { cracks: 0, falls: 0, wall: 0 } : { squid: 0 }), hidden: 0, raised: 0, torp: 0, quiet: 0 };
+// Stormhold: decks built and repaired, everyone to dry ground, a rival's deck shot at by Destroyers and by a Mortar Pit.
+const cells = (d, fn) => d.getS().stilt.k.map((_, c) => c).filter(fn), nearest = (d, p, list) => { const L = lander(d, p), r = (c) => { const [x, y] = d.stiltMid(c); return (x - L.x) ** 2 + (y - L.y) ** 2; }; return list.sort((a, b) => r(a) - r(b))[0]; };
+const ships = (d, p) => d.getS().bots.filter((u) => !u.dead && u.owner === p && u.type === 'destroyer').map((u) => u.id);
+if (STORM_MAP) changes.splice(0, changes.length,
+  (d, col) => { const c = nearest(d, 1 - col, cells(d, (q) => !d.stiltWhy(col, q, 1))); return c === undefined ? null : ['deck', [c, 1]]; },
+  (d, col) => { const c = nearest(d, 1 - col, cells(d, (q) => d.stiltLegs(q) && d.stiltOwn(q) === 1 - col)); return c === undefined ? null : ['deckLegs', [[...ships(d, col), ...pits(d, col)], c]]; },
+  () => ['takeCover', []],
+  (d, col) => { const c = nearest(d, col, cells(d, (q) => !d.stiltWhy(col, q, 2))); return c === undefined ? null : ['deck', [c, 2]]; },
+  (d, col) => { const c = cells(d, (q) => !d.stiltWhy(col, q, 3))[0]; return c === undefined ? null : ['deck', [c, 3]]; },
+  (d, col) => { const L = lander(d, 1 - col); return ['command', [arms(d, col, 9), { i: L.x, j: L.y + (L.y < d.getS().H / 2 ? 5 : -5) }]]; });
+const prints = [new Map(), new Map()], seen = STORM_MAP ? { site: 0, raised: 0, wave: 0, washed: 0, legs: 0, tipping: 0, fell: 0, bolt: 0 } : SALT_MAP ? { hidden: 0, trails: 0, cracked: 0, broke: 0, stuck: 0, spread: 0, hunt: 0, breaking: 0 } : GEM_MAP ? { charge: 0, burn: 0, turning: 0, turned: 0, heart: 0, heap: 0, gone: 0, grown: 0 } : WOOD_MAP ? { hidden: 0, lit: 0, cut: 0, falls: 0, trunk: 0, gap: 0, cleared: 0, fire: 0, spread: 0 } : { ...(ICE_MAP ? { cracks: 0, falls: 0, wall: 0 } : { squid: 0 }), hidden: 0, raised: 0, torp: 0, quiet: 0 };
 let checks = 0, bad = 0, reloaded = -1, orders = 0, rejoined = false;
 const t0 = devs[0].getS().tick, ticks = minutes * 60 * 30, turn = [0, 0];
 for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step++) {
@@ -154,7 +171,11 @@ for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step+
   if (devs[1].fresh && devs[1].MP.on && !rejoined && !devs[1].MP.ctl.get(1).slice(-1)[0].ai) { rejoined = true; console.log(`  t=${(devs[0].getS().time / 60).toFixed(2)}m: device 2 is back`); }
   const S0 = devs[0].getS();
   if (S0.tick % 15 === 0) {
-    if (SALT_MAP) {
+    if (STORM_MAP) {
+      const G = S0.stilt, sum = (k) => S0.players.reduce((n, P) => n + (P.stats[k] || 0), 0);
+      if (S0.buildings.some((b) => !b.dead && b.dk)) seen.site++; if (sum('deckHigh')) seen.raised++; if (G.wv.said) seen.wave++; if (sum('waveHit')) seen.washed++; if (G.k.some((_, c) => devs[0].stiltLegs(c) > G.leg[c])) seen.legs++;
+      if (G.tilt.length) seen.tipping++; if (sum('deckLost')) seen.fell++; if (sum('zapHit') + sum('rodHit')) seen.bolt++;
+    } else if (SALT_MAP) {
       const G = S0.salt, any = (fn) => S0.bots.some((u) => !u.dead && fn(u));
       if (any((u) => u.kh === 1)) seen.hidden++; if (G.tr.length) seen.trails++; if (Object.values(G.w).some((v) => v[2])) seen.cracked++; if (G.broke) seen.broke++; if (any((u) => u.saltT)) seen.stuck++; if (any((u) => u.wide)) seen.spread++; if (G.hunts.length) seen.hunt++;
       if (any((u) => u.task && u.task.salt !== undefined) || S0.buildings.some((b) => !b.dead && b.iceT !== undefined)) seen.breaking++;
@@ -188,7 +209,7 @@ for (const [t, h] of prints[1]) {
   if (prints[0].get(t) !== h) { bad++; if (bad < 4) console.log(`  MISMATCH at tick ${t}: ${prints[0].get(t)} vs ${h}`); }
 }
 const S = devs[0].getS(), desyncs = devs.map((d) => d.MP.desyncs);
-console.log(`  ran to ${(S.time / 60).toFixed(1)}m, ${orders} orders; seen (half seconds): ${JSON.stringify(seen)}; ${GEM_MAP || SALT_MAP ? 'Warbots' : WOOD_MAP ? 'Torches' : 'submarines'} left ${S.bots.filter((u) => !u.dead && (GEM_MAP || SALT_MAP ? u.type === 'warbot' : devs[0].BOTS[u.type][WOOD_MAP ? 'flame' : 'sub'])).length}`);
+console.log(`  ran to ${(S.time / 60).toFixed(1)}m, ${orders} orders; seen (half seconds): ${JSON.stringify(seen)}; ${GEM_MAP || SALT_MAP || STORM_MAP ? 'Warbots' : WOOD_MAP ? 'Torches' : 'submarines'} left ${S.bots.filter((u) => !u.dead && (GEM_MAP || SALT_MAP || STORM_MAP ? u.type === 'warbot' : devs[0].BOTS[u.type][WOOD_MAP ? 'flame' : 'sub'])).length}`);
 console.log(`  fingerprints compared ${checks}, differing ${bad}; desyncs seen by the devices ${desyncs.join('/')}`);
 const all = Object.entries(seen).filter(([, n]) => !n).map(([k]) => k);
 if (all.length) console.log(`  never happened, so not tested: ${all.join(', ')}`);

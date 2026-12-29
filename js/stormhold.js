@@ -663,5 +663,5 @@ function stiltCheckSave(o, bad) {
   const L = o.sea == null ? [] : o.sea.tp;
   if (!Array.isArray(L) || L.length > 2000 || !L.every((m) => m && [1, 2, 5].includes(m.k) && int(m.o, 0, o.players.length - 1) && Number.isSafeInteger(m.tgt) && Number.isSafeInteger(m.from) && num(m.t, 0, 60) && num(m.dur, 0.01, 600) && num(m.x0, -9, 999) && num(m.y0, -9, 999) && num(m.x1, 0, o.W - 0.001) && num(m.y1, 0, o.H - 0.001))) bad();
   for (const u of o.bots || []) if (u && ((u.torp != null && !int(u.torp, 0, SUB.pike.tubes)) || (u.quiet != null && !num(u.quiet, 0, T)) || (u.ldT != null && !num(u.ldT, 0, 60)) || (u.rl != null && u.rl !== 0 && u.rl !== 1))) bad();
-  for (const u of o.bots || []) if (u && ((u.wvN !== undefined && !int(u.wvN, 0, T)) || (u.task && u.task.type === 'nlegs' && !cell(u.task.c)))) bad();
+  for (const u of o.bots || []) if (u && ((u.wvN !== undefined && !int(u.wvN, 0, T)) || (u.task && u.task.type === 'nlegs' && !cell(u.task.c)) || (u.task && u.task.re && u.task.re.type === 'nlegs' && !cell(u.task.re.c)))) bad();
 }

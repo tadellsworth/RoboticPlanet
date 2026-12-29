@@ -452,7 +452,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 The Narrows, The Vale, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Stormhold (two to four players, one size; `stiltMap` in js/stormhold.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: see The map picker below). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played; Dec 27 2026, for now: The Walking Factory, slot 26, its stand-in Passenger Town) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, The Narrows, Crossroads), because saves, saved planets, multiplayer
@@ -520,7 +520,7 @@ With Planetary events enabled, Immense Ringfall targets up to nine sites per col
 eleven (six at smaller sizes). On Immense and Planetary, rivals allow extra time for long marches. With a fixed map
 type and surface biome, the optional **Second biome** blends ground textures and plants along a winding transition.
 The primary biome covers about 65% of the land and sets weather and world rules. Argos and the Hollow use their own
-scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode and The Salt Mirror have looks of their own, biomes `geode` and `salt`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
+scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode, The Salt Mirror and Stormhold have looks of their own, biomes `geode`, `salt` and `storm`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
 Immense and seven at Planetary. Immense Four Isles has larger home and central islands. The Hollow has richer Ore
 and Oil deposits at the two largest sizes, and up to ten nest sites per side at Planetary. **More settings** (a collapsible section, its summary listing whatever isn't the default) holds the planet
 number, the **biome** (named for its region of Ithaca I, `BIOMES[k].name`, with its kind of ground under it, `kind`: the
@@ -1545,6 +1545,27 @@ and `broke` do.
 - **Where it is played**: Versus and two people online, Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or Contingency. The mission
   The Salt Mirror (War) teaches it. Saves: `saltCheckSave`; `saltHash` is in `hashState` on this map alone. `node tools/salt-test.js [part] [share]`, and
   `node tools/salt-e2e.js` (the buttons, in a browser). Art: `art/salt`, loaded for this map alone (`ensureSaltArt`), the owner's pick, Sky Mirror (ART_GUIDE.md).
+
+**Stormhold** (`SHAPE_PRESETS` `stilts`, Special, under On the surface, two to four players, one size (72 × 48 tiles for two, 88 × 72 for more), flat, `noMurmur`,
+`noRandom`, no caves, Capture or Domination; the owner's idea, rules and look (Slate Storm), Dec 28 2026) is open ocean with no land: each colony builds its ground.
+js/stormhold.js (`STILT`, its numbers; asked behind `S.stilt`) holds the map and the rules, js/stormhold-ai.js the rival (`AI_STILT`), js/stormhold-ui.js what is
+drawn, js/stormhold-orders-ui.js the buttons, panels and tips.
+- **The map** (`stiltMap`) is a grid of cells of 4 × 4 tiles. `k`: 0 sea, 1 low deck, 2 raised deck, 3 home platform (3 × 3 cells), 4 abandoned platform. A deck's tiles
+  are ordinary ground, all on one level, so the rest of the game runs as anywhere. `bed` holds the deposits under the water: a deck built over them brings them up, and
+  one that falls takes what is left back down.
+- **Decks** (order `deck` [cell, job]; `stiltBuild`): paid from storage, built by a Worker from the tile beside it, as a site of type `deck` (`b.dk`). `low`, `high`, `wall`
+  and `mend` hold the costs. A deck is its builder's (`stiltLand`) until an enemy takes a building on it. Decks can go right up to an enemy platform.
+- **Waves** (`stiltWaveTick`): the first after 300 s, then every 210 to 300 s, called 40 s ahead. A crest crosses the map at 7 tiles a second and washes over low decks that no
+  sea wall keeps dry (`stiltDry`: the wall's own deck and `lee` (2) behind it). **Take Cover** (order `takeCover`; `stiltCover`): armies go where it is dry all around.
+- **Legs** (order `deckLegs` [ids, cell]; ships and Mortar Pits): `legs` holds what a hit takes. At 0 the deck tips for `tip` (10) s, then `stiltFall`.
+- **Lightning and calm** (`stiltSkyTick`, `stiltStrike`): the tallest building near a random one (`STILT_TALL`), or a **Lightning Rod** (`rod`, this map alone) within 8 tiles,
+  which makes factories within 4 tiles work 4/3 as fast for 40 s. A calm of 90 s about every 7 minutes; out of it aircraft fly at `air` (0.5).
+- **Farming**: Bio Farms and Grove Planters use soil trays, so any free deck tile will do (`cropSoil`).
+- **The rival** (`stiltAi`) builds decks to its fields in the order of `want`, then toward the abandoned platforms and its enemies, builds few Outposts (`posts`), and puts factories off
+  low decks. Officer and up takes cover; Commander and up builds Destroyers for `stiltAiCut` (the deck that costs an enemy the most, `stiltAiWorth`) and marches in calm spells.
+- **Where it is played**: Versus, online, Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or Contingency. The mission Stormhold (War)
+  teaches it. Saves: `stiltCheckSave`; `stiltHash` is in `hashState` on this map alone. `node tools/stormhold-test.js [part] [share]`. Art: `art/storm`, loaded for this map alone
+  (`ensureStormArt`), the owner's pick, Slate Storm (ART_GUIDE.md).
 
 **Hollowgate** (`SHAPE_PRESETS` `caves`, Special, under Underground, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
@@ -8074,7 +8095,7 @@ armored trains riveted skirts with their guns (`armor-*`); modeled in `renderer/
 `landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
 page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard, The Gray Sound, Under the Ice,
-The Geode and The Salt Mirror keep their own ground (with the new deposits on it, but for the two on the sea bed). `js/land-ready.js` has its pictures there before a map is seen:
+The Geode, The Salt Mirror and Stormhold keep their own ground (with the new deposits on it, but for the two on the sea bed). `js/land-ready.js` has its pictures there before a map is seen:
 - **The old look is never seen**, not for a moment. Every picture has a very small one that comes with the game's code (`js/land-small.js`, 251 KB
   for all twelve biomes, made by `tools/land-small.py`), and stands in for it from the first (`landStandIn`): the same land in its own colors and shapes, only softer.
 - A map is painted a piece of 8 by 8 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
@@ -8878,6 +8899,10 @@ js/salt-life-ui.js        ...and its animals: flamingos that fly up when any rob
 js/flamingo-voice.js      ...and the flamingos' honks, feet and wings, worked out as they are needed (sound only)
 js/salt-ui.js             ...and how it looks: the salt, the sky in the water, trails, cracks and holes, reflections, its evening and night
 js/salt-orders-ui.js      ...its orders: Spread Out, Follow Trail, Break the Crust, the rows on robots' and Mortar Pits' panels, the tips
+js/stormhold.js           Stormhold: the map, decks, giant waves, legs, lightning and calm spells (part of the simulation)
+js/stormhold-ai.js        ...how a rival plays it (part of the simulation)
+js/stormhold-ui.js        ...and how it looks: the sea, decks, the wave, rain, lightning, a deck falling
+js/stormhold-orders-ui.js ...its orders: the Decks tab, Take Cover, Shoot Legs, a deck's panel, the wave's card, the tips
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
 js/ocean-robots-ui.js     ...its robots in their Dry Suits, their headlamps, silt and bubbles, their loads and tools, shots and blasts under water, wrecks on the floor and the Carrier's pod (looks only)
 js/ocean-freight-ui.js    ...and its Cargo Sub's and Troop Sub's pictures, and how a lost submarine sinks
@@ -8971,6 +8996,7 @@ tools/forest-e2e.js       The Giant Forest's buttons, clicked in the real game: 
 tools/geode-test.js       The Geode (js/geode.js): the map, its light, one beam, two, turning, blowing up, rivals, the mission, saves (the same way)
 tools/geode-e2e.js        The Geode's buttons, clicked in the real game: Turn Crystal, Shoot Crystal, the panels of a crystal and the Heart, a road onto a crystal
 tools/geode-life-e2e.js   ...and its moths and crabs: where they go, and that they never touch the game (Playwright)
+tools/stormhold-test.js   Stormhold (js/stormhold.js): the map, decks, waves, legs, lightning, rivals, the mission, saves (the same way)
 tools/salt-test.js        The Salt Mirror (js/salt.js): the map, hiding, trails, the crust, its three orders, rivals, the mission, saves (the same way)
 tools/salt-life-e2e.js    ...and its flamingos and shrimp: where they go, what sends them up, and that they never touch the game (Playwright)
 tools/salt-e2e.js         The Salt Mirror's buttons, clicked in the real game: Follow Trail, Spread Out, Break the Crust, a Mortar Pit's, the tips
@@ -10127,7 +10153,7 @@ hash, playing on the same; the same ridge twice the same.
 
 ```bash
 node tools/ocean-test.js [map|domes|subs|squid|hide|scars|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
-node tools/ocean-lockstep-test.js [game minutes] [ice|forest|geode|salt]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest; geode: The Geode; salt: The Salt Mirror
+node tools/ocean-lockstep-test.js [game minutes] [ice|forest|geode|salt|storm]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest; geode: The Geode; salt: The Salt Mirror; storm: Stormhold
 ```
 
 The Gray Sound: both halves alike at every size, the trenches, bridges, caves, vents, kelp and fields, and what can't be built (map);

@@ -74,8 +74,9 @@ function stiltAiGrow(p, me, L) {
   // The next field on its list that it has none of yet.
   const need = { ...have };
   let want = '';
-  for (const k of A.want) { if (need[k] > 0) { need[k]--; continue; } want = k; break; }
-  const early = ['ore', 'stone', 'crystal'].some((k) => !have[k]);
+  const left = new Set(); for (let c = 0; c < G.k.length; c++) if (N.far[c] >= 1 && !G.k[c]) left.add(stiltAiField(c));
+  for (const k of A.want) { if (need[k] > 0) { need[k]--; continue; } if (!left.has(k)) continue; want = k; break; } // (none left in the sea: the next kind)
+  const early = S.time < (A.out[lv] || 540) + 60 && ['ore', 'stone', 'crystal'].some((k) => !have[k] && left.has(k)); // (a field dug out later on holds nothing up)
   if (!early && !roomy) {
     let best = -1, bs = -Infinity;
     for (let c = 0; c < G.k.length; c++) {

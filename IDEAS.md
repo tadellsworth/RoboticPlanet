@@ -160,7 +160,7 @@ made*). It settles two older questions: rock no longer stands in squares, and la
 - **The landmarks redrawn for it** (Contingency's and the missions') are in. Look at each on its own ground, at noon and at midnight.
 - **Pictures of the game** come from one script, `node tools/retake-pictures.js` (it lists them): run it again, a part at a time, whenever the land,
   the roads or the buildings change their look.
-- **The Graveyard, The Gray Sound, Under the Ice, The Geode and The Salt Mirror** keep their own ground, and so do the metal decks of the space maps.
+- **The Graveyard, The Gray Sound, Under the Ice, The Geode, The Salt Mirror and Stormhold** keep their own ground, and so do the metal decks of the space maps.
 - **`?oldland`** and the old ground, rock, water and deposit pictures stay for now, to compare with. When a new picture can't be fetched its small copy
   stands in (`js/land-small.js`), not the old one, so only `?oldland` and the maps that keep their own ground still need them. Once nobody compares
   any more, the switch can go, and with it every old picture those maps don't use.
@@ -624,9 +624,8 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   the brine. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
-- **Stormhold** (planned; the owner's idea, Dec 27 2026; waiting for a yes and a look). Open ocean with no land: each colony builds its ground in deck
-  sections, low (cheap, washed over by giant waves) or raised. Resources on the seabed, lightning rods, calm spells, and legs an enemy can shoot away so
-  that a section falls into the sea. Rules, numbers and three looks: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4. Models: renderer/blend/storm.py.
+- **Stormhold** (the owner's idea, Dec 27 2026; built Dec 28 and 29, look A, Slate Storm): README, *Stormhold*, and How to play. Plan page: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4.
+  Open: seabirds and a whale (the owner picks their looks).
 - **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
   comes back on a clock: reefs that are walls at low water are open to submarines at high water.
 - **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich

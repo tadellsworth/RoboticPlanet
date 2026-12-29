@@ -4666,7 +4666,7 @@ mangrove, giant taro), named in its note in the script. `NIGHT` holds how strong
 
 The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
 open the page with `?oldland`. The old pictures stay in the repository: `?oldland` draws them, and The Graveyard does. The Gray Sound,
-Under the Ice, The Geode and The Salt Mirror have ground of their own.
+Under the Ice, The Geode, The Salt Mirror and Stormhold have ground of their own.
 
 | Files, in `art/biomes/<b>/` | What for | Fetched |
 | --- | --- | --- |
@@ -5258,7 +5258,29 @@ The owner's pick of three looks: **A, Sky Mirror**, white salt in wide plates un
 and the reflections of robots and buildings go over it. The map has an evening of its own, rose and violet (`salt` in `DUSK_BIOMES`, js/sunset.js), and at night the
 water shows the stars and the Ring.
 
-To make the art again: `renderer/tools/render_salt.sh ../art/salt` (about ten minutes; `renderer/b/salt.js`, `renderer/terrain/terrain_salt.py`). It also installs it.
+To make the art again: `renderer/tools/render_salt.sh ../art/salt` (about ten minutes; `renderer/b/salt.js`, `renderer/terrain/terrain_salt.py`). It also ins### Stormhold: Slate Storm (installed, Dec 29 2026)
+
+The owner's pick of three looks: **A, Slate Storm**, wet gray steel decks and warm lamps on a slate gray sea. Modeled and rendered in Blender (`renderer/blend/storm.py`,
+`renderer/blend/storm_game.py`). Loaded for this map alone (`ensureStormArt`).
+
+| Picture (`art/storm/`) | What it is |
+|---|---|
+| `low-1`…`3`, `raised-1`…`3`, `home`, `old` | A deck or platform whole: its top on the game's grid, its legs down to the water. |
+| `up-low-1`…`3`, `up-raised-1`…`3` | A deck being built: legs, frame, plates. |
+| `fall-low-0`…`13`, `fall-raised-0`…`13` | A deck tipping over and sinking, fourteen steps. |
+| `wall-n`, `e`, `s`, `w` | A sea wall on each side. |
+| `buoy-ore`, `crystal`, `stone`, `oil` | What marks a field on the seabed. |
+| `rod`, `rod-team` | The Lightning Rod, and the rings its owner's color goes on. |
+| `sea-0`…`15` | The sea, 16 tiles across, repeating across, down and in time. |
+| `wave-n`, `e`, `s`, `w` | A stretch of the giant wave, from each side. |
+| `lace`, `froth` | The foam a wave leaves on a deck, and where water breaks. |
+
+**How it is drawn** (`js/stormhold-ui.js`). The sea, buoys and decks lie under the game's own robots and buildings; the wave, rain, lightning and a falling deck go over them. Day, evening
+and night have a grade of their own (`stormGrade`).
+
+To make the art again: `python renderer/blend/storm_game.py jobs` lists the pictures, `render <work> <job…>` makes them (about an hour, four at once), `install <work>` puts them in the game.
+
+talls it.
 
 ### The Salt Mirror: the flamingos and the shrimp (installed, Dec 26 2026)
 

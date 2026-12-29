@@ -9209,10 +9209,10 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (BOTS[u.type].destroyer && u.mag != null && !(Number.isFinite(u.mag) && u.mag >= 0 && u.mag <= DESTROYER.mag)) bad(); // (a Line Ship's u.mag is its own: CAPITAL)
     if (BOTS[u.type].destroyer && u.task) {
       const T = u.task, tile = (i, j) => Number.isInteger(i) && Number.isInteger(j) && i >= 0 && j >= 0 && i < o.W && j < o.H, id = (v) => v == null || (Number.isSafeInteger(v) && v >= 0);
-      if (!['nmove', 'nhold', 'nattack', 'escort', 'patrol', 'nhome'].includes(T.type)) bad();
+      if (!['nmove', 'nhold', 'nattack', 'escort', 'patrol', 'nhome'].includes(T.type) && !(T.type === 'nlegs' && o.stilt)) bad(); // (nlegs: Stormhold)
       if ((T.type === 'nmove' || T.type === 'nhold' || T.type === 'patrol') && !tile(T.i, T.j)) bad();
       if (T.type === 'patrol' && !(tile(T.k, T.l) && [0, 1].includes(T.leg))) bad();
-      if (!id(T.target) || !id(T.foe) || !id(T.port) || (T.at != null && !Number.isFinite(T.at)) || (T.re != null && !(T.re && typeof T.re === 'object' && !Array.isArray(T.re) && ['nmove', 'nhold', 'nattack', 'escort', 'patrol'].includes(T.re.type)))) bad();
+      if (!id(T.target) || !id(T.foe) || !id(T.port) || (T.at != null && !Number.isFinite(T.at)) || (T.re != null && !(T.re && typeof T.re === 'object' && !Array.isArray(T.re) && (['nmove', 'nhold', 'nattack', 'escort', 'patrol'].includes(T.re.type) || (T.re.type === 'nlegs' && !!o.stilt))))) bad();
     }
     if (u.task?.type === 'gpark' && !(Number.isInteger(u.task.i) && Number.isInteger(u.task.j) && u.task.i >= 0 && u.task.j >= 0 && u.task.i < o.W && u.task.j < o.H)) bad();
     if (u.stunT != null && !Number.isFinite(u.stunT)) bad();
