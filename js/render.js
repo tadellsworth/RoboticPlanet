@@ -14316,6 +14316,7 @@ function drawNukeSiloAlarm(ctx, b, cx, cy, s, m) {
  */
 function drawNukeFlight(ctx, m, ox, oy, z) {
   const tx = ox + m.x1 * z, ty = oy + m.y1 * z, rr = NUKE.radius * z, pulse = 0.5 + 0.5 * Math.sin(R.time * 8);
+  if (R.clean < 2) { // (photo mode, and the scenes behind the menu: no ring and no count)
   ctx.fillStyle = `rgba(255,40,40,${0.08 + 0.1 * pulse})`;
   ctx.strokeStyle = `rgba(255,70,70,${0.6 + 0.4 * pulse})`;
   ctx.lineWidth = Math.max(2, z * 0.1);
@@ -14327,6 +14328,7 @@ function drawNukeFlight(ctx, m, ox, oy, z) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText('☢ ' + secs, tx, ty);
   ctx.fillStyle = '#ffd23d'; ctx.fillText('☢ ' + secs, tx, ty);
+  }
   const ph = nukePhase(m);
   nukeSounds(m, ph);
   if (ph.lift >= 0) drawNukeClimb(ctx, m, ph.lift, 0, ox, oy, z);

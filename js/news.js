@@ -27,6 +27,7 @@ const NEWS = [
     ['A new look for bridges, track and pipes', 'Road bridges are asphalt on steel trusses, rail track is a dark guideway with lit edges, and pipes are white with orange bands. Loot crates are redrawn too.', 'small'],
     ['A new countdown sound', 'A quiet burst of data and a rising reactor hum on each number, before every game and in the multiplayer lobby.', 'small'],
     ['A rally point for new warbots', 'Click Rally on an army\'s card: every new warbot joins that army and goes to where it is. One army at a time.', 'small'],
+    ['The main menu goes to war', 'Two new scenes play behind the menu: a base under siege, and the Murmur overrunning one at night. Watch that one for a minute and a half.', 'small'],
     ['Uranium an Ore Mine can dig is circled', 'As you place or select an Ore Mine, the Uranium in its reach is circled, the same as Ore.', 'small'],
   ] },
   { at: '2026-12-27', when: 'December 27', title: 'A new look for the land and the space maps, and leaderboards', items: [

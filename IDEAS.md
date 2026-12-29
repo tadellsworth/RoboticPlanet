@@ -28,6 +28,12 @@ Waiting: Global War for four players, until the owner has played the two-player 
 **Skins**
 - Custom skins earned by levels and achievements, and premium skins for donors (the owner's idea, Dec 27 2026; for the future) (*Skins*).
 
+**Player icons**
+- An icon next to each player's name, picked from a set list, with room for ones earned by achievements and ones bought later, as StarCraft does; and one only the owner has, as the game's creator, tied to the owner's signed-in account so nobody can copy it (the owner's idea, Dec 28 2026). Looks first.
+
+**Fog of war**
+- A fog of war mode for all maps: a switch among the Advanced settings, off by default (the owner's idea, Dec 28 2026; for later, not started). The Underway's small map already shows only what your robots have seen. To settle: whether ground once seen stays drawn, what the rivals may know (they must play by the same rule), Watch and replays, and that each multiplayer device hides only its own view (the simulation stays the same).
+
 **The Mandate Array**
 - Its rival use for Sovereign alone (the owner's ask): written and benched Dec 18 2026, left off: on his saves it cost Sovereign's armies more than it won; a cheaper rival-side Array or a lock with no Foundry rest next (*The Mandate Array*).
 
