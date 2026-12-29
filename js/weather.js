@@ -26,6 +26,7 @@ function wxCount(n) { return Math.max(1, Math.round(n * gfx().wx)); }
 /** The weather at game time t: null, or { kind, k (0..1 how heavy now), front (0..1 how far the front has blown across), dir, slot }. */
 function weatherAt(t) {
   if (!S || !S.settings) return null;
+  if (S.stilt) return stormWeather(); // (Stormhold: its storm, which lets up only in a calm: js/stormhold-ui.js)
   const kind = WEATHER.kinds[viewBiome()];
   if (!kind || (S.ls && (kind === 'sand' || kind === 'snow' || kind === 'rain'))) return null; // (Local storms: those come as storms of their own)
   const near = S.region ? clamp((R.cam.z - 8) / 9, 0, 1) : 1; // (Ithaca I: one region's weather is not the whole planet's; it thins as you zoom out)
@@ -172,13 +173,14 @@ function drawWeather(ctx, ox, oy, z) {
   else if (W.kind === 'fog') wxFog(ctx, W, night, camX, camY);
   else {
     // the rainstorm: a dark overcast, sheets of driving rain, splashes, fog banks drifting through, and lightning
-    ctx.fillStyle = `rgba(20,28,40,${(night ? 0.3 : 0.32) * k})`; ctx.fillRect(0, 0, cw, ch);
+    const veil = S.stilt ? k * 0.22 : k; // (Stormhold's rain never stops, so it hides less: js/stormhold-ui.js)
+    ctx.fillStyle = `rgba(20,28,40,${(night ? 0.3 : 0.32) * veil})`; ctx.fillRect(0, 0, cw, ch);
     // mist banks drifting through, and sheets of heavier rain sweeping across with the gusts
     const mist = night ? '112,124,140' : '206,214,222';
-    wxLayer(ctx, wxTex(mist, 0.42, 0.88), 5, 3.2, -camX + t * 16 * dir, -camY + Math.sin(t * 0.15) * 20, (night ? 0.4 : 0.5) * k);
-    if (!wxLean()) wxLayer(ctx, wxTex(night ? '150,166,188' : '226,234,244', 0.55, 0.92, true), 7, 1.6, -camX + t * 260 * dir + 31, -camY + t * 90 + 77, (night ? 0.26 : 0.3) * k);
+    wxLayer(ctx, wxTex(mist, 0.42, 0.88), 5, 3.2, -camX + t * 16 * dir, -camY + Math.sin(t * 0.15) * 20, (night ? 0.4 : 0.5) * veil);
+    if (!wxLean()) wxLayer(ctx, wxTex(night ? '150,166,188' : '226,234,244', 0.55, 0.92, true), 7, 1.6, -camX + t * 260 * dir + 31, -camY + t * 90 + 77, (night ? 0.26 : 0.3) * veil);
     const v = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.25, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
-    v.addColorStop(0, 'rgba(150,160,172,0)'); v.addColorStop(1, `rgba(${night ? '60,68,80' : '170,178,188'},${0.45 * k})`);
+    v.addColorStop(0, 'rgba(150,160,172,0)'); v.addColorStop(1, `rgba(${night ? '60,68,80' : '170,178,188'},${0.45 * veil})`);
     ctx.fillStyle = v; ctx.fillRect(0, 0, cw, ch);
     // the rain in three depths: a fine far haze of drops, the main fall, and a few big near streaks, falling faster the
     // nearer they are, slanted by the wind; heavier where a gust sheet passes (the noise again), so it comes in waves

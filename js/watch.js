@@ -104,7 +104,7 @@ const watchHollow = (w) => !w.shapeRnd && noSkyShape(w.shape); // (the Hollow, H
 /** The map type is The Gray Sound: no Nuclear race, Megastructures or planetary events there (oceanOpts, js/ocean.js). */
 const watchSea = (w) => !w.shapeRnd && !!SHAPE_PRESETS[w.shape].ocean;
 /** The map type is flat, whatever the Terrain setting: the sea bed, or The Giant Forest. */
-const watchFlat = (w) => watchSea(w) || (!w.shapeRnd && !!(SHAPE_PRESETS[w.shape].forest || SHAPE_PRESETS[w.shape].geode || SHAPE_PRESETS[w.shape].salt));
+const watchFlat = (w) => watchSea(w) || (!w.shapeRnd && !!(SHAPE_PRESETS[w.shape].forest || SHAPE_PRESETS[w.shape].geode || SHAPE_PRESETS[w.shape].salt || SHAPE_PRESETS[w.shape].stilts));
 /** The challenge modifiers a game to observe will have (no dust storm under the sea). */
 const watchMods = (w) => (w.mods || []).filter((k) => k !== 'dust' || !watchSea(w));
 /** Can the setup have the Murmur? Not on Argos, nor a map type without room for nests (as menuMurmur). */
@@ -136,7 +136,7 @@ function watchSummary(w) {
   if (watchUpWin(w)) main.push('Great Uplink win');
   const size = watchSize(w, n), otherBiome = chosenSecondBiome(w, size);
   if (otherBiome) main.push(BIOMES[otherBiome].name);
-  main.push(w.shapeRnd ? RND_MAPS[rndMapsOk(w.shapeRnd)].say : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow || SHAPE_PRESETS[w.shape].geode || SHAPE_PRESETS[w.shape].salt) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : mapLook(w.shapeRnd ? 0 : w.shape) === 'jungle' ? BIOMES.jungle.name : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
+  main.push(w.shapeRnd ? RND_MAPS[rndMapsOk(w.shapeRnd)].say : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow || SHAPE_PRESETS[w.shape].geode || SHAPE_PRESETS[w.shape].salt || SHAPE_PRESETS[w.shape].stilts) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : mapLook(w.shapeRnd ? 0 : w.shape) === 'jungle' ? BIOMES.jungle.name : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
   const extra = [];
   if (w.seed !== null) extra.push(`Planet #${w.seed}`);
   if (w.rough !== DEFAULT_ROUGH && !watchFlat(w)) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');

@@ -270,6 +270,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   treecreak: 0.8, treefall: 0.5, treefire: 0.7, treeburn: 0.9, logbreak: 0.3, // (The Giant Forest)
   gemblow: 0.12, gemturn: 0.4, gemgrow: 1, // (The Geode)
   saltcrack: 0.25, saltbreak: 0.15, flamingos: 1.2, // (The Salt Mirror)
+  decktip: 0.8, deckfall: 0.5, skybolt: 0.3, bigwave: 3, // (Stormhold)
   glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
@@ -304,6 +305,7 @@ const BLAST_SIZE = {
   treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
   gemblow: 1.8, gemturn: 1.4, gemgrow: 0.6, // (a big crystal or a heap blowing up, one turned, one grown back)
   saltcrack: 0.6, saltbreak: 1.2, flamingos: 1.3, // (the crust cracking, and breaking under something; a flock of flamingos taking off)
+  decktip: 2.4, deckfall: 2.8, skybolt: 3, bigwave: 3, // (a deck tipping, and falling; lightning; the giant wave)
   glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
   squidrise: 3, squidnear: 1, squidgrip: 1.6, squidsink: 1.2, // (the squid coming up under your own submarine is heard wherever you look; under anyone else's, near by)
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
@@ -1430,6 +1432,38 @@ function sfx(name, dest, y, dur) {
       bubbles(D, 14, 0.25, 1.4, 0.045, 160, 640);
       break;
     }
+    // Stormhold. A deck's legs gone: steel groaning as it leans, rivets going one by one.
+    case 'decktip': {
+      const list = [];
+      mvRough(D, { type: 'bandpass', freq: 240, to: 130, q: 6, dur: 2.6, rate: 11, rateTo: 4, wave: 'square', depth: 0.6, vol: 0.55, attack: 0.15 });
+      _tone(96, 2.4, 'sawtooth', 0.045, 58, 0, D); _tone(61, 2.6, 'sine', 0.13, 38, 0.1, D);
+      for (let k = 0; k < 11; k++) list.push({ at: 0.1 + Math.random() * 2.2, len: 0.012 + Math.random() * 0.03, amp: 0.3 + Math.random() * 0.4, f: 900 + Math.random() * 2200 });
+      grains(D, list, 'bandpass', 8);
+      duckMusic(0.5, 1.2);
+      break;
+    }
+    // ...and the whole deck going into the sea: plates tearing, a great fall of water, and air coming up for a while.
+    case 'deckfall': {
+      const list = [];
+      _noise(0.09, 0.5 * (1 - 0.4 * far), { type: 'highpass', freq: 700, attack: 0.001, dest: D }); _tone(70, 1.6, 'sine', 0.3, 26, 0, D); mvRough(D, { type: 'bandpass', freq: 420, to: 120, q: 5, dur: 1.5, rate: 26, rateTo: 8, wave: 'square', depth: 0.5, vol: 0.6, attack: 0.02 });
+      for (let k = 0; k < 26; k++) list.push({ at: Math.pow(Math.random(), 1.4) * 1.3, len: 0.012 + Math.random() * 0.05, amp: 0.3 + Math.random() * 0.45, f: 500 + Math.random() * 2400 });
+      grains(D, list, 'bandpass', 6);
+      _noise(2.6, 0.75, { freq: 1700, to: 170, attack: 0.25, delay: 0.55, dest: D }); _tone(46, 1.8, 'sine', 0.2, 28, 0.6, D);
+      bubbles(D, 30, 1.2, 3.2, 0.05, 110, 560);
+      duckMusic(0.8, 1.5);
+      break;
+    }
+    // Lightning, close: the crack, a tearing hiss, and the thunder rolling away.
+    case 'skybolt':
+      _noise(0.05, 0.75 * (1 - 0.6 * far), { type: 'highpass', freq: 1800, attack: 0.001, dest: D }); _noise(0.24, 0.5 * (1 - 0.5 * far), { type: 'bandpass', freq: 3200, to: 900, q: 0.8, attack: 0.002, dest: D });
+      _tone(74, 1.1, 'sine', 0.28, 30, 0.01, D);
+      _noise(1.5, 0.7, { freq: 620, to: 90, attack: 0.02, delay: 0.06, dest: D }); _noise(2.2, 0.38, { freq: 300, to: 60, attack: 0.4, delay: 0.7, dest: D });
+      duckMusic(0.5, 0.8);
+      break;
+    // The giant wave: a roar that rises, passes and falls back.
+    case 'bigwave':
+      _noise(5.5, 0.6, { freq: 300, to: 1500, attack: 2.6, dest: D }); _noise(5, 0.45, { type: 'bandpass', freq: 900, to: 420, q: 0.5, attack: 2.2, delay: 0.8, dest: D }); _tone(41, 5, 'sine', 0.16, 33, 0.2, D);
+      break;
     // ...and a flock of flamingos taking off: honks, one over another, feet over the water, and wings (made ahead: js/flamingo-voice.js).
     case 'flamingos': {
       const d = flamingoTake(); if (!d) break;
@@ -2292,7 +2326,7 @@ function updateBeds(live, dt) {
   const below = typeof ugOn === 'function' && ugOn(); // (the view is in the caves: no wind, weather or creatures of the land, but the cave's own sounds)
   const b = below ? 'cave' : typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
   const wind = { desert: [480, 0.7, 0.03], jungle: [320, 0.6, 0.016], polar: [1100, 2.2, 0.035], volcanic: [180, 0.5, 0.03], lunar: [70, 0.4, 0.0025],
-    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], geode: [150, 0.4, 0.006], salt: [560, 0.8, 0.02], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
+    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], geode: [150, 0.4, 0.006], salt: [560, 0.8, 0.02], storm: [620, 0.7, 0.034], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
   const wx = live && !below ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
   B.gust -= dt;
   if (B.gust <= 0) {

@@ -87,7 +87,7 @@ function stiltHomes() {
   for (const c of G.old) { const [i, j] = stiltAt(c); addLoot(i + 4, j + 4, { ...STILT.salvage }, true); }
 }
 /** The setup of a game on it: no other weather, nothing under the ground, and Capture or Domination. */
-function stiltOpts(o) { return { ...o, events: false, movingNight: false, localStorms: false, murmur: 'off', wildlife: false, caves: false, victory: o.victory === 'domination' ? 'domination' : 'capture' }; }
+function stiltOpts(o) { return { ...o, events: false, movingNight: false, localStorms: false, murmur: 'off', wildlife: false, caves: false, nuke: false, greenWin: false, advanced: false, victory: o.victory === 'domination' ? 'domination' : 'capture' }; }
 
 /* ------------------------------------------------------------------ cells */
 
@@ -451,6 +451,7 @@ function stiltFall(c, by) {
     if (S.decor) S.decor[t] = 0;
   }
   if (S.loot) S.loot = S.loot.filter((l) => !tiles.has(tIdx(l.x, l.y)));
+  const kind = G.k[c];
   G.k[c] = 0; G.o[c] = -1; G.leg[c] = 0; G.wl[c] = 0; G.fell++;
   G.tilt = G.tilt.filter((q) => q[0] !== c);
   stiltDirty(c);
@@ -459,7 +460,7 @@ function stiltFall(c, by) {
     const g = u.path[u.path.length - 1];
     if (isArmy(u)) u.path = null; else if (!goTo(u, g % S.W, (g / S.W) | 0)) dropPath(u);
   }
-  addFx('deckfall', x, y, { life: 3, seed: c % 97 });
+  addFx('deckfall', x, y, { life: 3, seed: c % 97, kind });
   sfx('deckfall', x, y);
   if (P) { P.stats.deckLost = (P.stats.deckLost || 0) + 1; postMsg(o, `A deck fell into the sea${blds || bots ? ` with ${[blds ? `${blds} building${blds > 1 ? 's' : ''}` : '', bots ? `${bots} robot${bots > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}` : ''}.`, x | 0, y | 0, 'lost'); }
   if (by >= 0 && S.players[by] && by !== o) { const st = S.players[by].stats; st.deckCut = (st.deckCut || 0) + 1; postMsg(by, `The enemy deck fell into the sea${blds ? ` with ${blds} building${blds > 1 ? 's' : ''}` : ''}.`, x | 0, y | 0, 'good'); }

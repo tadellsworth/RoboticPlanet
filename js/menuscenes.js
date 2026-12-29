@@ -230,9 +230,9 @@ function mscLitIn(name, set) {
   for (const k in P.imgs) if (!set.imgs[k]) { set.imgs[k] = P.imgs[k]; set.n++; const a = ART[k]; if (a && a.graded && a.graded[name]) { todFree(a.graded[name]); delete a.graded[name]; } }
 }
 /** The special maps' own pictures the game in S needs: [their folder, what sends for them]. */
-function mscSets() { return [[S.ocean, 'sea', ensureSeaArt], [S.geode, 'geode', ensureGeodeArt], [S.salt, 'salt', ensureSaltArt], [S.forest, 'forest', ensureForestArt], [S.orb, 'orbital', mscOrbArt]].filter((x) => x[0]).map((x) => [`art/${x[1]}/`, x[2]]); }
+function mscSets() { return [[S.ocean, 'sea', ensureSeaArt], [S.geode, 'geode', ensureGeodeArt], [S.salt, 'salt', ensureSaltArt], [S.stilt, 'storm', ensureStormArt], [S.forest, 'forest', ensureForestArt], [S.orb, 'orbital', mscOrbArt]].filter((x) => x[0]).map((x) => [`art/${x[1]}/`, x[2]]); }
 /** Are they here, or given up on? */
-function mscSetsIn() { return (!S.ocean || seaArtIn()) && (!S.geode || geodeArtIn()) && (!S.salt || saltArtIn()) && (!S.forest || forestArtIn()) && (!S.orb || mscOrbIn()); }
+function mscSetsIn() { return (!S.ocean || seaArtIn()) && (!S.geode || geodeArtIn()) && (!S.salt || saltArtIn()) && (!S.stilt || stormArtIn()) && (!S.forest || forestArtIn()) && (!S.orb || mscOrbIn()); }
 /** (Orbital platforms) The planet's pictures (js/orbital.js, orbImg) for the light the scene of the game in S goes through. */
 function mscOrbPics() {
   const e = (MSC.job && MSC.job.S === S ? MSC.job.e : MSC.show) || {}, on = new Set(); if (todMode() !== 'cycle' || todFixed()) return [ORB_TOD[spaceHour()]];
@@ -252,7 +252,7 @@ function menuSceneSkips(key) { if (!menuSceneOn() || !MSC.show) return false; if
 /** (artQuietSort, how) Is a picture in line of the map in S: at once (1), or of another region or special map: later, when nothing else is on its way (0)? `off`: the menu is left, and what was for a scene's light alone isn't wanted any more (-1). */
 function mscWanted(off) {
   const on = S.region ? null : new Set(landBiomes()), sets = mscSets().map((x) => x[0]); if (on && lavaAnywhere()) on.add('volcanic');
-  return (src, tag) => { if (tag === 'lit') return off ? -1 : 0; const b = /^art\/biomes\/(\w+)\//.exec(src), d = /^art\/(sea|geode|salt|forest|orbital)\//.exec(src); return b ? (!on || on.has(b[1]) ? 1 : 0) : d ? (sets.includes(d[0]) ? 1 : 0) : 1; };
+  return (src, tag) => { if (tag === 'lit') return off ? -1 : 0; const b = /^art\/biomes\/(\w+)\//.exec(src), d = /^art\/(sea|geode|salt|storm|forest|orbital)\//.exec(src); return b ? (!on || on.has(b[1]) ? 1 : 0) : d ? (sets.includes(d[0]) ? 1 : 0) : 1; };
 }
 /** Region b's pictures come for a scene, not for the player: they may go with it. */
 function mscClaim(b) { if (!landRegionHere(b)) MSC.mine.add(b); }

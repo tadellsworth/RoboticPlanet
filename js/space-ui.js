@@ -135,7 +135,7 @@ function bindCraftButtons(u) {
 
 /** A Launch Pad's own section on its panel: its craft. */
 function padSection(b) {
-  if (S.ocean) return subPenSection(); // (a Sub Pen: js/ocean-subs-ui.js)
+  if (S.ocean || S.stilt) return subPenSection(); // (a Sub Pen: js/ocean-subs-ui.js)
   return '<div class="section-label">Spacecraft <span class="label-note">' + SPACE.holds + ' to a pad</span></div><div id="sh-pad"></div>' +
     `<p class="hint">Order craft in its yard below. Craft parked here are repaired, and refueled from the pad's Fuel (it stores ${SPACE.padFuel}: Tankers bring it). Shuttles fly goods to the places you switch to <b>Supply by air</b>; Dropships land squads; Gunships fight. Tap a craft's row to open its panel.</p>`;
 }
@@ -145,7 +145,7 @@ function renderPad(b) {
   const cs = padCraft(b), sig = cs.map((u) => u.id + craftStatus(u)).join('|');
   if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
-  el.innerHTML = cs.length ? cs.map((u) => `<div class="kv army-row"><span>${S.ocean ? subPicture(u.type, u.owner) : ''}<b>${BOTS[u.type].name}</b>: ${craftStatus(u)}</span><span><button class="btn small" data-bot="${u.id}">Open</button></span></div>`).join('') : '<p class="hint">None yet.</p>';
+  el.innerHTML = cs.length ? cs.map((u) => `<div class="kv army-row"><span>${BOTS[u.type].sub ? subPicture(u.type, u.owner) : ''}<b>${BOTS[u.type].name}</b>: ${craftStatus(u)}</span><span><button class="btn small" data-bot="${u.id}">Open</button></span></div>`).join('') : '<p class="hint">None yet.</p>';
   for (const btn of el.querySelectorAll('button[data-bot]')) btn.onclick = () => { const u = getE(+btn.dataset.bot); if (u && !u.dead) { sfx('click'); openBotSheet(u); } };
 }
 
@@ -161,6 +161,7 @@ function startSpaceMode(kind, uid, extra) {
 function showSpaceBanner(problem) {
   const A = UI.spaceAct, u = A && getE(A.uid);
   if (A && A.kind === 'gem') { gemBanner(problem ? `<span class="err">${problem}</span> ` : ''); return; } // (Turn Crystal, Shoot Crystal: js/geode-orders-ui.js)
+  if (A && A.kind === 'storm') { stormBanner(problem ? `<span class="err">${problem}</span> ` : ''); return; } // (decks, Shoot Legs: js/stormhold-orders-ui.js)
   if (A && A.kind === 'salt') { saltBanner(problem ? `<span class="err">${problem}</span> ` : ''); return; } // (Spread Out, Follow Trail, Break the Crust: js/salt-orders-ui.js)
   if (!u || u.dead) { setMode('normal'); return; }
   const err = problem ? `<span class="err">${problem}</span> ` : '';
@@ -216,6 +217,7 @@ function spaceTap(i, j, wx, wy) {
   const A = UI.spaceAct, u = A && getE(A.uid);
   if (A && A.kind === 'gem') { gemAimTap(A, i, j, wx, wy); return; }
   if (A && A.kind === 'salt') { saltAimTap(A, i, j, wx, wy); return; }
+  if (A && A.kind === 'storm') { stormAimTap(A, i, j, wx, wy); return; }
   if (!u || u.dead) { setMode('normal'); return; }
   if (A.kind === 'ice') { iceAimTap(A, i, j); return; }
   if (A.kind === 'wood') { woodAimTap(A, i, j, wx, wy); return; }

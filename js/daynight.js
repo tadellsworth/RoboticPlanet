@@ -370,7 +370,7 @@ function todGrade(ctx, x, y, w, h, mul, add, mask) {
  */
 function todGradeGround(ctx, sky) {
   if (!TOD.active) return;
-  const st = S.salt ? saltGrade(TOD.state) : TOD.state; // (the Salt Mirror's evening is paler: js/salt-ui.js)
+  const st = S.salt ? saltGrade(TOD.state) : S.stilt ? stormGrade(TOD.state) : TOD.state; // (the Salt Mirror's evening is paler: js/salt-ui.js)
   if (sky && sky.a > 0) {
     const k = 1 - sky.a;
     todGrade(ctx, 0, 0, R.w, R.h, st.mul.map((v) => v * k), st.add.map((v, i) => v * k + sky.rgb[i] * sky.a), null);

@@ -164,6 +164,19 @@ const DUSK_BIOMES = {
       { sun: [236, 124, 176], tint: [176, 112, 190], shade: [92, 84, 180] },
     ], glitter: 1.2, k: 0.62, ring: true,
   },
+  // Stormhold: under the storm, a sunset is no more than a gray light going out.
+  storm: {
+    dusk: [
+      { sun: [214, 220, 222], tint: [196, 206, 212], shade: [128, 142, 158] },
+      { sun: [184, 194, 202], tint: [158, 172, 184], shade: [98, 114, 134] },
+      { sun: [140, 154, 170], tint: [112, 128, 146], shade: [72, 88, 112] },
+    ], glitter: 0.2, k: 0.5, ring: false,
+    dawn: [
+      { sun: [150, 164, 180], tint: [120, 136, 154], shade: [84, 100, 124] },
+      { sun: [188, 198, 206], tint: [164, 178, 190], shade: [110, 126, 146] },
+      { sun: [214, 220, 222], tint: [200, 210, 216], shade: [146, 158, 172] },
+    ],
+  },
   // Argos: no air, no sunset. The light stays white and hard, and the terminator sweeps across the land.
   lunar: {
     dusk: [
@@ -271,7 +284,7 @@ function duskFrame(z) {
   DUSK.lite = auto ? clamp(DUSK.lite + (DUSK.liteOn ? 1 : -1) * dt / DUSK_LITE.fade, 0, 1) : 0;
   DUSK.mix += clamp(want - DUSK.mix, -dt * 0.8, dt * 0.8);
   if (!b2) DUSK.mix = 0;
-  const B1 = DUSK_BIOMES[S.salt ? 'salt' : b1], B2 = b2 ? DUSK_BIOMES[b2] : null;
+  const B1 = DUSK_BIOMES[S.salt ? 'salt' : S.stilt ? 'storm' : b1], B2 = b2 ? DUSK_BIOMES[b2] : null;
   if (!B1 && !B2) return null; // (the Hollow)
   const P = (B) => (B ? duskStops(dawn ? B.dawn || DUSK_DAWN : B.dusk, h) : null);
   let pal = P(B1 || B2);

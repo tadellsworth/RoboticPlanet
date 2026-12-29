@@ -236,7 +236,7 @@ const ARM_DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [
 function wfxBurns(t) {
   if (S.terrain[t] !== T_GROUND || !S.ash[t] || S.ash[t] >= SCARS.glass || S.road[t] || S.bAt[t] || (S.rail && S.rail[t])) return false;
   const b = renderBiomeAt(t) || viewBiome();
-  return b !== 'polar' && b !== 'lunar' && b !== 'hollow' && b !== 'seafloor' && b !== 'geode' && b !== 'salt';
+  return b !== 'polar' && b !== 'lunar' && b !== 'hollow' && b !== 'seafloor' && b !== 'geode' && b !== 'salt' && b !== 'storm';
 }
 
 /* ------------------------------------------------------------------ the land healing */
@@ -299,6 +299,7 @@ const WFX_BLOOM = {
   seafloor: { grass: [], flowers: [] },
   geode: { grass: [], flowers: [] },
   salt: { grass: [], flowers: [] },
+  storm: { grass: [], flowers: [] },
 };
 
 /**

@@ -63,7 +63,7 @@ def leg(s, x, y, z1, r, kind):
 
 
 def deck(base, d, i, L, pw):
-    k, (x, gy, w, h) = d['k'], d['r']; s = Deck(base, 11 + i); z = RISE if k == 'raised' else 0.; up = z * CL; y1, y0 = -gy - up, -gy - h - up; x0, x1 = x, x + w; e = .04; x0, x1, y0, y1 = x0 + e, x1 - e, y0 + e, y1 - e; R = s.rnd
+    k, (x, gy, w, h) = d['k'], d['r']; s = Deck(base, 11 + d.get('i', i)); z = RISE if k == 'raised' else 0.; up = z * CL; y1, y0 = -gy - up, -gy - h - up; x0, x1 = x, x + w; e = .04; x0, x1, y0, y1 = x0 + e, x1 - e, y0 + e, y1 - e; R = s.rnd
     if k == 'bridge':
         long = w >= h; W = h if long else w; s.box('deck2', x0, x1, y0, y1, -.09, 0); 
         for a in ((y0, y0 + .06), (y1 - .06, y1)) if long else ((x0, x0 + .06), (x1 - .06, x1)):
@@ -73,9 +73,16 @@ def deck(base, d, i, L, pw):
         (rail(s, x0, y0, x1, y0, 0), rail(s, x0, y1, x1, y1, 0)) if long else (rail(s, x0, y0, x0, y1, 0), rail(s, x1, y0, x1, y1, 0))
     else:
         t = {'home': .42, 'low': .20, 'raised': .30, 'old': .30}[k]; cut = {'home': 1.1, 'old': .5}.get(k, .16); mm = {'home': 'top', 'low': 'deck', 'raised': 'top', 'old': 'old2'}[k]; em = 'olde' if k == 'old' else 'edge'
-        s.slab(em, x0, x1, y0, y1, z - t, z - .03, cut, .0); s.slab(mm, x0 + .02, x1 - .02, y0 + .02, y1 - .02, z - .06, z, cut, .02)
+        st, only = d.get('stage', 9), d.get('only')
+        if st < 9 and st > 1:  # (going up: its frame, then some of its plates)
+            for a in np.linspace(x0 + .05, x1 - .05, 5): s.box('edge', a - .05, a + .05, y0, y1, z - t, z - .04)
+            for b in np.linspace(y0 + .05, y1 - .05, 5): s.box('edge', x0, x1, b - .05, b + .05, z - t, z - .04)
+            for n in range(16):
+                if st == 3 and (n * 7 + 3) % 16 < 9: a, b = x0 + (n % 4) * (x1 - x0) / 4, y0 + (n // 4) * (y1 - y0) / 4; s.slab(mm, a + .03, a + (x1 - x0) / 4 - .03, b + .03, b + (y1 - y0) / 4 - .03, z - .05, z, .04, .01)
+        if st == 9 and not only: s.slab(em, x0, x1, y0, y1, z - t, z - .03, cut, .0); s.slab(mm, x0 + .02, x1 - .02, y0 + .02, y1 - .02, z - .06, z, cut, .02)
         # what lies on it: a paved middle, a painted line round, plates
-        if k == 'home':
+        if only or st < 9: pass
+        elif k == 'home':
             s.slab('topin', x0 + 1.2, x1 - 1.2, y0 + 1.2, y1 - 1.2, z - .01, z + .012, 1., .01); cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
             for q0, q1 in ((x0 + .35, x0 + .43), (x1 - .43, x1 - .35)): s.box('band', q0, q1, y0 + 1.3, y1 - 1.3, z, z + .006)
             for q0, q1 in ((y0 + .35, y0 + .43), (y1 - .43, y1 - .35)): s.box('band', x0 + 1.3, x1 - 1.3, q0, q1, z, z + .006)
@@ -94,12 +101,12 @@ def deck(base, d, i, L, pw):
         gone = d.get('gone', [])
         for j, b in enumerate(rows):
             for q, a in enumerate(X):
-                if [q, j] in gone: continue
+                if [q, j] in gone or only: continue
                 leg(s, a, b, z - t, r, k); s.pts.append((a, b, r))
-        if k in ('raised', 'home', 'old'):
+        if k in ('raised', 'home', 'old') and not only:
             bm = 'olde' if k == 'old' else 'leg2'
             for a, b in zip(X[:-1], X[1:]): s.rod(bm, (a, rows[0], z - t - .1), (b, rows[0], SEA + .2), .035, 8); s.rod(bm, (b, rows[0], z - t - .1), (a, rows[0], SEA + .2), .035, 8); s.rod(bm, (a, rows[0], SEA + .35), (b, rows[0], SEA + .35), .035, 8)
-        s.box('edge' if k != 'old' else 'olde', x0 + .1, x1 - .1, y0 + .1, y0 + .2, z - t - .12, z - t)
+        if not only and st > 1: s.box('edge' if k != 'old' else 'olde', x0 + .1, x1 - .1, y0 + .1, y0 + .2, z - t - .12, z - t)
         # rails on its open sides, sea walls, lamps
         side = dict(n=(x0 + cut, y1 - .05, x1 - cut, y1 - .05), s=(x0 + cut, y0 + .05, x1 - cut, y0 + .05), w=(x0 + .05, y0 + cut, x0 + .05, y1 - cut), e=(x1 - .05, y0 + cut, x1 - .05, y1 - cut))
         for q in d.get('rail', 'nesw' if k == 'home' else ''): rail(s, *side[q], z)
@@ -137,25 +144,32 @@ def deck(base, d, i, L, pw):
 
 
 # ------------------------------------------------------------------------------------------------- the sea
+LOOP = None  # (0..1: how far through its loop the sea is)
+
+
 def field(n, size, wind, seed, lo, hi, turn=3):
     """A square of wind sea that repeats: its height and the way its points are drawn to the crests, both 1 in size."""
     R = np.random.default_rng(seed); k = np.fft.fftfreq(n, size / n) * 2 * math.pi; kx, ky = np.meshgrid(k, k); q = np.hypot(kx, ky); q[0, 0] = 1
     c = np.clip((kx * wind[0] + ky * wind[1]) / q, 0, 1) ** turn + .04; lam = 2 * math.pi / q; P = np.exp(-(lam / hi) ** 2) * (1 - np.exp(-(lam / lo) ** 2)) * c / q ** 3.4
-    H = np.sqrt(P) * (R.normal(size=(n, n)) + 1j * R.normal(size=(n, n))); H[0, 0] = 0; h = np.fft.ifft2(H).real; g = 1 / h.std(); return h * g, np.fft.ifft2(1j * kx / q * H).real * g, np.fft.ifft2(1j * ky / q * H).real * g
+    H = np.sqrt(P) * (R.normal(size=(n, n)) + 1j * R.normal(size=(n, n))); H[0, 0] = 0; h = np.fft.ifft2(H).real; g = 1 / h.std()
+    if LOOP is not None: H = H * np.exp(-2j * math.pi * LOOP * np.round(np.sqrt(9.8 * q * .55) * 4.8 / (2 * math.pi))); H = H * 1.; h = np.fft.ifft2(H).real
+    return h * g, np.fft.ifft2(1j * kx / q * H).real * g, np.fft.ifft2(1j * ky / q * H).real * g
 
 
 def sea(c, L, legs, res):
-    x, gy, w, h = c['reg']; m = 2.5; X, Y = np.meshgrid(np.arange(x - m, x + w + m, res), np.arange(-gy - h - m, -gy + m + 1.5, res)); n = 1024; size = 40.
+    x, gy, w, h = c['reg']; m = 2.5; tile = c.get('tile'); X, Y = np.meshgrid(np.arange(x - m, x + w + m, res), np.arange(-gy - h - m, -gy + m + 1.5, res)); n = 1024; size = tile or 40.
     amp, wind = c.get('amp', .17), c.get('wind', (.45, -.9)); H, U, V = field(n, size, wind, c.get('seed', 5), .9, 4.6, 5); H2, U2, V2 = field(n, size, (wind[0] + .25, wind[1]), 9, .16, 1.5, 3)
     at = lambda A: ndimage.map_coordinates(A, [(Y / size * n) % n, (X / size * n) % n], order=1, mode='grid-wrap'); z, u, v = at(H) * amp + at(H2) * amp * .30, at(U) * amp + at(U2) * amp * .30, at(V) * amp + at(V2) * amp * .30; ch = 1.0
     u, v = u * ch, v * ch; f = lambda A, ax: np.gradient(A, res, axis=ax); J = (1 + f(u, 1)) * (1 + f(v, 0)) - f(u, 0) * f(v, 1); q = np.sort(J[::4, ::4].ravel()); foam = K.smooth(q[int(len(q) * .17)], q[int(len(q) * .03)], J) * .95
     small = K.noise(X * 1.5, Y * 1.5, 0, 3, 5) if False else ndimage.zoom(np.random.default_rng(2).normal(size=(max(2, X.shape[0] // 7 + 2), max(2, X.shape[1] // 7 + 2))), 7.2, order=1)[:X.shape[0], :X.shape[1]]
     a_ = math.atan2(wind[1], wind[0]); al, ac = X * math.cos(a_) + Y * math.sin(a_), -X * math.sin(a_) + Y * math.cos(a_)  # along the wind, across it
     rs = np.random.default_rng(4).normal(size=(256, 256)); rs = ndimage.zoom(rs, 1); lay = lambda p, q_, o: ndimage.map_coordinates(rs, [(al / p + o) % 256, (ac / q_ + o) % 256], order=3, mode='grid-wrap')
+    if tile: S1, S2 = (field(n, tile, wind, q_, a_1, b_1, 9)[0] for q_, a_1, b_1 in ((31, .5, 2.2), (32, .2, .9))); lay = lambda p, q_, o: at(S1 if p > 2 else S2)
+    if tile: rs2 = np.random.default_rng(2).normal(size=(64, 64)); small = ndimage.map_coordinates(rs2, [(Y / tile * 64) % 64, (X / tile * 64) % 64], order=1, mode='grid-wrap')
     streak = K.smooth(.55, 1.7, lay(3.2, .20, 0) + .7 * lay(1.3, .10, 50) + .45 * at(H) - .35); foam = np.maximum(foam, streak * c.get('streak', .42)); trail = ndimage.shift(foam, (0, 0)); foam = np.maximum(foam, ndimage.uniform_filter1d(foam, max(3, int(.5 / res)), axis=0) * .8)
     for gw in c.get('wave', []):  # the giant one: a long crest coming down the picture, its front steep and white
         ax = Y if gw['from'] in 'ns' else X; along = X if gw['from'] in 'ns' else Y; sg = -1 if gw['from'] in 'ne' else 1  # it moves toward sg
-        c0 = (-gw['at'] if gw['from'] in 'ns' else gw['at']) + .28 * np.sin(along * .55 + 1) + .16 * np.sin(along * 1.37); d = (ax - c0) * sg; hh = gw.get('high', 1.7) * (1 + .10 * np.sin(along * .9)); a, b = gw.get('to', (-1e9, 1e9)); hh = hh * K.smooth(a, a + 3, along) * (1 - K.smooth(b - 3, b, along))
+        c0 = (-gw['at'] if gw['from'] in 'ns' else gw['at']) + .28 * np.sin(along * (6 * math.pi / tile if tile else .55) + 1) + .16 * np.sin(along * (14 * math.pi / tile if tile else 1.37)); d = (ax - c0) * sg; hh = gw.get('high', 1.7) * (1 + .10 * np.sin(along * (10 * math.pi / tile if tile else .9))); a, b = gw.get('to', (-1e9, 1e9)); hh = hh * K.smooth(a, a + 3, along) * (1 - K.smooth(b - 3, b, along))
         P = np.where(d > 0, np.exp(-(d / .62) ** 2), np.exp(-(d / 2.3) ** 2)); z = z * (1 - .5 * P) + hh * P; ov = .55 * hh * P ** 3
         if gw['from'] in 'ns': v = v + sg * ov
         else: u = u + sg * ov
@@ -195,17 +209,20 @@ def buoy(base, q, L, pw):
 
 
 def main(js, out):
-    t0 = time.time(); c = json.load(open(js)); L = LOOKS[c['v']] | c.get('L', {}); K.clean(); base = mats(L); base.m['soil2'] = skin('soil2', '#2e261c', 1.); base.m['stone2'] = base.m['stonex'] if 'stonex' in base.m else base.m['dark']; pw = c.get('pw', 1.)
+    t0 = time.time(); c = json.load(open(js)) if isinstance(js, str) else js; L = LOOKS[c['v']] | c.get('L', {}); K.clean(); base = mats(L); base.m['soil2'] = skin('soil2', '#2e261c', 1.); base.m['stone2'] = base.m['stonex'] if 'stonex' in base.m else base.m['dark']; pw = c.get('pw', 1.)
     legs = []
     for i, d in enumerate(c['decks']): legs += deck(base, d, i, L, pw)
     for q in c.get('spots', []): buoy(base, q, L, pw)
     if not c.get('nosea'): sea(c, L, legs, c.get('res', .05))
     spray(base, c, L)
+    if c.get('hold'):  # (nothing shows below the water)
+        o = K.mesh('hold', [[-60, -60, SEA - .04], [60, -60, SEA - .04], [60, 60, SEA - .04], [-60, 60, SEA - .04]], [[0, 1, 2, 3]], base.m['dark'], soft=False); o.is_holdout = True; o.visible_shadow = False
+    if c.get('after'): c['after'](bpy, K, base)
     from mathutils import Vector
     def sun(d, e, col, a): l = bpy.data.lights.new('sun', 'SUN'); l.energy, l.color, l.angle = e, col, a; o = bpy.data.objects.new('sun', l); o.rotation_euler = Vector(d).to_track_quat('Z', 'Y').to_euler(); bpy.context.scene.collection.objects.link(o)
     sun((-1., .62, 1.35), L['sun'], L['hue'], .12); sun((-.55, -1., .55), L['fill'], (.8, .9, 1.), .9); K._world(dict(sun=(-1, .85, 1.75)), np.array(L['sky']))
     for x, gy, z, col, p in c.get('glow', []): point(x, -gy, z, col, p, .2)
-    x, gy, w, h = c['reg']; px = c['ppt']; T.snap(round(w * px), round(h * px), w, (x + w / 2, -gy - h / 2), c.get('n', 16), 1, .55).save(out); print(os.path.basename(out), round(time.time() - t0, 1), 's', flush=True)
+    x, gy, w, h = c['reg']; px = c['ppt']; T.snap(round(w * px), round(h * px), w, (x + w / 2, -gy - h / 2), c.get('n', 16), c.get('over', 1), .55).save(out); print(os.path.basename(out), round(time.time() - t0, 1), 's', flush=True)
 
 
 if __name__ == '__main__': main(*sys.argv[1:3])

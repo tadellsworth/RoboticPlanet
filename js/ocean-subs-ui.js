@@ -321,7 +321,8 @@ function refreshSubSel() {
   refreshWoodSel(); // (The Giant Forest)
   refreshGemSel(); // (The Geode)
   refreshSaltSel(); // (The Salt Mirror)
-  const el = $('sel-quiet'), us = S.ocean && UI.sel.length ? UI.sel.map(getE).filter((u) => u && !u.dead && u.owner === ME && BOTS[u.type].sub && subQuietable(u)) : [];
+  refreshStormSel(); // (Stormhold)
+  const el = $('sel-quiet'), us = (S.ocean || S.stilt) && UI.sel.length ? UI.sel.map(getE).filter((u) => u && !u.dead && u.owner === ME && BOTS[u.type].sub && subQuietable(u)) : [];
   if (!el) return;
   el.hidden = !us.length || !!UI.watch;
   if (!us.length) return;
