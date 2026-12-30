@@ -2,7 +2,7 @@
 
 **A draft for the owner. LORE.md and the game are unchanged until it's approved.** It replaces "Native life: the Murmur" and
 "Art brief: the Murmur" in LORE.md, one line under "The animals know first", and a few lines of The Hollow. The planet is
-Ithaca I throughout (Corvane is its star). The name "the Murmur" is kept here; if another is picked, only the name changes.
+Ithaca I throughout (Corvane is its star). The name stays "the Murmur" (the owner, Dec 30 2026).
 
 ---
 
@@ -89,14 +89,4 @@ How to play stays plain and direct: "The biggest of the Murmur. It is bigger tha
 
 ## The name
 
-**Recommended: keep "the Murmur."** It was a name for a noise in the ground. With these, it becomes the most unsettling thing about them: the noise was talking. It keeps every map, mission, medal and saved game as it is, and players already know it.
-
-| Name | For | Against |
-| --- | --- | --- |
-| **The Murmur** (keep) | Means more now than it did; nothing to rename. | It isn't new. |
-| The Hands | What you see, and what the robots would log. Blunt and frightening. | Sounds like a crew or a gang. |
-| The Pale | Short, cold, easy to say. | Used in other games and fantasy books; they're mostly black. |
-| The Undertow | Something below that pulls. | Reads as water, and there are sea maps. |
-| The Unlisted | The survey's own word: in no list, by any heading. | Dry; less scary at first hearing. |
-
-A mix works too: they stay **the Murmur**, and the robots' field slang for the small ones is **"hands"** ("Hands at the east road").
+**Decided (the owner, Dec 30 2026): they stay "the Murmur."** It was a name for a noise in the ground. With these, it becomes the most unsettling thing about them: the noise was talking. Every map, mission, medal and saved game stays as it is.
