@@ -13,7 +13,7 @@ const STF = {
 };
 const STF_AIM = {
   mortar: ['Mortar Pits', ''], guns: ['Turrets and guns', ''], flak: ['Flak Guns', ''], big: ['Silos and superweapons', 'Always first'], make: ['Factories and power', ''],
-  move: ['Transport', 'Bridges, rail, ports, airfields'], forts: ['Outposts and Barracks', ''], farm: ['Farms', 'With napalm'],
+  move: ['Transport', 'Bridges, rail, ports, airfields'], forts: ['Outposts and Barracks', ''], farm: ['Farms', 'With napalm'], harrow: ['Harrows', 'The largest Murmur'],
 };
 const STF_JOB = {
   guard: ['Guard home waters', 'Attacks enemy ships near your ports, pens and boats.'], escort: ['Escort', 'One warship stays with each of your boats under way.'], hunt: ['Hunt enemy ships', 'Goes after any it can see, if it can win.'],
@@ -43,7 +43,7 @@ function staffKinds() {
 function staffLook(k) {
   const P = S.players[ME];
   if (k === 't') return (P.staff && P.staff.t) || { on: 0, co: -1, b: 0, st: 1, gs: [], say: '' };
-  return (P.staff || { m: { on: 0, aims: STAFF_BIT.mortar | STAFF_BIT.big, keep: 1, back: 1, open: 1, say: '' }, a: { on: 0, aims: STAFF_BIT.move | STAFF_BIT.make, keep: 1, open: 1, say: '' }, s: { on: 0, goal: 'guard', x: -1, y: -1, open: 1, say: '' } })[k];
+  return (P.staff || { m: { on: 0, aims: STAFF_BIT.mortar | STAFF_BIT.big | STAFF_BIT.harrow, keep: 1, back: 1, open: 1, say: '' }, a: { on: 0, aims: STAFF_BIT.move | STAFF_BIT.make, keep: 1, open: 1, say: '' }, s: { on: 0, goal: 'guard', x: -1, y: -1, open: 1, say: '' } })[k];
 }
 /** What commander k is doing, in a few words. */
 function staffSays(k, F) {
@@ -119,7 +119,7 @@ function staffMenuHtml(k) {
   const help = (how) => tick('st-open', F.open, 'Help my armies', how, 'data-s="open"');
   if (k === 's') return head + `<div class="cm-goals">${Object.keys(STAFF_SEA).map((g) => `<button id="st-g-${g}" data-s="goal" data-v="${g}" class="${F.on && F.goal === g ? 'now' : ''}"><span><b>${STF_JOB[g][0]}</b><i>${STF_JOB[g][1]}</i></span></button>`).join('')}</div><div class="st-list">${help('Shell the guns in front of an army that attacks near water.')}</div>` +
     (F.on && F.x >= 0 ? '<div class="cm-foot"><button class="cm-q" data-s="see">Show the place</button></div>' : '');
-  const aims = Object.keys(STAFF_AIMS).filter((a) => STAFF_AIMS[a][k]);
+  const aims = Object.keys(STAFF_AIMS).filter((a) => STAFF_AIMS[a][k] && (a !== 'harrow' || S.wildlife)); // (no Murmur in the game: no Harrows)
   const keep = STAFF.keep[k].map((n, i) => `<button id="st-k-${i}" data-s="keep" data-v="${i}" class="${F.keep === i ? 'on' : ''}">${n || 'None'}</button>`).join('');
   return head + `<p class="st-l">Go for</p><div class="st-list two">${aims.map((a) => tick('st-a-' + a, F.aims & STAFF_BIT[a], STF_AIM[a][0], STF_AIM[a][1], `data-s="aim" data-v="${a}"`)).join('')}</div>` +
     `<div class="cm-foot"><span class="st-l">${k === 'm' ? 'Always keep Missiles' : 'Always keep Ammo and Fuel'}</span><span class="cm-st" role="group" aria-label="Keep">${keep}</span></div>` +

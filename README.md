@@ -1639,7 +1639,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   first order to one, so a game without them hashes as before; people's colonies only. `staffTick` (every 10 ticks, S.tick % 10 === 0) runs
   `staffMissiles` (once a second), `staffAir` (every 2 s, a bomber at a time) and `staffSea` (once a second); each gives the orders a player could, only at what
   `staffSees` allows. `STAFF_AIMS` is the list of target kinds, a bit each, and `STAFF_SEA` the ships' jobs. `staffPushes` is what an army's push offers them:
-  Missiles wait for it (`STAFF.wait` s at most), then go together. `staffHeard` notes who fires on the colony. `staffAsk` puts a nuclear target to the player
+  Missiles wait for it (`STAFF.wait` s at most), then go together. `staffHarrows`: Harrows (a Missile does `HARROW.missile`; none beside a nest, whose guards would go for the Silo). A Harrow's own panel has Fire missile too (`refreshHarrowMissile` in js/ui.js, order `missileAt`). `staffHeard` notes who fires on the colony. `staffAsk` puts a nuclear target to the player
   (`m.nk`); only the order `staffNuke` launches. `a.fk`, the Flak Gun in the way, goes to the Missile commander. A bomb with `road` (`orderRoadBomb`, order
   `bombRoad`, or a tap on an enemy road when picking a strike) tears up the tile and the four beside it; ordinary bombs leave roads alone. A ship ordered by hand has
   `u.hand` and is left for `STAFF.hand` s. Orders: `staff`, `staffSea`, `staffNuke`, `bombRoad`. Screen: js/staff-ui.js, a card in the armies' column.

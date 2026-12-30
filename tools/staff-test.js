@@ -33,6 +33,20 @@ if (on('missile')) {
   check('it asks before a nuclear launch, and never launches by itself', d.K.b === d.B && d.idle === true && d.no === '' && !d.after && d.armed === 1, d);
   check('it asks again later, and a yes launches', d.again && d.yes === '' && d.up, d);
 }
+if (on('harrow')) {
+  // Horde: a wave's Harrow comes down the map at a colony with Silos, its Missile commander on as it starts out.
+  const G = `newGame({ seed: 4242, difficulty: 'normal', horde: { level: 'normal', goal: 'endless' } }); S.players[0].ai = null; step(1); const A = base(0), M = getE(S.horde.maw), W = () => L.reduce((n, s) => n + (s.stock.warhead || 0), 0);
+    const L = [0, 1, 2].map((k) => { const b = put(0, 'silo', A.x - 3 + k * 3, A.y - 3); b.stock.warhead = 3; return b; }), H = (d) => { const u = spawnHarrow(A.x + (M.x - A.x) * d / dist(A.x, A.y, M.x, M.y), A.y + (M.y - A.y) * d / dist(A.x, A.y, M.x, M.y), 0, { noEscort: true, quiet: true }); return u; };`;
+  const a = run(G + `const far = H(45); O('staff', 'm', 'on', 1); step(6); const d = Math.min(...L.map((s) => dist(s.x, s.y, far.x, far.y))), out = [d, W(), S.players[0].staff.m.say]; far.dead = true; S.bots = S.bots.filter((q) => q !== far);
+    const u = H(18), hp = u.hp; O('staff', 'm', 'aims', STAFF_BIT.mortar); step(6); const un = W(); O('staff', 'm', 'aims', STAFF_BIT.mortar | STAFF_BIT.harrow); step(9); const first = [u.hp, W()]; let ok = 1; staffCheckSave(S, () => { ok = 0; });
+    return { hp, out, un, first, ok };`);
+  check('Horde: it holds fire at a Harrow out of range', a.out[0] > 22 && a.out[1] === 9 && a.out[2] === 'far', a);
+  check('in range it fires three at once, only when ticked', a.un === 9 && a.first[1] === 6 && a.first[0] === a.hp - 180, a);
+const f = run(G + `const s4 = put(0, 'silo', A.x + 6, A.y - 3); s4.stock.warhead = 3; L.push(s4); const u = H(18); O('staff', 'm', 'on', 1); step(9); const dead = !!u.dead, left = W(); step(70); return { dead, left, end: W(), what: S.players[0].staff.m.sb };`);
+  check('four Silos kill it at once, and no more are spent', f.dead && f.left === 8 && f.end === 8 && f.what === 'harrow' && a.ok === 1, f);
+  const b = run(G + `for (const s of L) s.stock.warhead = 1; const u = H(18); O('staff', 'm', 'keep', 1); O('staff', 'm', 'on', 1); step(12); return { left: W(), hp: u.hp, def: S.players[0].staff.m.aims & STAFF_BIT.harrow };`);
+  check('it is ticked from the start, and the reserve is kept', b.left === 1 && b.hp === 120 && b.def, b);
+}
 if (on('air')) {
   const setup = `mkGame(); step(1); const A = base(0), B = base(1), mx = (A.x + 2 * B.x) / 3, my = (A.y + 2 * B.y) / 3, f = put(0, 'airfield', mx, my); f.stock.ammo = 60; f.stock.fuel = 90; A.stock.ammo = 60; A.stock.fuel = 60;
     const u = addBot(0, 'bomber', f.x + 0.5, f.y + 0.5); u.home = f.id; u.inside = f.id; u.bat = 100; const F = () => S.players[0].staff.a;`;

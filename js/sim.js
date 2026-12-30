@@ -41944,6 +41944,7 @@ const STAFF_AIMS = {
   move: { v: 7, m: 1, a: 1, t: ['viaduct', 'ropeway', 'station', 'depot', 'terminal', 'magterm', 'airfield', 'port', 'roadworks'] },
   forts: { v: 5, m: 1, a: 1, t: ['outpost', 'keep', 'barracks', 'repair', 'lander'] },
   farm: { v: 7, a: 1, t: [] },
+  harrow: { v: 16, m: 1, t: [] }, // (the biggest of the Murmur: a robot, found by staffHarrows)
 };
 const STAFF_BIT = Object.fromEntries(Object.keys(STAFF_AIMS).map((k, i) => [k, 1 << i]));
 const STAFF_OF = {}; for (const k in STAFF_AIMS) for (const t of STAFF_AIMS[k].t) STAFF_OF[t] = k;
@@ -41956,7 +41957,7 @@ const STAFF_SAYS = ['', 'none', 'keep', 'reload', 'watch', 'wait', 'fire', 'back
 function staffOf(p) {
   const P = S.players[p];
   return P.staff || (P.staff = {
-    m: { on: 0, aims: STAFF_BIT.mortar | STAFF_BIT.big, keep: 1, back: 1, open: 1, say: '' },
+    m: { on: 0, aims: STAFF_BIT.mortar | STAFF_BIT.big | STAFF_BIT.harrow, keep: 1, back: 1, open: 1, say: '' },
     a: { on: 0, aims: STAFF_BIT.move | STAFF_BIT.make, keep: 1, open: 1, say: '' },
     s: { on: 0, goal: 'guard', x: -1, y: -1, open: 1, say: '' },
   });
@@ -42029,6 +42030,8 @@ function staffMark(p, b) {
   return !b.dead && b.built && b.owner >= 0 && b.y < S.H && foes(b.owner, p) && !isWild(b.owner) && !def.wild && !def.barrier && !b.sunk && staffSees(p, b) &&
     !(captureOnly(b) && b.armor <= missileFloor(b) + 2) && !caveAt(b.x + 0.5, b.y + 0.5);
 }
+/** The Harrows player p's Missile commander may fire at: up out of the ground, seen, in the open. */
+function staffHarrows(p, F) { return F.aims & STAFF_BIT.harrow && S.wildlife ? S.bots.filter((u) => isHarrow(u) && !u.dead && !u.inside && !u.under && foes(u.owner, p) && staffSees(p, u) && !caveAt(u.x, u.y)) : []; }
 /** Every tenth tick (simStep): each player's commanders, one kind at a time. */
 function staffTick() {
   const n = (S.tick / 10) | 0;
@@ -42096,6 +42099,16 @@ function staffMissiles(p, Fs, n) {
     for (const e of S.buildings) if (e !== b && !e.dead && e.owner >= 0 && foes(e.owner, p) && dist2(e.x, e.y, b.x, b.y) <= md.splash * md.splash) by++;
     marks.push({ b, v: v + Math.min(by, 4) * 0.8, why });
   }
+  // A Harrow: as many as it takes, counting those in the air. Not beside a nest: a blast there sends its guards at the Silo.
+  for (const u of staffHarrows(p, F)) {
+    let hp = u.hp;
+    for (const m of S.missiles) if (m.bot === u.id && !foes(m.owner, p)) hp -= HARROW.missile;
+    if (hp <= 0 || S.buildings.some((e) => !e.dead && isNestB(e) && dist2(e.x + 0.5, e.y + 0.5, u.x, u.y) <= sq(md.splash + 4))) continue;
+    if (!silos.some((s) => dist(s.x, s.y, u.x, u.y) <= md.range)) { far = true; continue; }
+    if (staffDomed(p, u.x, u.y)) continue;
+    const at = { id: u.id, type: u.type, x: Math.floor(u.x), y: Math.floor(u.y) };
+    for (; hp > 0; hp -= HARROW.missile) marks.push({ b: at, v: STAFF_AIMS.harrow.v, why: 'fire', u: 1 });
+  }
   marks.sort((a, c) => c.v - a.v || a.b.id - c.b.id);
   // An army on its way to guns in reach: the Missiles are kept for the moment it gets there, for STAFF.wait s at most.
   if (wait) F.wt = F.wt || Math.floor(S.time); else delete F.wt;
@@ -42103,7 +42116,7 @@ function staffMissiles(p, Fs, n) {
   let shot = null;
   for (const m of marks) {
     if (left <= 0 || !silos.length) break;
-    if (hold && m.why !== 'back') continue;
+    if (hold && m.why !== 'back' && !m.u) continue;
     silos.sort((a, c) => dist2(a.x, a.y, m.b.x, m.b.y) - dist2(c.x, c.y, m.b.x, m.b.y) || a.id - c.id);
     for (let k = 0; k < silos.length && left > 0; k++) {
       if (missileBlocked(silos[k], m.b.x, m.b.y) || !fireMissileAt(silos[k], m.b.x, m.b.y)) continue;
@@ -42639,7 +42652,7 @@ function staffCheckSave(o, bad) {
       const c = F[k];
       if (!int(c.on, 0, 1) || !int(c.open, 0, 1) || !opt(c.back, 0, 1) || !opt(c.at, 0, big) || !opt(c.n, 0, big) || !opt(c.wt, 0, big) || !STAFF_SAYS.includes(c.say)) return bad();
       if (c.sb !== undefined && c.sb !== '' && !ownKey(BDEFS, c.sb) && !ownKey(BOTS, c.sb)) return bad();
-      if (k !== 's' && (!int(c.aims, 0, 255) || (c.aims & ~staffMask(k)) || !int(c.keep, 0, STAFF.keep[k].length - 1))) return bad();
+      if (k !== 's' && (!int(c.aims, 0, 511) || (c.aims & ~staffMask(k)) || !int(c.keep, 0, STAFF.keep[k].length - 1))) return bad();
     }
     const { m, a, s } = F, K = m.nk;
     if (F.t !== undefined && !staffWarOk(F.t, o, int, opt, pairs, big)) return bad();
