@@ -144,6 +144,7 @@ const controls = [
   ['onthemove', 3, ['Build (B)', 'Ore Mine', 'Lay road'], [".bcard[data-t='mine']", '#sh-layroad', '#banner-ok']],
   ['onthemove', 4, ['Terraform (6)', 'Farm Lamp (B)'], ["#build-tabs [data-g='terra']", ".bcard[data-t='farmlamp']"]],
   ['onthemove', 5, ['Gather (1)', 'Bio Farm (F)'], [".bcard[data-t='farm']"]],
+  ['onthemove', 6, ['Terraform (6)', 'Cave in (V)'], [".bcard[data-tf='cave']"]],
   ['hollowground', 5, ['U', 'Link by rail (L)', 'Link (Enter)'], ['#sh-linkrail', '#banner-ok']],
   ['liesunder', 1, ['U', 'Survey (V)'], ['#sh-survey']],
   ['liesunder', 2, ['Dig on'], ['[data-ucdig]']],

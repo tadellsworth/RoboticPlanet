@@ -355,6 +355,7 @@ function ucxVein(ctx, q, u, hot) {
 function ucxGround(M, v, all, k) {
   const D = DL.D, P = ucxPlan(), dead = ucxDead(v), W = S.W, know = ugView(D.c) >= 3, w = Math.round(MM.w * k), h = Math.round(MM.h * k); if (!P) return null;
   const F = all ? null : ucxFog(), res = []; if (know) for (const f of D.fields) for (const [x, y] of f.tiles) { const t = (y + D.y0) * W + x + D.x0; if (S.res[t] && (all || ucSaw(ME, t))) res.push(t); }
+  if (know) for (const t of S.uc.ti || []) if (S.res[t] && (all || ucSaw(ME, t))) res.push(t); // (the Titanium: ucTitan)
   const key = [w, h, M.s, dead, know, F ? F.key : 'all', S.roadVer, res.length].join(), Q = D.mini || (D.mini = { c: document.createElement('canvas'), key: '' }); if (Q.key === key) return Q.c;
   Q.key = key; Q.c.width = w; Q.c.height = h; const ctx = Q.c.getContext('2d'), u = 1 / M.s;
   ctx.setTransform(k * M.s, 0, 0, k * M.s, -k * M.s * M.x, -k * M.s * M.y); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(P, D.x0, D.y0, D.w, D.h);

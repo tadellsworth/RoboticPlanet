@@ -5612,9 +5612,9 @@ function caveBan(type, t) {
   if (d.mdriver || d.catcher) return 'No Mass Driver in the caves: the roof is in the way. Build it on the surface.';
   if (type === 'munitions' || d.missile || d.nukeSilo) return 'No Missiles from the caves: the roof is in the way. Build it on the surface.';
   if (d.lance || d.sunder) return 'It can\'t fire from under the roof. Build it on the surface.';
-  if (d.atmos || d.gup || d.lift) return 'It needs open sky. Build it on the surface.';
+  if (d.atmos || d.lift || (S.caves && d.gup)) return 'It needs open sky. Build it on the surface.';
   if (S.uc && ucAt(t) && (d.port || d.coast)) return 'No ships down here: these lakes don\'t join open water.';
-  if (S.ug && (d.rsv || d.lvl || d.dome || d.city || d.deepcore || d.sunder || d.mandate)) return `No room for ${/^[AEIOU]/.test(d.name) ? 'an' : 'a'} ${d.name} under the roof. Build it on the surface.`;
+  if (S.ug && (d.rsv || d.lvl)) return `The ${d.name} reshapes the land above. Build it on the surface.`; // (the Shield Dome, Arrival City, the Deep Core, the Great Uplink and the Mandate Array do stand in a cave: the owner, Dec 29 2026)
   return '';
 }
 
@@ -7727,7 +7727,7 @@ function roadNet(who) {
     if (b.type !== 'ropeway') parentT[find(parentT, compT[t])] = find(parentT, compT[o]); // (a Viaduct, or a tunnel with road laid through it: TUNNEL)
   }
   // (a natural opening down to a cave with road up to it at both ends: anyone's)
-  if (S.ug) for (const T of S.tunnels || []) if (T.nat && comp[T.p[0]] >= 0 && comp[T.p[T.p.length - 1]] >= 0) {
+  if (S.ug) for (const T of S.tunnels || []) if (T.nat && !T.plug && comp[T.p[0]] >= 0 && comp[T.p[T.p.length - 1]] >= 0) {
     const t = T.p[0], o = T.p[T.p.length - 1];
     parent[find(parent, comp[t])] = find(parent, comp[o]);
     parentT[find(parentT, compT[t])] = find(parentT, compT[o]);
@@ -9137,7 +9137,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const c of ['stock', 'inc']) if (b[c] != null) { if (!obj(b[c])) bad(); for (const g in b[c]) if (!ownKey(GOOD, g)) bad(); }
     if (b.route != null) deal(b.route); // a Trade Terminal's route
     // an Earthworks site's job (TERRA): raise or lower to a level, fill or dig
-    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp', 'unroad'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.high && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.high)) bad();
+    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'plug', 'uncave', 'unramp', 'unroad'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.high && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.high)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)
@@ -9377,6 +9377,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   // Terraforming stage 5: a lake made (S.rsvLake), and the greening meter (S.gm: counts, kinds, its last hour's share).
   if (o.rsvLake != null && o.rsvLake !== 1) bad();
   if (o.gm != null && !(obj(o.gm) && Number.isInteger(o.gm.of) && o.gm.of >= 0 && o.gm.of <= o.W * o.H && ['n', 'k', 'h'].every((k) => Array.isArray(o.gm[k]) && o.gm[k].length <= 64 && o.gm[k].every(Number.isFinite)))) bad();
+  if (o.seamR != null && !(Number.isInteger(o.seamR) && o.seamR > high && o.seamR <= o.H)) bad();
   if (o.seams != null && !(Array.isArray(o.seams) && o.seams.length <= o.W * o.H && o.seams.every((e, k) => obj(e) && e.id === k + 1 &&
     Number.isInteger(e.x) && Number.isInteger(e.y) && e.x >= 0 && e.y >= 0 && e.x < o.W && e.y < o.H && (e.g === 'ore' || e.g === 'crystal') &&
     Array.isArray(e.t) && e.t.length >= 1 && e.t.length <= 16 && e.t.every(tileOk) && Number.isInteger(e.m) && e.m > 0 && e.m <= 1000 &&
@@ -9566,7 +9567,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (o.tunnels != null && !(Array.isArray(o.tunnels) && o.tunnels.length <= 4096 && o.tunnels.every((T) => obj(T) && id(T.id) && (owner(T.o) || (T.o === -1 && T.nat === 1)) &&
       Array.isArray(T.p) && T.p.length >= (T.nat === 1 ? 2 : 3) && T.p.length <= TUNNEL.most && T.p.every(tile) && Number.isInteger(T.d) && T.d >= 1 && T.d <= T.p.length &&
       Number.isFinite(T.acc) && [0, 1].includes(T.fu) && id(T.a) && id(T.b) && [0, 1].includes(T.op) && Number.isInteger(T.rd) && T.rd >= 0 && T.rd <= T.p.length &&
-      Number.isInteger(T.rl) && T.rl >= 0 && T.rl <= T.p.length && (T.lay == null || T.lay === 'road' || T.lay === 'rail') && (T.lw == null || id(T.lw)) && id(T.u) && (T.sp == null || id(T.sp)) &&
+      (T.plug == null || (T.plug === 1 && T.nat === 1 && !T.deep)) && Number.isInteger(T.rl) && T.rl >= 0 && T.rl <= T.p.length && (T.lay == null || T.lay === 'road' || T.lay === 'rail') && (T.lw == null || id(T.lw)) && id(T.u) && (T.sp == null || id(T.sp)) &&
       (T.cv == null || (Array.isArray(T.cv) && T.cv.length <= 64 && T.cv.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isInteger) && c[0] >= 1 && c[0] <= c[1] && c[1] < T.p.length))) &&
       obj(T.h) && Object.keys(T.h).every((k) => /^\d+$/.test(k) && Number.isFinite(T.h[k]))))) bad();
     if (o.drills != null && !(Array.isArray(o.drills) && o.drills.length <= 1024 && o.drills.every((d) => obj(d) && ['x', 'y', 't'].every((k) => Number.isFinite(d[k])) && owner(d.p)))) bad();
@@ -9769,6 +9770,7 @@ function deserializeGame(json) {
     if (exact) S.territoryVer++; else computeTerritory();
     // (The load's own count of the land is not a change of land: the AI's "no spot found" notes, which hold only while the land is as it was, keep holding, as in a game that wasn't saved.)
     for (const P of S.players) if (P.noSpot) for (const k in P.noSpot) if (P.noSpot[k] && P.noSpot[k].ver === terrWas) P.noSpot[k].ver = S.territoryVer;
+    if (S.uc && S.uc.open && !S.uc.ti) ucTitan(); // (a save whose Underway was open before it had Titanium)
     scarSetup(); // (a save from before War scars: Full from here on, its land unscarred)
   } catch (e) { S = prev; throw e; }
   return S;

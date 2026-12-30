@@ -2260,13 +2260,14 @@ const MISSIONS = [
     intro: [
       'A Command Base normally stays where it landed. With <b>Moveable Command Base</b> on (Custom Game → <b>Advanced</b>), you can move yours <b>once a game</b>. Here it is on.',
       'It packs up onto a huge, slow truck with all its goods, that you drive with a right-click. Then you place the base like a new building. Its land and the buildings only it covered are given up as it leaves.',
-      'On other planets, guard the truck: <b>if it is destroyed, you lose</b>. In a cave, one way in always has to stay open, and rivals will come for you through it. You are alone here.',
+      'On other planets, guard the truck: <b>if it is destroyed, you lose</b>. In a cave, rivals will come for you through its ways in. A Grader can close them: <b>Cave in</b> (<kbd>V</kbd>) on the entrance fills it with rock, and digs it out again. You are alone here.',
       'Caves have no Fiber and no oil. A <b>Grove Lamp</b> grows stalks for Fiber down there. A <b>Farm Lamp</b> makes farm ground, where <b>Bio Farms</b> grow Fuel.',
     ],
     mode: 'colony', seed: 2, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, moveBase: true, limit: [0, 0, 30],
     setup(S) {
       const L = getE(S.players[0].lander);
       L.stock.cement += 60; L.stock.alloy += 30; L.stock.chip = (L.stock.chip || 0) + 8; L.stock.fiber = (L.stock.fiber || 0) + 10; L.stock.fuel = (L.stock.fuel || 0) + 20;
+      addBot(0, 'grader', L.x + 1, L.y + 2); S.players[0].stats.startBots = S.players[0].stats.bots; // (to close the cave with)
       const T = S.ug && S.tunnels.find((q) => q.nat); if (T) ugLearn(0, ugOfTunnel(T)); // (the cave is seen from the start)
     },
     goals: [
@@ -2286,6 +2287,9 @@ const MISSIONS = [
       { kind: 'lampFarm', n: 1, text: 'Build a Bio Farm in its light', count: () => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'farm' && ugRow(b.y)).length,
         hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Bio Farm</b> (<kbd>F</kbd>), inside the lamp\'s ring.',
         focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='farm'], #banner-ok" },
+      { kind: 'wayShut', n: 1, text: 'Fill the cave\'s entrance with rock', count: (P) => P.stats.wayShut || 0,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Terraform</b> (<kbd>6</kbd>) → <b>Cave in</b> (<kbd>V</kbd>), then click the entrance.',
+        ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-tf='cave'], #banner-ok" },
     ],
   },
   // The great cavern under the caves (js/deep.js): heard, dug down to, mined, and what comes of it. The planet and the cave are Hollow Ground's.

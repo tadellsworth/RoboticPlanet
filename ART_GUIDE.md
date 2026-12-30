@@ -2332,6 +2332,7 @@ opening matches; two looks never mix in one cave. The table is `UG_BIOMES` in `j
 | `ground`, `rock` | The floor and the rock around it: seamless, 512 px, one picture per 4 × 4 tiles; the game darkens them to the cave's own light and lights them again round lamps |
 | `open` | The natural opening seen from the surface, 3.7 tiles across |
 | `foot` | The same opening from below: the fallen rock at the bottom of the climb, on the cave's floor, 3.6 tiles across |
+| `plug` | The rock that fills an opening a Grader closed, laid over `open` and `foot` (`renderer/blend/mouth.py`, `<look>-plug-x`) |
 | `*-glow` | What stays lit in the dark: the geode's seams, and every opening's faint light at night |
 | `beam` | The daylight falling in under an opening (one for all three) |
 

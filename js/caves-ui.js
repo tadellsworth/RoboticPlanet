@@ -379,7 +379,7 @@ function ugLamps(v0, v1) {
     out.push({ x: i + 0.5, y: j + 0.5, r: 1.7, c: r === R_CRYSTAL ? [0.55, 0.85, 1] : [0.6, 1, 0.45], k: lit(i, j).key === 'geode' ? 0.55 : 0.36, s: 1 });
   }
   const day = ugDay();
-  for (const T of S.tunnels || []) if (T.nat && !T.deep) { const u = T.p[1], i = u % W, j = (u / W) | 0; if (see(i, j, 7) && ugKnownAt(i, j)) out.push({ x: i + 0.5, y: j + 0.5, r: 4.6, c: day.c, k: 0.35 + 0.75 * day.k, s: 1, day: 1 }); }
+  for (const T of S.tunnels || []) if (T.nat && !T.deep && !T.plug) { const u = T.p[1], i = u % W, j = (u / W) | 0; if (see(i, j, 7) && ugKnownAt(i, j)) out.push({ x: i + 0.5, y: j + 0.5, r: 4.6, c: day.c, k: 0.35 + 0.75 * day.k, s: 1, day: 1 }); }
   return out;
 }
 /** Is (i, j) in a cave you know all of (what stands in one shows only then: ugHides)? */
@@ -449,6 +449,8 @@ function ugOpenings(ctx, ox, oy, z, v0, v1) {
     if (x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 3 || y > v1.y + 3) continue;
     const art = ugArt(ugLookOf(ugCaveAt(T.p[1])), R.ug ? 'foot' : 'open');
     if (art) { const s = (R.ug ? 3.6 : 3.7) * z; ctx.drawImage(art.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); }
+    const rock = T.plug && ugArt(ugLookOf(ugCaveAt(T.p[1])), 'plug'); // (filled by a Grader: Cave in)
+    if (rock) { const s = 3.7 * z; ctx.drawImage(rock.img, ox + x * z - s / 2, oy + y * z - s * 0.48, s, s); }
   }
 }
 /** After the grade: an opening's own light (crystal at its lip; below, the daylight's shaft). */
@@ -459,6 +461,7 @@ function ugOpenLight(ctx, ox, oy, z, v0, v1) {
   if (S.uc) dlDigs(ctx, ox, oy, z, v0, v1, true);
   for (const T of S.tunnels || []) {
     if (!T.nat) continue;
+    if (T.plug) continue; // (filled: no light through it)
     if (T.deep) { if (R.ug) { dlWayLight(ctx, T, ox, oy, z, v0, v1); ctx.globalAlpha = 1; } continue; }
     const t = R.ug ? T.p[1] : T.p[0], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
     if (x < v0.x - 4 || x > v1.x + 4 || y < v0.y - 6 || y > v1.y + 6) continue;

@@ -2807,7 +2807,20 @@ function renderBoost() {
     `<button class="btn small" data-k="workers">+${BOOST.workers} Workers</button><button class="btn small" data-k="haulers">+${BOOST.haulers} Haulers</button></div></div>`;
   let html = home && !home.dead ? row(me, 'You', '') : '';
   html += rivals.length ? rivals.map((P) => row(P, playerName(P.id), isDoctrine(P.style) ? ' · ' + docLabel(P.style) : '')).join('')
-    : '<p class="mode-desc">There\'s no rival colony in this game.</p>';
+    : fallenRivals().length ? '' : '<p class="mode-desc">There\'s no rival colony in this game.</p>';
+  // The rivals knocked out: each can come back, with a fresh landing or its old buildings (comeBack in js/sim.js).
+  const fell = fallenRivals();
+  if (fell.length) {
+    const btns = (p, n) => `<div class="boost-btns" data-back="${p}"><button class="btn small" data-how="land">Fresh landing</button><button class="btn small" data-how="take" ${n ? '' : 'disabled title="None of its buildings are left."'}>Take back its colony</button></div>`;
+    html += `<div class="boost-row back-row"><div class="boost-head"><b>Knocked-out rivals</b><small>bring them back into the game</small></div>` +
+      fell.map((P) => { const n = fallenHas(P.id).length; return `<div class="back-one"><div class="boost-head"><i class="dot" style="background:${PLAYER_COLORS[P.id]}"></i><b>${playerName(P.id)}</b><small>${n} old building${n === 1 ? '' : 's'} left</small></div>${btns(P.id, n)}</div>`; }).join('') +
+      (fell.length > 1 ? `<div class="back-one"><div class="boost-head"><b>All of them</b></div>${btns('all', fell.some((P) => fallenHas(P.id).length))}</div>` : '') +
+      `<label class="tchip"><input type="checkbox" id="bo-head" role="switch" ${UI.backHead === false ? '' : 'checked'}><span>Head start</span></label>` +
+      '<p class="hint"><b>Fresh landing</b>: a new Command Base on open ground. <b>Take back its colony</b>: its old buildings are its own again, whoever holds them, you too. <b>Head start</b> adds 10 Warbots, 6 Workers, 3 Haulers and more goods.</p></div>';
+  }
+  // The rivals' truce (setTruce in js/sim.js).
+  if (!truceOff()) html += `<div class="boost-row"><div class="boost-head"><b>Rival truce</b><small>${S.truce ? 'on' : 'off'}</small></div><button class="btn small ban-chip${S.truce ? ' on' : ''}" id="bo-truce" aria-pressed="${!!S.truce}">${S.truce ? 'End the truce' : 'Start a truce'}</button>` +
+    `<p class="hint">Rivals stop fighting each other and fight only you.${S.terr || S.victory === 'domination' || S.victory === 'uplinks' ? ' Careful: they count as one side for winning the game.' : ''}</p></div>`;
   // Unit types every rival can be stopped making, for the rest of this game.
   if (rivals.length) {
     html += `<div class="boost-row ban-row"><div class="boost-head"><b>Rivals can't build</b><small>for the rest of this game</small></div><div class="ban-chips">` +
@@ -2815,7 +2828,28 @@ function renderBoost() {
       '</div><p class="hint">Tap one to stop every rival making it. Tap it again to allow it. Rivals keep the ones they already have. Queued ones are canceled.</p></div>';
   }
   body.innerHTML = html;
-  for (const btn of body.querySelectorAll('.boost-btns button')) {
+  if ($('bo-head')) $('bo-head').onchange = (e) => { UI.backHead = e.target.checked; };
+  for (const btn of body.querySelectorAll('[data-back] button')) {
+    btn.onclick = () => {
+      const who = btn.closest('[data-back]').dataset.back, how = btn.dataset.how, head = $('bo-head').checked, said = [];
+      for (const P of who === 'all' ? fallenRivals() : [S.players[+who]]) {
+        const h = who === 'all' && how === 'take' && !fallenHas(P.id).length ? 'land' : how;
+        recNote(ME, '~back', [P.id, h, head]);
+        said.push(comeBack(P.id, h, head) || `${playerName(P.id)} is back in the game.`);
+      }
+      $('bo-msg').textContent = [...new Set(said)].join(' ');
+      sfx('place');
+      renderBoost();
+    };
+  }
+  if ($('bo-truce')) $('bo-truce').onclick = () => {
+    const on = !S.truce;
+    recNote(ME, '~truce', [on]);
+    $('bo-msg').textContent = setTruce(on) || (on ? 'The rivals now fight only you.' : 'The rivals fight each other again.');
+    sfx('click');
+    renderBoost();
+  };
+  for (const btn of body.querySelectorAll('.boost-btns [data-k]')) {
     btn.onclick = () => {
       const p = +btn.closest('.boost-row').dataset.p, k = btn.dataset.k;
       recNote(ME, '~boost', [p, k]); // (not an order: the recording notes it as one, js/replay.js)
@@ -2827,7 +2861,7 @@ function renderBoost() {
       renderBoost();
     };
   }
-  for (const btn of body.querySelectorAll('.ban-chip')) {
+  for (const btn of body.querySelectorAll('[data-ban]')) {
     btn.onclick = () => {
       const k = btn.dataset.ban, on = !(S.ban && S.ban[k]);
       recNote(ME, '~ban', [k, on]);
@@ -5335,8 +5369,9 @@ function showGameOver() {
   if (how === 'contact') gupSilence(); else sfx(won ? 'win' : 'lose');
   // (the heading, the word that flares in: overFlare; under it, how it was won or lost)
   const word = won ? (how === 'contact' ? 'Contact' : 'Victory') : 'Defeat';
-  const kick = won ? (S.teams ? 'Your team wins' : { green: 'Ithaca I made ready', domination: 'Domination', uplinks: 'Uplinks held', territories: 'Territories held', contact: 'The planet is yours', mandate: 'Command authority transferred', surrender: 'The rivals surrendered', nuke: 'Nuclear strike', flagship: 'Flagship destroyed' }[how] || 'Capture')
-    : how === 'flagship' && S.players[ME].out ? 'Flagship lost' : how === 'surrender' && S.players[ME].out ? 'You surrendered' : how === 'contact' ? 'A rival made contact' : how === 'domination' ? 'Rival domination' : how === 'mandate' ? 'A rival holds the planet' : how === 'territories' ? (S.teams ? 'The rival team held the territories' : 'A rival held the territories') : how === 'uplinks' ? 'A rival held the Uplinks'
+  const sides = S.teams && !S.truce; // (a Rival truce, js/sim.js setTruce: you are nobody's team)
+  const kick = won ? (sides ? 'Your team wins' : { green: 'Ithaca I made ready', domination: 'Domination', uplinks: 'Uplinks held', territories: 'Territories held', contact: 'The planet is yours', mandate: 'Command authority transferred', surrender: 'The rivals surrendered', nuke: 'Nuclear strike', flagship: 'Flagship destroyed' }[how] || 'Capture')
+    : how === 'flagship' && S.players[ME].out ? 'Flagship lost' : how === 'surrender' && S.players[ME].out ? 'You surrendered' : how === 'contact' ? 'A rival made contact' : how === 'domination' ? 'Rival domination' : how === 'mandate' ? 'A rival holds the planet' : how === 'territories' ? (sides ? 'The rival team held the territories' : 'A rival held the territories') : how === 'uplinks' ? 'A rival held the Uplinks'
       : S.players[ME].out ? (how === 'truck' ? 'Base truck destroyed' : 'Command Base lost') : 'The planet is lost';
   $('o-text').textContent = won
     ? (how === 'green' ? `${Math.floor(greenShare(ME) * 100)}% of the open land is green: soil, groves, water and graded ground. You win.`
@@ -5357,10 +5392,10 @@ function showGameOver() {
       : how === 'flagship' && S.players[ME].out ? `${The} destroyed your Flagship. Regroup and try again.`
       : how === 'surrender' && S.players[ME].out ? `You surrendered to ${The === 'The rival' ? 'the rival' : The}: everything you built is theirs. Regroup and try again.`
       : `${The} ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : how === 'truck' ? 'destroyed your Command Base on the move' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
-  if (S.teams && how === 'contact') $('o-text').textContent = won ? `${S.winner === ME ? 'Your' : `${playerName(S.winner)}'s`} Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact: your team wins.`
+  if (sides && how === 'contact') $('o-text').textContent = won ? `${S.winner === ME ? 'Your' : `${playerName(S.winner)}'s`} Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact: your team wins.`
     : `The rival team's Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. Regroup and try again.`;
-  else if (S.teams && how === 'territories') $('o-text').textContent = `${won ? 'Your team' : 'The rival team'} held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes${won ? ': the planet is yours.' : '. Take one back to stop their clock next time.'}`;
-  else if (S.teams) $('o-text').textContent = won ? `Your team took ${how === 'surrender' ? 'the planet (the last of them surrendered)' : 'both rival Command Bases'}: the planet is yours${S.players[ME].out ? ', though your own colony was lost' : ''}.`
+  else if (sides && how === 'territories') $('o-text').textContent = `${won ? 'Your team' : 'The rival team'} held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes${won ? ': the planet is yours.' : '. Take one back to stop their clock next time.'}`;
+  else if (sides) $('o-text').textContent = won ? `Your team took ${how === 'surrender' ? 'the planet (the last of them surrendered)' : 'both rival Command Bases'}: the planet is yours${S.players[ME].out ? ', though your own colony was lost' : ''}.`
     : how === 'surrender' && S.players[ME].out ? 'You surrendered: the rival team takes everything you built. Regroup and try again.'
     : `The rival team ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
   const st = S.players[ME].stats;
@@ -7769,7 +7804,7 @@ function viaductTap(i, j) {
 
 function buildingAtTap(i, j, wx, wy) {
   let at = inMap(i, j) && S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
-  if (!at && inMap(i, j)) at = rampBreakAt(tIdx(i, j)) || roadClearAt(tIdx(i, j)); // (a Break Ramp or Clear road plan: off the building layer)
+  if (!at && inMap(i, j)) at = rampBreakAt(tIdx(i, j)) || roadClearAt(tIdx(i, j)) || S.buildings.find((b) => !b.dead && !b.built && b.x === i && b.y === j && rampBreakSite(b)); // (a Break Ramp or Clear road plan: off the building layer)
   if (!at) for (const b of S.buildings) {
     if (!b.dead && b.type === 'lander' && dist2(b.x + 0.5, b.y + 0.5, wx, wy) < 1.1) { at = b; break; }
   }

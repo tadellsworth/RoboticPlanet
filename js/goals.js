@@ -100,7 +100,7 @@ function metaWatched() { return !!S && UI.inGame && !!S.players[ME] && !S.player
 /** Boosts, rival bans, the Terrain painter or Unlimited resources at any point of this game. */
 function metaAssisted() {
   const P = S.players[ME];
-  return !!(S.unlimited || (P && P.boosts) || S.painted || (S.ban && Object.keys(S.ban).length) || (META.game && META.game.f.assist));
+  return !!(S.unlimited || (P && P.boosts) || S.painted || S.brought || S.truced || (S.ban && Object.keys(S.ban).length) || (META.game && META.game.f.assist));
 }
 /** Does this game count for the records and the victory achievements? Single player, free play, no help. */
 function metaCounts() { return metaWatched() && !MP.on && !S.mission && !metaAssisted(); }

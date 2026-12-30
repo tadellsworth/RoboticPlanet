@@ -35,7 +35,7 @@ function tfCards() {
     const T = TF_TOOLS_UI[k];
     return `<button class="bcard tf-card" data-tf="${k}" data-g="terra" title="${T.name}: ${T.how.replace(/"/g, '&quot;')}">${keyPans(T.key) ? '' : `<kbd data-tab="${BUILD_TAB_KEYS.terra}" data-key="${T.key.toUpperCase()}">${T.key.toUpperCase()}</kbd>`}` +
       `<div class="tf-glyph tf-${k}" aria-hidden="true">${T.glyph}</div><div class="bname">${T.name}</div><div class="bhave">${T.card}</div></button>`;
-  }).join('') + (typeof t2Cards === 'function' ? t2Cards() : '') + (typeof t3Cards === 'function' ? t3Cards() : '') + (typeof t4Cards === 'function' ? t4Cards() : '') + lampCards() + `<p class="tf-note" data-g="terra">${n ? `${n} Grader${n === 1 ? '' : 's'} to do the work.` : 'A <b>Grader</b> does the work: order one at the Bot Foundry.'} Not on a rival's land, or under buildings, roads, track, pipes or resources (except Break Ramp and Clear road, which work on any enemy's Ramp or road).</p>`;
+  }).join('') + (typeof t2Cards === 'function' ? t2Cards() : '') + (typeof t3Cards === 'function' ? t3Cards() : '') + (typeof t4Cards === 'function' ? t4Cards() : '') + lampCards() + `<p class="tf-note" data-g="terra">${n ? `${n} Grader${n === 1 ? '' : 's'} to do the work.` : 'A <b>Grader</b> does the work: order one at the Bot Foundry.'} Not on a rival's land, or under buildings, roads, track, pipes or resources (except Break Ramp, Clear road, and digging out a cave entrance).</p>`;
 }
 function tfBind(body) { for (const el of body.querySelectorAll('.bcard[data-tf]')) el.onclick = () => tfStart(el.dataset.tf); }
 
@@ -230,7 +230,7 @@ function tfKey(k) {
  */
 
 /** The jobs' tints and glyph colours (the canvas legend): raise warm, lower cool, flatten pale, fill and dig blue. */
-const TF_COL = { unramp: '#ff8f6a', unroad: '#ff8f6a', up: '#ffc46e', down: '#8fd8ff', flatten: '#ecf0f4', fill: '#78c8ff', dig: '#5fc8ff', soil: '#c8925a', clear: '#a6e08c', bank: '#d49a6a', trench: '#b9b2a6', teeth: '#e6e2da', ewfix: '#ffd166', cave: '#c8a8ff' };
+const TF_COL = { unramp: '#ff8f6a', unroad: '#ff8f6a', up: '#ffc46e', down: '#8fd8ff', flatten: '#ecf0f4', fill: '#78c8ff', dig: '#5fc8ff', soil: '#c8925a', clear: '#a6e08c', bank: '#d49a6a', trench: '#b9b2a6', teeth: '#e6e2da', ewfix: '#ffd166', cave: '#c8a8ff', plug: '#c8a8ff', uncave: '#a6e08c' };
 const TF_FRESH = 180; // (seconds of game time new ground takes to weather into the biome's)
 /** Fresh, turned soil for each biome (RGB): the Rust's red-brown earth, darker and browner in the forests and swamps. */
 const TF_SOIL = {
@@ -427,7 +427,7 @@ function tfFreshGround(ctx, t, F, x, y, z, f, ox, oy) {
 /** The ground of one Earthworks site at (x, y), z px a tile: the job's look at its progress. */
 function tfSiteGround(ctx, b, x, y, z, ox, oy, saver) {
   // (Stage 4's earthworks draw their own ground, js/terraform4.js: first, as they keep no work direction in tfInfo.)
-  if (typeof t4SiteGround === 'function' && (EW.kinds[b.tf.k] || b.tf.k === 'ewfix' || b.tf.k === 'cave')) { t4SiteGround(ctx, b, x, y, z); return; }
+  if (typeof t4SiteGround === 'function' && (EW.kinds[b.tf.k] || b.tf.k === 'ewfix' || b.tf.k === 'cave' || b.tf.k === 'plug' || b.tf.k === 'uncave')) { t4SiteGround(ctx, b, x, y, z); return; }
   const J = b.tf, k = clamp(b.progress || 0, 0, 1), t = tIdx(b.x, b.y), I = tfInfo(b), bio = renderBiomeAt(t);
   const soil = tfSoil(bio), [di, dj] = I.dir, sd = I.seed;
   const soilFill = () => tfPattern(ctx, soil, soil.img, ox, oy, z, 1);

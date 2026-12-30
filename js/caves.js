@@ -291,8 +291,8 @@ function ugNatAt(t) {
   }
   return M.nat.size ? M.nat.get(t) || null : null;
 }
-/** The other end of the natural opening on tile t, or -1. */
-function ugOpening(t) { const T = ugNatAt(t); return T ? (T.p[0] === t ? T.p[1] : T.p[0]) : -1; }
+/** The other end of the natural opening on tile t, or -1 (a filled one, T.plug, leads nowhere until a Grader digs it out: caveWayJob). */
+function ugOpening(t) { const T = ugNatAt(t); return T && !T.plug ? (T.p[0] === t ? T.p[1] : T.p[0]) : -1; }
 /** The cave tunnel T has an end in (its exit's first), or null. */
 function ugOfTunnel(T) { return ugCaveAt(T.p[T.p.length - 1]) || ugCaveAt(T.p[0]); }
 /** What colony p knows of cave c (kn: 0 to 3). */
@@ -325,18 +325,24 @@ function ugSurveyOrder(p, u) {
   u.task = { type: 'survey', w: 0 }; u.path = null; u.post = null; u.vel = 0;
   return '';
 }
-/** A Tunneler at its Survey: it stands and listens, then hollow ground within UG.reach tiles shows. (Down in a cave: what lies far under that, js/deep.js.) */
+/** A Tunneler at its Survey: it stands and listens, then hollow ground within UG.reach tiles shows. (Down in a cave: the other caves as near as that, and what lies far under it, js/deep.js.) */
 function ugSurveyStep(u, t, dt) {
   u.vel = 0; u.drive = 0; u.working = 1;
   if (Math.floor(t.w / 2.5) !== Math.floor((t.w + dt) / 2.5) || !t.w) sfx('survey', u.x, u.y);
   t.w += dt;
   if (t.w < UG.survey) { u.bStat = `Surveying: ${Math.ceil(UG.survey - t.w)} s`; return; }
   u.task = null; u.bStat = undefined;
-  if (ugRow(u.y)) { ucHeard(u); return; }
-  const near = !S.ug ? [] : S.ug.c.filter((c) => !c.deep && Math.sqrt(dist2(u.x, u.y, c.x + 0.5, c.y + 0.5)) - c.r <= UG.reach), fresh = near.filter((c) => !ugKnows(u.owner, c));
+  const X = Math.floor(u.x), Y = Math.floor(u.y), dn = ugRow(u.y), f = ugFold(tIdx(X, Y)), sx = u.x - X + (f % S.W), sy = u.y - Y + ((f / S.W) | 0), here = dn ? ugCaveAt(tIdx(X, Y)) : null;
+  const near = !S.ug ? [] : S.ug.c.filter((c) => !c.deep && c !== here && Math.sqrt(dist2(sx, sy, c.x + 0.5, c.y + 0.5)) - c.r <= UG.reach), fresh = near.filter((c) => !ugKnows(u.owner, c));
   for (const c of fresh) c.kn[u.owner] = 1;
   if (S.players[u.owner].stats) S.players[u.owner].stats.surveys = (S.players[u.owner].stats.surveys || 0) + 1;
-  const x = Math.floor(u.x), y = Math.floor(u.y);
+  if (dn) {
+    if (fresh.length) postMsg(u.owner, `Survey: ${fresh.length === 1 ? 'another cave lies' : `${fresh.length} more caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'}. Bore into it from this cave's floor.`, X, Y, 'good');
+    else postMsg(u.owner, near.length ? 'Survey: no more caves near here than you know of.' : `Survey: no other cave within ${UG.reach} tiles.`, X, Y, 'info');
+    ucHeard(u);
+    return;
+  }
+  const x = X, y = Y;
   if (fresh.length) postMsg(u.owner, `Survey: hollow ground below. ${fresh.length === 1 ? 'A cave lies' : `${fresh.length} caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'} on the Underground view (U). Bore into it to open it.`, x, y, 'good');
   else postMsg(u.owner, near.length ? 'Survey: no more hollow ground here than you know of.' : `Survey: solid rock within ${UG.reach} tiles. Survey somewhere else.`, x, y, 'info');
 }
@@ -488,7 +494,7 @@ function ugSees(p, T) {
 function ugHash(int, num) {
   int(S.ug.rows); int(S.ug.k);
   for (const c of S.ug.c) { int(c.id); int(c.op); int(c.nat); int(c.n); for (const v of c.kn) int(v); }
-  for (const T of S.tunnels || []) if (tunCave(T)) { int(T.cave || 0); int(T.p[T.p.length - 1]); }
+  for (const T of S.tunnels || []) if (tunCave(T)) { int(T.cave || 0); int(T.p[T.p.length - 1]); if (T.plug) int(-97); }
   for (const u of S.bots) if (!u.dead && u.task && u.task.type === 'survey') { int(u.id); num(u.task.w); }
   if (S.hubs) hubHash(int); // (links by rail under way: js/hubs.js)
   if (S.uc) ucHash(int, num); // (what lies far under them: js/deep.js)

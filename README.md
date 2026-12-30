@@ -1649,7 +1649,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   (`b.away`, out of `S.buildings` and `S.bAt`, still in `S.byId` with its goods) and `BOTS.basetruck` takes its place; `S.mcb` holds each one on the move
   (`k` pack, drive or set), `players[p].moved` says the one move is used. Shots at either land on the truck (`baseTruckHit`); the truck lost, its colony is out
   (`eliminate(p, by, 'truck')`). A landing in a cave tells every rival of that cave (`c.kn` 3), so their attacks find it. The last way into its cave can't be
-  dismantled (`baseLastWay`), and shot down it becomes an open shaft (`baseShaft`). Drawn by `drawBaseTruck`; its art loads with Titanium's (`ensureAdvArt`) and
+  dismantled (`baseLastWay`), and shot down it becomes an open shaft (`baseShaft`), unless a filled opening is left that can be dug out. A Grader may close every one (Cave in). Drawn by `drawBaseTruck`; its art loads with Titanium's (`ensureAdvArt`) and
   only then. Mission: *On the Move*. Tests: `tools/base-move-test.js`, `tools/base-move-e2e.js`.
 - **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → The land), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
   ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles, the Daily
@@ -1668,7 +1668,10 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   `UG.most` 16 in all), the same for every colony by the map's symmetry, the first within `UG.near` (24) tiles of the Command Base, in groups `UG.apart` (4 to 9) tiles from edge to edge, so one can be dug from
   another. In each: Ore and Crystal `UG.rich` (2.5) times a field's, some Stone, Uranium in a Nuclear race, and with the Murmur on a nest in half of them (`UG.nest`), never in the one nearest home.
 - **Openings and knowing.** A natural opening (a tunnel of no one's, `nat: 1`, with no portals) is there on one cave a colony on Huge maps and up, below that in a third of the games; everyone sees it and may walk down.
-  The rest are sealed. `kn[p]` is what each colony knows of a cave: 1 a rough patch (**Survey**, V on the Tunneler: `UG.survey` 15 s, hollow ground within `UG.reach` 15 tiles, off by up to `UG.fuzz` 2), 2 its outline
+- **Closing one** (the owner, Dec 29 2026). A Grader's Cave in on or beside a natural opening, on either level, fills it (`caveWayAt`, `caveWayJob`, `caveWayDone` in js/sim.js: site kinds `plug` and `uncave`, `CAVE.time`; `T.plug` 1, and `tunOpen` is false). The same tool, anyone's, digs a filled one out, and a
+  caved-in tunnel into a cave beside a standing portal. A Grader shut in a cave may work in the zone round itself, so it always gets out. Every way in may be closed; the way down to the Underway may not. Tests: `tools/cave-ways-test.js`.
+- **Megastructures in caves.** `caveBan` (js/world.js) keeps only the Reservoir, the Leveler, the Atmosphere Engine, the Orbital Lift, the Lance and the Sundering Ray on the surface.
+  The rest are sealed. `kn[p]` is what each colony knows of a cave: 1 a rough patch (**Survey**, V on the Tunneler: `UG.survey` 15 s, hollow ground within `UG.reach` 15 tiles, from the surface or from inside a cave, off by up to `UG.fuzz` 2), 2 its outline
   (drilled within `UG.hear` 4 tiles, or its natural opening), 3 all of it: it broke in, has a robot inside, heard the drilling and then the way opened, or a robot or building of its own within `UG.see` 14 tiles
   of an end saw traffic go in or out (`ugLearn`, `ugSees`). Below 3 what stands in it is hidden (`ugHides`), from a person and a rival alike.
 - **In and out.** A Bore whose last tile is in the patch goes for the nearest open floor by itself (`ugBoreFace`, `ugBrokeIn`); one can also start in a cave, for the surface or the next cave. A tunnel with an end in a cave
@@ -1721,7 +1724,7 @@ else in the code: the guide and the page take it from there.
   way to them (`goGarrison`); and with every Hauler down below and the road up gone (the portal above shot down), the Workers at the base carry goods by hand, as with no Hauler at all, until one is back (`ucHaulersCut`, in `dispatch` and `haulWhy`): before, the new portal waited for good for materials nobody up there might carry. All four only with `S.uc.open`: every other game plays as it did. The rest are the rules of every game, and only how far it is differs: a carrier too low for the jobs that wait fills up first, and not past enemies (`carrierWaits`, `fillBarred`: a dry Fuel Station down there gets its Fuel
   from the surface by a lone Tanker with 53 left); a Worker reckons its way back to a charger (`paveShort`) by the nearest way down (`cmdLeg`), since the cavern doesn't lie under the map as a cave does: as on the plan (`ugD`) it came to 35 tiles for a walk of 97, or to 187 for one of 41; and an army sent there looks for its ways a few robots a step (`routeFull`), with the rows down
   there counted in how big the map is.
-- **What is there.** Crystal `UC.crystal` 8 times a surface tile's (77 on Normal; 82 tiles and 6,300 on Huge and up, 20 and 1,500 on Small), Uranium 5 times (20; 16 and 320), in a Nuclear race alone.
+- **What is there.** Crystal `UC.crystal` 8 times a surface tile's (77 on Normal; 82 tiles and 6,300 on Huge and up, 20 and 1,500 on Small), Uranium 5 times (20; 16 and 320), in a Nuclear race alone. Titanium with Titanium goods on: 2 to 8 groups of four deposits of `UC.titan.amount` 240 by the map's size (`ucTitan`), one near each way in; laid beside the layout, not in it, and a saved game whose cavern is open gets it on loading.
 - **What has been seen** (the owner, Dec 24 2026: "so there's something to explore"). The minimap shows only the ground a colony or its allies have seen, black for the rest. `S.uc.seen` has a bit for each block of 2 by 2 tiles, a colony each, filled by `ucSight` twice a second: all within `UC.sight` 9.2 tiles of its robots, its finished buildings and the foot of its way down.
   `ucSaw(p, t)` reads it, allies' share included; FIND, the panel's Deposits and where Link by rail puts a station go by it, and no rule does. What is yours or an ally's shows seen or not (robots, buildings, your border, your armies' fronts, arrows and targets), and so do the ways down you know of, the view's frame and the root the Murmur take. An enemy, the Murmur, a deposit or falling rock shows only on ground that has been seen. An Observer, a replay and a finished game show all of it.
 - **The hum** (`ucTick`, twice a second). `S.uc.stir`, 0 to 100: each drill at work (`UC.drills`: Crystal Tap, Ore Mine, Quarry; anyone's, and with Titanium on those that run on Machine Parts too: `ucWorks`) adds 1.5 a minute, and it falls by 3 all the time, so two never wake them, 4 do in 33 minutes, 6 in 17, 8 in 11, 12 in 7. From 75 it is *loud* (a warning),
@@ -2293,7 +2296,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Hidden seams (`S.seams`) don't exist until a drill first surveys: then `t3SeamsMake` makes them once from the map's
     seed (`hash2`, no use of the game's random numbers): in each `SEAM.cell` (12) square, with chance `SEAM.chance`
     (0.6), a seam of `SEAM.size` (3 to 6) ground tiles around a point, Crystal `SEAM.crystalShare` (0.4) of them (never
-    on Argos), holding `SEAM.ore` (60) or `SEAM.crystal` (30), up to a fifth more. Each is `{ id, x, y, g, t, n, m, f }`
+    on Argos), holding `SEAM.ore` (60) or `SEAM.crystal` (30), up to a fifth more. Caves have seams of their own (`t3CaveSeams`, `S.seamR` the rows done). Each is `{ id, x, y, g, t, n, m, f }`
     (`f`: a bit per colony that found it), saved as is, checked by `checkSave` (ids in order, on the map, Ore or Crystal,
     tiles, amounts, bits) and hashed (`id`, `n`, `f`). A drill surveys `SEAM.survey[0]` (4) tiles the moment it stands
     (`b.svR`), a tile further every `SEAM.surveyEvery` (30) s of power out to `SEAM.survey[1]` (8) (`seamSurvey`: a ring
@@ -4626,6 +4629,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Rival boost (hidden):** tap the clock three times quickly, or press **`**, to give a rival a supply drop, 4 armed
   Warbots or 3 Workers at its Command Base (`BOOST` in `js/defs.js`, `boostRival` in `js/sim.js`), for a game you're
   winning too easily. The game pauses while it's open.
+  - **Knocked-out rivals** (`comeBack(p, how, head)`, `COMEBACK`; not in missions, Horde, co-op scenarios, Contingency or The Void Fleet): a fallen
+    rival is back with a new Command Base on open ground (`'land'`: `comeSpot`, `comeLand`; Ore, Crystal and oil are laid beside it if there is little)
+    or with every building it had at its fall that still stands (`'take'`: `P.fell`, noted by `noteFall`; an older save falls back on what stands near its
+    base). It keeps its record and research (`COME_KEEP`); its old plans go. **Rival truce** (`setTruce`, `S.truce`): every rival on one team (`S.teams`)
+    against you, until ended. Recorded as `~back` and `~truce` for replays; no records from such a game (`metaAssisted`).
+    Test: `tools/comeback-test.js`, `tools/comeback-e2e.js`.
   - **The planet on the setup screen** (`js/planet-slab.js`): `renderPreview` (`js/ui.js`) shows a map as a slab of land at a tilt, on Custom Game's
     first screen, in the lobby and in a mission's brief: `slabLand` works out heights and colors from `generateMap`'s own tiles (`previewTiles`, the same
     colors as the flat picture), `planetSlab` stands it up, `slabFrame` adds cloud shadows, glints on the water and a pulse at each place, 20 times a

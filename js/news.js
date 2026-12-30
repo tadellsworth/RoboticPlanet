@@ -26,6 +26,13 @@ const NEWS = [
   ] },
   { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold, and a base that moves', items: [
     ['Grow lamps: live underground', 'In a cave, a Grove Lamp grows stalks for Fiber, and a Farm Lamp makes farm ground where Bio Farms grow Fuel. Both are on the Terraform tab.', { card: 'lamps', name: 'Grow Lamps', line: 'Grow Fiber and Fuel in a cave' }],
+    ['Close a cave with rock', 'A Grader\'s Cave in fills a cave\'s entrance, from above or from inside. Anyone\'s Grader can dig it out again.', 'small'],
+    ['Megastructures in caves', 'Build the Shield Dome, Arrival City, the Deep Core, the Great Uplink or the Mandate Array down in a cave.', 'small'],
+    ['More to dig underground', 'With Titanium on, the Underway has groups of it. Seam Drills now find seams under cave floors too.', 'small'],
+    ['Survey from inside a cave', 'A Tunneler in a cave can now find the caves near it, then bore to them. You never have to come up.', 'small'],
+    ['Cave in from below', 'A Grader inside a cave can now close a tunnel you bored there. Use Cave in right beside its portal.', 'small'],
+    ['Grow lamps light up', 'The Grove Lamp and the Farm Lamp stood dark in caves. Now they glow.', 'small'],
+    ['Bring back knocked-out rivals', 'Press ` in a solo game for Boosts. A fallen rival can land again or take back its colony. A new truce makes rivals fight only you.', 'small'],
     ['Friends', 'Add friends with a code, see who is online or in a game, and invite them to your room with one click. Sign in with Google to use it.', { card: 'friends', name: 'Friends', line: 'See who is online, and invite them' }],
     ['Fog of war', 'Turn it on under Advanced. You see only the ground around your robots and buildings, so you have to scout. Rivals can\'t see through it either.', { card: 'fog', name: 'Fog of War', line: 'Scout the map to see it' }],
     ['Choose your own keys', 'Click Change keys in Settings, then press the key you want. If something else has it, the two swap.', 'small'],

@@ -232,6 +232,7 @@ function hubCross(p, A, B, ban = []) {
     const x = ka === la && kb === lb ? [a, b] : ka === lb && kb === la ? [b, a] : null;
     if (!x || x.some((t) => ban.includes(t))) continue;
     if (T.nat) {
+      if (T.plug) continue;
       if (x.some((t) => (S.owner[t] >= 0 && S.owner[t] !== p) || (S.rail[t] && wayOwner(t) !== p))) continue;
       take(hubFar(A.st, x[0]) + hubFar(B.st, x[1]), { k: 'opening', T, x, list: [], secs: 0 });
       continue;
