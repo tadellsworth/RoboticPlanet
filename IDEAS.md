@@ -2943,6 +2943,7 @@ army's card in three clicks, with **Defend a front** and **Push to a line**; Dec
 - **Landing**: (the Theater commander does it since Dec 30 2026; an army of its own still can't) gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
 - **Air, Missile and Sea commanders**: built Dec 30 2026 (README "The Missile, Air and Sea commanders"), with help for a pushing army.
   Measured over many seeds Dec 30 (README). Still open: the defaults after the owner has played.
+- Night art still to draw (Dec 30 2026): the Sluice, the Sap Head and its exit have a glow around them but no lit windows or lamps of their own.
 - Test note (Dec 29 2026): `tools/orders-fuzz-test.js --only deep` says ucRoad did nothing there; it did so before these commanders too (the spots it draws at random).
 - **Theater commander**: built Dec 30 2026 (README). Landings, guards at home and several bases at once: built the same day. Still open: Ammo for an army on a far shore (it has what it carried), and landings by air.
 - **Siege**: surrounds a strong base, cuts its roads, wears it down with Mortar Pits (the player approves building).
