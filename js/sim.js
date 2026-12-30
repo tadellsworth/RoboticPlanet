@@ -7158,6 +7158,7 @@ function t4Job(owner, tool, t, where) {
   if (tool === 'cave') {
     if (where) return { why: where };
     if (t4CaveTarget(owner, t) < 0 && !(S.tunnels && tunCaveOk(owner, t))) return { why: 'Cave in: on a Murmur tunnel (the raised ridge with the veins), right beside a tunnel exit or an enemy Sap Exit, or over a tunnel (near where you heard drilling).' };
+    if (t4CaveTarget(owner, t) < 0) { const h = tunUnderTile(t, 1); if (h.length && h.every((q) => baseLastWay(owner, q.T))) return { why: BASE_LAST_WAY }; }
     return { k: 'cave', to: S.elev[t], n: 1, cost: {}, yieldN: 0, time: CAVE.time };
   }
   const K = EW.kinds[tool], k = K.k;
@@ -8055,6 +8056,9 @@ function tunUnderTile(t, r, sky) {
     for (let k = 1; k <= top; k++) {
       const x = T.p[k] % S.W, y = (T.p[k] / S.W) | 0, d = Math.max(Math.abs(x - i), Math.abs(y - j));
       if (d <= r && d < bd) { bd = d; best = k; }
+    }
+    if (best < 0 && !sky && T.op && top >= 1 && ugRow(j)) for (const [e, k] of [[0, 1], [T.p.length - 1, top]]) { // (down in a cave: right by its end there)
+      if (Math.max(Math.abs((T.p[e] % S.W) - i), Math.abs(((T.p[e] / S.W) | 0) - j)) <= r) best = k;
     }
     if (best >= 0) out.push({ T, k: best });
     else if (T.u && !T.op) { const f = T.p[Math.min(T.d, T.p.length - 1)]; if (Math.max(Math.abs((f % S.W) - i), Math.abs(((f / S.W) | 0) - j)) <= r) out.push({ T, k: Math.min(T.d, T.p.length - 1) }); }
@@ -10078,6 +10082,154 @@ function boostRival(p, kind) {
   }
   if (n) { P.boosts = (P.boosts || 0) + 1; addFx('ring', L.x + 0.5, L.y + 0.5, { color: PLAYER_COLORS[p] }); }
   return n;
+}
+
+/* ------------------------------------------------------------------ knocked-out rivals brought back, and the rival truce (the hidden menu) */
+
+/** Colony p falls to `by`: what it had is noted (P.fell), for the hidden menu to give back (comeBack). */
+function noteFall(p, by) {
+  const P = S.players[p], L = getE(P.lander), ids = [];
+  if (!P.ai || S.mission || S.mode === 'colony') return;
+  for (const b of S.buildings) if (!b.dead && b.built && (b.owner === p || b.id === P.lander)) ids.push(b.id);
+  let x = L ? L.x : 0, y = L ? L.y : 0;
+  if (!L) { const l = ids.map((id) => getE(id)).filter(Boolean); if (l.length) { x = Math.round(l.reduce((a, b) => a + b.x, 0) / l.length); y = Math.round(l.reduce((a, b) => a + b.y, 0) / l.length); } }
+  P.fell = { by, t: S.time, x, y, ids };
+}
+/** Can rivals come back, or be at truce, in this game? '' or why not. */
+function comeOff() {
+  return !S || S.mode === 'colony' || S.mission || S.horde || S.scen || S.contingency || S.vf || S.watch ? 'Not in this kind of game.' : '';
+}
+/** The rivals knocked out (the hidden menu). */
+function fallenRivals() { return comeOff() ? [] : S.players.filter((P) => P.id !== 0 && P.ai && P.out && !P.absent && !isWild(P.id)); }
+/** The buildings of fallen colony p still standing, whoever holds them (its Command Base among them). */
+function fallenHas(p) {
+  const P = S.players[p], F = P.fell, L = getE(P.lander);
+  if (F) return F.ids.map((id) => getE(id)).filter((b) => b && !b.dead && b.built && !isWild(b.owner));
+  // (It fell before that was noted: its Command Base, and what other rivals hold round it.)
+  if (!L || L.dead) return [];
+  const r2 = COMEBACK.old * COMEBACK.old;
+  return S.buildings.filter((b) => !b.dead && b.built && (b === L || (b.owner > 0 && !isWild(b.owner) && b.type !== 'lander' && dist2(b.x, b.y, L.x, L.y) <= r2)));
+}
+
+/**
+ * Where a colony coming back lands: open, level ground nobody holds, as far from everyone else's buildings as there is room
+ * for (COMEBACK.far), with Ore, Crystal and Stone near; with `at`, as near that place as can be. A tile, or -1.
+ */
+function comeSpot(p, at) {
+  const W = S.W, H = S.H, n = new Map(), bs = S.buildings.filter((b) => !b.dead && b.owner >= 0 && b.owner !== p && b.y < H);
+  for (let t = 0; t < W * H; t++) if (S.zone[t] >= 0) n.set(S.zone[t], (n.get(S.zone[t]) || 0) + 1);
+  const list = [];
+  for (let j = 5; j < H - 5; j++) for (let i = 5; i < W - 5; i++) {
+    const t = j * W + i;
+    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.road[t] || (S.owner[t] >= 0 && S.owner[t] !== p) || (n.get(S.zone[t]) || 0) < 400) continue;
+    let open = 0;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const u = t + b * W + a; if (S.terrain[u] === T_GROUND && S.elev[u] === S.elev[t] && !S.bAt[u] && !S.ramp[u]) open++; }
+    if (open < 23) continue;
+    let near = Infinity;
+    for (const b of bs) near = Math.min(near, dist2(b.x, b.y, i, j));
+    list.push({ t, i, j, near: Math.sqrt(near) });
+  }
+  for (const far of at ? COMEBACK.far.slice(-2) : COMEBACK.far) {
+    const l = list.filter((c) => c.near >= far);
+    for (const c of l) {
+      if (at) { c.s = -dist(c.i, c.j, at.x, at.y); continue; }
+      const got = { [R_ORE]: 0, [R_CRYSTAL]: 0, [R_BOULDER]: 0 };
+      for (let b = -9; b <= 9; b += 1) for (let a = -9; a <= 9; a += 1) if (inMap(c.i + a, c.j + b)) { const r = S.res[c.t + b * W + a]; if (r in got) got[r]++; }
+      c.s = Math.min(c.near, 45) * 0.4 + Math.min(8, got[R_ORE]) + Math.min(8, got[R_CRYSTAL]) + Math.min(4, got[R_BOULDER]);
+    }
+    l.sort((a, b) => b.s - a.s || a.t - b.t);
+    for (const c of l.slice(0, 60)) if (deploySpot(p, c.i, c.j, S.zone[c.t], BDEFS.lander.terr) === c.t) return c.t;
+  }
+  return -1;
+}
+
+/** Colony p's new Command Base at tile t, with its starter roads, and Ore, Crystal and oil by it if there is little. */
+function comeLand(p, t) {
+  const W = S.W, x = t % W, y = (t / W) | 0, P = S.players[p], res = S.res.slice(0, W * S.H), amt = S.amt.slice(0, W * S.H);
+  const L = addBuilding(p, 'lander', x, y, true);
+  P.lander = L.id; L.ammoKeep = AI_LANDER_AMMO;
+  homeFieldFloor([{ x, y }], S.settings, null, null, true);
+  for (let u = 0; u < res.length; u++) if (S.res[u] !== res[u]) {
+    if (S.bAt[u] || S.road[u] || S.plan[u] || (S.rail && S.rail[u]) || S.pipe[u] || (S.owner[u] >= 0 && S.owner[u] !== p)) { S.res[u] = res[u]; S.amt[u] = amt[u]; continue; } // (not under anyone's things)
+    clearDecor(u); markDirty(u % W, (u / W) | 0);
+  }
+  if (S.ocean) seaUp(L);
+  computeTerritory(); starterRoads(L);
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) markDirty(x + a, y + b);
+  return L;
+}
+
+/**
+ * The hidden menu's Bring back: knocked-out rival p is in the game again. how 'land': a new Command Base on open ground, with what a
+ * new game starts with. how 'take': every building it had that still stands is its own again, whoever holds it (a rival's robots
+ * inside shut down, yours walk out), its Command Base too, or a new one as near as can be where that is gone. `head`: Head
+ * start, more goods and robots (COMEBACK.head). Its plans start afresh; its research and its record stay. '' or why not.
+ */
+function comeBack(p, how, head) {
+  const P = S.players[p], off = comeOff();
+  if (off) return off;
+  if (!fallenRivals().includes(P)) return 'That rival is still in the game.';
+  const has = how === 'take' ? fallenHas(p) : [], F = P.fell, base = has.find((b) => b.id === P.lander);
+  if (how === 'take' && !has.length) return 'None of its buildings are left. Use Fresh landing.';
+  let t = -1;
+  if (!base) { const mid = F || has[0]; t = comeSpot(p, how === 'take' && mid ? { x: mid.x, y: mid.y } : null); if (t < 0) return `There is no open ground left for ${playerName(p, true)} to land on.`; }
+  const by = base ? base.owner : F ? F.by : -1;
+  for (const b of S.buildings) if (b.was === p) delete b.was;
+  for (const k of Object.keys(P)) if (!COME_KEEP.includes(k)) delete P[k];
+  P.out = false; P.aiT = 0; P.nextAttack = 0; S.brought = (S.brought || 0) + 1; P.stats.back = (P.stats.back || 0) + 1;
+  for (const e of has) {
+    const from = e.owner, inside = S.bots.filter((u) => !u.dead && u.inside === e.id && u.owner === from);
+    if (from === p) continue;
+    if (S.players[from] && S.players[from].ai) for (const u of inside) killBot(u, true);
+    releaseBotsFrom(e, false);
+    for (const k of ['prio', 'smode', 'reject', 'drain', 'cap', 'aiHot', 'keepW', 'keepWk', 'keepHl', 'keepTk', 'keepTn', 'aiCrew', 'takenFrom', 'takenAt', 'orders']) delete e[k];
+    if (!BDEFS[e.type].airdrop) delete e.airSupply;
+    e.paused = !!e.sunk; if (e.gl) e.gl.fix = 0;
+    e.fixLeft = 0; e.fixer = 0; e.timer = 0; e.garrison = []; e.garInc = 0;
+    e.owner = p; e.tgt = 0; clearFocus(e); e.mode = 'alt';
+    e.armor = Math.max(e.armor, BDEFS[e.type].armor);
+    markDirty(e.x, e.y);
+  }
+  if (has.length) { S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; computeTerritory(); }
+  const L = base || comeLand(p, t), r2 = COMEBACK.clear * COMEBACK.clear;
+  // (A rival captor's warbots standing over the base would only take it again.)
+  if (base && by > 0 && by !== p && S.players[by] && S.players[by].ai) for (const u of S.bots) if (!u.dead && !u.inside && u.owner === by && isArmy(u) && dist2(u.x, u.y, L.x, L.y) <= r2) killBot(u, true);
+  L.lastHit = -99; L.ammoKeep = AI_LANDER_AMMO;
+  const put = (type, k) => { for (; k > 0; k--) { const u = addBot(p, type, L.x, L.y); if (type === 'warbot') u.ammo = WARBOT_AMMO; enterBuilding(u, L); } };
+  const dark = hollowOn() || caveTile(tIdx(L.x, L.y));
+  if (how === 'take') { for (const k in COMEBACK.crew) put(k, COMEBACK.crew[k]); put('warbot', COMEBACK.guard); }
+  else { for (const k in START_BOTS) put(dark && k === 'agribot' ? 'worker' : k, START_BOTS[k]); put('warbot', START_WARBOTS); }
+  for (const g in START_STOCK) L.stock[g] = Math.max(L.stock[g] || 0, START_STOCK[g]);
+  if (head) { for (const k in COMEBACK.head.bots) put(k, COMEBACK.head.bots[k]); for (const g in COMEBACK.head.goods) bump(L.stock, g, COMEBACK.head.goods[g]); }
+  addFx('ring', L.x + 0.5, L.y + 0.5, { color: PLAYER_COLORS[p], r: 3, life: 1.5 });
+  logEvent({ t: S.time, k: 'back', p, q: p });
+  postMsg(ME, how === 'take' ? `${playerName(p)} is back and holds ${has.length} of its old buildings.` : `${playerName(p)} is back, with a new Command Base.`, L.x, L.y, 'warn');
+  return '';
+}
+/** What a colony coming back keeps of its record (the rest is its old plans). */
+const COME_KEEP = ['id', 'absent', 'ai', 'mult', 'boon', 'lander', 'stats', 'made', 'madeBots', 'style', 'tech', 'tools', 'refits', 'boosts'];
+
+/** Can the rivals' truce be set in this game? '' or why not. (Teams have theirs already; it takes two rivals.) */
+function truceOff() {
+  if (comeOff()) return comeOff();
+  if (S.teams && !S.truce) return 'This game has teams already.';
+  return S.players.filter((P) => P.id !== 0 && P.ai && !P.absent && !isWild(P.id)).length < 2 ? 'It takes two rivals.' : '';
+}
+/** The hidden menu's Rival truce: with it on, every rival is on one team against you (S.teams); off, each is on its own again. '' or why not. */
+function setTruce(on) {
+  const why = truceOff();
+  if (why) return why;
+  if (!!S.truce === !!on) return '';
+  if (on) { S.truce = true; S.teams = S.players.filter((P) => !isWild(P.id)).map((P) => (P.id === 0 ? 0 : 1)); }
+  else { delete S.truce; delete S.teams; for (const b of S.buildings) delete b.was; for (const P of S.players) { delete P.down; delete P.help; } }
+  S.truced = true; // (no records from this game: metaAssisted)
+  // (Whom each was after is thought out again; a march or raid on what is now a friend goes home.)
+  for (const P of S.players) if (P.ai && P.id !== 0 && !P.out) {
+    for (const k of ['rival', 'rivalLeft', 'rivalUntil', 'siegeAt', 'soften', 'massFor', 'raid', 'stormOn', 'turtle']) delete P[k];
+    if (on) { for (const r of S.rallies.filter((q) => q.owner === P.id && (S.owner[tIdx(Math.floor(q.x), Math.floor(q.y))] ?? -1) !== 0)) recallRally(r.id); P.march = 0; }
+  }
+  computeTerritory();
+  return '';
 }
 
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
@@ -12660,6 +12812,7 @@ function eliminate(old, by, how) {
   // (Captured with a teammate still standing: down, not out for good. Its team can take the base back: FALLEN.)
   const down = !how && canFallDown(old);
   logEvent({ t: S.time, k: 'out', p: old, q: by, how: how || 'capture' }); // (the game's story: see S.log)
+  noteFall(old, by);
   P.out = true;
   if (S.hj) for (let t = 0; t < S.hj.length; t++) if (S.hj[t] === old) mandateFree(t, 'out'); // (what it held breaks free first, its robots going home: MANDATE)
   if (down) {

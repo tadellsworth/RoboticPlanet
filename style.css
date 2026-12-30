@@ -1248,6 +1248,9 @@ canvas.chart.small { height: 110px; }
 .boost-head small { margin-left: auto; color: var(--muted); }
 .boost-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
 .boost-you { border-color: rgba(56,212,255,0.45); }
+.back-one { margin: 8px 0; }
+#bo-body .back-row { grid-column: 1 / -1; }
+.back-row .tchip { margin-top: 4px; }
 .ban-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ban-chip.on { background: rgba(255,90,110,0.16); border-color: rgba(255,90,110,0.7); color: #ffb3cf; }
 .ban-row .hint { margin: 6px 0 0; }

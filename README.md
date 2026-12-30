@@ -1650,7 +1650,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   `UG.most` 16 in all), the same for every colony by the map's symmetry, the first within `UG.near` (24) tiles of the Command Base, in groups `UG.apart` (4 to 9) tiles from edge to edge, so one can be dug from
   another. In each: Ore and Crystal `UG.rich` (2.5) times a field's, some Stone, Uranium in a Nuclear race, and with the Murmur on a nest in half of them (`UG.nest`), never in the one nearest home.
 - **Openings and knowing.** A natural opening (a tunnel of no one's, `nat: 1`, with no portals) is there on one cave a colony on Huge maps and up, below that in a third of the games; everyone sees it and may walk down.
-  The rest are sealed. `kn[p]` is what each colony knows of a cave: 1 a rough patch (**Survey**, V on the Tunneler: `UG.survey` 15 s, hollow ground within `UG.reach` 15 tiles, off by up to `UG.fuzz` 2), 2 its outline
+  The rest are sealed. `kn[p]` is what each colony knows of a cave: 1 a rough patch (**Survey**, V on the Tunneler: `UG.survey` 15 s, hollow ground within `UG.reach` 15 tiles, from the surface or from inside a cave, off by up to `UG.fuzz` 2), 2 its outline
   (drilled within `UG.hear` 4 tiles, or its natural opening), 3 all of it: it broke in, has a robot inside, heard the drilling and then the way opened, or a robot or building of its own within `UG.see` 14 tiles
   of an end saw traffic go in or out (`ugLearn`, `ugSees`). Below 3 what stands in it is hidden (`ugHides`), from a person and a rival alike.
 - **In and out.** A Bore whose last tile is in the patch goes for the nearest open floor by itself (`ugBoreFace`, `ugBrokeIn`); one can also start in a cave, for the surface or the next cave. A tunnel with an end in a cave
@@ -4608,6 +4608,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Rival boost (hidden):** tap the clock three times quickly, or press **`**, to give a rival a supply drop, 4 armed
   Warbots or 3 Workers at its Command Base (`BOOST` in `js/defs.js`, `boostRival` in `js/sim.js`), for a game you're
   winning too easily. The game pauses while it's open.
+  - **Knocked-out rivals** (`comeBack(p, how, head)`, `COMEBACK`; not in missions, Horde, co-op scenarios, Contingency or The Void Fleet): a fallen
+    rival is back with a new Command Base on open ground (`'land'`: `comeSpot`, `comeLand`; Ore, Crystal and oil are laid beside it if there is little)
+    or with every building it had at its fall that still stands (`'take'`: `P.fell`, noted by `noteFall`; an older save falls back on what stands near its
+    base). It keeps its record and research (`COME_KEEP`); its old plans go. **Rival truce** (`setTruce`, `S.truce`): every rival on one team (`S.teams`)
+    against you, until ended. Recorded as `~back` and `~truce` for replays; no records from such a game (`metaAssisted`).
+    Test: `tools/comeback-test.js`, `tools/comeback-e2e.js`.
   - **The planet on the setup screen** (`js/planet-slab.js`): `renderPreview` (`js/ui.js`) shows a map as a slab of land at a tilt, on Custom Game's
     first screen, in the lobby and in a mission's brief: `slabLand` works out heights and colors from `generateMap`'s own tiles (`previewTiles`, the same
     colors as the flat picture), `planetSlab` stands it up, `slabFrame` adds cloud shadows, glints on the water and a pulse at each place, 20 times a
