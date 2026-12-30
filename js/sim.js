@@ -27168,6 +27168,7 @@ function modsSetup(humans) {
 function modFuelRate() { return modOn('fuel') ? MODS.fuel.rate : 1; }
 /** Why people can't build `type` in this game, or '' (from the place order: the computer places its own buildings). */
 function modNoBuild(type) {
+  if (S && S.horde && BDEFS[type].disrupt) return `No ${BDEFS[type].name}s in Horde: they do nothing to the Murmur.`; // (one an older save has stays)
   return modOn('noturret') && MODS.noturret.types.includes(type) ? `No turrets in this game (a challenge): no ${BDEFS[type].name}s.` : '';
 }
 

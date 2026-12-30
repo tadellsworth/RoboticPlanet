@@ -29,6 +29,7 @@ const NEWS = [
     ['Commanders back up your armies', 'When an army with a commander attacks, Missiles and bombs hit the guns in front of it and cut the road behind them.', 'small'],
     ['Armies that march in order', 'A commander on Push sets off sooner, keeps Bulwarks in front and Railgunners behind, and avoids or destroys new Mortar Pits on the way.', 'small'],
     ['Missiles at Harrows', 'The Missile commander now fires at Harrows by itself. Or click a Harrow within a Silo\'s range and choose Fire missile.', 'small'],
+    ['No Disruptor Towers in Horde', 'They do nothing to the Murmur, so they are off the Build menu there. Any you already built stay.', 'small'],
     ['Frenzied Horde waves', 'In Horde, the Murmur no longer turn back under fire. They keep coming and fight whatever is in their way.', 'small'],
     ['Change the waves in Horde', 'Pause menu → Wave difficulty sets a new level during a Horde game, from the next wave on. Records count only if you keep one level.', 'small'],
     ['Bombers that come home', 'The Air commander sends no bomber where Flak would shoot it down, and calls one back if more Flak appears.', 'small'],

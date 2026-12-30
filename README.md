@@ -1770,7 +1770,8 @@ every device plays them alike and saves keep them. **Half Fuel**: Refineries and
 4 Workers, 2 Haulers and 2 warbots more (`modsSetup`, from newGame). **Scarce Crystal**: Crystal clusters and every
 Command Base's Crystal halved at the landing. **Fragile robots**: `damageBot` multiplies by `MODS.fragile.takes` (1.5).
 **No turrets**: the `place` order refuses Pulse Turrets, Minigun Nests, Mortar Pits and Disruptor Towers to people
-(`modNoBuild`; the Build menu leaves them out), while the computer places its own. The ones on are named on
+(`modNoBuild`; the Build menu leaves them out), while the computer places its own. (`modNoBuild` also keeps the Disruptor Tower out of
+every game with Horde's waves, `S.horde`, as it does nothing to the Murmur; one in an older save stays.) The ones on are named on
 Custom Game's first screen (◆ in Advanced on each with a badge), in the summary under Play, one line of the briefing (`modsBriefing`,
 `MODS[k].brief`), the pause menu (`#p-mods`) and the lobby's summary.
 
