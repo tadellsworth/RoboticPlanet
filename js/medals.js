@@ -103,7 +103,7 @@ function medalSend() {
   if (!netCan('icon') || NET.started) return;
   const ic = medalMine(), me = MEDALS_OWNED.includes(ic) ? acctMe() : null;
   const card = netCan('card') ? cardMine() : null; // (js/playercard.js: none when it's hidden)
-  netLobbySend({ t: 'icon', ic, ...(card ? { card } : {}), ...(me ? { key: me.token } : {}) });
+  netLobbySend({ t: 'icon', ic, ...(card ? { card } : {}), ...(me ? { key: me.token } : {}), ...(netCan('friend') && frOn() ? { fk: PAL.st.ticket } : {}) }); // (fk: js/friends.js)
 }
 
 function medalPaint() {

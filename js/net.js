@@ -283,7 +283,7 @@ function netTame(x, depth) {
 /** ...and nothing in them this version of the game doesn't have (js/mpui.js mpKnown): a name off a list, a count, a map. */
 function netSettings(st) { st = netTame(st); return typeof mpKnown === 'function' ? mpKnown(st) : st; }
 
-const NET_OWN = ['hello', 'lobby', 'error', 'start', 'pong', 'note'];
+const NET_OWN = ['hello', 'lobby', 'error', 'start', 'pong', 'note', 'friend'];
 const NET_PART_MS = 180e3; // a big message none of whose pieces has come for this long isn't coming any more
 function netIn(text) {
   const quiet = NET.heard ? Date.now() - NET.heard : 0; // (how long nothing had come)
@@ -332,6 +332,7 @@ function netIn(text) {
       netRemember(!(MP.on && S && S.winner >= 0 && !S.contingency)); // (the line back on the end screen: that game is over, nothing to rejoin)
       if (NET.onStart) NET.onStart(m);
       return;
+    case 'friend': if (typeof frSeat === 'function') frSeat(m); return; // (Add friend, answered: js/friends.js)
     case 'pong':
       // (the round trip, timed here: the relay's answer carries no clock, and an old one's echoed `at` isn't needed)
       if (NET.pingSent) { NET.ping = Math.round(netClock() - NET.pingSent); NET.pingSent = 0; }

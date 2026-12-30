@@ -13,7 +13,7 @@
  *                                                                        medals.js) or 403 { why: 'code' | 'used' }
  *   POST   /account/signout  Authorization                          → 200 { ok: true } (this device's session ends)
  *   DELETE /account          Authorization                          → 200 { ok: true } (everything kept is deleted, their
- *                                                                        name and times on the leaderboards too: leaders.js;
+ *                                                                        name and times on the leaderboards, and their friends, too: leaders.js, friends.js;
  *                                                                        kept: true if the owner keeps them off those, for
  *                                                                        which a scrambled number stays there)
  *   Any other answer is JSON { ok: false, why }: 401 { why: 'session' } (no session, or it ended: sign in again),
@@ -48,6 +48,7 @@
 import { corsFor } from './saves.js';
 import { verifyGoogleToken, GOOGLE_CLIENT_ID } from './google.js';
 import { CODES, codeText } from './medals.js';
+import { forgetFriends } from './friends.js';
 
 const DAY = 86400e3;
 export const ACCT = {
@@ -138,10 +139,10 @@ export async function handleAccount(request, env, verify = verifyGoogleToken) {
   const since = Math.max(0, Math.floor(+url.searchParams.get('since') || 0));
   // Their leaderboard name and times go with the account: first, so a failure leaves something to try again from; and once
   // more when the account is gone, as another device of theirs may have been joining at that very moment.
-  if (op === 'forget' && env.LEADERS) {
+  if (op === 'forget' && (env.LEADERS || env.FRIENDS)) {
     const who = await store(m[1]).fetch('https://account/who', { method: 'POST', headers });
     if (who.status !== 200) return pass(who);
-    const leave = async () => { try { const r = await env.LEADERS.get(env.LEADERS.idFromName('leaders')).fetch('https://leaders/leave', { method: 'POST', headers: { 'x-sub': m[1] }, body: '{}' }); return r.status === 200 ? await r.json() : null; } catch (e) { return null; /* not now */ } };
+    const leave = async () => { if (!(await forgetFriends(env, m[1]))) return null; if (!env.LEADERS) return {}; try { const r = await env.LEADERS.get(env.LEADERS.idFromName('leaders')).fetch('https://leaders/leave', { method: 'POST', headers: { 'x-sub': m[1] }, body: '{}' }); return r.status === 200 ? await r.json() : null; } catch (e) { return null; /* not now */ } };
     const left = await leave();
     if (!left) return reply(503, { ok: false, why: 'store' }, cors);
     const r = await store(m[1]).fetch('https://account/forget', { method: 'POST', headers });

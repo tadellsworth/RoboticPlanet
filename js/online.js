@@ -4,7 +4,8 @@
  *  - Each open page holds one quiet socket to the relay's Board (relay/src/board.js), which counts them: the number on
  *    the main menu's Multiplayer tile and the Multiplayer screen, with how many public games are waiting for players.
  *    Without a server that does it (or offline) the number and the list just aren't there, and nothing waits for them.
- *    The Board is told nothing else: not what's on screen, nor whether a game is on.
+ *    The Board is told nothing else: not what's on screen, nor whether a game is on. (Only with Friends on, which is asked for:
+ *    whose page it is, and whether a game is on: js/friends.js.)
  *  - Open games: the live list on the Multiplayer screen, and Join (a room's code, without having to know it). The Board
  *    says when the list has changed (a version number); the page asks for it when it has the list on screen.
  *  - The lobby: the host's Private / Public switch and how many places the game is for (settings.places, for the list
@@ -74,7 +75,7 @@ function onlineIn(text) {
     ON.want = m.v | 0;
     if (ON.v === ON.want - 1) ON.v = ON.want;
     onlineAsk();
-  } else return;
+  } else { if (typeof frIn === 'function') frIn(m); return; } // (friends: js/friends.js)
   onlineRender();
 }
 
@@ -82,6 +83,7 @@ function onlineIn(text) {
 function onlineTick() {
   const now = Date.now(), may = onlineMay();
   onlineRoom();
+  if (typeof frTick === 'function') frTick();
   ON.hidAt = document.hidden ? ON.hidAt || now : 0;
   const away = ON.hidAt && now - ON.hidAt > ON_HIDDEN && NET.state === 'off';
   if (ON.ws && (!may || away)) onlineClose();

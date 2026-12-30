@@ -75,7 +75,7 @@ new_sqlite_classes = ["Board"]
 # /leaders is then not there and pages show no board. Boards still go when their time is up, and whoever deletes their
 # account still takes their name and times with them. (Without the [[durable_objects.bindings]] block below, the boards are
 # gone too, but a deleted account's name and times would stay behind: privacy.html promises otherwise.)
-# To delete all that was kept, for good: a v7 that deletes the class ([[migrations]] tag = "v7", deleted_classes =
+# To delete all that was kept, for good: a new migration that deletes the class ([[migrations]] tag = "v8", deleted_classes =
 # ["Leaders"]), with the block below and the class in src/index.js taken out. Never remove a migration that has been deployed.
 [[durable_objects.bindings]]
 name = "LEADERS"
@@ -84,6 +84,17 @@ class_name = "Leaders"
 [[migrations]]
 tag = "v6"
 new_sqlite_classes = ["Leaders"]
+
+# Friends (src/friends.js): one Durable Object with who is friends with whom.
+# To take it back: [vars] FRIENDS_OFF = "1", as for the boards above; whoever deletes their account still takes their friends
+# with them. Never remove a migration that has been deployed. (A v8 could delete the class.)
+[[durable_objects.bindings]]
+name = "FRIENDS"
+class_name = "Friends"
+
+[[migrations]]
+tag = "v7"
+new_sqlite_classes = ["Friends"]
 
 # Limits per address (src/index.js, the top): Cloudflare's Rate Limiting bindings, counted per client address
 # (CF-Connecting-IP) at each Cloudflare location, free and with no storage. Periods can only be 10 or 60 seconds.
@@ -126,4 +137,9 @@ simple = { limit = 20, period = 60 }
 [[ratelimits]]
 name = "RL_LEADERS"     # leaderboards: reads, starts, times
 namespace_id = "41008"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "RL_FRIENDS"     # friends: the list, requests, answers
+namespace_id = "41009"
 simple = { limit = 60, period = 60 }
