@@ -823,6 +823,7 @@
         <button type="button" id="p-wallclock" class="p-sw-row" role="switch" aria-checked="true" title="Your own local time at the top of the screen, beside the game clock"><span>Local time</span><span class="p-sw" aria-hidden="true"><span class="p-sw-v">On</span><i></i></span></button>
         <button type="button" id="p-cursor" class="p-sw-row" role="switch" aria-checked="true" hidden title="Terrafall's own mouse pointer. It turns coral over anything you can click, and becomes a target over a rival when your army is selected"><span>Custom cursor</span><span class="p-sw" aria-hidden="true"><span class="p-sw-v">On</span><i></i></span></button>
         <button type="button" id="p-haptics" class="p-sw-row" role="switch" aria-checked="true" hidden title="A short buzz when an order is given, a building placed or a road built, and for a warning (on a phone that can vibrate)"><span>Vibration</span><span class="p-sw" aria-hidden="true"><span class="p-sw-v">On</span><i></i></span></button>
+        <button type="button" id="p-changekeys" class="p-sw-row" title="Pick your own keys for the map"><span>Change keys</span><span class="p-go" aria-hidden="true">›</span></button>
         <div class="p-tod"><div class="p-sw-row p-tod-row" title="Cycle (a full day takes 12 minutes), always day or always night. Visual only."><span id="p-l-tod">Time of day</span>
           <div class="seg p-tod-seg" id="p-daynight" role="radiogroup" aria-labelledby="p-l-tod"><button type="button" role="radio" data-v="cycle">Cycle</button><button type="button" role="radio" data-v="day">Day</button><button type="button" role="radio" data-v="night">Night</button></div></div>
           <p class="hint p-tod-note" id="p-daynight-note" hidden></p></div>
@@ -1013,7 +1014,9 @@
   <div class="card keys-card">
     <header class="ks-head">
       <div><h2 id="keys-title">Keyboard shortcuts</h2>
-        <p class="hint"><kbd>/</kbd> toggles this sheet · <kbd>Esc</kbd> closes it</p></div>
+        <p class="hint" id="keys-hint" role="status"><kbd>/</kbd> toggles this sheet · <kbd>Esc</kbd> closes it</p></div>
+      <!-- Custom keys: js/keys.js -->
+      <span class="ks-btns"><button id="keys-reset" class="btn" hidden>Reset all</button><button id="keys-edit" class="btn">Change keys</button></span>
       <button id="keys-close" class="btn">Close</button>
     </header>
     <div id="keys-body" role="region" aria-label="Shortcut groups" tabindex="0"></div>
@@ -3030,7 +3033,7 @@
           <li>With one of your defenses' panel open (and no robots selected), <b>right-click</b> an enemy to aim the defense at it; <kbd>Shift</kbd>+right-click aims every defense of yours that reaches it (see Defenses and walls).</li>
           <li><kbd>Ctrl</kbd>/<kbd>⌘</kbd> (or <kbd>Shift</kbd>; <kbd>Alt</kbd>/<kbd>⌥</kbd> for 7–9) + <kbd>1</kbd>–<kbd>9</kbd> saves the selection as a group (in a Mac browser tab ⌘ + a number may switch tabs: use Shift, or <b>Save as group</b>). <kbd>Alt</kbd>/<kbd>⌥</kbd> + <kbd>1</kbd>–<kbd>6</kbd> selects an <b>army</b> instead (see Armies). <kbd>1</kbd>–<kbd>9</kbd> selects it again, twice to jump to it. Groups show as chips above the selection bar and are kept with the saved game. <b>Buildings too:</b> with a building of yours open (and no robots selected), the same keys put it on that number; then <kbd>1</kbd>–<kbd>9</kbd> opens its panel, twice to jump to it. A number holds a group of robots or one building.</li>
         </ul>
-        <p class="keys"><b>Keys.</b> Press <kbd>/</kbd> to open the shortcut sheet. Press it again or use <kbd>Esc</kbd> to close it.</p>
+        <p class="keys"><b>Keys.</b> Press <kbd>/</kbd> to open the shortcut sheet. Press it again or use <kbd>Esc</kbd> to close it. To pick your own keys, click <b>Change keys</b> there, or in <b>Settings</b> on the main or pause menu: click a key, then press the new one. If something else has that key, the two swap. The letters on panel buttons and Build cards, numbers, <kbd>Esc</kbd>, <kbd>Space</kbd>, <kbd>Enter</kbd> and the arrow keys don't change. A letter you give to moving the map no longer presses a panel's button. Hints and this guide show your own keys.</p>
         <ul class="chain keys">
           <li><kbd>B</kbd> Build, then a tab (<kbd>1</kbd> Gather, <kbd>2</kbd> Make, <kbd>3</kbd> Move, <kbd>4</kbd> Defend, <kbd>5</kbd> Mega, <kbd>6</kbd> Terraform; <kbd>Tab</kbd> steps through them) and the letter on a card. A new game opens on Gather, after that on the tab you used last. <kbd>R</kbd> is the Ore Mine on Gather and the Refinery on Make; on the other tabs <kbd>B</kbd> <kbd>R</kbd> lays roads, <kbd>B</kbd> <kbd>X</kbd> walls.</li>
           <li><kbd>R</kbd> Paths on Roads (again to close); <kbd>P</kbd> Paths on the tool you used last. The tool keys work straight from the map too: <kbd>G</kbd> Bridges, <kbd>V</kbd> Ramps, <kbd>E</kbd> Pave, <kbd>O</kbd> Arrows, <kbd>L</kbd> Junctions, <kbd>X</kbd> Walls, <kbd>N</kbd> Rail, <kbd>K</kbd> Pipes, <kbd>T</kbd> Traffic map, <kbd>Shift</kbd>+<kbd>L</kbd> Rail network map, <kbd>Z</kbd> Route to; <kbd>Shift</kbd>+<kbd>V</kbd> Viaducts, <kbd>Shift</kbd>+<kbd>Y</kbd> Ropeways, <kbd>Shift</kbd>+<kbd>M</kbd> Maglev, <kbd>Shift</kbd>+<kbd>E</kbd> Express, <kbd>Shift</kbd>+<kbd>C</kbd> Clear ground, <kbd>Shift</kbd>+<kbd>N</kbd> Signals, <kbd>Shift</kbd>+<kbd>T</kbd> Goods flow.</li>
@@ -3770,6 +3773,7 @@
 <script src="js/contingency.js"></script>
 <script src="js/contingency-mp.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/keys.js"></script>
 <script src="js/whatsnew.js"></script>
 <script src="js/fronts.js"></script>
 <script src="js/armies.js"></script>

@@ -7920,6 +7920,14 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   more text), or at a tap or key. In multiplayer the game doesn't pause for it.
 - **Keyboard shortcut sheet:** press **/** during a game, or tap **Keys** in the pause menu. **/** or **Esc** closes
   it. The sheet pauses single-player games while open, and multiplayer play continues. **?** still opens **How to play**.
+- **Custom keys (`js/keys.js`):** **Change keys** on the shortcut sheet, or in Settings (pause and main menu). Click a key and
+  press the new one; if something else has it, the two swap (Esc keeps the old key, ↺ puts one back, Reset all puts back every
+  one). Every map key can change: W A S D, `MAP_KEYS`, `SHIFT_KEYS`, Photo mode and Boosts. Fixed: Esc, Enter, Space, numbers,
+  F keys, arrows, /, and the letters on panel buttons and Build cards (a letter given to moving the map does only that).
+  An action's id is the key it comes with; `keyOf(e)` turns a press into an id, so a new listener for a map key must ask it and
+  not `e.key`. Kept in `terrafall.keys` (only what was changed) and with the account. The keys named in How to play, hints and
+  the toolbar follow (`keyDress`, which decides from the words around a `<kbd>` whether it is a map key). A new entry in `MAP_KEYS`
+  or `SHIFT_KEYS` can be changed at once. `node tools/keys-e2e.js` checks it all.
 - **Command Deck look (the game's interface):** `body.deck` (on by default in `index.html`) dresses the whole in-game
   interface in the Command Deck look in the app icon's coral (ART_GUIDE.md, "Command Deck interface"; the "Command Deck
   in game" block of `style.css`, its `--dk-*` colors; the root `--accent` and `--danger` are coral and magenta-red too,

@@ -130,6 +130,7 @@ function initUI() {
   // The How to play shows one section at a time: the contents first, then a section with a bar above it that stays
   // put (Contents, a picker, previous and next) and Previous / Next buttons at its end (see helpPage).
   helpMarkKeys(); // (before the pager is built: it rewrites the Help text once)
+  if (Object.keys(KB.own).length) keyDressAll(); // (changed keys: js/keys.js)
   helpPagerInit();
   initLore();
   initAbout();
@@ -3133,7 +3134,7 @@ const ARMY_SIZE_KEYS = Object.fromEntries(Object.entries(SHEET_KEYS)
   .filter(([id]) => id.startsWith('ar-n')).map(([id, [key]]) => [key, id]));
 /** Mark the open panel's buttons with their keys (SHEET_KEYS), for the hints shown on a computer. */
 function markSheetKeys() {
-  for (const id in SHEET_KEYS) { const el = $(id); if (el && !el.dataset.key) el.dataset.key = SHEET_KEYS[id][0].toUpperCase(); }
+  for (const id in SHEET_KEYS) { const el = $(id); if (el && !el.dataset.key && !keyPans(SHEET_KEYS[id][0])) el.dataset.key = SHEET_KEYS[id][0].toUpperCase(); }
   const d = $('sh-demolish') || $('sh-recycle'); if (d && !d.dataset.key) d.dataset.key = 'Del';
 }
 /**
@@ -3284,11 +3285,12 @@ function togglePathsMap(map, on) {
 const SHORTCUT_SHEET_KEY = '/';
 let keysWasPaused = null;
 
-function openKeys() {
+function openKeys(menu) { // (menu: from Settings, the main menu's too: js/keys.js)
   const top = topScreen();
-  if (!UI.inGame || UI.briefing || (top && top.id !== 'screen-pause')) return false;
-  if (!MP.on) { keysWasPaused = UI.paused; UI.paused = true; }
+  if ((!UI.inGame && menu !== true) || UI.briefing || (top && top.id !== 'screen-pause')) return false;
+  if (!MP.on && UI.inGame) { keysWasPaused = UI.paused; UI.paused = true; }
   R.keys.clear();
+  KB.edit = false; KB.wait = ''; KB.msg = '';
   renderKeys();
   $('screen-keys').hidden = false;
   $('keys-body').scrollTop = 0;
@@ -3296,21 +3298,25 @@ function openKeys() {
 }
 
 function closeKeys() {
-  $('screen-keys').hidden = true;
+  $('screen-keys').hidden = true; KB.wait = '';
   if (!MP.on && keysWasPaused !== null) UI.paused = keysWasPaused;
   keysWasPaused = null;
 }
 
 /** Show context-specific bindings alongside the ones used on the map. */
 function renderKeys() {
+  keysHead();
+  $('keys-body').classList.toggle('ke', KB.edit);
+  if (KB.edit) { $('keys-body').innerHTML = keysEditBody(); return; }
+  const at = (id) => keyName(keyNow(id)); // (the key it has now: js/keys.js)
   const names = { home: 'Home', tab: 'Tab', arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓' };
   const caps = (keys) => keys.map((key) => `<kbd>${names[key] || (key.length === 1 ? key.toUpperCase() : key)}</kbd>`).join(' ');
   const row = ([keys, label]) => `<div class="ks-row"><dt>${caps(keys)}</dt><dd>${label}</dd></div>`;
   const section = (title, rows, intro = '') => `<section class="ks-group"><h3>${title}</h3>${intro}<dl>${rows.map(row).join('')}</dl></section>`;
   const sub = (title, rows) => `<h4>${title}</h4><dl>${rows.map(row).join('')}</dl>`;
   const map = (group) => [
-    ...MAP_KEYS.filter((b) => b.group === group).map(({ keys, label }) => [keys, label]),
-    ...Object.entries(SHIFT_KEYS).filter(([, b]) => b.group === group).map(([key, { label }]) => [[`Shift+${key.toUpperCase()}`], label]),
+    ...MAP_KEYS.filter((b) => b.group === group).map(({ keys, label }) => [[at(keys[0]), ...keys.slice(1).filter((k) => KB.fwd.get(k) === keys[0])], label]),
+    ...Object.entries(SHIFT_KEYS).filter(([, b]) => b.group === group).map(([key, { label }]) => [[at('shift+' + key)], label]),
   ];
   // Use the panel button bindings, combining actions that share a key on different panels.
   const panel = (prefix) => {
@@ -3333,12 +3339,12 @@ function renderKeys() {
   const col = (...sections) => `<div class="ks-column">${sections.join('')}</div>`;
   $('keys-body').innerHTML = col(
     section('Camera', [
-      [Object.keys(PAN_KEYS), 'Pan the map'],
+      [Object.keys(PAN_KEYS).map((k) => (k.length === 1 ? at(k) : k)), 'Pan the map'],
       ...map('camera'),
       [['Shift + scroll'], 'Pan sideways with a trackpad'],
       [['F1–F4'], 'Go to a camera spot'],
       [['Shift+F1–F4'], 'Keep this view as a camera spot'],
-      [['F'], 'Follow the action (Observer)'],
+      [[at('f')], 'Follow the action (Observer)'],
     ]),
     section('Selection and control groups', [
       ...map('selection'),
@@ -3346,7 +3352,7 @@ function renderKeys() {
       [['Shift + right-click'], 'Queue an order for the selected warbots: attack this, then that, then go there'],
       [['Ctrl/Cmd/Shift+1–9'], 'Save selected warbots or the open building'],
       [['1–9'], 'Recall a group or building; twice to center'],
-      [['F', '1–6'], 'Army 1–6: F, then its number, selects it and goes there (Shift+1–6 adds it to the selection)'],
+      [[at('f'), '1–6'], 'Army 1–6: this key, then its number, selects it and goes there (Shift+1–6 adds it to the selection)'],
       [['Alt/⌥+1–6'], 'Select army 1–6; twice to go to it'],
       [['Alt/⌥+Shift+1–6'], 'Open army 1–6’s panel'],
     ]),
@@ -3356,8 +3362,8 @@ function renderKeys() {
       [['Esc'], 'Step back or open Pause'],
       ...map('game'),
       [['Alt+Enter'], 'Toggle full screen'],
-      [['Shift+P'], 'Enter or leave Photo mode'],
-      [['`'], 'Toggle Boosts'],
+      [[at('shift+p')], 'Enter or leave Photo mode'],
+      [[at('`')], 'Toggle Boosts'],
     ]),
   ) + col(
     section('Build menu', [
@@ -3374,7 +3380,7 @@ function renderKeys() {
       [['Shift + drag'], 'Draw a single Express lane'],
       [['Esc', 'Ctrl/Cmd+Z'], 'Undo last Paths stroke'],
     ]),
-    section('Army (Q) and orders', [
+    section(`Army (${at('q')}) and orders`, [
       ...map('army'),
       [['Enter'], 'Confirm the map banner’s main action (multiplayer, with none: open the chat; also on the globe of a Contingency campaign with others)'],
       [['B', 'N'], 'Bomb or Napalm (while choosing a target)'],
@@ -3382,7 +3388,7 @@ function renderKeys() {
       `<section class="ks-group" aria-label="Army panel keys">${sub('In the Army panel', panel('army'))}</section>`,
   ) + col(
     section('Panels', map('panels')),
-    `<section class="ks-group" aria-label="Trains panel keys">${sub('In the Trains panel (Shift+U)', panel('trains'))}</section>`,
+    `<section class="ks-group" aria-label="Trains panel keys">${sub(`In the Trains panel (${at('shift+u')})`, panel('trains'))}</section>`,
     section('Building and unit panels', [
       [['Delete', 'Backspace'], 'Press twice to dismantle or recycle'],
       ...panel('building'),
@@ -3485,9 +3491,9 @@ function initKeyboard() {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase(), id = keyOf(e); // (k: the key itself, for what a panel or a mode has on it; id: the map's action it has now, js/keys.js)
     if (k === 'escape') { e.preventDefault(); escapeKey(); return; }
-    if (k === '`' && $('screen-over').hidden) { e.preventDefault(); if ($('screen-boost').hidden) openBoost(); else closeBoost(); return; }
+    if (id === '`' && $('screen-over').hidden) { e.preventDefault(); if ($('screen-boost').hidden) openBoost(); else closeBoost(); return; }
     const overlay = !$('screen-pause').hidden || !$('screen-help').hidden || !$('screen-stats').hidden || !$('screen-over').hidden || !$('screen-boost').hidden;
     // Space: the pause menu, or Resume. Shift+Space (or the Pause key): plan while paused, menu shut (planPause); while
     // planning, Space resumes.
@@ -3504,9 +3510,9 @@ function initKeyboard() {
     const fk = /^f([1-4])$/.exec(k);
     if (fk) { e.preventDefault(); if (e.shiftKey) saveCamSpot(+fk[1]); else goCamSpot(+fk[1]); return; }
     // Shift with W, A, S, D (or an arrow) always pans, faster (keyPan): no Shift shortcut uses a pan key.
-    if (PAN_KEYS[k] && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); R.keys.add(k); return; }
-    const shifted = e.shiftKey && SHIFT_KEYS[k] && (!SHIFT_KEYS[k].when || SHIFT_KEYS[k].when()) && SHIFT_KEYS[k];
-    if (shifted) { e.preventDefault(); shifted.run(); return; }
+    if (PAN_KEYS[id] && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); R.keys.add(id); KB.held.set(e.code, id); return; }
+    const shifted = keyShifted(e);
+    if (shifted && keyRun(id)) { e.preventDefault(); return; }
     // Enter confirms the banner's main button (Build here, Fire, Lay roads...).
     if (k === 'enter' && !$('banner').hidden && !$('banner-ok').hidden && !$('banner-ok').disabled) { e.preventDefault(); $('banner-ok').click(); return; }
     // Picking a bomber's target: B and N switch its payload (Bomb or Napalm).
@@ -3515,16 +3521,17 @@ function initKeyboard() {
     if (R.mode === 'bore' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); boreUndo(); return; }
     if (R.mode === 'hublink' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); linkBack(); return; } // (choosing where a rail link goes: js/hubs-ui.js)
     // In the Terraform mode a tool's letter switches to it (R, L, F, H, C: js/terraform.js).
-    if (tfKey(k)) { e.preventDefault(); return; }
+    const pans = keyPans(k); // (a letter the player has given to moving the map does only that: js/keys.js)
+    if (!pans && tfKey(k)) { e.preventDefault(); return; }
     // A key on the open panel's buttons (SHEET_KEYS) presses that button.
-    const sk = sheetKeyButton(k);
+    const sk = pans ? null : sheetKeyButton(k);
     if (sk) { e.preventDefault(); UI.keyShift = e.shiftKey; try { sk.click(); } finally { UI.keyShift = false; } return; }
     // In the build menu, a building's letter on the tab that's showing picks it, R goes straight to
     // laying roads and X to Walls. W, A, S and D still pan the map (no building uses them).
-    if (UI.sheetKind === 'build' && k === 'r' && !(BUILD_KEYS[UI.buildTab] && Object.values(BUILD_KEYS[UI.buildTab]).includes('r'))) { e.preventDefault(); openRoadDraw(); return; }
-    if (UI.sheetKind === 'build' && k === 'x' && $('build-walls')) { e.preventDefault(); $('build-walls').click(); return; }
+    if (UI.sheetKind === 'build' && k === 'r' && !pans && !(BUILD_KEYS[UI.buildTab] && Object.values(BUILD_KEYS[UI.buildTab]).includes('r'))) { e.preventDefault(); openRoadDraw(); return; }
+    if (UI.sheetKind === 'build' && k === 'x' && !pans && $('build-walls')) { e.preventDefault(); $('build-walls').click(); return; }
     // A letter that's no building's on this tab does what it does elsewhere (Q army, H base, M minimap...).
-    if (UI.sheetKind === 'build' && /^[a-z]$/.test(k) && !PAN_KEYS[k] && (k !== 'b' || (BUILD_KEYS[UI.buildTab] && Object.values(BUILD_KEYS[UI.buildTab]).includes('b')))) {
+    if (UI.sheetKind === 'build' && /^[a-z]$/.test(k) && !PAN_KEYS[id] && (k !== 'b' || (BUILD_KEYS[UI.buildTab] && Object.values(BUILD_KEYS[UI.buildTab]).includes('b')))) {
       const keys = BUILD_KEYS[UI.buildTab];
       const type = keys && Object.keys(keys).find((t) => keys[t] === k && !spaceHidden(t)); // (two that share a letter: the one this map has)
       const card = type && $('sheet-body').querySelector(type.startsWith('tf-') ? `.bcard[data-tf="${type.slice(3)}"]` : type.startsWith('deck-') ? `.bcard[data-deck="${type.slice(5)}"]` : `.bcard[data-t="${type}"]`);
@@ -3536,12 +3543,11 @@ function initKeyboard() {
     if (R.mode === 'place' && UI.placeType && BDEFS[UI.placeType] && BDEFS[UI.placeType].long && k === 'r') { e.preventDefault(); mdTurn(); return; }
     if (R.mode === 'place' && UI.placeType && BDEFS[UI.placeType] && BDEFS[UI.placeType].lift && k === 'r') { e.preventDefault(); liftTurn(e.shiftKey ? -1 : 1); return; }
     // WASD and the arrow keys pan the map while held.
-    if (PAN_KEYS[k]) { e.preventDefault(); R.keys.add(k); return; }
-    const binding = MAP_KEYS.find(({ keys }) => keys.includes(k));
-    if (!binding || binding.run() === false) return;
-    e.preventDefault();
+    const now = shifted ? keyOf(e, true) : id; // (a Shift shortcut that isn't there in this game: the key without it)
+    if (PAN_KEYS[now]) { e.preventDefault(); R.keys.add(now); KB.held.set(e.code, now); return; }
+    if (now && keyRun(now)) e.preventDefault();
   });
-  window.addEventListener('keyup', (e) => { R.keys.delete(e.key.toLowerCase()); R.panFast = e.shiftKey; });
+  window.addEventListener('keyup', (e) => { R.keys.delete(KB.held.get(e.code) || e.key.toLowerCase()); KB.held.delete(e.code); R.panFast = e.shiftKey; });
   window.addEventListener('keydown', (e) => { R.panFast = e.shiftKey; }, true); // (Shift held: WASD and the arrows pan faster, keyPan)
   window.addEventListener('blur', () => { R.keys.clear(); R.panFast = false; });
 }
@@ -9962,7 +9968,7 @@ function openBuildMenu() {
   if ((UI.buildTab !== (S.stilt ? 'decks' : 'terra') || S.ocean) && !groups.some((g) => g.key === UI.buildTab)) UI.buildTab = groups.length ? groups[0].key : 'terra';
   const tabBtn = (g) => `<button data-g="${g.key}"><kbd>${BUILD_TAB_KEYS[g.key]}</kbd>${g.name}<span class="n">${ordered.filter((t) => groupOf(t) === g.key).length}</span></button>`;
   const tabs = `<div class="seg build-tabs" id="build-tabs">${groups.map(tabBtn).join('')}${S.stilt ? stormTabButton() : tfTabButton()}</div>`; // (Terraform last: tools, not buildings, js/terraform.js)
-  const kbd = (t) => { const k = buildKeyOf(t); return k ? `<kbd data-tab="${BUILD_TAB_KEYS[k.tab]}" data-key="${k.key.toUpperCase()}">${k.key.toUpperCase()}</kbd>` : ''; };
+  const kbd = (t) => { const k = buildKeyOf(t); return k && !PAN_KEYS[keyOf({ key: k.key })] ? `<kbd data-tab="${BUILD_TAB_KEYS[k.tab]}" data-key="${k.key.toUpperCase()}">${k.key.toUpperCase()}</kbd>` : ''; };
   // The cards in tab order: Roads and Blueprints lead Move, Walls lead Defend (the grid's CSS order puts the next step,
   // then Roads, Blueprints and Walls first).
   const card = (t) => { const ban = worldBan(t); return `<button class="bcard${ban ? ' banned' : ''}" data-t="${t}" data-g="${groupOf(t)}" ${sites >= MAX_SITES || ban ? 'disabled' : ''}${ban ? ` title="${ban}"` : ` title="${BDEFS[t].name}${S.ocean ? seaCardNote(t) : ''}"`}>
