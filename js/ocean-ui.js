@@ -43,6 +43,7 @@ function ensureSeaArt() {
       if (st !== 'whole') for (const n of [`dome-${st === 'worse' ? 'crack' : st}@${t}`, `glass-${st}`, ...(st === 'flood' ? 'ewsn' : '').split('').map((d) => `gateoff-${d}@${t}`)]) if (window.SEA_ART[n]) { seaImg(n); _seaArt.first.push(n); }
     }
     if (S && S.ice) for (const name in window.SEA_ART) if (name.startsWith('ice-')) { seaImg(name); _seaArt.first.push(name); } // (Under the Ice)
+    if (S && S.reef) coralLand();
     if (S && S.reef) for (const name in window.SEA_ART) if (name.startsWith('reef-')) { seaImg(name); _seaArt.first.push(name); } // (The Sunlit Reef)
     SEA_FIRST.forEach((r, k) => { for (const name in window.SEA_ART) if (r.test(name) && !name.endsWith('-back')) { seaImg(name); if (k < 4) _seaArt.first.push(name); } }); // (the rest as it's wanted)
   };

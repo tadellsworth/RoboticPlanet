@@ -53,8 +53,8 @@ function landBare() {
   B.in = true; R.ugBase = null; hdReset(); R.dirty = true;
   for (let t = n; t < S.res.length; t++) if (S.res[t]) dlRepaint(t % S.W, (t / S.W) | 0); // (js/deep-look.js: only what is The Underway's)
 }
-/** The biome whose pictures the deposit on tile t wears: that of the land there (renderBiomeAt), or below ground the bare ones. */
-function landDepAt(t) { const b = renderBiomeAt(t); return LAND_BARE.in && LAND_BARE.of === S && S.ug && t >= S.W * S.H && LAND_RES.includes(b) ? LAND_BARE.b : b; }
+/** The biome whose pictures the deposit on tile t wears: that of the land there (renderBiomeAt), or below ground the bare ones (The Sunlit Reef's: CORAL.land). */
+function landDepAt(t) { if (S.reef) return CORAL.land; const b = renderBiomeAt(t); return LAND_BARE.in && LAND_BARE.of === S && S.ug && t >= S.W * S.H && LAND_RES.includes(b) ? LAND_BARE.b : b; }
 
 /** Is what lies on tile (i, j) one of these? */
 function landIs(type, i, j) { return !!window.NEWLAND && (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL) && i != null && inMap(i, j) && LAND_RES.includes(landDepAt(tIdx(i, j))); }

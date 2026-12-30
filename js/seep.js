@@ -450,7 +450,7 @@ function seepCanCover(sp, u) {
 
 /** The puddles of every seep whose box covers tile (i, j), clipped to the tile: called by paintTile, and by glowTiles for the night. (`under`: on the Gray Sound, a road's or track's tile before that is laid.) */
 function drawSeepTile(ctx, i, j, x, y, t, glow, under) {
-  if (R.land || landSeepHulk()) { landSeepTile(ctx, i, j, t, glow); return; } // (window.NEWLAND: js/land-seep.js)
+  if (R.land || landSeepHulk() || landSeepReef()) { if (!under) landSeepTile(ctx, i, j, t, glow); return; } // (window.NEWLAND: js/land-seep.js)
   let list = SEEP.byTile.get(t);
   if (S.res[t] === R_OIL && !(list && list.some((sp) => sp.set.has(t)))) { seepIndexBuild(); list = SEEP.byTile.get(t); } // (oil put down after the map was made: tests)
   if (!list) return;
@@ -562,7 +562,7 @@ function seepFrame(force) {
  * a seep, so it costs next to nothing; none on the Saver step, with reduced motion, or zoomed right out.
  */
 function drawSeepShimmer(ctx, ox, oy, z, v0, v1) {
-  if (R.biome === 'seafloor') { seaSeepShimmer(ctx, ox, oy, z, v0, v1); return; }
+  if (R.biome === 'seafloor') { seaSeepShimmer(ctx, ox, oy, z, v0, v1); if (!landSeepReef()) return; }
   if (!SEEP.shimmer || !SEEP.list.length || z < 18 || gfxStep() === 'saver' || (LESS_MOTION && LESS_MOTION.matches)) return;
   const L = seepLook(), dim = (1 - 0.6 * fxNight()) * L.sheen, tm = R.time;
   if (!SEEP.sprite) {
@@ -572,7 +572,7 @@ function drawSeepShimmer(ctx, ox, oy, z, v0, v1) {
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     SEEP.sprite = c;
   }
-  const spr = R.land || landSeepHulk() ? landSeepGlint() : SEEP.sprite; // (window.NEWLAND: long soft streaks, js/land-seep.js)
+  const spr = R.land || landSeepHulk() || landSeepReef() ? landSeepGlint() : SEEP.sprite; // (window.NEWLAND: long soft streaks, js/land-seep.js)
   ctx.save();
   for (const sp of SEEP.list) {
     if (!(sp.F > 0) || !sp.sheen.length || sp.ox + sp.W < v0.x || sp.ox > v1.x || sp.oy + sp.H < v0.y || sp.oy > v1.y) continue;
