@@ -150,7 +150,7 @@ how goods move.
   `fallen` class (no build bar or panel buttons). `P.down`, `P.help`, `b.was`, `b.hRet`, `b.hBy` are in `hashState` and
   `checkSave`; the log's `back` event is in the end report.
 - **The Murmur** in every game (the setting **The Murmur**: Off, Quiet or Active, Active by default, never on Lunar):
-  native creatures, nobody's side, whose nests sit out in the wilds and whose tunnels spread toward power every night,
+  what lives under the ground, on nobody's side, whose nests sit out in the wilds and whose tunnels spread toward power every night,
   packs coming up through their exits to raid every colony alike (see The Murmur below).
 - **The Missions screen** (`renderMissions` in `js/ui.js`): the chapters on the left (`missionChapters`, each with a
   progress bar), the open chapter's missions as picture cards, and a mission's page with a map of its planet
@@ -5246,16 +5246,21 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *Goals* are a table (`CMD_GOALS`): each its points, its check for `cmdSet`, its think and the phases it goes through
     (which `checkSave` reads too). A new goal is an entry there, its think, and its words in `CMD_SAYS`.
   - *Think* (`cmdThink` from `agTick`, once a second, staggered by group). **Push** (`cmdPush`): *gather* at a muster out
-    of guns' reach (`cmdMuster`), repairing and reloading (`cmdCare`), until nearly all are there and it is strong enough
+    of guns' reach (`cmdMuster`), repairing and reloading (`cmdCare`), until nearly all are there and it is strong enough, or `CMD.early.part` of
+    them are and are `early.odds` times as strong as needed (those within `early.off` tiles catch up)
     (`cmdAgainst`: enemy robots by the target, its garrison and the guns on the way in, all counted in Warbots, against
-    the style's `odds` and `guns`); *go* along its way together, halting every `CMD.leap` tiles; *strike*; *back* when its
+    the style's `odds` and `guns`); *go* along its way together, halting every `CMD.leap` tiles, each at the pace that keeps the column in
+    order (`cmdColumn`, `task.pace`, `task.col`: Bulwarks ahead, Railgunners last); *strike*, a Mortar Pit that reaches them first, at a run (spreading
+    out under its shells was worse: slower to get there); *back* when its
     strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. On a new goal, an army standing together, fit
     and `CMD.press.odds` times strong enough goes at once from where it is (`cmdPress`). A way that failed is marked down for
     `CMD.forget` s, and it wants `CMD.more` times the odds after each beating.
   - *The way in* (`cmdWayIn`): eight ways around the target and around each gun by it, each scored by the Warbots it should
     cost (seconds under each gun, and while the thing falls), the walk and how long the last stretch really is; the best
     few are path-found out of the guns' reach and clear of the enemy army. A gun on the outside is taken first when that
-    is cheaper than running past it.
+    is cheaper than running past it. Where every walk there leads under guns, those count too, and the first of them is the target (`cmdGate`).
+    On the march it looks `CMD.watch.ahead` tiles on each second (`cmdWatched`): a gun it didn't know of when it set off (`ord.kg`) makes it think again: around it,
+    at it first, or home (`trap`). Not on a path you drew.
   - *Places* (`cmdPlaces`): each robot on the flag has its own (`task.cx`, `cy`): Bulwarks in front, Railgunners and Arc
     Casters behind, Skirmishers on the flanks; `cmdUnit` (from `warbotAct`) walks it there, keeps the ranks together on
     the way in, picks its target and steps a hurt one back.
@@ -6449,11 +6454,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `art/lore/ithaca.webp` (Ithaca I from orbit, the Ring, Argos and Corvane: `tools/atlas/make.py orbit`), `art/lore/atlas.webp` (the atlas, LORE.md: The atlas, made by `tools/atlas/make.py atlas`;
   on The atlas page a tap enlarges it over the whole screen to pan with a finger, a tap or Esc closing it, as does a page
   turn: `.lore-zoom` in `initLore`), `art/lore/region-<biome>.webp` (each region's ground, shot from the game by `tools/region-shots.js`; also the menus' backdrops, `regionPic`),
-  `art/lore/murmur-<class>.webp` (night renders of the Murmur built to LORE.md's art brief, `renderer/b/murmur_moles.js`
-  with `hero=1`, cropped by `renderer/post/murmur_lore.py`), and the game's own Command Base, Trade Post, Uplink
+  `art/lore/murmur-<class>.webp` (night renders of the Murmur built to LORE.md's art brief, `renderer/b/murmur_dark.js`
+  with `v=mask&hero=1`: `renderer/whitehands/render.py`), and the game's own Command Base, Trade Post, Uplink
   and *Wren* art. The Ithaca I page shows the planet as the survey found it and as it is now (`art/lore/ithaca-then-now.webp`, two halves of one picture: `tools/atlas/then_now.py`); the callsign emblems are inline SVG. Only the Scuttler and the
   Brute are met in the game so far, so the Leech, Spitter and Sapper are on file as "sighted".
-- **The Murmur** (players' name for the wildlife; `WILD` and `MURMUR` in `js/defs.js`, the wildlife section of `js/sim.js`).
+- **The Murmur** (what lives underground: not animals, not quite human, never explained; LORE.md; `WILD` and `MURMUR` in `js/defs.js`, the wildlife section of `js/sim.js`).
   **The setting** (`S.settings.murmur`, `murmurLevel()`: 'off', 'quiet' or 'active'; `opts.murmur` to `newGame`; unset,
   the map type's own `SHAPE_PRESETS[shape].murmur` outside a hand-made map, else off; an older Colony `opts.wildlife` is
   Active; Off / Quiet / Active in Custom Game's Advanced, `UI.menu.murmur`, remembered on the device, Active by default, an old
@@ -6542,7 +6547,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     on the minimap (`minimapTunnels`); exits are art (`drawBurrow`: `tunnel-exit`, re-lit for the time of day), violet
     rings on the minimap, and collapsed ones a caved-in mound fading as it settles (`drawExitScar`:
     `tunnel-exit-collapsed`).
-  - **How they're drawn** (`drawCritter`; art from `renderer/b/murmur_moles.js`). Each form true to the others' size,
+  - **How they're drawn** (`drawCritter`; the White Hands, art from `renderer/b/murmur_dark.js`; every act's frames and
+    times are in `MURMUR_ACTS` and `HARROW_POSES`, from `renderer/whitehands/suite.py`: they stand, look up, strike, fall). Each form true to the others' size,
     but the Brute shrunk to fit the map (`MURMUR_LOOK`, the sprite's width in tiles): Scuttler 0.62, Spitter 0.73,
     Leech 0.81, Brute 0.82, Sapper 0.9, the Harrow 4.8 (eight walking frames, `L.frames`, and its own takes on the
     poses, `HARROW_POSES`: rearing and the slam, flinching, coming up; its body's motion on the frame, `harrowMotion`:
@@ -6739,8 +6745,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Bulwarks, a Railgunner's sidearm, Skirmishers, Pulse Turrets, Bunkers, Minigun Nests, a train's guns; the rest in
     full; a Missile `missile` (60). Shots reach its body's edge (`r`, 1.2: `nearestEnemyBot`, `armyInRange`). A heavy blow (6 or more) makes it flinch (pose `hurt`). **Dead** (`killBot` →
     `harrowDied`): no body to drag; it dies on screen over about 3.4 s, looks only, timed from the husk's `t`
-    (`HARROW_DEATH` in `js/render.js`: staggering, its light stuttering and cracks of light racing over its plates; at
-    0.9 s its spires shatter, shards flung out; it topples and at 1.9 s comes down with a thud, a ring of dust and the
+    (`HARROW_DEATH` in `js/render.js`: one movement over 1.9 s: it staggers, its light stuttering, topples, and comes down with a thud, a ring of dust and the
     screen shaking, `fxShake`; at 2.8 s its core bursts in a violet flash and shockwave and goes dark; the sound,
     `sfx('harrowdown')`, timed with it), then lies `husk` s (`S.mur.husks`, the dead art), its riders scatter home, a Crystal
     hoard of `loot` (40) spills (`addLoot`), the colony whose army stood nearest is credited (`stats.harrows`), and
@@ -7951,16 +7956,16 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   the same loudness.) Music, Effects and Ambience volumes are in the pause menu (Ambience: the land's own sounds, `AUDIO.amb` on
   `AUDIO.natureBus`, apart from the effects; default 50%, where the owner turned them down to).
 - **The Murmur's voices** (`MURMUR_VOICES`, `murmurVoices` in `js/audio.js`): each form has a voice of its own, made
-  like a burrowing animal's (breath, throat and ground, low and muffled as if through earth; never human, never a
-  screech). A Scuttler pack chitters and scrabbles while it runs and bites (one swarm voice from where they are,
-  thicker the more are on screen, a rattling churr from 4 up; a snap at each bite); a Brute grunts and huffs at each
-  smash, with a heavy thud when it's a building, and now and then growls as it charges; a Leech sucks as it latches on,
+  sample by sample the way a throat makes it (`js/murmur-voices.js`; `js/murmur-voices-game.js` puts them in the game's
+  slots): nearly people, never words. A Scuttler pack whispers and scrabbles while it runs and bites (one swarm voice
+  from where they are, thicker the more are on screen; a snap at each bite); a Brute groans at each
+  smash, with a heavy thud when it's a building, and now and then moans as it charges; a Leech sucks as it latches on,
   hums while it feeds (`mvHum`: climbing, brightening and quickening with its charge, as the lights around it dim) and
-  crackles as it lets go; a Spitter clacks, spits, and the slurry hisses where it lands (a fizz from a gun it shorted);
-  a Sapper grinds as it digs down, scrapes under the ground (panned only to the side of the view it's on, at one level:
+  crackles as it lets go; a Spitter gags, spits, and the slurry hisses where it lands (a fizz from a gun it shorted);
+  a Sapper scrapes with its hands as it digs down, scrapes under the ground (panned only to the side of the view it's on, at one level:
   the way, not the spot) and the earth bursts as it comes up; a Harrow just out of sight (within 0.6 of a screen past
   the edge) breathes, long and slow, from its side, every 11 to 17 s, before it comes into view (on screen it keeps its
-  own `harrow`, `harrowslam`, `harrowdown`). A death is a sigh and a drag. Very rarely (`MV_ANSWER`, 4% at each
+  own `harrow`, `harrowcry`, `harrowslam`, `harrowdown`). They murmur when they stand and look at you (`look`, at most every 5 s). A death is a sigh and a drag. Very rarely (`MV_ANSWER`, 4% at each
   pulse, then 3 to 5 beats) a pack running near a Great Uplink transmitting on screen falls into its pulse's rhythm
   (`murmurAnswer`: they answer). Heard only on screen or up to `MV_EDGE` (110 px) past its edge (quieter and darker
   out there), louder zoomed in, on the Effects volume; at most `MV_MAX` (4) at once (`mvTake`: the swarm leaves the
@@ -8166,7 +8171,7 @@ bends, and the Express's cat's-eyes and studs (`-glow`) shine, both baked in the
 gantry is `gantry-<ew|ns>-<a|b>` (`drawGantryArt`). Modeled in `renderer/b/roadset.js` (`renderer/tools/render_roads.sh`,
 `install_roads.py`); the code drawing (`drawRoad`, `drawExpress`, `drawGantry`, `drawRoadGlow`) is the fallback.
 The last crude code drawings are rendered too (ART_GUIDE Batch 65, the owner's picks, about 580 KB): the Horde's Maw a
-"geode cage" of seven spires over the level-3 Burrow (`maw-mound`, its crystal light `-glow` breathing with the pulse; the
+great mound with twenty white fingers gripping it from its mouth (`maw-mound`, `renderer/b/murmur_deep.js`, roots and small crystals around it, its veins' light `-pulse` running outward in rings, `deepPulse`; the nests are the same thing smaller, one hand at level 1, two at level 2, the ring at level 3; the
 ring and glows stay code), the Murmur dead rolled onto their side (`murmur-dead-swarmer`, `-brute`; both with the Murmur's
 art and re-lit sets), road and rail tunnels a cut-and-cover concrete lid with lit headwalls (`tunnel-road-*`,
 `tunnel-rail-*`, baked, their lamps in the night glow map), the runway an asphalt airstrip (`runway-end|aim|mid`),
@@ -10036,6 +10041,8 @@ node tools/army-cards-e2e.js [OUTDIR]
 node tools/paused-bar-e2e.js [PAGE] [OUTDIR]   # Plan while paused: the bar, the messages, cards and panels clear of each other
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
 node tools/commander-bench.js only=askpush,askfort,askhold   # its requests ignored, and sent
+node tools/commander-march-bench.js [seeds=8] [from=1] [only=open,pits,late,meet,fort] [style=1] [jobs=4] [root=<another copy>]   # Push: time to set off, robots idle, time under Mortar Pits, marching order
+node tools/commander-march-bench.js check       # the few of those that must stay so (20 s)
 node tools/commander-front-bench.js [seeds=6] [only=open,pass,cliffs,lakes,river,lava]
 node tools/commander-adv-bench.js [seeds=6] [only=open,lakes,cliffs] [arms=adv,line,attack] [at=0.7,1,1.4]
 node tools/harass-bench.js [seeds=6] [only=open,some,react,strong] [arms=raid,cmd,area] [style=1] [verbose]

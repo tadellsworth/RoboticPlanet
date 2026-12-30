@@ -13415,7 +13415,7 @@ function warbotAct(u, dt) {
   vetMend(u, dt);
   const t = u.task;
   // Marching with its group (marchTogether): at the slowest one's pace until it meets the enemy.
-  if (t && t.pace && (u.fight || S.time - (u.hurtT ?? -99) < 2 || (S.tick % 4 === u.id % 4 && paceContact(u, t)))) delete t.pace;
+  if (t && t.pace && (u.fight || S.time - (u.hurtT ?? -99) < 2 || (S.tick % 4 === u.id % 4 && !(t.go && t.col) && paceContact(u, t)))) delete t.pace; // (a Push's column keeps its order right up to the fight: cmdColumn)
   // On its way to be recycled: it marches to the Foundry, fighting nothing on the way.
   if (t && t.type === 'recycle') { u.fight = 0; doRecycle(u, t, dt); return; }
   if (t && t.type === 'carry') { carryWalk(u, t.ride, dt); return; } // (to a Troop Carrier's pick-up: rideTick boards it)
@@ -15922,7 +15922,7 @@ function agSetBeh(g, ret, rel, st) {
  * after a beating), bad ([i, j, until]: ways in that failed), fx, fy, fd (where its robots' places were laid out round),
  * dr (Push: the path drawn for it, [i, j] tiles as they were drawn: "The path you drew"; none: it picks its own way), dw (its way now: 1 along that path, 2 its own, the path can't be walked), dT (no
  * look for a blocked spot on it before then),
- * wT and wr (when it last looked for a way in vain, and what its guns would cost), wyT (when it last picked the way it means to go, while it gathers: cmdMean), q (quiet since), say, sa, sb (what it is doing, cmdSay), th ([x, y] of the threat it answers), done (taken).
+ * kg (the enemy guns it knew of when it set off, by id: a new one on the way and it thinks again), gT (when it looks at the way next), wT and wr (when it last looked for a way in vain, and what its guns would cost), wyT (when it last picked the way it means to go, while it gathers: cmdMean), q (quiet since), say, sa, sb (what it is doing, cmdSay), th ([x, y] of the threat it answers), done (taken).
  * Defend a line and Defend a front (cmdLine) keep more: see "Lines that read the ground"; Push to a line (cmdAdv) more again: see "Push to a line".
  * Goals are a table, CMD_GOALS: a new one is an entry there, a think of its own and its words in CMD_SAYS ("Take and keep
  * territory", 'terr', is put in by js/territories.js, in a Territories game: Push from mast to mast, leaving guards).
@@ -16027,6 +16027,7 @@ const CMD_SAYS = {
   back: (o) => `Falling back: outnumbered ${o.sb} to ${o.sa}`,
   hurt: () => 'Falling back: losing the fight',
   dry: () => 'Falling back to repair and reload',
+  trap: () => 'Falling back: new enemy guns on the way',
   keep: () => 'Target taken: holding it',
   line: (o) => (o.goal === 'front' ? 'Holding the front' : o.goal === 'adv' ? 'Line reached: holding it' : 'Holding the line'),
   nohold: () => 'No enemy can come that way: nothing to defend there',
@@ -16122,7 +16123,7 @@ function* cmdWaySteps(g, us, from, kept) {
   const guns = (dangerMap(g.owner), DANGER.guns[g.owner] || []).filter((q) => !q.b.dead && dist2(q.b.x, q.b.y, T.x, T.y) <= sq(q.r + 12)), pow = guns.map((q) => cmdGunPow(q.b));
   const foesT = S.bots.filter((v) => cmdFoe(g.owner, v) && dist2(v.x, v.y, T.x, T.y) <= 144);
   const reach = 2.2, opts = [], meant = o.a && o.way && (o.ph === 'gather' || !o.ph) ? o.a : null; // (the way it means to go already, shown on the map: another side has to be better by CMD.stay)
-  const riskAt = (x, y, but) => { let r = 0; for (let k = 0; k < guns.length; k++) { const q = guns[k]; if (q.b !== but && dist2(q.b.x + 0.5, q.b.y + 0.5, x, y) <= sq(q.r - DANGER_PAD + 0.3)) r += pow[k]; } return r; };
+  const riskAt = (x, y, but) => { let r = 0; for (let k = 0; k < guns.length; k++) { const q = guns[k]; if (q.b !== but && dist2(q.b.x + 0.5, q.b.y + 0.5, x, y) <= sq(q.r - DANGER_PAD + 0.3) && !(BDEFS[q.b.type].minRange && dist2(q.b.x + 0.5, q.b.y + 0.5, x, y) < sq(BDEFS[q.b.type].minRange - 0.2))) r += pow[k]; } return r; };
   let hit = 0; for (const u of us) if (botArmed(u)) hit += BOTS[u.type].shield ? 1 : BOTS[u.type].flame ? 5 : 2;
   const fall = (b) => (b ? b.armor / Math.max(1, hit) + (BDEFS[b.type].keep || b.type === 'lander' ? SIEGE[b.type] : 0) : 1); // (seconds under fire while it falls)
   const goals = [{ x: T.x, y: T.y, b: null, own: 0, kt: fall(T.b) }];
@@ -16178,9 +16179,12 @@ function* cmdWaySteps(g, us, from, kept) {
   // The walk to where c forms up, and what c comes to in all.
   const walkTo = (c) => {
     let p = D ? D.slice(0, c.e + 1) : from[0] === c.s[0] && from[1] === c.s[1] ? [tIdx(from[0], from[1])] : findPath(from[0], from[1], c.s[0], c.s[1], undefined, { ...po, safe: m, maxExpanded: CMD.pathMax });
-    let un = 0;
-    if (!p) { p = findPath(from[0], from[1], c.s[0], c.s[1], undefined, po); if (p) for (const t of p) if (m[t] & 1) un++; }
-    const v = lastIn(c); return p ? { sc: v.in2 + (p.length + cmdWayDown(p) - v.far) * CMD.perTile + un * 0.25, c, p } : null;
+    let un = 0, r3 = 0, gate = null, gi = -1;
+    if (!p) { // (no way there that keeps off the guns: what it leads under counts, and the first of them has to go: `gate`)
+      p = findPath(from[0], from[1], c.s[0], c.s[1], undefined, po);
+      if (p) p.forEach((t, k) => { if (!(m[t] & 1)) return; un++; const r = cmdGunsOn(g.owner, (t % W) + 0.5, ((t / W) | 0) + 0.5); if (!r.length) return; for (const b of r) r3 += cmdGunPow(b); if (!gate) { gate = r[0]; gi = k; } });
+    }
+    const v = lastIn(c); return p ? { sc: v.in2 + (p.length + cmdWayDown(p) - v.far) * CMD.perTile + un * 0.25 + r3 * LOSS, c, p, gate, gi, r3 } : null;
   };
   // They are tried in turn, and the best of them taken. The walks there are what costs (six of them across a Planetary map: a tenth of a second), so first comes how
   // little each could come to, by the fewest tiles its walk can have (leastSteps): the one that looks best by that is walked first, and when none before it can
@@ -16198,6 +16202,7 @@ function* cmdWaySteps(g, us, from, kept) {
     if (w && (!win || w.sc < win.sc - 1e-9)) win = w;
   }
   if (!win) return null;
+  if (win.gate && win.r3 * LOSS > 0.5) { const w = cmdGate(g, win, T, us); if (w) return w; }
   const way = D ? cmdStrides(win.p) : []; // (every CMD.leap tiles of it, and the end)
   if (!D) for (let k = CMD.leap; k < win.p.length - 2; k += CMD.leap) way.push([win.p[k] % S.W, (win.p[k] / S.W) | 0]);
   if (!D) way.push(win.c.s);
@@ -16205,6 +16210,49 @@ function* cmdWaySteps(g, us, from, kept) {
   const s = win.c.s, d8 = ((Math.round(datan2(s[1] + 0.5 - T.y, s[0] + 0.5 - T.x) / (Math.PI / 4)) % 8) + 8) % 8, turn = wrapAngle(datan2(s[1] + 0.5 - T.y, s[0] + 0.5 - T.x) - a0);
   if (D) return { a: s, way, risk: win.c.loss + ((o.more || 1) > 1 ? cmdDrawnRisk(g, win.p) * LOSS : 0), sub: win.c.G.b ? win.c.G.b.id : 0, d8, round: false, drawn: 1, at: from, walk: win.p }; // (the guns it leads past are your choice; beaten back on it, it counts them too)
   return { a: s, way, risk: win.c.loss, sub: win.c.G.b ? win.c.G.b.id : 0, d8, round: Math.abs(turn) > 0.7 };
+}
+/** The enemy guns that reach (x, y) for real (cmdGunsAt, with a tile's edge to spare). */
+function cmdGunsOn(owner, x, y) { return cmdGunsAt(owner, x, y, 0.3).filter((b) => cmdGunPow(b) > 0); }
+/**
+ * The only way there leads under guns: up to the last spot out of their reach, and there first at the gun that is soonest reached from it (one that
+ * can't hit what is right by it, a Mortar Pit, is worth running at). As cmdWayIn gives it, with that gun as `sub`; null: none can be got at.
+ */
+function cmdGate(g, win, T, us) {
+  const W = S.W, p = win.p, xy = (t) => [t % W, (t / W) | 0], s = xy(p[Math.max(0, win.gi - 1)]), sx = s[0] + 0.5, sy = s[1] + 0.5;
+  let hit = 0; for (const u of us) if (botArmed(u)) hit += BOTS[u.type].shield ? 1 : BOTS[u.type].flame ? 5 : 2;
+  let best = null, br = Infinity;
+  const on = new Set(); for (let k = win.gi; k < p.length && k < win.gi + 12; k++) { const [i, j] = xy(p[k]); for (const b of cmdGunsOn(g.owner, i + 0.5, j + 0.5)) on.add(b); }
+  for (const b of on) {
+    if (S.zone[tIdx(s[0], s[1])] !== undefined && !ugSame(b.y, s[1])) continue;
+    const bx = b.x + 0.5, by = b.y + 0.5, L = Math.max(0.1, dist(sx, sy, bx, by)); let r = 0;
+    for (let d = 0; d < L - 1.5; d++) for (const q of cmdGunsOn(g.owner, sx + ((bx - sx) * d) / L, sy + ((by - sy) * d) / L)) if (!(BDEFS[q.type].minRange > dist(q.x + 0.5, q.y + 0.5, sx + ((bx - sx) * d) / L, sy + ((by - sy) * d) / L))) r += cmdGunPow(q);
+    for (const q of cmdGunsOn(g.owner, bx, by)) if (!(q === b && BDEFS[b.type].minRange)) r += (cmdGunPow(q) * b.armor) / Math.max(1, hit);
+    if (r < br - 1e-9 || (r < br + 1e-9 && best && b.id < best.id)) { br = r; best = b; }
+  }
+  if (!best) return null;
+  const way = []; for (let k = CMD.leap; k < win.gi - 3; k += CMD.leap) way.push(xy(p[k])); way.push(s);
+  const a = datan2(sy - T.y, sx - T.x), d8 = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+  return { a: s, way: way.length > 48 ? way.slice(-48) : way, risk: br * CMD.loss, sub: best.id, d8, round: false };
+}
+/** The enemy guns that reach the way from (x, y) through the points still ahead in o.way, `most` tiles of it: their ids. */
+function cmdWatched(g, x, y, most) {
+  const o = g.ord, ids = new Set(); let px = x, py = y, left = most;
+  for (let k = o.wi; k < o.way.length && left > 0; k++) {
+    const [qx, qy] = agPt(o.way[k]), L = dist(px, py, qx, qy);
+    if (ugSame(py, qy)) for (let d = 0; d <= L && left > 0; d += 1.5, left -= 1.5) { const f = L ? d / L : 0; for (const b of cmdGunsOn(g.owner, px + (qx - px) * f, py + (qy - py) * f)) ids.add(b.id); }
+    px = qx; py = qy;
+  }
+  return [...ids].sort((a, b) => a - b);
+}
+/**
+ * On the march everyone keeps his place in the column: who is ahead of it slows down, who is behind walks as fast as he can (task.pace, as
+ * marchTogether). `lead`: how many tiles further on the Bulwarks are to be, where the places themselves don't say so.
+ */
+function cmdColumn(go, lead) {
+  const l = go.filter((u) => u.task.cx !== undefined && !u.fight && !u.inside); if (l.length < 2) return;
+  const C = CMD.column, rem = l.map((u) => dist(u.x, u.y, u.task.cx, u.task.cy) + (BOTS[u.type].shield ? lead : BOTS[u.type].railgun || BOTS[u.type].arc ? -lead : 0)), all = rem.slice().sort((a, b) => a - b), half = all[l.length >> 1], sh = rem.filter((d, k) => BOTS[l[k].type].shield && d < half + 6), mid = sh.length ? sh.reduce((a, b) => a + b, 0) / sh.length : half; // (they go by the Bulwarks, so that those get out in front, slow as they are)
+  let v = Infinity; for (const u of l) v = Math.min(v, BOTS[u.type].speed);
+  l.forEach((u, k) => { u.task.col = 1; const m = Math.round(clamp((v * clamp(1 + (rem[k] - mid) * C.k, C.slow, 3)) / BOTS[u.type].speed, 0.05, 1) * 100) / 100; if (m < 0.995) u.task.pace = m; else delete u.task.pace; });
 }
 /* The path you drew */
 /*
@@ -16431,7 +16479,7 @@ function cmdShowWay(g) {
   cmdMean(g, P.w);
 }
 /** Commander g takes up plan w (cmdWayIn; X: the spot on the path drawn for it that it goes round now). Along a drawn path the first marker is where it starts, behind it already (cmdPathShut looks from there). */
-function cmdTakeWay(g, w, X) { const o = g.ord; cmdOnPath(g, w, X); o.a = w.a; o.way = w.drawn ? [w.at.slice()].concat(w.way) : w.way; o.wi = w.drawn ? 1 : 0; o.d8 = w.d8; o.rd = w.round ? 1 : 0; o.sub = w.sub; delete o.tg; cmdPhase(g, 'go'); }
+function cmdTakeWay(g, w, X) { const o = g.ord; cmdOnPath(g, w, X); o.a = w.a; o.way = w.drawn ? [w.at.slice()].concat(w.way) : w.way; o.wi = w.drawn ? 1 : 0; o.d8 = w.d8; o.rd = w.round ? 1 : 0; o.sub = w.sub; delete o.tg; delete o.kg; cmdPhase(g, 'go'); }
 /** What a commander on its way says (CMD_SAYS). */
 function cmdWayWord(o) { return o.dw === 1 ? 'path' : o.rd ? 'round' : 'go'; }
 /** The squared distance from (x, y) to the segment a to b. */
@@ -16444,7 +16492,7 @@ function cmdSegDist2(x, y, ax, ay, bx, by) {
  * Places for robots `us` round (x, y), facing `dir` (radians): Bulwarks in front, then Warbots and Torches in rows of
  * CMD.row, Railgunners and Arc Casters behind them, Skirmishers on both flanks. Each robot's task gets its place (cx, cy).
  */
-function cmdPlaces(us, x, y, dir, wide = 0) {
+function cmdPlaces(us, x, y, dir, wide = 0, march = false) {
   const fx = dcos(dir), fy = dsin(dir), px = -fy, py = fx, z = S.zone[tIdx(Math.floor(x), Math.floor(y))], along = (u) => u.x * px + u.y * py;
   const by = { front: [], mid: [], rear: [], flank: [] };
   for (const u of us) { const bt = BOTS[u.type]; by[bt.shield ? 'front' : bt.railgun || bt.arc ? 'rear' : bt.flank ? 'flank' : 'mid'].push(u); }
@@ -16457,7 +16505,7 @@ function cmdPlaces(us, x, y, dir, wide = 0) {
   };
   let back = 0;
   if (by.front.length) { row(by.front, -0.9); }
-  const mid = by.mid.sort((a, b) => a.id - b.id);
+  const ahead = (a, b) => (b.x - a.x) * fx + (b.y - a.y) * fy || a.id - b.id, mid = by.mid.sort(march ? ahead : (a, b) => a.id - b.id); if (march) by.rear.sort(ahead); // (a Push, `march`: whoever is ahead already takes the front row: nobody crosses through the others)
   for (let k = 0; k < mid.length; k += R, back += gap) row(mid.slice(k, k + R), back);
   for (let k = 0; k < by.rear.length; k += R, back += gap) row(by.rear.slice(k, k + R), back);
   const half = (Math.min(R, Math.max(mid.length, by.rear.length)) / 2 + 0.6) * gap;
@@ -16578,14 +16626,20 @@ function cmdPush(g, r, us) {
     cmdCare(g, r, us, us.length, K.mend, 0.75);
     const here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25 && botArmed(u)), wait = S.time - o.t, coming = agMembers(g).filter((u) => u.grpNew).length; // (those already marching up are in us)
     const all = us.length - cmdOff(us) + (wait < CMD.recruit ? coming : 0); // (those off for Plate come after: cmdOff)
-    if (here.length < all * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < 2) { if (S.time - (o.wyT ?? -99) >= CMD.relook) cmdMean(g, cmdWayIn(g, cmdArmed(us), o.m)); cmdSay(o, us.some((u) => u.task && ['repair', 'refill'].includes(u.task.type) && !u.task.plate) || us.some((u) => agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all); return M; }
+    // (most of them there, and the rest close behind: they needn't all stand and wait, if those there would do by themselves)
+    const E = CMD.early, soon = here.length < all * 0.95 && here.length >= 3 && here.length >= all * E.part && wait >= 2;
+    if (!soon && (here.length < all * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < 2)) { if (S.time - (o.wyT ?? -99) >= CMD.relook) cmdMean(g, cmdWayIn(g, cmdArmed(us), o.m)); cmdSay(o, us.some((u) => u.task && ['repair', 'refill'].includes(u.task.type) && !u.task.plate) || us.some((u) => agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all); return M; }
     if ((o.lookT || 0) > S.time) return M;
     if (S.ls && (stormHolds(T.x, T.y) || stormHolds(M[0], M[1]))) { cmdSay(o, 'storm'); o.lookT = S.time + 2; return M; } // (Local storms: it waits for one to blow over)
     o.lookT = S.time + CMD.look;
-    const J = staffJoint(g, cmdStrength(here)), mine = cmdStrength(here) + (J ? J.p : 0), needs = (f, risk) => (f.p * K.odds + risk * K.guns) * (o.more || 1);
+    const J = staffJoint(g, cmdStrength(here)), mine = cmdStrength(here) + (J ? J.p : 0), needs = (f, risk) => (f.p * K.odds + risk * K.guns) * (o.more || 1) * (soon ? E.odds : 1);
     // (not enough for the way it found a moment ago: no new search for one yet, they are dear)
     if (o.wT && S.time - o.wT < CMD.relook) { const f = cmdAgainst(g, { risk: o.wr }); if (mine < needs(f, o.wr)) { cmdNeed(us, needs(f, o.wr), f, o.wr * K.guns); if (o.say === 'more') cmdSay(o, 'more', here.length, f.n); else if (o.say !== 'gun') cmdSay(o, f.n ? 'more' : 'gun', here.length, f.n || o.wr); return M; } }
-    const w = cmdWayIn(g, here, o.m);
+    let w = cmdWayIn(g, here, o.m);
+    if (!w) { // (the spot they gather at can be shut in, by their own buildings and a cliff: is there a way from where one of them stands?)
+      const by = here.slice().sort((p, q) => dist2(q.x, q.y, M[0], M[1]) - dist2(p.x, p.y, M[0], M[1]) || p.id - q.id), z = S.zone[tIdx(o.m[0], o.m[1])];
+      for (const u of [by[0], by[by.length >> 1]]) { const c = u && cmdTile(g.owner, u.x, u.y, S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] ?? z, false, 1); if (!c || (c[0] === o.m[0] && c[1] === o.m[1])) continue; w = cmdWayIn(g, here, c); if (w) { o.m = c; break; } }
+    }
     cmdMean(g, w); // (the way it means to go, for the map)
     if (!w) { cmdSay(o, 'noway'); o.lookT = S.time + CMD.relook; return M; }
     const f = cmdAgainst(g, w), need = needs(f, w.risk);
@@ -16598,6 +16652,7 @@ function cmdPush(g, r, us) {
     if (J && J.wait && wait < STAFF.war.join) { cmdSay(o, 'join'); return M; } // (the Theater commander's armies set off together)
     o.n = Math.min(99, (o.n || 0) + 1); o.n0 = here.length; o.p0 = Math.round(mine * 10) / 10;
     for (const u of here) u.task.go = 1;
+    if (soon) for (const u of on) if (!u.task.go && botArmed(u) && u.hp >= u.maxHp * K.mend && u.task.phase !== 'recharge' && dist2(u.x, u.y, M[0], M[1]) <= sq(E.off)) u.task.go = 1; // (they catch up on the way)
     cmdTakeWay(g, w);
     cmdTell(g, 'go', w.drawn ? `${here.length} robots set off along your path.` : w.round ? `${here.length} robots set off, around the ${CMD_DIRS[w.d8]} side.` : `${here.length} robots set off.`, M[0], M[1]);
   }
@@ -16625,9 +16680,19 @@ function cmdPush(g, r, us) {
     const c = cmdTile(g.owner, u.x, u.y, S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))], false, 3), X = c && cmdPathShut(g, Math.max(0, o.wi - 1), CMD.drawn.legs, c);
     if (X) { o.dT = S.time + CMD.relook; const w = cmdWayIn(g, go, c); if (w && w.drawn && cmdGoesBy(g, w, X)) cmdOnPath(g, w, X); else if (w) { cmdTakeWay(g, w, X); marchTogether(go); } } // (through a wall: as they go already)
   }
+  // Guns that went up on the way since it set off, or that it couldn't know of: round them, or at them first, or home; never on into them.
+  if (o.ph === 'go' && o.dw !== 1 && go.length && S.time >= (o.gT || 0)) {
+    const V = CMD.watch, seen = cmdWatched(g, at.x, at.y, V.ahead); o.gT = S.time + V.every;
+    if (!o.kg) o.kg = cmdWatched(g, at.x, at.y, 400);
+    else if (seen.some((id) => !o.kg.includes(id) && id !== o.sub)) {
+      const c = cmdTile(g.owner, at.x, at.y, at.z, false, 3), w = c && cmdWayIn(g, go, c), f = w && cmdAgainst(g, w);
+      if (w && (f.p * K.odds + w.risk * K.guns) * (o.more || 1) <= mine * 1.1) { const to = w.sub ? getE(w.sub) : null; cmdTell(g, 'trap', to ? `new enemy guns ahead. They take out the ${BDEFS[to.type].name} first.` : 'new enemy guns ahead. They go around them.', at.x, at.y, 'warn'); cmdTakeWay(g, w); o.kg = cmdWatched(g, at.x, at.y, 400); }
+      else { o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); cmdBack(g, r, us, 'trap'); return M; }
+    }
+  }
   if (o.ph === 'go') {
     const p = o.way[o.wi], P = agPt(p), nx = o.wi + 1 < o.way.length ? agPt(o.way[o.wi + 1]) : [T.x, T.y], dir = datan2(nx[1] - P[1], nx[0] - P[0]);
-    cmdFormUp(g, r, go, P[0], P[1], dir);
+    cmdFormUp(g, r, go, P[0], P[1], dir); cmdColumn(go, 0);
     const close = go.filter((u) => cmdAtPlace(u, o.wi === o.way.length - 1 ? 1.4 : 2.6)).length, busy = go.some((u) => u.fight && S.time - (u.hurtT ?? -99) < 3);
     if (!busy && (close >= go.length * (o.wi === o.way.length - 1 ? 0.9 : 0.75) || S.time - o.t > CMD.stuck)) {
       if (o.wi < o.way.length - 1) { o.wi++; o.t = S.time; o.fd = undefined; marchTogether(go); } else cmdPhase(g, o.done ? 'keep' : 'strike');
@@ -16643,7 +16708,9 @@ function cmdPush(g, r, us) {
     if (w && Math.min(hp, am * 1.3) / go.length >= CMD.again && cmdAgainst(g, w).p * K.odds + w.risk * K.guns <= mine) { cmdTakeWay(g, w); marchTogether(go); return [at.x, at.y]; }
     cmdBack(g, r, us, 'dry'); return M;
   }
-  const X = cmdNext(g, go.length ? go : gone, T);
+  let X = cmdNext(g, go.length ? go : gone, T);
+  // A Mortar Pit that has them in its reach comes next, before the target and the other guns: right by it none of its shells can hit them.
+  if (o.ph === 'strike') { let q = null, bd = Infinity; for (const b of gunsUp) if (BDEFS[b.type].mortar) { const d = dist(at.x, at.y, b.x + 0.5, b.y + 0.5); if (d < bd) { bd = d; q = b; } } if (q && bd > 2 && bd < dist(at.x, at.y, T.x, T.y) + 1) X = { b: q, guns: Math.max(1, X.guns) }; }
   o.tg = X.b ? X.b.id : 0;
   if (o.ph === 'strike') {
     const ready = pool.filter((u) => botArmed(u) && u.hp >= u.maxHp * K.mend && dist2(u.x, u.y, M[0], M[1]) <= 25);
@@ -16661,7 +16728,10 @@ function cmdPush(g, r, us) {
     // The target nearly in reach and soon down: enough of those nearest it go straight for it, whoever shoots at them (go 2).
     const rush = X.b && X.rush && fT.p < mine * 0.5 ? Math.ceil(X.b.armor / (2 * CMD.quick)) + CMD.spare : 0;
     go.slice().sort((p, q) => (BOTS[p.type].shield || BOTS[p.type].railgun ? 1 : 0) - (BOTS[q.type].shield || BOTS[q.type].railgun ? 1 : 0) || dist2(p.x, p.y, A.x, A.y) - dist2(q.x, q.y, A.x, A.y) || p.id - q.id).forEach((u, k) => { u.task.go = k < rush && botArmed(u) ? 2 : 1; });
+    // (in reach of a Mortar Pit they run, each as fast as he can: its shells hit all that come together, and nothing right by it)
+    const pit = gunsUp.concat(cmdGunsAt(g.owner, at.x, at.y, 1.5)).some((b) => BDEFS[b.type].mortar && dist(at.x, at.y, b.x + 0.5, b.y + 0.5) > BDEFS[b.type].minRange);
     cmdRing(go, A, d);
+    if (pit) for (const u of go) delete u.task.pace; else if ((fT.n || X.guns || gunsUp.length) && S.time - (g.hitT ?? -99) > 3) cmdColumn(go, CMD.column.lead);
     return [at.x, at.y];
   }
   // Keep: the target is ours (or gone): a ring of guards round it, mending and reloading a few at a time.
@@ -16715,7 +16785,7 @@ function cmdFormUp(g, r, on, x, y, dir) {
   const o = g.ord, fd = Math.round(dir * 4) / 4;
   if (o.fd === fd && o.fx === x && o.fy === y && o.fn === on.length && !on.some((u) => u.task.cx === undefined)) return;
   o.fd = fd; o.fx = x; o.fy = y; o.fn = on.length;
-  if (on.length) cmdPlaces(on, x, y, fd);
+  if (on.length) cmdPlaces(on, x, y, fd, 0, g.ord.goal === 'push' || g.ord.goal === 'terr');
 }
 /** The same for those left at the muster while the rest attack (their own count: o.fm). */
 function cmdFormUp2(pool, x, y, dir, o) {
@@ -16731,7 +16801,7 @@ function cmdBack(g, r, us, say, a, b) {
   else if (o.ph === 'go' && o.dw === 1) o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); // (stopped on the path drawn: more of them next time, and what guards the path is counted then: cmdWaySteps)
   cmdPhase(g, 'back'); cmdSay(o, say, a, b); o.tg = 0;
   for (const u of us) { if (!u.task || u.task.type !== 'hold' || u.task.rally !== r.id || !u.task.go) continue; delete u.task.go; u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; u.rc = 0; }
-  cmdTell(g, 'back', say === 'dry' ? 'they fall back to repair and reload before the next attack.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to regroup.` : 'losing the fight. They fall back to regroup.', M[0], M[1], say === 'dry' ? 'info' : 'warn');
+  cmdTell(g, 'back', say === 'dry' ? 'they fall back to repair and reload before the next attack.' : say === 'trap' ? 'too many new enemy guns on the way. They fall back.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to regroup.` : 'losing the fight. They fall back to regroup.', M[0], M[1], say === 'dry' ? 'info' : 'warn');
 }
 
 /* Hold: the line */

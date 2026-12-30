@@ -2744,7 +2744,8 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
     falls in, the Bloom veins crackling faintly with drained charge, and a deep cave hum that swells toward the Deep's
     mound. The tremors: a deep rumble and rock falling.
   - **The Murmur up close (BUILT Dec 12 2026, the owner's brief: `MURMUR_VOICES` and `murmurVoices` in js/audio.js,
-    README's The Murmur's voices; `tools/murmur-voices.html` to listen):** burrowing mammals, not insects: a Scuttler
+    README's The Murmur's voices; `tools/murmur-voices.html` to listen; REMADE Dec 30 2026 as nearly human voices with the
+    White Hands, `js/murmur-voices.js`; the first set was):** burrowing mammals, not insects: a Scuttler
     chitter and claws that thicken into a swarm with the pack, a Brute's grunt, thud and growl, a Leech's suck, its hum
     climbing as the lights dim and a crackle as it lets go, a Spitter's clack, spit, hiss and a shorted gun's fizz, a
     Sapper digging, scraping underground (the side, not the spot) and bursting up, the Harrow's breath before it's in
@@ -2909,6 +2910,17 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   makes every air defence better. First pair to build: Interceptor + Radar Station.
 - **The Fuel Tank** (built). For the owner to check: the cap (120), the cost, the blast size, the 4 feed links and the
   doubled pipeline rate are first guesses.
+
+## The Push commander's march, Dec 30 2026 (live)
+
+`tools/commander-march-bench.js`, 24 mixed robots (38 parts), 30 maps not tuned on, before -> after:
+
+- Setting off: 14.6 s -> 3.4 s, each robot idle 6.9 s -> 0.3 s. Bulwarks 1.2 tiles behind the Warbots on the march -> 1.0 ahead.
+- Mortar Pits built after it set off: lost 19.3 of 38 -> 1.0, though it gets there later (72 s -> 94 s: it goes round, or takes them first).
+- A fort with 2 Pits, 3 guns, 8 robots: 21 of 30 taken -> 26, in 195 s -> 166 s. An enemy army met on the way: no change in losses (6.5, 6.6).
+- *Tried, worse:* spreading out under shells; leaving a losing attack earlier (16 of 40 forts against 26); the whole army ignoring other fire to rush the
+  Pit; holding fire until a Bulwark is in front.
+- *Left:* the first clash with an army is still loose; the way to a fort still falls to whoever is nearest, so Bulwarks lead by little there.
 
 ## Global war and commanders (the owner, Dec 22 2026)
 
@@ -3247,7 +3259,7 @@ lands on a Command Base destroys it; Brutes break through Walls slowly; Road Tra
 ## Lore expansions (held for later)
 
 From the lore bible (LORE.md). The owner's decisions (Nov 2026): the Silence stays 31 years, the Sponsors stay faceless,
-and it stays ambiguous whether the Murmur are only animals. (The narrator lines, doctrine voices, callsigns, region
+and it stays ambiguous what the Murmur are (not animals, not quite human: the owner, Dec 30 2026). (The narrator lines, doctrine voices, callsigns, region
 names, Ringfall, the *Wren* and the panels' flavour lines are in.)
 
 Open questions for the owner: should the Herald really rush (take on a garrisoned Command Base sooner), or is the gentler

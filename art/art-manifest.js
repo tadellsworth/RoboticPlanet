@@ -56,7 +56,7 @@
  *              oneway (arrow painted on a one-way path, pointing right; 64x64)
  *   Wildlife:  fauna-<kind>-<pose> strips (frames, scale = frame width in the kind's size, anchor), with -shadow and -glow
  *              strips and a biome suffix for a species of one biome; fauna-whale-blow (ART_GUIDE Batch 60)
- *   Batch 65:  maw-mound (+ -glow), murmur-dead-<swarmer|brute>, tunnel-road-<piece|portal-side> and tunnel-rail-<vent|portal-side>
+ *   Batch 65:  maw-mound (+ -pulse), murmur-dead-<swarmer|brute>, tunnel-road-<piece|portal-side> and tunnel-rail-<vent|portal-side>
  *              (+ -glow), runway-<end|aim|mid>, loot-crate (+ -team), load-<good>, feed-belt-f<0-3>, feed-pipe,
  *              <bridge|skybridge|railbridge>-j-<arms>, armor-<loco|wagon|gun-base|gun-pulse>@T, armor-gun-flak
  *   Batch 66:  rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q> (+ -strip masks), rail-end-<q>-glow: the track
@@ -699,6 +699,7 @@ const ART_MANIFEST = {
   'pillar-1-hollow': { src: 'biomes/hollow/pillar-1.webp', scale: 3.3, anchor: [0.5, 0.8] }, // stone pillars rising into the dark
   'pillar-2-hollow': { src: 'biomes/hollow/pillar-2.webp', scale: 3.3, anchor: [0.5, 0.8] },
   'deep-mound-hollow': { src: 'biomes/hollow/deep-mound.webp', scale: 5.6, anchor: [0.5, 0.6145] }, // the Burrow's level 4
+  'deep-mound-pulse-hollow': { src: 'biomes/hollow/deep-mound-pulse.webp', scale: 5.6, anchor: [0.5, 0.6145] }, // the light its veins add (deepPulse)
   'breach-light-hollow': 'biomes/hollow/breach-light.webp', // the pool of daylight under a breach (a mask)
   'breach-beam-hollow': 'biomes/hollow/breach-beam.webp', // the shaft of daylight itself, added over everything
   lava: 'biomes/volcanic/water.webp', // lava (Volcano maps, whatever the biome)
@@ -712,7 +713,7 @@ const ART_MANIFEST = {
 
   // Batches 11–13 (Claude Design): the Lab, creature nests, Ropeway and Rail Station, on the shared pad.
   'lab@0': B3D('buildings/lab@0.webp'), 'lab@1': B3D('buildings/lab@1.webp'),
-  'nest-1': B3D('buildings/nest-1.webp'), 'nest-2': B3D('buildings/nest-2.webp'), 'nest-3': B3D('buildings/nest-3.webp'),
+  'nest-1': B3D('buildings/nest-1.webp'), 'nest-2': B3D('buildings/nest-2.webp'), 'nest-3': B3D('buildings/nest-3.webp'), 'nest-1-pulse': B3D('buildings/nest-1-pulse.webp'), 'nest-2-pulse': B3D('buildings/nest-2-pulse.webp'), 'nest-3-pulse': B3D('buildings/nest-3-pulse.webp'), // (-pulse: the light its veins add, deepPulse)
   // A Murmur tunnel exit, open (with morning, evening and night versions) and caved in (drawn with the ground).
   'tunnel-exit': { src: 'buildings/tunnel-exit.webp', scale: 1.05, anchor: [0.5, 0.6145] },
   'tunnel-exit-collapsed': { src: 'buildings/tunnel-exit-collapsed.webp', scale: 1.05, anchor: [0.5, 0.6145] },
@@ -759,8 +760,12 @@ const ART_MANIFEST = {
   // ground (the heave) and coming up. Every frame has a glow image (<key>-glow: its crystal's light alone, added over it
   // as bright as it's charged). 256x256, straight down, facing right; re-lit sets in tod/<time>/bots (MURMUR_TOD_KEYS).
   ...(() => {
-    const o = {}, F = { scuttler: { '': 4 }, brute: { '': 4 }, leech: { '': 4, feed: 4 }, spitter: { '': 4, spit: 4 }, sapper: { '': 4, dig: 4, under: 4, up: 5 },
-      harrow: { '': 8, slam: 2, bite: 1, hurt: 1, die: 2, fall: 1, up: 3 } };
+    const o = {}, F = { scuttler: { '': 8, idle: 8, hit: 7, die: 5 },
+      brute: { '': 8, idle: 8, hit: 8, die: 5 },
+      leech: { '': 8, idle: 8, hit: 7, die: 5, feed: 8 },
+      spitter: { '': 8, idle: 8, hit: 7, die: 5, spit: 7 },
+      sapper: { '': 8, idle: 8, hit: 7, die: 5, dig: 8, under: 6, up: 10 },
+      harrow: { '': 24, idle: 12, slam: 25, bite: 8, hurt: 4, die: 15, up: 23, fall: 1 } };
     for (const c in F) for (const p in F[c]) for (let f = 0; f < F[c][p]; f++) { const k = `${c}-${p ? p + '-' : ''}f${f}`; o[k] = `bots/${k}.webp`; o[k + '-glow'] = `bots/${k}-glow.webp`; }
     // (the Harrow's, 512x512, drawn 4.8 tiles across, eight walking frames: renderer/b/murmur_behemoth.js; and the marks it leaves on the
     // ground, the cave-in crater where it came up and the slam's broken ground, both with their light)
@@ -773,13 +778,13 @@ const ART_MANIFEST = {
   'fx-spit-hit': { src: 'effects/fx-spit-hit.webp', frames: 8, cols: 8 },
   // Horde's Maw (ART_GUIDE Batch 65, the owner's pick B "Geode cage": renderer/b/maw.js v=b): the level-3 Burrow, seven
   // great spires bowing in over its throat and the cracked, crystal-flecked ground round it, in one sprite drawn round the
-  // Maw's tile (drawMaw: 8.42 tiles across, the mound's middle at [0.5, 0.56]); its crystal light alone (-glow, added and
-  // breathing with the pulse). Murmur art (loaded with them), re-lit in tod/<time>/buildings (MURMUR_TOD_KEYS).
+  // Maw's tile (drawMaw: 8.42 tiles across, the mound's middle at [0.5, 0.56]); the light its veins add (-pulse,
+  // sent outward in rings: deepPulse). Murmur art (loaded with them), re-lit in tod/<time>/buildings (MURMUR_TOD_KEYS).
   'maw-mound': { src: 'buildings/maw-mound.webp', scale: 8.418, anchor: [0.5, 0.56] },
-  'maw-mound-glow': { src: 'buildings/maw-mound-glow.webp', scale: 8.418, anchor: [0.5, 0.56] },
+  'maw-mound-pulse': { src: 'buildings/maw-mound-pulse.webp', scale: 8.418, anchor: [0.5, 0.56] },
   // The Murmur dead (Batch 65, pick A "Fallen": renderer/b/dead.js d=a): the game's own Scuttler and Brute rolled onto
   // their side, the crystal dark; 1.2 times the living one's frame (drawMurmurBody), re-lit in tod/<time>/bots.
-  ...files('bots', ['murmur-dead-swarmer', 'murmur-dead-brute']),
+  ...files('bots', ['murmur-dead-swarmer', 'murmur-dead-brute', 'murmur-dead-leech', 'murmur-dead-spitter', 'murmur-dead-sapper']),
   // Tiles (128x128, straight down): railway track pieces, the bridge kit (water, sky, rail; piers and
   // towers 128x256, the suspension cable 512x128) and the Sky islands canyon set.
   // The track (ART_GUIDE Batch 66, the owner's pick C "Colony guideway": renderer/b/railset.js v=c, made by
