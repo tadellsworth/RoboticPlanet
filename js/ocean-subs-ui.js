@@ -301,7 +301,7 @@ function subButtons(u) {
   const qHint = `<b>Engines off</b>: the submarine stops and uses no Fuel. After ${SUB.hush} seconds guns and enemy submarines lose it unless they are within ${SUB.near} tiles. It can't fire until its engines are on again. Any order starts them.`;
   if (u.type === 'cargosub') return `<div class="actions"><button class="btn primary" id="sh-sp-post">Set down a Drop Outpost</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint"><b>Set down a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open floor nobody holds. It also keeps places you switch to <b>Supply by sub</b> stocked by itself. ${qHint}</p>`;
   if (u.type === 'troopsub') { const n = fetchSel().length, seats = BOTS.troopsub.seats; return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${squadSays(u, 'warbot')}</button><button class="btn" id="sh-sp-sq-k">Land ${squadSays(u, 'worker')}</button></div><div class="actions"><button class="btn" id="sh-sp-fetch"${n ? '' : ' disabled'}>Fetch the selected${n ? ` (${Math.min(n, seats)})` : ''}</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint">Then tap where: open floor, never in a sea cave or under a dome. With a mouse, select robots with this Troop Sub and right-click there. ${qHint}</p>`; }
-  return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${S.ice ? '<button class="btn" id="sh-ice">Shoot the Ice</button>' : ''}${q}<p class="hint">Tap an enemy building, dome or submarine. It fires at nothing on the way, and afterward it attacks the next enemy building nearby. Tap open floor to hold there and fire at enemies in reach, or its Sub Pen to come home. With a mouse, select it and right-click, as for warbots. It returns by itself to load torpedoes, refuel and repair. ${qHint}</p>`;
+  return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${S.ice ? '<button class="btn" id="sh-ice">Shoot the Ice</button>' : ''}${S.reef ? '<button class="btn" id="sh-reef">Break the Reef</button>' : ''}${q}<p class="hint">Tap an enemy building, dome or submarine. It fires at nothing on the way, and afterward it attacks the next enemy building nearby. Tap open floor to hold there and fire at enemies in reach, or its Sub Pen to come home. With a mouse, select it and right-click, as for warbots. It returns by itself to load torpedoes, refuel and repair. ${qHint}</p>`;
 }
 /** Turn the engines of your subs `ids` off, or on (`off` false), and say so. */
 function subQuietAct(ids, off) {
@@ -312,12 +312,13 @@ function subQuietAct(ids, off) {
     refreshSelection();
   });
 }
-function bindSubButtons(u) { if ($('sh-ice')) $('sh-ice').onclick = () => startIceAim([u.id]); if ($('sh-sub-quiet')) $('sh-sub-quiet').onclick = () => { const v = getE(u.id); if (v) subQuietAct([v.id], !v.quiet); }; }
+function bindSubButtons(u) { if ($('sh-reef')) $('sh-reef').onclick = () => startCoralAim([u.id]); if ($('sh-ice')) $('sh-ice').onclick = () => startIceAim([u.id]); if ($('sh-sub-quiet')) $('sh-sub-quiet').onclick = () => { const v = getE(u.id); if (v) subQuietAct([v.id], !v.quiet); }; }
 /** The panel's Engines button as the sub is now (refreshSheet). */
 function refreshSubButton(u) { const el = $('sh-sub-quiet'); if (!el) return; el.disabled = !subQuietable(u); const t = u.quiet ? 'Engines on' : 'Engines off'; if (el.textContent !== t) el.textContent = t; }
 /** The selection bar's Engines button: shown with submarines of yours under way in the selection. */
 function refreshSubSel() {
   refreshIceSel(); // (Under the Ice)
+  refreshCoralSel(); // (The Sunlit Reef)
   refreshWoodSel(); // (The Giant Forest)
   refreshGemSel(); // (The Geode)
   refreshSaltSel(); // (The Salt Mirror)

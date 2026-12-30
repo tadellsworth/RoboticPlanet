@@ -174,6 +174,7 @@ function seaKills(f) {
 function seaDie(x, y, r) {
   const L = LIFE;
   for (const G of L.shoals) {
+    if (G.K.reef) continue; // (the reef's fish dart off, all of them: js/ocean-reef-life-ui.js)
     if (Math.hypot(G.x - x, G.y - y) > r + G.span + 1.2) continue;
     if (!G.awake) { const c = Math.cos(G.a), s = Math.sin(G.a); for (const q of G.fish) { q.x = G.x + c * q.u - s * q.s; q.y = G.y + s * q.u + c * q.s; } }
     const left = G.fish.filter((q) => {

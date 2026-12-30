@@ -75,7 +75,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground onthemove liesunder hollow forms seedvault underbloom livefire ruins dam border holdline keepstime harrowhunt supply darkmap standing motorpool titanium convoy sealanes siege voidfleet greysound underice giantforest geode salt stormhold chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground onthemove liesunder hollow forms seedvault underbloom livefire ruins dam border holdline keepstime harrowhunt supply darkmap standing motorpool titanium convoy sealanes siege voidfleet greysound underice sunlitreef giantforest geode salt stormhold chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 // Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
@@ -169,6 +169,10 @@ const controls = [
   ['greysound', 3, ['Army (Q)', 'Hold ground (G)'], ['#btn-attack', '#ar-hold']],
   ['greysound', 4, ['Yard', 'Pikes +1', 'Attack: tap a target'], ["#sh-yard .order-row[data-k='pike'] [data-d='1']", '#sh-sp-gun']],
   ['greysound', 5, ['Army (Q)', 'Select all warbots (F)', 'right-click'], ['#btn-attack', '#ar-select']],
+  ['sunlitreef', 1, ['high tide', 'right-click', 'Sub Pen'], ['#storm-card']],
+  ['sunlitreef', 2, ['Torches', 'right-click'], ['#btn-attack']],
+  ['sunlitreef', 3, ['Pike', 'Attack: tap a target'], ['#sh-sp-gun']],
+  ['sunlitreef', 4, ['Army (Q)', 'Select all warbots (F)', 'right-click'], ['#btn-attack', '#ar-select']],
   ['underice', 1, ['right-click'], ['#btn-attack']],
   ['underice', 2, ['Torches', 'right-click'], ['#btn-attack']],
   ['underice', 3, ['Pike', 'Shoot the Ice (I)'], ['#sh-ice']],

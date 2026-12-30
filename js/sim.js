@@ -27,7 +27,7 @@ function simStep(dt) {
   if (S.geode) geodeTick(); // (The Geode: light charges and burns, crystals blow up and grow back: js/geode.js)
   if (S.stilt) stiltTick(dt); // (Stormhold: waves, falling decks, lightning: js/stormhold.js)
   if (S.salt) saltTick(); // (The Salt Mirror: trails, the crust, and who the shimmer hides: js/salt.js)
-  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); hideTick(); } // (The Gray Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
+  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); if (S.reef) reefTick(dt); hideTick(); } // (The Gray Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
   if (S.fog && (S.tick % FOG.every === 1 || S.tick < 3)) fogTick(); // (Fog of war)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
@@ -22118,6 +22118,7 @@ function tideNearest(P, x, y) {
  * of fire, it refills and comes back.
  */
 function doTideBurn(u, t, dt) {
+  if (t.reef) { reefCutWork(u, t, dt); return; } // (The Sunlit Reef: breaking coral)
   if (t.ice) { iceCutWork(u, t, dt); return; } // (Under the Ice: cutting a way through a wall of ice)
   if (t.wood) { woodWork(u, t, dt); return; } // (The Giant Forest: cutting a tree, setting it alight, or cutting through a fallen trunk)
   if (t.gem) { gemWork(u, t, dt); return; } // (The Geode: turning a crystal, or shooting at one)
@@ -36518,6 +36519,7 @@ function scarDirty(i, j, wide) {
 function scarBlast(x, y, r, o) {
   const lv = scarLevel();
   if (S.ice && o?.ice !== false) iceBlast(x, y, r, o?.by); // (Under the Ice: it cracks the ice)
+  if (S.reef && o?.ice !== false) reefBlast(x, y, r); // (The Sunlit Reef: it breaks coral)
   if (S.forest && o?.ice !== false && o?.crater !== false) woodBlast(x, y, r, o?.by); // (The Giant Forest: it hurts the trunks beside it)
   if (S.geode && o?.ice !== false && o?.crater !== false) gemBlast(x, y, r, o?.by); // (The Geode: it can set off a crystal)
   if (S.salt && o?.ice !== false && o?.crater !== false) saltBlast(x, y, r); // (The Salt Mirror: it wears the crust)
@@ -39521,6 +39523,7 @@ function craftHome(u) {
  * land), 'down' on touching down, or null.
  */
 function craftFly(u, dt) {
+  if (S.reef && reefHeld(u, dt)) return null; // (The Sunlit Reef: stuck on the coral at low tide)
   const F = u.sf, bt = BOTS[u.type], away = S.evac ? evacAway(u) : null; // (a blast ring being cleared: out of it, or up to its edge, before anything else)
   if (F.ph === 'ground') { u.vel = 0; u.alt = 0; return null; }
   if (away && F.ph !== 'up') F.ph = (u.alt || 0) < 1 ? 'up' : 'go';
@@ -39537,6 +39540,7 @@ function craftFly(u, dt) {
     return null;
   }
   const tx = clamp(away ? away.x : F.tx, 0.5, S.W - 0.5), ty = clamp(away ? away.y : F.ty, 0.5, S.H - 0.5), dx = tx - u.x, dy = ty - u.y, d = dhypot(dx, dy);
+  if (S.reef && reefSail(u, tx, ty, dt)) return null; // (...or going round it)
   if (away && d < 0.08) { u.vel = 0; return null; } // (there: it waits for the blast)
   const keep = F.face !== undefined && !away ? (a) => { u.face = wrapAngle((u.face || 0) + clamp(wrapAngle(F.face - (u.face || 0)), -a * dt, a * dt)); } : null; // (in formation: it turns to the heading it holds there)
   if (F.ph === 'hold') {

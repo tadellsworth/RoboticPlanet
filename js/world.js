@@ -5326,7 +5326,7 @@ function layGame(opts) {
   if (spaceMap() && mode === 'versus' && !hand) spaceSetup(seed); // (space: the drifting asteroids' lanes and the derelict modules)
   if (S.vf && mode === 'versus' && !hand) vfSetup(); // (The Void Fleet: each colony's Flagship, parked off its station)
   S.decor = makeDecor();
-  if (S.orb || S.grave || S.vf) S.decor.fill(0); // (no plants on a station's decks, nor on a wreck's)
+  if (S.orb || S.grave || S.vf || (S.ocean && S.ocean.reef)) S.decor.fill(0); // (no plants on a station's decks, nor on a wreck's)
   if (S.orb) orbRoads(); // (and the lowered bridges carry roads)
   for (const p of S.posts) S.decor[tIdx(p.x, p.y)] = 0; // (no plants on a landing pad)
   if (S.landmarks && typeof lmDecor === 'function') lmDecor(); // (nor on a landmark's ground: js/landmarks.js)

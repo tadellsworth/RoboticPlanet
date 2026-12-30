@@ -73,6 +73,7 @@ const OCEAN = {
 /** The Gray Sound (generateMap): what generateMap returns, with `cave` and `ocean`. */
 function oceanMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ice) return iceMap(seed, W, H, cfg); // (Under the Ice: js/ocean-ice.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).reef) return reefMap(seed, W, H, cfg); // (The Sunlit Reef: js/ocean-reef.js)
   const O = OCEAN, N = W * H, RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
   const terrain = new Uint8Array(N).fill(T_GROUND), res = new Uint8Array(N), amt = new Uint8Array(N), elev = new Uint8Array(N);
   const ramp = new Uint8Array(N), fert = new Uint8Array(N), grow = new Float32Array(N).fill(1), cave = new Uint8Array(N);
@@ -193,6 +194,7 @@ function oceanStart(m) {
   S.ocean = m.ocean;
   S.sea = { tp: [] }; // (what changes: js/ocean-subs.js)
   if (S.ocean.ice) iceStart(); // (Under the Ice: js/ocean-ice.js)
+  if (S.ocean.reef) reefStart(); // (The Sunlit Reef: js/ocean-reef.js)
   for (const L of S.ocean.br) for (const t of L) setRoad(t % S.W, (t / S.W) | 0, true, -1);
 }
 
@@ -206,6 +208,7 @@ function oceanCheckSave(o, bad) {
   for (const b of o.buildings || []) if (b && !b.dead && b.gl == null && (b.type === 'lander' || (b.type === 'pdome' && b.built))) bad();
   subCheckSave(o, bad); // (the submarines: js/ocean-subs.js)
   if (O.ice != null || o.ice != null || SHAPE_PRESETS[o.settings.shape].ice) iceCheckSave(o, bad); // (Under the Ice: js/ocean-ice.js)
+  if (O.reef != null || o.reef != null || SHAPE_PRESETS[o.settings.shape].reef) reefCheckSave(o, bad); // (The Sunlit Reef: js/ocean-reef.js)
 }
 
 /* ------------------------------------------------------------------ what is on a tile */
@@ -231,7 +234,7 @@ function seaVent(t) { return seaAt(t) === SEA_VENT; }
 /** Why nothing is built, and no road, track or pipe laid, on tile t ('' if it can be): a bridge, a vent, hiding kelp, the rock round a cave. */
 function seaKeepWhy(t) {
   if (S.cave[t] === 2) return 'You can\'t cut the rock around a sea cave.';
-  const k = seaAt(t), ice = S.ice ? iceKeepWhy(t) : '';
+  const k = seaAt(t), ice = S.ice ? iceKeepWhy(t) : S.reef ? reefKeepWhy(t) : '';
   if (ice) return ice;
   return k === SEA_BRIDGE ? 'You can\'t build on a natural bridge.'
     : k === SEA_VENT ? 'A hot vent: build a Thermal Plant right beside it.'
@@ -253,6 +256,7 @@ function seaOff(type) {
   if (d.space) return `The ${d.name} can only be built on the space maps.`;
   if (d.saphead || d.sapexit || d.portal) return 'No tunnels under the sea bed.';
   if (d.t2 || d.seamdrill || d.seedmast || d.sluice || d.earthwork) return 'No terraforming under the sea.';
+  if (S && S.reef && reefNo(type)) return reefNo(type);
   if (type === 'viaduct' && S && S.ice) return 'No Viaducts under the ice: there is no trench to cross.';
   return '';
 }

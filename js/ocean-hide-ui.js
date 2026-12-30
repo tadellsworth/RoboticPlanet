@@ -24,7 +24,7 @@ function hideAlpha(u) { return u.kh === 1 ? (S.forest ? 0.7 : 0.55) : 1; }
 function hideStatus(u) {
   if (u.khT === undefined) return '';
   if (S.forest) return u.kh === 1 ? 'Hidden under the trees' : 'Under the trees: an enemy can see it';
-  if (u.kh === 1) return isArmy(u) ? 'Hidden in the kelp: it holds its fire until an enemy is right beside it' : 'Hidden in the kelp';
+  if (u.kh === 1) return `Hidden in the ${S.reef ? 'seagrass' : 'kelp'}${isArmy(u) ? ': it holds its fire until an enemy is right beside it' : ''}`;
   return '';
 }
 
@@ -48,6 +48,7 @@ function hideClumps() {
   const list = [], L = HIDE_LOOK;
   for (const l of S.ocean.hide) for (const t of l) for (const over of [false, true]) {
     const k = over ? 1 : 0, i = t % S.W, j = (t / S.W) | 0;
+    if (S.reef) { if (over && hash2(t, 9, 5506) < 0.45) continue; list.push({ t, over, rim: false, k: (over ? 0.62 : 0.86) + hash2(t, k, 5504) * 0.16, x: i + 0.5 + (hash2(t, k, 5501) - 0.5) * 0.4, y: j + 0.5 + (over ? 0.24 : -0.08) + (hash2(t, k, 5502) - 0.5) * 0.24, v: Math.floor(hash2(t, k, 5503) * 4), a: L.over }); continue; } // (The Sunlit Reef's seagrass: low, upright, and thinner in front)
     const rim = !l.includes(t - S.W) || (i + 1 < S.W && !l.includes(t + 1));
     list.push({ t, over, rim, k: (rim ? L.rim : 0.94) + hash2(t, k, 5504) * 0.12, x: i + 0.5 + L.at[0] + (hash2(t, k, 5501) - 0.5) * 0.5, y: j + 0.5 + L.at[1] + (over ? L.front : L.back) + (hash2(t, k, 5502) - 0.5) * 0.24, v: Math.floor(hash2(t, k, 5503) * 3), a: L.over });
   }
@@ -75,7 +76,7 @@ function drawHideKelp(ctx, ox, oy, z, v0, v1, over) {
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   if (!over) {
-    for (const l of S.ocean.hide) for (const t of l) { const i = t % S.W + 0.5, j = ((t / S.W) | 0) + 0.5; if (see(i, j)) ctx.drawImage(hideSpot(), ox + (i - 1.05) * z, oy + (j - 0.95) * z, z * 2.1, z * 2); }
+    for (const l of S.ocean.hide) for (const t of l) { const i = t % S.W + 0.5, j = ((t / S.W) | 0) + 0.5; if (S.reef) ctx.globalAlpha = 0.3; if (see(i, j)) ctx.drawImage(hideSpot(), ox + (i - 1.05) * z, oy + (j - 0.95) * z, z * 2.1, z * 2); }
     ctx.globalAlpha = 0.6;
     if (z >= 12) for (const c of list) if (c.rim && !c.over && see(c.x, c.y)) kelpPut(ctx, `kelp-h${c.v}-shade`, ox + c.x * z, oy + c.y * z, z, kelpSwell(c.x, c.y), true, c.k);
   }
@@ -84,16 +85,16 @@ function drawHideKelp(ctx, ox, oy, z, v0, v1, over) {
   const bots = over && z >= 12 ? S.bots.filter((u) => !u.dead && !u.inside && !u.dropping && !u.under && see(u.x, u.y) && !BOTS[u.type].air && !BOTS[u.type].craft && !BOTS[u.type].sea && !seaUnseen(u)) : [];
   for (const c of list) {
     if (c.over !== over || !see(c.x, c.y)) continue;
-    const x = ox + c.x * z, y = oy + c.y * z, sw = kelpSwell(c.x, c.y), g = stir && stir.get(c.t) || 0, name = 'kelp-h' + c.v;
+    const x = ox + c.x * z, y = oy + c.y * z, sw = kelpSwell(c.x, c.y), g = stir && stir.get(c.t) || 0, name = S.reef ? 'reef-grass-' + (c.v + 1) : 'kelp-h' + c.v;
     if (over) {
       let to = L.over;
-      for (const u of bots) if (u.x > c.x - 0.5 && u.x < c.x + 1.9 && u.y > c.y - 1.8 && u.y < c.y + 0.2) to = Math.min(to, u.kh === 1 ? L.own : L.show);
+      for (const u of bots) if (S.reef ? Math.abs(u.x - c.x) < 1 && Math.abs(u.y - c.y) < 1 : u.x > c.x - 0.5 && u.x < c.x + 1.9 && u.y > c.y - 1.8 && u.y < c.y + 0.2) to = Math.min(to, u.kh === 1 ? L.own : L.show);
       c.a += clamp(to - c.a, -2.2 * R.dt, 1.4 * R.dt);
     }
     if (g && !still) sw[0] += g * 0.035 * Math.sin(T * 5.2 + c.x * 7); // (shaken by what moves in it)
     ctx.globalAlpha = c.a;
     if (!kelpPut(ctx, name, x, y, z, sw, false, c.k)) { if (!seaPicLost(name)) continue; ctx.fillStyle = '#12302a'; ctx.beginPath(); ctx.ellipse(x + 0.6 * z, y - 0.5 * z, z * 0.5, z * 0.6, 0.5, 0, Math.PI * 2); ctx.fill(); continue; } // (its picture is lost: a dark shape)
-    if (!g) continue;
+    if (!g || S.reef) continue; // (seagrass has no lanterns: it shakes)
     ctx.globalCompositeOperation = 'screen'; // its lanterns, each half of them coming and going by itself
     for (let h = 0; h < 2; h++) {
       const n = Math.floor(T * 7), on = (k) => (hash2(c.t, c.v * 2 + h + (over ? 5 : 0) + k * 13, 5505) < 0.55 ? 1 : 0.12);

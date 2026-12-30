@@ -34,6 +34,7 @@ Object.assign(TOD_TIMES, { sea: { ...TOD_TIMES.night, mul: [0.32, 0.56, 0.62], a
 
 /** The drifts over tile (i, j) of the silt, whose corner is at (x, y), and the shade of any crag beside it. */
 function seaDrifts(ctx, i, j, x, y) {
+  if (S.reef) return; // (its sand has ripples of its own: coralGround)
   const a = ART['drifts-seafloor'];
   if (a) {
     const n = a.img.width / 16;
@@ -45,13 +46,14 @@ function seaDrifts(ctx, i, j, x, y) {
   if (S.terrain[tIdx(i, j)] === T_GROUND) for (let q = 0; q < 9; q++) if (q !== 4 && seaRockAt(i + (q % 3) - 1, j + ((q / 3) | 0) - 1)) { seaCrag(ctx, i, j, x, y, null); break; }
 }
 /** Is there a crag on tile (i, j) (none past the map's edge)? */
-function seaRockAt(i, j) { return inMap(i, j) && S.terrain[tIdx(i, j)] === T_ROCK && !(iceOn() && iceWallAt(tIdx(i, j))); } // (a heap of ice stands on the silt by itself: js/ocean-ice-ui.js)
+function seaRockAt(i, j) { return inMap(i, j) && S.terrain[tIdx(i, j)] === T_ROCK && !(iceOn() && iceWallAt(tIdx(i, j))) && !S.reef; } // (a heap of ice stands on the silt by itself: js/ocean-ice-ui.js)
 
 // The scattered bits' picture (bits.webp): eight across, four rows; how often each row comes up, and which of the last two are rarer.
 const SEA_BITS = { cols: 8, rows: 4, odds: [0.58, 0.8, 0.9, 1] };
 
 /** What lies on open tile (i, j) of the sea bed: often nothing, a stone or two, sometimes a shell or something alive. More of it in some places than in others. */
 function seaBits(ctx, i, j, x, y, t) {
+  if (S.reef) { coralBits(ctx, i, j, x, y, t); return; } // (js/ocean-reef-ui.js)
   const a = ART['bits-seafloor'];
   if (!a || S.road[t] || S.res[t] || S.ramp[t] || (S.decor && S.decor[t]) || (S.fert && S.fert[t]) || (S.rail && S.rail[t]) || (S.crater && S.crater[t])) return;
   const thick = clamp((fbm(i / 7, j / 7, 6121, 3) - 0.42) * 3.2, 0, 1), n = a.img.width / SEA_BITS.cols;
@@ -351,6 +353,7 @@ function seaScars(ctx, i, j, x, y, t) {
 
 /** The light the sea bed is seen in: always the same (display only; the clock and the Murmur's nights go on as ever). `k`: how strong the lamps' own pools are laid over it: next to nothing, as all of that is in the sea bed's light; more on Saver, which has none. */
 function seaTod() {
+  if (S.reef) return coralTod(); // (The Sunlit Reef: daylight, js/ocean-reef-ui.js)
   SEA_BED.used = true;
   const T = SEA_BED.tod || (SEA_BED.tod = todMix('sea', 'sea', 0));
   T.k = gfxStep() === 'saver' ? 0.42 : 0.001;
@@ -437,7 +440,7 @@ function seaBedDrop() {
     const a = Object.getOwnPropertyDescriptor(ART, k).value;
     if (!a) continue;
     delete a.sea; // (seaDecal)
-    for (const n of ['sea', 'dome', 'drowned']) for (const v of [a.todv, a.graded]) if (v && v[n]) { todFree(v[n]); delete v[n]; }
+    for (const n of ['sea', 'reef', 'dome', 'drowned']) for (const v of [a.todv, a.graded]) if (v && v[n]) { todFree(v[n]); delete v[n]; }
   }
   SEA_FX.of = null; SEA_FX.list.length = 0;
   Object.assign(SEA_DEEP, { of: null, geo: null, blocks: [], mask: null, falls: null, buf: null, map: null, todo: null, ready: false, puff: {} });
@@ -446,6 +449,7 @@ function seaBedDrop() {
   _suitArt.clear(); SUIT.toolArt = SUIT.burst = null; for (const k in SUIT_KINDS) SUIT_KINDS[k].shade = null;
   SUB_LOOK.tex = HIDE_LOOK.spot = null;
   for (const k of ['suits', 'hideClumps', 'hideStir', 'seaFloors', 'seaThin', 'seaHB', 'seaLB', 'squid']) R[k] = null;
+  coralDrop(); reefLifeDrop();
   _seaArt.img.clear(); if (_seaArt.state === 'in') _seaArt.state = ''; // (on the next ocean map they're sent for as on the first: ensureSeaArt)
 }
 
@@ -534,6 +538,7 @@ function seaTint(o) {
 
 /** Light the ground drawn so far (instead of todGradeGround): the water's own light and every lamp's. */
 function seaBedLight(ctx, ox, oy, z, v0, v1) {
+  if (S.reef) { coralLight(ctx, ox, oy, z, v0, v1); return; } // (The Sunlit Reef: js/ocean-reef-ui.js)
   const C = SEA_BED, beams = suitBeams(ox, oy, z, v0, v1);
   seaScrap(ctx, ox, oy, z, false); // (broken robots lie in the silt, and are lit with it)
   if (iceOn()) iceFloor(ctx, ox, oy, z, v0, v1, false);
@@ -576,7 +581,7 @@ function seaBedLight(ctx, ox, oy, z, v0, v1) {
 /** Pale specks sinking slowly and swaying with the water, over everything but the inside of whole domes. */
 function drawSeaSnow(ctx, ox, oy, z) {
   const most = SEA_BED.snow[gfxStep()], near = clamp((z - 11) / 9, 0, 1);
-  if (!most || !near || natStill() || !weatherOn()) return;
+  if (S.reef || !most || !near || natStill() || !weatherOn()) return;
   const N = Math.round(most * clamp((R.w * R.h) / 2073600, 0.3, 2)), T = R.time, by = [new Path2D(), new Path2D(), new Path2D()], m = 24, W = R.w + 2 * m, H = R.h + 2 * m, wrap = (v, n) => ((v % n) + n) % n;
   const domes = S.buildings.filter((b) => !b.dead && b.gl && b.gl.up).map((b) => [ox + (b.x + 0.5) * z, oy + (b.y + 0.5) * z, ((seaRing(b).r + 0.6) * z) ** 2]);
   for (let n = 0; n < N; n++) {
@@ -609,8 +614,9 @@ function seaThumb(D) {
   ctx.globalAlpha = 0.5;
   for (let k = 0; k < 4; k++) blob(0.15 + rnd() * 0.7, 0.52 + rnd() * 0.42, 0.16 + rnd() * 0.12, 0.04 + rnd() * 0.04, rgb(M.ground, k % 2 ? 1.25 : 0.75), null, true);
   ctx.globalAlpha = 1;
-  const mid = P.ice ? ICE.base : [0.5, 0.88]; // (where a base's dome stands)
+  const mid = P.ice ? ICE.base : P.reef ? [REEF.base[0] / REEF.w, REEF.base[1] / REEF.h] : [0.5, 0.88]; // (where a base's dome stands)
   if (P.ice) iceThumb(D, dot);
+  else if (P.reef) coralThumb(D, dot);
   else {
     // The trenches: near black, a paler lip along the far side; two bridges of rock over each, one wide and one narrow.
     const at = [[0, 0.655], [0.2, 0.67], [0.42, 0.64], [0.62, 0.66], [0.82, 0.64], [1, 0.655]];

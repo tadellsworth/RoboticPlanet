@@ -43,7 +43,7 @@ const clock = (ticks) => { const s = Math.floor(ticks / 30 + 1e-6); return `${Ma
  * tools/boards-check-test.js fails when one of these uses something of a file that isn't here): without it the check would play
  * another game than the player did, and set honest times aside. A version that hasn't got one of them yet is played without it.
  */
-const MODULES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'forest', 'forest-ai', 'geode', 'geode-ai', 'stormhold', 'stormhold-ai', 'salt', 'salt-ai', 'ocean-ice', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai',
+const MODULES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'forest', 'forest-ai', 'geode', 'geode-ai', 'stormhold', 'stormhold-ai', 'salt', 'salt-ai', 'ocean-ice', 'ocean-reef', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai',
   'territories', 'skies', 'caves', 'hubs', 'deep', 'titanium', 'plate', 'parts', 'missions', 'orders', 'polish3', 'weekly', 'landmarks', 'city', 'walker', 'dam'];
 
 /** What plays: put after the game's own code, here or in its page. */

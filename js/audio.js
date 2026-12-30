@@ -267,6 +267,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   harrow: 4, harrowslam: 1.5, harrowdown: 4,
   torpfire: 0.12, torphit: 0.12, castoff: 0.5, dock: 0.5, engoff: 0.3, engon: 0.3, subsink: 0.5, seastone: 0.8,
   icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
+  reefbreak: 0.2, reefstuck: 1.5, tideturn: 8, // (The Sunlit Reef)
   treecreak: 0.8, treefall: 0.5, treefire: 0.7, treeburn: 0.9, logbreak: 0.3, // (The Giant Forest)
   gemblow: 0.12, gemturn: 0.4, gemgrow: 1, // (The Geode)
   saltcrack: 0.25, saltbreak: 0.15, flamingos: 1.2, // (The Salt Mirror)
@@ -301,6 +302,7 @@ const BLAST_SIZE = {
   atmosstage: 1.8, // (an Atmosphere Engine reaching a new stage: heard off screen, near by)
   stormbolt: 1.6, // (lightning out of a Storm Front: a crack and a roll, heard off screen near by)
   torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Gray Sound: a torpedo's hit is a gun's 1)
+  reefstuck: 1.1, tideturn: 3, // (a submarine caught on the coral, the tide turning)
   icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
   treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
   gemblow: 1.8, gemturn: 1.4, gemgrow: 0.6, // (a big crystal or a heap blowing up, one turned, one grown back)
@@ -1412,6 +1414,30 @@ function sfx(name, dest, y, dur) {
       for (let k = 0; k < 14; k++) list.push({ at: 0.03 + Math.pow(Math.random(), 1.4) * 0.8, len: 0.02 + Math.random() * 0.05, amp: 0.3 + Math.random() * 0.35, f: 500 + Math.random() * 1500 });
       grains(D, list, 'bandpass', 3.5);
       bubbles(D, 7, 0.2, 0.9, 0.03, 200, 700);
+      break;
+    }
+    // The Sunlit Reef. A tile of coral breaking: brittle branches snapping, bits of them raining down, sand and bubbles.
+    case 'reefbreak': {
+      const list = [];
+      _noise(0.04, 0.3, { type: 'highpass', freq: 1500, attack: 0.001, dest: D }); _tone(140, 0.25, 'sine', 0.09, 62, 0, D);
+      for (let k = 0; k < 26; k++) list.push({ at: 0.01 + Math.pow(Math.random(), 1.5) * 0.8, len: 0.008 + Math.random() * 0.022, amp: 0.2 + Math.random() * 0.3, f: 1500 + Math.random() * 2600 });
+      grains(D, list, 'bandpass', 5);
+      _noise(0.8, 0.2, { freq: 900, to: 220, attack: 0.05, delay: 0.05, dest: D }); bubbles(D, 9, 0.15, 0.9, 0.035, 220, 760);
+      break;
+    }
+    // A submarine caught on the coral as the water drops: its hull scraping to a stop.
+    case 'reefstuck': {
+      const list = [];
+      mvRough(D, { type: 'bandpass', freq: 420, to: 210, q: 5, dur: 1.1, rate: 26, rateTo: 9, wave: 'square', depth: 0.6, vol: 0.5, attack: 0.05, delay: 0 });
+      _tone(70, 0.6, 'sine', 0.13, 40, 0.7, D);
+      for (let k = 0; k < 12; k++) list.push({ at: Math.random() * 1.1, len: 0.01 + Math.random() * 0.02, amp: 0.15 + Math.random() * 0.2, f: 1300 + Math.random() * 1800 });
+      grains(D, list, 'bandpass', 5); bubbles(D, 8, 0.6, 0.9, 0.035, 200, 700);
+      break;
+    }
+    // The tide turning: one long slow wash of water, up and away.
+    case 'tideturn': {
+      _noise(4.6, 0.26, { freq: 300, to: 900, attack: 2, dest: D }); _noise(3.4, 0.14, { freq: 1500, to: 420, attack: 1.6, delay: 1.2, dest: D });
+      bubbles(D, 16, 0.6, 3.6, 0.025, 260, 820);
       break;
     }
     // The Salt Mirror. The crust cracking: dry snaps running away from under the wheels.

@@ -11,6 +11,9 @@
  *   - A Sub Pen and Pikes from Colonist up (AI_SEA.pikes): they gather off the target's least guarded side, out of its
  *     turrets' reach, and go in together (seaRaid). With two turrets covering every side of it, something else is raided.
  *   - When a squid rises under one of its submarines, that one's engines go off, and on again when it has sunk away.
+ *   - The Sunlit Reef (AI_SEA.reef, js/ocean-reef.js): at low tide its Pikes raid only by a gap no turret watches, and else set out
+ *     so as to be there when the water is up, on the side with the fewest turrets; they leave before it drops. Between raids two
+ *     lie in its own gaps at low tide. From Commander up it breaks a way of its own through the coral when both gaps are guarded.
  *   - It doesn't know of robots hidden in the kelp: seaHid, asked where js/ai.js counts the enemies near a place.
  *   - An ambush of its own from Commander up (AI_SEA.hide, seaAmbush): now and then a few warbots lie in a kelp patch its
  *     enemies walk past, let a bigger band go by, and go for what they can beat; then they come home.
@@ -58,6 +61,11 @@ const AI_SEA = {
   // `from` s, `gap` s between looks, for one that takes `gain` tiles off the way to the enemy (so its army goes that way, and not by the gaps the enemy watches), no more than `deep` tiles of ice,
   // with no enemy gun within its reach and `clear` tiles more; `army` and as many robots that fight as it needs to use it.
   ice: { from: { hard: 540, warlord: 420, sovereign: 360 }, keep: 0.3, bot: 0.4, gap: 60, gain: 3, deep: 5, clear: 2, army: 10, torches: 2, close: 2 },
+  // The Sunlit Reef. `lead`: s it allows for the way beside the time it takes, when it sets out for a high tide; `leave`: s before the
+  // reefs close that its raid ends; `risk`: the levels that sometimes forget to leave a reef in time, and attack from over one;
+  // `guard`: how many Pikes lie in its gaps at low tide, `spare` s before the water rises they go home; `watch`: a gap with an enemy
+  // gun or garrison this near is guarded.
+  reef: { lead: 25, leave: 25, risk: ['easy', 'medium', 'normal'], guard: 2, spare: 25, watch: 7, pikes: 4 },
 };
 /** What a raid is worth on each kind of building outside a dome (the rest: 2). A dome: `dome`, and `dry` for each factory under it. */
 const AI_SEA_VALUE = { dome: 6, dry: 2.5, subpen: 8, torpturret: 5, mine: 5, tap: 5, pump: 4, charger: 4, harvester: 4, farm: 4, quarry: 3, depot: 3, outpost: 3 };
@@ -86,12 +94,14 @@ function seaAi(p, me, lander, lvl) {
   }
   seaSquidAi(p);
   if (AI_SEA.pikes[S.difficulty] && warOn()) seaRaid(p, me, lander);
-  if (S.ice && AI_SEA.ice.from[S.difficulty] && warOn() && !P.passive) seaBreach(p, lander);
+  if (S.reef && AI_SEA.pikes[S.difficulty] && warOn()) reefGuard(p);
+  if ((S.ice || S.reef) && AI_SEA.ice.from[S.difficulty] && warOn() && !P.passive) seaBreach(p, lander);
   if ((AI_SEA.hide.from[S.difficulty] || (P.seaHide && P.seaHide.on)) && warOn() && !P.passive) seaAmbush(p, lander);
 }
 
 /** Rival p's submarines and the squid: engines off while one rises under them, on again once it has sunk away. */
 function seaSquidAi(p) {
+  if (S.reef) return; // (none there)
   for (const u of S.bots) {
     if (u.dead || u.owner !== p || !BOTS[u.type].sub || !u.sf) continue;
     const q = squidOn(u);
@@ -141,6 +151,10 @@ function seaNow(p, type) { return (type === 'subpen' || type === 'torpturret') &
 /** How good tile (i, j) is for this map's own buildings (aiSearchSpot): undefined for any other. (ex, ey): the enemy's Command Base. */
 function seaSpot(p, type, i, j, dHome, ex, ey) {
   if (type === 'subpen') return -Math.abs(dHome - 9) * 0.7 + dist(i, j, ex, ey) * 0.1; // (behind the base, out of the way of its roads)
+  if (type === 'torpturret' && S.reef) { // (The Sunlit Reef: every second one just inside one of its own gaps, the first by a dome)
+    const own = S.buildings.filter((b) => !b.dead && b.owner === p && b.type === type), g = own.length % 2 ? S.ocean.reef.gaps.filter((q) => reefHome(p, q) && !own.some((b) => dist2(b.x, b.y, q.x, q.y) < 25)) : [];
+    if (g.length) return 20 - Math.min(...g.map((q) => dist(i + 0.5, j + 0.5, q.x + q.dx * 3, q.y + q.dy * 3))) * 2;
+  }
   if (type === 'torpturret') { // beside its domes: the enemy's side first, then well apart
     let near = 99, apart = 9;
     for (const b of S.buildings) {
@@ -161,35 +175,35 @@ function seaSpot(p, type, i, j, dHome, ex, ey) {
 
 /* ------------------------------------------------------------------ its Pikes */
 
-/** How many enemy Torpedo Turrets reach a submarine of p's at (x, y). */
-function seaGuns(p, x, y) {
+/** How many enemy Torpedo Turrets reach a submarine of p's at (x, y) (The Sunlit Reef: with the water up, `over`, or down). */
+function seaGuns(p, x, y, over = !S.reef || reefOver()) {
   let n = 0;
   for (const b of S.buildings) {
     if (b.dead || !b.built || !BDEFS[b.type].torp || !foes(b.owner, p)) continue;
     const r = BDEFS[b.type].range + AI_SEA.raid.clear;
-    if (dist2(b.x + 0.5, b.y + 0.5, x, y) <= r * r) n++;
+    if (dist2(b.x + 0.5, b.y + 0.5, x, y) <= r * r && (over || reefFree(b.x + 0.5, b.y + 0.5, x, y))) n++; // (The Sunlit Reef: no torpedo goes through coral at low tide)
   }
   return n;
 }
 /** The side to come at enemy building b from, for submarines of p's from (hx, hy): { a (the angle off it), n (turrets that reach there), x, y (where they gather) }. */
-function seaSide(p, b, hx, hy) {
+function seaSide(p, b, hx, hy, over = !S.reef || reefOver()) {
   const o = torpAim(b, hx, hy), keep = SUB.pike.hold + o.r, a0 = datan2(hy - o.cy, hx - o.cx), at = (a, r) => [o.cx + dcos(a) * r, o.cy + dsin(a) * r];
   const on = (q) => q[0] >= 1 && q[1] >= 1 && q[0] <= S.W - 1 && q[1] <= S.H - 1;
   let best = null;
   for (let k = 0; k < 12; k++) {
     const a = wrapAngle(a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6)), q = at(a, keep); // (the near side first, then round it either way)
-    if (!on(q)) continue;
-    const n = seaGuns(p, q[0], q[1]);
+    if (!on(q) || (S.reef && !reefSide(p, o, a, q, hx, hy, over))) continue;
+    const n = seaGuns(p, q[0], q[1], over);
     if (best && n >= best.n) continue;
     let g = null;
-    for (const r of AI_SEA.raid.back) { const w = at(a, keep + r); if (on(w) && !seaGuns(p, w[0], w[1])) { g = w; break; } }
+    for (const r of AI_SEA.raid.back) { const w = at(a, keep + r); if (on(w) && !seaGuns(p, w[0], w[1]) && !(S.reef && reefAt(w[0], w[1]))) { g = w; break; } }
     best = { a, n, x: g ? g[0] : -1, y: g ? g[1] : -1 };
     if (!n && g) break;
   }
   return best;
 }
 /** What `n` Pikes of rival p's go for: { b, side }, or null: the richest dome or building none (or, for three of them, one) of the enemy's turrets covers. */
-function seaRaidPick(p, L, n) {
+function seaRaidPick(p, L, n, over) {
   let best = null, bs = 0.5;
   const dry = new Map();
   for (const b of S.buildings) if (!b.dead && b.built && SEA_DRY.has(b.type) && !b.sunk) { const d = seaOver(b); if (d) dry.set(d.id, (dry.get(d.id) || 0) + 1); }
@@ -198,7 +212,7 @@ function seaRaidPick(p, L, n) {
     const v = b.gl && b.gl.up ? AI_SEA_VALUE.dome + AI_SEA_VALUE.dry * (dry.get(b.id) || 0) - Math.max(0, b.gl.hp / SUB.pike.dome - n * SUB.pike.tubes) * 0.4 : AI_SEA_VALUE[b.type] || 2;
     const most = v - dist(b.x, b.y, L.x, L.y) * 0.04;
     if (most <= bs) continue;
-    const side = seaSide(p, b, L.x + 0.5, L.y + 0.5);
+    const side = seaSide(p, b, L.x + 0.5, L.y + 0.5, over);
     if (!side || side.n > (n >= 3 ? 1 : 0)) continue;
     const s = most - side.n * 5;
     if (s > bs) { bs = s; best = { b, side, s }; }
@@ -251,31 +265,35 @@ function seaBreach(p, L) {
   if (S.time < (P.iceNext ?? A.from[S.difficulty])) return;
   P.iceNext = S.time + A.gap;
   const foe = rivalOf(p), E = foe >= 0 ? getE(S.players[foe].lander) : null;
-  if (!E || E.dead || aiArmyOf(p) < A.army || P.homeCall > S.time || S.bots.some((u) => !u.dead && u.owner === p && u.task && ((u.task.type === 'tideburn' && u.task.ice) || (u.task.type === 'ice' && (u.task.line || iceWallAt(u.task.t)))))) return;
+  if (!E || E.dead || aiArmyOf(p) < A.army || P.homeCall > S.time || S.bots.some((u) => !u.dead && u.owner === p && u.task && ((u.task.type === 'tideburn' && u.task.ice) || u.task.type === 'reef' || (u.task.type === 'tideburn' && u.task.reef) || (u.task.type === 'ice' && (u.task.line || iceWallAt(u.task.t)))))) return;
+  if (S.reef && !reefGuarded(p)) return; // (The Sunlit Reef: a gap is quicker, while one is open)
+  const walls = S.reef ? S.ocean.reef.wall : S.ocean.ice.wall, wallAt = S.reef ? reefWallAt : iceWallAt;
   const torches = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].flame && (!u.task || u.inside) && (u.bat ?? 100) > 60 && u.hp > u.maxHp * 0.7).sort((a, b) => a.id - b.id).slice(0, A.torches);
-  const pikes = torches.length || P.seaRaid ? [] : S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'pike' && !u.sf && !u.task && pikeReady(u, getE(u.home))).slice(0, 2);
+  const pikes = torches.length || P.seaRaid ? [] : S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'pike' && !u.sf && !u.task && pikeReady(u, getE(u.home))).slice(0, S.reef ? AI_SEA.reef.pikes : 2);
   if (!torches.length && !pikes.length) return;
+  const deep = S.reef && !torches.length ? Math.min(A.deep, Math.floor((pikes.length * SUB.pike.tubes) / REEF.need)) : A.deep;
   const open = (t) => S.terrain[t] !== T_ROCK && S.terrain[t] !== T_CHASM, W = S.W, N = W * S.H;
   const far = (from) => { const D = new Int32Array(N).fill(-1), q = [from]; D[from] = 0; for (let h = 0; h < q.length; h++) { const a = q[h], i = a % W, j = (a / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!inMap(i + dx, j + dy)) continue; const b = a + dx + dy * W; if (D[b] < 0 && open(b)) { D[b] = D[a] + 1; q.push(b); } } } return D; };
   const a = tIdx(L.x, L.y), b = tIdx(E.x, E.y), from = far(a), to = far(b), now = from[b] < 0 ? 999 : from[b];
-  let best = null, bs = A.gain - 0.5;
-  for (const t of S.ocean.ice.wall) {
-    if (!iceWallAt(t)) continue;
+  let best = null, bs = (S.reef ? -8 : A.gain) - 0.5; // (with both gaps guarded, a way that is a little longer is worth it too)
+  for (const t of walls) {
+    if (!wallAt(t)) continue;
     for (const [dx, dy] of [[1, 0], [0, 1]]) {
       let i = t % W, j = (t / W) | 0, n = 0; const s = inMap(i - dx, j - dy) ? t - dx - dy * W : -1;
       if (s < 0 || !open(s)) continue; // (from its first tile only)
-      while (inMap(i, j) && iceWallAt(tIdx(i, j))) { i += dx; j += dy; n++; }
-      if (!inMap(i, j) || n > A.deep) continue;
+      while (inMap(i, j) && wallAt(tIdx(i, j))) { i += dx; j += dy; n++; }
+      if (!inMap(i, j) || n > deep) continue;
       const e = tIdx(i, j); if (!open(e) || from[s] < 0 || from[e] < 0 || to[s] < 0 || to[e] < 0) continue;
       const back = from[e] + to[s] < from[s] + to[e], gain = now - (back ? from[e] + to[s] : from[s] + to[e]) - n - 1;
-      if (gain <= bs) continue;
+      if (gain <= bs || (S.reef && !reefRing(p, s, e))) continue;
       const near = back ? e : s, x = (near % W) + 0.5, y = ((near / W) | 0) + 0.5;
       if (S.buildings.some((g) => !g.dead && g.built && g.owner >= 0 && !isWild(g.owner) && foes(g.owner, p) && ((BDEFS[g.type].range && dist2(g.x + 0.5, g.y + 0.5, x, y) <= sq(BDEFS[g.type].range + A.clear)) || (g.garrison && g.garrison.length && dist2(g.x + 0.5, g.y + 0.5, x, y) <= sq(AI_SEA.hide.fort))))) continue;
       bs = gain; best = { t: back ? tIdx(i - dx, j - dy) : t };
     }
   }
   if (!best) return;
-  if (torches.length) iceCutOrder(p, torches.map((u) => u.id), best.t % W, (best.t / W) | 0);
+  if (S.reef) reefShot(p, (torches.length ? torches : pikes).map((u) => u.id), best.t % W, (best.t / W) | 0);
+  else if (torches.length) iceCutOrder(p, torches.map((u) => u.id), best.t % W, (best.t / W) | 0);
   else iceShot(p, pikes.map((u) => u.id), best.t % W, (best.t / W) | 0);
 }
 /** Rival p's Pikes: ordered, loaded, and sent out together (P.seaRaid: { ids, tgt, a, ph: 'gather' | 'go', x, y, t, ice?: the tile of ice they shoot at }). */
@@ -296,7 +314,7 @@ function seaRaid(p, me, L) {
   const R = P.seaRaid;
   if (R) {
     const us = R.ids.map(getE).filter((u) => u && !u.dead && u.owner === p && !u.rl && u.sf), T = getE(R.tgt);
-    if (!us.length || !T || T.dead || !foes(T.owner, p) || torpWhy(T) || S.time - R.t > A.until) {
+    if (!us.length || !T || T.dead || !foes(T.owner, p) || torpWhy(T) || S.time - R.t > A.until || (R.hi && R.ph === 'go' && reefTime() < (AI_SEA.reef.risk.includes(lv) ? 1 : AI_SEA.reef.leave))) {
       delete P.seaRaid;
       P.seaNext = S.time + A.gap[lv];
       orderGunships(p, us.filter((u) => !u.task || u.task.type === 'hold').map((u) => u.id), 'home');
@@ -309,6 +327,7 @@ function seaRaid(p, me, L) {
       if (side && !side.n) { R.a = side.a; seaStrike(p, us, T, R.a); } else R.t = S.time - A.until - 1;
       return;
     }
+    if (R.hi && R.ph === 'gather' && !reefOver()) return; // (The Sunlit Reef: they wait for the water)
     if (R.ph !== 'gather' || (S.time - R.t < A.gather + dist(R.x, R.y, L.x, L.y) / 2 && us.some((u) => dist2(u.x, u.y, R.x, R.y) > 4))) return;
     R.ph = 'go';
     if (R.ice !== undefined) iceShot(p, us.map((u) => u.id), R.ice % S.W, (R.ice / S.W) | 0); else seaStrike(p, us, T, R.a);
@@ -319,18 +338,76 @@ function seaRaid(p, me, L) {
   if (!set.length) { P.seaWait = 0; return; }
   if (!P.seaWait) P.seaWait = S.time;
   if (set.length < Math.max(2, all.length) && (set.length < 2 || S.time - P.seaWait < A.ready)) return; // (together: they wait for one another to load)
-  const G = seaRaidPick(p, L, set.length), K = S.ice && AI_SEA.ice.from[lv] ? seaIcePick(p, L, set.length, set.reduce((n, u) => n + (u.torp || 0), 0)) : null;
+  const hi = S.reef ? reefWhen(p, L, set) : undefined; // (The Sunlit Reef: at this tide, or for the next high one)
+  if (hi === null) return;
+  const G = seaRaidPick(p, L, set.length, hi), K = S.ice && AI_SEA.ice.from[lv] ? seaIcePick(p, L, set.length, set.reduce((n, u) => n + (u.torp || 0), 0)) : null;
   if (K && (!G || K.s > G.s)) {
     P.seaWait = 0;
     P.seaRaid = { ids: set.map((u) => u.id), tgt: K.b.id, a: 0, ph: 'go', x: K.x, y: K.y, t: S.time, ice: K.t };
     iceShot(p, P.seaRaid.ids, K.t % S.W, (K.t / S.W) | 0);
     return;
   }
-  if (!G) { P.seaNext = S.time + 20; return; }
+  if (!G) { P.seaNext = S.time + 20; return; } // (with nothing to raid, they stay loaded)
   P.seaWait = 0;
   const ids = set.map((u) => u.id), sd = G.side;
   P.seaRaid = { ids, tgt: G.b.id, a: sd.a, ph: sd.x >= 0 ? 'gather' : 'go', x: sd.x, y: sd.y, t: S.time };
+  if (hi) { P.seaRaid.hi = 1; if (!reefOver()) P.seaRaid.t += reefTide().left; }
   if (sd.x >= 0) orderGunships(p, ids, 'hold', 0, sd.x, sd.y); else seaStrike(p, set, G.b, sd.a);
+}
+/* ------------------------------------------------------------------ The Sunlit Reef */
+
+/** May Pikes of rival p's attack from spot q, at angle a off target o (torpAim), with the water up (`over`) or down? Coming from (hx, hy). */
+function reefSide(p, o, a, q, hx, hy, over) {
+  if (reefAt(q[0], q[1])) return over && AI_SEA.reef.risk.includes(S.difficulty);
+  return over || reefFree(q[0], q[1], o.cx + dcos(a) * o.r, o.cy + dsin(a) * o.r);
+}
+/** Does an enemy turret reach a submarine of p's anywhere on the way round the coral from (x, y) to (tx, ty) at low tide? */
+function reefWayHot(p, x, y, tx, ty) {
+  const P = reefPath(x, y, tx, ty) || [];
+  return P.some((q, k) => k % 2 === 0 && dist2(q[0], q[1], tx, ty) > 9 && seaGuns(p, q[0], q[1], false) > 0);
+}
+/** The tide rival p's loaded Pikes `set` raid at: false (now, at low tide, by the gaps), true (the high tide: now, or in time for the next), or null (not yet). */
+function reefWhen(p, L, set) {
+  const A = AI_SEA.reef, T = reefTide(), foe = rivalOf(p), E = foe >= 0 ? getE(S.players[foe].lander) : null, far = E ? dist(L.x, L.y, E.x, E.y) : 50, need = (far * 1.3) / 1.8 + A.lead;
+  if (T.ph === 'high' && T.left > need * 0.6) return true;
+  if (T.ph === 'rise' || (T.ph === 'low' && T.left + REEF.turn <= need)) return true;
+  if (T.ph !== 'low' || T.left < need + 40) return null; // (they wait for the next high tide)
+  const G = seaRaidPick(p, L, set.length, false);
+  if (!G || S.time < (S.players[p].reefLow || 0)) return null;
+  const x = G.side.x >= 0 ? G.side.x : G.b.x, y = G.side.x >= 0 ? G.side.y : G.b.y;
+  if (reefWayHot(p, L.x + 0.5, L.y + 0.5, x, y)) { S.players[p].reefLow = S.time + 30; return null; } // (looked at again in a while)
+  return false;
+}
+/** Between raids, rival p's Pikes lie still in its own gaps at low tide, once an enemy has a Pike; they go home before the water rises. */
+function reefGuard(p) {
+  const A = AI_SEA.reef, T = reefTide(), us = S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'pike' && u.gd), stay = T.ph === 'low' && T.left > A.spare;
+  const raid = S.players[p].seaRaid;
+  for (const u of us) {
+    if (raid && raid.ids.includes(u.id)) { delete u.gd; continue; }
+    if (!u.sf || !u.task) { delete u.gd; continue; }
+    if (!stay || (u.torp || 0) < 1) { delete u.gd; if (u.quiet) subQuiet(p, [u.id], false); orderGunships(p, [u.id], 'home'); } else if (!u.quiet && u.sf.ph === 'hold') subQuiet(p, [u.id], true);
+  }
+  if (!stay || T.left < 90 || us.length >= A.guard || raid || AI_SEA.reef.risk.slice(0, 2).includes(S.difficulty) || !S.bots.some((u) => !u.dead && u.type === 'pike' && foes(u.owner, p))) return;
+  const L = getE(S.players[p].lander), own = S.ocean.reef.gaps.filter((g) => reefHome(p, g));
+  const g = own.find((q) => !us.some((u) => u.task && dist2(u.task.x, u.task.y, q.x + q.dx * 3, q.y + q.dy * 3) < 9)), u = g && S.bots.find((v) => !v.dead && v.owner === p && v.type === 'pike' && !v.sf && !v.task && pikeReady(v, getE(v.home)));
+  if (!L || !u) return;
+  const x = g.x + g.dx * 3, y = g.y + g.dy * 3;
+  if (reefAt(x, y) || seaGuns(p, x, y)) return;
+  orderGunships(p, [u.id], 'hold', 0, x, y); u.gd = 1;
+}
+/** Is gap g one of the two of player p's own reef? */
+function reefHome(p, g) { const L = getE(S.players[p].lander), i = S.players[1 - p] ? getE(S.players[1 - p].lander) : null; return !!L && (!i || dist2(L.x, L.y, g.x, g.y) < dist2(i.x, i.y, g.x, g.y)); }
+/** Are both gaps of rival p's enemy watched by a gun or a garrison? */
+function reefGuarded(p) {
+  const w = AI_SEA.reef.watch;
+  return S.ocean.reef.gaps.filter((g) => !reefHome(p, g)).every((g) => S.buildings.some((b) => !b.dead && b.built && b.owner >= 0 && !isWild(b.owner) && foes(b.owner, p) && ((b.garrison && b.garrison.length) || (BDEFS[b.type].range && !BDEFS[b.type].torp)) && dist2(b.x + 0.5, b.y + 0.5, g.x, g.y) <= w * w));
+}
+/** Do tiles s and e lie on either side of the reef round the base of rival p's enemy (not of the ring in the middle, nor of its own reef)? */
+function reefRing(p, s, e) {
+  const E = getE(S.players[rivalOf(p)].lander), W = S.W, G = S.ocean.reef.gaps.filter((g) => !reefHome(p, g));
+  if (!E) return false;
+  const side = E.x < S.W / 2 ? 1 : -1, x = (t) => ((t % W) + 0.5 - G.reduce((n, g) => n + g.x, 0) / G.length) * side; // (how far out from the line through the gaps)
+  return Math.abs((s % W) - (e % W)) > 1 && x(s) * x(e) < 9 && Math.abs(x(s)) < 9 && Math.abs(x(e)) < 9;
 }
 /** Pikes `us` of rival p's go in at enemy building b from angle a, fanned out a little. */
 function seaStrike(p, us, b, a) {

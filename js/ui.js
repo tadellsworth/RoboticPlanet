@@ -1504,7 +1504,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
   if (wood) { rnd = false; biome = BIOME_ORDER.indexOf('jungle'); ensureForestArt(); } // (The Giant Forest is Greenreach's; its pictures: js/forest-ui.js)
   if (gem) { rnd = false; if (forced === 'salt') ensureSaltArt(); else if (forced === 'storm') ensureStormArt(); else ensureGeodeArt(); } // (The Geode and The Salt Mirror have looks of their own: js/geode-ui.js, js/salt-ui.js)
   if (sea) { rnd = false; ensureBiomeArt('seafloor'); }
-  const bk = hollow ? 'hollow' : gem ? forced : sea ? 'seafloor' : BIOME_ORDER[biome], seaP = sea && SHAPE_PRESETS[shape] || {}, name = rnd ? 'Random' : seaP.ice ? seaP.name : hollow || sea || gem ? BIOMES[bk].name : biomeName(biome);
+  const bk = hollow ? 'hollow' : gem ? forced : sea ? 'seafloor' : BIOME_ORDER[biome], seaP = sea && SHAPE_PRESETS[shape] || {}, name = rnd ? 'Random' : seaP.ice || seaP.reef ? seaP.name : hollow || sea || gem ? BIOMES[bk].name : biomeName(biome);
   row.querySelector('.m-pick-name').textContent = name;
   row.querySelector('.m-pick-meta').textContent = rnd ? 'Any biome' : (BIOMES[bk] && BIOMES[bk].kind) || '';
   row.dataset.info = rnd ? `Random biome: any of them, picked ${when}.` : `${name} (${((BIOMES[bk] && BIOMES[bk].kind) || '').toLowerCase()}): ${(BIOMES[bk] && BIOMES[bk].desc) || ''}`;
@@ -1992,7 +1992,7 @@ function drawShapeThumb(cv, P) {
     crags = 0;
   }
   // The maps made for three or four: their own layouts, with a base marker for each colony.
-  const off = P.ice ? ICE.base : P.forest ? FOREST.base : P.geode || P.salt ? (P.geode ? GEODE : SALT).base.map((v, k) => v / (k ? 72 : 48)) : P.stilts ? [(STILT.small.home[0] + 1.5) / STILT.small.cw, (STILT.small.home[1] + 1.5) / STILT.small.ch] : null; // (Under the Ice, The Giant Forest, The Geode and The Salt Mirror: their bases stand off to one side)
+  const off = P.ice ? ICE.base : P.reef ? [REEF.base[0] / REEF.w, REEF.base[1] / REEF.h] : P.forest ? FOREST.base : P.geode || P.salt ? (P.geode ? GEODE : SALT).base.map((v, k) => v / (k ? 72 : 48)) : P.stilts ? [(STILT.small.home[0] + 1.5) / STILT.small.cw, (STILT.small.home[1] + 1.5) / STILT.small.ch] : null; // (Under the Ice, The Giant Forest, The Geode and The Salt Mirror: their bases stand off to one side)
   let marks = off ? [off, off.map((a) => 1 - a)] : null;
   const disc = (fill) => { ctx.fillStyle = THUMB.space; ctx.fillRect(x0, y0, mw, mh); ctx.beginPath(); ctx.arc(X(0.5), Y(0.5), U * 0.48, 0, 7); ctx.fillStyle = fill; ctx.fill(); };
   const polar = (a, r) => [0.5 + (Math.cos(a) * r * U) / mw, 0.5 + (Math.sin(a) * r * U) / mh];
@@ -2424,6 +2424,7 @@ function previewPaint(m, p) {
   // (The Gray Sound: the sea bed under dark water; its bridges, vents, hiding kelp and cave floors marked.)
   const sea = m.ocean ? new Map([...m.ocean.br.flat().map((t) => [t, SEA_THUMB.stone]), ...m.ocean.hide.flat().map((t) => [t, SEA_THUMB.kelp]), ...m.ocean.vents.map((t) => [t, THUMB.lava]), ...(m.ocean.ice ? [...m.ocean.ice.lead.map((t) => [t, SEA_THUMB.lead]), ...m.ocean.ice.wall.map((t) => [t, SEA_THUMB.ice])] : [])].map(([t, c]) => [t, hexRGB(c)])) : null;
   if (sea) { C.ground = hexRGB(SEA_THUMB.hi); C.rock = hexRGB(SEA_THUMB.rock); C.chasm = hexRGB(SEA_THUMB.trench); C.fertile = [66, 92, 62]; C.cave = hexRGB(SEA_THUMB.cave); }
+  if (sea && m.ocean.reef) { C.ground = [168, 214, 192]; C.rock = [206, 104, 92]; C.fertile = [120, 176, 120]; for (const t of m.ocean.hide.flat()) sea.set(t, [52, 118, 74]); } // (The Sunlit Reef)
   const caveMask = (!sea && m.cave) || null; // (Hollowgate: the caves are the Hollow's look over their tiles)
   const other = caveMask ? biomeLook('hollow')?.mm : p.st.biome2 ? biomeLook(p.st.biome2)?.mm : null;
   const boundary = other && !caveMask ? biomeBoundary(m.terrain, W, H, p.seed) : 0;
@@ -3126,6 +3127,7 @@ const SHEET_KEYS = {
   'sh-dammend': ['u', 'Reinforce the dam'],
   'sh-focus': ['t', 'Aim a defense at an enemy'],
   'sh-ice': ['i', 'Shoot the Ice (Under the Ice)'],
+  'sh-reef': ['i', 'Break the Reef (The Sunlit Reef)'],
   'sh-focus-clear': ['x', 'Clear a defense\'s aim'],
   'sh-damunmend': ['u', 'Stop reinforcing the dam'],
 };
@@ -3596,7 +3598,7 @@ function initSelBar() {
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
     <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
-    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay in place and fire at anything in range until your next order" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-cut" hidden>Cut Tree</button><button class="btn small" id="sel-burn" hidden>Burn Tree</button><button class="btn small" id="sel-turn" hidden>Turn Crystal</button><button class="btn small" id="sel-shoot" hidden>Shoot Crystal</button><button class="btn small" id="sel-spread" hidden>Spread Out</button><button class="btn small" id="sel-trail" hidden>Follow Trail</button><button class="btn small" id="sel-crust" hidden>Break the Crust</button><button class="btn small" id="sel-legs" hidden>Shoot Legs</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
+    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay in place and fire at anything in range until your next order" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-reef" hidden>Break the Reef</button><button class="btn small" id="sel-cut" hidden>Cut Tree</button><button class="btn small" id="sel-burn" hidden>Burn Tree</button><button class="btn small" id="sel-turn" hidden>Turn Crystal</button><button class="btn small" id="sel-shoot" hidden>Shoot Crystal</button><button class="btn small" id="sel-spread" hidden>Spread Out</button><button class="btn small" id="sel-trail" hidden>Follow Trail</button><button class="btn small" id="sel-crust" hidden>Break the Crust</button><button class="btn small" id="sel-legs" hidden>Shoot Legs</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
@@ -4054,6 +4056,7 @@ function onMapCommand(i, j, wx, wy, done) {
   // Repair Station; warbots go after an enemy robot, attack a building, station in a garrison or
   // hold the ground (ORDERS.command).
   const foe = !b ? enemyBotAtTap(i, j) : null;
+  if (S.reef && !foe && !b && coralCommand(rest, i, j, done)) return; // (The Sunlit Reef: Pikes and Torches break coral)
   if (S.ice && !foe && !b && iceWallOrder(rest, i, j, done)) return; // (Under the Ice: Torches cut a way through an ice wall, Pikes shoot one)
   if (S.forest && !foe && !b && woodCommand(rest, i, j, done)) return; // (The Giant Forest: Torches cut a tree down, or a gap in a fallen trunk)
   if (S.geode && !foe && !b && gemCommand(rest, i, j, wx, wy, done)) return; // (The Geode: a crystal to turn, a heap to shoot)
@@ -11736,6 +11739,7 @@ function botActivity(u) {
       if (!t) return u.inside ? 'Guarding from inside' : 'Waiting for orders: no garrison with room';
       if (t.type === 'garrison') return `Marching to the ${nm(t.bld)}`;
       if (t.type === 'stand') return t.target ? `Holding its ground, firing at the rival ${nm(t.target)}` : 'Holding its ground (Hold)';
+      if (t.type === 'tideburn' && t.reef) return t.on ? 'Breaking coral' : 'Going to break coral'; // (js/ocean-reef.js)
       if (t.type === 'tideburn' && t.ice) return t.on ? 'Cutting through the ice wall' : 'Going to cut through the ice wall'; // (js/ocean-ice.js)
       if (t.type === 'scorch') return t.spray > 0 ? 'Scorching the earth: burning a patch of farmland' : 'Going to scorch a patch of farmland';
       if (t.wait > S.time) return 'Waiting to set off with its squad'; // (staggered departure: paceSquad)
@@ -13892,7 +13896,7 @@ function openMsgSheet() {
  * The narrator's first words, for the briefing card of a free game or a multiplayer one (missions keep their own):
  * the terrafall, and the region it came down in (LORE.md's name for the biome).
  */
-function landingLog() { return S && !S.mission ? S.region ? worldLog() : `${NARRATOR.start} Landing site: ${S.ice ? 'the sea under the Polar Caps' : regionName(S.settings.biome)}.` : ''; }
+function landingLog() { return S && !S.mission ? S.region ? worldLog() : `${NARRATOR.start} Landing site: ${S.ice ? 'the sea under the Polar Caps' : S.reef ? 'the Sunlit Reef' : regionName(S.settings.biome)}.` : ''; }
 
 /** What this game started with ({ log, items }): kept with a game for one (its save has it), else for as long as the page is open. */
 function gameBrief() { return S ? S.brief || (UI.brief && UI.brief.s === S ? UI.brief : null) : null; }

@@ -20,7 +20,7 @@
 const SQUID = { odds: 15, first: 480, rest: 240, lead: 2, warn: 4, hp: 30, sink: 3 };
 
 /** Which way the current runs at x: -1 up the map, 1 down it, 0 none there. */
-function seaCurrent(x) { return !S.ocean ? 0 : x < OCEAN.current.w ? -1 : x > S.W - OCEAN.current.w ? 1 : 0; }
+function seaCurrent(x) { return !S.ocean || S.reef ? 0 : x < OCEAN.current.w ? -1 : x > S.W - OCEAN.current.w ? 1 : 0; }
 
 /** A submarine with its engines off, each tick (subTick): the current it hangs in takes it along, sooner the longer it has been still. */
 function seaDrift(u, dt) {

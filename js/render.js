@@ -1794,6 +1794,7 @@ function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
   else if ((R.orbital || (R.vf && vfStationAt(i, j))) && (terr === T_GROUND || terr === T_ROCK)) { orbDeckPaint(ctx, i, j, x, y, t); } // (Orbital platforms, and The Void Fleet's home stations: a deck's plating and railing over the ground)
   else if (tex.ground) {
     if (S.salt) saltGround(ctx, i, j, x, y); // (The Salt Mirror's, clear where the sky shows in the water: js/salt-ui.js)
+    else if (S.reef) coralGround(ctx, i, j, x, y); // (The Sunlit Reef's sand: js/ocean-reef-ui.js)
     else if (!(S.geode && gemGround(ctx, i, j, x, y))) drawTexture(ctx, tex.ground, i, j, x, y); // (The Geode's own floor: js/geode-ui.js)
     if (blend && terr === T_GROUND && other.tex.ground) blendTexture(ctx, other.tex.ground, blend, i, j, x, y);
     if (R.biome === 'seafloor' && terr === T_GROUND) seaDrifts(ctx, i, j, x, y); // (the silt's drifts and ripples: js/ocean-bed-ui.js)
@@ -11718,6 +11719,7 @@ function render(dtReal) {
   if (S.ocean && typeof drawSeaDomes === 'function') drawSeaDomes(ctx, ox, oy, z, inView); // (The Gray Sound's glass domes: js/ocean-ui.js)
   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 2); // (its fish and sharks: js/ocean-life-ui.js)
   if (S.ocean && typeof iceOn === 'function' && iceOn()) iceShafts(ctx, ox, oy, z); // (Under the Ice: daylight down the holes, js/ocean-ice-ui.js)
+  if (S.reef && typeof coralTop === 'function') coralTop(ctx, ox, oy, z); // (The Sunlit Reef: js/ocean-reef-ui.js)
   if (R.void) spaceDust(ctx, ox, oy, z); // (and dust and ice adrift in the sun: js/space-look.js)
   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
   if (S.geode && typeof geodeOver === 'function') geodeOver(ctx, ox, oy, z, v0, v1); // (The Geode: its light, and the beams: js/geode-ui.js)
@@ -15166,6 +15168,7 @@ function rebuildMinimapBase() {
     if (S.forest && !S.res[t] && typeof woodMiniColor === 'function') c = woodMiniColor(t, c); // (js/forest-ui.js)
     if (S.geode && !S.res[t] && typeof gemMiniColor === 'function') c = gemMiniColor(t, c); // (js/geode-ui.js)
     if (S.salt && !S.res[t] && typeof saltMiniColor === 'function') c = saltMiniColor(t, c); // (js/salt-ui.js)
+    if (S.reef && !S.res[t]) c = coralMiniColor(t, c); // (js/ocean-reef-ui.js)
     if (S.stilt && !S.res[t] && typeof stormMiniColor === 'function') c = stormMiniColor(t); // (js/stormhold-ui.js)
     if (terr === T_GROUND && (S.grove || S.wet || S.shift || S.rsvBank) && typeof t2MiniColor === 'function') c = t2MiniColor(t, c); // (groves, irrigated and shifted land: js/terraform2.js)
     if (terr === T_GROUND && (S.ewK || S.fld || S.caveIn) && typeof t4MiniColor === 'function') c = t4MiniColor(t, c); // (earthworks, a flood, a groove: js/terraform4.js)
