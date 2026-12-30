@@ -2261,11 +2261,12 @@ const MISSIONS = [
       'A Command Base normally stays where it landed. With <b>Moveable Command Base</b> on (Custom Game → <b>Advanced</b>), you can move yours <b>once a game</b>. Here it is on.',
       'It packs up onto a huge, slow truck with all its goods, that you drive with a right-click. Then you place the base like a new building. Its land and the buildings only it covered are given up as it leaves.',
       'On other planets, guard the truck: <b>if it is destroyed, you lose</b>. In a cave, one way in always has to stay open, and rivals will come for you through it. You are alone here.',
+      'Caves have no Fiber and no oil. A <b>Grove Lamp</b> grows stalks for Fiber down there. A <b>Farm Lamp</b> makes farm ground, where <b>Bio Farms</b> grow Fuel.',
     ],
-    mode: 'colony', seed: 2, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, moveBase: true, limit: [0, 0, 25],
+    mode: 'colony', seed: 2, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, moveBase: true, limit: [0, 0, 30],
     setup(S) {
       const L = getE(S.players[0].lander);
-      L.stock.cement += 40; L.stock.alloy += 10; L.stock.fuel = (L.stock.fuel || 0) + 20;
+      L.stock.cement += 60; L.stock.alloy += 30; L.stock.chip = (L.stock.chip || 0) + 8; L.stock.fiber = (L.stock.fiber || 0) + 10; L.stock.fuel = (L.stock.fuel || 0) + 20;
       const T = S.ug && S.tunnels.find((q) => q.nat); if (T) ugLearn(0, ugOfTunnel(T)); // (the cave is seen from the start)
     },
     goals: [
@@ -2279,6 +2280,12 @@ const MISSIONS = [
       { kind: 'baseMine', n: 1, text: 'Build an Ore Mine beside it in the cave', count: () => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'mine' && ugRow(b.y)).length,
         hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Ore Mine</b> beside the Ore, then <b>Lay road</b> to your Command Base.',
         focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, .bcard[data-t='mine'], #sh-layroad, #banner-ok" },
+      { kind: 'lampSoil', n: 1, text: 'Build a Farm Lamp in the cave', count: () => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'farmlamp').length,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Terraform</b> (<kbd>6</kbd>) → <b>Farm Lamp</b> (<kbd>B</kbd>), on open floor by a road.',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-t='farmlamp'], #banner-ok" },
+      { kind: 'lampFarm', n: 1, text: 'Build a Bio Farm in its light', count: () => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'farm' && ugRow(b.y)).length,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Bio Farm</b> (<kbd>F</kbd>), inside the lamp\'s ring.',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='farm'], #banner-ok" },
     ],
   },
   // The great cavern under the caves (js/deep.js): heard, dug down to, mined, and what comes of it. The planet and the cave are Hollow Ground's.

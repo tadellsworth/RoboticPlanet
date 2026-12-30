@@ -131,7 +131,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Economy audit leftovers: a road cut held under guns; truck, rail and trade payback (*Economy balance audit to-do*).
 
 **Interface**
-- Key rebinding, gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels (*Polish and quality of life*).
+- (Key rebinding is in: js/keys.js.) Gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels (*Polish and quality of life*).
 - Multiplayer: pings in a free-for-all (*Polish rounds 1 to 3*).
 - Public games: what the last check left (*Public games, left after the last check*).
 - Box-select for buildings, Aim on armoured trains, "hold for it" (*Aiming defences*).
@@ -2540,7 +2540,7 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   in (cheat sheet, camera spots, last-alert jump, acknowledgement blips, income rates and warnings, reach rings, health
   bars, +N popups, panel ?, save slots, Continue card, Surrender and Rematch, multiplayer chat, ready-up, pings,
   reconnect, colour picker, the Daily Planet, replays). Left:
-  - **Controls:** key rebinding; gamepad support.
+  - **Controls:** gamepad support (custom keys are in: Change keys in Settings).
   - **Accessibility:** subtitles for audio cues (alarms, the dusk warning); a high-contrast mode; colourblind-safe team
     patterns (partly there: charts keep colour-blind separation); fuller screen-reader labels.
   - **Bigger and optional:** translations.

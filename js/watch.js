@@ -727,18 +727,18 @@ function initWatch() {
   // the speed, M the minimap, I Statistics, ? How to play, / the shortcut sheet, F follows the action, U the caves; no other key reaches the game (they
   // give orders, to a colony the computer plays).
   window.addEventListener('keydown', (e) => {
-    const k = (e.key || '').toLowerCase(), tag = (e.target && e.target.tagName) || '';
+    const k = (e.key || '').toLowerCase(), id = keyOf(e), tag = (e.target && e.target.tagName) || '';
     if (!UI.inGame) {
       if (k === 'escape' && !$('screen-watch').hidden && tag !== 'SELECT' && !UI.picker) { e.preventDefault(); e.stopPropagation(); closeWatch(); }
       return;
     }
     if (!UI.watch || UI.photo) return;
     if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !/^(range|checkbox)$/.test(e.target.type))) return; // (typing: the feedback form)
-    if (/^Digit[0-9]$/.test(e.code || '') || k === '`') { e.stopPropagation(); return; } // (no control groups, no Boosts)
+    if (/^Digit[0-9]$/.test(e.code || '') || id === '`') { e.stopPropagation(); return; } // (no control groups, no Boosts)
     if (topScreen() || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (k === 'f') { e.preventDefault(); e.stopPropagation(); watchFollow(!UI.watch.follow, true); return; }
-    if (k === 'u' && S.ug) return; // (the caves under the map, and back up)
-    if (PAN_KEYS[k] || ['escape', ' ', 'spacebar', '+', '=', '-', '_', '[', ']', 'm', 'i', '?', SHORTCUT_SHEET_KEY, 'shift'].includes(k)) return;
+    if (id === 'f') { e.preventDefault(); e.stopPropagation(); watchFollow(!UI.watch.follow, true); return; }
+    if (id === 'u' && S.ug) return; // (the caves under the map, and back up)
+    if (PAN_KEYS[id] || ['escape', ' ', 'spacebar', '+', '-', '[', ']', 'm', 'i', '?', SHORTCUT_SHEET_KEY, 'shift'].includes(id)) return;
     e.stopPropagation();
   }, true);
 }

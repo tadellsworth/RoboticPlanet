@@ -5008,7 +5008,7 @@ function fertileArt(b = R.biome) { return ART['fertile-' + b] || ART.fertile || 
 
 /** 1 if tile (i, j) is drawn as fertile soil (off the map: as the nearest tile on it, so a field runs to the edge). */
 function fertDrawn(i, j) {
-  const t = tIdx(clamp(i, 0, S.W - 1), clamp(j, 0, S.H - 1));
+  const t = tIdx(clamp(i, 0, S.W - 1), clamp(j, j < S.H ? 0 : S.H, j < S.H ? S.H - 1 : mapRows() - 1)); // (a Farm Lamp's ground in a cave too)
   return S.fert[t] && (pillarAt(t) ? T_GROUND : S.terrain[t]) === T_GROUND && !S.ramp[t] && !(S.green && S.green[t] >= 2) ? 1 : 0;
 }
 
@@ -13391,6 +13391,7 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
   const def = BDEFS[type];
   if (def.glass && typeof seaRanges === 'function') { seaRanges(ctx, type, x, y, ox, oy, z); return; } // (the ring a Pressure Dome puts up: js/ocean-ui.js)
   if (def.t2 && typeof t2Ranges === 'function') { t2Ranges(ctx, type, x, y, ox, oy, z, owner); return; } // (stage 2's reach rings: js/terraform2.js)
+  if (def.lamp) { lampRanges(ctx, type, x, y, ox, oy, z); return; } // (a grow lamp's light: js/lamps.js)
   if ((def.rsv || def.lvl) && typeof t5Ranges === 'function') { t5Ranges(ctx, type, x, y, ox, oy, z, owner); return; } // (stage 5: the basin a Reservoir fills, a Leveller's reach: js/terraform5.js)
   if (def.t3 && typeof t3Ranges === 'function' && t3Ranges(ctx, type, x, y, ox, oy, z, owner)) return; // (stage 3's: a Seam Drill's survey, a Seed Mast's beds, a Thermal Plant's hot ground; js/terraform3.js)
   if (def.lift) { // (the Orbital Lift: the Generators' reach round its pad, and its fall line: the site's, or the one being placed)

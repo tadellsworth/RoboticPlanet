@@ -9524,6 +9524,7 @@ function updateBuilding(b, dt) {
   else if (def.lvl) updateLeveller(b, dt); // (stage 5: LVL)
   else if (def.compost) updateComposter(b, dt * S.players[b.owner].mult); // (stage 2: SOIL)
   else if (def.wpump) updateWpump(b); // (stage 2: IRR)
+  else if (b.type === 'farmlamp') updateFarmLamp(b); // (grow lamps: js/lamps.js)
   else if (def.seamdrill) updateSeamDrill(b, dt * S.players[b.owner].mult); // (stage 3: SEAM)
   else if (def.seedmast) updateSeedMast(b, dt * S.players[b.owner].mult); // (stage 3: SEED)
   else if (def.sluice) updateSluice(b); // (stage 4: SLUICE)

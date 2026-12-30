@@ -252,7 +252,7 @@ function seaOff(type) {
   if (d.terminal) return 'No Trade Posts under the sea.';
   if (d.space) return `The ${d.name} can only be built on the space maps.`;
   if (d.saphead || d.sapexit || d.portal) return 'No tunnels under the sea bed.';
-  if (d.t2 || d.seamdrill || d.seedmast || d.sluice || d.earthwork) return 'No terraforming under the sea.';
+  if (d.t2 || d.lamp || d.seamdrill || d.seedmast || d.sluice || d.earthwork) return 'No terraforming under the sea.';
   if (type === 'viaduct' && S && S.ice) return 'No Viaducts under the ice: there is no trench to cross.';
   return '';
 }

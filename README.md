@@ -1636,6 +1636,12 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → The land), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
   ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles, the Daily
   and Weekly Planets (their setups don't ask for them, so no planet with times on it changes) or a hand-laid map. Only a game asked for with them has them, so older saves, replays and links play as before.
+- **Lamps** (`BDEFS.grovelamp`, `BDEFS.farmlamp`, `LAMP`; rules in js/world.js after `caveBan`, interface and light in js/lamps.js). The caves have no Fiber and no oil,
+  so two buildings let a colony live down there; both on Terraform, on maps with caves under them (`lampMap`), on a cave's floor or the Underway's alone (`lampWhy`). The **Grove Lamp**
+  (Q; 6 Cement, 4 Alloy, 3 Chips; an Agribot) is a Grove Planter (`plant`) with its own light. The **Farm Lamp** (B; 8 Cement, 6 Alloy, 4 Chips; no robot) lays farm ground
+  (`S.fert`) on the open floor within `LAMP.reach` (4), a tile a second, the nearest first (`updateFarmLamp`), and `caveBan` lets a Bio Farm in where some is in reach
+  (`lampFarm`). Gone, it takes its ground along, but for what another Farm Lamp reaches (`lampOut`). No state of their own, no running cost, never built by rivals. Tests:
+  `tools/lamps-test.js`, `tools/lamps-e2e.js`; mission: *On the Move*.
 - **The grid.** No second map: the grid grows by rows below the surface's own, `UG.gap` (40) of solid rock and then the caves' plan, as tall as the surface, where a
   cave tile lies `S.ug.k` rows under the surface tile it is right below (`ugFold`, `ugFlat` give that back). So everything that walks, mines, builds, paves or fights works
   there as it is, nothing but a tunnel joins the two, and at least 48 tiles lie between any tile of the one and any of the other: beyond every range. **`S.H` stays the surface's height**
@@ -7920,6 +7926,14 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   more text), or at a tap or key. In multiplayer the game doesn't pause for it.
 - **Keyboard shortcut sheet:** press **/** during a game, or tap **Keys** in the pause menu. **/** or **Esc** closes
   it. The sheet pauses single-player games while open, and multiplayer play continues. **?** still opens **How to play**.
+- **Custom keys (`js/keys.js`):** **Change keys** on the shortcut sheet, or in Settings (pause and main menu). Click a key and
+  press the new one; if something else has it, the two swap (Esc keeps the old key, ↺ puts one back, Reset all puts back every
+  one). Every map key can change: W A S D, `MAP_KEYS`, `SHIFT_KEYS`, Photo mode and Boosts. Fixed: Esc, Enter, Space, numbers,
+  F keys, arrows, /, and the letters on panel buttons and Build cards (a letter given to moving the map does only that).
+  An action's id is the key it comes with; `keyOf(e)` turns a press into an id, so a new listener for a map key must ask it and
+  not `e.key`. Kept in `terrafall.keys` (only what was changed) and with the account. The keys named in How to play, hints and
+  the toolbar follow (`keyDress`, which decides from the words around a `<kbd>` whether it is a map key). A new entry in `MAP_KEYS`
+  or `SHIFT_KEYS` can be changed at once. `node tools/keys-e2e.js` checks it all.
 - **Command Deck look (the game's interface):** `body.deck` (on by default in `index.html`) dresses the whole in-game
   interface in the Command Deck look in the app icon's coral (ART_GUIDE.md, "Command Deck interface"; the "Command Deck
   in game" block of `style.css`, its `--dk-*` colors; the root `--accent` and `--danger` are coral and magenta-red too,
