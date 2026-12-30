@@ -5086,7 +5086,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-over.flare-blue > .card { display: none; }
 .o-flare { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; align-content: center; gap: 0; pointer-events: none; text-align: center; padding: 0 16px; }
 .o-flare[hidden] { display: none; }
-.o-flare::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse max(70%, 420px) 26% at 50% 50%, rgba(3, 7, 11, 0.72), rgba(3, 7, 11, 0.35) 55%, transparent 80%); animation: of-fade 0.5s ease both; }
+.o-flare::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse max(70vw, 420px) 26vh at 50% 50%, rgba(3, 7, 11, 0.72), rgba(3, 7, 11, 0.35) 55%, transparent 80%); animation: of-fade 0.5s ease both; }
 .o-flare.out::before { opacity: 0; transition: opacity 0.4s ease; animation: none; }
 .o-flare .of-word { display: inline-block; justify-self: center; font: 700 clamp(48px, min(15vw, 22vh), 176px)/1 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
   background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, 0.95) 50%, transparent 62%) -160% 0 / 250% 100% no-repeat, linear-gradient(180deg, #fff6ec 10%, #ffb08f 60%, #ff6b4a);
