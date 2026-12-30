@@ -1,7 +1,7 @@
 // The Murmur, darker and nearly human (the owner asked for a new direction, Dec 30 2026): four looks to choose from, not installed.
 // The page with the drawings: https://claude.ai/artifact/JccvvVZqJXe7RbxoPmaGiD
 // Bodies are one distance field each (bones, ribs, shoulder blades, a spine, long jointed fingers), made into a mesh.
-//   ?v=crawler | shade | statue | mimic      the look
+//   ?v=crawler | shade | statue | mimic | mask | dusk      the look
 //   ?c=scuttler | brute                      the small runner or the heavy one
 //   ?hero=1                                  a 3/4 picture in the dark; without it the game's straight-down sprite, facing +x
 //   ?tod=night ...                           time of day (lib.js)
@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { molekit } from './murmur_moleskit.js';
 
 const Q = new URLSearchParams(location.search), VAR = Q.get('v') || 'crawler', CLS = Q.get('c') || 'scuttler', HERO = !!+(Q.get('hero') || 0), BIG = CLS === 'brute';
+// two mixes of the crawler and the shade: mask = black with a pale face and hands; dusk = pale in front, black behind
+const MIX = VAR === 'mask' || VAR === 'dusk', PALE = VAR === 'crawler' || MIX;
 const L_NIGHT = Q.get('tod') === 'night', DET = +(Q.get('det') || 1);
 export const config = { pad: false, size: HERO ? 2048 : 1024, lights: !HERO };
 const { abs, min, max, sqrt, hypot, sin, cos, PI, floor } = Math;
@@ -36,7 +38,7 @@ const POSE = {
   mimic: { pel: [-0.8, 1.2, 0], neck: [0.46, 1.6, 0], head: [0.9, 1.5, 0], face: [0.95, -0.25, 0],
     el: [[0.85, 1.12, -1.05], [0.3, 1.1, 1.12]], wr: [[1.55, 0.22, -0.9], [0.72, 0.42, 1.3]], hy: [0.05, 0.2],
     kn: [[-0.15, 1.0, -0.78], [-0.65, 0.95, 0.72]], an: [[-0.75, 0.14, -0.85], [-1.5, 0.16, 0.68]], fy: [-0.3, 0.2], k: 0.95 },
-}[VAR];
+}[MIX ? 'crawler' : VAR];
 // the heavy one: the same creature grown wrong, all shoulders, forearms and hands
 const P = POSE, S = BIG ? { sh: 0.86, hip: 0.36, chest: [0.72, 0.56, 0.86], arm: 2.5, fore: 3.1, leg: 1.75, hand: 1.75, head: 1.25, neck: 1.7, spine: 1.7 } : { sh: 0.43, hip: 0.2, chest: [0.52, 0.3, 0.34], arm: 1, fore: 1, leg: 1, hand: 1.12, head: 1, neck: 1, spine: 1 };
 if (BIG) {
@@ -184,13 +186,24 @@ const LOOK = {
   shade: { skin: '#0b0a0e', deep: '#020203', hand: '#cfc8c4', mat: { rough: 0.6, wet: 0.12, sheen: 0.5, sheenColor: '#3e3a5c', bump: 0.009, env: 0.18, own: 0.3 } },
   statue: { skin: '#5a5760', deep: '#141318', mat: { rough: 0.88, bump: 0.016, crease: 1.1, pore: 0.7, env: 0.2 } },
   mimic: { skin: '#17151a', deep: '#050406', mat: { rough: 0.42, wet: 0.45, sheen: 0.4, sheenColor: '#5c5670', bump: 0.008, env: 0.35, own: 0.3 } },
+  mask: { skin: '#0b0a0e', deep: '#020203', pale: '#d2cbc6', mat: { rough: 0.55, wet: 0.18, sheen: 0.45, sheenColor: '#3e3a5c', bump: 0.008, env: 0.2, own: 0.3 } },
+  dusk: { skin: '#0b0a0e', deep: '#020203', pale: '#c6beb9', mat: { rough: 0.52, wet: 0.25, sheen: 0.35, sheenColor: '#5a5474', bump: 0.008, env: 0.25, own: 0.22 } },
 }[VAR];
 const cSkin = lin(LOOK.skin), cDeep = lin(LOOK.deep), cHand = LOOK.hand && lin(LOOK.hand), cTip = LOOK.tips && lin(LOOK.tips), c3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+function paleness(x, y, z, pt) { // how pale a mix is here, 0 to 1, with a ragged edge
+  const n = 0.5 * (vn(x * 7, y * 7, z * 7) - 0.5) + 0.25 * (vn(x * 19, y * 19, z * 19) - 0.5), arm = (a, b) => { const i = z > 0 ? 1 : 0, w = P.wr[i], e = P.el[i], D = sub(w, e); return sst(a, b, dot(sub([x, y, z], e), D) / dot(D, D) + n); };
+  if (pt === 3) return 1;
+  if (pt === 1) return VAR === 'dusk' ? 1 : sst(-0.27, -0.08, dot(sub([x, y, z], P.head), unit(P.face)) / S.head + n * 0.35);
+  if (pt === 2) return VAR === 'dusk' ? 1 : arm(0.45, 0.95);
+  if (pt === 0 && VAR === 'dusk') return sst(0.42, 0.86, inBody(x, y, z)[0] + n * 0.7);
+  return 0;
+}
 function paint(x, y, z, pt, occ) {
   let c = cSkin;
+  if (MIX) { const q = paleness(x, y, z, pt); return c3(c3(cDeep, lin('#3a2c34'), q), c3(c, lin(LOOK.pale), q), sst(0.12, 0.85, occ)); }
   if (cHand) { let q = 0; for (const i of [0, 1]) { const w = P.wr[i], e = P.el[i], D = sub(w, e), t = ((x - e[0]) * D[0] + (y - e[1]) * D[1] + (z - e[2]) * D[2]) / dot(D, D); if ((pt === 2 || pt === 3) && (z > 0) === (i === 1)) q = max(q, pt === 3 ? 1 : sst(0.62, 1.0, t + 0.25 * (vn(x * 9, y * 9, z * 9) - 0.5))); } c = c3(c, cHand, q); if (q > 0.5) return c3(c3(cDeep, [0.16, 0.12, 0.14], 1), c, sst(0.1, 0.8, occ)); }
   if (cTip && (pt === 3 || pt === 5)) { let q = 9; for (const [a, b] of TIPS) q = min(q, hypot(x - b[0], y - b[1], z - b[2])); c = c3(cTip, c, sst(0.04, 0.42 * S.hand, q)); }
-  if (VAR === 'crawler') { c = c3(c, lin('#7d6a78'), 0.45 * sst(0.45, 0.75, vn(x * 4, y * 4, z * 4 + 3))); if (pt === 5) c = c3(c, cTip, 0.4); }
+  if (PALE) { c = c3(c, lin('#7d6a78'), 0.45 * sst(0.45, 0.75, vn(x * 4, y * 4, z * 4 + 3))); if (pt === 5) c = c3(c, cTip, 0.4); }
   if (VAR === 'statue') c = c3(c, lin('#8e8a92'), 0.55 * sst(0.5, 0.8, vn(x * 3, y * 3, z * 3)));
   return c3(cDeep, c, sst(0.12, 0.85, occ));
 }
@@ -201,13 +214,13 @@ export default function (L) {
   if (HERO) stage(L, K); else K.camera(W);
   G.position.x = HERO ? -0.12 : -0.42;
   const zz = BIG ? 3.3 : 2.3, lo = [-2.5, -0.08, -zz], hi = [3.1, BIG ? 3.0 : 2.6, zz], h = (HERO ? 0.017 : 0.021) * DET * (BIG ? 1.2 : 1);
-  const body = new THREE.Mesh(polygonize(VAR === 'crawler' || VAR === 'mimic' ? flesh : skin, lo, hi, h, paint), skinMat(LOOK.mat)); body.castShadow = body.receiveShadow = true; G.add(body);
+  const body = new THREE.Mesh(polygonize(PALE || VAR === 'mimic' ? flesh : skin, lo, hi, h, paint), skinMat(LOOK.mat)); body.castShadow = body.receiveShadow = true; G.add(body);
   if (VAR === 'shade' || VAR === 'statue') { // the light inside, seen through the cracks
     const im = new THREE.MeshStandardMaterial({ color: '#2a1840', emissive: new THREE.Color('#9a5cff').multiplyScalar(night ? 1.5 : 0.75), roughness: 0.6 }); im.userData.glow = night ? '#8a48ff' : '#2c1a58';
     const m = new THREE.Mesh(polygonize(inner, lo, hi, h * 1.6), im); m.castShadow = false; G.add(m);
   }
   const onTo = (p, dir, n = 40) => { let q = add(p, dir, 0.9); for (let i = 0; i < n; i++) { const d = flesh(...q); if (d < 0.004) break; q = add(q, dir, -d * 0.8); } return q; }; // walk in from outside to the skin
-  if (VAR === 'crawler') { // the charge it has drunk shows through the skin: threads along the spine, down the neck and the arms
+  if (PALE) { // the charge it has drunk shows through the skin: threads along the spine, down the neck and the arms
     const lit = K.glowMat('#a878ff', 0.8, night ? '#8a50ff' : '#22143e'), thread = (pts, r) => K.tube(G, pts, (t) => r * (1 - 0.6 * t), lit, { n: 60, radial: 6 });
     for (const s of [-1, 1]) for (let j = 0; j < (BIG ? 7 : 6); j++) { const t0 = 0.12 + j * (BIG ? 0.1 : 0.125), pts = []; for (let k = 0; k <= 6; k++) { const a = k / 6, dir = unit(add(U, Z, s * (0.12 + a * 1.5))), p = onTo(at(t0 + a * 0.08 + 0.03 * sin(k * 2 + j), arch(t0) - 0.05), dir); pts.push(add(p, dir, 0.0)); } thread(pts, 0.011 * (BIG ? 1.5 : 1)); }
     const sp = []; for (let k = 0; k <= 24; k++) sp.push(onTo(at(k / 24, arch(k / 24)), unit(add(U, Z, 0.16 * (k % 2 ? 1 : -1))))); thread(sp, 0.014 * (BIG ? 1.6 : 1));
@@ -261,10 +274,10 @@ function armor(L, K, G) {
 
 // the picture's stage: a cave floor in the dark, cold light from behind, a little violet from below
 function stage(L, K) {
-  const sc = L.getScene(), b = BIG ? 1.32 : 1, cam = new THREE.PerspectiveCamera(35, 1, 0.5, 60), cy = { crawler: 0.72, shade: 1.08, statue: 1.0, mimic: 0.95 }[VAR];
-  cam.position.set(6.4 * b, (VAR === 'crawler' ? 2.5 : 2.3) * b, (VAR === 'statue' ? 3.0 : 3.3) * b); cam.lookAt(0.25, cy * 0.86 * (BIG ? 1.05 : 1), VAR === 'statue' ? -0.3 : -0.16); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
+  const sc = L.getScene(), b = BIG ? 1.32 : 1, cam = new THREE.PerspectiveCamera(35, 1, 0.5, 60), cy = { crawler: 0.72, shade: 1.08, statue: 1.0, mimic: 0.95 }[MIX ? 'crawler' : VAR];
+  cam.position.set(6.4 * b, (PALE ? 2.5 : 2.3) * b, (VAR === 'statue' ? 3.0 : 3.3) * b); cam.lookAt(0.25, cy * 0.86 * (BIG ? 1.05 : 1), VAR === 'statue' ? -0.3 : -0.16); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
   const light = (hex, k, p, shadow) => { const l = new THREE.DirectionalLight(hex, k); l.position.set(...p); sc.add(l, l.target); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(4096, 4096); const c = l.shadow.camera; c.left = c.bottom = -5; c.right = c.top = 5; c.near = 0.5; c.far = 30; l.shadow.bias = -0.0005; l.shadow.normalBias = 0.015; l.shadow.radius = 4; } return l; };
-  light('#a9bdf0', 3.6, [-3.5, 7, -5.5], true); light('#7f93d8', 1.5, [-5, 3, 5]); light('#d8cfe8', VAR === 'crawler' ? 0.75 : VAR === 'statue' ? 1.5 : 1.3, [7, 4.5, 4]); sc.add(new THREE.HemisphereLight('#26304a', '#1a1024', 0.7));
+  light('#a9bdf0', 3.6, [-3.5, 7, -5.5], true); light('#7f93d8', 1.5, [-5, 3, 5]); light('#d8cfe8', PALE ? 0.75 : VAR === 'statue' ? 1.5 : 1.3, [7, 4.5, 4]); sc.add(new THREE.HemisphereLight('#26304a', '#1a1024', 0.7));
   const g = new THREE.PlaneGeometry(16, 16, 260, 260); g.rotateX(-PI / 2); const p = g.attributes.position, col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), [e, id] = cells(x * 1.1, 0.5, z * 1.1), y = -0.03 + 0.05 * (vn(x * 2, 1, z * 2) - 0.6) + 0.022 * (vn(x * 9, 4, z * 9) - 0.7) - 0.035 * (1 - sst(0, 0.12, e)) + 0.02 * (id - 1); p.setY(i, min(y, 0.0)); const f = 1 - sst(1.4 * b, 4.0 * b, hypot(x + 0.2, z)), k = f * lerp(0.05, 0.13, vn(x * 3, 9, z * 3)) * sst(-0.02, 0.14, e + 0.05); col[i * 3] = k * 1.02; col[i * 3 + 1] = k * 0.96; col[i * 3 + 2] = k * 1.06; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); const m = skinMat({ rough: 0.95, bump: 0.012, crease: 1, pore: 0.6, env: 0 }), o = new THREE.Mesh(g, m); m.specularIntensity = 0; m.clearcoat = 0; o.receiveShadow = true; L.getRoot().add(o);
