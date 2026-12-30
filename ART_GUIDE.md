@@ -919,30 +919,21 @@ other. Cleaner and more precise than the industrial buildings, but still a littl
 Same camera angle, lighting, materials and scale as the Smelter.
 ```
 
-**The Murmur: the Scuttler, the Brute and the nests** (rendered by `renderer/b/murmur_moles.js`, which uses the shared kit
-`renderer/b/murmur_moleskit.js`, to the brief in LORE.md, "Art brief: the Murmur")
+**The Murmur: the White Hands, and the nests** (the creatures: `renderer/b/murmur_dark.js`, `v=mask`, to the brief in
+LORE.md, "Art brief: the Murmur", with every step in `renderer/whitehands/`; the nests: `renderer/b/murmur_moles.js`)
 
-They are burrowing mammals, built from the star-nosed mole and the naked mole-rat. Fur, skin, soil and stone only: no
-shells, mandibles, extra legs, wings or slime.
+They are not animals and not quite human. Skin, soil and stone only: no fur, shells, extra legs, wings or slime.
 
-- **Body.** Low, heavy and barrel-chested, like a mole crossed with a badger: a deep chest under a hump of shoulder, a
-  narrower waist and a low wedge of a head.
-- **Fur.** Near-black velvet, dusted with Crystal grit that glints violet.
-- **Face.** No eyes. In place of a nose, a star of 22 fleshy tendrils. It is gathered while they walk, and flares open
-  and lights up violet when they find power.
-- **Hands.** Huge spade hands turned outward, with four long jointed fingers, a thumb and heavy nails, a little too
-  much like hands.
-- **Crystal.** Eaten Crystal splits out through the shoulders and spine like broken geodes: a gray stone rind, a pale
-  agate edge, and pale lilac crystal inside that glows violet. It glows when they are full of charge and goes dull when
-  they are hungry; the game's raiders are drawn well fed (`charge=0.75`).
-- **Palette.** Near-black fur, violet glow and pale lilac crystal, against the robots' clean lights.
+- **Body.** Black and starved: ribs, a standing spine, joints too big for the limbs. It goes on its hands.
+- **Hands.** White, too long, five jointed fingers. They are what you see first.
+- **Face.** A blank white face with skin grown over the eye sockets. The Brute and the Harrow have a starved skull and a
+  jaw that hangs far too low.
+- **Palette.** Black, bone white, and the violet of Crystal where they hold it (the Leech's belly, the Spitter's throat).
 
-Each class:
+Each class: the **Scuttler** is the smallest and quickest; the **Brute** is huge, on heavy arms; the **Leech** has a
+swollen belly that lights up as it drinks; the **Spitter** has a swollen, lit throat; the **Sapper** has a digger's arms;
+the **Harrow** is the largest, with others half sunk in its back.
 
-- **Scuttler** (the brief's Runners). The lightest build with the longest legs, and the mole-rat's buck teeth under the
-  star. Geodes split out of each shoulder and in a seam down the spine.
-- **Brute** (the Breakers). A huge barrel chest and shoulder hump. Its back is a mantle of geode stone split along the
-  spine, with the crack packed with crystal and geodes along the mantle's edge. It has the biggest hands.
 - **The nest** (`nest-1` to `nest-3`, the Burrow). A molehill of churned earth, ringed with crystal spires around a
   throat lined with crystal like a geode. Raised tunnel ridges branch away from it, with the Bloom's violet root-veins
   breaking through along them and pulses of light that show at night.
@@ -952,15 +943,15 @@ Each class:
     out of the throat.
 
 Sprites follow the robots: seen from straight above, facing right, centered on the body, with no ground or shadow (the
-game draws the shadow). Only the limbs move across the four frames, in diagonal pairs. The nests use the buildings'
+game draws the shadow). The nests use the buildings'
 camera, with no pad. Every one has morning, evening and night versions in `art/tod/<time>/` (the crystal lights up after
-dark). The same scene also makes the Leech, Spitter and Sapper, the regional variants (`v=rust|white|bloom`) and the hero
-shots: see `renderer/RENDERER.md` for all its options.
+dark). See `renderer/RENDERER.md` for all the options.
 
-To re-render them and install them (from `renderer/`):
+To re-render the creatures: `python3 renderer/whitehands/render.py` (only the frames that are missing), which writes
+`renderer/whitehands/art/`, laid out as the game's `art/`. The nests (from `renderer/`):
 ```
-python3 tools/rerender.py 'units/(scuttler|brute)-f|buildings/nest-|lore/murmur-'   # renders and finishes every time of day
-python3 tools/install_murmur.py out/rerender/art ../art                             # WebP into art/bots, art/buildings, art/tod, art/lore
+python3 tools/rerender.py 'buildings/nest-'                                         # renders and finishes every time of day
+python3 tools/install_murmur.py out/rerender/art ../art                             # WebP into art/buildings, art/tod
 ```
 `install_murmur.py` saves the sprites as lossy WebP at quality 80 (`--q`), and prints each file's size and the byte
 totals before and after. The one-file build is close to its size limit, so keep the new set no bigger than the old.
@@ -1712,7 +1703,7 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 | `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face for the first moment, till the sharp ground is there (`js/menuplanet.js`; and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
 | `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`, `seafloor`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. WebP, quality 70, each under about 170 KB. The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn: `node tools/retake-pictures.js regions-1,regions-2 --install` (last: Dec 26 2026, for the natural land). |
 | `lore/region-colony.webp` | 1600×900 | Not in the guide: a colony at night in autumn forest, the About screen's picture and backdrop. A real game in photo mode, 62 px a tile (`node tools/retake-pictures.js region-colony --install`). |
-| `lore/murmur-<class>.webp` | 480×360 | The Scuttler, Brute, Leech (feeding, with the power line it drinks from), Spitter and Sapper at night, 3/4 view, built to LORE.md's art brief. Made with `renderer/b/murmur_moles.js` (`hero=1&hi=2&tod=night`, the Leech `pose=feed`), bloomed with `compose_any.py --b1 12 --b2 34 --glow 1.3`, then cropped around the animal to 480×360 WebP by `renderer/post/murmur_lore.py`. The exact jobs are in `renderer/jobs.txt`; `tools/rerender.py 'lore/murmur-'` remakes them. |
+| `lore/murmur-<class>.webp` | 480×360 | The Scuttler, Brute, Leech (feeding, with the power line it drinks from), Spitter and Sapper at night, 3/4 view, built to LORE.md's art brief. Made with `renderer/b/murmur_dark.js` (`v=mask&hero=1&tod=night`) by `renderer/whitehands/render.py`, which remakes them. |
 
 The guide also shows the game's own `buildings/lander@0`, `lander@1`, the night Trade Post, Uplink, Command Base and
 *Wren* (`tod/night/...`); the four callsign emblems are inline SVG in the page.
@@ -1789,6 +1780,11 @@ Pathfinder's survey stake on each tile, was replaced in Batch 20 by a puddle of 
 and `oil-seep` images are gone.)
 
 ### Batch 17: the Leech, the Spitter and the Sapper, and the Murmur's light (installed)
+
+**The creatures here were redrawn as the White Hands on Dec 30 2026** (the owner's pick): the same names with more frames
+(walk 8, idle 8, hit 7, die 5; leech-feed 8, spitter-spit 7, sapper-dig 8, under 6, up 10; the full list with times is
+`renderer/whitehands/suite.py` and `SWAP-MAP.md`). The volley and its hit (`fx-spit*`) are unchanged. What follows is the
+first set: how each key is drawn still holds.
 
 Rendered with `renderer/b/murmur_moles.js` (the owner approved the forms sheet, `renderer/preview/forms_sheet.py`), then
 `renderer/tools/install_murmur_forms.py` writes the WebP files (RENDERER.md, "The Leech, the Spitter and the Sapper").
@@ -1886,6 +1882,11 @@ showing through ragged gaps in it, `lmTorn`, and a covered deposit drawn again o
 in tiles from the anchor). Move or reshape the craft in the art and its outline has to follow. The shafts are holes, so they are all on the ground.
 
 ### Batch 31: the Harrow, the behemoth (installed)
+
+**The Harrow was redrawn as a White Hand on Dec 30 2026**: walk 24 frames, idle 12, bite 8, slam 25, hurt 4, die 15, up 23,
+one movement each, crossfaded where slow (`HARROW_POSES`, `HARROW_DEATH`; `renderer/whitehands/suite.py`). It has no
+spires, so the shards of its death are gone, and its riders are part of its body. `harrow-crater` and `harrow-cracks` are
+unchanged. What follows is the first set.
 
 The owner chose direction A of the behemoth sheet (design/behemoth/BEHEMOTH-SHEET.md): **the Harrow**, the walking siege
 mound, with two borrowings (Scuttlers riding in its spine crack, a cave-in crater where it comes up). Rendered with

@@ -59,7 +59,7 @@ Something the shape of a person, that has been in the dark for a very long time.
 | Sapper | Heavy in the arms | Digs with its hands. Goes under a Wall and comes up behind it. |
 | Brute | A Hauler | The first with the skull. It breaks things slowly, and groans as if it minded. |
 | Harrow | Bigger than a Command Base | The skull again, on a body that never stopped growing. Others ride in its ribs. When it breathes, a great many throats breathe. |
-| The Deep | Unknown | The heart of each nest. Never seen whole: only fingers, each longer than a Hauler, opening round the mouth of the mound. |
+| The Deep | Unknown | The heart of each nest. Never seen whole: only fingers, each longer than a Hauler, opening around the mouth of the mound. |
 
 **The Bloom.** Heaved lines of earth branch toward power sources, with violet root-veins breaking through along them. At night, pulses of light run along the veins back to the nest: a dark mirror of the player's road network. Nests are mounds of churned earth, ringed with crystal spires. Look closely and the earth is all handprints.
 

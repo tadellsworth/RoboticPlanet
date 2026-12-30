@@ -446,7 +446,7 @@ function ensureMurmurArt() {
   _murmurArt.state = 'loading';
   const keys = Object.keys(ART_MANIFEST).filter(murmurArtKey);
   const entryOf = (k) => (typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
-  const done = () => { _murmurArt.state = 'in'; if (typeof todMurmurIn === 'function') todMurmurIn(); };
+  const done = () => { _murmurArt.state = 'in'; if (typeof whWarm === 'function') whWarm(); if (typeof todMurmurIn === 'function') todMurmurIn(); };
   if (typeof window !== 'undefined' && window.MURMUR_BUNDLE) {
     const go = () => { const d = window.MURMUR_DATA && window.MURMUR_DATA.day; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); done(); };
     if (window.MURMUR_DATA) { go(); return; }
@@ -8039,9 +8039,24 @@ function drawTunnels(ctx, ox, oy, z) {
   // Their dead (Active), where they fell, until one of them drags it off or it sinks into the ground.
   for (const d of S.mur.dead || []) {
     const age = S.time - d.t, a = clamp((MURMUR.craft.bodyLast - age) / 3, 0, 1);
-    if (a > 0 && (d.y < S.H || typeof ugKnownAt !== 'function' || ugKnownAt(d.x | 0, d.y | 0))) drawMurmurBody(ctx, ox + d.x * z, oy + d.y * z, z, d.type, a, hash2(d.id, 3, 7) * Math.PI * 2);
+    if (a > 0 && (d.y < S.H || typeof ugKnownAt !== 'function' || ugKnownAt(d.x | 0, d.y | 0))) drawMurmurFallen(ctx, d, age, ox + d.x * z, oy + d.y * z, z, a);
   }
   drawHarrowMarks(ctx, ox, oy, z);
+}
+
+/** One of their dead: falling where it stood, the way it faced (MURMUR_ACTS die), then lying there. */
+function drawMurmurFallen(ctx, d, age, x, y, z, a) {
+  let M = R.mfell;
+  if (!M || M.of !== S) M = R.mfell = { of: S, m: new Map() };
+  let rot = M.m.get(d.id);
+  if (rot === undefined) {
+    rot = hash2(d.id, 3, 7) * Math.PI * 2;
+    if (age < 1 && R.mbody && R.mbody.of === S) for (const [id, b] of R.mbody.m) { const e = b.type === d.type && getE(id); if (b.type === d.type && (!e || e.dead) && Math.abs(b.ux - d.x) < 0.6 && Math.abs(b.uy - d.y) < 0.6) { rot = b.h; break; } }
+    if (M.m.size > 400) M.m.clear();
+    M.m.set(d.id, rot);
+  }
+  const P = (MURMUR_ACTS[d.type] || {}).die, art = P && age < P.times.reduce((q, t) => q + t, 0) && ART[`${d.type}-die-f${murmurActFrame(P, Math.max(0, age))[0]}`];
+  if (art) drawArt(ctx, art, x, y, z * MURMUR_LOOK[d.type].size, rot); else drawMurmurBody(ctx, x, y, z, d.type, a, rot);
 }
 
 /**
@@ -8128,13 +8143,13 @@ function drawHarrowDying(ctx, c, ox, oy, z) {
   ctx.fillStyle = `rgba(20,8,20,${0.3 * out})`; ctx.beginPath(); ctx.ellipse(0, 0, z * L.sh[0], z * L.sh[1], 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   // the frames: staggering, then (crossfading over a fifth of a second) toppling
-  const f = clamp((age - D.shatter + 0.08) / 0.2, 0, 1), A = ART['harrow-die-f0'] || ART['harrow-hurt-f0'], B = ART['harrow-die-f1'] || ART['harrow-fall-f0'];
+  const g = clamp(age / D.thud, 0, 1) * 15, k0 = Math.min(14, Math.floor(g)), f = Math.min(1, g - k0), kA = `harrow-die-f${k0}`, kB = k0 < 14 ? `harrow-die-f${k0 + 1}` : 'harrow-fall-f0', A = ART[kA], B = ART[kB];
   ctx.globalAlpha = ga * out;
   if (f < 1 && A) drawArt(ctx, A, x, y, W * k, rot);
   if (f > 0 && B) { ctx.globalAlpha = ga * out * f; drawArt(ctx, B, x, y, W * k, rot); }
   // its light: stuttering (a hash of the moment, so it's the same each time it's drawn), cracks of light racing out from
   // the core over the plates as it staggers (the glow drawn clipped to a growing disc), dimming as it topples
-  const ga2 = ART['harrow-die-f0-glow'], gb = ART['harrow-die-f1-glow'], n = fxNight();
+  const ga2 = ART[kA + '-glow'], gb = ART[kB + '-glow'], n = fxNight();
   const stut = hash2(Math.floor(age * 24), seed, 5) > 0.4 ? 1 : 0.2, lit = (0.55 + 0.45 * n) * out;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (ga2 && f < 1) {
@@ -8168,7 +8183,7 @@ function drawHarrowDeathFx(ctx, ox, oy, z) {
     ctx.save();
     // the shards: out from along its spine, up and out, tumbling; down, a moment on the ground, gone
     const ts = age - D.shatter;
-    if (ts > 0 && ts < 3.2) {
+    if (ts > 0 && ts < 0) { // (it has no spires to shatter: see SWAP-MAP.md)
       for (let i = 0, N = fxCount(28); i < N; i++) {
         const h = (q) => hash2(seed, i, q), lx = -1.2 + 1.9 * h(1), ly = (h(2) - 0.5) * 0.35, t = ts - h(3) * 0.12;
         if (t <= 0) continue;
@@ -8248,11 +8263,11 @@ function drawHarrowDeathFx(ctx, ox, oy, z) {
  * rolled onto its side, whole, 1.2 times the living one's frame, turned by `rot`.
  */
 function drawMurmurBody(ctx, x, y, s, type, a, rot) {
-  const art = ART[type === 'brute' ? 'murmur-dead-brute' : 'murmur-dead-swarmer'];
+  const own = ART[`murmur-dead-${type}`], art = own || ART['murmur-dead-swarmer'];
   if (art) {
     const ga = ctx.globalAlpha;
     ctx.globalAlpha = ga * a;
-    drawArt(ctx, art, x, y, s * (type === 'brute' ? MURMUR_LOOK.brute.size : MURMUR_LOOK.scuttler.size) * 1.2, rot);
+    drawArt(ctx, art, x, y, s * (own ? MURMUR_LOOK[type] : MURMUR_LOOK.scuttler).size * 1.2, rot);
     ctx.globalAlpha = ga;
     return;
   }
@@ -8518,15 +8533,15 @@ function minimapTunnels() {
  * (tiles, turned with it). walk: walking frames a second.
  */
 const MURMUR_LOOK = {
-  scuttler: { size: 0.62, sh: [0.17, 0.1], walk: 10 },
-  spitter: { size: 0.73, sh: [0.2, 0.13], walk: 9 },
-  leech: { size: 0.81, sh: [0.24, 0.16], walk: 6 },
-  sapper: { size: 0.9, sh: [0.3, 0.12], walk: 7 },
-  brute: { size: 0.82, sh: [0.29, 0.17], walk: 6 },
+  scuttler: { size: 0.82, sh: [0.13, 0.06], walk: 20, frames: 8 },
+  spitter: { size: 0.95, sh: [0.15, 0.07], walk: 16, frames: 8 },
+  leech: { size: 1.0, sh: [0.2, 0.11], walk: 16, frames: 8 },
+  sapper: { size: 1.15, sh: [0.19, 0.08], walk: 14, frames: 8 },
+  brute: { size: 1.2, sh: [0.26, 0.14], walk: 13, frames: 8 },
   // The Harrow (renderer/b/murmur_behemoth.js, frame 18 world units): drawn 4.8 tiles across, its body about 3.6 by 2.4;
   // eight walking frames (`frames`, half a step each), each fading into the next (`blend`: at its size a flipbook
   // shows); its light pool `light` tiles across (not size x 2.4: it would cover a base), its hp bar `bar` tiles wide.
-  harrow: { size: 4.8, sh: [1.68, 1.0], walk: 6, frames: 8, blend: 1, light: 7.5, bar: 2 },
+  harrow: { size: 5.4, sh: [0.95, 0.48], walk: 8, frames: 24, blend: 1, light: 7.5, bar: 2 },
 };
 /*
  * How each of them moves on the map (looks only: murmurGait). The game moves a creature tile centre to tile centre,
@@ -8539,12 +8554,12 @@ const MURMUR_LOOK = {
  * round a turn (`rear` s behind, at most `bend` radians), and its weight leans out of the turn (`lean`).
  */
 const MURMUR_MOVE = {
-  scuttler: { smooth: 0.08, turn: 0.05, rate: 14, stride: 0.45, sway: 0.016, yaw: 0.06, bob: 0.012 }, // (a quick trot, a lope)
-  spitter: { smooth: 0.1, turn: 0.07, rate: 10, stride: 0.42, sway: 0.02, yaw: 0.05, bob: 0.01 },
-  leech: { smooth: 0.1, turn: 0.09, rate: 9, stride: 0.7, sway: 0.03, yaw: 0.12, bob: 0.006 }, // (low and supple: it ripples along)
-  sapper: { smooth: 0.12, turn: 0.1, rate: 7, stride: 0.5, sway: 0.022, yaw: 0.05, bob: 0.014 }, // (a digger's shoulders rolling)
-  brute: { smooth: 0.16, turn: 0.14, rate: 5, stride: 0.55, sway: 0.035, yaw: 0.04, bob: 0.02 }, // (heavy: a plod, swaying)
-  harrow: { smooth: 0.6, turn: 0.2, rate: 1.4, stride: 0.5, sway: 0.03, yaw: 0.012, bob: 0.01, rear: 0.9, bend: 0.26, lean: 0.05, snap: 3 },
+  scuttler: { smooth: 0.08, turn: 0.05, rate: 14, stride: 0.42, sway: 0.0048, yaw: 0.018, bob: 0 }, // (a quick trot, a lope)
+  spitter: { smooth: 0.1, turn: 0.07, rate: 10, stride: 0.364, sway: 0.006, yaw: 0.015, bob: 0 },
+  leech: { smooth: 0.1, turn: 0.09, rate: 9, stride: 0.37, sway: 0.009, yaw: 0.036, bob: 0 }, // (low and supple: it ripples along)
+  sapper: { smooth: 0.12, turn: 0.1, rate: 7, stride: 0.43, sway: 0.0066, yaw: 0.015, bob: 0 }, // (a digger's shoulders rolling)
+  brute: { smooth: 0.16, turn: 0.14, rate: 5, stride: 0.44, sway: 0.0105, yaw: 0.012, bob: 0 }, // (heavy: a plod, swaying)
+  harrow: { smooth: 0.6, turn: 0.2, rate: 1.4, stride: 1.8, sway: 0.009, yaw: 0.0036, bob: 0, rear: 0.9, bend: 0.26, lean: 0.05, snap: 3 },
 };
 /**
  * The Harrow's own takes on the actions (its frames: harrow-<key>-f<n>): rearing then slamming, flinching, coming up out
@@ -8552,9 +8567,9 @@ const MURMUR_MOVE = {
  * drawHarrowDying.)
  */
 const HARROW_POSES = {
-  slam: { key: 'slam', n: 2, times: [HARROW.rear, 0.6] },
-  hurt: { key: 'hurt', n: 1, dt: 1 },
-  up: { key: 'up', n: 3, dt: HARROW.up / 3, once: true },
+  slam: { key: 'slam', n: 25, times: [0.06, 0.06, 0.065, 0.065, 0.06, 0.06, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.08, 0.08, 0.1, 0.1, 0.1, 0.1, 0.04, 0.08, 0.05, 0.05, 0.08, 0.08, 0.22] },
+  hurt: { key: 'hurt', n: 4, times: [0.25, 0.25, 0.25, 0.25] },
+  up: { key: 'up', n: 23, times: [0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.1125, 0.225], once: true },
 };
 /**
  * Their actions (u.pose, timed by u.poseT): art <type>-<key>-f<n>, n frames, each dt seconds (or each its own: times),
@@ -8563,29 +8578,53 @@ const HARROW_POSES = {
  * as it goes. Up: the ground bursting, hands and star through, head and shoulders, climbing out.
  */
 const MURMUR_POSES = {
-  feed: { key: 'feed', n: 4, dt: 0.18 },
-  spit: { key: 'spit', n: 4, times: [0.42, 0.14, 0.2, 0.24] },
-  dig: { key: 'dig', n: 4, dt: 0.13 },
-  under: { key: 'under', n: 4, dt: 0.22 },
-  up: { key: 'up', n: 5, dt: 0.17, once: true },
+  feed: { key: 'feed', n: 8, times: [0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15] },
+  spit: { key: 'spit', n: 7, times: [0.1, 0.1, 0.1, 0.12, 0.14, 0.2, 0.24] },
+  dig: { key: 'dig', n: 8, times: [0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09] },
+  under: { key: 'under', n: 6, times: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2] },
+  up: { key: 'up', n: 10, times: [0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15], once: true },
+};
+/** What they do between orders (no pose of the game's): stand and look up, strike, fall over. */
+const MURMUR_ACTS = {
+  scuttler: { idle: { key: 'idle', n: 8, times: [0.1, 0.09, 0.09, 0.12, 1.1, 0.12, 0.1, 0.1] }, hit: { key: 'hit', n: 7, times: [0.08, 0.1, 0.16, 0.05, 0.07, 0.1, 0.12] }, die: { key: 'die', n: 5, times: [0.12, 0.12, 0.12, 0.12, 0.12], once: true } },
+  brute: { idle: { key: 'idle', n: 8, times: [0.1, 0.09, 0.09, 0.12, 1.1, 0.12, 0.1, 0.1] }, hit: { key: 'hit', n: 8, times: [0.08, 0.1, 0.12, 0.2, 0.05, 0.12, 0.12, 0.1] }, die: { key: 'die', n: 5, times: [0.12, 0.12, 0.12, 0.12, 0.12], once: true } },
+  leech: { idle: { key: 'idle', n: 8, times: [0.1, 0.09, 0.09, 0.12, 1.1, 0.12, 0.1, 0.1] }, hit: { key: 'hit', n: 7, times: [0.08, 0.1, 0.16, 0.05, 0.07, 0.1, 0.12] }, die: { key: 'die', n: 5, times: [0.12, 0.12, 0.12, 0.12, 0.12], once: true } },
+  spitter: { idle: { key: 'idle', n: 8, times: [0.1, 0.09, 0.09, 0.12, 1.1, 0.12, 0.1, 0.1] }, hit: { key: 'hit', n: 7, times: [0.08, 0.1, 0.16, 0.05, 0.07, 0.1, 0.12] }, die: { key: 'die', n: 5, times: [0.12, 0.12, 0.12, 0.12, 0.12], once: true } },
+  sapper: { idle: { key: 'idle', n: 8, times: [0.1, 0.09, 0.09, 0.12, 1.1, 0.12, 0.1, 0.1] }, hit: { key: 'hit', n: 7, times: [0.08, 0.1, 0.16, 0.05, 0.07, 0.1, 0.12] }, die: { key: 'die', n: 5, times: [0.12, 0.12, 0.12, 0.12, 0.12], once: true } },
+  harrow: { idle: { key: 'idle', n: 12, times: [0.45, 0.45, 0.45, 0.4, 0.3, 0.3, 0.4, 0.4, 1.3, 1.0, 0.5, 0.45] }, die: { key: 'die', n: 15, times: [0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.1187, 0.2375], once: true } },
 };
 
-/** Which of its frames a creature shows now: { key, k (the frame), pose (its MURMUR_POSES entry, if acting) }. */
+/** Frame k of action P at t seconds into it, and how far it is into the next: [k, 0..1]. */
+function murmurActFrame(P, t) {
+  const all = P.all || (P.all = P.times.reduce((a, b) => a + b, 0));
+  if (P.once && t >= all) return [P.n - 1, 0];
+  let r = t % all, k = 0;
+  while (k < P.n - 1 && r >= P.times[k]) r -= P.times[k++];
+  return [k, clamp(r / P.times[k], 0, 1)];
+}
+/** Which of its frames a creature shows now: { key, k (the frame), pose (its MURMUR_POSES entry, if acting), next, mix (fading into the next) }. */
 function murmurFrame(u) {
-  const P = u.pose && ((u.type === 'harrow' && HARROW_POSES[u.pose]) || MURMUR_POSES[u.pose]);
-  if (P) {
-    const t = typeof u.poseT === 'number' ? u.poseT : R.time + (u.id || 0) * 0.37;
-    let k = 0;
-    if (P.times) {
-      let r = t % P.times.reduce((a, b) => a + b, 0);
-      while (k < P.n - 1 && r >= P.times[k]) r -= P.times[k++];
-    } else k = P.once ? Math.min(P.n - 1, Math.floor(t / P.dt)) : Math.floor(t / P.dt) % P.n;
-    const key = `${u.type}-${P.key}-f${k}`;
-    if (ART[key]) return { key, k, pose: P };
+  const big = u.type === 'harrow', of = (P, t, pose) => {
+    const [k, f] = murmurActFrame(P, t), key = `${u.type}-${P.key}-f${k}`, out = { key, k, pose };
+    if (!ART[key]) return null;
+    if (big && P.times[k] > 0.105 && (k < P.n - 1 || !P.once)) { out.next = `${u.type}-${P.key}-f${(k + 1) % P.n}`; out.mix = clamp((f - 0.35) / 0.65, 0, 1); } // (its slow moves melt from frame to frame; the fast ones stay sharp)
+    return out;
+  };
+  const P = u.pose && ((big && HARROW_POSES[u.pose]) || MURMUR_POSES[u.pose]);
+  if (P) { const o = of(P, typeof u.poseT === 'number' ? u.poseT : R.time + (u.id || 0) * 0.37, P); if (o) return o; }
+  const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, n = L.frames || 4, B = murmurGait(u), A = MURMUR_ACTS[u.type] || {}, now = R.time;
+  // Striking (while it fights where it stands), from the start of the swing.
+  if (A.hit && u.fought && B.m < 0.3) { if (!(now - B.hit < 0.3)) B.hit0 = now; B.hit = now; }
+  if (A.hit && now - B.hit < 0.2) { const o = of(A.hit, now - B.hit0, null); if (o) return o; }
+  // Standing: still, and now and then its face comes up, straight at you (the Harrow, always moving a little).
+  if (B.m > 0.05 || u.fought) B.still = now;
+  else if (A.idle && now - (B.still ?? now - 1) > 0.4) {
+    const id = u.id || 0, every = big ? 0 : 7 + 6 * hash2(id, 5, 11), t = big ? now + id * 1.7 : (now + id * 3.7) % every;
+    if (!big && t < 0.2 && !(now - B.look < 1)) B.look = now; // (heard: murmurVoices)
+    const o = of(A.idle, big || t < (A.idle.all || 1e9) ? t : 0, null); if (o) return o;
   }
   // Walking: the frame its stride has come to (murmurGait: by the distance walked), still or settling its feet when it stops.
-  const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, n = L.frames || 4, B = murmurGait(u), g = (((B.ph % 1) + 1) % 1) * n;
-  const k = Math.floor(g) % n, out = { key: `${u.type}-f${k}`, k, pose: null };
+  const g = (((B.ph % 1) + 1) % 1) * n, k = Math.floor(g) % n, out = { key: `${u.type}-f${k}`, k, pose: null };
   if (L.blend && g - Math.floor(g) > 0.02) { out.next = `${u.type}-f${(k + 1) % n}`; out.mix = g - Math.floor(g); }
   return out;
 }
@@ -8604,8 +8643,8 @@ function murmurGlow(ctx, u, fr, x, y, w, face) {
   const id = u.id || 0, ch = murmurCharge(u);
   let pulse = 0.8 + 0.2 * Math.sin(R.time * 2.4 + id * 1.7);
   if (u.pose === 'feed') pulse = 0.85 + 0.3 * Math.max(0, Math.sin(R.time * 8 + id));
-  else if (u.pose === 'spit' && fr.pose) pulse = [1.25, 1.35, 0.55, 0.8][fr.k] || 1;
-  else if (u.type === 'harrow' && u.pose === 'slam' && fr.pose) pulse = fr.k ? 1.5 : 1.15; // (the Harrow slamming: its core flares)
+  else if (u.pose === 'spit' && fr.pose) pulse = [1, 1.1, 1.25, 1.35, 1.3, 0.5, 0.7][fr.k] || 1;
+  else if (u.type === 'harrow' && u.pose === 'slam' && fr.pose) pulse = fr.k >= 18 ? 1.5 : 1.15; // (the Harrow slamming: its core flares)
   else if (u.type === 'harrow' && u.pose === 'hurt') pulse = 0.5 + 0.5 * Math.abs(Math.sin(R.time * 18)); // (flinching: its light stutters)
   else if (u.type === 'harrow' && fr.bite) pulse = 1.1 + 0.4 * fr.bite; // (biting: the throat flares)
   else if (u.type === 'harrow') pulse = 0.72 + 0.4 * harrowBreath(id); // (the core's slow heartbeat, through the seams)
@@ -8774,7 +8813,7 @@ function drawCritter(ctx, u, x, y, s) {
   if (under && !murmurInSight(u)) return; // (a Sapper under the ground shows only where the colony can see)
   const B = murmurGait(u), C = MURMUR_MOVE[u.type] || MURMUR_MOVE.scuttler, fr = murmurFrame(u);
   let face = B.h;
-  if (u.type === 'harrow' && !fr.pose && !u.moved && u.cd > HARROW.every - 0.5 && u.cd <= HARROW.every && ART['harrow-bite-f0']) { fr.bite = (HARROW.every - u.cd) / 0.5; fr.key = 'harrow-bite-f0'; fr.next = null; } // (just struck: the bite)
+  if (u.type === 'harrow' && !fr.pose && !u.moved && u.cd > HARROW.every - 0.5 && u.cd <= HARROW.every && ART['harrow-bite-f0']) { fr.bite = (HARROW.every - u.cd) / 0.5; const g = Math.min(0.999, fr.bite) * 8, k = Math.floor(g); fr.key = `harrow-bite-f${k}`; fr.next = k < 7 ? `harrow-bite-f${k + 1}` : null; fr.mix = g - k; } // (just struck: the bite)
   const art = ART[fr.key], HM = u.type === 'harrow' ? harrowMotion(u, fr) : null;
   let k = HM ? HM.k : 1, rot = HM ? HM.rot : 0;
   if (HM) { const c = Math.cos(face), sn = Math.sin(face); x += (HM.dx * c - HM.dy * sn) * s; y += (HM.dx * sn + HM.dy * c) * s; }
@@ -8805,7 +8844,7 @@ function drawCritter(ctx, u, x, y, s) {
       drawArt(ctx, art, x, y, w, f);
       if (art2) { ctx.globalAlpha = ga * fr.mix; drawArt(ctx, art2, x, y, w, f); ctx.globalAlpha = ga; }
       murmurGlow(ctx, u, fr, x, y, w, f);
-      if (u.riders > 0 && u.pose !== 'up') drawHarrowRiders(ctx, u, x, y, s * k, f - rot);
+      // (those it carries are part of it: they're in its frames)
     });
   } else if (under) {
     // (no art yet: a mound of heaved earth)

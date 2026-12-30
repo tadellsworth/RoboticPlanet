@@ -2744,7 +2744,8 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
     falls in, the Bloom veins crackling faintly with drained charge, and a deep cave hum that swells toward the Deep's
     mound. The tremors: a deep rumble and rock falling.
   - **The Murmur up close (BUILT Dec 12 2026, the owner's brief: `MURMUR_VOICES` and `murmurVoices` in js/audio.js,
-    README's The Murmur's voices; `tools/murmur-voices.html` to listen):** burrowing mammals, not insects: a Scuttler
+    README's The Murmur's voices; `tools/murmur-voices.html` to listen; REMADE Dec 30 2026 as nearly human voices with the
+    White Hands, `js/murmur-voices.js`; the first set was):** burrowing mammals, not insects: a Scuttler
     chitter and claws that thicken into a swarm with the pack, a Brute's grunt, thud and growl, a Leech's suck, its hum
     climbing as the lights dim and a crackle as it lets go, a Spitter's clack, spit, hiss and a shorted gun's fizz, a
     Sapper digging, scraping underground (the side, not the spot) and bursting up, the Harrow's breath before it's in
@@ -3247,7 +3248,7 @@ lands on a Command Base destroys it; Brutes break through Walls slowly; Road Tra
 ## Lore expansions (held for later)
 
 From the lore bible (LORE.md). The owner's decisions (Nov 2026): the Silence stays 31 years, the Sponsors stay faceless,
-and it stays ambiguous whether the Murmur are only animals. (The narrator lines, doctrine voices, callsigns, region
+and it stays ambiguous what the Murmur are (not animals, not quite human: the owner, Dec 30 2026). (The narrator lines, doctrine voices, callsigns, region
 names, Ringfall, the *Wren* and the panels' flavour lines are in.)
 
 Open questions for the owner: should the Herald really rush (take on a garrisoned Command Base sooner), or is the gentler

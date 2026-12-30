@@ -1,6 +1,7 @@
 # The White Hands: swapping them in
 
-Nothing here is in the game yet. This is everything the swap touches, so that it can be done in one go.
+**In the game since Dec 30 2026** (`apply.py` has been run: don't run it again on the game). This is everything the swap
+touched. Still to come: the Deep's look, on the Lore page and the largest nests, once the owner picks one.
 
 ## One command
 

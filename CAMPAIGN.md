@@ -139,7 +139,7 @@ sends two when it's almost down.
 - **Map:** The Hollow, central chamber. Rival: the Murmur at full strength.
 - **Objectives:** Push through to the cathedral chamber. Destroy the Deep's mound to free the trunk line.
 - **Teaches:** nothing new; everything at once.
-- **Story:** The Deep is never seen whole, only its tendril star rising from the mound. When the mound falls, the murmur stops for the first time. Hours later it starts again, fainter, somewhere else.
+- **Story:** The Deep is never seen whole, only its fingers, opening around the mouth of the mound. When the mound falls, the murmur stops for the first time. Hours later it starts again, fainter, somewhere else.
 
 ### 15. No Further Instructions
 

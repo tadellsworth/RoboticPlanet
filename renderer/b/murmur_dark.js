@@ -1,13 +1,16 @@
-// The Murmur, darker and nearly human (the owner asked for a new direction, Dec 30 2026): four looks to choose from, not installed.
+// The Murmur, darker and nearly human (the owner asked for a new direction, Dec 30 2026): four looks; the owner picked mask, the White Hands,
+// and it is in the game (every frame: renderer/whitehands/).
 // The page with the drawings: https://claude.ai/artifact/JccvvVZqJXe7RbxoPmaGiD
 // Bodies are one distance field each (bones, ribs, shoulder blades, a spine, long jointed fingers), made into a mesh.
 //   ?v=crawler | shade | statue | mimic | mask | dusk      the look
 //   ?a=walk|idle|hit|die|dead|feed|spit|dig|under|up|slam|bite|hurt&t=0..1   one moment of an animation (see ANIM), for the game's frames
 //   ?c=scuttler | brute | leech | spitter | sapper | harrow   which of the family (the last four are drawn for v=mask)
+//   ?c=deep&look=ring | hand | watcher       the Deep at its nest's mouth, three looks to choose from (murmur_deep.js; hero=1)
 //   ?hero=1                                  a 3/4 picture in the dark; without it the game's straight-down sprite, facing +x
 //   ?tod=night ...                           time of day (lib.js)
 import * as THREE from 'three';
 import { molekit } from './murmur_moleskit.js';
+import { deep } from './murmur_deep.js';
 
 const Q = new URLSearchParams(location.search), VAR = Q.get('v') || 'crawler', CLS = Q.get('c') || 'scuttler', HERO = !!+(Q.get('hero') || 0), HAR = CLS === 'harrow', BIG = CLS === 'brute' || HAR, SACK = CLS === 'leech' || CLS === 'spitter', DIG = CLS === 'sapper', HOLE = DIG && HERO, MAW = BIG && VAR === 'mask' && Q.get('jaw') !== '0';
 // two mixes of the crawler and the shade: mask = black with a pale face and hands; dusk = pale in front, black behind
@@ -370,6 +373,7 @@ function keepMeshes() { if (!Object.keys(making).length) return; const h = new U
 
 export default function (L) {
   const K = molekit(L), { M } = L; L.seed(BIG ? 4400 : 4300);
+  if (CLS === 'deep') return deep(L, K, { groups, group, cone, ell, frameOf, bones, polygonize, skinMat, add, sub, mix, unit, cross, clamp, lerp, sst, vn, h3, cells, lin, smin, det: DET }, Q.get('look') || 'ring');
   const W = HAR ? 8.6 : DIG ? 6.4 : BIG ? 7.0 : 5.4, G = L.group(0, 0, 0), night = K.NIGHTISH, X = K.XTAL;
   if (HERO) stage(L, K); else K.camera(W);
   G.position.x = HERO ? (HAR ? 0.1 : -0.12) : DIG ? -0.7 : HAR ? 0 : -0.42;

@@ -829,6 +829,7 @@ function sfx(name, dest, y, dur) {
     // The Harrow: breaking out of the ground (a long rising groan of rock, the ground giving way, a sub-bass roar under
     // a hoarse breath), its slam (a crushing thud and the ground cracking), and coming down for good (a long falling groan).
     case 'harrow':
+      if (typeof whSfx === 'function') { whSfx('harrow', D); duckMusic(0.35, 3.5); break; }
       _noise(3.6, 0.3, { freq: 90, to: 260, attack: 1.2, dest: D });
       _noise(1.4, 0.22, { type: 'bandpass', freq: 600, to: 150, q: 0.9, attack: 0.05, delay: 1.6, dest: D });
       _tone(36, 3.4, 'sine', 0.24, 52, 0.2, D);
@@ -837,6 +838,7 @@ function sfx(name, dest, y, dur) {
       duckMusic(0.35, 3.5);
       break;
     case 'harrowslam':
+      if (typeof whSfx === 'function') { whSfx('harrowslam', D); duckMusic(0.5, 1.2); break; }
       _tone(44, 0.9, 'sine', 0.3, 24, 0, D);
       _noise(0.08, 0.3, { type: 'lowpass', freq: 900, attack: 0.001, dest: D });
       _noise(1.2, 0.16, { type: 'bandpass', freq: 900, to: 220, q: 1.2, attack: 0.02, delay: 0.05, dest: D });
@@ -845,6 +847,7 @@ function sfx(name, dest, y, dur) {
       break;
     case 'harrowdown': { // (timed with its death on screen, HARROW_DEATH in js/render.js, at the game's speed)
       const T = typeof HARROW_DEATH !== 'undefined' ? HARROW_DEATH : { shatter: 0.9, thud: 1.9, burst: 2.8 }, k = 1 / (spd || 1);
+      if (typeof whSfx === 'function') { whSfx('harrowdown', D, { T: { shatter: T.shatter * k, thud: T.thud * k, burst: T.burst * k } }); duckMusic(0.4, T.burst * k + 1.5); break; }
       // staggering: a long falling groan, its core crackling as the light stutters
       _tone(58, T.thud * k + 0.6, 'sine', 0.2, 30, 0, D);
       _tone(116, T.shatter * k + 0.5, 'sawtooth', 0.025, 70, 0, D);
@@ -2783,20 +2786,21 @@ function groundMurmur(v) {
 /* ------------------------------------------------------------------ the Murmur's voices */
 
 /*
- * Each form of the Murmur has a voice of its own: burrowing animals, not insects or machines. Breath, throat and ground,
- * low and muffled as if heard through earth; never a human sound, never a film monster's screech (LORE.md: glimpsed,
+ * Each form of the Murmur has a voice of its own: nearly people, never words (LORE.md). Breath, throat, fingers on stone,
+ * wet earth and a cave's echo. js/murmur-voices.js makes the sounds; js/murmur-voices-game.js puts them in the slots here
+ * in place of the first set below, which plays only if those files are missing (LORE.md: glimpsed,
  * not seen). The voices are MURMUR_VOICES (each plays into a node and returns how long it lasts); murmurVoices, from
  * audioTick, watches the creatures and plays them:
  *
- *   Scuttler  a fast clicking chitter and claws scrabbling on stone while they run; a pack layers into a rattling swarm,
+ *   Scuttler  a whisper and fingers scrabbling on stone while they run; a pack layers into many voices,
  *             thicker the more of them are on screen; a snap at each bite. Very rarely, by a Great Uplink transmitting
- *             on screen, the pack's chitter falls into the rhythm of its pulse for a few beats (they answer: murmurAnswer).
- *   Brute     a deep chest grunt and huffing breath at each smash, with a heavy thud when it's a building it hits; a low
- *             growl as it charges.
+ *             on screen, the pack's whisper falls into the rhythm of its pulse for a few beats (they answer: murmurAnswer).
+ *   Brute     a deep groan at each smash, with a heavy thud when it's a building it hits; a low
+ *             moan as it charges.
  *   Leech     a wet suck as it latches on; while it feeds, a hum that climbs as it drinks (the lights dimming round it);
  *             a crackle when it lets go. Dead, it falls silent.
- *   Spitter   a throat clack and a wet spit, a hiss where the slurry lands; a fizz from a gun it shorts out.
- *   Sapper    a grinding dig going down; muffled scraping as it tunnels, panned only to the side it's on (the way, not the
+ *   Spitter   a gag and a wet spit, a hiss where the slurry lands; a fizz from a gun it shorts out.
+ *   Sapper    hands digging, going down; muffled scraping as it tunnels, panned only to the side it's on (the way, not the
  *             spot); earth bursting as it comes up.
  *   Harrow    its own sounds (sfx 'harrow', 'harrowslam', 'harrowdown'), and a long, slow breath from just off screen
  *             before it comes into view.
@@ -3074,7 +3078,7 @@ function mvWhere(wx, wy, vol, o) {
 
 /** Play Murmur voice `name` from (x, y), if it's heard there and there's room for it. */
 function mvPlay(name, x, y, vol, o) {
-  const len = { scuttler: 0.5, bite: 0.2, brute: 1.25, growl: 1.5, leech: 0.5, leechoff: 0.75, spit: 0.45, splat: 0.8, fizz: 0.7, dig: 1.25, under: 1.05, up: 1, breath: 6, death: 2.7 }[name] || 1;
+  const len = { scuttler: 0.5, bite: 0.4, brute: 1.5, growl: 1.7, leech: 0.9, leechoff: 1, spit: 0.75, splat: 0.95, fizz: 0.7, dig: 1.45, under: 1.3, up: 1.5, breath: 6, death: 2.6, look: 0.6, harrowcry: 1.4 }[name] || 1;
   const D = mvWhere(x, y, vol, { pan: o && o.pan, keep: len });
   if (!D) return false;
   MV.tried[name] = (MV.tried[name] || 0) + 1; // (heard from here: played unless MV_MAX are already sounding)
@@ -3117,8 +3121,9 @@ function murmurVoices(dt, live) {
     Object.assign(r, { u, x: u.x, y: u.y, cd, sp, pose, on, e });
     if (!ok || caveMute(u.x, u.y)) continue;
     // (the Harrow: until it has come into view, heard breathing from just out of sight)
-    if (u.type === 'harrow') { if (e <= 0) r.saw = 1; else if (!r.saw && e < Math.max(R.w, R.h) * 0.6 && (!harrowOff || e < harrowOff.e)) harrowOff = { u, e, p }; continue; }
+    if (u.type === 'harrow') { if (on && pose === 'slam' && was !== 'slam') mvPlay('harrowcry', u.x, u.y, 1); if (e <= 0) r.saw = 1; else if (!r.saw && e < Math.max(R.w, R.h) * 0.6 && (!harrowOff || e < harrowOff.e)) harrowOff = { u, e, p }; continue; }
     if (!on) continue;
+    { const b = typeof R !== 'undefined' && R.mbody && R.mbody.m.get(u.id); if (b && R.time - b.look < 0.15 && gap('look', 5)) mvPlay('look', u.x, u.y, 1); } // (it has looked up at you)
     switch (u.type) {
       case 'scuttler':
         if (moved || u.fight) pack.push(u);

@@ -759,8 +759,12 @@ const ART_MANIFEST = {
   // ground (the heave) and coming up. Every frame has a glow image (<key>-glow: its crystal's light alone, added over it
   // as bright as it's charged). 256x256, straight down, facing right; re-lit sets in tod/<time>/bots (MURMUR_TOD_KEYS).
   ...(() => {
-    const o = {}, F = { scuttler: { '': 4 }, brute: { '': 4 }, leech: { '': 4, feed: 4 }, spitter: { '': 4, spit: 4 }, sapper: { '': 4, dig: 4, under: 4, up: 5 },
-      harrow: { '': 8, slam: 2, bite: 1, hurt: 1, die: 2, fall: 1, up: 3 } };
+    const o = {}, F = { scuttler: { '': 8, idle: 8, hit: 7, die: 5 },
+      brute: { '': 8, idle: 8, hit: 8, die: 5 },
+      leech: { '': 8, idle: 8, hit: 7, die: 5, feed: 8 },
+      spitter: { '': 8, idle: 8, hit: 7, die: 5, spit: 7 },
+      sapper: { '': 8, idle: 8, hit: 7, die: 5, dig: 8, under: 6, up: 10 },
+      harrow: { '': 24, idle: 12, slam: 25, bite: 8, hurt: 4, die: 15, up: 23, fall: 1 } };
     for (const c in F) for (const p in F[c]) for (let f = 0; f < F[c][p]; f++) { const k = `${c}-${p ? p + '-' : ''}f${f}`; o[k] = `bots/${k}.webp`; o[k + '-glow'] = `bots/${k}-glow.webp`; }
     // (the Harrow's, 512x512, drawn 4.8 tiles across, eight walking frames: renderer/b/murmur_behemoth.js; and the marks it leaves on the
     // ground, the cave-in crater where it came up and the slam's broken ground, both with their light)
@@ -779,7 +783,7 @@ const ART_MANIFEST = {
   'maw-mound-glow': { src: 'buildings/maw-mound-glow.webp', scale: 8.418, anchor: [0.5, 0.56] },
   // The Murmur dead (Batch 65, pick A "Fallen": renderer/b/dead.js d=a): the game's own Scuttler and Brute rolled onto
   // their side, the crystal dark; 1.2 times the living one's frame (drawMurmurBody), re-lit in tod/<time>/bots.
-  ...files('bots', ['murmur-dead-swarmer', 'murmur-dead-brute']),
+  ...files('bots', ['murmur-dead-swarmer', 'murmur-dead-brute', 'murmur-dead-leech', 'murmur-dead-spitter', 'murmur-dead-sapper']),
   // Tiles (128x128, straight down): railway track pieces, the bridge kit (water, sky, rail; piers and
   // towers 128x256, the suspension cable 512x128) and the Sky islands canyon set.
   // The track (ART_GUIDE Batch 66, the owner's pick C "Colony guideway": renderer/b/railset.js v=c, made by
