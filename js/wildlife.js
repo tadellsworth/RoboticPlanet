@@ -191,7 +191,7 @@ function faunaReset() {
 }
 
 /** Is tile t in use (a road, a building, a deposit, a plan, a rail or a pipe): nothing rests on it. */
-function faunaBusy(t) { return S.road[t] || S.bAt[t] || S.res[t] || S.plan[t] || (S.rail && S.rail[t]) || (S.pipe && S.pipe[t]) || (S.ash && scarDead(t)); } // (War scars: nothing lives on cratered or burned-out ground)
+function faunaBusy(t) { return S.road[t] || (S.ug && ugMouthOver(t)) || S.bAt[t] || S.res[t] || S.plan[t] || (S.rail && S.rail[t]) || (S.pipe && S.pipe[t]) || (S.ash && scarDead(t)); } // (War scars: nothing lives on cratered or burned-out ground)
 /** Visible footprint of roads, track and buildings. Planned roads only matter once laid. */
 function faunaDevelopment(x, y) {
   const i = Math.floor(x), j = Math.floor(y);
@@ -561,7 +561,7 @@ function faunaStand(x, y, rest) {
   const i = Math.floor(x), j = Math.floor(y);
   if (!inMap(i, j)) return false;
   const t = j * S.W + i;
-  if (S.terrain[t] !== T_GROUND || S.bAt[t]) return false;
+  if (S.terrain[t] !== T_GROUND || S.bAt[t] || (S.ug && ugMouthOver(t))) return false;
   return !rest || (!faunaBusy(t) && !faunaDevelopment(x, y));
 }
 /** Can a walker go straight from (x0, y0) to (x1, y1): open ground all the way, no climbing a cliff (but by a ramp)? */
@@ -574,7 +574,7 @@ function faunaPath(x0, y0, x1, y1, swim) {
     if (!inMap(i, j)) return false;
     const t = j * S.W + i;
     if (swim) { if (!faunaWet(i, j)) return false; continue; }
-    if (S.terrain[t] !== T_GROUND || (t !== start && S.bAt[t])) return false;
+    if (S.terrain[t] !== T_GROUND || (t !== start && (S.bAt[t] || (S.ug && ugMouthOver(t))))) return false;
     if (pe >= 0 && S.elev[t] !== pe && !S.ramp[t]) return false;
     pe = S.elev[t];
   }

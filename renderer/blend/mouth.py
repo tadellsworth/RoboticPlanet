@@ -1,5 +1,5 @@
 """The way into a cave (js/caves-ui.js): a rock outcrop with an arched, dark mouth that faces the viewer, one for each kind of cave, open and
-filled with rock; and what it looks like from in the cave, the same mouth with daylight in it. Built and lit with kit.py (Blender's Cycles).
+filled with rock (kinds: open, shut, foot, footshut, mask); and what it looks like from in the cave, the same mouth with daylight in it. Built and lit with kit.py (Blender's Cycles).
 
     python mouth.py <outDir> [name,name...] [quick]        SAMPLES=24 before it: fewer rays
 """
@@ -9,11 +9,12 @@ import sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
+from PIL import Image
 import kit as K
 from kit import noise, TAU
 
-SCALE, ANCHOR = 4.0, (0.5, 0.64) # (tiles across the picture; the middle of the entrance's tile in it)
-ROCK = {'sandstone': '#a5794f', 'limestone': '#8f8e86', 'geode': '#6b6478'}
+SCALE, ANCHOR = 5.0, (0.5, 0.60) # (tiles across the picture; the middle of the entrance's tile in it)
+ROCK = {'sandstone': '#a5794f', 'limestone': '#8f8e86', 'geode': '#5a5f70'}
 EARTH = {'sandstone': '#7d5a3a', 'limestone': '#6d675a', 'geode': '#544b5c'}
 
 
@@ -97,7 +98,7 @@ def path(look, w, seed, length=1.0):
     K.mesh('path', np.stack([x, y, np.where(ed < 1.15, z, -0.05)], -1).reshape(-1, 3), K.quads(n, m), K.stuff('earth', EARTH[look], 0.95, vary=0.35, grain=9, bump=0.01))
 
 
-def scene(look, form, shut, inside=False):
+def scene(look, form, shut, inside=False, bare=False):
     seed = {'sandstone': 4, 'limestone': 9, 'geode': 15}[look]
     m = K.rubble('rock', ROCK[look], 15.0)
     for n in m.node_tree.nodes: # (finer cracks than the quarry's: at this size they would be lines)
@@ -125,11 +126,13 @@ def scene(look, form, shut, inside=False):
         bpy.context.scene.collection.objects.link(o)
     else:
         bore(w, h, 0.25, 1.5, m, seed)
+    if bare: # (only what stands up)
+        return
     path(look, w, seed, 0.42)
     K.quarry('crumbs', [(x, y, q * 0.3, q) for x, y, q in crumbs(look, 110, seed, w)], m, seed, 2, 0.7, 9)
     if look == 'geode':
         R = np.random.default_rng(3)
-        g = K.stuff('crystal', '#b07cff', 0.12, vary=0.1, spec=0.9, bump=0, glow=('#8a4dff', 0.55))
+        g = K.stuff('crystal', '#63dbe2', 0.12, vary=0.1, spec=0.9, bump=0, glow=('#22c4d6', 0.5))
         for i in range(16):
             a = R.uniform(0.05, 0.95) * math.pi
             x, z, l = -math.cos(a) * (w / 2 + 0.16), math.sin(a) * (h + 0.14), R.uniform(0.18, 0.42)
@@ -167,10 +170,16 @@ def one(name, out, px, samples):
     if form == 'plug':
         plug(look)
     else:
-        scene(look, form, kind == 'shut', kind == 'foot')
+        scene(look, form, kind in ('shut', 'footshut'), kind in ('foot', 'footshut'), kind == 'mask')
     K.light('day', EARTH[look])
-    K.eye_at(SCALE, (0.5, 0.5) if form == 'plug' else ANCHOR)
-    im = K.shoot(px, samples, int(os.environ.get('OVER', 1 if px < 400 else 2)))
+    K.eye_at(4.0 if form == 'plug' else SCALE, (0.5, 0.5) if form == 'plug' else ANCHOR)
+    if kind == 'mask': # (white where the rock stands: the game lays it over robots behind it)
+        f = bpy.data.objects['floor']
+        f.is_shadow_catcher, f.is_holdout = False, True
+        a = np.asarray(K._shoot(px, 16, True))[..., 3]
+        im = Image.fromarray(np.dstack([np.full((*a.shape, 3), 255, np.uint8), (np.clip(a, 0, 1) * 255).astype(np.uint8)]), 'RGBA')
+    else:
+        im = K.shoot(px, samples, int(os.environ.get('OVER', 1 if px < 400 else 2)))
     im.save(os.path.join(out, name + '.png'))
 
 
@@ -178,5 +187,5 @@ if __name__ == '__main__':
     out, names = sys.argv[1], sys.argv[2].split(',')
     quick = 'quick' in sys.argv
     for n in names:
-        one(n, out, 256 if quick else 512, int(os.environ.get('SAMPLES', 24 if quick else 64)))
+        one(n, out, 256 if quick else 512 if n.split('-')[1] == 'plug' else 640, int(os.environ.get('SAMPLES', 24 if quick else 64)))
         print(n, flush=True)

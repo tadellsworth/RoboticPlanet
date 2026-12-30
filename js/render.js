@@ -11509,6 +11509,7 @@ function render(dtReal) {
       if (inMap(i, j) && S.over[tIdx(i, j)] && Math.abs(dsin(e.face || 0)) > Math.abs(dcos(e.face || 0)) && e.y > j + 0.4) under.set(e, j + 0.4);
     }
   }
+  if (S.ug && typeof ugMouthItems === 'function') ugMouthItems(items, ox, oy, z, v0, v1); // (a cave's rock arch, over the robots behind it: js/caves-ui.js)
   const sortY = (a) => (a.ent === 'b' ? a.y + (BDEFS[a.type].foot ? BDEFS[a.type].foot - 0.5 : 0.5) : under && under.has(a) ? under.get(a) : a.y); // (a megastructure: by its square's bottom row)
   sortItemsBy(items, sortY);
   // At dusk and night, every finished building's lights spill onto the ground round its pad.
@@ -11574,11 +11575,13 @@ function render(dtReal) {
   }
   if (typeof duskCastShadows === 'function') duskCastShadows(ctx, ox, oy, z, items); // (the low sun's long shadows: js/sunset.js)
   if (S.walker && typeof walkerBody === 'function') walkerBody(ctx, ox, oy, z); // (the Walking Factory's legs and deck, under the robots aboard: js/walker.js)
+  if (S.ug && typeof ugMouthCut === 'function') ugMouthCut(ctx, items);
   for (const e of items) {
     skyAt(e.x + 0.5, e.y + 0.5); // (Moving night: in the light where it stands)
     if (S.ocean && typeof seaLight === 'function') { seaLight(e); seaWake(e); } // (The Gray Sound: under whole glass by its lamps, flooded in the dark: js/ocean-ui.js)
     if (e.ent === 'lamp') { drawStreetLamp(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'gantry') { drawGantry(ctx, e, ox, oy, z); continue; }
+    if (e.ent === 'mouth') { ugMouthDraw(ctx, e); continue; }
     if (e.ent === 'deep') { dlDraw(ctx, e, ox, oy, z, v0, v1); continue; }
     if (e.ent === 'pillar') { drawPillar(ctx, ox + (e.x + 0.5) * z, oy + e.y * z, z, e.x, e.y); continue; }
     if (e.ent === 'harrowdie') { drawHarrowDying(ctx, e.h, ox, oy, z); continue; }
