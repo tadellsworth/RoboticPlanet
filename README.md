@@ -5246,16 +5246,21 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *Goals* are a table (`CMD_GOALS`): each its points, its check for `cmdSet`, its think and the phases it goes through
     (which `checkSave` reads too). A new goal is an entry there, its think, and its words in `CMD_SAYS`.
   - *Think* (`cmdThink` from `agTick`, once a second, staggered by group). **Push** (`cmdPush`): *gather* at a muster out
-    of guns' reach (`cmdMuster`), repairing and reloading (`cmdCare`), until nearly all are there and it is strong enough
+    of guns' reach (`cmdMuster`), repairing and reloading (`cmdCare`), until nearly all are there and it is strong enough, or `CMD.early.part` of
+    them are and are `early.odds` times as strong as needed (those within `early.off` tiles catch up)
     (`cmdAgainst`: enemy robots by the target, its garrison and the guns on the way in, all counted in Warbots, against
-    the style's `odds` and `guns`); *go* along its way together, halting every `CMD.leap` tiles; *strike*; *back* when its
+    the style's `odds` and `guns`); *go* along its way together, halting every `CMD.leap` tiles, each at the pace that keeps the column in
+    order (`cmdColumn`, `task.pace`, `task.col`: Bulwarks ahead, Railgunners last); *strike*, a Mortar Pit that reaches them first, at a run (spreading
+    out under its shells was worse: slower to get there); *back* when its
     strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. On a new goal, an army standing together, fit
     and `CMD.press.odds` times strong enough goes at once from where it is (`cmdPress`). A way that failed is marked down for
     `CMD.forget` s, and it wants `CMD.more` times the odds after each beating.
   - *The way in* (`cmdWayIn`): eight ways around the target and around each gun by it, each scored by the Warbots it should
     cost (seconds under each gun, and while the thing falls), the walk and how long the last stretch really is; the best
     few are path-found out of the guns' reach and clear of the enemy army. A gun on the outside is taken first when that
-    is cheaper than running past it.
+    is cheaper than running past it. Where every walk there leads under guns, those count too, and the first of them is the target (`cmdGate`).
+    On the march it looks `CMD.watch.ahead` tiles on each second (`cmdWatched`): a gun it didn't know of when it set off (`ord.kg`) makes it think again: round it,
+    at it first, or home (`trap`). Not on a path you drew.
   - *Places* (`cmdPlaces`): each robot on the flag has its own (`task.cx`, `cy`): Bulwarks in front, Railgunners and Arc
     Casters behind, Skirmishers on the flanks; `cmdUnit` (from `warbotAct`) walks it there, keeps the ranks together on
     the way in, picks its target and steps a hurt one back.
@@ -10036,6 +10041,8 @@ node tools/army-cards-e2e.js [OUTDIR]
 node tools/paused-bar-e2e.js [PAGE] [OUTDIR]   # Plan while paused: the bar, the messages, cards and panels clear of each other
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
 node tools/commander-bench.js only=askpush,askfort,askhold   # its requests ignored, and sent
+node tools/commander-march-bench.js [seeds=8] [from=1] [only=open,pits,late,meet,fort] [style=1] [jobs=4] [root=<another copy>]   # Push: time to set off, robots idle, time under Mortar Pits, marching order
+node tools/commander-march-bench.js check       # the few of those that must stay so (20 s)
 node tools/commander-front-bench.js [seeds=6] [only=open,pass,cliffs,lakes,river,lava]
 node tools/commander-adv-bench.js [seeds=6] [only=open,lakes,cliffs] [arms=adv,line,attack] [at=0.7,1,1.4]
 node tools/harass-bench.js [seeds=6] [only=open,some,react,strong] [arms=raid,cmd,area] [style=1] [verbose]

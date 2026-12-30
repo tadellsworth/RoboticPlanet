@@ -22,6 +22,7 @@ const NEWS = [
     ['Theater commander', 'Pick an enemy base. It sends your armies, Missiles, bombers and ships at it as one, until that colony falls.', { card: 'staff', name: 'Commanders', line: 'One leads your whole war' }],
     ['Missile, Air and Sea commanders', 'They fire your Silos, send your bombers and lead your warships and submarines. Tick what to go for at the top right. Nuclear launches always ask you first.', 'small'],
     ['Commanders back up your armies', 'When an army with a commander attacks, Missiles and bombs hit the guns in front of it and cut the road behind them.', 'small'],
+    ['Armies that march in order', 'A commander on Push sets off sooner, keeps Bulwarks in front and Railgunners behind, and avoids or destroys new Mortar Pits on the way.', 'small'],
     ['Bombers that come home', 'The Air commander sends no bomber where Flak would shoot it down, and calls one back if more Flak appears.', 'small'],
     ['Bomb a road', 'Pick an enemy road or track as a Vulcan Bomber\'s target to tear it up.', 'small'],
     ['Skins to earn', 'Eight paint schemes for your army robots and Command Base. Each one unlocks with a medal. Pick yours under Your account.', { card: 'skins', name: 'Skins', line: 'Paint your army, from camo to gold' }],

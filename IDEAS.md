@@ -2910,6 +2910,17 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 - **The Fuel Tank** (built). For the owner to check: the cap (120), the cost, the blast size, the 4 feed links and the
   doubled pipeline rate are first guesses.
 
+## The Push commander's march, Dec 30 2026 (live)
+
+`tools/commander-march-bench.js`, 24 mixed robots (38 parts), 30 maps not tuned on, before -> after:
+
+- Setting off: 14.6 s -> 3.4 s, each robot idle 6.9 s -> 0.3 s. Bulwarks 1.2 tiles behind the Warbots on the march -> 1.0 ahead.
+- Mortar Pits built after it set off: lost 19.3 of 38 -> 1.0, though it gets there later (72 s -> 94 s: it goes round, or takes them first).
+- A fort with 2 Pits, 3 guns, 8 robots: 21 of 30 taken -> 26, in 195 s -> 166 s. An enemy army met on the way: no change in losses (6.5, 6.6).
+- *Tried, worse:* spreading out under shells; leaving a losing attack earlier (16 of 40 forts against 26); the whole army ignoring other fire to rush the
+  Pit; holding fire until a Bulwark is in front.
+- *Left:* the first clash with an army is still loose; the way to a fort still falls to whoever is nearest, so Bulwarks lead by little there.
+
 ## Global war and commanders (the owner, Dec 22 2026)
 
 The owner prefers macromanagement to micromanagement: large armies, fronts and planning over clicking single robots. New
