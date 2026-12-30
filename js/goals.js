@@ -414,13 +414,18 @@ const ACHIEVEMENTS = [
   { id: 'campaign', name: 'Every chapter', text: 'Finish every mission, at any level.' },
   // Horde (any Horde game played without help, alone or in co-op: metaHordeTick, metaHordeOver)
   { id: 'horde-10', name: 'Holding pattern', text: 'Clear 10 waves in a Horde game.' },
-  { id: 'horde-fixed', name: 'Perimeter held', text: `Win a Fixed Horde game: clear all ${HORDE.waves} waves, on any level.` },
+  { id: 'horde-fixed', name: 'Perimeter held', text: `Win a Horde game on any level: clear all ${HORDE.waves} waves, or destroy the Maw.` },
+  { id: 'horde-pioneer', name: 'Second perimeter', text: 'Win a Horde game on Pioneer waves or harder.' },
+  { id: 'horde-colonist', name: 'Third perimeter', text: 'Win a Horde game on Colonist waves or harder.' },
   { id: 'horde-hard', name: 'Threat level revised', text: 'Win a Horde game on Commander waves (or destroy the Maw on Warlord).' },
+  { id: 'horde-warlord', name: 'Maximum threat', text: 'Destroy the Maw in a Horde game on Warlord waves.' },
   { id: 'horde-15', name: 'Sustained contact', text: 'Clear wave 15 in an Endless Horde game.' },
   { id: 'horde-25', name: 'Directive unchanged', text: 'Clear wave 25 in an Endless Horde game.' },
+  { id: 'horde-40', name: 'No end date', text: 'Clear wave 40 in an Endless Horde game.' },
   { id: 'horde-maw', name: 'Source silenced', text: 'Destroy the Maw in a Horde game.', lore: 'ls-murmur' },
   { id: 'horde-boss', name: 'No structural losses', text: 'Clear a Horde boss wave without losing a building.' },
   { id: 'horde-guns', name: 'Fixed emplacements', text: 'Clear a wave led by a Harrow with guns only: you have no army robots from its start to its end.' },
+  { id: 'horde-lights', name: 'Lights on', text: 'In Horde, shoot down a Lantern before it drains anything.', tip: 'They come on Commander and Warlord. Build Flak Guns on the side they fly in from.' },
   { id: 'horde-coop', name: 'Shared directive', text: 'Win a Horde game in co-op, with a friend.' },
   // Multiplayer (metaMulti: the wins against people are js/stats.js's count, so those from before these existed count)
   { id: 'mp-win', name: 'First win online', text: 'Win a multiplayer game against another person.' },
@@ -462,12 +467,15 @@ function metaSlew(u, p) {
   META.kills.m++;
   if (META.slewFor !== S) { META.slewFor = S; META.slew = new Set(); }
   META.slew.add(u.type);
+  if (S.horde && !S.scen && BOTS[u.type].lantern && (u.charge || 0) <= 0.15) META.slew.add('unfed'); // (a Lantern that drained nothing: it is born at 0.15, and only draining adds to it)
 }
 
 /** The war medals that count over every game: ranks, Command Bases taken, robots and Murmur destroyed, free-for-alls won. */
 function metaCareer() {
   const A = metaAchieved();
   for (const a of ACHIEVEMENTS) if (a.of && a.id.startsWith('war-') && !A[a.id] && a.have() >= a.of()) metaEarn(a.id);
+  // (Horde wins from before each level had its own: the fastest wins kept say which levels were won)
+  if (A['horde-hard']) metaHordeLevel('hard'); else for (const row of [metaRecords().horde, metaRecords().hordeCoop]) if (row && typeof row === 'object') for (const lv of DIFF_ORDER) if (row[lv]) metaHordeLevel(lv);
 }
 /** The war medals for one win (metaGameOver, in a game that counts), against rivals of `diff` (the weakest of them). */
 function metaWarWin(diff, pace) {
@@ -565,6 +573,7 @@ function metaHordeTick(A, P) {
   if (c >= 10) metaEarn('horde-10');
   if (hordeEndless() && c >= 15) metaEarn('horde-15');
   if (hordeEndless() && c >= 25) metaEarn('horde-25');
+  if (hordeEndless() && c >= 40) metaEarn('horde-40');
   const hw = META.hw || (META.hw = {});
   if (META.hwLast === undefined) META.hwLast = H.n;
   if (H.n > META.hwLast) { for (let n = META.hwLast + 1; n <= H.n; n++) hw[n] = { lost: P.stats.lostBld || 0, army: false }; META.hwLast = H.n; }
@@ -584,6 +593,9 @@ function metaHordeTick(A, P) {
   }
 }
 
+/** The achievement for a Horde win at level lv, and those of every easier level (Warlord's own: metaHordeOver). */
+function metaHordeLevel(lv) { for (const [k, id] of [['easy', 'horde-fixed'], ['medium', 'horde-pioneer'], ['normal', 'horde-colonist'], ['hard', 'horde-hard']]) if (diffAtLeast(k, lv)) metaEarn(id); }
+
 /** Horde's end (from metaGameOver): the wins' achievements, and a Fixed win's time (alone and co-op apart). */
 function metaHordeOver(g) {
   const H = S.horde, lv = H.lv, won = S.winner === ME || allies(S.winner, ME);
@@ -592,11 +604,11 @@ function metaHordeOver(g) {
   if (!won || hordeMixed()) return; // (kept at one level: hordeRelevel)
   const coop = typeof MP !== 'undefined' && MP.on;
   if (H.won === 'waves') {
-    metaEarn('horde-fixed');
     const R0 = metaRecords(), key = coop ? 'hordeCoop' : 'horde', row = R0[key] = R0[key] && typeof R0[key] === 'object' ? R0[key] : {}, t = Math.floor(S.time), old = row[lv];
     if (!old || t < old.t) { row[lv] = { t, at: Date.now() }; META.recDirty = true; g.f.hordeFast = { lv, t, was: old ? old.t : null, coop }; }
   }
-  if (diffAtLeast('hard', lv)) metaEarn('horde-hard');
+  metaHordeLevel(lv);
+  if (lv === 'warlord') metaEarn('horde-warlord');
   if (H.won === 'maw') metaEarn('horde-maw');
   if (coop) metaEarn('horde-coop');
 }
@@ -605,7 +617,7 @@ function metaHordeOver(g) {
 function metaDeeds() {
   const A = metaAchieved(), P = S.players[ME];
   if (S.horde && !S.scen) metaHordeTick(A, P);
-  if (META.slewFor === S && META.slew.size) { for (const t of META.slew) metaEarn('slay-' + t); META.slew.clear(); }
+  if (META.slewFor === S && META.slew.size) { if (META.slew.has('unfed')) metaEarn('horde-lights'); for (const t of META.slew) metaEarn('slay-' + t); META.slew.clear(); }
   if (!A['war-doomsday'] && (S.log || []).some((e) => e && e.k === 'out' && e.how === 'nuke' && e.q === ME && e.p !== ME && foes(e.p, ME))) metaEarn('war-doomsday');
   if (!A.ropeway && S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'ropeway' && b.far)) metaEarn('ropeway');
   if (!A.train && metaMade(P, 'freight') > 0) metaEarn('train');

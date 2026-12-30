@@ -7760,16 +7760,16 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   most land held, from single-player Versus and Colony games (`metaCounts`: no mission, no multiplayer, no autopilot,
   and never Boosts, rival bans or Unlimited resources at any point, `metaAssisted`). The end screen (`#o-meta`) lists
   the records a game beat (one it set where there was none isn't news, except a first win on a map type and level);
-  `#o-won` has a card for each achievement and medal it earned. **Achievements** (`ACHIEVEMENTS`, 62, `terrafall.achievements`): victories from the
+  `#o-won` has a card for each achievement and medal it earned. **Achievements** (`ACHIEVEMENTS`, 67, `terrafall.achievements`): victories from the
   result (a win; on Hard; by Domination; on the Uplinks; by Territories; a free-for-all; on every map type; each doctrine beaten at
   Medium or harder, and all five; no Pulse Turret site placed, Normal or Hard; **Full escort**, a rival Command Base
   taken with `STORM_MIN` (20) of your armed robots within `STORM_R` of it, counted each second before it fell,
   `metaStormTick`), deeds from any game played without help, multiplayer and missions too (`metaDeeds`: the first
   Ropeway and Freight Train, a nest cleared, every upgrade, the last Colony milestone, every Colony goal), and the
-  missions (`metaCampaign`, from `loadCampaign`), and nine for **Horde** (any Horde game without help, alone or co-op:
-  `metaHordeTick` once a second, 10 waves cleared, waves 15 and 25 in Endless, and each wave watched from its launch,
+  missions (`metaCampaign`, from `loadCampaign`), and 14 for **Horde** (any Horde game without help, alone or co-op:
+  `metaHordeTick` once a second, 10 waves cleared, waves 15, 25 and 40 in Endless, and each wave watched from its launch,
   `META.hw`, for a boss wave cleared with no building lost, `stats.lostBld`, or with no army robot up; `metaHordeOver` at
-  the end, a Fixed win, Commander or harder, the Maw wrecked, a co-op win), and five for multiplayer (`metaMulti`). The Records screen's **Horde** table: the
+  the end, a win at each level and those of the easier ones (`metaHordeLevel`; `metaCareer` gives them for wins kept from before), the Maw wrecked, on Warlord too, a co-op win; `metaSlew`, a Lantern shot down unfed), and five for multiplayer (`metaMulti`). The Records screen's **Horde** table: the
   Endless best wave per level (`terrafall.hordeBest`, co-op's under `coop`) and the fastest Fixed win (`R0.horde`,
   `R0.hordeCoop`). Earned in a game they pop up as a message. **Records** in the main
   menu's **More** (`#m-records` opens `#screen-records`, `openRecords`) shows them all; an earned achievement with
@@ -9655,8 +9655,8 @@ packed-up Command Base on its truck.
 
 **Medals beside names** (`js/medals.js`, `relay/src/medals.js`, `art/medals/<id>.webp`). Each player has one: `#mp-medal`
 beside the name on the Multiplayer screen opens the picker (`#mp-medals`); the first time it's a random one of the 16 free
-ones. **Earned** ones (`MEDALS_EARNED`, 45: a mission chapter finished, or an achievement, five of them for multiplayer
-wins, `metaMulti` in `js/goals.js`, from the lifetime stats' count, and seven for the first of each kind of Murmur killed) join the picker once earned (`medalsEarned`, read from this
+ones. **Earned** ones (`MEDALS_EARNED`, 55: a mission chapter finished, or an achievement, five of them for multiplayer
+wins, `metaMulti` in `js/goals.js`, from the lifetime stats' count, seven for the first of each kind of Murmur killed, and ten for Horde: `metaHordeLevel`, `metaHordeOver`, `metaHordeTick`) join the picker once earned (`medalsEarned`, read from this
 device's progress each time, so nothing more is stored but which were already told of, `terrafall.medalsSeen`). The end screen
 has a card for each achievement and medal the game earned (`#o-won`, `metaWon`; Wear on it). **Murmur kills:** the killer is known only as the hit lands
 (`HITBY`, set by `damageFrom` and `killFrom` in `js/sim.js` for guns, shells, missiles and ships; `DMGBY` for an army robot's shot): `killBot` tells

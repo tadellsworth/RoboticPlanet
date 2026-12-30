@@ -11,6 +11,8 @@ export const FREE = ['planet', 'missile', 'crystal', 'gear', 'bolt', 'murmur', '
   'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'bomber', 'tunneler', 'destroyer',
   // (the Murmur, one of each kind killed)
   'scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow', 'lantern',
+  // (Horde: a win at each level, and five hard things)
+  'hsettler', 'hpioneer', 'hcolonist', 'hcommander', 'hwarlord', 'wave40', 'unbroken', 'hguns', 'lightson', 'hcoop',
   // Earned by missions, achievements and multiplayer wins (MEDALS_EARNED in js/medals.js). The page keeps that progress and
   // the relay has no way to check it, so it takes the player's word: nothing but a picture hangs on it.
   'steps', 'grow', 'roads', 'industry', 'seasky', 'void', 'contact', 'war', 'every',

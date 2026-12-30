@@ -61,7 +61,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
   check('totals: at the number, not one short; wins with help make no rank', W.t0 === '' && W.t1 === 'exterminator,kingbreaker,legion,onecolony' && W.help === '' && W.rank === 'sergeant', W);
   await p.evaluate(() => openAccount()); await p.waitForTimeout(400);
   const look = () => p.evaluate(() => ({ n: document.querySelectorAll('#ac-mgs button').length, off: document.querySelectorAll('#ac-mgs .off').length, info: $('ac-minfo').textContent, wear: !!$('ac-wear'), on: $('ac-wearing').textContent, pics: [...document.querySelectorAll('#ac-mgs img')].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src), code: $('ac-code').hidden }));
-  let v = await look(); check('Your account, signed out: 61 medals with their pictures, the worn one, no code to type', v.n === 61 && !v.pics.length && /Bison/.test(v.on) && v.code, v);
+  let v = await look(); check('Your account, signed out: 71 medals with their pictures, the worn one, no code to type', v.n === 71 && !v.pics.length && /Bison/.test(v.on) && v.code, v);
   await p.click('#ac-mgs [data-medal="maw"]'); v = await look(); check('one not earned: what earns it, no Wear', /Maw/.test(v.info) && /Not earned yet/.test(v.info) && !v.wear, v);
   await p.click('#ac-mgs [data-medal="mp50"]'); await p.click('#ac-wear'); v = await look(); check('an earned one is worn', /50 wins/.test(v.on) && await p.evaluate(() => medalMine() === 'mp50'), v);
   await p.evaluate(() => { localStorage.setItem('terrafall.medal', 'maw'); }); check('one not earned can\'t be worn by its name', await p.evaluate(() => medalMine() !== 'maw'));
@@ -82,6 +82,20 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
     // The totals: a rival's robot and the Murmur, by my gun; not my own robot, not one a rival shot.
     META.kills = null; damageFrom(ME, addBot(ME, 'warbot', at.x, at.y), 999); o.own = !META.kills || !META.kills.k;
     META.kills = null; damageFrom(ME, wild('scuttler'), 9); o.mur = META.kills && META.kills.m === 1 && !META.kills.k;
+    // Horde's medals: by level (a harder win gives the easier ones), by the rules, and for the wins kept from before.
+    {
+      const w = { S, for: META.for, game: META.game, ach: JSON.stringify(A), rec: JSON.stringify(metaRecords()) }, ids = ['horde-fixed', 'horde-pioneer', 'horde-colonist', 'horde-hard', 'horde-warlord', 'horde-maw', 'horde-40', 'horde-lights', 'horde-coop'];
+      const wipe = () => { for (const k of ids) delete A[k]; }, got = () => ids.filter((k) => A[k]).map((k) => k.slice(6)).join();
+      const game = (lv, goal) => { newGame({ seed: 7, difficulty: lv, horde: { level: lv, goal } }); UI.inGame = true; META.for = null; metaStart(); META.slew = new Set(); META.slewFor = S; wipe(); };
+      const end = (lv, how, goal) => { game(lv, goal || 'fixed'); S.horde.won = how; S.winner = ME; metaHordeOver(META.game); return got(); };
+      o.h = { easy: end('easy', 'waves'), medium: end('medium', 'waves'), normal: end('normal', 'waves'), hard: end('hard', 'waves'), warlord: end('warlord', 'maw', 'endless') };
+      game('easy', 'fixed'); S.horde.won = 'waves'; S.winner = ME; S.horde.lvs = undefined; META.game.f.assist = 1; metaHordeOver(META.game); o.h.help = got();
+      game('normal', 'endless'); S.horde.cleared = 39; metaDeeds(); o.h.w39 = got(); S.horde.cleared = 40; metaDeeds(); o.h.w40 = got();
+      const down = (ch) => { game('hard', 'endless'); const maw = getE(S.horde.maw), u = lanternSpawn(maw, ME, 11); u.alt = 1; for (let i = 0; i < 30; i++) simStep(SIM_STEP); if (ch) u.charge += ch; hitAircraft(u, 999, ME); metaDeeds(); return got(); };
+      o.h.fresh = down(0); o.h.fed = down(0.02);
+      const R0 = metaRecords(); wipe(); delete R0.hordeCoop; R0.horde = { normal: { t: 900, at: 1 } }; metaCareer(); o.h.kept = got();
+      S = w.S; META.for = w.for; META.game = w.game; UI.inGame = true; for (const k of Object.keys(A)) delete A[k]; Object.assign(A, JSON.parse(w.ach)); for (const k of Object.keys(R0)) delete R0[k]; Object.assign(R0, JSON.parse(w.rec)); META.slewFor = S;
+    }
     // One of each: earned at the next second's look, not inside the step; the state itself knows nothing of it.
     META.slew = new Set(); const h = hashState(); META.slew.add('leech'); o.hash = h === hashState(); META.slew.clear();
     for (const k of ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow']) damageFrom(ME, wild(k), 999);
@@ -93,6 +107,8 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
   check('a kill counts for whoever fired: not the planet\'s, not another\'s', K.out.nobody.join() === 'true,' && K.out.theirs.join() === 'true,' && K.out.shell.join() === 'true,scuttler' && K.out.warbot.join() === 'true,scuttler', K.out);
   check('the Murmur are counted, your own robots are not', K.own && K.mur, K);
   check('one of each kind: seven medals, earned after the step, nothing in the game\'s state', K.hash && !K.before && K.got === 7 && K.toast, K);
+  const H = K.h; check('Horde: a win gives its level and the easier ones; Warlord its own', H.easy === 'fixed' && H.medium === 'fixed,pioneer' && H.normal === 'fixed,pioneer,colonist' && H.hard === 'fixed,pioneer,colonist,hard' && H.warlord === 'fixed,pioneer,colonist,hard,warlord,maw' && H.help === '', H);
+  check('Horde: wave 40, not 39; a Lantern that drained nothing, not a fed one; wins kept from before count', H.w39 === '' && H.w40 === '40' && H.fresh === 'lights' && H.fed === '' && H.kept === 'fixed,pioneer,colonist', H);
   await p.waitForFunction(() => !$('screen-over').classList.contains('flaring'), null, { timeout: 20000 }); await p.waitForTimeout(1800);
   const E = () => p.evaluate(() => ({ hid: $('o-won').hidden, medals: [...document.querySelectorAll('#o-won [data-wear]')].map((b) => b.dataset.wear + ':' + b.textContent), cards: document.querySelectorAll('#o-won .ow').length, text: $('o-won').textContent }));
   if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
