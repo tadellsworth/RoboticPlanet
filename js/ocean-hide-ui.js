@@ -48,7 +48,11 @@ function hideClumps() {
   const list = [], L = HIDE_LOOK;
   for (const l of S.ocean.hide) for (const t of l) for (const over of [false, true]) {
     const k = over ? 1 : 0, i = t % S.W, j = (t / S.W) | 0;
-    if (S.reef) { if (over && hash2(t, 9, 5506) < 0.45) continue; list.push({ t, over, rim: false, k: (over ? 0.62 : 0.86) + hash2(t, k, 5504) * 0.16, x: i + 0.5 + (hash2(t, k, 5501) - 0.5) * 0.4, y: j + 0.5 + (over ? 0.24 : -0.08) + (hash2(t, k, 5502) - 0.5) * 0.24, v: Math.floor(hash2(t, k, 5503) * 4), a: L.over }); continue; } // (The Sunlit Reef's seagrass: low, upright, and thinner in front)
+    if (S.reef) { // (The Sunlit Reef's seagrass: low, upright, thinner in front, and drawn in at a patch's edges and corners, so that it isn't square)
+      const has = (d) => (l.includes(t + d) ? 1 : 0), ex = has(1) - has(-1), ey = has(S.W) - has(-S.W), rim = Math.abs(ex) + Math.abs(ey);
+      if (over && hash2(t, 9, 5506) < (rim ? 0.7 : 0.45)) continue;
+      list.push({ t, over, rim: false, k: (over ? 0.62 : 0.88 - 0.13 * rim) + hash2(t, k, 5504) * 0.2, x: i + 0.5 + ex * (rim > 1 ? 0.3 : 0.1) + (hash2(t, k, 5501) - 0.5) * 0.5, y: j + 0.5 + ey * (rim > 1 ? 0.3 : 0.1) + (over ? 0.24 : -0.08) + (hash2(t, k, 5502) - 0.5) * 0.4, v: Math.floor(hash2(t, k, 5503) * 4), a: L.over }); continue;
+    }
     const rim = !l.includes(t - S.W) || (i + 1 < S.W && !l.includes(t + 1));
     list.push({ t, over, rim, k: (rim ? L.rim : 0.94) + hash2(t, k, 5504) * 0.12, x: i + 0.5 + L.at[0] + (hash2(t, k, 5501) - 0.5) * 0.5, y: j + 0.5 + L.at[1] + (over ? L.front : L.back) + (hash2(t, k, 5502) - 0.5) * 0.24, v: Math.floor(hash2(t, k, 5503) * 3), a: L.over });
   }

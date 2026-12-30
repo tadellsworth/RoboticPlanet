@@ -452,7 +452,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 The Narrows, The Vale, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Stormhold (two to four players, one size; `stiltMap` in js/stormhold.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Sunlit Reef (two players, Medium or bigger; `reefMap` in js/ocean-reef.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Stormhold (two to four players, one size; `stiltMap` in js/stormhold.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: see The map picker below). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played; Dec 27 2026, for now: The Walking Factory, slot 26, its stand-in Passenger Town) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, The Narrows, Crossroads), because saves, saved planets, multiplayer
@@ -520,7 +520,7 @@ With Planetary events enabled, Immense Ringfall targets up to nine sites per col
 eleven (six at smaller sizes). On Immense and Planetary, rivals allow extra time for long marches. With a fixed map
 type and surface biome, the optional **Second biome** blends ground textures and plants along a winding transition.
 The primary biome covers about 65% of the land and sets weather and world rules. Argos and the Hollow use their own
-scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode, The Salt Mirror and Stormhold have looks of their own, biomes `geode`, `salt` and `storm`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
+scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound, Under the Ice and The Sunlit Reef have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode, The Salt Mirror and Stormhold have looks of their own, biomes `geode`, `salt` and `storm`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
 Immense and seven at Planetary. Immense Four Isles has larger home and central islands. The Hollow has richer Ore
 and Oil deposits at the two largest sizes, and up to ten nest sites per side at Planetary. **More settings** (a collapsible section, its summary listing whatever isn't the default) holds the planet
 number, the **biome** (named for its region of Ithaca I, `BIOMES[k].name`, with its kind of ground under it, `kind`: the
@@ -1454,6 +1454,24 @@ cracked it last, `melt`, `dug` the tiles of wall opened, `cut` those half cut, `
 - **Where it is played:** as The Gray Sound. The mission Under the Ice (War) teaches it. Saves: `iceCheckSave`; `iceHash` is in `hashState` on this map alone.
   `node tools/ocean-ice-test.js [part] [share]`. Art: `art/sea/ice-*.webp`, the owner's pick, Blue Glacier (ART_GUIDE.md, Under the Ice).
 
+**The Sunlit Reef** (`SHAPE_PRESETS` `ocean` and `reef`, two players, Medium or bigger, `alwaysDay`; the owner's pick and rules, Dec 29 2026) is a shallow sea floor in daylight. Everything of The
+Gray Sound but the trenches, bridges, Viaducts, sea caves, hot vents, currents and squid runs on it as it is; what is new is js/ocean-reef.js (`REEF`, its numbers; asked behind `S.reef`),
+js/ocean-reef-ui.js (what is drawn, the tide clock, the aiming), js/ocean-reef-life-ui.js (the animals) and the reef part of js/ocean-ai.js. `S.ocean.reef` (`wall` the tiles of coral, `gaps`) never
+changes in a game; `S.reef` does: `off` (added to the clock, for the mission), `ph`, `wn`, `n` how often the coral has changed, `dug` (tile: when it is back), `hurt` (tile: torpedoes taken).
+- **The map** (`reefMap`, from `oceanMap`): 72 × 48 at Medium, half a turn around, a base at the left and right ends. A reef (`T_ROCK`) round each base with two gaps, a ring of coral in the middle
+  with the richest fields, loose reefs, and patches of seagrass that hide as hiding kelp does.
+- **The tide** (`reefTide`) goes by the game's clock alone: up for the first time at `first` (420) s, `high` (140) s up, `low` (210) s down, `turn` (20) s to rise or fall, a warning `warn` (30) s ahead.
+  Up, submarines and torpedoes go over coral (`reefOver`); down, submarines go round by the gaps (`reefSail`, `reefPath`) and no torpedo is fired through it (`reefClear`). Robots never cross it.
+- **Stuck** (`reefStuck`, `reefHeld`): a submarine over coral with the water down settles on it, any gun can hit it and it can still fire; free at the next high tide. At the warning those waiting over
+  a reef leave it (`reefLeave`). While the tide turns, a current of `flow` (0.8) tiles a second runs through the gaps, in as it rises, out as it falls.
+- **Coral** breaks after `need` (4) torpedoes or explosions within `near`; a Torch does `torch` (half) of one a second. **Break the Reef** (order `reefShot` [ids, i, j], <kbd>I</kbd>, or a right-click)
+  opens the shorter straight way through (`reefLine`). It is back after `grow` (480) s, never onto anyone; nothing is built there meanwhile.
+- **The rival** (`AI_SEA.reef`): raids set out so as to arrive at high tide on the side with the fewest Torpedo Turrets, and end `leave` s before the water goes; at low tide only by a gap no gun
+  watches. Two Pikes lie in its own gaps at low tide; every second Torpedo Turret stands at one. Commander and up break a way through when both gaps are guarded. Below Commander it sometimes forgets to leave.
+- **Its words:** `reefWords` turns The Gray Sound's lines into this map's.
+- **Where it is played:** as The Gray Sound. The mission The Sunlit Reef (War) teaches it. Saves: `reefCheckSave`; `reefHash` is in `hashState` on this map alone.
+  `node tools/ocean-reef-test.js [part] [share]`. Art: `art/sea/reef-*.webp` and `life-*.webp`, the owner's pick, Coral Garden (ART_GUIDE.md, The Sunlit Reef).
+
 **The Giant Forest** (`SHAPE_PRESETS` `forest`, Special, under On the surface, two players, Medium or bigger, flat, `noMurmur`, `noRandom`, no caves; the owner's
 pick and rules, Dec 26 2026) is a land map in Greenreach under trees that hide what is under them, and fall and burn. js/forest.js (`FOREST`, its numbers;
 asked behind `S.forest`) holds the map and the rules, js/forest-ai.js the rival (`AI_WOOD`), js/forest-ui.js what is drawn, js/forest-orders-ui.js the
@@ -1839,9 +1857,9 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Research Lab | Researches colony-wide upgrades with Chips, Crystal and Alloy (Colony) |
 | Ropeway | Placed in Paths: two stations joined by a cable straight across cliffs, water or rock; light bots ride it |
 | Viaduct | Placed in Paths: a level bridge straight across a valley between two clifftops; every bot crosses it |
-| Pressure Dome | The Gray Sound and Under the Ice only: 16 Stone from storage, 25 s; a glass dome 3.2 tiles out (strength 120) around a one-tile Airlock, for factories to stand under |
-| Sub Pen | The Gray Sound and Under the Ice only: 8 Cement, 4 Alloy, 2 Chips, 2 × 2 tiles; storage that builds **Cargo Subs** (4 Alloy, 4 Chips), **Troop Subs** (5 and 5) and **Pikes** (12 and 12) and is home to two of them |
-| Torpedo Turret | The Gray Sound and Under the Ice only: 4 Cement, 3 Alloy, armor 28; fires at enemy submarines within 7 tiles, 7 damage every 4.8 s, 3 torpedoes per Ammo; never at robots |
+| Pressure Dome | The Gray Sound, Under the Ice and The Sunlit Reef only: 16 Stone from storage, 25 s; a glass dome 3.2 tiles out (strength 120) around a one-tile Airlock, for factories to stand under |
+| Sub Pen | The Gray Sound, Under the Ice and The Sunlit Reef only: 8 Cement, 4 Alloy, 2 Chips, 2 × 2 tiles; storage that builds **Cargo Subs** (4 Alloy, 4 Chips), **Troop Subs** (5 and 5) and **Pikes** (12 and 12) and is home to two of them |
+| Torpedo Turret | The Gray Sound, Under the Ice and The Sunlit Reef only: 4 Cement, 3 Alloy, armor 28; fires at enemy submarines within 7 tiles, 7 damage every 4.8 s, 3 torpedoes per Ammo; never at robots |
 
 **Aiming a defense** (focus fire: the `focus` order, `ORDERS.focus` in `js/orders.js`; `focusWhy`, `setFocus`,
 `updateFocus`, `focusTarget` in `js/sim.js`). A Pulse Turret, Minigun Nest, Mortar Pit, Flak Gun, Bunker or Keep
@@ -6780,7 +6798,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `BENCH_UPGRADES=off|lab|full` and `BENCH_OPP=rival:DOCTRINE` (colony 1 a plain computer rival), and logs research,
   refits, yards and Long Trains (`ups`).
 - **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; in the update log as an early
-  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Gray Sound and Under the Ice; two factories on the Make tab turn it into
+  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Gray Sound, Under the Ice and The Sunlit Reef; two factories on the Make tab turn it into
   armor or into machines that need no Worker. **In the code the switch is `advanced`**: `S.settings.advanced`, written only when on, so
   a save, a recording or a room without it has it off. `advOn()` asks it everywhere (in a mission: `S.mission.advanced`, from the
   mission's own `advanced: true`). It is in Custom Game (Advanced → Building and research, `#m-titan`), Observer (`#w-titan`) and
@@ -8116,7 +8134,7 @@ armored trains riveted skirts with their guns (`armor-*`); modeled in `renderer/
 **The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `land-soil.js`, `land-seep.js`, `land-scar.js`, `land-cane.js`, `landres.js`,
 `landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
-page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard, The Gray Sound, Under the Ice,
+page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard, The Gray Sound, Under the Ice, The Sunlit Reef,
 The Geode, The Salt Mirror and Stormhold keep their own ground (with the new deposits on it, but for the two on the sea bed). `js/land-ready.js` has its pictures there before a map is seen:
 - **The old look is never seen**, not for a moment. Every picture has a very small one that comes with the game's code (`js/land-small.js`, 251 KB
   for all twelve biomes, made by `tools/land-small.py`), and stands in for it from the first (`landStandIn`): the same land in its own colors and shapes, only softer.
@@ -8644,7 +8662,7 @@ clouds' drift (`natureCloudTime`).
   `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows its scenes, dark under the title, the console and the rail, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
 - **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): 25 colonies, two of them at war (`war`: `mscWar` keeps the attack coming, and in the Murmur's the colony fires a nuclear missile on its own base 90 s in, `MSCWAR.nuke`), that were played by the computer for 14 to 26 minutes and saved (`art/menu/<id>.gz`, 20 to 50 KB
-  each, 640 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Giant Forest, The Geode, The Salt Mirror, Stormhold and Orbital platforms. The camera drifts slowly along it while the scene stays, starting and ending at rest (`mscCam`).
+  each, 640 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Sunlit Reef, The Giant Forest, The Geode, The Salt Mirror, Stormhold and Orbital platforms. The camera drifts slowly along it while the scene stays, starting and ending at rest (`mscCam`).
   Most show a landmark. The game in a scene plays on. After `MSCENE.stay` (3 minutes) the picture fades out and the next one in, 1.5 s each; the order is
   shuffled, kept on the device (`terrafall.menuscenes`), and no scene comes twice until all have been seen (`mscPick`). The next one is fetched, unpacked, baked (`bakeSteps`) and drawn once out of sight
   (`mscWarm`), a piece a frame, while the last picture fades, and if its file or pictures aren't here yet the old scene stays. The night pictures of its buildings and robots come before it does (`mscLit`). A first visit opens in the Rust by day (`mscEasy`), so it needs hardly more pictures than before; later scenes fetch their own map's
@@ -8905,6 +8923,9 @@ js/ocean-ice.js           Under the Ice, the second ocean floor map: the map, th
 js/ocean-ice-ui.js        ...and how it looks: the light through the ice, cracks, falling ice, the walls, the aiming
 js/ocean-life-ui.js       ...its fish and sharks: how they swim and what they swim from (looks only)
 js/ocean-ice-life-ui.js   ...and Under the Ice's own animals: ringed seals and glowing jellyfish (looks only)
+js/ocean-reef.js          The Sunlit Reef, the third ocean floor map: the map, the tide, stuck submarines, coral that breaks and grows back (part of the simulation)
+js/ocean-reef-ui.js       ...and how it looks: sand, the light through the waves, coral, foam, the tide clock, Break the Reef
+js/ocean-reef-life-ui.js  ...and its own animals (looks only)
 js/ocean-scars-ui.js      ...and its War scars: dead fish and their bones, torn kelp (looks only)
 js/ocean-bed-ui.js        ...and its sea bed: the silt, the crags' worn edges, the sea's own light with every lamp in it, marine snow
 js/ocean-deep-ui.js       ...and its deep places: the two trenches with their natural bridges, the dry sea caves, the hot vents
@@ -9026,8 +9047,11 @@ tools/salt-life-e2e.js    ...and its flamingos and shrimp: where they go, what s
 tools/salt-e2e.js         The Salt Mirror's buttons, clicked in the real game: Follow Trail, Spread Out, Break the Crust, a Mortar Pit's, the tips
 tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
 tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
+tools/ocean-reef-test.js  The Sunlit Reef (js/ocean-reef.js): the map, the tide, submarines, coral, rivals, the mission, saves (the same way)
+tools/reef-ui-e2e.js      ...its tide clock, tips, Break the Reef and a stuck submarine on screen (Playwright)
+tools/reef-life-e2e.js    ...and its animals: where they go, and that they never touch the game (Playwright)
 tools/ice-life-e2e.js     ...and Under the Ice's seals and jellyfish: where they go, and that they never touch the game (Playwright)
-tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid (or with `ice` Under the Ice's cracks, falls and walls, with `forest` The Giant Forest's trees, with `geode` The Geode's crystals), a reload halfway
+tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid (or with `ice` Under the Ice's cracks, falls and walls, with `reef` The Sunlit Reef's tide and coral, with `forest` The Giant Forest's trees, with `geode` The Geode's crystals), a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return; What's new: its pictures come from
@@ -10210,7 +10234,7 @@ hash, playing on the same; the same ridge twice the same.
 
 ```bash
 node tools/ocean-test.js [map|domes|subs|squid|hide|scars|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
-node tools/ocean-lockstep-test.js [game minutes] [ice|forest|geode|salt|storm]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest; geode: The Geode; salt: The Salt Mirror; storm: Stormhold
+node tools/ocean-lockstep-test.js [game minutes] [ice|reef|forest|geode|salt|storm]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; reef: The Sunlit Reef; forest: The Giant Forest; geode: The Geode; salt: The Salt Mirror; storm: Stormhold
 ```
 
 The Gray Sound: both halves alike at every size, the trenches, bridges, caves, vents, kelp and fields, and what can't be built (map);
@@ -10220,6 +10244,8 @@ its warning, what it does and what drives it off (squid); nothing picking a hidd
 rival raising and repairing its domes, keeping Stone, its turrets, raids, the squid and the kelp (rivals). Saves in each. With no part
 named, all of them.
 
+The Sunlit Reef (`node tools/ocean-reef-test.js [part] [share]`): both halves alike, the gaps and the seagrass (map); the clock, the warnings and the current in the gaps (tide); round the reefs
+at low tide, over them at high tide, stuck, leaving on the warning (subs); breaking it and growing back (coral); raids by the tide and a way of its own (rivals); the mission on each level; saves.
 Under the Ice (`node tools/ocean-ice-test.js [part] [share]`): both halves alike, the plates, the lead and what can be walked to (map); how many
 explosions, the warning, what a fall does, the hole, daylight, who walks out (fall); explosions and Torches on the ice walls (walls); Pikes and
 Mortar Pits told to shoot the ice (shoot); a rival's building, raids on the ice and ways through a wall (rivals); the mission played through

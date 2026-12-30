@@ -118,6 +118,15 @@ const SCENARIOS = [
       const w = S.ocean.ice.wall.slice().sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y) || a - b)[0]; iceCutOrder(0, [T.id], w % S.W, (w / S.W) | 0);
       iceShot(0, S.bots.filter((u) => u.type === 'pike').map((u) => u.id), L.x + 8, L.y - 12);`,
     at: [0.05, 0.6, 1.93], fork: 0.05, on: 2, has: 'return S.tick < 300 ? S.ice.st.includes(1) || S.ice.st.includes(2) ? "" : "nothing falls" : S.ice.falls && S.ice.dug.length ? "" : "no fall or no way through: " + S.ice.falls + " " + S.ice.dug.length;' },
+  // (The clock set on so that the water drops: a Pike caught on a reef, two breaking coral, a Torch at it, one tile broken long ago about to come back.)
+  { name: 'The Sunlit Reef (the tide turns, a stuck Pike, coral broken)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.reef), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
+      const L = getE(S.players[0].lander), w = S.ocean.reef.wall.slice().sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y) || a - b), xy = (t) => [(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5]; L.stock.fuel = 40; L.stock.ammo = 40;
+      S.reef.off = REEF.first + REEF.high; reefTick(0);
+      const held = addBot(0, 'pike', ...xy(w[3])); held.bat = 100; held.torp = 6; held.alt = 1;
+      for (let k = 0; k < 2; k++) { const u = addBot(0, 'pike', L.x + 4, L.y - 3 + k * 6); u.bat = 100; u.torp = 6; u.alt = 1; }
+      const T = addBot(0, 'torch', L.x + 3, L.y + 4); T.bat = 100; reefHurt(w[40], 9);
+      reefShot(0, S.bots.filter((u) => u !== held && (u.type === 'pike' || u.type === 'torch')).map((u) => u.id), w[0] % S.W, (w[0] / S.W) | 0);`,
+    at: [0.2, 0.7, 1.93], fork: 0.2, on: 2, has: 'return !Object.keys(S.reef.dug).length ? "no coral broken" : S.tick < 600 && !S.bots.some((u) => reefStuck(u)) ? "nobody stuck" : "";' },
   // (Two Torches cutting a tree, one tree on fire and one about to fall, warbots hidden under another, mushrooms lit.)
   { name: 'The Giant Forest (a cut, a fall, a fire)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.forest), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
       const L = getE(S.players[0].lander), T = S.forest.trees, k = T.map((_, q) => q).sort((a, b) => dist2(T[a][0], T[a][1], L.x, L.y) - dist2(T[b][0], T[b][1], L.x, L.y) || a - b), by = (q, n) => nearestTile(tIdx(T[q][0] + 2, T[q][1] + n), walkable);

@@ -190,7 +190,7 @@ function coralReefs(ctx, ox, oy, z, v0, v1, lvl) {
   for (const [L, B] of see) cut(B.shade, L, 0.62);
   if (z >= 9) for (const [L, B] of see) { cut(B.foam[0], L, wash * (0.4 + 0.6 * w), br, br * 0.7); cut(B.foam[1], L, wash * (0.4 + 0.6 * (1 - w)), -br, br); }
   for (const [L, B] of see) { const X = at(L.a * K, ox), Y = at(L.b * K, oy); ctx.globalAlpha = 1; ctx.drawImage(B.coral, 1, 1, K * B.lv, K * B.lv, X, Y, at((L.a + 1) * K, ox) - X, at((L.b + 1) * K, oy) - Y); }
-  if (lvl > 0) { for (const [L, B] of see) cut(B.wet, L, 0.3 * lvl); }
+  if (lvl > 0) { for (const [L, B] of see) cut(B.wet, L, 0.2 * lvl); }
   ctx.restore();
   if (lvl > 0) coralNets(ctx, ox, oy, z, 0.34 * lvl);
   if (C.put.size > C.room) for (const [id, B] of [...C.put].sort((a, b) => a[1].t - b[1].t).slice(0, C.put.size - C.room)) if (B.t < C.t - 2) C.put.delete(id);
