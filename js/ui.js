@@ -166,10 +166,11 @@ function initUI() {
   $('p-info-back').onclick = () => { sfx('click'); pauseView('main', true); };
   $('p-difficulty').onchange = () => {
     const select = $('p-difficulty'), value = select.value;
-    select.value = S.difficulty;
-    if (value !== S.difficulty) act('rivalDifficulty', [value], (ok) => {
+    const now = S.horde ? S.horde.lv : S.difficulty;
+    select.value = now;
+    if (value !== now) act('rivalDifficulty', [value], (ok) => {
       syncRivalDifficulty();
-      if (!ok) toast('The rival difficulty could not be changed.', 'warn');
+      if (!ok) toast(S.horde ? 'The waves could not be changed.' : 'The rival difficulty could not be changed.', 'warn');
     });
   };
   $('btn-pause').onclick = () => { if (UI.menuSettings) closeMenuSettings(); UI.paused = !MP.on; UI.mpQuitArm = false; mpSyncPauseMenu(); pauseView('main'); $('screen-pause').hidden = false; showCheckpoints(); syncSaved(); syncGfx(); sfx('click'); };
@@ -2745,8 +2746,13 @@ function syncRivalDifficulty() {
   const diff = $('p-difficulty');
   // (hidden where the level is fixed, a mission, a Contingency battle or a watched game, and for everyone but the host)
   $('p-difficulty-row').hidden = !S || S.winner >= 0 || rivalDifficultyFixed() || !!UI.watch ||
-    (MP.on && !mpIsHost()) || !rivalDifficultyTargets().length;
-  if (S) diff.value = S.difficulty;
+    (MP.on && !mpIsHost()) || (S.horde ? hordeLevelFixed() : !rivalDifficultyTargets().length);
+  if (!S) return;
+  const horde = !!S.horde; // (Horde: its Waves level, from the next wave on; no Sovereign waves)
+  $('p-difficulty-l').textContent = horde ? 'Wave difficulty' : 'Rival difficulty';
+  $('p-difficulty-row').title = horde ? 'From the next wave on. Horde records and achievements count only if you keep one level all game.' : '';
+  for (const o of diff.options) if (o.value === 'sovereign') o.hidden = o.disabled = horde;
+  diff.value = horde ? S.horde.lv : S.difficulty;
 }
 
 function syncSaved() {
@@ -14560,18 +14566,18 @@ function hordeObjective() {
 function showHordeOver() {
   const H = S.horde, won = S.winner === ME || allies(S.winner, ME), reached = H.cleared || 0;
   // (co-op keeps its own bests: hordeBests; a game with Unlimited resources keeps none)
-  const endless = hordeEndless(), isBest = endless && !S.unlimited && hordeKeepBest(H.lv, reached), best = hordeBests()[H.lv] || reached;
+  const endless = hordeEndless(), isBest = endless && !S.unlimited && !hordeMixed() && hordeKeepBest(H.lv, reached), best = hordeBests()[H.lv] || reached;
   $('o-log').textContent = won ? (H.won === 'maw' ? 'The Maw is silent. Region secured for the Sponsor. Report sent. No reply. Continuing current directive.' : 'Region held. The tunnels are quiet. Report sent. No reply. Continuing current directive.')
     : 'Command core lost. The Murmur hold the region. Transferring authority. Hold position.';
   $('o-log').hidden = false;
   sfx(won ? 'win' : 'lose');
   $('o-text').textContent = won
     ? (H.won === 'maw' ? `You destroyed the Maw${reached ? ` after ${reached} wave${reached === 1 ? '' : 's'}` : ''}. The waves are over.` : `You survived all ${H.of} waves on ${DIFFICULTY[H.lv].label}.`)
-    : `The Murmur destroyed ${H.lostP !== undefined && H.lostP !== ME ? `${playerName(H.lostP)}'s` : 'your'} Command Base ${H.n ? `during wave ${H.n}` : 'before the first wave'}. You cleared ${reached} wave${reached === 1 ? '' : 's'}${endless ? (isBest ? ': a new best on this level.' : ` (your best on ${DIFFICULTY[H.lv].label}: wave ${best}).`) : '.'}`;
+    : `The Murmur destroyed ${H.lostP !== undefined && H.lostP !== ME ? `${playerName(H.lostP)}'s` : 'your'} Command Base ${H.n ? `during wave ${H.n}` : 'before the first wave'}. You cleared ${reached} wave${reached === 1 ? '' : 's'}${endless && !hordeMixed() ? (isBest ? ': a new best on this level.' : ` (your best on ${DIFFICULTY[H.lv].label}: wave ${best}).`) : '.'}`;
   const st = S.players[ME].stats;
   $('o-stats').innerHTML = [
-    ['Mode', `Horde · ${DIFFICULTY[H.lv].label} · ${endless ? 'Endless' : `${H.of} waves`}${H.pair ? ' · co-op, side by side' : S.crew ? ' · co-op' : ''}`], ['Waves survived', reached], ['Last wave', H.n], ['Murmur killed', H.kills || 0],
-    ...(endless ? [['Best wave (this level)', best + (isBest ? ' (new)' : '')]] : []),
+    ['Mode', `Horde · ${DIFFICULTY[H.lv].label}${hordeMixed() ? ' (level changed: no records)' : ''} · ${endless ? 'Endless' : `${H.of} waves`}${H.pair ? ' · co-op, side by side' : S.crew ? ' · co-op' : ''}`], ['Waves survived', reached], ['Last wave', H.n], ['Murmur killed', H.kills || 0],
+    ...(endless && !hordeMixed() ? [['Best wave (this level)', best + (isBest ? ' (new)' : '')]] : []),
     ['Time', fmtTime(S.time)], ['Buildings completed', st.built], ['Bots lost', st.lost],
   ].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   $('o-report').innerHTML = typeof gameReport === 'function' ? gameReport(won) : '';
