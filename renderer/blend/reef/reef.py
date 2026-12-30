@@ -146,7 +146,9 @@ def main(js, out):
     lin = lambda q: K.lin(q); s = K.smooth(.3, .7, n(.3, 31))[..., None]; sand = lin(L['sand']) * (1 - s) + lin(L['sand2']) * s; sand = sand * (.93 + .14 * n(30, 32, 2))[..., None]; r_ = K.smooth(.25, .75, n(1.7, 33))[..., None]; rock = lin(L['rock']) * (1 - r_) + lin(L['rock2']) * r_; pal = [lin(q) for v in L['coral'].values() for q in v]
     for i in range(7): k = K.smooth(.60, .72, n(1.15, 60 + i))[..., None] * .55; rock = rock * (1 - k) + pal[(i * 5 + 2) % len(pal)] * .8 * k
     q = K.smooth(-.45, .15, f + .5 * (n(3, 34) - .5))[..., None]; C = sand * (1 - q) + rock * q
-    V = np.stack([X, -G / SL, Z], -1); P = Parts(); P.grid(V[::-1], C[::-1]); me = P.mesh('floor'); g = coat('floor', .9, .15, .012, 26.); me.materials.append(g.m); o = bpy.data.objects.new('floor', me); bpy.context.scene.collection.objects.link(o)
+    V = np.stack([X, -G / SL, Z], -1); P = Parts(); P.grid(V[::-1], C[::-1])
+    if 'cut' in c: fv = f[::-1].ravel(); P.F[0] = P.F[0][fv[P.F[0]].max(1) > c['cut']]  # (pieces for the game: the sand left out, seen through)
+    me = P.mesh('floor'); g = coat('floor', .9, .15, .012, 26.); me.materials.append(g.m); o = bpy.data.objects.new('floor', me); bpy.context.scene.collection.objects.link(o)
     at = lambda A, x, y: float(ndimage.map_coordinates(A, [[(y - g0 + m) / res], [(x - x0 + m) / res]], order=1, mode='nearest')[0])
     M = corals(3); soft, hard, glow = coat('soft', .6, .3), coat('hard', .8, .2, .006, 60.), coat('glow', .25, .6, glow=1.1); cl = L['coral']; pick = lambda a: a[R.integers(len(a))]; count = 0
     clear = lambda x, y: any(math.hypot(x - a, y - b) < r + .4 for a, b, r in c.get('flat', [])) or any(math.hypot(x - a, y - b) < r for a, b, r in c.get('gaps', []))
@@ -154,6 +156,7 @@ def main(js, out):
     # coral: thick on the reef and its edge, a few heads on the sand
     N = int((w + 2 * m) * (h + 2 * m) * 15 * dens); XY = np.stack([U(x0 - m, x0 + w + m, N), U(g0 - m, g0 + h + m, N)], -1); Fv = ndimage.map_coordinates(f, [(XY[:, 1] - g0 + m) / res, (XY[:, 0] - x0 + m) / res], order=1, mode='nearest'); Zv = ndimage.map_coordinates(Z, [(XY[:, 1] - g0 + m) / res, (XY[:, 0] - x0 + m) / res], order=1, mode='nearest')
     for (x, y), F, z in zip(XY, Fv, Zv):
+        if 'near' in c and not any(math.hypot(x - p, (y - q) * 1.1) < r for p, q, r in c['near']): continue
         if F < -.7 or clear(x, y): continue
         edge = math.exp(-((F - .3) / .55) ** 2); p = .25 + .75 * edge
         if U() > p * (1 if F > -.25 else .4): continue
@@ -164,9 +167,13 @@ def main(js, out):
         for _ in range(int(nn)):
             a, d = U(0, TAU), r * math.sqrt(U(0, 1)); a, b = x + d * math.cos(a) * 1.25, y + d * math.sin(a)
             if at(f, a, b) < -.4: put(pick(M['grass']), a, -b, at(Z, a, b), U(.8, 1.35), np.clip(srgb(L['grass']) * U(.8, 1.2), 0, 1), soft, U(-.4, .4)); count += 1
-    for _ in range(int(w * h * .10 * dens)):
+    for _ in range(0 if 'cut' in c else int(w * h * .10 * dens)):
         x, y = U(x0, x0 + w), U(g0, g0 + h)
         if at(f, x, y) < -.8 and not clear(x, y): k = pick(['stone', 'stone', 'lump', 'brain', 'star', 'stag', 'anem']); put(pick(M[k]), x, -y, at(Z, x, y) - .02, U(.18, .5) * big if k != 'star' else U(.7, 1.1), np.clip(srgb(pick(cl[k]) if k in cl else L['rock'] if k == 'stone' else '#e0603a') + R.normal(0, .03, 3), 0, 1), hard, U(0, TAU)); count += 1
+    for x, y, k in c.get('solo', []):  # single corals, stars and stones, and (from 12 on) broken coral
+        K_ = [('stone', '#9c8a70'), ('star', '#e0603a'), ('star', '#d8a03a'), ('brain', None), ('lump', None), ('stag', None), ('anem', None), ('leaf', None), ('tube', None), ('stone', '#b8a88c'), ('table', None), ('fan', None)]
+        if k < 12: n_, col = K_[k]; put(pick(M[n_]), x, -y, 0, .62 if n_ not in ('star', 'stone') else 1. if n_ == 'star' else .5, srgb(col or pick(cl[n_])), hard, U(0, TAU) if n_ != 'fan' else .1); continue
+        for _ in range(26): a_, d_ = U(0, TAU), .62 * math.sqrt(U(0, 1)); n_ = pick(['stone', 'stone', 'stag', 'lump']); put(pick(M[n_]), x + d_ * math.cos(a_), -y - d_ * math.sin(a_) * .8, 0, U(.10, .26), np.clip(srgb(pick(['#c9bda4', '#b3a68c', '#d8cfbc', '#c79a8a', '#a99ab0'])) * U(.8, 1.1), 0, 1), hard, U(0, TAU), (U(-.6, .6), U(-.6, .6)))
     for kind, x, y, r in c.get('ore', []):
         for _ in range(int(5 * r * r + 3)):
             a, d = U(0, TAU), r * math.sqrt(U(0, 1)); a, b = x + d * math.cos(a), y + d * math.sin(a); K_ = dict(ore=('stone', '#b5562a', hard), crystal=('shard', '#45d8f0', glow), stone=('stone', '#b9b4a6', hard), oil=('stone', '#1c1a22', hard))[kind]; put(pick(M[K_[0]]), a, -b, at(Z, a, b) - .03, U(.45, .85) * big, np.clip(srgb(K_[1]) * U(.85, 1.15), 0, 1), K_[2], U(0, TAU))
@@ -176,7 +183,7 @@ def main(js, out):
     px = c['ppt']; sh = lambda n: T.snap(round(w * px), round(h * px), w, (x0 + w / 2, -g0 - h / 2), n, 1, 0, raw=True)
     A = sh(c.get('n', 24)); E = K.Mat('z'); gg = E.n('NewGeometry'); sp = E.n('SeparateXYZ'); ad = E.n('Math', operation='ADD'); ad.inputs[1].default_value = 1.; em = E.n('Emission'); E.l(gg.outputs['Position'], sp.inputs[0]); E.l(sp.outputs[2], ad.inputs[0]); E.l(ad.outputs[0], em.inputs[0]); E.l(em.outputs[0], E.out.inputs[0]); bpy.context.view_layer.material_override = E.m; bpy.context.scene.world = None
     for o in [o for o in bpy.data.objects if o.type == 'LIGHT']: bpy.data.objects.remove(o)
-    Zp = sh(6)[..., 0] - 1; np.savez_compressed(out, col=A[..., :3].astype(np.float16), z=Zp.astype(np.float16)); print(out, A.shape, 'pieces', count, round(time.time() - t0, 1), 's', 'z', Zp.min(), Zp.max(), 'col', A[..., :3].mean((0, 1)), flush=True)
+    Zp = sh(6)[..., 0] - 1; np.savez_compressed(out, col=A[..., :3].astype(np.float16), a=A[..., 3].astype(np.float16), z=Zp.astype(np.float16)); print(out, A.shape, 'pieces', count, round(time.time() - t0, 1), 's', 'z', Zp.min(), Zp.max(), 'col', A[..., :3].mean((0, 1)), flush=True)
 
 
 main(*sys.argv[1:3])

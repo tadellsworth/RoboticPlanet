@@ -3468,6 +3468,67 @@ const MISSIONS = [
         ui: '#btn-attack, #ar-select' },
     ],
   },
+  // The Sunlit Reef (js/ocean-reef.js): a Pike stuck on the coral till the tide is in, a way broken through the reef, and a
+  // rival Depot behind its reef, against a rival that only defends itself. (setup: S.mission.depot, that Depot.)
+  {
+    id: 'sunlitreef', name: 'The Sunlit Reef', chapter: 'War',
+    brief: 'A rival colony holds the other side of a coral reef. Free your stuck Pike, break a way through the coral, raid at high tide, then take the rival\'s base.',
+    intro: [
+      'A <b>coral reef</b> with two gaps surrounds each base. Robots can\'t cross it. They use the gaps.',
+      'The <b>tide clock</b> on the left counts down to each change. At <b>low tide</b> the reefs block submarines and torpedoes too. At <b>high tide</b> both go over them.',
+      'A submarine over a reef when the water drops is <b>stuck</b> until the next high tide, and any robot can shoot it. <b>One of your Pikes is stuck now.</b>',
+      '<b>Torches and torpedoes break coral.</b> It grows back after 8 minutes.',
+      'Your enemies cross at high tide too. Keep <b>Torpedo Turrets</b> at your gaps and around your dome.',
+    ],
+    mode: 'versus', seed: 5561, size: 1, rough: 1, rich: 3, biome: 'seafloor', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.reef),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 45],
+    setup(S, diff) {
+      kit(S, [...KIT8, 'subpen'], 4);
+      const L = getE(S.players[0].lander), R = getE(S.players[1].lander), pen = S.buildings.find((b) => b.owner === 0 && b.type === 'subpen'), at = (t) => [t % S.W, (t / S.W) | 0];
+      L.stock.stone += 20; L.stock.cement += 20; L.stock.alloy += mPick([44, 36, 30], diff); L.stock.chip += mPick([36, 30, 26], diff); L.stock.fuel += 20; L.stock.ammo = (L.stock.ammo || 0) + 30;
+      enterBuilding(addBot(0, 'tanker', L.x, L.y), L); // (the pen's Fuel)
+      for (let k = 0; k < mPick([10, 8, 6], diff); k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      for (let k = 0; k < 2; k++) enterBuilding(addBot(0, 'torch', L.x, L.y), L);
+      const pike = () => { const u = addBot(0, 'pike', L.x, L.y); u.bat = 100; u.torp = SUB.pike.tubes; if (pen) u.home = pen.id; return u; };
+      if (pen) { pen.stock.fuel = SPACE.padFuel; pen.stock.ammo = 12; pike().inside = pen.id; }
+      // The other Pike, caught on the reef before the base; the water is back soon.
+      S.reef.off = REEF.first - REEF.turn - mPick([70, 60, 50], diff);
+      const c = S.ocean.reef.wall.filter((t) => [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => reefWallAt(tIdx(t % S.W + a, ((t / S.W) | 0) + b))))), [i, j] = at(c.reduce((a, b) => (dist2(...at(b), L.x, L.y) < dist2(...at(a), L.x, L.y) ? b : a)));
+      const u = pike(); Object.assign(u, { inside: 0, x: i + 0.5, y: j + 0.5, alt: 1, vel: 0, sf: { ph: 'hold', tx: i + 0.5, ty: j + 0.5 }, task: { type: 'hold', x: i + 0.5, y: j + 0.5 } });
+      // The rival's Depot, close behind its reef and far from both gaps.
+      let best = -1, bs = Infinity;
+      for (let t = 0; t < S.W * S.H; t++) {
+        const [x, y] = at(t); if (dist2(x, y, R.x, R.y) > 196 || !canPlace(1, 'depot', x, y, true).ok || S.ocean.reef.gaps.some((g) => dist2(x, y, g.x, g.y) < 64)) continue;
+        const d = Math.min(...S.ocean.reef.wall.map((w) => dist2(x, y, ...at(w)))); if (d >= 5 && d < bs) { bs = d; best = t; }
+      }
+      const b = best >= 0 ? addBuilding(1, 'depot', ...at(best), true) : null; S.mission.depot = b ? b.id : 0; if (b) b.stock.cement = 10;
+      computeTerritory();
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    goals: [
+      { kind: 'unstick', n: 1, text: 'Get your stuck Pike off the reef',
+        count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && u.type === 'pike' && !u.inside && reefAt(u.x, u.y)) ? 0 : 1),
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'pike' && !v.inside && reefAt(v.x, v.y)); return u ? { e: u, ui: '#storm-card' } : null; },
+        now: (S) => (reefOver() ? '' : `The tide is low. It is high in ${Math.ceil(reefTide().left + (reefTide().ph === 'low' ? REEF.turn : 0))} seconds. <b>1×</b> (<kbd>]</kbd>) speeds time up.`),
+        hint: 'At <b>high tide</b>, select the Pike on the reef and <b>right-click</b> your Sub Pen.',
+        ui: '#storm-card' },
+      { kind: 'cutreef', n: 3, text: 'Break {n} tiles of coral',
+        count: (P, S) => Object.keys(S.reef.dug).length,
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && BOTS[v.type].flame); return u && !UI.sel.length ? u.inside ? { e: u, ui: `button[data-bot="${u.id}"], #btn-attack` } : { e: u, ui: '' } : null; },
+        now: (S) => (S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.type === 'tideburn' && u.task.reef) ? 'Your Torches are breaking it: 8 seconds a tile, 4 with both. <b>1×</b> (<kbd>]</kbd>) speeds time up.' : ''),
+        hint: 'Select your 2 <b>Torches</b>, then <b>right-click</b> the reef in front of your base.',
+        ui: '#btn-attack' },
+      { kind: 'reefraid', n: 1, text: 'Destroy the rival Depot behind its reef', at: 'subpen',
+        count: (P, S) => { const b = getE(S.mission.depot); return !b || b.dead ? 1 : 0; },
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'pike' && (v.torp || 0) > 0 && !(v.task && v.task.type === 'attack')), b = getE(S.mission.depot); return !b ? null : u && !document.getElementById('sh-sp-gun') ? seaOpen(u, '#sh-sp-gun') : { e: b, ui: '#sh-sp-gun' }; },
+        now(S) { const us = S.bots.filter((v) => !v.dead && v.owner === 0 && v.type === 'pike'); return us.some((v) => v.task && v.task.type === 'attack') ? reefOver() ? 'Your Pike is on its way, straight over the reefs.' : 'Your Pike is on its way. At low tide it goes by a gap.' : us.length && us.every((v) => !(v.torp > 0)) ? 'Your Pikes are going back to the Sub Pen to load torpedoes.' : ''; },
+        hint: 'Open a <b>Pike</b> → <b>Attack: tap a target</b>, the Depot. At high tide it goes straight over the reefs.',
+        ui: "#sh-sp-gun, #sh-yard .order-row[data-k='pike'] [data-d='1']" },
+      { kind: 'capture',
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Select all warbots</b> (<kbd>F</kbd>), right-click the Command Base. Bring 20 or more, and the Pikes.',
+        ui: '#btn-attack, #ar-select' },
+    ],
+  },
   // The Giant Forest (js/forest.js): warbots under a tree, a fire that stops at the gap one felled tree leaves, a trunk
   // across the ravine and one on a Turret. (setup: S.mission.gap, that tree, and S.mission.lit, where the fire starts once
   // it is down: tick; S.mission.turret, and S.mission.fell, a tree that reaches it.)

@@ -3,7 +3,7 @@ import sys, math
 src = open('reef.py').read().split('\nmain(*sys.argv')[0]; exec(src)
 smooth = K.smooth; S = srgb; mix = lambda a, b, t: np.asarray(a) * (1 - np.asarray(t)[..., None]) + np.asarray(b) * np.asarray(t)[..., None]
 li = lambda C: np.where(C <= .04045, C / 12.92, ((np.maximum(C, .04045) + .055) / 1.055) ** 2.4)
-name, out = sys.argv[1:3]; ph = (int(sys.argv[3]) if len(sys.argv) > 3 else 0) / 8 * TAU
+name, out = sys.argv[1:3]; ph = (float(sys.argv[3]) if len(sys.argv) > 3 else 0) / 8 * TAU
 P = Parts(); R = np.random.default_rng(5); U = R.uniform
 nz = lambda x, y, f, s, o=3: K.noise(np.asarray(x) * f, np.asarray(y) * f, 0, s, o)
 cr = lambda T_, V, t: np.interp(t, T_, V)
@@ -92,6 +92,13 @@ elif name == 'clam':
         a, r = np.meshgrid(np.linspace(0, math.pi, 90), np.linspace(0, 1, 16), indexing='ij'); w = 1 + .10 * np.sin(a * 11); x = .42 * np.cos(a) * (.6 + .4 * r) * w; y = s * (.02 + .30 * np.sin(a) * r * w); P.grid(np.stack([x, y, .22 - .30 * r ** 2 + .03 * np.sin(a * 11) * r], -1)[::s], li(mix(S('#cfc3a4'), S('#8f8a72'), smooth(.3, .7, nz(x, y, 14, 3)))))
         x = .39 * np.cos(a) * (1 - .10 * (1 - r)) ; y = s * (.010 + (.06 + .10 * np.sin(a)) * np.sin(a) ** .4 * r * (1 + .22 * np.sin(a * 22))); d = nz(x, y, 34, 5); P.grid(np.stack([x, y, .25 + .02 * np.sin(a * 11) - .05 * r], -1)[::s], li(mix(mix(S('#1a56d8'), S('#27d0c8'), smooth(.4, .62, d)), S('#6a2fc0'), smooth(.75, 1, r)))
         )
+    q = .34 + .33 * (1 + math.cos(ph)); P.V = [V * [1, q, 1] for V in P.V]  # (open at 0, shut at 4)
+elif name == 'crab':
+    body([[0, .10], [.25, .27], [.55, .30], [.85, .20], [1, .10]], [[0, .03], [.4, .11], [.8, .09], [1, .02]], lambda t, a, x, y: mix(mix(S('#d8502c'), S('#f08a4a'), smooth(.35, .65, nz(x, y, 11, 3))), S('#ffe0b8'), .8 * smooth(.64, .72, nz(x, y, 22, 6))), L=.40, pw=.85); c0, c1 = li(S('#d2542e')), li(S('#f7b27a')); eyes(.215, .07, .06, .022)
+    for s in (-1, 1):
+        for q in range(4): w = .055 * math.sin(ph + q * 1.57 + (s > 0) * math.pi); x = .09 - q * .085; e = .07 - q * .095; P.tube([[x, s * .22, 0], [x + e * .8 + w * .5, s * .36, .05], [x + e * 1.7 + w, s * .52, -.05]], [.030, .024, .006], c0, c1)
+        b = .02 * math.sin(ph * 1. + s); P.tube([[.13, s * .20, 0], [.24, s * .34, .03], [.36, s * (.27 + b), .03]], [.034, .036, .040], c0, c0)
+        for k in (-1, 1): P.tube([[.35, s * (.27 + b), .03], [.43, s * (.27 + b) + k * .055, .04], [.51, s * (.27 + b) + k * .018, .03]], [.040, .034, .006], c0, c1)
 elif name == 'jelly':
     t, a = np.meshgrid(np.linspace(0, 1, 60), np.linspace(0, TAU, 160), indexing='ij'); q = 1 + .06 * math.sin(ph); r = .30 * q * np.sin(t * 1.6) ; x, y = r * np.cos(a), r * np.sin(a); c = mix(S('#f7c9e2'), S('#d8589a'), smooth(.55, 1, t)); c = mix(c, S('#fff2f8'), .9 * smooth(.35, .9, np.sin(a * 8) * smooth(.1, .4, t) * smooth(1, .6, t))); c = mix(c, S('#b83a86'), .8 * smooth(.6, .9, np.sin(a * 16)) * (t > .8)); P.grid(np.stack([x, y, .24 * np.cos(t * 1.55)], -1), li(np.clip(c, 0, 1)))
     for k_ in range(26): b = k_ / 26 * TAU; l = U(.12, .32); P.tube([[.28 * math.cos(b), .28 * math.sin(b), 0], [.28 * math.cos(b) - l * .5, .28 * math.sin(b) + .03 * math.sin(ph + k_), -.05], [.28 * math.cos(b) - l * 1.1, .28 * math.sin(b) + .05 * math.sin(ph + k_ + 1), -.1]], [.007, .005, .002], li(S('#f2a6cc')), li(S('#fbe0ee')), 5)

@@ -42,6 +42,8 @@ function rivalDifficultyTargets() {
 }
 
 const ORDERS = {
+  /** Wear a skin, '' for none (js/skins.js): only for show, so nothing else asks about it and hashState doesn't hold it. */
+  wear(p, id) { if (!human(p) || (id && !ownKey(SKINS, id))) return false; S.players[p].skin = id; return true; },
   rivalDifficulty(p, diff) {
     if (rivalDifficultyFixed() || S.winner >= 0 || !human(p) || !ownKey(DIFFICULTY, diff)) return false;
     if (typeof MP !== 'undefined' && MP.on) {
@@ -695,6 +697,7 @@ const ORDERS = {
   scorch(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return orderScorch(p, ownIds(p, ids), i, j); },
   tideburn(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return orderTideBurn(p, ownIds(p, ids), i, j); }, // (Torches sent to burn the Bloom tide: BLOOM_TIDE)
   /** Under the Ice: Pikes and Mortar Pits `ids` shoot the ice over tile (i, j), or the ice wall there; Torches `ids` cut through the wall at it. { n, why } */
+  reefShot(p, ids, i, j) { agManual(p, ownIds(p, Array.isArray(ids) ? ids : []).map(getE)); return S.reef ? reefShot(p, ownIds(p, Array.isArray(ids) ? ids : []), i | 0, j | 0) : { n: 0, why: 'There is no coral here.' }; },
   iceShot(p, ids, i, j) { return S.ice && Array.isArray(ids) ? iceShot(p, ids, i | 0, j | 0) : { n: 0, why: 'There is no ice here.' }; },
   iceCut(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return S.ice ? iceCutOrder(p, ownIds(p, ids), i | 0, j | 0) : { n: 0, why: 'There is no ice here.' }; },
   /** The Giant Forest: Torches `ids` cut tree k, to fall the way `a` (64ths of a turn). { n, why } */
@@ -1079,7 +1082,7 @@ const ORDER_KINDS = {
 /** (the tables an argument may be a key of, or one of) */
 const ORDER_TABLES = { DIFFICULTY, WF_PRESETS, WF_ROW, TECHS, REFITS, BOTS, AG_ORDERS, CMD_GOALS, DROPS: LIFT.drops, CARS: CAR_KINDS, TRAIN_UPS: TRAIN_UP_KS, ALLY_KINDS, STANCES: AGROUP.stances, TF_TOOLS, ROAD_CREWS };
 const ORDER_ARGS = {
-  rivalDifficulty: 'DIFFICULTY', contQuit: '', contCard: 'n n? n?', lend: 'n on', surrender: 'n?',
+  wear: 'text', rivalDifficulty: 'DIFFICULTY', contQuit: '', contCard: 'n n? n?', lend: 'n on', surrender: 'n?',
   // a building's panel
   prio: 'id low|normal|high', smode: 'id normal|fill|empty', accept: 'id GOOD', pmode: 'id marked|all', autoSupply: 'id on', keep: 'id GOOD n', ammoKeep: 'id n', cap: 'id GOOD n',
   fmode: 'id mode', omode: 'id turns|first', pause: 'id on', selfRun: 'id on', selfRunAll: 'on', cancelMove: 'id', pack: 'id', gate: 'id on?', mdAim: 'id id?', mdKit: 'id n n', mdSend: 'id GOOD on', mdAuto: 'id', mdReserve: 'id GOOD n',
@@ -1096,7 +1099,7 @@ const ORDER_ARGS = {
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
-  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', deck: 'n n', takeCover: '', deckLegs: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', basePack: '', baseDrive: 'n n', baseMove: 'n n', baseSet: '', deploy: 'id', yardAdd: 'id',
+  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', reefShot: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', deck: 'n n', takeCover: '', deckLegs: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', basePack: '', baseDrive: 'n n', baseMove: 'n n', baseSet: '', deploy: 'id', yardAdd: 'id',
   trainArmor: 'id', trainStream: 'id', trainLong: 'id', trainStrip: 'id TRAIN_UPS', trainAssault: 'id n n ids', trainAssaultOff: 'id', trainCar: 'id CARS', trainDeploy: 'id n n', trainLay: 'id on',
   trains: 'ids stream|long|armor|car|strip|lay upgradeOrOn?', allyCmd: 'n ALLY_KINDS goodOrN? n? id?', sendAttack: 'id n on?', fireMissile: 'id', missileAt: 'id n n', nukeAt: 'id n n',
   lanceAim: 'id n n', lanceReactor: 'id on', lanceStop: 'id', liftCall: 'id DROPS', liftSend: 'id GOOD on', liftReserve: 'id GOOD n', liftDir: 'id n', gupBegin: 'id', gupStop: 'id', mandateAim: 'id n', mandateStop: 'id',

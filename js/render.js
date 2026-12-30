@@ -861,7 +861,7 @@ function gpuReset() {
       if (!a) continue;
       const tm = /@([2356])(?![0-9])/.exec(k);
       if (tm && a.img && a.img.getContext && ART[k.replace(tm[0], '@1')]) { delete ART[k]; artTeamLater(k.replace(tm[0], '@1'), +tm[1]); continue; }
-      a.mips = null; a.slices = null; delete a.todv; delete a.graded; delete a.dark; delete a.caveLit; delete a.calm;
+      a.mips = null; a.slices = null; delete a.skins; delete a.skinQ; delete a.todv; delete a.graded; delete a.dark; delete a.caveLit; delete a.calm;
     }
   }
   // Kept on R by render.js, fx.js, ambient.js, warfx.js, weather.js and the rest.
@@ -1794,6 +1794,7 @@ function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
   else if ((R.orbital || (R.vf && vfStationAt(i, j))) && (terr === T_GROUND || terr === T_ROCK)) { orbDeckPaint(ctx, i, j, x, y, t); } // (Orbital platforms, and The Void Fleet's home stations: a deck's plating and railing over the ground)
   else if (tex.ground) {
     if (S.salt) saltGround(ctx, i, j, x, y); // (The Salt Mirror's, clear where the sky shows in the water: js/salt-ui.js)
+    else if (S.reef) coralGround(ctx, i, j, x, y); // (The Sunlit Reef's sand: js/ocean-reef-ui.js)
     else if (!(S.geode && gemGround(ctx, i, j, x, y))) drawTexture(ctx, tex.ground, i, j, x, y); // (The Geode's own floor: js/geode-ui.js)
     if (blend && terr === T_GROUND && other.tex.ground) blendTexture(ctx, other.tex.ground, blend, i, j, x, y);
     if (R.biome === 'seafloor' && terr === T_GROUND) seaDrifts(ctx, i, j, x, y); // (the silt's drifts and ripples: js/ocean-bed-ui.js)
@@ -5004,7 +5005,7 @@ function railTunnelGlow(ctx, i, j, t) {
 /* ------------------------------------------------------------------ resources */
 
 /** The fertile soil art for the tile being painted: its biome's own (fertile-<biome>), else the Red desert's. */
-function fertileArt(b = R.biome) { return ART['fertile-' + b] || ART.fertile || null; }
+function fertileArt(b = R.biome) { return (S.reef && b === 'seafloor' && coralSoil()) || ART['fertile-' + b] || ART.fertile || null; }
 
 /** 1 if tile (i, j) is drawn as fertile soil (off the map: as the nearest tile on it, so a field runs to the edge). */
 function fertDrawn(i, j) {
@@ -5600,7 +5601,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (BDEFS[type] && BDEFS[type].sea && typeof seaDrawBuilding === 'function' && !artFor(type, owner) && seaDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (a Sub Pen, a Torpedo Turret: js/ocean-subs-ui.js)
   if ((type === 'launchpad' || type === 'pdturret') && typeof spaceDrawBuilding === 'function' && spaceDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (space: js/space.js)
   // A deployed Crawler is drawn as the vehicle (turned the way it parked, unfolding), not as a building image.
-  let art = type === 'crawlerbase' ? null : artFor(type, owner), full = null, fade = 1;
+  let art = type === 'crawlerbase' ? null : type === 'lander' && b ? skinArt(artFor(type, owner), owner) : artFor(type, owner), full = null, fade = 1;
   // A Silo shows its missile only once it's ready to fire (a Nuclear Silo: once it's armed); the
   // missile fades in as it's raised.
   if (art && b && b.built && type === 'silo') {
@@ -9030,7 +9031,7 @@ function shipDir(key, a) {
 function drawDestroyer(ctx, u, sx, sy, s, size, L, B) {
   const f = u.face || 0, aim = u.aim ?? f, c = Math.cos(f), si = Math.sin(f), owner = u.owner, color = PLAYER_COLORS[owner], A = DESTROYER_ART;
   const lasing = S.time - (u.lasT ?? -9) < 0.25, firing = S.time - (u.shotAt ?? -9) < 0.15;
-  const hull = artFor('destroyer', owner), gx = sx + c * s * A.gun, gy = sy + si * s * A.gun, lx = sx + c * s * A.aa, ly = sy + si * s * A.aa;
+  const hull = skinArt(artFor('destroyer', owner), owner), gx = sx + c * s * A.gun, gy = sy + si * s * A.gun, lx = sx + c * s * A.aa, ly = sy + si * s * A.aa;
   if (hull) {
     const sh = ART['destroyer-shadow'];
     if (sh && !R.inMap) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.32; drawArtRaw(ctx, sh, sx + s * 0.06, sy + s * 0.09, s * A.tiles, f); ctx.globalAlpha = ga; }
@@ -9323,7 +9324,8 @@ function driveFrame(u) {
   if (!ART[base + '0']) return null;
   let n = 1;
   while (ART[base + n]) n++;
-  return ART[base + (Math.floor((u.odo || 0) / FRAME_STEP) % n)];
+  const a = ART[base + (Math.floor((u.odo || 0) / FRAME_STEP) % n)];
+  return SKIN_BOTS.has(u.type) ? skinArt(a, u.owner, n) : a; // (js/skins.js)
 }
 
 /** Brake lights while it slows or waits, a puff of dust while it speeds up (fading towards full speed). */
@@ -10097,7 +10099,7 @@ function carrierFrame(u, n) {
   const base = (n ? 'carrier' : 'carrier-open') + '@' + artTeam(u.owner) + '-f';
   const a0 = ART[base + '0'];
   if (!a0) return null;
-  return ART[base + (Math.floor((u.odo || 0) / FRAME_STEP) % 4)] || a0;
+  return skinArt(ART[base + (Math.floor((u.odo || 0) / FRAME_STEP) % 4)] || a0, u.owner, 4);
 }
 
 /** One lit amber lamp on the cover per rider (the art's lamps are unlit), with a soft halo that grows towards night. */
@@ -11722,6 +11724,7 @@ function render(dtReal) {
   if (S.ocean && typeof drawSeaDomes === 'function') drawSeaDomes(ctx, ox, oy, z, inView); // (The Gray Sound's glass domes: js/ocean-ui.js)
   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 2); // (its fish and sharks: js/ocean-life-ui.js)
   if (S.ocean && typeof iceOn === 'function' && iceOn()) iceShafts(ctx, ox, oy, z); // (Under the Ice: daylight down the holes, js/ocean-ice-ui.js)
+  if (S.reef && typeof coralTop === 'function') coralTop(ctx, ox, oy, z); // (The Sunlit Reef: js/ocean-reef-ui.js)
   if (R.void) spaceDust(ctx, ox, oy, z); // (and dust and ice adrift in the sun: js/space-look.js)
   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
   if (S.geode && typeof geodeOver === 'function') geodeOver(ctx, ox, oy, z, v0, v1); // (The Geode: its light, and the beams: js/geode-ui.js)
@@ -15172,6 +15175,7 @@ function rebuildMinimapBase() {
     if (S.forest && !S.res[t] && typeof woodMiniColor === 'function') c = woodMiniColor(t, c); // (js/forest-ui.js)
     if (S.geode && !S.res[t] && typeof gemMiniColor === 'function') c = gemMiniColor(t, c); // (js/geode-ui.js)
     if (S.salt && !S.res[t] && typeof saltMiniColor === 'function') c = saltMiniColor(t, c); // (js/salt-ui.js)
+    if (S.reef && !S.res[t]) c = coralMiniColor(t, c); // (js/ocean-reef-ui.js)
     if (S.stilt && !S.res[t] && typeof stormMiniColor === 'function') c = stormMiniColor(t); // (js/stormhold-ui.js)
     if (terr === T_GROUND && (S.grove || S.wet || S.shift || S.rsvBank) && typeof t2MiniColor === 'function') c = t2MiniColor(t, c); // (groves, irrigated and shifted land: js/terraform2.js)
     if (terr === T_GROUND && (S.ewK || S.fld || S.caveIn) && typeof t4MiniColor === 'function') c = t4MiniColor(t, c); // (earthworks, a flood, a groove: js/terraform4.js)
@@ -15526,7 +15530,7 @@ function drawPlane(ctx, u, sx, sy, s, alt) {
   if (BOTS[u.type].airship) { drawAirship(ctx, u, sx, sy, s, alt); return; } // (from {type, owner, face, rface, hp, maxHp, parked} alone, too: a falling wreck)
   const bomber = !!BOTS[u.type].bomber;
   const f = u.rface ?? u.face ?? 0, L = s * (1.6 + 0.85 * alt) * (bomber ? 0.72 : 1), off = s * (0.07 + 1.1 * alt);
-  const art = artFor(u.type, u.owner), sil = artShadow(art);
+  const art = SKIN_BOTS.has(u.type) ? skinArt(artFor(u.type, u.owner), u.owner) : artFor(u.type, u.owner), sil = artShadow(art);
   ctx.save();
   if (sil) { // (its own silhouette: the bomber's twin fins and swept wings, the Cargo Plane's T-tail and four engines)
     ctx.globalAlpha *= 0.34 - 0.14 * alt;

@@ -220,7 +220,7 @@ const ICE_WORDS = [
   ['the floor of the Gray Sound', 'the sea floor under the ice'], ['on The Gray Sound', 'under the ice'], ['The Gray Sound', 'Under the Ice'],
 ];
 /** An ocean map's text as it is on this one: under the ice, without the trenches, the natural bridges and the squid. */
-function iceWords(s) { if (S && S.ice && typeof s === 'string') for (const [a, b] of ICE_WORDS) if (s.includes(a)) s = s.split(a).join(b); return s; }
+function iceWords(s) { if (S && S.reef) return reefWords(s); if (S && S.ice && typeof s === 'string') for (const [a, b] of ICE_WORDS) if (s.includes(a)) s = s.split(a).join(b); return s; }
 
 /** Why nothing is laid or built on tile t for the ice's sake ('' if it can be): seaKeepWhy asks. */
 function iceKeepWhy(t) {

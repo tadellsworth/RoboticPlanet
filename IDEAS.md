@@ -173,7 +173,7 @@ made*). It settles two older questions: rock no longer stands in squares, and la
 - **The landmarks redrawn for it** (Contingency's and the missions') are in. Look at each on its own ground, at noon and at midnight.
 - **Pictures of the game** come from one script, `node tools/retake-pictures.js` (it lists them): run it again, a part at a time, whenever the land,
   the roads or the buildings change their look.
-- **The Graveyard, The Gray Sound, Under the Ice, The Geode, The Salt Mirror and Stormhold** keep their own ground, and so do the metal decks of the space maps.
+- **The Graveyard, The Gray Sound, Under the Ice, The Sunlit Reef, The Geode, The Salt Mirror and Stormhold** keep their own ground, and so do the metal decks of the space maps.
 - **`?oldland`** and the old ground, rock, water and deposit pictures stay for now, to compare with. When a new picture can't be fetched its small copy
   stands in (`js/land-small.js`), not the old one, so only `?oldland` and the maps that keep their own ground still need them. Once nobody compares
   any more, the switch can go, and with it every old picture those maps don't use.
@@ -212,7 +212,10 @@ To do when it's picked up:
 - Steam's rules on the Ko-fi link, and on premium skins for donors (see Skins).
 - Builds for Windows and Mac, and whether achievements and friends' invitations go through Steam.
 
-## Skins (owner's idea, Dec 27 2026; for the future, not started)
+## Skins (owner's idea, Dec 27 2026)
+
+**Earned skins are in** (Dec 30 2026, README *Skins*): eight, each unlocked by a medal. The owner turned down Tiger (Colonel) and Murmur Hide
+(Exterminator) and liked the rest; replacements for those two medals wait for a pick. Premium ones wait for a way to pay. The notes from before:
 
 The owner: "some custom skins for users who surpass certain levels / achievements, and then some premium skins for donors."
 
@@ -642,11 +645,8 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
 - **Stormhold** (the owner's idea, Dec 27 2026; built Dec 28 and 29, look A, Slate Storm): README, *Stormhold*, and How to play. Plan page: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4.
   Open: seabirds and a whale (the owner picks their looks).
-- **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of color, with the rules of The Gray Sound. The tide goes out and
-  comes back on a clock: reefs that are walls at low water are open to submarines at high water.
-  **Planned Dec 29 2026, waiting for the owner's yes:** https://claude.ai/artifact/8CwuZZEkVEDVXas891yJyc (the map, the rules, three looks). The owner
-  asked for "lots of pretty sea life on this one, make it a work of art": fourteen kinds are modeled (renderer/blend/reef/life.py, with the reef and its
-  water beside it). They are only drawn, never part of a rule.
+- **The Sunlit Reef** (from the first three undersea ideas; built Dec 30 2026, look A, Coral Garden: "Do your recs for all. Do coral garden look"): README, *The Sunlit Reef*, and
+  How to play. Plan page: https://claude.ai/artifact/8CwuZZEkVEDVXas891yJyc. The owner asked for "lots of pretty sea life on this one, make it a work of art": it is only drawn, never part of a rule.
 - **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich
   Ore where they did. Factories beside one work faster until it goes off.
 
@@ -2923,6 +2923,11 @@ army's card in three clicks, with **Defend a front** and **Push to a line**; Dec
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
 - **Sea commander**: runs the Destroyers, keeps a lane open or blockades one.
+- **Air, Missile and Sea commanders** (the owner, Dec 29 2026: "have the commanders help me with things like bomb infrastructure, or auto launch missiles on
+  mortar fields in sight, or any other creative ideas you may have"). Today a commander uses no bombers, Missiles or ships. Proposal sent; not started.
+  Air: bomb one kind of target (supply roads and rail, factories, air defenses), support an army, burn farms with napalm. Missile: fire at a list
+  the player ticks (Mortar Pits in sight first), save some, ask before a nuclear one. Sea: hold water, blockade, shell a coast, escort ferries.
+  All: only at what the player can see (fog), a reserve of Fuel, Ammo and Missiles, never through Flak without asking.
 - **Air support**: may call the bombers on its front, off unless allowed, up to a limit the player sets.
 - **Siege**: surrounds a strong base, cuts its roads, wears it down with Mortar Pits (the player approves building).
 - **Fall back to a line**: an orderly retreat to a line the player draws, Bulwarks covering the rear.

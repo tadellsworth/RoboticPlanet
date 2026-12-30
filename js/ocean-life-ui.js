@@ -26,6 +26,7 @@ const LIFE = {
   step: { saver: 0, auto: 1, high: 1.25, ultra: 1.5 },
   per: 430,           // tiles of map to a shoal, at Auto
   most: 26,           // shoals at most
+  reefs: 28,          // schools on The Sunlit Reef, at Auto
   third: 3,           // one shoal in this many is of lantern fish
   // The two small fish: fish in a shoal (from, to), body (tiles), room round each (tiles), pace (tiles a second), strokes a second at that pace.
   kinds: {
@@ -55,10 +56,11 @@ function lifeTurn(a) { return a - Math.PI * 2 * Math.round(a / (Math.PI * 2)); }
 function lifeLand() {
   const W = S.W, H = S.H, N = W * H, A = new Float32Array(N), B = new Float32Array(N), rim = [], dark = [];
   for (let t = 0; t < N; t++) {
-    const i = t % W, j = (t / W) | 0, solid = S.terrain[t] === T_ROCK || (S.cave && S.cave[t] > 0);
+    const i = t % W, j = (t / W) | 0, solid = (S.terrain[t] === T_ROCK && !(S.reef && coralWas(t))) || (S.cave && S.cave[t] > 0);
     A[t] = solid || i < 1 || j < 1 || i >= W - 1 || j >= H - 1 ? 1 : 0;
     if (S.terrain[t] === T_CHASM) dark.push(t);
     else if (!solid && i > 1 && j > 1 && i < W - 2 && j < H - 2 && (S.terrain[t - 1] === T_CHASM || S.terrain[t + 1] === T_CHASM || S.terrain[t - W] === T_CHASM || S.terrain[t + W] === T_CHASM)) rim.push(t);
+    if (S.reef && !solid && i > 1 && j > 1 && i < W - 2 && j < H - 2 && reefShore(t)) rim.push(t); // (the sand beside the coral)
     if (S.res && S.res[t] === R_STALK) dark.push(t);
   }
   for (const L of S.ocean.hide || []) for (const t of typeof L === 'number' ? [L] : L) if (t >= 0 && t < N) dark.push(t);
@@ -149,13 +151,13 @@ function lifeStart() {
   if (L.of !== S) { L.of = S; L.seed = (S.seed | 0) ^ 0x5EA; L.t = L.was = S.time; L.rate = 0; L.shoals = []; L.sharks = []; L.bigs = []; L.seen = new WeakSet(); for (const f of S.fx || []) L.seen.add(f); L.landAt = -1; }
   L.k = k;
   if (L.landAt < 0) { L.landAt = R.time; lifeLand(); lifeDomes(); }
-  const area = S.W * S.H, n = Math.min(L.most, Math.round((area / L.per) * k)), want = { lantern: Math.round(n / L.third) }; want.silver = n - want.lantern;
-  for (const kind of ['silver', 'lantern']) {
+  const area = S.W * S.H, n = Math.min(L.most, Math.round((area / L.per) * k)), want = { lantern: Math.round(n / L.third) }; want.silver = n - want.lantern; if (S.reef) Object.assign(want, { lantern: 0 }, reefSchools(Math.round(L.reefs * k))); // (The Sunlit Reef: js/ocean-reef-life-ui.js)
+  for (const kind of Object.keys(want)) {
     let have = L.shoals.filter((G) => G.kind === kind).length;
     while (have < want[kind]) { L.shoals.push(lifeShoal(kind)); have++; }
     while (have > want[kind]) { L.shoals.splice(L.shoals.findIndex((G) => G.kind === kind), 1); have--; }
   }
-  const sh = k ? clamp(Math.round(area / 2100), 2, 5) : 0, bg = k ? clamp(Math.round(area / 2600), 1, 4) : 0;
+  const sh = k && !S.reef ? clamp(Math.round(area / 2100), 2, 5) : 0, bg = k && !S.reef ? clamp(Math.round(area / 2600), 1, 4) : 0;
   while (L.sharks.length < sh) { const [x, y] = lifeSpot(null, 1.4); L.sharks.push({ x, y, a: lifeRnd() * 6.28, w: 0, v: L.shark.pace, ph: lifeRnd(), pace: 0.9 + 0.2 * lifeRnd(), side: lifeRnd() < 0.5 ? 1 : -1, does: '', to: null, till: 0, wreck: null, rest: 0 }); }
   L.sharks.length = Math.min(L.sharks.length, sh);
   while (L.bigs.length < bg) L.bigs.push(lifeOneBig(...lifeSpot(null, 0.8)));
@@ -222,6 +224,7 @@ function lifeHear() {
     if (!r) continue;
     if (dies) seaDie(f.x, f.y, dies); // (War scars: js/ocean-scars-ui.js)
     if (S.ice) iceLifeHear(f.x, f.y, r);
+    if (S.reef) reefLifeHear(f.x, f.y, r);
     for (const G of LIFE.shoals) {
       const d = Math.hypot(G.x - f.x, G.y - f.y);
       if (d > r + G.span + 1) continue;
@@ -241,7 +244,7 @@ function lifeStartle(q, x, y, r) {
 /* ------------------------------------------------------------------ how they move */
 
 /** The sharks, and under the ice the seals (js/ocean-ice-life-ui.js). */
-function lifeHunters() { return S.ice && ICE_LIFE.of === S ? LIFE.sharks.concat(ICE_LIFE.seals) : LIFE.sharks; }
+function lifeHunters() { if (S.reef) return REEF_LIFE.of === S ? REEF_LIFE.sharks : LIFE.sharks; return S.ice && ICE_LIFE.of === S ? LIFE.sharks.concat(ICE_LIFE.seals) : LIFE.sharks; }
 
 /** The guide of shoal G goes on by dt: to the place it's making for, round what is in the way, and on to another. */
 function lifeGuide(G, dt) {
@@ -273,10 +276,10 @@ function lifeNext(G) {
   const dark = G.kind === 'lantern' && LIFE.land.dark.length ? LIFE.land.dark : null; let best = null, bs = -1e9;
   for (let q = 0; q < 26; q++) {
     let x, y;
-    if (dark) { const t = dark[(lifeRnd() * dark.length) | 0]; x = (t % S.W) + lifeRnd(); y = ((t / S.W) | 0) + lifeRnd(); } else { const a = lifeRnd() * 6.283, d = 4 + lifeRnd() * 9; x = G.x + Math.cos(a) * d; y = G.y + Math.sin(a) * d; }
+    if (dark) { const t = dark[(lifeRnd() * dark.length) | 0]; x = (t % S.W) + lifeRnd(); y = ((t / S.W) | 0) + lifeRnd(); } else if (G.K.reef && lifeRnd() < 0.7) { const t = LIFE.land.rim[(lifeRnd() * LIFE.land.rim.length) | 0]; x = (t % S.W) + lifeRnd(); y = ((t / S.W) | 0) + lifeRnd(); } else { const a = lifeRnd() * 6.283, d = 4 + lifeRnd() * 9; x = G.x + Math.cos(a) * d; y = G.y + Math.sin(a) * d; }
     if (!lifeOpen(x, y, 0.9)) continue;
     const d = Math.hypot(x - G.x, y - G.y), home = Math.hypot(x - G.hx, y - G.hy);
-    let s = lifeRnd() * 1.4 - Math.abs(lifeTurn(Math.atan2(y - G.y, x - G.x) - (G.flee > 0.2 ? G.fa : G.a))) * 0.45 - Math.max(0, home - 11) * 0.3 - (dark ? d * 0.12 : 0) - (d < 2.5 ? 2 : 0);
+    let s = lifeRnd() * 1.4 - Math.abs(lifeTurn(Math.atan2(y - G.y, x - G.x) - (G.flee > 0.2 ? G.fa : G.a))) * 0.45 - Math.max(0, home - 11) * 0.3 - (dark || G.K.reef ? d * 0.12 : 0) - (d < 2.5 ? 2 : 0);
     for (const o of LIFE.shoals) if (o !== G && Math.hypot(o.x - x, o.y - y) < 4.5) s -= 0.8;
     for (const D of LIFE.domes) if (Math.hypot(x - D.x, y - D.y) < D.ry + 3) s += 0.35;
     if (S.ash && scarDead(tIdx(x | 0, y | 0))) s -= 1.5; // (off the shelled ground)
@@ -333,6 +336,7 @@ function lifeSwim(G, dt) {
     q.ph = (q.ph + dt * K.beat * (0.45 + 0.62 * Math.min(2.4, q.v / K.pace) + Math.min(0.5, Math.abs(q.w) * 0.1))) % 1;
     q.glint += (Math.min(1, Math.max(0, Math.abs(q.w) - 0.9) * 0.55) - q.glint) * Math.min(1, dt * 9);
     q.lit += (lit - q.lit) * Math.min(1, dt * 6);
+    if (K.reef) reefTurnOver(q, dt);
   }
 }
 
@@ -449,6 +453,7 @@ function lifeTick(v0, v1) {
     for (const o of L.sharks) lifeShark(o, h);
     for (const o of L.bigs) lifeBig(o, h);
     if (S.ice) iceLifeTick(h);
+    if (S.reef) reefLifeTick(h);
   }
 }
 
@@ -563,8 +568,9 @@ function drawLife(ctx, ox, oy, z, v0, v1, pass) {
       for (const q of G.fish) {
         if (q.x < v0.x - 0.5 || q.x > v1.x + 0.5 || q.y < v0.y - 0.6 || q.y > v1.y + 0.6 || (pass && (q.low ? 1 : 2) !== pass)) continue;
         const h = pass ? 0 : 0.07 + 0.09 * q.d, k = (cell * q.size) / n, cs = Math.cos(q.a) * k, sn = Math.sin(q.a) * k, x = ox + (q.x + h * 0.55) * z, y = oy + (q.y + h) * z;
-        const lum = far + q.d * 1.5 + q.lit * 1.6 + (G.K.cold ? -0.3 : 0.25 * Math.sin(q.p * 9)), row = pass === 0 ? rows + 1 : q.glint > 0.45 && !G.K.cold ? rows : clamp(Math.round(lum), 0, rows - 1);
-        ctx.setTransform(M.a * cs + M.c * sn, M.b * cs + M.d * sn, M.c * cs - M.a * sn, M.d * cs - M.b * sn, M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f);
+        const lum = far + q.d * 1.5 + q.lit * 1.6 + (G.K.cold ? -0.3 : 0.25 * Math.sin(q.p * 9)), row = pass === 0 ? rows + 1 : S.reef ? rows - 1 : q.glint > 0.45 && !G.K.cold ? rows : clamp(Math.round(lum), 0, rows - 1);
+        const v = G.K.reef ? (Math.abs(q.fl || 1) < 0.12 ? 0.12 : q.fl || 1) : 1; // (rolling over: reefTurnOver)
+        ctx.setTransform(M.a * cs + M.c * sn, M.b * cs + M.d * sn, (M.c * cs - M.a * sn) * v, (M.d * cs - M.b * sn) * v, M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f);
         ctx.drawImage(P.c, ((q.ph * 16) & 15) * n, row * n, n, n, -n / 2, -n / 2, n, n);
       }
       if (pass && G.K.cold) { // (the cold light each throws round it)
@@ -578,6 +584,7 @@ function drawLife(ctx, ox, oy, z, v0, v1, pass) {
   }
   if (pass === 1) return;
   if (S.ice) drawIceLife(ctx, ox, oy, z, v0, v1, pass);
+  if (S.reef) drawReefLife(ctx, ox, oy, z, v0, v1, pass);
   for (const kind of ['big', 'shark']) for (const o of L[kind + 's']) {
     const B = L[kind], r = B.wide * 0.75;
     if (o.x < v0.x - r || o.x > v1.x + r || o.y < v0.y - r - 0.4 || o.y > v1.y + r) continue;

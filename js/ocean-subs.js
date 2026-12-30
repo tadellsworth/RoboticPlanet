@@ -61,7 +61,8 @@ function subTick(u, dt) {
   if (u.quiet) { // (engines off: it runs on a little and hangs there, or goes with a current)
     u.vel = Math.max(0, (u.vel || 0) - BOTS[u.type].brake * 0.6 * dt);
     const s = u.vel * dt;
-    if (s > 0) { u.x = clamp(u.x + dcos(u.face || 0) * s, 0.5, S.W - 0.5); u.y = clamp(u.y + dsin(u.face || 0) * s, 0.5, S.H - 0.5); u.moved = 1; }
+    if (S.reef && s > 0 && reefAt(u.x + dcos(u.face || 0) * (s + 0.3), u.y + dsin(u.face || 0) * (s + 0.3)) && !reefOver()) u.vel = 0; // (it stops short of coral)
+    else if (s > 0) { u.x = clamp(u.x + dcos(u.face || 0) * s, 0.5, S.W - 0.5); u.y = clamp(u.y + dsin(u.face || 0) * s, 0.5, S.H - 0.5); u.moved = 1; }
     if (S.ocean) seaDrift(u, dt);
     return true;
   }
@@ -118,11 +119,13 @@ function torpScar(m) { const i = Math.floor(m.x1), j = Math.floor(m.y1); if (inM
 /** Torpedo m has got where it was going: at e, if that is still there to hit. */
 function torpHit(m, e) {
   if (S.stilt) { stiltTorp(m, e); return; }
+  if (m.k === 5) { reefTorp(m); return; } // (fired at coral on purpose: The Sunlit Reef)
   if (m.k > 2) { iceTorp(m); return; } // (fired at the ice on purpose: Under the Ice)
   addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
   sfx('torphit', m.x1, m.y1);
   if (m.tgt < 0) { squidHit(m.tgt, m.k === 2 ? SUB.turret.dmg : SUB.pike.sub); return; }
   if (S.ice) iceBlast(m.x1, m.y1, SUB.pike.scar, m.o);
+  if (S.reef) reefBlast(m.x1, m.y1, SUB.pike.scar);
   if (!e || e.dead || e.owner < 0 || !foes(e.owner, m.o) || e.inside || (e.ent !== 'b' && (e.dropping || e.under))) { torpScar(m); return; } // (nothing left to hit: into the floor)
   const P = SUB.pike;
   if (e.ent !== 'b' && BOTS[e.type].sub) { craftHit(e, m.k === 2 ? SUB.turret.dmg : P.sub, m.o, m.x0, m.y0); return; }
@@ -148,7 +151,7 @@ function subFetch(b, vs) {
 }
 /** Player p's selection `us`, one of p's Sub Pens clicked: with nothing but submarines in it, those under way go home (spaceCommand). Null: not that order. */
 function subsHome(p, us, b) {
-  if (!b || b.dead || b.owner !== p || !BDEFS[b.type].pad || !us.length || us.some((u) => !BOTS[u.type].sub)) return null;
+  if (!isPad(b) || b.owner !== p || !us.length || us.some((u) => !BOTS[u.type].sub)) return null;
   const n = us.filter((u) => (u.sf || u.mission || u.task) && recallCraft(u)).length;
   return { kind: 'craft', n, guns: 0, squad: 0, caps: 0, home: n, why: n ? '' : 'It is already in a Sub Pen, or on its way to one.' };
 }
@@ -183,7 +186,7 @@ function pikePick(u, still) {
   for (const v of S.bots) {
     if (v.dead || v.owner < 0 || !foes(v.owner, u.owner) || v.inside || v.dropping || v.under) continue;
     const sub = !!BOTS[v.type].sub, d = dist2(v.x, v.y, u.x, u.y);
-    if (d > R * R || (!sub && !still) || (sub && !subHeard(v, u.x, u.y)) || (!sub && torpWhy(v))) continue;
+    if (d > R * R || (!sub && !still) || (sub && !subHeard(v, u.x, u.y)) || (!sub && torpWhy(v)) || (S.reef && !reefClear(u.x, u.y, v.x, v.y))) continue;
     const s = d + (sub ? 0 : 200);
     if (s < bs) { bs = s; best = v; }
   }
@@ -191,7 +194,7 @@ function pikePick(u, still) {
   for (const b of S.buildings) {
     if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || dist2(b.x, b.y, u.x, u.y) > 144) continue;
     const a = torpAim(b, u.x, u.y);
-    if (a.d > R || torpWhy(b)) continue;
+    if (a.d > R || torpWhy(b) || (S.reef && !reefClear(u.x, u.y, a.x, a.y))) continue;
     const s = a.d * a.d + 100;
     if (s < bs) { bs = s; best = b; }
   }
@@ -203,6 +206,7 @@ function pikeAbreast(u, dt) {
   const on = (o) => !o.dead && !!o.sf && (o.sf.ph === 'go' || o.sf.ph === 'up'), v = on(u) ? S.bots.find((o) => o.id < u.id && o.owner === u.owner && BOTS[o.type].sub && on(o) && dist2(o.x, o.y, u.x, u.y) < sq(SUB.apart * 0.8)) : null;
   if (!v) return;
   const sx = -dsin(u.face || 0), sy = dcos(u.face || 0), c = sx * (u.x - v.x) + sy * (u.y - v.y), k = (Math.abs(c) > 0.05 ? Math.sign(c) : u.id % 2 ? 1 : -1) * 0.8 * dt;
+  if (S.reef && reefAt(u.x + sx * k * 8, u.y + sy * k * 8) && !reefOver()) return; // (not onto coral)
   u.x = clamp(u.x + sx * k, 0.5, S.W - 0.5); u.y = clamp(u.y + sy * k, 0.5, S.H - 0.5);
 }
 /** Pike u is to hold a spot (its order T) where another of its side, with a lower id, holds already: one beside it. */
@@ -210,6 +214,7 @@ function pikeApart(u, T) {
   const v = S.bots.find((o) => o.id < u.id && !o.dead && o.owner === u.owner && o.type === u.type && o.sf && o.task && o.task.type === 'hold' && dist2(o.task.x, o.task.y, T.x, T.y) < sq(SUB.apart * 0.9));
   if (!v) return;
   const a = wrapAngle(u.id * 2.4 + S.tick * 0.1);
+  if (S.reef && !reefAt(T.x, T.y) && reefAt(v.task.x + dcos(a) * SUB.apart, v.task.y + dsin(a) * SUB.apart)) return; // (not onto coral: another way next time)
   T.x = clamp(v.task.x + dcos(a) * SUB.apart, 0.5, S.W - 0.5); T.y = clamp(v.task.y + dsin(a) * SUB.apart, 0.5, S.H - 0.5);
 }
 
@@ -217,7 +222,7 @@ function pikeApart(u, T) {
 function pikeTick(u, dt) {
   const K = SUB.pike, base = craftPad(u);
   u.cd = (u.cd || 0) - dt;
-  if (u.task && u.task.type !== 'attack' && u.task.type !== 'hunt' && u.task.type !== 'hold' && !(S.ice && u.task.type === 'ice') && !(S.stilt && u.task.type === 'nlegs')) u.task = null; // (nothing else is an order it can carry out)
+  if (u.task && u.task.type !== 'attack' && u.task.type !== 'hunt' && u.task.type !== 'hold' && !(S.ice && u.task.type === 'ice') && !(S.reef && u.task.type === 'reef') && !(S.stilt && u.task.type === 'nlegs')) u.task = null; // (nothing else is an order it can carry out)
   if (u.torp === undefined) u.torp = K.tubes; // (new from the yard: loaded)
   if (!u.sf) {
     if (!base || u.inside !== base.id) {
@@ -272,12 +277,13 @@ function pikeTick(u, dt) {
     goal = nb;
   }
   let T = u.rl ? null : u.task;
-  if (T && T.type === 'nlegs' ? !stiltPike(u, T) : T && T.type === 'ice' && !icePike(u, T)) T = u.task = { type: 'hold', x: u.x, y: u.y }; // (down, or through: it hangs where it is)
+  if (T && T.type === 'nlegs' ? !stiltPike(u, T) : T && T.type === 'ice' ? !icePike(u, T) : T && T.type === 'reef' && !reefPike(u, T)) T = u.task = { type: 'hold', x: u.x, y: u.y }; // (down, or through: it hangs where it is)
   if (!T) { if (!u.sf.land || !u.sf.pad) craftHome(u); }
   else if (T.type === 'hold') { if (S.tick % 15 === u.id % 15) pikeApart(u, T); u.sf.tx = T.x; u.sf.ty = T.y; u.sf.land = false; u.sf.pad = 0; if (u.sf.ph === 'down') u.sf.ph = 'up'; }
   else if (goal) {
     // Up to SUB.pike.hold off it, on the side it comes from; each a little apart, so a raid fans out.
     const a = torpAim(goal, u.x, u.y), keep = K.hold + a.r;
+    if (S.reef && goal.ent === 'b') reefStation(u, goal, T, a);
     if (goal.ent === 'b' && T.a === undefined) T.a = wrapAngle(datan2(u.y - a.cy, u.x - a.cx) + ((u.id % 5) - 2) * 0.13);
     if (a.d > K.hold + 0.4 || a.d < K.hold - 1.2) {
       const b = goal.ent === 'b' ? T.a : datan2(u.y - a.cy, u.x - a.cx);
@@ -291,15 +297,17 @@ function pikeTick(u, dt) {
   const ev = craftFly(u, dt);
   if (ev === 'down') { const b = u.sf.pad ? getE(u.sf.pad) : null; if (b && !b.dead && b.owner === u.owner && BDEFS[b.type].pad) { parkCraft(u, b); u.ldT = 0; } else u.sf.ph = 'ground'; return; }
   // Fire: at what it was sent at and nothing else; holding a spot, at what is in reach; on its way anywhere, at subs alone.
-  if ((u.alt || 0) < 0.9 || !warOn() || u.torp <= 0 || u.rl) return;
+  const held = reefStuck(u); // (The Sunlit Reef: stuck on the coral, it still fires)
+  if (((u.alt || 0) < 0.9 && !held) || !warOn() || u.torp <= 0 || u.rl) return;
+  if (T && T.type === 'reef') { reefPikeFire(u, T, dt); return; }
   if (T && T.type === 'ice') { icePikeFire(u, T, dt); return; }
   if (T && T.type === 'nlegs') { stiltPikeFire(u, T, dt); return; }
-  const tg = goal || squidFoe(u.owner, u.x, u.y, K.range) || (T && T.type !== 'hold' ? null : pikePick(u, !!T && u.sf.ph === 'hold')); // (a squid with a sub of its side before anything but its order)
+  const tg = goal || squidFoe(u.owner, u.x, u.y, K.range) || (T && T.type !== 'hold' ? null : pikePick(u, held || (!!T && u.sf.ph === 'hold'))); // (a squid with a sub of its side before anything but its order)
   if (!tg) return;
   const a = torpAim(tg, u.x, u.y);
-  if (a.d > K.range) return;
+  if (a.d > K.range || (S.reef && !reefClear(u.x, u.y, a.x, a.y))) return;
   const off = wrapAngle(datan2(a.cy - u.y, a.cx - u.x) - (u.face || 0));
-  if (u.sf.ph === 'hold') u.face = wrapAngle((u.face || 0) + clamp(off, -SPACE.turn * dt, SPACE.turn * dt));
+  if (u.sf.ph === 'hold' || held) u.face = wrapAngle((u.face || 0) + clamp(off, -SPACE.turn * dt, SPACE.turn * dt));
   if (u.cd > 0 || Math.abs(off) > 0.5) return; // (its tubes are in its nose)
   u.cd = K.reload;
   u.torp--;
@@ -314,7 +322,7 @@ function torpMark(owner, x, y, range) {
   for (const v of S.bots) {
     if (v.dead || v.owner < 0 || !BOTS[v.type].sub || !foes(v.owner, owner) || v.inside) continue;
     const d = dist2(v.x, v.y, x, y);
-    if (d > range * range || !subHeard(v, x, y)) continue;
+    if (d > range * range || !subHeard(v, x, y) || (S.reef && !reefClear(x, y, v.x, v.y))) continue;
     const s = d - (BOTS[v.type].gunship ? 1000 : 0);
     if (s < bs) { bs = s; best = v; }
   }
@@ -323,7 +331,7 @@ function torpMark(owner, x, y, range) {
 /** A Torpedo Turret, each tick (updatePD): it turns to a submarine in reach and fires a torpedo every SUB.turret.reload s, SUB.turret.shots of them an Ammo. */
 function torpTurret(b, def, dt) {
   const K = SUB.turret, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b), f = focusTarget(b, range);
-  const good = (v) => !!v && !v.dead && v.ent === 'u' && !!BOTS[v.type].sub && foes(v.owner, b.owner) && !v.inside && dist2(v.x, v.y, cx, cy) <= range * range && subHeard(v, cx, cy);
+  const good = (v) => !!v && !v.dead && v.ent === 'u' && !!BOTS[v.type].sub && foes(v.owner, b.owner) && !v.inside && dist2(v.x, v.y, cx, cy) <= range * range && subHeard(v, cx, cy) && !(S.reef && !reefClear(cx, cy, v.x, v.y));
   const sq = squidFoe(b.owner, cx, cy, range); // (a squid with a sub of its side comes first)
   let tg = sq || (good(f) ? f : b.tgt ? getE(b.tgt) : null);
   b.scanT = (b.scanT || 0) - dt;
@@ -386,6 +394,7 @@ function seaHash(int, num, str) {
     for (const id of u.aboard || []) int(id);
   }
   if (S.ice) iceHash(int, num);
+  if (S.reef) reefHash(int, num);
   squidHash(int, num, str);
   hideHash(int, num);
   ambushHash(int, num); // (a rival's ambush: js/ocean-ai.js)
@@ -397,7 +406,7 @@ function subCheckSave(o, bad) {
   const num = (v, a, z) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= z, P = o.players.length;
   if (o.sea != null) {
     if (typeof o.sea !== 'object' || !Array.isArray(o.sea.tp) || o.sea.tp.length > 2000) bad();
-    for (const m of o.sea.tp) if (!m || !(m.k === 1 || m.k === 2 || (o.ice != null && (m.k === 3 || m.k === 4))) || !Number.isInteger(m.o) || m.o < 0 || m.o >= P || !Number.isSafeInteger(m.tgt) || !Number.isSafeInteger(m.from) || !num(m.t, 0, 60) || !num(m.dur, 0, 60) || !['x0', 'y0', 'x1', 'y1'].every((k) => num(m[k], -4, 1e4))) bad();
+    for (const m of o.sea.tp) if (!m || !(m.k === 1 || m.k === 2 || (o.ice != null && (m.k === 3 || m.k === 4)) || (o.reef != null && m.k === 5)) || !Number.isInteger(m.o) || m.o < 0 || m.o >= P || !Number.isSafeInteger(m.tgt) || !Number.isSafeInteger(m.from) || !num(m.t, 0, 60) || !num(m.dur, 0, 60) || !['x0', 'y0', 'x1', 'y1'].every((k) => num(m[k], -4, 1e4))) bad();
   }
   squidCheckSave(o, bad);
   hideCheckSave(o, bad);

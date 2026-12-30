@@ -35,6 +35,13 @@ const CARDS = {
     const d = put('pdome', 29, 29); seaUp(d); camp(0, 27, 30, 5, ['smelter', 'fab', '', 'foundry', 'generator']);
     crew('warbot', 21.5, 33.5, 8, { cols: 4, gap: 0.9, face: 0.6 }); crew('pike', 17, 30, 1, { rag: 0, face: 0.5, more: { alt: 1, torp: 4 } });
   } },
+  'the-sunlit-reef': { map: 'The Sunlit Reef', x: 25, y: 25, wide: 26, run: 3, time: 480, set: () => {
+    camp(0, 7, 24, 5, ['smelter', '', 'fab']); crew('pike', 24.5, 21.5, 2, { cols: 1, gap: 2, rag: 0.1, face: 0.25, more: { alt: 1, torp: 6 } }); crew('warbot', 19, 35.6, 6, { cols: 3, gap: 0.9, face: 0.3 });
+  }, last: async () => { // (the whale shark and two manta rays, where the picture needs them)
+    const L = REEF_LIFE, o = { w: 0, v: 0.6, ph: 0.1, pace: 1, size: 1, to: null, till: 0, scare: 0, fa: 0, lead: null };
+    const put = () => { L.whale = { ...o, x: 32.6, y: 27.4, a: -1.25, to: [36, -9] }; L.mantas = [{ ...o, x: 19.2, y: 21.6, a: -0.6 }, { ...o, x: 17.4, y: 28.6, a: -0.9, size: 0.86, ph: 0.6 }]; };
+    reefLifeStart(LIFE.k); for (let k = 0; k < 40; k++) reefLifeTick(0.05); put(); tick(16); await new Promise((r) => setTimeout(r, 3000)); put(); // (their pictures load first)
+  } },
   // Underground
   'geode': { map: 'The Geode', x: 34, y: 50.5, wide: 23, run: 2, set: () => {
     camp(0, 27, 50, 8, ['smelter', '', 'fab', '', 'foundry', 'lab']); crew('warbot', 39.6, 51.2, 4, { cols: 2, face: Math.PI }); crew('worker', 38.4, 47.4, 1, { face: 2 });

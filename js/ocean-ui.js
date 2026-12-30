@@ -43,6 +43,8 @@ function ensureSeaArt() {
       if (st !== 'whole') for (const n of [`dome-${st === 'worse' ? 'crack' : st}@${t}`, `glass-${st}`, ...(st === 'flood' ? 'ewsn' : '').split('').map((d) => `gateoff-${d}@${t}`)]) if (window.SEA_ART[n]) { seaImg(n); _seaArt.first.push(n); }
     }
     if (S && S.ice) for (const name in window.SEA_ART) if (name.startsWith('ice-')) { seaImg(name); _seaArt.first.push(name); } // (Under the Ice)
+    if (S && S.reef) coralLand();
+    if (S && S.reef) for (const name in window.SEA_ART) if (name.startsWith('reef-')) { seaImg(name); _seaArt.first.push(name); } // (The Sunlit Reef)
     SEA_FIRST.forEach((r, k) => { for (const name in window.SEA_ART) if (r.test(name) && !name.endsWith('-back')) { seaImg(name); if (k < 4) _seaArt.first.push(name); } }); // (the rest as it's wanted)
   };
   if (window.SEA_ART) { go(); return; }
@@ -482,6 +484,7 @@ function seaWays(s) { for (const [a, b] of SEA_WAYS) s = s.replace(a, b); return
 /** What lies on tile t of the sea floor, for the hover text (updateMapTip): [key, name, a few words], or null. */
 function seaTip(t) {
   const k = seaAt(t), ice = S.ice && !k ? iceTip(t) : null;
+  if (S.reef) { const c = coralTip(t); if (c) return c; } // (The Sunlit Reef: js/ocean-reef-ui.js)
   if (ice) return ice; // (Under the Ice: what is overhead, or lies there)
   return k === SEA_HIDE ? S.ice && iceDay(t) ? ['hideday', 'Hiding kelp', 'In daylight it hides nothing'] : ['hide', 'Hiding kelp', 'A robot standing still in it is out of sight']
     : k === SEA_VENT ? ['vent', 'Hot vent', 'A Thermal Plant right beside it speeds up factories, with no Fuel']

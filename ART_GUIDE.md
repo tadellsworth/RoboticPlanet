@@ -4698,7 +4698,7 @@ mangrove, giant taro), named in its note in the script. `NIGHT` holds how strong
 
 The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
 open the page with `?oldland`. The old pictures stay in the repository: `?oldland` draws them, and The Graveyard does. The Gray Sound,
-Under the Ice, The Geode, The Salt Mirror and Stormhold have ground of their own.
+Under the Ice, The Sunlit Reef, The Geode, The Salt Mirror and Stormhold have ground of their own.
 
 | Files, in `art/biomes/<b>/` | What for | Fetched |
 | --- | --- | --- |
@@ -5211,6 +5211,41 @@ full brightness in daylight; when it comes up it is a little larger, its shadow 
 blended, then its light; it also lights the sea bed under it (`seaShine`), which is what shows it from far out.
 
 To make the art again: `renderer/tools/render_ice_life.sh ../art/sea` (about 10 minutes). It also installs it.
+
+### The Sunlit Reef: Coral Garden (installed, Dec 30 2026)
+
+The owner's pick of three looks: **A, Coral Garden**, crowded coral in every color on pale sand, under clear water. The domes, submarines and suits are The Gray Sound's art, in daylight.
+
+| Picture (`art/sea/`) | Size | What it is |
+|---|---|---|
+| `reef-sand` | 1056 px over 12 × 12 tiles | The sand. It joins up with itself. |
+| `reef-light` | 6 × 4 pictures of 320 px, 8 × 8 tiles each | The net of light through the waves: 24 pictures of it moving, the last running into the first. |
+| `reef-foam` | 512 px, alpha | The foam where the water breaks on the coral at low tide. |
+| `reef-heap-1`…`12` | about 4 tiles across, alpha | Heaps of coral on their rock; 9 to 12 are the small ones. |
+| `reef-rock-1`…`8` | about 3 tiles, alpha | Bare rock, laid under the coral. |
+| `reef-bit-1`…`16` | about 1 tile, alpha | Single corals, stones, starfish, and broken coral. |
+| `reef-grass-1`…`4` | about 1½ tiles, alpha | Seagrass, which sways and thins out over your own robots. |
+
+Its Stone, Ore and Crystal are the Tropical biome's (`CORAL.land`, `landDepAt`), its Oil the land's pools (`landSeepReef`), its fertile ground the sea bed's, brightened (`coralSoil`). The Gray Sound's own deposits are dark on purpose, for a light laid over them that the reef doesn't have: don't use them in daylight.
+
+**How it is drawn** (`js/ocean-reef-ui.js`, `CORAL`). A reef is laid out once from its tiles (`coralGeo`): rock first, then the large heaps, smaller ones around them, then single corals. Squares of it are
+painted once at four sizes and kept (`coralSquare`); coral breaking or growing back repaints only the squares it touches. At high tide a veil of water lies over the reefs; at low tide they stand clear with
+foam at their feet. The light and the water move slowly on purpose: fast water made the owner dizzy on Stormhold.
+
+### The Sunlit Reef: the sea life (Dec 30 2026)
+
+| Picture (`art/sea/`) | What it is |
+|---|---|
+| `life-clown`, `-bluetang`, `-yellowtang`, `-parrot`, `-angel`, `-anthias`, `-crab`, `-clam` | 4 × 4 pictures of one beat. Clownfish keep to their anemones, crabs come out at low tide, clams shut when someone is near. |
+| `life-turtle`, `-manta`, `-dolphin`, `-octopus`, `-jelly2` | 8 × 4 pictures of one beat, two at a time blended. |
+| `life-reefshark`, `life-whale` | 4 × 4 pictures, bent along the back as they turn (`lifeBody`), with `-back` in `sea-art.js` the curve of the back. |
+
+**How they move** (`js/ocean-reef-life-ui.js`, `REEF_LIFE`). The whale shark crosses once each high tide, and manta rays come then too. Dolphins keep beside your submarines. Blacktip sharks patrol the gaps at
+low tide. Turtles graze in the seagrass, an octopus changes color when a robot passes. An explosion sends them all off. Fish seen from above roll over when they turn left, so the light stays on their backs.
+They read the game and never write to it. None on Saver.
+
+To make the art again (Blender's Python module, `renderer/blend`): `reef/pieces.py plan`, `reef/reef.py` on each scene it writes, `reef/pieces.py flat` and `cut`; for the animals `reef/life.py`, then
+`reef/life_game.py`. About an hour.
 
 ### The Giant Forest: the Great Redwood (installed, Dec 26 2026)
 

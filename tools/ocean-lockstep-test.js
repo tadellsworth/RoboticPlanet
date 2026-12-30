@@ -7,17 +7,18 @@
 // squid comes at every crossing. Halfway the second device reloads: a fresh one asks for the game, takes the host's
 // snapshot and plays on. Every whole second the two games' fingerprints (hashState) must match, and neither device may see
 // a mismatch (MP.desyncs).
-// Usage: node tools/ocean-lockstep-test.js [minutes] [ice|forest|geode|salt|storm]      ice: the same on Under the Ice (js/ocean-ice.js), with Pikes told to shoot the ice
+// Usage: node tools/ocean-lockstep-test.js [minutes] [ice|reef|forest|geode|salt|storm]      ice: the same on Under the Ice (js/ocean-ice.js), with Pikes told to shoot the ice
 // and Torches cutting a wall, in place of the squid. forest: the same on The Giant Forest (js/forest.js): trees cut down, set on fire and shot, trunks cut and cleared.
+// reef: the same on The Sunlit Reef (js/ocean-reef.js): coral broken by Pikes and Torches, high tide coming and going, a submarine caught over a reef.
 // geode: the same on The Geode (js/geode.js): crystals and the Heart turned, a heap and a crystal shot, robots in burning light.
 // storm: the same on Stormhold (js/stormhold.js): decks built, a giant wave and Take Cover, legs shot by Destroyers and a Mortar Pit until a deck falls.
 // salt: the same on The Salt Mirror (js/salt.js): armies in a column and spread out, trails followed, the crust broken by Warbots and a Mortar Pit.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'lockstep'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'lockstep'];
 const src = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n') + `
-;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, addBuilding, canPlace, enterBuilding, seaBreak, seaHid, walkable, SHAPE_PRESETS, BOTS, BDEFS, SQUID, GEODE, gemAt, saltThin, stiltOf, stiltMid, stiltNext, stiltWhy, stiltOwn, stiltLegs, stiltSet, iceWallAt, iceMid };`;
-const ICE_MAP = process.argv.includes('ice'), WOOD_MAP = process.argv.includes('forest'), GEM_MAP = process.argv.includes('geode'), SALT_MAP = process.argv.includes('salt'), STORM_MAP = process.argv.includes('storm'), LAND = WOOD_MAP || GEM_MAP || SALT_MAP || STORM_MAP, minutes = +(process.argv[2] > 0 ? process.argv[2] : 6);
+;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, addBuilding, canPlace, enterBuilding, seaBreak, seaHid, walkable, SHAPE_PRESETS, BOTS, BDEFS, SQUID, GEODE, gemAt, saltThin, stiltOf, stiltMid, stiltNext, stiltWhy, stiltOwn, stiltLegs, stiltSet, iceWallAt, reefWallAt, reefTide, iceMid };`;
+const ICE_MAP = process.argv.includes('ice'), REEF_MAP = process.argv.includes('reef'), WOOD_MAP = process.argv.includes('forest'), GEM_MAP = process.argv.includes('geode'), SALT_MAP = process.argv.includes('salt'), STORM_MAP = process.argv.includes('storm'), LAND = WOOD_MAP || GEM_MAP || SALT_MAP || STORM_MAP, minutes = +(process.argv[2] > 0 ? process.argv[2] : 6);
 
 function device(send) {
   const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Uint16Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, performance };
@@ -33,7 +34,7 @@ function device(send) {
 }
 
 const pre = device(() => {});
-pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, ...(LAND ? { humans: [] } : {}), mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => (WOOD_MAP ? p.forest : GEM_MAP ? p.geode : SALT_MAP ? p.salt : STORM_MAP ? p.stilts : p.ocean && !!p.ice === ICE_MAP)) });
+pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, ...(LAND ? { humans: [] } : {}), mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => (WOOD_MAP ? p.forest : GEM_MAP ? p.geode : SALT_MAP ? p.salt : STORM_MAP ? p.stilts : p.ocean && !!p.ice === ICE_MAP && !!p.reef === REEF_MAP)) });
 while (pre.getS().time < 540 && pre.getS().winner < 0) pre.simStep(1 / 30);
 for (const P of pre.getS().players) { P.ai = false; delete P.triage; }
 while (pre.getS().time < 545 && pre.getS().winner < 0) pre.simStep(1 / 30);
@@ -64,7 +65,7 @@ for (const p of [0, 1]) {
     for (let k = 0; k < 2; k++) { const u = pre.addBot(p, 'destroyer', i + k, j); u.mag = 12; }
     S.stilt.wv.at = S.time + 70;
   }
-  if (ICE_MAP || WOOD_MAP) for (let k = 0; k < 4; k++) pre.enterBuilding(pre.addBot(p, 'torch', L.x + 0.5, L.y + 0.5), L);
+  if (ICE_MAP || REEF_MAP || WOOD_MAP) for (let k = 0; k < 4; k++) pre.enterBuilding(pre.addBot(p, 'torch', L.x + 0.5, L.y + 0.5), L);
   if (!LAND) pre.seaBreak(L, 0);
 }
 const snap = pre.serializeGame();
@@ -104,6 +105,12 @@ const changes = [
 if (ICE_MAP) changes.splice(2, 0,
   (d, col) => { const S = d.getS(), L = lander(d, 1 - col), I = S.ocean.ice.plate, k = [...new Set(I)].filter((q) => q && !S.ice.st[q] && S.ice.th[q] < 3).sort((a, b) => { const A = d.iceMid(a), B = d.iceMid(b); return (A.x - L.x) ** 2 + (A.y - L.y) ** 2 - (B.x - L.x) ** 2 - (B.y - L.y) ** 2; })[0], c = d.iceMid(k), us = mineOf(d, col, 'pike').map((u) => u.id); return us.length ? ['iceShot', [us, Math.floor(c.x), Math.floor(c.y)]] : null; },
   (d, col) => { const S = d.getS(), L = lander(d, col), t = S.ocean.ice.wall.filter((q) => d.iceWallAt(q)).sort((a, b) => (a % S.W - L.x) ** 2 + (((a / S.W) | 0) - L.y) ** 2 - (b % S.W - L.x) ** 2 - (((b / S.W) | 0) - L.y) ** 2)[0]; return ['iceCut', [mineOf(d, col, 'torch').map((u) => u.id), t % S.W, (t / S.W) | 0]]; });
+// The Sunlit Reef: the coral nearest the base broken by Pikes, another tile of it by Torches; a Pike out on a reef as the water drops.
+const coral = (d, col) => { const S = d.getS(), L = lander(d, col); return S.ocean.reef.wall.filter((q) => d.reefWallAt(q)).sort((a, b) => (a % S.W - L.x) ** 2 + (((a / S.W) | 0) - L.y) ** 2 - (b % S.W - L.x) ** 2 - (((b / S.W) | 0) - L.y) ** 2 || a - b); };
+if (REEF_MAP) changes.splice(2, 0,
+  (d, col) => { const S = d.getS(), t = coral(d, col)[0], us = mineOf(d, col, 'pike').map((u) => u.id); return us.length ? ['reefShot', [us, t % S.W, (t / S.W) | 0]] : null; },
+  (d, col) => { const S = d.getS(), t = coral(d, col)[8]; return ['reefShot', [mineOf(d, col, 'torch').map((u) => u.id), t % S.W, (t / S.W) | 0]]; },
+  (d, col) => { const S = d.getS(), t = coral(d, col)[20], us = mineOf(d, col, 'pike').map((u) => u.id); return us.length ? ['gunships', [us, 'hold', 0, t % S.W + 0.5, ((t / S.W) | 0) + 0.5]] : null; });
 // The Giant Forest: a tree by its base cut down, another set on fire, one shot by a Mortar Pit, the trunk cut through and cleared, warbots under the trees.
 const trees = (d, col) => { const S = d.getS(), L = lander(d, col), T = S.forest.trees; return T.map((_, k) => k).filter((k) => S.forest.st[k] === 0 && !S.forest.fire[k]).sort((a, b) => (T[a][0] - L.x) ** 2 + (T[a][1] - L.y) ** 2 - (T[b][0] - L.x) ** 2 - (T[b][1] - L.y) ** 2 || a - b); };
 const flames = (d, col) => mineOf(d, col, 'torch').map((u) => u.id), logs = (d, col) => { const S = d.getS(), L = lander(d, col); return Object.keys(S.forest.log).map(Number).filter((t) => !d.walkable(t)).sort((a, b) => (a % S.W - L.x) ** 2 + (((a / S.W) | 0) - L.y) ** 2 - (b % S.W - L.x) ** 2 - (((b / S.W) | 0) - L.y) ** 2 || a - b); };
@@ -146,7 +153,7 @@ if (STORM_MAP) changes.splice(0, changes.length,
   (d, col) => { const c = nearest(d, col, cells(d, (q) => !d.stiltWhy(col, q, 2))); return c === undefined ? null : ['deck', [c, 2]]; },
   (d, col) => { const c = cells(d, (q) => !d.stiltWhy(col, q, 3))[0]; return c === undefined ? null : ['deck', [c, 3]]; },
   (d, col) => { const L = lander(d, 1 - col); return ['command', [arms(d, col, 9), { i: L.x, j: L.y + (L.y < d.getS().H / 2 ? 5 : -5) }]]; });
-const prints = [new Map(), new Map()], seen = STORM_MAP ? { site: 0, raised: 0, wave: 0, washed: 0, legs: 0, tipping: 0, fell: 0, bolt: 0 } : SALT_MAP ? { hidden: 0, trails: 0, cracked: 0, broke: 0, stuck: 0, spread: 0, hunt: 0, breaking: 0 } : GEM_MAP ? { charge: 0, burn: 0, turning: 0, turned: 0, heart: 0, heap: 0, gone: 0, grown: 0 } : WOOD_MAP ? { hidden: 0, lit: 0, cut: 0, falls: 0, trunk: 0, gap: 0, cleared: 0, fire: 0, spread: 0 } : { ...(ICE_MAP ? { cracks: 0, falls: 0, wall: 0 } : { squid: 0 }), hidden: 0, raised: 0, torp: 0, quiet: 0 };
+const prints = [new Map(), new Map()], seen = STORM_MAP ? { site: 0, raised: 0, wave: 0, washed: 0, legs: 0, tipping: 0, fell: 0, bolt: 0 } : SALT_MAP ? { hidden: 0, trails: 0, cracked: 0, broke: 0, stuck: 0, spread: 0, hunt: 0, breaking: 0 } : GEM_MAP ? { charge: 0, burn: 0, turning: 0, turned: 0, heart: 0, heap: 0, gone: 0, grown: 0 } : WOOD_MAP ? { hidden: 0, lit: 0, cut: 0, falls: 0, trunk: 0, gap: 0, cleared: 0, fire: 0, spread: 0 } : { ...(ICE_MAP ? { cracks: 0, falls: 0, wall: 0 } : REEF_MAP ? { high: 0, turn: 0, broken: 0 } : { squid: 0 }), hidden: 0, raised: 0, torp: 0, quiet: 0 };
 let checks = 0, bad = 0, reloaded = -1, orders = 0, rejoined = false;
 const t0 = devs[0].getS().tick, ticks = minutes * 60 * 30, turn = [0, 0];
 for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step++) {
@@ -188,7 +195,7 @@ for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step+
       if (S0.bots.some((u) => !u.dead && u.kh === 1)) seen.hidden++; if (F.lit.some((t) => t > S0.time)) seen.lit++; if (on('cut')) seen.cut++; if (on('gap')) seen.gap++; if (F.falls) seen.falls++;
       if (Object.keys(F.log).length) seen.trunk++; if (F.trees.some((_, k) => F.st[k] === 2 && !Object.values(F.log).includes(k))) seen.cleared++; const n = F.fire.filter((v) => v > 0).length + F.bare.filter((v) => v).length; if (n) seen.fire++; if (n > 2) seen.spread++;
     } else {
-    if (ICE_MAP) { if (S0.ice.cr.some((n) => n > 0)) seen.cracks++; if (S0.ice.falls) seen.falls++; if (S0.ice.dug.length) seen.wall++; } else if ((S0.sea.sq || []).some((q) => q.ph === 'hold')) seen.squid++;
+    if (REEF_MAP) { const T = devs[0].reefTide(); if (T.lvl > 0.9) seen.high++; else if (T.lvl > 0) seen.turn++; if (Object.keys(S0.reef.dug).length) seen.broken++; } else if (ICE_MAP) { if (S0.ice.cr.some((n) => n > 0)) seen.cracks++; if (S0.ice.falls) seen.falls++; if (S0.ice.dug.length) seen.wall++; } else if ((S0.sea.sq || []).some((q) => q.ph === 'hold')) seen.squid++;
     if (S0.bots.some((u) => !u.dead && devs[0].seaHid(u))) seen.hidden++;
     if (S0.bots.some((u) => !u.dead && u.quiet && u.sf)) seen.quiet++;
     if (S0.sea.tp.length) seen.torp++;

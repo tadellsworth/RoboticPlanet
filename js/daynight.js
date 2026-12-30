@@ -55,7 +55,7 @@ function todStored() { return TOD.mode; }
  */
 function todForced() {
   if (typeof S !== 'undefined' && S && S.settings && typeof SHAPE_PRESETS !== 'undefined' && (SHAPE_PRESETS[S.settings.shape || 0] || {}).alwaysNight && !todHeld()) return 'night';
-  if (typeof S !== 'undefined' && S && S.geode && !todHeld()) return 'day'; // (The Geode: its daylight comes in by the cracks in the roof, always: js/geode-ui.js)
+  if (typeof S !== 'undefined' && S && (S.geode || S.reef) && !todHeld()) return 'day'; // (The Geode: its daylight comes in by the cracks in the roof, always: js/geode-ui.js)
   if (typeof S !== 'undefined' && S && S.mn && !todHeld()) return 'moving'; // (Moving night: every place has its hour, and the guns go by it: js/skies.js)
   try { return typeof TOD.force === 'function' ? TOD.force() || '' : ''; } catch (e) { return ''; }
 }
@@ -308,6 +308,7 @@ function todVariant(art, name) {
   const key = art.key || '';
   if (TOD_NEVER.test(key)) return art;
   if (name === 'sea') return seaVariant(art); // (js/ocean-bed-ui.js)
+  if (art.skin) return skinTod(art, name); // (js/skins.js)
   const cache = art.todv || (art.todv = {});
   if (cache[name]) return cache[name];
   const keys = todKeySet(), set = TOD.sets[name];

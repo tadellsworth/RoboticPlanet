@@ -18,6 +18,14 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
+  { at: '2026-12-30', when: 'December 30', title: 'Skins, and a new map: The Sunlit Reef', items: [
+    ['Skins to earn', 'Eight paint schemes for your army robots and Command Base. Each one unlocks with a medal. Pick yours under Your account.', { card: 'skins', name: 'Skins', line: 'Paint your army, from camo to gold' }],
+    ['The Sunlit Reef', 'A new ocean map for two, in bright, shallow water. Coral reefs block submarines at low tide. At high tide submarines and torpedoes go straight over them.', { card: 'sunlit-reef', name: 'The Sunlit Reef', line: 'Reefs that open at high tide' }],
+    ['Break the Reef', 'Pikes and Torches break a way through coral. It grows back after 8 minutes.', 'small'],
+    ['A whale shark, manta rays and dolphins', 'The Sunlit Reef is full of animals: turtles, sharks, octopuses, jellyfish, crabs and hundreds of bright fish. They are only scenery.', 'small'],
+    ['Brighter resources on The Sunlit Reef', 'Ore, Crystal, Stone, Oil and farm ground are in full color there now. They were too dark to tell apart.', 'small'],
+    ['A reef mission', 'The Sunlit Reef is also a new mission: free a stuck Pike, break a way through the coral, and raid at high tide. It is in the War chapter.', 'small'],
+  ] },
   { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold, and a base that moves', items: [
     ['Grow lamps: live underground', 'In a cave, a Grove Lamp grows stalks for Fiber, and a Farm Lamp makes farm ground where Bio Farms grow Fuel. Both are on the Terraform tab.', { card: 'lamps', name: 'Grow Lamps', line: 'Grow Fiber and Fuel in a cave' }],
     ['Cave entrances look like entrances', 'A natural way into a cave is now a tall rock arch instead of a hole in the ground. Filled with rock, it looks blocked.', 'small'],

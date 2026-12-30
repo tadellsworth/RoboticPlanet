@@ -70,7 +70,8 @@ function medalOf(ach) { return Object.keys(MEDALS_EARNED).find((x) => MEDALS_EAR
 /** An achievement's message, its medal's part: ' New medal: …' or ''. */
 function medalFor(ach) { const k = medalOf(ach); return k ? ` New medal: ${MEDALS[k]}.` : ''; }
 /** What earns it, and how far along (`won`: said once it is). */
-function medalHow(k, won) {
+function medalHow(k, won) { return medalWay(k, won) + skinFor(k, won || medalsEarned().includes(k)); } // (and the skin it unlocks: js/skins.js)
+function medalWay(k, won) {
   const m = MEDALS_EARNED[k];
   if (!m) return k === 'creator' ? 'Yours alone: the creator of Terrafall.' : 'Free for everyone.';
   if (m.ch && won) return `You finished every mission in the chapter ${m.ch}.`;
@@ -131,7 +132,7 @@ function medalShow() {
   const btn = (k) => `<button type="button" data-medal="${k}" class="${have(k) ? '' : 'off'}${k === on ? ' on' : ''}${k === medalSel ? ' sel' : ''}" aria-pressed="${k === medalSel}" aria-label="${MEDALS[k]}${k === on ? ', worn' : have(k) ? '' : ', not earned yet'}" title="${MEDALS[k]}">${medalHtml(k)}</button>`;
   const row = (t, L) => `<h4>${t}</h4><div class="ac-mg">${L.map(btn).join('')}</div>`;
   $('ac-worn').innerHTML = medalHtml(on); $('ac-wearing').textContent = `Wearing ${MEDALS[on]}`;
-  cardShow();
+  cardShow(); skinShow();
   $('ac-mn').textContent = `${won.length} of ${ids.length} earned`;
   $('ac-mgs').innerHTML = row('Yours to wear', [...mine, ...MEDALS_FREE]) + ['Career ranks', 'War feats', 'Legends', 'Missions', 'Achievements', 'The Murmur', 'Multiplayer'].map((t) => row(t, ids.filter((k) => MEDALS_EARNED[k].row === t))).join('');
   $('ac-minfo').innerHTML = `${medalHtml(medalSel)}<span><b>${MEDALS[medalSel]}</b>${esc(medalHow(medalSel))}</span>` +
@@ -165,6 +166,7 @@ async function medalCode(at) {
 }
 
 function initMedals() {
+  initSkins();
   $('mp-medal').onclick = (e) => { e.preventDefault(); sfx('click'); medalOpen($('mp-medals').hidden); };
   $('md-grid').onclick = (e) => {
     const b = e.target.closest('[data-medal]');
