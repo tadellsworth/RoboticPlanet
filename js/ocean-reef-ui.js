@@ -88,18 +88,22 @@ function coralNet() {
   for (let k = 0; k < C.frames; k++) { const c = document.createElement('canvas'); c.width = c.height = s; c.getContext('2d').drawImage(im, (k % 6) * s, ((k / 6) | 0) * s, s, s, 0, 0, s, s); C.net_.push(c); }
   return C.net_;
 }
-/** Lay the net over the view, `k` as bright. */
+/** Lay the net over the view, `k` as bright. It is put together once a frame, at half the screen's size (it is soft anyway), so that the screen is covered once, not four times. */
 function coralNets(ctx, ox, oy, z, k) {
   const C = CORAL, N = coralNet(); if (!N || k < 0.02) return;
-  const T = natStill() ? 0 : R.time, f = (T / C.loop % 1) * C.frames, near = clamp((z - 6) / 24, 0, 1) ** 0.7 * k; if (near < 0.02) return;
-  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.imageSmoothingEnabled = true;
-  const lay = (p, a, dx, dy, at) => { // (between two pictures, both, each by how near it is)
-    const w = C.light * z * p, n = Math.floor(at), m = at - n, x0 = ox + dx * z, y0 = oy + dy * z;
-    for (const [q, v] of [[n, 1 - m], [n + 1, m]]) { if (v < 0.03) continue; ctx.globalAlpha = a * near * Math.sqrt(v); for (let y = y0 - Math.ceil(y0 / w) * w; y < R.h; y += w) for (let x = x0 - Math.ceil(x0 / w) * w; x < R.w; x += w) ctx.drawImage(N[q % C.frames], x, y, w, w); }
-  };
-  lay(1, C.net[0], 0, 0, f);
-  if (gfxStep() !== 'saver') lay(1.73, C.net[1], 3.1 + 0.5 * Math.sin(T * 0.05), 1.7, (f + 9.5) % C.frames);
-  ctx.restore();
+  const near = clamp((z - 6) / 24, 0, 1) ** 0.7 * k; if (near < 0.02) return;
+  const T = natStill() ? 0 : R.time, w = Math.ceil(R.w / 2), h = Math.ceil(R.h / 2), c = C.sheet || (C.sheet = document.createElement('canvas')), key = [T, ox, oy, z, w, h].join();
+  if (c.key !== key) {
+    c.key = key; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d', { alpha: false }), f = (T / C.loop % 1) * C.frames; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'screen';
+    const lay = (p, a, dx, dy, at) => { // (between two pictures, both, each by how near it is)
+      const s = (C.light * z * p) / 2, n = Math.floor(at), m = at - n, x0 = (ox + dx * z) / 2, y0 = (oy + dy * z) / 2;
+      for (const [q, v] of [[n, 1 - m], [n + 1, m]]) { if (v < 0.03) continue; g.globalAlpha = a * Math.sqrt(v); for (let y = y0 - Math.ceil(y0 / s) * s; y < h; y += s) for (let x = x0 - Math.ceil(x0 / s) * s; x < w; x += s) g.drawImage(N[q % C.frames], x, y, s, s); }
+    };
+    lay(1, C.net[0], 0, 0, f);
+    if (gfxStep() !== 'saver') lay(1.73, C.net[1], 3.1 + 0.5 * Math.sin(T * 0.05), 1.7, (f + 9.5) % C.frames);
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, near); ctx.drawImage(c, 0, 0, w * 2, h * 2); ctx.restore();
 }
 /** The water over the sand, the light in it, and the reefs (seaBedLight). */
 function coralLight(ctx, ox, oy, z, v0, v1) {
