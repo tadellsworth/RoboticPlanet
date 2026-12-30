@@ -29,7 +29,7 @@ const MEDALS_EARNED = {
   kingbreaker: { row: 'War feats', name: 'Kingbreaker', ach: 'war-kingbreaker' }, legion: { row: 'War feats', name: 'Iron Legion', ach: 'war-legion' }, doomsday: { row: 'War feats', name: 'Doomsday', ach: 'war-doomsday' }, untouched: { row: 'War feats', name: 'Untouched', ach: 'war-untouched' }, blitz: { row: 'War feats', name: 'Blitz', ach: 'war-blitz' }, laststand: { row: 'War feats', name: 'Last Stand', ach: 'war-laststand' }, hill: { row: 'War feats', name: 'King of the Hill', ach: 'war-hill' }, exterminator: { row: 'War feats', name: 'Exterminator', ach: 'war-exterminator' },
   conqueror: { row: 'Legends', name: 'Conqueror of Ithaca', ach: 'war-conqueror' }, godslayer: { row: 'Legends', name: 'Godslayer', ach: 'war-godslayer' }, onecolony: { row: 'Legends', name: 'One Colony Left', ach: 'war-onecolony' },
 };
-const MEDALS = { planet: 'Planet', missile: 'Missile', crystal: 'Crystals', gear: 'Gear', bolt: 'Lightning', murmur: 'Murmur eye', bison: 'Bison', warbot: 'Warbot',
+const MEDALS = { planet: 'Planet', missile: 'Missile', crystal: 'Crystals', gear: 'Gear', bolt: 'Lightning', murmur: 'The Murmur', bison: 'Bison', warbot: 'Warbot',
   bulwark: 'Bulwark', torch: 'Torch', skirmisher: 'Skirmisher', arccaster: 'Arc Caster', railgunner: 'Railgunner', bomber: 'Vulcan Bomber', tunneler: 'Tunneler', destroyer: 'Destroyer',
   creator: 'Supreme Commander', ...Object.fromEntries(Object.entries(MEDALS_EARNED).map(([k, m]) => [k, m.name])) };
 const MEDALS_OWNED = ['creator'];

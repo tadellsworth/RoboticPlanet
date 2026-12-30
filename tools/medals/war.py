@@ -46,7 +46,7 @@ def mk(k):
     if k=='blitz': L=[burst(10,350,128,46,'steel'),disc((150,20,16),740,'gold'),fit(P('tankL','silver',22,13),.74),fit(P('tankR','silver',22,13),.74),P('bolt','amber',26,26)]
     if k=='laststand': L=[disc((40,22,30),860,'iron'),P('staff','brass',20,10),P('torn','red',18,12),P('rifS','steel'),P('pyre','fire',22,18),P('brodS','silver',20,12,40)]
     if k=='hill': L=[P('guns12','steel',24,12),disc((150,24,18),830,'gold'),P('hill','steel',22,14,30,90),P('hillF','gold',22,12)]
-    if k=='exterminator': L=[fit(P('jaws','violet',22,14,30),.9),disc((46,110,20),620,'black'),fit(stack([P('jaws','violet',22,14,30),P('bug','violet',20,14,80),glow('bugE',(120,255,60))]),.72,0,20),fit(flip(sword()),1.0)]
+    if k=='exterminator': L=[disc((84,26,140),800,'black'),P('jaws','bone',20,10,0,1,20),fit(flip(sword()),1.0),fit(stack([P('bug','bone',20,14,80),glow('bugE',(186,120,255))]),.74,0,-10)]
     if k=='conqueror': L=[burst(16,400,92,40,'gold'),P('riflesLow','iron'),P('wreath','gold',20,10),fit(stack([P('palm','blade',34,30,0,1,20),P('globe','blue',18,14,120,300,16),P('lands','green',10,12),P('globeR','gold',16,9),P('fist','blade',44,52,0,1,18)]),.86)]
     if k=='godslayer': L=[P('riflesLow','iron'),P('halo','gold',24,12),flip(sword('black','gold','blade2')),fit(stack([P('maskC','gold',20,12,20),P('mask','gold',20,14,84),glow('maskE',EYE)]),.7,0,-6)]
     if k=='onecolony': L=[P('poles','brass',18,8),P('ban1','red',16,10),P('ban2','blue',16,10),P('ban3','green',16,10),P('ban4','amber',16,10),P('eagleW','gold',22,12),P('eagle','gold',24,14,50),P('eagleH','silver',20,12,44),P('beak','amber',18,12,20),P('eskull','silver',14,9,34),glow('eeyes',EYE)]

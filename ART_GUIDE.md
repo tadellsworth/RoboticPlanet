@@ -5612,7 +5612,9 @@ high, black is the field), add it to `K`, `MA` and `EN` in `tools/medals/medal.p
 and scale `B-<id>.png` to 128. The first 22 earned ones (the owner's yes, Dec 29 2026) have a frame that says how they were won: a gold laurel wreath for
 missions, a gold star for achievements, crossed swords for multiplayer (`node earned-masks.js`, then `python3 earned.py`, with `medal.py` beside it;
 scale `e-<id>.png` to 128). The six Murmur ones (the owner's yes the same day) have a ring of pewter claws and purple crystals
-(`murmur-masks.js`, `murmur.py`, with `earned.py` beside it), and the eight free unit ones show the unit from above, nose up (`unit-masks.js`, `units.py`). The 16 war medals are free shapes built up from parts (guns, skulls, helmets, missiles): `node war-masks.js`, then `python3 war.py`, with `medal.py` beside it, writes `w-<id>.png` at 500, cropped and brought to 128. Then name it in `js/medals.js` and `relay/src/medals.js`.
+(`murmur-masks.js`, `murmur.py`, with `earned.py` beside it). The four others about the Murmur were redrawn for the White Hands on Dec 30
+2026: The Murmur (a blank face, fingers closing in on it), First Contact (one hand), Maw destroyed (the Deep's ring of fingers) and Exterminator
+(a starved skull, a sword through it). And the eight free unit ones show the unit from above, nose up (`unit-masks.js`, `units.py`). The 16 war medals are free shapes built up from parts (guns, skulls, helmets, missiles): `node war-masks.js`, then `python3 war.py`, with `medal.py` beside it, writes `w-<id>.png` at 500, cropped and brought to 128. Then name it in `js/medals.js` and `relay/src/medals.js`.
 
 **The player card** (`art/card/`): `<id>.webp` is the same medal at 320, cropped as the 128 one is (the card shows it at 160, so sharp on fine screens); a
 medal with no picture here shows none on the card. `banner.webp`, 800 × 380, is the battle across the top, cut from a screenshot of the game's
