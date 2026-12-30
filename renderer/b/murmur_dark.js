@@ -5,7 +5,7 @@
 //   ?v=crawler | shade | statue | mimic | mask | dusk      the look
 //   ?a=walk|idle|hit|die|dead|feed|spit|dig|under|up|slam|bite|hurt&t=0..1   one moment of an animation (see ANIM), for the game's frames
 //   ?c=scuttler | brute | leech | spitter | sapper | harrow   which of the family (the last four are drawn for v=mask)
-//   ?c=deep&look=ring | hand | watcher       the Deep at its nest's mouth, three looks to choose from (murmur_deep.js; hero=1)
+//   ?c=deep&look=ring | hand | watcher       the Deep at its nest's mouth (murmur_deep.js; ring is in the game)
 //   ?hero=1                                  a 3/4 picture in the dark; without it the game's straight-down sprite, facing +x
 //   ?tod=night ...                           time of day (lib.js)
 import * as THREE from 'three';
@@ -17,7 +17,8 @@ const Q = new URLSearchParams(location.search), VAR = Q.get('v') || 'crawler', C
 const MIX = VAR === 'mask' || VAR === 'dusk', PALE = VAR === 'crawler' || MIX;
 const L_NIGHT = Q.get('tod') === 'night', AN = Q.get('a'), T = +(Q.get('t') || 0), CH = 0.4 + 0.6 * +(Q.get('charge') || 1), // (charge: how lit it is; the game's frames are drawn hungry, 0.3, and it adds the light)
   dimC = (c) => (CH === 1 ? c : '#' + new THREE.Color(c).multiplyScalar(CH).getHexString()), DET = +(Q.get('det') || 1);
-export const config = { pad: false, size: HERO || (HAR && !AN) ? 2048 : 1024, lights: !HERO };
+const GAME = CLS === 'deep' && !HERO ? Q.get('game') || 'nest' : '';
+export const config = GAME ? { pad: false, size: GAME === 'nest' ? 1024 : 1536 } : { pad: false, size: HERO || (HAR && !AN) ? 2048 : 1024, lights: !HERO };
 const { abs, min, max, sqrt, hypot, sin, cos, PI, floor } = Math;
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
@@ -373,7 +374,7 @@ function keepMeshes() { if (!Object.keys(making).length) return; const h = new U
 
 export default function (L) {
   const K = molekit(L), { M } = L; L.seed(BIG ? 4400 : 4300);
-  if (CLS === 'deep') return deep(L, K, { groups, group, cone, ell, frameOf, bones, polygonize, skinMat, add, sub, mix, unit, cross, clamp, lerp, sst, vn, h3, cells, lin, smin, det: DET }, Q.get('look') || 'ring');
+  if (CLS === 'deep') return deep(L, K, { groups, group, cone, ell, frameOf, bones, polygonize, skinMat, add, sub, mix, unit, cross, clamp, lerp, sst, vn, h3, cells, lin, smin, det: DET, GAME }, Q.get('look') || 'ring');
   const W = HAR ? 8.6 : DIG ? 6.4 : BIG ? 7.0 : 5.4, G = L.group(0, 0, 0), night = K.NIGHTISH, X = K.XTAL;
   if (HERO) stage(L, K); else K.camera(W);
   G.position.x = HERO ? (HAR ? 0.1 : -0.12) : DIG ? -0.7 : HAR ? 0 : -0.42;

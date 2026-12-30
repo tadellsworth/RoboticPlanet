@@ -546,7 +546,7 @@ of its own (Nov 2026), always night, under its own name in every text: Command B
 daylight in the cavern roof; Ringfall falls only through them), Harvesters cut
 **Bloom veins** for Fiber (which draws the Murmur), the richest Crystal hangs over the chasms as **floating Crystal**,
 **tremors** shake dust and rock from the roof, smooth **stone pillars** stand in the caverns, robot parts lie in rows in
-**side chambers**, and **the Deep's mound** stands in the cathedral at the center (its tendril star stirs over it; the
+**side chambers**, and **the Deep's mound** stands in the cathedral at the center (its fingers lie around its mouth; the
 Deep itself is never shown). No aircraft or missiles fly there, and there are no Trade Posts or Uplinks (the Pathfinder never mapped it). The mission *Into the Hollow* teaches it. Planned: a campaign
 mode built around the Murmur.
 

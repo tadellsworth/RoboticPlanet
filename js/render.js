@@ -8345,14 +8345,14 @@ function drawTunnelGlow(ctx, ox, oy, z, v0, v1) {
 }
 
 /**
- * The Deep's mound (the Hollow): a nest half again as big, ringed by crystal spires, with the Deep's tendril star
- * (wider than a Hauler, LORE.md) rising out of its top and stirring.
+ * The Deep's mound (the Hollow): the Deep's white fingers reach out of its mouth and grip the ground around it (LORE.md:
+ * each longer than a Hauler). Without its art, fingers drawn here that stir a little.
  */
 function drawMound(ctx, cx, cy, s, b) {
   const t = R.time, S2 = s * 1.6, tier = deepSurgeTier(b);
   const pulse = 0.5 + 0.5 * Math.sin(t * (2.2 + 0.55 * tier) + (b ? b.id : 0));
   if (tier) fxGround(ctx, cx, cy, s * (1.8 + 0.3 * tier), '#cf75ff', (0.12 + 0.07 * tier) * pulse);
-  // The art (renderer/b/murmur_moles.js, the Burrow's level 4: a night render, drawn as it is since it's always night in
+  // The art (renderer/b/murmur_deep.js, game=hollow: a night render, drawn as it is since it's always night in
   // the Hollow): drawn at the nests' size (see drawNest), with their danger ring.
   const art = ART['deep-mound-hollow'];
   if (art) {
@@ -8365,42 +8365,33 @@ function drawMound(ctx, cx, cy, s, b) {
     drawArt(ctx, art, cx, cy, s * 1.5);
     return;
   }
-  ctx.save();
-  ctx.lineCap = 'round';
-  for (let k = 0; k < 7; k++) { // the crystal spires round it
-    const a = (k / 7) * Math.PI * 2 + 0.4, x = cx + Math.cos(a) * S2 * 0.62, y = cy + Math.sin(a) * S2 * 0.44, hgt = S2 * (0.28 + 0.12 * ((k * 37) % 5) / 5);
-    ctx.fillStyle = 'rgba(20,8,24,0.35)'; ctx.beginPath(); ctx.ellipse(x + s * 0.05, y + s * 0.04, s * 0.1, s * 0.05, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c9b0ff'; ctx.beginPath(); ctx.moveTo(x - s * 0.07, y); ctx.lineTo(x, y - hgt); ctx.lineTo(x + s * 0.07, y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#8758f0'; ctx.beginPath(); ctx.moveTo(x, y - hgt); ctx.lineTo(x + s * 0.07, y); ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
-  }
-  ctx.restore();
   drawNest(ctx, cx, cy, S2, b);
   ctx.save();
   ctx.lineCap = 'round';
-  for (let k = 0; k < 5; k++) { // the tendril star, never seen whole
+  for (let k = 0; k < 5; k++) { // its fingers, never seen whole
     const a = (k / 5) * Math.PI * 2 - Math.PI / 2 + Math.sin(t * 0.6 + k) * 0.15, len = s * (0.55 + 0.12 * Math.sin(t * 0.9 + k * 1.7));
     const x1 = cx + Math.cos(a) * len, y1 = cy - s * 0.35 + Math.sin(a) * len * 0.55;
-    ctx.strokeStyle = '#2a1030'; ctx.lineWidth = s * 0.11;
+    ctx.strokeStyle = '#2a2530'; ctx.lineWidth = s * 0.11;
     ctx.beginPath(); ctx.moveTo(cx, cy - s * 0.35); ctx.quadraticCurveTo((cx + x1) / 2 + Math.sin(t + k) * s * 0.08, (cy - s * 0.35 + y1) / 2 - s * 0.15, x1, y1); ctx.stroke();
-    ctx.strokeStyle = `rgba(199,125,255,${0.55 + 0.3 * Math.sin(t * 1.4 + k)})`; ctx.lineWidth = s * 0.03;
+    ctx.strokeStyle = '#d2cbc6'; ctx.lineWidth = s * 0.075;
     ctx.stroke();
   }
   ctx.restore();
 }
 
 /**
- * Horde's Maw (BDEFS maw): a great Murmur mound at the far end of Long haul. Infested ground far round it, a ring of
- * crystal spires, the biggest nest art there is, a red danger ring, and a violet pulse that quickens as it cracks
- * (deepSurgeTier) and while a wave is coming out of it. With its art (maw-mound, Batch 65) the mound, spires and stain are
- * one sprite with its crystal light added over it; the pulse, the ring and the glow stay drawn here.
+ * Horde's Maw (BDEFS maw): a great Murmur mound at the far end of Long haul. Infested ground far round it, the Deep's
+ * white fingers around its mouth, the biggest nest art there is, a red danger ring, and a violet pulse that quickens as it cracks
+ * (deepSurgeTier) and while a wave is coming out of it. With its art (maw-mound) the mound, fingers and stain are
+ * one sprite with its veins' light added over it; the pulse, the ring and the glow stay drawn here.
  */
 function drawMaw(ctx, cx, cy, s, b) {
   const t = R.time, tier = deepSurgeTier(b), out = S && S.horde && S.horde.q && S.horde.q.length ? 1 : 0;
   const pulse = 0.5 + 0.5 * Math.sin(t * (1.6 + 0.5 * tier + out) + (b ? b.id : 0)), r = s * 3.4;
   const mound = ART['maw-mound'];
-  if (mound) { // (ART_GUIDE Batch 65, the owner's pick "Geode cage": the Burrow, the spires and the stain in one sprite)
+  if (mound) { // (renderer/b/murmur_deep.js, game=maw: the mound, the fingers and the stain in one sprite)
     if (typeof fxGround === 'function') fxGround(ctx, cx, cy, s * (2.6 + 0.3 * tier), '#cf75ff', (0.12 + 0.06 * tier + 0.1 * out) * pulse);
-    if (R.clean < 2) { // (the danger ring first, so the spires stand over it; none in photo mode and the scenes behind the menu)
+    if (R.clean < 2) { // (the danger ring first, so the fingers lie over it; none in photo mode and the scenes behind the menu)
       ctx.save();
       ctx.strokeStyle = `rgba(255,70,90,${0.3 + 0.4 * pulse})`; ctx.lineWidth = Math.max(2, s * 0.08);
       ctx.setLineDash([s * 0.3, s * 0.2]);
@@ -8409,7 +8400,7 @@ function drawMaw(ctx, cx, cy, s, b) {
     }
     drawArt(ctx, mound, cx, cy, s);
     const gl = ART['maw-mound-glow'];
-    if (gl) { // its crystal's light, breathing with the pulse (and brighter by night)
+    if (gl) { // its veins' light, breathing with the pulse (and brighter by night)
       const n = typeof fxNight === 'function' ? fxNight() : 0, ga = ctx.globalAlpha, op = ctx.globalCompositeOperation;
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * Math.min(1, (0.18 + 0.62 * n) * (0.55 + 0.45 * pulse + 0.2 * out));
       drawArtRaw(ctx, gl, cx, cy, s);

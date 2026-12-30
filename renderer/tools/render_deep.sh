@@ -1,14 +1,19 @@
-#!/bin/sh
-# The Gray Sound's trenches, natural bridges, sea caves and hot vents, made again from nothing: the scenes of
-# renderer/b/seadeep.js, the caves' dry floor (terrain/terrain_seadeep.py), then post/ocean/deep_post.py, into art/sea.
-# About three minutes. Needs numpy, scipy and Pillow. Run in renderer/: sh tools/render_deep.sh [<out>] [<game>/art]
+#!/bin/bash
+# The Deep's Ring (b/murmur_deep.js) on the three largest nests: renders, finishes and installs them (run from renderer/):
+#   tools/render_deep.sh <work folder>
+# nest-3 (512) and maw-mound with its -glow (768) at every time of day; the Hollow's deep-mound (768), always night.
 set -e
-cd "$(dirname "$0")/.."
-O=${1:-out/deep}
-A=${2:-../art}
-mkdir -p $O/done
-node run.js $O "seadeep:::wall:c=wall" "seadeep:::face:c=face" "seadeep:::top:c=top" "seadeep:::bridge5:c=bridge&w=5" "seadeep:::bridge3:c=bridge&w=3"
-node run.js $O "seadeep:::smoker:c=smoker&tod=night" "seadeep:::lamp:c=lamp&tod=night" "seadeep:::drip-1:c=drip&v=1" "seadeep:::drip-2:c=drip&v=2" "seadeep:::drip-3:c=drip&v=3"
-PYTHONPATH="terrain:$PYTHONPATH" python3 terrain/terrain_seadeep.py $O
-python3 post/ocean/deep_post.py $O
-python3 tools/install_deep.py $O $A
+O=${1:?work folder}; mkdir -p $O
+one() { node run.js $O "murmur_dark:::$1-$2:v=mask&c=deep&game=$1&tod=$2&det=1.2" > $O/$1-$2.log 2>&1 || { cat $O/$1-$2.log; return 1; }; }
+for t in day morning evening night; do one nest $t & one maw $t & wait; done
+one hollow night
+python3 post/crude_fin.py $O $O/s nest-{day,morning,evening,night} maw-{day,morning,evening,night} hollow-night --glowlayer
+python3 - $O/s ../art <<'P'
+from PIL import Image; import sys, os
+s, a = sys.argv[1:]
+def put(n, d, q): Image.open(f'{s}/{n}.png').convert('RGBA').save(f'{a}/{d}.webp', quality=q, method=6); print(d, os.path.getsize(f'{a}/{d}.webp'))
+for t in ('day', 'morning', 'evening', 'night'):
+    p = '' if t == 'day' else f'tod/{t}/'
+    put(f'nest-{t}', p + 'buildings/nest-3', 82); put(f'maw-{t}', p + 'buildings/maw-mound', 82)
+put('maw-day-glow', 'buildings/maw-mound-glow', 80); put('hollow-night', 'biomes/hollow/deep-mound', 84)
+P

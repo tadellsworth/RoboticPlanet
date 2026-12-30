@@ -1,7 +1,8 @@
 # The White Hands: swapping them in
 
 **In the game since Dec 30 2026** (`apply.py` has been run: don't run it again on the game). This is everything the swap
-touched. Still to come: the Deep's look, on the Lore page and the largest nests, once the owner picks one.
+touched. The Deep's look is the Ring (the owner's pick), on the Lore page
+and the three largest nests (`renderer/tools/render_deep.sh`).
 
 ## One command
 
