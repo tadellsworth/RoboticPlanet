@@ -131,7 +131,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Economy audit leftovers: a road cut held under guns; truck, rail and trade payback (*Economy balance audit to-do*).
 
 **Interface**
-- (Key rebinding is in: js/keys.js.) Gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels (*Polish and quality of life*).
+- (Key rebinding is in: js/keys.js.) Gamepad, translations; subtitles and high-contrast; (colorblind colors are in: js/colorblind.js) team patterns, screen-reader labels (*Polish and quality of life*).
 - Multiplayer: pings in a free-for-all (*Polish rounds 1 to 3*).
 - Public games: what the last check left (*Public games, left after the last check*).
 - Box-select for buildings, Aim on armoured trains, "hold for it" (*Aiming defences*).
@@ -2541,8 +2541,8 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   bars, +N popups, panel ?, save slots, Continue card, Surrender and Rematch, multiplayer chat, ready-up, pings,
   reconnect, colour picker, the Daily Planet, replays). Left:
   - **Controls:** gamepad support (custom keys are in: Change keys in Settings).
-  - **Accessibility:** subtitles for audio cues (alarms, the dusk warning); a high-contrast mode; colourblind-safe team
-    patterns (partly there: charts keep colour-blind separation); fuller screen-reader labels.
+  - **Accessibility:** subtitles for audio cues (alarms, the dusk warning); a high-contrast mode; team patterns
+    (colorblind colors for the sides, health and placing are in: js/colorblind.js); fuller screen-reader labels.
   - **Bigger and optional:** translations.
   - **A UX audit by Gemini:** the owner sends it screenshots of the main screens, and it lists confusing or unpolished
     spots against studio standards (see handoff/ for how the export and import work).
@@ -3074,7 +3074,7 @@ or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this lis
   Aces, a rival that leads with its Aces.
 - **Map editor:** paint terrain and cliffs, place deposits and starts, and share the planet as a short code (maps
   already come from a seed plus settings; a saved edit layer on top).
-- **Accessibility:** a colour-blind palette for player colours, territory and goods; captions for alert sounds.
+- **Accessibility:** a colorblind palette for the goods (the sides' is in: js/colorblind.js); captions for alert sounds.
 - **Shared colony co-op** (built Nov 2026, as the owner decided Nov 19: shared control, no fixed roles). Still open:
   whether roles should also hide whole quick menus; co-op with Teams (two people on one side of a 2 vs 2); a touch
   gesture for pings.

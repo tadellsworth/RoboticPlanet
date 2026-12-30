@@ -9743,7 +9743,7 @@ function trafficSummary() {
   if (HEAT.jam) for (let t = 0; t < S.W * mapRows(); t++) if (HEAT.jam[t] > TRAFFIC_JAM && wayOwner(t) === ME) jams++;
   return `<b>Traffic map:</b> <i class="tk q"></i>quiet <i class="tk b"></i>busy <i class="tk p"></i>packed; pulsing rings mark jams (${jams} now). `
     + `Haulers ${n.hauler[1]} of ${n.hauler[0]} busy` + (n.truck[0] ? `, Freight Trucks ${n.truck[1]} of ${n.truck[0]}` : '') + (n.tanker[0] ? `, Tankers ${n.tanker[1]} of ${n.tanker[0]}` : '') + '. '
-    + `Color: time lost to traffic (green none, red ${TDELAY.red} s a minute a tile). Tags: your worst spots. Click a road for ways to fix it. ${logisticsLine()}`;
+    + `Color: time lost to traffic (${CB.on ? 'blue none, orange' : 'green none, red'} ${TDELAY.red} s a minute a tile). Tags: your worst spots. Click a road for ways to fix it. ${logisticsLine()}`;
 }
 
 /** Logistics, over the last few minutes (trafficTotals): your Haulers' average trip and the road time lost to traffic. */

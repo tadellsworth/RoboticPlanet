@@ -1276,7 +1276,7 @@ function wmBanners(ctx, ox, oy, z) {
       const bx = l + 13, by = cy - 1, q = 7.5; ctx.fillStyle = C.c; ctx.beginPath(); ctx.moveTo(bx, by - q); ctx.lineTo(bx + q, by); ctx.lineTo(bx, by + q); ctx.lineTo(bx - q, by); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#0a0f15'; ctx.font = "700 11px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.fillText(String(g.n), bx, by + 0.6);
       ctx.textAlign = 'left'; ctx.fillStyle = '#f2f8fc'; ctx.font = F1; ctx.fillText(num, l + 25, by + 0.6); ctx.fillStyle = g.paused ? '#ffcf4a' : '#a9c4d1'; ctx.font = F2; ctx.fillText(word, l + 31 + wn, by + 0.6);
-      ctx.fillStyle = 'rgba(157,188,203,0.2)'; ctx.fillRect(l + 3, t + H - 4, w - 6, 2); ctx.fillStyle = hp >= 0.66 ? '#7dffa0' : hp >= 0.33 ? '#ffcf4a' : '#ff6b6b'; ctx.fillRect(l + 3, t + H - 4, (w - 6) * hp, 2); // (its health)
+      ctx.fillStyle = 'rgba(157,188,203,0.2)'; ctx.fillRect(l + 3, t + H - 4, w - 6, 2); ctx.fillStyle = cbc(hp >= 0.66 ? '#7dffa0' : hp >= 0.33 ? '#ffcf4a' : '#ff6b6b'); ctx.fillRect(l + 3, t + H - 4, (w - 6) * hp, 2); // (its health)
       UI.cmdIcons.push({ n: g.n, x: l, y: t, w, h: H });
     } };
   });

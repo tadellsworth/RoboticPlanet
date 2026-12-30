@@ -382,7 +382,7 @@ function drawBlueprint(ctx, ox, oy, z) {
   if (!ev) return;
   for (const r of ev.roads) {
     if (r.have && r.ok) continue; // (already road there)
-    ctx.fillStyle = r.ok ? 'rgba(125, 255, 160, 0.3)' : 'rgba(255, 107, 107, 0.4)';
+    ctx.fillStyle = cbc(r.ok ? 'rgba(125, 255, 160, 0.3)' : 'rgba(255, 107, 107, 0.4)');
     ctx.fillRect(ox + r.i * z + 1, oy + r.j * z + 1, z - 2, z - 2);
   }
   for (const p of ev.pieces) {
@@ -391,7 +391,7 @@ function drawBlueprint(ctx, ox, oy, z) {
     drawBuilding(ctx, p.type, x + z / 2, y + z / 2, z, ME, { built: true, garrison: [], stock: {}, aim: -Math.PI / 2 });
     ctx.globalAlpha = 1;
     if (!p.ok) { ctx.fillStyle = 'rgba(255, 70, 70, 0.28)'; ctx.fillRect(x + 1, y + 1, z - 2, z - 2); }
-    ctx.strokeStyle = p.ok ? '#9dffb8' : '#ff6b6b'; ctx.lineWidth = 2.5;
+    ctx.strokeStyle = cbc(p.ok ? '#9dffb8' : '#ff6b6b'); ctx.lineWidth = 2.5;
     if (p.over) ctx.setLineDash([z * 0.14, z * 0.1]);
     ctx.strokeRect(x + 1, y + 1, z - 2, z - 2);
     ctx.setLineDash([]);

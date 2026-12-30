@@ -3817,7 +3817,8 @@ rendered by `renderer/tools/render_grader.sh` (compose_any.py `--b1 3.5 --b2 10 
 installed as WebP by `renderer/tools/install_grader.py` (82 files, about 590 KB). The scene loads textures, so
 `renderer/index.html` now awaits an async scene and `renderer/run.js` serves the game's `art/` folder at `/art/`.
 Drawn half a tile across (like the civilians), turned to its heading; the third and fourth teams are recolored from
-the first two (`recolorArt`), as every robot.
+the first two (`recolorArt`), as every robot. With **Colorblind colors** on (`js/colorblind.js`) the red, green and purple
+teams wear orange (`@5`), yellow (`@6`) and purple (`@3`) versions, made from the same two pictures: no art of its own.
 
 | Key | What | How it's drawn |
 |---|---|---|

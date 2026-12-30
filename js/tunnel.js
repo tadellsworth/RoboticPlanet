@@ -453,14 +453,14 @@ function tunPlan(ctx, ox, oy, z) {
       if (fixed < list.length) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; for (let k = fixed; k < list.length; k++) { const t = list[k]; ctx.fillRect(ox + (t % S.W) * z + z * 0.3, oy + tunRow((t / S.W) | 0) * z + z * 0.3, z * 0.4, z * 0.4); } }
       for (const [k, t] of F.pts.entries()) {
         const [x, y] = tunPt(t, ox, oy, z);
-        ctx.fillStyle = k === 0 ? '#9dffb8' : '#ffd36b'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+        ctx.fillStyle = cbc(k === 0 ? '#9dffb8' : '#ffd36b'); ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(x, y, Math.max(4, z * 0.16), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
       const e = list[list.length - 1], [ex, ey] = tunPt(e, ox, oy, z);
-      if (list.length >= 3) { ctx.strokeStyle = why ? '#ff6b6b' : '#9dffb8'; ctx.lineWidth = 2.5; ctx.strokeRect(ex - z * 0.45, ey - z * 0.45, z * 0.9, z * 0.9); }
+      if (list.length >= 3) { ctx.strokeStyle = cbc(why ? '#ff6b6b' : '#9dffb8'); ctx.lineWidth = 2.5; ctx.strokeRect(ex - z * 0.45, ey - z * 0.45, z * 0.9, z * 0.9); }
     } else if (F.hover >= 0) {
       const [x, y] = tunPt(F.hover, ox, oy, z), h = boreEntry(F.hover), ok = u && !tunEndWhy(h) && (S.owner[h] < 0 || S.owner[h] === ME);
-      ctx.strokeStyle = ok ? '#9dffb8' : '#ff6b6b'; ctx.lineWidth = 2.5; ctx.strokeRect(x - z * 0.45, y - z * 0.45, z * 0.9, z * 0.9);
+      ctx.strokeStyle = cbc(ok ? '#9dffb8' : '#ff6b6b'); ctx.lineWidth = 2.5; ctx.strokeRect(x - z * 0.45, y - z * 0.45, z * 0.9, z * 0.9);
     }
   }
 }

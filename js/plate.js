@@ -288,7 +288,7 @@ function plateBar(ctx, u, x, y, z) {
   const w = z * 0.4, x0 = x - z * 0.2, y0 = y - z * 0.36, n = (w * Math.min(u.pl, u.maxHp)) / u.maxHp;
   ctx.save();
   if (!bar) { // (its health is full, so the bar itself isn't there: a faint one, for the blue to follow)
-    ctx.globalAlpha *= 0.45; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x0, y0, w, 3); ctx.fillStyle = '#7bea6b'; ctx.fillRect(x0, y0, w, 3); ctx.globalAlpha /= 0.45;
+    ctx.globalAlpha *= 0.45; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x0, y0, w, 3); ctx.fillStyle = cbc('#7bea6b'); ctx.fillRect(x0, y0, w, 3); ctx.globalAlpha /= 0.45;
   }
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x0 + w, y0 - 0.5, n + 1.5, 4);
   ctx.fillStyle = PLATE_LOOK.blue; ctx.fillRect(x0 + w + 1, y0, n, 3);

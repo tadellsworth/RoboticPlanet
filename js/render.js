@@ -564,7 +564,7 @@ function loadArtKey(key, entry) {
       // The third and fourth teams (green, purple) get the rival's red art recoloured, made the first
       // time it's asked for.
       if (key.includes('@1')) {
-        for (const team of [2, 3]) {
+        for (const team of [2, 3, 5, 6]) {
           const k2 = key.replace('@1', '@' + team);
           if (!Object.prototype.hasOwnProperty.call(ART, k2)) artTeamLater(key, team);
         }
@@ -577,7 +577,7 @@ function loadArtKey(key, entry) {
   }
 }
 
-/** The green or purple team's version of red art `key` (ART[key with @team]): recoloured the first time it's asked for. */
+/** The green or purple team's (or, with colorblind colors on, the orange or yellow one's: CB.art) version of red art `key` (ART[key with @team]): recoloured the first time it's asked for. */
 function artTeamLater(key, team) {
   const k2 = key.replace('@1', '@' + team);
   Object.defineProperty(ART, k2, {
@@ -605,7 +605,7 @@ function applyGoodIcons() {
  * pixels are turned green or purple.
  */
 function recolorArt(red, cyan, team = 2) {
-  const purple = team === 3;
+  const purple = team === 3, warm = team === 5 ? 0.27 : team === 6 ? 0.88 : 0; // (warm: orange's or yellow's green, for js/colorblind.js)
   if (!red) return null;
   const img = red.img, w = img.width, h = img.height;
   const c = document.createElement('canvas');
@@ -633,7 +633,7 @@ function recolorArt(red, cyan, team = 2) {
         f = Math.min(1, (diff - 40) / 80);
         const v = Math.max(r, g, b), lo = Math.min(r, g, b);
         // (Green: full green, a little red and blue. Purple: full blue, more red than green.)
-        const ng = purple ? lo + (v - lo) * 0.26 : v, nr = lo + (v - lo) * (purple ? 0.62 : 0.38), nb = purple ? v : lo + (v - lo) * 0.3;
+        const ng = warm ? lo + (v - lo) * warm : purple ? lo + (v - lo) * 0.26 : v, nr = warm ? v : lo + (v - lo) * (purple ? 0.62 : 0.38), nb = warm ? lo + (v - lo) * 0.05 : purple ? v : lo + (v - lo) * 0.3;
         px[k] = px[k] + (nr - px[k]) * f; px[k + 1] = px[k + 1] + (ng - px[k + 1]) * f; px[k + 2] = px[k + 2] + (nb - px[k + 2]) * f;
         px[k + 3] = px[k + 3] + (cy[k + 3] - px[k + 3]) * f;
       } else {
@@ -641,7 +641,7 @@ function recolorArt(red, cyan, team = 2) {
         const mn = Math.min(g, b), sat = (r - mn) / r;
         if (sat < 0.35) continue;
         f = Math.min(1, (sat - 0.35) / 0.25);
-        const ng = purple ? mn + (r - mn) * 0.22 : r * 0.92, nr = mn + (r - mn) * (purple ? 0.62 : 0.32), nb = purple ? r * 0.97 : mn + (r - mn) * 0.38;
+        const ng = warm ? mn + (r - mn) * warm : purple ? mn + (r - mn) * 0.22 : r * 0.92, nr = warm ? r : mn + (r - mn) * (purple ? 0.62 : 0.32), nb = warm ? mn * 0.8 : purple ? r * 0.97 : mn + (r - mn) * 0.38;
         px[k] = r + (nr - r) * f; px[k + 1] = g + (ng - g) * f; px[k + 2] = b + (nb - b) * f;
       }
     }
@@ -859,7 +859,7 @@ function gpuReset() {
     for (const k of Object.getOwnPropertyNames(ART)) {
       const d = Object.getOwnPropertyDescriptor(ART, k), a = d && d.value;
       if (!a) continue;
-      const tm = /@([23])(?![0-9])/.exec(k);
+      const tm = /@([2356])(?![0-9])/.exec(k);
       if (tm && a.img && a.img.getContext && ART[k.replace(tm[0], '@1')]) { delete ART[k]; artTeamLater(k.replace(tm[0], '@1'), +tm[1]); continue; }
       a.mips = null; a.slices = null; delete a.todv; delete a.graded; delete a.dark; delete a.caveLit; delete a.calm;
     }
@@ -7544,7 +7544,7 @@ function drawCrawler(ctx, face, x, y, s, owner, deployed, odo, working, e) {
  */
 const BASE_TRUCK = { size: 2.1, fade: 2.5, turn: 0.18 };
 function drawBaseTruck(ctx, u, x, y, s) {
-  const m = baseOfTruck(u.id), art = (k) => ART['basetruck-' + k + '@' + u.owner];
+  const m = baseOfTruck(u.id), art = (k) => ART['basetruck-' + k + '@' + artTeam(u.owner)];
   if (!m || !art('f0')) { drawCrawler(ctx, u.face || 0, x, y, s * 1.4, u.owner, false, u.odo || 0, false, u); return; }
   const q = clamp((S.time - m.t) / (m.k === 'pack' ? BASE_MOVE.pack : BASE_MOVE.set), 0, 1), pad = art('pad');
   if (m.k === 'pack') R.basePad = { x: u.x, y: u.y, id: u.id };
@@ -9140,7 +9140,7 @@ function hpBar(ctx, id, frac, x, y, w, h) {
   const ga = ctx.globalAlpha;
   if (!hurt) ctx.globalAlpha = ga * 0.45;
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = frac > 0.6 ? '#7bea6b' : frac > 0.3 ? '#ffd166' : '#ff5a5a';
+  ctx.fillStyle = cbc(frac > 0.6 ? '#7bea6b' : frac > 0.3 ? '#ffd166' : '#ff5a5a');
   ctx.fillRect(x, y, w * Math.min(1, frac), h);
   ctx.globalAlpha = ga;
 }
@@ -9159,6 +9159,7 @@ function drawBot(ctx, u, sx, sy, s) {
     if (u.trade) { const f = u.face; u.face = ang; try { drawTradeFlag(ctx, u, sx + (g.x - u.x) * s, sy + (g.y - u.y) * s, s); } finally { u.face = f; } } // (put back whatever happens: a robot's heading is part of the game)
     return;
   }
+  if (CB.on) cbRing(ctx, u, sx, sy, s); // (js/colorblind.js)
   if (BOTS[u.type].train) { drawRoadTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].crawler) { drawCrawler(ctx, u.face || 0, sx, sy, s, u.owner, false, u.odo || 0, false, u); return; }
   if (BOTS[u.type].grader) { drawGrader(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; }
@@ -11750,14 +11751,14 @@ function render(dtReal) {
     ctx.globalAlpha = E.ok ? 0.8 : 0.45;
     drawViaductDeck(ctx, ox, oy, z, { x: A.i, y: A.j }, { x: E.i, y: E.j }, 1, false);
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = E.ok ? '#9dffb8' : '#ff6b6b'; ctx.lineWidth = 2;
+    ctx.strokeStyle = cbc(E.ok ? '#9dffb8' : '#ff6b6b'); ctx.lineWidth = 2;
     ctx.strokeRect(ox + E.i * z + 1, oy + E.j * z + 1, z - 2, z - 2);
   } else
   // Placing a Ropeway: the cable from the near station to the far end picked so far. (Not a Maglev line: drawMaglevs.)
   if (typeof UI !== 'undefined' && UI.ropeA && R.ropeEnd && UI.placeType !== 'maglev') {
     const A = UI.ropeA, E = R.ropeEnd, ax = ox + (A.i + 0.5) * z, ay = oy + (A.j + 0.5) * z, bx = ox + (E.i + 0.5) * z, by = oy + (E.j + 0.5) * z;
     const c = ropeCurve(ax, ay, bx, by, z);
-    ctx.strokeStyle = E.ok ? '#9dffb8' : '#ff6b6b'; ctx.lineWidth = Math.max(2, z * 0.05);
+    ctx.strokeStyle = cbc(E.ok ? '#9dffb8' : '#ff6b6b'); ctx.lineWidth = Math.max(2, z * 0.05);
     ctx.setLineDash([z * 0.18, z * 0.12]);
     ctx.beginPath(); ctx.moveTo(c.x0, c.y0); ctx.quadraticCurveTo(c.cx, c.cy, c.x1, c.y1); ctx.stroke();
     ctx.setLineDash([]);
@@ -11776,9 +11777,10 @@ function render(dtReal) {
     ctx.globalAlpha = 0.75;
     drawBuilding(ctx, R.ghost.type, ox + (R.ghost.x + gw / 2) * z, oy + (R.ghost.y + gh / 2) * z, z, 0, { built: true, garrison: [], stock: {}, aim: -Math.PI / 2, mdAxis: ns ? 'ns' : 'ew' });
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = R.ghost.ok ? '#9dffb8' : '#ff6b6b';
+    ctx.strokeStyle = cbc(R.ghost.ok ? '#9dffb8' : '#ff6b6b');
     ctx.lineWidth = 2.5;
     ctx.strokeRect(ox + R.ghost.x * z + 1, oy + R.ghost.y * z + 1, gw * z - 2, gh * z - 2);
+    if (CB.on && !R.ghost.ok) { const x0 = ox + R.ghost.x * z + 1, y0 = oy + R.ghost.y * z + 1, x1 = x0 + gw * z - 2, y1 = y0 + gh * z - 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.moveTo(x1, y0); ctx.lineTo(x0, y1); ctx.stroke(); }
   }
   if (typeof drawBlueprint === 'function') drawBlueprint(ctx, ox, oy, z); // (blueprints being picked or placed: js/blueprint.js)
   if (sel && BDEFS[sel.type] && BDEFS[sel.type].burner) drawBoosted(ctx, sel.type, sel.x, sel.y, sel.owner, ox, oy, z);
@@ -12442,7 +12444,7 @@ function drawRouteGhost(ctx, ox, oy, z) {
   ctx.save();
   if (!g.tiles) {
     const x = cx(g.to), y = cy(g.to), r = z * 0.28;
-    ctx.strokeStyle = '#ff5a6e'; ctx.lineWidth = Math.max(2, z * 0.08);
+    ctx.strokeStyle = cbc('#ff5a6e'); ctx.lineWidth = Math.max(2, z * 0.08);
     ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
     ctx.restore();
     return;
@@ -12502,7 +12504,7 @@ function drawDraft(ctx, ox, oy, z, inView) {
       if (!inView(i, j, 1)) continue;
       const x = ox + i * z, y = oy + j * z;
       ctx.fillStyle = 'rgba(255,60,70,0.38)'; ctx.fillRect(x + z * 0.06, y + z * 0.06, z * 0.88, z * 0.88);
-      ctx.strokeStyle = '#ff5a6e'; ctx.strokeRect(x + z * 0.06, y + z * 0.06, z * 0.88, z * 0.88);
+      ctx.strokeStyle = cbc('#ff5a6e'); ctx.strokeRect(x + z * 0.06, y + z * 0.06, z * 0.88, z * 0.88);
       ctx.beginPath(); ctx.moveTo(x + z * 0.3, y + z * 0.3); ctx.lineTo(x + z * 0.7, y + z * 0.7); ctx.moveTo(x + z * 0.7, y + z * 0.3); ctx.lineTo(x + z * 0.3, y + z * 0.7); ctx.stroke();
     }
   }
@@ -12526,7 +12528,7 @@ function drawDraft(ctx, ox, oy, z, inView) {
   if (d.clearDel) for (const t of d.clearDel) {
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 1)) continue;
-    ctx.strokeStyle = '#7dffa0'; ctx.lineWidth = Math.max(1.5, z * 0.06);
+    ctx.strokeStyle = cbc('#7dffa0'); ctx.lineWidth = Math.max(1.5, z * 0.06);
     ctx.beginPath(); ctx.arc(ox + (i + 0.5) * z, oy + (j + 0.5) * z, z * 0.36, 0, Math.PI * 2); ctx.stroke();
   }
   // Sketched Express lanes: an arrow the way each lane runs (a road upgraded in place gets a blue-white outline too).
@@ -12555,7 +12557,7 @@ function drawDraft(ctx, ox, oy, z, inView) {
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 1)) continue;
     const x = ox + i * z, y = oy + j * z;
-    ctx.strokeStyle = '#ff5a6e'; ctx.lineWidth = Math.max(2, z * 0.08);
+    ctx.strokeStyle = cbc('#ff5a6e'); ctx.lineWidth = Math.max(2, z * 0.08);
     ctx.beginPath(); ctx.moveTo(x + z * 0.25, y + z * 0.25); ctx.lineTo(x + z * 0.75, y + z * 0.75); ctx.moveTo(x + z * 0.75, y + z * 0.25); ctx.lineTo(x + z * 0.25, y + z * 0.75); ctx.stroke();
   }
   // Sketched track and road, as they will be laid (drawWaySketch); track marked to take up: a red cross.
@@ -12577,7 +12579,7 @@ function drawDraft(ctx, ox, oy, z, inView) {
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 1)) continue;
     const x = ox + i * z, y = oy + j * z;
-    ctx.strokeStyle = '#ff5a6e'; ctx.lineWidth = Math.max(2, z * 0.08);
+    ctx.strokeStyle = cbc('#ff5a6e'); ctx.lineWidth = Math.max(2, z * 0.08);
     ctx.beginPath(); ctx.moveTo(x + z * 0.25, y + z * 0.25); ctx.lineTo(x + z * 0.75, y + z * 0.75); ctx.moveTo(x + z * 0.75, y + z * 0.25); ctx.lineTo(x + z * 0.25, y + z * 0.75); ctx.stroke();
   }
   // Planned Walls (grey blocks) and Gates (a gap with a striped bar).
@@ -12622,7 +12624,7 @@ function drawDraft(ctx, ox, oy, z, inView) {
     ctx.strokeStyle = cross ? '#7fb2ff' : '#7ae8ff';
     ctx.strokeRect(x + z * 0.1, y + z * 0.1, z * 0.8, z * 0.8);
   }
-  ctx.strokeStyle = '#ff5a6e';
+  ctx.strokeStyle = cbc('#ff5a6e');
   ctx.lineWidth = Math.max(2, z * 0.08);
   for (const t of d.del) {
     const i = t % S.W, j = (t / S.W) | 0;
@@ -12648,13 +12650,13 @@ function drawTraffic(ctx, ox, oy, z, inView) {
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 1)) continue;
     const busy = clamp(HEAT.flow[t] / TRAFFIC_BUSY, 0, 1), v = D ? clamp(tdelRate(t) / TDELAY.red, 0, 1) : busy;
-    const col = v < 0.5 ? mixColor('#3ddc84', '#ffd23d', v * 2) : mixColor('#ffd23d', '#ff4b4b', (v - 0.5) * 2);
+    const col = v < 0.5 ? mixColor(CB.on ? '#4fb4ff' : '#3ddc84', '#ffd23d', v * 2) : mixColor('#ffd23d', CB.on ? '#ff5a1f' : '#ff4b4b', (v - 0.5) * 2);
     ctx.globalAlpha = Math.min(0.9, 0.3 + 0.35 * busy + 0.4 * v);
     ctx.fillStyle = col;
     ctx.fillRect(ox + i * z + z * 0.22, oy + j * z + z * 0.22, z * 0.56, z * 0.56);
     ctx.globalAlpha = 1;
     if (HEAT.jam[t] > TRAFFIC_JAM) {
-      ctx.strokeStyle = `rgba(255,75,75,${0.5 + 0.5 * pulse})`;
+      ctx.strokeStyle = CB.on ? `rgba(255,90,31,${0.5 + 0.5 * pulse})` : `rgba(255,75,75,${0.5 + 0.5 * pulse})`;
       ctx.lineWidth = Math.max(2, z * 0.07);
       ctx.beginPath(); ctx.arc(ox + i * z + z / 2, oy + j * z + z / 2, z * (0.42 + 0.08 * pulse), 0, Math.PI * 2); ctx.stroke();
     }
@@ -13533,14 +13535,14 @@ function drawLandingPick(ctx, ox, oy, z) {
   for (const [spot, picked] of [[R.aimHover, false], [R.landAt, true]]) {
     if (!spot) continue;
     const ok = !landingBlocked(ME, f, spot.i, spot.j), x = ox + spot.i * z, y = oy + spot.j * z;
-    ctx.strokeStyle = !ok ? 'rgba(255,107,107,0.9)' : picked ? '#9dffb8' : 'rgba(157,255,184,0.6)';
+    ctx.strokeStyle = cbc(!ok ? 'rgba(255,107,107,0.9)' : picked ? '#9dffb8' : 'rgba(157,255,184,0.6)');
     ctx.lineWidth = picked ? Math.max(2.5, z * 0.08) : 2;
     ctx.setLineDash(picked ? [] : [z * 0.15, z * 0.1]);
     ctx.strokeRect(x + 2, y + 2, z - 4, z - 4);
     ctx.setLineDash([]);
     if (picked && ok) {
-      ctx.fillStyle = 'rgba(157,255,184,0.18)'; ctx.fillRect(x + 2, y + 2, z - 4, z - 4);
-      ctx.fillStyle = '#9dffb8';
+      ctx.fillStyle = cbc('rgba(157,255,184,0.18)'); ctx.fillRect(x + 2, y + 2, z - 4, z - 4);
+      ctx.fillStyle = cbc('#9dffb8');
       ctx.beginPath(); ctx.moveTo(x + z * 0.5, y + z * 0.2); ctx.lineTo(x + z * 0.68, y + z * 0.5); ctx.lineTo(x + z * 0.5, y + z * 0.42); ctx.lineTo(x + z * 0.32, y + z * 0.5); ctx.closePath(); ctx.fill();
       ctx.fillRect(x + z * 0.47, y + z * 0.42, z * 0.06, z * 0.38);
     }
@@ -13809,7 +13811,7 @@ function drawOrderQueues(ctx, ox, oy, z) {
     const p0 = oqPoint(u.oq[0]);
     if (!p0) continue;
     if (!u.inside && n++ < 80) { // (a line from the robot to the step under way)
-      ctx.strokeStyle = OQ_COLORS[u.oq[0][0]] + '99';
+      ctx.strokeStyle = cbc(OQ_COLORS[u.oq[0][0]]) + '99';
       ctx.beginPath(); ctx.moveTo(ox + u.x * z, oy + u.y * z); ctx.lineTo(ox + p0[0] * z, oy + p0[1] * z); ctx.stroke();
     }
     const key = u.oq.map((st) => st.join(',')).join(';');
@@ -13820,7 +13822,7 @@ function drawOrderQueues(ctx, ox, oy, z) {
     for (let k = 0; k < q.length; k++) {
       const p = oqPoint(q[k]);
       if (!p) continue;
-      const x = ox + p[0] * z, y = oy + p[1] * z, c = OQ_COLORS[q[k][0]];
+      const x = ox + p[0] * z, y = oy + p[1] * z, c = cbc(OQ_COLORS[q[k][0]]);
       if (prev) { ctx.strokeStyle = c + 'cc'; ctx.setLineDash([z * 0.22, z * 0.16]); ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(x, y); ctx.stroke(); }
       ctx.setLineDash([]);
       const rr = Math.max(4, z * 0.22);
@@ -13992,7 +13994,7 @@ function drawCommandView(ctx, ox, oy, z) {
     // Health: a segmented bar.
     const hp = a.max ? a.hp / a.max : 0, seg = 8, sw = (W - 14) / seg;
     for (let k = 0; k < seg; k++) {
-      ctx.fillStyle = (k + 0.5) / seg <= hp ? (hp >= 0.66 ? '#7dffa0' : hp >= 0.33 ? '#ffcf4a' : '#ff6b6b') : 'rgba(157,188,203,0.18)';
+      ctx.fillStyle = (k + 0.5) / seg <= hp ? cbc(hp >= 0.66 ? '#7dffa0' : hp >= 0.33 ? '#ffcf4a' : '#ff6b6b') : 'rgba(157,188,203,0.18)';
       ctx.fillRect(x + 7 + k * sw, y + H - 8, sw - 2, 4);
     }
     UI.cmdIcons.push({ n: g.n, x, y, w: W, h: H });
@@ -15078,7 +15080,7 @@ function drawEffects(ctx, ox, oy, z) {
       }
       case 'ring': {
         ctx.globalAlpha = 1 - k;
-        ctx.strokeStyle = f.color || '#fff'; ctx.lineWidth = 3;
+        ctx.strokeStyle = cbc(f.color || '#fff'); ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(x, y, z * (f.r || 1) * (0.3 + k), 0, Math.PI * 2); ctx.stroke();
         break;
       }
@@ -16055,7 +16057,7 @@ function drawMaglevPreview(ctx, ox, oy, z, E) {
   for (const [i, j] of ends) {
     const fx = i + 0.5, fy = j + 0.5, far = S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
     if (!far) { ctx.save(); ctx.globalAlpha = 0.6; drawBuilding(ctx, 'magterm', ox + fx * z, oy + fy * z, z, ME, { built: true, garrison: [], stock: {} }); ctx.restore(); }
-    ctx.save(); ctx.strokeStyle = E.ok ? '#9dffb8' : '#ff6b6b'; ctx.lineWidth = 2;
+    ctx.save(); ctx.strokeStyle = cbc(E.ok ? '#9dffb8' : '#ff6b6b'); ctx.lineWidth = 2;
     ctx.strokeRect(ox + i * z + 1, oy + j * z + 1, z - 2, z - 2); ctx.restore();
   }
   if (E.via) magLabel(ctx, ox + (E.via.i + 0.5) * z, oy + (E.via.j - 0.3) * z, 'hub', MAG_SPOT.ok, z);
@@ -18171,15 +18173,15 @@ function drawAirdropPick(ctx, ox, oy, z) {
   for (const [spot, picked] of [[R.aimHover, false], [R.dropAt, true]]) {
     if (!spot) continue;
     const ok = !airdropBlocked(ME, u, UI.dropKind, spot.i, spot.j), x = ox + spot.i * z, y = oy + spot.j * z;
-    ctx.strokeStyle = ok ? 'rgba(157,255,184,0.5)' : 'rgba(255,107,107,0.5)'; ctx.lineWidth = Math.max(1.5, z * 0.04);
+    ctx.strokeStyle = cbc(ok ? 'rgba(157,255,184,0.5)' : 'rgba(255,107,107,0.5)'); ctx.lineWidth = Math.max(1.5, z * 0.04);
     ctx.setLineDash([z * 0.2, z * 0.15]);
     ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(x + z / 2, y + z / 2); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.strokeStyle = !ok ? 'rgba(255,107,107,0.9)' : picked ? '#9dffb8' : 'rgba(157,255,184,0.6)';
+    ctx.strokeStyle = cbc(!ok ? 'rgba(255,107,107,0.9)' : picked ? '#9dffb8' : 'rgba(157,255,184,0.6)');
     ctx.lineWidth = picked ? Math.max(2.5, z * 0.08) : 2;
     if (UI.dropKind === 'outpost' && ok) { ctx.beginPath(); ctx.arc(x + z / 2, y + z / 2, (BDEFS.dropost.terr + 0.5) * z, 0, Math.PI * 2); ctx.stroke(); }
     ctx.strokeRect(x + 2, y + 2, z - 4, z - 4);
-    if (picked && ok) { ctx.fillStyle = 'rgba(157,255,184,0.18)'; ctx.fillRect(x + 2, y + 2, z - 4, z - 4); drawCanopy(ctx, x + z / 2, y + z * 0.3, z * 0.28, y + z * 0.75, '#9dffb8'); }
+    if (picked && ok) { ctx.fillStyle = cbc('rgba(157,255,184,0.18)'); ctx.fillRect(x + 2, y + 2, z - 4, z - 4); drawCanopy(ctx, x + z / 2, y + z * 0.3, z * 0.28, y + z * 0.75, '#9dffb8'); }
   }
 }
 
@@ -18207,10 +18209,10 @@ function drawMastDropPick(ctx, ox, oy, z, u) {
       ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(ox + (lk.x + 0.5) * z, oy + (lk.y + 0.5) * z, z * 0.7, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.strokeStyle = !ok ? 'rgba(255,107,107,0.9)' : picked ? '#9dffb8' : 'rgba(157,255,184,0.6)';
+    ctx.strokeStyle = cbc(!ok ? 'rgba(255,107,107,0.9)' : picked ? '#9dffb8' : 'rgba(157,255,184,0.6)');
     ctx.lineWidth = picked ? Math.max(2.5, z * 0.08) : 2;
     ctx.strokeRect(x + 2, y + 2, z - 4, z - 4);
-    if (picked && ok) { ctx.fillStyle = 'rgba(157,255,184,0.18)'; ctx.fillRect(x + 2, y + 2, z - 4, z - 4); }
+    if (picked && ok) { ctx.fillStyle = cbc('rgba(157,255,184,0.18)'); ctx.fillRect(x + 2, y + 2, z - 4, z - 4); }
   }
 }
 
@@ -18233,7 +18235,7 @@ function drawNapalmPick(ctx, ox, oy, z) {
       ctx.fillStyle = S.fert[t] ? `rgba(255,120,30,${picked ? 0.5 : 0.38})` : 'rgba(255,170,90,0.13)';
       ctx.fillRect(ox + (t % S.W) * z + 1, oy + ((t / S.W) | 0) * z + 1, z - 2, z - 2);
     }
-    ctx.strokeStyle = !ok ? 'rgba(255,107,107,0.9)' : picked ? '#ff9a3c' : 'rgba(255,154,60,0.7)';
+    ctx.strokeStyle = cbc(!ok ? 'rgba(255,107,107,0.9)' : picked ? '#ff9a3c' : 'rgba(255,154,60,0.7)');
     ctx.lineWidth = picked ? Math.max(2.5, z * 0.07) : 2;
     ctx.beginPath(); ctx.arc(cx, cy, (NAPALM.radius + 0.2) * z, 0, Math.PI * 2); ctx.stroke();
   }
@@ -18245,7 +18247,7 @@ function drawScorchPick(ctx, ox, oy, z) {
     if (!spot || !inMap(spot.i, spot.j)) continue;
     const ok = !scorchTileWhy(tIdx(spot.i, spot.j), ME), x = ox + spot.i * z, y = oy + spot.j * z;
     if (ok) { ctx.fillStyle = `rgba(255,120,30,${picked ? 0.45 : 0.28})`; ctx.fillRect(x + 2, y + 2, z - 4, z - 4); }
-    ctx.strokeStyle = !ok ? 'rgba(255,107,107,0.9)' : picked ? '#ff9a3c' : 'rgba(255,154,60,0.75)';
+    ctx.strokeStyle = cbc(!ok ? 'rgba(255,107,107,0.9)' : picked ? '#ff9a3c' : 'rgba(255,154,60,0.75)');
     ctx.lineWidth = picked ? Math.max(2.5, z * 0.07) : 2;
     ctx.strokeRect(x + 2, y + 2, z - 4, z - 4);
   }
@@ -18331,9 +18333,9 @@ function drawFeedLink(ctx, ox, oy, z, ai, aj, bi, bj, goods, moving, preview, du
   ctx.save();
   ctx.translate(ax, ay); ctx.rotate(ang);
   if (preview) {
-    ctx.strokeStyle = '#9dffb8'; ctx.lineWidth = Math.max(2, z * 0.06); ctx.setLineDash([z * 0.12, z * 0.08]);
+    ctx.strokeStyle = cbc('#9dffb8'); ctx.lineWidth = Math.max(2, z * 0.06); ctx.setLineDash([z * 0.12, z * 0.08]);
     ctx.beginPath(); ctx.moveTo(len * 0.18, 0); ctx.lineTo(len * 0.82, 0); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#9dffb8'; ctx.beginPath(); ctx.moveTo(len * 0.82, 0); ctx.lineTo(len * 0.72, -z * 0.09); ctx.lineTo(len * 0.72, z * 0.09); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = cbc('#9dffb8'); ctx.beginPath(); ctx.moveTo(len * 0.82, 0); ctx.lineTo(len * 0.72, -z * 0.09); ctx.lineTo(len * 0.72, z * 0.09); ctx.closePath(); ctx.fill();
     goods.forEach((g, k) => { ctx.fillStyle = GOOD[g].color; ctx.beginPath(); ctx.arc(len * 0.5, (k - (goods.length - 1) / 2) * z * 0.16 - z * 0.16, Math.max(3, z * 0.065), 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.stroke(); });
     ctx.restore();
     return;

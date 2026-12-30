@@ -338,6 +338,7 @@ function initWallClock() {
 }
 
 function initPolish() {
+  initColorblind(); // (js/colorblind.js)
   initWallClock();
   const sw = () => pauseSwitch('p-hpbars', R.hpBars);
   sw();

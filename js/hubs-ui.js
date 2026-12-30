@@ -474,7 +474,7 @@ function linkGhost(ctx, t, type, ox, oy, z, far) {
   const [x, y] = tunPt(t, ox, oy, z);
   ctx.save();
   if (!far && z >= 12) { ctx.globalAlpha = 0.72; drawBuilding(ctx, type, x, y, z, ME, { built: true, garrison: [], stock: {} }); }
-  ctx.globalAlpha = far ? 0.55 : 1; ctx.strokeStyle = LINK.go; ctx.lineWidth = Math.max(1.5, Math.min(2.5, z * 0.07)); ctx.beginPath(); ctx.roundRect(x - z * 0.46, y - z * 0.46, z * 0.92, z * 0.92, z * 0.1);
+  ctx.globalAlpha = far ? 0.55 : 1; ctx.strokeStyle = cbc(LINK.go); ctx.lineWidth = Math.max(1.5, Math.min(2.5, z * 0.07)); ctx.beginPath(); ctx.roundRect(x - z * 0.46, y - z * 0.46, z * 0.92, z * 0.92, z * 0.1);
   if (far) { ctx.fillStyle = 'rgba(8,12,10,0.45)'; ctx.fill(); }
   ctx.stroke(); ctx.restore();
 }
@@ -535,7 +535,7 @@ function linkHover() {
 /** A small mark for a cave's state, r its half size: 'ok' a chain's two links joined, 'cut' pulled apart (supMark). */
 function linkMark(ctx, x, y, r, kind) {
   if (kind === 'cut') { supMark(ctx, x, y, r, 'cut'); return; }
-  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.7); ctx.strokeStyle = LINK.ok; ctx.lineWidth = Math.max(1.3, r * 0.26);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.7); ctx.strokeStyle = cbc(LINK.ok); ctx.lineWidth = Math.max(1.3, r * 0.26);
   for (const s of [-1, 1]) { ctx.beginPath(); ctx.roundRect(s * r * 0.42 - r * 0.62, -r * 0.36, r * 1.24, r * 0.72, r * 0.36); ctx.stroke(); }
   ctx.restore();
 }
