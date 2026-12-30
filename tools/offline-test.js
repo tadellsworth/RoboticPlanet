@@ -30,7 +30,8 @@ const server = http.createServer((q, r) => {
   // (each opening may show another scene behind the menu, whose own pictures are new to this browser: only files asked for twice count)
   let seen = new Set(v.asked); const again = (w) => w.asked.filter((u) => seen.has(u) && !['index.html', 'files.json', 'sw.js', 'build.txt'].includes(u));
   v = await open(); check('opened again with nothing new: only what this browser never had', v.up && !v.errs.length && v.n < 400 && (old || !again(v).length), `${v.n} requests, ${again(v).length} of them a second time ${again(v).slice(0, 5)} ${v.errs}`); await v.p.close();
-  v = await open(); check('...and once more', v.up && !v.errs.length && v.n < 400, `${v.n} requests`);
+  for (const u of v.asked) seen.add(u); // (how many are new hangs on the scene drawn behind the menu, so what counts is that nothing comes twice)
+  v = await open(); check('...and once more', v.up && !v.errs.length && (old || !again(v).length), `${v.n} requests, ${again(v).length} of them a second time ${again(v).slice(0, 5)}`);
   await v.p.close();
   const now = fs.readFileSync(path.join(ROOT, 'js/util.js')) + '\nwindow.NEWER = 1;\n'; extra['js/util.js'] = now; L['js/util.js'] = require('crypto').createHash('sha1').update(now).digest('hex').slice(0, 12);
   v = await open(); check('a release: the changed file is asked for, and used at once', v.up && v.asked.includes('js/util.js') && !v.asked.includes('js/defs.js') && (await v.p.evaluate(() => window.NEWER === 1)), `${v.n} requests`); await v.p.close();
