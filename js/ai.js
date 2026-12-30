@@ -1460,11 +1460,12 @@ function aiThink(p) {
   // Flak once a rival has aircraft: two Flak Guns by the Command Base (and Ammo to feed them).
   // (Out in space: Gunships, or a rival's Launch Pad from AI_SPACE.pd, and Point-Defence in the Flak Gun's place.)
   const airGun = S.space ? 'pdturret' : 'flak';
+  const lanterns = !!S.horde && !!S.horde.lan && ((counts.turret || 0) > 0 || hordeLanternNext() - S.horde.n <= 1); // (Horde: Lanterns announced, which only Flak Guns stop (LANTERN): after its first Pulse Turret, or when one comes next)
   const enemyAir = S.space ? S.bots.some((u) => !u.dead && foes(u.owner, p) && BOTS[u.type].gunship) || (S.time >= AI_SPACE.pd && S.buildings.some((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].pad)) : S.bots.some((u) => !u.dead && foes(u.owner, p) && BOTS[u.type].air) ||
-    S.buildings.some((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].airfield);
-  if (enemyAir && S.mode !== 'colony' && (counts[airGun] || 0) < 2 && !plan.some(([t]) => t === airGun)) plan = [[airGun, 2]].concat(plan); // (a copy: AI_PLAN is shared)
+    S.buildings.some((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].airfield) || lanterns;
+  if (enemyAir && (S.mode !== 'colony' || lanterns) && (counts[airGun] || 0) < 2 && !plan.some(([t]) => t === airGun)) plan = [[airGun, 2]].concat(plan); // (a copy: AI_PLAN is shared)
   // The first Flak Gun doesn't wait for a free site (nothing else goes past the usual limit for it).
-  const flakFirst = enemyAir && S.mode !== 'colony' && !counts[airGun], capBefore = Math.max(siteCap, maxSites + 1);
+  const flakFirst = enemyAir && (S.mode !== 'colony' || lanterns) && !counts[airGun], capBefore = Math.max(siteCap, maxSites + 1);
   if (flakFirst) siteCap = Math.max(capBefore, sites + 1);
   // Uplinks: the Bunker for an Uplink it holds goes first, past the usual limit on sites, once they're nearly online.
   // (High Relay: the guns on the peak's top too, aiPeakGun, as soon as it is held.)

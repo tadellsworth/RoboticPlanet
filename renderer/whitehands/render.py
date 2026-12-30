@@ -17,7 +17,7 @@ todo = []
 for key, c, an, tt in F:  # (a frame at each time of day in turn: its body is built once, murmur_dark.js meshed)
     for t in TODS:
         n = key + ('' if t == 'day' else '--' + t)
-        if not os.path.exists(f'{OUT}/{n}.png'): todo.append((n, f"murmur_dark:::{n}:v=mask&c={c}&a={an}&t={tt}&charge=0.3&det={1.25 if c == 'harrow' else 1.45}" + ('' if t == 'day' else f'&tod={t}')))
+        if not os.path.exists(f'{OUT}/{n}.png'): todo.append((n, f"murmur_dark:::{n}:v=mask&c={'bat&look=lantern&w=15.6' if c == 'lantern' else c}&a={an}&t={tt}&charge=0.3&det={1.25 if c in ('harrow', 'lantern') else 1.45}" + ('' if t == 'day' else f'&tod={t}')))
 def batch(L):
     r = subprocess.run(['node', 'run.js', OUT, *[q for _, q in L]], capture_output=True, text=True)
     if 'ERROR' in r.stdout + r.stderr: print((r.stdout + r.stderr)[:2000], flush=True)
@@ -32,7 +32,7 @@ def glow(path, px):  # the glow pass bloomed: a sharp core and two halos
 def save(im, rel, q):
     p = os.path.join(ART, rel); os.makedirs(os.path.dirname(p), exist_ok=True); im.save(p, 'WEBP', quality=q, method=6)
 def stage(f):
-    key, c, an, _ = f; px = 512 if c == 'harrow' else 256
+    key, c, an, _ = f; px = 512 if c in ('harrow', 'lantern') else 256
     for t in TODS:
         p = f"{OUT}/{key}{'' if t == 'day' else '--' + t}.png"
         if not os.path.exists(p): continue
@@ -40,7 +40,7 @@ def stage(f):
         if key.startswith('murmur-dead'): w = round(im.width * 1.2 / 2) * 2; b = Image.new('RGBA', (w, w)); b.paste(im, ((w - im.width) // 2,) * 2); im = b  # (the game draws the dead 1.2 times the living one's frame)
         a = np.asarray(im).astype(np.float32); pm = Image.fromarray(np.concatenate([a[..., :3] * a[..., 3:] / 255, a[..., 3:]], -1).round().astype(np.uint8), 'RGBA').resize((px, px), Image.LANCZOS)
         a = np.asarray(pm).astype(np.float32); im = Image.fromarray(np.concatenate([np.clip(a[..., :3] * 255 / np.maximum(a[..., 3:], 1), 0, 255), a[..., 3:]], -1).round().astype(np.uint8), 'RGBA')
-        save(im, ('' if t == 'day' else f'tod/{t}/') + f'bots/{key}.webp', 66 if c != 'harrow' else 60)
+        save(im, ('' if t == 'day' else f'tod/{t}/') + f'bots/{key}.webp', 66 if c not in ('harrow', 'lantern') else 60)
     p = f'{OUT}/{key}--night.glow.png'
     return (key, c, glow(p, px)) if os.path.exists(p) and not key.startswith('murmur-dead') else None
 if '--no-stage' not in a:

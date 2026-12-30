@@ -324,6 +324,9 @@ const BOTS = {
   // campaigns, now and then a long game on Active). Not a nest's: it walks at a colony and only a real army stops it.
   harrow:   { name: 'Harrow', plural: 'Harrows', speed: WORKER_SPEED * 0.45, hp: 240, wild: true, bite: 10, behemoth: true,
     desc: 'The largest Murmur. It walks straight at a colony and tears up the roads, track and pipes it crosses. Every few seconds it slams the ground, which stuns every robot within 3 tiles, destroys the Walls there and badly damages the guns and buildings. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it. Railgunners, Mortar Pits and Torches do full damage, and a Missile takes a quarter of its health. A pack comes with it, and Scuttlers riding on its back drop off when it slams. Only a large army can stop it. Fight it in the open, with your robots spread out, before it reaches your walls.' },
+  // The one that flies (LANTERN; lanternTick in js/sim.js): Horde's Commander and Warlord waves only.
+  lantern:  { name: 'Lantern', plural: 'Lanterns', speed: WORKER_SPEED * 1.1, hp: 165, wild: true, bite: 0, lantern: true,
+    desc: 'The only Murmur that flies. It comes in Horde, in the later Commander and Warlord waves. It flies over your Walls to a Generator or Fuel Station, comes down over it and drains the power for 20 seconds, then flies to the next. With none left it attacks your Command Base. Flak Guns hit it at any time. Warbots and your other armed robots can hit it only while it drains. Pulse Turrets, Minigun Nests, Bunkers and Mortar Pits can\'t hit it.' },
 };
 const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
 /*
@@ -2653,7 +2656,7 @@ const BDEFS = {
     mortar: { reload: 5, shells: 3, damage: 6, splash: 1.5, splashDamage: 3, most: 6, flight: 1.6, bld: 3 }, // (bld: what a shell does to a building it's aimed at: see ORDERS.focus)
   },
   flak: {
-    name: 'Flak Gun', desc: 'An anti-aircraft gun. It fires bursting shells at enemy aircraft within 7 tiles. Each burst damages every aircraft within about a tile of it. A plane can survive one quick pass, so build several together. When no aircraft is in reach, it shoots down enemy Mass Driver canisters. It can\'t hit anything on the ground. Fires Ammo (8 shells each).',
+    name: 'Flak Gun', desc: 'An anti-aircraft gun. It fires bursting shells at enemy aircraft within 7 tiles. Each burst damages every aircraft within about a tile of it. A plane can survive one quick pass, so build several together. When no aircraft is in reach, it shoots down enemy Mass Driver canisters. In Horde it is the only gun that can hit a Lantern. It can\'t hit anything on the ground. Fires Ammo (8 shells each).',
     cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 14, buildTime: 10, war: true,
     flak: { reload: 1.0, shells: 8, salvo: 2, damage: 4, splash: 1.0, speed: 14, scatter: 0.7 },
   },
@@ -3695,7 +3698,7 @@ const MURMUR = {
   fair: [0.5, 1],
   bold: {
     threatR: 5, hitFor: 2, packR: 4, engage: 1.5, robotW: 4, gunW: 3, avoidFor: 3, avoidMost: 2,
-    w: { scuttler: 1, brute: 4, leech: 0.5, spitter: 1.5, sapper: 3, harrow: 30 },
+    w: { scuttler: 1, brute: 4, leech: 0.5, spitter: 1.5, sapper: 3, harrow: 30, lantern: 6 },
     nightFrom: 3, perNight: 0.25, nightMost: 2.2, powerRef: 40, powerMin: 0.6, powerMost: 1.6, exitNight: 4, exitNight2: 6, waveNight: 4,
     huntFrom: 4, huntEvery: 40, teamN: 2, teamBrute: 5, teams: [1, 0.5, 4], huntR: 40,
     hordeFrom: 5, hordeEvery: 35, hordeN: 2, idle: 8, quarryR: 6,
@@ -3852,8 +3855,8 @@ const HORDE = {
     easy:    { mult: 0.6, ramp: 0,     gap: [210, 5, 120] },
     medium:  { mult: 0.8, ramp: 0.01,  gap: [195, 6, 105] },
     normal:  { mult: 1.0, ramp: 0.025, gap: [180, 6, 90] },
-    hard:    { mult: 1.3, ramp: 0.04,  gap: [165, 7, 70] },
-    warlord: { mult: 1.7, ramp: 0.07,  gap: [130, 7, 40], endless: true, uncapped: true, queue: 1500 },
+    hard:    { mult: 1.3, ramp: 0.04,  gap: [165, 7, 70], lantern: [11, 17] },
+    warlord: { mult: 1.7, ramp: 0.07,  gap: [130, 7, 40], endless: true, uncapped: true, queue: 1500, lantern: [9, 15] },
   },
   kinds: {
     scuttler: { from: 1, base: 4, per: 2, cap: 140 },
@@ -3886,13 +3889,27 @@ const HORDE = {
  */
 const FALLEN = { armor: 0.3, crew: { worker: 6, hauler: 3, warbot: 4, bulwark: 1 }, hordeCrew: { worker: 2, warbot: 4 },
   goods: { cement: 20, alloy: 12, chip: 6, fuel: 10, ammo: 10 }, prizeKeep: 4, retake: { r: 3, secs: 35, decay: 2 } };
+/*
+ * The Lantern (BOTS.lantern, the owner's rules of Dec 30 2026): the one Murmur that flies, in Horde only. A level's
+ * `lantern` (HORDE.levels) is [the first wave with one, the first with two]; they come every `every` waves from the first
+ * and never more than two in a wave, whatever the level or the number of players (side by side: one for each colony).
+ *   ahead   the first ones are announced this many waves early, in time to build Flak Guns
+ *   feed    seconds it drains one Generator or Fuel Station before it flies to the next
+ *   low     how high it hovers while it drains (1: flying), where armed robots can hit it; climb: seconds between the two
+ *   turn    radians a second it can turn; glow: how much brighter it gets a second while it drains
+ *   base    armor a second the Command Base loses under it (before HORDE.baseTakes), once there is no power left to drain
+ *   lie     seconds one lies where it fell
+ */
+const LANTERN = { every: 3, ahead: 3, feed: 20, low: 0.22, climb: 1.4, turn: 1.3, glow: 0.015, base: 1.2, lie: 90 };
+/** How many Lanterns wave n has at level k. */
+function hordeLanterns(n, k) { const L = hordeLevel(k).lantern; return L && n >= L[0] && (n - L[0]) % LANTERN.every === 0 ? (n >= L[1] ? 2 : 1) : 0; }
 /** The Horde level's numbers (HORDE.levels) for a difficulty key. */
 function hordeLevel(k) { return HORDE.levels[k] || HORDE.levels.normal; }
 /** Whether Horde has waves at level k (up to Warlord: a Sovereign pick plays Warlord waves). */
 function hordeLevelOn(k) { return Object.prototype.hasOwnProperty.call(HORDE.levels, k); }
 /** The Long haul map type's index (Horde is played on it; co-op side by side on Long Haul 2v2: `pair`). */
 function hordeShape(pair) { return Math.max(0, SHAPE_PRESETS.findIndex((P) => P.name === (pair ? HORDE.pair.shape : HORDE.shape))); }
-/** Wave n's Murmur at level k (`mul`: co-op's scale, S.horde.mul): { scuttler, brute, leech, spitter, sapper, harrow } (whole numbers; kinds not in it yet are left out). */
+/** Wave n's Murmur at level k (`mul`: co-op's scale, S.horde.mul): { scuttler, brute, leech, spitter, sapper, harrow, lantern } (whole numbers; kinds not in it yet are left out). */
 function hordeWave(n, k, mul = 1) {
   const L = hordeLevel(k), boss = n % HORDE.boss.every === 0, grow = 1 + L.ramp * (n - 1), out = {};
   for (const type in HORDE.kinds) {
@@ -3902,6 +3919,7 @@ function hordeWave(n, k, mul = 1) {
     out[type] = L.uncapped ? count : Math.min(Math.round(K.cap * Math.max(1, mul)), count);
   }
   if (boss) out.harrow = HORDE.boss.harrows + (n >= HORDE.boss.twoFrom && L.mult >= HORDE.boss.twoMult ? 1 : 0);
+  if (hordeLanterns(n, k)) out.lantern = hordeLanterns(n, k); // (never scaled: LANTERN)
   return out;
 }
 /** The most of the waves' Murmur waiting in the Maw at once at level k (HORDE.queueMost, or the level's `queue`). */
@@ -4188,6 +4206,7 @@ const FLAVOR = {
   leech: 'The lights dim as it drinks. It hums. No one has identified the tune.',
   spitter: 'The residue is conductive. The Lab would like a sample that is not still moving.',
   sapper: 'The Walls were rated for anything that comes over them. It knocks first.',
+  lantern: 'It has the wings of nothing else here. They are hands.',
   harrow: 'The Lab counted the voices in it, and asked to count again.',
   // Neutral ground (not buildings anyone owns)
   post: 'Accord rates honored. Ledger open to the holder of record.',

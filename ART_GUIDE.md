@@ -923,7 +923,8 @@ Same camera angle, lighting, materials and scale as the Smelter.
 LORE.md, "Art brief: the Murmur", with every step in `renderer/whitehands/`; the nests: `renderer/b/murmur_moles.js`)
 
 They are not animals and not quite human. Skin, soil and stone only: no fur, shells, extra legs or slime. Only the Lantern
-has wings (skin between long white fingers; the owner's pick, Dec 30 2026, `renderer/b/murmur_bat.js`, `look=lantern`; not in the game yet).
+has wings (skin between long white fingers; the owner's pick, Dec 30 2026, `renderer/b/murmur_bat.js`, `look=lantern`): Horde's flier, 512x512, `lantern-f0..15` flying, `-down-` coming
+over a building, `-feed-`, `-fall-` (the last is the body), each with its `-glow`; made by `renderer/whitehands/render.py --only lantern`.
 
 - **Body.** Black and starved: ribs, a standing spine, joints too big for the limbs. It goes on its hands.
 - **Hands.** White, too long, five jointed fingers. They are what you see first.

@@ -765,7 +765,8 @@ const ART_MANIFEST = {
       leech: { '': 8, idle: 8, hit: 7, die: 5, feed: 8 },
       spitter: { '': 8, idle: 8, hit: 7, die: 5, spit: 7 },
       sapper: { '': 8, idle: 8, hit: 7, die: 5, dig: 8, under: 6, up: 10 },
-      harrow: { '': 24, idle: 12, slam: 25, bite: 8, hurt: 4, die: 15, up: 23, fall: 1 } };
+      harrow: { '': 24, idle: 12, slam: 25, bite: 8, hurt: 4, die: 15, up: 23, fall: 1 },
+      lantern: { '': 16, down: 6, feed: 12, fall: 8 } }; // (512x512, Horde's flier: renderer/b/murmur_bat.js)
     for (const c in F) for (const p in F[c]) for (let f = 0; f < F[c][p]; f++) { const k = `${c}-${p ? p + '-' : ''}f${f}`; o[k] = `bots/${k}.webp`; o[k + '-glow'] = `bots/${k}-glow.webp`; }
     // (the Harrow's, 512x512, drawn 4.8 tiles across, eight walking frames: renderer/b/murmur_behemoth.js; and the marks it leaves on the
     // ground, the cave-in crater where it came up and the slam's broken ground, both with their light)

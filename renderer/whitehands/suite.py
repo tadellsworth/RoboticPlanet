@@ -33,6 +33,8 @@ SUITE = {
 for a in ('slam', 'die', 'up'): SUITE['harrow'][a] = fine(SUITE['harrow'][a])
 SIZE = {'scuttler': 0.82, 'brute': 1.2, 'leech': 1.0, 'spitter': 0.95, 'sapper': 1.15, 'harrow': 5.4}  # the frame's width in tiles
 STRIDE = {'scuttler': 0.42, 'brute': 0.44, 'leech': 0.37, 'spitter': 0.364, 'sapper': 0.43, 'harrow': 1.8}  # tiles a whole walking cycle covers
+# the Lantern (renderer/b/murmur_bat.js): it came later, so apply.py doesn't know it. Its wingbeat is its walk.
+LANTERN = {'walk': {'t': loop(16)}, 'down': {'t': [round(k / 7, 4) for k in range(1, 7)]}, 'feed': {'t': loop(12)}, 'fall': {'t': span(8, 0.1, 1.0)}}
 def name(c, a, k): return f'{c}-f{k}' if a == 'walk' else f'{c}-fall-f0' if (c, a) == ('harrow', 'dead') else f'{c}-{a}-f{k}'
 def frames():
     """(key, creature, action, t) for every frame, the dead ones too"""
@@ -43,4 +45,6 @@ def frames():
     yield 'murmur-dead-brute', 'brute', 'dead', 1
     for c in ('leech', 'spitter', 'sapper'): yield 'murmur-dead-' + c, c, 'dead', 1  # (new: today they all leave a Scuttler's body)
     yield 'harrow-fall-f0', 'harrow', 'dead', 1
+    for a, d in LANTERN.items():
+        for k, t in enumerate(d['t']): yield name('lantern', a, k), 'lantern', 'fly' if a == 'walk' else a, t
 if __name__ == '__main__': print(len(list(frames())), 'frames')

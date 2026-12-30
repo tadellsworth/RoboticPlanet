@@ -20,7 +20,7 @@ const MIX = VAR === 'mask' || VAR === 'dusk', PALE = VAR === 'crawler' || MIX;
 const L_NIGHT = Q.get('tod') === 'night', AN = Q.get('a'), T = +(Q.get('t') || 0), CH = 0.4 + 0.6 * +(Q.get('charge') || 1), // (charge: how lit it is; the game's frames are drawn hungry, 0.3, and it adds the light)
   dimC = (c) => (CH === 1 ? c : '#' + new THREE.Color(c).multiplyScalar(CH).getHexString()), DET = +(Q.get('det') || 1);
 const GAME = CLS === 'deep' && !HERO ? Q.get('game') || 'nest' : '';
-export const config = GAME ? { pad: false, size: GAME === 'nest' ? 1024 : 1536 } : { pad: false, size: HERO || CLS === 'bat' || (HAR && !AN) ? 2048 : 1024, lights: !HERO };
+export const config = GAME ? { pad: false, size: GAME === 'nest' ? 1024 : 1536 } : { pad: false, size: HERO || (CLS === 'bat' && !AN) || (HAR && !AN) ? 2048 : 1024, lights: !HERO };
 const { abs, min, max, sqrt, hypot, sin, cos, PI, floor } = Math;
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
@@ -109,7 +109,7 @@ const ANIM = {
   dig: { y: [[0, 0.75]], n: [[0, [0.15, -0.55, 0.08]], [0.5, [0.15, -0.55, -0.08]], [1, [0.15, -0.55, 0.08]]], f: [[0, [0.75, -0.65, 0]]], h: [[0, [0, -0.15, 0]]], L: [[0, [0.2, 0.75, 0, 1]], [0.25, [0.35, 0.55, 0.15, 0.4]], [0.5, [-0.75, 0.75, 0.1, 0]], [0.75, [-0.35, 1.4, -0.35, 1]], [1, [0.2, 0.75, 0, 1]]], R: [[0, [-0.75, 0.75, -0.1, 0]], [0.25, [-0.35, 1.4, 0.35, 1]], [0.5, [0.2, 0.75, 0, 1]], [0.75, [0.35, 0.55, -0.15, 0.4]], [1, [-0.75, 0.75, -0.1, 0]]] },
 };
 const MOUND = AN === 'under', SOIL = AN === 'up' || AN === 'dig' || MOUND;
-if (AN) {
+if (AN && CLS !== 'bat') {
   const g = HAR ? 1.55 : BIG ? 1.2 : 1, tw = 2 * PI * T, len3 = (a, b) => hypot(...sub(a, b)), one = AN === 'dead' ? 'die' : AN === 'hit' && BIG ? 'smash' : AN, tt = AN === 'dead' ? 1 : T;
   if (CLS === 'leech' && AN !== 'feed') { P.grip = 0; P.wr = [[1.45, 0.2, -1.0], [0.95, 0.2, 1.05]]; P.neck = [0.6, 0.95, 0]; P.head = [1.0, 0.95, 0.03]; P.face = [0.95, -0.2, 0]; }
   if (DIG) P.wr = P.wr.map(([x, , z]) => [x, 0.3, z]);
@@ -376,7 +376,7 @@ function keepMeshes() { if (!Object.keys(making).length) return; const h = new U
 
 export default function (L) {
   const K = molekit(L), { M } = L; L.seed(BIG ? 4400 : 4300);
-  if (CLS === 'bat') return bat(L, K, { groups, cone, ell, frameOf, field: bones, partIs: () => part, polygonize, skinMat, add, sub, mix, unit, cross, dot, clamp, lerp, sst, vn, h3, cells, lin, smin, det: DET, HERO }, Q.get('look') || 'hands');
+  if (CLS === 'bat') return bat(L, K, { groups, cone, ell, frameOf, field: bones, partIs: () => part, polygonize, skinMat, add, sub, mix, unit, cross, dot, clamp, lerp, sst, vn, h3, cells, lin, smin, det: DET, HERO, AN, t: T, meshed, keepMeshes }, Q.get('look') || 'hands');
   if (CLS === 'deep') return deep(L, K, { groups, group, cone, ell, frameOf, bones, polygonize, skinMat, add, sub, mix, unit, cross, clamp, lerp, sst, vn, h3, cells, lin, smin, det: DET, GAME }, Q.get('look') || 'ring');
   const W = HAR ? 8.6 : DIG ? 6.4 : BIG ? 7.0 : 5.4, G = L.group(0, 0, 0), night = K.NIGHTISH, X = K.XTAL;
   if (HERO) stage(L, K); else K.camera(W);

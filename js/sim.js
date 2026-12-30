@@ -1793,6 +1793,7 @@ function nearestEnemyBot(owner, x, y, range, preferWar, ownLand, land, accepts) 
   for (const u of S.bots) {
     const ux = u.x - x, uy = u.y - y;
     if (ux * ux + uy * uy > far2) continue;
+    if (BOTS[u.type].lantern && (!land || aloft(u))) continue; // (a Lantern: only robots reach it, and only while it drains)
     if (u.dead || !foes(u.owner, owner) || u.inside || u.dropping || u.under || BOTS[u.type].air || (BOTS[u.type].craft && (u.alt || 0) > 0.3)) continue; // nothing shoots aircraft yet (nor a Sapper underground; spacecraft in flight: Point-Defence and Gunships, craftNear)
     if (land && BOTS[u.type].sea) continue; // warbots can't go after ships (guns on the shore can)
     if (S.ocean && seaMiss(u)) continue; // (The Gray Sound: safe under glass, or hidden in the kelp)
@@ -10467,12 +10468,13 @@ function focusWhy(b, t) {
     if (!def.mortar) return `Only a Mortar Pit can shell a building: pick an enemy robot.`;
     if (BDEFS[t.type].burrow || BDEFS[t.type].wild) return 'A Mortar Pit\'s shells can\'t reach down there.';
   } else {
-    const bt = BOTS[t.type], flying = !!(bt.air && t.flight && planeAlt(t) >= 0.15);
+    const bt = BOTS[t.type], flying = flakable(t);
     if (def.torp && !subUp(t)) return 'A Torpedo Turret only hits submarines under way.';
     if (def.torp && !subHeard(t, b.x + 0.5, b.y + 0.5)) return 'Its engines are off: the Torpedo Turret can\'t detect it.';
-    if (def.flak && !bt.air) return 'A Flak Gun only hits aircraft: pick a plane or an Airship.';
+    if (def.flak && !bt.air && !bt.lantern) return 'A Flak Gun only hits aircraft: pick a plane or an Airship.';
     if (def.flak && !flying) return 'A Flak Gun only hits aircraft in the air.';
     if (!def.flak && bt.air) return `A ${nm} can't hit aircraft: use a Flak Gun.`;
+    if (!def.flak && bt.lantern) return `A ${nm} can't hit a Lantern: use a Flak Gun.`;
     if (def.mortar && bt.rail) return 'A Mortar Pit can\'t hit a train.';
     if (def.coast && !bt.sea && focusDist(b, t) > def.coast.land) return `A Coastal Battery fires on robots only on the shore within ${def.coast.land} tiles. It reaches ships farther away.`;
     if (t.inside || t.under || t.dropping) return 'It\'s out of reach (indoors or underground).';
@@ -11470,7 +11472,7 @@ function formPlace(u, lead, gx, gy, dl, key) {
 }
 
 /** Is bot u up in the air (a plane in flight, a robot on its parachute), out of reach of anything on the ground? */
-function aloft(u) { return !!(u.dropping || u.under || u.sapT || (BOTS[u.type].air && u.flight && planeAlt(u) > 0.3) || (BOTS[u.type].craft && (u.alt || 0) > 0.3)); } // (u.under: a Sapper underground, out of reach too)
+function aloft(u) { return !!(u.dropping || u.under || u.sapT || (BOTS[u.type].lantern && (u.alt || 0) > 0.3) || (BOTS[u.type].air && u.flight && planeAlt(u) > 0.3) || (BOTS[u.type].craft && (u.alt || 0) > 0.3)); } // (u.under: a Sapper underground, out of reach too)
 
 /* ------------------------------------------------------------------ veterans (VET) */
 
@@ -12183,7 +12185,7 @@ function dangerAt(p, i, j) {
 function foeReach(v) {
   if (v.dead || v.dropping || v.owner < 0) return 0;
   if (v.armored) return TRAIN_ARMOR.pulse.range + 1; // an armored train's pulse cannon (it fires from a station too)
-  if (v.inside || v.under || v.kh === 1) return 0; // (hidden in the kelp: no one keeps clear of it)
+  if (v.inside || v.under || v.kh === 1 || BOTS[v.type].lantern) return 0; // (hidden in the kelp: no one keeps clear of it)
   if (BOTS[v.type].wild) return v.task && v.task.type === 'guard' ? (S.mode === 'colony' ? FOE_SHY : GUARD_VERSUS) : FOE_SHY_WILD; // (a nest's guards only go for what comes near it)
   return isArmy(v) && botArmed(v) ? Math.max(FOE_SHY, (BOTS[v.type].range || 0) + 1.7) : 0; // (a Railgunner shoots further than a warbot)
 }
@@ -13489,7 +13491,7 @@ function warbotAct(u, dt) {
   // Hunting a robot (a flag that follows it): that's the one to shoot, once it's close enough.
   if (armed && !calm && !holdFire && rally && rally.follow) {
     const tg = getE(rally.follow);
-    if (tg && !tg.dead && !tg.inside && !tg.under && !(S.ocean && seaMiss(tg)) && !((S.forest || S.salt) && leafMiss(tg, u.x, u.y)) && dist2(tg.x, tg.y, u.x, u.y) <= 30) { foe = tg; u.fight = tg.id; }
+    if (tg && !tg.dead && !tg.inside && !tg.under && !(BOTS[tg.type].lantern && aloft(tg)) && !(S.ocean && seaMiss(tg)) && !((S.forest || S.salt) && leafMiss(tg, u.x, u.y)) && dist2(tg.x, tg.y, u.x, u.y) <= 30) { foe = tg; u.fight = tg.id; }
   }
   // A squad on a flag that isn't in a rival's land guards the ground round it, as a garrison does round its fort.
   const flagO = rally ? S.owner[tIdx(Math.floor(rally.x), Math.floor(rally.y))] : -1;
@@ -24606,7 +24608,7 @@ function nestRally(b) {
   if (!e) { b.alT = 0; b.alId = 0; return; }
   const r2 = sq(MURMUR.alarm.packR), night = murmurNight(localT(b.x, b.y)) || alwaysNightMap() || (!!S.ecl && eclDark()); // (the Ring's shadow counts: ECLIPSE)
   for (const u of S.bots) {
-    if (u.dead || u.under || !BOTS[u.type].wild || BOTS[u.type].behemoth || !u.task) continue;
+    if (u.dead || u.under || !BOTS[u.type].wild || BOTS[u.type].behemoth || BOTS[u.type].lantern || !u.task) continue;
     const t = u.task;
     if (t.type === 'avenge') { if (t.n === b.id && t.target !== e.id) { t.target = e.id; t.wall = 0; u.path = null; } continue; }
     if (u.nest === b.id && t.type === 'guard') { u.task = { type: 'avenge', target: e.id, n: b.id, g: 1 }; u.path = null; u.fight = 0; continue; }
@@ -24740,6 +24742,7 @@ function bruteTarget(u, r) {
 function updateCritter(u, dt) {
   if (u.deep) { ucStep(u, dt); return; } // (one of those from under the mound: js/deep.js)
   if (BOTS[u.type].behemoth) { harrowTick(u, dt); return; } // (the Harrow: see harrowTick)
+  if (BOTS[u.type].lantern) { lanternTick(u, dt); return; } // (Horde's flier: see lanternTick)
   const bt = BOTS[u.type], nest = getE(u.nest);
   u.cd -= dt;
   u.moved = 0; u.fought = 0;
@@ -26005,6 +26008,7 @@ function murmurFlee(u, t, dt) {
  * one of them to drag underground (murmurDrag), or it sinks. False where they have no craft (Quiet: the old way).
  */
 function murmurBody(u) {
+  if (BOTS[u.type].lantern) return lanternDied(u);
   if (!S.mur || !murmurSmart()) return false;
   const M = S.mur;
   // (What killed one on a strike is remembered: the guns and warbots that held the line. Not a nest's guards struck by day.)
@@ -26918,6 +26922,11 @@ function harrowNight(n) {
 
 /** Its marks: craters fade after HARROW.crater s, broken ground after 20 s, the dead after HARROW.husk s. And a mission's own Harrow (S.mission.harrowAt: when it comes up, out of the nest nearest the colony). */
 function harrowMarks() {
+  if (S.mission && S.mission.lanternAt && S.time >= S.mission.lanternAt) { // (the Lantern mission's own, out of the nest nearest the colony)
+    const L = getE(S.players[0].lander), nest = L && harrowNest(L.x + 0.5, L.y + 0.5);
+    if (nest) lanternSpawn(nest, 0, 0);
+    S.mission.lanternAt = 0;
+  }
   if (S.mission && S.mission.harrowAt && S.time >= S.mission.harrowAt) {
     const M0 = harrowState(), L = getE(S.players[0].lander);
     if (!M0.hw.done && L) {
@@ -34583,11 +34592,13 @@ function magEditApply(K, O, bends, layout, s) {
 
 /* ------------------------------------------------------------------ flak */
 
+/** Can a Flak Gun hit robot u: an aircraft up in the air, or a Lantern off the ground? */
+function flakable(u) { return BOTS[u.type].lantern ? (u.alt || 0) >= 0.15 : !!(BOTS[u.type].air && u.flight && planeAlt(u) >= 0.15); }
 /** Enemy aircraft up in the air within `range` of (x, y), nearest first. */
 function aircraftNear(owner, x, y, range) {
   const out = [];
   for (const u of S.bots) {
-    if (u.dead || u.owner === owner || !BOTS[u.type].air || !u.flight || planeAlt(u) < 0.15) continue;
+    if (u.dead || u.owner === owner || !flakable(u)) continue;
     const d = dist2(u.x, u.y, x, y);
     if (d <= range * range) out.push([d, u]);
   }
@@ -34696,7 +34707,7 @@ function updateFlak(b, def, dt) {
   b.cd = f.reload * auraRate(b);
   b.flash = S.time;
   b.working = true;
-  b.status = tgt.can ? 'Firing at an enemy canister' : 'Firing at an enemy plane';
+  b.status = tgt.can ? 'Firing at an enemy canister' : BOTS[tgt.type].lantern ? 'Firing at a Lantern' : 'Firing at an enemy plane';
   addFx('muzzle', cx + dcos(b.aim) * 0.25, cy + dsin(b.aim) * 0.25 - 0.45, { a: b.aim, color: '#ffd9a0', life: 0.1 });
   addFx('smoke', cx + dcos(b.aim) * 0.3, cy + dsin(b.aim) * 0.3 - 0.3, { r: 0.3, life: 0.7 });
   if (isMe(b.owner) || isMe(tgt.owner)) sfx('flakfire', cx, cy);
@@ -34710,7 +34721,7 @@ function updateFlakShells() {
     addFx('flak', sh.x, sh.y, { life: 2.2, seed: (sh.x * 7.3 + sh.y * 3.1) % 1 });
     if (S.time - (S.lastFlakSfx || -9) > 0.15) { S.lastFlakSfx = S.time; sfx('flak', sh.x, sh.y); }
     for (const u of S.bots) {
-      if (u.dead || !foes(u.owner, sh.owner) || !BOTS[u.type].air || !u.flight || planeAlt(u) < 0.15) continue;
+      if (u.dead || !foes(u.owner, sh.owner) || !flakable(u)) continue;
       const d = dist(u.x, u.y, sh.x, sh.y);
       if (d <= f.splash) hitAircraft(u, f.damage * (1 - 0.6 * (d / f.splash)), sh.owner);
     }
@@ -34724,6 +34735,7 @@ function hitAircraft(u, dmg, by, what) {
   u.hp -= dmg;
   u.hurtT = S.time;
   if (u.hp > 0) return;
+  if (BOTS[u.type].lantern) { killFrom(by, u); return; } // (it falls its own way: lanternDied)
   // Shot down: it breaks up and falls burning, on along a descending turn (crashPath), and crashes AIR_CRASH[type].fall
   // seconds later where it comes down (crashLand). by: who shot it down (they hear the crash).
   S.drops = S.drops || [];
@@ -35044,6 +35056,7 @@ function hashState() {
   for (const u of S.bots) if (u.pose !== undefined) { int(u.id); str(u.pose); num(u.charge || 0); int(u.under || 0); } // (the Murmur's other forms)
   // The Harrow: its task, its riders, when it comes and the marks it leaves.
   for (const u of S.bots) if (u.task && u.task.type === 'harrow') { const t = u.task; int(u.id); int(t.p); int(t.tb || 0); str(t.ph); num(t.slamAt); num(t.born); num(t.re || 0); int(t.pi || 0); int(t.path ? t.path.length : -1); int(t.hit || 0); int(t.miss || 0); int(u.riders || 0); }
+  for (const u of S.bots) if (u.task && u.task.type === 'lantern') { const t = u.task; int(u.id); int(t.p); int(t.b || 0); str(t.ph); num(t.t); num(u.alt || 0); int(t.done.length); }
   if (S.mur && S.mur.hw) { const w = S.mur.hw; int(w.roll); int(w.night); int(w.done); int(w.mound); for (const k of ['craters', 'cracks', 'husks']) for (const c of S.mur[k] || []) { num(c.x); num(c.y); num(c.t); } }
   for (const b of S.buildings) if (b.br) for (const r of b.br) { int(r.h); int(r.g); num(r.k); }
   if (S.tremor) { num(S.tremor.next); int(S.tremor.n); for (const r of S.tremor.rock) { int(r.x); int(r.y); } } // (the Hollow's tremors)
@@ -39254,7 +39267,11 @@ function hordeOn() { return !!(S && S.horde); }
 /** The colonies holding the line: [H.p], or both side by side (co-op, H.ps). */
 function hordeCols() { const H = S.horde; return H.ps && H.ps.length ? H.ps : [H.p]; }
 /** Wave n's Murmur in this game (its level, and co-op's scale). */
-function hordeWaveNow(n) { return hordeWave(n, S.horde.lv, S.horde.mul || 1); }
+function hordeWaveNow(n) {
+  const w = hordeWave(n, S.horde.lv, S.horde.mul || 1);
+  if (w.lantern && S.horde.pair) w.lantern = hordeCols().length; // (side by side: one for each colony)
+  return w;
+}
 /** The most of the waves' Murmur up at once (more side by side). */
 function hordeRoom() { return S.horde.pair ? HORDE.pair.room : HORDE.room; }
 /** A message to every colony holding the line (and the alert where it's one of mine). */
@@ -39354,14 +39371,14 @@ function hordeHarrowHp(n) { const K = HORDE.harrow; return clamp(K.base + K.per 
 /** The kinds in wave n as a line: "24 Scuttlers, 3 Brutes and a Harrow". */
 function hordeWaveText(n) {
   const w = hordeWaveNow(n), parts = [];
-  for (const t of ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow']) if (w[t]) parts.push(w[t] === 1 ? (t === 'harrow' ? 'a Harrow' : `1 ${BOTS[t].name}`) : `${w[t]} ${BOTS[t].plural}`);
+  for (const t of ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'lantern', 'harrow']) if (w[t]) parts.push(w[t] === 1 ? (t === 'harrow' ? 'a Harrow' : `1 ${BOTS[t].name}`) : `${w[t]} ${BOTS[t].plural}`);
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || '';
 }
 /** The kinds that join in wave n (none in it before): ['Brutes'] and so on. */
 function hordeNewKinds(n) {
   if (n <= 1) return [];
   const w = hordeWaveNow(n), b = hordeWaveNow(n - 1), out = [];
-  for (const t in w) if (!b[t] && t !== 'harrow') out.push(BOTS[t].plural);
+  for (const t in w) if (!b[t] && t !== 'harrow' && (t !== 'lantern' || n === hordeLevel(S.horde.lv).lantern[0])) out.push(BOTS[t].plural);
   return out;
 }
 /** Was the Waves level changed during this game (hordeRelevel in js/orders.js)? Then no Horde records or achievements. */
@@ -39406,10 +39423,10 @@ function hordeLaunch(n) {
   const each = cols.length > 1 ? cols.length : 1, per = Math.max(1, Math.floor(H.lanes.length / each));
   // (more than the Maw holds: held over in it (H.over) to join the next wave, with those held over before)
   const most = hordeQueueMost(H.lv), over = H.over || {}, held = {};
-  for (const t of ['brute', 'harrow', 'sapper', 'spitter', 'leech', 'scuttler']) for (let q = 0, all = (w[t] || 0) * (t === 'harrow' ? each : 1) + (over[t] || 0); q < all; q++, k++) {
+  for (const t of ['lantern', 'brute', 'harrow', 'sapper', 'spitter', 'leech', 'scuttler']) for (let q = 0, all = (w[t] || 0) * (t === 'harrow' ? each : 1) + (over[t] || 0); q < all; q++, k++) {
     if (H.q.length >= most) { held[t] = all - q; break; }
-    const l = t === 'harrow' && each > 1 ? ((q % each) * per + (n + Math.floor(q / each)) % per) % H.lanes.length : (k + n) % H.lanes.length;
-    H.q.push({ t, n, s: sides && t !== 'harrow' && hash2(n, k, S.seed & 0xffff) < HORDE.side.share ? 1 : 0, l });
+    const l = (t === 'harrow' || t === 'lantern') && each > 1 ? ((q % each) * per + (n + Math.floor(q / each)) % per) % H.lanes.length : (k + n) % H.lanes.length;
+    H.q.push({ t, n, s: sides && t !== 'harrow' && t !== 'lantern' && hash2(n, k, S.seed & 0xffff) < HORDE.side.share ? 1 : 0, l });
   }
   if (Object.keys(held).length) H.over = held; else delete H.over;
   H.open.push(n);
@@ -39460,6 +39477,7 @@ function hordeCritter(e, from, maw) {
     if (u) { u.hw = e.n; u.hp = u.maxHp = Math.round(BOTS.harrow.hp * hordeHarrowHp(e.n) * (H.hmul || 1)); postMsg(p, 'A Harrow, the biggest of the Murmur, leads this wave. Small arms do little damage to it: meet it in the open with Railgunners, Mortars, Torches and Missiles.', u.x, u.y, 'lost'); } // (H.hmul: a co-op scenario's smaller Harrows, js/scenarios.js)
     return;
   }
+  if (e.t === 'lantern') { lanternSpawn(maw, p, e.n); return; }
   // (from a side tunnel: on from the first waypoint past it)
   let wp = 0;
   if (from.side) { while (wp < lane.length - 1 && lane[wp][2] <= from.sideF) wp++; }
@@ -39612,6 +39630,12 @@ function hordeTick() {
   }
   // (a Fixed game: no more waves after the last one)
   if (!hordeEndless() && H.n >= H.of) return;
+  // The first Lanterns are announced LANTERN.ahead waves early, in time to build Flak Guns.
+  const lan = hordeLanternNext();
+  if (lan && !H.lan && lan - H.n <= LANTERN.ahead) {
+    H.lan = lan;
+    hordeSay(`Lanterns come in wave ${lan}. They fly over Walls. Build Flak Guns by your Generators and Fuel Stations.`, maw.x, maw.y, 'warn', 'alert');
+  }
   const left = H.at - S.time;
   if (left <= HORDE.warn && H.warned !== H.n + 1) {
     H.warned = H.n + 1;
@@ -39669,6 +39693,105 @@ function hordeRetake(c) {
   B.hRet = (B.hRet || 0) + 1;
   B.status = `Fallen: ${playerName(by)} is retaking it, ${K.secs - Math.floor(B.hRet)} s left`;
   if (B.hRet >= K.secs) reinstate(c, by);
+}
+
+/* The Lantern (LANTERN in js/defs.js): Horde's one flier. Its order is u.task { type: 'lantern', p (the colony), b (the
+ * building it is after), ph: 'go' (flying), 'down' (coming down over it), 'feed' or 'up', t (seconds in ph), done (the
+ * buildings it has drained) }; u.alt its height (0 to 1), u.charge how bright it is. */
+
+/** The next wave with a Lantern in it (0: none at this level, or none left in a Fixed game). */
+function hordeLanternNext() {
+  const H = S.horde;
+  if (!H || !hordeLevel(H.lv).lantern) return 0;
+  let n = H.n + 1;
+  while (!hordeLanterns(n, H.lv)) n++;
+  return hordeEndless() || n <= H.of ? n : 0;
+}
+/** A Lantern of wave n up out of the Maw, bound for colony p. */
+function lanternSpawn(maw, p, n) {
+  const u = addBot(wildOwner(), 'lantern', maw.x, maw.y), L = getE(S.players[p].lander);
+  u.nest = maw.id; u.hw = n; u.alt = 0; u.vel = 0; u.pose = 'fly'; u.poseT = 0; u.charge = 0.15;
+  u.x += (hash2(u.id, 9, 2) - 0.5) * 2; u.y += (hash2(u.id, 9, 3) - 0.5);
+  if (L) u.face = datan2(L.y + 0.5 - u.y, L.x + 0.5 - u.x);
+  u.task = { type: 'lantern', p, b: 0, ph: 'go', t: 0, done: [] };
+  postMsg(p, 'A Lantern is flying at your colony. Only Flak Guns can hit it in the air.', maw.x, maw.y, 'bad');
+  return u;
+}
+/** What Lantern u goes for next: the nearest Generator or Fuel Station it hasn't drained (one no other Lantern is after, if it can), then the Command Base. */
+function lanternPrey(u, t) {
+  const taken = new Set();
+  for (const v of S.bots) if (v !== u && !v.dead && v.task && v.task.type === 'lantern' && v.task.b) taken.add(v.task.b);
+  let best = null, bd = Infinity;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== t.p || (b.type !== 'charger' && b.type !== 'generator') || t.done.includes(b.id)) continue;
+    const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y) + (taken.has(b.id) ? 1e6 : 0);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best || getE(S.players[t.p].lander);
+}
+/** One Lantern's turn (from updateCritter): to its building through the air, down over it, draining it, and up again. */
+function lanternTick(u, dt) {
+  const K = LANTERN, was = u.alt || 0;
+  let t = u.task;
+  if (!t || t.type !== 'lantern') t = u.task = { type: 'lantern', p: S.horde ? S.horde.p : 0, b: 0, ph: 'go', t: 0, done: [] };
+  u.moved = 0; u.fought = 0; u.poseT = (u.poseT || 0) + dt; t.t += dt;
+  const ph = (k, pose) => { t.ph = k; t.t = 0; if (u.pose !== pose) { u.pose = pose; u.poseT = 0; } };
+  if (S.horde && S.players[t.p].out) { const q = hordeCols().find((c) => !S.players[c].out); if (q !== undefined && q !== t.p) { t.p = q; t.b = 0; t.done = []; } } // (its colony is down: its partner's next)
+  let b = t.b ? getE(t.b) : null;
+  if (!b || b.dead || b.owner !== t.p) {
+    b = lanternPrey(u, t); t.b = b ? b.id : 0;
+    if (t.ph === 'down' || t.ph === 'feed') ph('up', 'up');
+    if (!b) { u.vel = 0; return; }
+  }
+  const dx = b.x + 0.5 - u.x, dy = b.y + 0.5 - u.y, d = Math.sqrt(dx * dx + dy * dy), base = b.type === 'lander';
+  if (t.ph === 'go' || t.ph === 'up') {
+    u.alt = Math.min(1, was + dt * (1 - K.low) / K.climb);
+    if (t.ph === 'up' && u.alt >= 1) ph('go', 'fly');
+    // (it turns as it goes, and slows down as it gets there)
+    if (d > 0.05) u.face = wrapAngle((u.face || 0) + clamp(wrapAngle(datan2(dy, dx) - (u.face || 0)), -K.turn * dt, K.turn * dt));
+    const off = Math.abs(wrapAngle(datan2(dy, dx) - u.face)), most = Math.min(BOTS.lantern.speed, 0.25 + d * 0.7) * (off > 1 ? 0.35 : 1);
+    u.vel = (u.vel || 0) + clamp(most - (u.vel || 0), -1.5 * dt, 0.8 * dt);
+    const step = Math.min(d, u.vel * dt);
+    if (d < 0.6) { u.x += dx / Math.max(d, 0.01) * step; u.y += dy / Math.max(d, 0.01) * step; } else { u.x += dcos(u.face) * step; u.y += dsin(u.face) * step; }
+    u.moved = step;
+    if (t.ph === 'go' && d < 0.12) { u.vel = 0; ph('down', 'down'); }
+  } else if (t.ph === 'down') {
+    u.alt = Math.max(K.low, was - dt * (1 - K.low) / K.climb);
+    if (u.alt <= K.low) { ph('feed', 'feed'); lanternAt(b, base); }
+  } else {
+    u.fought = 1;
+    u.charge = Math.min(1, (u.charge || 0) + K.glow * dt);
+    lanternDrain(b, base, dt);
+    if (b.dead) return;
+    if (!base && t.t >= K.feed) { t.done.push(b.id); t.b = 0; ph('up', 'up'); }
+    else if (base && S.tick % 30 === u.id % 30 && lanternPrey(u, t) !== b) { t.b = 0; ph('up', 'up'); } // (new power to drain: it goes for that)
+  }
+  if (was <= 0.3 && u.alt > 0.3) for (const v of S.bots) if (v.fight === u.id) v.fight = 0; // (out of the robots' reach again)
+}
+/** A Lantern has started on building b: its owner is told, and how to stop it. */
+function lanternAt(b, base) {
+  postMsg(b.owner, base ? 'A Lantern is attacking your Command Base. Send warbots: they can hit it now.' : `A Lantern is draining your ${BDEFS[b.type].name}. Send warbots: they can hit it until it takes off.`, b.x, b.y, 'bad');
+  if (isMe(b.owner)) sfx('alert');
+}
+/** The power a Lantern takes from building b in dt seconds, as a Leech does (hordeLeech), and all of its Fuel sooner. The Command Base loses armor. */
+function lanternDrain(b, base, dt) {
+  if (base) { b.lastHit = S.time; b.wildHit = S.time; b.armor -= LANTERN.base * HORDE.baseTakes * dt; return; }
+  const F = MURMUR.forms.leech;
+  b.murCut = S.time + 20;
+  b.leechT = (b.leechT || 0) + dt * 2;
+  if (b.leechT >= F.fuelEvery) { b.leechT = 0; if (b.stock.fuel > 0) bump(b.stock, 'fuel', -1); b.energy = 0; }
+  for (const v of S.bots) if (!v.dead && v.inside === b.id && v.bat !== undefined) v.bat = Math.max(0, v.bat - F.bat * dt);
+}
+/** A Lantern killed (from murmurBody): its light goes out and it falls where it was (S.mur.lans, for the drawing). */
+function lanternDied(u) {
+  const M = S.mur;
+  if (!M) return false;
+  M.slain = M.slain || {}; M.slain.lantern = (M.slain.lantern || 0) + 1;
+  M.lans = (M.lans || []).filter((e) => S.time - e.t < LANTERN.lie).slice(-5);
+  M.lans.push({ x: Math.round(u.x * 100) / 100, y: Math.round(u.y * 100) / 100, a: Math.round((u.face || 0) * 1000) / 1000, h: Math.round((u.alt || 0) * 100) / 100, t: S.time });
+  sfx('lanterndown', u.x, u.y);
+  for (const c of S.horde ? hordeCols() : []) postMsg(c, 'The Lantern is destroyed.', Math.floor(u.x), Math.floor(u.y), 'good');
+  return true;
 }
 
 /** The Maw wrecked by `by`: the waves end, and the game is won. */

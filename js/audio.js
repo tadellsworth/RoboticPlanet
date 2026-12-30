@@ -264,7 +264,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   gupbegin: 2, guppulse: 1.2, gupecho: 1.2, gupanswer: 5,
   sundercharge: 2, sunderthud: 0.12, sunderfire: 1, sunderquake: 0.8,
   deepstage: 3, atmosstage: 4, stormbolt: 1,
-  harrow: 4, harrowslam: 1.5, harrowdown: 4,
+  harrow: 4, harrowslam: 1.5, harrowdown: 4, lanterndown: 1,
   torpfire: 0.12, torphit: 0.12, castoff: 0.5, dock: 0.5, engoff: 0.3, engon: 0.3, subsink: 0.5, seastone: 0.8,
   icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
   reefbreak: 0.2, reefstuck: 1.5, tideturn: 8, // (The Sunlit Reef)
@@ -844,6 +844,9 @@ function sfx(name, dest, y, dur) {
       _noise(1.2, 0.16, { type: 'bandpass', freq: 900, to: 220, q: 1.2, attack: 0.02, delay: 0.05, dest: D });
       rubble(D, far);
       duckMusic(0.5, 1.2);
+      break;
+    case 'lanterndown': // (a Lantern shot down: it lands as its body does on screen, lanternFall)
+      if (typeof whSfx === 'function') { const c = S.mur && S.mur.lans && S.mur.lans[S.mur.lans.length - 1]; whSfx('lanterndown', D, { T: { thud: (typeof lanternFall === 'function' ? lanternFall((c && c.h) || 0) : 1) / (spd || 1) } }); }
       break;
     case 'harrowdown': { // (timed with its death on screen, HARROW_DEATH in js/render.js, at the game's speed)
       const T = typeof HARROW_DEATH !== 'undefined' ? HARROW_DEATH : { shatter: 0.9, thud: 1.9, burst: 2.8 }, k = 1 / (spd || 1);
@@ -3087,7 +3090,7 @@ function mvWhere(wx, wy, vol, o) {
 
 /** Play Murmur voice `name` from (x, y), if it's heard there and there's room for it. */
 function mvPlay(name, x, y, vol, o) {
-  const len = { scuttler: 0.5, bite: 0.4, brute: 1.5, growl: 1.7, leech: 0.9, leechoff: 1, spit: 0.75, splat: 0.95, fizz: 0.7, dig: 1.45, under: 1.3, up: 1.5, breath: 6, death: 2.6, look: 0.6, harrowcry: 1.4 }[name] || 1;
+  const len = { scuttler: 0.5, bite: 0.4, brute: 1.5, growl: 1.7, leech: 0.9, leechoff: 1, spit: 0.75, splat: 0.95, fizz: 0.7, dig: 1.45, under: 1.3, up: 1.5, breath: 6, death: 2.6, look: 0.6, harrowcry: 1.4, lantern: 4, lanternwing: 1.1 }[name] || 1;
   const D = mvWhere(x, y, vol, { pan: o && o.pan, keep: len });
   if (!D) return false;
   MV.tried[name] = (MV.tried[name] || 0) + 1; // (heard from here: played unless MV_MAX are already sounding)
@@ -3159,6 +3162,11 @@ function murmurVoices(dt, live) {
           if (!feed || (u.charge || 0) > (feed.charge || 0)) feed = u;
         } else if (was === 'feed') mvPlay('leechoff', u.x, u.y, vs);
         break;
+      case 'lantern': // (Horde's flier: its call now and then, its wings with each beat on screen, and the Leech's hum while it drains)
+        if (pose === 'feed') { if (!feed || (u.charge || 0) > (feed.charge || 0)) feed = u; }
+        else if (fresh || now - (r.callT || 0) > 11) { r.callT = now + Math.random() * 5; mvPlay('lantern', u.x, u.y, 1); }
+        else if (now - (r.beatT || 0) > (typeof LANTERN_LOOK !== 'undefined' ? LANTERN_LOOK.beat : 1.9) / Math.max(1, Math.min(2, (typeof UI !== 'undefined' && UI.speed) || 1))) { r.beatT = now; mvPlay('lanternwing', u.x, u.y, 1, { low: true }); }
+        break;
       case 'spitter':
         if (spat) {
           mvPlay('spit', u.x, u.y, vs);
@@ -3177,7 +3185,7 @@ function murmurVoices(dt, live) {
   for (const [id, r] of seen) {
     if (cur.has(id)) continue;
     seen.delete(id);
-    if (ok && r.on && r.type !== 'harrow' && r.u && r.u.hp <= 0 && gap('death', 0.25)) mvPlay('death', r.x, r.y, 0.9 * (MV_SMALL[r.type] ? soft : 1), { big: r.type === 'brute' || r.type === 'sapper' });
+    if (ok && r.on && r.type !== 'harrow' && r.type !== 'lantern' && r.u && r.u.hp <= 0 && gap('death', 0.25)) mvPlay('death', r.x, r.y, 0.9 * (MV_SMALL[r.type] ? soft : 1), { big: r.type === 'brute' || r.type === 'sapper' });
   }
   MV.near = near;
   if (!ok) return;
@@ -3221,7 +3229,7 @@ function murmurVoices(dt, live) {
     } else MV.breathT = now + 1; // (no room: soon again)
   }
 }
-const MV_FORMS = { scuttler: 1, brute: 1, leech: 1, spitter: 1, sapper: 1, harrow: 1 };
+const MV_FORMS = { scuttler: 1, brute: 1, leech: 1, spitter: 1, sapper: 1, harrow: 1, lantern: 1 };
 
 /** Is a Brute smashing a building (one next to it, the way it faces), not a robot? */
 function mvAtBuilding(u) {

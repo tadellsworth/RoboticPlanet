@@ -153,11 +153,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - The Walking Factory's lit deck; cave mouths by size (*The Walking Factory*, *Three new maps*).
 - Fauna: Bloom creatures, deer and herds reworked, animals pushed out by building, wildlife on shifted land (*Fauna*).
 - The Murmur's looks stay as they are in the game (the owner, Dec 22 2026: none of the new ones offered were liked, https://claude.ai/artifact/BLF5dX1Z472M4H4aR9ZYTW); start afresh if it comes up again.
-- **The Lantern, a big flying Murmur** (the owner's idea and pick, Dec 30 2026: look C of https://claude.ai/artifact/Pv4HhHSRazfxFXJNMGhr2M,
-  `renderer/b/murmur_bat.js`, `look=lantern`). Not in the game yet. Settled by the owner: Horde only for now, only on the harder levels and later
-  waves, a warning first so people can build Flak Guns, and only a couple in a wave, never dozens. Proposed, waiting for the owner's yes: Commander
-  waves 11, 14, 17 and 20, Warlord every third wave from 9; one at first, two from the third visit, never more; warned three waves ahead; it drains
-  Generators and Fuel Stations; Flak Guns hit it in the air, shooting robots only while it feeds.
+- **The Lantern** (built Dec 30 2026: Horde only, Commander and Warlord; README, Horde). Open: whether it ever comes outside Horde, and a medal
+  for it (the medals' list is on the server too: `relay/src/medals.js`).
 - The Murmur's regional variants; the oil seep's bubble; the menu's other planets and horizon (*The Murmur as a real enemy*, *Held for later*).
 - Megastructure touches: the Uplink's dish turning, Arrival City's sounds and courtyards (*Megastructures*).
 - Sound: the Hollow's ambience (the Murmur's voices are built); ground fires and shockwaves; a Bloom night chorus; voice callouts now and then (*Sounds for the Hollow*, *The war on the land*, *Night sounds*, *Voice*).
