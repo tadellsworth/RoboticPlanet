@@ -153,6 +153,10 @@ export async function bat(L, K, T, look) {
     for (let i = 0; i < 17; i++) { const a = i * 2.399, y = 1 - 2 * (i + 0.5) / 17, r = Math.sqrt(1 - y * y), d = unit(add(add(F.map((v) => v * cos(a) * r), U, y), Z, sin(a) * r)); K.shard(G, add(heart, d, 0.04), d, 0.22 + 0.2 * h3(i, 2, 2), 0.075 + 0.03 * h3(i, 3, 2), { ...K.XTAL, k: 0.3 * LV, dayCore: 0.2 * LV }, 0.2); }
     const l = new THREE.PointLight('#9a5cff', (night || HERO ? 4.5 : 2) * LV, 7, 1.5); l.position.set(...heart); sc.add(l); }
 
+  if (QS.get('hero') === '3') { // for a medal (tools/medals/): from the front, lit from the picture's upper left, on nothing; cam= and at= in world units
+    const n = (k, d) => (QS.get(k) || d).split(',').map(Number), cam = new THREE.PerspectiveCamera(30, 1, 0.5, 80), lamp = (hex, k, q) => { const l = new THREE.DirectionalLight(hex, k); l.position.set(...q); sc.add(l, l.target); };
+    cam.position.set(...n('cam', '20,3.4,0')); cam.lookAt(...n('at', '0,3.2,0')); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam); lamp('#ffffff', 3.6, [6, 9, 7]); lamp('#ffffff', 1.2, [6, 0, -8]); return;
+  }
   // ---- for its size: a Warbot (in the listener's feet: the last anyone saw of it)
   if (HERO || QS.get('scale')) { const mod = await import('./rob_warbot.js'), hg = new THREE.Group(), grab = look === 'listener' && HERO, wl = wing[0], bot = L.group(0, 0, 0, 0, hg); mod.default({ ...L, useCamera() {}, getScene: () => new THREE.Scene(), getRoot: () => bot, group: (x = 0, y = 0, z = 0, ry = 0, q) => L.group(x, y, z, ry, q || bot) });
     const bx = new THREE.Box3().setFromObject(bot), sz = bx.getSize(new THREE.Vector3()), k = (grab ? 1.45 : 1.15) / max(sz.x, sz.z); bot.scale.setScalar(k); if (grab) { const m = mix(wing[0].an, wing[1].an, 0.5); hg.position.set(m[0] + 0.15, m[1] - 0.86, 0); hg.rotation.set(0.5, 0.5, -0.42); } else { hg.position.set(1.55, 0.01, HERO ? 2.5 : 0); hg.rotation.y = 2.5; } G.add(hg); hg.traverse((o) => { o.userData.pad = true; }); }

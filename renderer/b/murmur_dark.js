@@ -379,9 +379,10 @@ export default function (L) {
   if (CLS === 'bat') return bat(L, K, { groups, cone, ell, frameOf, field: bones, partIs: () => part, polygonize, skinMat, add, sub, mix, unit, cross, dot, clamp, lerp, sst, vn, h3, cells, lin, smin, det: DET, HERO, AN, t: T, meshed, keepMeshes }, Q.get('look') || 'hands');
   if (CLS === 'deep') return deep(L, K, { groups, group, cone, ell, frameOf, bones, polygonize, skinMat, add, sub, mix, unit, cross, clamp, lerp, sst, vn, h3, cells, lin, smin, det: DET, GAME }, Q.get('look') || 'ring');
   const W = HAR ? 8.6 : DIG ? 6.4 : BIG ? 7.0 : 5.4, G = L.group(0, 0, 0), night = K.NIGHTISH, X = K.XTAL;
-  if (HERO) stage(L, K); else K.camera(W);
+  if (Q.get('hero') === '3') relief(L); else if (HERO) stage(L, K); else K.camera(W);
   G.position.x = HERO ? (HAR ? 0.1 : -0.12) : DIG ? -0.7 : HAR ? 0 : -0.42;
   const zz = BIG ? 3.3 : DIG ? 2.7 : 2.3, lo = [HAR ? (AN ? -4.9 : -3.9) : AN ? -3.1 : -2.5, -0.08, AN ? -zz * (HAR ? 1.35 : 1.15) : -zz], hi = [HAR ? (AN ? 5 : 3.7) : DIG ? 3.7 : AN ? 3.5 : 3.1, HAR ? (AN ? 6.2 : 3.6) : BIG ? (AN ? 4.6 : 3.0) : AN ? 3.1 : 2.6, AN ? zz * (HAR ? 1.35 : 1.15) : zz], h = (HERO ? 0.017 : 0.021) * DET * (HAR ? 1.3 : BIG ? 1.2 : 1);
+  if (Q.get('hero') === '3') { const c = P.head, q = S.head, hd = Q.get('on') === 'hand' ? P.wr[1] : null; lo.splice(0, 3, ...(hd ? [hd[0] - 0.5, -0.05, hd[2] - 1.3] : [c[0] - 0.36 * q, c[1] - 1.05 * q, c[2] - 0.6 * q])); hi.splice(0, 3, ...(hd ? [hd[0] + 1.9, 0.62, hd[2] + 1.3] : [c[0] + 0.9 * q, c[1] + 0.5 * q, c[2] + 0.6 * q])); }
   const body = new THREE.Mesh(meshed(0, () => polygonize((PALE && !SACK) || VAR === 'mimic' ? flesh : skin, lo, hi, h, paint)), skinMat(LOOK.mat)); body.castShadow = body.receiveShadow = true; G.add(body);
   if (VAR === 'shade' || VAR === 'statue' || SACK) { // the light inside, seen through the cracks
     const im = new THREE.MeshStandardMaterial({ color: '#2a1840', emissive: new THREE.Color('#9a5cff').multiplyScalar((night ? 1.5 : 0.75) * CH), roughness: 0.6 }); im.userData.glow = dimC(night ? '#8a48ff' : '#2c1a58');
@@ -390,7 +391,7 @@ export default function (L) {
   keepMeshes();
   let onTo = (p, dir, n = 40) => { let q = add(p, dir, 0.9); for (let i = 0; i < n; i++) { const d = flesh(...q); if (d < 0.004) break; q = add(q, dir, -d * 0.8); } return q; };
   if (AN) onTo = (p, dir, n = 60) => { let q = p; for (let i = 0; i < n; i++) { const d = flesh(...q); if (d > -0.004) break; q = add(q, dir, max(0.006, -d * 0.7)); } return hypot(...sub(q, p)) > 0.75 * (BIG ? 2 : 1) ? add(p, dir, 0.05) : q; }; // (from the bone out, so no limb in the way catches it) // walk in from outside to the skin
-  if (PALE) { // the charge it has drunk shows through the skin: threads along the spine, down the neck and the arms
+  if (PALE && Q.get('hero') !== '3') { // the charge it has drunk shows through the skin: threads along the spine, down the neck and the arms
     const lit = K.glowMat('#a878ff', 0.8 * CH, dimC(night ? '#8a50ff' : '#22143e')), thread = (pts, r) => K.tube(G, pts, (t) => r * (1 - 0.6 * t), lit, { n: 60, radial: 6 });
     for (const s of [-1, 1]) for (let j = 0; j < (BIG ? 7 : 6); j++) { const t0 = 0.12 + j * (BIG ? 0.1 : 0.125), pts = []; for (let k = 0; k <= 6; k++) { const a = k / 6, dir = unit(add(U, Z, s * (0.12 + a * 1.5))), p = onTo(at(t0 + a * 0.08 + 0.03 * sin(k * 2 + j), arch(t0) - 0.05), dir); pts.push(add(p, dir, 0.0)); } thread(pts, 0.011 * (BIG ? 1.5 : 1)); }
     const sp = []; for (let k = 0; k <= 24; k++) sp.push(onTo(at(k / 24, arch(k / 24)), unit(add(U, Z, 0.16 * (k % 2 ? 1 : -1))))); thread(sp, 0.014 * (BIG ? 1.6 : 1));
@@ -453,6 +454,15 @@ function armor(L, K, G) {
   const hang = (a, z, y) => K.tube(G, [a, add(add(a, z, 0.35), [0, -0.16, 0]), [a[0] + z[0] * 0.8, max(0.03, y * 0.5 + a[1] * 0.18), a[2] + z[2] * 0.9], [a[0] + z[0] * 1.5 - 0.15, 0.025, a[2] + z[2] * 1.3], [a[0] + z[0] * 2 - 0.4, 0.02, a[2] + z[2] * 1.1]], () => 0.018 * b, wire, { n: 24, radial: 7 });
   hang(at(0.3, arch(0.3) + up * 0.7, 0.2 * b), [-0.35, 0.02, 0.5], 0.5); hang(at(0.1, up * 0.6, -0.2 * b), [-0.7, 0.05, -0.25], 0.25); hang(at(0.9, 0.2, 0.25 * b), [0.2, 0.05, 0.4], 0.75); hang(at(0.0, up * 0.5, 0.08), [-0.9, 0, 0.15], 0.06);
   if (night) return;
+}
+
+// for a medal (tools/medals/): the head alone (on=hand: a hand); cam= and at= from it, ahead, up, sideways in head sizes, fov; lit from the picture's upper left, on nothing
+function relief(L) {
+  const sc = L.getScene(), n = (k, d) => (Q.get(k) || d).split(',').map(Number), h = S.head, c = n('cam', '4,0.1,0'), o = n('at', '0,-0.25,0'), H = P.head, cam = new THREE.PerspectiveCamera(+(Q.get('fov') || 24), 1, 0.1, 80);
+  const hd = Q.get('on') === 'hand', [f, u, w] = hd ? [[0, 1, 0], [1, 0, 0], [0, 0, 1]] : headFrame(), pt = (q) => add(add(add(hd ? P.wr[1] : H, f, q[0] * h), u, q[1] * h), w, q[2] * h); cam.up.set(...u); cam.position.set(...pt(c)); cam.lookAt(...pt(o)); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
+  const e = cam.matrixWorld.elements, dir = (x, y, z) => [0, 1, 2].map((i) => e[i] * x + e[4 + i] * y + e[8 + i] * z);
+  const lamp = (k, x, y, z, sh) => { const l = new THREE.DirectionalLight('#ffffff', k), d = dir(x, y, z); l.position.set(...add(H, d, 14)); l.target.position.set(...H); sc.add(l, l.target); if (sh) { l.castShadow = true; l.shadow.mapSize.set(4096, 4096); const q = l.shadow.camera; q.left = q.bottom = -6; q.right = q.top = 6; q.near = 0.5; q.far = 40; l.shadow.bias = -0.0005; l.shadow.normalBias = 0.015; l.shadow.radius = 5; } };
+  lamp(3.4, -0.6, 0.75, 0.5, true); lamp(0.9, 0.9, -0.1, 0.35); lamp(0.35, 0, -0.8, 0.5);
 }
 
 // the picture's stage: a cave floor in the dark, cold light from behind, a little violet from below
