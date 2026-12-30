@@ -6090,3 +6090,8 @@ body .dressed:not(#z#z) .o-board .ob-acts { display: flex; gap: 9px; margin-top:
 .ke-group ul { list-style: none; margin: 0; padding: 0; } .ke-group li { display: flex; align-items: center; gap: 6px; min-height: 38px; border-top: 1px solid var(--line); } .ke-group li > span { flex: 1; min-width: 0; }
 .ke-key { flex: none; min-width: 54px; min-height: 32px; padding: 0 10px; border: 1px solid rgba(180, 185, 201, 0.45); border-radius: 3px; background: rgba(0, 0, 0, 0.3); color: #fff; font: 600 14px/1 ui-monospace, monospace; cursor: pointer; } .ke-key:hover { border-color: var(--accent); } .ke-key.own { border-color: var(--accent); color: #ffd9cc; } .ke-key.none { color: var(--muted); }
 .ke-group li.wait .ke-key { background: var(--accent); border-color: var(--accent); color: #1a0b06; } .ke-back { flex: none; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; } .ke-back:hover { color: #fff; }
+
+/* Colorblind colors (js/colorblind.js): blue and orange for good and bad. */
+body.colorblind { --good: #6cc4ff; --danger: #ff6a2a; --dk-bad: #ff6a2a; --warn: #ffe14a; --cg-good: #6cc4ff; }
+body.colorblind :is(.ec-nv em.up, .lb-ok, .lk-ok, .selbar b) { color: #7fd0ff; } body.colorblind .ec-nv em.down { color: #ff8a52; }
+body.colorblind .lk-dot { background: #7fd0ff; box-shadow: 0 0 6px #7fd0ff; }

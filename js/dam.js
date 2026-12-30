@@ -572,7 +572,7 @@ function damDraw(ctx, e, ox, oy, z) {
     if (!broke && (d.hp < DAM.hp || (typeof UI !== 'undefined' && UI.sheetKind === 'dam' && UI.sheetFor === k))) {
       const bw = Math.max(z * 1.6, w * 0.8), bx = XL + w / 2 - bw / 2, by = YT - z * 0.45, f = d.hp / DAM.hp;
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx, by, bw, Math.max(3, z * 0.12));
-      ctx.fillStyle = f > 0.6 ? '#7bea6b' : f > 0.3 ? '#ffd166' : '#ff5a5a'; ctx.fillRect(bx, by, bw * f, Math.max(3, z * 0.12));
+      ctx.fillStyle = cbc(f > 0.6 ? '#7bea6b' : f > 0.3 ? '#ffd166' : '#ff5a5a'); ctx.fillRect(bx, by, bw * f, Math.max(3, z * 0.12));
     }
   }
 }

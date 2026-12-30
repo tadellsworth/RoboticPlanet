@@ -2493,7 +2493,7 @@ const RIVAL_NAMES = ['Blue', 'Red', 'Green', 'Purple']; // (COBALT is blue, as L
  * colours, colour names and callsigns of each colony agree everywhere. Only the look: the game itself never reads it.
  */
 const TEAM_ART = [0, 1, 2, 3];
-function artTeam(o) { const t = TEAM_ART[o]; return t === undefined ? o : t; }
+function artTeam(o) { const t = TEAM_ART[o]; return t === undefined ? o : typeof CB !== 'undefined' && CB.on ? CB.art[t] : t; } // (CB: js/colorblind.js)
 /**
  * The hidden boost menu (tap the clock three times, or press ` on a keyboard): for a game you're winning
  * too easily, or losing. Each button gives you or one rival this much, at its Command Base.

@@ -1667,7 +1667,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **Made** by `ugMake`, after the map and from its own dice, so the surface is tile for tile what it is without them: `UG.share` caves a colony by Size (2, 2, 3, 3, 5, 6; twice that alone in a Colony game;
   `UG.most` 16 in all), the same for every colony by the map's symmetry, the first within `UG.near` (24) tiles of the Command Base, in groups `UG.apart` (4 to 9) tiles from edge to edge, so one can be dug from
   another. In each: Ore and Crystal `UG.rich` (2.5) times a field's, some Stone, Uranium in a Nuclear race, and with the Murmur on a nest in half of them (`UG.nest`), never in the one nearest home.
-- **Openings and knowing.** A natural opening (a tunnel of no one's, `nat: 1`, with no portals) is there on one cave a colony on Huge maps and up, below that in a third of the games; everyone sees it and may walk down.
+- **Openings and knowing.** A natural opening (a tunnel of no one's, `nat: 1`, with no portals) is there on one cave a colony on Huge maps and up, below that in a third of the games; everyone sees it and may walk down. It is drawn as a rock arch on both levels (`UG_MOUTH`, js/caves-ui.js; robots behind its rock go behind it, `ugMouthItems`), filled with rock while it is closed.
 - **Closing one** (the owner, Dec 29 2026). A Grader's Cave in on or beside a natural opening, on either level, fills it (`caveWayAt`, `caveWayJob`, `caveWayDone` in js/sim.js: site kinds `plug` and `uncave`, `CAVE.time`; `T.plug` 1, and `tunOpen` is false). The same tool, anyone's, digs a filled one out, and a
   caved-in tunnel into a cave beside a standing portal. A Grader shut in a cave may work in the zone round itself, so it always gets out. Every way in may be closed; the way down to the Underway may not. Tests: `tools/cave-ways-test.js`.
 - **Megastructures in caves.** `caveBan` (js/world.js) keeps only the Reservoir, the Leveler, the Atmosphere Engine, the Orbital Lift, the Lance and the Sundering Ray on the surface.
@@ -5415,6 +5415,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Health bars** (`hpBar` in `js/render.js`, used by every robot, ship, plane, critter and building bar): shown while
     damaged, green over 60%, amber over 30%, red below; what's picked always shows one (faint when whole). The Settings
     switch **Health bars** (`R.hpBars`, `terrafall.hpbars`, on by default) hides the rest.
+  - **Colorblind colors** (`js/colorblind.js`; Settings, `terrafall.colorblind`, off by default, this device only): the sides
+    are blue, orange, yellow and violet, with their art recolored to match (`CB.art`, `recolorArt`), and the green and red
+    marks (health bars, placing, order rings, the traffic map, `--good` and `--danger`) are blue and orange (`cbc`). A spot
+    where a building can't stand also gets a cross, and rival robots a ring in their side's color (`cbRing`). Display only: nothing in the simulation reads it.
+    `tools/colorblind-test.js` measures the colors as seen with each kind of color blindness.
   - **Local time** (`initWallClock`, `updateWallClock` in `js/polish.js`): the chip `#wallclock` beside the game clock
     shows the player's own wall-clock time (hours and minutes, the browser's locale), refreshed every 5 s, so a long game
     doesn't run on unnoticed. Display only, never in the simulation. The Settings switch **Local time**

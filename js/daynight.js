@@ -269,7 +269,7 @@ function todWarm() {
   for (let n = Math.min(list.length, 60); n > 0 && made < 2; n--) {
     const art = list[(TOD.warmAt = ((TOD.warmAt || 0) + 1) % list.length)], key = art.key || '';
     if (R.time - art.seen > 30 || TOD_NEVER.test(key)) continue;
-    const tm = /@[23](?![0-9])/.exec(key);
+    const tm = /@[2356](?![0-9])/.exec(key);
     for (const name in TOD.sets) {
       const set = TOD.sets[name], has = (k) => keys.has(k) && !!set.imgs[k];
       let v = art.todv && art.todv[name];
@@ -311,7 +311,7 @@ function todVariant(art, name) {
   const cache = art.todv || (art.todv = {});
   if (cache[name]) return cache[name];
   const keys = todKeySet(), set = TOD.sets[name];
-  const tm = set && /@[23](?![0-9])/.exec(key);
+  const tm = set && /@[2356](?![0-9])/.exec(key);
   let v = null;
   if (tm) {
     // The green and purple teams: the re-lit red version recoloured, like the day art.
