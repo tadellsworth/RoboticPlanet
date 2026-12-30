@@ -3591,6 +3591,8 @@ body.deck .ag-ghost { border-radius: 2px; background: var(--dk-pan); font-family
 .st-tick > i { flex: none; width: 16px; height: 16px; border: 1.5px solid rgba(180, 185, 201, 0.6); } .st-tick.on > i { border-color: var(--agc); background: var(--agc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8.4 3.2 3.2L13 4.8' fill='none' stroke='%230c111e' stroke-width='2.6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .st-tick span { display: flex; flex-direction: column; gap: 1px; } .st-tick b { font: 600 13px/1.15 var(--dk-disp); color: #fff; } .st-tick em { font: 500 11.5px/1.25 var(--dk-disp); color: #bcc3d2; }
 .st-note { margin: 0; padding: 8px 12px 10px; color: var(--dk-mut); font: 500 12px/1.3 var(--dk-disp); }
+.cmdmenu .st-go { padding: 10px 12px; gap: 10px; } .cmdmenu .st-go .btn { flex: 1; min-height: 38px; padding: 8px 14px; text-align: center; font: 700 14px/1.1 var(--dk-disp); }
+.stmenu .cm-goals + .st-l { padding-top: 9px; }
 /* the little menu beside a card: a commander's goal */
 .cmdmenu { position: fixed; z-index: 70; box-sizing: border-box; width: 344px; background: var(--dk-pan); border-top: 3px solid var(--agc, var(--dk-c)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 14px 40px rgba(0, 0, 0, 0.6); color: var(--dk-ink); font: 500 13px/1.3 var(--dk-disp); animation: cmdmenu 0.12s ease-out; }
 @keyframes cmdmenu { from { transform: translateX(10px); opacity: 0; } }

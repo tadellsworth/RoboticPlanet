@@ -14,7 +14,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const page = await (await browser.newContext({ viewport: { width: 1500, height: 940 }, deviceScaleFactor: 2 })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errors.push('console: ' + m.text().slice(0, 400)); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load|Fetch API cannot load file:/.test(m.text())) errors.push('console: ' + m.text().slice(0, 400)); });
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; try { localStorage.setItem('botfall.daynight', '0'); } catch (e) { /* none */ } });
   page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   await page.goto(url, { waitUntil: 'domcontentloaded' });

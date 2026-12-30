@@ -19,8 +19,10 @@
  */
 const NEWS = [
   { at: '2026-12-30', when: 'December 30', title: 'New commanders, skins and The Sunlit Reef', items: [
-    ['Missile, Air and Sea commanders', 'They fire your Silos, send your bombers and lead your warships and submarines. Tick what to go for at the top right. Nuclear launches always ask you first.', { card: 'staff', name: 'Commanders', line: 'They run missiles, bombers and ships' }],
+    ['Theater commander', 'Pick an enemy base. It sends your armies, Missiles, bombers and ships at it as one, until that colony falls.', { card: 'staff', name: 'Commanders', line: 'One leads your whole war' }],
+    ['Missile, Air and Sea commanders', 'They fire your Silos, send your bombers and lead your warships and submarines. Tick what to go for at the top right. Nuclear launches always ask you first.', 'small'],
     ['Commanders back up your armies', 'When an army with a commander attacks, Missiles and bombs hit the guns in front of it and cut the road behind them.', 'small'],
+    ['Bombers that come home', 'The Air commander sends no bomber where Flak would shoot it down, and calls one back if more Flak appears.', 'small'],
     ['Bomb a road', 'Pick an enemy road or track as a Vulcan Bomber\'s target to tear it up.', 'small'],
     ['Skins to earn', 'Eight paint schemes for your army robots and Command Base. Each one unlocks with a medal. Pick yours under Your account.', { card: 'skins', name: 'Skins', line: 'Paint your army, from camo to gold' }],
     ['The Sunlit Reef', 'A new ocean map for two, in bright, shallow water. Coral reefs block submarines at low tide. At high tide submarines and torpedoes go straight over them.', { card: 'sunlit-reef', name: 'The Sunlit Reef', line: 'Reefs that open at high tide' }],

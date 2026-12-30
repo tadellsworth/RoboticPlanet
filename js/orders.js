@@ -1036,6 +1036,8 @@ const ORDERS = {
   staffSea(p, goal, i, j) { return human(p) ? staffSeaSet(p, goal, i ?? -1, j ?? -1) : 'No.'; },
   /** The Missile commander's question about a nuclear launch answered: launch, or not now. '' or why not. */
   staffNuke(p, yes) { return human(p) ? staffNuke(p, !!yes) : 'No.'; },
+  /** The Theater commander: p's armies gids, Missiles, bombers and ships all at enemy building bid and its base, as hard as st (0 Careful, 1 Balanced, 2 Bold). '' or why not. */
+  theater(p, bid, st, gids) { return human(p) ? staffWarStart(p, bid | 0, st | 0, Array.isArray(gids) ? gids : []) : 'No.'; },
 };
 
 /* ------------------------------------------------------------------ what an order may hold
@@ -1106,7 +1108,7 @@ const ORDER_ARGS = {
   hubLink: 'n n', hubOff: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
-  staff: 'm|a|s on|aims|keep|back|open n', staffSea: 'guard|escort|hunt|hold|block|shell n? n?', staffNuke: 'on', bombRoad: 'id n n',
+  staff: 'm|a|s|t on|aims|keep|back|open|hard n', theater: 'id n ids', staffSea: 'guard|escort|hunt|hold|block|shell n? n?', staffNuke: 'on', bombRoad: 'id n n',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
   strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', reefShot: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', deck: 'n n', takeCover: '', deckLegs: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', basePack: '', baseDrive: 'n n', baseMove: 'n n', baseSet: '', deploy: 'id', yardAdd: 'id',

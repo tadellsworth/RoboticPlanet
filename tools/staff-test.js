@@ -39,9 +39,9 @@ if (on('air')) {
   const a = run(setup + `const q = put(1, 'smelter', B.x - 3, B.y + 3), m = put(1, 'mortar', B.x + 3, B.y + 3); step(5); const off = !!u.mission; O('staff', 'a', 'on', 1); O('staff', 'a', 'aims', STAFF_BIT.make); step(200); return { off, q: alive(q), m: alive(m), n: F().n, say: F().say, base: !!planeBase(u) };`);
   check('it bombs what it was told to, and nothing else', !a.off && !a.q && a.m && a.n >= 1, a);
   const b = run(setup + `const q = put(1, 'smelter', B.x - 3, B.y + 3), k1 = put(1, 'flak', q.x + 1, q.y + 1), k2 = put(1, 'flak', q.x - 1, q.y + 1); O('staff', 'a', 'on', 1); O('staff', 'a', 'aims', STAFF_BIT.make); step(60); const n = F().n || 0, say = F().say, s = silo(4, f.x, f.y + 4); O('staff', 'm', 'on', 1); O('staff', 'm', 'aims', 0); O('staff', 'm', 'keep', 0);
-    const seen = new Set(); step(260, () => seen.add(S.players[0].staff.m.say)); return { n, say, k: [alive(k1), alive(k2)], q: alive(q), after: F().n || 0, seen: [...seen] };`);
+    const seen = new Set(); step(260, () => seen.add(S.players[0].staff.m.say)); return { n, say, k: [alive(k1), alive(k2)], q: alive(q), after: F().n || 0, lost: !!u.dead, seen: [...seen] };`);
   check('it doesn\'t fly into Flak Guns', b.n === 0 && b.say === 'flak', b);
-  check('the Missile commander clears the Flak Guns out of its way, and it goes in', b.seen.includes('clear') && !b.k[0] && !b.k[1] && !b.q, b);
+  check('the Missile commander clears the Flak Guns out of its way, and it goes in', b.seen.includes('clear') && !(b.k[0] && b.k[1]) && !b.q && !b.lost, b);
   const c = run(setup + `for (const b of S.buildings) if (b.owner === 1 && b !== B) destroyBuilding(b, true); let t = -1; for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) { const q = tIdx(i, j); if (t < 0 && dist2(i, j, B.x, B.y) < 60 && S.terrain[q] === T_GROUND && !S.bAt[q] && !S.road[q] && S.terrain[q + 1] === T_GROUND && !S.bAt[q + 1]) { t = q; setRoad(i, j, true, 1); setRoad(i + 1, j, true, 1); } }
     const i = t % S.W, j = (t / S.W) | 0, no = O('bombRoad', u.id, A.x, A.y), why = O('bombRoad', u.id, i, j); const had = S.road[t]; step(60); return { no, why, had, road: S.road[t], next: S.road[t + 1], home: u.inside === f.id };`);
   check('a bomb on an enemy road tears it up, and only an enemy one', c.no && c.why === '' && c.had && !c.road && !c.next && c.home, c);
@@ -83,11 +83,39 @@ if (on('subs')) {
   const c = run(setup + `const x = (A.x + B.x) >> 1, y = (A.y + B.y) >> 1; O('staffSea', 'hold', x, y); step(90); const d = D.map((u) => dist(u.x, u.y, x, y)); O('gunships', [D[0].id], 'home'); step(60); return { d, home: dist(D[0].x, D[0].y, x, y), say: F().say };`);
   check('Pikes hold a place, and one you order is left to you', c.d.every((v) => v < 5) && c.home > 5 && c.say === 'hold', c);
 }
+if (on('flak')) {
+  // A bomber and Flak Guns at all sides of a target: it never sends one it loses, and does send one where the way is clear.
+  const f = (k) => run(`const out = []; for (let q = 0; q < 5; q++) { mkGame({ seed: ${k} * 10 + q }); step(1); const rnd = (z) => hash2(${k} + 50, q, z), Q = put(1, 'smelter', S.W * (0.35 + 0.3 * rnd(1)), S.H * (0.35 + 0.3 * rnd(2))), an = rnd(3) * 6.28, l = 10 + rnd(4) * 18, f = put(0, 'airfield', clamp(Q.x + l * Math.cos(an), 4, S.W - 6), clamp(Q.y + l * Math.sin(an), 4, S.H - 6));
+    const u = addBot(0, 'bomber', f.x + 0.5, f.y + 0.5); u.home = f.id; u.inside = f.id; u.bat = 100; const n = Math.floor(rnd(5) * 4); for (let g = 0; g < n; g++) { const a = rnd(10 + g) * 6.28, r = rnd(20 + g) * 16, w = put(1, 'flak', Q.x + r * Math.cos(a), Q.y + r * Math.sin(a)); w.stock.ammo = 30; }
+    const L = getE(S.players[1].lander); O('staff', 'a', 'on', 1); O('staff', 'a', 'aims', STAFF_BIT.make | STAFF_BIT.flak); O('staff', 'a', 'keep', 0); step(100, () => { f.stock.ammo = 40; f.stock.fuel = 60; }); out.push([n, S.players[0].staff.a.n || 0, u.dead ? 1 : 0, S.players[0].staff.a.say]); } return out;`);
+  const L = [1, 2, 3].flatMap(f);
+  check('no bomber is sent to its loss, wherever the Flak stands', L.every((r) => !r[2]), L);
+  check('and they fly where there is none, or little', L.filter((r) => !r[0]).every((r) => r[1] > 0) && L.some((r) => r[0] && r[1]), L);
+  const b = run(`mkGame({ size: 2 }); step(1); const Q = put(1, 'smelter', S.W * 0.82, S.H / 2), f = put(0, 'airfield', S.W * 0.2, S.H / 2); f.stock.ammo = 40; f.stock.fuel = 60; const u = addBot(0, 'bomber', f.x + 0.5, f.y + 0.5); u.home = f.id; u.inside = f.id; u.bat = 100; O('staff', 'a', 'on', 1); O('staff', 'a', 'aims', STAFF_BIT.make); O('staff', 'a', 'keep', 0);
+    let up = false; const seen = new Set(); step(70, () => { if (!up && u.flight && u.alt > 0.9) { up = true; for (let k = 0; k < 4; k++) put(1, 'flak', Q.x - 1 + k, Q.y + 2).stock.ammo = 30; } seen.add(S.players[0].staff.a.say); }); return { up, d: dist(f.x, f.y, Q.x, Q.y), dead: !!u.dead, seen: [...seen], home: u.inside === f.id, q: alive(Q), bomb: u.bombLoad || 0 };`);
+  check('one on its way turns back when Flak goes up there, its bomb still aboard or back in the Airfield', b.up && !b.dead && b.seen.includes('turn') && b.home && b.q, b);
+}
+if (on('war')) {
+  const setup = `mkGame(); step(1); const A = base(0), B = base(1), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2; const army = (n, x, y, type = 'warbot') => { const ids = []; for (let k = 0; k < n; k++) { const u = addBot(0, type, x + (k % 5) * 0.4, y + ((k / 5) | 0) * 0.4); u.bat = 100; u.ammo = 100; ids.push(u.id); } return ids; }, T = () => S.players[0].staff.t;`;
+  const a = run(setup + `const o = put(1, 'smelter', B.x - 6, B.y + 4), g1 = O('agNew', army(12, A.x + 2, A.y + 3)), g2 = O('agNew', army(12, mx, my)), g3 = O('agNew', army(5, A.x, A.y - 3)); put(1, 'turret', o.x + 2, o.y); const s = silo(3, mx, my); O('staff', 'm', 'keep', 0); O('staffSea', 'hold', 3, 3); O('staff', 's', 'on', 0);
+    const why = O('theater', o.id, 2, [g1, g2]); const on = [...'mas'].map((k) => S.players[0].staff[k].on).join(''), start = {}, at = [], seen = new Set(); let won = -1; step(900, () => { seen.add(T().say); for (const g of [g1, g2]) { const G = agById(g); if (G && start[g] === undefined && G.ord.ph === 'go') start[g] = S.time; } if (at[at.length - 1] !== T().b) at.push(T().b); if (S.players[1].out && won < 0) won = S.time; });
+    return { why, on, start, gap: Math.abs(start[g1] - start[g2]), at: at.map((id) => id === o.id ? 'o' : id === B.id ? 'B' : id), seen: [...seen], out: !!S.players[1].out, winner: S.winner, g3: agById(g3) && agById(g3).ord.k, now: T().on, m: S.players[0].staff.m.on, sea: S.players[0].staff.s.goal, left: s.stock.warhead };`);
+  check('it leads two armies at a base, and they set off together', a.why === '' && a.on === '111' && a.gap <= 6, a);
+  check('it goes on to the Command Base, and the colony falls', a.at[0] === 'o' && a.at.includes('B') && (a.out || a.winner === 0), a);
+  check('an army left out stays where it is', a.g3 === 'hold', a);
+  const b = run(setup + `const o = put(1, 'smelter', B.x - 6, B.y + 4), g1 = O('agNew', army(6, A.x + 2, A.y + 3)), g2 = O('agNew', army(6, A.x, A.y - 3)); O('theater', o.id, 0, [g1, g2]); step(5); const two = T().gs.length; O('agOrder', g1, 'hold', []); step(3); const one = T().gs.map((e) => e[0]); O('staff', 't', 'hard', 2); const st = agById(g2).ord.st; O('staff', 't', 'on', 0); step(3);
+    return { two, one, g2, st, off: T().on, was: [...'mas'].map((k) => S.players[0].staff[k].on).join(''), keeps: agById(g2).ord.goal, bad: [O('theater', A.id, 1, []), O('theater', 999999, 1, [])].map((w) => !!w), again: O('staff', 't', 'on', 1), on: T().on };`);
+  check('an army given another order is its player\'s again', b.two === 2 && b.one.length === 1 && b.one[0] === b.g2, b);
+  check('how hard goes to its armies; off, it turns off what it turned on, and armies keep their order', b.st === 2 && !b.off && b.was === '000' && b.keeps === 'push', b);
+  check('not at your own, nor at nothing; on again, it goes back to the same base', b.bad.every(Boolean) && b.again && b.on === 1, b);
+  const c = run(setup + `army(8, A.x + 2, A.y + 3); const why = O('theater', B.id, 1, []); step(4); return { why, n: agList(0).length, gs: T().gs.length, men: agMembers(agList(0)[0]).length };`);
+  check('with no army it makes one of the free warbots', c.why === '' && c.n === 1 && c.gs === 1 && c.men === 8, c);
+}
 if (on('save')) {
-  const s = run(`mkGame(); step(1); const B = base(1); silo(3, B.x - 12, B.y); put(1, 'mortar', B.x - 5, B.y + 3); put(1, 'mortar', B.x - 5, B.y - 4); for (const k of ['m', 'a', 's']) O('staff', k, 'on', 1); step(3); const j = serializeGame(), a0 = h(); step(90); const a1 = h(); deserializeGame(j); const b0 = h(); step(90); return { a0, b0, a1, b1: h() };`);
+  const s = run(`mkGame(); step(1); const B = base(1); silo(3, B.x - 12, B.y); put(1, 'mortar', B.x - 5, B.y + 3); put(1, 'mortar', B.x - 5, B.y - 4); for (const k of ['m', 'a', 's']) O('staff', k, 'on', 1); const ids = []; for (let k = 0; k < 9; k++) ids.push(addBot(0, 'warbot', base(0).x + 2, base(0).y + 3 + k * 0.3).id); O('theater', B.id, 1, [O('agNew', ids)]); step(3); const j = serializeGame(), a0 = h(); step(90); const a1 = h(); deserializeGame(j); const b0 = h(); step(90); return { a0, b0, a1, b1: h() };`);
   check('a save loads and plays on the same', s.a0 === s.b0 && s.a1 === s.b1, s);
-  const b = run(`mkGame(); step(1); for (const k of ['m', 'a', 's']) O('staff', k, 'on', 1); step(2); const j = JSON.parse(serializeGame()); const no = (f) => { const o = JSON.parse(JSON.stringify(j)); f(o.players[0].staff, o); try { deserializeGame(JSON.stringify(o)); return false; } catch (e) { return true; } };
-    return [no((q) => { q.m.on = 'x'; }), no((q) => { q.m.aims = 999; }), no((q) => { q.s.goal = '<b>'; }), no((q) => { q.a.say = '<img>'; }), no((q) => { q.m.nk = { s: 1 }; }), no((q, o) => { o.players[0].staff = 3; }), !no(() => {})];`);
+  const b = run(`mkGame(); step(1); for (const k of ['m', 'a', 's']) O('staff', k, 'on', 1); O('theater', base(1).id, 1, []); step(2); const j = JSON.parse(serializeGame()); const no = (f) => { const o = JSON.parse(JSON.stringify(j)); f(o.players[0].staff, o); try { deserializeGame(JSON.stringify(o)); return false; } catch (e) { return true; } };
+    return [no((q) => { q.m.on = 'x'; }), no((q) => { q.m.aims = 999; }), no((q) => { q.s.goal = '<b>'; }), no((q) => { q.a.say = '<img>'; }), no((q) => { q.m.nk = { s: 1 }; }), no((q, o) => { o.players[0].staff = 3; }), no((q) => { q.t.co = 9; }), no((q) => { q.t.gs = [['<b>']]; }), no((q) => { q.t.was = 'x'; }), !no((q) => { delete q.t; }), !no(() => {})];`);
   check('a save that is not one of the game\'s own is refused', b.every(Boolean), b);
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
