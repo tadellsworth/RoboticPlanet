@@ -3037,6 +3037,7 @@ function crossingPlacing() { return R.mode === 'place' && CROSSING_TOOLS.include
 const SHEET_KEYS = {
   'sh-send': ['q', 'Send warbots'],
   'sh-fire': ['f', 'Fire missile'],
+  'sh-hfire': ['z', 'Fire missile'], // (on a Harrow, where F is Follow)
   'sh-aim': ['f', 'Aim missiles or the Lance'],
   'sh-crawl': ['g', 'Drive somewhere'],
   'sh-bore': ['b', 'Bore a tunnel'],
@@ -11888,6 +11889,20 @@ function handlingText(u, t) {
   return (k && yardOn(at) ? `Unloading ${bx} by crane at the ${name}` : k ? `Unloading ${bx} by hand at the ${name}: no yard here` : `Unloading by hand at the ${name}`) + left;
 }
 
+/** My Silos that reach the Harrow u: { b, why } (why: what keeps it from firing now, or ''). */
+function harrowSilos(u) {
+  const i = Math.floor(u.x), j = Math.floor(u.y);
+  return S.buildings.filter((b) => b.owner === ME && b.type === 'silo' && b.built && !b.dead && dist(b.x, b.y, i, j) <= BDEFS.silo.missile.range).map((b) => ({ b, why: missileBlocked(b, i, j) }));
+}
+/** The Fire missile button on a Harrow's panel: there while a Silo reaches it. */
+function refreshHarrowMissile(u) {
+  if (!$('sh-hmissile')) return;
+  const l = harrowSilos(u), n = l.filter((s) => !s.why).length, wait = l.filter((s) => s.b.stock.warhead > 0).sort((a, b) => a.b.reload - b.b.reload)[0];
+  $('sh-hmissile').hidden = !l.length;
+  if (!l.length) return;
+  $('sh-hfire').disabled = !n;
+  $('sh-hm-hint').textContent = n ? `${n} Silo${n > 1 ? 's' : ''} ready. A Missile takes ${HARROW.missile} of its health.` : (wait || l[0]).why;
+}
 /** The Drop bomb button on an enemy building's or unit's panel: enabled when a Vulcan Bomber is ready that can reach t. */
 function refreshBombButton(t) {
   if (!$('sh-bomb')) return;
@@ -12185,6 +12200,7 @@ function openBotSheet(u) {
     ${S.salt && u.owner === ME ? saltBotSection(u) : ''}
     ${S.stilt && u.owner === ME ? stormGunSection(u) : ''}
     ${u.owner === ME && BOTS[u.type].flame ? '<div class="section-label">Scorch the earth</div><p class="hint" id="sh-scorch-hint"></p><button class="btn big" id="sh-scorch">Scorch the earth</button>' : ''}
+    ${isHarrow(u) && foes(u.owner, ME) ? '<div id="sh-hmissile" hidden><div class="section-label">Missile strike</div><p class="hint" id="sh-hm-hint"></p><button class="btn primary big" id="sh-hfire">Fire missile</button></div>' : ''}
     ${foes(u.owner, ME) && u.owner >= 0 && !BOTS[u.type].wild && !BOTS[u.type].air && myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><button class="btn big" id="sh-bomb">Drop bomb</button>' : ''}
     ${u.owner === ME && BOTS[u.type].ferry ? `<button class="btn big" id="sh-fout"${u.inside && !u.landing ? '' : ' hidden'}>Sail out of the Port</button>
       <div class="actions"><button class="btn primary" id="sh-fsail">Sail somewhere</button><button class="btn" id="sh-fhome">Back to its line</button></div>
@@ -12261,6 +12277,14 @@ function openBotSheet(u) {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast('Armor paid for: the train finishes its run, stops at a Rail Station and the yard fits the plating and guns.', 'info'); }
     refreshSheet();
   });
+  if ($('sh-hmissile')) $('sh-hfire').onclick = () => {
+    const s = harrowSilos(u).find((q) => !q.why);
+    if (!s) { sfx('error'); refreshSheet(); return; }
+    act('missileAt', [s.b.id, Math.floor(u.x), Math.floor(u.y)], (ok) => {
+      if (ok) toast('Missile launched at the Harrow.', 'info'); else sfx('error');
+      refreshSheet();
+    });
+  };
   if ($('sh-bomb')) $('sh-bomb').onclick = () => {
     const v = readyBomber(u);
     if (!v) { sfx('error'); toast('No Vulcan Bomber is ready that can reach it.', 'warn'); return; }
@@ -13282,6 +13306,7 @@ function refreshSheet() {
     if (BOTS[u.type].tunneler && typeof tunBotSync === 'function') tunBotSync(u); // (js/tunnel.js)
     followButton(u);
     refreshBombButton(u);
+    refreshHarrowMissile(u);
     const bat = Math.round(u.bat ?? 100);
     if (BOTS[u.type].capital) { $('sh-dyn').innerHTML = capRows(u); if (u.owner === ME && u.type === 'flagship') renderFlagYard(u); } else // (a capital ship: its shield and hull, js/fleet.js)
     $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
