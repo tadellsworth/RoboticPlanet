@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>White Hands in motion</title>
+<meta name="claude:search" content="Preview page for six redesigned cave creatures in the strategy game Terrafall. Pick a creature and an action to watch it animate from above at game speed, by night or day, with its noise. Below: a draft of the new lore, name options, and what the swap changes. Black page with bone-white hands and violet light.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Karla:wght@400;600;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html{background:#08070a}
+body{margin:0;color-scheme:dark;background:#08070a;color:#e9e4da;font:17px/1.6 Karla,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:500;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(28px,4vw,40px)}h3{font-size:24px;margin-top:1.6em}h4{font-size:21px;margin-top:1.6em}
+.band{padding:clamp(28px,4.5vw,64px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+#stage{position:relative;height:min(74vh,720px);min-height:440px;background:#0d0b10}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#head{position:absolute;left:max(5vw,16px);top:24px;max-width:21ch;text-shadow:0 2px 18px #000,0 0 4px #000;pointer-events:none}
+#what{position:absolute;left:max(5vw,16px);right:max(5vw,16px);bottom:16px;margin:0;font-size:16px;text-shadow:0 1px 8px #000,0 0 3px #000;max-width:60ch}
+#ctl{background:#15121a;padding:16px max(5vw,16px) 20px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row+.row{margin-top:10px}
+button{font:600 16px/1 Karla,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:3px;background:#28222f;color:#e9e4da;cursor:pointer}
+button:hover{background:#3a3244}button:focus-visible{outline:3px solid #b98cff;outline-offset:2px}
+#who button{font:500 19px/1 Fraunces,Georgia,serif}
+button[aria-pressed=true]{background:#e9e4da;color:#0b090d}
+#acts button[aria-pressed=true]{background:#b98cff;color:#120a1e}
+#set{margin-left:auto;display:flex;gap:8px}
+.white{background:#e9e4da;color:#131016}.white b{color:#000}
+.cols{columns:2 380px;column-gap:56px}.cols li,.cols p{break-inside:avoid}.cols p:first-child{margin-top:0}
+ul{padding-left:1.1em;margin:1em 0}li{margin:.55em 0}li::marker{color:#8a5ad6}
+p{margin:1em 0;max-width:72ch}
+table{border-collapse:collapse;width:100%;margin:1.2em 0}th{text-align:left;font-weight:700;padding:8px 16px 8px 0}td{padding:12px 16px 12px 0;vertical-align:top;border-top:1px solid #8886}
+td:first-child{font-weight:700}
+#noises{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px;margin-top:24px}
+#noises button{min-height:64px;text-align:left;padding:10px 16px;line-height:1.3;font-weight:400}#noises b{display:block;font:500 19px/1.25 Fraunces,Georgia,serif}
+#noises button.on{background:#b98cff;color:#120a1e}
+.violet{background:#2a1a45}
+@media(max-width:600px){table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid #8886}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:5.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5em;margin-inline-start:-5.5em;font-weight:400;opacity:.7}#set{margin-left:0}#stage{min-height:400px;height:62vh}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<div id="stage"><canvas id="cv" role="img" aria-label="The chosen creature, animated, seen from above"></canvas><div id="head"><h1>White Hands in motion</h1></div><p id="what" aria-live="polite"></p></div>
+<div id="ctl"><div class="in"><div class="row" id="who" role="group" aria-label="Creature"></div><div class="row"><div class="row" id="acts" role="group" aria-label="Action"></div><div id="set"><button id="snd" aria-pressed="false">Sound off</button><button id="tod" aria-pressed="false">Show by day</button></div></div></div></div>
+<section class="band violet"><div class="in"><h2>The noises</h2><p>Breath, whispers, nails on stone, teeth. Press one to hear it as the game would play it. Each has several takes, so press again. Headphones help with the low ones.</p><div id="noises"></div></div></section>
+<section class="band white"><div class="in"><h2>They stay the Murmur</h2>%%NAME%%</div></section>
+<section class="band"><div class="in"><h2>Under the ground: the Murmur</h2><p>Draft for LORE.md. Nothing in the game has changed yet.</p><div class="cols">%%LORE%%</div></div></section>
+<section class="band violet"><div class="in"><h2>What they are, for anyone drawing or writing them</h2>%%BRIEF%%</div></section>
+<section class="band"><div class="in"><h2>Lines that change with it</h2>%%LINES%%<h3>One-line descriptions in the game</h3>%%SHORT%%</div></section>
+<script src="voices.js"></script>
+<script>{
+const D=%%DATA%%,$=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const N={scuttler:'Scuttler',leech:'Leech',spitter:'Spitter',sapper:'Sapper',brute:'Brute',harrow:'Harrow'};
+const A={walk:'Walk',idle:'Stand and look',hit:'Strike',die:'Die',feed:'Drink',spit:'Spit',dig:'Dig in',under:'Under the ground',up:'Come up',slam:'Rear and slam',bite:'Bite',hurt:'Staggered'};
+const T={walk:'Crossing the ground at its game speed.',idle:'Stands still. Now and then its face comes up and tips over, straight at you.',hit:'Up, back, and down.',die:'Curls onto its side where it fell.',feed:'Mouth to a power line. The ribs brighten as it fills.',spit:'Gathers it in the throat, then heaves.',dig:'Both hands raking.',under:'Only the ground moves.',up:'Hands first, then the face.',slam:'Up on its back legs, head thrown back, then both hands down.',bite:'Half a second. The jaw drops far too low.',hurt:'Hit hard enough to stop it for a moment.'};
+const TH={idle:'It never quite stops: the ribs fill and empty, the riders shift, the skull comes round.',up:'The ground breaks, the hands come out, and the rest follows.',die:'The scream runs down, it folds, and the weight lands.'};
+const SPEED={scuttler:1.1,brute:.8,leech:1.05,spitter:.9,sapper:.85,harrow:.45};
+const V={scuttler:{walk:[['scuttler',0,{n:8}]],hit:[['bite',.4]]},brute:{walk:[['growl',0]],hit:[['brute',.2,{thud:1}]],die:[['death',0,{big:1}]]},leech:{feed:[['leech',0]],hit:[['bite',.4]]},spitter:{spit:[['spit',0],['splat',.75]],hit:[['bite',.4]]},sapper:{dig:[['dig',0]],under:[['under',0]],up:[['up',0]],hit:[['brute',.1]],die:[['death',0,{big:1}]]},harrow:{walk:[['breath',0]],idle:[['breath',0]],slam:[['harrowcry',0],['harrowslam',1.2]],up:[['harrow',0]],die:[['harrowdown',0]]}};
+const S=[['scuttler','A few Scuttlers','Whispering, and fingers on stone',{n:5}],['scuttler','A pack of Scuttlers','Whispers over whispers',{n:14}],['look','It looks at you','One small breath, one click'],['bite','Bite','Teeth meeting'],['death','One dies','The air going out, then hands dragging it off'],['leech','Leech drinking','A pull and two swallows'],['hum','Leech humming','Held while it drinks; the note climbs as it fills'],['leechoff','Leech lets go','A long, full breath'],['spit','Spitter','It gathers, then heaves'],['splat','It lands','And eats in'],['dig','Sapper digging','Both hands, and hard breath'],['under','Sapper under you','Nails along the stone, and something being said'],['up','Sapper comes up','Its first breath in a long time'],['growl','Brute coming','A rattle on the breath in, the jaw knocking'],['brute','Brute strikes','A groan from a chest four times a person’s',{thud:1}],['death','Brute dies','The same, deeper',{big:1}],['breath','Harrow, out of sight','A great many throats breathing as one'],['harrow','Harrow comes up','The voices in it start, one after another'],['harrowcry','Harrow rears','The scream before the slam'],['harrowslam','Harrow slams','Both hands'],['harrowdown','Harrow falls','The voices go out one at a time']];
+const cv=$('cv'),g=cv.getContext('2d'),I={};let who='harrow',act='walk',tod='night',t=0,last=0,trav=0,sound=false,ac,out,live=[],loops=0;
+const img=u=>I[u]||(I[u]=Object.assign(new Image(),{src:u}));
+const ok=i=>i.complete&&i.naturalWidth;
+function audio(){if(!ac){ac=new(window.AudioContext||webkitAudioContext)({latencyHint:'interactive'});const c=ac.createDynamicsCompressor();out=ac.createGain();out.gain.value=2.2;out.connect(c);c.connect(ac.destination)}ac.resume()}
+function hush(){for(const n of live)try{n.gain.setTargetAtTime(0,ac.currentTime,.05)}catch(e){}live=[]}
+function say(n,at,o){const x=ac.createGain();x.connect(out);live.push(x);if(!at)return whPlay(ac,x,n,o);const w=live;setTimeout(()=>{if(live.includes(x))whPlay(ac,x,n,o)},at*1000);return 0}
+function voice(){if(!sound||!ac)return;const v=(V[who][act])||{idle:[['look',.3]],die:[['death',0]]}[act]||[];for(const[n,at,o]of v)say(n,at,o||{})}
+const dur=()=>D[who].acts[act].times.reduce((a,b)=>a+b,0);
+const every=()=>act==='walk'?(who==='harrow'?7:who==='brute'?4:.5):act==='under'?1.3:0;let next=0;
+function pick(w,a){who=w;act=D[w].acts[a]?a:'walk';t=0;next=0;if(ac)hush();show()}
+function show(){
+ $('who').innerHTML=Object.keys(N).map(k=>`<button data-w="${k}" aria-pressed="${k===who}">${N[k]}</button>`).join('');
+ $('acts').innerHTML=Object.keys(D[who].acts).map(k=>`<button data-a="${k}" aria-pressed="${k===act}">${A[k]}</button>`).join('');
+ $('what').textContent=(who==='harrow'&&TH[act])||T[act];
+ $('snd').textContent=sound?'Sound on':'Sound off';$('snd').setAttribute('aria-pressed',sound);
+ $('tod').textContent=tod==='day'?'Show by night':'Show by day';for(const a in D[who].acts)img(`${who}-${a}-${tod}.webp`)
+}
+function draw(now){
+ const dt=Math.min(.05,(now-last)/1000||0);last=now;
+ const w=cv.clientWidth,h=cv.clientHeight,r=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+ g.setTransform(r,0,0,r,0,0);
+ const c=D[who],a=c.acts[act],big=who==='harrow',z=big?Math.min(h/4.3,w/4.3):Math.min(h/1.35,w/1.35)/(who==='brute'||who==='sapper'?1.12:1),v=SPEED[who]*.85*1.2;
+ if(!still){t+=dt;if(a.walk)trav+=v*dt}
+ const all=dur();if(!a.walk&&t>=all){t%=all;if(sound)voice()}
+ if(sound&&ac&&every()){next-=dt;if(next<=0){voice();next=every()}}
+ const G=img(`ground-${tod}.webp`);g.fillStyle=tod==='day'?'#8a6a4c':'#0d0b10';g.fillRect(0,0,w,h);
+ if(ok(G)){const s=z*4,ox=-((trav*z)%s);for(let y=0;y<h;y+=s)for(let x=ox;x<w;x+=s)g.drawImage(G,x,y,s+1,s+1)}
+ if(tod==='night'){const q=g.createRadialGradient(w/2,h/2,z*.3,w/2,h/2,Math.max(w,h)*.62);q.addColorStop(0,'rgba(8,7,12,0)');q.addColorStop(1,'rgba(8,7,12,.82)');g.fillStyle=q;g.fillRect(0,0,w,h)}
+ const im=img(`${who}-${act}-${tod}.webp`);
+ if(ok(im)){let k=0,f=0;if(a.walk){const p=(trav/c.stride%1)*a.n;k=Math.floor(p)%a.n;f=p-Math.floor(p)}else{let q=t;while(k<a.n-1&&q>=a.times[k])q-=a.times[k++];f=Math.max(0,(Math.min(1,q/a.times[k])-.35)/.65)}
+  const s=z*c.size,P=c.px,one=(i,al)=>{g.globalAlpha=al;g.drawImage(im,i%a.cols*P,Math.floor(i/a.cols)*P,P,P,w/2-s/2,h/2-s/2,s,s);g.globalAlpha=1};
+  g.imageSmoothingQuality='high';one(k,1);if(big&&(a.walk||a.times[k]>.105&&(k<a.n-1||act==='idle')))one((k+1)%a.n,f)}
+ requestAnimationFrame(draw)}
+$('who').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.w,act)};
+$('acts').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick(who,b.dataset.a);if(sound&&!every())voice()};
+$('snd').onclick=()=>{sound=!sound;if(sound){audio();next=0;if(!every()){t=0;voice()}}else hush();show()};
+$('tod').onclick=()=>{tod=tod==='day'?'night':'day';show()};
+$('noises').innerHTML=S.map(([n,a,b],i)=>`<button data-i="${i}"><b>${a}</b>${b}</button>`).join('');
+$('noises').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();hush();sound=false;show();const[n,,,o]=S[b.dataset.i];const L=say(n,0,o||{});for(const x of $('noises').children)x.classList.toggle('on',x===b);clearTimeout(loops);loops=setTimeout(()=>b.classList.remove('on'),L*1000)};
+show();requestAnimationFrame(draw);
+}</script></body></html>

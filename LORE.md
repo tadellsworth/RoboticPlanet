@@ -217,58 +217,67 @@ The owner's call, Dec 26, 2026: Earth's plants and animals were brought here, bu
 - **The giant forest.** The Pathfinder planted these trees in a valley of Greenreach that it had burned clear of the Bloom. The fire never reached the Bloom's roots. The trees' roots did. No tree on Earth ever grew this tall, and the mushrooms under them light up when something walks past.
 - **On the sea floor.** The Accord counted the sea floor as claimable land, so the Carriers drop Command Bases there too. The Pathfinder let Earth's fish and kelp go in every sea it charted, but it never sounded the trenches. What went down there has had seventy years in the dark. The kelp has learned to glow, and some of the animals have grown very large. No vanguard has them on file, so no order says to spare them.
 - **What the robots make of it.** Their orders file Earth's animals as colony stock, held for the colonists, so no vanguard harms them on purpose. Flocks lift at the first shot and herds scatter from convoys. Even in quiet stretches, roads and outposts break up the places where they feed. The survey still counts the acres made ready for Arrival. (No birds come to the wrecks: a robot leaves nothing to eat.)
-- **The animals know first.** Before the Murmur come up, the birds stop singing and the herds move off. A colony that listens learns to read the quiet. At dawn they come back.
+- **The animals know first.** Before the Murmur come up, the birds stop singing and the herds move off. Animals don't treat them as other animals. A colony that listens learns to read the quiet. At dawn they come back.
 - **Tone.** The garden is the planet's beauty and its sharpest sadness. Show it, never explain it: deer grazing the lawns of an empty town, birds nesting in a passenger shelter, a herd crossing a road lit for traffic that never comes.
 
-## Native life: the Murmur
+## Under the ground: the Murmur
 
-The orbital survey saw the Bloom and took it for a plant. It missed what grows it: the Murmur live underground and surface mostly after ringfall, to feed on fresh Crystal. (What lives on the surface is part Earth's and part native: see Native and sown.) The robots heard it before they ever saw it: a low sound in the ground, logged as an acoustic anomaly. The log called it a murmur, and the name stuck.
+The orbital survey listed Ithaca I as empty. It was right about the surface.
 
-No robot has ever logged one alone. The Murmur is always plural, and it is the threat that outlasts every war.
+The robots heard them before they saw them: a low sound in the ground, logged as an acoustic anomaly. The log called it a murmur, and the name stuck. It was a poor name for a noise. It turned out to be a fair one for a voice. Slowed down, cleaned up and played back, the sound has breath in it, and pauses, and something like turns taken. The Research Lab has run it against every language on file. It is not any of them. The Lab has not ruled out that it is one.
 
-- **They feed on charge.** Before the landings the Murmur lived on the pulse of Ringfall and the slow recharge of buried seams. The long gaps gave the surface time to recover. Now Crystal, batteries, charging stations and the colonies’ machinery spill charge every night. Crystal still registers as food above all, which is why a growing colony draws raids. Expedition logs show the tunnels lengthening in the direction of the new power.
-- **The war feeds them.** After every battle they drain the power from the wreckage. Each fight between colonies leaves them a little stronger.
-- **They're glimpsed, not seen.** A sensor blip, road lights going dark one by one at night, a Hauler that stops reporting.
-- **Their tunnels run under the old battlefields,** and the Research Lab finds the network has kept spreading for decades.
-- **They nest near Crystal seams and strike sites.** The violet Bloom is their ecosystem above ground. They have never been found on the moon.
-- **They grow the Bloom.** The Bloom is a root network the Murmur cultivate along their tunnels. Its veins carry the charge they drain back down to the nests: their version of roads and power lines. Wherever the Bloom spreads, the tunnels below are spreading too.
-- **No vanguard has orders about them.** The Accord assumed the planet was empty, ground cover aside. Torches were first built to burn back the Bloom for farmland.
-- **Regional variants (art suggestion):** armored Rust variants, pale slow ones in the Polar Caps, and Bloom variants that glow violet at night.
-- **A thread for Colony mode:** the tunnels are laid out in patterns the Research Lab can't explain. Are the Murmur only animals? Never answer outright.
+- **They are not animals.** They do not graze, nest in season, mark ground or run from fire. Nothing in the survey's animal lists fits them, and the animals will not go near them.
+- **They are not quite human.** They have hands, with five long fingers. They have a face where a face should be, white and still, with nothing behind the eyes. Everything about them is nearly right, and the robots, who were built to know a person on sight, hesitate for eleven milliseconds every time.
+- **Nobody is sure what they are.** The Lab's file has been opened and closed under six headings. The current one is "Unclassified, present."
+- **The robots brought them up.** For as long as the rock can tell, they kept to the deepest caverns, where Crystal pulses in the dark. Then the Carriers landed. Generators ran all night, roads lit up, charge spilled into the ground from every battery and line. Expedition logs show the tunnels turning, that same season, and starting to climb. They are drawn to energy, and there had never been so much of it, or so close.
+- **The war keeps them here.** After every battle they come for what is left in the wreckage. Each fight between colonies is a light left on.
+- **They come up at night.** Daylight does not harm them, as far as anyone knows. They seem to prefer not to be seen by it.
+- **No robot has ever logged one alone.** The Murmur is always plural, and it is the threat that outlasts every war.
+- **They're glimpsed, not seen.** A sensor blip. Road lights going dark one by one. A pair of white hands at the edge of a lamp, and then the lamp goes out.
+- **They tend the Bloom.** The violet Bloom is a root network they lay along their tunnels, and its veins carry the charge they take back down. Nobody has seen them plant it. The rows are very straight.
+- **They have never been found on the moon.**
+- **No vanguard has orders about them.** The Accord assumed the planet was empty. The standing orders say to protect colonists, and every vanguard has at some point asked the relay whether that applies. There has been no reply.
+
+**What the logs disagree about.** The Pathfinder holds that they are native and very old. The Steward will not file them until the Accord rules. The Warden counts them as intruders. One Salvager log, never followed up, notes only that the hands it found in a cave-in were worn smooth on the fingertips, "as from work."
+
+**Never answer outright.** What they are, how long they have been down there, whether the sound is speech, and whether they know what a robot is. The game may add evidence. It never adds the answer, and no log gets to be sure.
 
 ### Art brief: the Murmur
 
-Build them from real burrowing mammals, not insects. Two animals do most of the work: the star-nosed mole (the tendril star on its nose becomes their face) and the naked mole-rat (a real mammal that lives in colonies with one breeding queen and worker castes).
+Something the shape of a person, that has been in the dark for a very long time.
 
 **Body**
 
-- Low, heavy and barrel-chested, like a mole crossed with a badger.
-- Near-black velvet fur, dusted with Crystal grit that glints violet.
-- Eaten Crystal hardens under the skin and splits through at the shoulders and spine like broken geodes. It glows when they're full of charge and dims when they're hungry.
-- Huge spade forelimbs with five long fingers, turned outward like a mole's. They should look a little too much like hands.
-- No visible eyes. In place of a nose, a star of tendrils that senses electricity. It flares open and pulses when it finds power. They feed by pressing it against a power line, and the lights dim as they drink.
+- Long, starved and close to the ground: they go on their hands, elbows out, low and quick, and stop dead.
+- Skin so black it reads as a hole in the light. At night the body is hardly there at all.
+- **The hands and the face are white.** From a distance, they are all you see: pairs of hands, and a pale mask looking up.
+- The face is blank: closed over, no expression, no eyes that catch the light.
+- The two great ones, the Brute and the Harrow, are different: a starved skull, the skin drawn back to the bone, the jaw hanging far too low, strands across the open mouth.
+- The charge they have taken shows between the ribs, violet, bright when they're full and faint when they're hungry.
 
-**What makes them scary without making them human**
+**What makes them frightening**
 
-- **They're patient.** Robots log them standing still at the edge of sensor range, facing the colony. Then they're gone.
+- **They're patient.** Robots log them standing at the edge of sensor range with their faces turned up. Then they're gone.
 - **They plan.** Road lights going dark one by one is the Murmur cutting the power before they come.
-- **They keep things.** They drag batteries and Chips underground, and the Research Lab finds them laid out in rows in the tunnels.
-- **They answer.** The sound in the ground sometimes repeats the rhythm of the Uplink signal back.
-- **They take their dead with them.** No robot has ever recovered a whole one.
+- **They keep things.** Batteries and Chips are found in the tunnels, laid out in rows, cleaned.
+- **They answer.** The sound in the ground sometimes repeats the rhythm of the Uplink's signal. Lately it has been a little ahead of it.
+- **They take their dead with them.** Always, and gently.
 
 **Forms**
 
 | Form | Size | Role |
 | --- | --- | --- |
-| Runners | Dog-sized | Fast, in packs. Raids are mostly these. |
-| Breakers | Rhino-sized | Heavy raiders, plated in crystal growths. |
-| The Deep | Unknown | The heart of each nest, like a mole-rat queen. Never seen whole: only its tendril star, wider than a Hauler, rising from the mound. |
+| Scuttler | A crouching person | Fast, in packs. Raids are mostly these. You hear the whispering first. |
+| Leech | A crouching person, longer | Puts its mouth to a power line and drinks. It hums while it does. |
+| Spitter | A crouching person, thinner | Holds ground Crystal in its throat, and heaves it at guns. |
+| Sapper | Heavy in the arms | Digs with its hands. Goes under a Wall and comes up behind it. |
+| Brute | A Hauler | The first with the skull. It breaks things slowly, and groans as if it minded. |
+| Harrow | Bigger than a Command Base | The skull again, on a body that never stopped growing. Others ride in its ribs. When it breathes, a great many throats breathe. |
+| The Deep | Unknown | The heart of each nest. Never seen whole: only fingers, each longer than a Hauler, opening around the mouth of the mound. |
 
-**The Bloom, their answer to the Creep**
+**The Bloom.** Heaved lines of earth branch toward power sources, with violet root-veins breaking through along them. At night, pulses of light run along the veins back to the nest: a dark mirror of the player's road network. Nests are mounds of churned earth with white fingers over the rim: one hand in a young nest, then two, then a ring of them. Twisted roots spread from the base, with small crystals between them. Look closely and the earth is all handprints.
 
-Moles leave raised ridges where they tunnel, so the Bloom follows those ridges instead of spreading as a carpet. Heaved lines of earth branch toward power sources, with violet root-veins breaking through along them. At night, pulses of light run along the veins back to the nest: a dark mirror of the player's road network. Nests are giant molehills of churned earth, ringed with crystal spires, veins running out from them. (Art direction only; the Bloom plays as it does now.)
-
-**Rules:** no shells, mandibles, extra legs, wings or slime. Fur, skin, soil and stone only. Palette: near-black fur, violet glow and pale lilac crystal against the robots' clean lights.
+**Rules:** no blood, no wounds, no clothes, no words. Never a recognizable person: no hair, no age, no expression. No shells, mandibles, extra legs or wings. Palette: black, bone white, violet, against the robots' clean lights.
 
 ## The Hollow: the Murmur's lair
 
@@ -283,12 +292,12 @@ The Hollow is a cavern system under the Bloom, larger than any region on the sur
 - The Bloom covers walls and ceiling as well as the floor. Its veins pulse violet, and tunnel ridges lace the ground.
 - Black underground lakes and slow rivers, faintly lit at the edges.
 - Chasms that drop into deeper dark, crossed by robot bridges.
-- Stone pillars worn smooth in spiral patterns. Too regular to be natural, though no log says so.
-- Side chambers where robot parts lie laid out in rows.
+- Stone pillars worn smooth in spiral patterns, at about the height of a hand.
+- Side chambers where robot parts lie laid out in rows. In one, the parts have been put together, wrongly, into something standing up.
 - At the center, a chamber the size of a cathedral holds the largest mound, and somewhere inside it, the Deep.
 - It is always night. The colony's roads become the main light: ribbons of white and amber threading through violet dark.
 
-**Sound:** the murmur never stops down here. It grows louder toward the center, and it goes dead silent just before a raid.
+**Sound:** the murmur never stops down here. Near the center it is many voices, nearly in time. It goes dead silent just before a raid.
 
 **Gameplay hooks (optional, pick what fits)**
 
@@ -509,7 +518,8 @@ game never confirms them.
 - [x] What happened to Earth? The war ravaged it. Whether Earth or mankind survived is never said (decided by the owner,
   Dec 23 2026; see The question of Earth).
 - [x] Name the four Sponsors? No: they stay faceless (decided).
-- [x] Are the Murmur only animals? Never answered: it stays ambiguous (decided).
+- [x] What are the Murmur? Never answered. They are not animals and not quite human, nobody is sure what they are, and the
+  robots' activity brought them up from the depths, drawn to energy (decided by the owner, Dec 30 2026). They keep the name.
 - [x] Where do the surface animals come from? The Pathfinder's garden: Earth life sown from its seed vaults where it
   could take, small native creatures where the land is strange, nothing on Argos (decided by the owner, Nov 17 2026).
 - [x] Is all the life on the surface Earth's? No: some species are native, and how much of each depends on the region
@@ -520,16 +530,14 @@ game never confirms them.
 - [ ] Should the Pathfinder wreck appear as a map landmark? (Held for a later expansion; see IDEAS.md.)
 - [x] Murmur names in the game: the classes adopted so far stay, for now (decided): the Scuttler, the Brute, the
   Leech, the Spitter and the Sapper (named the Delver until Nov 2026: renamed by the owner, after the siege word for
-  digging under a fortress wall). (The art brief's Runners and Breakers describe their sizes; the Deep stays the
-  unseen heart of a nest.)
+  digging under a fortress wall). (The Deep stays the unseen heart of a nest.)
 
 ### In the game
 
 Decisions the owner made in chat (Nov 2026), kept here with the bible. Adopted names: the trader ship is the *Wren*;
 meteor showers are **Ringfall**; the rival styles are the doctrines (Balanced: the Steward, Turtle: the Warden, Raider:
 the Salvager, Rusher: the Herald, Tycoon: the Architect); "the Murmur" is the blanket name for the creatures, with
-classes: the Scuttler, the Brute, the Leech (drains charge), the Spitter and the Sapper (the Delver until the owner renamed it, Nov 2026); their look so far is direction B, crystal-backed but mole-like (design/murmur), to be reworked to the art brief
-above; the Lunar biome is Argos, the moon (renamed from Argos by the owner, Nov 2026), where no Murmur live. The polar region is the Polar Caps (the owner's name, Nov 18 2026; it was Hoarfell before, and the White before that) and the swamp is Blackwater (renamed from the White and the Sump
+classes: the Scuttler, the Brute, the Leech (drains charge), the Spitter and the Sapper (the Delver until the owner renamed it, Nov 2026); their look is the White Hands (the owner, Dec 30 2026; the art brief above); the Lunar biome is Argos, the moon (renamed from Argos by the owner, Nov 2026), where no Murmur live. The polar region is the Polar Caps (the owner's name, Nov 18 2026; it was Hoarfell before, and the White before that) and the swamp is Blackwater (renamed from the White and the Sump
 by the owner, Nov 2026). The geothermal basin is Steamwells and the tropical islands are the Shoals (named Nov 19 2026,
 at the owner's request; built as Boiling Springs and Tropical). The biomes take their region names everywhere, the new-game
 setup included (the owner's decision, Nov 2026), with the kind of ground shown under each (the Rust: red desert). On the setup screen each rival doctrine has a tooltip saying in
@@ -538,7 +546,7 @@ of its own (Nov 2026), always night, under its own name in every text: Command B
 daylight in the cavern roof; Ringfall falls only through them), Harvesters cut
 **Bloom veins** for Fiber (which draws the Murmur), the richest Crystal hangs over the chasms as **floating Crystal**,
 **tremors** shake dust and rock from the roof, smooth **stone pillars** stand in the caverns, robot parts lie in rows in
-**side chambers**, and **the Deep's mound** stands in the cathedral at the center (its tendril star stirs over it; the
+**side chambers**, and **the Deep's mound** stands in the cathedral at the center (its fingers lie around its mouth; the
 Deep itself is never shown). No aircraft or missiles fly there, and there are no Trade Posts or Uplinks (the Pathfinder never mapped it). The mission *Into the Hollow* teaches it. Planned: a campaign
 mode built around the Murmur.
 
