@@ -267,7 +267,7 @@ function refreshAgCards() {
   const war = UI.inGame && S && warOn() && !UI.watch, gs = war ? armyList() : [];
   cmdAskTick(); // (requests that no longer stand: their messages go)
   frontsTick(); // (the places, worked out every few seconds: js/fronts.js)
-  const sel = war ? armyPicked() : [], shown = war && (gs.length > 0 || frontsOn() || sel.length > 0);
+  const sel = war ? armyPicked() : [], staff = war ? staffKinds() : [], shown = war && (gs.length > 0 || frontsOn() || sel.length > 0 || staff.length > 0);
   el.hidden = !shown;
   const mc = $('mm-cmd'), tv = UI.inGame && S && !!S.terr && !UI.watch, fo = frontsOn(); // (Territories: the command view shows them, armies or not)
   if (mc) { mc.hidden = !gs.length && !fo && !tv; mc.classList.toggle('on', !!UI.cmdView); mc.setAttribute('aria-pressed', UI.cmdView ? 'true' : 'false'); }
@@ -275,10 +275,11 @@ function refreshAgCards() {
   if (!shown) { el.innerHTML = ''; cmdMenuClose(); return; }
   if (!pressIn(el)) {
     const whole = armyWhole(sel), parts = [['head', armyHeadHtml(gs, sel, whole)]], L = armyLoose();
-    AGK.tight = 32 + gs.length * AG_TALL[0] + gs.filter((g) => cmdOn(g) && g.ord.rq).length * AG_TALL[2] + (L.rows.length ? 72 : L.stay ? 24 : 0) > AGK.room; // (not enough room for them all: small cards)
+    AGK.tight = 32 + gs.length * AG_TALL[0] + gs.filter((g) => cmdOn(g) && g.ord.rq).length * AG_TALL[2] + (L.rows.length ? 72 : L.stay ? 24 : 0) + staff.length * 40 > AGK.room; // (not enough room for them all: small cards)
     el.classList.toggle('tight', AGK.tight);
     for (const g of gs) parts.push(['g' + g.id, armyCardHtml(g, sel, whole)]);
     const loose = armyLooseHtml(gs, L); if (loose) parts.push(['loose', loose]);
+    if (staff.length) parts.push(['staff', staffCardHtml(staff)]); // (the Missile, Air and Sea commanders: js/staff-ui.js)
     parts.push(['below', '<button class="ar-below" data-a="below" tabindex="-1" title="More below: click, or turn the mouse wheel over the cards">More below<svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1.5 1.5 4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>']);
     const old = new Map([...el.children].map((q) => [q.dataset.k, q]));
     let at = el.firstElementChild;
@@ -403,6 +404,7 @@ function initAgCards(el) {
 /** A button in the column pressed (b; c: its card, if it is on one). */
 function armyColumnAct(b, c) {
   const a = b.dataset.a, g = c ? agByN(+c.dataset.g) : null, row = b.closest('.ar-row'), fid = row ? +row.dataset.f : 0, r = b.getBoundingClientRect();
+  if (staffAct(b)) return;
   if (a === 'place') { sfx('click'); frontMenu(+b.dataset.f, r.left, r.bottom); return; }
   if (a === 'cmd' && g) { cmdMenuToggle({ gid: g.id }, c); return; }
   if (a === 'back' && g) { sfx('order'); act('agResume', [g.id], () => { toast(`The ${g.name} is back on its order.`, 'info'); refreshAgCards(); }); return; }
@@ -530,7 +532,7 @@ function cmdMenuAct(b) {
   else if (c === 'more' && g) { sfx('click'); openAgSheet(g); }
   else if (c === 'off' && g) act('cmdDismiss', [g.id], () => { sfx('order'); toast(`The ${g.name}'s commander is dismissed: the army stays, on Hold at its home.`, 'info'); refreshAgCards(); if (UI.sheetKind === 'agroup') refreshAgSheet(); });
 }
-function cmdMenuOutside(e) { if (CMDM && !CMDM.el.contains(e.target) && !(e.target.closest && e.target.closest('[data-a="cmd"], [data-a="lcmd"], [data-a="selcmd"]'))) cmdMenuClose(); }
+function cmdMenuOutside(e) { if (CMDM && !CMDM.el.contains(e.target) && !(e.target.closest && e.target.closest('[data-a="cmd"], [data-a="lcmd"], [data-a="selcmd"], [data-a="staff"], [data-a="staffon"]'))) cmdMenuClose(); }
 function cmdMenuKey(e) {
   if (!CMDM || e.ctrlKey || e.metaKey || e.altKey) return;
   const d = /^Digit([1-9])$/.exec(e.code || ''), goals = CMDM.el.querySelectorAll('[data-c="goal"]');

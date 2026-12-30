@@ -5965,6 +5965,7 @@ function setMode(mode, keepPlan) {
   if (mode !== 'airdrop') { R.dropAt = null; UI.dropPlane = 0; }
   if (mode !== 'space') { R.spaceAt = null; UI.spaceAct = null; }
   if (mode !== 'attack') UI.armyCmd = null;
+  if (mode !== 'staffpick') UI.staffPick = null;
   if (mode !== 'agpick') UI.agPick = null; // (picking an Army Group's points or home)
   if (mode !== 'assault') { UI.assaultTrain = 0; UI.assaultIds = null; }
   if (mode !== 'deploy') UI.deployTrain = 0;
@@ -6180,7 +6181,7 @@ function showStrikeBanner(problem) {
   if (!u || u.dead) { setMode('normal'); return; }
   const err = problem ? `<span class="err">${problem}</span> ` : '';
   if (UI.strikeKind !== 'napalm') {
-    strikeBanner(err + `Tap an enemy building (or the deck of an enemy Viaduct), or an enemy vehicle or robot in the open: the <b>Vulcan Bomber</b> loads ${BOMBER.ammo} Ammo and ${BOMBER.fuel} Fuel (on top of its tank), flies out and drops its bomb, then returns to rearm. It reaches ${planeReach(u)} tiles from its Airfield.`);
+    strikeBanner(err + `Tap an enemy building (or the deck of an enemy Viaduct), an enemy road or track to cut it, or an enemy vehicle or robot in the open: the <b>Vulcan Bomber</b> loads ${BOMBER.ammo} Ammo and ${BOMBER.fuel} Fuel (on top of its tank), flies out and drops its bomb, then returns to rearm. It reaches ${planeReach(u)} tiles from its Airfield.`);
     return;
   }
   const at = R.napalmAt, n = at ? napalmSoil(at.i, at.j) : 0;
@@ -6364,7 +6365,7 @@ function airFuelWhy(base, need) {
 /** What a plane is doing, in a few words. */
 function planeStatus(u) {
   if (BOTS[u.type].bomber) {
-    const M = u.mission, nap = !!(M && M.napalm), tg = M && !nap && getE(M.target), what = tg ? (BDEFS[tg.type] ? `the ${BDEFS[tg.type].name}` : `a ${BOTS[tg.type].name}`) : 'its target';
+    const M = u.mission, nap = !!(M && M.napalm), tg = M && !nap && getE(M.target), what = tg ? (BDEFS[tg.type] ? `the ${BDEFS[tg.type].name}` : `a ${BOTS[tg.type].name}`) : M && M.road ? 'an enemy road' : 'its target';
     const job = nap ? 'to drop napalm' : `to bomb ${what}`;
     if (u.flight) return M && M.phase === 'out' ? `flying out ${job}` : 'returning to its Airfield';
     if (M && M.storm && M.phase === 'load') return `waiting for a blizzard to end (about ${M.storm} s)`; // (Local storms)
@@ -7889,7 +7890,12 @@ function onMapTap(i, j, wx, wy) {
     if (!t) { let bd = 0.5; for (const v of S.bots) { if (v.dead || !foes(v.owner, ME) || v.inside || BOTS[v.type].air || seaUnseen(v)) continue; const d = dist2(v.x, v.y, wx, wy); if (d < bd) { bd = d; t = v; } } }
     // A Viaduct's deck: the bomb falls on the tile tapped and counts against the span. A Ropeway's cable: its nearer station.
     if (!t) { const c = crossingAtTap(i, j, wx, wy); if (c && foes(c.owner, ME)) { t = c; if (BDEFS[c.type].viaduct) deck = { i, j }; } }
-    if (!t) { sfx('error'); strikeBanner('<span class="err">Tap an enemy building or Viaduct deck, or an enemy vehicle or robot in the open (or switch to Napalm for any ground).</span>'); return; }
+    if (!t && inMap(i, j) && wayOwner(tIdx(i, j)) >= 0 && foes(wayOwner(tIdx(i, j)), ME)) { // (an enemy road or track: it is torn up where the bomb lands)
+      autoRepick(freeBombers(null), i + 0.5, j + 0.5, false);
+      act('bombRoad', [UI.bomber, i, j], (why) => { if (why) { sfx('error'); strikeBanner(`<span class="err">${why}</span>`); return; } sfx('order'); setMode('normal'); toast('Strike ordered on the enemy road: the bomber loads and takes off.', 'good'); });
+      return;
+    }
+    if (!t) { sfx('error'); strikeBanner('<span class="err">Tap an enemy building, road or Viaduct deck, or an enemy vehicle or robot in the open (or switch to Napalm for any ground).</span>'); return; }
     // Under a finger the target is picked first (ringed on the map) and the banner's Strike sends the bomber; a mouse click sends it at once.
     if (!INPUT.mouse) {
       pickTarget(t, deck ? `Strike the deck of the ${playerName(t.owner)} <b>Viaduct</b>? The bomb hits where you tapped. Two bombs destroy the span.`
@@ -7899,6 +7905,7 @@ function onMapTap(i, j, wx, wy) {
     strikePicked(t, deck);
     return;
   }
+  if (R.mode === 'staffpick') { staffPickTap(i, j, wx, wy); return; } // (the Sea commander's place)
   if (R.mode === 'npatrol') { // (a Destroyer's patrol: its far end)
     const ids = (UI.navy || []).filter((id) => { const v = getE(id); return v && !v.dead; });
     if (!ids.length) { setMode('normal'); return; }

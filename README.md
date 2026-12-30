@@ -1635,6 +1635,15 @@ is a schematic from the flags; the Custom Game, the Observer and a multiplayer l
 
 **Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
 How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
+- **The Missile, Air and Sea commanders** (`STAFF` at the end of js/sim.js; the owner, Dec 29 2026). `S.players[p].staff` = `{ m, a, s }`, made by the
+  first order to one, so a game without them hashes as before; people's colonies only. `staffTick` (every 10 ticks, S.tick % 10 === 0) runs
+  `staffMissiles` (once a second), `staffAir` (every 2 s, a bomber at a time) and `staffSea` (once a second); each gives the orders a player could, only at what
+  `staffSees` allows. `STAFF_AIMS` is the list of target kinds, a bit each, and `STAFF_SEA` the ships' jobs. `staffPushes` is what an army's push offers them:
+  Missiles wait for it (`STAFF.wait` s at most), then go together. `staffHeard` notes who fires on the colony. `staffAsk` puts a nuclear target to the player
+  (`m.nk`); only the order `staffNuke` launches. `a.fk`, the Flak Gun in the way, goes to the Missile commander. A bomb with `road` (`orderRoadBomb`, order
+  `bombRoad`, or a tap on an enemy road when picking a strike) tears up the tile and the four beside it; ordinary bombs leave roads alone. A ship ordered by hand has
+  `u.hand` and is left for `STAFF.hand` s. Orders: `staff`, `staffSea`, `staffNuke`, `bombRoad`. Screen: js/staff-ui.js, a card in the armies' column.
+  `node tools/staff-test.js [part]`; `node tools/staff-bench.js <seed>` measures them against a real colony.
 - **Fog of war** (`settings.fog`, `S.fog`, `FOG` at the end of js/sim.js; Custom Game → Advanced → Murmur, night and storms and Multiplayer, off by default, every map, not
   Horde). Every 10 ticks `fogTick` works out, in blocks of 2 tiles, what each colony and its allies see (`fogLook`, `fogSight`): ground once seen is a bit in
   `S.fog.seen[p]`, `u.fv` has a bit for each player who sees a robot now, `b.fk` one for each who has ever seen a building. Command Bases are known to all.
