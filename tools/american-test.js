@@ -13,7 +13,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), FIX = process.argv.includes('--fix');
 const PAGES = ['index.html', 'tools/guide/template.html', 'privacy.html'];
-const DOCS = ['README.md', 'LORE.md', 'ART_GUIDE.md', 'CONTINGENCY.md'];
+const DOCS = ['README.md', 'LORE.md', 'ART_GUIDE.md', 'CONTINGENCY.md', 'IDEAS.md', 'CAMPAIGN.md'];
 
 // ---------------------------------------------------------------- the words
 /** Any word with this in it: [British, American] (a longer one before a shorter one in it). */
