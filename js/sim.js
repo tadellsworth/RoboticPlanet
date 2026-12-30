@@ -24758,7 +24758,7 @@ function updateCritter(u, dt) {
   }
   // The Murmur's craft (Active: see murmurPlan): Scuttlers on a strike scatter when warbots close in, and come back;
   // a watcher stands facing the colony; the dead are dragged off; a beaten pack goes back down; cutters go for the power.
-  if (t.night && u.type === 'scuttler' && (t.type === 'raid' || t.type === 'rally') && t.role !== 'cut' && murmurSmart()) {
+  if (t.night && !t.horde && u.type === 'scuttler' && (t.type === 'raid' || t.type === 'rally') && t.role !== 'cut' && murmurSmart()) {
     if (t.scat) {
       if (t.scat > S.time) { murmurFlee(u, t, dt); return; }
       t.scat = 0; t.arrived = false; u.path = null;
@@ -26310,7 +26310,8 @@ function murmurThreat(u, t, dt) {
   }
   if (!theirs) theirs = BOTS[v.type].hp / B.robotW; // (an unarmed robot that hit it: a train's gun)
   // (Cornered: fallen back avoidMost times and still being shot, it turns and fights.)
-  const cornered = (t.av || 0) >= B.avoidMost && u.hitT !== undefined && S.time - u.hitT < B.hitFor;
+  // (Horde's waves never fall back or scatter: frenzied, they fight whatever is in the way. The owner, Dec 30 2026.)
+  const cornered = !!t.horde || (t.av || 0) >= B.avoidMost && u.hitT !== undefined && S.time - u.hitT < B.hitFor;
   // (Fallen back as often as it will and not shot at: on its way, past it; the moment it's shot, cornered.)
   if (mine < theirs * B.engage && !cornered && !form && (t.av || 0) >= B.avoidMost) return false;
   if (mine < theirs * B.engage && !cornered && !form) {

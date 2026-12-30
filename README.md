@@ -6641,7 +6641,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     creatures route with the guns' cover as a cost (`routeOpts` `coverMap`: `murmurGunMap`, every 15 ticks; findPath
     adds `COVER_COST` there), `murmurPrey` scores what a gun covers 6 a gun lower, and Scuttlers scatter `scatterFor` s
     when `scatterN` armed warbots are within `scatter` tiles (`murmurScatter`, `murmurFlee`; not again for
-    `scatterCd`). One killed on Active leaves no blast or fire (`killBot` → `murmurBody`): a body in `S.mur.dead`, which
+    `scatterCd`; never in Horde, where `murmurThreat` doesn't fall back either: `task.horde`). One killed on Active leaves no blast or fire (`killBot` → `murmurBody`): a body in `S.mur.dead`, which
     the nearest Scuttler or Brute within `dragR` (the Leech, Spitter and Sapper keep to their own work) drags (task `drag`, at `dragSlow`, `u.drag` drawn behind it) down the nearest
     exit (a guard, into its nest); one nobody comes for sinks after `bodyLast` s, and all at dawn. Memory
     (`S.mur.mem`: `kill` and `fed`, each up to `memMost` [x, y, weight], merged within 3 tiles, × `memDecay` each
