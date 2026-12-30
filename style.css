@@ -4534,6 +4534,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 .m-picker.maps .m-picker-body { flex: 1; min-width: 0; padding: clamp(11px, 1.7vh, 20px) clamp(14px, 1.3vw, 22px); scrollbar-width: thin; scrollbar-color: rgba(180, 185, 201, 0.35) transparent; }
 .mk-page { --gap: clamp(8px, 0.75vw, 14px); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.75vh, 20px) var(--gap); }
 .mk-page .pgroup { grid-column: 1 / -1; min-width: 0; display: grid; grid-template-columns: subgrid; align-content: start; }
+.mk-special { grid-template-columns: repeat(6, minmax(0, 1fr)); } /* (six across: Underwater and Underground share a row) */
 .mk-special .pgroup[data-n="1"] { grid-column: span 1; } .mk-special .pgroup[data-n="2"] { grid-column: span 2; } .mk-special .pgroup[data-n="3"] { grid-column: span 3; } .mk-special .pgroup[data-n="4"] { grid-column: span 4; }
 .mk-page .pgrid { grid-column: 1 / -1; grid-template-columns: subgrid; gap: var(--gap); }
 .m-picker .mk-page .pgroup h3 { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin: 0 0 clamp(6px, 0.95vh, 10px); font: 600 12px/1.2 var(--mdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mq); }
@@ -4595,7 +4596,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 @media (min-width: 1160px) and (max-width: 1249px) { .mk-classic { --ch: 98px; } } /* (some lines take three rows there) */
 /* narrower than a desktop: as many cards to a row as fit, every group a row of its own; a phone: Back beside the tabs, Random under them */
 @media (max-width: 1159px) {
-  .mk-page { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .mk-page, .mk-special { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
   .mk-special .pgroup:is([data-n], section) { grid-column: 1 / -1; }
   .mk-rl { display: none; } .mk-tab { width: clamp(150px, 21vw, 250px); }
   .m-picker .mk-r i { position: static; width: auto; height: auto; clip: auto; clip-path: none; font-style: normal; } .m-picker .pcard.mk-r { gap: 0.4em; padding: 0 12px; font-size: 12px; letter-spacing: 0.06em; }

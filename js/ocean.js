@@ -246,6 +246,7 @@ function seaKeepWhy(t) {
 /** Why building `type` is not on the ocean floor at all ('' if it is): spaceOff asks, so the build menu leaves it out. */
 function seaOff(type) {
   const d = BDEFS[type];
+  if (d && d.stilts) return `The ${d.name} can only be built on Stormhold.`;
   if (d.airfield || d.mast) return 'No aircraft under the sea.';
   if (d.flak) return 'No Flak Gun under the sea: there are no aircraft.';
   if (type === 'munitions' || d.missile || d.nukeSilo || d.nuke) return 'No Missiles under the sea.';
