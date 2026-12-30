@@ -2812,9 +2812,18 @@ function groundMurmur(v) {
  * touches the simulation, so a multiplayer game stays in step.
  */
 const MV_MAX = 4;
-const MV = { of: null, t: 0, seen: new Map(), ends: [], hum: null, humK: 0, swarmAt: 0, answer: 0, answerUntil: 0, breathT: 0, last: {}, pack: [], live: false, count: {}, tried: {} };
+const MV = { of: null, t: 0, seen: new Map(), ends: [], hum: null, humK: 0, swarmAt: -99, swarmR: 1, near: 0, answer: 0, answerUntil: 0, breathT: 0, last: {}, pack: [], live: false, count: {}, tried: {} };
 /** How rarely a pack falls into an Uplink's rhythm: the chance at each pulse, with Scuttlers near it on screen. */
 const MV_ANSWER = 0.04;
+
+/**
+ * How much of a pack is on screen: 0 for one of them, 1 from MV_PACK up. A few small ones (MV_SMALL) are heard now and
+ * then and softly, a pack all the time at full (the owner, Dec 30 2026: a couple near the screen were loud and distracting).
+ */
+const MV_PACK = 8, MV_SMALL = { scuttler: 1, leech: 1, spitter: 1 };
+const mvPack = (n) => Math.max(0, Math.min(1, (n - 1) / (MV_PACK - 1)));
+/** The level of a small one's voice, and the seconds between a pack's whispers, with n of them. */
+const mvSoft = (n) => 0.5 + 0.5 * mvPack(n), mvEvery = (n) => 0.5 + 3.5 * Math.pow(1 - mvPack(n), 1.5);
 
 /** A lowpass into D: the earth over them. */
 function mvEarth(D, f, q) { const lp = AUDIO.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; lp.Q.value = q || 0.5; lp.connect(D); return lp; }
@@ -3106,7 +3115,7 @@ function murmurVoices(dt, live) {
   MV.live = ok;
   if (!ok) { if (MV.hum) mvQuiet(); MV.pack = []; if (!live) return; }
   const now = ac.currentTime, seen = MV.seen, cur = new Set(), pack = [];
-  let feed = null, harrowOff = null;
+  let feed = null, harrowOff = null, near = 0; const soft = mvSoft(MV.near), few = 1 - mvPack(MV.near); // (as many as were on screen a tenth of a second ago)
   const gap = (key, s) => { if (now - (MV.last[key] ?? -99) < s) return false; MV.last[key] = now; return true; };
   for (const u of S.bots) {
     if (u.dead || !MV_FORMS[u.type]) continue;
@@ -3123,11 +3132,12 @@ function murmurVoices(dt, live) {
     // (the Harrow: until it has come into view, heard breathing from just out of sight)
     if (u.type === 'harrow') { if (on && pose === 'slam' && was !== 'slam') mvPlay('harrowcry', u.x, u.y, 1); if (e <= 0) r.saw = 1; else if (!r.saw && e < Math.max(R.w, R.h) * 0.6 && (!harrowOff || e < harrowOff.e)) harrowOff = { u, e, p }; continue; }
     if (!on) continue;
-    { const b = typeof R !== 'undefined' && R.mbody && R.mbody.m.get(u.id); if (b && R.time - b.look < 0.15 && gap('look', 5)) mvPlay('look', u.x, u.y, 1); } // (it has looked up at you)
+    near++; const vs = MV_SMALL[u.type] ? soft : 1;
+    { const b = typeof R !== 'undefined' && R.mbody && R.mbody.m.get(u.id); if (b && R.time - b.look < 0.15 && gap('look', 5 + 8 * few)) mvPlay('look', u.x, u.y, vs); } // (it has looked up at you)
     switch (u.type) {
       case 'scuttler':
         if (moved || u.fight) pack.push(u);
-        if (bit && gap('bite', 0.12)) mvPlay('bite', u.x, u.y, 0.9);
+        if (bit && gap('bite', 0.12 + 0.6 * few)) mvPlay('bite', u.x, u.y, 0.9 * vs);
         break;
       case 'brute': case 'sapper':
         if (u.type === 'sapper') {
@@ -3145,17 +3155,17 @@ function murmurVoices(dt, live) {
         break;
       case 'leech':
         if (pose === 'feed') {
-          if (was !== 'feed' && was !== undefined) mvPlay('leech', u.x, u.y, 1);
+          if (was !== 'feed' && was !== undefined) mvPlay('leech', u.x, u.y, vs);
           if (!feed || (u.charge || 0) > (feed.charge || 0)) feed = u;
-        } else if (was === 'feed') mvPlay('leechoff', u.x, u.y, 1);
+        } else if (was === 'feed') mvPlay('leechoff', u.x, u.y, vs);
         break;
       case 'spitter':
         if (spat) {
-          mvPlay('spit', u.x, u.y, 1);
+          mvPlay('spit', u.x, u.y, vs);
           const fx = u.fx, fy = u.fy;
           if (Number.isFinite(fx)) setTimeout(() => {
             if (!MV.live) return;
-            mvPlay('splat', fx, fy, 0.9);
+            mvPlay('splat', fx, fy, 0.9 * vs);
             const b = S.bAt && S.bAt[tIdx(Math.floor(fx), Math.floor(fy))], B = b && getE(b);
             if (B && typeof shorted === 'function' && shorted(B) && gap('fizz', 0.5)) mvPlay('fizz', fx, fy, 1);
           }, 330);
@@ -3167,24 +3177,25 @@ function murmurVoices(dt, live) {
   for (const [id, r] of seen) {
     if (cur.has(id)) continue;
     seen.delete(id);
-    if (ok && r.on && r.type !== 'harrow' && r.u && r.u.hp <= 0 && gap('death', 0.25)) mvPlay('death', r.x, r.y, 0.9, { big: r.type === 'brute' || r.type === 'sapper' });
+    if (ok && r.on && r.type !== 'harrow' && r.u && r.u.hp <= 0 && gap('death', 0.25)) mvPlay('death', r.x, r.y, 0.9 * (MV_SMALL[r.type] ? soft : 1), { big: r.type === 'brute' || r.type === 'sapper' });
   }
+  MV.near = near;
   if (!ok) return;
   // Scuttlers running and biting on screen: one swarm voice for them all, from where they are, thicker the more there
   // are (but while a pack is answering an Uplink, only its rhythm).
   MV.pack = pack;
-  if (pack.length && now >= MV.swarmAt && !(MV.answerUntil > now)) {
+  if (pack.length && now - MV.swarmAt >= mvEvery(pack.length) * MV.swarmR && !(MV.answerUntil > now)) {
     let x = 0, y = 0;
     for (const u of pack) { x += u.x; y += u.y; }
     const n = pack.length;
-    MV.swarmAt = now + 0.5;
-    if (n >= 3 || Math.random() < 0.3 + 0.2 * n) mvPlay('scuttler', x / n, y / n, Math.min(1.3, 0.55 + 0.12 * Math.sqrt(n)), { n, dur: 0.55, low: true });
+    MV.swarmAt = now; MV.swarmR = n < MV_PACK ? 0.75 + Math.random() * 0.5 : 1;
+    mvPlay('scuttler', x / n, y / n, Math.min(1.3, 0.55 + 0.12 * Math.sqrt(n)) * mvSoft(n), { n, dur: 0.55, low: true });
   }
   // A Leech feeding: its hum, from the fullest one (it takes a voice while it sounds).
   if (feed) {
     const p = worldToScreen(feed.x, feed.y), k = Math.max(0.05, feed.charge || 0);
     if (MV.hum || mvBusy() < MV_MAX) {
-      MV.hum = mvHum(MV.hum, k, zoomLoud(), (p.x / R.w) * 2 - 1);
+      MV.hum = mvHum(MV.hum, k, zoomLoud() * soft, (p.x / R.w) * 2 - 1);
       if (!MV.humK) MV.count.hum = (MV.count.hum || 0) + 1;
       MV.humK = k;
     }

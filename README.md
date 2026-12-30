@@ -7963,7 +7963,9 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
 - **The Murmur's voices** (`MURMUR_VOICES`, `murmurVoices` in `js/audio.js`): each form has a voice of its own, made
   sample by sample the way a throat makes it (`js/murmur-voices.js`; `js/murmur-voices-game.js` puts them in the game's
   slots): nearly people, never words. A Scuttler pack whispers and scrabbles while it runs and bites (one swarm voice
-  from where they are, thicker the more are on screen; a snap at each bite); a Brute groans at each
+  from where they are, thicker the more are on screen; a snap at each bite). A few small ones (Scuttlers, Leeches, Spitters) are soft
+  and only heard now and then: one at half level with a whisper about every 4 s, rising to full and every half second at 8 (`MV_PACK`,
+  `mvSoft`, `mvEvery`); a Brute groans at each
   smash, with a heavy thud when it's a building, and now and then moans as it charges; a Leech sucks as it latches on,
   hums while it feeds (`mvHum`: climbing, brightening and quickening with its charge, as the lights around it dim) and
   crackles as it lets go; a Spitter gags, spits, and the slurry hisses where it lands (a fizz from a gun it shorted);
