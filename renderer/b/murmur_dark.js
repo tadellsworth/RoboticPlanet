@@ -2,17 +2,17 @@
 // The page with the drawings: https://claude.ai/artifact/JccvvVZqJXe7RbxoPmaGiD
 // Bodies are one distance field each (bones, ribs, shoulder blades, a spine, long jointed fingers), made into a mesh.
 //   ?v=crawler | shade | statue | mimic | mask | dusk      the look
-//   ?c=scuttler | brute                      the small runner or the heavy one
+//   ?c=scuttler | brute | leech | spitter | sapper | harrow   which of the family (the last four are drawn for v=mask)
 //   ?hero=1                                  a 3/4 picture in the dark; without it the game's straight-down sprite, facing +x
 //   ?tod=night ...                           time of day (lib.js)
 import * as THREE from 'three';
 import { molekit } from './murmur_moleskit.js';
 
-const Q = new URLSearchParams(location.search), VAR = Q.get('v') || 'crawler', CLS = Q.get('c') || 'scuttler', HERO = !!+(Q.get('hero') || 0), BIG = CLS === 'brute';
+const Q = new URLSearchParams(location.search), VAR = Q.get('v') || 'crawler', CLS = Q.get('c') || 'scuttler', HERO = !!+(Q.get('hero') || 0), HAR = CLS === 'harrow', BIG = CLS === 'brute' || HAR, SACK = CLS === 'leech' || CLS === 'spitter', DIG = CLS === 'sapper', HOLE = DIG && HERO;
 // two mixes of the crawler and the shade: mask = black with a pale face and hands; dusk = pale in front, black behind
 const MIX = VAR === 'mask' || VAR === 'dusk', PALE = VAR === 'crawler' || MIX;
 const L_NIGHT = Q.get('tod') === 'night', DET = +(Q.get('det') || 1);
-export const config = { pad: false, size: HERO ? 2048 : 1024, lights: !HERO };
+export const config = { pad: false, size: HERO || HAR ? 2048 : 1024, lights: !HERO };
 const { abs, min, max, sqrt, hypot, sin, cos, PI, floor } = Math;
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
@@ -41,10 +41,22 @@ const POSE = {
 }[MIX ? 'crawler' : VAR];
 // the heavy one: the same creature grown wrong, all shoulders, forearms and hands
 const P = POSE, S = BIG ? { sh: 0.86, hip: 0.36, chest: [0.72, 0.56, 0.86], arm: 2.5, fore: 3.1, leg: 1.75, hand: 1.75, head: 1.25, neck: 1.7, spine: 1.7 } : { sh: 0.43, hip: 0.2, chest: [0.52, 0.3, 0.34], arm: 1, fore: 1, leg: 1, hand: 1.12, head: 1, neck: 1, spine: 1 };
+if (CLS === 'leech') { // low over a power line, both hands round it, dragging what it has drunk
+  Object.assign(P, { pel: [-1.0, 0.8, 0], neck: [0.55, 1.02, 0.02], head: [0.98, 0.98, 0.05], face: [0.86, -0.5, 0.06], el: [[0.86, 1.12, -0.95], [0.8, 1.1, 1.0]], wr: [[1.2, 0.6, -0.42], [1.16, 0.6, 0.46]], hy: [0.12, -0.12], grip: 1,
+    kn: [[-0.62, 1.05, -1.18], [-0.75, 1.02, 1.2]], an: [[-1.25, 0.16, -1.42], [-1.6, 0.16, 1.2]], fy: [-0.5, 0.45] }); S.hip = 0.3; S.hand = 1.0;
+}
+if (CLS === 'spitter') { // reared up on straight arms, the head thrown back, the jaw hanging
+  Object.assign(P, { pel: [-0.95, 0.66, 0], neck: [0.4, 1.34, 0], head: [0.78, 1.5, 0.02], face: [0.97, 0.2, 0.08], el: [[0.62, 0.98, -0.98], [0.42, 0.98, 1.0]], wr: [[1.08, 0.2, -1.12], [0.72, 0.2, 1.26]], hy: [-0.2, 0.4] });
+}
+if (DIG) { // all hands: they come out of the ground first
+  Object.assign(P, { neck: [0.5, 1.0, 0], head: [0.88, 0.94, 0.02], face: [0.93, -0.3, 0.1], el: [[0.7, 1.3, -1.0], [0.42, 1.28, 1.08]], wr: [[1.32, 0.34, -0.82], [0.86, 0.34, 1.16]], hy: [-0.05, 0.35] }); Object.assign(S, { sh: 0.5, fore: 2.0, arm: 1.5, hand: 2.05, chest: [0.55, 0.34, 0.42] });
+  if (HOLE) { Object.assign(P, { pel: [-0.95, -0.5, 0], neck: [0.1, 0.72, 0], head: [0.5, 0.92, 0.02], face: [0.97, -0.12, 0.1], el: [[0.42, 1.2, -0.98], [0.1, 1.15, 1.06]], wr: [[1.25, 0.34, -0.78], [0.78, 0.34, 1.2]] }); for (const q of [P.kn, P.an]) for (const a of q) { a[0] = -0.9; a[1] = -1.6; } }
+}
 if (BIG) {
   const wide = (a, k, up = 1) => a.map(([x, y, z]) => [x, y * up, z * k]);
   P.el = wide(P.el, 1.62, 1.06); P.wr = P.wr.map(([x, y, z]) => [x * 0.92, max(y, 0.3), z * 1.5]); P.kn = wide(P.kn, 1.2, 0.92); P.an = wide(P.an, 1.15);
   P.pel = add(P.pel, [0.02, 0.05, 0]); P.neck = add(P.neck, [0.1, 0.22, 0]); P.head = add(P.head, [0.18, -0.02, 0]);
+  if (HAR) { P.pel = [-1.75, 1.15, 0]; P.neck = [0.85, 1.42, 0]; P.head = [1.32, 1.36, 0.05]; for (const a of P.kn) a[0] -= 0.75; for (const a of P.an) a[0] -= 0.75; for (const a of P.el) { a[0] += 0.3; a[1] += 0.25; } for (const a of P.wr) a[0] += 0.35; Object.assign(S, { chest: [1.0, 0.6, 0.92], spine: 2.3, leg: 2.0, neck: 2.0, head: 1.35, sh: 0.9 }); }
 }
 
 // ---------------------------------------------------------------------------------------------------- the field
@@ -69,11 +81,33 @@ const chestC = at(0.7, arch(0.7) - 0.1), top = (t) => at(t, arch(t) + lerp(0.13,
   const h = S.head, [f, u, s] = frameOf(P.face), H = P.head, p = (a, b, c = 0) => add(add(add(H, f, a * h), u, b * h), s, c * h);
   const pr = [ell(p(-0.05, 0.05), f, u, s, [0.3 * h, 0.2 * h, 0.185 * h]), ell(p(0.16, -0.08), f, u, s, [0.17 * h, 0.17 * h, 0.12 * h]), cone(p(0.1, -0.14, -0.05), p(0.2, -0.24, 0), 0.07 * h, 0.05 * h), cone(p(0.1, -0.14, 0.05), p(0.2, -0.24, 0), 0.07 * h, 0.05 * h)];
   for (const c of [-1, 1]) pr.push(ell(p(0.14, -0.02, c * 0.11), f, u, s, [0.07 * h, 0.04 * h, 0.05 * h]));
+  if (CLS === 'spitter') for (const c of [-1, 1]) pr.push(cone(p(0.02, -0.12, c * 0.12), p(0.17, -0.5, c * 0.09), 0.045 * h, 0.042 * h), cone(p(0.17, -0.5, c * 0.09), p(0.27, -0.55, 0), 0.05 * h, 0.05 * h));
+  const gape = CLS === 'spitter' ? ell(p(0.27, -0.27), f, u, s, [0.2 * h, 0.21 * h, 0.085 * h]) : null;
   const sock = [-1, 1].map((c) => ell(p(0.27, 0.035, c * 0.082), f, u, s, [0.085 * h, 0.06 * h, 0.055 * h])), slit = ell(p(0.33, -0.135), f, u, s, [0.05 * h, 0.011 * h, 0.085 * h]);
-  groups.push({ part: 1, k: 0.09, c: H, R: 0.5 * h, prims: pr, after: (d, x, y, z) => { for (const e of sock) d = -smin(-d, e(x, y, z), 0.07); if (VAR !== 'mimic') d = -smin(-d, slit(x, y, z), 0.03); return d; } });
+  groups.push({ part: 1, k: gape ? 0.05 : 0.09, c: H, R: (gape ? 0.8 : 0.5) * h, prims: pr, after: (d, x, y, z) => { for (const e of sock) d = -smin(-d, e(x, y, z), 0.07); if (gape) d = -smin(-d, gape(x, y, z), 0.03); else if (VAR !== 'mimic') d = -smin(-d, slit(x, y, z), 0.03); return d; } });
   const n0 = at(0.95, 0.02); group(0, [cone(n0, p(-0.14, -0.02), 0.115 * S.neck, 0.085 * S.neck), cone(add(n0, Z, 0.08), p(-0.02, -0.1, 0.09), 0.035 * S.neck, 0.03 * S.neck), cone(add(n0, Z, -0.08), p(-0.02, -0.1, -0.09), 0.035 * S.neck, 0.03 * S.neck)], 0.07, [n0, H], 0.25);
 }
+if (CLS === 'leech') { const c = at(0.2, -0.02); group(6, [ell(c, F, U, Z, [0.72, 0.5, 0.66]), ell(add(c, F, -0.42), F, U, Z, [0.42, 0.4, 0.5])], 0.2, [add(c, F, -0.9), add(c, F, 0.75), add(c, Z, 0.7), add(c, Z, -0.7)], 0.15); }
+if (CLS === 'spitter') { const c = mix(P.neck, P.head, 0.32); c[1] -= 0.3; c[0] += 0.08; group(6, [ell(c, [1, 0, 0], [0, 1, 0], [0, 0, 1], [0.36, 0.38, 0.34]), ell(add(c, [-0.02, 0.1, 0.24]), [1, 0, 0], [0, 1, 0], [0, 0, 1], [0.27, 0.26, 0.24]), ell(add(c, [-0.02, 0.1, -0.24]), [1, 0, 0], [0, 1, 0], [0, 0, 1], [0.27, 0.26, 0.24])], 0.1, [c], 0.62); }
 const TIPS = [], SH = [];
+const RIDERS = [];
+if (HAR) { // the ones it carries: half sunk in its back, still reaching. part 7 is their black bodies, part 8 their white heads and hands
+  const rider = (t, side, dir, k, hands, face) => {
+    const D = unit(dir), B = at(t, arch(t) + 0.28, side), q = (a, b = 0, c = 0) => add(add(add(B, D, a * k), sd, b * k), fd, c * k), sd = unit(cross(D, [1, 0.01, 0])), fd = unit(cross(sd, D)), [f, u, w] = frameOf(face), H = q(0.98, 0, 0.12), h = 0.95 * k, p = (a, b, c = 0) => add(add(add(H, f, a * h), u, b * h), w, c * h);
+    group(7, [cone(q(-0.3), q(0.2), 0.24 * k, 0.15 * k), ell(q(0.45), D, fd, sd, [0.34 * k, 0.17 * k, 0.24 * k]), cone(q(0.7), p(-0.12, -0.03), 0.08 * k, 0.07 * k)], 0.12 * k, [q(-0.3), H], 0.3 * k);
+    const pr = [ell(p(-0.05, 0.05), f, u, w, [0.3 * h, 0.2 * h, 0.185 * h]), ell(p(0.16, -0.08), f, u, w, [0.17 * h, 0.17 * h, 0.12 * h])], so = [-1, 1].map((c) => ell(p(0.27, 0.035, c * 0.082), f, u, w, [0.09 * h, 0.065 * h, 0.058 * h])), mo = ell(p(0.3, -0.16), f, u, w, [0.08 * h, 0.05 * h, 0.05 * h]);
+    groups.push({ part: 8, k: 0.08 * k, c: H, R: 0.45 * h, prims: pr, after: (d, x, y, z) => { for (const e of so) d = -smin(-d, e(x, y, z), 0.05 * k); return -smin(-d, mo(x, y, z), 0.03 * k); } });
+    hands.forEach(([a, b, c, ex, ey], i) => { const s = i ? 1 : -1, sh = q(0.6, s * 0.24), W = q(a, b, c), E = add(mix(sh, W, 0.5), q(ex ?? 0.1, ey ?? s * 0.25, 0.0).map((v, j) => v - B[j])); const R = unit(sub(W, E));
+      group(7, [cone(sh, E, 0.075 * k, 0.05 * k), cone(E, E, 0.062 * k), cone(E, W, 0.052 * k, 0.036 * k)], 0.05 * k, [sh, E, W], 0.12 * k);
+      const s1 = unit(cross(R, unit([0.2, 1, 0.1]))), pf = [cone(W, add(W, R, 0.13 * k), 0.045 * k, 0.06 * k)], pt = [W]; for (let j = 0; j < 5; j++) { const an = (j - 1.9) * 0.36, d0 = unit(add(R.map((v) => v * cos(an)), s1, sin(an))), k0 = add(W, d0, 0.16 * k), k1 = add(add(k0, d0, 0.2 * k), [0, 0.03 * k, 0]), k2 = add(add(k0, d0, 0.42 * k), [0, -0.03 * k, 0]); pf.push(cone(k0, k1, 0.03 * k, 0.024 * k), cone(k1, k1, 0.031 * k), cone(k1, k2, 0.024 * k, 0.008 * k)); pt.push(k2); } group(8, pf, 0.025 * k, pt, 0.08 * k); });
+    RIDERS.push(H);
+  };
+  rider(0.86, -0.38, [0.55, 0.8, -0.5], 0.92, [[1.2, -0.75, 0.35], [0.95, 0.75, 0.5]], [0.85, 0.3, -0.35]);
+  rider(0.62, 0.55, [0.1, 0.75, 0.85], 0.86, [[1.35, -0.4, 0.55], [0.75, 0.95, 0.1]], [0.45, 0.45, 0.8]);
+  rider(0.42, -0.5, [-0.25, 0.75, -0.85], 0.88, [[0.8, -0.95, 0.25], [1.4, 0.35, 0.3]], [0.3, 0.6, -0.8]);
+  rider(0.2, 0.25, [-0.5, 0.95, 0.35], 0.8, [[1.3, -0.7, 0.1], [1.15, 0.85, -0.2]], [-0.3, 0.8, 0.45]);
+  rider(0.02, -0.28, [-0.85, 0.6, -0.4], 0.74, [[1.0, -0.85, 0.2], [1.25, 0.55, 0.3]], [-0.8, 0.45, -0.3]);
+}
 for (const i of [0, 1]) { // the arms: two bones and big joints, a hand of five long fingers
   const s = i ? 1 : -1, sh = at(0.84, arch(0.84) + (BIG ? 0.12 : 0.03), s * S.sh), el = P.el[i], wr = P.wr[i], a = S.arm, b = S.fore; SH.push(sh);
   const m1 = add(mix(sh, el, 0.4), [0, 0.03, 0]), m2 = add(mix(el, wr, 0.32), [0, 0.02, s * 0.02]);
@@ -86,7 +120,8 @@ for (const i of [0, 1]) { // the arms: two bones and big joints, a hand of five 
     const th = q === 4, fan = th ? -s * 1.0 : (q - 1.5) * 0.24, dir = unit(add(mix(fw, fw, 0), sd, th ? -s * 1.15 : Math.tan(fan))), L0 = (th ? 0.36 : [0.5, 0.6, 0.62, 0.48][q]) * hs;
     const k = th ? add(add(wr, fw, 0.05 * hs), sd, -s * 0.05 * hs) : add(kn0, sd, (q - 1.5) * 0.062 * hs);
     let p1, p2, p3;
-    if (air) { p1 = add(add(k, dir, L0 * 0.42), [0, 0.07, 0]); p2 = add(add(k, dir, L0 * 0.78), [0, 0.02 - 0.02 * q, 0]); p3 = add(add(k, dir, L0 * 1.05), [0, -0.12, 0]); }
+    if (P.grip) { const out = th ? [0, -0.1 * hs, 0] : [0, 0, 0]; p1 = add(add(k, dir, L0 * 0.36), add([0, 0.05 * hs, 0], out)); p2 = add(add(k, fw, L0 * 0.5), add(sd, sd, -1).map((v, j) => v + (j === 1 ? -0.13 * hs : (dir[j] - fw[j]) * L0 * 0.3))); p3 = add(p2, add([0, -0.1 * hs, 0], fw, -0.2 * hs)); }
+    else if (air) { p1 = add(add(k, dir, L0 * 0.42), [0, 0.07, 0]); p2 = add(add(k, dir, L0 * 0.78), [0, 0.02 - 0.02 * q, 0]); p3 = add(add(k, dir, L0 * 1.05), [0, -0.12, 0]); }
     else { p1 = add(add(k, dir, L0 * 0.38), [0, 0.075 * hs, 0]); p2 = add(k, dir, L0 * 0.76); p2[1] = 0.075 * hs + 0.02; p3 = add(k, dir, L0 * 1.12); p3[1] = 0.022; }
     const r = 0.03 * hs * (BIG ? 1.15 : 1) * (th ? 1.1 : 1);
     pr.push(cone(wr, k, 0.04 * hs, r * 1.25), cone(k, k, r * 1.42), cone(k, p1, r * 1.12, r * 0.92), cone(p1, p1, r * 1.22), cone(p1, p2, r * 0.9, r * 0.75), cone(p2, p2, r * 0.98), cone(p2, p3, r * 0.75, r * 0.22)); pts.push(k, p3); TIPS.push([p2, p3, r]);
@@ -130,10 +165,11 @@ function skin(x, y, z) {
   let d = flesh(x, y, z); if (abs(d) > 0.13) return d; const pt = part;
   if (VAR === 'statue') { const w = 0.35 * vn(x * 5, y * 5, z * 5), small = pt === 3 || pt === 5, [e, id] = cells(x * CF * (small ? 2.2 : 1) + w, y * CF * (small ? 2.2 : 1) + w, z * CF * (small ? 2.2 : 1)); const k = small ? 0.3 : 1;
     d += k * ((id - 0.5) * 0.045 + 0.075 * (1 - sst(0.0, 0.085, e)) + 0.014 * (vn(x * 17, y * 17, z * 17) - 0.5)); }
+  if (pt === 6) { const w = 0.45 * vn(x * 5, y * 5, z * 5), q = CLS === 'spitter' ? 5.6 : 3.9, [e] = cells(x * q + w, y * q + w, z * q - w); d += 0.07 * (1 - sst(0.02, CLS === 'spitter' ? 0.12 : 0.13, e)); }
   if (VAR === 'shade') { const m = crackMask(x, y, z); if (m > 0.2) { const w = 0.5 * vn(x * 7, y * 7, z * 7), [e] = cells(x * CF + w, y * CF + w, z * CF - w), q = sst(0.52, 0.75, m * 0.62 + 0.5 * vn(x * 2.3 + 5, y * 2.3, z * 2.3)); d += 0.055 * q * (1 - sst(0.0, 0.075, e)); } }
   part = pt; return d;
 }
-const inner = (x, y, z) => flesh(x, y, z) + (VAR === 'statue' ? 0.05 : 0.024) + (part === 3 || part === 5 ? 0.09 : 0);
+const inner = (x, y, z) => flesh(x, y, z) + (VAR === 'statue' ? 0.05 : 0.024) + (part === 3 || part === 5 || (SACK && part !== 6) ? 0.09 : 0);
 
 // surface nets over a sparse grid, each vertex pulled onto the surface, with exact normals, convexity and occlusion
 function polygonize(sdf, lo, hi, h, paint) {
@@ -192,7 +228,7 @@ const LOOK = {
 const cSkin = lin(LOOK.skin), cDeep = lin(LOOK.deep), cHand = LOOK.hand && lin(LOOK.hand), cTip = LOOK.tips && lin(LOOK.tips), c3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 function paleness(x, y, z, pt) { // how pale a mix is here, 0 to 1, with a ragged edge
   const n = 0.5 * (vn(x * 7, y * 7, z * 7) - 0.5) + 0.25 * (vn(x * 19, y * 19, z * 19) - 0.5), arm = (a, b) => { const i = z > 0 ? 1 : 0, w = P.wr[i], e = P.el[i], D = sub(w, e); return sst(a, b, dot(sub([x, y, z], e), D) / dot(D, D) + n); };
-  if (pt === 3) return 1;
+  if (pt === 3 || pt === 8) return 1; if (pt === 6 || pt === 7) return 0;
   if (pt === 1) return VAR === 'dusk' ? 1 : sst(-0.27, -0.08, dot(sub([x, y, z], P.head), unit(P.face)) / S.head + n * 0.35);
   if (pt === 2) return VAR === 'dusk' ? 1 : arm(0.45, 0.95);
   if (pt === 0 && VAR === 'dusk') return sst(0.42, 0.86, inBody(x, y, z)[0] + n * 0.7);
@@ -200,7 +236,7 @@ function paleness(x, y, z, pt) { // how pale a mix is here, 0 to 1, with a ragge
 }
 function paint(x, y, z, pt, occ) {
   let c = cSkin;
-  if (MIX) { const q = paleness(x, y, z, pt); return c3(c3(cDeep, lin('#3a2c34'), q), c3(c, lin(LOOK.pale), q), sst(0.12, 0.85, occ)); }
+  if (MIX) { const q = paleness(x, y, z, pt); if (pt === 6) return c3([0.02, 0.008, 0.04], [0.13, 0.06, 0.2], occ); return c3(c3(cDeep, lin('#3a2c34'), q), c3(c, lin(LOOK.pale), q), sst(0.12, 0.85, occ)); }
   if (cHand) { let q = 0; for (const i of [0, 1]) { const w = P.wr[i], e = P.el[i], D = sub(w, e), t = ((x - e[0]) * D[0] + (y - e[1]) * D[1] + (z - e[2]) * D[2]) / dot(D, D); if ((pt === 2 || pt === 3) && (z > 0) === (i === 1)) q = max(q, pt === 3 ? 1 : sst(0.62, 1.0, t + 0.25 * (vn(x * 9, y * 9, z * 9) - 0.5))); } c = c3(c, cHand, q); if (q > 0.5) return c3(c3(cDeep, [0.16, 0.12, 0.14], 1), c, sst(0.1, 0.8, occ)); }
   if (cTip && (pt === 3 || pt === 5)) { let q = 9; for (const [a, b] of TIPS) q = min(q, hypot(x - b[0], y - b[1], z - b[2])); c = c3(cTip, c, sst(0.04, 0.42 * S.hand, q)); }
   if (PALE) { c = c3(c, lin('#7d6a78'), 0.45 * sst(0.45, 0.75, vn(x * 4, y * 4, z * 4 + 3))); if (pt === 5) c = c3(c, cTip, 0.4); }
@@ -210,12 +246,12 @@ function paint(x, y, z, pt, occ) {
 
 export default function (L) {
   const K = molekit(L), { M } = L; L.seed(BIG ? 4400 : 4300);
-  const W = BIG ? 7.0 : 5.4, G = L.group(0, 0, 0), night = K.NIGHTISH, X = K.XTAL;
+  const W = HAR ? 8.6 : DIG ? 6.4 : BIG ? 7.0 : 5.4, G = L.group(0, 0, 0), night = K.NIGHTISH, X = K.XTAL;
   if (HERO) stage(L, K); else K.camera(W);
-  G.position.x = HERO ? -0.12 : -0.42;
-  const zz = BIG ? 3.3 : 2.3, lo = [-2.5, -0.08, -zz], hi = [3.1, BIG ? 3.0 : 2.6, zz], h = (HERO ? 0.017 : 0.021) * DET * (BIG ? 1.2 : 1);
-  const body = new THREE.Mesh(polygonize(PALE || VAR === 'mimic' ? flesh : skin, lo, hi, h, paint), skinMat(LOOK.mat)); body.castShadow = body.receiveShadow = true; G.add(body);
-  if (VAR === 'shade' || VAR === 'statue') { // the light inside, seen through the cracks
+  G.position.x = HERO ? (HAR ? 0.1 : -0.12) : DIG ? -0.7 : HAR ? 0 : -0.42;
+  const zz = BIG ? 3.3 : DIG ? 2.7 : 2.3, lo = [HAR ? -3.9 : -2.5, -0.08, -zz], hi = [HAR ? 3.4 : DIG ? 3.7 : 3.1, HAR ? 3.3 : BIG ? 3.0 : 2.6, zz], h = (HERO ? 0.017 : 0.021) * DET * (HAR ? 1.3 : BIG ? 1.2 : 1);
+  const body = new THREE.Mesh(polygonize((PALE && !SACK) || VAR === 'mimic' ? flesh : skin, lo, hi, h, paint), skinMat(LOOK.mat)); body.castShadow = body.receiveShadow = true; G.add(body);
+  if (VAR === 'shade' || VAR === 'statue' || SACK) { // the light inside, seen through the cracks
     const im = new THREE.MeshStandardMaterial({ color: '#2a1840', emissive: new THREE.Color('#9a5cff').multiplyScalar(night ? 1.5 : 0.75), roughness: 0.6 }); im.userData.glow = night ? '#8a48ff' : '#2c1a58';
     const m = new THREE.Mesh(polygonize(inner, lo, hi, h * 1.6), im); m.castShadow = false; G.add(m);
   }
@@ -232,6 +268,12 @@ export default function (L) {
     const [f, u, s] = frameOf(P.face); put(add(P.head, f, 0.06), add(add(s, f, 0.55), u, 0.35), 6, 0.13 * S.head, 0.034 * S.head, 0.7); put(P.head, add(u, s, 1.0), 5, 0.19 * S.head, 0.036, 0.6);
   }
   if (VAR === 'mimic') armor(L, K, G);
+  if (CLS === 'leech' && HERO) { // the power line it is drinking from
+    const y = 0.5, x = 1.52, wire = L.M.plain('#15161a', 0.5, 0.4), pts = [[x + 0.5, 0.03, -3.6], [x + 0.25, 0.04, -2.2], [x + 0.05, 0.22, -1.2], [x, y, -0.45], [x, y - 0.02, 0.45], [x + 0.03, 0.2, 1.25], [x - 0.1, 0.04, 2.1], [x - 0.5, 0.03, 3.6]]; K.tube(G, pts, () => 0.045, wire, { n: 160, radial: 12 });
+    const lit = K.glowMat('#a878ff', 0.9, night ? '#8a50ff' : '#22143e'); for (const z of [-0.12, 0.0, 0.12]) { const h = L.mesh(new THREE.TorusGeometry(0.05, 0.012, 8, 24), lit, x, y - 0.005, z, { parent: G, dirt: 0 }); }
+  }
+  if (CLS === 'spitter') { const [f, u] = frameOf(P.face), m = L.mesh(new THREE.SphereGeometry(0.075, 24, 16), K.glowMat('#8a50e8', 0.8, night ? '#6a30d0' : '#3a2468'), 0, 0, 0, { parent: G, dirt: 0 }); m.position.set(...add(add(P.head, f, 0.02), u, -0.25)); m.scale.set(1, 1.7, 0.8); }
+  if (HOLE) { const clod = skinMat({ rough: 0.95, bump: 0.02, crease: 1, pore: 0.7, env: 0.03 }); for (let i = 0; i < 130; i++) { const a = i * 2.399, d = 0.72 + 0.95 * h3(i, 1, 2) ** 1.4, s = 0.05 + 0.2 * h3(i, 3, 4) * (1.5 - d * 0.6); const g = new THREE.IcosahedronGeometry(s, 4), gp = g.attributes.position, gc = new Float32Array(gp.count * 3).fill(0.1); for (let j = 0; j < gp.count; j++) { const X = gp.getX(j) / s, Y = gp.getY(j) / s, Z0 = gp.getZ(j) / s, [e, id] = cells(X * 1.1 + i, Y * 1.1, Z0 * 1.1), k = 0.72 + 0.35 * id * sst(0, 0.25, e) + 0.12 * vn(X * 5 + i, Y * 5, Z0 * 5); gp.setXYZ(j, X * s * k, Y * s * k, Z0 * s * k); } g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(gc, 3)); const m = L.mesh(g, clod, -0.25 + cos(a) * d, s * 0.25, sin(a) * d * 1.05, { parent: G, dirt: 0 }); m.rotation.set(i, i * 1.7, i * 0.6); m.scale.y = 0.7; } }
   // nails
   if (VAR !== 'statue') { const nm = K.keratin(VAR === 'crawler' ? '#8d7b70' : '#b9ad9c', 0.35); for (const [a, b, r] of TIPS) { const d = unit(sub(b, a)); K.claw(G, add(b, d, -0.05), d, [0, 1, 0], 0.13 * S.hand, r * 0.55, r * 0.4, nm, 0.3); } }
 }
@@ -274,11 +316,11 @@ function armor(L, K, G) {
 
 // the picture's stage: a cave floor in the dark, cold light from behind, a little violet from below
 function stage(L, K) {
-  const sc = L.getScene(), b = BIG ? 1.32 : 1, cam = new THREE.PerspectiveCamera(35, 1, 0.5, 60), cy = { crawler: 0.72, shade: 1.08, statue: 1.0, mimic: 0.95 }[MIX ? 'crawler' : VAR];
-  cam.position.set(6.4 * b, (PALE ? 2.5 : 2.3) * b, (VAR === 'statue' ? 3.0 : 3.3) * b); cam.lookAt(0.25, cy * 0.86 * (BIG ? 1.05 : 1), VAR === 'statue' ? -0.3 : -0.16); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
+  const sc = L.getScene(), b = HAR ? 1.95 : BIG ? 1.32 : DIG ? 1.12 : 1, cam = new THREE.PerspectiveCamera(35, 1, 0.5, 60), cy = { crawler: 0.72, shade: 1.08, statue: 1.0, mimic: 0.95 }[MIX ? 'crawler' : VAR];
+  cam.position.set(6.4 * b, (PALE ? 2.5 : 2.3) * b, (VAR === 'statue' ? 3.0 : 3.3) * b); cam.lookAt(0.25, cy * 0.86 * (HAR ? 1.7 : CLS === 'spitter' ? 1.2 : BIG ? 1.05 : 1), VAR === 'statue' ? -0.3 : -0.16); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
   const light = (hex, k, p, shadow) => { const l = new THREE.DirectionalLight(hex, k); l.position.set(...p); sc.add(l, l.target); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(4096, 4096); const c = l.shadow.camera; c.left = c.bottom = -5; c.right = c.top = 5; c.near = 0.5; c.far = 30; l.shadow.bias = -0.0005; l.shadow.normalBias = 0.015; l.shadow.radius = 4; } return l; };
   light('#a9bdf0', 3.6, [-3.5, 7, -5.5], true); light('#7f93d8', 1.5, [-5, 3, 5]); light('#d8cfe8', PALE ? 0.75 : VAR === 'statue' ? 1.5 : 1.3, [7, 4.5, 4]); sc.add(new THREE.HemisphereLight('#26304a', '#1a1024', 0.7));
-  const g = new THREE.PlaneGeometry(16, 16, 260, 260); g.rotateX(-PI / 2); const p = g.attributes.position, col = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), [e, id] = cells(x * 1.1, 0.5, z * 1.1), y = -0.03 + 0.05 * (vn(x * 2, 1, z * 2) - 0.6) + 0.022 * (vn(x * 9, 4, z * 9) - 0.7) - 0.035 * (1 - sst(0, 0.12, e)) + 0.02 * (id - 1); p.setY(i, min(y, 0.0)); const f = 1 - sst(1.4 * b, 4.0 * b, hypot(x + 0.2, z)), k = f * lerp(0.05, 0.13, vn(x * 3, 9, z * 3)) * sst(-0.02, 0.14, e + 0.05); col[i * 3] = k * 1.02; col[i * 3 + 1] = k * 0.96; col[i * 3 + 2] = k * 1.06; }
+  const g = new THREE.PlaneGeometry(16, 16, 320, 320); g.rotateX(-PI / 2); const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), [e, id] = cells(x * 1.1, 0.5, z * 1.1), y = -0.03 + 0.05 * (vn(x * 2, 1, z * 2) - 0.6) + 0.022 * (vn(x * 9, 4, z * 9) - 0.7) - 0.035 * (1 - sst(0, 0.12, e)) + 0.02 * (id - 1); p.setY(i, min(y, 0.0)); const f = 1 - sst(1.4 * b, min(4.0 * b, 6.4), hypot(x + 0.2, z)), k = f * lerp(0.05, 0.13, vn(x * 3, 9, z * 3)) * sst(-0.02, 0.14, e + 0.05); col[i * 3] = k * 1.02; col[i * 3 + 1] = k * 0.96; col[i * 3 + 2] = k * 1.06; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); const m = skinMat({ rough: 0.95, bump: 0.012, crease: 1, pore: 0.6, env: 0 }), o = new THREE.Mesh(g, m); m.specularIntensity = 0; m.clearcoat = 0; o.receiveShadow = true; L.getRoot().add(o);
 }
