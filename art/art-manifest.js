@@ -553,6 +553,9 @@ const ART_MANIFEST = {
   ...Object.fromEntries(['seamdrill', 'seedmast', 'thermal'].flatMap((b) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [`${b}-work-${k}`, B3D(`buildings/${b}-work-${k}.webp`)]))),
   ...Object.fromEntries([0, 1, 2, 3, 4].flatMap((g) => [1, 2, 3].map((v) => [`seedbed-${g}-${v}`, `resources/seedbed-${g}-${v}.webp`]))),
   ...Object.fromEntries([0, 1, 2, 3].map((g) => [`seedbed-${g}-glow`, `resources/seedbed-${g}-glow.webp`])),
+  // Grow lamps (ART_GUIDE Batch 81: renderer/b/growlight.js, installed by tools/install_lamps.py): the Grove Lamp and the
+  // Farm Lamp, for the caves (js/lamps.js), at every time of day.
+  ...Object.fromEntries(['grovelamp', 'farmlamp'].flatMap((b) => [0, 1].map((t) => [`${b}@${t}`, B3D(`buildings/${b}@${t}.webp`)]))),
   // Terraforming, stage 4 (ART_GUIDE Batch 38: renderer/walls/b/earthwork.js, renderer/b/sluice.js and tunnel.js,
   // installed by tools/install_t4.py): the earthworks' per-tile pieces on the walls' camera (an arm toward each joined
   // side, then the post with the team's stake, lamp or cat's-eye), at three looks, baked with the ground (js/terraform4.js),

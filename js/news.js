@@ -19,6 +19,7 @@
  */
 const NEWS = [
   { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold, and a base that moves', items: [
+    ['Grow lamps: live underground', 'In a cave, a Grove Lamp grows stalks for Fiber, and a Farm Lamp makes farm ground where Bio Farms grow Fuel. Both are on the Terraform tab.', { card: 'lamps', name: 'Grow Lamps', line: 'Grow Fiber and Fuel in a cave' }],
     ['Friends', 'Add friends with a code, see who is online or in a game, and invite them to your room with one click. Sign in with Google to use it.', { card: 'friends', name: 'Friends', line: 'See who is online, and invite them' }],
     ['Fog of war', 'Turn it on under Advanced. You see only the ground around your robots and buildings, so you have to scout. Rivals can\'t see through it either.', { card: 'fog', name: 'Fog of War', line: 'Scout the map to see it' }],
     ['Choose your own keys', 'Click Change keys in Settings, then press the key you want. If something else has it, the two swap.', 'small'],

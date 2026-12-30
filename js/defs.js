@@ -749,6 +749,7 @@ const TERRA = { time: 24, stone: 4, dug: 2, fill: 8, fillTime: 40, reach: 6, dig
  * hold `stalk` Fiber. The Grader's Spread soil job (Build → Terraform) brings `spread` and adds `spreadGain` in
  * `spreadTime` s; its Reclaim job clears a crater, ash, scorched soil or a grove in `reclaimTime` s.
  */
+const LAMP = { reach: 4, every: 1 }; // grow lamps in the caves (js/lamps.js): how far their light reaches in tiles, and the seconds a tile of farm ground takes
 const SOIL = { reach: 4, every: 15, batch: { fiber: 1, stone: 1 }, hopper: 4, gain: 10, improving: 64, rich: 160, max: 200,
   crop: [1, 1.25, 1.5], yield: [1, 1, 2], stalk: [3, 4, 5], spread: { fiber: 2, stone: 1 }, spreadTime: 16, spreadGain: 64, reclaimTime: 20 };
 /*
@@ -2770,6 +2771,15 @@ const BDEFS = {
     name: 'Water Pump', desc: 'Build it beside water. It sends the water through the pipes joined to it and along canals a Grader dug. The ground beside them, and around the end of each pipe, turns green and wet. Bio Farms can plant crops on wet ground, even in the desert.',
     cost: { cement: 3, alloy: 1 }, wpump: true, t2: true, armor: 8, buildTime: 10,
   },
+  // Grow lamps (LAMP, js/lamps.js): on the Terraform tab, on maps with caves; the player's alone.
+  grovelamp: {
+    name: 'Grove Lamp', desc: 'For caves only. Its lamps let stalks grow underground. An Agribot plants them within 4 tiles, and a Harvester cuts them for Fiber.',
+    cost: { cement: 6, alloy: 4, chip: 3 }, lamp: true, staff: true, crew: 'agribot', plant: R_STALK, radius: LAMP.reach, armor: 10, buildTime: 14,
+  },
+  farmlamp: {
+    name: 'Farm Lamp', desc: 'For caves only. It turns the open ground within 4 tiles into farm ground and lights it, so Bio Farms can grow Fuel underground. If it is destroyed, its farm ground goes with it.',
+    cost: { cement: 8, alloy: 6, chip: 4 }, lamp: true, radius: LAMP.reach, armor: 10, buildTime: 16,
+  },
   // Terraforming, stage 3 (SEAM, SEED, THERMAL): on the Terraform tab too, `t3`; the player's alone. `t3pow`: run on a
   // Generator's or Thermal Plant's power (updateGenerator powers them while they ask for it).
   seamdrill: {
@@ -3012,7 +3022,7 @@ const BDEFS = {
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['pdome', 'harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
   'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'rod', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
-  'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
+  'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'grovelamp', 'farmlamp', 'portal']; // (Tunnel Portal on Move; the nine before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
@@ -4126,6 +4136,8 @@ const FLAVOR = {
   nursery: 'Seed stock from the Pathfinder\'s vaults, planted out on schedule. Shade for a park nobody has walked in.',
   wpump: 'Lifts water to the fields at the rate set for a colony of four thousand. The rate has not been revised.',
   seamdrill: 'Bores to the seams the survey filed under instrument error.',
+  grovelamp: 'The stalks lean toward the lamps. They have never seen the sun, and do not seem to miss it.',
+  farmlamp: 'The Pathfinder raised its first crops under lamps like these. The settings were never changed.',
   seedmast: 'Ringfall restocks the planet on its own schedule. The Seedbed keeps ours.',
   thermal: 'The Pathfinder zoned this ground for bathhouses. It runs a turbine instead.',
   sluice: 'Built to water the colonists\' fields. Opened on someone else\'s.',

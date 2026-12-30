@@ -295,6 +295,8 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   for (let k = 1; k <= 7; k++) { ctx.strokeStyle = 'rgba(3,4,8,0.11)'; ctx.lineWidth = 0.13 * k * 1.7; ctx.save(); T(0.05 * k); ctx.stroke(floor); ctx.restore(); }
   ctx.restore();
   ctx.restore();
+  // A Farm Lamp's ground (js/lamps.js), up to the foot of the walls.
+  if (S.buildings.some((b) => !b.dead && b.type === 'farmlamp')) { ctx.save(); ctx.scale(TP, TP); ctx.clip(floor, 'evenodd'); ctx.scale(1 / TP, 1 / TP); tiles((i, j, px, py, t) => { if (V.near[t] && fertNear(i, j)) lampPaint(ctx, i, j, px, py, t); }); ctx.restore(); }
   // What lies on the floor: pools or rubble, road, track, deposits (of a cave you have been in).
   ctx.over = true;
   const lie = (i, j, t) => { if (V.near[t] && S.cave[t] === 1 && S.terrain[t] === T_GROUND) { const c = ugCaveAt(t); if (c && ugView(c) >= 3) drawTile(i, j, ctx); } };
@@ -307,6 +309,7 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   }
   else tiles((i, j, px, py, t) => lie(i, j, t));
   ctx.over = false;
+  if (V.near && S.buildings.some((b) => BDEFS[b.type].lamp) && caves.some((q) => ugView(q.c) >= 3)) drawStalks(ctx, i0 - 1, j0, i1 + 1, j1 + 2); // (a Grove Lamp's stalks: js/lamps.js)
   ctx.restore();
 }
 /** The whole level at the whole-map bake's sharpness (far out). */
@@ -364,6 +367,7 @@ function ugLamps(v0, v1) {
     if (b.dead || b.y < S.H || !see(b.x, b.y, 6) || !ugKnownAt(b.x, b.y) || (S.uc && ucBroken(b))) continue; // (a broken drill down there is dark)
     const portal = b.type === 'portal', D = BDEFS[b.type];
     if (D.barrier) continue;
+    if (D.lamp && b.built) { out.push(lampLight(b)); continue; } // (a grow lamp: js/lamps.js)
     out.push({ x: b.x + 0.5, y: b.y + 0.62, r: !b.built ? 1.6 : portal ? 3.6 : D.turret || D.range ? 3.4 : 3.9, c: portal ? [1, 0.74, 0.42] : lit(b.x, b.y).lamp, k: b.built ? 0.8 : 0.4, s: 1 });
   }
   for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && see(u.x, u.y, 4) && ugKnownAt(u.x | 0, u.y | 0)) out.push({ x: u.x, y: u.y, r: 1.9, c: lit(u.x, u.y).lamp, k: 0.42 });
@@ -451,6 +455,7 @@ function ugOpenings(ctx, ox, oy, z, v0, v1) {
 function ugOpenLight(ctx, ox, oy, z, v0, v1) {
   const day = ugDay(), beam = ART['cave-beam'];
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (R.ug) lampGlows(ctx, ox, oy, z, v0, v1);
   if (S.uc) dlDigs(ctx, ox, oy, z, v0, v1, true);
   for (const T of S.tunnels || []) {
     if (!T.nat) continue;

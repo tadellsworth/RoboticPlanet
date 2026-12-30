@@ -1636,6 +1636,12 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → The land), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
   ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles, the Daily
   and Weekly Planets (their setups don't ask for them, so no planet with times on it changes) or a hand-laid map. Only a game asked for with them has them, so older saves, replays and links play as before.
+- **Lamps** (`BDEFS.grovelamp`, `BDEFS.farmlamp`, `LAMP`; rules in js/world.js after `caveBan`, interface and light in js/lamps.js). The caves have no Fiber and no oil,
+  so two buildings let a colony live down there; both on Terraform, on maps with caves under them (`lampMap`), on a cave's floor or the Underway's alone (`lampWhy`). The **Grove Lamp**
+  (Q; 6 Cement, 4 Alloy, 3 Chips; an Agribot) is a Grove Planter (`plant`) with its own light. The **Farm Lamp** (B; 8 Cement, 6 Alloy, 4 Chips; no robot) lays farm ground
+  (`S.fert`) on the open floor within `LAMP.reach` (4), a tile a second, the nearest first (`updateFarmLamp`), and `caveBan` lets a Bio Farm in where some is in reach
+  (`lampFarm`). Gone, it takes its ground along, but for what another Farm Lamp reaches (`lampOut`). No state of their own, no running cost, never built by rivals. Tests:
+  `tools/lamps-test.js`, `tools/lamps-e2e.js`; mission: *On the Move*.
 - **The grid.** No second map: the grid grows by rows below the surface's own, `UG.gap` (40) of solid rock and then the caves' plan, as tall as the surface, where a
   cave tile lies `S.ug.k` rows under the surface tile it is right below (`ugFold`, `ugFlat` give that back). So everything that walks, mines, builds, paves or fights works
   there as it is, nothing but a tunnel joins the two, and at least 48 tiles lie between any tile of the one and any of the other: beyond every range. **`S.H` stays the surface's height**

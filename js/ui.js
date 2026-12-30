@@ -2973,7 +2973,7 @@ const BUILD_KEYS = {
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
   // and stage 3's: the Seam drIll (I), the Seed Mast (G, for Grow: S pans), the Thermal Plant (T); stage 4's: the Earth banK (K),
   // the Fire Trench (X, as Walls), Dragon's Teeth (Z), caVe in (V) and the slUice (U). (The Sap Head, Q, left the menu for the Tunneler: old saves keep theirs.)
-  terra: { 'tf-raise': 'r', 'tf-lower': 'l', 'tf-flatten': 'f', 'tf-fill': 'h', 'tf-dig': 'c', 'tf-unramp': 'y', 'tf-unroad': 'j', 'tf-soil': 'o', 'tf-reclaim': 'e', composter: 'm', nursery: 'n', wpump: 'p', seamdrill: 'i', seedmast: 'g', thermal: 't', 'tf-bank': 'k', 'tf-trench': 'x', 'tf-teeth': 'z', 'tf-cave': 'v', sluice: 'u' },
+  terra: { 'tf-raise': 'r', 'tf-lower': 'l', 'tf-flatten': 'f', 'tf-fill': 'h', 'tf-dig': 'c', 'tf-unramp': 'y', 'tf-unroad': 'j', 'tf-soil': 'o', 'tf-reclaim': 'e', composter: 'm', nursery: 'n', wpump: 'p', seamdrill: 'i', seedmast: 'g', thermal: 't', 'tf-bank': 'k', 'tf-trench': 'x', 'tf-teeth': 'z', 'tf-cave': 'v', sluice: 'u', grovelamp: 'q', farmlamp: 'b' }, // (the grow lamps, on maps with caves: Q, and B for Bio Farms)
   decks: { 'deck-low': 'l', 'deck-high': 'r', 'deck-wall': 'e', 'deck-mend': 'g' }, // (Stormhold alone: js/stormhold-orders-ui.js)
 };
 const BUILD_TAB_KEYS = { gather: '1', make: '2', move: '3', defend: '4', mega: '5', terra: '6', decks: '6' }; // (Stormhold has Decks in place of Terraform)
@@ -7936,6 +7936,7 @@ function onMapTap(i, j, wx, wy) {
       }
       if (def.farm) extra = ` <span class="ok">${fertileIn(i, j, def.radius)} fertile tiles in reach.</span>`;
       if (def.pump) extra = ` <span class="ok">${oilAround(i, j)} Crude in this seep.</span>`;
+      if (def.lamp) extra = lampPlaceText(type, i, j); // (grow lamps: js/lamps.js)
       if (def.t2 && typeof t2PlaceText === 'function') extra = t2PlaceText(type, i, j); // (stage 2: js/terraform2.js)
       if (def.t3 && typeof t3PlaceText === 'function') extra = t3PlaceText(type, i, j); // (stage 3: js/terraform3.js)
       if (def.t4 && typeof t4PlaceText === 'function') extra = t4PlaceText(type, i, j); // (stage 4: js/terraform4.js)
@@ -11006,6 +11007,7 @@ function refreshBuildingSheet(b) {
     }
     if (advOn()) parts.push(...advPanel(b, mine)); // (Titanium's parts: advPanel)
     if (def.plant) parts.push(`<div class="kv"><span>${resPlural(R_STALK)} in reach</span><span>${reachableRes(b.x, b.y, def.radius, R_STALK)}</span></div>`);
+    if (def.lamp) parts.push(...lampPanel(b));
     if (def.t2 && typeof t2Panel === 'function') parts.push(...t2Panel(b, mine)); // (Composter, Tree Nursery, Water Pump: js/terraform2.js)
     if (def.t3 && typeof t3Panel === 'function') parts.push(...t3Panel(b, mine)); // (Seam Drill, Seed Mast, Thermal Plant: js/terraform3.js)
     if ((def.t4 || def.sapexit) && typeof t4Panel === 'function') parts.push(...t4Panel(b, mine)); // (Sluice, Sap Head, Sap Exit: js/terraform4.js)

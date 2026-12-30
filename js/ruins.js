@@ -28,7 +28,7 @@ const RUINFX = {
     'ruin-tower': ['turret', 'disruptor', 'flak', 'pdturret', 'mast', 'seedmast'],
     'ruin-fort': ['outpost', 'bunker', 'barracks', 'dropost', 'silo', 'nukesilo', 'mortar', 'minigun', 'armory', 'munitions', 'works', 'platemill', 'machineshop', 'repair'],
     'ruin-depot': ['depot', 'port', 'airfield', 'station', 'magterm', 'mdriver', 'catcher', 'terminal', 'launchpad', 'lab', 'portal'],
-    'ruin-plant': ['fab', 'kiln', 'tarworks', 'roadworks', 'composter', 'nursery', 'wpump', 'farm', 'generator', 'charger', 'grower'],
+    'ruin-plant': ['fab', 'kiln', 'tarworks', 'roadworks', 'composter', 'nursery', 'wpump', 'farm', 'generator', 'charger', 'grower', 'grovelamp', 'farmlamp'],
   },
   // Where smoke and embers rise in each ruin: tiles from its anchor on screen, at its art's own size (install_ruins.py).
   marks: {"ruin-industry": [[-0.017, -0.063], [-0.007, -0.153], [0.068, -0.049]], "ruin-plant": [[-0.025, -0.032], [0.132, -0.391], [-0.323, -0.478]], "ruin-fort": [[0.007, -0.01], [0.175, -0.024], [0.109, -0.457]], "ruin-tower": [[0.007, -0.056], [0.167, -0.411], [-0.322, -0.014]], "ruin-depot": [[0.0, -0.046], [-0.364, -0.581], [-0.182, -0.464]], "ruin-mega": [[0.0, -0.03], [0.166, -1.091], [-1.159, -2.304], [-1.043, -1.288]], "ruin-lander": [[0.0, -0.025], [0.438, -0.714], [-0.428, -0.806]], "ruin-keep": [[0.0, -0.052], [-0.316, -0.097], [0.331, -0.208]], "ruin-foundry": [[0.011, -0.06], [-0.043, -0.168], [-0.082, -0.12]],

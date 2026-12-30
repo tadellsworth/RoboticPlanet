@@ -867,7 +867,10 @@ function* dlPaint(ctx, lv, i0, j0, i1, j1, ci, cj) {
   yield;
   // the deposits, roads and track: the game's own (once you have been in)
   ctx.save(); ctx.setTransform(k, 0, 0, k, -ci * lv, -cj * lv); ctx.over = true; ctx.hdScale = k;
+  const lamps = D.c && ugView(D.c) >= 3 && S.buildings.some((b) => BDEFS[b.type].lamp); // (grow lamps: their farm ground under it all, their stalks over it; js/lamps.js)
+  if (lamps) for (let j = Math.max(0, j0 - 1); j < Math.min(S.ug.rows, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = j * S.W + i; if (S.terrain[t] === T_GROUND && S.cave[t] === 1 && fertNear(i, j)) lampPaint(ctx, i, j, i * TP, j * TP, t); }
   if (D.c && ugView(D.c) >= 3) for (let j = Math.max(0, j0 - 1); j < Math.min(S.ug.rows, j1 + 1); j++) { for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = j * S.W + i; if (S.terrain[t] === T_GROUND ? S.cave[t] === 1 : bridgeable(t)) dpTile(ctx, i, j, t); } if (j % 3 === 0) yield; }
+  if (lamps) drawStalks(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 2);
   ctx.over = false; ctx.restore();
   ctx.save(); ctx.setTransform(lv, 0, 0, lv, (D.x0 - ci) * lv, (D.y0 - cj) * lv); ctx.beginPath(); ctx.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.11; DK.whole(ctx, DK.hazeM, D); ctx.restore(); // (the haze that hangs along the veins)
 }
