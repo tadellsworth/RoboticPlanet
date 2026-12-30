@@ -153,6 +153,9 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - The Walking Factory's lit deck; cave mouths by size (*The Walking Factory*, *Three new maps*).
 - Fauna: Bloom creatures, deer and herds reworked, animals pushed out by building, wildlife on shifted land (*Fauna*).
 - The Murmur's looks stay as they are in the game (the owner, Dec 22 2026: none of the new ones offered were liked, https://claude.ai/artifact/BLF5dX1Z472M4H4aR9ZYTW); start afresh if it comes up again.
+- **A big flying Murmur** (the owner's idea, Dec 30 2026: "a big creepy bat-like murmur unit", and the lore's no-wings line may change for it). Four looks to
+  pick from, none in the game: Hand Wings, the Shroud, the Lantern, the Listener (https://claude.ai/artifact/Pv4HhHSRazfxFXJNMGhr2M,
+  `renderer/b/murmur_bat.js`). After a pick: the lore line, then its rules, shown to the owner before `js/sim.js` is touched.
 - The Murmur's regional variants; the oil seep's bubble; the menu's other planets and horizon (*The Murmur as a real enemy*, *Held for later*).
 - Megastructure touches: the Uplink's dish turning, Arrival City's sounds and courtyards (*Megastructures*).
 - Sound: the Hollow's ambience (the Murmur's voices are built); ground fires and shockwaves; a Bloom night chorus; voice callouts now and then (*Sounds for the Hollow*, *The war on the land*, *Night sounds*, *Voice*).
