@@ -713,7 +713,7 @@ const ART_MANIFEST = {
 
   // Batches 11–13 (Claude Design): the Lab, creature nests, Ropeway and Rail Station, on the shared pad.
   'lab@0': B3D('buildings/lab@0.webp'), 'lab@1': B3D('buildings/lab@1.webp'),
-  'nest-1': B3D('buildings/nest-1.webp'), 'nest-2': B3D('buildings/nest-2.webp'), 'nest-3': B3D('buildings/nest-3.webp'), 'nest-3-pulse': B3D('buildings/nest-3-pulse.webp'), // (-pulse: the light its veins add, deepPulse)
+  'nest-1': B3D('buildings/nest-1.webp'), 'nest-2': B3D('buildings/nest-2.webp'), 'nest-3': B3D('buildings/nest-3.webp'), 'nest-1-pulse': B3D('buildings/nest-1-pulse.webp'), 'nest-2-pulse': B3D('buildings/nest-2-pulse.webp'), 'nest-3-pulse': B3D('buildings/nest-3-pulse.webp'), // (-pulse: the light its veins add, deepPulse)
   // A Murmur tunnel exit, open (with morning, evening and night versions) and caved in (drawn with the ground).
   'tunnel-exit': { src: 'buildings/tunnel-exit.webp', scale: 1.05, anchor: [0.5, 0.6145] },
   'tunnel-exit-collapsed': { src: 'buildings/tunnel-exit-collapsed.webp', scale: 1.05, anchor: [0.5, 0.6145] },

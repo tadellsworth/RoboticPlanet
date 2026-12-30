@@ -934,15 +934,14 @@ Each class: the **Scuttler** is the smallest and quickest; the **Brute** is huge
 swollen belly that lights up as it drinks; the **Spitter** has a swollen, lit throat; the **Sapper** has a digger's arms;
 the **Harrow** is the largest, with others half sunk in its back.
 
-- **The nest** (`nest-1` to `nest-3`, the Burrow). A molehill of churned earth, ringed with crystal spires around a
-  throat lined with crystal like a geode. Raised tunnel ridges branch away from it, with the Bloom's violet root-veins
-  breaking through along them and pulses of light that show at night.
-  - Level 1: a small heap with 3 spires and 1 tunnel.
-  - Level 2: 6 spires and 3 tunnels.
-  - Level 3: a giant mound with the Deep's white fingers around its mouth, gripping it, with the Bloom's roots spreading from its base and small crystals between them (look D, the Ring with roots, the owner's pick, Dec 30
-    2026: `renderer/b/murmur_deep.js`). The Hollow's mound and the Horde's Maw have them too. `renderer/tools/render_deep.sh <work
-    folder>` renders and installs all three, each with its `-pulse`: the light its veins add when all are lit,
-    which the game sends outward in rings (`deepPulse`).
+- **The nest** (`nest-1` to `nest-3`, the Burrow). The Deep coming up, a level at a time (the owner's pick, look D "the Ring with
+  roots", Dec 30 2026): a mound of churned earth, white fingers over the rim of its mouth, the Bloom's twisted roots spreading from
+  its base, small crystals between them.
+  - Level 1: a small mound, one hand, 6 roots.
+  - Level 2: a bigger one, two hands, 9 roots.
+  - Level 3: the whole ring, sixteen fingers, 13 roots. The Hollow's mound and the Horde's Maw have it too.
+  - `renderer/b/murmur_deep.js` (`game=nest&lv=1|2|3`); `renderer/tools/render_deep.sh <work folder>` renders and installs them all,
+    each with its `-pulse`: the light its veins add when all are lit, which the game sends outward in rings (`deepPulse`).
 
 Sprites follow the robots: seen from straight above, facing right, centered on the body, with no ground or shadow (the
 game draws the shadow). The nests use the buildings'

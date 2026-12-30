@@ -275,7 +275,7 @@ Something the shape of a person, that has been in the dark for a very long time.
 | Harrow | Bigger than a Command Base | The skull again, on a body that never stopped growing. Others ride in its ribs. When it breathes, a great many throats breathe. |
 | The Deep | Unknown | The heart of each nest. Never seen whole: only fingers, each longer than a Hauler, opening around the mouth of the mound. |
 
-**The Bloom.** Heaved lines of earth branch toward power sources, with violet root-veins breaking through along them. At night, pulses of light run along the veins back to the nest: a dark mirror of the player's road network. Nests are mounds of churned earth, ringed with crystal spires. Look closely and the earth is all handprints.
+**The Bloom.** Heaved lines of earth branch toward power sources, with violet root-veins breaking through along them. At night, pulses of light run along the veins back to the nest: a dark mirror of the player's road network. Nests are mounds of churned earth with white fingers over the rim: one hand in a young nest, then two, then a ring of them. Twisted roots spread from the base, with small crystals between them. Look closely and the earth is all handprints.
 
 **Rules:** no blood, no wounds, no clothes, no words. Never a recognizable person: no hair, no age, no expression. No shells, mandibles, extra legs or wings. Palette: black, bone white, violet, against the robots' clean lights.
 

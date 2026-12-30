@@ -7648,7 +7648,7 @@ function drawNest(ctx, cx, cy, s, b) {
     ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.08, r * (0.92 + 0.05 * pulse), r * 0.72 * (0.92 + 0.05 * pulse), 0, 0, Math.PI * 2); if (R.clean < 2) ctx.stroke(); // (no ring in photo mode and the scenes behind the menu)
     ctx.setLineDash([]);
     drawArt(ctx, art, cx, cy, s * (1.2 + 0.1 * lv));
-    if (lv > 2) deepPulse(ctx, ART['nest-3-pulse'], cx, cy, s * 1.5, b);
+    deepPulse(ctx, ART['nest-' + Math.min(3, lv) + '-pulse'], cx, cy, s * (1.2 + 0.1 * lv), b, 0, lv > 2 ? 1 : lv > 1 ? 0.75 : 0.52); // (the smaller ones' roots reach less far)
     return;
   }
   const cg = ctx.createRadialGradient(cx, cy + s * 0.1, s * 0.1, cx, cy + s * 0.1, s * 1.05);
@@ -7687,7 +7687,7 @@ function drawNest(ctx, cx, cy, s, b) {
  * renderer/tools/render_deep.sh), drawn as the nest's own sprite is and shown only where a ring is passing. Looks only.
  */
 const DEEP_RINGS = 0.6, DEEP_REACH = [0.46, 0.4]; // the rings' spacing, and how far across and down the picture the roots reach
-function deepPulse(ctx, art, cx, cy, sizePx, b, stir) {
+function deepPulse(ctx, art, cx, cy, sizePx, b, stir, reach = 1) {
   if (!art || !art.img || R.inMap) return;
   const s = sizePx * (art.scale || 1), px = s * (R.drawScale || 1); if (px < 48) return;
   const w = Math.min(art.img.width, Math.ceil(px / 64) * 64), T = R.deepRing || (R.deepRing = document.createElement('canvas')), g = T.getContext('2d');
@@ -7699,7 +7699,7 @@ function deepPulse(ctx, art, cx, cy, sizePx, b, stir) {
     m.addColorStop(k / 32, `rgba(0,0,0,${(q < 0.06 ? 1 : q < 0.26 ? (0.26 - q) / 0.2 : q > 0.53 ? (q - 0.53) / 0.07 : 0).toFixed(3)})`);
   }
   g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m;
-  g.translate(w * art.anchor[0], w * (art.anchor[1] - 0.03)); g.scale(w * DEEP_REACH[0], w * DEEP_REACH[1]); g.fillRect(-3, -3, 6, 6); g.restore();
+  g.translate(w * art.anchor[0], w * (art.anchor[1] - 0.03)); g.scale(w * DEEP_REACH[0] * reach, w * DEEP_REACH[1] * reach); g.fillRect(-6, -6, 12, 12); g.restore();
   const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
   ctx.drawImage(T, cx - art.anchor[0] * s, cy - art.anchor[1] * s, s, s);
   ctx.globalCompositeOperation = op;
