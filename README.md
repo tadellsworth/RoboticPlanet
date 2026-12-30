@@ -1643,7 +1643,14 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   (`m.nk`); only the order `staffNuke` launches. `a.fk`, the Flak Gun in the way, goes to the Missile commander. A bomb with `road` (`orderRoadBomb`, order
   `bombRoad`, or a tap on an enemy road when picking a strike) tears up the tile and the four beside it; ordinary bombs leave roads alone. A ship ordered by hand has
   `u.hand` and is left for `STAFF.hand` s. Orders: `staff`, `staffSea`, `staffNuke`, `bombRoad`. Screen: js/staff-ui.js, a card in the armies' column.
+  Bombers and Flak: `staffRisk` flies a copy of the bomber there and back (`flyStep`) and adds up its time in reach of every gun it sees that hits aircraft (`staffFlak`);
+  `STAFF.flakHit` is the most a second there cost, measured, and it goes only if that leaves it alive (`STAFF.dare`). `staffTurnBack` asks again on the way.
   `node tools/staff-test.js [part]`; `node tools/staff-bench.js <seed>` measures them against a real colony.
+- **The Theater commander** (`staffWar`, by the three above; `staff.t`; the owner, Dec 30 2026). One order, `theater(building, hard, armies)`, puts every ticked army under a Push at the same
+  building, turns the other three on (`was`: off again after) and gives the ships a job there (`ss`). Building gone, `staffWarNext` picks the next, up to the Command Base. `staffJoint`
+  in `cmdPush` lets its armies count each other's strength and set off together; `staffBeside` counts them in a fight. Missiles fall while the armies still gather. An army whose order is no
+  longer the one it gave is its player's again. `node tools/staff-war-bench.js <seed> <war|apart>` plays the same battle with and without it: six seeds Dec 30, won 6 of 6 in 90 to 129 s against
+  5 of 6 in 109 to 285 s, no bomber lost either way.
 - **Fog of war** (`settings.fog`, `S.fog`, `FOG` at the end of js/sim.js; Custom Game → Advanced → Murmur, night and storms and Multiplayer, off by default, every map, not
   Horde). Every 10 ticks `fogTick` works out, in blocks of 2 tiles, what each colony and its allies see (`fogLook`, `fogSight`): ground once seen is a bit in
   `S.fog.seen[p]`, `u.fv` has a bit for each player who sees a robot now, `b.fk` one for each who has ever seen a building. Command Bases are known to all.
