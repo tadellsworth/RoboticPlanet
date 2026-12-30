@@ -14,7 +14,7 @@ const CARD_HIDE = 'terrafall.cardHide'; // ('1': the record stays here. Saved wi
 const CARD = { of: null, seat: null, name: '', ask: false, html: '' };
 /** The medals a card shows first: the hardest. (Of the career ranks only the highest.) */
 const CARD_BEST = ['onecolony', 'godslayer', 'conqueror', 'warmaster', 'general', 'exterminator', 'legion', 'kingbreaker', 'hill', 'laststand', 'untouched', 'blitz', 'doomsday', 'colonel', 'sovereign', 'mp50',
-  'every', 'warlord', 'maw', 'captain', 'horde', 'doctrines', 'maps', 'mp10', 'ffa', 'lab', 'colony', 'coop', 'sergeant', 'mp1', 'harrow', 'sapper', 'spitter', 'leech', 'brute', 'scuttler', 'war', 'contact', 'void', 'seasky', 'industry', 'roads', 'grow', 'steps'];
+  'every', 'warlord', 'maw', 'captain', 'horde', 'doctrines', 'maps', 'mp10', 'ffa', 'lab', 'colony', 'coop', 'sergeant', 'mp1', 'harrow', 'lantern', 'sapper', 'spitter', 'leech', 'brute', 'scuttler', 'war', 'contact', 'void', 'seasky', 'industry', 'roads', 'grow', 'steps'];
 
 function cardHidden() { return medalLS(CARD_HIDE) === '1'; }
 

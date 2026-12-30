@@ -7760,7 +7760,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   most land held, from single-player Versus and Colony games (`metaCounts`: no mission, no multiplayer, no autopilot,
   and never Boosts, rival bans or Unlimited resources at any point, `metaAssisted`). The end screen (`#o-meta`) lists
   the records a game beat (one it set where there was none isn't news, except a first win on a map type and level);
-  `#o-won` has a card for each achievement and medal it earned. **Achievements** (`ACHIEVEMENTS`, 61, `terrafall.achievements`): victories from the
+  `#o-won` has a card for each achievement and medal it earned. **Achievements** (`ACHIEVEMENTS`, 62, `terrafall.achievements`): victories from the
   result (a win; on Hard; by Domination; on the Uplinks; by Territories; a free-for-all; on every map type; each doctrine beaten at
   Medium or harder, and all five; no Pulse Turret site placed, Normal or Hard; **Full escort**, a rival Command Base
   taken with `STORM_MIN` (20) of your armed robots within `STORM_R` of it, counted each second before it fell,
@@ -9655,8 +9655,8 @@ packed-up Command Base on its truck.
 
 **Medals beside names** (`js/medals.js`, `relay/src/medals.js`, `art/medals/<id>.webp`). Each player has one: `#mp-medal`
 beside the name on the Multiplayer screen opens the picker (`#mp-medals`); the first time it's a random one of the 16 free
-ones. **Earned** ones (`MEDALS_EARNED`, 44: a mission chapter finished, or an achievement, five of them for multiplayer
-wins, `metaMulti` in `js/goals.js`, from the lifetime stats' count, and six for the first of each kind of Murmur killed) join the picker once earned (`medalsEarned`, read from this
+ones. **Earned** ones (`MEDALS_EARNED`, 45: a mission chapter finished, or an achievement, five of them for multiplayer
+wins, `metaMulti` in `js/goals.js`, from the lifetime stats' count, and seven for the first of each kind of Murmur killed) join the picker once earned (`medalsEarned`, read from this
 device's progress each time, so nothing more is stored but which were already told of, `terrafall.medalsSeen`). The end screen
 has a card for each achievement and medal the game earned (`#o-won`, `metaWon`; Wear on it). **Murmur kills:** the killer is known only as the hit lands
 (`HITBY`, set by `damageFrom` and `killFrom` in `js/sim.js` for guns, shells, missiles and ships; `DMGBY` for an army robot's shot): `killBot` tells

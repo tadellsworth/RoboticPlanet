@@ -382,7 +382,7 @@ export default function (L) {
   if (Q.get('hero') === '3') relief(L); else if (HERO) stage(L, K); else K.camera(W);
   G.position.x = HERO ? (HAR ? 0.1 : -0.12) : DIG ? -0.7 : HAR ? 0 : -0.42;
   const zz = BIG ? 3.3 : DIG ? 2.7 : 2.3, lo = [HAR ? (AN ? -4.9 : -3.9) : AN ? -3.1 : -2.5, -0.08, AN ? -zz * (HAR ? 1.35 : 1.15) : -zz], hi = [HAR ? (AN ? 5 : 3.7) : DIG ? 3.7 : AN ? 3.5 : 3.1, HAR ? (AN ? 6.2 : 3.6) : BIG ? (AN ? 4.6 : 3.0) : AN ? 3.1 : 2.6, AN ? zz * (HAR ? 1.35 : 1.15) : zz], h = (HERO ? 0.017 : 0.021) * DET * (HAR ? 1.3 : BIG ? 1.2 : 1);
-  if (Q.get('hero') === '3') { const c = P.head, q = S.head, hd = Q.get('on') === 'hand' ? P.wr[1] : null; lo.splice(0, 3, ...(hd ? [hd[0] - 0.5, -0.05, hd[2] - 1.3] : [c[0] - 0.36 * q, c[1] - 1.05 * q, c[2] - 0.6 * q])); hi.splice(0, 3, ...(hd ? [hd[0] + 1.9, 0.62, hd[2] + 1.3] : [c[0] + 0.9 * q, c[1] + 0.5 * q, c[2] + 0.6 * q])); }
+  if (Q.get('hero') === '3' && !Q.get('all')) { const c = P.head, q = S.head, hd = Q.get('on') === 'hand' ? P.wr[1] : null; lo.splice(0, 3, ...(hd ? [hd[0] - 0.5, -0.05, hd[2] - 1.3] : [c[0] - 0.36 * q, c[1] - 1.05 * q, c[2] - 0.6 * q])); hi.splice(0, 3, ...(hd ? [hd[0] + 1.9, 0.62, hd[2] + 1.3] : [c[0] + 0.9 * q, c[1] + 0.5 * q, c[2] + 0.6 * q])); }
   const body = new THREE.Mesh(meshed(0, () => polygonize((PALE && !SACK) || VAR === 'mimic' ? flesh : skin, lo, hi, h, paint)), skinMat(LOOK.mat)); body.castShadow = body.receiveShadow = true; G.add(body);
   if (VAR === 'shade' || VAR === 'statue' || SACK) { // the light inside, seen through the cracks
     const im = new THREE.MeshStandardMaterial({ color: '#2a1840', emissive: new THREE.Color('#9a5cff').multiplyScalar((night ? 1.5 : 0.75) * CH), roughness: 0.6 }); im.userData.glow = dimC(night ? '#8a48ff' : '#2c1a58');
@@ -456,7 +456,7 @@ function armor(L, K, G) {
   if (night) return;
 }
 
-// for a medal (tools/medals/): the head alone (on=hand: a hand); cam= and at= from it, ahead, up, sideways in head sizes, fov; lit from the picture's upper left, on nothing
+// for a medal (tools/medals/): the head alone (on=hand: a hand; all=1: the whole body); cam= and at= from it, ahead, up, sideways in head sizes, fov; lit from the picture's upper left, on nothing
 function relief(L) {
   const sc = L.getScene(), n = (k, d) => (Q.get(k) || d).split(',').map(Number), h = S.head, c = n('cam', '4,0.1,0'), o = n('at', '0,-0.25,0'), H = P.head, cam = new THREE.PerspectiveCamera(+(Q.get('fov') || 24), 1, 0.1, 80);
   const hd = Q.get('on') === 'hand', [f, u, w] = hd ? [[0, 1, 0], [1, 0, 0], [0, 0, 1]] : headFrame(), pt = (q) => add(add(add(hd ? P.wr[1] : H, f, q[0] * h), u, q[1] * h), w, q[2] * h); cam.up.set(...u); cam.position.set(...pt(c)); cam.lookAt(...pt(o)); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);

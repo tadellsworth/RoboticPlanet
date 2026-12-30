@@ -435,6 +435,7 @@ const ACHIEVEMENTS = [
   { id: 'slay-spitter', name: 'Spitter killed', text: 'Kill a Spitter, the Murmur that attacks from a distance.', tip: 'Set the Murmur to Active to meet one.' },
   { id: 'slay-sapper', name: 'Sapper killed', text: 'Kill a Sapper, the Murmur that tunnels under Walls.', tip: 'Set the Murmur to Active to meet one.' },
   { id: 'slay-harrow', name: 'Harrow killed', text: 'Kill a Harrow, the largest Murmur. It takes a real army or a lot of guns.' },
+  { id: 'slay-lantern', name: 'Lantern killed', text: 'Kill a Lantern, the Murmur that flies.', tip: 'They come in Horde, on Commander and Warlord. Build Flak Guns.' },
   // The war medals (metaCareer: totals over every game, from js/stats.js; metaWarWin: one win; metaDeeds, metaConquest)
   ...WAR_RANKS.map(([n, name]) => ({ id: 'war-' + name.toLowerCase(), name, text: `Win ${n} games against Commander rivals or harder, or against other people.`, of: () => n, have: () => Math.min(n, statsTotals().rank) })),
   { id: 'war-kingbreaker', name: 'Kingbreaker', text: 'Capture 50 Command Bases.', of: () => 50, have: () => Math.min(50, statsTotals().hq) },

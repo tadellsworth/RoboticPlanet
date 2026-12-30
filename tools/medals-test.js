@@ -61,7 +61,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
   check('totals: at the number, not one short; wins with help make no rank', W.t0 === '' && W.t1 === 'exterminator,kingbreaker,legion,onecolony' && W.help === '' && W.rank === 'sergeant', W);
   await p.evaluate(() => openAccount()); await p.waitForTimeout(400);
   const look = () => p.evaluate(() => ({ n: document.querySelectorAll('#ac-mgs button').length, off: document.querySelectorAll('#ac-mgs .off').length, info: $('ac-minfo').textContent, wear: !!$('ac-wear'), on: $('ac-wearing').textContent, pics: [...document.querySelectorAll('#ac-mgs img')].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src), code: $('ac-code').hidden }));
-  let v = await look(); check('Your account, signed out: 60 medals with their pictures, the worn one, no code to type', v.n === 60 && !v.pics.length && /Bison/.test(v.on) && v.code, v);
+  let v = await look(); check('Your account, signed out: 61 medals with their pictures, the worn one, no code to type', v.n === 61 && !v.pics.length && /Bison/.test(v.on) && v.code, v);
   await p.click('#ac-mgs [data-medal="maw"]'); v = await look(); check('one not earned: what earns it, no Wear', /Maw/.test(v.info) && /Not earned yet/.test(v.info) && !v.wear, v);
   await p.click('#ac-mgs [data-medal="mp50"]'); await p.click('#ac-wear'); v = await look(); check('an earned one is worn', /50 wins/.test(v.on) && await p.evaluate(() => medalMine() === 'mp50'), v);
   await p.evaluate(() => { localStorage.setItem('terrafall.medal', 'maw'); }); check('one not earned can\'t be worn by its name', await p.evaluate(() => medalMine() !== 'maw'));
@@ -85,17 +85,18 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
     // One of each: earned at the next second's look, not inside the step; the state itself knows nothing of it.
     META.slew = new Set(); const h = hashState(); META.slew.add('leech'); o.hash = h === hashState(); META.slew.clear();
     for (const k of ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow']) damageFrom(ME, wild(k), 999);
+    { const u = wild('lantern'); u.alt = 1; hitAircraft(u, 99, ME); } // (a Lantern: shot down by a Flak Gun)
     o.before = !!A['slay-brute']; META.t = 0; metaTick(1);
     o.got = Object.keys(A).filter((k) => /^slay-/.test(k)).length; o.toast = UI.msgLog.some((m) => /New medal: Brute\./.test(m.text));
     medalLS(MEDAL_KEY, 'bison'); S.winner = 1; metaEarn('win'); showGameOver(); return o;
   });
   check('a kill counts for whoever fired: not the planet\'s, not another\'s', K.out.nobody.join() === 'true,' && K.out.theirs.join() === 'true,' && K.out.shell.join() === 'true,scuttler' && K.out.warbot.join() === 'true,scuttler', K.out);
   check('the Murmur are counted, your own robots are not', K.own && K.mur, K);
-  check('one of each kind: six medals, earned after the step, nothing in the game\'s state', K.hash && !K.before && K.got === 6 && K.toast, K);
+  check('one of each kind: seven medals, earned after the step, nothing in the game\'s state', K.hash && !K.before && K.got === 7 && K.toast, K);
   await p.waitForFunction(() => !$('screen-over').classList.contains('flaring'), null, { timeout: 20000 }); await p.waitForTimeout(1800);
   const E = () => p.evaluate(() => ({ hid: $('o-won').hidden, medals: [...document.querySelectorAll('#o-won [data-wear]')].map((b) => b.dataset.wear + ':' + b.textContent), cards: document.querySelectorAll('#o-won .ow').length, text: $('o-won').textContent }));
   if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
-  let e = await E(); check('the end screen: a card for each medal and achievement of this game, medals first', !e.hid && ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow'].every((k) => e.medals.includes(k + ':Wear')) && e.cards > e.medals.length, e);
+  let e = await E(); check('the end screen: a card for each medal and achievement of this game, medals first', !e.hid && ['scuttler', 'brute', 'leech', 'spitter', 'sapper', 'harrow', 'lantern'].every((k) => e.medals.includes(k + ':Wear')) && e.cards > e.medals.length, e);
   await p.click('#o-won [data-wear="harrow"]'); e = await E(); check('Wear on a card', e.medals.includes('harrow:Worn') && await p.evaluate(() => medalMine() === 'harrow'), e);
   await p.evaluate(() => metaGameOver()); check('each shown once a game', (await E()).hid);
   const big = fs.readdirSync(path.join(root, 'art/card')), none = fs.readdirSync(path.join(root, 'art/medals')).filter((f) => !big.includes(f)), last = await p.evaluate(() => Object.keys(MEDALS_EARNED).filter((k) => !CARD_BEST.includes(k)));
