@@ -509,6 +509,7 @@ function mpReconnecting(p) { return P3.away.has(p); }
 
 function polish3Tick() {
   lookTick();
+  skinWork(); // (js/skins.js)
   syncChat();
   if (!MP.on && P3.away.size) P3.away.clear();
   // (the menu's planets, today's and this week's (js/weekly.js), with their best times, looked at now and then: the day turns at midnight UTC)

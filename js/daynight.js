@@ -308,6 +308,7 @@ function todVariant(art, name) {
   const key = art.key || '';
   if (TOD_NEVER.test(key)) return art;
   if (name === 'sea') return seaVariant(art); // (js/ocean-bed-ui.js)
+  if (art.skin) return skinTod(art, name); // (js/skins.js)
   const cache = art.todv || (art.todv = {});
   if (cache[name]) return cache[name];
   const keys = todKeySet(), set = TOD.sets[name];

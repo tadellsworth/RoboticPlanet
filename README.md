@@ -1635,6 +1635,22 @@ is a schematic from the flags; the Custom Game, the Observer and a multiplayer l
 
 **Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
 How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
+- **The Missile, Air and Sea commanders** (`STAFF` at the end of js/sim.js; the owner, Dec 29 2026). `S.players[p].staff` = `{ m, a, s }`, made by the
+  first order to one, so a game without them hashes as before; people's colonies only. `staffTick` (every 10 ticks, S.tick % 10 === 0) runs
+  `staffMissiles` (once a second), `staffAir` (every 2 s, a bomber at a time) and `staffSea` (once a second); each gives the orders a player could, only at what
+  `staffSees` allows. `STAFF_AIMS` is the list of target kinds, a bit each, and `STAFF_SEA` the ships' jobs. `staffPushes` is what an army's push offers them:
+  Missiles wait for it (`STAFF.wait` s at most), then go together. `staffHeard` notes who fires on the colony. `staffAsk` puts a nuclear target to the player
+  (`m.nk`); only the order `staffNuke` launches. `a.fk`, the Flak Gun in the way, goes to the Missile commander. A bomb with `road` (`orderRoadBomb`, order
+  `bombRoad`, or a tap on an enemy road when picking a strike) tears up the tile and the four beside it; ordinary bombs leave roads alone. A ship ordered by hand has
+  `u.hand` and is left for `STAFF.hand` s. Orders: `staff`, `staffSea`, `staffNuke`, `bombRoad`. Screen: js/staff-ui.js, a card in the armies' column.
+  Bombers and Flak: `staffRisk` flies a copy of the bomber there and back (`flyStep`) and adds up its time in reach of every gun it sees that hits aircraft (`staffFlak`);
+  `STAFF.flakHit` is the most a second there cost, measured, and it goes only if that leaves it alive (`STAFF.dare`). `staffTurnBack` asks again on the way.
+  `node tools/staff-test.js [part]`; `node tools/staff-bench.js <seed>` measures them against a real colony.
+- **The Theater commander** (`staffWar`, by the three above; `staff.t`; the owner, Dec 30 2026). One order, `theater(building, hard, armies)`, puts every ticked army under a Push at the same
+  building, turns the other three on (`was`: off again after) and gives the ships a job there (`ss`). Building gone, `staffWarNext` picks the next, up to the Command Base. `staffJoint`
+  in `cmdPush` lets its armies count each other's strength and set off together; `staffBeside` counts them in a fight. Missiles fall while the armies still gather. An army whose order is no
+  longer the one it gave is its player's again. `node tools/staff-war-bench.js <seed> <war|apart>` plays the same battle with and without it: six seeds Dec 30, won 6 of 6 in 90 to 129 s against
+  5 of 6 in 109 to 285 s, no bomber lost either way.
 - **Fog of war** (`settings.fog`, `S.fog`, `FOG` at the end of js/sim.js; Custom Game → Advanced → Murmur, night and storms and Multiplayer, off by default, every map, not
   Horde). Every 10 ticks `fogTick` works out, in blocks of 2 tiles, what each colony and its allies see (`fogLook`, `fogSight`): ground once seen is a bit in
   `S.fog.seen[p]`, `u.fv` has a bit for each player who sees a robot now, `b.fk` one for each who has ever seen a building. Command Bases are known to all.
@@ -8916,6 +8932,7 @@ js/net.js                 multiplayer: the connection to the relay (rooms, recon
 js/mpui.js                multiplayer screens: host, join, the lobby, the in-game banner, pause and leave
 js/medals.js              the medal beside a player's name: the picker, and what the lobby and the list show
 js/friends.js             friends: the Friends screen, who is online, invitations, Add friend in the lobby
+js/skins.js               skins: paint for army robots and the Command Base, earned with medals; the picker under Your account
 js/playercard.js          the player card: rank, record and best medals, from a name in the lobby or Your account
 js/coop.js                shared colony co-op: the partner's cursor, pings, who-placed-what badges and log lines, roles
 js/feedback.js            Send feedback: the form (main menu and pause menu) that posts to the relay's /feedback
@@ -9604,6 +9621,15 @@ the day's 13,000 GB-s an hour, so about 28 hours of games a day in all). *Either
 as before (no `open` cap, no `/online`: the number, list and switch don't show). *Taking it back:* delete the `BOARD` binding
 alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must stay (that file says how). Tests: `node relay/test/board.test.mjs`,
 `node tools/net-retry-test.js`, `node tools/open-games-e2e.js`, `node tools/host-settings-e2e.js`, `node tools/net-busy-e2e.js`.
+
+**Skins** (`js/skins.js`; `SKINS` in `js/defs.js`: id, name, the medal that unlocks it). Eight paint schemes for the robots in `SKIN_BOTS` and the
+Command Base (`lander`), looks only. There is no art to load: `skinArt(art, owner, frames)` gives the map's drawing a painted copy of the picture, made at run time
+(`skinPaint`, one picture at a time, all of a robot's frames before any is shown) and kept on the art as `art.skins[id]`. Where `@0` and `@1` differ are the team lights,
+which stay (deeper on the pale skins, `SKIN_PALE`); wheels, treads and colored parts stay too. Morning, evening and night: `skinTod` paints the day's colors lit
+like the re-lit picture. A colony's skin is `S.players[p].skin`, set by the order `wear` (`skinTick`, once a game and when the pick changes), so everyone in a multiplayer
+game, a recording and a save has it and the relay knows nothing of it; it is not in `hashState`. The pick is `terrafall.skin`, saved with the account. A new skin: a line in
+`SKINS`, its paint in `SKIN_PAINT`, then `node tools/skin-cards.js <url>` for its picture (`art/skins/<id>.webp`). Not painted: icons, Dry Suits (ocean maps), space craft, a
+packed-up Command Base on its truck.
 
 **Medals beside names** (`js/medals.js`, `relay/src/medals.js`, `art/medals/<id>.webp`). Each player has one: `#mp-medal`
 beside the name on the Multiplayer screen opens the picker (`#mp-medals`); the first time it's a random one of the 16 free

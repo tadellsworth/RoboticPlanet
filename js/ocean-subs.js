@@ -151,7 +151,7 @@ function subFetch(b, vs) {
 }
 /** Player p's selection `us`, one of p's Sub Pens clicked: with nothing but submarines in it, those under way go home (spaceCommand). Null: not that order. */
 function subsHome(p, us, b) {
-  if (!b || b.dead || b.owner !== p || !BDEFS[b.type].pad || !us.length || us.some((u) => !BOTS[u.type].sub)) return null;
+  if (!isPad(b) || b.owner !== p || !us.length || us.some((u) => !BOTS[u.type].sub)) return null;
   const n = us.filter((u) => (u.sf || u.mission || u.task) && recallCraft(u)).length;
   return { kind: 'craft', n, guns: 0, squad: 0, caps: 0, home: n, why: n ? '' : 'It is already in a Sub Pen, or on its way to one.' };
 }

@@ -2118,6 +2118,10 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 .ac-show section { min-width: 0; display: flex; flex-direction: column; }
 #screen-account:not(#z) .ac-show h3 { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 0; border: 0; font: 600 15px/1.3 var(--mdisp); letter-spacing: 0.08em; text-transform: uppercase; color: #ffb08f; } #screen-account:not(#z) .ac-show h3 span { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .ac-show h4 { margin: 6px 0 2px; font: 600 12.5px/1.3 var(--mdisp); color: var(--muted); }
+.ac-show .ac-skbox { grid-column: 1 / -1; } .ac-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; } @media (min-width: 900px) { .ac-skins { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+.ac-skins button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0 4px 7px; color: #fff; background: rgba(4, 7, 15, 0.5); border: 1px solid rgba(180, 185, 201, 0.18); cursor: pointer; } .ac-skins button:hover { border-color: rgba(180, 185, 201, 0.5); }
+.ac-skins img { width: 100%; max-width: 118px; aspect-ratio: 1; object-fit: contain; } .ac-skins b { font: 600 13px/1.2 var(--mdisp); } .ac-skins small { font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+.ac-skins .on { border-color: var(--mc); background: rgba(255, 107, 74, 0.14); } .ac-skins .on small { color: #ffb08f; } .ac-skins .off img { filter: brightness(0.6); } .ac-skins .off b { color: var(--muted); }
 .ac-mg { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 3px; } @media (min-width: 900px) { .ac-mg { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
 .ac-mg button { padding: 3px; aspect-ratio: 1; background: none; border: 1px solid transparent; cursor: pointer; } .ac-mg button:hover { border-color: rgba(180, 185, 201, 0.35); }
 .ac-mg .medal:not(#z) { display: block; width: 100%; height: 100%; margin: 0; } .ac-mg .off .medal { filter: grayscale(1) brightness(0.55); opacity: 0.6; }
@@ -3572,6 +3576,23 @@ body.deck .ag-ghost { border-radius: 2px; background: var(--dk-pan); font-family
 .agcards.tight .ag-r1 { height: 24px; } .agcards.tight .ag-r2 { height: 27px; } .agcards.tight .ag-r2 > .ag-face { width: 27px; height: 27px; } .agcards.tight .ag-lines { gap: 1px; } .agcards.tight .ag-goal { font-size: 12.5px; line-height: 1.05; } .agcards.tight .ag-doing { font-size: 11px; line-height: 1.17; } .agcards.tight .cmd-ask { gap: 4px; padding: 5px 9px 6px; line-height: 1.25; } .agcards.tight .cmd-ask button { min-height: 24px; padding-block: 2px; } .agcards.tight :is(.ag-cmdr, .ag-back), .agcards.tight .agcard:not(.cmdr):not(.paused) .ag-cmdr { height: 22px; }
 .agcards .ar-below { display: none; position: sticky; bottom: 0; z-index: 2; flex: none; align-items: flex-end; justify-content: center; gap: 6px; height: 34px; margin-top: -38px; padding-bottom: 4px; background: linear-gradient(rgba(8, 12, 22, 0), rgba(8, 12, 22, 0.96) 62%); color: #fff; font: 700 11.5px/1.1 var(--dk-disp); letter-spacing: 0.04em; } .ar-below svg { width: 12px; height: 8px; margin-bottom: 2px; color: var(--dk-c); }
 .agcards.below:not(.row) .ar-below { display: flex; }
+/* the Missile, Air and Sea commanders: a line each, and their menu (js/staff-ui.js) */
+.stcard { flex: none; background: var(--dk-pan); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 14px rgba(0, 0, 0, 0.4); color: var(--dk-ink); }
+.st-row { display: flex; align-items: center; border-left: 4px solid rgba(180, 185, 201, 0.3); } .st-row.on { border-left-color: var(--agc); } .st-row + .st-row, .st-nuke + .st-row { border-top: 1px solid rgba(180, 185, 201, 0.14); }
+.agcards .st-open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 4px 0 7px; text-align: left; } .agcards .st-open:hover { background: rgba(255, 255, 255, 0.06); }
+.st-open .cmd-ic { width: 20px; height: 20px; color: var(--dk-mut); } .st-row.on .cmd-ic { color: var(--agc); } .st-open > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-open b { font: 700 13.5px/1.1 var(--dk-disp); color: #fff; } .st-open i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.15 var(--dk-disp); font-style: normal; color: #c4cad8; } .st-row:not(.on) :is(b, i) { color: var(--dk-mut); }
+:is(.agcards, .cmdmenu) .st-sw { flex: none; position: relative; width: 34px; height: 18px; margin: 0 8px 0 4px; border-radius: 9px; background: rgba(180, 185, 201, 0.28); } .st-sw i { position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 7px; background: #dfe4ee; transition: transform 0.12s; } :is(.agcards, .cmdmenu) .st-sw[aria-checked="true"] { background: var(--agc); } .st-sw[aria-checked="true"] i { transform: translateX(16px); background: #0c111e; }
+.st-nuke { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px 9px; border-left: 4px solid #ff6b4a; background: rgba(255, 107, 74, 0.14); font: 500 12.5px/1.3 var(--dk-disp); color: #fff; } .st-nuke .cmd-ask-b { display: flex; gap: 6px; } .st-nuke .btn.small { flex: 1; min-height: 28px; }
+.st-pic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; background: color-mix(in srgb, var(--agc) 20%, #0c1222); } .st-pic .cmd-ic { width: 28px; height: 28px; }
+.stmenu .st-l { margin: 0; padding: 0 12px 5px; color: var(--dk-mut); font: 600 12px/1.2 var(--dk-disp); } .stmenu .cm-foot .st-l { flex: 1 1 auto; padding: 0 4px; } .stmenu .cm-foot { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.st-list { display: grid; gap: 1px; background: rgba(255, 255, 255, 0.07); border-top: 1px solid rgba(255, 255, 255, 0.07); } .st-list.two { grid-template-columns: 1fr 1fr; }
+.cmdmenu .st-tick { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 6px 10px; background: #10172a; text-align: left; } .cmdmenu .st-tick:hover { background: #1a2338; } .st-list.two .st-tick:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.st-tick > i { flex: none; width: 16px; height: 16px; border: 1.5px solid rgba(180, 185, 201, 0.6); } .st-tick.on > i { border-color: var(--agc); background: var(--agc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8.4 3.2 3.2L13 4.8' fill='none' stroke='%230c111e' stroke-width='2.6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.st-tick span { display: flex; flex-direction: column; gap: 1px; } .st-tick b { font: 600 13px/1.15 var(--dk-disp); color: #fff; } .st-tick em { font: 500 11.5px/1.25 var(--dk-disp); color: #bcc3d2; }
+.st-note { margin: 0; padding: 8px 12px 10px; color: var(--dk-mut); font: 500 12px/1.3 var(--dk-disp); }
+.cmdmenu .st-go { padding: 10px 12px; gap: 10px; } .cmdmenu .st-go .btn { flex: 1; min-height: 38px; padding: 8px 14px; text-align: center; font: 700 14px/1.1 var(--dk-disp); }
+.stmenu .cm-goals + .st-l { padding-top: 9px; }
 /* the little menu beside a card: a commander's goal */
 .cmdmenu { position: fixed; z-index: 70; box-sizing: border-box; width: 344px; background: var(--dk-pan); border-top: 3px solid var(--agc, var(--dk-c)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 14px 40px rgba(0, 0, 0, 0.6); color: var(--dk-ink); font: 500 13px/1.3 var(--dk-disp); animation: cmdmenu 0.12s ease-out; }
 @keyframes cmdmenu { from { transform: translateX(10px); opacity: 0; } }
@@ -3588,7 +3609,7 @@ body.deck .ag-ghost { border-radius: 2px; background: var(--dk-pan); font-family
 /* a phone (or anything narrow or short): the cards shrink to the badge and the count; an upright phone has them in a row across the top left */
 @media (max-width: 699px), (max-height: 519px) {
   .agcards { width: 66px; gap: 4px; }
-  .agcards :is(.ag-name, .ag-place, .ag-warn, .ag-r2, .ag-gap, .cmd-tally, .cmd-ask, .ar-head, .ar-loose, .ag-bot, .ag-hp), .agcard :is(.ag-add, .ag-newb) { display: none; }
+  .agcards :is(.st-open > span, .st-sw), .agcards :is(.ag-name, .ag-place, .ag-warn, .ag-r2, .ag-gap, .cmd-tally, .cmd-ask, .ar-head, .ar-loose, .ag-bot, .ag-hp), .agcard :is(.ag-add, .ag-newb) { display: none; }
   .agcard .ag-r1 { height: 44px; padding: 0 6px 0 2px; justify-content: space-between; } .agcards .ag-sel { min-width: 0; }
   .cmdmenu { width: min(318px, calc(100vw - 16px)); }
 }

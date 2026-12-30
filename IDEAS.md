@@ -212,7 +212,10 @@ To do when it's picked up:
 - Steam's rules on the Ko-fi link, and on premium skins for donors (see Skins).
 - Builds for Windows and Mac, and whether achievements and friends' invitations go through Steam.
 
-## Skins (owner's idea, Dec 27 2026; for the future, not started)
+## Skins (owner's idea, Dec 27 2026)
+
+**Earned skins are in** (Dec 30 2026, README *Skins*): eight, each unlocked by a medal. The owner turned down Tiger (Colonel) and Murmur Hide
+(Exterminator) and liked the rest; replacements for those two medals wait for a pick. Premium ones wait for a way to pay. The notes from before:
 
 The owner: "some custom skins for users who surpass certain levels / achievements, and then some premium skins for donors."
 
@@ -2919,8 +2922,10 @@ army's card in three clicks, with **Defend a front** and **Push to a line**; Dec
 
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
-- **Sea commander**: runs the Destroyers, keeps a lane open or blockades one.
-- **Air support**: may call the bombers on its front, off unless allowed, up to a limit the player sets.
+- **Air, Missile and Sea commanders**: built Dec 30 2026 (README "The Missile, Air and Sea commanders"), with help for a pushing army.
+  Still open: a long round of `tools/staff-bench.js` over many seeds, with and without them; the defaults after the owner has played.
+- Test note (Dec 29 2026): `tools/orders-fuzz-test.js --only deep` says ucRoad did nothing there; it did so before these commanders too (the spots it draws at random).
+- **Theater commander**: built Dec 30 2026 (README). Still open: landings (its armies only walk), a base at home left without guards, several bases at once.
 - **Siege**: surrounds a strong base, cuts its roads, wears it down with Mortar Pits (the player approves building).
 - **Fall back to a line**: an orderly retreat to a line the player draws, Bulwarks covering the rear.
 - **Joint attack**: two commanders hit one target from different sides at the same moment.

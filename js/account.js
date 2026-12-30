@@ -48,7 +48,7 @@ const ACCT_TICK = 10e3, ACCT_SETTLE = 4e3, ACCT_SAVE_GAP = 120e3, ACCT_PULL_GAP 
 /** The settings that sync: the newer change wins. (Not the Graphics level: each device keeps its own, the owner's call.) */
 const ACCT_SETTINGS = ['botfall.audio', 'botfall.cursor', 'botfall.daynight', 'botfall.haptics', 'terrafall.menubg', 'terrafall.photo', 'terrafall.hpbars', 'terrafall.colorblind',
   'tf-wallclock', 'terrafall.chatMute', 'botfall.minimap', 'botfall.voice', 'botfall.weather', 'terrafall.fullscreen', 'botfall.scars', 'terrafall.scouts', 'terrafall.blueprints.on',
-  'terrafall.name', 'terrafall.friends', 'terrafall.keys', 'terrafall.medal', 'terrafall.cardHide', 'terrafall.role', 'terrafall.wfPresets', 'botfall.settings', 'terrafall.watch', 'terrafall.contingency.coach'];
+  'terrafall.name', 'terrafall.friends', 'terrafall.keys', 'terrafall.medal', 'terrafall.skin', 'terrafall.cardHide', 'terrafall.role', 'terrafall.wfPresets', 'botfall.settings', 'terrafall.watch', 'terrafall.contingency.coach'];
 
 /* ------------------------------------------------------------------ merging (pure: tools/account-test.js runs these) */
 
