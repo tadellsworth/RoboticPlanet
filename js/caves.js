@@ -291,8 +291,8 @@ function ugNatAt(t) {
   }
   return M.nat.size ? M.nat.get(t) || null : null;
 }
-/** The other end of the natural opening on tile t, or -1. */
-function ugOpening(t) { const T = ugNatAt(t); return T ? (T.p[0] === t ? T.p[1] : T.p[0]) : -1; }
+/** The other end of the natural opening on tile t, or -1 (a filled one, T.plug, leads nowhere until a Grader digs it out: caveWayJob). */
+function ugOpening(t) { const T = ugNatAt(t); return T && !T.plug ? (T.p[0] === t ? T.p[1] : T.p[0]) : -1; }
 /** The cave tunnel T has an end in (its exit's first), or null. */
 function ugOfTunnel(T) { return ugCaveAt(T.p[T.p.length - 1]) || ugCaveAt(T.p[0]); }
 /** What colony p knows of cave c (kn: 0 to 3). */
@@ -494,7 +494,7 @@ function ugSees(p, T) {
 function ugHash(int, num) {
   int(S.ug.rows); int(S.ug.k);
   for (const c of S.ug.c) { int(c.id); int(c.op); int(c.nat); int(c.n); for (const v of c.kn) int(v); }
-  for (const T of S.tunnels || []) if (tunCave(T)) { int(T.cave || 0); int(T.p[T.p.length - 1]); }
+  for (const T of S.tunnels || []) if (tunCave(T)) { int(T.cave || 0); int(T.p[T.p.length - 1]); if (T.plug) int(-97); }
   for (const u of S.bots) if (!u.dead && u.task && u.task.type === 'survey') { int(u.id); num(u.task.w); }
   if (S.hubs) hubHash(int); // (links by rail under way: js/hubs.js)
   if (S.uc) ucHash(int, num); // (what lies far under them: js/deep.js)

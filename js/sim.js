@@ -5917,7 +5917,7 @@ function tfPlace(owner, tool, list, target) {
     const b = addBuilding(owner, 'earthwork', t % S.W, (t / S.W) | 0, false);
     b.tf = { k: J.k, to: J.to, n: J.n };
     // (Break Ramp: off the building layer, so the Ramp stays open till it's dug out; on a foe's, a sortie: rampBreakJob)
-    if (rampBreakSite(b)) { S.bAt[t] = 0; const o = J.k === 'unramp' ? rampOwner(t) : wayOwner(t); if (o >= 0 && foes(owner, o)) b.uf = 1; }
+    if (rampBreakSite(b)) { S.bAt[t] = 0; const o = J.k === 'unramp' ? rampOwner(t) : J.k === 'unroad' ? wayOwner(t) : S.owner[t]; if (o >= 0 && foes(owner, o)) b.uf = 1; }
     b.cost = J.cost; b.buildTime = J.time;
     // (Out on the water no Hauler can come: the Stone for filling is paid from storage as it comes in.)
     if (J.k === 'fill') { b.fromStore = true; queuePlan('b', b.id, owner); }
@@ -5944,8 +5944,8 @@ function rampBreakAt(t) {
   for (const b of S.buildings) if (!b.dead && !b.built && b.tf && b.tf.k === 'unramp' && b.x === i && b.y === j) return b;
   return null;
 }
-/** Is site b a Break Ramp or Clear road site (off the building layer: rampBreakJob, roadClearJob)? */
-function rampBreakSite(b) { return !!(b && b.tf && (b.tf.k === 'unramp' || b.tf.k === 'unroad')); }
+/** Is site b a Break Ramp or Clear road site, or a cave entrance's to fill or dig out (off the building layer: rampBreakJob, roadClearJob, caveWayJob)? */
+function rampBreakSite(b) { return !!(b && b.tf && (b.tf.k === 'unramp' || b.tf.k === 'unroad' || b.tf.k === 'plug' || b.tf.k === 'uncave')); }
 /** The Clear road site (any colony's, or `p`'s) on tile t, or null. */
 function roadClearAt(t, p) {
   if (!S.road[t] && !(S.rail && S.rail[t])) return null;
@@ -6295,7 +6295,7 @@ function tfHasGrader(p) {
 function tfStatus(b) {
   if (b.tf.k === 'unramp' && !S.ramp[tIdx(b.x, b.y)]) return 'The Ramp is gone already';
   const g = tfGrader(b), owed = storeFunded(b) ? stillOwed(b) : null;
-  const verb = { up: 'Raising', down: 'Lowering', fill: 'Filling', dig: 'Digging', soil: 'Spreading soil', clear: 'Reclaiming', bank: 'Heaping an Earth Bank', trench: 'Cutting a Fire Trench', teeth: 'Setting Dragon\'s Teeth', ewfix: 'Repairing the earthwork', cave: 'Caving in', unramp: 'Breaking the Ramp', unroad: 'Clearing the road' }[b.tf.k];
+  const verb = { up: 'Raising', down: 'Lowering', fill: 'Filling', dig: 'Digging', soil: 'Spreading soil', clear: 'Reclaiming', bank: 'Heaping an Earth Bank', trench: 'Cutting a Fire Trench', teeth: 'Setting Dragon\'s Teeth', ewfix: 'Repairing the earthwork', cave: 'Caving in', plug: 'Filling the entrance', uncave: 'Digging out the entrance', unramp: 'Breaking the Ramp', unroad: 'Clearing the road' }[b.tf.k];
   if (g && g.task.phase !== 'go') return `${verb}: ${Math.floor(b.progress * 100)}%`;
   if (owed && Object.keys(owed).length && !tfReady(b)) return `Waiting for ${costText(owed)} from storage`;
   if (b.unlinked && !tfReady(b)) return 'No road to storage yet';
@@ -6318,6 +6318,7 @@ function completeEarthwork(b) {
   S.byId.delete(b.id);
   S.bAt[t] = 0;
   if (J.k === 'soil' || J.k === 'clear') { t2Earthwork(b, t, J, P); return; } // (stage 2: the ground stays where it is)
+  if (J.k === 'plug' || J.k === 'uncave') { caveWayDone(b, t, J.k); return; }
   if (T4_JOBS.has(J.k)) { t4Earthwork(b, t, J, P); return; } // (stage 4: an earthwork stands on it, or a tunnel caves in)
   if (J.k === 'unramp') { // (Break Ramp: the Ramp dug out, its earth out as Stone where the Grader stands)
     if (!rampBreak(t, b.owner)) return; // (gone already: another's earthworks left it leading nowhere)
@@ -6758,8 +6759,10 @@ function thermalNear(b) {
  * a fifth more). No randomness from the game's generator: a hash of the seed and the square.
  */
 function t3SeamsMake() {
-  if (S.seams) return S.seams;
-  const out = [], C = SEAM.cell, sd = (S.seed | 0) ^ 0x5ea3;
+  const rows = mapRows(), C = SEAM.cell, sd = (S.seed | 0) ^ 0x5ea3;
+  if (S.seams && (S.seamR || S.H) >= rows) return S.seams;
+  if (S.seams) { t3CaveSeams(S.seams, S.seamR || S.H, rows); return S.seams; }
+  const out = [];
   for (let cy = 0; cy * C < S.H; cy++) for (let cx = 0; cx * C < S.W; cx++) {
     if (hash2(cx, cy, sd) >= SEAM.chance) continue;
     const x = Math.min(S.W - 2, Math.max(1, cx * C + 2 + Math.floor(hash2(cx, cy, sd + 1) * (C - 4)))), y = Math.min(S.H - 2, Math.max(1, cy * C + 2 + Math.floor(hash2(cx, cy, sd + 2) * (C - 4))));
@@ -6775,7 +6778,28 @@ function t3SeamsMake() {
     out.push({ id: out.length + 1, x, y, g, t: tiles, n: m, m, f: 0 });
   }
   S.seams = out;
+  if (rows > S.H) t3CaveSeams(out, S.H, rows);
   return out;
+}
+/**
+ * The seams under the caves' floors, in rows r0 to r1 (the owner, Dec 29 2026: living underground), one for each square of half a SEAM.cell that has
+ * floor at its middle; the cavern's rows are done once it is open. S.seamR: the rows looked over so far.
+ */
+function t3CaveSeams(out, r0, r1) {
+  const C = SEAM.cell >> 1, W = S.W, sd = (S.seed | 0) ^ 0x5eb1, floor = (t) => S.cave[t] === 1 && S.terrain[t] === T_GROUND;
+  for (let y0 = r0; y0 < r1; y0 += C) for (let x0 = 0; x0 < W; x0 += C) {
+    if (hash2(x0, y0, sd) >= SEAM.chance) continue;
+    const x = x0 + (C >> 1), y = y0 + (C >> 1);
+    if (x >= W || y >= r1 || !floor(y * W + x)) continue;
+    const want = SEAM.size[0] + Math.floor(hash2(x, y, sd + 1) * (SEAM.size[1] - SEAM.size[0] + 1)), tiles = [y * W + x];
+    for (let k = 0; k < 24 && tiles.length < want; k++) {
+      const s = tfSides(tiles[Math.floor(hash2(x * 31 + k, y, sd + 2) * tiles.length)]).filter((u) => floor(u) && !tiles.includes(u));
+      if (s.length) tiles.push(s[Math.floor(hash2(x, y * 31 + k, sd + 3) * s.length)]);
+    }
+    const g = biome() !== 'lunar' && hash2(x, y, sd + 4) < SEAM.crystalShare ? 'crystal' : 'ore', m = Math.round(SEAM[g] * (1 + 0.2 * hash2(x, y, sd + 5)));
+    out.push({ id: out.length + 1, x, y, g, t: tiles, n: m, m, f: 0 });
+  }
+  S.seamR = r1;
 }
 /** Seam s's distance to building b's tile (to its nearest tile). */
 function seamDist(s, b) { let d = Infinity; for (const t of s.t) d = Math.min(d, dist2(t % S.W, (t / S.W) | 0, b.x, b.y)); return Math.sqrt(d); }
@@ -7156,9 +7180,10 @@ function ewShoot(u, t, dt, power) {
  */
 function t4Job(owner, tool, t, where) {
   if (tool === 'cave') {
+    const way = S.ug ? caveWayJob(owner, t) : null; // (a cave's entrance: filled, or dug out again)
+    if (way) return way;
     if (where) return { why: where };
-    if (t4CaveTarget(owner, t) < 0 && !(S.tunnels && tunCaveOk(owner, t))) return { why: 'Cave in: on a Murmur tunnel (the raised ridge with the veins), right beside a tunnel exit or an enemy Sap Exit, or over a tunnel (near where you heard drilling).' };
-    if (t4CaveTarget(owner, t) < 0) { const h = tunUnderTile(t, 1); if (h.length && h.every((q) => baseLastWay(owner, q.T))) return { why: BASE_LAST_WAY }; }
+    if (t4CaveTarget(owner, t) < 0 && !(S.tunnels && tunCaveOk(owner, t))) return { why: 'Cave in: on a Murmur tunnel (the raised ridge with the veins), right beside a tunnel exit or an enemy Sap Exit, over a tunnel (near where you heard drilling), or beside a cave entrance.' };
     return { k: 'cave', to: S.elev[t], n: 1, cost: {}, yieldN: 0, time: CAVE.time };
   }
   const K = EW.kinds[tool], k = K.k;
@@ -7613,7 +7638,7 @@ function tunDeep(T) { return !!S.ug && !!T && T.p[0] >= S.H * S.W && T.p[T.p.len
 /** Does tunnel T lead to a cave (an end down in one: UG)? Anyone goes through it then, foes too. */
 function tunCave(T) { return !!S.ug && !!T && (T.p[0] >= S.H * S.W || T.p[T.p.length - 1] >= S.H * S.W); }
 /** Is tunnel T open for its owner's traffic: broken through, nothing caved in, a built portal at each end? */
-function tunOpen(T) { return !!T && T.op === 1 && (T.nat === 1 || (!(T.cv && T.cv.length) && !!tunEnd(T, 0) && !!tunEnd(T, 1))); }
+function tunOpen(T) { return !!T && T.op === 1 && (T.nat === 1 ? !T.plug : (!(T.cv && T.cv.length) && !!tunEnd(T, 0) && !!tunEnd(T, 1))); }
 /** The length of one step of a tunnel, from tile a to tile b (a diagonal one 1.41; an end down in a cave counts as on the plan). */
 function tunStep(a, b) { const W = S.W, p = ugFold(a), q = ugFold(b); return Math.abs((q % W) - (p % W)) + Math.abs(((q / W) | 0) - ((p / W) | 0)) > 1 ? 1.4142 : 1; }
 const _tunLen = new WeakMap();
@@ -7630,7 +7655,7 @@ function tunLen(T) {
 /** The open tunnel whose portal stands on tile t (built, colony who's; anyone's if who is undefined, or if it leads to a cave), or null. */
 function tunAt(t, who) {
   if (!S.tunnels) return null;
-  if (!S.bAt[t]) return S.ug ? ugNatAt(t) : null; // (a natural opening down to a cave)
+  if (!S.bAt[t]) { const T = S.ug ? ugNatAt(t) : null; return T && !T.plug ? T : null; } // (a natural opening down to a cave)
   const e = getE(S.bAt[t]);
   if (!e || e.dead || !e.built || !BDEFS[e.type].portal) return null;
   const T = tunById(e.tun);
@@ -8089,7 +8114,7 @@ function tunCaveIn(T, k, by, what) {
   for (let x = lo; x <= hi; x++) if (x < T.p.length) addFx('dust', (T.p[x] % S.W) + 0.5, ((T.p[x] / S.W) | 0) + 0.5, { r: 0.6 });
   const c = T.p[k] ?? T.p[0], cx = c % S.W, cy = (c / S.W) | 0;
   addFx('dustcloud', cx + 0.5, cy + 0.5, { r: 1.2 });
-  postMsg(T.o, `A stretch of your tunnel caved in${what ? ` (${what})` : ''}${lost ? `: ${lost} robot${lost === 1 ? '' : 's'} inside lost` : ''}. It is shut until a Tunneler bores it out again (Bore, then click one of its portals).`, cx, cy, 'bad');
+  postMsg(T.o, `A stretch of your tunnel caved in${what ? ` (${what})` : ''}${lost ? `: ${lost} robot${lost === 1 ? '' : 's'} inside lost` : ''}. It is shut until a Tunneler bores it out again (Bore, then click one of its portals)${tunCave(T) ? ', or a Grader digs it out (Cave in, right beside a portal)' : ''}.`, cx, cy, 'bad');
   if (by >= 0 && by !== T.o && S.players[by]) { postMsg(by, `You caved in an enemy tunnel${lost ? `. Enemy robots lost inside: ${lost}` : ''}.`, cx, cy, 'good'); S.players[by].stats.tunCaved = (S.players[by].stats.tunCaved || 0) + 1; }
   tunChanged();
 }
@@ -8104,7 +8129,7 @@ function tunBlast(x, y, by, what) {
 }
 /** A Grader's Cave in at tile t by colony p: a tunnel under it or right beside it caves in there (true if one did). */
 function tunCaveAt(p, t) {
-  const hits = tunUnderTile(t, 1).filter((h) => !baseLastWay(p, h.T)); // (not the last way in to its own Command Base: BASE_MOVE)
+  const hits = tunUnderTile(t, 1);
   for (const h of hits) tunCaveIn(h.T, h.k, p, 'a Cave in');
   return hits.length > 0;
 }
@@ -8113,6 +8138,53 @@ function tunCaveOk(p, t) {
   if (tunUnderTile(t, 1).length) return true;
   const i = t % S.W + 0.5, j = ((t / S.W) | 0) + 0.5, r2 = TUNNEL.mark * TUNNEL.mark;
   return !!(S.drills && S.drills.some((d) => d.p === p && dist2(d.x, d.y, i, j) <= r2));
+}
+
+/**
+ * A cave's entrance filled and dug out again, by a Grader's Cave in on it or right beside it, above or in the cave (the owner, Dec 29 2026).
+ * A natural opening is filled with rock (T.plug): nothing gets through until any colony's Grader digs it out, from either side. A tunnel to
+ * a cave that has caved in is dug out the same way beside a portal of it, by anyone's Grader, while both its portals stand (a Tunneler can
+ * bore it out too). The way down to the Underway is never shut. The site stands off the building layer, like Clear road's, and digging out
+ * goes on in a foe's land, under fire. caveWayAt: { T, shut } for the entrance at or beside tile t, or null.
+ */
+function caveWayAt(t) {
+  if (!S.ug || !S.tunnels) return null;
+  const i = t % S.W, j = (t / S.W) | 0;
+  let best = null, bd = 2;
+  for (const T of S.tunnels) {
+    if (T.deep || !T.op || !tunCave(T)) continue;
+    const shut = T.nat ? !!T.plug : !!(T.cv && T.cv.length && tunEnd(T, 0) && tunEnd(T, 1));
+    if (!T.nat && !shut) continue; // (an open tunnel: Cave in's own, tunCaveAt)
+    for (const e of [T.p[0], T.p[T.p.length - 1]]) { const d = Math.max(Math.abs((e % S.W) - i), Math.abs(((e / S.W) | 0) - j)); if (d < bd) { bd = d; best = { T, shut }; } }
+  }
+  return best;
+}
+/** The job Cave in would plan for `owner` on a cave entrance at or beside tile t ({ k: 'plug' or 'uncave', ... } or { why }), or null: none there. */
+function caveWayJob(owner, t) {
+  const w = caveWayAt(t);
+  if (!w || (tunUnderTile(t, 1).some((h) => h.T !== w.T) && !w.shut && ugNatAt(t) !== w.T)) return null;
+  const i = t % S.W, j = (t / S.W) | 0, o = S.owner[t];
+  if (S.bAt[t]) return { why: 'A building stands here. Pick another tile beside the entrance.' };
+  if (S.terrain[t] !== T_GROUND) return { why: 'Pick open ground beside the entrance.' };
+  if (!w.shut && o >= 0 && foes(owner, o)) return { why: 'A rival holds this ground: you can only fill an entrance from your own land or unclaimed land.' };
+  if (S.buildings.some((b) => !b.dead && !b.built && b.tf && b.owner === owner && (b.tf.k === 'plug' || b.tf.k === 'uncave') && Math.abs(b.x - i) <= 2 && Math.abs(b.y - j) <= 2)) return { why: 'Already planned here.', same: true };
+  const zones = new Set(buildZones(owner));
+  for (const u of S.bots) if (!u.dead && u.owner === owner && BOTS[u.type].grader) zones.add(botZone(u)); // (a Grader shut in with it digs its own way out)
+  if (![t, ...tfSides(t)].some((u) => walkable(u) && zones.has(S.zone[u]))) return { why: 'Your robots can\'t get beside this entrance yet.' };
+  return { k: w.shut ? 'uncave' : 'plug', to: Math.min(S.elev[t], TERRA.top), n: 1, cost: {}, yieldN: 0, time: CAVE.time };
+}
+/** Such a job is done (completeEarthwork): the entrance is filled, or open again. As the plan was: one changed by somebody else meanwhile is left as it is. */
+function caveWayDone(b, t, k) {
+  const w = caveWayAt(t);
+  if (!w || w.shut !== (k === 'uncave')) return;
+  const T = w.T, C = ugOfTunnel(T), P = S.players[b.owner];
+  if (k === 'plug') T.plug = 1; else if (T.nat) delete T.plug; else T.cv = null;
+  if (P) P.stats[k === 'plug' ? 'wayShut' : 'wayDug'] = (P.stats[k === 'plug' ? 'wayShut' : 'wayDug'] || 0) + 1;
+  for (const e of [T.p[0], T.p[T.p.length - 1]]) addFx('dustcloud', (e % S.W) + 0.5, ((e / S.W) | 0) + 0.5, { r: 1.2 });
+  tunChanged();
+  postMsg(b.owner, k === 'plug' ? 'Cave entrance filled: nothing gets through until a Grader digs it out.' : 'Cave entrance dug out: the way is open again.', b.x, b.y, 'good');
+  // (whoever has something down there hears it)
+  for (const Q of S.players) if (Q.id !== b.owner && !Q.out && C && S.buildings.some((q) => !q.dead && q.owner === Q.id && ugRow(q.y) && ugCaveAt(tIdx(q.x, q.y)) === C)) postMsg(Q.id, k === 'plug' ? 'An entrance to your cave has been filled with rock. A Grader can dig it out.' : 'An entrance to your cave has been dug out!', T.p[0] % S.W, (T.p[0] / S.W) | 0, foes(Q.id, b.owner) ? 'bad' : 'info');
 }
 
 /** Tunnel portal b is gone (shot down, demolished): that end of its tunnel is sealed until a new portal is built there. */
@@ -27966,8 +28038,8 @@ function packCrawler(b) {
  *    the way and 2 waiting there; it sets up only once it is told where (moveBase, baseSetHere).
  *  - A shot at the building on the move lands on the truck (baseTruckHit). The truck destroyed, the colony is out (eliminate, 'truck').
  *  - There it unfolds into the same building (baseLand), its armor what the truck's was. P.moved: the one move is used.
- *  - A Command Base down in a cave always has a way in (baseWays): its owner can't take down or cave in the last one, and one that is
- *    lost anyway stays an open shaft, a natural opening from then on, which nothing closes (baseShaft).
+ *  - A Command Base down in a cave always has a way in (baseWays): its owner can't take down the last one's portal, and one that is
+ *    lost anyway stays an open shaft, a natural opening from then on (baseShaft). A Grader may fill the last way in: a Grader digs it out again.
  */
 const BASE_MOVE = { pack: 8, set: 8, calm: 12, retry: 4 };
 
@@ -28100,7 +28172,7 @@ function baseMoveStep() {
   }
   if (S.ug && S.tick % 30 === 17) for (const P of S.players) {
     const L = P.moved && !P.out && getE(P.lander);
-    if (L && !L.away && !L.dead && ugRow(L.y) && !baseWays(L)) baseShaft(P.id, L);
+    if (L && !L.away && !L.dead && ugRow(L.y) && !baseWays(L) && !baseWays(L, null, 'dug')) baseShaft(P.id, L);
   }
 }
 /** The truck unfolds into the Command Base it carried. */
@@ -28153,9 +28225,9 @@ function baseAlarm(m) {
 /* ------------------------------------------------------------------ the way in */
 
 /** Is there a way on foot from Command Base L, down in a cave, up to the surface? With `but`, not counting that tunnel. */
-function baseWays(L, but, plus) {
+function baseWays(L, but, plus) { // (plus: a tunnel to count as open, or 'dug': all a Grader could dig out, caveWayAt)
   const W = S.W, N = W * mapRows(), top = S.H * W, seen = new Uint8Array(N), q = [tIdx(L.x, L.y)], ways = new Map();
-  for (const T of S.tunnels || []) if (T !== but && (T === plus || (tunCave(T) && tunOpen(T)))) for (const [a, b] of [[T.p[0], T.p[T.p.length - 1]], [T.p[T.p.length - 1], T.p[0]]]) { if (!ways.has(a)) ways.set(a, []); ways.get(a).push(b); }
+  for (const T of S.tunnels || []) if (T !== but && (T === plus || (tunCave(T) && (tunOpen(T) || (plus === 'dug' && T.op && (T.nat || (tunEnd(T, 0) && tunEnd(T, 1)))))))) for (const [a, b] of [[T.p[0], T.p[T.p.length - 1]], [T.p[T.p.length - 1], T.p[0]]]) { if (!ways.has(a)) ways.set(a, []); ways.get(a).push(b); }
   seen[q[0]] = 1;
   while (q.length) {
     const a = q.pop(), i = a % W;
@@ -28173,7 +28245,7 @@ function baseLastWay(p, T) {
   const L = S.players[p] && getE(S.players[p].lander);
   return !!L && !L.away && ugRow(L.y) && baseWays(L) && !baseWays(L, T);
 }
-const BASE_LAST_WAY = 'This is the last way in to your Command Base: it has to stay open.';
+const BASE_LAST_WAY = 'This is the last way in to your Command Base, so its portal has to stay. To close it, use a Grader\'s Cave in beside it.';
 /** The last way in to Command Base L was shut: its shaft stays open, a natural opening from now on. */
 function baseShaft(p, L) {
   for (const T of (S.tunnels || []).slice().reverse()) {
