@@ -9,6 +9,7 @@ import { gzipSync } from 'node:zlib';
 import worker from '../src/index.js';
 import { Accounts, handleAccount } from '../src/accounts.js';
 import { Leaders } from '../src/leaders.js';
+import { Friends } from '../src/friends.js';
 
 export const SITE = 'https://terrafall.app';
 export const rows = { written: 0 };
@@ -27,7 +28,7 @@ function space(Class) {
   } };
   return ns;
 }
-export function objects() { return { ACCOUNTS: space(Accounts), LEADERS: space(Leaders), BOARDS_KEY: 'the-owners-key' }; }
+export function objects() { return { ACCOUNTS: space(Accounts), LEADERS: space(Leaders), FRIENDS: space(Friends), BOARDS_KEY: 'the-owners-key' }; }
 
 export async function person(env, sub) {
   const r = await handleAccount(new Request('https://relay.example/account/signin', { method: 'POST', headers: { origin: SITE }, body: '{"credential":"x"}' }), env, async () => ({ ok: true, sub: String(sub), name: 'Given' }));

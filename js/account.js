@@ -48,7 +48,7 @@ const ACCT_TICK = 10e3, ACCT_SETTLE = 4e3, ACCT_SAVE_GAP = 120e3, ACCT_PULL_GAP 
 /** The settings that sync: the newer change wins. (Not the Graphics level: each device keeps its own, the owner's call.) */
 const ACCT_SETTINGS = ['botfall.audio', 'botfall.cursor', 'botfall.daynight', 'botfall.haptics', 'terrafall.menubg', 'terrafall.photo', 'terrafall.hpbars',
   'tf-wallclock', 'terrafall.chatMute', 'botfall.minimap', 'botfall.voice', 'botfall.weather', 'terrafall.fullscreen', 'botfall.scars', 'terrafall.scouts', 'terrafall.blueprints.on',
-  'terrafall.name', 'terrafall.medal', 'terrafall.cardHide', 'terrafall.role', 'terrafall.wfPresets', 'botfall.settings', 'terrafall.watch', 'terrafall.contingency.coach'];
+  'terrafall.name', 'terrafall.friends', 'terrafall.medal', 'terrafall.cardHide', 'terrafall.role', 'terrafall.wfPresets', 'botfall.settings', 'terrafall.watch', 'terrafall.contingency.coach'];
 
 /* ------------------------------------------------------------------ merging (pure: tools/account-test.js runs these) */
 
@@ -563,6 +563,7 @@ function acctSignedOut(msg) {
   acctSet(ACCT_KEY, null);
   acctSet(ACCT_BASE_KEY, null);
   ACCT.asks = []; ACCT.state = ''; ACCT.at = 0; ACCT.seen = {}; ACCT.held = {};
+  if (typeof frForget === 'function') { acctSet(FR_KEY, null); frForget(); frPaint(); } // (js/friends.js)
   try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) { /* not loaded */ }
   acctPaint();
   if (msg) acctSay(msg, 'warn');
@@ -619,10 +620,10 @@ function acctPaint() {
   if (!tile) return;
   tile.hidden = !on;
   const initial = me ? ((me.name || '?').trim()[0] || '?').toUpperCase() : '';
-  const line = !me ? 'Google · any device' : ACCT.asks.length ? 'Choose a save' : ACCT.state === 'busy' ? 'Syncing…' : ACCT.state === 'off' ? 'Offline: will sync' : ACCT.at ? 'Synced ' + acctAgo(ACCT.at) : 'Signed in';
+  const line = !me ? 'Google · any device' : ACCT.asks.length ? 'Choose a save' : ACCT.state === 'busy' ? 'Syncing…' : ACCT.state === 'off' ? 'Offline: will sync' : ACCT.at ? 'Synced ' + acctAgo(ACCT.at) : 'Signed in', short = !me ? 'With Google' : ACCT.at && line.startsWith('Synced') ? 'Synced' : line === 'Offline: will sync' ? 'Offline' : line; // (short: on the menu, beside Friends)
   acctFace(me ? initial : 'G', !!me);
   $('m-acct-name').textContent = me ? me.name || 'Signed in' : 'Sign in';
-  $('m-acct-sub').textContent = line;
+  $('m-acct-sub').textContent = short;
   tile.classList.toggle('is-ask', !!(me && ACCT.asks.length));
   tile.title = me ? `Signed in with Google${me.name ? ' as ' + me.name : ''}: your settings, progress and saves sync to every device you sign in on` : 'Sign in with Google to keep your settings, progress and saves on every device';
   if ($('screen-account').hidden) return;

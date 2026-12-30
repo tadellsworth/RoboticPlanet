@@ -22,19 +22,21 @@
  *                  note {why} (a word to one player)
  *                  start {settings, players (null: a computer's colony)}   and every game message, with seq and by
  *                  (the sender's seat).
- * To the relay:    in the lobby: name, icon {ic, card, key}, leave, ping, prefs {ready, color} and chat, and from the host settings, start,
+ * To the relay:    in the lobby: name, icon {ic, card, key, fk}, friend {seat}, leave, ping, prefs {ready, color} and chat, and from the host settings, start,
  *                  public {on, code} and kick {seat};
  *                  in a game: the lockstep's messages (js/lockstep.js), each only when a page that plays straight could say it
  *                  just then, and stamped with who really sent it: play.js decides, and has the list. And a cursor, ping
  *                  or chat line (cur, mark, chat), which goes to the others unnumbered and isn't logged (to: [players]
  *                  narrows it to those players: a team's chat).
  *
+ *                  (fk: their Friends ticket, shown to nobody; friend: a request to be friends, answered by friend {seat, ok, why}: friends.js)
+ *
  * caps (in hello) lists what this relay does beyond the first version: 'chat' (lobby chat, and chat, pings and cursors
  * unnumbered and routed by `to`), 'prefs' (each seat's ready and colour, in the lobby's seats), 'resume' (a game resumed
  * from the host's restore point: the start's `open` places, kept for their people to take once the game is under way,
  * and in a game the lobby's `players`, the seat playing each place), 'kick' (the host can remove a player), 'icon' (the medal beside a
  * player's name, `ic` in the lobby's seats: medals.js), 'card' (the record on a
- * player's card, sent with the icon and shown in the lobby's seats: cardOf in medals.js) and 'open' (the
+ * player's card, sent with the icon and shown in the lobby's seats: cardOf in medals.js), 'friend' (Add friend) and 'open' (the
  * host can make the game public, and there's a list of those: below). A game that finds no
  * caps is on an older relay: it hides lobby chat and Ready, and its chat in a game goes as a numbered message instead.
  *
@@ -156,9 +158,10 @@ import { FREE, OWNED, cardOf } from './medals.js';
 import { Board } from './board.js';
 import { Play } from './play.js';
 import { handleLeaders, Leaders } from './leaders.js';
+import { handleFriends, Friends, askFriends, tellBoard } from './friends.js';
 import { cleanText, badName } from './words.js';
 import { place as placeIn } from './addr.js';
-export { Gate, Saves, Accounts, Board, Leaders };
+export { Gate, Saves, Accounts, Board, Leaders, Friends };
 
 /** Is this address within the binding's limit? (No binding, or the limiter failing: yes.) */
 async function allowed(limiter, key) {
@@ -217,6 +220,11 @@ export default {
     if (env.LEADERS && !env.BOARDS_OFF && (url.pathname === '/leaders' || url.pathname.startsWith('/leaders/'))) {
       if (counted && !(await allowed(env.RL_LEADERS, ip))) return TOO_OFTEN();
       try { return await handleLeaders(request, env); } catch (e) { return LATER(); }
+    }
+    // Friends (see friends.js).
+    if (env.FRIENDS && !env.FRIENDS_OFF && (url.pathname === '/friends' || url.pathname.startsWith('/friends/'))) {
+      if (counted && !(await allowed(env.RL_FRIENDS, ip))) return TOO_OFTEN();
+      try { return await handleFriends(request, env); } catch (e) { return LATER(); }
     }
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response('Terrafall relay: ok', { headers: { 'content-type': 'text/plain', 'access-control-allow-origin': '*' } });
@@ -346,7 +354,7 @@ export class Room {
     this.stored = true;
     this.savedAt = Date.now();
     this.savedSeq = this.seq;
-    const seats = this.seats.map((s) => (s ? { id: s.id, name: s.name, v: s.v, ready: !!s.ready, color: s.color, ic: s.ic || '', ...(s.card ? { card: s.card } : {}), place: s.place, rid: s.rid, ip: s.ip, dev: s.dev, away: s.away || 0, n: s.n } : null));
+    const seats = this.seats.map((s) => (s ? { id: s.id, name: s.name, v: s.v, ready: !!s.ready, color: s.color, ic: s.ic || '', ...(s.card ? { card: s.card } : {}), ...(s.fk ? { fk: s.fk } : {}), place: s.place, rid: s.rid, ip: s.ip, dev: s.dev, away: s.away || 0, n: s.n } : null));
     try {
       const p = this.ctx.storage.put('room', { code: this.code, started: this.started, players: this.players, settings: this.settings, startMsg: this.startMsg, open: [...this.open], seq: this.seq, seats, pub: this.pub, pubAt: this.pubAt, wasPub: this.wasPub, pubBy: this.pubBy, door: this.door, led: this.led, banned: this.banned, lost: this.lost.length ? this.lost : undefined, empty: this.empty, listed: this.told !== 'null', past: this.past || undefined, play: this.play && !this.play.cg ? this.play.keep() : null, at: Date.now() });
       if (p && p.catch) p.catch(() => {}); // storage refused: the room still works while it's awake
@@ -519,7 +527,7 @@ export class Room {
     if (v && S.v !== v) { S.v = v; changed = true; }
     if (!this.stored || into >= 0) this.save(); else if (changed) this.saveSoon();
     this.plan();
-    send(ws, { t: 'hello', seat, code: this.code, host: this.host(), started: this.started, seq: this.seq, caps: this.env && this.env.BOARD ? [...CAPS, 'open'] : CAPS });
+    send(ws, { t: 'hello', seat, code: this.code, host: this.host(), started: this.started, seq: this.seq, caps: [...CAPS, ...(this.env && this.env.BOARD ? ['open'] : []), ...(this.env && this.env.FRIENDS && !this.env.FRIENDS_OFF ? ['friend'] : [])] });
     if (this.started) {
       // Back in a game: the start, then (unless it has nothing to catch up from) the log since its last message.
       send(ws, this.startMsg);
@@ -772,6 +780,20 @@ export class Room {
     } catch (e) { return false; }
   }
 
+  /** (a lobby) S asks to be friends with whoever has that seat: Friends takes it from there, by the tickets the two brought. */
+  async friend(ws, S, seat) {
+    const T = Number.isInteger(seat) ? this.seats[seat] : null, tell = (o) => { if (S.ws === ws) send(ws, { t: 'friend', seat, ...o }); };
+    if (!T || T === S || !this.env.FRIENDS || this.env.FRIENDS_OFF) return;
+    if (!S.fk) { tell({ ok: false, why: 'off' }); return; }
+    if (!T.fk) { tell({ ok: false, why: 'none' }); return; }
+    if ((S.pals = (S.pals || 0) + 1) > 12) { tell({ ok: false, why: 'often' }); return; }
+    try {
+      const { body: { tell: news, ...o } } = await askFriends(this.env, 'seat', { a: S.fk, b: T.fk, say: T.name });
+      tell(o);
+      await tellBoard(this.env, news);
+    } catch (e) { tell({ ok: false, why: 'later' }); }
+  }
+
   /** Nobody's Ready for a game that isn't the one they said it to: the map or the rules have changed, or whose game it is. */
   unready(who) { this.seats.forEach((s, k) => { if (s && (!who || who(k))) s.ready = false; }); }
 
@@ -823,6 +845,8 @@ export class Room {
       if (msg.t === 'name') { const n = clean(msg.name); if (n && n !== S.name) { S.name = n; this.saveSoon(); this.presence(); } return; }
       if (msg.t === 'icon') { // (the medal beside the name: medals.js. The session that comes with an owned one goes no further than its account)
         S.want = msg.ic;
+        const fk = typeof msg.fk === 'string' && msg.fk.length < 200 ? msg.fk : ''; // (their Friends ticket, for whoever asks to add them: it goes to nobody here)
+        if (fk !== (S.fk || '')) { S.fk = fk; this.saveSoon(); }
         const c = cardOf(msg.card); // (the player card's record: none when they hide it)
         if (JSON.stringify(c) !== JSON.stringify(S.card || null)) { S.card = c; this.saveSoon(); this.presence(); }
         if (FREE.includes(msg.ic)) this.wear(S, msg.ic);
@@ -836,6 +860,7 @@ export class Room {
         if ([!!S.ready, S.color].join() !== was) { this.saveSoon(); this.presence(); }
         return;
       }
+      if (msg.t === 'friend') { this.friend(ws, S, msg.seat); return; }
       if (msg.t === 'chat') { const c = this.chat(S, seat, msg); if (c) this.broadcast(c, ws); return; }
       if (msg.t === 'leave') { this.seats[seat] = null; S.later = null; this.saveSoon(); try { ws.serializeAttachment({ ...tag(ws), old: true }); ws.close(1000, 'left'); } catch (e) { /* closed */ } this.presence(); this.checkEmpty(); this.plan(); return; }
       if (seat !== this.host()) return;

@@ -11,7 +11,7 @@
  * Hidden, nothing is sent at all. (Privacy notice, Multiplayer: say more there first, with the owner's yes, before more is sent.)
  */
 const CARD_HIDE = 'terrafall.cardHide'; // ('1': the record stays here. Saved with the account)
-const CARD = { seat: null, name: '', ask: false, html: '' };
+const CARD = { of: null, seat: null, name: '', ask: false, html: '' };
 /** The medals a card shows first: the hardest. (Of the career ranks only the highest.) */
 const CARD_BEST = ['onecolony', 'godslayer', 'conqueror', 'warmaster', 'general', 'exterminator', 'legion', 'kingbreaker', 'hill', 'laststand', 'untouched', 'blitz', 'doomsday', 'colonel', 'sovereign', 'mp50',
   'every', 'warlord', 'maw', 'captain', 'horde', 'doctrines', 'maps', 'mp10', 'ffa', 'lab', 'colony', 'coop', 'sergeant', 'mp1', 'harrow', 'sapper', 'spitter', 'leech', 'brute', 'scuttler', 'war', 'contact', 'void', 'seasky', 'industry', 'roads', 'grow', 'steps'];
@@ -46,13 +46,16 @@ function cardHtml(name, ic, c, tools) {
 
 /** Open the card of the player in `seat`, or your own (null). */
 function cardOpen(seat) {
-  CARD.seat = seat; CARD.ask = false; CARD.name = CARD.html = '';
+  CARD.of = null; CARD.seat = seat; CARD.ask = false; CARD.name = CARD.html = '';
   $('pcard').hidden = false; cardPaint(); $('pc-x').focus();
 }
+/** A friend's card, from the Friends screen (js/friends.js). */
+function cardOpenOf(name, ic, card) { cardOpen(null); CARD.of = { name, ic, card }; cardPaint(); $('pc-x').focus(); }
 function cardClose() {
   if ($('pcard').hidden) return;
   $('pcard').hidden = true; $('pcard-in').innerHTML = '';
   // (by its place, not as it was: the lobby may have been drawn again, and Safari doesn't focus a button that is clicked)
+  if (CARD.of) { CARD.of = null; if (!$('screen-friends').hidden) $('screen-friends').focus({ preventScroll: true }); return; }
   const to = CARD.seat === null ? $('ac-card') : document.querySelector(`#mp-players [data-card="${CARD.seat}"]`);
   if (to) to.focus();
 }
@@ -60,12 +63,13 @@ function cardClose() {
 /** The open card drawn, and drawn again when the lobby changes; it closes when its player has gone or the game starts. */
 function cardPaint() {
   if (!$('pcard') || $('pcard').hidden) return;
+  if (CARD.of) { $('pcard-in').innerHTML = cardHtml(CARD.of.name, CARD.of.ic, CARD.of.card); return; }
   if (CARD.seat === null) { $('pcard-in').innerHTML = cardHtml(acctCardName(), medalMine(), cardMine()); return; }
   const s = NET.seats.find((q) => q.seat === CARD.seat);
   if (!s || NET.started || !NET.ws) { cardClose(); return; }
   if (s.name !== CARD.name) { CARD.name = s.name; CARD.ask = false; } // (never a Remove meant for someone else)
   const me = s.seat === NET.seat, mute = P3.muted.has(s.seat), kick = !me && NET.seat === NET.host && netCan('kick');
-  const tools = me ? '' : `<div class="pc-btns">${netCan('chat') ? `<button type="button" class="btn" data-pc="mute" aria-pressed="${mute}">${mute ? 'Unmute' : 'Mute'}</button>` : ''}${kick ? `<button type="button" class="btn${CARD.ask ? ' danger' : ''}" data-pc="kick">${CARD.ask ? 'Remove for good?' : 'Remove'}</button>` : ''}</div>`;
+  const tools = me ? '' : `<div class="pc-btns">${frCardBtn(s.seat)}${netCan('chat') ? `<button type="button" class="btn" data-pc="mute" aria-pressed="${mute}">${mute ? 'Unmute' : 'Mute'}</button>` : ''}${kick ? `<button type="button" class="btn${CARD.ask ? ' danger' : ''}" data-pc="kick">${CARD.ask ? 'Remove for good?' : 'Remove'}</button>` : ''}</div>`;
   const html = cardHtml(s.name, s.ic, s.card || null, tools), at = document.activeElement && document.activeElement.dataset.pc;
   if (CARD.html === html && $('pcard-in').children.length) return;
   $('pcard-in').innerHTML = html; CARD.html = html;
@@ -88,6 +92,7 @@ function initPlayerCard() {
     if (!b) return;
     if (b.dataset.pc === 'mute') { onlineMute(CARD.seat); cardPaint(); return; }
     sfx('click');
+    if (b.dataset.pc === 'friend') { frCardAsk(CARD.seat); return; }
     if (!CARD.ask) { CARD.ask = true; cardPaint(); return; }
     netLobbySend({ t: 'kick', seat: CARD.seat }); cardClose();
   });

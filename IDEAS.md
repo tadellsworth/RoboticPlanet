@@ -30,6 +30,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 
 **Player icons**
 - The medals beside names are in (Dec 29 2026: 16 free, eight of them units; 44 earned, six of them for Murmur kills and 16 war medals; and the creator's own).
+- Friends are in (Dec 29 2026). Left out: an invite button in the multiplayer Contingency lobby (its room code can be shared), a note when a friend comes online, private messages (the owner: no).
 - Player cards are in (Dec 29 2026). Later: the battle picture at the top as something to earn or buy, with a few to choose from (an idea, not decided).
 - Medals to buy (the owner, Dec 29 2026: "purchasable ones that look nice and cool like people will want, for like $2 a piece or so"). To do first: designs for the owner to pick from; a way to take payments (the game has none), with refunds, tax and the privacy notice; then each goes to the buyer's account as the creator's does (`OWNED` in `relay/src/medals.js`, checked by the server).
 - Not on the leaderboards: the privacy notice says only a name, place and time show there.
