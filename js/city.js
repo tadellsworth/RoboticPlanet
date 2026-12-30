@@ -8,12 +8,13 @@
  * tanks, fans, pads, antennas), many small warm windows and a few cool accent strips and red or cyan signs, wide
  * streets with lane dashes and kerbs, street lamps, a plaza or two, low haze over it all that thickens at dusk and
  * night. By day muted greys, browns and teal panels with the lights off; at night the lights still run on automatic.
- * The buildings are rendered 3D sprites (renderer/blend/town.py: see the buildings below); the ground is drawn in code, in
- * the game's projection (straight down; the buildings stand up toward the camera on their lots).
+ * The buildings are rendered 3D sprites (renderer/blend/town.py: see the buildings below), and so are the ground's paving and
+ * pieces, the street lamps and the sentries (renderer/blend/town_street.py), in the game's projection (straight down; the
+ * buildings stand up toward the camera on their lots).
  *
  *   townGround   the streets, kerbs, lane dashes, plazas, parking lots and stripped lots, and every building's shadow
  *                (one layer, so where two fall together they don't darken twice), cached in one picture at
- *                TOWN_GROUND_PX a tile (made again when a building comes down or its look changes), drawn with the
+ *                townGroundPx a tile (made again when a building comes down or its look changes), drawn with the
  *                ground (so it's graded with it at dusk and night)
  *   townItems    the standing pieces among the buildings and robots, sorted with them by their foot: each building
  *                (its sprite for the time of day, faded while one of your robots is behind it), its sentry, street
@@ -22,7 +23,8 @@
  *   townHaze     the low haze over the town, on top
  */
 
-const TOWN_GROUND_PX = 16;
+/** Pixels a tile of a town ground cols x rows big: 40, fewer for a big town (9 million in all at most: a canvas that size is safe everywhere). */
+function townGroundPx(cols, rows) { return clamp(Math.floor(Math.sqrt(9e6 / (cols * rows))), 16, 40); }
 const _tg = { of: null, ver: -1, c: null, rv: -1, rk: 0, sk: 0, at: 0 };
 
 /** A number from building r's seed and k (0..1), so its look is the same every time it's drawn. */
@@ -47,7 +49,7 @@ function townGroundCanvas() {
   const sk = townShadowKey(T), now = typeof performance !== 'undefined' ? performance.now() : 0; // (the shadows: made again as they come in, at most twice a second)
   if (sk !== _tg.sk && (now - _tg.at > 500 || !_tg.c)) { _tg.sk = sk; _tg.at = now; _tg.ver = -1; }
   if (_tg.of === T && _tg.ver === (T.ver || 0) && _tg.c) return _tg.c;
-  const G = TOWN_GROUND_PX, { cx0, cy0, cx1, cy1 } = townGroundBox(T), cols = cx1 - cx0 + 1, rows = cy1 - cy0 + 1, W = S.W;
+  const { cx0, cy0, cx1, cy1 } = townGroundBox(T), cols = cx1 - cx0 + 1, rows = cy1 - cy0 + 1, W = S.W, G = townGroundPx(cols, rows);
   const c = _tg.c && _tg.c.width === cols * G && _tg.c.height === rows * G ? _tg.c : document.createElement('canvas');
   c.width = cols * G; c.height = rows * G;
   const g = c.getContext('2d');
@@ -60,6 +62,21 @@ function townGroundCanvas() {
       g.fillRect(X(x) + a * w * G, Y(y) + b * h * G, 1 + (k % 3 === 0 ? 1 : 0), 1);
     }
   };
+  // the rendered paving (4 x 4 tiles, repeating) and pieces; a flat color stands in until they're loaded
+  const pat = (name, flat) => {
+    const img = townStImg(name);
+    if (!img) return flat;
+    const f = g.createPattern(img, 'repeat'), q = G / window.TOWN_STREET[name].p;
+    f.setTransform(new DOMMatrix([q, 0, 0, q, X(0), Y(0)]));
+    return f;
+  };
+  const piece = (name, x, y, a = 1) => {
+    const img = townStImg(name), m = img && window.TOWN_STREET[name];
+    if (!m) return;
+    const q = G / m.p;
+    g.globalAlpha = a; g.drawImage(img, X(x) - m.fl[0] * q, Y(y) - m.fl[1] * q, m.size[0] * q, m.size[1] * q); g.globalAlpha = 1;
+  };
+  const road = pat('st-road', '#3e4044'), walk = pat('st-walk', '#8a867d'), paint = pat('st-paint', 'rgba(232,226,205,0.6)');
   const tw = T.x1 - T.x0 + 1, th = T.y1 - T.y0 + 1;
   g.save();
   if (T.rad) { // a round town (three colonies): its paving inside its outline (townEdge), fading out into the land round it
@@ -68,7 +85,7 @@ function townGroundCanvas() {
     edge(0.5); g.clip();
   }
   // the street paving over the whole town, the mouths of its streets fading out into the land
-  g.fillStyle = '#3e4044'; g.fillRect(X(T.x0), Y(T.y0), tw * G, th * G);
+  g.fillStyle = road; g.fillRect(X(T.x0), Y(T.y0), tw * G, th * G);
   if (!T.rad) {
     for (const [yy, dir] of [[T.y0 - 1, 1], [T.y1 + 1, 0]]) {
       const gr = g.createLinearGradient(0, Y(yy), 0, Y(yy) + G);
@@ -81,43 +98,63 @@ function townGroundCanvas() {
       g.fillStyle = gr; g.fillRect(X(xx), Y(T.y0), G, th * G);
     }
   }
-  speck(T.x0, T.y0, tw, th, tw * (th - 1) * 3, 7, 'rgba(0,0,0,0.25)', 'rgba(255,255,255,0.08)');
   // the blocks: a concrete slab with a kerb (the buildings stand on it)
   const plaza = new Map();
   for (const p of T.plazas) plaza.set(p[0] + ',' + p[1], p);
   for (const [ya, yb] of T.ys) for (const [xa, xb] of T.xs) {
     const p = plaza.get(xa + ',' + ya);
-    g.fillStyle = '#26282b'; g.fillRect(X(xa) - 1, Y(ya) - 1, (xb - xa) * G + 2, (yb - ya) * G + 2); // (the kerb's shadow)
-    g.fillStyle = p && p[4] ? '#46484c' : '#8a867d'; g.fillRect(X(xa), Y(ya), (xb - xa) * G, (yb - ya) * G);
-    g.strokeStyle = 'rgba(210,205,190,0.55)'; g.lineWidth = 1.5; g.strokeRect(X(xa) + 1, Y(ya) + 1, (xb - xa) * G - 2, (yb - ya) * G - 2);
+    g.fillStyle = 'rgba(12,13,15,0.55)'; g.fillRect(X(xa) - G * 0.02, Y(ya), (xb - xa) * G + G * 0.09, (yb - ya) * G + G * 0.08); // (the curb's shadow, away from the sun)
+    g.fillStyle = p && p[4] ? road : p ? pat('st-plaza', '#8a867d') : walk; g.fillRect(X(xa), Y(ya), (xb - xa) * G, (yb - ya) * G);
+    // the curb: a stone edge in lengths, lit on the sun's side
+    const cw = Math.max(1.5, G * 0.09);
+    g.strokeStyle = '#a19c90'; g.lineWidth = cw; g.strokeRect(X(xa) + cw / 2, Y(ya) + cw / 2, (xb - xa) * G - cw, (yb - ya) * G - cw);
+    g.fillStyle = 'rgba(235,230,214,0.5)'; g.fillRect(X(xa), Y(ya), (xb - xa) * G, G * 0.025); g.fillRect(X(xa), Y(ya), G * 0.025, (yb - ya) * G);
+    g.fillStyle = 'rgba(40,37,32,0.55)';
+    for (let x = xa + 0.5; x < xb; x += 0.5) for (const y of [ya, yb]) g.fillRect(X(x), Y(y) - (y === yb ? cw : 0), Math.max(1, G * 0.02), cw);
+    for (let y = ya + 0.5; y < yb; y += 0.5) for (const x of [xa, xb]) g.fillRect(X(x) - (x === xb ? cw : 0), Y(y), cw, Math.max(1, G * 0.02));
     if (!p) continue;
-    if (p[4]) { // a parking lot: bays marked in faded white
-      g.strokeStyle = 'rgba(225,222,210,0.5)'; g.lineWidth = 1;
-      for (let x = xa + 0.5; x < xb; x += 0.5) for (let y = ya; y < yb; y += 1) { g.beginPath(); g.moveTo(X(x), Y(y) + 2); g.lineTo(X(x), Y(y) + G * 0.42); g.stroke(); }
-    } else { // a plaza: paving, planters and a dry fountain
-      g.strokeStyle = 'rgba(60,55,50,0.25)'; g.lineWidth = 1;
-      for (let x = xa; x <= xb; x += 0.5) { g.beginPath(); g.moveTo(X(x), Y(ya)); g.lineTo(X(x), Y(yb)); g.stroke(); }
-      for (let y = ya; y <= yb; y += 0.5) { g.beginPath(); g.moveTo(X(xa), Y(y)); g.lineTo(X(xb), Y(y)); g.stroke(); }
-      const cx = X((xa + xb) / 2), cy = Y((ya + yb) / 2);
-      g.fillStyle = '#5d6264'; g.beginPath(); g.arc(cx, cy, G * 0.95, 0, 7); g.fill();
-      g.fillStyle = '#7f8a8c'; g.beginPath(); g.arc(cx, cy, G * 0.75, 0, 7); g.fill();
-      g.fillStyle = '#6b6e66'; g.beginPath(); g.arc(cx, cy, G * 0.18, 0, 7); g.fill();
-      for (const [a, b] of [[xa + 0.15, ya + 0.15], [xb - 0.65, ya + 0.15], [xa + 0.15, yb - 0.65], [xb - 0.65, yb - 0.65]]) { g.fillStyle = '#4b5a3c'; g.fillRect(X(a), Y(b), G * 0.5, G * 0.5); g.fillStyle = '#6f8a4a'; g.fillRect(X(a) + 2, Y(b) + 2, G * 0.5 - 4, G * 0.5 - 4); }
+    if (p[4]) { // a parking lot: bays marked in worn paint
+      g.fillStyle = paint; g.globalAlpha = 0.6;
+      for (let x = xa + 0.5; x < xb; x += 0.5) for (let y = ya; y < yb; y += 1) g.fillRect(X(x) - G * 0.02, Y(y) + G * 0.14, G * 0.04, G * 0.36);
+      g.globalAlpha = 1;
+    } else { // a plaza: planters, benches and a dry fountain
+      const mx = (xa + xb) / 2, my = (ya + yb) / 2;
+      for (const [x, y] of [[xa + 0.45, ya + 0.45], [xb - 0.45, ya + 0.45], [xa + 0.45, yb - 0.45], [xb - 0.45, yb - 0.45]]) piece('st-planter', x, y);
+      if (yb - ya >= 3) piece('st-fountain', mx, my);
+      if (yb - ya >= 4) for (const y of [ya + 0.4, yb - 0.4]) piece('st-bench', mx, y);
     }
   }
   // lane dashes down the middle of every street, kerbs either side; none across the crossings
   const rowSt = [], colSt = [];
   for (let k = 0; k + 1 < T.xs.length; k++) colSt.push([T.xs[k][1], T.xs[k + 1][0]]);
   for (let k = 0; k + 1 < T.ys.length; k++) rowSt.push([T.ys[k][1], T.ys[k + 1][0]]);
-  g.strokeStyle = 'rgba(232,226,205,0.6)'; g.lineWidth = Math.max(1, G * 0.07); g.setLineDash([G * 0.38, G * 0.32]);
+  // wear: patches, cracks, manholes in the carriageway, drains and weeds at the curbs (the same every time)
+  const wear = (x0, x1, y0, y1, k) => {
+    const wide = x1 - x0, tall = y1 - y0, up = tall > wide, n = Math.max(1, Math.round((wide * tall) / 9));
+    for (let q = 0; q < n; q++) {
+      const h = (m) => hash2(k * 7 + q, m, 4210), x = x0 + (up ? 0.5 + h(1) * (wide - 1) : ((q + h(1)) / n) * wide), y = y0 + (up ? ((q + h(2)) / n) * tall : 0.5 + h(2) * (tall - 1)), t = h(3);
+      if (t < 0.3) piece(up ? 'st-patch2' : 'st-patch1', x, y, 0.8); else if (t < 0.75) piece(t < 0.52 ? 'st-crack1' : 'st-crack2', x, y, 0.75); else piece('st-manhole', x, y);
+    }
+    for (let q = 0; q < (up ? tall : wide) / 1.6; q++) {
+      const h = (m) => hash2(k * 7 + q, m, 4211), at = q * 1.6 + h(1) * 1.4, side = h(2) < 0.5;
+      if (at > (up ? tall : wide)) continue;
+      if (up) piece('st-weed' + (1 + Math.floor(h(3) * 3)), side ? x0 + 0.04 : x1 - 0.04, y0 + at);
+      else if (h(4) < 0.22) piece('st-drain', x0 + at, y0 + 0.12);
+      else piece('st-weed' + (1 + Math.floor(h(3) * 3)), x0 + at, side ? y0 + 0.05 : y1 - 0.03);
+    }
+  };
+  colSt.forEach(([a, b], i) => T.ys.forEach(([ya, yb], j) => wear(a, b, ya, yb, 100 + i * 40 + j)));
+  rowSt.forEach(([a, b], i) => T.xs.forEach(([xa, xb], j) => wear(xa, xb, a, b, 9000 + i * 40 + j)));
+  g.strokeStyle = paint; g.globalAlpha = 0.75; g.lineWidth = Math.max(1, G * 0.05); g.setLineDash([G * 0.38, G * 0.32]);
   for (const [a, b] of colSt) for (const [ya, yb] of T.ys) { const x = X((a + b) / 2); g.beginPath(); g.moveTo(x, Y(ya) + G * 0.2); g.lineTo(x, Y(yb) - G * 0.2); g.stroke(); }
   for (const [a, b] of colSt) { const x = X((a + b) / 2); g.beginPath(); g.moveTo(x, Y(T.y0 - 1) + G * 0.5); g.lineTo(x, Y(T.ys[0][0])); g.moveTo(x, Y(T.ys[T.ys.length - 1][1])); g.lineTo(x, Y(T.y1 + 1) + G * 0.5); g.stroke(); }
   for (const [a, b] of rowSt) for (const [xa, xb] of T.xs) { const y = Y((a + b) / 2); g.beginPath(); g.moveTo(X(xa) + G * 0.2, y); g.lineTo(X(xb) - G * 0.2, y); g.stroke(); }
   if (T.x0 > 0) for (const [a, b] of rowSt) { const y = Y((a + b) / 2); g.beginPath(); g.moveTo(X(T.x0 - 1) + G * 0.5, y); g.lineTo(X(T.xs[0][0]), y); g.moveTo(X(T.xs[T.xs.length - 1][1]), y); g.lineTo(X(T.x1 + 1) + G * 0.5, y); g.stroke(); }
-  g.setLineDash([]);
+  g.setLineDash([]); g.globalAlpha = 1;
   // zebra crossings at the crossings' edges, worn
-  g.fillStyle = 'rgba(225,220,200,0.2)'; // (light and thin: the owner, Nov 23 2026)
+  g.fillStyle = paint; g.globalAlpha = 0.3; // (light and thin: the owner, Nov 23 2026)
   for (const [a, b] of colSt) for (const [ra, rb] of rowSt) for (const yy of [ra - 0.26, rb + 0.06]) for (let k = 0; k < 5; k++) g.fillRect(X(a) + G * (0.16 + k * 0.38), Y(yy), G * 0.12, G * 0.2);
+  g.globalAlpha = 1;
   // the stripped lots: foundations, rubble and rebar where a building stood (an arcade's: the street again, scarred)
   for (const r of T.r) {
     if (!r.gone) continue;
@@ -146,6 +183,12 @@ function townGroundCanvas() {
     if (has(i - 1, j)) g.fillRect(x, y + h - ww / 2, h, ww);
   }
   g.restore();
+  // The gap down the middle of a road two tiles wide (the avenue): a curbed island where four road tiles meet.
+  if (['st-median1', 'st-median2'].map(townStImg).every(Boolean)) for (let j = cy0; j < cy1; j++) for (let i = cx0; i < cx1; i++) {
+    if (!has(i, j) || !has(i + 1, j) || !has(i, j + 1) || !has(i + 1, j + 1)) continue;
+    g.fillStyle = walk; g.fillRect(X(i + 1) - G * 0.32, Y(j + 1) - G * 0.32, G * 0.64, G * 0.64);
+    piece(hash2(i, j, 4212) < 0.6 ? 'st-median1' : 'st-median2', i + 1, j + 1);
+  }
   // Every building's shadow (its look's, as stripped as it is): one layer, laid over the ground at its strength.
   const A = typeof window !== 'undefined' && window.TOWN_ART;
   if (A) {
@@ -158,7 +201,7 @@ function townGroundCanvas() {
     g.save(); g.globalAlpha = 0.45; g.drawImage(sc, 0, 0); g.restore();
     sc.width = sc.height = 0;
   }
-  _tg.of = T; _tg.ver = T.ver || 0; _tg.c = c;
+  _tg.of = T; _tg.ver = T.ver || 0; _tg.c = c; _tg.mips = null;
   return c;
 }
 
@@ -175,7 +218,8 @@ function townGround(ctx, ox, oy, z) {
   ensureTownArt();
   const c = townGroundCanvas(), { cx0, cy0, cx1, cy1 } = townGroundBox(S.town);
   ctx.save(); ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(c, ox + cx0 * z, oy + cy0 * z, (cx1 - cx0 + 1) * z, (cy1 - cy0 + 1) * z);
+  const wide = (cx1 - cx0 + 1) * z * ((typeof R !== 'undefined' && R.dpr) || 1);
+  ctx.drawImage(townMip(_tg, c, wide), ox + cx0 * z, oy + cy0 * z, (cx1 - cx0 + 1) * z, (cy1 - cy0 + 1) * z);
   ctx.restore();
 }
 
@@ -210,6 +254,28 @@ function ensureTownArt() {
   s.onload = () => { _ta.state = window.TOWN_ART ? 'in' : 'failed'; _ta.shv++; };
   s.onerror = () => { _ta.state = 'failed'; }; // (no art: drawn as plain blocks)
   document.head.appendChild(s);
+  if (window.TOWN_BUNDLE) return; // (the streets and sentries are in the bundle too)
+  const t = document.createElement('script');
+  t.src = 'art/town/street-art.js';
+  t.onload = () => { _ta.shv++; };
+  document.head.appendChild(t);
+}
+
+/** Street picture `name` (town_street.py's: st-..., sentry-...), or null while it isn't in. */
+function townStImg(name) { return typeof window !== 'undefined' && window.TOWN_STREET && window.TOWN_STREET[name] ? townImg(name) : null; }
+
+/** One of the standing street pieces (a lamp, a sentry) with its foot at (x, y) on screen, lit for the time of day. False while it isn't in. */
+function townStDraw(ctx, name, x, y, z, k = 1) {
+  if (!townStImg(name)) return false;
+  const m = window.TOWN_STREET[name], q = (z / m.p) * k, dpr = (typeof R !== 'undefined' && R.dpr) || 1;
+  const tod = typeof R !== 'undefined' && !R.inMap && typeof TOD !== 'undefined' && TOD.active ? TOD.state : null, tn = tod ? (tod.f >= 0.5 ? tod.b : tod.a) : 'day';
+  const look = { key: name, L: { st: { ...m, src: name } } }, budget = _ta.budget || { n: 6 };
+  const v = townVersion(look, 'st', tn, m.size[0] * q * dpr, budget) || townVersion(look, 'st', 'day', m.size[0] * q * dpr, budget);
+  if (!v) return false;
+  ctx.drawImage(v.img, x - m.fl[0] * q, y - m.fl[1] * q, m.size[0] * q, m.size[1] * q);
+  const dark = tod ? townNight() : 0, glow = dark > 0.05 ? townImg(name + '-g') : null;
+  if (glow) { ctx.save(); ctx.globalAlpha *= dark; ctx.drawImage(glow, x - m.fl[0] * q, y - m.fl[1] * q, m.size[0] * q, m.size[1] * q); ctx.restore(); } // (its own lights, not darkened)
+  return true;
 }
 
 /** Picture `name` (art/town/<name>.webp), loading it the first time it's asked for; null till it's in. */
@@ -219,7 +285,7 @@ function townImg(name) {
     e = { img: null };
     _ta.img.set(name, e);
     const d = window.TOWN_ART && window.TOWN_ART.data;
-    loadImg(d && d[name] ? d[name] : `art/town/${name}.webp`, (img) => { e.img = img; if (/-sh$/.test(name)) _ta.shv++; });
+    loadImg(d && d[name] ? d[name] : `art/town/${name}.webp`, (img) => { e.img = img; if (/-sh$|^st-(?!lamp)/.test(name)) _ta.shv++; });
   }
   return e.img;
 }
@@ -412,9 +478,8 @@ function townDraw(ctx, e, ox, oy, z) {
   const live = typeof R !== 'undefined' && !R.inMap, night = townNight();
   if (e.lamp) {
     const x = ox + e.lamp[0] * z, y = oy + e.lamp[1] * z;
-    ctx.fillStyle = typeof todColor === 'function' ? todColor('#3a3e44') : '#3a3e44'; ctx.fillRect(x - z * 0.025, y - z * 0.75, z * 0.05, z * 0.75);
-    ctx.fillRect(x - z * 0.025, y - z * 0.75, z * 0.28, z * 0.04);
-    if (night > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = night; ctx.fillStyle = '#ffe2a8'; ctx.fillRect(x + z * 0.16, y - z * 0.73, z * 0.12, z * 0.05); ctx.restore(); }
+    if (!townStDraw(ctx, 'st-lamp', x, y, z)) { ctx.fillStyle = typeof todColor === 'function' ? todColor('#3a3e44') : '#3a3e44'; ctx.fillRect(x - z * 0.025, y - z * 0.64, z * 0.05, z * 0.64); }
+    if (night > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = night; ctx.fillStyle = '#ffe2a8'; ctx.fillRect(x + z * 0.17, y - z * 0.64, z * 0.14, z * 0.04); ctx.restore(); }
     return;
   }
   if (e.sign) {
@@ -461,18 +526,31 @@ function townDraw(ctx, e, ox, oy, z) {
   if (r.sen > 0) { const [sx0, sy0] = at(S0.roof); townSentryDraw(ctx, r, sx0, sy0, z, live); }
 }
 
-/** An old Accord sentry at its post on the roof (x, y: its foot on screen): a squat white robot with a blue band and a lit visor. */
+/** The way building r's sentry faces (0 east, then round by way of north, in eighths): toward the robot it guards against, turning there; else out over the street. Looks only. */
+const _tfc = new Map(); // (building id -> { k, want, look, step })
+function townSentryFace(r, live) {
+  let e = _tfc.get(r.id);
+  if (!e || e.of !== S.town) { const k = 5 + Math.floor(townHash(r, 91) * 3); e = { of: S.town, k, home: k, want: k, look: 0, step: 0 }; _tfc.set(r.id, e); }
+  if (!live) return e.k;
+  if (R.time >= e.look || R.time < e.look - 1) { // (looked for four times a second: the nearest robot in its reach, as the sim picks)
+    e.look = R.time + 0.25; e.want = e.home;
+    const at = townSentryAt(r);
+    let td = TOWN.sentry.range;
+    for (const u of S.bots) {
+      if (u.dead || u.inside || u.owner < 0 || BOTS[u.type].air || BOTS[u.type].sea || Math.abs(u.x - at.x) > 20 || Math.abs(u.y - at.y) > 20 || aloft(u)) continue;
+      const d = townDist(r, u.x, u.y);
+      if (d <= td) { td = d; e.want = (Math.round(Math.atan2(at.y - r.hgt / 10 - u.y, u.x - at.x) / (Math.PI / 4)) + 8) % 8; }
+    }
+  }
+  if (e.k !== e.want && (R.time >= e.step || R.time < e.step - 1)) { e.step = R.time + 0.1; e.k = (e.k + ((e.want - e.k + 8) % 8 <= 4 ? 1 : 7)) % 8; }
+  return e.k;
+}
+
+/** An old Accord sentry at its post on the roof (x, y: its foot on screen): the white robot with a blue band and a lit visor (town_street.py). */
 function townSentryDraw(ctx, r, x, y, z, live) {
-  const c = (h) => (typeof todColor === 'function' ? todColor(h) : h);
-  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, z * 0.22, z * 0.08, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = c('#c9ccd0'); ctx.fillRect(x - z * 0.16, y - z * 0.42, z * 0.32, z * 0.4);
-  ctx.fillStyle = c('#2f5d86'); ctx.fillRect(x - z * 0.16, y - z * 0.26, z * 0.32, z * 0.06);
-  ctx.fillStyle = c('#e4e6e8'); ctx.fillRect(x - z * 0.12, y - z * 0.56, z * 0.24, z * 0.16);
-  ctx.fillStyle = '#8ff2ff'; ctx.fillRect(x - z * 0.09, y - z * 0.5, z * 0.18, z * 0.05);
-  ctx.fillStyle = c('#55595e'); ctx.fillRect(x + z * 0.16, y - z * 0.36, z * 0.14, z * 0.05); // (its arm, the old service carbine)
-  if (live && Math.sin(R.time * 2.2 + r.id) > 0.85) { ctx.fillStyle = '#ff5a3a'; ctx.fillRect(x - z * 0.03, y - z * 0.62, z * 0.06, z * 0.05); }
+  if (!townStDraw(ctx, 'sentry-' + townSentryFace(r, live), x, y, z, 0.95)) { ctx.fillStyle = typeof todColor === 'function' ? todColor('#c9ccd0') : '#c9ccd0'; ctx.fillRect(x - z * 0.14, y - z * 0.5, z * 0.28, z * 0.5); }
   const f = r.sen / TOWN.sentry.hp; // (its armour, when it's been hit)
-  if (f < 1) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - z * 0.2, y - z * 0.74, z * 0.4, z * 0.06); ctx.fillStyle = '#8ff2ff'; ctx.fillRect(x - z * 0.2, y - z * 0.74, z * 0.4 * f, z * 0.06); }
+  if (f < 1) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - z * 0.2, y - z * 0.78, z * 0.4, z * 0.06); ctx.fillStyle = '#8ff2ff'; ctx.fillRect(x - z * 0.2, y - z * 0.78, z * 0.4 * f, z * 0.06); }
 }
 
 /** Night: the light pools (render.js's pool): lamps at the crossings, shop windows, the civic tower's beacon. */

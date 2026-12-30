@@ -28,6 +28,8 @@ const NEWS = [
     ['Murmur medals', 'All ten are redrawn from the real creatures, and there is a new one: kill a Lantern to earn it.', 'small'],
     ['Horde medals', 'Ten new medals: one for a win on each level, and five for hard things, such as clearing wave 40. Each has its achievement.', 'small'],
     ['Seven war medals redrawn', 'General, Warmaster, Kingbreaker, Iron Legion, Doomsday, Godslayer and One Colony Left have new art.', 'small'],
+    ['Passenger Town\'s streets', 'New paving, sidewalks, planted islands and street lamps. The roof sentries are redrawn too, and turn to face what they shoot.', 'small'],
+    ['Machine Parts in the Economy panel', 'Used by now lists every building that runs on them and how long each has left.', 'small'],
     ['Theater commander', 'Pick an enemy base. It sends your armies, Missiles, bombers and ships at it as one, until that colony falls.', { card: 'staff', name: 'Commanders', line: 'One leads your whole war' }],
     ['Attack several bases', 'The Theater commander can attack up to three bases at once, one army or more at each.', 'small'],
     ['Landings by sea', 'If your army can\'t walk to the target, the Theater commander sends it across by Ferry. You need a Port and a Ferry.', 'small'],

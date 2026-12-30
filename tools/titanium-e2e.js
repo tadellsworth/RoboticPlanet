@@ -105,6 +105,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   });
   check(`a button on a panel in two columns stays with the words under it (${split.n} looks)`, split.cols === '2' && split.n > 100 && !split.bad, split);
   await shot('titanium-panel.png');
+  const eco = await page.evaluate(async () => {
+    const L = getE(S.players[0].lander), spot = (t) => [...Array(400).keys()].map((k) => [L.x - 10 + (k % 20), L.y - 10 + ((k / 20) | 0)]).find(([i, j]) => canPlace(0, t, i, j, true).ok), put = (t) => { const q = spot(t); return addBuilding(0, t, q[0], q[1], true); };
+    const had = new Set(S.buildings.map((b) => b.id)), a = put('smelter'), b = put('smelter'), c = put('smelter'); a.mpT = 300; a.mpOn = true; b.mpOn = true; // (one running on them, one waiting for its first, one with none)
+    openEconomy('good', 'mparts'); UI.ecSide = 'use'; EC.d = null; refreshEconomy(performance.now()); await new Promise((r) => setTimeout(r, 900));
+    const L1 = [...document.querySelectorAll('#ec-list .wf-li')].map((e) => [+e.dataset.at, e.textContent]).filter((q) => !had.has(q[0])), tab = document.querySelector('#ec-side .on').textContent;
+    return { rows: L1, ids: [a.id, b.id, c.id], tab, want: partsUsers(0).map((q) => q.id), flow: document.getElementById('ec-flow').textContent };
+  });
+  check("the Economy panel's Used by lists the buildings that run on Machine Parts and how long they have, and no others", eco.rows.length === eco.want.length && eco.rows.every((q) => eco.want.includes(q[0])) && !eco.want.includes(eco.ids[2]) && eco.rows.some((q) => /\d+ minutes left/.test(q[1])) && eco.rows.some((q) => /Waiting for more/.test(q[1])) && eco.tab === 'Used by ' + eco.want.length, eco);
+  await shot('titanium-economy.png');
   check('no page errors, no failed frames', !errors.length, errors.slice(0, 5));
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
   await browser.close();

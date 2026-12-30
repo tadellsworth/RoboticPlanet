@@ -820,8 +820,9 @@ only for this map (`ensureTownArt`: `art/town/town-art.js` and the pictures of t
 (so `TOWN_KINDS` heights are the art's); a building whose picture covers one of your robots (or one selected) fades
 (`townHides`: the robot drawn before it, a point of its body on the building's solid pixels, `townSprite` and
 `artMask`, so never its neighbor); a tap picks a building by its picture too, upper floors and roof included, the
-one in front where they overlap (`townAtTap`; a robot drawn in front of it first). The ground, shadows (one
-layer), lamps, sentries, haze and the name are drawn in code. The mission **Passenger Town** (First Contact)
+one in front where they overlap (`townAtTap`; a robot drawn in front of it first). The ground (one picture, shadows and
+all), lamps and sentries are drawn from rendered pieces (`art/town/st-*`, `sentry-*`; a sentry turns toward the robot it shoots), the haze and the
+name in code. The mission **Passenger Town** (First Contact)
 teaches it (and joining a road to the avenue). `node tools/city-test.js [--games n minutes] [--only k]` checks the
 layouts for two, three and four (symmetry and fairness, joined, the avenues, the Trade Posts), stripping, sentries (and
 the Murmur), the save (and an older one) and AI games with two, three and four colonies.
@@ -4510,7 +4511,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   made and used a minute (`goodRates`: the last two minutes), the net with *empty in m:ss*; its chain both ways
   (`ecChainSet`: up to the raw goods, down to where it ends) as a small diagram; **Made by** / **Used by**, every
   building with its state (`ecState`: working, waiting for an input, output full, unstaffed, no road, stopped, from its
-  status, `stallWhy` and `wantsStaff`), problems first, a page at a time, tap to go there; and its top problems.
+  status, `stallWhy` and `wantsStaff`; for Machine Parts, `partsUsers` and how long each building has left), problems first, a page at a time, tap to go there; and its top problems.
   **Whole economy**: every good a node (stock, made and used a minute; red when something waits and you have none,
   amber when it runs out within 5 minutes) in columns by how far it is from the raw goods, links from each input to
   its output for each kind of factory you have and on to four ends (Building sites, Robots, Upkeep, Guns), width by the
@@ -6969,7 +6970,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
-    measure and the last step (the Stevedore): IDEAS.md, "Titanium, Plate and Machine Parts".
+    measure and the last step (a giant walking war robot): IDEAS.md, "Titanium, Plate and Machine Parts".
 - **Planetary events** (`EVENTS` in `js/defs.js`, `updateEvents` in `js/sim.js`; new-game option; in missions only with
   `events: true`, as in Trade Winds, whose setup brings the first one forward with `S.nextEvent`): the
   first after 8 minutes, then one every 5–8 minutes (2–3 in a mission, `MISSION_EVENT_GAP`), never one of the last two
@@ -9055,8 +9056,8 @@ art/contingency/          the four callsigns' emblems (renderer/post/contingency
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Contingency; tools/retake-pictures.js: Missions, Co-op scenarios; the Main Campaign's a crop of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)
 art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
-art/town/                 Passenger Town's buildings (renderer/blend/town_game.py; town-art.js lists them): loaded only
-                          for that map
+art/town/                 Passenger Town's buildings (renderer/blend/town_game.py; town-art.js lists them), streets and sentries
+                          (town_street.py; street-art.js): loaded only for that map
 tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
                           pictures (paint.py, sky.py), the outlines and places (lines.py), the atlas (atlas.py); data/ is the
                           land as small files for other tools; world_table.py makes the Global War's map of them (js/worldmap.js); finer.py

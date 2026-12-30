@@ -174,9 +174,10 @@ let townBytes = 0;
 {
   const sb = { window: {} };
   vm.runInNewContext(read('art/town/town-art.js'), sb);
+  vm.runInNewContext(read('art/town/street-art.js'), sb); // (its streets and sentries)
   const A = sb.window.TOWN_ART, data = {};
   for (const f of fs.readdirSync(path.join(root, 'art/town'))) if (f.endsWith('.webp')) data[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/town', f)).toString('base64')}`;
-  const js = `window.TOWN_ART = ${JSON.stringify({ ...A, data })};\n`;
+  const js = `window.TOWN_STREET = ${JSON.stringify(sb.window.TOWN_STREET)};\nwindow.TOWN_ART = ${JSON.stringify({ ...A, data })};\n`;
   fs.writeFileSync(path.join(root, 'dist', 'town.js'), js);
   townBytes = js.length;
 }
