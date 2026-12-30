@@ -2498,6 +2498,14 @@ const BOOST = {
   warbots: 4, workers: 3, haulers: 3,
 };
 /**
+ * The same menu's Knocked-out rivals (comeBack in js/sim.js). `far`: how many tiles a fresh landing keeps from everyone else's
+ * buildings, the widest that has room; crew and guard: the robots of a colony that takes its buildings back (a fresh one
+ * lands with a new game's); head: what Head start adds, robots and goods; clear: the captor's warbots this near the
+ * base taken back shut down with it; old: a game from before colonies' buildings were noted at their fall, how near the base counts.
+ */
+const COMEBACK = { far: [26, 20, 15, 11, 8], crew: { worker: 8, hauler: 4 }, guard: 10,
+  head: { bots: { worker: 6, hauler: 3, warbot: 10 }, goods: { cement: 120, stone: 40, fiber: 60, ore: 40, crystal: 30, alloy: 60, chip: 30, fuel: 60, ammo: 60 } }, clear: 7, old: 20 };
+/**
  * The unit types the hidden menu can stop every rival making for the rest of a game (S.ban): their Bot
  * Foundry, shipyard and hangar skip them, and the computer stops planning round them. Ones they have carry on.
  */

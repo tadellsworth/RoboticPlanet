@@ -59,4 +59,6 @@ const s2 = run(c2, `${HELP} deserializeGame(SAVE); step(60); return { h: hashSta
 check('a save halfway plays on to the same hash', s.h === s2.h && s.n > 5 && s.n === s2.n, { s, s2 });
 const o = run(mk(), `newGame({ seed: 5, mode: 'colony', size: 1 }); const L = getE(S.players[0].lander); return { why: canPlace(0, 'grovelamp', L.x + 3, L.y).reason };`);
 check('none on a map with no caves', /none under this map/.test(o.why), o);
+const keys = fs.readFileSync(path.join(__dirname, '..', 'art', 'tod', 'tod-keys.js'), 'utf8');
+check('their night pictures are listed (without that they stand dark)', ['grovelamp', 'farmlamp'].every((t) => [0, 1].every((k) => keys.includes(`"${t}@${k}"`))));
 process.exit(fails ? 1 : 0);
