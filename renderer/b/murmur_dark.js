@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { molekit } from './murmur_moleskit.js';
 
-const Q = new URLSearchParams(location.search), VAR = Q.get('v') || 'crawler', CLS = Q.get('c') || 'scuttler', HERO = !!+(Q.get('hero') || 0), HAR = CLS === 'harrow', BIG = CLS === 'brute' || HAR, SACK = CLS === 'leech' || CLS === 'spitter', DIG = CLS === 'sapper', HOLE = DIG && HERO;
+const Q = new URLSearchParams(location.search), VAR = Q.get('v') || 'crawler', CLS = Q.get('c') || 'scuttler', HERO = !!+(Q.get('hero') || 0), HAR = CLS === 'harrow', BIG = CLS === 'brute' || HAR, SACK = CLS === 'leech' || CLS === 'spitter', DIG = CLS === 'sapper', HOLE = DIG && HERO, MAW = BIG && VAR === 'mask' && Q.get('jaw') !== '0';
 // two mixes of the crawler and the shade: mask = black with a pale face and hands; dusk = pale in front, black behind
 const MIX = VAR === 'mask' || VAR === 'dusk', PALE = VAR === 'crawler' || MIX;
 const L_NIGHT = Q.get('tod') === 'night', DET = +(Q.get('det') || 1);
@@ -56,7 +56,8 @@ if (BIG) {
   const wide = (a, k, up = 1) => a.map(([x, y, z]) => [x, y * up, z * k]);
   P.el = wide(P.el, 1.62, 1.06); P.wr = P.wr.map(([x, y, z]) => [x * 0.92, max(y, 0.3), z * 1.5]); P.kn = wide(P.kn, 1.2, 0.92); P.an = wide(P.an, 1.15);
   P.pel = add(P.pel, [0.02, 0.05, 0]); P.neck = add(P.neck, [0.1, 0.22, 0]); P.head = add(P.head, [0.18, -0.02, 0]);
-  if (HAR) { P.pel = [-1.75, 1.15, 0]; P.neck = [0.85, 1.42, 0]; P.head = [1.32, 1.36, 0.05]; for (const a of P.kn) a[0] -= 0.75; for (const a of P.an) a[0] -= 0.75; for (const a of P.el) { a[0] += 0.3; a[1] += 0.25; } for (const a of P.wr) a[0] += 0.35; Object.assign(S, { chest: [1.0, 0.6, 0.92], spine: 2.3, leg: 2.0, neck: 2.0, head: 1.35, sh: 0.9 }); }
+  if (HAR) { P.pel = [-1.75, 1.15, 0]; P.neck = [0.85, 1.42, 0]; P.head = [1.32, 1.36, 0.05]; for (const a of P.kn) a[0] -= 0.75; for (const a of P.an) a[0] -= 0.75; for (const a of P.el) { a[0] += 0.3; a[1] += 0.25; } for (const a of P.wr) a[0] += 0.35; if (MAW) { P.neck = [0.85, 1.55, 0]; P.head = [1.6, 1.82, 0.05]; P.face = [0.97, -0.08, 0.16]; } Object.assign(S, { chest: [1.0, 0.6, 0.92], spine: 2.3, leg: 2.0, neck: 2.0, head: MAW ? 1.75 : 1.35, sh: 0.9 }); }
+  else if (MAW) { P.head = add(P.head, [0.14, 0.4, 0]); P.neck = add(P.neck, [0, 0.12, 0]); P.face = [0.97, -0.06, 0.16]; S.head = 1.4; }
 }
 
 // ---------------------------------------------------------------------------------------------------- the field
@@ -77,14 +78,24 @@ const chestC = at(0.7, arch(0.7) - 0.1), top = (t) => at(t, arch(t) + lerp(0.13,
   const knobs = []; for (let i = 0; i <= 15; i++) { const t = i / 15 * 1.02, q = top(t); knobs.push(ell(q, F, U, Z, [0.043 * S.spine, 0.062 * S.spine, 0.04 * S.spine])); }
   group(0, knobs, 0.05, [top(0), top(0.5), top(1)], 0.35);
 }
+const MAWJ = [[-0.06, -0.12, 0.16], [0.03, -0.5, 0.15], [0.26, -0.72, 0.09], [0.33, -0.75, 0.0]];
 { // the neck and the head: a long smooth skull, sockets with the skin grown over them, a jaw, no eyes and no mouth
   const h = S.head, [f, u, s] = frameOf(P.face), H = P.head, p = (a, b, c = 0) => add(add(add(H, f, a * h), u, b * h), s, c * h);
   const pr = [ell(p(-0.05, 0.05), f, u, s, [0.3 * h, 0.2 * h, 0.185 * h]), ell(p(0.16, -0.08), f, u, s, [0.17 * h, 0.17 * h, 0.12 * h]), cone(p(0.1, -0.14, -0.05), p(0.2, -0.24, 0), 0.07 * h, 0.05 * h), cone(p(0.1, -0.14, 0.05), p(0.2, -0.24, 0), 0.07 * h, 0.05 * h)];
   for (const c of [-1, 1]) pr.push(ell(p(0.14, -0.02, c * 0.11), f, u, s, [0.07 * h, 0.04 * h, 0.05 * h]));
   if (CLS === 'spitter') for (const c of [-1, 1]) pr.push(cone(p(0.02, -0.12, c * 0.12), p(0.17, -0.5, c * 0.09), 0.045 * h, 0.042 * h), cone(p(0.17, -0.5, c * 0.09), p(0.27, -0.55, 0), 0.05 * h, 0.05 * h));
   const gape = CLS === 'spitter' ? ell(p(0.27, -0.27), f, u, s, [0.2 * h, 0.21 * h, 0.085 * h]) : null;
+  if (MAW) {
+    pr.length = 0; pr.push(ell(p(-0.17, 0.05), f, u, s, [0.42 * h, 0.18 * h, 0.165 * h]), cone(p(0.08, -0.01), p(0.4, -0.085), 0.12 * h, 0.06 * h));
+    for (const c of [-1, 1]) { pr.push(cone(p(0.22, 0.03, c * 0.03), p(0.08, 0.075, c * 0.125), 0.028 * h, 0.03 * h), cone(p(0.17, -0.04, c * 0.15), p(-0.08, -0.1, c * 0.17), 0.04 * h, 0.05 * h)); // brow and cheekbone
+      const J = MAWJ.map((q) => p(q[0], q[1], c * q[2])); for (let i = 0; i < 3; i++) pr.push(cone(J[i], J[i + 1], (0.05 - i * 0.004) * h, (0.046 - i * 0.004) * h));
+      for (const [x, y, z, X, Y, Z2] of [[0.02, -0.1, 0.16, 0.03, -0.36, 0.155], [0.08, -0.1, 0.155, 0.06, -0.46, 0.15], [0.14, -0.09, 0.145, 0.1, -0.54, 0.135], [0.2, -0.1, 0.13, 0.15, -0.6, 0.12]]) pr.push(cone(p(x, y, c * z), p((x + X) / 2 - 0.02, (y + Y) / 2, c * 0.125), 0.018 * h, 0.006 * h), cone(p((x + X) / 2 - 0.02, (y + Y) / 2, c * 0.125), p(X, Y, c * Z2), 0.006 * h, 0.018 * h)); } // skin stretched across the cheek
+    const holes = [-1, 1].map((c) => ell(p(0.17, 0.02, c * 0.105), unit(add(f, s, c * 0.75)), u, unit(add(s, f, -c * 0.75)), [0.13 * h, 0.062 * h, 0.062 * h])), dents = [-1, 1].flatMap((c) => [ell(p(0.405, -0.045, c * 0.03), unit(add(f, u, 0.9)), unit(add(u, f, -0.9)), s, [0.05 * h, 0.022 * h, 0.009 * h]), ell(p(-0.02, 0.05, c * 0.215), f, u, s, [0.11 * h, 0.085 * h, 0.06 * h])]);
+    groups.push({ part: 1, k: 0.045 * h, c: p(0.05, -0.25), R: 0.9 * h, prims: pr, after: (d, x, y, z) => { for (const e of holes) d = -smin(-d, e(x, y, z), 0.03); for (const e of dents) d = -smin(-d, e(x, y, z), 0.03); return d; } });
+  } else {
   const sock = [-1, 1].map((c) => ell(p(0.27, 0.035, c * 0.082), f, u, s, [0.085 * h, 0.06 * h, 0.055 * h])), slit = ell(p(0.33, -0.135), f, u, s, [0.05 * h, 0.011 * h, 0.085 * h]);
   groups.push({ part: 1, k: gape ? 0.05 : 0.09, c: H, R: (gape ? 0.8 : 0.5) * h, prims: pr, after: (d, x, y, z) => { for (const e of sock) d = -smin(-d, e(x, y, z), 0.07); if (gape) d = -smin(-d, gape(x, y, z), 0.03); else if (VAR !== 'mimic') d = -smin(-d, slit(x, y, z), 0.03); return d; } });
+  }
   const n0 = at(0.95, 0.02); group(0, [cone(n0, p(-0.14, -0.02), 0.115 * S.neck, 0.085 * S.neck), cone(add(n0, Z, 0.08), p(-0.02, -0.1, 0.09), 0.035 * S.neck, 0.03 * S.neck), cone(add(n0, Z, -0.08), p(-0.02, -0.1, -0.09), 0.035 * S.neck, 0.03 * S.neck)], 0.07, [n0, H], 0.25);
 }
 if (CLS === 'leech') { const c = at(0.2, -0.02); group(6, [ell(c, F, U, Z, [0.72, 0.5, 0.66]), ell(add(c, F, -0.42), F, U, Z, [0.42, 0.4, 0.5])], 0.2, [add(c, F, -0.9), add(c, F, 0.75), add(c, Z, 0.7), add(c, Z, -0.7)], 0.15); }
@@ -234,8 +245,10 @@ function paleness(x, y, z, pt) { // how pale a mix is here, 0 to 1, with a ragge
   if (pt === 0 && VAR === 'dusk') return sst(0.42, 0.86, inBody(x, y, z)[0] + n * 0.7);
   return 0;
 }
+let sockAt = null;
 function paint(x, y, z, pt, occ) {
   let c = cSkin;
+  if (MAW && pt === 1) { if (!sockAt) { const [f, u, s] = frameOf(P.face), h = S.head; sockAt = [-1, 1].map((k) => add(add(add(P.head, f, 0.12 * h), u, 0.02 * h), s, k * 0.075 * h)); } let q = 9; for (const a of sockAt) q = min(q, hypot(x - a[0], y - a[1], z - a[2]) / S.head); occ *= sst(0.045, 0.1, q); }
   if (MIX) { const q = paleness(x, y, z, pt); if (pt === 6) return c3([0.02, 0.008, 0.04], [0.13, 0.06, 0.2], occ); return c3(c3(cDeep, lin('#3a2c34'), q), c3(c, lin(LOOK.pale), q), sst(0.12, 0.85, occ)); }
   if (cHand) { let q = 0; for (const i of [0, 1]) { const w = P.wr[i], e = P.el[i], D = sub(w, e), t = ((x - e[0]) * D[0] + (y - e[1]) * D[1] + (z - e[2]) * D[2]) / dot(D, D); if ((pt === 2 || pt === 3) && (z > 0) === (i === 1)) q = max(q, pt === 3 ? 1 : sst(0.62, 1.0, t + 0.25 * (vn(x * 9, y * 9, z * 9) - 0.5))); } c = c3(c, cHand, q); if (q > 0.5) return c3(c3(cDeep, [0.16, 0.12, 0.14], 1), c, sst(0.1, 0.8, occ)); }
   if (cTip && (pt === 3 || pt === 5)) { let q = 9; for (const [a, b] of TIPS) q = min(q, hypot(x - b[0], y - b[1], z - b[2])); c = c3(cTip, c, sst(0.04, 0.42 * S.hand, q)); }
@@ -249,7 +262,7 @@ export default function (L) {
   const W = HAR ? 8.6 : DIG ? 6.4 : BIG ? 7.0 : 5.4, G = L.group(0, 0, 0), night = K.NIGHTISH, X = K.XTAL;
   if (HERO) stage(L, K); else K.camera(W);
   G.position.x = HERO ? (HAR ? 0.1 : -0.12) : DIG ? -0.7 : HAR ? 0 : -0.42;
-  const zz = BIG ? 3.3 : DIG ? 2.7 : 2.3, lo = [HAR ? -3.9 : -2.5, -0.08, -zz], hi = [HAR ? 3.4 : DIG ? 3.7 : 3.1, HAR ? 3.3 : BIG ? 3.0 : 2.6, zz], h = (HERO ? 0.017 : 0.021) * DET * (HAR ? 1.3 : BIG ? 1.2 : 1);
+  const zz = BIG ? 3.3 : DIG ? 2.7 : 2.3, lo = [HAR ? -3.9 : -2.5, -0.08, -zz], hi = [HAR ? 3.7 : DIG ? 3.7 : 3.1, HAR ? 3.6 : BIG ? 3.0 : 2.6, zz], h = (HERO ? 0.017 : 0.021) * DET * (HAR ? 1.3 : BIG ? 1.2 : 1);
   const body = new THREE.Mesh(polygonize((PALE && !SACK) || VAR === 'mimic' ? flesh : skin, lo, hi, h, paint), skinMat(LOOK.mat)); body.castShadow = body.receiveShadow = true; G.add(body);
   if (VAR === 'shade' || VAR === 'statue' || SACK) { // the light inside, seen through the cracks
     const im = new THREE.MeshStandardMaterial({ color: '#2a1840', emissive: new THREE.Color('#9a5cff').multiplyScalar(night ? 1.5 : 0.75), roughness: 0.6 }); im.userData.glow = night ? '#8a48ff' : '#2c1a58';
@@ -274,6 +287,12 @@ export default function (L) {
   }
   if (CLS === 'spitter') { const [f, u] = frameOf(P.face), m = L.mesh(new THREE.SphereGeometry(0.075, 24, 16), K.glowMat('#8a50e8', 0.8, night ? '#6a30d0' : '#3a2468'), 0, 0, 0, { parent: G, dirt: 0 }); m.position.set(...add(add(P.head, f, 0.02), u, -0.25)); m.scale.set(1, 1.7, 0.8); }
   if (HOLE) { const clod = skinMat({ rough: 0.95, bump: 0.02, crease: 1, pore: 0.7, env: 0.03 }); for (let i = 0; i < 130; i++) { const a = i * 2.399, d = 0.72 + 0.95 * h3(i, 1, 2) ** 1.4, s = 0.05 + 0.2 * h3(i, 3, 4) * (1.5 - d * 0.6); const g = new THREE.IcosahedronGeometry(s, 4), gp = g.attributes.position, gc = new Float32Array(gp.count * 3).fill(0.1); for (let j = 0; j < gp.count; j++) { const X = gp.getX(j) / s, Y = gp.getY(j) / s, Z0 = gp.getZ(j) / s, [e, id] = cells(X * 1.1 + i, Y * 1.1, Z0 * 1.1), k = 0.72 + 0.35 * id * sst(0, 0.25, e) + 0.12 * vn(X * 5 + i, Y * 5, Z0 * 5); gp.setXYZ(j, X * s * k, Y * s * k, Z0 * s * k); } g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(gc, 3)); const m = L.mesh(g, clod, -0.25 + cos(a) * d, s * 0.25, sin(a) * d * 1.05, { parent: G, dirt: 0 }); m.rotation.set(i, i * 1.7, i * 0.6); m.scale.y = 0.7; } }
+  if (MAW) { // long uneven teeth, the sockets left empty
+    const h = S.head, [f, u, w] = frameOf(P.face), p = (a, b, c = 0) => add(add(add(P.head, f, a * h), u, b * h), w, c * h), nm = K.keratin('#c4b89e', 0.3), J = MAWJ;
+    for (const c of [-1, 1]) { for (let i = 0; i < 9; i++) { const t = i / 8, r1 = h3(i, c + 2, 3), r2 = h3(i, c + 5, 8);
+        const L1 = (0.05 + 0.19 * r1 * r1 + 0.05 * t) * h, x = 0.1 + 0.33 * t, z = 0.115 - 0.09 * t * t; K.claw(G, p(x, -0.1 - 0.03 * t, c * z), unit(add(add(u.map((v) => -v), f, 0.25 * (r2 - 0.3)), w, c * 0.12 * (r1 - 0.4))), f, L1, 0.015 * h, 0.012 * h, nm, 0.15);
+        const e = t * 1.9 + 1.05, a = min(2, e | 0), b = mix(J[a], J[a + 1], min(1, e - a)), L2 = (0.05 + 0.2 * r2 * r2) * h; K.claw(G, p(b[0], b[1] + 0.02, c * max(b[2], 0.015)), unit(add(add(u, f, 0.12 + 0.3 * r1), w, c * 0.1 * (r2 - 0.5))), f, L2, 0.015 * h, 0.012 * h, nm, -0.15); } }
+  }
   // nails
   if (VAR !== 'statue') { const nm = K.keratin(VAR === 'crawler' ? '#8d7b70' : '#b9ad9c', 0.35); for (const [a, b, r] of TIPS) { const d = unit(sub(b, a)); K.claw(G, add(b, d, -0.05), d, [0, 1, 0], 0.13 * S.hand, r * 0.55, r * 0.4, nm, 0.3); } }
 }
@@ -317,7 +336,8 @@ function armor(L, K, G) {
 // the picture's stage: a cave floor in the dark, cold light from behind, a little violet from below
 function stage(L, K) {
   const sc = L.getScene(), b = HAR ? 1.95 : BIG ? 1.32 : DIG ? 1.12 : 1, cam = new THREE.PerspectiveCamera(35, 1, 0.5, 60), cy = { crawler: 0.72, shade: 1.08, statue: 1.0, mimic: 0.95 }[MIX ? 'crawler' : VAR];
-  cam.position.set(6.4 * b, (PALE ? 2.5 : 2.3) * b, (VAR === 'statue' ? 3.0 : 3.3) * b); cam.lookAt(0.25, cy * 0.86 * (HAR ? 1.7 : CLS === 'spitter' ? 1.2 : BIG ? 1.05 : 1), VAR === 'statue' ? -0.3 : -0.16); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
+  cam.position.set(6.4 * b, (PALE ? 2.5 : 2.3) * b, (VAR === 'statue' ? 3.0 : 3.3) * b); cam.lookAt(0.25, cy * 0.86 * (HAR ? 1.7 : CLS === 'spitter' ? 1.2 : BIG ? 1.05 : 1), VAR === 'statue' ? -0.3 : -0.16); if (Q.get('hero') === '2') { const H = P.head, h = S.head; cam.fov = 26; cam.position.set(H[0] + 3.4 * h, H[1] - 0.1 * h, H[2] + 2.3 * h); cam.lookAt(H[0] + 0.02 * h, H[1] - 0.27 * h, H[2]); } // the face up close
+  cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
   const light = (hex, k, p, shadow) => { const l = new THREE.DirectionalLight(hex, k); l.position.set(...p); sc.add(l, l.target); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(4096, 4096); const c = l.shadow.camera; c.left = c.bottom = -5; c.right = c.top = 5; c.near = 0.5; c.far = 30; l.shadow.bias = -0.0005; l.shadow.normalBias = 0.015; l.shadow.radius = 4; } return l; };
   light('#a9bdf0', 3.6, [-3.5, 7, -5.5], true); light('#7f93d8', 1.5, [-5, 3, 5]); light('#d8cfe8', PALE ? 0.75 : VAR === 'statue' ? 1.5 : 1.3, [7, 4.5, 4]); sc.add(new THREE.HemisphereLight('#26304a', '#1a1024', 0.7));
   const g = new THREE.PlaneGeometry(16, 16, 320, 320); g.rotateX(-PI / 2); const p = g.attributes.position, col = new Float32Array(p.count * 3);
