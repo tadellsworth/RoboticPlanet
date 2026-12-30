@@ -829,3 +829,9 @@ cat's-eyes and studs). `tools/render_roads.sh <work> [a] [name regex]` renders t
 gantries) and finishes them with `post/road_fin.py` (128 px; the piece with the kerbs' and barriers' shadows on the ground
 kept see-through, the masks, the glow bloomed; a gantry's alpha as its `-shadow`, its lamps as `-lit`) into `<work>/stage`;
 `tools/install_roads.py <work>/stage ../art` writes the game's WebP (Asphalt shares Road's masks; empty strips skipped).
+
+## The White Hands (the Murmur's new look, not in the game yet)
+
+`b/murmur_dark.js` (`v=mask&c=scuttler|brute|leech|spitter|sapper|harrow`, `a=` an action, `t=0..1`) and everything round it
+in `whitehands/`: `suite.py` (every frame and its timing), `render.py`, `voices.js` (the noises), `medals/`, `page/` (the
+preview page), `apply.py` (the swap) and `SWAP-MAP.md` (all that the swap touches).
