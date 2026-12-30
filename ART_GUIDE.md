@@ -2321,22 +2321,25 @@ opening matches; two looks never mix in one cave. The table is `UG_BIOMES` in `j
 
 | Look | Biomes above | What it is |
 |---|---|---|
-| **sandstone** | The Rust (desert), the Long Grass (savanna), Emberwood (autumn) | Beds of red and ochre stone cut open, dust and rubble on the floor, warm light. The opening is a cleft with slabs fallen in |
-| **limestone** | Greenreach (jungle), the Polar Caps (polar), Blackwater (swamp), Steamwells (springs), the Shoals (tropical) | Pale stone worn by water, flowstone terraces, small still pools, cool light. The opening is a round sinkhole |
-| **geode** | Cinderlands (volcanic), the Bloom (alien), Argos (lunar) | Black basalt columns with veins of crystal that glow. The opening is a shaft with a crystal lip |
+| **sandstone** | The Rust (desert), the Long Grass (savanna), Emberwood (autumn) | Beds of red and ochre stone cut open, dust and rubble on the floor, warm light. The way down to the Underway is a cleft with slabs fallen in |
+| **limestone** | Greenreach (jungle), the Polar Caps (polar), Blackwater (swamp), Steamwells (springs), the Shoals (tropical) | Pale stone worn by water, flowstone terraces, small still pools, cool light. Its way down is a round sinkhole |
+| **geode** | Cinderlands (volcanic), the Bloom (alien), Argos (lunar) | Black basalt columns with veins of crystal that glow. Its way down is a shaft with a crystal lip |
 
 `art/caves/<look>-<piece>.webp`, loaded only for the looks a map needs (`ensureCaveArt`; in the one-file build `cave-<look>.js`):
 
 | Piece | What |
 |---|---|
 | `ground`, `rock` | The floor and the rock around it: seamless, 512 px, one picture per 4 × 4 tiles; the game darkens them to the cave's own light and lights them again round lamps |
-| `open` | The natural opening seen from the surface, 3.7 tiles across |
-| `foot` | The same opening from below: the fallen rock at the bottom of the climb, on the cave's floor, 3.6 tiles across |
-| `plug` | The rock that fills an opening a Grader closed, laid over `open` and `foot` (`renderer/blend/mouth.py`, `<look>-plug-x`) |
-| `*-glow` | What stays lit in the dark: the geode's seams, and every opening's faint light at night |
-| `beam` | The daylight falling in under an opening (one for all three) |
+| `mouth`, `mouth-shut` | A natural opening seen from the surface: a tall rock arch with a dark mouth, and the same filled with rock by a Grader (the owner's pick A of three, Dec 29 2026: "more like an entrance, not a hole in the ground"). 640 px, 5 tiles across, the middle of the opening's tile at (0.5, 0.6): `UG_MOUTH` in `js/caves-ui.js` |
+| `mouth-in`, `mouth-in-shut` | The same arch from in the cave, with daylight in its mouth, and filled |
+| `mouth-rock` | The arch's shape, white: robots behind the rock are drawn behind it (`ugMouthItems`, `ugMouthCut`) |
+| `mouth-glow` | Its faint light at night; the geode's crystals glow a little by day too |
+| `open` | The way down to the Underway, a hole in a cave's floor, 3.7 tiles across (`dlWay` in `js/deep-look.js`) |
+| `foot` | Broken rock around a dig down that isn't through yet (`dlDigs`) |
+| `*-glow` | What stays lit in the dark: the geode's seams |
 
-Made by `renderer/terrain/terrain_caves.py` (run from `renderer/`: `python3 terrain/terrain_caves.py all ../art/caves`). Drawn in code: the rock
+Made by `renderer/terrain/terrain_caves.py` (run from `renderer/`: `python3 terrain/terrain_caves.py all ../art/caves`), the arches by
+`renderer/blend/mouth.py` (`python mouth.py <outDir> sandstone-A-open,…`: kinds open, foot, shut, footshut, mask) and `renderer/blend/mouth_install.py`. Drawn in code: the rock
 face under each edge, the rim, the lamps' light round buildings and robots, the outlines of the other level. Each opening is ringed
 with a rim (`rim`) strong enough to find on its own biome's ground, by day and at night: checked on all eleven, limestone on snow and coral sand and black stone on ash
 and on the Moon among them. Colors, light and rim of each look are in `UG_LOOKS`. Thin glowing lines are drawn straight on the screen, not on the half-size light layer.

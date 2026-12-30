@@ -447,15 +447,45 @@ function ugOpenings(ctx, ox, oy, z, v0, v1) {
     if (T.deep) { if (R.ug) dlWay(ctx, T, ox, oy, z, v0, v1); continue; } // (the way down to the deep cavern)
     const t = R.ug ? T.p[1] : T.p[0], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
     if (x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 3 || y > v1.y + 3) continue;
-    const art = ugArt(ugLookOf(ugCaveAt(T.p[1])), R.ug ? 'foot' : 'open');
-    if (art) { const s = (R.ug ? 3.6 : 3.7) * z; ctx.drawImage(art.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); }
-    const rock = T.plug && ugArt(ugLookOf(ugCaveAt(T.p[1])), 'plug'); // (filled by a Grader: Cave in)
-    if (rock) { const s = 3.7 * z; ctx.drawImage(rock.img, ox + x * z - s / 2, oy + y * z - s * 0.48, s, s); }
+    const art = ugArt(ugLookOf(ugCaveAt(T.p[1])), (R.ug ? 'mouth-in' : 'mouth') + (T.plug ? '-shut' : '')), w = UG_MOUTH.w * z; // (shut: filled by a Grader, Cave in)
+    if (art) ctx.drawImage(art.img, ox + x * z - w / 2, oy + y * z - w * UG_MOUTH.y, w, w);
+    for (let j = -2; j <= 0; j++) for (let i = -1; i <= 1; i++) { const q = t + j * S.W + i; if (q >= 0 && q !== t && S.res[q] && S.res[q] !== R_OIL) lmDeposit(ctx, q, ox, oy, z); } // (what lies under its rocks shows on them)
   }
 }
-/** After the grade: an opening's own light (crystal at its lip; below, the daylight's shaft). */
+/** The way into a cave: a rock arch, its mouth on the opening's tile. How wide its picture is (tiles) and how far down it the middle of that tile lies. */
+const UG_MOUTH = { w: 5, y: 0.6, hide: 0.8 }; // (hide: how much of a robot behind the rock it hides)
+/**
+ * Robots behind an arch's rock go behind it: the rock as it has just been drawn and lit on the ground, cut out by its shape, goes among the items
+ * (render), to be drawn after them. Only for an arch with a robot behind it, and none of it over a building.
+ */
+function ugMouthItems(items, ox, oy, z, v0, v1) {
+  let n = 0;
+  for (const T of S.tunnels || []) {
+    if (!T.nat || T.deep) continue;
+    const t = R.ug ? T.p[1] : T.p[0], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
+    if (x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 2 || y > v1.y + 3) continue;
+    const rock = ugArt(ugLookOf(ugCaveAt(T.p[1])), 'mouth-rock'); if (!rock) continue;
+    let on = false, bar = false;
+    for (const e of items) if (e.ent === 'u') { if (Math.abs(e.x - x) < 2 && e.y > y - 2.9 && e.y < y - 0.2 && !BOTS[e.type].air) on = true; } else if (e.ent === 'b' && Math.abs(e.x + 0.5 - x) < 2 && e.y + 0.5 > y - 2.5 && e.y + 0.5 < y) bar = true;
+    if (!on || bar) continue;
+    const w = UG_MOUTH.w * z, X = ox + x * z - w / 2, Y = oy + y * z - w * UG_MOUTH.y, k = R.dpr, L = R.ugMouths || (R.ugMouths = []), c = L[n] || (L[n] = document.createElement('canvas')), m = Math.ceil(w * k); n++;
+    items.push({ ent: 'mouth', x: x - 0.5, y: y - 0.2, img: c, rock: rock.img, m, px: Math.round(X * k), py: Math.round(Y * k), fx: X * k - Math.round(X * k), fy: Y * k - Math.round(Y * k), pw: w * k });
+  }
+}
+/** Cut those rocks out of the ground as it stands now, all its light on it (render, before the first of the items is drawn). */
+function ugMouthCut(ctx, items) {
+  for (const e of items) {
+    if (e.ent !== 'mouth') continue;
+    const c = e.img, g = c.getContext('2d'), m = e.m; if (c.width !== m || c.height !== m) c.width = c.height = m; else { g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, m, m); }
+    g.drawImage(ctx.canvas, -e.px, -e.py); g.globalCompositeOperation = 'destination-in'; g.drawImage(e.rock, e.fx, e.fy, e.pw, e.pw);
+  }
+}
+/** Does an arch's rock stand over surface tile t? (Animals go round it: js/wildlife.js.) */
+function ugMouthOver(t) { if (S.tunnels) for (const T of S.tunnels) if (T.nat && !T.deep) { const d = T.p[0] - t + S.W + 1, j = Math.floor(d / S.W), i = d - j * S.W; if (j >= 1 && j <= 3 && i <= 2) return true; } return false; }
+function ugMouthDraw(ctx, e) { const a = ctx.globalAlpha; ctx.globalAlpha = a * UG_MOUTH.hide; ctx.drawImage(e.img, e.px / R.dpr, e.py / R.dpr, e.m / R.dpr, e.m / R.dpr); ctx.globalAlpha = a; }
+/** After the grade: an opening's own light (crystal round its mouth). */
 function ugOpenLight(ctx, ox, oy, z, v0, v1) {
-  const day = ugDay(), beam = ART['cave-beam'];
+  const day = ugDay();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (R.ug) lampGlows(ctx, ox, oy, z, v0, v1);
   if (S.uc) dlDigs(ctx, ox, oy, z, v0, v1, true);
@@ -465,11 +495,14 @@ function ugOpenLight(ctx, ox, oy, z, v0, v1) {
     if (T.deep) { if (R.ug) { dlWayLight(ctx, T, ox, oy, z, v0, v1); ctx.globalAlpha = 1; } continue; }
     const t = R.ug ? T.p[1] : T.p[0], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
     if (x < v0.x - 4 || x > v1.x + 4 || y < v0.y - 6 || y > v1.y + 6) continue;
-    const glow = R.ug ? null : ugArt(ugLookOf(ugCaveAt(T.p[1])), 'open-glow');
+    if (R.ug && day.k > 0.03) { // (daylight in its mouth)
+      const X = ox + x * z, Y = oy + (y - 0.25) * z, r = 0.85 * z, g = ctx.createRadialGradient(X, Y, 0, X, Y, r), c = day.c.map((v) => Math.round(v * 255)).join(',');
+      g.addColorStop(0, `rgba(${c},0.75)`); g.addColorStop(0.45, `rgba(${c},0.42)`); g.addColorStop(1, `rgba(${c},0)`); ctx.globalAlpha = day.k; ctx.fillStyle = g; ctx.fillRect(X - r, Y - r, r * 2, r * 2);
+    }
+    const glow = R.ug ? null : ugArt(ugLookOf(ugCaveAt(T.p[1])), 'mouth-glow');
     if (glow) { // (crystal glows a little by day too; stone gives back a faint light by night, so the way in is found)
-      const s = 3.7 * z, night = S.mn && skyMoving() ? skyStateAt(x, y).lights : TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
-      ctx.globalAlpha = ugLookOf(ugCaveAt(T.p[1])).key === 'geode' ? 0.25 + 0.75 * night : 0.55 * night; ctx.drawImage(glow.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); }
-    if (R.ug && beam && day.k > 0.03) { ctx.globalAlpha = 0.5 * day.k; const s = 2.5 * z; ctx.drawImage(beam.img, ox + x * z - s / 2, oy + y * z - s * 1.72, s, s * 2); }
+      const w = UG_MOUTH.w * z, night = S.mn && skyMoving() ? skyStateAt(x, y).lights : TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
+      ctx.globalAlpha = ugLookOf(ugCaveAt(T.p[1])).key === 'geode' ? 0.25 + 0.75 * night : 0.55 * night; ctx.drawImage(glow.img, ox + x * z - w / 2, oy + y * z - w * UG_MOUTH.y, w, w); }
   }
   ctx.restore();
 }

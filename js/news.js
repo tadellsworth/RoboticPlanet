@@ -20,6 +20,7 @@
 const NEWS = [
   { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold, and a base that moves', items: [
     ['Grow lamps: live underground', 'In a cave, a Grove Lamp grows stalks for Fiber, and a Farm Lamp makes farm ground where Bio Farms grow Fuel. Both are on the Terraform tab.', { card: 'lamps', name: 'Grow Lamps', line: 'Grow Fiber and Fuel in a cave' }],
+    ['Cave entrances look like entrances', 'A natural way into a cave is now a tall rock arch instead of a hole in the ground. Filled with rock, it looks blocked.', 'small'],
     ['Close a cave with rock', 'A Grader\'s Cave in fills a cave\'s entrance, from above or from inside. Anyone\'s Grader can dig it out again.', 'small'],
     ['Megastructures in caves', 'Build the Shield Dome, Arrival City, the Deep Core, the Great Uplink or the Mandate Array down in a cave.', 'small'],
     ['More to dig underground', 'With Titanium on, the Underway has groups of it. Seam Drills now find seams under cave floors too.', 'small'],
