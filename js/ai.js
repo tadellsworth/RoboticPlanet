@@ -176,12 +176,28 @@ const AI_FARM_TILES = 5, AI_FARM_MIN = 3;
 /** Rival p's doctrine (PERSONALITIES; the code says personality and style). */
 // (With the Murmur Active, AI_ACTIVE_STYLE over the doctrine: the Warden's army grows as fast as the Salvager's there,
 // the parity pass of Nov 2026, when it won 3 of 16 on Active against 7 on Quiet.)
+// (Warlord and Sovereign, AI_SHARP_STYLE over the doctrine, Dec 30 2026: on 20 bench games the five played almost alike there,
+// every march's threshold at its least and every army as big as the parts allow, whatever the numbers in PERSONALITIES.)
+// The Herald's rush (aiRush): `workers` and `haulers` and then every part to warbots until `to`; no march, raid or side job
+// until it has `army` of them or it is `by`; then a storm of the enemy Command Base with everyone, and the next one sooner.
+const AI_SHARP_STYLE = { rusher: { army: 2, armyFrom: 0, armyMax: 42, waveFrom: 120, marchGap: 75, rush: { workers: 12, haulers: 4, to: 420, army: 24, by: 330 } } }, AI_SHARP_CACHE = {};
 const AI_ACTIVE_STYLE = { turtle: { army: 1.15 } }, AI_ACTIVE_CACHE = {};
 function aiStyle(p) {
-  const k = S.players[p].style, st = PERSONALITIES[k] || PERSONALITIES.balanced;
+  const k = S.players[p].style;
+  let st = PERSONALITIES[k] || PERSONALITIES.balanced;
+  if (AI_SHARP_STYLE[k] && aiSharp(p) && !S.mission) st = AI_SHARP_CACHE[k] || (AI_SHARP_CACHE[k] = Object.assign({}, st, AI_SHARP_STYLE[k]));
   if (!AI_ACTIVE_STYLE[k] || murmurLevel() !== 'active') return st;
   return AI_ACTIVE_CACHE[k] || (AI_ACTIVE_CACHE[k] = Object.assign({}, st, AI_ACTIVE_STYLE[k]));
 }
+/** The rush p's doctrine opens with (AI_SHARP_STYLE), or null: two colonies, the enemy's Command Base within a walk, and not Uplinks. */
+function aiRush(p) {
+  const R = aiStyle(p).rush;
+  if (!R || S.time >= R.to || nColonies() !== 2 || S.victory === 'uplinks') return null;
+  const Q = S.players[rivalOf(p)], eb = Q && getE(Q.lander);
+  return eb && !eb.dead && eb.owner === Q.id && spotLinked(eb, homeZone(p)) ? R : null;
+}
+/** Is p still gathering for its rush's storm? */
+function aiRushWait(p) { const R = aiRush(p); return !!R && S.time < R.by && aiArmyOf(p) < R.army; }
 /** Player q's army: its warbots, Bulwarks and Torches (none for no player). */
 /** The whole army in a count of robots by kind (warbots and every specialist). */
 function aiArmyKinds(kinds) { let n = 0; for (const k in kinds) if (BOTS[k] && BOTS[k].army) n += kinds[k]; return n; }
@@ -1860,6 +1876,13 @@ function aiThink(p) {
     b.mode = S.mode === 'colony' && !S.horde ? 'worker' : workers < Math.min(staffSoon + MIN_FREE_WORKERS + (aiSharp(p) ? AI_MOREHANDS.free : 0), wantWorkers) ? 'worker'
       : army < wantArmy ? (workers < wantWorkers ? 'alt' : 'warbot')
         : workers < wantWorkers ? 'worker' : spare <= AI_WORKER_ROOM ? 'off' : workers > wantWorkers + 4 ? 'warbot' : 'alt';
+    // (A rush, aiRush: past its few Workers and Haulers every part goes to warbots, one Bulwark for every eight robots.)
+    const rush = aiRush(p);
+    if (rush && workers >= rush.workers && unarmed < 4) {
+      b.mode = 'warbot';
+      b.orders = (kinds.hauler || 0) < rush.haulers ? { hauler: 1 } : (kinds.bulwark || 0) < Math.floor(army / 8) && !botBanned(p, 'bulwark') ? { bulwark: 1 } : {};
+      continue;
+    }
     // (Workers scrapped lately (see aiScrap): no spare ones made in their place, only the ones its buildings call for.)
     if (b.mode === 'alt' && aiScrapHeld(P, 'worker')) b.mode = 'warbot';
     // A third of the army with no Ammo: no more warbots until it's armed (the Alloy goes to Ammo).
@@ -2258,7 +2281,7 @@ function aiThink(p) {
   const built = (q) => { let n = 0; for (const b of S.buildings) if (!b.dead && b.built && b.owner === q) n++; return n; }, EA = AI_EASY_FINISH.ahead;
   const easyFin = !smart && S.time >= AI_EASY_FINISH.at && (ready >= Math.max(AI_EASY_FINISH.least, enemyArmy * AI_EASY_FINISH.lead + AI_EASY_FINISH.plus) ||
     (ready >= Math.max(AI_EASY_FINISH.least, enemyArmy * EA.lead + EA.plus) && built(enemy) < built(p) * EA.built));
-  if ((pushing || army >= lvl.threshold * 2 || finish || easyFin) && S.time - (P.lastMarch || -999) > 120 && !(P.march && rallyById(P.march)) && !P.stormOn) {
+  if ((pushing || army >= lvl.threshold * 2 || finish || easyFin) && !aiRushWait(p) && S.time - (P.lastMarch || -999) > (st.marchGap || 120) && !(P.march && rallyById(P.march)) && !P.stormOn) {
     let tgt = null, bd = Infinity;
     const enemyBase = getE(S.players[enemy].lander);
     // Uplinks: the nearest fort holding one of the enemy's Uplinks comes first, even ahead of a crushed rival's Command Base.
@@ -5841,7 +5864,7 @@ function aiWantArmy(lvl, p, plain) {
   // ...and never stops short of the rival's army: it keeps up with it, and a few more.
   let rivalArmy = 0;
   if (p !== undefined) { const e = rivalOf(p); for (const u of S.bots) if (!u.dead && u.owner === e && isArmy(u)) rivalArmy++; }
-  const cap = Math.max(sov ? botCap(p) - aiCivCap(p) : AI_ARMY_MAX + botCapMore(), rivalArmy + 6) + Math.max(0, extra - 8);
+  const cap = Math.max(sov ? botCap(p) - aiCivCap(p) : (st.armyMax || AI_ARMY_MAX) + botCapMore(), rivalArmy + 6) + Math.max(0, extra - 8);
   // Massing for a march (P.massFor, see aiMarch): that many, the home guard and one for each fort besides.
   const P = p !== undefined ? S.players[p] : null, mass = P && P.massFor && S.time <= P.massFor.until ? P.massFor.need + (P.homeGuard || 1) + extra : 0;
   return Math.max(Math.min(cap, START_WARBOTS + 1 + Math.floor((Math.max(0, S.time - from) / 60) * rate)), Math.min(mass, cap + 10), p !== undefined && !plain ? aiGrow(p, rivalArmy) : 0);
@@ -6929,7 +6952,7 @@ function aiPush(p, lvl, army, enemyArmy) {
  */
 const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6, meet: 0, from: 420, most: 60, share: 0.65, sure: 1.5, wait: 120 };
 function aiWave(p, army, them, enemy) {
-  return S.victory !== 'uplinks' && aiSharp(p) && S.time >= AI_WAVE.from && army >= them * AI_WAVE.lead + AI_WAVE.plus && !(S.players[p].homeCall > S.time) && // (not in an Uplinks game: its front forts' last robots hold its Uplinks)
+  return S.victory !== 'uplinks' && aiSharp(p) && S.time >= (aiStyle(p).waveFrom || AI_WAVE.from) && army >= them * AI_WAVE.lead + AI_WAVE.plus && !(S.players[p].homeCall > S.time) && // (not in an Uplinks game: its front forts' last robots hold its Uplinks)
     (nColonies() < 3 || S.players.every((Q) => Q.absent || Q.out || Q.id === enemy || isWild(Q.id) || !foes(p, Q.id) || aiArmyOf(Q.id) * 2 <= army)); // (three and more colonies: not with another foe's army half as big as its own)
 }
 /** p's armed robots on their way to a garrison (not to its Command Base or a Bunker), fit and charged, nearest (i, j) first. */
@@ -6983,7 +7006,7 @@ function aiWaveJoin(p, r, n, every) {
   return us.length;
 }
 /** Is p gathering for a march with a decisive lead (P.massFor.lead)? */
-function aiMassing(p) { const P = S.players[p], M = P.massFor; if (aiSharp(p) && P.stormOn && P.stormOn.all) return true; return aiSharp(p) && S.time >= AI_WAVE.from && !!M && !!M.lead && M.until > S.time && !(S.time - (P.massT ?? S.time) > 240); }
+function aiMassing(p) { const P = S.players[p], M = P.massFor; if (aiRushWait(p)) return true; if (aiSharp(p) && P.stormOn && P.stormOn.all) return true; return aiSharp(p) && S.time >= (aiStyle(p).waveFrom || AI_WAVE.from) && !!M && !!M.lead && M.until > S.time && !(S.time - (P.massT ?? S.time) > 240); }
 
 /**
  * A march by a Medium, Normal or Hard rival p (its army `army`, the enemy's `enemyArmy`) on an enemy garrison: the one

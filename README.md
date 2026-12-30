@@ -6092,7 +6092,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   waiting there (they answer a flag on their land). Its favorite of all is the road its rival's trade convoys run (the
   lanes of its Terminals, `aiConvoyLanes`: three times the score, and the raid waits a minute longer there for a convoy,
   `P.raid.convoy`), out of the guns' reach. Its attacks put a working building, Fuel
-  Station or Depot that little guards ahead of a fort. The **Herald** (`rusher`): the fastest-growing army, raids now and then, few turrets. The **Architect** (`tycoon`): its bots work 15%
+  Station or Depot that little guards ahead of a fort. The **Herald** (`rusher`): the fastest-growing army, raids now and then, few turrets.
+  At Warlord and Sovereign it opens with a rush (`AI_SHARP_STYLE.rusher.rush`, `aiRush`, Dec 30 2026; two colonies, the enemy's Command Base within a walk, not in
+  Uplinks or a mission): past 12 Workers and 4 Haulers every part goes to warbots until minute 7, it holds every march, raid and side job until it has 24 (or
+  minute 5½, `aiRushWait`), then storms the enemy's Command Base with everyone, and marches again after 75 s, not 120. `tools/herald-rush-test.js`. The **Architect** (`tycoon`): its bots work 15%
   faster (`econ`), it builds extra Smelters and Chip Fabs (and a second Crystal Tap), each after its inputs (a third
   Harvester, a Grove Planter and a second Mine come first, straight after its Ammo Plant, and a second Bio Farm after
   its second Smelter: the economy audit of Nov 26 2026), turns them into an army that grows

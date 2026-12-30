@@ -3372,9 +3372,9 @@ const PERSONALITIES = {
     name: 'Herald', plain: 'rusher', noun: 'a Herald', desc: 'attacks early with warbots, before its economy is big',
     tag: 'mostly warbots, attacks early and often',
     quote: 'Arrival in one day. Clearing the landing zone.',
-    play: 'Puts nearly everything into warbots. Its army grows from the first minutes, faster than any other doctrine\'s. It attacks whatever it can outnumber, such as a lightly guarded building or a construction site, again and again. A garrison with many warbots makes it wait. It raids sometimes, and builds only two turrets and seldom a Wall.',
+    play: 'Puts nearly everything into warbots. Its army grows from the first minutes, faster than any other doctrine\'s. It attacks whatever it can outnumber, such as a lightly guarded building or a construction site, again and again. A garrison with many warbots makes it wait. It raids sometimes, and builds only two turrets and seldom a Wall. On Warlord and Sovereign, with two colonies, it stops at about 12 Workers and puts everything else into warbots: about 24 by minute 5. Then it sends nearly all of them at your Command Base, between minutes 3 and 8.',
     tip: 'a weak economy. Stop its first attacks and it runs short of goods.',
-    weak: 'A weak economy. Build a garrison and a turret early. Stop its first attacks and it runs short of goods.',
+    weak: 'A weak economy. Build a garrison and a turret early. On Warlord and Sovereign keep your warbots home and build guns by your Command Base before minute 5. Stop its first attacks and it runs short of goods.',
     voice: {
       attack: ['Arrival in one day. Clearing the landing zone.', 'Colonists inbound. Hostiles in the corridor. Engaging.',
         'Landing zone not clear. Clearing.', 'Ark on final approach. The corridor must be open.'],
