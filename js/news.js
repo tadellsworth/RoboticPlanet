@@ -21,6 +21,7 @@ const NEWS = [
   { at: '2026-12-30', when: 'December 30', title: 'The Murmur remade, new commanders, skins and The Sunlit Reef', items: [
     ['The Murmur, remade', 'All six have new bodies, new movement and new voices. They stand, look at you, strike and fall.', { card: 'murmur', name: 'The Murmur', line: 'New bodies and new voices' }],
     ['The Deep', 'Murmur nests have a new look. Count the white hands to tell the level: one, two, then a full ring of fingers.', 'small'],
+    ['A Spitter\'s shot you can see', 'Its throat swells, then a glowing purple gob flies at your gun and splashes.', 'small'],
     ['Quieter Murmur', 'One or two small Murmur nearby are now softer and heard less often. A big pack sounds as before.', 'small'],
     ['New Murmur lore', 'The Lore pages on the Murmur are rewritten, with new pictures. All ten Murmur medals are redrawn too.', 'small'],
     ['Theater commander', 'Pick an enemy base. It sends your armies, Missiles, bombers and ships at it as one, until that colony falls.', { card: 'staff', name: 'Commanders', line: 'One leads your whole war' }],

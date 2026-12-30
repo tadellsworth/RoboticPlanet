@@ -3168,7 +3168,7 @@ function murmurVoices(dt, live) {
             mvPlay('splat', fx, fy, 0.9 * vs);
             const b = S.bAt && S.bAt[tIdx(Math.floor(fx), Math.floor(fy))], B = b && getE(b);
             if (B && typeof shorted === 'function' && shorted(B) && gap('fizz', 0.5)) mvPlay('fizz', fx, fy, 1);
-          }, 330);
+          }, Math.max(120, (spitFly(Math.hypot(fx - u.x, fy - u.y)) * 1000) / (UI.speed || 1) - 60)); // (as it lands: drawSpits)
         }
         break;
     }

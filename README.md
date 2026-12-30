@@ -6586,9 +6586,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the ground shows only where the colony on this device can see it (`colonySees`: within `SIGHT_R`, 6 tiles, of any of its
     or its allies' buildings, bots or streetlamps; watching with no colony of your own, everywhere), and so does the fresh
     ridge it leaves behind it (`sapperTrails`, `drawFreshRidges`: kept as it goes, drawn like the tunnels; once it's
-    through, the sim's tunnel takes over). The Spitter's volley (`addFx('spit', x, y, { tx, ty })`: the shards flying to
-    the target, `drawSpitFx`) and its hit (`'spitHit'`: eight frames, turned the way the volley came, `drawSpitHitFx`)
-    are effects; a building it has shorted (`b.shortT` > `S.time`) has its gun dark and charge crawling over it
+    through, the sim's tunnel takes over). The Spitter's shot (`addFx('spit', x, y, { tx, ty })`
+    and `'spitHit'`; `spitSeen`, `drawSpits`): a glowing gob in an arc, a burst at the mouth, drops shed on the way, a splash as it lands
+    (`spitFly`: 0.3 to 0.8 s; the sound of it then too) and a stain that fades. Only drawn: the damage is done as it's spat. The heave is
+    timed to it (`spitPoseT`). They are effects; a building it has shorted (`b.shortT` > `S.time`) has its gun dark and charge crawling over it
     (`drawHeadDark`, `drawShortArcs`) and no searchlight. Their art loads only in a game with them (`ensureMurmurArt`,
     from `applyBiome`, with their re-lit sets: `MURMUR_TOD_KEYS`, `todMurmurAdd`); in the single file it's a bundle beside
     the page (`dist/murmur.js`). Fields the drawing reads and doesn't find (an older save, a Quiet game) fall back to

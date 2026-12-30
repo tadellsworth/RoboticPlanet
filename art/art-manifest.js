@@ -772,10 +772,9 @@ const ART_MANIFEST = {
     for (const k of ['harrow-crater', 'harrow-cracks']) { o[k] = `bots/${k}.webp`; o[k + '-glow'] = `bots/${k}-glow.webp`; }
     return o;
   })(),
-  // The Spitter's volley in flight (pointing right, drawn 0.6 of a tile across; its glow added at night) and its hit
-  // (8 frames of 128x128 in a row: the shards came from the left).
-  'fx-spit': 'effects/fx-spit.webp', 'fx-spit-glow': 'effects/fx-spit-glow.webp',
-  'fx-spit-hit': { src: 'effects/fx-spit-hit.webp', frames: 8, cols: 8 },
+  // The Spitter's shot (renderer/fx/spit_volley.py; drawSpits): the gob in flight (a loop, pointing right), the burst at its mouth,
+  // the splash (came from the left) that ends as a stain, and the drops it sheds; each with its light.
+  ...Object.fromEntries([['', 10], ['-mouth', 6], ['-hit', 12], ['-drop', 4]].flatMap(([k, n]) => ['', '-glow'].map((g) => [`fx-spit${k}${g}`, { src: `effects/fx-spit${k}${g}.webp`, frames: n, cols: n, slice: true }]))),
   // Horde's Maw (ART_GUIDE Batch 65, the owner's pick B "Geode cage": renderer/b/maw.js v=b): the level-3 Burrow, seven
   // great spires bowing in over its throat and the cracked, crystal-flecked ground round it, in one sprite drawn round the
   // Maw's tile (drawMaw: 8.42 tiles across, the mound's middle at [0.5, 0.56]); the light its veins add (-pulse,

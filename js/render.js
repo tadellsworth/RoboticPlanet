@@ -5716,7 +5716,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       if (over) { ctx.globalAlpha = Math.max(0, a); drawArt(ctx, over, cx, cy, s); ctx.globalAlpha = 1; }
     }
     if (type === 'silo' && b && b.stock) drawSiloStatus(ctx, b, cx, cy, s, color);
-    if (shorted(b)) drawShortArcs(ctx, b, cx, cy, s); // (the Spitter's shards: the charge crawling over it)
+    if (shorted(b) && spitLanded(b)) drawShortArcs(ctx, b, cx, cy, s); // (the Spitter's shards: the charge crawling over it)
     return;
   }
   const u = s / 32;
@@ -8622,7 +8622,7 @@ function murmurFrame(u) {
     return out;
   };
   const P = u.pose && ((big && HARROW_POSES[u.pose]) || MURMUR_POSES[u.pose]);
-  if (P) { const o = of(P, typeof u.poseT === 'number' ? u.poseT : R.time + (u.id || 0) * 0.37, P); if (o) return o; }
+  if (P) { const o = of(P, u.pose === 'spit' ? spitPoseT(u) : typeof u.poseT === 'number' ? u.poseT : R.time + (u.id || 0) * 0.37, P); if (o) return o; }
   const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, n = L.frames || 4, B = murmurGait(u), A = MURMUR_ACTS[u.type] || {}, now = R.time;
   // Striking (while it fights where it stands), from the start of the swing.
   if (A.hit && u.fought && B.m < 0.3) { if (!(now - B.hit < 0.3)) B.hit0 = now; B.hit = now; }
@@ -8944,33 +8944,82 @@ function drawFreshRidges(ctx, ox, oy, z, glow) {
   ctx.restore();
 }
 
-/** The Spitter's volley in flight (addFx 'spit', from x, y to tx, ty over its life): its shards, and their light at dusk and night. */
-function drawSpitFx(ctx, f, ox, oy, z, k) {
-  const tx = f.tx !== undefined ? f.tx : f.x + 1, ty = f.ty !== undefined ? f.ty : f.y, a = Math.atan2(ty - f.y, tx - f.x);
-  const q = Math.min(1, k * 1.05), x = ox + (f.x + (tx - f.x) * q) * z, y = oy + (f.y + (ty - f.y) * q) * z;
-  const art = ART['fx-spit'], w = z * 0.6;
-  if (art) drawArtRaw(ctx, art, x, y, w, a);
-  else { ctx.fillStyle = '#d8c4ff'; for (let n = 0; n < 4; n++) { ctx.beginPath(); ctx.arc(x - Math.cos(a) * n * z * 0.05, y - Math.sin(a) * n * z * 0.05, z * (0.04 - n * 0.008), 0, Math.PI * 2); ctx.fill(); } }
-  const night = fxNight(), g = ART['fx-spit-glow'];
-  if (g && night > 0.02) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = night * (0.8 + 0.2 * Math.sin(R.time * 40)); drawArtRaw(ctx, g, x, y, w, a); ctx.restore(); }
-  if (TOD.active && typeof drawLightPool === 'function') { ctx.globalAlpha = 0.55; drawLightPool(ctx, x, y, z * 0.7, WILD_COLOR); ctx.globalAlpha = 1; }
+/*
+ * The Spitter's shot (addFx 'spit', from x, y to tx, ty, with its 'spitHit'): a gob of glowing slurry heaved in an arc, a burst
+ * at the mouth as it leaves, drops shed on the way, and a splash where it lands that sinks to a stain and fades. Only drawn: the
+ * damage was done when it was spat. Each has its own clock here (SPIT.L), as it lasts longer than the effect does.
+ */
+const SPIT = { of: null, L: [], seen: new WeakSet(), sim: -1, rt: 0, now: 0 };
+const SPIT_HIT = 0.72, SPIT_STAIN = 2.4, SPIT_DROP = 1.8; // (seconds: the splash, its stain, a shed drop)
+/** Seconds a shot takes over d tiles. */
+function spitFly(d) { return 0.16 + d / 7; }
+/** The game's time, smooth between its steps (and still while it's paused). */
+function spitNow() {
+  if (S.time !== SPIT.sim) { SPIT.sim = S.time; SPIT.rt = R.time; }
+  return S.time + clamp((R.time - SPIT.rt) * (UI.inGame ? UI.speed : 1), 0, 1 / 30);
 }
-
-/** Where the volley strikes (addFx 'spitHit'): the flash, splinters flying back, charge crawling over the struck face, grit embers dying. */
-function drawSpitHitFx(ctx, f, ox, oy, z, k) {
-  const x = ox + f.x * z, y = oy + f.y * z, art = ART['fx-spit-hit'];
-  // (the art's shards came from the left: turned to come the way the volley did, found once among the volleys in flight)
-  const dirs = R.spitDirs || (R.spitDirs = new WeakMap());
-  let a = dirs.get(f);
-  if (a === undefined) {
-    a = 0;
-    let best = 1;
-    for (const v of S.fx) if (v.type === 'spit' && v.tx !== undefined) { const d = Math.hypot(v.tx - f.x, v.ty - f.y); if (d < best) { best = d; a = Math.atan2(v.ty - v.y, v.tx - v.x); } }
-    dirs.set(f, a);
+/** (drawEffects) A shot seen for the first time: kept, to be drawn by drawSpits. */
+function spitSeen(f) {
+  if (SPIT.of !== S) { SPIT.of = S; SPIT.L = []; }
+  if (SPIT.seen.has(f)) return;
+  SPIT.seen.add(f);
+  const tx = f.tx !== undefined ? f.tx : f.x + 1, ty = f.ty !== undefined ? f.ty : f.y, a = Math.atan2(ty - f.y, tx - f.x), x = f.x + Math.cos(a) * 0.16, y = f.y + Math.sin(a) * 0.16, d = Math.hypot(tx - x, ty - y);
+  SPIT.L.push({ x, y, tx, ty, a, d, at: S.time - f.t, fly: spitFly(d), lift: 0.05 + d * 0.13, h: hash2(Math.floor(f.x * 31), Math.floor(f.y * 31), Math.floor(S.time * 10)) });
+}
+/** Has a shot reached building b (or is none on its way)? Until then no charge crawls over it. */
+function spitLanded(b) {
+  if (SPIT.of !== S) return true;
+  const now = spitNow(), L = SPIT.L.filter((v) => Math.floor(v.tx) === b.x && Math.floor(v.ty) === b.y);
+  return !L.length || L.some((v) => now - v.at >= v.fly);
+}
+/** One picture of a sheet, and its own light added over it (more of it as the night comes). */
+function spitDraw(ctx, key, k, x, y, w, h, a, al, lit) {
+  const art = ART[key], g = ART[key + '-glow'];
+  if (!art || !art.frames || !(al > 0.01)) return;
+  ctx.globalAlpha = al; drawSheetFrame(ctx, art, k, x, y, w, h, a);
+  if (g && g.frames && lit > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * lit; drawSheetFrame(ctx, g, k, x, y, w, h, a); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.globalAlpha = 1;
+}
+function drawSpits(ctx, ox, oy, z) {
+  if (SPIT.of !== S || !SPIT.L.length) return;
+  const now = spitNow(), night = fxNight(), lit = 0.18 + 0.42 * night, pool = (x, y, r, k) => { if (TOD.active && k > 0.01 && typeof drawLightPool === 'function') { ctx.globalAlpha = k; drawLightPool(ctx, x, y, r, WILD_COLOR); ctx.globalAlpha = 1; } };
+  SPIT.L = SPIT.L.filter((v) => now - v.at < v.fly + SPIT_HIT + SPIT_STAIN && now >= v.at - 1);
+  ctx.save();
+  for (const v of SPIT.L) {
+    const t = now - v.at, q = clamp(t / v.fly, 0, 1), dx = v.tx - v.x, dy = v.ty - v.y, at = (k) => [ox + (v.x + dx * k) * z, oy + (v.y + dy * k) * z];
+    if (Math.max(v.x, v.tx) * z + ox < -2 * z || Math.min(v.x, v.tx) * z + ox > R.w + 2 * z || Math.max(v.y, v.ty) * z + oy < -2 * z || Math.min(v.y, v.ty) * z + oy > R.h + 2 * z) continue;
+    // What it shed on the way, on the ground.
+    for (let n = 0; n < Math.floor(v.d * 1.6); n++) {
+      const k = (n + 0.6) / (v.d * 1.6 + 0.4), e = t - k * v.fly - 0.12; if (e < 0 || e > SPIT_DROP) continue;
+      const [x, y] = at(k), o = (hash2(n, Math.floor(v.h * 999), 3) - 0.5) * 0.3 * z, w = z * (0.26 + 0.16 * hash2(n, 7, Math.floor(v.h * 999))) * Math.min(1, 0.5 + e * 5);
+      spitDraw(ctx, 'fx-spit-drop', n % 4, x - Math.sin(v.a) * o, y + Math.cos(v.a) * o, w, w, v.h * 6 + n, Math.min(1, (SPIT_DROP - e) / 0.9), lit);
+    }
+    if (t < 0.36) spitDraw(ctx, 'fx-spit-mouth', Math.floor(t / 0.06), ox + (v.x + Math.cos(v.a) * 0.42) * z, oy + (v.y + Math.sin(v.a) * 0.42) * z, z * 1.15, z * 1.15, v.a, 1, lit);
+    if (t < 0.3) pool(...at(0), z * 0.9, 1 - t / 0.3);
+    if (q < 1) { // in the air: nearer to you at the top of its arc, its shadow under it
+      const up = 4 * q * (1 - q), [gx, gy] = at(q), y = gy - up * v.lift * z, a = Math.atan2(dy - 4 * (1 - 2 * q) * v.lift, dx), big = 1 + 0.22 * up, long = Math.min(1, 0.4 + q * v.d / 1.1), w = z * 1.9 * big * long, h = z * 0.95 * big;
+      ctx.globalAlpha = 0.3 * (1 - 0.4 * up); ctx.fillStyle = '#0a0410'; ctx.beginPath(); ctx.ellipse(gx, gy + z * 0.06, z * 0.24, z * 0.12, v.a, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      if (ART['fx-spit'] && ART['fx-spit'].frames) spitDraw(ctx, 'fx-spit', Math.floor(t * 18 + v.h * 10) % 10, gx - Math.cos(a) * w * 0.244, y - Math.sin(a) * w * 0.244, w, h, a || 1e-6, 1, lit); // (its head, 0.744 along the picture, is where it is)
+      else { ctx.fillStyle = '#a052ff'; ctx.beginPath(); ctx.arc(gx, y, z * 0.16, 0, Math.PI * 2); ctx.fill(); }
+      pool(gx, gy, z * 1.1, 0.8);
+    } else {
+      const e = t - v.fly, k = Math.min(11, Math.floor(e / SPIT_HIT * 12)), al = 1 - clamp((e - SPIT_HIT) / SPIT_STAIN, 0, 1);
+      spitDraw(ctx, 'fx-spit-hit', k, ox + v.tx * z, oy + v.ty * z, z * 1.7, z * 1.7, v.a || 1e-6, al, lit * (e < 0.2 ? 1.4 : 1));
+      if (e < 0.6) pool(ox + v.tx * z, oy + v.ty * z, z * 1.5, 1 - e / 0.6);
+    }
   }
-  if (art && art.frames) drawSheetFrame(ctx, art, Math.floor(k * art.frames), x, y, z * 1.0, 0, a);
-  else { fxGlow(ctx, x, y, z * 0.5, '#c8a8ff', 1 - k); }
-  if (TOD.active && typeof drawLightPool === 'function' && k < 0.5) { ctx.globalAlpha = 1 - k / 0.5; drawLightPool(ctx, x, y, z * 1.1, WILD_COLOR); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+/**
+ * How far into its heave (MURMUR_POSES.spit) Spitter u is: the jaws let go (SPIT_GO s in) as it shoots, the wind-up comes just
+ * before the next one, and it waits between them. (Its next shot: when its cooldown is over and it has the charge for it.)
+ */
+const SPIT_GO = 0.42;
+function spitPoseT(u) {
+  const F = MURMUR.forms.spitter, cd = u.task && u.task.spitCd ? u.task.spitCd - S.time : S.uc && u.cd > 0 ? u.cd : null;
+  if (cd === null) return 0;
+  const age = F.every - cd, next = Math.max(cd, (F.cost - (u.charge || 0)) / F.regen);
+  return age < 0.47 ? SPIT_GO + Math.max(0, age) : next < SPIT_GO ? SPIT_GO - Math.max(0.001, next) : 0;
 }
 
 /**
@@ -14821,8 +14870,8 @@ function drawEffects(ctx, ox, oy, z) {
       if (TOD.active && typeof drawLightPool === 'function' && k < 0.6) { ctx.globalAlpha = 1 - k / 0.6; drawLightPool(ctx, x, y, w * 0.6, '#ff8a2a'); ctx.globalAlpha = 1; }
       continue;
     }
-    if (f.type === 'spit') { drawSpitFx(ctx, f, ox, oy, z, k); continue; } // the Spitter's volley
-    if (f.type === 'spitHit') { drawSpitHitFx(ctx, f, ox, oy, z, k); continue; }
+    if (f.type === 'spit') { spitSeen(f); continue; } // the Spitter's shot (drawSpits)
+    if (f.type === 'spitHit') continue; // (its splash comes when the shot lands)
     // Effect art, if a sprite sheet for this effect is installed.
     const sheet = FX_ART[f.type] && ART[FX_ART[f.type]];
     // Pulse-laser glows and coloured sparks (scuffles, creatures) stay drawn in code, in their own colour.
@@ -15151,6 +15200,7 @@ function drawEffects(ctx, ox, oy, z) {
     }
     ctx.globalAlpha = 1;
   }
+  drawSpits(ctx, ox, oy, z);
 }
 
 /** Render a building to a data URL for the build menu. */

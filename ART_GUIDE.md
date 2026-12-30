@@ -1784,7 +1784,7 @@ and `oil-seep` images are gone.)
 
 **The creatures here were redrawn as the White Hands on Dec 30 2026** (the owner's pick): the same names with more frames
 (walk 8, idle 8, hit 7, die 5; leech-feed 8, spitter-spit 7, sapper-dig 8, under 6, up 10; the full list with times is
-`renderer/whitehands/suite.py` and `SWAP-MAP.md`). The volley and its hit (`fx-spit*`) are unchanged. What follows is the
+`renderer/whitehands/suite.py` and `SWAP-MAP.md`). The shot (`fx-spit*`) was made anew the same day. What follows is the
 first set: how each key is drawn still holds.
 
 Rendered with `renderer/b/murmur_moles.js` (the owner approved the forms sheet, `renderer/preview/forms_sheet.py`), then
@@ -1802,8 +1802,11 @@ morning, evening and night sets (`MURMUR_TOD_KEYS` in `art/tod/tod-keys.js`).
 | `sapper-under-f0…3` | Under the ground: only a dome of soil heaving and splitting, a short ridge behind it, crystal chips turned up in the cracks | `under`, 0.22 s a frame, only within sight of the colony (6 tiles of its buildings, bots or lamps); its fresh ridge is drawn behind it in code, like the tunnels |
 | `sapper-up-f0…4` | Coming up: the ground bursting, star and fingers breaking through, head and hands out, shoulders, climbing out | `up`, 0.17 s a frame, once, held on the last |
 | `<every key above>-glow` | The crystal's light alone (and the Leech's sac, the Spitter's pouches): the night render's glow pass, bloomed, one gain per creature | Added over the sprite (`murmurGlow`) as bright as it's charged (`u.charge`), weak by day and full at night, breathing |
-| `fx-spit` (+ `fx-spit-glow`) | The Spitter's volley in flight: five knots of crystal shards trailing grit, pointing right | 0.6 of a tile across, from the Spitter to its target over the effect's life, its light added at night |
-| `fx-spit-hit` | The volley striking: 8 frames of 128 in a row (a violet-white flash, splinters flying back, charge crawling over the struck face, embers), from `renderer/fx/spit_impact.py` | One tile across, turned the way the volley came |
+| `fx-spit` | The Spitter's shot in flight: a gob of violet slurry with ground Crystal in it, its tail whipping, pointing right: a loop of 10 frames of 320×160 | 1.9 tiles across, its head where the shot is, in an arc with a shadow under it (`drawSpits`) |
+| `fx-spit-mouth` | The burst at the mouth: 6 frames of 192 | 1.15 tiles across |
+| `fx-spit-hit` | The splash, sinking to a stain: 12 frames of 256 (came from the left) | 1.7 tiles across, turned the way the shot came; the last frame fades over 2.4 s |
+| `fx-spit-drop` | 4 small splats of 64: what it sheds on the way | 0.26 to 0.42 of a tile |
+| `fx-spit…-glow` | The light of each alone | Added over it, more at night. All made by `renderer/fx/spit_volley.py <folder> install` (Dec 30 2026) |
 
 The sprites are rendered hungry (`charge=0.3`): their light is added by the game, so a hungry one is dull and a full
 one burns. Everything else is drawn in code: the violet light on the ground around every Murmur at dusk and night
