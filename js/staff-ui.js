@@ -20,7 +20,7 @@ const STF_JOB = {
   hold: ['Hold a place', 'Waits where you click, and attacks ships that come near.'], block: ['Blockade a port', 'Waits outside it, and sinks what comes and goes.'], shell: ['Attack a coast', 'Shells the buildings where you click.'],
 };
 const STF_HARD = [['Careful', 'Takes every gun and Outpost near the target before it goes on. Attacks only when it is clearly stronger.'], ['Balanced', 'Takes what is close to the target, then goes on.'], ['Bold', 'Goes straight for the Command Base, even outnumbered.']];
-const STF_WAR_ASK = 'Click a building of the <b>enemy base</b> to attack.', STF_ADD_ASK = 'Click a building of the <b>second enemy base</b>. Your nearest army goes there.';
+const STF_WAR_ASK = 'Click a building of the <b>enemy base</b> to attack.', STF_ADD_ASK = 'Click a building of the <b>another enemy base</b>. Your nearest army goes there.';
 let STF_WAR = null; // (the menu before it is sent: { st, no: the armies left out })
 const STF_SEA_ASK = { hold: 'Click where your ships should <b>wait</b>.', block: 'Click the enemy <b>port</b> to blockade.', shell: 'Click the <b>enemy buildings</b> to attack.' };
 
@@ -110,7 +110,7 @@ function staffMenuHtml(k) {
   const tick = (id, on, name, how, data) => `<button id="${id}" class="st-tick${on ? ' on' : ''}" role="checkbox" aria-checked="${!!on}" ${data}><i></i><span><b>${name}</b>${how ? `<em>${how}</em>` : ''}</span></button>`;
   const head = `<div class="cm-h"><span class="st-pic"><svg class="cmd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${Q.d}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="cm-t"><b>${Q.name}</b><span>${{ t: 'Leads all your forces at one enemy base', m: 'Fires your Missile Silos', a: 'Sends your Vulcan Bombers', s: S.ocean ? 'Leads your Pikes' : 'Leads your warships and submarines' }[k]}</span></span><button id="st-on" class="st-sw" role="switch" data-s="on" aria-checked="${!!F.on}" aria-label="On"><i></i></button><button class="cm-x" data-s="x" aria-label="Close">✕</button></div>`;
   if (k === 't') {
-    const gs = agList(ME), b = getE(F.b), has = ['m', 'a', 's'].filter(staffHas).map((q) => ({ m: 'Missiles', a: 'bombers', s: S.ocean ? 'Pikes' : 'ships' })[q]);
+    const gs = agList(ME).filter((g) => !(F.on && g.id === F.hg)), b = getE(F.b), has = ['m', 'a', 's'].filter(staffHas).map((q) => ({ m: 'Missiles', a: 'bombers', s: S.ocean ? 'Pikes' : 'ships' })[q]);
     const inn = (g) => (F.on ? F.gs.some((e) => e[0] === g.id) : !STF_WAR.no.has(g.id)), free = S.bots.filter((u) => !u.dead && u.owner === ME && isArmy(u) && !u.grp && !u.inside && !BOTS[u.type].special).length;
     return (F.on ? head : head.replace(/<button id="st-on".*?<\/button>/, '')) + `<p class="st-l">How hard</p><div class="cm-goals">${STF_HARD.map((h, i) => `<button id="st-h-${i}" data-s="hard" data-v="${i}" class="${F.st === i ? 'now' : ''}"><span><b>${h[0]}</b><i>${h[1]}</i></span></button>`).join('')}</div>` +
       `<p class="st-l">Armies that go</p>` + (gs.length ? `<div class="st-list two">${gs.map((g) => tick('st-w-' + g.id, inn(g), `${g.n} | ${esc(g.name)}`, staffKeeps(g) ? 'Defends a line' : `${agMembers(g).length} robots`, `data-s="war" data-v="${g.id}"`)).join('')}</div>` : `<p class="st-note">${free >= 3 ? `You have no army. It makes one of your ${free} free warbots.` : 'You have no army yet.'}</p>`) +
