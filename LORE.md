@@ -252,7 +252,7 @@ Something the shape of a person, that has been in the dark for a very long time.
 - Skin so black it reads as a hole in the light. At night the body is hardly there at all.
 - **The hands and the face are white.** From a distance, they are all you see: pairs of hands, and a pale mask looking up.
 - The face is blank: closed over, no expression, no eyes that catch the light.
-- The two great ones, the Brute and the Harrow, are different: a starved skull, the skin drawn back to the bone, the jaw hanging far too low, strands across the open mouth.
+- The great ones, the Brute, the Harrow and the Lantern, are different: a starved skull, the skin drawn back to the bone, the jaw hanging far too low, strands across the open mouth.
 - The charge they have taken shows between the ribs, violet, bright when they're full and faint when they're hungry.
 
 **What makes them frightening**
@@ -273,11 +273,12 @@ Something the shape of a person, that has been in the dark for a very long time.
 | Sapper | Heavy in the arms | Digs with its hands. Goes under a Wall and comes up behind it. |
 | Brute | A Hauler | The first with the skull. It breaks things slowly, and groans as if it minded. |
 | Harrow | Bigger than a Command Base | The skull again, on a body that never stopped growing. Others ride in its ribs. When it breathes, a great many throats breathe. |
+| Lantern | Wings wider than a Harrow is long | The only one that flies. Its ribs stand open around burning Crystal, and the light runs out through its wings. It comes for the power, over every Wall. |
 | The Deep | Unknown | The heart of each nest. Never seen whole: only fingers, each longer than a Hauler, opening around the mouth of the mound. |
 
 **The Bloom.** Heaved lines of earth branch toward power sources, with violet root-veins breaking through along them. At night, pulses of light run along the veins back to the nest: a dark mirror of the player's road network. Nests are mounds of churned earth with white fingers over the rim: one hand in a young nest, then two, then a ring of them. Twisted roots spread from the base, with small crystals between them. Look closely and the earth is all handprints.
 
-**Rules:** no blood, no wounds, no clothes, no words. Never a recognizable person: no hair, no age, no expression. No shells, mandibles, extra legs or wings. Palette: black, bone white, violet, against the robots' clean lights.
+**Rules:** no blood, no wounds, no clothes, no words. Never a recognizable person: no hair, no age, no expression. No shells, mandibles or extra legs. Only the Lantern has wings, and they are hands: long white fingers with skin between them. Palette: black, bone white, violet, against the robots' clean lights.
 
 ## The Hollow: the Murmur's lair
 

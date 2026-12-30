@@ -922,7 +922,8 @@ Same camera angle, lighting, materials and scale as the Smelter.
 **The Murmur: the White Hands, and the nests** (the creatures: `renderer/b/murmur_dark.js`, `v=mask`, to the brief in
 LORE.md, "Art brief: the Murmur", with every step in `renderer/whitehands/`; the nests: `renderer/b/murmur_moles.js`)
 
-They are not animals and not quite human. Skin, soil and stone only: no fur, shells, extra legs, wings or slime.
+They are not animals and not quite human. Skin, soil and stone only: no fur, shells, extra legs or slime. Only the Lantern
+has wings (skin between long white fingers; the owner's pick, Dec 30 2026, `renderer/b/murmur_bat.js`, `look=lantern`; not in the game yet).
 
 - **Body.** Black and starved: ribs, a standing spine, joints too big for the limbs. It goes on its hands.
 - **Hands.** White, too long, five jointed fingers. They are what you see first.
