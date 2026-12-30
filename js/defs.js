@@ -298,6 +298,9 @@ const BOTS = {
     desc: 'Fires chain lightning. Each bolt hits one enemy robot and jumps to up to three more close by, weaker each jump, so it works best against robots packed together. It wears down a Bulwark\'s shield three times as fast as gunfire. It holds 10 bolts and recharges with Crystal (5 bolts each) at your Command Base or a Depot. It has short range and thin armor: Skirmishers counter it up close.' },
   railgunner: { name: 'Railgunner', plural: 'Railgunners', speed: WARBOT_SPEED * 0.7, hp: 16, war: true, army: true, railgun: true, parts: 3, range: 5, mag: 4, ammoShots: 2,
     desc: 'A slow, long-range gun robot. It charges for a moment (you see a glint at the muzzle), then fires one heavy slug up to 5 tiles at where its target was. The slug goes through every enemy robot in that line, and through a Bulwark\'s shield into the Bulwark. A fast robot can dodge it. It reloads slowly. Each Ammo is two slugs, and it holds four. Up close it has only a weak sidearm: Skirmishers counter it.' },
+  // The giant (`jugg`: JUGG, js/juggernaut.js): Titanium on only. An army robot with its own guns, too big for any building.
+  juggernaut: { name: 'Juggernaut', plural: 'Juggernauts', speed: WARBOT_SPEED * 0.5, hp: 100, war: true, army: true, jugg: true, parts: 8, range: 4.5, mag: 20, ammoShots: 2,
+    desc: 'A giant walking war robot, worth about nine warbots in a fight. Its heavy gun reaches 5 tiles, hits every enemy robot in a small circle and hurts a Harrow. A Harrow it shoots goes after it and leaves your buildings alone. Alone it takes about a third off a Harrow. Four light guns protect its front and sides. It climbs a cliff one level high in about 10 seconds, but it can\'t shoot while it climbs and takes half as much damage again. It carries up to 16 Plate and gives it to your robots near it. It needs no charging. It is slow, and slow to turn. Railgunners (70% more damage), Bulwarks, Mortar Pits, Missiles and robots attacking from behind counter it. It takes 16 Titanium. A colony can have two, and each takes four places under the robot limit. It can\'t enter buildings, Tunnels, Troop Carriers or trains.' },
   // The four callsigns' special units (`special`: CONT_UNITS, js/contingency-units.js): one each, in a Contingency battle only,
   // from the Bot Foundry. They have no gun: ordered like warbots, they go behind the army and do their own work.
   quartermaster: { name: 'Quartermaster', plural: 'Quartermasters', speed: WARBOT_SPEED * 1.1, hp: 50, war: true, army: true, special: true, range: 0.01, parts: 5,
@@ -328,7 +331,7 @@ const BOTS = {
   lantern:  { name: 'Lantern', plural: 'Lanterns', speed: WORKER_SPEED * 1.1, hp: 165, wild: true, bite: 0, lantern: true,
     desc: 'The only Murmur that flies. It comes in Horde, in the later Commander and Warlord waves. It flies over your Walls to a Generator or Fuel Station, comes down over it and drains the power for 20 seconds, then flies to the next. With none left it attacks your Command Base. Flak Guns hit it at any time. Warbots and your other armed robots can hit it only while it drains. Pulse Turrets, Minigun Nests, Bunkers and Mortar Pits can\'t hit it.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'juggernaut', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
 /*
  * Who carries what (see dispatch):
  * - Haulers (2 goods) do the short runs: between buildings less than TRUCK_MIN_DIST tiles apart.
@@ -846,7 +849,7 @@ const EW = {
     teeth: { k: 3, cost: { cement: 1, alloy: 1 }, time: 14, hp: 90 },
   },
   slow: { bank: 0.4, trench: 0.6, teeth: 0.85 }, cover: { bank: 0.6, trench: 0.5 }, coverR: 1.6, path: { bank: 4, trench: 1.5, teeth: 0.5 },
-  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'bulwark', 'grader', 'tunneler', 'brute'],
+  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'bulwark', 'grader', 'tunneler', 'brute', 'juggernaut'],
   worn: 0.6, blast: 14, breach: 2, light: 0.25, fix: 0.5, fixTime: 10,
 };
 /*
@@ -2147,6 +2150,23 @@ const PLATE = {
   foe: 9, calm: 8, far: 25, barracks: 12, away: 0.5, pow: 0.4, rival: 10,
 };
 /**
+ * The Juggernaut (js/juggernaut.js). `most` a colony, each filling `places` under the robot limit; `ti` Titanium for each
+ * round of parts (BOTS parts), at most `load` waiting at the Foundry. gun: the turret's (reach, `min` closest, s between
+ * shots, damage, `splash` of it to enemies within `blast` tiles, `harrow` of it to a Harrow, `turn` radians/s; to a building, a gun or fort, a Wall,
+ * within `bldReach`; drawn as `shells` red shells, a pair every `gap` s, `fly` tiles a second). side: the four light guns (`at` from the hull's front, each covering `arc` either way: none behind).
+ * turn: the hull's, radians/s; `stand`: further round than this it stands to turn. climb: s a level, `takes` times the
+ * damage meanwhile, `seen` tiles off an enemy hears of it. plate: pieces carried, given within `hand` tiles. by: how near a
+ * building it reloads and is repaired. guard, home: with no order it keeps `home` tiles off its Command Base and goes for enemies within `guard`.
+ * worth: robots a rival counts one as. rival: one of theirs from `at` s, with `army` robots and `keep` Alloy and Chips.
+ */
+const JUGG = {
+  most: 2, places: 4, ti: 2, load: 6,
+  gun: { range: 5, min: 1.1, reload: 4, dmg: 10, blast: 0.8, splash: 0.35, harrow: 0.75, turn: 0.8, bld: 14, fort: 18, wall: 12, bldReach: 4.5, shells: 4, gap: 0.42, fly: 14 },
+  side: { range: 1.9, reload: 0.9, dmg: 1, at: [0.6, -0.6, 1.5, -1.5], arc: 0.8 },
+  turn: 0.8, stand: 0.7, climb: { secs: 10, takes: 1.5, seen: 9, path: 14 }, plate: 16, hand: 2.6, by: 2.6, guard: 6, home: 2.5, lure: 8, worth: 8,
+  rival: { at: 1200, army: 12, keep: 4, join: 45 },
+};
+/**
  * Machine Parts (js/parts.js): a building of a kind in `types` fitted with them runs with no Worker. One lasts `life`
  * seconds; a building keeps the one in use and `spare` more. At most `most` buildings of a colony at once; another one is
  * taken on only with `start` in store, or `share` of the buildings running if that is more. `reserve`: a Worker kept back
@@ -2518,7 +2538,7 @@ const COMEBACK = { far: [26, 20, 15, 11, 8], crew: { worker: 8, hauler: 4 }, gua
  * The unit types the hidden menu can stop every rival making for the rest of a game (S.ban): their Bot
  * Foundry, shipyard and hangar skip them, and the computer stops planning round them. Ones they have carry on.
  */
-const BANNABLE = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'bomber', 'ferry'];
+const BANNABLE = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'juggernaut', 'bomber', 'ferry'];
 /**
  * The Boosts menu's Terrain painter (js/painter.js; the rules: paintTerrain in js/sim.js): its tools, each brushed over
  * tiles while the game is paused. Rock and Clear rock; Raise and Lower a level (0 to TERRA.top); Add and Delete Ramp;
@@ -4196,6 +4216,7 @@ const FLAVOR = {
   torch: 'Built to clear the Bloom. The Bloom grows back. So do enemies.',
   skirmisher: 'Survey runner, rated for crossing the Rust in a day. It still makes good time.',
   arccaster: 'Grid-fault tester. Every fault it finds now is on purpose.',
+  juggernaut: 'A siege tank on six legs. The manual has a chapter on cliffs and none on reversing.',
   railgunner: 'Mass-driver test rig, cut down to carry. The range card still lists ore.',
   quartermaster: 'The flood barrier is rated for a hundred-year river. The river never came.',
   crucible: 'It logs what it melts by weight. There is no column for whose.',

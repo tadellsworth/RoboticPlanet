@@ -16,7 +16,7 @@
  * art/skins/<id>.webp, made by tools/skin-cards.js with this same paint.
  */
 const SKIN_KEY = 'terrafall.skin';
-const SKIN_BOTS = new Set(['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon', 'carrier', 'bomber', 'destroyer']);
+const SKIN_BOTS = new Set(['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon', 'juggernaut', 'carrier', 'bomber', 'destroyer']);
 const SKIN = { q: [], at: 0, game: null, sent: null };
 
 /** Which skins this player has. */

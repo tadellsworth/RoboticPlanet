@@ -36,7 +36,7 @@
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'titanium', 'plate', 'parts'];
+const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'titanium', 'plate', 'parts', 'juggernaut'];
 const load = (dir) => new vm.Script(CORE.filter((f) => fs.existsSync(path.join(dir, f + '.js'))).map((f) => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const JS = process.env.DEEP_JS || path.join(__dirname, '..', 'js'), script = load(JS);
 const mk = (s = script) => { const c = { console, sfx: () => {}, performance, cpu: () => { const u = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (u.user + u.system) / 1000; } }; vm.createContext(c); s.runInContext(c); vm.runInContext(NEW, c); return c; };

@@ -374,7 +374,7 @@ const ORDERS = {
   foundryOrder(p, id, k, d) {
     const b = ownB(p, id); if (!b || b.type !== 'foundry' || !ownKey(BOTS, k) || BOTS[k].magpod || (S.ocean && seaBotOff(k))) return;
     b.orders = b.orders || {};
-    b.orders[k] = d === 0 ? 0 : clamp((b.orders[k] || 0) + (d | 0), 0, 99);
+    b.orders[k] = d === 0 ? 0 : clamp((b.orders[k] || 0) + (d | 0), 0, BOTS[k].jugg ? (typeof jugLeft === 'function' ? jugLeft(p, b) : 0) : 99);
     if (!hasOrders(b)) delete b.orders;
   },
   /** Move bot kind k up (d = -1) or down in the Foundry's build order, past the kinds not in `shown`. */

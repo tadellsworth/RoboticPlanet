@@ -489,21 +489,9 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
 - **On for everyone?** On by default, off by default, or on only in Versus: their call once they have played it. With it off, nothing changes for anybody.
 
-**The last step: a giant walking war robot** (first called the Stevedore; the name is still open. Not in the game: a plan waits for the owner's yes).
-- **The owner's words (Dec 30 2026):** "a helpful counter to Harrows as well as vs other computers as a small army in and of itself"; "Not a full counter but could
-  help fight or hold off a harrow. Not nearly as strong though"; an assault walker, not a mech; squat; "let it climb cliffs?" (their idea); "slow and
-  lumbering to compensate for its power".
-- **The look: picked, B** ("B looks awesome"): dark, squared off, a tank's hull and a flat turret on six short square legs. `tank()` in
-  `renderer/blend/stevedore.py` (`e-hero`, `e-top`, `e-climb`), with the looks that were passed over.
-- **Proposed, all first guesses:** 90 health; half a Warbot's speed, slow to turn; a heavy gun with a 5 tile reach and a small blast, and four light ones; worth about
-  6 Warbots, costs about the metal of 8, in four rounds at the Bot Foundry; 4 places under the robot limit; two to a colony. A Harrow's slam hurts it but
-  does not stun it, and its gun does a Harrow full damage: alone it takes off about a third of a Harrow's health before it falls.
-- **Cliffs, proposed:** one level at a time, about 10 s, no firing and half again the damage while it climbs; the defender is told if they can see it; not
-  on High Relay's peak. `canStep` (js/world.js) is the check that refuses a cliff today.
-- **What it takes, to settle:** Alloy, Plate and Machine Parts was the first idea, but Horde has no Titanium and has most of the Harrows. Proposed: Alloy, Chips and
-  Fuel everywhere; with Titanium on, it also carries some 16 Plate to the front.
-- **What to watch:** bench it as Contingency's special units were. It must not make the Bulwark pointless, and a rival has to have an answer to it:
-  Railgunners, Missiles, Mortar Pits, a Lance. It is dear in art: legs, wreck, night lights, every color.
+**The last step, the giant walking war robot: in the game as the Juggernaut** (Dec 30 2026; README, "The Juggernaut"). The owner: "powerful as a late game unit
+but not overpowered, and costs titanium of course". Open: it needs Titanium, so there is none in Horde, where most Harrows are; rivals don't climb with theirs;
+the numbers come from fights in the open, so watch it against forts and in long games.
 
 ## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it; built Dec 23-24 2026)
 

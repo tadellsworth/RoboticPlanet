@@ -1,4 +1,4 @@
-"""The Stevedore, a giant walking war robot (IDEAS.md; not in the game yet): three looks to pick from.
+"""The giant walking war robot, six looks to pick from. "e" is the Juggernaut, in the game: juggernaut_game.py makes its art.
 
     python stevedore.py <outDir> <a..f>-<hero|top> ... [quick]
 
@@ -314,23 +314,25 @@ def low(twin=False):
     return q
 
 
-def boxleg(q, x, s, y, z, dx, st, w=.13):
-    """A squared leg: flat plates, sharp corners, a long rectangular foot."""
-    hip = np.array((x, s * y, z)); knee = np.array((x + dx * .5 + st * .5, s * (y + .29), z + .05)); ank = np.array((x + dx * .8 + st, s * (y + .35), .13)); ax = np.array((1., 0, 0)); out = np.array((0, s, 0.))
+def boxleg(q, x, s, y, z, dx, st, w=.13, up=0.):
+    """A squared leg: flat plates, sharp corners, a long rectangular foot. st: how far it steps ahead; up: its foot off the ground."""
+    hip = np.array((x, s * y, z)); knee = np.array((x + dx * .5 + st * .5, s * (y + .29), z + .05)); ank = np.array((x + dx * .8 + st, s * (y + .35), .13 + up)); ax = np.array((1., 0, 0)); out = np.array((0, s, 0.))
     q.lim('hull', hip, knee, w * .8, w * .72, side=ax, cut=.08); q.lim('paint', hip + (knee - hip) * .3 + (0, 0, .035), knee + (0, 0, .035), w * 1.02, w * .72, side=ax, cut=.08); q.drum('hull', knee, ax, w * .92, w * 1.12, m2='team')
     t = ank - knee; q.lim('hull', knee, ank, w * .7, w * .6, side=ax, cut=.08); q.lim('paint', knee + t * .10 + out * .055, knee + t * .95 + out * .055, w * 1.12, w * .56, w * 1.2, w * .66, side=ax, cut=.06); q.lim('paint2', knee + t * .30 + out * (.055 + w * .62), knee + t * .78 + out * (.055 + w * .68), w * .72, .012, side=ax, cut=0)
     for e in (-1, 1): rivets(q, [(knee + t * k + out * (.055 + w * (.58 + .1 * k)) + ax * e * w * .95, out) for k in (.24, .55, .86)])
     q.ram(hip + (0, s * .03, -w), knee + t * .45 - out * w * .75, .026); fx, fy = ank[:2]
-    q.add('hull', *K_hull([(0, fx - .19, fx + .19, 0, *sorted((fy - s * .11, fy + s * .15))), (.055, fx - .19, fx + .19, 0, *sorted((fy - s * .11, fy + s * .15))), (.12, fx - .12, fx + .12, 0, *sorted((fy - s * .08, fy + s * .09)))], .10))
-    for e in (-1, 0, 1): q.box('steel', fx + e * .125 - .038, fx + e * .125 + .038, *sorted((fy + s * .14, fy + s * .205)), 0, .05)
+    q.add('hull', *K_hull([(up, fx - .19, fx + .19, 0, *sorted((fy - s * .11, fy + s * .15))), (.055 + up, fx - .19, fx + .19, 0, *sorted((fy - s * .11, fy + s * .15))), (.12 + up, fx - .12, fx + .12, 0, *sorted((fy - s * .08, fy + s * .09)))], .10))
+    for e in (-1, 0, 1): q.box('steel', fx + e * .125 - .038, fx + e * .125 + .038, *sorted((fy + s * .14, fy + s * .205)), up, .05 + up)
 
 
-def tank():
-    """Squared off: a slab-sided tank's hull and a flat wedge of a turret on six square legs, all of it dark."""
-    q = Bot('e'); box = lambda m, rows, cut=.07: q.add(m, *K_hull(rows, cut)); Z = .42
+def tank(part='all', gait=None, Z=.42):
+    """Squared off: a slab-sided tank's hull and a flat wedge of a turret on six square legs, all of it dark: the Juggernaut (the owner's pick, Dec 30
+    2026). part: 'all', 'hull' (no turret) or 'turret'; gait(leg 0..2 from the front, side): (how far it steps ahead, its foot off the ground); Z: how
+    high the hull rides."""
+    q = Bot('e'); box = lambda m, rows, cut=.07: q.add(m, *K_hull(rows, cut))
     def wedge(m, P, y0, y1): V = [(x, y, z) for y in (y0, y1) for x, z in P]; n = len(P); q.add(m, V, [t for i in range(n) for a, b, c, d in [(i, (i + 1) % n, n + (i + 1) % n, n + i)] for t in ((a, b, c), (a, c, d))] + [(0, i + 1, i) for i in range(1, n - 1)] + [(n, n + i, n + i + 1) for i in range(1, n - 1)])
     for s in (-1, 1):
-        for x, dx, st in ((.70, .10, .05 * s), (-.10, .0, -.07 * s), (-.90, -.10, .05 * s)): boxleg(q, x, s, .43, Z + .03, dx, st)
+        for k, (x, dx, st) in enumerate(((.70, .10, .05 * s), (-.10, .0, -.07 * s), (-.90, -.10, .05 * s))): st, up = gait(k, s) if gait else (st, 0.); boxleg(q, x, s, .43, Z + .03, dx, st, up=up)
     wedge('hull', [(-1.26, Z + .02), (-1.12, Z - .14), (.98, Z - .14), (1.26, Z + .05), (1.10, Z + .16), (-1.28, Z + .16)], -.40, .40)
     wedge('paint', [(-1.30, Z + .14), (1.15, Z + .13), (1.30, Z + .07), (1.335, Z + .10), (.84, Z + .345), (-1.24, Z + .345), (-1.32, Z + .26)], -.42, .42)
     for s in (-1, 1):                                          # the guards down its sides, hung with armor bricks
@@ -344,6 +346,9 @@ def tank():
         q.lim('steel', (1.29, s * .14, Z + .02), (1.36, s * .14, Z + .02), .03, .035)
     q.box('black', .93, 1.02, -.17, .17, Z + .27, Z + .318); q.lim('glow', (1.026, -.15, Z + .30), (1.026, .15, Z + .30), .009, .006, side=(0, 0, 1), cut=0)
     for y in (-.22, 0, .22): q.lim('paint2', (1.19, y - .095, Z + .195), (1.19, y + .095, Z + .195), .055, .012, side=(-.87, 0, .43), cut=0)
+    q.sheets(-1.20, -.99, -.30, .30, Z + .35, 6)
+    if part == 'hull': q.lathe('dark', -.20, 0, [(0, Z + .34), (.40, Z + .34), (.40, Z + .40), (0, Z + .40)], 48); return q
+    if part == 'turret': q.V, q.F, q.C = {}, {}, {}
     # the turret: a flat wedge, cheeks standing off it, a square sleeve on the gun
     q.lathe('dark', -.20, 0, [(0, Z + .34), (.40, Z + .34), (.40, Z + .40), (0, Z + .40)], 48); z = Z + .40
     wedge('paint', [(-.74, z), (.16, z), (.36, z + .085), (.02, z + .235), (-.76, z + .235), (-.84, z + .12)], -.36, .36)
@@ -353,7 +358,7 @@ def tank():
     box('hull', [(z + .235, -.34, -.10, 0, .05, .27), (z + .285, -.34, -.12, 0, .05, .27)]); q.box('glow', -.12, -.108, .09, .23, z + .25, z + .266); q.turn('gun', (-.20, .16, z + .32), (1, .16, z + .32), [(.022, 0), (.022, .15), (.012, .16), (.012, .36), (0, .36)], 12); q.box('dark', -.24, -.14, .135, .185, z + .28, z + .345); q.vent(-.66, -.40, -.26, -.04, z + .235, 6); q.box('hull', -.30, -.10, -.27, -.10, z + .235, z + .262)
     q.rod('dark', (-.70, .28, z + .23), (-.76, .30, z + .72), .006); q.ball('red', (-.76, .30, z + .72), .013)
     for k in range(4): q.box('steel', -.98, -.84, -.30 + k * .195, -.285 + k * .195, z + .05, z + .062)
-    q.box('steel', -.985, -.97, -.30, .30, z + .04, z + .075); q.sheets(-1.20, -.99, -.30, .30, Z + .35, 6)
+    q.box('steel', -.985, -.97, -.30, .30, z + .04, z + .075)
     return q
 
 

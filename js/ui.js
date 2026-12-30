@@ -8337,6 +8337,7 @@ function unitPickD(u, at, wx, wy) {
     return e <= 1 ? e * 0.3 : -1;
   };
   if (bt.sea) { const [hl, hb] = SHIP_SHAPE[u.type] || [0.4, 0.1]; return hull(2 * hl + 0.12, 2 * hb + 0.22); } // (drawShip: 2 tiles of art)
+  if (bt.jugg) { const h = u.j ? u.j.h : u.face || 0, c = Math.cos(h), s = Math.sin(h), dx = wx - x, dy = wy - y, e = sq((dx * c + dy * s) / 1.15) + sq((-dx * s + dy * c) / 0.85); return e <= 1 ? e * 0.3 : -1; } // (its hull)
   if (bt.airship) { const alt = u.flight ? u.alt || 0 : 0, F = AIRSHIP_ART.frame * (0.94 + 0.1 * alt); return hull(F * 0.39, F * 0.19); } // (drawAirship)
   if (bt.air) { const alt = u.flight ? u.alt || 0 : 0, L = (1.6 + 0.85 * alt) * (bt.bomber ? 0.72 : 1); return hull(L * 0.45, L * 0.34); } // (drawPlane: wings as wide as it is long)
   if ((bt.rail || bt.train) && !u.inside) { // (its wagons, back along the track)
@@ -11092,7 +11093,7 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Fuel goes</span><span>${b.pipedFuel ? 'by pipe, to storage and buildings that use it' : 'by pipe to buildings that use it; a Tanker takes the rest'}</span></div>`);
     }
     if (def.inp && mine && !def.pump && !def.compost) {
-      const ins = Object.keys(def.inp).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.hopper || INPUT_CAP}`, !(b.stock[g] > 0))).join(''); // (what it keeps on hand: a Smelter keeps 6)
+      const ins = Object.keys(def.inp).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.hopper || INPUT_CAP}`, !(b.stock[g] > 0))).join('') + (def.bots && typeof jugNext === 'function' && jugNext(b) ? goodTag('titanium', `${b.stock.titanium || 0}/${JUGG.load}`, !(b.stock.titanium > 0)) : ''); // (what it keeps on hand: a Smelter keeps 6; a Juggernaut's Titanium)
       const outs = def.make ? Object.keys(def.make).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.out[g]}`)).join('') : '';
       const recipe = Object.keys(def.inp).map((g) => GOOD[g].name).join(' + ') + ' → ' + (def.make ? Object.keys(def.make).map((g) => GOOD[g].name).join('') : 'a new bot');
       const slow = def.make && def.make.fuel && modFuelRate() < 1; // (Half Fuel, a challenge modifier)
@@ -11514,6 +11515,12 @@ function refreshBuildingSheet(b) {
   for (const k of BOT_ORDER) {
     if (!$('sh-o-' + k)) continue;
     const n = (b.orders && b.orders[k]) || 0;
+    if (BOTS[k].jugg) { // (what it takes, or why it can't be built yet)
+      const why = n ? '' : jugWhy(ME), left = jugLeft(ME, b) > n;
+      $('sh-o-' + k).textContent = why || `${n ? n + ' queued' : 'none queued'} · ${JUGG.ti * BOTS[k].parts} Titanium each`;
+      for (const q of $('sh-orders').querySelectorAll(`[data-k="${k}"][data-d="1"]`)) q.disabled = !left;
+      continue;
+    }
     $('sh-o-' + k).textContent = n ? `${n} queued` : 'none queued';
   }
   refreshBombButton(b);
@@ -11688,11 +11695,11 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && !botBanned(ME, k), kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Gray Sound)
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && (BOTS[k].jugg ? advOn() && versus && !(S.ban && S.ban[k]) : !botBanned(ME, k)), kinds = foundryList(b).filter(shows); // (the Juggernaut: its row says why it can't be built yet, jugWhy) ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Gray Sound)
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
-    <button class="btn" data-k="${k}" data-d="1">+1</button><button class="btn" data-k="${k}" data-d="5">+5</button>
+    <button class="btn" data-k="${k}" data-d="1">+1</button>${BOTS[k].jugg ? '<span></span>' : `<button class="btn" data-k="${k}" data-d="5">+5</button>`}
     <button class="btn ghost" data-k="${k}" data-d="0">Clear</button></div>`).join('');
   for (const btn of el.querySelectorAll('button')) btn.onclick = () => {
     const k = btn.dataset.k;
@@ -11766,6 +11773,7 @@ function botActivity(u) {
   if (BOTS[u.type].wild) return murmurActivity(u);
   if (BOTS[u.type].mcb) { const m = baseOfTruck(u.id); return !m || m.k === 'drive' ? (m && m.w === 2 ? 'Waiting: right-click the map to drive it' : m && m.w ? 'Driving where you sent it' : 'Driving to where your Command Base will stand') : m.k === 'pack' ? 'Packing up' : 'Setting up'; }
   if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
+  if (u.j && typeof jugDoing === 'function') { const d = jugDoing(u); if (d) return d; } // (js/juggernaut-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (S.forest && woodActivity(u, t)) return woodActivity(u, t); // (at a tree or a trunk: js/forest-orders-ui.js)
@@ -13114,7 +13122,7 @@ function refreshPopSheet() {
     else add(u.type, 'free');
   }
   const part = (o, k, label) => (o[k] ? `${o[k]} ${label}` : '');
-  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval) && !((S.ocean || BOTS[k].sub) && botBanned(ME, k)))).map((k) => {
+  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval) && !((S.ocean || BOTS[k].sub || BOTS[k].jugg) && botBanned(ME, k)))).map((k) => {
     const o = n[k] || { total: 0 };
     const bits = BOTS[k].army
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
@@ -13313,7 +13321,7 @@ function refreshSheet() {
     $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
-      BOTS[u.type].wild || BOTS[u.type].special ? '' : // (the Murmur: no battery)
+      BOTS[u.type].wild || BOTS[u.type].special ? '' : BOTS[u.type].jugg ? `<div class="kv"><span>Power</span><span>its own: no charging</span></div>` + (u.j && advOn() ? `<div class="kv"><span>Plate to hand out</span><span>${u.j.p} / ${JUGG.plate}</span></div>` : '') : // (the Murmur: no battery)
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (empty: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
@@ -13323,7 +13331,7 @@ function refreshSheet() {
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
       (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) / refitVal(u.owner, 'arccaster', 'cells'))}%;background:#8fd8ff"></div></div>` : '') +
-      (u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
+      (u.type === 'warbot' || BOTS[u.type].jugg || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
       (S.terr ? supBotRow(u) : '') + // (Supply lines: js/territories-ui.js)
       (advOn() ? advBotLine(u) : '') + // (Titanium: the Plate on it)
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +

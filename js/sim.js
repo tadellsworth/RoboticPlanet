@@ -1442,7 +1442,7 @@ function armyMul(p) {
 
 function botCount(owner) {
   let n = 0;
-  for (const u of S.bots) if (!u.dead && u.owner === owner) n++;
+  for (const u of S.bots) if (!u.dead && u.owner === owner) n += BOTS[u.type].jugg ? JUGG.places : 1; // (a Juggernaut fills four places)
   return n;
 }
 
@@ -1830,6 +1830,7 @@ function routeOpts(u) {
   const o = { who: u.owner, breach: (isArmy(u) && !bt.special && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u) && !salvField(u)) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
+  if (bt.jugg) { o.noRope = o.noFerry = o.noAir = o.noTun = true; if (!(S.players[u.owner] && S.players[u.owner].ai)) o.climb = JUGG.climb.path; } // (a Juggernaut: on foot everywhere, and over cliffs; a rival's keeps to the Ramps)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
   if (isArmy(u) && !u.fight && !cmdOnDrawn(u)) o.cover = u.owner; // and out of the enemy's guns (on the path a player drew for it, that path: cmdOnDrawn)
@@ -1859,6 +1860,7 @@ function breachHit(u, b) {
   u.breach = b.id;
   u.vel = 0;
   u.face = datan2(b.y + 0.5 - u.y, b.x + 0.5 - u.x);
+  if (BOTS[u.type].jugg) { jugMark(u, b); return; }
   if (BOTS[u.type].flame) { if (u.cd <= 0 && botArmed(u)) torchFire(u, b.x + 0.5, b.y + 0.5, (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1, b); return; } // (a Torch burns it)
   if (BOTS[u.type].arc) { if (u.cd <= 0 && botArmed(u)) arcFire(u, null, (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1, b); return; }
   if (BOTS[u.type].railgun) { if (u.rc || u.cd <= 0) railAct(u, null, (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1, b); return; }
@@ -4116,7 +4118,7 @@ function goRepair(u) {
 function updateRepairStation(b, def, dt) {
   const slots = def.repair.slots;
   const hurt = [];
-  for (const u of S.bots) if (u.inside === b.id && !u.dead && u.hp < u.maxHp) hurt.push(u);
+  for (const u of S.bots) if ((u.inside === b.id || (u.j && u.j.m === b.id)) && !u.dead && u.hp < u.maxHp) hurt.push(u); // (u.j.m: a Juggernaut standing by it)
   if (!hurt.length) {
     b.status = repairDry(b) ? 'Out of Alloy: it can\'t repair robots' : 'Ready: damaged robots come here for repairs';
     return;
@@ -9775,6 +9777,7 @@ function produce(b, def, dt) {
   for (const g in def.inp) {
     if ((b.stock[g] || 0) - (def.bots ? b.res[g] || 0 : 0) < def.inp[g]) { b.status = 'Waiting for ' + GOOD[g].name + (b.type === 'smelter' && g === 'ore' ? ': it smelts 8 Ore a minute, so two or three Ore Mines keep one busy' : ''); return; }
   }
+  if (def.bots && advOn() && typeof jugShort === 'function' && jugShort(b)) { b.status = 'Waiting for Titanium'; return; }
   if (def.make) {
     for (const g in def.make) {
       if ((b.stock[g] || 0) + def.make[g] > def.out[g]) { b.status = 'Output full, waiting for pickup'; return; }
@@ -9814,6 +9817,7 @@ function produce(b, def, dt) {
   if (def.bots) {
     // Big bots (Freight Trucks) take several rounds of parts before they roll out. Parts are kept
     // per kind, so changing the orders halfway through a truck doesn't throw its parts away.
+    if (advOn() && typeof jugRound === 'function') jugRound(b);
     const kind = nextBotKind(b), have = foundryParts(b, kind) + 1;
     if (have >= ((BOTS[kind] && BOTS[kind].parts) || 1)) { delete b.partsBy[kind]; spawnFromFoundry(b); }
     else b.partsBy[kind] = have;
@@ -9900,6 +9904,7 @@ function spawnFromFoundry(b) {
   }
   const u = addBot(b.owner, kind, b.x, b.y);
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner] });
+  if (BOTS[kind].jugg) jugBuilt(u);
   if (BOTS[kind].special) contBuilt(u); // (js/contingency-units.js: it finds the army itself, no post or group)
   else if (BOTS[kind].army) {
     // Your rally point (an Outpost, Keep or Barracks you've picked): every new warbot is stationed there.
@@ -10307,7 +10312,7 @@ function setTruce(on) {
 }
 
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
-function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
+function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.jugg && !(typeof jugMayBuild === 'function' && jugMayBuild(p))) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
 function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : S.stilt && kind === 'pike' ? false : spaceMap() ? !!(bt.air || bt.sub) : !!bt.craft); }
 
@@ -10724,6 +10729,7 @@ function setHold(b, on) {
  * player's garrison priority (b.gprio 'high' / 'low').
  */
 function goGarrison(u) {
+  if (BOTS[u.type].jugg) return; // (it fits in none: jugHome)
   // Yours go back to their post, or the Command Base (anywhere else only if neither has room).
   if (usesPosts(u.owner)) {
     const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
@@ -10984,7 +10990,7 @@ function shieldTake(w, v, sx, sy, took, dmg) {
 /** How far army unit u reaches to hit a building (a Bulwark goes in closest; a Railgunner stands well off). */
 function armyBldReach(u) {
   const bt = BOTS[u.type];
-  return bt.shield ? 1.7 : bt.flame ? 2.05 : bt.arc ? BOTS.arccaster.range - 0.1 : bt.railgun ? RAIL.bldReach : WARBOT_HIT.reach;
+  return bt.shield ? 1.7 : bt.jugg ? JUGG.gun.bldReach - 0.4 : bt.flame ? 2.05 : bt.arc ? BOTS.arccaster.range - 0.1 : bt.railgun ? RAIL.bldReach : WARBOT_HIT.reach;
 }
 
 /**
@@ -11146,7 +11152,7 @@ function railFire(u, tx, ty, power, bld) {
         shieldTake(w, v, u.x, u.y, took, dmg);
         got = dmg - took + took * RAIL.through;
       }
-      damageBot(v, got * (BOTS[v.type].shield ? RAIL.armor : 1));
+      damageBot(v, got * (BOTS[v.type].shield || BOTS[v.type].jugg ? RAIL.armor : 1));
       addFx('railhit', v.x, v.y, { a: ang, life: 0.45 });
       dmg *= RAIL.fall;
     }
@@ -11549,6 +11555,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (modOn('fragile')) dmg *= MODS.fragile.takes; // (a challenge modifier)
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
+  if (u.j) dmg = jugHurt(u, dmg); // (a Juggernaut on a cliff)
   if (S.contingency && typeof contArmor === 'function') dmg *= contArmor(u); // (a Quartermaster near: js/contingency-units.js)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
   if (DMGBY && !nat && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
@@ -13412,6 +13419,7 @@ function advanceOnBot(u, foe, dt) {
 }
 
 function warbotAct(u, dt) {
+  if (BOTS[u.type].jugg && jugAct(u, dt)) return; // (js/juggernaut.js: its guns, its climbing)
   if (BOTS[u.type].special) { contUnitAct(u, dt); return; } // (a special unit: js/contingency-units.js)
   u.cd -= dt * vetReload(u) * (S.terr ? supRate(u) : 1); // (Territories with Supply lines: half as fast out of supply)
   vetMend(u, dt);
@@ -13801,6 +13809,7 @@ function strikeBuilding(u, b, dt, power, still) {
     u.path = null;
     if (!covered && !still && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) < sq(reach - 0.04)) spreadOut(u, dt);
     if (!bt.shield) u.face = datan2(b.y + 0.5 - u.y, b.x + 0.5 - u.x);
+    if (bt.jugg) { jugMark(u, b); return true; }
     if (bt.flame) { if (u.cd <= 0 && botArmed(u)) torchFire(u, b.x + 0.5, b.y + 0.5, power, b); return true; }
     if (bt.arc) { if (u.cd <= 0 && botArmed(u)) arcFire(u, null, power, b); return true; }
     if (bt.railgun) { if (u.rc || u.cd <= 0) railAct(u, null, power, b); return true; }
@@ -14738,7 +14747,7 @@ function armyOrderRoute(u, i, j, inRange, known) {
   const from = (v) => { const ropeEnd = v.ride >= 0 && v.path?.[v.pi] === v.ride ? v.ride : null; return ropeEnd ?? deckEnds(v)?.[0] ?? tIdx(Math.floor(v.x), Math.floor(v.y)); };
   const start = from(u), v = { ...u, fight: 0, task: null }, W = S.W, goal = j * W + i;
   if (!known || S.ocean) return !!squadRoute(v, start, i, j);
-  const o = routeOpts(v), kind = [o.who, o.breach, o.noRope, o.noFerry, o.noAir, o.roadOnly, o.level, o.ew || 0].join(), plain = !o.safe && !o.roadOnly;
+  const o = routeOpts(v), kind = [o.who, o.breach, o.noRope, o.noFerry, o.noAir, o.roadOnly, o.level, o.ew || 0, o.climb || 0].join(), plain = !o.safe && !o.roadOnly;
   if (plain) for (const q of known.shut) if (q.kind === kind && q.at.has(start)) return false;
   if (plain) for (const q of known.ways) {
     if (q.kind !== kind) continue;
@@ -18959,7 +18968,7 @@ function bayOf(b) { return S.bots.filter((u) => !u.dead && BOTS[u.type].troop &&
 /** Is carrier c parked at its Barracks, free for a ride (fuelled, not badly hurt)? */
 function carrierFree(c) { return !c.dead && !c.trip && !c.task && !!c.inside && c.inside === c.home && (c.bat ?? 100) >= TROOP.go && c.hp >= c.maxHp * 0.5; }
 /** Can army robot u ride a Troop Carrier (it walks: not a Gunship, nor anything in a vehicle already)? */
-function canRide(u) { return isArmy(u) && !BOTS[u.type].special && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
+function canRide(u) { return isArmy(u) && !BOTS[u.type].special && !BOTS[u.type].jugg && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
 /** Can bot u ride a Troop Carrier: an army robot that walks (canRide), or a Worker not in or on anything already (trainRider)? */
 function carrierRider(u) { return isArmy(u) ? canRide(u) : !!u && u.type === 'worker' && trainRider(u); }
 
@@ -26750,7 +26759,7 @@ function harrowSlam(u) {
   for (const v of harrowBotsNear(x, y, H.slamR)) {
     hit.add(v.owner);
     damageBot(v, H.slamBot);
-    if (!v.dead) { v.stunT = Math.round((S.time + H.stun) * 1000) / 1000; v.cd = Math.max(v.cd || 0, H.stun); v.path = null; }
+    if (!v.dead && !BOTS[v.type].jugg) { v.stunT = Math.round((S.time + H.stun) * 1000) / 1000; v.cd = Math.max(v.cd || 0, H.stun); v.path = null; }
   }
   for (const b of harrowBuildingsNear(x, y, H.slamR)) {
     hit.add(b.owner);
@@ -26844,6 +26853,7 @@ function harrowTick(u, dt) {
       return;
     }
   }
+  if (typeof jugLure === 'function' && jugLure(u, t, dt)) return; // (a Juggernaut that shoots it)
   // what it's after
   let b = t.tb ? getE(t.tb) : null;
   if (!b || !harrowFoe(b) || (harrowSpares(b) && b.armor <= harrowFloor(b)) || S.time >= (t.re || 0)) {
@@ -29169,7 +29179,7 @@ function trideById(id) { for (const R of S.trides || []) if (R.id === id) return
 function trainRider(u) {
   if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
-  return isArmy(u) ? !BOTS[u.type].craft && !BOTS[u.type].special : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
+  return isArmy(u) ? !BOTS[u.type].craft && !BOTS[u.type].special && !BOTS[u.type].jugg : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
 }
 /** The Troop Car (and Airship) seats rider u takes: a Freight Truck, Tanker or Grader four, a Hauler or Paver two, anyone else one. */
 function trideSeat(u) { return !u ? 1 : u.type === 'truck' || u.type === 'tanker' || u.type === 'grader' ? 4 : u.type === 'hauler' || u.type === 'paver' ? 2 : 1; }
@@ -40323,7 +40333,7 @@ function orderSquad(owner, u, i, j, ids, kind, n) {
 
 /** Army robots of `ids` a Dropship can fetch (ones that walk, out in the field: not aboard or inside anything). */
 function fetchable(owner, ids) {
-  return ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].crawler && !v.ferryWait && !v.dropping && !v.inside && botZone(v) >= 0);
+  return ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && !BOTS[v.type].jugg && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].crawler && !v.ferryWait && !v.dropping && !v.inside && botZone(v) >= 0);
 }
 
 /**

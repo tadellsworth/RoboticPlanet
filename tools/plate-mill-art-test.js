@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const ROOT = path.join(__dirname, '..');
-const files = ['art/art-manifest.js', 'art/emitters.js', 'art/tod/tod-keys.js', ...['util', 'defs', 'world', 'path', 'sim', 'ai', 'titanium', 'plate', 'parts', 'missions', 'orders', 'render', 'daynight'].map((f) => `js/${f}.js`)];
+const files = ['art/art-manifest.js', 'art/emitters.js', 'art/tod/tod-keys.js', ...['util', 'defs', 'world', 'path', 'sim', 'ai', 'titanium', 'plate', 'parts', 'juggernaut', 'missions', 'orders', 'render', 'daynight'].map((f) => `js/${f}.js`)];
 const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, performance, sfx: () => {} };
 vm.createContext(c);
 vm.runInContext(files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n'), c);

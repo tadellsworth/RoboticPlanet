@@ -3123,6 +3123,7 @@ const MISSIONS = [
       'A <b>Machine Shop</b> makes <b>Machine Parts</b> from Chips and Titanium. A mine or factory with them runs with no Worker.',
       'There is never enough Titanium for everything. <b>High</b> priority on the Mill or the Shop says which gets it first.',
       'In free play all this is a switch in Custom Game, <b>Titanium</b>, off unless you turn it on; the two buildings open at 12:00 there.',
+      'Titanium also builds the <b>Juggernaut</b>, a siege tank that climbs cliffs: the next mission.',
     ],
     mode: 'versus', seed: 7718, size: 1, rough: 1, rich: 3, biome: 'desert', shape: 0, style: 'balanced', advanced: true,
     rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 0],
@@ -3167,6 +3168,54 @@ const MISSIONS = [
         count: (P, S) => (typeof selfRun === 'function' ? S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && selfRun(b)).length : 0),
         hint: 'Six Machine Parts are enough for two: the Shop\'s panel lists them. On <b>High</b> it gets Titanium first.',
         ui: "#sh-prio [data-v='high']" },
+    ],
+  },
+  // The Juggernaut (js/juggernaut.js): build one, climb a mesa that has no Ramp, take the Outpost on it.
+  {
+    id: 'juggernaut', name: 'Juggernaut', chapter: 'War',
+    brief: 'A rival Outpost stands on a mesa with no Ramp. Your warbots can\'t get up there. Build a siege tank that can.',
+    intro: [
+      'The <b>Juggernaut</b> is a six-legged siege tank, worth about nine warbots. A <b>Bot Foundry</b> builds it from 8 Alloy, 8 Chips and 16 <b>Titanium</b>.',
+      'It <b>climbs cliffs</b>, one level at a time, in about 10 seconds. While it climbs it can\'t fire and takes half as much damage again.',
+      'Its heavy gun reaches 5 tiles and hits buildings hardest. Its light guns cover its front and sides, not its back.',
+      'It is slow. Two to a colony, and each fills 4 places under the robot limit. It uses Ammo but never recharges.',
+      '<b>Railgunners</b>, Missiles, Mortar Pits and Torches up close are the answers to one.',
+      'In free play it needs <b>Titanium</b> on (Custom Game), and opens at 12:00.',
+    ],
+    mode: 'versus', seed: 7718, size: 1, rough: 1, rich: 3, biome: 'desert', shape: 0, style: 'balanced', advanced: true,
+    rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 0],
+    layout(m, W) {
+      const b = m.bases[0], lv = m.elev[b.y * W + b.x], x = b.x + 12, y = b.y - 16;
+      // The mesa: one level up, cliffs all around it.
+      mapTiles(m, W, x, y, 8, (t, i, j) => {
+        m.terrain[t] = T_GROUND; m.ramp[t] = 0; m.res[t] = 0; m.amt[t] = 0; m.fert[t] = 0;
+        m.elev[t] = dist2(i, j, x, y) <= 33 ? lv + 1 : lv;
+      });
+    },
+    setup(S, diff) {
+      kit(S, [...KIT8, 'armory'], 5);
+      const L = getE(S.players[0].lander), J = JUGG.ti * BOTS.juggernaut.parts;
+      L.stock.alloy += 14; L.stock.chip += 12; L.stock.titanium = (L.stock.titanium || 0) + J * 3; // (enough for two more if it is lost)
+      L.stock.ammo = (L.stock.ammo || 0) + 6;
+      for (let k = 0; k < 4; k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+      const x = L.x + 12, y = L.y - 16, o = addBuilding(1, 'outpost', x, y, true);
+      for (let k = 0; k < mPick([3, 4, 5], diff); k++) enterBuilding(addBot(1, 'warbot', o.x, o.y), o);
+      S.players[1].stats.startBots = S.players[1].stats.bots;
+      S.mission.mesa = { x, y, r: 5.7 };
+      computeTerritory();
+    },
+    goals: [
+      { kind: 'jugg', n: 1, text: 'Build a Juggernaut', at: 'foundry',
+        count: (P) => (P.madeBots && P.madeBots.juggernaut) || 0,
+        hint: 'Tap the Bot Foundry → <b>Order bots</b>: Juggernaut <b>+1</b>. The Titanium is in your Command Base.',
+        ui: "#sh-orders .order-row[data-k='juggernaut'] [data-d='1']" },
+      { kind: 'climb', n: 1, text: 'Climb the mesa with it',
+        count: (P, S) => { const m = S.mission.mesa; return m && S.bots.some((u) => !u.dead && u.owner === 0 && u.type === 'juggernaut' && dist2(u.x, u.y, m.x + 0.5, m.y + 0.5) <= m.r * m.r && S.elev[tIdx(Math.floor(u.x), Math.floor(u.y))] === S.elev[tIdx(m.x, m.y)]) ? 1 : 0; },
+        hint: 'Click the Juggernaut, then <b>right-click</b> the top of the mesa, northeast of your base. It finds its own way up.' },
+      { kind: 'mesa', n: 1, text: 'Take the Outpost on the mesa',
+        count: (P, S) => { const m = S.mission.mesa; return m && !S.buildings.some((b) => !b.dead && b.owner === 1 && b.type === 'outpost' && b.x === m.x && b.y === m.y) ? 1 : 0; },
+        hint: 'Click the Juggernaut, then <b>right-click</b> the red Outpost. Lost it? Build another: you have Titanium for three.' },
     ],
   },
   {

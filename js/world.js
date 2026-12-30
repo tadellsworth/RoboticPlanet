@@ -5011,6 +5011,7 @@ function advStep(dt) {
 function advNeeds(b, out) {
   if (typeof plateNeeds === 'function') plateNeeds(b, out);
   if (typeof partsNeeds === 'function') partsNeeds(b, out);
+  if (typeof jugNeeds === 'function') jugNeeds(b, out);
 }
 /** Their state in the game's fingerprint (hashState). */
 function advHash(int, num, str) {
@@ -5018,6 +5019,7 @@ function advHash(int, num, str) {
   if (typeof tiHash === 'function') tiHash(int, num, str);
   if (typeof plateHash === 'function') plateHash(int, num, str);
   if (typeof partsHash === 'function') partsHash(int, num, str);
+  if (typeof jugHash === 'function') jugHash(int, num, str);
 }
 /** Their fields in a save o (checkSaveIn): bad() refuses it. Asked of every save, with the switch on or off. */
 function advCheckSave(o, bad) {
@@ -5028,6 +5030,7 @@ function advCheckSave(o, bad) {
   if (typeof tiCheckSave === 'function') tiCheckSave(o, bad);
   if (typeof plateCheckSave === 'function') plateCheckSave(o, bad);
   if (typeof partsCheckSave === 'function') partsCheckSave(o, bad);
+  if (typeof jugCheckSave === 'function') jugCheckSave(o, bad);
 }
 
 /** The resources a building of `type` gathers: its own, plus for Ore Mines uranium in a Nuclear race and Titanium where it is in the game (those first). */
@@ -6256,7 +6259,7 @@ function addBot(owner, type, x, y) {
     task: null, carry: null, carryN: 0, hp: maxHp, maxHp,
     inside: 0, cd: 0, fight: 0, scanT: 0, idleT: 0, face: 0, busy: 0, bat: 100,
   };
-  if (type === 'warbot' || BOTS[type].flank || BOTS[type].railgun) bot.ammo = botMag(type, owner);
+  if (type === 'warbot' || BOTS[type].flank || BOTS[type].railgun || BOTS[type].jugg) bot.ammo = botMag(type, owner);
   if (botTank(type)) bot.gel = botTank(type, owner).cap;
   if (BOTS[type].shield) { bot.sh = refitVal(owner, type, 'shield'); bot.shAim = 0; }
   S.bots.push(bot);
@@ -6266,6 +6269,7 @@ function addBot(owner, type, x, y) {
 }
 
 function enterBuilding(bot, b) {
+  if (BOTS[bot.type].jugg) return; // (too big: js/juggernaut.js)
   bot.march = 0;
   bot.inside = b.id;
   bot.x = b.x + 0.5; bot.y = b.y + 0.5;
@@ -8455,6 +8459,7 @@ function taskRefs(task, id) {
 function killBot(bot, quiet) {
   if (bot.dead) return;
   if (S.contingency && !quiet && typeof contFell === 'function') contFell(bot); // (into a Crucible near by: js/contingency-units.js)
+  if (bot.j && !quiet && typeof jugFell === 'function') jugFell(bot); // (js/juggernaut.js)
   // A warbot carrying loot drops its crate where it falls (anyone's warbots can pick it up).
   if (bot.loot && typeof addLoot === 'function' && inMap(Math.floor(bot.x), Math.floor(bot.y))) { addLoot(Math.floor(bot.x), Math.floor(bot.y), { [bot.loot]: 1 }); bot.loot = null; }
   // A Crawler wrecked on the move spills the goods it was carrying. (A plane's load is lost with it.)

@@ -23,7 +23,7 @@
 // Usage: node tools/parts-test.js
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'titanium', 'plate', 'parts'];
+const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'titanium', 'plate', 'parts', 'juggernaut'];
 const source = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
 const script = new vm.Script(source);
 const T0 = Date.now();

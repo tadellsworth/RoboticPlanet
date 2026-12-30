@@ -28,7 +28,7 @@ const SALT = {
   fades: 180, // s a trail lasts
   hold: 20, crack: 10, heal: 0.1, // what one spot carries, when it cracks, and what it recovers a second
   stuck: 10, climb: 1.4, closes: 240, // s a robot is stuck in a hole (the last of them climbing out), and till the hole closes
-  weight: { worker: 1, hauler: 1, agribot: 1, paver: 1, skirmisher: 1, warbot: 2, torch: 2, arccaster: 2, railgunner: 3, rainmaker: 3, landbeacon: 3, truck: 3, tanker: 3, grader: 3, carrier: 4, quartermaster: 4, crucible: 4, bulwark: 5, roadtrain: 5, crawler: 6, tunneler: 6 },
+  weight: { worker: 1, hauler: 1, agribot: 1, paver: 1, skirmisher: 1, warbot: 2, torch: 2, arccaster: 2, railgunner: 3, rainmaker: 3, landbeacon: 3, truck: 3, tanker: 3, grader: 3, carrier: 4, quartermaster: 4, crucible: 4, bulwark: 5, roadtrain: 5, crawler: 6, tunneler: 6, juggernaut: 8 },
   blast: 11, big: 1, // what a blast adds to the tiles in it, and from what reach (tiles) on it breaks those at its heart at once
   shot: 1, far: [1.7, 4.2], // what a shot at it adds, and from how far off robots shoot
   wide: 0.12, asks: 5, // Spread Out: how much dearer a spot gets for each unit of weight already due to cross it; how many robots look for their way in one tick

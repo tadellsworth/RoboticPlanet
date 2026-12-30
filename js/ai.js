@@ -211,6 +211,7 @@ function aiAnswers(p, wb, army) {
     want.arccaster += Math.min(3, Math.ceil(((them.bulwark || 0) + theirArmy / 8) / 2));
     want.railgunner += Math.min(2, them.bulwark || 0);
   }
+  if (them.juggernaut) want.railgunner += 3 * them.juggernaut; // (what hurts one most)
   if ((them.railgunner || 0) + (them.arccaster || 0) >= 2) want.skirmisher += Math.min(4, (them.railgunner || 0) + (them.arccaster || 0));
   if ((them.skirmisher || 0) >= 4) want.skirmisher = Math.min(want.skirmisher, 1);
   let room = Math.floor(army / 2);
@@ -551,7 +552,7 @@ function aiFrost(p, lvl) {
   }
 }
 
-function aiArmyOf(q) { let n = 0; if (q >= 0) for (const u of S.bots) if (!u.dead && u.owner === q && isArmy(u)) n++; return n; }
+function aiArmyOf(q) { let n = 0; if (q >= 0) for (const u of S.bots) if (!u.dead && u.owner === q && isArmy(u)) n += u.type === 'juggernaut' ? JUGG.worth : 1; return n; }
 
 /**
  * Rival p's difficulty settings with its doctrine applied (later or earlier attacks, bigger or smaller). The attack
@@ -1653,7 +1654,7 @@ function aiThink(p) {
   // Machine Shop it took stands still, and so does a Mill taken by a rival below Commander: AI_TI.)
   if (advOn() && !few) for (const b of me) {
     if (!b.built || (b.type !== 'platemill' && b.type !== 'machineshop')) continue;
-    const rest = b.type === 'machineshop' || !aiTiOn(p) || forBridge || forFoundry || labSave || (aiRailSaving(P) && P.railRest && !(P.homeCall > S.time));
+    const rest = b.type === 'machineshop' || !aiTiOn(p) || forBridge || forFoundry || labSave || (aiRailSaving(P) && P.railRest && !(P.homeCall > S.time)) || (typeof jugSaving === 'function' && jugSaving(p)); // (saving for a Juggernaut: js/juggernaut.js)
     if (!!b.paused !== !!rest) setPaused(b, rest);
   }
   for (const b of me) {
@@ -1937,6 +1938,7 @@ function aiThink(p) {
       else if (next && !['skirmisher', 'arccaster', 'railgunner'].some(ordered)) b.orders[next] = 1;
       else if ((kinds.torch || 0) < wantT && !ordered('torch') && !botBanned(p, 'torch') && goodTotal(p, 'fuel') >= 3) b.orders.torch = 1;
     }
+    if (typeof jugRival === 'function' && !handsFirst) jugRival(p, b); // (a Juggernaut late in the game: js/juggernaut.js)
     // An attack held back by enemy guns (P.shieldWant, in the last minute): a Bulwark to lead the next one, if it has
     // none, whatever the size of its army.
     if (S.mode !== 'colony' && S.time - (P.shieldWant ?? -999) < 60 && !(kinds.bulwark > 0) && !(b.orders.bulwark > 0) && !botBanned(p, 'bulwark')) b.orders.bulwark = 1;
