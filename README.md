@@ -8916,6 +8916,7 @@ js/net.js                 multiplayer: the connection to the relay (rooms, recon
 js/mpui.js                multiplayer screens: host, join, the lobby, the in-game banner, pause and leave
 js/medals.js              the medal beside a player's name: the picker, and what the lobby and the list show
 js/friends.js             friends: the Friends screen, who is online, invitations, Add friend in the lobby
+js/skins.js               skins: paint for army robots and the Command Base, earned with medals; the picker under Your account
 js/playercard.js          the player card: rank, record and best medals, from a name in the lobby or Your account
 js/coop.js                shared colony co-op: the partner's cursor, pings, who-placed-what badges and log lines, roles
 js/feedback.js            Send feedback: the form (main menu and pause menu) that posts to the relay's /feedback
@@ -9604,6 +9605,15 @@ the day's 13,000 GB-s an hour, so about 28 hours of games a day in all). *Either
 as before (no `open` cap, no `/online`: the number, list and switch don't show). *Taking it back:* delete the `BOARD` binding
 alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must stay (that file says how). Tests: `node relay/test/board.test.mjs`,
 `node tools/net-retry-test.js`, `node tools/open-games-e2e.js`, `node tools/host-settings-e2e.js`, `node tools/net-busy-e2e.js`.
+
+**Skins** (`js/skins.js`; `SKINS` in `js/defs.js`: id, name, the medal that unlocks it). Eight paint schemes for the robots in `SKIN_BOTS` and the
+Command Base (`lander`), looks only. There is no art to load: `skinArt(art, owner, frames)` gives the map's drawing a painted copy of the picture, made at run time
+(`skinPaint`, one picture at a time, all of a robot's frames before any is shown) and kept on the art as `art.skins[id]`. Where `@0` and `@1` differ are the team lights,
+which stay (deeper on the pale skins, `SKIN_PALE`); wheels, treads and colored parts stay too. Morning, evening and night: `skinTod` paints the day's colors lit
+like the re-lit picture. A colony's skin is `S.players[p].skin`, set by the order `wear` (`skinTick`, once a game and when the pick changes), so everyone in a multiplayer
+game, a recording and a save has it and the relay knows nothing of it; it is not in `hashState`. The pick is `terrafall.skin`, saved with the account. A new skin: a line in
+`SKINS`, its paint in `SKIN_PAINT`, then `node tools/skin-cards.js <url>` for its picture (`art/skins/<id>.webp`). Not painted: icons, Dry Suits (ocean maps), space craft, a
+packed-up Command Base on its truck.
 
 **Medals beside names** (`js/medals.js`, `relay/src/medals.js`, `art/medals/<id>.webp`). Each player has one: `#mp-medal`
 beside the name on the Multiplayer screen opens the picker (`#mp-medals`); the first time it's a random one of the 16 free

@@ -2118,6 +2118,10 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 .ac-show section { min-width: 0; display: flex; flex-direction: column; }
 #screen-account:not(#z) .ac-show h3 { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 0; border: 0; font: 600 15px/1.3 var(--mdisp); letter-spacing: 0.08em; text-transform: uppercase; color: #ffb08f; } #screen-account:not(#z) .ac-show h3 span { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .ac-show h4 { margin: 6px 0 2px; font: 600 12.5px/1.3 var(--mdisp); color: var(--muted); }
+.ac-show .ac-skbox { grid-column: 1 / -1; } .ac-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; } @media (min-width: 900px) { .ac-skins { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+.ac-skins button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0 4px 7px; color: #fff; background: rgba(4, 7, 15, 0.5); border: 1px solid rgba(180, 185, 201, 0.18); cursor: pointer; } .ac-skins button:hover { border-color: rgba(180, 185, 201, 0.5); }
+.ac-skins img { width: 100%; max-width: 118px; aspect-ratio: 1; object-fit: contain; } .ac-skins b { font: 600 13px/1.2 var(--mdisp); } .ac-skins small { font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+.ac-skins .on { border-color: var(--mc); background: rgba(255, 107, 74, 0.14); } .ac-skins .on small { color: #ffb08f; } .ac-skins .off img { filter: brightness(0.6); } .ac-skins .off b { color: var(--muted); }
 .ac-mg { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 3px; } @media (min-width: 900px) { .ac-mg { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
 .ac-mg button { padding: 3px; aspect-ratio: 1; background: none; border: 1px solid transparent; cursor: pointer; } .ac-mg button:hover { border-color: rgba(180, 185, 201, 0.35); }
 .ac-mg .medal:not(#z) { display: block; width: 100%; height: 100%; margin: 0; } .ac-mg .off .medal { filter: grayscale(1) brightness(0.55); opacity: 0.6; }

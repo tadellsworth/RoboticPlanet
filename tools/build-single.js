@@ -101,6 +101,7 @@ const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) 
 const code = scripts.map((src) => (src === 'art/art-manifest.js'
   ? `const ART_MANIFEST = ${JSON.stringify(inlined)};\n${Object.entries(sandbox.LAND).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`).join('\n')}`
   : src === 'js/medals.js' ? `window.MEDAL_ART = ${JSON.stringify(Object.fromEntries(fs.readdirSync(path.join(root, 'art/medals')).map((f) => [f.replace('.webp', ''), webp('medals/' + f)])))};\n${read(src)}`
+  : src === 'js/skins.js' ? `window.SKIN_ART = ${JSON.stringify(Object.fromEntries(fs.readdirSync(path.join(root, 'art/skins')).map((f) => [f.replace('.webp', ''), webp('skins/' + f)])))};\n${read(src)}`
   : src === 'js/playercard.js' ? `window.CARD_PIC = ${JSON.stringify(webp('card/banner.webp'))};\n${read(src)}`
   : src === 'js/planet-slab.js' ? `window.PLANET_ART = ${JSON.stringify(Object.fromEntries(fs.readdirSync(path.join(root, 'art/planet')).map((f) => [f.replace('.webp', ''), webp('planet/' + f)])))};\n${read(src)}`
   : read(src))).join('\n;\n');

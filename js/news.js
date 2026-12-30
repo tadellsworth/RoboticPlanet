@@ -18,7 +18,8 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-30', when: 'December 30', title: 'A new map: The Sunlit Reef', items: [
+  { at: '2026-12-30', when: 'December 30', title: 'Skins, and a new map: The Sunlit Reef', items: [
+    ['Skins to earn', 'Eight paint schemes for your army robots and Command Base. Each one unlocks with a medal. Pick yours under Your account.', { card: 'skins', name: 'Skins', line: 'Paint your army, from camo to gold' }],
     ['The Sunlit Reef', 'A new ocean map for two, in bright, shallow water. Coral reefs block submarines at low tide. At high tide submarines and torpedoes go straight over them.', { card: 'sunlit-reef', name: 'The Sunlit Reef', line: 'Reefs that open at high tide' }],
     ['Break the Reef', 'Pikes and Torches break a way through coral. It grows back after 8 minutes.', 'small'],
     ['A whale shark, manta rays and dolphins', 'The Sunlit Reef is full of animals: turtles, sharks, octopuses, jellyfish, crabs and hundreds of bright fish. They are only scenery.', 'small'],

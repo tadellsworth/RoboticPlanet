@@ -212,7 +212,10 @@ To do when it's picked up:
 - Steam's rules on the Ko-fi link, and on premium skins for donors (see Skins).
 - Builds for Windows and Mac, and whether achievements and friends' invitations go through Steam.
 
-## Skins (owner's idea, Dec 27 2026; for the future, not started)
+## Skins (owner's idea, Dec 27 2026)
+
+**Earned skins are in** (Dec 30 2026, README *Skins*): eight, each unlocked by a medal. The owner turned down Tiger (Colonel) and Murmur Hide
+(Exterminator) and liked the rest; replacements for those two medals wait for a pick. Premium ones wait for a way to pay. The notes from before:
 
 The owner: "some custom skins for users who surpass certain levels / achievements, and then some premium skins for donors."
 
@@ -2920,6 +2923,11 @@ army's card in three clicks, with **Defend a front** and **Push to a line**; Dec
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
 - **Sea commander**: runs the Destroyers, keeps a lane open or blockades one.
+- **Air, Missile and Sea commanders** (the owner, Dec 29 2026: "have the commanders help me with things like bomb infrastructure, or auto launch missiles on
+  mortar fields in sight, or any other creative ideas you may have"). Today a commander uses no bombers, Missiles or ships. Proposal sent; not started.
+  Air: bomb one kind of target (supply roads and rail, factories, air defenses), support an army, burn farms with napalm. Missile: fire at a list
+  the player ticks (Mortar Pits in sight first), save some, ask before a nuclear one. Sea: hold water, blockade, shell a coast, escort ferries.
+  All: only at what the player can see (fog), a reserve of Fuel, Ammo and Missiles, never through Flak without asking.
 - **Air support**: may call the bombers on its front, off unless allowed, up to a limit the player sets.
 - **Siege**: surrounds a strong base, cuts its roads, wears it down with Mortar Pits (the player approves building).
 - **Fall back to a line**: an orderly retreat to a line the player draws, Bulwarks covering the rear.

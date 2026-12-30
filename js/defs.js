@@ -4296,3 +4296,9 @@ const ALLY_SAYS = {
 };
 /** The ALLY_SAYS lines that are news, not the ally's voice: their message kind. */
 const ALLY_PLAIN = { arrived: 'good', lost: 'bad' };
+
+/* The skins (js/skins.js; looks only): what each is called and the medal that unlocks it (js/medals.js). */
+const SKINS = {
+  camo: { name: 'Field Camo', medal: 'sergeant' }, winter: { name: 'Winter', medal: 'captain' }, parade: { name: 'Parade Black', medal: 'general' }, gold: { name: 'Black and Gold', medal: 'warmaster' },
+  hazard: { name: 'Hazard', medal: 'doomsday' }, pathfinder: { name: 'Pathfinder', medal: 'every' }, ivory: { name: 'Ivory Crown', medal: 'conqueror' }, torn: { name: 'Last Standing', medal: 'onecolony' },
+};

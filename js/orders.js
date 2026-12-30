@@ -42,6 +42,8 @@ function rivalDifficultyTargets() {
 }
 
 const ORDERS = {
+  /** Wear a skin, '' for none (js/skins.js): only for show, so nothing else asks about it and hashState doesn't hold it. */
+  wear(p, id) { if (!human(p) || (id && !ownKey(SKINS, id))) return false; S.players[p].skin = id; return true; },
   rivalDifficulty(p, diff) {
     if (rivalDifficultyFixed() || S.winner >= 0 || !human(p) || !ownKey(DIFFICULTY, diff)) return false;
     if (typeof MP !== 'undefined' && MP.on) {
@@ -1080,7 +1082,7 @@ const ORDER_KINDS = {
 /** (the tables an argument may be a key of, or one of) */
 const ORDER_TABLES = { DIFFICULTY, WF_PRESETS, WF_ROW, TECHS, REFITS, BOTS, AG_ORDERS, CMD_GOALS, DROPS: LIFT.drops, CARS: CAR_KINDS, TRAIN_UPS: TRAIN_UP_KS, ALLY_KINDS, STANCES: AGROUP.stances, TF_TOOLS, ROAD_CREWS };
 const ORDER_ARGS = {
-  rivalDifficulty: 'DIFFICULTY', contQuit: '', contCard: 'n n? n?', lend: 'n on', surrender: 'n?',
+  wear: 'text', rivalDifficulty: 'DIFFICULTY', contQuit: '', contCard: 'n n? n?', lend: 'n on', surrender: 'n?',
   // a building's panel
   prio: 'id low|normal|high', smode: 'id normal|fill|empty', accept: 'id GOOD', pmode: 'id marked|all', autoSupply: 'id on', keep: 'id GOOD n', ammoKeep: 'id n', cap: 'id GOOD n',
   fmode: 'id mode', omode: 'id turns|first', pause: 'id on', selfRun: 'id on', selfRunAll: 'on', cancelMove: 'id', pack: 'id', gate: 'id on?', mdAim: 'id id?', mdKit: 'id n n', mdSend: 'id GOOD on', mdAuto: 'id', mdReserve: 'id GOOD n',
