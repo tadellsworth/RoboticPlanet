@@ -41,6 +41,30 @@ function rivalDifficultyTargets() {
   return S.players.filter((r) => r.ai && !r.out && !r.absent && !isWild(r.id) && !humanColonies?.has(r.id));
 }
 
+/**
+ * Horde's Waves level changed during the game (the pause menu, ORDERS.rivalDifficulty): the waves from the next one on are
+ * the new level's; those already out or waiting in the Maw stay as they are, and so does the countdown running. Horde's
+ * records and achievements count only for a game kept at one level (the owner, Dec 30 2026): H.was is the level it started
+ * at once changed (hordeMixed), H.wasN the wave then; set back before another wave is out, it's as if never changed.
+ * Not in a co-op scenario (its goals set the level).
+ */
+function hordeLevelFixed() { return !S.horde || !!S.scen || rivalDifficultyFixed(); }
+function hordeRelevel(p, lv) {
+  const H = S.horde, was = H.lv;
+  if (hordeLevelFixed() || !hordeLevelOn(lv)) return false;
+  if (lv === was) return true;
+  const ended = !hordeEndless() && H.n >= H.of;
+  if (!H.was) { H.was = was; H.wasN = H.n; } else if (H.was === lv && H.wasN === H.n) { delete H.was; delete H.wasN; }
+  // (a Fixed game past its last wave on Warlord stays Endless: that wave can't be cleared again)
+  if (hordeEndless() && H.n >= H.of) H.goal = 'endless';
+  H.lv = lv;
+  if (ended && hordeEndless()) H.at = Math.max(H.at, S.time + hordeGap(H.n + 1, lv)); // (the last wave was the last: a full countdown to one more)
+  S.difficulty = lv;
+  const who = typeof MP !== 'undefined' && MP.on ? `${playerName(p)} set the waves to ${DIFFICULTY[lv].label}` : `The waves are now ${DIFFICULTY[lv].label}`;
+  hordeSay(`${who}, from wave ${H.n + 1} on.${hordeEndless() && H.goal !== 'endless' ? ' Warlord is always Endless.' : ''}${hordeMixed() ? ' Records and achievements no longer count in this game.' : ' Records and achievements count again.'}`, undefined, undefined, 'info');
+  return true;
+}
+
 const ORDERS = {
   /** Wear a skin, '' for none (js/skins.js): only for show, so nothing else asks about it and hashState doesn't hold it. */
   wear(p, id) { if (!human(p) || (id && !ownKey(SKINS, id))) return false; S.players[p].skin = id; return true; },
@@ -51,6 +75,7 @@ const ORDERS = {
       const host = MP.humans.find((seat) => !mpAI(seat, MP.turn));
       if (ORDER_BY < 0 || ORDER_BY !== host || mpCol(ORDER_BY) !== p) return false;
     } else if (p !== 0) return false;
+    if (S.horde) return hordeRelevel(p, diff); // (Horde has no rivals: the level of its waves)
     const rivals = rivalDifficultyTargets();
     if (!rivals.length) return false;
     if (S.difficulty === diff) return true;

@@ -1810,6 +1810,11 @@ it, so switching to Hard for the last minute of a win earns no Hard win. Hidden 
 (`rivalDifficultyFixed`): Missions (the level picked in the mission list), Contingency battles (Ironman or not) and
 Observer mode.
 
+In Horde the row is **Wave difficulty**, and the same order goes to `hordeRelevel` (`js/orders.js`): `S.horde.lv` changes from the next
+wave on (what is out, waiting or counting down stays), and `S.horde.was` keeps the level it started at: Horde's records and
+achievements count only for a game kept at one level (`hordeMixed`), and setting it back before another wave is out clears it. A Fixed game taken past wave 20 on Warlord stays Endless. Not in co-op scenarios. Test:
+`node tools/horde-level-test.js`.
+
 Solo games keep up to five minute-by-minute restore points on this device. Pick a point under **Restore points** in the pause menu (each listed by its game time and how long ago it was kept) and choose **Restore** to confirm. The same history is available after defeat or from the main menu. **Continue** also saves when you leave.
 Besides the autosave there are five named **save slots** (pause menu **Save → Slots**, main menu **Saved games**), and
 the main menu's **Continue** card names what it will resume: the newest of them all.

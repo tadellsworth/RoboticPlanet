@@ -35108,7 +35108,7 @@ function hashState() {
   if (S.sn) { const F = S.sn; int(-91); int(F.w); num(F.next); int(F.n); int(F.warned); int(F.cl); } // (The Hard Crossing's seasons: FROST)
   if (S.ecl) { const E = S.ecl; int(-72); num(E.next); int(E.n); num(E.t0); num(E.t1); int(E.dark); for (const id of E.pack) int(id); } // (the Ring eclipse: ECLIPSE)
   if (S.cd) { const C = S.cd; int(-71); num(C.next); int(C.n); if (C.pod) { int(C.pod.x); int(C.pod.y); num(C.pod.at); int(C.pod.n); int(C.pod.down); } } // (the Carrier drop: CARRIER_DROP)
-  if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)
+  if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); if (H.was) { str(H.lv); str(H.was); int(H.wasN); str(H.goal); } } // (Horde's waves)
   if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); int(C.guns0 || 0); int(C.upT || 0); int(C.jamT || 0); int(C.foeLost1 || 0); if (C.hung) for (const k of [0, 1]) { int(C.hung[k] || 0); int(C.warn[k] || 0); } if (C.tx) for (const T of C.tx) for (const g in T) { str(g); int(T[g]); } if (C.ship) for (const x of C.ship) { int(x.p); int(x.q); str(x.g); int(x.n); num(x.at); } if (C.shipT) for (const k in C.shipT) { int(+k); num(C.shipT[k]); } if (C.hull) { int(C.hull.x); int(C.hull.y); } if (C.dig) for (const d of C.dig) { int(d.x); int(d.y); num(d.w); int(d.stop || 0); } if (C.res) for (const k in C.res) { str(k); int(C.res[k]); } if (C.resT) for (const k in C.resT) { int(+k); num(C.resT[k]); } str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
   for (const it of S.planQ || []) if (it[0] === 'g') { int(-62); int(it[1]); int(it[2]); } // (Walls waiting for their goods to become Gates: ORDERS.gate)
@@ -39362,6 +39362,8 @@ function hordeNewKinds(n) {
   for (const t in w) if (!b[t] && t !== 'harrow') out.push(BOTS[t].plural);
   return out;
 }
+/** Was the Waves level changed during this game (hordeRelevel in js/orders.js)? Then no Horde records or achievements. */
+function hordeMixed() { return !!(S.horde && S.horde.was); }
 /** Is this an Endless game (never won by the count: the Endless goal, or Warlord)? */
 function hordeEndless() { const H = S.horde; return !!H && (H.goal === 'endless' || !!hordeLevel(H.lv).endless); }
 

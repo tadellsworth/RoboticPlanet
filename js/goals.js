@@ -559,7 +559,7 @@ function metaEarn(id) {
  */
 function metaHordeTick(A, P) {
   const H = S.horde;
-  if (!H) return;
+  if (!H || hordeMixed()) return; // (only a game kept at one Waves level: hordeRelevel)
   const c = H.cleared || 0;
   if (c >= 10) metaEarn('horde-10');
   if (hordeEndless() && c >= 15) metaEarn('horde-15');
@@ -585,17 +585,17 @@ function metaHordeTick(A, P) {
 
 /** Horde's end (from metaGameOver): the wins' achievements, and a Fixed win's time (alone and co-op apart). */
 function metaHordeOver(g) {
-  const H = S.horde, won = S.winner === ME || allies(S.winner, ME);
+  const H = S.horde, lv = H.lv, won = S.winner === ME || allies(S.winner, ME);
   if (g.f.ended || !metaWatched() || metaAssisted()) return;
   g.f.ended = 1; META.gamesDirty = true;
-  if (!won) return;
+  if (!won || hordeMixed()) return; // (kept at one level: hordeRelevel)
   const coop = typeof MP !== 'undefined' && MP.on;
   if (H.won === 'waves') {
     metaEarn('horde-fixed');
-    const R0 = metaRecords(), key = coop ? 'hordeCoop' : 'horde', row = R0[key] = R0[key] && typeof R0[key] === 'object' ? R0[key] : {}, t = Math.floor(S.time), old = row[H.lv];
-    if (!old || t < old.t) { row[H.lv] = { t, at: Date.now() }; META.recDirty = true; g.f.hordeFast = { lv: H.lv, t, was: old ? old.t : null, coop }; }
+    const R0 = metaRecords(), key = coop ? 'hordeCoop' : 'horde', row = R0[key] = R0[key] && typeof R0[key] === 'object' ? R0[key] : {}, t = Math.floor(S.time), old = row[lv];
+    if (!old || t < old.t) { row[lv] = { t, at: Date.now() }; META.recDirty = true; g.f.hordeFast = { lv, t, was: old ? old.t : null, coop }; }
   }
-  if (diffAtLeast('hard', H.lv)) metaEarn('horde-hard');
+  if (diffAtLeast('hard', lv)) metaEarn('horde-hard');
   if (H.won === 'maw') metaEarn('horde-maw');
   if (coop) metaEarn('horde-coop');
 }

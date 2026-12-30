@@ -26,6 +26,7 @@ const NEWS = [
     ['Missile, Air and Sea commanders', 'They fire your Silos, send your bombers and lead your warships and submarines. Tick what to go for at the top right. Nuclear launches always ask you first.', 'small'],
     ['Commanders back up your armies', 'When an army with a commander attacks, Missiles and bombs hit the guns in front of it and cut the road behind them.', 'small'],
     ['Armies that march in order', 'A commander on Push sets off sooner, keeps Bulwarks in front and Railgunners behind, and avoids or destroys new Mortar Pits on the way.', 'small'],
+    ['Change the waves in Horde', 'Pause menu → Wave difficulty sets a new level during a Horde game, from the next wave on. Records count only if you keep one level.', 'small'],
     ['Bombers that come home', 'The Air commander sends no bomber where Flak would shoot it down, and calls one back if more Flak appears.', 'small'],
     ['Bomb a road', 'Pick an enemy road or track as a Vulcan Bomber\'s target to tear it up.', 'small'],
     ['Skins to earn', 'Ten paint schemes for your army robots and Command Base. Each one unlocks with a medal. Pick yours under Your account.', { card: 'skins', name: 'Skins', line: 'Paint your army, from camo to gold' }],

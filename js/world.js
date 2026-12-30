@@ -8906,7 +8906,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.horde != null) {
     const H = o.horde, num = (v) => Number.isFinite(v);
     if (!obj(H) || o.mode !== 'colony' || !ownKey(DIFFICULTY, H.lv) || !['fixed', 'endless'].includes(H.goal) || !['p', 'of', 'n', 'at', 'cleared', 'kills', 'maw'].every((k) => num(H[k]))) bad();
-    if (!Array.isArray(H.q) || H.q.length > hordeQueueMost(H.lv) || !H.q.every((e) => obj(e) && ownKey(BOTS, e.t) && BOTS[e.t].wild && Number.isInteger(e.n) && Number.isInteger(e.l) && e.l >= 0)) bad();
+    if (!Array.isArray(H.q) || H.q.length > Math.max(...Object.keys(HORDE.levels).map(hordeQueueMost)) || !H.q.every((e) => obj(e) && ownKey(BOTS, e.t) && BOTS[e.t].wild && Number.isInteger(e.n) && Number.isInteger(e.l) && e.l >= 0)) bad();
     if (!Array.isArray(H.open) || !H.open.every(Number.isInteger)) bad();
     if (H.over != null && !(obj(H.over) && Object.keys(H.over).every((t) => ownKey(BOTS, t) && BOTS[t].wild && Number.isInteger(H.over[t]) && H.over[t] > 0))) bad();
     if (!Array.isArray(H.lanes) || !H.lanes.every((l) => Array.isArray(l) && l.every((w) => Array.isArray(w) && w.length === 3 && Number.isInteger(w[0]) && Number.isInteger(w[1]) && w[0] >= 0 && w[1] >= 0 && w[0] < o.W && w[1] < o.H && num(w[2])))) bad();
@@ -8915,6 +8915,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (H.ps != null && !(Array.isArray(H.ps) && H.ps.length >= 1 && H.ps.length <= 4 && H.ps.every((p) => Number.isInteger(p) && p >= 0 && p < o.players.length))) bad();
     if (H.laneP != null && !(Array.isArray(H.laneP) && H.laneP.length === H.lanes.length && H.laneP.every((p) => Number.isInteger(p) && p >= 0 && p < o.players.length))) bad();
     if (H.won != null && !['maw', 'waves'].includes(H.won)) bad();
+    if (H.was != null && !(ownKey(HORDE.levels, H.was) && ownKey(HORDE.levels, H.lv) && Number.isInteger(H.wasN))) bad(); // (the level it started at: hordeRelevel)
   }
   // A co-op scenario (S.scen: see js/scenarios.js): a known one, its level, plain numbers and its goals met.
   if (o.scen != null) {
