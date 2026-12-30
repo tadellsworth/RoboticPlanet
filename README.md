@@ -5259,7 +5259,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     cost (seconds under each gun, and while the thing falls), the walk and how long the last stretch really is; the best
     few are path-found out of the guns' reach and clear of the enemy army. A gun on the outside is taken first when that
     is cheaper than running past it. Where every walk there leads under guns, those count too, and the first of them is the target (`cmdGate`).
-    On the march it looks `CMD.watch.ahead` tiles on each second (`cmdWatched`): a gun it didn't know of when it set off (`ord.kg`) makes it think again: round it,
+    On the march it looks `CMD.watch.ahead` tiles on each second (`cmdWatched`): a gun it didn't know of when it set off (`ord.kg`) makes it think again: around it,
     at it first, or home (`trap`). Not on a path you drew.
   - *Places* (`cmdPlaces`): each robot on the flag has its own (`task.cx`, `cy`): Bulwarks in front, Railgunners and Arc
     Casters behind, Skirmishers on the flanks; `cmdUnit` (from `warbotAct`) walks it there, keeps the ranks together on
