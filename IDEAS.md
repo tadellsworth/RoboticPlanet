@@ -214,8 +214,8 @@ To do when it's picked up:
 
 ## Skins (owner's idea, Dec 27 2026)
 
-**Earned skins are in** (Dec 30 2026, README *Skins*): eight, each unlocked by a medal. The owner turned down Tiger (Colonel) and Murmur Hide
-(Exterminator) and liked the rest; replacements for those two medals wait for a pick. Premium ones wait for a way to pay. The notes from before:
+**Earned skins are in** (Dec 30 2026, README *Skins*): ten, each unlocked by a medal. The owner turned down Tiger, Murmur Hide,
+Bone Hunter and Acid Splash. Premium ones wait for a way to pay. The notes from before:
 
 The owner: "some custom skins for users who surpass certain levels / achievements, and then some premium skins for donors."
 

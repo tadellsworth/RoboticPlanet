@@ -132,6 +132,11 @@ const SKIN_PAINT = {
     const r = skinHash(Math.floor((x * 0.8 + y * 0.6) / 19), Math.floor((x * 0.45 - y * 0.9) / 25), 5);
     put(1, 'dfe6ea'); if (r > 0.7) put(1, '8d9aa6'); else if (r < 0.13) put(1, '4c5965');
   },
+  desert(put, x, y) {
+    const q = (x * 0.55 + y) / 30 + 1.3 * (skinFb(x / 40, y / 40, 6) - 0.5) + 50, t = Math.abs(q - Math.floor(q) - 0.5) * 2;
+    put(1, 'c9ae7c'); put(skinStep(0.66, 0.72, t), '7a5a35'); put(skinStep(0.9, 0.94, t), '3d2f22');
+  },
+  crimson(put, x, y, f) { const d = Math.abs(y); put(1, '7c1a1e'); if (d < 9) put(1, '1b1a1d'); if (Math.abs(d - 10.5) < 1.2) put(1, 'e8dfc8'); if (f < 0.13) put(1, '1b1a1d'); },
   parade(put, x, y) { put(1, '23272e'); put(1 - skinStep(3.4, 4.2, Math.abs(Math.abs(y) - 7)), 'e8e6de'); },
   gold(put, x, y, f, e, bld, hw) {
     put(1, '1b1a1c'); put(skinStep(0.4, 1.4, e) * (1 - skinStep(3.2, 4.4, e)), 'e0ac3c');

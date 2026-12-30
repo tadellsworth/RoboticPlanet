@@ -28,7 +28,7 @@ const NEWS = [
     ['Armies that march in order', 'A commander on Push sets off sooner, keeps Bulwarks in front and Railgunners behind, and avoids or destroys new Mortar Pits on the way.', 'small'],
     ['Bombers that come home', 'The Air commander sends no bomber where Flak would shoot it down, and calls one back if more Flak appears.', 'small'],
     ['Bomb a road', 'Pick an enemy road or track as a Vulcan Bomber\'s target to tear it up.', 'small'],
-    ['Skins to earn', 'Eight paint schemes for your army robots and Command Base. Each one unlocks with a medal. Pick yours under Your account.', { card: 'skins', name: 'Skins', line: 'Paint your army, from camo to gold' }],
+    ['Skins to earn', 'Ten paint schemes for your army robots and Command Base. Each one unlocks with a medal. Pick yours under Your account.', { card: 'skins', name: 'Skins', line: 'Paint your army, from camo to gold' }],
     ['The Sunlit Reef', 'A new ocean map for two, in bright, shallow water. Coral reefs block submarines at low tide. At high tide submarines and torpedoes go straight over them.', { card: 'sunlit-reef', name: 'The Sunlit Reef', line: 'Reefs that open at high tide' }],
     ['Break the Reef', 'Pikes and Torches break a way through coral. It grows back after 8 minutes.', 'small'],
     ['A whale shark, manta rays and dolphins', 'The Sunlit Reef is full of animals: turtles, sharks, octopuses, jellyfish, crabs and hundreds of bright fish. They are only scenery.', 'small'],
