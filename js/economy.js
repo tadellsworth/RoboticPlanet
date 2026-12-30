@@ -53,6 +53,8 @@ function ecUse(t, g) {
   if (d.ammo === g || (d.ammoStock && g === 'ammo') || (d.barracks && g === 'plate') || (d.nukeSilo && NUKE.parts[g]) || (d.missile && g === 'warhead')) return 'guns';
   return '';
 }
+/** What building b uses good g for (ecUse), Machine Parts by the buildings that run on them now or are to (partsUsers). */
+function ecUseB(b, g) { return g === 'mparts' ? (partsKind(b) && (b.mpOn !== undefined || partsHere(b)) ? 'upkeep' : '') : ecUse(b.type, g); }
 /** The building types that use good g. */
 function ecUserTypes(g) { return Object.keys(BDEFS).filter((t) => ecUse(t, g)); }
 
@@ -132,7 +134,7 @@ function ecWork() {
     }
     let s = null;
     for (const g of madeGoods(b).concat(BDEFS[b.type].farm ? ['fuel'] : [])) if (gd[g] && mineHas(b, g)) { s = s || ecState(b); if (!gd[g].makers.includes(b)) gd[g].makers.push(b); }
-    for (const g of goods) if (ecUse(b.type, g)) { s = s || ecState(b); gd[g].users.push(b); if (s.k === 'wait' && s.g === g) gd[g].waitB.push(b); }
+    for (const g of goods) if (ecUseB(b, g)) { s = s || ecState(b); gd[g].users.push(b); if (s.k === 'wait' && s.g === g) gd[g].waitB.push(b); }
     if (s) st.set(b.id, s);
   }
   // The stock over the last ten minutes (the statistics history, a sample every HIST_STEP seconds), and now.
@@ -172,12 +174,12 @@ function ecWork() {
   const sinks = new Set();
   for (const g of goods) {
     const D = gd[g], ends = {};
-    for (const b of D.users) { const k = ecUse(b.type, g); if (k !== 'make') ends[k] = (ends[k] || 0) + 1; }
+    for (const b of D.users) { const k = ecUseB(b, g); if (k !== 'make') ends[k] = (ends[k] || 0) + 1; }
     if (D.sites.length || (g === 'cement' && mine.some((b) => !b.built))) ends.sites = (ends.sites || 0) + Math.max(1, D.sites.length);
     const left = Math.max(0, D.used - (factoryUse[g] || 0)), n = Object.values(ends).reduce((a, v) => a + v, 0);
     for (const k in ends) {
       sinks.add(k);
-      const red = k === 'sites' ? D.sites.length > 0 && D.have < 1 : D.users.some((b) => ecUse(b.type, g) === k && st.get(b.id)?.k === 'wait' && st.get(b.id).g === g);
+      const red = k === 'sites' ? D.sites.length > 0 && D.have < 1 : D.users.some((b) => ecUseB(b, g) === k && st.get(b.id)?.k === 'wait' && st.get(b.id).g === g);
       links.push({ a: g, b: k, w: n ? (left * ends[k]) / n : 0, red, sink: true });
     }
   }
@@ -542,11 +544,12 @@ function ecFlowHTML(d, only, focus) {
   // Columns by tier, the ends last; in each, goods ordered by where their inputs sit (fewer crossings).
   const maxT = Math.max(0, ...goods.map((g) => d.tier[g]));
   const cols = [];
-  for (let t = 0; t <= maxT; t++) cols.push(goods.filter((g) => d.tier[g] === t));
+  for (let t = 0; t <= maxT; t++) { const col = goods.filter((g) => d.tier[g] === t); if (col.length || !only) cols.push(col); } // (on This good, no empty columns)
+  const made = cols.length;
   if (sinks.length) cols.push(sinks);
   const pos = {};
   cols.forEach((col, ci) => {
-    if (ci > 0 && ci <= maxT) {
+    if (ci > 0 && ci < made) {
       const y = (g) => { const ins = links.filter((l) => l.b === g && pos[l.a]); return ins.length ? ins.reduce((a, l) => a + pos[l.a].y, 0) / ins.length : 0.5; };
       col.sort((a, b) => y(a) - y(b));
     }
@@ -563,9 +566,9 @@ function ecFlowHTML(d, only, focus) {
   };
   const node = (g) => {
     const p = pos[g];
-    if (EC_SINK[g]) return `<div class="ec-node sink" style="left:${p.x * 100}%;top:${p.y * 100}%"><b>${EC_SINK[g]}</b></div>`;
+    if (EC_SINK[g]) return `<div class="ec-node sink" style="left:clamp(54px, ${p.x * 100}%, calc(100% - 54px));top:${p.y * 100}%"><b>${EC_SINK[g]}</b></div>`;
     const D = d.gd[g], s = ecGoodState(D);
-    return `<button type="button" class="ec-node ${s}${focus === g ? ' focus' : ''}" data-g="${g}" style="left:${p.x * 100}%;top:${p.y * 100}%;--c:${GOOD[g].color}" title="${GOOD[g].name}: ${Math.floor(D.have)} on hand, made ${ecFmt(D.made)} and used ${ecFmt(D.used)} a minute">` +
+    return `<button type="button" class="ec-node ${s}${focus === g ? ' focus' : ''}" data-g="${g}" style="left:clamp(54px, ${p.x * 100}%, calc(100% - 54px));top:${p.y * 100}%;--c:${GOOD[g].color}" title="${GOOD[g].name}: ${Math.floor(D.have)} on hand, made ${ecFmt(D.made)} and used ${ecFmt(D.used)} a minute">` +
       `<span class="ec-nn"><i class="gi ${g}"></i><span class="ec-nt">${GOOD[g].name}</span></span><span class="ec-nv"><b>${Math.floor(D.have)}</b><em class="up">+${ecFmt(D.made)}</em><em class="down">−${ecFmt(D.used)}</em></span></button>`;
   };
   return `<svg class="ec-links" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true">${links.map(path).join('')}</svg>` + goods.map(node).join('') + sinks.map(node).join('');
@@ -658,7 +661,7 @@ function refreshEconomy(now) {
   const rows = (side === 'make' ? D.makers : D.users).slice().sort((a, c) => EC_BAD[d.st.get(a.id)?.k || 'idle'] - EC_BAD[d.st.get(c.id)?.k || 'idle'] || a.id - c.id);
   const page = innerHeight <= 760 ? 6 : 8, lines = [];
   if (side === 'use' && D.sites.length) lines.push(`<button type="button" class="wf-li" data-at="${D.sites[0].id}" style="--c:#ffb24a"><i></i><span><b>${D.sites.length} building site${D.sites.length === 1 ? '' : 's'}</b> waiting for ${G.name}${D.have < 1 ? ', none on hand' : ''}</span></button>`);
-  for (const b of rows) { const q = d.st.get(b.id) || { k: 'idle', s: '' }; lines.push(`<button type="button" class="wf-li" data-at="${b.id}" style="--c:${EC_ST[q.k][1]}"><i></i><span><b>${BDEFS[b.type].name}</b> ${ecEsc(q.s)}</span></button>`); }
+  for (const b of rows) { const q = d.st.get(b.id) || { k: 'idle', s: '' }; lines.push(`<button type="button" class="wf-li" data-at="${b.id}" style="--c:${EC_ST[q.k][1]}"><i></i><span><b>${BDEFS[b.type].name}</b> ${ecEsc(g === 'mparts' && side === 'use' ? partsSay(b) : q.s)}</span></button>`); }
   const pages = Math.max(1, Math.ceil(lines.length / page));
   EC.pg = Math.max(0, Math.min(pages - 1, EC.pg));
   const part = lines.slice(EC.pg * page, EC.pg * page + page);
