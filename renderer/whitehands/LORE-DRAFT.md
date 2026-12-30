@@ -53,9 +53,9 @@ Something the shape of a person, that has been in the dark for a very long time.
 
 | Form | Size | Role |
 | --- | --- | --- |
-| Scuttler | A crouching man | Fast, in packs. Raids are mostly these. You hear the whispering first. |
-| Leech | A crouching man, longer | Puts its mouth to a power line and drinks. It hums while it does. |
-| Spitter | A crouching man, thin | Holds ground Crystal in its throat, and heaves it at guns. |
+| Scuttler | A crouching person | Fast, in packs. Raids are mostly these. You hear the whispering first. |
+| Leech | A crouching person, longer | Puts its mouth to a power line and drinks. It hums while it does. |
+| Spitter | A crouching person, thinner | Holds ground Crystal in its throat, and heaves it at guns. |
 | Sapper | Heavy in the arms | Digs with its hands. Goes under a Wall and comes up behind it. |
 | Brute | A Hauler | The first with the skull. It breaks things slowly, and groans as if it minded. |
 | Harrow | Bigger than a Command Base | The skull again, on a body that never stopped growing. Others ride in its ribs. When it breathes, a great many throats breathe. |

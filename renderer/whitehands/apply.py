@@ -21,7 +21,7 @@ times = lambda d: d['time'] if isinstance(d['time'], list) else [d['time']] * le
 R, A = 'js/render.js', 'js/audio.js'
 
 # --- sizes, strides, timings (js/render.js)
-SH = {'scuttler': [0.17, 0.08], 'spitter': [0.2, 0.1], 'leech': [0.24, 0.13], 'sapper': [0.24, 0.1], 'brute': [0.32, 0.17], 'harrow': [1.25, 0.75]}
+SH = {'scuttler': [0.13, 0.06], 'spitter': [0.15, 0.07], 'leech': [0.2, 0.11], 'sapper': [0.19, 0.08], 'brute': [0.26, 0.14], 'harrow': [0.95, 0.48]}
 WALK = {'scuttler': 20, 'spitter': 16, 'leech': 16, 'sapper': 14, 'brute': 13, 'harrow': 8}
 for c in SUITE:
     n = len(SUITE[c]['walk']['t']); extra = ', blend: 1, light: 7.5, bar: 2' if c == 'harrow' else ''
@@ -48,7 +48,7 @@ function murmurFrame(u) {
   const big = u.type === 'harrow', of = (P, t, pose) => {
     const [k, f] = murmurActFrame(P, t), key = `${u.type}-${P.key}-f${k}`, out = { key, k, pose };
     if (!ART[key]) return null;
-    if (big && (k < P.n - 1 || !P.once)) { out.next = `${u.type}-${P.key}-f${(k + 1) % P.n}`; out.mix = f; } // (so big a body never jumps from one frame to the next)
+    if (big && P.times[k] > 0.105 && (k < P.n - 1 || !P.once)) { out.next = `${u.type}-${P.key}-f${(k + 1) % P.n}`; out.mix = clamp((f - 0.35) / 0.65, 0, 1); } // (its slow moves melt from frame to frame; the fast ones stay sharp)
     return out;
   };
   const P = u.pose && ((big && HARROW_POSES[u.pose]) || MURMUR_POSES[u.pose]);
@@ -72,7 +72,7 @@ function murmurFrame(u) {
 
 ''', 'murmurFrame')
 sub(R, "pulse = [1.25, 1.35, 0.55, 0.8][fr.k] || 1;", "pulse = [1, 1.1, 1.25, 1.35, 1.3, 0.5, 0.7][fr.k] || 1;", "the Spitter's light")
-sub(R, "pulse = fr.k ? 1.5 : 1.15;", "pulse = fr.k > 9 ? 1.5 : 1.15;", "the slam's light")
+sub(R, "pulse = fr.k ? 1.5 : 1.15;", f"pulse = fr.k >= {next(k for k in range(99) if sum(times(SUITE['harrow']['slam'])[:k]) >= 1.199)} ? 1.5 : 1.15;", "the slam's light")
 sub(R, "fr.key = 'harrow-bite-f0'; fr.next = null; }", f"const g = Math.min(0.999, fr.bite) * {len(SUITE['harrow']['bite']['t'])}, k = Math.floor(g); fr.key = `harrow-bite-f${{k}}`; fr.next = k < {len(SUITE['harrow']['bite']['t']) - 1} ? `harrow-bite-f${{k + 1}}` : null; fr.mix = g - k; }}", 'the bite')
 sub(R, "if (u.riders > 0 && u.pose !== 'up') drawHarrowRiders(ctx, u, x, y, s * k, f - rot);", "// (those it carries are part of it: they're in its frames)", 'the riders')
 

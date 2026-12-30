@@ -22,9 +22,8 @@ for c, A in SUITE.items():
             S.save(f'{O}/{c}-{a}-{t}.webp', quality=72, method=6)
         n = len(d['t']); T = d.get('time'); T = [STRIDE[c] / n] * n if T is None else T if isinstance(T, list) else [T] * n
         D[c]['acts'][a] = {'n': len(K), 'cols': cols, 'times': T + [2.2] * (len(K) - n), 'walk': a == 'walk'}
-for t, f in (('night', 'art/tod/night/tiles/ground.webp'), ('day', 'art/tiles/ground.webp')):
-    f = os.path.join(G, f)
-    if os.path.exists(f): Image.open(f).convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{O}/ground-{t}.webp', quality=70)
+g = Image.open(os.path.join(G, 'art/tiles/ground.webp')).convert('RGB'); g.save(f'{O}/ground-day.webp', quality=70)
+r = g.split(); Image.merge('RGB', [c.point(lambda v, m=m: int(v * m)) for c, m in zip(r, (0.34, 0.36, 0.62))]).save(f'{O}/ground-night.webp', quality=70)  # (night falls on it, as in the game)
 shutil.copy(os.path.join(H, 'voices.js'), O)
 esc = lambda s: s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 inl = lambda s: re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', esc(s))

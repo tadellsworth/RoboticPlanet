@@ -3,6 +3,12 @@
 # t: the moment of the animation each frame is; time: seconds a frame (one number, or one each); once: held on the last.
 def loop(n): return [round(k / n, 4) for k in range(n)]
 def span(n, a=0.0, b=1.0): return [round(a + (b - a) * k / (n - 1), 4) for k in range(n)]
+def fine(d, over=0.08):
+    """an action with a frame more between every two that are further than `over` seconds apart (so big a body must never jump)"""
+    T = d['time'] if isinstance(d['time'], list) else [d['time']] * len(d['t']); t, q = [], []
+    for k, (a, w) in enumerate(zip(d['t'], T)):
+        two = w > over and k < len(T) - 1; t += [a, round((a + d['t'][k + 1]) / 2, 4)] if two else [a]; q += [round(w / 2, 4)] * 2 if two else [w]
+    return {**d, 't': t, 'time': q}
 LOOK = [0, 0.34, 0.42, 0.5, 0.58, 0.8, 0.88, 0.94]                       # idle: still, then the face comes up and tips over
 IDLE = {'t': LOOK, 'time': [0.1, 0.09, 0.09, 0.12, 1.1, 0.12, 0.1, 0.1]}
 HIT = {'t': [0, 0.15, 0.3, 0.44, 0.52, 0.62, 0.8], 'time': [0.08, 0.1, 0.16, 0.05, 0.07, 0.1, 0.12]}
@@ -24,6 +30,7 @@ SUITE = {
                'die': {'t': [0.08, 0.18, 0.3, 0.42, 0.52, 0.62, 0.72, 0.85], 'time': 0.2375, 'once': 1},
                'up': {'t': span(12), 'time': 0.225, 'once': 1}},
 }
+for a in ('slam', 'die', 'up'): SUITE['harrow'][a] = fine(SUITE['harrow'][a])
 SIZE = {'scuttler': 0.82, 'brute': 1.2, 'leech': 1.0, 'spitter': 0.95, 'sapper': 1.15, 'harrow': 5.4}  # the frame's width in tiles
 STRIDE = {'scuttler': 0.42, 'brute': 0.44, 'leech': 0.37, 'spitter': 0.364, 'sapper': 0.43, 'harrow': 1.8}  # tiles a whole walking cycle covers
 def name(c, a, k): return f'{c}-f{k}' if a == 'walk' else f'{c}-fall-f0' if (c, a) == ('harrow', 'dead') else f'{c}-{a}-f{k}'

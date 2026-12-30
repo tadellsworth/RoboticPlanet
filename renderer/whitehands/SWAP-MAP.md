@@ -29,15 +29,19 @@ Staged in `renderer/whitehands/art/`, laid out as the game's `art/`: `bots/<name
 | Leech | 8 (was 4) | 8 (new) | 7 (new) | 5 (new) | drink 8 (was 4) |
 | Spitter | 8 (was 4) | 8 (new) | 7 (new) | 5 (new) | spit 7 (was 4) |
 | Sapper | 8 (was 4) | 8 (new) | 7 (new) | 5 (new) | dig 8, under 6, up 10 |
-| Harrow | 24 (was 8) | 12 (new) | bite 8 (was 1) | 8 (was 2) | slam 14 (was 2), staggered 4 (was 1), up 12 (was 3) |
+| Harrow | 24 (was 8) | 12 (new) | bite 8 (was 1) | 15 (was 2) | slam 25 (was 2), staggered 4 (was 1), up 23 (was 3) |
 
 Kept as they are: `harrow-crater`, `harrow-cracks`, `fx-spit*`, `maw-mound`. A dead Leech, Spitter and Sapper each leave their
 own body now (they left a Scuttler's).
 
+**Size:** 14 MB of pictures against 2 MB now; in the one-file build `dist/murmur.js` goes from 5 MB to 19 MB. It loads only in a
+game with the Murmur in it, after the map is up. To make it smaller: the qualities in `render.py` (`save`), fewer Harrow frames, or
+morning and evening from the day pictures.
+
 ## What behaves differently on screen
 
 - They stand, look up at you, strike and fall over. Before, they only walked.
-- The Harrow's frames fade into each other in every action, and its fall is one movement over 1.9 seconds.
+- The Harrow's slow moves fade from frame to frame, and its fall is one movement over 1.9 seconds.
 - The Harrow has no crystal spires, so the shards that flew off it when it died are gone. The dust, the ground jump and the
   violet burst stay.
 - The Scuttlers on the Harrow's back are part of its body.

@@ -23,7 +23,7 @@ button[aria-pressed=true]{background:#e9e4da;color:#0b090d}
 #acts button[aria-pressed=true]{background:#b98cff;color:#120a1e}
 #set{margin-left:auto;display:flex;gap:8px}
 .white{background:#e9e4da;color:#131016}.white b{color:#000}
-.cols{columns:2 380px;column-gap:56px}.cols>*{break-inside:avoid}.cols p:first-child{margin-top:0}
+.cols{columns:2 380px;column-gap:56px}.cols li,.cols p{break-inside:avoid}.cols p:first-child{margin-top:0}
 ul{padding-left:1.1em;margin:1em 0}li{margin:.55em 0}li::marker{color:#8a5ad6}
 p{margin:1em 0;max-width:72ch}
 table{border-collapse:collapse;width:100%;margin:1.2em 0}th{text-align:left;font-weight:700;padding:8px 16px 8px 0}td{padding:12px 16px 12px 0;vertical-align:top;border-top:1px solid #8886}
@@ -50,7 +50,7 @@ const T={walk:'Crossing the ground at its game speed.',idle:'Stands still. Now a
 const TH={idle:'It never quite stops: the ribs fill and empty, the riders shift, the skull comes round.',up:'The ground breaks, the hands come out, and the rest follows.',die:'The scream runs down, it folds, and the weight lands.'};
 const SPEED={scuttler:1.1,brute:.8,leech:1.05,spitter:.9,sapper:.85,harrow:.45};
 const V={scuttler:{walk:[['scuttler',0,{n:8}]],hit:[['bite',.4]]},brute:{walk:[['growl',0]],hit:[['brute',.2,{thud:1}]],die:[['death',0,{big:1}]]},leech:{feed:[['leech',0]],hit:[['bite',.4]]},spitter:{spit:[['spit',0],['splat',.75]],hit:[['bite',.4]]},sapper:{dig:[['dig',0]],under:[['under',0]],up:[['up',0]],hit:[['brute',.1]],die:[['death',0,{big:1}]]},harrow:{walk:[['breath',0]],idle:[['breath',0]],slam:[['harrowcry',0],['harrowslam',1.2]],up:[['harrow',0]],die:[['harrowdown',0]]}};
-const S=[['scuttler','A few Scuttlers','Whispering, and fingers on stone',{n:5}],['scuttler','A pack of Scuttlers','Whispers over whispers',{n:14}],['look','It looks at you','One small breath, one click'],['bite','Bite','Teeth meeting'],['death','One dies','The air going out, then hands dragging it off'],['leech','Leech drinking','A pull and two swallows'],['hum','Leech humming','Held while it drinks; the note climbs as it fills'],['leechoff','Leech lets go','A long, full breath'],['spit','Spitter','It gathers, then heaves'],['splat','It lands','And eats in'],['dig','Sapper digging','Both hands, and hard breath'],['under','Sapper under you','Nails along the stone, and something being said'],['up','Sapper comes up','Its first breath in a long time'],['growl','Brute coming','A rattle on the breath in, the jaw knocking'],['brute','Brute strikes','A groan from a chest four times a man’s',{thud:1}],['death','Brute dies','The same, deeper',{big:1}],['breath','Harrow, out of sight','A great many throats breathing as one'],['harrow','Harrow comes up','The voices in it start, one after another'],['harrowcry','Harrow rears','The scream before the slam'],['harrowslam','Harrow slams','Both hands'],['harrowdown','Harrow falls','The voices go out one at a time']];
+const S=[['scuttler','A few Scuttlers','Whispering, and fingers on stone',{n:5}],['scuttler','A pack of Scuttlers','Whispers over whispers',{n:14}],['look','It looks at you','One small breath, one click'],['bite','Bite','Teeth meeting'],['death','One dies','The air going out, then hands dragging it off'],['leech','Leech drinking','A pull and two swallows'],['hum','Leech humming','Held while it drinks; the note climbs as it fills'],['leechoff','Leech lets go','A long, full breath'],['spit','Spitter','It gathers, then heaves'],['splat','It lands','And eats in'],['dig','Sapper digging','Both hands, and hard breath'],['under','Sapper under you','Nails along the stone, and something being said'],['up','Sapper comes up','Its first breath in a long time'],['growl','Brute coming','A rattle on the breath in, the jaw knocking'],['brute','Brute strikes','A groan from a chest four times a person’s',{thud:1}],['death','Brute dies','The same, deeper',{big:1}],['breath','Harrow, out of sight','A great many throats breathing as one'],['harrow','Harrow comes up','The voices in it start, one after another'],['harrowcry','Harrow rears','The scream before the slam'],['harrowslam','Harrow slams','Both hands'],['harrowdown','Harrow falls','The voices go out one at a time']];
 const cv=$('cv'),g=cv.getContext('2d'),I={};let who='harrow',act='walk',tod='night',t=0,last=0,trav=0,sound=false,ac,out,live=[],loops=0;
 const img=u=>I[u]||(I[u]=Object.assign(new Image(),{src:u}));
 const ok=i=>i.complete&&i.naturalWidth;
@@ -80,9 +80,9 @@ function draw(now){
  if(ok(G)){const s=z*4,ox=-((trav*z)%s);for(let y=0;y<h;y+=s)for(let x=ox;x<w;x+=s)g.drawImage(G,x,y,s+1,s+1)}
  if(tod==='night'){const q=g.createRadialGradient(w/2,h/2,z*.3,w/2,h/2,Math.max(w,h)*.62);q.addColorStop(0,'rgba(8,7,12,0)');q.addColorStop(1,'rgba(8,7,12,.82)');g.fillStyle=q;g.fillRect(0,0,w,h)}
  const im=img(`${who}-${act}-${tod}.webp`);
- if(ok(im)){let k=0,f=0;if(a.walk){const p=(trav/c.stride%1)*a.n;k=Math.floor(p)%a.n;f=p-Math.floor(p)}else{let q=t;while(k<a.n-1&&q>=a.times[k])q-=a.times[k++];f=Math.min(1,q/a.times[k])}
+ if(ok(im)){let k=0,f=0;if(a.walk){const p=(trav/c.stride%1)*a.n;k=Math.floor(p)%a.n;f=p-Math.floor(p)}else{let q=t;while(k<a.n-1&&q>=a.times[k])q-=a.times[k++];f=Math.max(0,(Math.min(1,q/a.times[k])-.35)/.65)}
   const s=z*c.size,P=c.px,one=(i,al)=>{g.globalAlpha=al;g.drawImage(im,i%a.cols*P,Math.floor(i/a.cols)*P,P,P,w/2-s/2,h/2-s/2,s,s);g.globalAlpha=1};
-  g.imageSmoothingQuality='high';one(k,1);if(big&&(a.walk||k<a.n-1||act==='idle'))one((k+1)%a.n,f)}
+  g.imageSmoothingQuality='high';one(k,1);if(big&&(a.walk||a.times[k]>.105&&(k<a.n-1||act==='idle')))one((k+1)%a.n,f)}
  requestAnimationFrame(draw)}
 $('who').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.w,act)};
 $('acts').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick(who,b.dataset.a);if(sound&&!every())voice()};

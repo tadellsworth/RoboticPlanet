@@ -40,7 +40,7 @@ def stage(f):
         if key.startswith('murmur-dead'): w = round(im.width * 1.2 / 2) * 2; b = Image.new('RGBA', (w, w)); b.paste(im, ((w - im.width) // 2,) * 2); im = b  # (the game draws the dead 1.2 times the living one's frame)
         a = np.asarray(im).astype(np.float32); pm = Image.fromarray(np.concatenate([a[..., :3] * a[..., 3:] / 255, a[..., 3:]], -1).round().astype(np.uint8), 'RGBA').resize((px, px), Image.LANCZOS)
         a = np.asarray(pm).astype(np.float32); im = Image.fromarray(np.concatenate([np.clip(a[..., :3] * 255 / np.maximum(a[..., 3:], 1), 0, 255), a[..., 3:]], -1).round().astype(np.uint8), 'RGBA')
-        save(im, ('' if t == 'day' else f'tod/{t}/') + f'bots/{key}.webp', 80 if c != 'harrow' else 76)
+        save(im, ('' if t == 'day' else f'tod/{t}/') + f'bots/{key}.webp', 66 if c != 'harrow' else 60)
     p = f'{OUT}/{key}--night.glow.png'
     return (key, c, glow(p, px)) if os.path.exists(p) and not key.startswith('murmur-dead') else None
 if '--no-stage' not in a:
