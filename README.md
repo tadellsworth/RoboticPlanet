@@ -5397,6 +5397,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Health bars** (`hpBar` in `js/render.js`, used by every robot, ship, plane, critter and building bar): shown while
     damaged, green over 60%, amber over 30%, red below; what's picked always shows one (faint when whole). The Settings
     switch **Health bars** (`R.hpBars`, `terrafall.hpbars`, on by default) hides the rest.
+  - **Colorblind colors** (`js/colorblind.js`; Settings, `terrafall.colorblind`, off by default, this device only): the sides
+    are blue, orange, yellow and violet, with their art recolored to match (`CB.art`, `recolorArt`), and the green and red
+    marks (health bars, placing, order rings, the traffic map, `--good` and `--danger`) are blue and orange (`cbc`). A spot
+    where a building can't stand also gets a cross, and rival robots a ring in their side's color (`cbRing`). Display only: nothing in the simulation reads it.
+    `tools/colorblind-test.js` measures the colors as seen with each kind of color blindness.
   - **Local time** (`initWallClock`, `updateWallClock` in `js/polish.js`): the chip `#wallclock` beside the game clock
     shows the player's own wall-clock time (hours and minutes, the browser's locale), refreshed every 5 s, so a long game
     doesn't run on unnoticed. Display only, never in the simulation. The Settings switch **Local time**

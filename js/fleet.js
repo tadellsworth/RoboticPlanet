@@ -99,7 +99,7 @@ function drawCapital(ctx, u, sx, sy, z) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 1, by - 1, w + 2, bh * 2 + 4);
     ctx.fillStyle = '#78c8ff'; ctx.fillRect(bx, by, w * clamp(cs / max, 0, 1), bh);
     const fr = u.hp / u.maxHp;
-    ctx.fillStyle = fr > 0.6 ? '#7bea6b' : fr > 0.3 ? '#ffd166' : '#ff5a5a'; ctx.fillRect(bx, by + bh + 2, w * clamp(fr, 0, 1), bh);
+    ctx.fillStyle = cbc(fr > 0.6 ? '#7bea6b' : fr > 0.3 ? '#ffd166' : '#ff5a5a'); ctx.fillRect(bx, by + bh + 2, w * clamp(fr, 0, 1), bh);
   }
   if (sel) {
     ctx.strokeStyle = PLAYER_COLORS[u.owner] || '#fff'; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.setLineDash([z * 0.3, z * 0.18]);
