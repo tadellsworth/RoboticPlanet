@@ -1,0 +1,18 @@
+// Pikes under the Sea commander (staffSea) on The Gray Sound: six against six (or as many as you say). Theirs come at our Sub Pen (guard) or wait
+// off theirs (hunt); shell: a Torpedo Turret and three factories. `hand`: sent once by hand at the first of them. Run: node tools/staff-pike-bench.js <seed> <guard|hunt|shell> <led|hand> [seconds] [how many of theirs]
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const src = fs.readFileSync(path.join(__dirname, 'staff-test.js'), 'utf8'), files = eval(/const files = (\[.*?\]);/.exec(src)[1]), NEW = eval(/const NEW = (`[\s\S]*?`);/.exec(src)[1]);
+const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
+const run = (code) => { const c = { console, sfx: () => {} }; vm.createContext(c); script.runInContext(c); return JSON.parse(vm.runInContext(`JSON.stringify((() => { ${NEW} ${code} })())`, c)); };
+const seed = +process.argv[2] || 5, job = process.argv[3] || 'hunt', how = process.argv[4] || 'led', secs = +process.argv[5] || 300, foes = +process.argv[6] || 6;
+console.log(JSON.stringify({ seed, job, how, ...run(`mkGame({ seed: ${seed}, shape: SHAPE_PRESETS.findIndex((s) => s.name === 'The Gray Sound'), size: 1 }); step(1); const pens = [];
+  const spot = (p, type, x, y) => { let best = null, bd = Infinity; for (let t = 0; t < S.W * S.H; t++) { const i = t % S.W, j = (t / S.W) | 0, d = dist2(i, j, x, y); if (d < bd && canPlace(p, type, i, j, true).ok) { bd = d; best = [i, j]; } } return best && addBuilding(p, type, ...best, true); };
+  const subs = (p, n) => { const L = base(p), s = L.y < S.H / 2 ? 1 : -1, out = []; for (let pen = null; out.length < n;) { if (out.length % 2 === 0) { pen = spot(p, 'subpen', L.x, L.y + s * 7); pens.push(pen); } const u = addBot(p, 'pike', pen.x + 1, pen.y + 1); u.home = pen.id; u.inside = pen.id; u.bat = 100; u.torp = 6; out.push(u); } return out; };
+  const keep = () => { for (const b of pens) if (!b.dead) { b.stock.fuel = 20; b.stock.ammo = 24; } }, us = subs(0, 6), them = '${job}' === 'shell' ? [] : subs(1, ${foes}), A = base(0), B = base(1), marks = []; keep();
+  if ('${job}' === 'shell') for (const t of ['torpturret', 'smelter', 'foundry', 'fab']) { const s = B.y < S.H / 2 ? 1 : -1, b = spot(1, t, B.x, B.y + s * 6); if (b) { b.stock.ammo = 40; marks.push(b); } }
+  const th = them.map((u) => u.id), ids = us.map((u) => u.id), up = (l) => l.filter((u) => !u.dead).length, s0 = B.y < S.H / 2 ? 1 : -1;
+  const why0 = '${job}' === 'guard' ? orderGunships(1, th, 'attack', pens[0].id) : '${job}' === 'hunt' ? orderGunships(1, th, 'hold', 0, B.x, B.y + s0 * 14) : '';
+  const why = '${how}' === 'led' ? (O('staff', 's', 'on', 1), '${job}' === 'shell' ? O('staffSea', 'shell', marks[1].x, marks[1].y) : O('staffSea', '${job}')) : '${job}' === 'guard' ? orderGunships(0, ids, 'hold', 0, pens[0].x, pens[0].y) : orderGunships(0, ids, '${job}' === 'hunt' ? 'hunt' : 'attack', '${job}' === 'hunt' ? th[0] : marks[0].id);
+  const says = {}; let over = 0; const t0 = S.time;
+  step(${secs}, () => { if (S.tick % 30) return; keep(); const F = S.players[0].staff && S.players[0].staff.s; if (F) says[F.say] = (says[F.say] || 0) + 1; if (!over && ((them.length && !up(them)) || (marks.length && marks.every((b) => b.dead)) || !up(us))) over = Math.round(S.time - t0); });
+  return { why0, why, ours: [6, up(us)], theirs: [them.length, up(them)], marks: [marks.length, marks.filter((b) => !b.dead).length], pens: pens.filter((b) => !b.dead && b.owner === 0).length, over, says };`) }));
