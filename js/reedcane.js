@@ -227,12 +227,12 @@ function reedUnder(t) { return !!(S.road[t] || (S.rail && S.rail[t])); }
  */
 function drawStalks(ctx, i0, j0, i1, j1, glow) {
   if (!S.res || S.ocean) return; // (The Gray Sound's is Lantern Kelp, drawn as it moves: js/ocean-kelp-ui.js)
-  if (!R.reedAt || R.reedAt.length !== S.W * S.H) R.reedAt = new Uint8Array(S.W * S.H);
+  if (!R.reedAt || R.reedAt.length !== S.res.length) R.reedAt = new Uint8Array(S.res.length); // (a Grove Lamp's in the caves' rows too)
   const prev = R.drawScale;
   R.drawScale = ctx.hdScale || 1;
   R.inMap = true;
   try {
-    for (let j = Math.max(0, j0); j <= Math.min(S.H - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(S.W - 1, i1); i++) {
+    for (let j = Math.max(0, j0); j <= Math.min(mapRows() - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(S.W - 1, i1); i++) {
       const t = j * S.W + i;
       if (S.res[t] !== R_STALK) continue;
       R.reedAt[t] = 1;
@@ -251,8 +251,8 @@ function drawStalks(ctx, i0, j0, i1, j1, glow) {
 
 /** Might a Stalk's clump reach tile (i, j) (one stands, or once stood, on it or a tile round it)? */
 function reedNear(i, j) {
-  const A = R.reedAt && R.reedAt.length === S.W * S.H ? R.reedAt : null;
-  for (let b = Math.max(0, j - 1); b <= Math.min(S.H - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(S.W - 1, i + 1); a++) {
+  const A = R.reedAt && R.reedAt.length === S.res.length ? R.reedAt : null;
+  for (let b = Math.max(0, j - 1); b <= Math.min(mapRows() - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(S.W - 1, i + 1); a++) {
     const t = b * S.W + a;
     if (S.res[t] === R_STALK || (A && A[t])) return true;
   }
@@ -264,20 +264,21 @@ function reedNear(i, j) {
  * at this zoom to show single rings). One cached sprite a clump in view, each pulsing a little on its own.
  */
 function drawReedLights(ctx, ox, oy, z, v0, v1) {
-  if (!R.glowMap || S.hollow || S.ocean) return;
-  const mix = typeof SKY !== 'undefined' && SKY.mixed; // (Moving night: each Stalk as bright as the night is where it stands)
-  const n = mix ? 1 : Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0);
+  const under = ugOn(); // (in the caves it is always dark)
+  if ((!R.glowMap && !under) || S.hollow || S.ocean) return;
+  const mix = !under && typeof SKY !== 'undefined' && SKY.mixed; // (Moving night: each Stalk as bright as the night is where it stands)
+  const n = mix || under ? 1 : Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0);
   const zf = clamp((z - REED.live[0]) / (REED.live[1] - REED.live[0]), 0, 1);
   if (n < 0.02 || zf <= 0 || (typeof gfxStep === 'function' && gfxStep() === 'saver')) return;
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1);
-  const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 2);
+  const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(mapRows() - 1, Math.ceil(v1.y) + 2);
   const a0 = n * zf, T = S.time;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * S.W + i;
-    if (S.res[t] !== R_STALK || reedUnder(t)) continue;
+    if (S.res[t] !== R_STALK || reedUnder(t) || (under && !ugKnownAt(i, j))) continue;
     const k = mix ? skyWake(i + 0.5, j + 0.5) : 1;
     if (k < 0.02) continue;
     const P = reedVariant(i, j), L = reedArt(P.v, reedState(S.grow[t], S.amt[t]), 'lights'), s = z * L.scale;

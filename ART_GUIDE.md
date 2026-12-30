@@ -2484,6 +2484,13 @@ The owner's look B of three, a slab of land at a tilt. It is drawn in code from 
 the game's own art by `python3 tools/planet-art.py`. Run it again after a biome's `land-ground`, `land-crag`, `land-water` or deposits change. `deck.webp` is
 the space stations' plating.
 
+### Batch 81: the grow lamps (installed)
+
+`buildings/{grovelamp,farmlamp}@{0,1}.webp`, 512 px, and the same under `tod/{morning,evening,night}/`: the two buildings that grow things
+in the caves (js/lamps.js), the owner's pick of three looks each (A for both). The Grove Lamp is a gantry over two beds of stalks under violet
+panels; the Farm Lamp is a round bed of crops under one big warm lamp on an arm. Scene `renderer/b/growlight.js` (`k=grove|farm`, `v=a|b|c`).
+From renderer/: `bash tools/render_lamps.sh && python3 tools/install_lamps.py`. Their light on the cave floor is drawn by the game.
+
 ### Batch 78: bridges, track, pipes and the loot crate, redrawn (installed)
 
 The owner's picks from three looks each (Dec 28 2026): bridges B "Steel And Timber", track C "Dark And Lit", pipes A and

@@ -280,7 +280,7 @@ function stiltSet(c, k, p) {
 /** Why building `type` can't be built on this map at all ('' if it can): spaceOff. */
 function stiltOff(type) {
   const d = BDEFS[type];
-  if (d.earthwork || d.t2 || d.wpump || d.sluice || d.saphead || d.sapexit || d.portal || d.seamdrill || d.seedmast || d.rsv || d.lvl || d.ramp || d.deepcore) return `No ${d.name} on this map: there is no land.`;
+  if (d.earthwork || d.t2 || d.lamp || d.wpump || d.sluice || d.saphead || d.sapexit || d.portal || d.seamdrill || d.seedmast || d.rsv || d.lvl || d.ramp || d.deepcore) return `No ${d.name} on this map: there is no land.`;
   if (d.terminal) return 'No Trade Posts on this map.';
   if (d.sea && type !== 'subpen' && type !== 'torpturret') return `No ${d.name} on this map.`;
   return '';

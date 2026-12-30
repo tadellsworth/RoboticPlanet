@@ -128,7 +128,7 @@ window.addEventListener('pointercancel', paintUp, true);
 window.addEventListener('keydown', (e) => {
   if (!PNT.on) return;
   const k = e.key;
-  if (k === 'Escape' || k === '`') { e.preventDefault(); e.stopImmediatePropagation(); closePaint(); return; }
+  if (k === 'Escape' || keyOf(e) === '`') { e.preventDefault(); e.stopImmediatePropagation(); closePaint(); return; }
   if (k === '[' || k === ']') {
     e.preventDefault(); e.stopImmediatePropagation();
     const L = PAINT.brushes, at = L.indexOf(PNT.brush);

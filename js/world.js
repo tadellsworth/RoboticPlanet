@@ -5561,11 +5561,12 @@ function worldBan(type, t) {
   const sp = spaceOff(type);
   if (sp) return sp;
   if (S && S.ocean) return t === undefined ? '' : seaSpotWhy(type, t);
+  if (BDEFS[type] && BDEFS[type].lamp) return lampWhy(type, t); // (grow lamps, for caves alone: js/lamps.js)
   // (Terraforming stage 2: nothing to grow on the moon or under a cavern roof, and no water in the lava lakes.)
   if (BDEFS[type] && BDEFS[type].t2) {
     if (biome() === 'lunar') return 'Nothing can grow on Argos: there is no air or water for soil, groves or irrigation.';
     if (hollowOn()) return 'Nothing can grow on this map: there is no light underground.';
-    if (S && S.ug && t !== undefined) { const w = caveBan('grower', t); if (w) return w; }
+    if (S && S.ug && t !== undefined) { const w = caveBan('grower', t) && 'There is no light in the caves. Build it on the surface.'; if (w) return w; }
     if (BDEFS[type].wpump && biome() === 'volcanic') return 'No Water Pump in the Cinderlands: its lakes are lava.';
     if (S && S.caves && t !== undefined) { const w = caveBan('grower', t); if (w) return w; }
   }
@@ -5604,7 +5605,9 @@ function caveBan(type, t) {
   if (!S || !S.cave || S.cave[t] !== 1) return '';
   const d = BDEFS[type];
   if (!d) return '';
-  if (type === 'grower' || d.farm) return 'Nothing can grow in the caves: there is no light. Build it on the surface. The caves have Ore, Crystal, Stone and oil.';
+  if (S.caves && (type === 'grower' || d.farm)) return 'Nothing can grow in the caves: there is no light. Build it on the surface. The caves have Ore, Crystal, Stone and oil.';
+  if (type === 'grower') return 'There is no light in the caves. Build a Grove Lamp instead (Terraform tab).';
+  if (d.farm && !lampFarm(t)) return 'There is no light in the caves. Build a Farm Lamp first (Terraform tab), and the Bio Farm in its light.';
   if (d.airfield || d.mast) return 'No aircraft in the caves: the roof is in the way. Build it on the surface.';
   if (d.mdriver || d.catcher) return 'No Mass Driver in the caves: the roof is in the way. Build it on the surface.';
   if (type === 'munitions' || d.missile || d.nukeSilo) return 'No Missiles from the caves: the roof is in the way. Build it on the surface.';
@@ -5613,6 +5616,67 @@ function caveBan(type, t) {
   if (S.uc && ucAt(t) && (d.port || d.coast)) return 'No ships down here: these lakes don\'t join open water.';
   if (S.ug && (d.rsv || d.lvl || d.dome || d.city || d.deepcore || d.sunder || d.mandate)) return `No room for ${/^[AEIOU]/.test(d.name) ? 'an' : 'a'} ${d.name} under the roof. Build it on the surface.`;
   return '';
+}
+
+/* ---- Grow lamps: plants underground (BDEFS.grovelamp, BDEFS.farmlamp, LAMP; what they are is told in js/lamps.js) */
+
+/** Is tile t in a cave under the map, or in the Underway, where lamps can stand? (Not in the Hollow or Hollowgate, which are about what they lack, nor in a sea cave.) */
+function lampRoof(t) { return !!S.ug && S.cave[t] === 1; }
+/** Does this map have any such ground (the build menu shows the lamps only then)? */
+function lampMap() { return !!S.ug; }
+/** Why lamp `type` can't stand on tile t ('' if it can): worldBan asks. */
+function lampWhy(type, t) {
+  if (!lampMap()) return `The ${BDEFS[type].name} is only for caves, and there are none under this map.`;
+  if (t !== undefined && !lampRoof(t)) return `The ${BDEFS[type].name} goes in a cave. Up here ${type === 'grovelamp' ? 'a Grove Planter does the same for less' : 'Bio Farms use fertile soil'}.`;
+  return '';
+}
+/** Is there farm ground in a Bio Farm's reach at t, in a cave? Only Farm Lamps make it. */
+function lampFarm(t) {
+  return fertileIn(t % S.W, (t / S.W) | 0, BDEFS.farm.radius) > 0;
+}
+/** Can tile t be the farm ground of a Farm Lamp b of `owner`? */
+function lampSoilOk(t, owner, zone) {
+  return S.terrain[t] === T_GROUND && lampRoof(t) && S.zone[t] === zone && !S.bAt[t] && !S.road[t] && !S.plan[t] && !S.ramp[t] && !(S.rail && S.rail[t]) &&
+    (!S.res[t] || S.res[t] === R_CROP) && !burntSoil(t) && !(S.owner[t] >= 0 && S.owner[t] !== owner);
+}
+/** Each tile in reach of a lamp at (x, y), its own left out: f(t, distance squared). */
+function lampEach(x, y, f) {
+  const R0 = LAMP.reach, r2 = R0 * R0 + 0.3;
+  for (let j = Math.max(0, y - R0); j <= Math.min(mapRows() - 1, y + R0); j++) for (let i = Math.max(0, x - R0); i <= Math.min(S.W - 1, x + R0); i++) {
+    const d = dist2(i, j, x, y);
+    if (d > 0 && d <= r2) f(j * S.W + i, d);
+  }
+}
+/** The farm ground in a Farm Lamp's reach: [laid, still to lay, the next tile or -1]. */
+function lampSoil(b) {
+  let n = 0, more = 0, best = -1, bd = Infinity;
+  const zone = S.zone[tIdx(b.x, b.y)];
+  lampEach(b.x, b.y, (t, d) => {
+    if (S.fert[t]) { if (!S.bAt[t] && !S.road[t] && S.zone[t] === zone) n++; return; }
+    if (!lampSoilOk(t, b.owner, zone)) return;
+    more++;
+    if (d < bd) { bd = d; best = t; }
+  });
+  return [n, more, best];
+}
+/** A Farm Lamp at work (updateBuilding). */
+function updateFarmLamp(b) {
+  b.working = true;
+  const k = LAMP.every * 30;
+  if (b.status && S.tick % k !== b.id % k) return;
+  const [n, more, t] = lampSoil(b);
+  if (t >= 0) { S.fert[t] = 1; markDirty(t % S.W, (t / S.W) | 0); }
+  b.status = more ? `Laying farm ground: ${n} of ${n + more} tiles` : n ? `Lighting ${n} tiles of farm ground` : 'No open ground in reach';
+}
+/** A Farm Lamp is gone (destroyBuilding): its farm ground with it, but for what another one reaches. */
+function lampOut(b) {
+  const r2 = LAMP.reach * LAMP.reach + 0.3, rest = S.buildings.filter((c) => c !== b && !c.dead && c.built && c.type === 'farmlamp' && dist2(c.x, c.y, b.x, b.y) <= 4 * r2);
+  const dark = (t) => {
+    const i = t % S.W, j = (t / S.W) | 0;
+    if (!S.fert[t] || !lampRoof(t) || rest.some((c) => dist2(c.x, c.y, i, j) <= r2)) return;
+    S.fert[t] = 0; markDirty(i, j);
+  };
+  lampEach(b.x, b.y, dark); dark(tIdx(b.x, b.y)); // (and the tile it stood on, if another had lit it before)
 }
 
 /** The breach (a shaft of daylight down through the Hollow's roof: S.hollow.breaches) over (x, y), or null. */
@@ -8524,6 +8588,7 @@ function destroyBuilding(b, burn, quiet) {
   const shaft = !!(BDEFS[b.type].deepcore && b.built && burn && !b.gone && typeof deepShaft === 'function');
   // A Nuclear Reactor destroyed by a foe: its core is breached, a ruin and a radiation zone (reactorDown, RAD).
   if (b.type === 'reactor' && b.built && burn && typeof reactorDown === 'function') reactorDown(b);
+  if (b.type === 'farmlamp' && b.built) lampOut(b); // (its farm ground goes with it: js/lamps.js)
   // A building on the move: losing the old one calls the move off; a cancelled new site frees the old.
   if (b.moving && typeof cancelMove === 'function') cancelMove(b);
   if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) { o.moving = 0; if (!o.dead && BDEFS[o.type].mega && typeof megaUnpack === 'function' && !megaDark(o)) megaUnpack(o); } b.moveFrom = 0; } // (a megastructure packed up for it goes back to work: MEGA_MOVE)

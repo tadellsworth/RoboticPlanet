@@ -303,19 +303,19 @@ function initPhoto() {
   // would open a menu out of sight). A key on the toolbar's own buttons and slider still does what it does there.
   window.addEventListener('keydown', (e) => {
     if (!UI.inGame) return;
-    const k = (e.key || '').toLowerCase(), plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    const k = (e.key || '').toLowerCase(), id = keyOf(e), plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     const tag = (e.target && e.target.tagName) || '';
     if (!UI.photo) {
-      if (k === 'p' && e.shiftKey && plain && !topScreen() && !UI.briefing && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+      if (id === 'shift+p' && plain && !topScreen() && !UI.briefing && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
         e.preventDefault(); e.stopPropagation(); photoEnter();
       }
       return;
     }
     if (!$('screen-keys').hidden || (plain && k === SHORTCUT_SHEET_KEY)) return;
-    if (k === 'escape' || (k === 'p' && e.shiftKey && plain)) { e.preventDefault(); e.stopPropagation(); photoExit(); return; }
+    if (k === 'escape' || (id === 'shift+p' && plain)) { e.preventDefault(); e.stopPropagation(); photoExit(); return; }
     photoWake();
     if (e.altKey && k === 'enter') return; // (full screen)
-    if (plain && (PAN_KEYS[k] || k === '+' || k === '=' || k === '-' || k === '_') && tag !== 'INPUT') return;
+    if (plain && (PAN_KEYS[id] || id === '+' || id === '-') && tag !== 'INPUT') return;
     e.stopPropagation();
   }, true);
 }
