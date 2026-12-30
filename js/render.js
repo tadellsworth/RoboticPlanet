@@ -438,7 +438,7 @@ function ensureTiArt(b) {
  * with the Murmur (ensureMurmurArt, from applyBiome), and their re-lit sets for the time of day with it (MURMUR_TOD_KEYS:
  * see todMurmurIn). In a single-file copy it's a bundle beside the page (murmur.js: the day art and each time's set).
  */
-const MURMUR_ART = /^(scuttler|brute|leech|spitter|sapper|harrow|murmur-dead)-|^fx-spit|^maw-mound/; // (the Horde's Maw is theirs: its mound comes with them)
+const MURMUR_ART = /^(scuttler|brute|leech|spitter|sapper|harrow|lantern|murmur-dead)-|^fx-spit|^maw-mound/; // (the Horde's Maw is theirs: its mound comes with them)
 const _murmurArt = { state: '' };
 function murmurArtKey(key) { return MURMUR_ART.test(key); }
 function ensureMurmurArt() {
@@ -5716,7 +5716,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       if (over) { ctx.globalAlpha = Math.max(0, a); drawArt(ctx, over, cx, cy, s); ctx.globalAlpha = 1; }
     }
     if (type === 'silo' && b && b.stock) drawSiloStatus(ctx, b, cx, cy, s, color);
-    if (shorted(b)) drawShortArcs(ctx, b, cx, cy, s); // (the Spitter's shards: the charge crawling over it)
+    if (shorted(b) && spitLanded(b)) drawShortArcs(ctx, b, cx, cy, s); // (the Spitter's shards: the charge crawling over it)
     return;
   }
   const u = s / 32;
@@ -8067,6 +8067,7 @@ function drawTunnels(ctx, ox, oy, z) {
     if (a > 0 && (d.y < S.H || typeof ugKnownAt !== 'function' || ugKnownAt(d.x | 0, d.y | 0))) drawMurmurFallen(ctx, d, age, ox + d.x * z, oy + d.y * z, z, a);
   }
   drawHarrowMarks(ctx, ox, oy, z);
+  if (S.mur.lans) drawLanternsDown(ctx, ox, oy, z, (x, y, m) => ox + (x + m) * z > 0 && oy + (y + m) * z > 0 && ox + (x - m) * z < R.w && oy + (y - m) * z < R.h, false);
 }
 
 /** One of their dead: falling where it stood, the way it faced (MURMUR_ACTS die), then lying there. */
@@ -8553,6 +8554,9 @@ const MURMUR_LOOK = {
   // eight walking frames (`frames`, half a step each), each fading into the next (`blend`: at its size a flipbook
   // shows); its light pool `light` tiles across (not size x 2.4: it would cover a base), its hp bar `bar` tiles wide.
   harrow: { size: 5.4, sh: [0.95, 0.48], walk: 8, frames: 24, blend: 1, light: 7.5, bar: 2 },
+  // The Lantern (renderer/b/murmur_bat.js, frame 15.6 world units): in the air, so drawn by drawLantern; its wings about
+  // 4.4 tiles across, a little more up high.
+  lantern: { size: 5.6, sh: [0.6, 0.6], walk: 10, frames: 16, light: 6, bar: 1.3 },
 };
 /*
  * How each of them moves on the map (looks only: murmurGait). The game moves a creature tile centre to tile centre,
@@ -8622,7 +8626,7 @@ function murmurFrame(u) {
     return out;
   };
   const P = u.pose && ((big && HARROW_POSES[u.pose]) || MURMUR_POSES[u.pose]);
-  if (P) { const o = of(P, typeof u.poseT === 'number' ? u.poseT : R.time + (u.id || 0) * 0.37, P); if (o) return o; }
+  if (P) { const o = of(P, u.pose === 'spit' ? spitPoseT(u) : typeof u.poseT === 'number' ? u.poseT : R.time + (u.id || 0) * 0.37, P); if (o) return o; }
   const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, n = L.frames || 4, B = murmurGait(u), A = MURMUR_ACTS[u.type] || {}, now = R.time;
   // Striking (while it fights where it stands), from the start of the swing.
   if (A.hit && u.fought && B.m < 0.3) { if (!(now - B.hit < 0.3)) B.hit0 = now; B.hit = now; }
@@ -8653,7 +8657,8 @@ function murmurGlow(ctx, u, fr, x, y, w, face) {
   if (!g) return;
   const id = u.id || 0, ch = murmurCharge(u);
   let pulse = 0.8 + 0.2 * Math.sin(R.time * 2.4 + id * 1.7);
-  if (u.pose === 'feed') pulse = 0.85 + 0.3 * Math.max(0, Math.sin(R.time * 8 + id));
+  if (u.type === 'lantern') pulse = 0.9 + 0.2 * Math.sin(R.time * (u.pose === 'feed' ? 3.4 : 1.6) + id);
+  else if (u.pose === 'feed') pulse = 0.85 + 0.3 * Math.max(0, Math.sin(R.time * 8 + id));
   else if (u.pose === 'spit' && fr.pose) pulse = [1, 1.1, 1.25, 1.35, 1.3, 0.5, 0.7][fr.k] || 1;
   else if (u.type === 'harrow' && u.pose === 'slam' && fr.pose) pulse = fr.k >= 18 ? 1.5 : 1.15; // (the Harrow slamming: its core flares)
   else if (u.type === 'harrow' && u.pose === 'hurt') pulse = 0.5 + 0.5 * Math.abs(Math.sin(R.time * 18)); // (flinching: its light stutters)
@@ -8819,7 +8824,82 @@ function drawBent(ctx, x, y, face, bend, r, draw) {
   ctx.save(); cut(face, 0, r); draw(face); ctx.restore();
 }
 
+/** A Lantern's loops: seconds a wingbeat takes and one feeding breath; falling: seconds from full height to the ground (HARROW_DEATH's like, for the sound too), and how long its body stays drawn over what it fell on. */
+const LANTERN_LOOK = { beat: 1.9, feed: 2.6, mix: 0.3, fall: 1.15, over: 10 };
+/**
+ * The Lantern's picture now: { key, next, mix } as murmurFrame's. Flying: the wingbeat; coming down over a building and
+ * taking off again: one run of frames, forward or back; draining: its slow breath. Each frame fades into the next, and
+ * one action into another (R.lan: what it was doing, by id).
+ */
+function lanternFrame(u) {
+  const K = LANTERN_LOOK, id = u.id || 0, loop = (name, n, secs) => { const g = ((S.time / secs + (id * 0.37) % 1) % 1) * n, k = Math.floor(g); return { key: `lantern-${name}f${k}`, next: `lantern-${name}f${(k + 1) % n}`, mix: g - k }; };
+  if (u.pose === 'down' || u.pose === 'up') {
+    const q = clamp((u.poseT || 0) / LANTERN.climb, 0, 0.999) * 7, g = u.pose === 'down' ? q : 7 - q, k = Math.floor(g), at = (i) => (i <= 0 ? 'lantern-f0' : i >= 7 ? 'lantern-feed-f0' : `lantern-down-f${i - 1}`);
+    return { key: at(k), next: at(k + 1), mix: g - k };
+  }
+  return u.pose === 'feed' ? loop('feed-', 12, K.feed) : loop('', 16, K.beat);
+}
+/** Its silhouette on the ground under it, further off and softer the higher it is. */
+function drawLanternShadow(ctx, art, x, y, s, w, face, alt) {
+  const sil = art && artShadow(art);
+  if (!sil) return;
+  const ga = ctx.globalAlpha;
+  ctx.globalAlpha = ga * (0.4 - 0.14 * alt);
+  drawArtRaw(ctx, sil, x + s * (0.06 + 0.6 * alt), y + s * (0.08 + 0.95 * alt), w * (1 - 0.06 * alt), face);
+  ctx.globalAlpha = ga;
+}
+/** A Lantern in the air (its place and turning eased as an aircraft's): shadow, body, its light, the pull of the power it drains, its health bar. */
+function drawLantern(ctx, u, x, y, s) {
+  const alt = clamp(u.alt || 0, 0, 1), K = LANTERN_LOOK, w = s * MURMUR_LOOK.lantern.size * (0.88 + 0.12 * alt), fr = lanternFrame(u), face = u.rface ?? u.face ?? 0;
+  const M = R.lan && R.lan.of === S ? R.lan : (R.lan = { of: S, m: new Map() });
+  let m = M.m.get(u.id);
+  if (!m) { if (M.m.size > 40) M.m.clear(); M.m.set(u.id, m = { pose: u.pose, at: -9 }); }
+  if (m.pose !== u.pose) { m.from = m.key; m.at = R.time; m.pose = u.pose; }
+  const f = (R.time - m.at) / K.mix;
+  m.key = fr.mix > 0.5 ? fr.next : fr.key;
+  if (f < 1 && m.from && ART[m.from]) { fr.key = m.from; fr.next = m.key; fr.mix = f; } // (from what it was doing into this)
+  const a = ART[fr.key], b = ART[fr.next], ga = ctx.globalAlpha;
+  drawLanternShadow(ctx, b || a, x, y, s, w, face, alt);
+  if (u.pose === 'feed') { // (the power drawn up out of the building: rings of violet closing on its hands)
+    const hx = x + Math.cos(face) * w * 0.1, hy = y + Math.sin(face) * w * 0.1, lit = lightPool(WILD_COLOR);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 3; k++) { const q = (S.time * 0.55 + k / 3) % 1, r = s * (1.5 - 1.1 * q); ctx.strokeStyle = '#8a4dff'; ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2); for (const [lw, al] of [[0.3, 0.1], [0.16, 0.14], [0.05, 0.22]]) { ctx.globalAlpha = ga * al * Math.sin(Math.PI * q); ctx.lineWidth = Math.max(1, s * lw); ctx.stroke(); } }
+    if (lit) { const r = s * 2.6; ctx.globalAlpha = ga * (0.3 + 0.1 * Math.sin(S.time * 3.4)); ctx.drawImage(lit, hx - r / 2, hy - r / 2, r, r); }
+    ctx.restore();
+  }
+  if (a) {
+    drawArt(ctx, a, x, y, w, face);
+    if (b && fr.mix > 0.01) { ctx.globalAlpha = ga * fr.mix; drawArt(ctx, b, x, y, w, face); ctx.globalAlpha = ga; }
+    murmurGlow(ctx, u, fr, x, y, w, face);
+  } else { ctx.save(); ctx.translate(x, y); ctx.rotate(face); ctx.fillStyle = '#d9d2dc'; ctx.beginPath(); ctx.moveTo(s * 0.8, 0); ctx.lineTo(-s * 0.3, -s * 2); ctx.lineTo(-s * 0.5, 0); ctx.lineTo(-s * 0.3, s * 2); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  const bw = s * MURMUR_LOOK.lantern.bar;
+  hpBar(ctx, u.id, u.hp / u.maxHp, x - bw / 2, y - s * 1.25, bw, Math.max(2, s * 0.08));
+}
+/** The Lanterns that fell (S.mur.lans: { x, y, a (its heading), h (how high it was), t }): coming down with its light out, then lying there, over what it fell on for a while (air) and then under it, until it sinks away. */
+function drawLanternsDown(ctx, ox, oy, z, inView, air) {
+  const K = LANTERN_LOOK;
+  for (const c of (S.mur && S.mur.lans) || []) {
+    const age = S.time - c.t, down = lanternFall(c.h || 0);
+    if (age < 0 || !inView(c.x, c.y, 4)) continue;
+    if (!air && age < down) continue;
+    const g = clamp(age / down, 0, 1), alt = (c.h || 0) * (1 - g * g), q = g * 7, k = Math.min(6, Math.floor(q)), over = clamp((down + K.over - age) / 3, 0, 1), left = clamp((LANTERN.lie - age) / 10, 0, 1);
+    if (air ? !over : !left) continue;
+    const A = ART[`lantern-fall-f${age >= down ? 7 : k}`], B = age < down && ART[`lantern-fall-f${k + 1}`], w = z * MURMUR_LOOK.lantern.size * (0.88 + 0.12 * alt), x = ox + c.x * z, y = oy + c.y * z, face = (c.a || 0) + 0.5 * g * (hash2(Math.round(c.x * 9), Math.round(c.y * 9), 4) > 0.5 ? 1 : -1), ga = ctx.globalAlpha;
+    ctx.globalAlpha = ga * (air ? over : left);
+    drawLanternShadow(ctx, B || A, x, y, z, w, face, alt);
+    if (A) drawArt(ctx, A, x, y, w, face);
+    if (B) { ctx.globalAlpha = ga * (q - k); drawArt(ctx, B, x, y, w, face); }
+    ctx.globalAlpha = ga;
+    // (landing: dust thrown out round it)
+    const d = age - down;
+    if (air && d >= 0 && d < 1.2) { ctx.save(); for (let i = 0; i < 14; i++) { const an = i * 0.449 + hash2(i, Math.round(c.x), 2), r = z * (0.6 + 2 * (1 - Math.pow(1 - d / 1.2, 3)) * (0.6 + 0.5 * hash2(i, 3, Math.round(c.y)))); ctx.globalAlpha = ga * 0.3 * (1 - d / 1.2); ctx.fillStyle = todColor('#b9a58c'); ctx.beginPath(); ctx.arc(x + Math.cos(an) * r, y + Math.sin(an) * r, z * (0.22 + 0.4 * d), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
+  }
+}
+/** Seconds a Lantern killed at height h takes to reach the ground. */
+function lanternFall(h) { return LANTERN_LOOK.fall * (0.45 + 0.55 * h); }
+
 function drawCritter(ctx, u, x, y, s) {
+  if (u.type === 'lantern') { drawLantern(ctx, u, x, y, s); return; }
   const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, under = u.pose === 'under';
   if (under && !murmurInSight(u)) return; // (a Sapper under the ground shows only where the colony can see)
   const B = murmurGait(u), C = MURMUR_MOVE[u.type] || MURMUR_MOVE.scuttler, fr = murmurFrame(u);
@@ -8944,33 +9024,82 @@ function drawFreshRidges(ctx, ox, oy, z, glow) {
   ctx.restore();
 }
 
-/** The Spitter's volley in flight (addFx 'spit', from x, y to tx, ty over its life): its shards, and their light at dusk and night. */
-function drawSpitFx(ctx, f, ox, oy, z, k) {
-  const tx = f.tx !== undefined ? f.tx : f.x + 1, ty = f.ty !== undefined ? f.ty : f.y, a = Math.atan2(ty - f.y, tx - f.x);
-  const q = Math.min(1, k * 1.05), x = ox + (f.x + (tx - f.x) * q) * z, y = oy + (f.y + (ty - f.y) * q) * z;
-  const art = ART['fx-spit'], w = z * 0.6;
-  if (art) drawArtRaw(ctx, art, x, y, w, a);
-  else { ctx.fillStyle = '#d8c4ff'; for (let n = 0; n < 4; n++) { ctx.beginPath(); ctx.arc(x - Math.cos(a) * n * z * 0.05, y - Math.sin(a) * n * z * 0.05, z * (0.04 - n * 0.008), 0, Math.PI * 2); ctx.fill(); } }
-  const night = fxNight(), g = ART['fx-spit-glow'];
-  if (g && night > 0.02) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = night * (0.8 + 0.2 * Math.sin(R.time * 40)); drawArtRaw(ctx, g, x, y, w, a); ctx.restore(); }
-  if (TOD.active && typeof drawLightPool === 'function') { ctx.globalAlpha = 0.55; drawLightPool(ctx, x, y, z * 0.7, WILD_COLOR); ctx.globalAlpha = 1; }
+/*
+ * The Spitter's shot (addFx 'spit', from x, y to tx, ty, with its 'spitHit'): a gob of glowing slurry heaved in an arc, a burst
+ * at the mouth as it leaves, drops shed on the way, and a splash where it lands that sinks to a stain and fades. Only drawn: the
+ * damage was done when it was spat. Each has its own clock here (SPIT.L), as it lasts longer than the effect does.
+ */
+const SPIT = { of: null, L: [], seen: new WeakSet(), sim: -1, rt: 0, now: 0 };
+const SPIT_HIT = 0.72, SPIT_STAIN = 2.4, SPIT_DROP = 1.8; // (seconds: the splash, its stain, a shed drop)
+/** Seconds a shot takes over d tiles. */
+function spitFly(d) { return 0.16 + d / 7; }
+/** The game's time, smooth between its steps (and still while it's paused). */
+function spitNow() {
+  if (S.time !== SPIT.sim) { SPIT.sim = S.time; SPIT.rt = R.time; }
+  return S.time + clamp((R.time - SPIT.rt) * (UI.inGame ? UI.speed : 1), 0, 1 / 30);
 }
-
-/** Where the volley strikes (addFx 'spitHit'): the flash, splinters flying back, charge crawling over the struck face, grit embers dying. */
-function drawSpitHitFx(ctx, f, ox, oy, z, k) {
-  const x = ox + f.x * z, y = oy + f.y * z, art = ART['fx-spit-hit'];
-  // (the art's shards came from the left: turned to come the way the volley did, found once among the volleys in flight)
-  const dirs = R.spitDirs || (R.spitDirs = new WeakMap());
-  let a = dirs.get(f);
-  if (a === undefined) {
-    a = 0;
-    let best = 1;
-    for (const v of S.fx) if (v.type === 'spit' && v.tx !== undefined) { const d = Math.hypot(v.tx - f.x, v.ty - f.y); if (d < best) { best = d; a = Math.atan2(v.ty - v.y, v.tx - v.x); } }
-    dirs.set(f, a);
+/** (drawEffects) A shot seen for the first time: kept, to be drawn by drawSpits. */
+function spitSeen(f) {
+  if (SPIT.of !== S) { SPIT.of = S; SPIT.L = []; }
+  if (SPIT.seen.has(f)) return;
+  SPIT.seen.add(f);
+  const tx = f.tx !== undefined ? f.tx : f.x + 1, ty = f.ty !== undefined ? f.ty : f.y, a = Math.atan2(ty - f.y, tx - f.x), x = f.x + Math.cos(a) * 0.16, y = f.y + Math.sin(a) * 0.16, d = Math.hypot(tx - x, ty - y);
+  SPIT.L.push({ x, y, tx, ty, a, d, at: S.time - f.t, fly: spitFly(d), lift: 0.05 + d * 0.13, h: hash2(Math.floor(f.x * 31), Math.floor(f.y * 31), Math.floor(S.time * 10)) });
+}
+/** Has a shot reached building b (or is none on its way)? Until then no charge crawls over it. */
+function spitLanded(b) {
+  if (SPIT.of !== S) return true;
+  const now = spitNow(), L = SPIT.L.filter((v) => Math.floor(v.tx) === b.x && Math.floor(v.ty) === b.y);
+  return !L.length || L.some((v) => now - v.at >= v.fly);
+}
+/** One picture of a sheet, and its own light added over it (more of it as the night comes). */
+function spitDraw(ctx, key, k, x, y, w, h, a, al, lit) {
+  const art = ART[key], g = ART[key + '-glow'];
+  if (!art || !art.frames || !(al > 0.01)) return;
+  ctx.globalAlpha = al; drawSheetFrame(ctx, art, k, x, y, w, h, a);
+  if (g && g.frames && lit > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * lit; drawSheetFrame(ctx, g, k, x, y, w, h, a); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.globalAlpha = 1;
+}
+function drawSpits(ctx, ox, oy, z) {
+  if (SPIT.of !== S || !SPIT.L.length) return;
+  const now = spitNow(), night = fxNight(), lit = 0.18 + 0.42 * night, pool = (x, y, r, k) => { if (TOD.active && k > 0.01 && typeof drawLightPool === 'function') { ctx.globalAlpha = k; drawLightPool(ctx, x, y, r, WILD_COLOR); ctx.globalAlpha = 1; } };
+  SPIT.L = SPIT.L.filter((v) => now - v.at < v.fly + SPIT_HIT + SPIT_STAIN && now >= v.at - 1);
+  ctx.save();
+  for (const v of SPIT.L) {
+    const t = now - v.at, q = clamp(t / v.fly, 0, 1), dx = v.tx - v.x, dy = v.ty - v.y, at = (k) => [ox + (v.x + dx * k) * z, oy + (v.y + dy * k) * z];
+    if (Math.max(v.x, v.tx) * z + ox < -2 * z || Math.min(v.x, v.tx) * z + ox > R.w + 2 * z || Math.max(v.y, v.ty) * z + oy < -2 * z || Math.min(v.y, v.ty) * z + oy > R.h + 2 * z) continue;
+    // What it shed on the way, on the ground.
+    for (let n = 0; n < Math.floor(v.d * 1.6); n++) {
+      const k = (n + 0.6) / (v.d * 1.6 + 0.4), e = t - k * v.fly - 0.12; if (e < 0 || e > SPIT_DROP) continue;
+      const [x, y] = at(k), o = (hash2(n, Math.floor(v.h * 999), 3) - 0.5) * 0.3 * z, w = z * (0.26 + 0.16 * hash2(n, 7, Math.floor(v.h * 999))) * Math.min(1, 0.5 + e * 5);
+      spitDraw(ctx, 'fx-spit-drop', n % 4, x - Math.sin(v.a) * o, y + Math.cos(v.a) * o, w, w, v.h * 6 + n, Math.min(1, (SPIT_DROP - e) / 0.9), lit);
+    }
+    if (t < 0.36) spitDraw(ctx, 'fx-spit-mouth', Math.floor(t / 0.06), ox + (v.x + Math.cos(v.a) * 0.42) * z, oy + (v.y + Math.sin(v.a) * 0.42) * z, z * 1.15, z * 1.15, v.a, 1, lit);
+    if (t < 0.3) pool(...at(0), z * 0.9, 1 - t / 0.3);
+    if (q < 1) { // in the air: nearer to you at the top of its arc, its shadow under it
+      const up = 4 * q * (1 - q), [gx, gy] = at(q), y = gy - up * v.lift * z, a = Math.atan2(dy - 4 * (1 - 2 * q) * v.lift, dx), big = 1 + 0.22 * up, long = Math.min(1, 0.4 + q * v.d / 1.1), w = z * 1.9 * big * long, h = z * 0.95 * big;
+      ctx.globalAlpha = 0.3 * (1 - 0.4 * up); ctx.fillStyle = '#0a0410'; ctx.beginPath(); ctx.ellipse(gx, gy + z * 0.06, z * 0.24, z * 0.12, v.a, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      if (ART['fx-spit'] && ART['fx-spit'].frames) spitDraw(ctx, 'fx-spit', Math.floor(t * 18 + v.h * 10) % 10, gx - Math.cos(a) * w * 0.244, y - Math.sin(a) * w * 0.244, w, h, a || 1e-6, 1, lit); // (its head, 0.744 along the picture, is where it is)
+      else { ctx.fillStyle = '#a052ff'; ctx.beginPath(); ctx.arc(gx, y, z * 0.16, 0, Math.PI * 2); ctx.fill(); }
+      pool(gx, gy, z * 1.1, 0.8);
+    } else {
+      const e = t - v.fly, k = Math.min(11, Math.floor(e / SPIT_HIT * 12)), al = 1 - clamp((e - SPIT_HIT) / SPIT_STAIN, 0, 1);
+      spitDraw(ctx, 'fx-spit-hit', k, ox + v.tx * z, oy + v.ty * z, z * 1.7, z * 1.7, v.a || 1e-6, al, lit * (e < 0.2 ? 1.4 : 1));
+      if (e < 0.6) pool(ox + v.tx * z, oy + v.ty * z, z * 1.5, 1 - e / 0.6);
+    }
   }
-  if (art && art.frames) drawSheetFrame(ctx, art, Math.floor(k * art.frames), x, y, z * 1.0, 0, a);
-  else { fxGlow(ctx, x, y, z * 0.5, '#c8a8ff', 1 - k); }
-  if (TOD.active && typeof drawLightPool === 'function' && k < 0.5) { ctx.globalAlpha = 1 - k / 0.5; drawLightPool(ctx, x, y, z * 1.1, WILD_COLOR); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+/**
+ * How far into its heave (MURMUR_POSES.spit) Spitter u is: the jaws let go (SPIT_GO s in) as it shoots, the wind-up comes just
+ * before the next one, and it waits between them. (Its next shot: when its cooldown is over and it has the charge for it.)
+ */
+const SPIT_GO = 0.42;
+function spitPoseT(u) {
+  const F = MURMUR.forms.spitter, cd = u.task && u.task.spitCd ? u.task.spitCd - S.time : S.uc && u.cd > 0 ? u.cd : null;
+  if (cd === null) return 0;
+  const age = F.every - cd, next = Math.max(cd, (F.cost - (u.charge || 0)) / F.regen);
+  return age < 0.47 ? SPIT_GO + Math.max(0, age) : next < SPIT_GO ? SPIT_GO - Math.max(0.001, next) : 0;
 }
 
 /**
@@ -11500,7 +11629,7 @@ function render(dtReal) {
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
-  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1) && !(u.kh === 1 && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
+  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && !BOTS[u.type].lantern && inView(u.x, u.y, 1) && !(u.kh === 1 && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
   if (ug) linkTrains(items, z, v0, v1); // (trains in a tunnel, on the caves' level: js/hubs-ui.js)
   // Planes parked at an Airfield: one waits at the head of the runway, lined up to roll; the rest are in the
   // hangar (a tag on the Airfield says how many). Nothing parks off the runway, on ground other things use.
@@ -11616,6 +11745,7 @@ function render(dtReal) {
     }
     skyEach(ctx, ox, oy, z, v0, v1, () => {
       if (SKY.mixed) { if (!(TOD.state.pools > 0.01)) return; ctx.globalAlpha = poolA * TOD.state.pools; }
+      if (S.horde || S.mission) drawMurmurLights(ctx, ox, oy, z, S.bots.filter((u) => !u.dead && BOTS[u.type].lantern && inView(u.x, u.y, 4)));
       drawMurmurLights(ctx, ox, oy, z, items); // (the Murmur's own, violet, as bright as they're charged)
       if (S.landmarks && S.landmarks.length && typeof lmLights === 'function') lmLights(pool, ox, oy, z, inView); // (the landmarks' own: js/landmarks.js)
       if (S.town && typeof townLights === 'function') townLights(pool, ox, oy, z, inView); // (the city map's: js/city.js)
@@ -14821,8 +14951,8 @@ function drawEffects(ctx, ox, oy, z) {
       if (TOD.active && typeof drawLightPool === 'function' && k < 0.6) { ctx.globalAlpha = 1 - k / 0.6; drawLightPool(ctx, x, y, w * 0.6, '#ff8a2a'); ctx.globalAlpha = 1; }
       continue;
     }
-    if (f.type === 'spit') { drawSpitFx(ctx, f, ox, oy, z, k); continue; } // the Spitter's volley
-    if (f.type === 'spitHit') { drawSpitHitFx(ctx, f, ox, oy, z, k); continue; }
+    if (f.type === 'spit') { spitSeen(f); continue; } // the Spitter's shot (drawSpits)
+    if (f.type === 'spitHit') continue; // (its splash comes when the shot lands)
     // Effect art, if a sprite sheet for this effect is installed.
     const sheet = FX_ART[f.type] && ART[FX_ART[f.type]];
     // Pulse-laser glows and coloured sparks (scuffles, creatures) stay drawn in code, in their own colour.
@@ -15151,6 +15281,7 @@ function drawEffects(ctx, ox, oy, z) {
     }
     ctx.globalAlpha = 1;
   }
+  drawSpits(ctx, ox, oy, z);
 }
 
 /** Render a building to a data URL for the build menu. */
@@ -15459,9 +15590,9 @@ function minimapOverlay(ctx, k) {
     ctx.fillStyle = '#1a0d1c'; ctx.strokeStyle = WILD_COLOR; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-  // A Harrow: a big violet ring pulsing round it, so it's seen coming from anywhere on the map.
+  // A Harrow or a Lantern: a big violet ring pulsing round it, so it's seen coming from anywhere on the map.
   for (const u of S.bots) {
-    if (u.dead || u.type !== 'harrow') continue;
+    if (u.dead || (u.type !== 'harrow' && u.type !== 'lantern')) continue;
     const x = u.x * sx, y = u.y * sy, f = (R.time * 1.4) % 1;
     ctx.fillStyle = WILD_COLOR; ctx.beginPath(); ctx.arc(x, y, Math.max(3.2, sx * 1.45), 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#e8d0ff'; ctx.lineWidth = 2; ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.arc(x, y, Math.max(4, sx * 1.6) + f * 10, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
@@ -16642,6 +16773,14 @@ function drawAirLayer(ctx, ox, oy, z, inView) {
     u.rface = u.rface === undefined ? want : u.rface + clamp(wrapAngle(want - u.rface), -turn, turn);
     drawPlane(ctx, u, ox + u.x * z, oy + u.y * z, z, planeAlt(u));
     drawRefitMark(ctx, refitTiers(u), ox + u.x * z - z * 0.42, oy + u.y * z - z * 0.4, z); // (refitted: its marks, by its health bar)
+  }
+  // (Horde's Lanterns: over everything on the ground, their light on it, and the ones shot down)
+  if (S.mur && S.mur.lans) drawLanternsDown(ctx, ox, oy, z, inView, true);
+  if (S.horde || S.mission) for (const u of S.bots) {
+    if (u.dead || !BOTS[u.type].lantern || !inView(u.x, u.y, 4)) continue;
+    const want = u.face || 0, turn = 2.4 * Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1);
+    u.rface = u.rface === undefined ? want : u.rface + clamp(wrapAngle(want - u.rface), -turn, turn);
+    drawLantern(ctx, u, ox + u.x * z, oy + u.y * z, z);
   }
   if ((S.ocean || S.stilt) && typeof seaDrawAir === 'function') seaDrawAir(ctx, ox, oy, z, inView); // (The Gray Sound: submarines and torpedoes: js/ocean-subs-ui.js)
   if (S.space && typeof spaceDrawAir === 'function') spaceDrawAir(ctx, ox, oy, z, inView); // (space: drifting rocks, derelicts, spacecraft, lasers and tracers: js/space.js)

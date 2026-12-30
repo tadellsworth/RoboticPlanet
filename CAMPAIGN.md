@@ -166,7 +166,7 @@ Decided by the owner, Nov 17 2026. Every game gets the living-world layer: Earth
 - **15. No Further Instructions:** the Pathfinder's hull stands in its oldest garden. Its seed-vault manifest is the last log recovered: the colony learns what the probe did, and that it worked. "Ithaca I prepared." The animals are the proof, and no one has come to see it.
 
 **For every hand-made campaign map:**
-- named places and landmarks (a waterfall, a fallen ring shard with a crystal spire, a stone forest, a frozen lake), labelled in faded atlas lettering when zoomed out;
+- named places and landmarks (a waterfall, a fallen ring shard with a crystal spire, a stone forest, a frozen lake), labeled in faded atlas lettering when zoomed out;
 - the wrecks of earlier landings that failed, half-buried, each with a log to recover. These can fill the Archive pages planned in IDEAS.
 
 ## Open questions

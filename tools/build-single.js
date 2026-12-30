@@ -21,7 +21,7 @@ const LAZY_BIOMES = ['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic'
 const lazyBiomeOf = (key) => (/^titanium-\d/.test(key) ? 'titanium' : null) || LAZY_BIOMES.find((b) => key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) || null;
 // The Murmur's art goes in a bundle of its own too (dist/murmur.js: the day art and each time of day's re-lit set,
 // loaded in a game with the Murmur: see ensureMurmurArt), its manifest entries likewise left without the data.
-const murmurArtKey = (key) => /^(scuttler|brute|leech|spitter|sapper|harrow|murmur-dead)-|^fx-spit|^maw-mound/.test(key); // (as js/render.js: MURMUR_ART)
+const murmurArtKey = (key) => /^(scuttler|brute|leech|spitter|sapper|harrow|lantern|murmur-dead)-|^fx-spit|^maw-mound/.test(key); // (as js/render.js: MURMUR_ART)
 // The atlas landmarks' art likewise (dist/landmarks.js: loaded in a Contingency battle with a landmark: ensureLandmarkArt).
 const lmArtKey = (key) => /^lm-/.test(key); // (as js/landmarks.js: LANDMARK_ART)
 // The space art likewise (dist/space-art.js: the craft, the Launch Pad, Point-Defence, the drifting rocks and the derelict
@@ -174,9 +174,10 @@ let townBytes = 0;
 {
   const sb = { window: {} };
   vm.runInNewContext(read('art/town/town-art.js'), sb);
+  vm.runInNewContext(read('art/town/street-art.js'), sb); // (its streets and sentries)
   const A = sb.window.TOWN_ART, data = {};
   for (const f of fs.readdirSync(path.join(root, 'art/town'))) if (f.endsWith('.webp')) data[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/town', f)).toString('base64')}`;
-  const js = `window.TOWN_ART = ${JSON.stringify({ ...A, data })};\n`;
+  const js = `window.TOWN_STREET = ${JSON.stringify(sb.window.TOWN_STREET)};\nwindow.TOWN_ART = ${JSON.stringify({ ...A, data })};\n`;
   fs.writeFileSync(path.join(root, 'dist', 'town.js'), js);
   townBytes = js.length;
 }

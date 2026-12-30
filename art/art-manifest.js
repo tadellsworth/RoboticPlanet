@@ -765,17 +765,17 @@ const ART_MANIFEST = {
       leech: { '': 8, idle: 8, hit: 7, die: 5, feed: 8 },
       spitter: { '': 8, idle: 8, hit: 7, die: 5, spit: 7 },
       sapper: { '': 8, idle: 8, hit: 7, die: 5, dig: 8, under: 6, up: 10 },
-      harrow: { '': 24, idle: 12, slam: 25, bite: 8, hurt: 4, die: 15, up: 23, fall: 1 } };
+      harrow: { '': 24, idle: 12, slam: 25, bite: 8, hurt: 4, die: 15, up: 23, fall: 1 },
+      lantern: { '': 16, down: 6, feed: 12, fall: 8 } }; // (512x512, Horde's flier: renderer/b/murmur_bat.js)
     for (const c in F) for (const p in F[c]) for (let f = 0; f < F[c][p]; f++) { const k = `${c}-${p ? p + '-' : ''}f${f}`; o[k] = `bots/${k}.webp`; o[k + '-glow'] = `bots/${k}-glow.webp`; }
     // (the Harrow's, 512x512, drawn 4.8 tiles across, eight walking frames: renderer/b/murmur_behemoth.js; and the marks it leaves on the
     // ground, the cave-in crater where it came up and the slam's broken ground, both with their light)
     for (const k of ['harrow-crater', 'harrow-cracks']) { o[k] = `bots/${k}.webp`; o[k + '-glow'] = `bots/${k}-glow.webp`; }
     return o;
   })(),
-  // The Spitter's volley in flight (pointing right, drawn 0.6 of a tile across; its glow added at night) and its hit
-  // (8 frames of 128x128 in a row: the shards came from the left).
-  'fx-spit': 'effects/fx-spit.webp', 'fx-spit-glow': 'effects/fx-spit-glow.webp',
-  'fx-spit-hit': { src: 'effects/fx-spit-hit.webp', frames: 8, cols: 8 },
+  // The Spitter's shot (renderer/fx/spit_volley.py; drawSpits): the gob in flight (a loop, pointing right), the burst at its mouth,
+  // the splash (came from the left) that ends as a stain, and the drops it sheds; each with its light.
+  ...Object.fromEntries([['', 10], ['-mouth', 6], ['-hit', 12], ['-drop', 4]].flatMap(([k, n]) => ['', '-glow'].map((g) => [`fx-spit${k}${g}`, { src: `effects/fx-spit${k}${g}.webp`, frames: n, cols: n, slice: true }]))),
   // Horde's Maw (ART_GUIDE Batch 65, the owner's pick B "Geode cage": renderer/b/maw.js v=b): the level-3 Burrow, seven
   // great spires bowing in over its throat and the cracked, crystal-flecked ground round it, in one sprite drawn round the
   // Maw's tile (drawMaw: 8.42 tiles across, the mound's middle at [0.5, 0.56]); the light its veins add (-pulse,

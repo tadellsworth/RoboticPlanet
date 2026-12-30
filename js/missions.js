@@ -2826,6 +2826,39 @@ const MISSIONS = [
         ui: '#btn-attack' },
     ],
   },
+  // The Lantern: Horde's one flier, met alone. Flak Guns by the power before it comes, then bring it down.
+  {
+    id: 'lantern', name: 'The Lantern', chapter: 'First Contact',
+    brief: 'Air radar: one return, no engine. It is heading for your power. Build Flak Guns by your Generators and Fuel Station, and shoot it down.',
+    intro: [
+      'The <b>Lantern</b> is the one Murmur that flies. Walls and cliffs don\'t stop it. In other games it comes only in <b>Horde</b>, on Commander and Warlord waves.',
+      'It flies to a Generator or Fuel Station, drains it for 20 seconds, then moves on to the next. With no power left it attacks your Command Base.',
+      'Only <b>Flak Guns</b> can hit it in the air. Pulse Turrets, Minigun Nests and Mortar Pits can\'t hit it at all.',
+      'While it drains it hangs low, and warbots beside it can shoot it too.',
+      'Three Flak Guns together kill it in about 10 seconds. One takes about 30.',
+    ],
+    mode: 'colony', seed: 5531, size: 1, rough: 1, rich: 3, biome: 'desert', war: true, murmur: 'quiet', limit: [0, 0, 25],
+    setup(S, diff) {
+      kit(S, [...KIT8, 'armory'], 5);
+      const P = S.players[0], L = getE(P.lander);
+      for (const g of [-5, 5]) preBuild(0, 'generator', L.x + g, L.y + 1, { road: true, stock: { fuel: 6 } });
+      L.stock.ammo = 40; L.stock.cement += 20; L.stock.alloy += 20; L.stock.fuel += 10;
+      for (let k = 0; k < 4; k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      P.stats.startBots = P.stats.bots;
+      S.mission.lanternAt = mPick([420, 330, 270], diff); // (when it comes)
+    },
+    goals: [
+      { kind: 'lanternFlak', n: 2, text: 'Build {n} Flak Guns by your Generators and Fuel Station',
+        count: (P, S) => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'flak' && S.buildings.some((e) => !e.dead && e.owner === 0 && (e.type === 'generator' || e.type === 'charger') && dist2(e.x, e.y, b.x, b.y) <= 25)).length,
+        hint: '<b>Defend</b> → <b>Flak Gun</b> (<kbd>F</kbd>), within 5 tiles of the power. Haulers bring its Ammo.',
+        ui: '#build-tabs [data-g=\'defend\'], .bcard[data-t=\'flak\']' },
+      { kind: 'lanternDown', n: 1, text: 'Destroy the Lantern',
+        count: (P, S) => (S.mur && S.mur.slain && S.mur.slain.lantern) || 0,
+        focus: (S) => S.bots.find((u) => !u.dead && u.type === 'lantern') || null,
+        hint: 'While it drains a building, send warbots there too: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>).',
+        ui: '#btn-attack, #ar-hold' },
+    ],
+  },
   // Chapter 8, War. Ammo and repairs, siege robots and missiles, the nuclear race and a final assault.
   {
     id: 'supply', name: 'Supply Lines', chapter: 'War',

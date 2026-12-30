@@ -922,7 +922,9 @@ Same camera angle, lighting, materials and scale as the Smelter.
 **The Murmur: the White Hands, and the nests** (the creatures: `renderer/b/murmur_dark.js`, `v=mask`, to the brief in
 LORE.md, "Art brief: the Murmur", with every step in `renderer/whitehands/`; the nests: `renderer/b/murmur_moles.js`)
 
-They are not animals and not quite human. Skin, soil and stone only: no fur, shells, extra legs, wings or slime.
+They are not animals and not quite human. Skin, soil and stone only: no fur, shells, extra legs or slime. Only the Lantern
+has wings (skin between long white fingers; the owner's pick, Dec 30 2026, `renderer/b/murmur_bat.js`, `look=lantern`): Horde's flier, 512x512, `lantern-f0..15` flying, `-down-` coming
+over a building, `-feed-`, `-fall-` (the last is the body), each with its `-glow`; made by `renderer/whitehands/render.py --only lantern`.
 
 - **Body.** Black and starved: ribs, a standing spine, joints too big for the limbs. It goes on its hands.
 - **Hands.** White, too long, five jointed fingers. They are what you see first.
@@ -1729,7 +1731,7 @@ The light moves on by about two and a half of the day's twelve minutes while a s
 `blue` begins with a lit colony at night and ends in full morning light (good for a landmark at the end), `night` stays night. `dusk` soon gets too dark for violet, brown and red ground. Weather over 0.3 grays the picture.
 Buildings are lost in a dark ground without lamps, and a landmark at the start of a path must stand right of the title: at least 16 tiles from the map's left edge.
 
-**The set** (Dec 28 2026): 24 scenes, 690 KB. Two are at war (the owner's ask): `siege` (Emberwood, an army and Missiles) and `swarm` (the Polar Caps by night, the Murmur from every side, ended by a nuclear missile 90 seconds in). Their ground is torn up when the file is made (`warStage`, tools/menu-scenes.js) and the fight kept going while they show (`mscWar`, js/menuscenes.js). The rest: Two of the Rust by day (the first visit's), the other eleven regions, three on Ithaca I and the five special maps The Gray Sound, Under the Ice, The Giant Forest, The Geode and The
+**The set** (Dec 30 2026): 26 scenes, 750 KB. Two are at war (the owner's ask): `siege` (Emberwood, an army and Missiles) and `swarm` (the Polar Caps by night, the Murmur from every side, ended by a nuclear missile 90 seconds in). Their ground is torn up when the file is made (`warStage`, tools/menu-scenes.js) and the fight kept going while they show (`mscWar`, js/menuscenes.js). The rest: Two of the Rust by day (the first visit's), the other eleven regions, three on Ithaca I and the five special maps The Gray Sound, Under the Ice, The Giant Forest, The Geode and The
 Salt Mirror. Maps of size 2 with the "Lakes" shape give the best coasts; from about minute 16 the colonies have rail. Of the space maps, Orbital platforms is in it (its planet's picture comes with the scene, `mscOrbArt`, and its camera may look past the map's edge); the others are not.
 
 ### Batch 16: the Hollow, the Murmur's tunnels, and new Fiber and Oil (installed)
@@ -1784,7 +1786,7 @@ and `oil-seep` images are gone.)
 
 **The creatures here were redrawn as the White Hands on Dec 30 2026** (the owner's pick): the same names with more frames
 (walk 8, idle 8, hit 7, die 5; leech-feed 8, spitter-spit 7, sapper-dig 8, under 6, up 10; the full list with times is
-`renderer/whitehands/suite.py` and `SWAP-MAP.md`). The volley and its hit (`fx-spit*`) are unchanged. What follows is the
+`renderer/whitehands/suite.py` and `SWAP-MAP.md`). The shot (`fx-spit*`) was made anew the same day. What follows is the
 first set: how each key is drawn still holds.
 
 Rendered with `renderer/b/murmur_moles.js` (the owner approved the forms sheet, `renderer/preview/forms_sheet.py`), then
@@ -1802,8 +1804,11 @@ morning, evening and night sets (`MURMUR_TOD_KEYS` in `art/tod/tod-keys.js`).
 | `sapper-under-f0…3` | Under the ground: only a dome of soil heaving and splitting, a short ridge behind it, crystal chips turned up in the cracks | `under`, 0.22 s a frame, only within sight of the colony (6 tiles of its buildings, bots or lamps); its fresh ridge is drawn behind it in code, like the tunnels |
 | `sapper-up-f0…4` | Coming up: the ground bursting, star and fingers breaking through, head and hands out, shoulders, climbing out | `up`, 0.17 s a frame, once, held on the last |
 | `<every key above>-glow` | The crystal's light alone (and the Leech's sac, the Spitter's pouches): the night render's glow pass, bloomed, one gain per creature | Added over the sprite (`murmurGlow`) as bright as it's charged (`u.charge`), weak by day and full at night, breathing |
-| `fx-spit` (+ `fx-spit-glow`) | The Spitter's volley in flight: five knots of crystal shards trailing grit, pointing right | 0.6 of a tile across, from the Spitter to its target over the effect's life, its light added at night |
-| `fx-spit-hit` | The volley striking: 8 frames of 128 in a row (a violet-white flash, splinters flying back, charge crawling over the struck face, embers), from `renderer/fx/spit_impact.py` | One tile across, turned the way the volley came |
+| `fx-spit` | The Spitter's shot in flight: a gob of violet slurry with ground Crystal in it, its tail whipping, pointing right: a loop of 10 frames of 320×160 | 1.9 tiles across, its head where the shot is, in an arc with a shadow under it (`drawSpits`) |
+| `fx-spit-mouth` | The burst at the mouth: 6 frames of 192 | 1.15 tiles across |
+| `fx-spit-hit` | The splash, sinking to a stain: 12 frames of 256 (came from the left) | 1.7 tiles across, turned the way the shot came; the last frame fades over 2.4 s |
+| `fx-spit-drop` | 4 small splats of 64: what it sheds on the way | 0.26 to 0.42 of a tile |
+| `fx-spit…-glow` | The light of each alone | Added over it, more at night. All made by `renderer/fx/spit_volley.py <folder> install` (Dec 30 2026) |
 
 The sprites are rendered hungry (`charge=0.3`): their light is added by the game, so a hungry one is dull and a full
 one burns. Everything else is drawn in code: the violet light on the ground around every Murmur at dusk and night
@@ -3898,7 +3903,7 @@ are drawn.
 Scrap, bones, stumps and the healing ground's grass have art since Batch 62 (the code drawing above is their fallback);
 keep any new leftovers flat on the ground and small, since they are baked at 32 px a tile and redrawn at 64 or 128 close up.
 
-### Batch 33: Passenger Town's buildings (installed; the ground drawn in code)
+### Batch 33: Passenger Town's buildings, streets and sentries (installed)
 
 The owner's art direction (Nov 22 2026): the mood of the dense sci-fi cities of *Industries of Titan*, not their
 content: our own buildings, in our camera view. A dense grid of blocks packed with mid-rise and taller buildings of
@@ -3951,14 +3956,29 @@ lots that town has, the stripped ones once stripping starts); in the one-file co
 render laid over it at the share the lights are on. A lot size the art doesn't have uses its kind's nearest, stretched
 across; with no art at all (still loading) a building is a plain block.
 
-**The rest is drawn in code** (`js/city.js`):
+**The streets, lamps and sentries** are rendered too (Dec 30 2026; `renderer/blend/town_street.py`, the same materials, light and view):
+
+    python town_street.py render <work> [name ...]   the 27 pictures (THREADS=1, four at once: a few minutes)
+    python town_street.py install <work>             art/town/st-*.webp, sentry-*.webp and street-art.js
+
+| File | What |
+| --- | --- |
+| `st-road`, `st-walk`, `st-plaza`, `st-paint` | Asphalt, sidewalk slabs, plaza paving and worn paint: 4 x 4 tiles at 64 px a tile, repeating without a seam. The game fills shapes with them |
+| `st-manhole`, `st-drain`, `st-patch1/2`, `st-crack1/2`, `st-weed1..3` | Wear on the street, each with its middle marked (`fl`) |
+| `st-fountain`, `st-planter`, `st-bench`, `st-median1/2` | A plaza's furniture; the curbed islands down the avenue (one planted, one dry) |
+| `st-lamp` | A street lamp, on its foot; its light is the game's |
+| `sentry-0` ... `sentry-7` | The roof sentry, an old white Accord security robot with cut corners, a blue band, a narrow cyan visor and its carbine, facing east and then around by way of north, 128 px a tile |
+| `st-lamp-g`, `sentry-0-g` ... | Its own lights alone (visor, strip, aerial), laid over it in the dark |
+| `street-art.js` | `window.TOWN_STREET`: each picture's px a tile, size and `fl`. In the one-file copy it is in `dist/town.js` too |
+
+**What the game draws with them** (`js/city.js`):
 
 | What | How it's drawn |
 |---|---|
-| Streets and lots (`townGroundCanvas`) | One picture of the whole town at 16 px a tile, made again only when a building comes down, its look changes or the roads on it change, drawn with the ground (graded with it at dusk and night): asphalt with grit, concrete block slabs with a pale curb and its shadow, dashed lane lines down every street, light thin zebra crossings, parking bays, plazas (paving grid, planters, a dry fountain), stripped lots. Roads on it (the avenues, old Accord roads, and any a colony lays) are cut out in the shape the map draws roads, so they show through. A square town (four colonies) fades out on all four sides; a round one (three) is clipped to its outline (`townEdge`) and fades out around it. Every building's shadow goes on it as one layer (where two fall together they don't darken twice), at 45%. |
+| Streets and lots (`townGroundCanvas`) | One picture of the whole town at 40 px a tile (`townGroundPx`: fewer for a big town, 9 million pixels at most), made again only when a building comes down, its look changes or the roads on it change, drawn with the ground (graded with it at dusk and night; halved copies when zoomed out): the rendered asphalt, block slabs with a stone curb and its shadow, dashed lane lines down every street and light thin zebra crossings in worn paint, patches, cracks, manholes, drains and weeds (the same every time), parking bays, plazas (paving, planters, benches, a dry fountain), stripped lots. Roads on it (the avenues, old Accord roads, and any a colony lays) are cut out in the shape the map draws roads, so they show through, with a planted island in the gap where four road tiles meet. A square town (four colonies) fades out on all four sides; a round one (three) is clipped to its outline (`townEdge`) and fades out around it. Every building's shadow goes on it as one layer (where two fall together they don't darken twice), at 45%. |
 | Buildings (`townDraw`) | The sprite for the time of day (halved copies for drawing it small; a few graded versions made a frame, kept while in use), sorted with the robots by their foot. A building in front of one of your robots (or one you've selected) fades to 35% while it's behind it. At night a few lit windows falter now and then. |
-| Sentries (`townSentryDraw`) | A squat white Accord security robot with a blue band and a lit cyan visor, on its look's `roof` mark; its armor bar once hit. |
-| The rest | The civic tower's beacon pulsing from dusk to dawn and a tower's red light blinking (on their marks), street lamps at the crossings (lit at night, with light pools), the WELCOME TO ITHACA sign (the landmarks' `lm-sign` art and glow) at each end, the haze (`townHaze`: a band over the town, thicker at the map's edges, banks of it drifting east) and the name in atlas lettering zoomed out. |
+| Sentries (`townSentryDraw`) | The rendered robot on its look's `roof` mark, lit for the time of day. It turns, an eighth at a time, toward the nearest robot in its reach, the one it shoots (`townSentryFace`: looks only); its armor bar once hit. |
+| The rest | The civic tower's beacon pulsing from dusk to dawn and a tower's red light blinking (on their marks), street lamps at the crossings (`st-lamp`, lit at night, with light pools), the WELCOME TO ITHACA sign (the landmarks' `lm-sign` art and glow) at each end, the haze (`townHaze`: a band over the town, thicker at the map's edges, banks of it drifting east) and the name in atlas lettering zoomed out. |
 
 ### The Walking Factory (installed)
 
@@ -5611,10 +5631,15 @@ its front, eight gold missiles with red noses behind (`node supreme-masks.js`, t
 high, black is the field), add it to `K`, `MA` and `EN` in `tools/medals/medal.py`, run `node masks.js` and then `python3 medal.py` in an empty folder,
 and scale `B-<id>.png` to 128. The first 22 earned ones (the owner's yes, Dec 29 2026) have a frame that says how they were won: a gold laurel wreath for
 missions, a gold star for achievements, crossed swords for multiplayer (`node earned-masks.js`, then `python3 earned.py`, with `medal.py` beside it;
-scale `e-<id>.png` to 128). The six Murmur ones (the owner's yes the same day) have a ring of pewter claws and purple crystals
-(`murmur-masks.js`, `murmur.py`, with `earned.py` beside it). The four others about the Murmur were redrawn for the White Hands on Dec 30
-2026: The Murmur (a blank face, fingers closing in on it), First Contact (one hand), Maw destroyed (the Deep's ring of fingers) and Exterminator
-(a starved skull, a sword through it). And the eight free unit ones show the unit from above, nose up (`unit-masks.js`, `units.py`). The 16 war medals are free shapes built up from parts (guns, skulls, helmets, missiles): `node war-masks.js`, then `python3 war.py`, with `medal.py` beside it, writes `w-<id>.png` at 500, cropped and brought to 128. Then name it in `js/medals.js` and `relay/src/medals.js`.
+scale `e-<id>.png` to 128). The eleven about the Murmur are struck from the real 3D models
+(the owner, Dec 30 2026: the flat skulls looked comical): the seven kinds you can kill in a ring of pewter claws, The Murmur, First Contact, Maw
+destroyed and Exterminator in their own frames. `tools/medals/relief.py` says which renders it needs (`renderer/b/murmur_dark.js` with `hero=3`: a head or a hand
+alone, close up; `all=1` the whole body); then `node murmur-masks.js`, `node earned-masks.js`, `node war-masks.js` and `python3 relief.py` in one folder write
+`v-<id>.png` at 500, cropped square and brought to 128 and 320. What makes them menacing: empty eye sockets with no light in them, real teeth, and parts that hang over the rim. The ten Horde ones (Dec 30 2026) have a round fortress wall, and more Murmur over
+it at each harder level; the guns and warbots on them are the game's own models (`renderer/b/medal_unit.js`): `tools/medals/horde.py`, beside `relief.py` and its renders. No two round lights
+side by side facing the viewer: they read as eyes. And the eight free unit ones show the unit from above, nose up (`unit-masks.js`, `units.py`). The 16 war medals are free shapes built up from parts (guns, skulls, helmets, missiles): `node war-masks.js`, then `python3 war.py`, with `medal.py` beside it, writes `w-<id>.png` at 500, cropped and brought to 128. Seven of them, Doomsday, Kingbreaker, General, Warmaster, Iron Legion, One Colony Left and Godslayer
+(redrawn Dec 30 2026: the owner found the old skulls alien and comical), come from 3D models instead: `renderer/b/medal_war.js` (crown, helmet, saber, cloud), `renderer/b/medal_war2.js` (war helmet, shells, banner, eagle, flags, gold mask) and `renderer/b/skullkit.js` (a human skull from real measurements), struck by
+`tools/medals/war3.py`. A skull on a medal has a real one's proportions and empty black sockets: no lit eyes, nothing in the sockets that could read as a pupil. Then name it in `js/medals.js` and `relay/src/medals.js`.
 
 **The player card** (`art/card/`): `<id>.webp` is the same medal at 320, cropped as the 128 one is (the card shows it at 160, so sharp on fine screens); a
 medal with no picture here shows none on the card. `banner.webp`, 800 × 380, is the battle across the top, cut from a screenshot of the game's

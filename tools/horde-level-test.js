@@ -52,5 +52,13 @@ H = start('normal', 'endless', { unlimited: false }); run(1);
   ok(met > 0 && back === 0, `a wave at guns and warbots fights and never falls back (${met} ticks fighting, ${back} falling back)`);
 }
 
+// No Disruptor Towers in Horde: they do nothing to the Murmur.
+{
+  const place = (type) => { const L = A.S().buildings.find((b) => b.type === 'lander' && b.owner === 0); for (let y = -7; y < 8; y++) for (let x = -7; x < 8; x++) { const g = A.applyOrder(0, 'place', [type, L.x + x, L.y + y]); if (g && g.ok) return 'ok'; if (g && /Murmur/.test(g.reason)) return g.reason; } return 'nowhere'; };
+  start('normal', 'fixed'); const no = place('disruptor'); ok(/Horde/.test(no) && place('turret') === 'ok', `Horde: no Disruptor Tower ("${no}"), a Pulse Turret as before`);
+  const L = A.S().buildings.find((b) => b.type === 'lander' && b.owner === 0); A.addBuilding(0, 'disruptor', L.x + 5, L.y - 5, true); run(5);
+  ok(saved() && A.S().buildings.some((b) => b.type === 'disruptor' && !b.dead), 'one from an older save stays, and the game still saves');
+  A.newGame({ seed: 7, difficulty: 'normal', unlimited: true }); ok(place('disruptor') === 'ok', 'Versus: a Disruptor Tower as before');
+}
 A.newGame({ seed: 7, difficulty: 'normal' }); ok(set('hard') === true && A.S().difficulty === 'hard' && !A.S().horde, 'Versus: the rivals, as before');
 console.log(fails.length ? `${fails.length} FAILED` : 'horde-level-test: all passed'); process.exitCode = fails.length ? 1 : 0;

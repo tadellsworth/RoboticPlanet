@@ -24,6 +24,10 @@ const MEDALS_EARNED = {
   ffa: { row: 'Multiplayer', name: 'Free-for-all winner', ach: 'mp-ffa' }, coop: { row: 'Multiplayer', name: 'Co-op winner', ach: 'coop-win' },
   scuttler: { row: 'The Murmur', name: 'Scuttler', ach: 'slay-scuttler' }, brute: { row: 'The Murmur', name: 'Brute', ach: 'slay-brute' }, leech: { row: 'The Murmur', name: 'Leech', ach: 'slay-leech' },
   spitter: { row: 'The Murmur', name: 'Spitter', ach: 'slay-spitter' }, sapper: { row: 'The Murmur', name: 'Sapper', ach: 'slay-sapper' }, harrow: { row: 'The Murmur', name: 'Harrow', ach: 'slay-harrow' },
+  lantern: { row: 'The Murmur', name: 'Lantern', ach: 'slay-lantern' },
+  // Horde: a win on each level or a harder one, and five hard things.
+  hsettler: { row: 'Horde', name: 'Horde: Settler', ach: 'horde-fixed' }, hpioneer: { row: 'Horde', name: 'Horde: Pioneer', ach: 'horde-pioneer' }, hcolonist: { row: 'Horde', name: 'Horde: Colonist', ach: 'horde-colonist' }, hcommander: { row: 'Horde', name: 'Horde: Commander', ach: 'horde-hard' }, hwarlord: { row: 'Horde', name: 'Horde: Warlord', ach: 'horde-warlord' },
+  wave40: { row: 'Horde', name: 'Wave 40', ach: 'horde-40' }, unbroken: { row: 'Horde', name: 'Unbroken', ach: 'horde-boss' }, hguns: { row: 'Horde', name: 'Guns only', ach: 'horde-guns' }, lightson: { row: 'Horde', name: 'Lights on', ach: 'horde-lights' }, hcoop: { row: 'Horde', name: 'Shared wall', ach: 'horde-coop' },
   // The war medals: career ranks, one hard thing each, and three legends (a glint of light runs over those: medalHtml).
   sergeant: { row: 'Career ranks', name: 'Sergeant', ach: 'war-sergeant' }, captain: { row: 'Career ranks', name: 'Captain', ach: 'war-captain' }, colonel: { row: 'Career ranks', name: 'Colonel', ach: 'war-colonel' }, general: { row: 'Career ranks', name: 'General', ach: 'war-general' }, warmaster: { row: 'Career ranks', name: 'Warmaster', ach: 'war-warmaster' },
   kingbreaker: { row: 'War feats', name: 'Kingbreaker', ach: 'war-kingbreaker' }, legion: { row: 'War feats', name: 'Iron Legion', ach: 'war-legion' }, doomsday: { row: 'War feats', name: 'Doomsday', ach: 'war-doomsday' }, untouched: { row: 'War feats', name: 'Untouched', ach: 'war-untouched' }, blitz: { row: 'War feats', name: 'Blitz', ach: 'war-blitz' }, laststand: { row: 'War feats', name: 'Last Stand', ach: 'war-laststand' }, hill: { row: 'War feats', name: 'King of the Hill', ach: 'war-hill' }, exterminator: { row: 'War feats', name: 'Exterminator', ach: 'war-exterminator' },
@@ -134,7 +138,7 @@ function medalShow() {
   $('ac-worn').innerHTML = medalHtml(on); $('ac-wearing').textContent = `Wearing ${MEDALS[on]}`;
   cardShow(); skinShow();
   $('ac-mn').textContent = `${won.length} of ${ids.length} earned`;
-  $('ac-mgs').innerHTML = row('Yours to wear', [...mine, ...MEDALS_FREE]) + ['Career ranks', 'War feats', 'Legends', 'Missions', 'Achievements', 'The Murmur', 'Multiplayer'].map((t) => row(t, ids.filter((k) => MEDALS_EARNED[k].row === t))).join('');
+  $('ac-mgs').innerHTML = row('Yours to wear', [...mine, ...MEDALS_FREE]) + ['Career ranks', 'War feats', 'Legends', 'Missions', 'Achievements', 'Horde', 'The Murmur', 'Multiplayer'].map((t) => row(t, ids.filter((k) => MEDALS_EARNED[k].row === t))).join('');
   $('ac-minfo').innerHTML = `${medalHtml(medalSel)}<span><b>${MEDALS[medalSel]}</b>${esc(medalHow(medalSel))}</span>` +
     (medalSel === on ? '<i>Worn</i>' : have(medalSel) ? '<button type="button" id="ac-wear" class="btn primary">Wear</button>' : '<i>Not earned yet</i>');
   $('ac-code').hidden = !medalSub() || mine.length >= MEDALS_OWNED.length;

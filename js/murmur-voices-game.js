@@ -3,7 +3,7 @@
  * The White Hands' voices in the game (js/murmur-voices.js has how they're made): they take the places of MURMUR_VOICES
  * and the Harrow's own sounds, by the same names, so everything that plays them (murmurVoices, sfx) stays as it is.
  */
-for (const n of ['scuttler', 'bite', 'brute', 'growl', 'leech', 'leechoff', 'spit', 'splat', 'dig', 'under', 'up', 'breath', 'death', 'look', 'harrowcry']) MURMUR_VOICES[n] = (D, o) => whPlay(AUDIO.ctx, D, n === 'scuttler' && o && o.at ? 'answer' : n, o || {});
+for (const n of ['scuttler', 'bite', 'brute', 'growl', 'leech', 'leechoff', 'spit', 'splat', 'dig', 'under', 'up', 'breath', 'death', 'look', 'harrowcry', 'lantern', 'lanternwing']) MURMUR_VOICES[n] = (D, o) => whPlay(AUDIO.ctx, D, n === 'scuttler' && o && o.at ? 'answer' : n, o || {});
 /** The Harrow's own (sfx 'harrow', 'harrowslam', 'harrowdown'). */
 function whSfx(name, D, o) { whPlay(AUDIO.ctx, D, name, o || {}); return true; }
 /** The Leech drinking: they hum, and the note climbs as it fills (as the old mvHum: k 0..1, 0 stops it). */

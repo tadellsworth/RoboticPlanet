@@ -5,14 +5,13 @@
 #   <key>--night.glow.png                                                        (the night render's raw glow pass)
 # where <key> is every frame: scuttler-f0..3, brute-f0..3, leech-f0..3, leech-feed-f0..3, spitter-f0..3,
 # spitter-spit-f0..3, sapper-f0..3, sapper-dig-f0..3, sapper-under-f0..3, sapper-up-f0..4 (all rendered at charge=0.3,
-# hungry: the game adds the rest of the light with the glow images, as bright as each is charged), and fx-spit
-# (c=spit-shards, day and night). Writes:
+# hungry: the game adds the rest of the light with the glow images, as bright as each is charged)
+# Writes:
 #   bots/<key>.webp and tod/<time>/bots/<key>.webp       the sprites (lossy WebP with alpha, quality --q)
 #   bots/<key>-glow.webp                                 the crystal's light alone: the night glow pass bloomed, scaled
 #                                                        by one gain for every frame of a creature (so the frames of a
 #                                                        loop don't flicker), un-premultiplied, 256 x 256
-#   effects/fx-spit.webp, effects/fx-spit-glow.webp      the volley in flight (and its light)
-#   effects/fx-spit-hit.webp                             the hit: fx/spit_impact.py's 8 frames of 128, in a row
+# (The Spitter's shot, effects/fx-spit*, is made by fx/spit_volley.py.)
 import os
 import sys
 import numpy as np
@@ -73,15 +72,5 @@ for c, keys in KEYS.items():
     for k in keys:
         save(to_rgba(np.clip(layers[k] * gain, 0, 1)), f'bots/{k}-glow.webp', 'glow', quality=70)
 
-# the volley, and its light
-im = Image.open(os.path.join(src, 'fx-spit.png')).convert('RGBA')
-save(im, 'effects/fx-spit.webp', 'fx')
-L = glow_layer(os.path.join(src, 'fx-spit--night.glow.png'))
-m = L.max(-1)
-save(to_rgba(np.clip(L / max(np.percentile(m[m > 0.004], 99.7) if (m > 0.004).any() else 1, 1e-3), 0, 1)), 'effects/fx-spit-glow.webp', 'fx', quality=70)
-# the hit: eight frames in a row
-fr = [Image.open(os.path.join(fxd, f'spit-impact-f{i}.png')).convert('RGBA') for i in range(8)]
-sheet = Image.new('RGBA', (128 * 8, 128))
-for i, f in enumerate(fr): sheet.paste(f.resize((128, 128), Image.LANCZOS), (i * 128, 0))
-save(sheet, 'effects/fx-spit-hit.webp', 'fx')
+# (the Spitter's shot, effects/fx-spit*: renderer/fx/spit_volley.py)
 print(' '.join(f'{k} {v // 1024} KB' for k, v in total.items()))

@@ -8910,7 +8910,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (!Array.isArray(H.open) || !H.open.every(Number.isInteger)) bad();
     if (H.over != null && !(obj(H.over) && Object.keys(H.over).every((t) => ownKey(BOTS, t) && BOTS[t].wild && Number.isInteger(H.over[t]) && H.over[t] > 0))) bad();
     if (!Array.isArray(H.lanes) || !H.lanes.every((l) => Array.isArray(l) && l.every((w) => Array.isArray(w) && w.length === 3 && Number.isInteger(w[0]) && Number.isInteger(w[1]) && w[0] >= 0 && w[1] >= 0 && w[0] < o.W && w[1] < o.H && num(w[2])))) bad();
-    for (const k of ['warned', 'sides', 'rr', 'mx', 'my', 'lost', 'pair', 'lostP', 'falls']) if (H[k] != null && !num(H[k])) bad();
+    for (const k of ['warned', 'sides', 'rr', 'mx', 'my', 'lost', 'pair', 'lostP', 'falls', 'lan']) if (H[k] != null && !num(H[k])) bad();
     if (H.mul != null && !(num(H.mul) && H.mul >= 0.5 && H.mul <= 3)) bad();
     if (H.ps != null && !(Array.isArray(H.ps) && H.ps.length >= 1 && H.ps.length <= 4 && H.ps.every((p) => Number.isInteger(p) && p >= 0 && p < o.players.length))) bad();
     if (H.laneP != null && !(Array.isArray(H.laneP) && H.laneP.length === H.lanes.length && H.laneP.every((p) => Number.isInteger(p) && p >= 0 && p < o.players.length))) bad();
@@ -8985,7 +8985,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     // The Harrow (HARROW): when it comes (roll 0 not yet, 1 not this game, 2 on night `night`; done; the mound's came)
     // and the marks it leaves (its craters, the slams' broken ground, its dead): numbers on the map.
     if (M.hw != null && !(obj(M.hw) && [0, 1, 2].includes(M.hw.roll) && Number.isInteger(M.hw.night) && M.hw.night >= 0 && [0, 1].includes(M.hw.done) && [0, 1].includes(M.hw.mound))) bad();
-    for (const k of ['craters', 'cracks', 'husks']) if (M[k] != null && !(Array.isArray(M[k]) && M[k].length <= 16 && M[k].every((c) => obj(c) && ['x', 'y', 't'].every((q) => Number.isFinite(c[q])) && c.x >= -1 && c.y >= -1 && c.x <= o.W && c.y <= o.H && (c.a == null || Number.isFinite(c.a))))) bad();
+    for (const k of ['craters', 'cracks', 'husks', 'lans']) if (M[k] != null && !(Array.isArray(M[k]) && M[k].length <= 16 && M[k].every((c) => obj(c) && ['x', 'y', 't'].every((q) => Number.isFinite(c[q])) && c.x >= -1 && c.y >= -1 && c.x <= o.W && c.y <= o.H && (c.a == null || Number.isFinite(c.a)) && (c.h == null || Number.isFinite(c.h))))) bad();
     if (M.huntAt != null && !Number.isFinite(M.huntAt)) bad(); // (the hunt: murmurHunt)
     if (M.huntSeq != null && !(Number.isInteger(M.huntSeq) && M.huntSeq >= 0)) bad();
     if (M.huntFrom != null && !(Number.isInteger(M.huntFrom) && M.huntFrom >= 0)) bad(); // (a mission's: the hunt sooner)
@@ -9261,7 +9261,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (b.br != null && !(Array.isArray(b.br) && b.br.every((e) => obj(e) && [e.h, e.g].every((t) => Number.isInteger(t) && t >= -1 && t < o.W * o.H) && Number.isFinite(e.k)))) bad();
   }
   for (const u of o.bots) if (!obj(u) || !ownKey(BOTS, u.type) || !owner(u.owner) || !Number.isFinite(u.x) || !Number.isFinite(u.y) || (u.carry != null && !ownKey(GOOD, u.carry)) || (u.drag && !ownKey(BOTS, u.drag)) ||
-    (u.pose != null && !['walk', 'feed', 'spit', 'dig', 'under', 'up', 'slam', 'hurt'].includes(u.pose)) || (u.charge != null && !Number.isFinite(u.charge))) bad();
+    (u.pose != null && !['walk', 'feed', 'spit', 'dig', 'under', 'up', 'slam', 'hurt', 'fly', 'down'].includes(u.pose)) || (u.charge != null && !Number.isFinite(u.charge))) bad();
   for (const u of o.bots) {
     // (a warbot's Shift-queued orders: up to ORDER_QUEUE.max steps, each a move to a tile or a building or robot by id: queueTick)
     if (u.oq != null && !(Array.isArray(u.oq) && u.oq.length >= 1 && u.oq.length <= ORDER_QUEUE.max && u.oq.every((st) => Array.isArray(st) &&
@@ -9309,6 +9309,8 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       for (const k of ['tb', 're', 'pi', 'hit', 'miss']) if (t[k] != null && !Number.isFinite(t[k])) bad();
       if (t.path != null && !(Array.isArray(t.path) && t.path.length <= o.W * o.H && t.path.every((q) => Number.isInteger(q) && q >= 0 && q < o.W * o.H))) bad();
     } else if (u.type === 'harrow' && u.task != null) bad();
+    // A Lantern (LANTERN): its colony, the building it's after, its phase and the ones it has drained; how high it is.
+    if (u.type === 'lantern' ? !(obj(u.task) && u.task.type === 'lantern' && o.players[u.task.p] && ['go', 'down', 'feed', 'up'].includes(u.task.ph) && Number.isSafeInteger(u.task.b) && Number.isFinite(u.task.t) && Array.isArray(u.task.done) && u.task.done.length < 5000 && u.task.done.every(Number.isSafeInteger) && Number.isFinite(u.alt) && u.alt >= 0 && u.alt <= 1) : u.task?.type === 'lantern') bad();
     if (u.recycleTo != null && !(Number.isSafeInteger(u.recycleTo) && u.recycleTo >= 0)) bad();
     // A train's rail signals (sim.js: trainAhead, trainGiveWay): sections claimed ahead and the tiles its wagons stand
     // on (tiles), the train it waits for and how long, a collision's stop, and standing aside for another train.
@@ -9357,7 +9359,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.mission) {
     const M = o.mission;
     if (!obj(M) || ![0, 1, 2, 3, 4].includes(M.diff) || (!M.lv5 && M.diff > 2)) bad();
-    for (const k of ['greenWant', 'greenPct', 'greenRun', 'hullX', 'hullY', 'stormCalm', 'calmRun', 'harrowAt']) if (M[k] != null && !Number.isFinite(M[k])) bad(); // (the Atmosphere Engine's missions)
+    for (const k of ['greenWant', 'greenPct', 'greenRun', 'hullX', 'hullY', 'stormCalm', 'calmRun', 'harrowAt', 'lanternAt']) if (M[k] != null && !Number.isFinite(M[k])) bad(); // (the Atmosphere Engine's missions)
     if (M.id === 'arterial' && (![M.arterialDepot, M.arterialRuns].every((n) => Number.isSafeInteger(n) && n >= 0) || M.arterialDepot === 0)) bad();
     if (typeof MISSIONS !== 'undefined' && !(MISSIONS.some((m) => m.id === M.id) || (Number.isInteger(M.k) && MISSIONS[M.k]))) bad();
   }
@@ -9479,7 +9481,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
         if (d.pts.length < G1[0] || d.pts.length > G1[1] || !id(d.tb) || !id(d.sub ?? 0) || !id(d.tg ?? 0) || !int(d.st, 0, 2) || !int(d.sh, 0, 100) || !CMD_GOALS[d.goal].phs.includes(d.ph) || !ownKey(CMD_SAYS, d.say)) bad();
         if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way ? d.way.length : 48) - 1)) || (d.ph === 'go' && !d.way)) bad();
         if ((d.bad != null && !(Array.isArray(d.bad) && d.bad.length <= 6 && d.bad.every((q) => Array.isArray(q) && q.length === 3 && pt(q.slice(0, 2)) && Number.isFinite(q[2])))) || (d.told != null && !(obj(d.told) && Object.values(d.told).every(Number.isFinite)))) bad();
-        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr', 'wyT'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
+        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr', 'wyT', 'laT'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
         if ((d.dr != null && !(d.goal === 'push' && Array.isArray(d.dr) && d.dr.length && d.dr.length <= CMD.drawn.most && d.dr.every(pt))) || (d.dw != null && !(d.dr != null && int(d.dw, 1, 2))) || !n(d.dT, -1e9, 1e9)) bad(); // (Push: the path drawn for it)
         // (Harass: the colony it raids and its packs; a request open, and what it has been told to leave be)
         const tile = (v) => v == null || int(v, -1, o.W * o.H - 1), ids = (v, most) => Array.isArray(v) && v.length <= most && v.every(id);

@@ -447,8 +447,8 @@ const HORDE_DIFF_INFO = {
   easy: 'Settler waves: small and slow to grow, with long gaps between them. Brutes join at wave 4, the first young Harrow leads wave 5.',
   medium: 'Pioneer waves: slightly bigger than Settler, with slightly shorter gaps.',
   normal: 'Colonist waves: medium difficulty. About 20 Murmur by wave 5, near 50 by wave 10 and over 100 by wave 20. Waves are three minutes apart at first and a minute and a half by the end.',
-  hard: 'Commander waves: big, fast-growing and close together, with two Harrows in the boss waves from wave 15.',
-  warlord: 'Warlord waves: the hardest. Always Endless: huge waves that never stop growing, under a minute apart from wave 13 on.',
+  hard: 'Commander waves: big, fast-growing and close together, with two Harrows in the boss waves from wave 15. Lanterns, which fly over Walls, come from wave 11: you will need Flak Guns.',
+  warlord: 'Warlord waves: the hardest. Always Endless: huge waves that never stop growing, under a minute apart from wave 13 on. Lanterns, which fly over Walls, come from wave 9: you will need Flak Guns.',
 };
 /** The word under each level's name on its button (data-sub): a rival's, and Horde's waves. One word each (the owner, Dec 25 2026); that Sovereign is given bonuses is said by DIFF_INFO, the summary and the pause menu. */
 const DIFF_SUB = { easy: 'Timid', medium: 'Cautious', normal: 'Capable', hard: 'Aggressive', warlord: 'Relentless', sovereign: 'Unbound' };
@@ -11751,6 +11751,7 @@ function murmurActivity(u) {
   const t = u.task || {};
   if (u.under) return 'Tunneling underground';
   if (u.fight) return 'Fighting';
+  if (BOTS[u.type].lantern) { const b = t.b ? getE(t.b) : null, n = b ? `the ${BDEFS[b.type].name}` : 'your colony'; return t.ph === 'feed' ? (b && b.type === 'lander' ? 'Attacking the Command Base: robots can hit it now' : `Draining ${n}: robots can hit it now`) : t.ph === 'down' ? `Coming down over ${n}` : t.ph === 'up' ? 'Taking off' : `Flying to ${n}: only Flak Guns can hit it`; }
   if (BOTS[u.type].behemoth) return 'Walking toward a colony: the ground breaks under it';
   if (t.type === 'guard') return 'Guarding its nest';
   if (t.type === 'avenge') return 'Chasing whatever attacked its nest';
@@ -14584,7 +14585,16 @@ function hordeObjective() {
   const H = S.horde, n = H.n + 1, nk = hordeNewKinds(n), best = hordeBests()[H.lv];
   const head = !hordeEndless() && H.n >= H.of ? `<b>The last wave</b> has started: clear it to win. ${hordeUpCount() + H.q.length + hordeHeld()} Murmur left.`
     : `Defend your base. <b>${n % HORDE.boss.every === 0 ? 'Boss wave' : 'Wave'} ${n}</b> in ${fmtClock(H.at - S.time)}: ${hordeWaveText(n)}${nk.length ? ` <span class="err">New: ${nk.join(', ')}.</span>` : '.'}`;
-  return `${head}<br>Cleared ${H.cleared || 0}${hordeEndless() ? '' : ` of ${H.of}`}${hordeEndless() && best ? ` · best wave ${best}` : ''} · ${H.kills || 0} Murmur killed.`;
+  return `${head}<br>Cleared ${H.cleared || 0}${hordeEndless() ? '' : ` of ${H.of}`}${hordeEndless() && best ? ` · best wave ${best}` : ''} · ${H.kills || 0} Murmur killed.${hordeLanternNote()}`;
+}
+
+/** The Goal card's line about Lanterns: from three waves before the first (S.horde.lan) until it comes, and after that whenever you have no Flak Gun. */
+function hordeLanternNote() {
+  const H = S.horde, k = H.lan ? hordeLanternNext() : 0;
+  if (!k) return '';
+  const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner === ME && b.type === 'flak').length, left = k - H.n;
+  if (H.n >= H.lan && guns) return '';
+  return `<br><b>Lanterns</b> come in wave ${k} (${left === 1 ? 'the next wave' : `${left} waves away`}). ${guns ? `You have ${guns} Flak Gun${guns === 1 ? '' : 's'}.` : '<span class="err">You have no Flak Guns.</span> Build them by your Generators and Fuel Stations.'}`;
 }
 
 /** The end screen of a Horde game: waves survived, the Murmur killed, the best kept (Endless). */

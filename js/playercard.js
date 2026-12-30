@@ -12,18 +12,19 @@
  */
 const CARD_HIDE = 'terrafall.cardHide'; // ('1': the record stays here. Saved with the account)
 const CARD = { of: null, seat: null, name: '', ask: false, html: '' };
-/** The medals a card shows first: the hardest. (Of the career ranks only the highest.) */
-const CARD_BEST = ['onecolony', 'godslayer', 'conqueror', 'warmaster', 'general', 'exterminator', 'legion', 'kingbreaker', 'hill', 'laststand', 'untouched', 'blitz', 'doomsday', 'colonel', 'sovereign', 'mp50',
-  'every', 'warlord', 'maw', 'captain', 'horde', 'doctrines', 'maps', 'mp10', 'ffa', 'lab', 'colony', 'coop', 'sergeant', 'mp1', 'harrow', 'sapper', 'spitter', 'leech', 'brute', 'scuttler', 'war', 'contact', 'void', 'seasky', 'industry', 'roads', 'grow', 'steps'];
+/** The medals a card shows first: the hardest. (Of the career ranks, and of Horde's levels, only the highest.) */
+const CARD_BEST = ['onecolony', 'godslayer', 'conqueror', 'warmaster', 'general', 'exterminator', 'legion', 'kingbreaker', 'hill', 'laststand', 'untouched', 'blitz', 'doomsday', 'colonel', 'hwarlord', 'sovereign', 'wave40', 'mp50',
+  'every', 'warlord', 'maw', 'captain', 'hcommander', 'hguns', 'unbroken', 'horde', 'lightson', 'doctrines', 'maps', 'mp10', 'ffa', 'lab', 'colony', 'hcolonist', 'coop', 'hcoop', 'sergeant', 'mp1', 'harrow', 'lantern', 'hpioneer', 'hsettler', 'sapper', 'spitter', 'leech', 'brute', 'scuttler', 'war', 'contact', 'void', 'seasky', 'industry', 'roads', 'grow', 'steps'];
 
 function cardHidden() { return medalLS(CARD_HIDE) === '1'; }
 
 /** What the others may see of this player's record, or null when it's hidden. */
 function cardMine() {
   if (cardHidden()) return null;
-  const T = statsTotals(), won = medalsEarned(), ranks = WAR_RANKS.map(([, n]) => n.toLowerCase()), top = ranks.filter((k) => won.includes(k)).pop();
+  const T = statsTotals(), won = medalsEarned(), ranks = WAR_RANKS.map(([, n]) => n.toLowerCase()), top = ranks.filter((k) => won.includes(k)).pop(),
+    lvs = ['hsettler', 'hpioneer', 'hcolonist', 'hcommander', 'hwarlord'], best = lvs.filter((k) => won.includes(k)).pop();
   return { r: T.rank || 0, w: (T.g.mp && T.g.mp.w) || 0, h: T.hq || 0, k: T.kill || 0, n: won.length,
-    m: CARD_BEST.filter((k) => won.includes(k) && (!ranks.includes(k) || k === top)).slice(0, 6) };
+    m: CARD_BEST.filter((k) => won.includes(k) && (!ranks.includes(k) || k === top) && (!lvs.includes(k) || k === best)).slice(0, 6) };
 }
 
 /** The rank on a card: from the career wins; the creator's own medal has its own. */
