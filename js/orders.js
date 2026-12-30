@@ -547,6 +547,7 @@ const ORDERS = {
    */
   command(p, ids, spec) {
     ids = [...new Set(ownIds(p, ids))];
+    staffHand(p, ids);
     const units = ids.map(getE), tasks = units.map((u) => u.task);
     const wasIn = units.map((u) => { const g = u.inside ? getE(u.inside) : null; return g && !g.dead && BDEFS[g.type] && BDEFS[g.type].mil ? g.id : 0; });
     const assigned = (result) => {
@@ -671,7 +672,7 @@ const ORDERS = {
   fyard(p, uid, kind, d) { const u = ownU(p, uid, 'flagship'); if (!u || !CAPITAL.flagship.yard.includes(kind) || botBanned(p, kind)) return -1; const n = clamp(((u.yard && u.yard[kind]) || 0) + (d | 0), 0, 99); u.yard = u.yard || {}; u.yard[kind] = n; if (!n) delete u.yard[kind]; if (!Object.keys(u.yard).length) delete u.yard; return n; },
   /** Gunships `ids` join Flagship fid's wing (fid 0: they leave it for a Launch Pad). How many took it. */
   wing(p, ids, fid) { return wingJoin(p, ownIds(p, Array.isArray(ids) ? ids : []), fid | 0); },
-  gunships(p, ids, kind, tid, i, j) { if (!['attack', 'hunt', 'hold', 'home'].includes(kind)) return 0; const t = tid ? getE(tid) : null; if ((kind === 'attack' || kind === 'hunt') && (!t || t.dead || !foes(t.owner, p) || (S.ocean && torpWhy(t)))) return 0; return orderGunships(p, ownIds(p, ids), kind, tid | 0, (+i || 0) + 0.5, (+j || 0) + 0.5); },
+  gunships(p, ids, kind, tid, i, j) { if (!['attack', 'hunt', 'hold', 'home'].includes(kind)) return 0; const t = tid ? getE(tid) : null; if ((kind === 'attack' || kind === 'hunt') && (!t || t.dead || !foes(t.owner, p) || (S.ocean && torpWhy(t)))) return 0; staffHand(p, ids); return orderGunships(p, ownIds(p, ids), kind, tid | 0, (+i || 0) + 0.5, (+j || 0) + 0.5); },
   /** Shuttle uid flies a Drop Outpost kit out and lands it at (i, j) (space maps). */
   outpost(p, uid, i, j) { const u = ownU(p, uid, 'craft'); return u ? orderShuttleOutpost(p, u, i | 0, j | 0) : 'That Shuttle is gone.'; },
   /** Craft uid back to its pad (a job not yet under way called off). */
@@ -679,7 +680,7 @@ const ORDERS = {
   /** Submarines `ids` turn their engines off (`off`), or on again (The Gray Sound). How many did. */
   subQuiet(p, ids, off) { return S.ocean || S.stilt ? subQuiet(p, ownIds(p, Array.isArray(ids) ? ids : []), !!off) : 0; },
   /** Destroyers `ids`: 'move' to (i, j), 'hold', 'attack' enemy tid, 'escort' p's ship tid, 'patrol' to (i, j) and back, 'home' to a Port. How many took it. */
-  navy(p, ids, kind, tid, i, j) { if (!['move', 'hold', 'attack', 'escort', 'patrol', 'home'].includes(kind)) return 0; return orderNavy(p, ownIds(p, Array.isArray(ids) ? ids : []), kind, tid | 0, i | 0, j | 0); },
+  navy(p, ids, kind, tid, i, j) { if (!['move', 'hold', 'attack', 'escort', 'patrol', 'home'].includes(kind)) return 0; staffHand(p, ids); return orderNavy(p, ownIds(p, Array.isArray(ids) ? ids : []), kind, tid | 0, i | 0, j | 0); },
   sail(p, fid, i, j) { const f = ownU(p, fid, 'ferry'); return f ? orderSail(p, f, i, j) : 'That Ferry is gone.'; },
   ferryBack(p, fid) { const f = ownU(p, fid, 'ferry'); if (f) ferryBack(f); },
   sailOut(p, fid) { const f = ownU(p, fid, 'ferry'); return f ? sailOut(p, f) : 'That Ferry is gone.'; },
@@ -1027,6 +1028,14 @@ const ORDERS = {
   shipLine(p, uid, mid) { const u = ownU(p, uid, 'airship'); if (!u) return 'That Airship is gone.'; const b = mid ? ownB(p, mid) : null; if (mid && !b) return 'That Mooring Mast is gone.'; return setShipLine(p, u, b); },
   /** Orbital platforms: raise (up 1) or lower (0) drawbridge k, ordered by a colony that holds one of its control boxes. '' or why not. */
   bridgeSet(p, k, up) { return orbSet(p, k, !!up); },
+  /** A Vulcan Bomber (uid) sent to tear up the enemy road or track at tile (i, j). '' or why not. */
+  bombRoad(p, uid, i, j) { const u = ownU(p, uid, 'bomber'); return u ? orderRoadBomb(p, u, i, j) : 'That bomber is gone.'; },
+  /** The Missile (m), Air (a) and Sea (s) commanders: one thing of commander k set (staffSet, js/sim.js STAFF). */
+  staff(p, k, what, v) { return human(p) && staffSet(p, k, what, v | 0); },
+  /** The Sea commander's job, and where (a job with a place). '' or why not. */
+  staffSea(p, goal, i, j) { return human(p) ? staffSeaSet(p, goal, i ?? -1, j ?? -1) : 'No.'; },
+  /** The Missile commander's question about a nuclear launch answered: launch, or not now. '' or why not. */
+  staffNuke(p, yes) { return human(p) ? staffNuke(p, !!yes) : 'No.'; },
 };
 
 /* ------------------------------------------------------------------ what an order may hold
@@ -1097,6 +1106,7 @@ const ORDER_ARGS = {
   hubLink: 'n n', hubOff: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
+  staff: 'm|a|s on|aims|keep|back|open n', staffSea: 'guard|escort|hunt|hold|block|shell n? n?', staffNuke: 'on', bombRoad: 'id n n',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
   strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', reefShot: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', deck: 'n n', takeCover: '', deckLegs: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', basePack: '', baseDrive: 'n n', baseMove: 'n n', baseSet: '', deploy: 'id', yardAdd: 'id',

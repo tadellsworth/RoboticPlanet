@@ -2922,13 +2922,12 @@ army's card in three clicks, with **Defend a front** and **Push to a line**; Dec
 
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
-- **Sea commander**: runs the Destroyers, keeps a lane open or blockades one.
-- **Air, Missile and Sea commanders** (the owner, Dec 29 2026: "have the commanders help me with things like bomb infrastructure, or auto launch missiles on
-  mortar fields in sight, or any other creative ideas you may have"). Today a commander uses no bombers, Missiles or ships. Proposal sent; not started.
-  Air: bomb one kind of target (supply roads and rail, factories, air defenses), support an army, burn farms with napalm. Missile: fire at a list
-  the player ticks (Mortar Pits in sight first), save some, ask before a nuclear one. Sea: hold water, blockade, shell a coast, escort ferries.
-  All: only at what the player can see (fog), a reserve of Fuel, Ammo and Missiles, never through Flak without asking.
-- **Air support**: may call the bombers on its front, off unless allowed, up to a limit the player sets.
+- **Air, Missile and Sea commanders**: built Dec 30 2026 (README "The Missile, Air and Sea commanders"), with help for a pushing army.
+  Still open: a long round of `tools/staff-bench.js` over many seeds, with and without them; the defaults after the owner has played.
+- Test note (Dec 29 2026): `tools/orders-fuzz-test.js --only deep` says ucRoad did nothing there; it did so before these commanders too (the spots it draws at random).
+- **Theater commander** (the owner, Dec 29 2026: "combine an air land and missile commander into one 'theater' commander that manages an entire war
+  machine"). One card over the rest: pick an enemy base or region and how hard to push, and it runs the armies, Missiles, bombers and ships as one plan
+  (hit the guns, cut the roads, move in, hold). The pieces are there: `staffPushes` already ties the three to an army's push.
 - **Siege**: surrounds a strong base, cuts its roads, wears it down with Mortar Pits (the player approves building).
 - **Fall back to a line**: an orderly retreat to a line the player draws, Bulwarks covering the rear.
 - **Joint attack**: two commanders hit one target from different sides at the same moment.

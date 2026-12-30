@@ -211,6 +211,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('a card dragged onto the map sends the army', await page.evaluate(() => agByN(3).ord.k === 'attack' && Math.hypot(agByN(3).ord.pts[0][0] - getE(E2E.E).x, agByN(3).ord.pts[0][1] - getE(E2E.E).y) < 3), await page.evaluate(() => agByN(3).ord));
   await page.evaluate(() => { const u = agMembers(agByN(1))[0]; act('command', [[u.id], { i: Math.floor(u.x) + 1, j: Math.floor(u.y) }]); refreshAgCards(); });
   check('an order of yours: the card says so, with Resume', /^1 \| 1st \| Your orders \|.*Commander paused \| Resume/.test((await text('.agcard[data-g="1"]'))[0]), await text('.agcard[data-g="1"]'));
+  await page.waitForTimeout(450); // (for 0.4 s after a card was dragged the column takes no click: AGK.noClick)
   await page.click('.agcard[data-g="1"] [data-a="back"]');
   check('Resume: back under its commander', await page.evaluate(() => !agByN(1).paused && cmdOn(agByN(1))), null);
 
