@@ -7648,6 +7648,7 @@ function drawNest(ctx, cx, cy, s, b) {
     ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.08, r * (0.92 + 0.05 * pulse), r * 0.72 * (0.92 + 0.05 * pulse), 0, 0, Math.PI * 2); if (R.clean < 2) ctx.stroke(); // (no ring in photo mode and the scenes behind the menu)
     ctx.setLineDash([]);
     drawArt(ctx, art, cx, cy, s * (1.2 + 0.1 * lv));
+    if (lv > 2) deepPulse(ctx, ART['nest-3-pulse'], cx, cy, s * 1.5, b);
     return;
   }
   const cg = ctx.createRadialGradient(cx, cy + s * 0.1, s * 0.1, cx, cy + s * 0.1, s * 1.05);
@@ -7678,6 +7679,30 @@ function drawNest(ctx, cx, cy, s, b) {
     ctx.beginPath(); ctx.ellipse(ex, ey, s * 0.05, s * 0.065, 0.3, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
   }
+}
+
+/**
+ * The Deep's pulses: violet light that starts at the mouth of one of its nests and runs out along its roots, a new ring every
+ * three seconds or so (quicker with `stir`, 0 up). `art` is the light its veins add when all are lit (`-pulse`:
+ * renderer/tools/render_deep.sh), drawn as the nest's own sprite is and shown only where a ring is passing. Looks only.
+ */
+const DEEP_RINGS = 0.6, DEEP_REACH = [0.46, 0.4]; // the rings' spacing, and how far across and down the picture the roots reach
+function deepPulse(ctx, art, cx, cy, sizePx, b, stir) {
+  if (!art || !art.img || R.inMap) return;
+  const s = sizePx * (art.scale || 1), px = s * (R.drawScale || 1); if (px < 48) return;
+  const w = Math.min(art.img.width, Math.ceil(px / 64) * 64), T = R.deepRing || (R.deepRing = document.createElement('canvas')), g = T.getContext('2d');
+  if (T.width !== w || T.height !== w) T.width = T.height = w; else { g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, w); }
+  g.drawImage(artMip(art, w), 0, 0, w, w);
+  const at = R.time * (0.2 + 0.05 * (stir || 0)) + (b ? b.id * 0.37 : 0), m = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  for (let k = 0; k <= 32; k++) { // bright just behind the front of a ring, fading over a third of the way to the next
+    const f = (at - k / 32 * 1.15) / DEEP_RINGS, q = (f - Math.floor(f)) * DEEP_RINGS;
+    m.addColorStop(k / 32, `rgba(0,0,0,${(q < 0.06 ? 1 : q < 0.26 ? (0.26 - q) / 0.2 : q > 0.53 ? (q - 0.53) / 0.07 : 0).toFixed(3)})`);
+  }
+  g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m;
+  g.translate(w * art.anchor[0], w * (art.anchor[1] - 0.03)); g.scale(w * DEEP_REACH[0], w * DEEP_REACH[1]); g.fillRect(-3, -3, 6, 6); g.restore();
+  const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(T, cx - art.anchor[0] * s, cy - art.anchor[1] * s, s, s);
+  ctx.globalCompositeOperation = op;
 }
 
 /* ------------------------------------------------------------------ the Murmur's tunnels and exits */
@@ -8363,6 +8388,7 @@ function drawMound(ctx, cx, cy, s, b) {
     ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.1, r * (0.92 + 0.05 * pulse), r * 0.72 * (0.92 + 0.05 * pulse), 0, 0, Math.PI * 2); if (R.clean < 2) ctx.stroke();
     ctx.restore();
     drawArt(ctx, art, cx, cy, s * 1.5);
+    deepPulse(ctx, ART['deep-mound-pulse-hollow'], cx, cy, s * 1.5, b, tier);
     return;
   }
   drawNest(ctx, cx, cy, S2, b);
@@ -8399,13 +8425,7 @@ function drawMaw(ctx, cx, cy, s, b) {
       ctx.restore();
     }
     drawArt(ctx, mound, cx, cy, s);
-    const gl = ART['maw-mound-glow'];
-    if (gl) { // its veins' light, breathing with the pulse (and brighter by night)
-      const n = typeof fxNight === 'function' ? fxNight() : 0, ga = ctx.globalAlpha, op = ctx.globalCompositeOperation;
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * Math.min(1, (0.18 + 0.62 * n) * (0.55 + 0.45 * pulse + 0.2 * out));
-      drawArtRaw(ctx, gl, cx, cy, s);
-      ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
-    }
+    deepPulse(ctx, ART['maw-mound-pulse'], cx, cy, s, b, tier + out);
     if (typeof fxGlow === 'function') fxGlow(ctx, cx, cy - s * 0.4, s * (0.9 + 0.3 * pulse), '#b07aff', 0.25 + 0.3 * pulse + 0.2 * out);
     return;
   }

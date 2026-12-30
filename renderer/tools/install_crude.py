@@ -5,7 +5,7 @@
 # drawTrainArmor). The stage folder holds the finished renders (renderer/post/crude_fin.py, from
 # tools/render_crude.sh: renderer/b/maw.js, crude.js, bridgej.js, dead.js) as <key>.png, and the Murmur pieces' re-lit
 # versions as tod/<morning|evening|night>/<key>.png. Writes WebP:
-#   buildings/maw-mound(-glow), tod/<t>/buildings/maw-mound      768 x 768 (the Maw's mound, spires and stain; its light)
+#   buildings/maw-mound(-pulse: render_deep.sh), tod/<t>/buildings/maw-mound      768 x 768 (the Maw's mound, spires and stain; its light)
 #   bots/murmur-dead-<swarmer|brute>, tod/<t>/bots/...          256 x 256
 #   roads/tunnel-road-*, rail/tunnel-rail-*                     128 x 128 (tile pieces, baked with the ground); their
 #                                                               -glow layers 64 x 64 for the night glow map (16 px a
@@ -16,7 +16,7 @@
 #   bots/load-<good>                                            128 x 128 (14 goods)
 #   buildings/feed-belt-f<0-3>, feed-pipe                        256 x 128
 #   bridges/<bridge|skybridge|railbridge>-j-<arms>               128 x 128 (as the straight pieces)
-#   bots/armor-loco@T, armor-wagon@T, armor-gun-base@T, armor-gun-pulse@T(-glow), armor-gun-flak   256 x 256
+#   bots/armor-loco@T, armor-wagon@T, armor-gun-base@T, armor-gun-pulse@T(-pulse: render_deep.sh), armor-gun-flak   256 x 256
 import os
 import sys
 import numpy as np
@@ -60,10 +60,7 @@ def put(key, rel, px=None, glow_boost=False, mask=False):
 
 
 # 1. Horde's Maw: B "Geode cage"
-put('maw-mound', 'buildings/maw-mound.webp')
-put('maw-mound-glow', 'buildings/maw-mound-glow.webp')
-for t in ('morning', 'evening', 'night'):
-    put(f'tod/{t}/maw-mound', f'tod/{t}/buildings/maw-mound.webp')
+# (replaced Dec 30 2026 by the Ring with roots: tools/render_deep.sh installs it)
 # 6. Murmur bodies: A "Fallen"
 for c in ('swarmer', 'brute'):
     put(f'murmur-dead-{c}', f'bots/murmur-dead-{c}.webp')

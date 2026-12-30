@@ -8166,7 +8166,7 @@ bends, and the Express's cat's-eyes and studs (`-glow`) shine, both baked in the
 gantry is `gantry-<ew|ns>-<a|b>` (`drawGantryArt`). Modeled in `renderer/b/roadset.js` (`renderer/tools/render_roads.sh`,
 `install_roads.py`); the code drawing (`drawRoad`, `drawExpress`, `drawGantry`, `drawRoadGlow`) is the fallback.
 The last crude code drawings are rendered too (ART_GUIDE Batch 65, the owner's picks, about 580 KB): the Horde's Maw a
-great mound with twenty white fingers gripping it from its mouth (`maw-mound`, `renderer/b/murmur_deep.js`, its veins' light `-glow` breathing with the pulse; the
+great mound with twenty white fingers gripping it from its mouth (`maw-mound`, `renderer/b/murmur_deep.js`, roots and small crystals around it, its veins' light `-pulse` running outward in rings, `deepPulse`; the
 ring and glows stay code), the Murmur dead rolled onto their side (`murmur-dead-swarmer`, `-brute`; both with the Murmur's
 art and re-lit sets), road and rail tunnels a cut-and-cover concrete lid with lit headwalls (`tunnel-road-*`,
 `tunnel-rail-*`, baked, their lamps in the night glow map), the runway an asphalt airstrip (`runway-end|aim|mid`),
