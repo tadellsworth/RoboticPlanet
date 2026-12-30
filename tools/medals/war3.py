@@ -6,6 +6,7 @@
 # And from renderer/b/medal_war2.js, each 'medal_war2:::<name>:<query>':
 #   wm of=skull,casque&h=0.09&cam=18,0.5,0&at=0,0.1,0&fov=20   |   ro of=rounds&cam=40,0,0&fov=19   |   ba of=banner&cam=30,0,3&at=0,-1.7,0&fov=18
 #   sks of=skulls&h=0.09&cam=30,1,0&at=0,-0.3,0&fov=16   |   ea of=eagle&h=0.09&cam=40,0,0&at=0,0.6,0&fov=19   |   fl of=flags&cam=40,0,0&at=0,0,0&fov=20
+#   gs of=mask | gr of=rays | gb of=blade, each with &h=0.09&cam=40,1,0&at=0,0.2,0&fov=12
 # python3 war3.py [ids]: writes v-<id>.png at 500.
 from war import burst; from horde import *; from scipy.ndimage import binary_fill_holes
 def solid(im):                                                   # what shows through a skull's openings is black
@@ -16,7 +17,7 @@ def struck(im,bone='skull',g=1.85,hat=0,au_hi=.62):                             
     def k(m,lo,hi,g): return ramp(METAL[m],np.clip(np.clip((L-lo)/(hi-lo),0,1)**g+d*1.4,0,1))
     out=k(bone,.03,.88,g); w=lambda m: gf(m.astype(float),.8)[...,None]
     au=(c[...,0]>c[...,2]*1.55)&(c[...,1]>c[...,2]*1.12)&(mx>46)&(c[...,0]>c[...,1]*1.1); rd=(c[...,0]>c[...,1]*2.1)&(mx>50); gr=(c[...,1]>c[...,2]*1.14)&~au&~rd; gr|=(np.arange(a.shape[0])[:,None]<a.shape[0]*hat)&~au&~rd   # (hat: how much of its height is helmet)
-    for m,n,lo,hi,q in ((gr,'olive',.05,1.12,1.1),(au,'gold',.10,au_hi,.9),(rd,'red',.04,.42,.9)): W=w(m); out=out*(1-W)+k(n,lo,hi,q)*W
+    for m,n,lo,hi,q in ((gr*(bone!='gold'),'olive',.05,1.12,1.1),(au,'gold',.10,au_hi,.9),(rd,'red',.04,.42,.9)): W=w(m); out=out*(1-W)+k(n,lo,hi,q)*W
     bl=(c[...,2]>c[...,0]*1.9)&(c[...,2]>60)
     vg=(c[...,1]>c[...,0]*1.6)&(c[...,1]>c[...,2]*1.5)&(mx>40)   # (a green flag)
     if vg.any() and not hat: W=w(vg); out=out*(1-W)+k('green',.02,.42,.9)*W
@@ -48,7 +49,12 @@ def legion():                                                    # a torn banner
     on(o,struck(solid(cut('sks')),'steel',1.35),0,300,400,s=18); save(o,'legion')
 def onecolony():                                                 # the last eagle up, four flags down
     o=Image.new('RGBA',(E1,E1)); on(o,struck(cut('fl'),au_hi=.85),0,190,420,s=10); on(o,struck(cut('ea'),au_hi=.88),0,0,860,s=16); save(o,'onecolony')
-W3=dict(warmaster=warmaster,legion=legion,onecolony=onecolony,doomsday=doomsday,kingbreaker=kingbreaker,general=general)
+def godslayer():                                                 # a god's mask, broken, the sword through it
+    o=Image.new('RGBA',(E1,E1)); 
+    for n,b in (('gr','skull'),('gb','steel'),('gs','gold')):    # the three share one camera, so they drop into place
+        q=Image.open(f'r-{n}.png').convert('RGBA'); on(o,struck(q,b,au_hi=.85),0,0,1000,s=0 if n=='gr' else 12)
+    save(o,'godslayer')
+W3=dict(godslayer=godslayer,warmaster=warmaster,legion=legion,onecolony=onecolony,doomsday=doomsday,kingbreaker=kingbreaker,general=general)
 def go3(k): W3[k]()
 if __name__=='__main__':
     with ProcessPoolExecutor(3) as x: list(x.map(go3,sys.argv[1:] or W3))
