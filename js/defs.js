@@ -4300,6 +4300,6 @@ const ALLY_PLAIN = { arrived: 'good', lost: 'bad' };
 
 /* The skins (js/skins.js; looks only): what each is called and the medal that unlocks it (js/medals.js). */
 const SKINS = {
-  camo: { name: 'Field Camo', medal: 'sergeant' }, winter: { name: 'Winter', medal: 'captain' }, parade: { name: 'Parade Black', medal: 'general' }, gold: { name: 'Black and Gold', medal: 'warmaster' },
-  hazard: { name: 'Hazard', medal: 'doomsday' }, pathfinder: { name: 'Pathfinder', medal: 'every' }, ivory: { name: 'Ivory Crown', medal: 'conqueror' }, torn: { name: 'Last Standing', medal: 'onecolony' },
+  camo: { name: 'Field Camo', medal: 'sergeant' }, winter: { name: 'Winter', medal: 'captain' }, desert: { name: 'Desert Raider', medal: 'colonel' }, parade: { name: 'Parade Black', medal: 'general' }, gold: { name: 'Black and Gold', medal: 'warmaster' },
+  hazard: { name: 'Hazard', medal: 'doomsday' }, pathfinder: { name: 'Pathfinder', medal: 'every' }, ivory: { name: 'Ivory Crown', medal: 'conqueror' }, torn: { name: 'Last Standing', medal: 'onecolony' }, crimson: { name: 'Crimson Guard', medal: 'exterminator' },
 };

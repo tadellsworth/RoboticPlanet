@@ -9627,7 +9627,7 @@ as before (no `open` cap, no `/online`: the number, list and switch don't show).
 alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must stay (that file says how). Tests: `node relay/test/board.test.mjs`,
 `node tools/net-retry-test.js`, `node tools/open-games-e2e.js`, `node tools/host-settings-e2e.js`, `node tools/net-busy-e2e.js`.
 
-**Skins** (`js/skins.js`; `SKINS` in `js/defs.js`: id, name, the medal that unlocks it). Eight paint schemes for the robots in `SKIN_BOTS` and the
+**Skins** (`js/skins.js`; `SKINS` in `js/defs.js`: id, name, the medal that unlocks it). Ten paint schemes for the robots in `SKIN_BOTS` and the
 Command Base (`lander`), looks only. There is no art to load: `skinArt(art, owner, frames)` gives the map's drawing a painted copy of the picture, made at run time
 (`skinPaint`, one picture at a time, all of a robot's frames before any is shown) and kept on the art as `art.skins[id]`. Where `@0` and `@1` differ are the team lights,
 which stay (deeper on the pale skins, `SKIN_PALE`); wheels, treads and colored parts stay too. Morning, evening and night: `skinTod` paints the day's colors lit
