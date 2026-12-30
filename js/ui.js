@@ -7801,7 +7801,7 @@ function viaductTap(i, j) {
 
 function buildingAtTap(i, j, wx, wy) {
   let at = inMap(i, j) && S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
-  if (!at && inMap(i, j)) at = rampBreakAt(tIdx(i, j)) || roadClearAt(tIdx(i, j)); // (a Break Ramp or Clear road plan: off the building layer)
+  if (!at && inMap(i, j)) at = rampBreakAt(tIdx(i, j)) || roadClearAt(tIdx(i, j)) || S.buildings.find((b) => !b.dead && !b.built && b.x === i && b.y === j && rampBreakSite(b)); // (a Break Ramp or Clear road plan: off the building layer)
   if (!at) for (const b of S.buildings) {
     if (!b.dead && b.type === 'lander' && dist2(b.x + 0.5, b.y + 0.5, wx, wy) < 1.1) { at = b; break; }
   }

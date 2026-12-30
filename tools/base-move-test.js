@@ -89,8 +89,9 @@ const ms = run(`newGame(missionOptions(MISSIONS.findIndex((m) => m.id === 'onthe
   const L = base(0), up = spot(0, 5); const w0 = mv(0, ...up); step(120, () => !S.mcb); const again = basePackWhy(0); let c = null; step(20);
   c = cave(0); const w1 = c ? mv(0, c.x, c.y) : 'no cave'; const sent = n(0), ok = step(600, () => !S.mcb), C = ugCaveAt(tIdx(base(0).x, base(0).y));
   const ore = S.ug ? ugTiles(C).filter((t) => S.res[t] === R_ORE).length : 0;
-  return { on, a, w0, again, w1, sent, ok, b: n(1), twice: basePackWhy(0), over: !!S.winner && S.winner > 0, ore };`);
-check('the mission On the Move can be done', ms.on && !ms.a.some(Boolean) && ms.w0 === '' && ms.again === '' && ms.w1 === '' && ms.sent === 1 && ms.ok && ms.b === 1 && /already/.test(ms.twice) && ms.ore > 0, ms);
+  const T = S.tunnels.find((v) => v.nat && ugCaveAt(v.p[1]) === C), f0 = n(5), tf = T && applyOrder(0, 'terraform', ['cave', [T.p[0]]]), fill = !!T && step(400, () => T.plug) && n(5) - f0;
+  return { on, a, w0, again, w1, sent, ok, b: n(1), twice: basePackWhy(0), over: !!S.winner && S.winner > 0, ore, fill, tf };`);
+check('the mission On the Move can be done', ms.on && !ms.a.some(Boolean) && ms.w0 === '' && ms.again === '' && ms.w1 === '' && ms.sent === 1 && ms.ok && ms.b === 1 && /already/.test(ms.twice) && ms.ore > 0 && ms.fill === 1, ms);
 const kn = run(`const F = natSeed(); quiet(); mv(0, F.c.x, F.c.y); step(900, () => !S.mcb); const C = ugCaveAt(tIdx(base(0).x, base(0).y)); return { kn: C && C.kn[1] };`);
 check('the rivals know the cave a Command Base went into', kn.kn === 3, kn);
 

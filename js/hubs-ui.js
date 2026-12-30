@@ -429,8 +429,8 @@ function refreshCaveSheet() {
   let h = '';
   if (k >= 3) { for (const t of ugTiles(c)) if (S.res[t]) { const g = RES[S.res[t]].good; res[g] = (res[g] || 0) + S.amt[t]; } h += kv('Deposits', Object.keys(res).length ? ['ore', 'crystal', 'stone', 'uranium', ...Object.keys(res)].filter((g, i, a) => res[g] && a.indexOf(g) === i).map((g) => `${Math.round(res[g])} ${GOOD[g].name}`).join(', ') : 'nothing to mine'); }
   else h += kv('Known', k === 2 ? 'its outline: no robot of yours has been in yet' : 'roughly, from a Survey');
-  const ways = (S.tunnels || []).filter((T) => T.op && [T.p[0], T.p[T.p.length - 1]].some((t) => ugCaveAt(t) === c)), nat = ways.filter((T) => T.nat).length, own = ways.filter((T) => !T.nat && T.o === ME && !S.watch), n = own.length;
-  h += kv('Ways in', nat || n ? linkNames([nat ? (nat > 1 ? `${nat} natural openings` : 'a natural opening') : '', n ? `${n} tunnel${n > 1 ? 's' : ''} of yours${own.every(tunOpen) ? '' : n > 1 ? `, ${own.filter((T) => !tunOpen(T)).length} shut` : ', shut'}` : ''].filter(Boolean)) : 'none you know of');
+  const ways = (S.tunnels || []).filter((T) => T.op && [T.p[0], T.p[T.p.length - 1]].some((t) => ugCaveAt(t) === c)), nat = ways.filter((T) => T.nat).length, shut = ways.filter((T) => T.nat && T.plug).length, own = ways.filter((T) => !T.nat && T.o === ME && !S.watch), n = own.length;
+  h += kv('Ways in', nat || n ? linkNames([nat ? (nat > 1 ? `${nat} natural openings` : 'a natural opening') + (shut ? (nat > 1 ? `, ${shut} filled with rock` : ', filled with rock') : '') : '', n ? `${n} tunnel${n > 1 ? 's' : ''} of yours${own.every(tunOpen) ? '' : n > 1 ? `, ${own.filter((T) => !tunOpen(T)).length} shut` : ', shut'}` : ''].filter(Boolean)) : 'none you know of');
   if (!S.watch) {
     for (const b of S.buildings) if (!b.dead && b.owner === ME && b.y >= S.H && !BDEFS[b.type].portal && ugCaveAt(tIdx(b.x, b.y)) === c) mine[b.type] = (mine[b.type] || 0) + 1;
     const l = Object.keys(mine).map((y) => (mine[y] > 1 ? `${mine[y]} ${BDEFS[y].name}s` : BDEFS[y].name));

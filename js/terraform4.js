@@ -40,8 +40,8 @@ Object.assign(TF_TOOLS_UI, {
     how: `Drag a line: a trench, ${EW.kinds.trench.cost.stone} Stone a tile. Everyone crossing it slows down; your robots in it take half damage. Drag over a damaged one to repair it.` },
   teeth: { card: 'Stops vehicles; robots pass.', key: 'z', name: 'Dragon\'s Teeth', glyph: '⩓',
     how: `Drag a line: concrete pyramids, ${EW.kinds.teeth.cost.cement} Cement and ${EW.kinds.teeth.cost.alloy} Alloy a tile. Vehicles and heavy robots can't pass; small robots go between them. Drag over a damaged one to repair it.` },
-  cave: { card: 'Collapse a Murmur tunnel.', key: 'v', name: 'Cave in', glyph: '✕',
-    how: 'Tap a Murmur tunnel (the raised ridge with the veins): the Grader collapses a stretch of it. The Murmur can never dig there again, and exits cut off from their nest collapse too. Or tap beside a tunnel exit, or an enemy Sap Exit, to collapse it.' },
+  cave: { card: 'Closes a tunnel or a cave entrance, or reopens it.', key: 'v', name: 'Cave in', glyph: '✕',
+    how: 'Tap a Murmur tunnel (the raised ridge with the veins): the Grader collapses a stretch of it. The Murmur can never dig there again, and exits cut off from their nest collapse too. Or tap beside a tunnel exit, or an enemy Sap Exit, to collapse it. On a cave entrance or right beside it, above or below, the Grader fills it with rock; tap a filled one and the Grader digs it out, whoever filled it.' },
 });
 
 /** The earthworks' names by kind (1 bank, 2 trench, 3 teeth). */
@@ -631,6 +631,7 @@ function t4Glyph(ctx, k, cx, cy, s, both) {
   if (k === 'bank' || (k === 'ewfix')) { both([[cx - s * 1.2, cy + s * 0.5], [cx - s * 0.6, cy - s * 0.4], [cx + s * 0.6, cy - s * 0.4], [cx + s * 1.2, cy + s * 0.5]]); return true; }
   if (k === 'trench') { both([[cx - s * 1.2, cy - s * 0.6], [cx - s * 0.5, cy - s * 0.6], [cx - s * 0.5, cy + s * 0.6], [cx + s * 0.5, cy + s * 0.6], [cx + s * 0.5, cy - s * 0.6], [cx + s * 1.2, cy - s * 0.6]]); return true; }
   if (k === 'teeth') { for (const o of [-0.7, 0.7]) both([[cx + (o - 0.5) * s, cy + s * 0.5], [cx + o * s, cy - s * 0.6], [cx + (o + 0.5) * s, cy + s * 0.5]]); return true; }
-  if (k === 'cave') { both([[cx - s * 0.8, cy - s * 0.8], [cx + s * 0.8, cy + s * 0.8]]); both([[cx + s * 0.8, cy - s * 0.8], [cx - s * 0.8, cy + s * 0.8]]); return true; }
+  if (k === 'uncave') { both([[cx - s * 0.9, cy + s * 0.8], [cx - s * 0.9, cy - s * 0.1], [cx - s * 0.5, cy - s * 0.7], [cx, cy - s * 0.9], [cx + s * 0.5, cy - s * 0.7], [cx + s * 0.9, cy - s * 0.1], [cx + s * 0.9, cy + s * 0.8]]); return true; }
+  if (k === 'cave' || k === 'plug') { both([[cx - s * 0.8, cy - s * 0.8], [cx + s * 0.8, cy + s * 0.8]]); both([[cx + s * 0.8, cy - s * 0.8], [cx - s * 0.8, cy + s * 0.8]]); return true; }
   return false;
 }

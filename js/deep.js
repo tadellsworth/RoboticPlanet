@@ -33,6 +33,7 @@ const UC = {
   // The dig: seconds, and what each step of digStep seconds takes from storage. The way down: as long as a tunnel of len tiles.
   digSecs: 720, digStep: 30, fuel: 2, cement: 1, len: 24, pad: 8,
   crystal: 8, uranium: 5, // (times what a tile holds on the surface)
+  titan: { most: 6, amount: 240, near: 17, apart: 11 }, // (with Titanium on: groups of four tiles, this many on a big map (fewer on a small one), one by each way in first: ucTitan)
   // The meter, in points a minute: each drill at work adds `add`, and it falls by `fall` all the time (so `free` drills never rouse them).
   add: 1.5, fall: 3, free: 2, loud: 75, hush: 25, last: 180, rest: 180, groan: 20,
   // Who comes, by the game's clock: [minute, Scuttlers, Brutes, Spitters], sliding between; on Quiet, `quiet` of that. They come up over `rise` seconds.
@@ -574,6 +575,43 @@ function ucGrow() {
   for (let i = 0; i < on.length; i += 2) C.r = Math.max(C.r, Math.ceil(Math.sqrt(dist2(q.x0 + on[i], q.y0 + on[i + 1] - k, C.x, C.y))));
   S.ug.c.push(C);
   q.open = 1; q.cid = id;
+  ucTitan();
+}
+/**
+ * With Titanium on, the cavern has groups of it (the owner, Dec 29 2026): two by two tiles on open floor robots can walk to, beside the layout and
+ * not part of it (a layout that is out never changes), the same for each colony (its turned twins). One is within reach of each way in, the rest
+ * lie farther off, UC.titan.apart from one another. S.uc.ti: their tiles. A save whose cavern was open before there were any gets them where nothing
+ * stands (deserializeGame).
+ */
+function ucTitan() {
+  const q = S.uc; if (!q || !q.open || q.ti || !advOn()) return;
+  const L = ucLay(), { w, h, sym } = L, W = S.W, mx = w >> 1, my = h >> 1, sd = (S.seed ^ 0x71a7) | 0, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? '#' : L.rows[y][x]), T = (x, y) => (q.y0 + y) * W + q.x0 + x;
+  const turns = [(x, y) => [x, y]]; if (sym > 1) turns.push((x, y) => [2 * mx - x, 2 * my - y]); if (sym === 4) turns.push((x, y) => [2 * mx - x, y], (x, y) => [x, 2 * my - y]);
+  const z = S.zone.length > T(L.necks[0].x, L.necks[0].y) ? S.zone[T(L.necks[0].x, L.necks[0].y)] : -1;
+  const free = (x, y) => { const t = T(x, y); return at(x, y) === '.' && S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && !S.road[t] && !(S.rail && S.rail[t]) && !S.buildings.some((b) => !b.dead && b.y * W + b.x === t) && !(S.tunnels || []).some((v) => v.p[0] === t || v.p[1] === t); };
+  const from = (x, y) => Math.min(...L.necks.map((n) => dhypot(x - n.x, y - n.y)));
+  // (off the straight ways from each way in to the middle, so that nothing is walled off)
+  const lane = (x, y) => Math.min(...L.necks.map((n) => ucOff(x + 1, y + 1, n.x + 0.5, n.y + 0.5, mx + 0.5, my + 0.5)));
+  const foot = new Uint8Array(w * h), l0 = [L.necks[0].y * w + L.necks[0].x]; foot[l0[0]] = 1;
+  for (let k = 0; k < l0.length; k++) { const x = l0[k] % w, y = (l0[k] / w) | 0; for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if ('.^CUp'.includes(at(i, j)) && !foot[j * w + i]) { foot[j * w + i] = 1; l0.push(j * w + i); } }
+  const list = [];
+  for (let y = 3; y < h - 4; y++) for (let x = 3; x < w - 4; x++) {
+    if (!foot[y * w + x]) continue;
+    let ok = lane(x, y) >= 2.4 && from(x, y) >= 5;
+    for (let b = -1; b <= 2 && ok; b++) for (let a = -1; a <= 2 && ok; a++) ok = a >= 0 && a < 2 && b >= 0 && b < 2 ? at(x + a, y + b) === '.' : '.^p'.includes(at(x + a, y + b)); // (open floor all round it)
+    if (ok) list.push([x, y, from(x, y), hash2(x, y, sd)]);
+  }
+  const got = [], most = Math.max(turns.length, Math.round(UC.titan.most * Math.min(1, (w * h) / 4000)));
+  for (const near of [1, 0]) for (const e of list.filter((v) => !near || v[2] <= UC.titan.near).sort((a, b) => a[3] - b[3] || a[1] - b[1] || a[0] - b[0])) {
+    if (got.length >= (near ? turns.length : most)) break;
+    const g = turns.map((f) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => f(e[0] + a, e[1] + b))), mid = g.map((l) => [l.reduce((s, p) => s + p[0], 0) / 4, l.reduce((s, p) => s + p[1], 0) / 4]);
+    if (!g.every((l) => l.every(([x, y]) => at(x, y) === '.'))) continue;
+    if (mid.some((m, k) => [...got, ...mid.slice(0, k)].some((o) => dhypot(o[0] - m[0], o[1] - m[1]) < UC.titan.apart))) continue;
+    q.ti = q.ti || [];
+    for (const l of g) for (const [x, y] of l) if (free(x, y)) { const t = T(x, y); S.res[t] = R_TITANIUM; S.amt[t] = UC.titan.amount; S.grow[t] = 1; if (S.decor) S.decor[t] = 0; q.ti.push(t); }
+    got.push(...mid);
+  }
+  if (!q.ti) q.ti = [];
 }
 /** The tile colony p's way down comes out on: by its own edge of the cavern (necks: the first colony's, the one opposite, then the two between), or as near as there is room. */
 function ucNeck(p) {
@@ -1022,6 +1060,7 @@ function ucCheckSave(o) {
   if (!['calm', 'loud', 'hush', 'wake', 'rest'].includes(q.ph) || !fin(q.phT) || !(fin(q.stir) && q.stir >= 0 && q.stir <= 100) || (q.least != null && !(fin(q.least) && q.least > 0 && q.least <= 100)) || !int(q.root, -1, 7) || !int(q.foe, -1, np - 1) || !int(q.wakes, 0, 1e6) || !int(q.nw, 0, 64) || !int(q.due, 0, 1e6)) return false;
   if ((q.ph === 'hush' || q.ph === 'wake') && !(q.root >= 0 || (q.ph === 'hush' && Array.isArray(q.rocks) && q.rocks.length))) return false;
   if (q.up != null && !(Array.isArray(q.up) && q.up.length === 3 && q.up.every((v) => int(v, 0, 1000)))) return false;
+  if (q.ti != null && !(q.open && Array.isArray(q.ti) && q.ti.length <= 64 && q.ti.every((t) => int(t, W * q.y0, W * G.rows - 1)))) return false;
   if (q.seen != null && !(q.open && Array.isArray(q.seen) && q.seen.length === np && q.seen.every((l) => Array.isArray(l) && l.length === ucBlocks(W, o.H).n && l.every((v) => int(v, -2147483648, 2147483647))))) return false;
   if (!Array.isArray(q.rocks) || q.rocks.length > 500 || !q.rocks.every((r) => r && int(r.x, 1, W - 2) && int(r.y, q.y0, G.rows - 2) && fin(r.at))) return false;
   if (!Array.isArray(q.digs) || q.digs.length > np || !q.digs.every((d) => d && int(d.id, 1, 1e6) && int(d.o, 0, np - 1) && Number.isSafeInteger(d.u) && int(d.f, W * o.H, W * (q.open ? top : G.rows) - 1) && fin(d.w) && d.w >= 0 && d.w <= UC.digSecs && int(d.pd, 0, UC.digSecs / UC.digStep) && ['dig', 'wait', 'stop'].includes(d.st) && typeof d.why === 'string')) return false;
