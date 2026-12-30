@@ -121,8 +121,8 @@ const SCENARIOS = [
   // (The clock set on so that the water drops: a Pike caught on a reef, two breaking coral, a Torch at it, one tile broken long ago about to come back.)
   { name: 'The Sunlit Reef (the tide turns, a stuck Pike, coral broken)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.reef), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
       const L = getE(S.players[0].lander), w = S.ocean.reef.wall.slice().sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y) || a - b), xy = (t) => [(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5]; L.stock.fuel = 40; L.stock.ammo = 40;
-      S.reef.off = REEF.first + REEF.high; reefTick(0);
-      const held = addBot(0, 'pike', ...xy(w[3])); held.bat = 100; held.torp = 6; held.alt = 1;
+      S.reef.off = REEF.first + REEF.high + REEF.turn; reefTick(0);
+      const held = addBot(0, 'pike', ...xy(w[3])); Object.assign(held, { bat: 100, torp: 6, alt: 1, sf: { ph: 'hold', tx: held.x, ty: held.y }, task: { type: 'hold', x: held.x, y: held.y } });
       for (let k = 0; k < 2; k++) { const u = addBot(0, 'pike', L.x + 4, L.y - 3 + k * 6); u.bat = 100; u.torp = 6; u.alt = 1; }
       const T = addBot(0, 'torch', L.x + 3, L.y + 4); T.bat = 100; reefHurt(w[40], 9);
       reefShot(0, S.bots.filter((u) => u !== held && (u.type === 'pike' || u.type === 'torch')).map((u) => u.id), w[0] % S.W, (w[0] / S.W) | 0);`,

@@ -1458,10 +1458,10 @@ cracked it last, `melt`, `dug` the tiles of wall opened, `cut` those half cut, `
 Gray Sound but the trenches, bridges, Viaducts, sea caves, hot vents, currents and squid runs on it as it is; what is new is js/ocean-reef.js (`REEF`, its numbers; asked behind `S.reef`),
 js/ocean-reef-ui.js (what is drawn, the tide clock, the aiming), js/ocean-reef-life-ui.js (the animals) and the reef part of js/ocean-ai.js. `S.ocean.reef` (`wall` the tiles of coral, `gaps`) never
 changes in a game; `S.reef` does: `off` (added to the clock, for the mission), `ph`, `wn`, `n` how often the coral has changed, `dug` (tile: when it is back), `hurt` (tile: torpedoes taken).
-- **The map** (`reefMap`, from `oceanMap`): 72 × 48 at Medium, half a turn around, a base at the left and right ends. A reef (`T_ROCK`) round each base with two gaps, a ring of coral in the middle
+- **The map** (`reefMap`, from `oceanMap`): 72 × 48 at Medium, half a turn around, a base at the left and right ends. A reef (`T_ROCK`) around each base with two gaps, a ring of coral in the middle
   with the richest fields, loose reefs, and patches of seagrass that hide as hiding kelp does.
 - **The tide** (`reefTide`) goes by the game's clock alone: up for the first time at `first` (420) s, `high` (140) s up, `low` (210) s down, `turn` (20) s to rise or fall, a warning `warn` (30) s ahead.
-  Up, submarines and torpedoes go over coral (`reefOver`); down, submarines go round by the gaps (`reefSail`, `reefPath`) and no torpedo is fired through it (`reefClear`). Robots never cross it.
+  Up, submarines and torpedoes go over coral (`reefOver`); down, submarines go around by the gaps (`reefSail`, `reefPath`) and no torpedo is fired through it (`reefClear`). Robots never cross it.
 - **Stuck** (`reefStuck`, `reefHeld`): a submarine over coral with the water down settles on it, any gun can hit it and it can still fire; free at the next high tide. At the warning those waiting over
   a reef leave it (`reefLeave`). While the tide turns, a current of `flow` (0.8) tiles a second runs through the gaps, in as it rises, out as it falls.
 - **Coral** breaks after `need` (4) torpedoes or explosions within `near`; a Torch does `torch` (half) of one a second. **Break the Reef** (order `reefShot` [ids, i, j], <kbd>I</kbd>, or a right-click)
@@ -10257,7 +10257,7 @@ its warning, what it does and what drives it off (squid); nothing picking a hidd
 rival raising and repairing its domes, keeping Stone, its turrets, raids, the squid and the kelp (rivals). Saves in each. With no part
 named, all of them.
 
-The Sunlit Reef (`node tools/ocean-reef-test.js [part] [share]`): both halves alike, the gaps and the seagrass (map); the clock, the warnings and the current in the gaps (tide); round the reefs
+The Sunlit Reef (`node tools/ocean-reef-test.js [part] [share]`): both halves alike, the gaps and the seagrass (map); the clock, the warnings and the current in the gaps (tide); around the reefs
 at low tide, over them at high tide, stuck, leaving on the warning (subs); breaking it and growing back (coral); raids by the tide and a way of its own (rivals); the mission on each level; saves.
 Under the Ice (`node tools/ocean-ice-test.js [part] [share]`): both halves alike, the plates, the lead and what can be walked to (map); how many
 explosions, the warning, what a fall does, the hole, daylight, who walks out (fall); explosions and Torches on the ice walls (walls); Pikes and
