@@ -79,7 +79,7 @@ Something the shape of a person, that has been in the dark for a very long time.
 | Unit | Now | New |
 | --- | --- | --- |
 | Scuttler | No robot has ever logged one alone. | (stays) |
-| Brute | Drawn to charge. Batteries, power lines and Crystal all read as food. | Drawn to charge. The jaw does not close. It has never been seen to try. |
+| Brute | Drawn to charge. Batteries, power lines and Crystal all read as food. | (stays) |
 | Leech | The lights dim as it drinks. Logged as a fault, three times, before anyone looked. | The lights dim as it drinks. It hums. No one has identified the tune. |
 | Spitter | The residue is conductive. The Lab would like a sample that is not still moving. | (stays) |
 | Sapper | The Walls were rated for anything that comes over them. | The Walls were rated for anything that comes over them. It knocks first. |
