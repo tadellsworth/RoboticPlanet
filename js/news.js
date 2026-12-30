@@ -19,6 +19,7 @@
  */
 const NEWS = [
   { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold, and a base that moves', items: [
+    ['Friends', 'Add friends with a code, see who is online or in a game, and invite them to your room with one click. Sign in with Google to use it.', { card: 'friends', name: 'Friends', line: 'See who is online, and invite them' }],
     ['Fog of war', 'Turn it on under Advanced. You see only the ground around your robots and buildings, so you have to scout. Rivals can\'t see through it either.', { card: 'fog', name: 'Fog of War', line: 'Scout the map to see it' }],
     ['A new mission: Into the Dark', 'Scout a map under fog of war and find the rival. It is in the War chapter.', 'small'],
     ['Move your Command Base', 'Turn it on under Advanced. Once a game, drive your base somewhere new, even into a cave. If its truck is destroyed, you lose.', { card: 'movebase', name: 'Moving Base', line: 'Take your base down into a cave' }],

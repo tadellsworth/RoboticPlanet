@@ -547,7 +547,9 @@
       <aside class="m-rail" id="m-rail" aria-label="More choices">
         <h2 class="m-rail-h" aria-hidden="true"><i class="m-led"></i>Command</h2>
         <!-- Sign in with Google (js/account.js): the medal you wear and how the sync stands; opens #screen-account. -->
-        <button type="button" id="m-acct" class="m-acct" aria-haspopup="dialog" hidden><span class="ma-av is-g" id="m-acct-av" aria-hidden="true">G</span><span class="ma-t"><b id="m-acct-name">Sign in</b><small id="m-acct-sub">Google · any device</small></span></button>
+        <!-- Beside it, Friends (js/friends.js): how many are online, or requests waiting; opens #screen-friends. -->
+        <div class="m-who"><button type="button" id="m-acct" class="m-acct" aria-haspopup="dialog" hidden><span class="ma-av is-g" id="m-acct-av" aria-hidden="true">G</span><span class="ma-t"><b id="m-acct-name">Sign in</b><small id="m-acct-sub">Google · any device</small></span></button>
+          <button type="button" id="m-friends" class="m-friends" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="9" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.8 19.5c.4-3.8 2.8-5.8 6.2-5.8s5.8 2 6.2 5.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.4 5.2a3.2 3.2 0 0 1 0 5.8M17.6 14.3c2.1.8 3.3 2.5 3.6 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b id="m-friends-n" class="mf-n" hidden></b></button></div>
         <!-- One card, two planets: today's, and under it this week's harder one (js/weekly.js), each a button; then the way to
              their leaderboards (js/leaders.js), there while a server keeps them, with your place and the fastest time in each. -->
         <div class="m-planets">
@@ -605,6 +607,8 @@
 </div>
 
 <!-- Someone has joined your game while the lobby isn't on screen (js/online.js onlineNote): over every menu. -->
+<!-- A friend's invitation, a request to be friends (js/friends.js frNote): over every menu and the game. -->
+<div class="mp-note fr-note" id="fr-note" role="status" hidden><i class="mp-led" aria-hidden="true"></i><span><b id="fr-note-n"></b><span id="fr-note-t"></span></span><button type="button" id="fr-note-yes" class="btn small primary">Join</button><button type="button" id="fr-note-no" class="btn small">Not now</button></div>
 <div class="mp-note" id="mp-note" role="status" hidden><i class="mp-led" aria-hidden="true"></i><span><b id="mp-note-n"></b><span id="mp-note-t"></span></span></div>
 
 <!-- Multiplayer: host or join a game by its room code, then the lobby (see the Multiplayer section of ui.js). -->
@@ -629,6 +633,7 @@
         <span class="mp-codelbl">Room code</span>
         <b id="mp-roomcode" class="mp-code"></b>
         <button type="button" id="mp-share" class="btn small">Share</button>
+        <button type="button" id="mp-invite" class="btn small" hidden>Invite friends</button>
       </div>
     </header>
     <div id="mp-connect" class="mp-view">
@@ -2898,6 +2903,10 @@
         <ul class="chain">
           <li><b>Open games</b> on the Multiplayer screen lists the public games waiting for players, as they come and go: the map, region and size, the host, the mode (<i>Global War</i> is the one on the whole planet), the places taken (<i>2 of 4</i>) and how long it has been open. <b>Join</b> takes you into its lobby. A game leaves the list when it fills up, starts or closes. <i>Refresh the page to join</i> means the host has another version of the game. If the connection to the list is lost, the screen says so and keeps trying.</li>
           <li><b>Your medal</b> is the round badge beside your name. Click it on the Multiplayer screen to pick another: 16 are free, eight of them warbots, vehicles and ships, and you can earn 44 more. Others see it by your name in the lobby, on the list of open games when you host, and in the countdown. Some medals are only given out: type the code you got under <b>Have a code?</b> (sign in with Google first).</li>
+          <li><b>Friends</b> (sign in with Google first): click the Friends button beside your account on the main menu, pick the name your friends see, and click <b>Turn on Friends</b>.
+            <ul><li><b>Add a friend:</b> give them your friend code, or type theirs. In a multiplayer lobby, click a player's name, then <b>Add friend</b>. You become friends once they accept.</li>
+            <li><b>Invite:</b> the list shows who is <b>Online</b> or <b>In a game</b>. Click <b>Invite</b> and they get a <b>Join</b> button that takes them to your room. With no room open, a private one is made. In the lobby, use <b>Invite friends</b> beside the room code.</li>
+            <li><b>Privacy:</b> friends never see your Google name or email. Tick <b>Appear offline</b> to hide. Use <b>⋯</b> on a friend to remove or block them.</li></ul></li>
           <li><b>Player cards:</b> click a player's name in the lobby to see their medal, career rank, multiplayer wins, wins against Commander rivals or harder, Command Bases taken, robots destroyed and best medals. <b>Mute</b> is on the card too, and <b>Remove</b> if you are the host. See your own with <b>Your player card</b> under <b>Your account</b>. Tick <b>Hide my record from other players</b> there to show only your name and medal.</li>
           <li><b>Private or Public:</b> every game you host starts <b>Private</b>: only people with the room code get in. The host's switch at the top of the lobby makes it <b>Public</b>, so anyone online can see and join it, and back again, until the game starts; everyone in the lobby sees which it is. After you turn it private again, people who saw it on the list may still have its code, so it lets nobody new in (and <b>Share</b> says so, as it does when every place is taken) until you tap <b>Let people in with the code</b> or make it public again. A new game gets a new code. While it's public, <b>Places</b> (2, 3 or 4) says how many people it's for: with that many in, it's full and off the list; pick a higher number to let more in. If the host leaves, whoever has been there longest is the host: the planet and rules are now theirs, everyone taps <b>Ready</b> again, and the game is private until they press <b>Make it public in your name</b>. When someone joins while you're in the menus, you hear it and a line at the top says who. Contingency campaigns and games resumed from a restore point are always private.</li>
           <li><b>Remove and Mute:</b> on each person's card in the lobby, the speech bubble hides their chat on your own screen (so does a click on their name in the chat, in the game too; <b>Unmute</b> at the end of the chat shows their new messages again), and the host's <b>✕</b> removes them: they can't come back to that game. A rude name shows as <i>Player</i>, and rude words in chat are replaced by stars.</li>
@@ -3595,7 +3604,7 @@
     <div class="ac-in" id="ac-foot" hidden>
       <p class="cl-lead">Settings, progress and saves sync by themselves: when the game opens, after a change, and before it closes. Changes from another device load on the main menu (the game restarts briefly to load them), never during a game.</p>
       <details class="ac-del"><summary>Delete my account's data</summary>
-        <p class="cl-lead">Deletes everything the game's server keeps for your account, your name and times on the leaderboards too. What's on this device stays, and you're signed out.</p>
+        <p class="cl-lead">Deletes everything the game's server keeps for your account, your name and times on the leaderboards and your friends list too. What's on this device stays, and you're signed out.</p>
         <label class="ac-yes"><input type="checkbox" id="ac-forget-yes"> Yes, delete it</label>
         <div class="cl-btns"><button type="button" id="ac-forget" class="btn">Delete</button></div>
       </details>
@@ -3606,6 +3615,15 @@
 
 <!-- The player card (js/playercard.js): a player's medal, rank, totals and best medals; from the lobby or Your account. -->
 <div id="pcard" role="dialog" aria-modal="true" aria-labelledby="pc-name" hidden><div id="pcard-in" class="warcard"></div></div>
+
+<!-- Friends (js/friends.js): requests, friends and who is online, your friend code. -->
+<div id="screen-friends" class="screen" role="dialog" aria-modal="true" aria-labelledby="fr-title" tabindex="-1" hidden>
+  <div class="lb-card fr-card">
+    <header class="lb-head"><button type="button" id="fr-close" class="btn small"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><h2 id="fr-title">Friends</h2></header>
+    <p class="fr-msg" id="fr-msg" role="status" aria-live="polite"></p>
+    <div class="fr-body" id="fr-body"><div class="fr-main" id="fr-main"></div><aside class="fr-side" id="fr-side"></aside></div>
+  </div>
+</div>
 
 <!-- Leaderboards (js/leaders.js): the best times on the Daily and the Weekly Planet, now and the last one; your own place, and
      the choice to be on them or to leave. -->
@@ -3784,6 +3802,7 @@
 <script src="js/medals.js"></script>
 <script src="js/playercard.js"></script>
 <script src="js/online.js"></script>
+<script src="js/friends.js"></script>
 <script src="js/leaders.js"></script>
 <script src="js/ally.js"></script>
 <script src="js/contingency-draw.js"></script>

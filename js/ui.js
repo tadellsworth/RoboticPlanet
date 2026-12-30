@@ -5440,7 +5440,7 @@ const SCREEN_DRESS = {
   'screen-missions': ['Campaigns · The tutorial', 'jungle'], 'screen-records': ['Command archive', 'savanna'], 'screen-life': ['Service record', 'polar'],
   'screen-stats': ['', ''], 'screen-watch': ['Observer · New game', 'desert'], 'screen-help': ['Field manual', 'autumn'], 'screen-lore': ['', 'alien'],
   'screen-about': ['Terrafall', 'colony'], 'screen-welcome': ['Command online', 'jungle'], 'screen-feedback': ['Uplink open', 'swamp'], 'screen-saves': ['Command log', 'lunar'],
-  'screen-replays': ['Recorder', 'volcanic'], 'screen-cloud': ['Uplink', 'polar'], 'screen-account': ['Uplink', 'polar'], 'screen-boost': ['Command · Assistance', ''], 'screen-leaders': ['Uplink · Standings', 'savanna'], 'screen-pause': ['', 'autumn'], 'screen-over': ['', ''], 'screen-keys': ['', 'polar'],
+  'screen-replays': ['Recorder', 'volcanic'], 'screen-cloud': ['Uplink', 'polar'], 'screen-account': ['Uplink', 'polar'], 'screen-boost': ['Command · Assistance', ''], 'screen-leaders': ['Uplink · Standings', 'savanna'], 'screen-friends': ['Uplink · Allies', 'autumn'], 'screen-pause': ['', 'autumn'], 'screen-over': ['', ''], 'screen-keys': ['', 'polar'],
 };
 function initDress() {
   for (const [id, [eye, pic]] of Object.entries(SCREEN_DRESS)) {

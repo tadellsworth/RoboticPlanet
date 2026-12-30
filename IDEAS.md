@@ -30,6 +30,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 
 **Player icons**
 - The medals beside names are in (Dec 29 2026: 16 free, eight of them units; 44 earned, six of them for Murmur kills and 16 war medals; and the creator's own).
+- Friends are in (Dec 29 2026). Left out: an invite button in the multiplayer Contingency lobby (its room code can be shared), a note when a friend comes online, private messages (the owner: no).
 - Player cards are in (Dec 29 2026). Later: the battle picture at the top as something to earn or buy, with a few to choose from (an idea, not decided).
 - Medals to buy (the owner, Dec 29 2026: "purchasable ones that look nice and cool like people will want, for like $2 a piece or so"). To do first: designs for the owner to pick from; a way to take payments (the game has none), with refunds, tax and the privacy notice; then each goes to the buyer's account as the creator's does (`OWNED` in `relay/src/medals.js`, checked by the server).
 - Not on the leaderboards: the privacy notice says only a name, place and time show there.
@@ -641,8 +642,11 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
 - **Stormhold** (the owner's idea, Dec 27 2026; built Dec 28 and 29, look A, Slate Storm): README, *Stormhold*, and How to play. Plan page: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4.
   Open: seabirds and a whale (the owner picks their looks).
-- **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
+- **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of color, with the rules of The Gray Sound. The tide goes out and
   comes back on a clock: reefs that are walls at low water are open to submarines at high water.
+  **Planned Dec 29 2026, waiting for the owner's yes:** https://claude.ai/artifact/8CwuZZEkVEDVXas891yJyc (the map, the rules, three looks). The owner
+  asked for "lots of pretty sea life on this one, make it a work of art": fourteen kinds are modeled (renderer/blend/reef/life.py, with the reef and its
+  water beside it). They are only drawn, never part of a rule.
 - **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich
   Ore where they did. Factories beside one work faster until it goes off.
 

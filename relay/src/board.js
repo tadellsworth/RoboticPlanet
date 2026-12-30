@@ -9,6 +9,16 @@
  * A page may ask for the list, and does when it shows it and `v` says it has changed; that is answered and not noted:
  *     list                →  games { v, list }
  *
+ * Friends (friends.js), for a page that says whose it is, and only while its line is open: nothing here is stored but on the
+ * line itself. `folk` finds the lines of a person. A page may say
+ *     me  { k, ic, card }  whose it is (their ticket, checked by Friends; '' : nobody's any more), their medal and player card
+ *                          →  me { ok }, then here { list: [{ id, s, ic, card }] }, their friends who are online
+ *     st  { g }            in a game, or not
+ *     inv { to, code }     an invitation to a friend  →  invd { to, ok }; the friend's pages hear inv { from, code }
+ * and hears  fr { id, s, ic, card } when a friend comes, goes or starts a game (s: 0 offline or hidden, 1 online, 2 in a
+ * game), and  friends  when a request or the list has changed and the page should fetch it. Friends' changes come by
+ * POST /folk { set, ping } (tellBoard in friends.js).
+ *
  * Rooms. A room (src/index.js) tells the Board of its game when the host makes it public, when it changes, and when it's
  * over (POST /room { code, game: null or what the list shows, full, ip, who }), as a call between the two objects: nothing
  * outside the Worker can reach it. It also asks before it lets someone new into a public game (POST /seat { code, ip }).
@@ -44,6 +54,9 @@ const MAX_PAGES_PER_IP = 40;   // open pages from one address (a school's, say)
 const MAX_PAGES = 20000;       // ...and in all (Cloudflare allows an object 32,768 sockets)
 const SAY_BURST = 20, SAY_MS = 3000; // what a page may say: that many at once, then one every so often
 
+const SAY_MAX = 700;           // characters in one
+const INV_MS = 15e3;           // one invitation to the same friend this often
+const ROOM = /^[A-Z0-9]{4,8}$/;
 const PING = '{"t":"ping"}', PONG = '{"t":"pong"}';
 
 function told(ws) { try { return ws.deserializeAttachment() || {}; } catch (e) { return {}; } }
@@ -51,6 +64,8 @@ function answer(o) { return new Response(JSON.stringify(o), { headers: { 'conten
 function say(ws, text) { try { ws.send(text); } catch (e) { /* closing */ } }
 
 import { place, nets } from './addr.js';
+import { FREE, OWNED, cardOf } from './medals.js';
+import { askFriends } from './friends.js';
 
 export class Board {
   constructor(ctx, env) {
@@ -60,6 +75,9 @@ export class Board {
     this.v = 0;               // the list's version: one more each time it changes
     this.gone = new WeakSet(); // sockets closing now (still in getWebSockets for a moment)
     this.budget = new WeakMap();
+    this.folk = null;         // person → the lines of their pages (made from the lines when first needed: lines())
+    this.asked = new WeakMap(); // line → the last `me` it sent, while Friends is asked about it
+    this.invs = new Map();    // 'from to' → when that invitation went
     this.due = { n: false, list: false };  // something changed that the pages haven't heard
     this.at = { n: 0, list: 0 };           // when they last did
     this.dirty = false;       // is there something to store?
@@ -90,6 +108,7 @@ export class Board {
     const url = new URL(request.url);
     if (url.pathname === '/room') return this.room(await request.json());
     if (url.pathname === '/seat') return this.seat(await request.json());
+    if (url.pathname === '/folk') return this.news(await request.json());
     const ip = place(request);
     if (this.ctx.getWebSockets('ip:' + ip).length >= MAX_PAGES_PER_IP || this.ctx.getWebSockets().length >= MAX_PAGES) return new Response('Too many pages', { status: 429 });
     const [client, ws] = Object.values(new WebSocketPair());
@@ -104,8 +123,85 @@ export class Board {
     const now = Date.now(), b = this.budget.get(ws) || { n: SAY_BURST, at: now };
     b.n = Math.min(SAY_BURST, b.n + (now - b.at) / SAY_MS) - 1; b.at = now;
     this.budget.set(ws, b);
-    if (b.n < 0 || typeof data !== 'string' || data.length > 200) { try { ws.close(1008, 'too many messages'); } catch (e) { /* closed */ } this.bye(ws); return; }
-    if (data === '{"t":"list"}') say(ws, this.list());
+    if (b.n < 0 || typeof data !== 'string' || data.length > SAY_MAX) { try { ws.close(1008, 'too many messages'); } catch (e) { /* closed */ } this.bye(ws); return; }
+    if (data === '{"t":"list"}') { say(ws, this.list()); return; }
+    let m;
+    try { m = JSON.parse(data); } catch (e) { return; }
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'me') return this.me(ws, m);
+    if (m.t === 'st') { const a = told(ws); if (a.p && (a.s === 2) !== (m.g === 1)) { this.note(ws, { s: m.g === 1 ? 2 : 1 }); this.spread(a.p); } }
+    else if (m.t === 'inv') this.invite(ws, m);
+  }
+
+  /* ---- friends */
+
+  /** The lines of each person who has said who they are. */
+  lines(id) {
+    if (!this.folk) { this.folk = new Map(); for (const w of this.pages()) { const p = told(w).p; if (p) this.join(p, w); } }
+    return this.folk.get(id) || [];
+  }
+  join(id, ws) { if (!this.folk.has(id)) this.folk.set(id, new Set()); this.folk.get(id).add(ws); }
+  part(ws) {
+    const p = told(ws).p, L = p && this.lines(p);
+    if (!p || !L.delete) return;
+    L.delete(ws);
+    if (!L.size) this.folk.delete(p);
+  }
+  note(ws, more) { try { ws.serializeAttachment({ ...told(ws), ...more }); } catch (e) { /* closing */ } }
+  /** A person's friends, from any of their lines (kept as one string: eight characters each). */
+  palsOf(id) { for (const w of this.lines(id)) return (told(w).f || '').match(/.{8}/g) || []; return []; }
+  /** How a person looks to a friend: { id, s, ic, card }. */
+  look(id) {
+    let s = 0, out = { id, s: 0 };
+    for (const w of this.lines(id)) { const a = told(w); if (a.h) return { id, s: 0 }; if ((a.s || 1) > s) { s = a.s || 1; out = { id, s, ...(a.ic ? { ic: a.ic } : {}), ...(a.c ? { card: a.c } : {}) }; } }
+    return out;
+  }
+  here(ws) { say(ws, JSON.stringify({ t: 'here', list: this.palsOf(told(ws).p).map((id) => this.look(id)).filter((x) => x.s) })); }
+  /** How this person is now, to every friend with a page open. */
+  spread(id, pals = this.palsOf(id)) { const text = JSON.stringify({ t: 'fr', ...this.look(id) }); for (const f of pals) for (const w of this.lines(f)) say(w, text); }
+
+  async me(ws, m) {
+    const go = {}, was = told(ws).p;
+    this.asked.set(ws, go);
+    let r = null;
+    if (m.k && this.env.FRIENDS && !this.env.FRIENDS_OFF) { try { r = (await askFriends(this.env, 'who', { k: String(m.k).slice(0, 200) })).body; } catch (e) { r = { later: true }; } }
+    if (this.asked.get(ws) !== go || this.gone.has(ws)) return; // (it has said something newer, or gone)
+    if (was && (!r || !r.ok || r.id !== was)) this.nobody(ws);
+    if (!r || !r.ok) { say(ws, JSON.stringify({ t: 'me', ok: false, ...(r && r.later ? { later: true } : {}) })); return; }
+    const ic = FREE.includes(m.ic) || (OWNED.includes(m.ic) && r.own.includes(m.ic)) ? m.ic : '';
+    this.lines(r.id); // (the index made before this line is in it)
+    this.note(ws, { p: r.id, f: r.f, h: r.h, s: m.g === 1 ? 2 : 1, ic, c: cardOf(m.card) });
+    this.join(r.id, ws);
+    say(ws, '{"t":"me","ok":true}');
+    this.here(ws);
+    this.spread(r.id);
+  }
+  /** This line is nobody's any more (signed out, Friends off). */
+  nobody(ws) {
+    const id = told(ws).p, pals = this.palsOf(id);
+    this.part(ws);
+    this.note(ws, { p: '', f: '', ic: '', c: null });
+    this.spread(id, pals);
+  }
+
+  /** Friends' word: whose friends or switches have changed, and who should look at their list again. */
+  news({ set, ping }) {
+    const on = set.filter((x) => [...this.lines(x.id)].length);
+    for (const x of on) for (const w of [...this.lines(x.id)]) { if (x.f === null) { this.part(w); this.note(w, { p: '', f: '', ic: '', c: null }); } else this.note(w, { f: x.f, h: x.h }); }
+    for (const id of new Set([...on.filter((x) => x.f !== null).map((x) => x.id), ...ping])) for (const w of this.lines(id)) say(w, '{"t":"friends"}');
+    // (each of them hears who of their friends is online now; the friends of each hear how they are)
+    for (const x of on) if (x.f !== null) { for (const w of this.lines(x.id)) this.here(w); this.spread(x.id); }
+    return answer({ ok: true });
+  }
+
+  /** An invitation: to a friend who is online and shows it. Passed on, not kept. */
+  invite(ws, m) {
+    const from = told(ws).p, to = String(m.to || ''), now = Date.now(), k = from + ' ' + to;
+    if (!from || !ROOM.test(String(m.code || ''))) return;
+    if (this.invs.size > 500) for (const [x, at] of this.invs) if (now - at > INV_MS) this.invs.delete(x);
+    const ok = this.palsOf(from).includes(to) && this.look(to).s > 0, soon = now - (this.invs.get(k) || 0) < INV_MS;
+    if (ok && !soon) { this.invs.set(k, now); for (const w of this.lines(to)) say(w, JSON.stringify({ t: 'inv', from, code: m.code })); }
+    say(ws, JSON.stringify({ t: 'invd', to, ok }));
   }
 
   webSocketClose(ws, code) {
@@ -115,7 +211,14 @@ export class Board {
 
   webSocketError(ws) { this.bye(ws); }
 
-  bye(ws) { if (this.gone.has(ws)) return; this.gone.add(ws); this.changed('n'); }
+  bye(ws) {
+    if (this.gone.has(ws)) return;
+    const p = told(ws).p, pals = p ? this.palsOf(p) : [];
+    if (p) this.part(ws);
+    this.gone.add(ws);
+    if (p) this.spread(p, pals);
+    this.changed('n');
+  }
 
   /** A room's word on its game: what the list shows of it, or null (off the list; full: only while it has no place left). */
   room({ code, game, full, ip, who }) {

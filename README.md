@@ -8869,6 +8869,7 @@ js/lockstep.js            multiplayer: every device runs the game, only orders t
 js/net.js                 multiplayer: the connection to the relay (rooms, reconnecting, catching up)
 js/mpui.js                multiplayer screens: host, join, the lobby, the in-game banner, pause and leave
 js/medals.js              the medal beside a player's name: the picker, and what the lobby and the list show
+js/friends.js             friends: the Friends screen, who is online, invitations, Add friend in the lobby
 js/playercard.js          the player card: rank, record and best medals, from a name in the lobby or Your account
 js/coop.js                shared colony co-op: the partner's cursor, pings, who-placed-what badges and log lines, roles
 js/feedback.js            Send feedback: the form (main menu and pause menu) that posts to the relay's /feedback
@@ -9572,6 +9573,18 @@ first account to use a code keeps it (the object `medal:<id>` remembers a hash o
 says which ones the account has. A new medal goes in both files' lists. Tests: `node relay/test/medals.test.mjs`,
 `node tools/open-games-e2e.js medals`, `node tools/medals-test.js`.
 
+**Friends** (`js/friends.js`, `relay/src/friends.js`, `relay/src/board.js`, `#screen-friends`). Optional, and only when signed in with
+Google. A player picks the name friends see and gets a friend code (8 letters and digits, changeable). A request goes out by code, or by
+**Add friend** on a player's card in the lobby (the room asks on behalf of the seat, so neither side learns the other's code). Nobody sees
+anything of the other before the request is accepted. The list is kept by a Durable Object (`FRIENDS`, migration v7) under the account's
+number; limits: 100 friends, 30 requests out, 50 in, 200 blocked, and it is deleted after 400 days without use, with the account's data, or
+by **Turn off Friends**. Who is online is not stored: the page tells the Board on its open line whose it is, with a signed ticket good for
+two days, and the Board tells the friends' pages (online, in a game, medal and card). Appear offline is the same as gone. An invitation is
+the room's code, passed from page to page by the Board, only between friends; the page keeps it for 10 minutes, and during a game shows it
+without **Join** until the game is left. None of it is an order or part of a game's state. A blocked player isn't told: their requests
+look sent. `FRIENDS_OFF = "1"` in `relay/wrangler.toml` turns it all off. What is kept is in `privacy.html`: nothing beyond it
+without the owner's yes. Tests: `relay/test/friends.test.mjs`, `tools/friends-e2e.js`.
+
 **Player cards** (`js/playercard.js`, `cardOf` in `relay/src/medals.js`, `art/card/`). A name in the lobby is a button (`.pc-open`) that opens
 `#pcard`: the worn medal, the career rank (*Supreme Commander* with the creator's medal on), four totals from the lifetime stats, the
 six best earned medals (`CARD_BEST`: a new earned medal goes in there), Mute and, for the host, Remove. `cardMine` makes the record,
@@ -10251,6 +10264,8 @@ node relay/test/room.test.mjs     # also a room that sleeps and wakes, and the l
 node relay/test/play.test.mjs     # a stranger with a changed page in a game: whole games between make-believe devices (devices.mjs)
 node relay/test/strangers.test.mjs # ...in the lobby and on the list; restarts, dead lines, and what is written and kept
 node relay/test/accounts.test.mjs
+node relay/test/friends.test.mjs  # friends: codes, requests, blocks, limits, who is online, invitations, Add friend in a room
+node tools/friends-e2e.js [outDir] # friends in the browser: three made-up people, from turning it on to blocking
 node relay/test/medals.test.mjs   # player cards, and the medals beside names: free ones, and the creator's for one account only
 node relay/test/leaders.test.mjs  # the leaderboards: joining, times, places, what isn't taken (on relay/test/objects.mjs)
 node tools/boards-check-test.js   # their check: a recording played again, a false one set aside
