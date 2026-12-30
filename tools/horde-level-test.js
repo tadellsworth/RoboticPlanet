@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Uint16Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array, performance, sfx: () => {} };
 vm.createContext(ctx);
 let src = ['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'missions.js', 'orders.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8')).join('\n');
-src += '\n;globalThis.A = { newGame, simStep, S: () => S, hordeWaveSize, hordeGap, hordeEndless, hordeMixed, serializeGame, checkSave, applyOrder, hashState };';
+src += '\n;globalThis.A = { newGame, simStep, S: () => S, hordeWaveSize, hordeGap, hordeEndless, hordeMixed, serializeGame, checkSave, applyOrder, hashState, addBuilding, addBot };';
 vm.runInContext(src, ctx);
 const A = ctx.A, fails = [], ok = (c, what) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}`); if (!c) fails.push(what); };
 const start = (level, goal, more) => { A.newGame({ seed: 4242, difficulty: level, horde: { level, goal }, unlimited: true, ...more }); A.S().players[0].ai = false; return A.S().horde; };
@@ -41,6 +41,16 @@ ok(H.won === 'waves' && A.S().winner === 0 && set('hard') === false, 'and wave 2
 
 H = start('warlord', 'endless'); run(1); H.n = 34; H.at = A.S().time + 0.5; run(1.5);
 const many = H.q.length; set('easy'); ok(many > 400 && saved(), `Warlord to Settler with ${many} waiting in the Maw: the save is good`);
+
+// Horde's Murmur never fall back or scatter (murmurThreat, murmurScatter), however strong the defence.
+H = start('normal', 'endless', { unlimited: false }); run(1);
+{
+  const S = A.S(), L = S.buildings.find((b) => b.type === 'lander' && b.owner === 0); let met = 0, back = 0;
+  for (let k = -3; k <= 3; k++) { A.addBuilding(0, 'turret', L.x + k * 2, L.y - 7, true); for (let j = 0; j < 2; j++) A.addBot(0, 'warbot', L.x + k, L.y - 8 - j); }
+  H.n = 5; H.at = S.time + 0.5;
+  for (let k = 0; k < 400 * 30 && S.winner < 0; k++) { A.simStep(1 / 30); for (const u of S.bots) if (u.hw && u.task) { if (u.task.thr) met++; if (u.task.scat) back++; } }
+  ok(met > 0 && back === 0, `a wave at guns and warbots fights and never falls back (${met} ticks fighting, ${back} falling back)`);
+}
 
 A.newGame({ seed: 7, difficulty: 'normal' }); ok(set('hard') === true && A.S().difficulty === 'hard' && !A.S().horde, 'Versus: the rivals, as before');
 console.log(fails.length ? `${fails.length} FAILED` : 'horde-level-test: all passed'); process.exitCode = fails.length ? 1 : 0;
