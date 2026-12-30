@@ -1,6 +1,6 @@
 # Lore draft: the Murmur, remade
 
-**A draft for the owner. LORE.md and the game are unchanged until it's approved.** It replaces "Native life: the Murmur" and
+**Approved by the owner, Dec 30 2026. It goes into LORE.md and the game with the swap, not before.** It replaces "Native life: the Murmur" and
 "Art brief: the Murmur" in LORE.md, one line under "The animals know first", and a few lines of The Hollow. The planet is
 Ithaca I throughout (Corvane is its star). The name stays "the Murmur" (the owner, Dec 30 2026).
 
