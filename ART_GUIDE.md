@@ -5226,6 +5226,8 @@ The owner's pick of three looks: **A, Coral Garden**, crowded coral in every col
 | `reef-bit-1`…`16` | about 1 tile, alpha | Single corals, stones, starfish, and broken coral. |
 | `reef-grass-1`…`4` | about 1½ tiles, alpha | Seagrass, which sways and thins out over your own robots. |
 
+Its Stone, Ore and Crystal are the Tropical biome's (`CORAL.land`, `landDepAt`), its Oil the land's pools (`landSeepReef`), its fertile ground the sea bed's, brightened (`coralSoil`). The Gray Sound's own deposits are dark on purpose, for a light laid over them that the reef doesn't have: don't use them in daylight.
+
 **How it is drawn** (`js/ocean-reef-ui.js`, `CORAL`). A reef is laid out once from its tiles (`coralGeo`): rock first, then the large heaps, smaller ones around them, then single corals. Squares of it are
 painted once at four sizes and kept (`coralSquare`); coral breaking or growing back repaints only the squares it touches. At high tide a veil of water lies over the reefs; at low tide they stand clear with
 foam at their feet. The light and the water move slowly on purpose: fast water made the owner dizzy on Stormhold.

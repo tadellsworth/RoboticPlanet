@@ -23,6 +23,7 @@ const NEWS = [
     ['The Sunlit Reef', 'A new ocean map for two, in bright, shallow water. Coral reefs block submarines at low tide. At high tide submarines and torpedoes go straight over them.', { card: 'sunlit-reef', name: 'The Sunlit Reef', line: 'Reefs that open at high tide' }],
     ['Break the Reef', 'Pikes and Torches break a way through coral. It grows back after 8 minutes.', 'small'],
     ['A whale shark, manta rays and dolphins', 'The Sunlit Reef is full of animals: turtles, sharks, octopuses, jellyfish, crabs and hundreds of bright fish. They are only scenery.', 'small'],
+    ['Brighter resources on The Sunlit Reef', 'Ore, Crystal, Stone, Oil and farm ground are in full color there now. They were too dark to tell apart.', 'small'],
     ['A reef mission', 'The Sunlit Reef is also a new mission: free a stuck Pike, break a way through the coral, and raid at high tide. It is in the War chapter.', 'small'],
   ] },
   { at: '2026-12-29', when: 'December 29', title: 'A new map: Stormhold, and a base that moves', items: [

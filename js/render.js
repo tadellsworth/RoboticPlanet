@@ -5005,7 +5005,7 @@ function railTunnelGlow(ctx, i, j, t) {
 /* ------------------------------------------------------------------ resources */
 
 /** The fertile soil art for the tile being painted: its biome's own (fertile-<biome>), else the Red desert's. */
-function fertileArt(b = R.biome) { return ART['fertile-' + b] || ART.fertile || null; }
+function fertileArt(b = R.biome) { return (S.reef && b === 'seafloor' && coralSoil()) || ART['fertile-' + b] || ART.fertile || null; }
 
 /** 1 if tile (i, j) is drawn as fertile soil (off the map: as the nearest tile on it, so a field runs to the edge). */
 function fertDrawn(i, j) {

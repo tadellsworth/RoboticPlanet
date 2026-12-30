@@ -74,6 +74,7 @@ function seaBits(ctx, i, j, x, y, t) {
  * on no dark ground) both in one.
  */
 function seaDeposit(k, i, j, glow) {
+  if (S && S.reef) { const a = landDeposit(k, CORAL.land, i, j, glow); if (a !== undefined) return a; } // (in daylight: the beach's)
   const on = !!(i || j), v = on ? Math.floor(hash2(i * 3 + 1, j * 5 + 2, 6141) * 3) % 3 : 0, n = k + (v ? '-' + (v + 1) : ''), a = ART[n + '-seafloor'], g = ART[n + '-glow-seafloor'];
   if (!a) return ART[k + (glow ? '-glow' : '') + '-seafloor'] || null;
   const C = SEA_BED.whole || (SEA_BED.whole = {});
@@ -96,7 +97,9 @@ function seaDepositWhole(n) {
 /** The deposit on tile (i, j) as it lies on a dome's floor about (cx, cy), `s` px to a tile, in the light of `name` (TOD_TIMES), with its shade on the plates. False: its pictures aren't in. */
 function seaDepositDry(ctx, type, i, j, cx, cy, s, name) {
   const at = seaDeposit(RES[type].key, i, j, false);
-  if (!at || !at.n || !ART[at.n + '-glow-seafloor']) return false;
+  const day = S.reef && at && !at.n;
+  if (!at || (!day && (!at.n || !ART[at.n + '-glow-seafloor']))) return false;
+  if (day) { ctx.save(); ctx.translate(cx, cy); drawArtRaw(ctx, todGraded(at, name), 0, 0, s); ctx.restore(); return true; }
   const w = s * at.scale, x = cx - at.anchor[0] * w, y = cy - at.anchor[1] * w;
   ctx.drawImage(seaSit(), x, y + w * 0.24, w, w * 0.62);
   ctx.drawImage(artMip(todGraded(seaDepositWhole(at.n), name), w * (R.drawScale || 1)), x, y, w, w);
@@ -218,10 +221,12 @@ function seaSeepOver(sp) {
 }
 /** Each frame, over the lit ground: the film turning slowly on every pool in view, the mats round them, and the drops rising (drawSeepShimmer). */
 function seaSeepShimmer(ctx, ox, oy, z, v0, v1) {
+  const day = !!S.reef; // (The Sunlit Reef's pools are the land's, js/land-seep.js: only the drops are added)
   if (!SEEP.list.length || z < 14) return;
   const T = natStill() ? 0 : R.time, near = clamp((z - 14) / 12, 0, 1), still = natStill() || gfxStep() === 'saver';
   for (const sp of SEEP.list) {
     if (!(sp.F > 0) || sp.ox + sp.W < v0.x || sp.ox > v1.x || sp.oy + sp.H < v0.y || sp.oy > v1.y) continue;
+    if (!day) {
     const s = z / TP, film = seaFilm(), n = 3 * TP;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = near;
@@ -231,6 +236,7 @@ function seaSeepShimmer(ctx, ox, oy, z, v0, v1) {
     const X0 = sp.ox * TP, Y0 = sp.oy * TP, dx = ((T * 1.6) % n + n) % n, dy = 0.12 * n * Math.sin(T * 0.13);
     for (let y = Y0 - n + dy; y < (sp.oy + sp.H) * TP; y += n) for (let x = X0 - dx; x < (sp.ox + sp.W) * TP; x += n) ctx.drawImage(film, x, y, n, n);
     ctx.restore();
+    }
     if (still) continue;
     const m = Math.min(9, 2 + sp.sheen.length);
     for (let k = 0; k < m; k++) {

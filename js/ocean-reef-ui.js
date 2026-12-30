@@ -17,13 +17,28 @@ const CORAL = {
   frames: 24, loop: 15,        // the net's pictures, and the seconds it takes to run through them
   net: [0.36, 0.17],           // how bright it is on the sand: the net itself, and a wider one under it
   cell: 6, sizes: [20, 36, 64, 100], most: 3, room: 90, // the reefs are drawn once into squares of `cell` tiles, at one of these sizes; `most` new ones a frame, `room` kept
+  land: 'tropical',            // whose Stone, Ore and Crystal lie on its pale sand (js/landres.js): the deep sea's own are made for the dark, and were black in this light
   low: 14, foam: 28,           // pixels a tile of the soft layers under and over them
   bits: 12,                    // single corals, stars and stones: reef-bit-1 to 12; 13 to 16 are broken coral
-  put: new Map(), t: 0, of: null, geo: null, n: -1, deepOf: null, deepPic: null, net_: null, dry: false, todo: null,
+  res: [], put: new Map(), t: 0, of: null, geo: null, n: -1, deepOf: null, deepPic: null, net_: null, dry: false, todo: null,
 };
 Object.assign(TOD_TIMES, { reef: { ...TOD_TIMES.day, mul: [0.88, 1.0, 0.985], add: [0, 0.02, 0.03] } }); // (what stands in the open: daylight through a few feet of water)
 /** Is this The Sunlit Reef? */
 function coralOn() { return !!(S && S.reef && S.ocean); }
+/** The pictures of what lies on its sand are sent for (js/ocean-ui.js, with its own); what was painted before they were in is painted again (coralFrame). */
+function coralLand() {
+  if (!window.NEWLAND) return;
+  const C = CORAL; C.res = Object.keys(ART_MANIFEST).filter((k) => LAND_DEP_KEY.test(k) && k.endsWith('-' + C.land)); C.dry = true;
+  for (const k of C.res) if (!landIn(k)) landFetch(k, ART_MANIFEST[k].src || ART_MANIFEST[k]);
+  ensureLandMetal(C.land);
+}
+/** Its fertile ground: the sea bed's, half as bright again and a little warmer, for daylight. Made once. */
+function coralSoil() {
+  const a = ART['fertile-seafloor'], C = CORAL; if (!a || (C.soil && C.soil.of === a)) return a && C.soil;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), w = (c.width = a.img.width), h = (c.height = a.img.height);
+  g.drawImage(a.img, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; g.drawImage(a.img, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(255,226,150,0.35)'; g.fillRect(0, 0, w, h);
+  return (C.soil = { ...a, img: c, mips: null, of: a });
+}
 function coralImg(n) { return seaImg('reef-' + n); }
 /** Its light: always the same. */
 function coralTod() { SEA_BED.used = true; const T = CORAL.tod || (CORAL.tod = todMix('reef', 'reef', 0)); T.k = 0.001; return T; }
@@ -43,7 +58,7 @@ function coralBits(ctx, i, j, x, y, t) {
   if (S.road[t] || S.res[t] || (S.decor && S.decor[t]) || (S.fert && S.fert[t]) || (S.rail && S.rail[t]) || (S.crater && S.crater[t]) || seaAt(t) === SEA_HIDE) return;
   let near = 0; for (let q = 0; q < 25; q++) { const a = i + (q % 5) - 2, b = j + ((q / 5) | 0) - 2; if (inMap(a, b) && coralWas(tIdx(a, b))) near++; }
   if (hash2(i * 3, j * 5, 7122) > 0.05 + 0.03 * Math.min(near, 8)) return;
-  const h = hash2(i, j, 7123), n = near ? (h < 0.3 ? 1 : h < 0.45 ? 2 : h < 0.55 ? 3 : 4 + Math.floor((h - 0.55) / 0.45 * (CORAL.bits - 3))) : [1, 10, 2, 3, 1, 10][Math.floor(h * 6)], im = coralImg('bit-' + Math.min(CORAL.bits, n)), B = im && window.SEA_ART['reef-bit-' + Math.min(CORAL.bits, n)];
+  const h = hash2(i, j, 7123), n = near ? (h < 0.3 ? 1 : h < 0.45 ? 2 : h < 0.55 ? 3 : 4 + Math.floor((h - 0.55) / 0.45 * (CORAL.bits - 3))) : [2, 5, 3, 7, 11, 1][Math.floor(h * 6)], im = coralImg('bit-' + Math.min(CORAL.bits, n)), B = im && window.SEA_ART['reef-bit-' + Math.min(CORAL.bits, n)];
   if (!im) { CORAL.dry = true; return; }
   const k = (n === 2 || n === 3 ? 0.62 : 0.72) * (0.8 + 0.4 * hash2(j, i, 7125)) * TP, w = (B[2] - B[0]) * k, hh = (B[3] - B[1]) * k, cx = x + w / 2 + (TP - w) * hash2(i, j, 7126), cy = y + hh / 2 + (TP - hh) * hash2(i, j, 7127);
   ctx.fillStyle = 'rgba(60,70,60,0.28)'; ctx.beginPath(); ctx.ellipse(cx + w * 0.06, cy + hh * 0.16, w * 0.46, hh * 0.4, 0, 0, 7); ctx.fill();
@@ -57,7 +72,7 @@ function coralWas(t) { reefWallAt(t); return REEFP.wall[t] === 1; }
 function coralFrame() {
   const C = CORAL, W = S.W, H = S.H, N = 4;
   if (C.of !== S) { C.of = S; C.dry = C.dry || !coralImg('sand'); C.todo = null; C.n = -1; }
-  if (!C.dry || !coralImg('sand') || !coralImg('bit-1') || !coralImg('bit-' + C.bits)) return;
+  if (!C.dry || C.res.some((k) => !landGot(k)) || !coralImg('sand') || !coralImg('bit-1') || !coralImg('bit-' + C.bits)) return;
   if (!C.todo) { C.todo = []; for (let b = 0; b * N < H; b++) for (let a = 0; a * N < W; a++) C.todo.push([a, b]); const far = (q) => dist2(q[0] * N, q[1] * N, R.cam.x, R.cam.y); C.todo.sort((p, q) => far(q) - far(p)); hdReset(); }
   const t0 = performance.now(), g = R.mapCtx;
   while (C.todo.length && performance.now() - t0 < 12) {

@@ -37,7 +37,9 @@ const LAND_SEEP = {
 };
 /** The Graveyard: its ground is all plating and wreckage and has no natural land (R.land), but its oil is the same as elsewhere, a thin film on the plates as on a station's deck. */
 function landSeepHulk() { return !!(R.grave && !R.land && window.NEWLAND && !S.ocean); }
-function landSeepLook() { return LAND_SEEP.look[R.biome] || LAND_SEEP.look.desert; }
+/** The Sunlit Reef: its bed isn't the natural land either, but its oil lies on pale sand in daylight, as on a beach. */
+function landSeepReef() { return !!(S.reef && !R.land && window.NEWLAND); }
+function landSeepLook() { return LAND_SEEP.look[S.reef ? CORAL.land : R.biome] || LAND_SEEP.look.desert; }
 
 /**
  * The distances a seep's picture is made from, on its field's own grid: for every point its field (how surely it is oil), how far in from the
@@ -163,6 +165,7 @@ function landSeepMake(sp, P, deck) {
 function landSeepOn(ctx, sp, i, j) {
   const t = tIdx(i, j); if (typeof pillarAt === 'function' && pillarAt(t)) return sp.set.has(t);
   let e0 = 99, e1 = 0; for (const u of sp.tiles) { e0 = Math.min(e0, S.elev[u]); e1 = Math.max(e1, S.elev[u]); } // (one that lies on two levels runs down over the edge between them)
+  if (landSeepReef()) return S.terrain[t] === T_GROUND && !S.road[t] && !(S.rail && S.rail[t]); // (it runs on under a deposit or a plot beside it: cut there it had straight sides)
   if (!R.land) return seepCanCover(sp, t);
   if (landDeck(t) || landDeck(sp.tiles[0])) return S.terrain[t] === T_GROUND && landDeck(t) && landDeck(sp.tiles[0]);
   const B = landHere(i, j); if (!B || B.one >= 0) return S.terrain[t] === T_GROUND && S.elev[t] >= e0 && S.elev[t] <= e1;
