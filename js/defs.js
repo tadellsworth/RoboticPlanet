@@ -3433,12 +3433,12 @@ const PERSONALITIES = {
     grace: 0.6, threshold: 0.8, army: 1.35, armyFrom: 0.4, raids: 0.6,
   },
   tycoon: {
-    name: 'Architect', plain: 'tycoon', noun: 'an Architect', desc: 'builds a big economy first, then fires Missiles at you (or a nuclear missile, in a Nuclear race)',
-    tag: 'a big economy, then Missiles',
+    name: 'Architect', plain: 'tycoon', noun: 'an Architect', desc: 'builds a big economy first, and in some games fires Missiles at you (or a nuclear missile, in a Nuclear race)',
+    tag: 'a big economy, sometimes Missiles',
     quote: 'When the colonists come, they\'ll find a city. Mine.',
-    play: 'Builds the biggest economy: its robots work 15% faster, it adds Smelters and Chip Fabs, and later a Trade Terminal at a Trade Post. That economy pays for a steady army. Once it has two Outposts, its Bot Foundry and a few warbots and Workers to spare (usually 8 to 14 minutes in, at Colonist level), it builds a Missile Factory, then up to three Silos. It builds Arrival City only after the first Silo stands. Up to four turrets guard its base, and its army mixes Skirmishers, Arc Casters and Railgunners.',
-    tip: 'its Silos take time and Alloy. Attack before they are ready, or capture them.',
-    weak: 'Its Silos take time, and Alloy it could spend on warbots. Attack before they are ready, or capture them. Spread your buildings out so one Missile can\'t hit many.',
+    play: 'Builds the biggest economy: its robots work 15% faster, it adds Smelters and Chip Fabs, and later a Trade Terminal at a Trade Post. That economy pays for a steady army. In some games it also builds a Missile Factory and up to three Silos, usually after 15 minutes. In most games it fires no Missiles. It builds Arrival City after its first Silo, or after 18 minutes if it has none. Up to four turrets guard its base, and its army mixes Skirmishers, Arc Casters and Railgunners.',
+    tip: 'its economy gets stronger over time. Attack early. If it builds a Silo, capture or destroy it.',
+    weak: 'Its economy gets stronger over time, so attack early. If it builds a Silo, capture or destroy it. Spread your buildings out so one Missile can\'t hit many.',
     voice: {
       attack: ['I\'ve paved more road this year than your Sponsor did in a century.', 'When the colonists come, they\'ll find a city. Mine.',
         'Your layout is inefficient. Allow me.', 'Zoning review complete. You are not in the plan.'],
