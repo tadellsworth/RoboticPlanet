@@ -68,23 +68,31 @@ function tunBotButtons(u) {
   const T = u.tnF ? tunById(u.tnF) : null;
   const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
   const N = !u.tnF && !u.tnI ? tunNearest(ME, u) : null;
-  const linked = typeof hubOfBot === 'function' && S.hubs && hubOfBot(u); // (at work on a rail link: Call off, on its line there, is its Stop)
-  return `${S.ug ? '<div id="sh-uc"></div>' : ''}<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' && !linked ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Look for hollow ground: takes ${UG.survey} s where it stands, reaches ${UG.reach} tiles around it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
-    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels if needed. After it breaks through on enemy land, it drives back to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands still for ${UG.survey} s and finds hollow ground within ${UG.reach} tiles. Only you see it, as a rough patch. End a Bore on the patch to break into the cave. It works from inside a cave too, and there it also finds what is under that cave.</p>` : ''}`;
+  return `${S.ug ? '<div id="sh-uc"></div>' : ''}<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop" hidden>Pause</button><button class="btn" id="sh-bcancel" hidden>Cancel dig</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Look for hollow ground: takes ${UG.survey} s where it stands, reaches ${UG.reach} tiles around it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div><div id="sh-digs"></div>
+    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. <b>Pause</b> brings it up and keeps the shaft: <b>Resume</b> goes on with it. <b>Cancel dig</b> collapses the shaft and removes its entrance. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels if needed. After it breaks through on enemy land, it drives back to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands still for ${UG.survey} s and finds hollow ground within ${UG.reach} tiles. Only you see it, as a rough patch. End a Bore on the patch to break into the cave. It works from inside a cave too, and there it also finds what is under that cave.</p>` : ''}`;
 }
 /** They follow what it does while the panel is open. */
 function tunBotSync(u) {
   const s = $('sh-bstop'), v = $('sh-survey');
   const linked = !!S.ug && typeof linkBotInfo === 'function' && linkBotInfo(u);
   const deep = !!S.ug && typeof ucPanel === 'function' && ucPanel(u); // (the dig down to the deep cavern: js/deep-ui.js)
-  if (s) s.hidden = linked || deep || !(u.task && u.task.type === 'bore');
+  const bore = !linked && !deep && u.task && u.task.type === 'bore', c = $('sh-bcancel'), T = bore && u.task.tn ? tunById(u.task.tn) : null; // (at work on a rail link: its row there has Pause and Call off)
+  if (s) { s.hidden = !bore; const l = T && (T.d > 1 || tunPortal(T.a)) ? 'Pause' : 'Cancel'; if (s.textContent !== l) s.textContent = l; } // (nothing is dug yet: there is nothing to keep)
+  if (c) { c.hidden = !T || T.op || !(T.d > 1 || tunPortal(T.a)); const l = T && tunArmed(T.id) ? 'Sure?' : 'Cancel dig'; if (c.textContent !== l) c.textContent = l; }
+  const el = $('sh-digs');
+  if (el && liveHtml(el, tunDigs(u))) tunDigsBind(el);
   if (v) v.disabled = !!(u.tnF || u.tnI || deep || (u.task && u.task.type === 'survey'));
 }
 /** Bind those buttons (openBotSheet). */
 function tunBotBind(u) {
   const b = $('sh-bore'), s = $('sh-bstop'), v = $('sh-bview');
   if (b) b.onclick = () => boreStart(getE(u.id));
-  if (s) s.onclick = () => act('boreStop', [u.id], (r) => { sfx(r ? 'order' : 'error'); if (r) toast('The Tunneler stopped. It was underground, so it came up at the portal behind it.', 'info'); refreshSheet(); });
+  if (s) s.onclick = () => {
+    const v = getE(u.id), T = v && v.task && v.task.tn ? tunById(v.task.tn) : null, keep = T && (T.d > 1 || tunPortal(T.a));
+    act('boreStop', [u.id], (r) => { sfx(r ? 'order' : 'error'); if (r) toast(keep ? 'Dig paused. Press Resume on the Tunneler or on the portal to go on.' : 'Dig canceled.', 'info'); refreshSheet(); });
+  };
+  const x = $('sh-bcancel');
+  if (x) x.onclick = () => { const v = getE(u.id); if (v && v.task && v.task.tn) tunDrop(v.task.tn); };
   const sv = $('sh-survey');
   if (sv) sv.onclick = () => act('survey', [u.id], (r) => {
     if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
@@ -98,12 +106,62 @@ function tunBotBind(u) {
   if (v) v.onclick = () => tunToggleView();
 }
 
+/** Was the button that collapses tunnel `id` pressed once, a moment ago (it asks once more)? */
+function tunArmed(id) { return UI.tunArm === id && performance.now() - UI.tunArmAt <= 4000; }
+/** Collapse tunnel `id` for good: asked once more first. */
+function tunDrop(id) {
+  const T = tunById(id);
+  if (!T) return;
+  if (!tunArmed(id)) { UI.tunArm = id; UI.tunArmAt = performance.now(); sfx('click'); refreshSheet(); setTimeout(() => { if (UI.sheetKind) refreshSheet(); }, 4050); return; }
+  UI.tunArm = 0;
+  const half = !T.op, on = UI.sheetKind === 'building' ? getE(UI.sheetFor) : null;
+  act('tunCancel', [id], (r) => {
+    if (r && r.why) { sfx('error'); toast(r.why, 'warn'); refreshSheet(); return; }
+    sfx('collapse'); toast(half ? 'Dig canceled. The shaft collapsed.' : 'The tunnel collapsed.', 'info');
+    if (on && on.dead) closeSheet(); else refreshSheet();
+  });
+}
+/** Send a Tunneler (u, or the nearest free one that can get there) on with tunnel `id`. */
+function tunResume(id, u) {
+  const T = tunById(id), no = (t) => { sfx('error'); toast(t, 'warn'); };
+  if (!T) return;
+  const ends = [T.p[0], T.p[T.p.length - 1]].filter((t) => boreResumable(ME, t));
+  if (!ends.length) { no('Its entrance is lost. Build a Tunnel Portal there first (Build, Move).'); return; }
+  if (S.ug && T.op) { const F = u && ends.some((t) => S.zone[t] === botZone(u)); if (u && !F) { no('This Tunneler can\'t drive to it.'); return; } }
+  let best = null;
+  for (const v of u ? [u] : S.bots) {
+    if (v.dead || v.owner !== ME || !BOTS[v.type].tunneler || v.tnF || v.tnI || (v.task && v.task.type !== 'park')) continue;
+    for (const t of ends) { const d = ugD(v.x, v.y, (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); if (S.zone[t] === botZone(v) && (!best || d < best.d)) best = { v, t, d }; }
+  }
+  if (!best) { no(u ? 'This Tunneler can\'t drive to it.' : 'You have no free Tunneler that can drive to it.'); return; }
+  act('bore', [best.v.id, [best.t]], (r) => { if (r && r.why) { no(r.why); return; } sfx('order'); toast('The Tunneler goes on with that tunnel.', 'info'); refreshSheet(); });
+}
+/** How tunnel T of yours stands, in a few words. */
+function tunSays(T) {
+  const cut = `${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles`;
+  return !T.op ? (!tunPaused(T) ? `Digging: ${cut}` : tunEnd(T, 0) ? `Paused: ${cut}` : `Paused: ${cut}. Its entrance is lost`) : T.cv && T.cv.length ? 'Caved in' : tunOpen(T) ? 'Open' : 'Closed: a portal is lost';
+}
+/** On the Tunneler's panel: your paused digs and shut tunnels, each with Go, Resume and Cancel. */
+function tunDigs(u) {
+  const busy = u.tnF || u.tnI || (u.task && u.task.type !== 'park'), l = tunShutOf(ME).filter((T) => !(S.hubs || []).some((H) => H.o === ME && H.tn === T.id));
+  if (!l.length) return '';
+  l.sort((a, b) => ugD(u.x, u.y, a.p[0] % S.W, (a.p[0] / S.W) | 0) - ugD(u.x, u.y, b.p[0] % S.W, (b.p[0] / S.W) | 0) || a.id - b.id);
+  return `<div class="section-label">Paused digs and closed tunnels</div>${l.slice(0, 6).map((T) => `<div class="tun-dig"><span>${tunSays(T)}</span><button class="btn small" data-tungo="${T.id}">Go</button>${busy ? '' : `<button class="btn small" data-tunon="${T.id}">Resume</button>`}<button class="btn small" data-tunoff="${T.id}">${tunArmed(T.id) ? 'Sure?' : T.op ? 'Collapse' : 'Cancel'}</button></div>`).join('')}${l.length > 6 ? `<p class="hint">and ${l.length - 6} more</p>` : ''}`;
+}
+/** Bind those rows (and the same buttons on a portal's panel). */
+function tunDigsBind(el) {
+  const each = (k, f) => { for (const b of el.querySelectorAll(`[data-${k}]`)) b.onclick = () => f(+b.dataset[k]); };
+  each('tungo', (id) => { const T = tunById(id); if (T) { sfx('click'); centerOn(...(S.ug ? linkXY(T.p[0], ugOn()) : [(T.p[0] % S.W) + 0.5, ((T.p[0] / S.W) | 0) + 0.5])); } });
+  each('tunon', (id) => tunResume(id, UI.sheetKind === 'bot' ? getE(UI.sheetFor) : null));
+  each('tunoff', (id) => tunDrop(id));
+}
+
 /* ------------------------------------------------------------------ planning a Bore (the mode 'bore') */
 
 /** Start planning Tunneler u's Bore: click the entrance, the bends, the exit. */
 function boreStart(u) {
   if (!u || u.dead || u.owner !== ME) return;
-  if (u.tnF) { sfx('error'); toast('It is underground cutting a tunnel: Stop it first.', 'warn'); return; }
+  if (u.tnF) { sfx('error'); toast('It is underground cutting a tunnel: Pause it first.', 'warn'); return; }
   sfx('click');
   closeSheet();
   setMode('bore');
@@ -209,13 +267,16 @@ function boreConfirm() {
 /** A portal's lines on its panel: its tunnel's length and state, and (yours) Lay road and Lay rail. */
 function tunPanel(b, mine) {
   const T = tunById(b.tun), out = [];
+  if (T && !mine && foes(b.owner, ME) && !watchingOnly()) return tunFoePanel(b);
   if (!T || !mine) return out;
   const n = tunIn(T);
-  const state = !T.op ? `Being cut: ${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles` : T.cv && T.cv.length ? 'Caved in: shut until a Tunneler bores it out (Bore, then click a portal)' : tunOpen(T) ? 'Open' : 'Sealed: a portal is lost (build a Tunnel Portal on that end)';
+  const state = !T.op ? tunSays(T) : T.cv && T.cv.length ? 'Caved in: shut until a Tunneler bores it out' : tunOpen(T) ? 'Open' : 'Sealed: a portal is lost (build a Tunnel Portal on that end)';
   out.push(`<div class="kv"><span>Tunnel</span><span>${n} tile${n === 1 ? '' : 's'} underground</span></div>`);
   out.push(`<div class="kv"><span>State</span><span>${state}</span></div>`);
   out.push(`<div class="kv"><span>Inside</span><span>${tunRoad(T) ? 'Road' : T.rd ? `Road, ${T.rd} of ${n} tiles` : 'Bare'}${tunRail(T) ? ', track' : T.rl ? `, track ${T.rl} of ${n} tiles` : ''}</span></div>`);
   if (T.lay) out.push(`<div class="kv"><span>Laying ${T.lay === 'rail' ? 'track' : 'road'}</span><span>${T.lay === 'rail' ? T.rl : T.rd} of ${n} tiles · ${tunLayState(T)}</span></div>`);
+  const link = (S.hubs || []).some((H) => H.o === ME && H.tn === T.id), rest = T.op ? !tunOpen(T) : tunPaused(T);
+  if (!link) out.push(`<div class="actions">${rest && (tunEnd(T, 0) || tunEnd(T, 1)) ? `<button class="btn primary" data-tunon="${T.id}">Resume</button>` : ''}<button class="btn" data-tunoff="${T.id}">${tunArmed(T.id) ? 'Sure?' : T.op ? 'Collapse tunnel' : 'Cancel dig'}</button></div>`);
   if (T.op) {
     const why = (k) => ((k === 'road' ? tunRoad(T) : tunRail(T)) ? 'done' : T.lay === k ? 'being laid' : T.lay ? `${costText(tunLayCost(T, k))}, once the ${T.lay} is in` : costText(tunLayCost(T, k)));
     const lbl = (k) => (k === 'road' ? tunRoad(T) : tunRail(T)) || T.lay ? '' : ` <small>${costText(tunLayCost(T, k))}</small>`;
@@ -223,6 +284,22 @@ function tunPanel(b, mine) {
     out.push(`<p class="hint">Road (${why('road')}): Haulers and trucks drive through. Rail (${why('rail')}): with track up to both portals, trains run through. Paid now; a Worker comes to a portal and lays it, ${TUNNEL.lay} s a tile (the Underground view, U, shows it going in).</p>`);
   }
   return out;
+}
+/** On an enemy portal's panel: Collapse with a Grader, which plans a Cave in right beside it. */
+function tunFoePanel(b) {
+  const t = tunFoeSpot(b), there = S.buildings.some((q) => !q.dead && !q.built && q.owner === ME && q.tf && q.tf.k === 'cave' && Math.max(Math.abs(q.x - b.x), Math.abs(q.y - b.y)) <= 1);
+  return [`<div class="actions"><button class="btn primary" id="sh-tuncave"${there || t < 0 ? ' disabled' : ''}>${there ? 'A Grader will collapse it' : 'Collapse with a Grader'}</button></div><p class="hint">${!there && t < 0 ? 'Not from here: no free ground beside it that a Grader may work on. Shoot the portal down instead.' : `A Grader digs beside the portal for ${CAVE.time} s. The portal comes down, the tunnel is shut and robots near it inside are lost.`}</p>`];
+}
+/** The tile beside enemy portal b where a Cave in can be planned (the nearest to your Command Base), or -1. */
+function tunFoeSpot(b) {
+  const L = getE(S.players[ME].lander) || b;
+  let best = -1, bd = Infinity;
+  for (let j = b.y - 1; j <= b.y + 1; j++) for (let i = b.x - 1; i <= b.x + 1; i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j), d = ugD(i, j, L.x, L.y);
+    if (d < bd && !tfJob(ME, 'cave', t).why) { bd = d; best = t; }
+  }
+  return best;
 }
 /** Who is laying tunnel T's road or rail, for its portal's panel: a Worker at it, on its way, or none yet (and why). */
 function tunLayState(T) {
@@ -238,6 +315,13 @@ function tunLayState(T) {
 }
 /** Bind a portal's buttons (buildingSheet, after it's drawn). */
 function tunBind(b) {
+  const box = $('sh-tun'), cave = $('sh-tuncave');
+  if (box) tunDigsBind(box);
+  if (cave) cave.onclick = () => {
+    const t = tunFoeSpot(b);
+    if (t < 0) { sfx('error'); return; }
+    act('terraform', ['cave', [t], 0], (r) => { const ok = r && r.placed; sfx(ok ? 'order' : 'error'); toast(ok ? (r.graders ? 'A Grader goes to collapse it.' : 'Planned. You have no Grader: build one at a Bot Foundry.') : (r && r.why) || 'Not there.', ok && r.graders ? 'info' : 'warn'); refreshSheet(); });
+  };
   for (const [id, k] of [['sh-tlroad', 'road'], ['sh-tlrail', 'rail']]) {
     const el = $(id);
     if (el) el.onclick = () => act('tunLay', [b.id, k], (r) => {
@@ -343,6 +427,7 @@ function tunDrills(ctx, ox, oy, z) {
   for (const r of S.drills) {
     if (r.p !== ME) continue;
     const age = S.time - r.t;
+    if (r.l) { if (age >= 0 && tunFoeShows(r)) tunFoeLine(ctx, r, age, ox, oy, z); continue; }
     if (age < 0 || age > 30) continue;
     const fade = 1 - age / 30, x = ox + r.x * z, y = oy + r.y * z;
     for (let k = 0; k < 3; k++) {
@@ -354,6 +439,39 @@ function tunDrills(ctx, ox, oy, z) {
     ctx.setLineDash([z * 0.12, z * 0.1]); ctx.beginPath(); ctx.arc(x, y, z * TUNNEL.fuzz, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   }
   ctx.restore();
+}
+
+/** Does enemy dig r (S.drills) still show: not faded, nor caved in or gone since? */
+function tunFoeShows(r) { const T = tunById(r.tn); return S.time - r.t <= TUNNEL.markFor && !!T && !(T.cv && T.cv.length); }
+/** An enemy dig you hear: its tiles heard so far as an orange line, and its face pulsing while it is at work (dim once it is quiet). */
+function tunFoeLine(ctx, r, age, ox, oy, z) {
+  const live = age <= TUNNEL.live, fade = live ? 1 : Math.max(0.25, 1 - (age - TUNNEL.live) / (TUNNEL.markFor - TUNNEL.live)), W = S.W;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  r.l.forEach((t, k) => { const [x, y] = tunPt(t, ox, oy, z), a = k ? r.l[k - 1] : -1; if (k && Math.max(Math.abs((t % W) - (a % W)), Math.abs(((t / W) | 0) - ((a / W) | 0))) <= 1) ctx.lineTo(x, y); else { ctx.moveTo(x, y); ctx.lineTo(x + 0.01, y); } });
+  ctx.strokeStyle = `rgba(20,8,0,${0.6 * fade})`; ctx.lineWidth = Math.max(5, z * 0.34); ctx.stroke();
+  ctx.strokeStyle = `rgba(255,140,40,${0.95 * fade})`; ctx.lineWidth = Math.max(2.5, z * 0.18); ctx.stroke();
+  const [x, y] = tunPt(r.l[r.l.length - 1], ox, oy, z);
+  if (live) for (let k = 0; k < 2; k++) {
+    const ph = ((R.time || 0) * 0.5 + k / 2) % 1;
+    ctx.strokeStyle = `rgba(255,170,70,${(1 - ph) * 0.8})`; ctx.lineWidth = Math.max(1.5, z * 0.06);
+    ctx.beginPath(); ctx.arc(x, y, Math.max(6, z * 0.35) + ph * z * 1.1, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = `rgba(20,8,0,${0.8 * fade})`; ctx.beginPath(); ctx.arc(x, y, Math.max(6, z * 0.32), 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(255,170,70,${fade})`; ctx.beginPath(); ctx.arc(x, y, Math.max(4, z * 0.22), 0, Math.PI * 2); ctx.fill();
+  if (z >= 18 && !tunById(r.tn).op) { // (broken through: its portal says it)
+    ctx.font = `700 ${Math.max(11, Math.min(15, z * 0.3))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.lineWidth = 3;
+    const s = live ? 'Enemy digging' : 'Enemy dig, quiet now', ty = y - Math.max(9, z * 0.45);
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(s, x, ty); ctx.fillStyle = `rgba(255,205,140,${fade})`; ctx.fillText(s, x, ty);
+  }
+}
+/** Enemy digs you hear on the minimap: an orange dot each, blinking while at work. */
+function tunMini(ctx, sx, sy) {
+  for (const r of S.drills || []) {
+    if (r.p !== ME || !r.l || !tunFoeShows(r)) continue;
+    if (S.time - r.t <= TUNNEL.live && Math.sin((R.time || 0) * 5) < -0.5) continue;
+    ctx.fillStyle = '#1a0a00'; ctx.fillRect(r.x * sx - 3.5, r.y * sy - 3.5, 7, 7); ctx.fillStyle = '#ff9a3c'; ctx.fillRect(r.x * sx - 2.5, r.y * sy - 2.5, 5, 5);
+  }
 }
 
 /**

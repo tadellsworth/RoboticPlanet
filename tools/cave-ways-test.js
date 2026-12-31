@@ -70,7 +70,7 @@ if (want(6)) {
     if (!S.uc) ucMake(); while (!S.uc.open) { ucLay(); ucGrow(); computeZones(); } const L = ucLay(), q = S.uc, ti = q.ti, W = S.W, mx = L.w >> 1, my = L.h >> 1, set = new Set(ti);
     const twin = (t) => (q.y0 + 2 * my - (((t / W) | 0) - q.y0)) * W + q.x0 + 2 * mx - ((t % W) - q.x0), near = L.necks.map((n) => Math.min(...ti.map((t) => Math.hypot((t % W) - q.x0 - n.x, ((t / W) | 0) - q.y0 - n.y))));
     const walk = L.necks.every((n) => S.zone[(q.y0 + n.y) * W + q.x0 + n.x] === S.zone[(q.y0 + L.necks[0].y) * W + q.x0 + L.necks[0].x]);
-    return { size: ${size}, players: ${players}, n: ti.length, on: ti.every((t) => S.res[t] === R_TITANIUM && S.amt[t] === 240 && S.terrain[t] === T_GROUND), even: L.sym === 1 || ti.every((t) => set.has(twin(t))), near: near.map(Math.round), walk, saved: reload() };`));
+    return { size: ${size}, players: ${players}, n: ti.length, on: ti.every((t) => S.res[t] === R_TITANIUM && S.amt[t] === 120 && S.terrain[t] === T_GROUND), even: L.sym === 1 || ti.every((t) => set.has(twin(t))), near: near.map(Math.round), walk, saved: reload() };`));
   for (const r of rows) console.log('  ' + JSON.stringify(r));
   check('the Underway has groups of four Titanium, one near each way in, alike for each colony', rows.every((r) => r.n >= 4 && r.n % 4 === 0 && r.on && r.even && r.walk && r.saved), rows);
   const off = run(`mkGame({ advanced: false }); quiet(); if (!S.uc) ucMake(); ucLay(); ucGrow(); computeZones(); const o = { ti: S.uc.ti || null, n: Array.from(S.res).filter((r) => r === R_TITANIUM).length };

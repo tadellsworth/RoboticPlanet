@@ -902,9 +902,10 @@ const CAVE = { len: 3, time: 14 };
  * `most` bounds a route's tiles (no limit in play: longer than any map is wide). `walk`: a tile of tunnel with no road
  * costs routes as a tile of open ground. Done cutting, the Tunneler drives like any robot (through its tunnels too); one
  * that broke through on a foe's land drives back through to the entrance unless given another order, and its Back
- * through tunnel order takes it through the tunnel whose portal is within `backNear` tiles.
+ * through tunnel order takes it through the tunnel whose portal is within `backNear` tiles. A person hears a dig from `near`
+ * tiles and sees the tiles it cut there (`live`: seconds after the last one it still counts as at work; `again`: told anew).
  */
-const TUNNEL = { soil: 20, rock: 35, fuel: 1, stone: 1, spoilCap: 12, entry: 6, hear: 6, alertEvery: 40, fuzz: 3, lay: 3, blast: 1.2, mark: 4, markFor: 180, most: 1200, portalArmor: 30, backNear: 6 };
+const TUNNEL = { soil: 20, rock: 35, fuel: 1, stone: 1, spoilCap: 12, entry: 6, hear: 6, alertEvery: 40, fuzz: 3, lay: 3, blast: 1.2, mark: 4, markFor: 180, most: 1200, portalArmor: 30, backNear: 6, near: 10, live: 45, again: 120 };
 const SAP = { most: 30, reach: 30, dig: 8, hear: 1, tremorEvery: 20, tremorFuzz: 2, exitArmor: 20, cost: 0.6 };
 const SEA_MIN = 20, FERRY_SEATS = 6, FERRY_WAIT = 5, FERRY_GIVEUP = 90, FERRY_COST = 1.4, FERRY_BOARD = 8;
 /** A Ferry founding a Port on another shore (orderFoundPort): the kit it loads at its Port, the land the new Port claims, the Workers it takes. */

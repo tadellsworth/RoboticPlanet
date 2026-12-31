@@ -4036,7 +4036,7 @@ function onMapCommand(i, j, wx, wy, done) {
   // Your Tunneler, its panel open: right-click ground to drive it there (through your tunnels too).
   if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].tunneler) {
     act('park', [[fpick.id], i, j], (n) => {
-      if (!n) { sfx('error'); toast(fpick.tnF ? 'It is underground cutting a tunnel: Stop it first.' : 'It can\'t drive there: right-click open ground.', 'warn'); return; }
+      if (!n) { sfx('error'); toast(fpick.tnF ? 'It is underground cutting a tunnel: Pause it first.' : 'It can\'t drive there: right-click open ground.', 'warn'); return; }
       sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
       refreshSheet();
     });
@@ -4204,7 +4204,7 @@ function onMapCommand(i, j, wx, wy, done) {
     }
     if (!n && tuns.length && tuns.length === rest.length) {
       sfx('error');
-      toast(tuns.some((v) => v.tnF) ? 'The Tunneler is underground cutting a tunnel: press Stop on its panel first.' : 'The Tunneler can\'t drive there: right-click open ground it can reach.', 'warn');
+      toast(tuns.some((v) => v.tnF) ? 'The Tunneler is underground cutting a tunnel: press Pause on its panel first.' : 'The Tunneler can\'t drive there: right-click open ground it can reach.', 'warn');
       return;
     }
     if (!n) {

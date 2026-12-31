@@ -3,7 +3,7 @@
 //  1. A cave linked to the surface from nothing: the plan and its price, the order, the first train, Ore dug down there arriving above.
 //  2. That cave linked to another, underground all the way: the second cave's Ore arrives at the first and goes on up. Bombs don't reach the tunnel between.
 //  3. What each refusal says, and the button with it.
-//  4. Calling off: at the start, in the middle of the dig and once stations are up; what was paid comes back, what stands stays.
+//  4. Calling off: at the start, in the middle of the dig and once stations are up; what was paid comes back, a shaft not through yet is gone, the rest of what stands stays.
 //  5. Things lost on the way: the Tunneler, a portal on the surface, a portal down in the cave; and goods running out.
 //  6. Through a natural opening: track down it, whose it is, a train through it, and cut when the track at the hole is shot.
 //  7. Supply lines through caves (Territories): on, cut by a lost portal and by a cave-in, mended; a natural opening counts only by its rule.
@@ -156,18 +156,18 @@ if (want(4)) {
     o.early = [S.hubs, (S.tunnels || []).length, u.task && u.task.type === 'bore', stations().length, S.railPlan && S.railPlan.some((v) => v), sum(), g0];
     const q2 = applyOrder(0, 'hubLink', [n0, mid(C)]);
     step(400, () => S.tunnels && S.tunnels.length && S.tunnels[0].d >= 3 && !S.tunnels[0].op);
-    const T = S.tunnels[0]; o.dug = [T.d, T.op, T.p.length]; o.id = q2.id;
+    let T = S.tunnels[0]; o.dug = [T.d, T.op, T.p.length]; o.id = q2.id;
     o.mid = applyOrder(0, 'hubOff', [q2.id]).why; step(30);
-    o.after = [S.hubs, u.tnF || 0, u.dead, T.d < T.p.length, !!tunPortal(T.a), stations().filter((b) => !b.built).length, S.railPlan && S.railPlan.some((v) => v)];
-    const P = hubPlan(0, n0, mid(C)); o.goon = [P.why, P.via, P.tun === T.id, P.bore.length];
-    const r3 = applyOrder(0, 'hubLink', [n0, mid(C)]); step(900, () => T.op && stations().length && stations().every((b) => b.built) && stations().length === 2);
+    o.after = [S.hubs, u.tnF || 0, u.dead, S.tunnels.length, !!tunPortal(T.a), stations().filter((b) => !b.built).length, S.railPlan && S.railPlan.some((v) => v)];
+    const P = hubPlan(0, n0, mid(C)); o.goon = [P.why, P.via, P.bore.length > 2];
+    const r3 = applyOrder(0, 'hubLink', [n0, mid(C)]); step(900, () => (T = S.tunnels[0]) && T.op && stations().length && stations().every((b) => b.built) && stations().length === 2);
     o.late = [applyOrder(0, 'hubOff', [r3.id]).why, S.hubs, T.op, stations().length, said(0, /called off/)];
     const r4 = link(n0, mid(C)); o.end = [r4.why, r4.done];
     return o;
   `);
   check('called off at once: nothing is left of it and nothing was spent', r.first === '' && r.early[0] === null && !r.early[1] && !r.early[2] && !r.early[3] && !r.early[4] && r.early[5].every((v, k) => Math.abs(v - r.early[6][k]) <= 2), r);
-  check('called off part way through the dig: the Tunneler comes up, sites and plans go, the tunnel so far stays', r.mid === '' && r.after[0] === null && !r.after[1] && !r.after[2] && r.after[3] && r.after[4] && !r.after[5] && !r.after[6], r);
-  check('ordered again, it goes on with that tunnel to the end', r.goon[0] === '' && r.goon[1] === 'tunnel' && r.goon[2] && r.late[0] === '' && r.late[2] && r.late[3] === 2 && r.late[4] && r.end[1], r);
+  check('called off part way through the dig: the Tunneler comes up, sites and plans go, the shaft and its portal are gone', r.mid === '' && r.after[0] === null && !r.after[1] && !r.after[2] && r.after[3] === 0 && !r.after[4] && !r.after[5] && !r.after[6], r);
+  check('ordered again, it digs anew to the end', r.goon[0] === '' && r.goon[1] === 'bore' && r.goon[2] && r.late[0] === '' && r.late[2] && r.late[3] === 2 && r.late[4] && r.end[1], r);
 }
 
 /* ---- 5. Things lost on the way */

@@ -361,7 +361,7 @@ function linkRow(h, go) {
   const arm = UI.linkArm === h.id && performance.now() - UI.linkArmAt <= 4000;
   return `<div class="lk-live"><div class="ev-head"><b>Linking ${esc(linkWay(h).replace(/^Your/, 'your'))}</b></div>
     <div class="lk-bar"><i style="width:${Math.round(h.frac * 100)}%"></i></div>
-    <div class="lk-foot"><span class="ev-desc">${esc(h.text)}${h.wait ? `. <span class="lk-wait">It waits: ${esc(h.wait)}.</span>` : ''}</span>${h.wait && h.fix ? `<button class="btn small" data-lkfix="${h.id}">${esc(h.fix.label)}</button>` : go ? `<button class="btn small" data-lkgo="${h.id}">Go</button>` : ''}<button class="btn small" data-lkoff="${h.id}">${arm ? 'Sure?' : 'Call off'}</button></div></div>`;
+    <div class="lk-foot"><span class="ev-desc">${esc(h.text)}${h.wait ? `. <span class="lk-wait">It waits: ${esc(h.wait)}.</span>` : ''}</span>${h.wait && h.fix ? `<button class="btn small" data-lkfix="${h.id}">${esc(h.fix.label)}</button>` : go ? `<button class="btn small" data-lkgo="${h.id}">Go</button>` : ''}<button class="btn small" data-lkpause="${h.id}">${h.pz ? 'Resume' : 'Pause'}</button><button class="btn small" data-lkoff="${h.id}">${arm ? 'Sure?' : 'Call off'}</button></div></div>`;
 }
 /** On a Tunneler's panel (tunBotSync): the link it is at work on, with Call off (its Stop, there). True if there is one. */
 function linkBotInfo(u) {
@@ -373,6 +373,7 @@ function linkBotInfo(u) {
 function linkBind(el) {
   const of = (id) => hubsOf(ME).find((h) => h.id === id);
   for (const b of el.querySelectorAll('[data-lkoff]')) b.onclick = (e) => { e.stopPropagation(); linkOff(+b.dataset.lkoff, b); };
+  for (const b of el.querySelectorAll('[data-lkpause]')) b.onclick = (e) => { e.stopPropagation(); const h = of(+b.dataset.lkpause); if (h) act('hubPause', [h.id, !h.pz], (r) => { if (r && r.why) { sfx('error'); toast(r.why, 'warn'); } else sfx('order'); UI.hudT = 0; refreshSheet(); }); };
   for (const b of el.querySelectorAll('[data-lkfix]')) b.onclick = () => { const h = of(+b.dataset.lkfix); if (h) linkFix(h.fix); };
   for (const b of el.querySelectorAll('[data-lkgo]')) b.onclick = () => { const h = of(+b.dataset.lkgo); if (h) { const [x, y] = linkXY(linkMid(h), 1); sfx('click'); centerOn(x, y); } };
 }

@@ -505,6 +505,7 @@ function hubTick() {
 function hubStep(H) {
   const p = H.o, P = S.players[p];
   if (!P || P.out || P.absent) return true;
+  if (H.pz) return false; // (paused: hubPause)
   let w = 0;
   const wait = (c) => { if (!w) w = c; };
   if (H.k !== 2 && H.tn && !tunById(H.tn)) H.tn = 0;
@@ -560,7 +561,7 @@ function hubWay(H, wait) {
   let T = H.tn ? tunById(H.tn) : null;
   if (T && T.nat) return T;
   if (!T) {
-    if (!H.r) return null;
+    if (!H.r) { if (!hubAgain(H)) wait(3); return null; } // (the tunnel it was to use is gone: another way)
     const u = getE(H.u), t = u && !u.dead && u.task && u.task.type === 'bore' ? u.task : null;
     T = (S.tunnels || []).find((q) => q.o === p && !q.nat && q.p[0] === H.r[0]) || null; // (nobody else's tunnel starts on that tile)
     if (T) H.tn = T.id;
@@ -665,7 +666,7 @@ function hubJob(H, u) { const t = u.task && u.task.type === 'bore' ? u.task : nu
 function hubOfBot(u) { return (S.hubs || []).find((H) => H.o === u.owner && hubJob(H, u)) || null; }
 /**
  * Colony p calls link `id` off (ORDERS.hubOff): '' or why not. Its Tunneler stops and comes up, and what isn't built or laid yet is dropped, its
- * goods back in storage. What stands stays: a tunnel part way can be gone on with (Bore on its portal, or the link again).
+ * goods back in storage. A tunnel it dug that isn't through yet collapses; the rest of what stands stays.
  */
 function hubOff(p, id) {
   const H = (S.hubs || []).find((q) => q.id === id && q.o === p);
@@ -678,10 +679,22 @@ function hubOff(p, id) {
     for (const q of E.q) if (!S.rail[q] && wayPlanBy('railPlan', q, p)) takeUpRail(p, q);
     for (const q of E.rq) if (!S.road[q] && planBy(q, p)) removeRoad(p, q % S.W, (q / S.W) | 0);
   }
-  const at = hubAt(H);
+  const at = hubAt(H), T = H.k === 0 && H.tn ? tunById(H.tn) : null, half = !!T && !T.nat && !T.op && T.o === p;
   S.hubs = S.hubs.filter((q) => q !== H);
   if (!S.hubs.length) S.hubs = null;
-  postMsg(p, 'Rail link called off. What was built of it stays.', at % S.W, (at / S.W) | 0, 'info');
+  if (half) tunCollapse(T); // (its own dig, not through yet)
+  postMsg(p, half ? 'Rail link called off. Its unfinished tunnel collapsed. The rest of what was built stays.' : 'Rail link called off. What was built of it stays.', at % S.W, (at / S.W) | 0, 'info');
+  return '';
+}
+
+/** Colony p pauses link `id` (ORDERS.hubPause; on false: it goes on): '' or why not. Its Tunneler comes up; what is ordered already is still built. */
+function hubPause(p, id, on) {
+  const H = (S.hubs || []).find((q) => q.id === id && q.o === p);
+  if (!H) return 'That link is no longer being built.';
+  if (!on) { delete H.pz; H.wt = S.tick; return ''; }
+  const u = getE(H.u);
+  if (u && !u.dead && hubJob(H, u)) boreStop(u);
+  H.pz = 1; H.w = 0;
   return '';
 }
 
@@ -707,11 +720,11 @@ function hubWaitText(H) {
 function hubsOf(p) {
   return (S.hubs || []).filter((H) => H.o === p).map((H) => {
     const T = H.tn ? tunById(H.tn) : null, n = T && !T.nat ? T.p.length - 1 : 0, fallen = T && T.cv ? T.cv.reduce((s, c) => s + c[1] - c[0] + 1, 0) : 0, st = H.e.map((E) => (E.b ? getE(E.b) : null)), up = st.some((b) => !b || b.dead || !b.built), last = up ? 'Building its Rail Stations' : railLinked(st[0], st[1]) ? 'Building its Freight Train' : 'Laying its track';
-    const text = H.k === 3 || (H.k === 2 && T) ? last
+    const text = H.pz ? 'Paused' : H.k === 3 || (H.k === 2 && T) ? last
       : !T || (T.d < 2 && !tunPortal(T.a)) ? (H.w >= 1 && H.w <= 3 ? 'Not begun yet' : 'The Tunneler is on its way') : !tunPortal(T.a) ? 'Putting a lost portal up again' : !T.op ? `Boring ${T.d - 1} of ${n} tiles` : T.cv && T.cv.length ? `Boring out a cave-in, ${fallen} tile${fallen === 1 ? '' : 's'} to go` : !tunOpen(T) ? 'Putting a lost portal up again'
       : !tunRail(T) ? `Laying track in the tunnel, ${T.rl} of ${tunIn(T)} tiles` : last;
     const frac = fallen ? 0.7 * (1 - fallen / Math.max(1, n)) : H.k >= 2 ? (H.tr ? 0.9 : 0.4) : !T ? 0 : !T.op ? 0.7 * (T.d - 1) / Math.max(1, n) : 0.7 + 0.25 * Math.min(1, T.rl / Math.max(1, tunIn(T)));
-    return { id: H.id, ends: H.e.map((E) => ({ cave: E.c, st: E.t, id: E.b })), tun: H.tn, text, frac, wait: H.w ? hubWaitText(H) : '', fix: H.w === 1 ? hubFix(p) : H.w === 2 || H.w === 3 ? hubFix(p, true) : null, at: hubAt(H) };
+    return { id: H.id, ends: H.e.map((E) => ({ cave: E.c, st: E.t, id: E.b })), tun: H.tn, text, frac, wait: H.w ? hubWaitText(H) : '', pz: H.pz ? 1 : 0, fix: H.w === 1 ? hubFix(p) : H.w === 2 || H.w === 3 ? hubFix(p, true) : null, at: hubAt(H) };
   });
 }
 
@@ -722,6 +735,7 @@ function hubHash(int) {
   int(-7301); int(S.hubN);
   for (const H of S.hubs) {
     for (const k of ['id', 'o', 'k', 's', 'tn', 'u', 'tr', 'ts', 'w', 'wt', 'sd', 'nx', 't0']) int(H[k]);
+    if (H.pz) int(-7302);
     for (const t of H.r || []) int(t);
     for (const E of H.e) { for (const k of ['c', 't', 'b', 'mk', 'nx', 'no', 'rd']) int(E[k]); int(E.q.length); for (const t of E.q) int(t); int(E.rq.length); for (const t of E.rq) int(t); }
   }
@@ -733,6 +747,6 @@ function hubCheckSave(o) {
   if (!G || !Array.isArray(G.c) || !int(o.hubN, 1, big) || !Array.isArray(o.hubs) || !o.hubs.length || o.hubs.length > 400) return false;
   const N = o.W * G.rows, tiles = (l, n) => Array.isArray(l) && l.length <= n && l.every((t) => int(t, 0, N - 1));
   return o.hubs.every((H) => H && typeof H === 'object' && int(H.id, 1, o.hubN) && int(H.o, 0, o.players.length - 1) && int(H.k, 0, 3) && int(H.s, 0, 1) && int(H.tn, 0, big) && int(H.u, 0, big) && int(H.tr, 0, 1) && int(H.ts, 0, big) &&
-    int(H.w, 0, 11) && int(H.wt, 0, big) && int(H.sd, 0, 11) && int(H.nx, 0, big) && int(H.t0, 0, big) && (H.r === null || (tiles(H.r, TUNNEL.most) && H.r.length >= 3)) && Array.isArray(H.e) && H.e.length === 2 &&
+    int(H.w, 0, 11) && int(H.wt, 0, big) && int(H.sd, 0, 11) && int(H.nx, 0, big) && int(H.t0, 0, big) && (H.pz === undefined || H.pz === 1) && (H.r === null || (tiles(H.r, TUNNEL.most) && H.r.length >= 3)) && Array.isArray(H.e) && H.e.length === 2 &&
     H.e.every((E) => E && typeof E === 'object' && int(E.c, 0, G.c.length) && int(E.t, -1, N - 1) && int(E.b, 0, big) && int(E.mk, 0, 1) && int(E.nx, 0, big) && int(E.no, 0, 1) && int(E.rd, 0, 1) && tiles(E.q, 4000) && tiles(E.rq, 4000)));
 }

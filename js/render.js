@@ -15703,6 +15703,7 @@ function minimapOverlay(ctx, k) {
     ctx.fillStyle = '#ffcf4a';
     ctx.fillRect(lerp(m.x0, m.x1, k) * sx - 1.5, lerp(m.y0, m.y1, k) * sy - 1.5, 3, 3);
   }
+  if (S.drills && typeof tunMini === 'function') tunMini(ctx, sx, sy); // (enemy digs you hear: js/tunnel.js)
   if (typeof RHL !== 'undefined' && RHL.on) rhlMini(ctx, sx, sy); // (Highlight a resource: the rest veiled, that kind bright; js/reshl.js)
   if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') drawCoopMini(ctx, sx, sy); // (co-op: pings and the partner's cursor)
 }

@@ -115,7 +115,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   for (let k = 0; k < 20 && await card(); k++) await wait(300); // (a frame can take long on a busy machine)
   const left = await card();
   const n1 = await page.evaluate((A) => { R.linkN = null; const q = linkNet().c[A]; return { to: q.to.map((v) => v[0]), st: q.st.length, hubs: S.players[ME].stats.hubs, train: S.bots.filter((b) => b.owner === ME && b.type === 'freight').length }; }, g.A);
-  check('ordered again, it goes on with the tunnel begun, and it is built: stations at both ends, a train, linked', /your tunnel there/.test(again.text) && ok1 && n1.to.includes(0) && n1.st === 1 && n1.hubs === 1 && n1.train === 1 && !left, { again, ok1, n1, left });
+  check('ordered again, it digs anew, and it is built: stations at both ends, a train, linked', /a new tunnel/.test(again.text) && ok1 && n1.to.includes(0) && n1.st === 1 && n1.hubs === 1 && n1.train === 1 && !left, { again, ok1, n1, left });
   await look(g.ax, g.ay + g.k, 26, true); const nm = await name(g.A);
   const s1 = await page.evaluate(() => ({ kind: UI.sheetKind, open: !document.getElementById('sheet').hidden, text: document.getElementById('sheet').innerText.replace(/\s+/g, ' ') })); await shot('cave-panel');
   check('a click on the cave\'s name opens its panel: linked with your base', nm && s1.open && s1.kind === 'cave' && /linked with your base/.test(s1.text), { nm, s1 });

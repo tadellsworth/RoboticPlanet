@@ -138,7 +138,7 @@ function simStep(dt) {
   if (S.town && S.tick % 3 === 1) townTick(3 * dt); // (Passenger Town's sentries)
   if (S.walker) walkerTick(dt); // (the Walking Factory: it walks, its claim, its line)
   if (S.dam && S.tick % 3 === 2) damTick(3 * dt); // (The Dam: robots at the dams, Workers mending, the floods)
-  if (S.drills || S.ug) tunTick(); // (the Tunneler's tunnels: the marks of drilling heard, TUNNEL)
+  if (S.drills || S.ug || S.tunnels) tunTick(); // (the Tunneler's tunnels: the marks of drilling heard, TUNNEL)
   if (S.fld || S.tremors) t4Tick(); // (Terraforming stage 4: a Sluice's flood, the tremors felt)
   if (S.orb) orbTick(); // (Orbital platforms: the bridges' warnings and leaves, the control boxes)
   if (S.space) spaceTick(); // (space: towed asteroids, the drifting rocks mined in passing, the derelict modules' holds)
@@ -7625,7 +7625,7 @@ function sapRide(u, here, nxt) {
  * entrance; p.length - 2 is all of it), lay: 'road' | 'rail' (lining paid for and under way), lw: the Worker laying it,
  * cv: caved-in stretches [[lo, hi], ...] of p (indices) or null, u: the Tunneler at work in it (0 none), sp: tiles of
  * spoil heaped by the entrance, h: { colony: when it last heard it } }. S.tunN numbers them. S.drills: the rough marks
- * of drilling heard ({ x, y, p, t }), for a while.
+ * of drilling heard ({ x, y, p, t }; a person's also tn: the tunnel, l: its tiles heard, tunHeard), for a while.
  * Robots inside: u.tnI (the tunnel), u.tnS / u.tnT (when it went down / comes up), u.tnK (0 from the entrance's end,
  * 1 from the exit's), u.under (out of sight and reach while there, as a Sapper underground). A train inside: u.tnR
  * (the tunnel), as it crosses its link (moveAlong). The Tunneler at the face: u.tnF (the tunnel), u.under.
@@ -7802,12 +7802,47 @@ function boreStop(u) {
   u.task = null; u.path = null; u.vel = 0;
   return true;
 }
+/** Is tunnel T an unfinished dig nobody is at: no Tunneler works on it or drives to it? */
+function tunPaused(T) { return !T.op && !T.nat && !S.bots.some((u) => !u.dead && u.task && u.task.type === 'bore' && u.task.tn === T.id); }
+/** Colony p's tunnels nothing goes through as they are: paused digs, caved in, a portal lost. */
+function tunShutOf(p) { return (S.tunnels || []).filter((T) => T.o === p && !T.nat && (T.op ? !tunOpen(T) : tunPaused(T))); }
+/** Colony p gives tunnel `id` up (ORDERS.tunCancel): the whole of it collapses, portals too. '' or why not. */
+function tunCancel(p, id) {
+  const T = tunById(id);
+  if (!T || T.nat || T.deep || T.o !== p) return 'That tunnel is gone.';
+  if (baseLastWay(p, T)) return BASE_LAST_WAY;
+  if (S.bots.some((u) => !u.dead && (u.tnI === T.id || u.tnR === T.id))) return 'Robots are inside. Try again when they are out.';
+  const H = (S.hubs || []).find((q) => q.o === p && q.tn === T.id); // (a rail link through it is off too, or it would dig it again)
+  if (H) hubOff(p, H.id);
+  if (tunById(id)) tunCollapse(T);
+  return '';
+}
+/** Tunnel T collapses and is gone: its Tunneler comes up, its portals come down, the Stone waiting at them goes to storage. */
+function tunCollapse(T) {
+  for (const u of S.bots) {
+    if (u.dead || !u.task || u.task.type !== 'bore' || u.task.tn !== T.id) continue;
+    boreStop(u);
+  }
+  for (let k = 0; k < T.p.length && (T.op || k < T.d); k += 2) { const f = ugFold(T.p[k]); addFx('dust', (f % S.W) + 0.5, ((f / S.W) | 0) + 0.5, { r: 0.6 }); }
+  S.tunnels = S.tunnels.filter((q) => q !== T); // (a new list: ugNatAt looks at it anew)
+  for (const t of [T.p[0], T.p[T.p.length - 1]]) {
+    const e = S.bAt[t] ? getE(S.bAt[t]) : null;
+    if (!e || e.dead || e.owner !== T.o || !BDEFS[e.type].portal || (e.built && e.tun !== T.id)) continue;
+    addFx('dustcloud', e.x + 0.5, e.y + 0.5, { r: 1 });
+    e.tun = 0; e.gone = 1; undoSite(e);
+  }
+  tunChanged();
+}
+/** Digs that never got a portal up and that nobody is at (their Tunneler was stopped or lost first): dropped, those in older saves too. */
+function tunSweep() {
+  if (S.tunnels.some((T) => !T.op && T.d <= 1 && !tunPortal(T.a) && tunPaused(T))) S.tunnels = S.tunnels.filter((T) => T.op || T.d > 1 || tunPortal(T.a) || !tunPaused(T));
+}
 
 /** The Tunneler: no battery (it burns Fuel as it cuts), and no work but its own. False to let the usual worker code run its task. */
 function updateTunneler(u, dt) {
   u.bat = 100;
   const t = u.task;
-  if (!t) { u.vel = 0; u.drive = 0; return true; }
+  if (!t) { if (u.tnF) tunSurfaceTunneler(u, tunById(u.tnF), 0); u.vel = 0; u.drive = 0; return true; } // (its order was dropped while it cut: up it comes)
   if (t.type === 'park') {
     if (!t.go) { t.go = 1; if (!goTo(u, t.i, t.j)) { u.task = null; return true; } }
     if (!u.path || moveAlong(u, dt)) { u.task = null; u.path = null; u.vel = 0; }
@@ -7886,10 +7921,10 @@ function boreStep(u, t, dt) {
   u.x = (fp % S.W) + 0.5; u.y = ((fp / S.W) | 0) + 0.5;
   const prev = ugFold(T.p[clamp(k + (e ? 1 : -1), 0, T.p.length - 1)]);
   u.face = datan2(((fp / S.W) | 0) - ((prev / S.W) | 0), (fp % S.W) - (prev % S.W));
-  if (k === T.p.length - 1 && !T.op) { const why = tunEndWhy(face); if (why) { u.bStat = 'Waiting to break through: ' + why; return; } }
+  if (k === T.p.length - 1 && !T.op) { const why = tunEndWhy(face); if (why) { u.bStat = 'Waiting to break through: ' + why; boreWaits(u, t, `Your Tunneler can't break through. ${why} Clear the exit.`); return; } }
   if (!T.fu) {
     if (P && P.ai && typeof AI_TUNNEL !== 'undefined' && goodTotal(u.owner, 'fuel') <= AI_TUNNEL.keepFuel) { u.bStat = 'Waiting: its Fuel is kept for the chargers'; return; } // (the rival's choice: js/ai.js)
-    if (!takeGood(u.owner, 'fuel', TUNNEL.fuel)) { u.bStat = 'Out of Fuel: it burns 1 Fuel a tile'; return; }
+    if (!takeGood(u.owner, 'fuel', TUNNEL.fuel)) { u.bStat = 'Out of Fuel: it burns 1 Fuel a tile'; boreWaits(u, t, 'Your Tunneler is out of Fuel, so the dig waits. It burns 1 Fuel a tile.'); return; }
     T.fu = 1;
   }
   T.acc += dt;
@@ -7939,6 +7974,12 @@ function tunReopen(u, T, far, dt) {
   tunChanged();
   if (tunOpen(T)) postMsg(T.o, 'Your Tunneler put the portal up again: your tunnel is open.', p.x, p.y, 'good');
 }
+/** Tunneler u's dig waits for something: a person is told, at most once in two minutes. */
+function boreWaits(u, t, text) {
+  if (S.players[u.owner].ai || S.time < (t.said || 0)) return;
+  t.said = S.time + 120;
+  postMsg(u.owner, text, u.x | 0, u.y | 0, 'warn');
+}
 /** Tunneler u goes down tunnel T's entrance to the face. */
 function tunGoDown(u, T) {
   T.u = u.id;
@@ -7965,7 +8006,7 @@ function tunBoreDone(u, T, e) {
     else postMsg(T.o, `Your tunnel broke through: ${T.p.length - 2} tiles underground. Your robots can go through it now.${tunCave(T) ? ' It leads up out of a cave, so anyone can: guard it.' : ''}`, e.x, e.y, 'good');
     for (const Q of S.players) {
       if (Q.absent || Q.id === T.o || !foes(Q.id, T.o) || isWild(Q.id)) continue;
-      if (!inCave && S.buildings.some((o) => !o.dead && o.owner === Q.id && dist2(o.x, o.y, e.x, e.y) < 144)) postMsg(Q.id, 'An enemy tunnel broke out near your base! Shoot its portal down to seal it.', e.x, e.y, 'bad');
+      if (!inCave && S.buildings.some((o) => !o.dead && o.owner === Q.id && dist2(o.x, o.y, e.x, e.y) < 144)) postMsg(Q.id, 'An enemy tunnel broke out near your base! Collapse it: click its portal, then Collapse with a Grader. Or shoot the portal down.', e.x, e.y, 'bad');
     }
     tunSurfaceTunneler(u, T, 1);
     u.task = null;
@@ -8030,9 +8071,11 @@ function tunHear(T, t) {
   const i = t % S.W, j = (t / S.W) | 0, r2 = TUNNEL.hear * TUNNEL.hear;
   const heard = new Set();
   for (const e of S.buildings) {
-    if (e.dead || e.owner < 0 || heard.has(e.owner) || !foes(e.owner, T.o) || isWild(e.owner) || dist2(e.x, ugPlanY(e.y), i, j) > r2) continue; // (heard in a cave as above it)
-    const q = e.owner, P = S.players[q];
+    if (e.dead || e.owner < 0 || heard.has(e.owner) || !foes(e.owner, T.o) || isWild(e.owner)) continue;
+    const q = e.owner, P = S.players[q], d2 = dist2(e.x, ugPlanY(e.y), i, j); // (heard in a cave as above it)
+    if (d2 > (P && !P.ai ? TUNNEL.near * TUNNEL.near : r2)) continue;
     heard.add(q);
+    if (P && !P.ai && !P.absent) { tunHeard(P, T, t); continue; }
     if (!P || P.absent || (T.h[q] ?? -1e9) > S.time - TUNNEL.alertEvery) continue;
     T.h[q] = S.time;
     const n = (T.sp || 0) + q * 7;
@@ -8044,10 +8087,23 @@ function tunHear(T, t) {
     if (P.ai) { const Rd = P.raided || (P.raided = {}); Rd.x = fx + 0.5; Rd.y = fy + 0.5; Rd.t = S.time; }
   }
 }
+/** Person P hears enemy tunnel T cut tile t: one mark a dig (S.drills), at its face, with the tiles heard so far (l). Told when it begins, and again after a pause. */
+function tunHeard(P, T, t) {
+  const q = P.id, x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5, quiet = (T.h[q] ?? -1e9) < S.time - TUNNEL.again;
+  let d = (S.drills || []).find((r) => r.p === q && r.tn === T.id);
+  if (!d) (S.drills = S.drills || []).push(d = { x, y, p: q, t: S.time, tn: T.id, l: [] });
+  d.x = x; d.y = y; d.t = S.time;
+  if (!d.l.includes(t)) d.l.push(t);
+  T.h[q] = S.time;
+  if (!quiet) return;
+  postMsg(q, 'An enemy is digging a tunnel near you. The orange line shows where. A Grader can collapse it: Build, 6, Cave in, on the line.', x | 0, y | 0, 'warn');
+  if (P.stats) P.stats.drills = (P.stats.drills || 0) + 1;
+}
 /** The tunnels' clock (simStep): robots inside come up at the far end; the marks of drilling fade. */
 function tunTick() {
   if (S.ug && S.tick % 15 === 12) ugTick(); // (the caves: who has seen what, a Tunneler's Survey: js/caves.js)
   if (S.hubs && S.tick % 15 === 5) hubTick(); // (caves being linked by rail: js/hubs.js)
+  if (S.tunnels && S.tick % 30 === 21) tunSweep();
   if (S.uc && S.uc.cores) coreTick(); // (a Harrow's cores: js/deep.js)
   if (S.uc && S.tick % 15 === 9) ucTick(); // (what lies far under them: js/deep.js)
   if (S.drills && S.tick % 300 === 0) { S.drills = S.drills.filter((r) => S.time - r.t < TUNNEL.markFor); if (!S.drills.length) S.drills = null; }
@@ -8094,7 +8150,7 @@ function tunUnderTile(t, r, sky) {
       const x = T.p[k] % S.W, y = (T.p[k] / S.W) | 0, d = Math.max(Math.abs(x - i), Math.abs(y - j));
       if (d <= r && d < bd) { bd = d; best = k; }
     }
-    if (best < 0 && !sky && T.op && top >= 1 && ugRow(j)) for (const [e, k] of [[0, 1], [T.p.length - 1, top]]) { // (down in a cave: right by its end there)
+    if (best < 0 && !sky && T.op && top >= 1) for (const [e, k] of [[0, 1], [T.p.length - 1, top]]) { // (right by one of its portals)
       if (Math.max(Math.abs((T.p[e] % S.W) - i), Math.abs(((T.p[e] / S.W) | 0) - j)) <= r) best = k;
     }
     if (best >= 0) out.push({ T, k: best });
@@ -8126,7 +8182,7 @@ function tunCaveIn(T, k, by, what) {
   for (let x = lo; x <= hi; x++) if (x < T.p.length) addFx('dust', (T.p[x] % S.W) + 0.5, ((T.p[x] / S.W) | 0) + 0.5, { r: 0.6 });
   const c = T.p[k] ?? T.p[0], cx = c % S.W, cy = (c / S.W) | 0;
   addFx('dustcloud', cx + 0.5, cy + 0.5, { r: 1.2 });
-  postMsg(T.o, `A stretch of your tunnel caved in${what ? ` (${what})` : ''}${lost ? `: ${lost} robot${lost === 1 ? '' : 's'} inside lost` : ''}. It is shut until a Tunneler bores it out again (Bore, then click one of its portals)${tunCave(T) ? ', or a Grader digs it out (Cave in, right beside a portal)' : ''}.`, cx, cy, 'bad');
+  postMsg(T.o, `A stretch of your tunnel caved in${what ? ` (${what})` : ''}${lost ? `: ${lost} robot${lost === 1 ? '' : 's'} inside lost` : ''}. It is shut until a Tunneler bores it out again (Bore, then click one of its portals)${tunCave(T) && T.op ? ', or a Grader digs it out (Cave in, right beside a portal)' : ''}.`, cx, cy, 'bad');
   if (by >= 0 && by !== T.o && S.players[by]) { postMsg(by, `You caved in an enemy tunnel${lost ? `. Enemy robots lost inside: ${lost}` : ''}.`, cx, cy, 'good'); S.players[by].stats.tunCaved = (S.players[by].stats.tunCaved || 0) + 1; }
   tunChanged();
 }
@@ -8142,7 +8198,11 @@ function tunBlast(x, y, by, what) {
 /** A Grader's Cave in at tile t by colony p: a tunnel under it or right beside it caves in there (true if one did). */
 function tunCaveAt(p, t) {
   const hits = tunUnderTile(t, 1);
-  for (const h of hits) tunCaveIn(h.T, h.k, p, 'a Cave in');
+  for (const h of hits) {
+    tunCaveIn(h.T, h.k, p, 'a Cave in');
+    // (an enemy's portal right beside it comes down too)
+    if (foes(p, h.T.o)) for (const k of [0, 1]) { const e = tunPortal(k ? h.T.b : h.T.a); if (e && Math.max(Math.abs(e.x - (t % S.W)), Math.abs(e.y - ((t / S.W) | 0))) <= 1) { e.lastHitBy = p; destroyBuilding(e, true); } }
+  }
   return hits.length > 0;
 }
 /** May colony p put a Cave in on tile t for the tunnels (a tunnel right there, or near a mark of drilling it heard)? */
@@ -8206,7 +8266,7 @@ function tunPortalLost(b) {
   if (T.a === b.id) T.a = 0;
   if (T.b === b.id) T.b = 0;
   if (b.built && b.lastHitBy >= 0 && foes(b.lastHitBy, T.o) && S.players[b.lastHitBy]) S.players[b.lastHitBy].stats.portalsShot = (S.players[b.lastHitBy].stats.portalsShot || 0) + 1;
-  if (b.built) postMsg(T.o, 'A tunnel portal of yours was lost: that end is sealed until you build a new Tunnel Portal on it (Build, Move).', b.x, b.y, 'bad');
+  if (b.built && !(b.gone && (!T.op || (!tunPortal(T.a) && !tunPortal(T.b))))) postMsg(T.o, 'A tunnel portal of yours was lost: that end is sealed until you build a new Tunnel Portal on it (Build, Move).', b.x, b.y, 'bad');
   tunChanged();
 }
 /** Tunnel portal b is built (put up by a Tunneler, or a site on a sealed end): it joins its tunnel at that end. */
@@ -35433,7 +35493,7 @@ function hashState() {
   if (S.ug) ugHash(int, num); // (the caves under the map: js/caves.js)
   if (S.settings && S.settings.moveBase) baseMoveHash(int, num, str); // (BASE_MOVE)
   if (advOn()) advHash(int, num, str); // (Titanium: js/titanium.js, js/plate.js, js/parts.js)
-  if (S.drills) int(S.drills.length);
+  if (S.drills) { int(S.drills.length); for (const d of S.drills) if (d.l) { int(d.p); int(d.tn); int(d.l.length); num(d.t); } }
   for (const r of S.tremors || []) { num(r.x); num(r.y); int(r.p); num(r.t); }
   for (const t in S.green || {}) { int(+t); int(S.green[t]); } // (the land the Atmosphere Engines changed, and the calm of fallen ones)
   for (const f of S.aeFade || []) { num(f.x); num(f.y); num(f.r); int(f.st); num(f.t0); int(f.p ?? -1); }

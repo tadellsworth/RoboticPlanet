@@ -1716,7 +1716,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
     price item by item, what storage lacks, the time, or `why` not in plain words with the button that helps, `fix`). An end is the Rail Station of yours clicked, or one within `HUB.near` 12 tiles of the spot on that level, or a new one there (`hubSpot`: in a cave right
     beside a mine of yours if it can). It never works out the danger map (`dangerMap`: a plan is also looked at on one device alone): it reads the guns the game wrote down last (`hubGuns`, `S.dng`). A train already on the line is found wherever it is, in a tunnel or a station too (`hubTrainOn`, `hubTrains`), so a line is never sold a second one. In a cave of which it knows the inside, a rival's guns, buildings or the Murmur's nests are told in `miss` (`k: 'rival'`). The way between them (`hubCross`) is the cheapest of: a tunnel of yours there already (unfinished, caved in or with a portal lost too), a natural opening, or a new Bore, straight where it can be, that comes up within `HUB.leash` 12 tiles of
     the surface station (24 if there's no room) and never under an enemy gun. In Territories with supply lines it comes up on the station's own territory if its side holds that and there is a spot in reach (`HUB.land`), so that the supply line runs. Track in the open weighs twice track below. About 10 to 70 ms of processor time on an Immense map (a far natural opening, whose track runs a long way over the surface, is the slow one: `pathRoute`), so a screen asks once for each spot, not on every mouse move.
-  - *The order:* `hubLink(from, to)` starts it, `hubOff(id)` calls it off (what isn't built is dropped and its goods come back; what stands stays). `S.hubs` holds the links under way, `HUB.most` 6 a colony. `hubTick`, twice a second, looks at each afresh and orders whatever is missing now, so
+  - *The order:* `hubLink(from, to)` starts it, `hubOff(id)` calls it off (what isn't built is dropped and its goods come back; a dig of its own not through yet collapses, `tunCollapse`; the rest that stands stays), `hubPause(id, on)` holds it (`H.pz`; its Tunneler comes up, `hubStep` does nothing). `S.hubs` holds the links under way, `HUB.most` 6 a colony. `hubTick`, twice a second, looks at each afresh and orders whatever is missing now, so
     a lost Tunneler, a portal shot down, a cave-in or a load from a save needs no rule of its own. Goods short don't stop the order: it takes each as it comes. What it waits for is said once (`HUB_WAIT`; 11: another colony holds the ground in the cave, `hubTaken`), Stop on the Tunneler at work on it (`boreStop`, `hubOfBot`) calls it off as well, and `hubsOf(p)` gives a screen each link's state. The first train is ordered at the station
     on the home roads, its parts paid straight from storage. With a train on the line the link is done and leaves the list; one that breaks later is repaired by the same order, whose plan is then the repair alone.
   - *Track through a natural opening:* yours while your own track lies on both its tiles (`natRail`); `railNbrs` joins the two. A train is in the open at both, to be shot at, and raiders can tear up either tile.
@@ -2478,7 +2478,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     panel open: `orderPark` drives it there (task `park`), through its open tunnels too (`tunRide` takes it once it's
     not at a face, `u.tnF`). **Back through tunnel** (`ORDERS.tunBack`, `tunBackOrder`): through the open tunnel whose
     portal is within `TUNNEL.backNear` (6) tiles (`tunNearest`), to stand by the other portal (`tunStand`: the open tile
-    beside it away from the bore). `boreStop` calls it off.
+    beside it away from the bore). `boreStop` pauses it (**Pause**): the shaft stays, `tunPaused`, listed on the Tunneler's
+    panel (`tunDigs`) with **Resume** (`orderBore` on the entrance) and **Cancel dig** (`ORDERS.tunCancel`, `tunCancel` → `tunCollapse`:
+    the whole tunnel, its portals and its record go; an open one too, **Collapse tunnel**, not with robots inside nor the last way to a
+    moved Command Base). Dismantling a dig's entrance or a tunnel's last portal does the same; `tunSweep` drops a dig left with no portal, an older save's too.
   - **Digging** (`boreStep`): ph 0 drives to the entrance; ph 1 puts the entrance portal up (`TUNNEL.entry` 6 s); ph 2
     at the face (`u.tnF`, `u.under`: out of reach, `aloft`): each tile `tunDigTime` (`soil` 20 s, `rock` 35 s for
     `T_ROCK`, water or a ford), its `fuel` (1) taken from storage first (`takeGood`; none: it waits). No `mult`: the
@@ -2512,10 +2515,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Cave-ins** (`tunCaveIn`): `CAVE.len` (3) tiles each way of the bore cut so far (`T.cv`, merged); robots inside the
     stretch (`tunRiderIdx`) and a Tunneler at the face there are lost; the tunnel shut until bored out. A Grader's Cave
     in on or by a tunnel tile, or within `TUNNEL.mark` (4) of a drilling mark heard (`tunCaveOk`, `t4Job`, `t4CaveIn` →
-    `tunCaveAt`); a Missile (`missileImpact`) or a bomb (`bombImpact`) within `blast` (1.2) of a tile (`tunBlast`).
+    `tunCaveAt`); right beside an enemy
+    portal it destroys that too (**Collapse with a Grader** on an enemy portal's panel, `tunFoePanel`); a Missile (`missileImpact`) or a bomb (`bombImpact`) within `blast` (1.2) of a tile (`tunBlast`).
   - **Drilling heard** (`tunHear`): each tile cut, a foe with a building within `hear` (6) tiles gets a message and a
     mark `fuzz` (3) tiles off (`S.drills`, faded after `markFor`; a rival's `P.raided`), once per `alertEvery` (40) s a
-    tunnel (`T.h`).
+    tunnel (`T.h`). A person hears from `near` (10) tiles and exactly (`tunHeard`): one mark a dig in `S.drills` with its tiles heard (`l`), drawn as an
+    orange line at the face (`tunFoeLine`, `tunMini`) until `live` (45) s without a sound; told again only after `again` (120) s of quiet. The rival's hearing is unchanged.
   - **Views** (`js/tunnel.js`): `tunMarks` (your tunnels faint and dashed, the traffic as dots, the face; the drilling
     marks), `tunUnderView` (U or the minimap's UNDER, `R.under`: the screen grayed by a `saturation` fill and darkened
     to a third, building outlines, your tunnels lit with road or track, cave-ins, portals, traffic, the Tunneler's face;

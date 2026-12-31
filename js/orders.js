@@ -353,7 +353,13 @@ const ORDERS = {
     const cur = stockLimit(b), base = cur === Infinity ? (BDEFS[b.type].limit || 20) - d : cur;
     b.limit = clamp(Math.round((base + d) / 5) * 5, 5, 500);
   },
-  demolish(p, id) { const b = ownB(p, id); return b && b.type !== 'lander' && !(BDEFS[b.type].portal && baseLastWay(p, tunById(b.tun))) ? demolish(b) : null; },
+  demolish(p, id) {
+    const b = ownB(p, id), T = b && BDEFS[b.type].portal ? tunById(b.tun) : null;
+    if (!b || b.type === 'lander' || (T && baseLastWay(p, T))) return null;
+    const r = demolish(b);
+    if (r && T && (!T.op || (!tunPortal(T.a) && !tunPortal(T.b)))) tunCancel(p, T.id); // (the entrance of a dig, or a tunnel's last portal: no ruin is left)
+    return r;
+  },
   repair(p, id) { const b = ownB(p, id); return b ? requestRepair(p, b) : 'That building is gone.'; },
   /** A dome's glass (The Gray Sound): mend it for Cement, or (`raise`) put it up again once broken. Mend every flooded factory under it. */
   seaGlass(p, id, raise) { const b = ownB(p, id); return b ? seaGlassWork(p, b, !!raise) : 'That building is gone.'; },
@@ -518,6 +524,10 @@ const ORDERS = {
   /** Freight Truck `uid` (0: the nearest free one) goes for the Harrow's core `id` and brings it home: { why, u } (js/deep.js). */
   coreFetch(p, id, uid) { return coreFetch(p, id, uid || 0); },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'), H = u && S.hubs ? hubOfBot(u) : null; return H ? !hubOff(p, H.id) : !!u && boreStop(u); }, // (at work on a rail link: that is called off, or it would be sent straight back)
+  /** Give tunnel `id` up: it collapses, portals too ('' or why not). */
+  tunCancel(p, id) { return { why: tunCancel(p, id | 0) }; },
+  /** Link `id` is paused (on: its Tunneler comes up, nothing new is begun) or goes on. */
+  hubPause(p, id, on) { return { why: hubPause(p, id | 0, !!on) }; },
   /** Link by rail: the tunnel, stations, track and train between tiles `from` and `to`, one of them in a cave at least, as hubPlan (js/hubs.js) plans it. { why, fix, id }. */
   hubLink(p, from, to) { return hubLink(p, from | 0, to | 0); },
   /** Call off link `id` ('' or why not). */
@@ -1135,7 +1145,7 @@ const ORDER_ARGS = {
   // building and paths
   place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles', survey: 'id', boreStop: 'id',
   ucDig: 'id', ucHush: 'on', ucRoad: 'id', ucMend: '', coreFetch: 'id id?',
-  hubLink: 'n n', hubOff: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
+  hubLink: 'n n', hubOff: 'id', hubPause: 'id on', tunCancel: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   staff: 'm|a|s|t on|aims|keep|back|open|hard n', theater: 'id n ids on?', staffSea: 'guard|escort|hunt|hold|block|shell n? n?', staffNuke: 'on', bombRoad: 'id n n',

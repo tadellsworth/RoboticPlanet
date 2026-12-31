@@ -405,7 +405,7 @@ function ugBrokeIn(T, e) {
   // (whoever holds something in there hears of the new way in; so does anyone with a robot inside: ugTick)
   for (const P of S.players) if (P.id !== T.o && !P.absent && foes(P.id, T.o) && ugHolds(P.id, c)) {
     ugLearn(P.id, c);
-    postMsg(P.id, `${playerName(T.o)} has bored a tunnel into your cave! Shoot its portal down to seal it, and guard what you have there.`, e.x, e.y, 'bad');
+    postMsg(P.id, `${playerName(T.o)} has bored a tunnel into your cave! Collapse it: click its portal, then Collapse with a Grader. Or shoot the portal down.`, e.x, e.y, 'bad');
     if (isMe(P.id)) sfx('alert');
   }
   if (isMe(T.o)) sfx('breakin'); else sfx('breakin', e.x, e.y);
