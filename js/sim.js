@@ -1442,7 +1442,7 @@ function armyMul(p) {
 
 function botCount(owner) {
   let n = 0;
-  for (const u of S.bots) if (!u.dead && u.owner === owner) n++;
+  for (const u of S.bots) if (!u.dead && u.owner === owner) n += BOTS[u.type].jugg ? JUGG.places : 1; // (an Ironback fills four places)
   return n;
 }
 
@@ -1830,6 +1830,7 @@ function routeOpts(u) {
   const o = { who: u.owner, breach: (isArmy(u) && !bt.special && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u) && !salvField(u)) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
+  if (bt.jugg) { o.noRope = o.noFerry = o.noAir = o.noTun = true; if (!(S.players[u.owner] && S.players[u.owner].ai)) o.climb = JUGG.climb.path; } // (an Ironback: on foot everywhere, and over cliffs; a rival's keeps to the Ramps)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
   if (isArmy(u) && !u.fight && !cmdOnDrawn(u)) o.cover = u.owner; // and out of the enemy's guns (on the path a player drew for it, that path: cmdOnDrawn)
@@ -1859,6 +1860,7 @@ function breachHit(u, b) {
   u.breach = b.id;
   u.vel = 0;
   u.face = datan2(b.y + 0.5 - u.y, b.x + 0.5 - u.x);
+  if (BOTS[u.type].jugg) { jugMark(u, b); return; }
   if (BOTS[u.type].flame) { if (u.cd <= 0 && botArmed(u)) torchFire(u, b.x + 0.5, b.y + 0.5, (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1, b); return; } // (a Torch burns it)
   if (BOTS[u.type].arc) { if (u.cd <= 0 && botArmed(u)) arcFire(u, null, (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1, b); return; }
   if (BOTS[u.type].railgun) { if (u.rc || u.cd <= 0) railAct(u, null, (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1, b); return; }
@@ -4116,7 +4118,7 @@ function goRepair(u) {
 function updateRepairStation(b, def, dt) {
   const slots = def.repair.slots;
   const hurt = [];
-  for (const u of S.bots) if (u.inside === b.id && !u.dead && u.hp < u.maxHp) hurt.push(u);
+  for (const u of S.bots) if ((u.inside === b.id || (u.j && u.j.m === b.id)) && !u.dead && u.hp < u.maxHp) hurt.push(u); // (u.j.m: an Ironback standing by it)
   if (!hurt.length) {
     b.status = repairDry(b) ? 'Out of Alloy: it can\'t repair robots' : 'Ready: damaged robots come here for repairs';
     return;
@@ -9775,6 +9777,7 @@ function produce(b, def, dt) {
   for (const g in def.inp) {
     if ((b.stock[g] || 0) - (def.bots ? b.res[g] || 0 : 0) < def.inp[g]) { b.status = 'Waiting for ' + GOOD[g].name + (b.type === 'smelter' && g === 'ore' ? ': it smelts 8 Ore a minute, so two or three Ore Mines keep one busy' : ''); return; }
   }
+  if (def.bots && advOn() && typeof jugShort === 'function' && jugShort(b)) { b.status = 'Waiting for Titanium'; return; }
   if (def.make) {
     for (const g in def.make) {
       if ((b.stock[g] || 0) + def.make[g] > def.out[g]) { b.status = 'Output full, waiting for pickup'; return; }
@@ -9814,6 +9817,7 @@ function produce(b, def, dt) {
   if (def.bots) {
     // Big bots (Freight Trucks) take several rounds of parts before they roll out. Parts are kept
     // per kind, so changing the orders halfway through a truck doesn't throw its parts away.
+    if (advOn() && typeof jugRound === 'function') jugRound(b);
     const kind = nextBotKind(b), have = foundryParts(b, kind) + 1;
     if (have >= ((BOTS[kind] && BOTS[kind].parts) || 1)) { delete b.partsBy[kind]; spawnFromFoundry(b); }
     else b.partsBy[kind] = have;
@@ -9900,6 +9904,7 @@ function spawnFromFoundry(b) {
   }
   const u = addBot(b.owner, kind, b.x, b.y);
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner] });
+  if (BOTS[kind].jugg) jugBuilt(u);
   if (BOTS[kind].special) contBuilt(u); // (js/contingency-units.js: it finds the army itself, no post or group)
   else if (BOTS[kind].army) {
     // Your rally point (an Outpost, Keep or Barracks you've picked): every new warbot is stationed there.
@@ -10307,7 +10312,7 @@ function setTruce(on) {
 }
 
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
-function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
+function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.jugg && !(typeof jugMayBuild === 'function' && jugMayBuild(p))) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
 function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : S.stilt && kind === 'pike' ? false : spaceMap() ? !!(bt.air || bt.sub) : !!bt.craft); }
 
@@ -10724,6 +10729,7 @@ function setHold(b, on) {
  * player's garrison priority (b.gprio 'high' / 'low').
  */
 function goGarrison(u) {
+  if (BOTS[u.type].jugg) return; // (it fits in none: jugHome)
   // Yours go back to their post, or the Command Base (anywhere else only if neither has room).
   if (usesPosts(u.owner)) {
     const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
@@ -10984,7 +10990,7 @@ function shieldTake(w, v, sx, sy, took, dmg) {
 /** How far army unit u reaches to hit a building (a Bulwark goes in closest; a Railgunner stands well off). */
 function armyBldReach(u) {
   const bt = BOTS[u.type];
-  return bt.shield ? 1.7 : bt.flame ? 2.05 : bt.arc ? BOTS.arccaster.range - 0.1 : bt.railgun ? RAIL.bldReach : WARBOT_HIT.reach;
+  return bt.shield ? 1.7 : bt.jugg ? JUGG.gun.bldReach - 0.4 : bt.flame ? 2.05 : bt.arc ? BOTS.arccaster.range - 0.1 : bt.railgun ? RAIL.bldReach : WARBOT_HIT.reach;
 }
 
 /**
@@ -11146,7 +11152,7 @@ function railFire(u, tx, ty, power, bld) {
         shieldTake(w, v, u.x, u.y, took, dmg);
         got = dmg - took + took * RAIL.through;
       }
-      damageBot(v, got * (BOTS[v.type].shield ? RAIL.armor : 1));
+      damageBot(v, got * (BOTS[v.type].shield || BOTS[v.type].jugg ? RAIL.armor : 1));
       addFx('railhit', v.x, v.y, { a: ang, life: 0.45 });
       dmg *= RAIL.fall;
     }
@@ -11549,6 +11555,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (modOn('fragile')) dmg *= MODS.fragile.takes; // (a challenge modifier)
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
+  if (u.j) dmg = jugHurt(u, dmg); // (an Ironback on a cliff)
   if (S.contingency && typeof contArmor === 'function') dmg *= contArmor(u); // (a Quartermaster near: js/contingency-units.js)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
   if (DMGBY && !nat && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
@@ -13412,6 +13419,7 @@ function advanceOnBot(u, foe, dt) {
 }
 
 function warbotAct(u, dt) {
+  if (BOTS[u.type].jugg && jugAct(u, dt)) return; // (js/juggernaut.js: its guns, its climbing)
   if (BOTS[u.type].special) { contUnitAct(u, dt); return; } // (a special unit: js/contingency-units.js)
   u.cd -= dt * vetReload(u) * (S.terr ? supRate(u) : 1); // (Territories with Supply lines: half as fast out of supply)
   vetMend(u, dt);
@@ -13801,6 +13809,7 @@ function strikeBuilding(u, b, dt, power, still) {
     u.path = null;
     if (!covered && !still && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) < sq(reach - 0.04)) spreadOut(u, dt);
     if (!bt.shield) u.face = datan2(b.y + 0.5 - u.y, b.x + 0.5 - u.x);
+    if (bt.jugg) { jugMark(u, b); return true; }
     if (bt.flame) { if (u.cd <= 0 && botArmed(u)) torchFire(u, b.x + 0.5, b.y + 0.5, power, b); return true; }
     if (bt.arc) { if (u.cd <= 0 && botArmed(u)) arcFire(u, null, power, b); return true; }
     if (bt.railgun) { if (u.rc || u.cd <= 0) railAct(u, null, power, b); return true; }
@@ -14738,7 +14747,7 @@ function armyOrderRoute(u, i, j, inRange, known) {
   const from = (v) => { const ropeEnd = v.ride >= 0 && v.path?.[v.pi] === v.ride ? v.ride : null; return ropeEnd ?? deckEnds(v)?.[0] ?? tIdx(Math.floor(v.x), Math.floor(v.y)); };
   const start = from(u), v = { ...u, fight: 0, task: null }, W = S.W, goal = j * W + i;
   if (!known || S.ocean) return !!squadRoute(v, start, i, j);
-  const o = routeOpts(v), kind = [o.who, o.breach, o.noRope, o.noFerry, o.noAir, o.roadOnly, o.level, o.ew || 0].join(), plain = !o.safe && !o.roadOnly;
+  const o = routeOpts(v), kind = [o.who, o.breach, o.noRope, o.noFerry, o.noAir, o.roadOnly, o.level, o.ew || 0, o.climb || 0].join(), plain = !o.safe && !o.roadOnly;
   if (plain) for (const q of known.shut) if (q.kind === kind && q.at.has(start)) return false;
   if (plain) for (const q of known.ways) {
     if (q.kind !== kind) continue;
@@ -15440,7 +15449,7 @@ function agTick() {
         if (u.grpNew || BOTS[u.type].gunship) continue; // (its Gunships: agGuns)
         if (u.task && u.task.type === 'hold' && u.task.rally === r.id) continue;
         if (u.resume && u.resume.type === 'hold' && u.resume.rally === r.id) continue; // (away being mended: it comes back)
-        if (agFree(u)) join.push(u);
+        if (agFree(u) && !staffAshore(g, u)) join.push(u);
       }
       agJoin(g, r, join);
       agGuns(g, r, us);
@@ -15924,7 +15933,7 @@ function agSetBeh(g, ret, rel, st) {
  * after a beating), bad ([i, j, until]: ways in that failed), fx, fy, fd (where its robots' places were laid out round),
  * dr (Push: the path drawn for it, [i, j] tiles as they were drawn: "The path you drew"; none: it picks its own way), dw (its way now: 1 along that path, 2 its own, the path can't be walked), dT (no
  * look for a blocked spot on it before then),
- * kg (the enemy guns it knew of when it set off, by id: a new one on the way and it thinks again), gT (when it looks at the way next), wT and wr (when it last looked for a way in vain, and what its guns would cost), wyT (when it last picked the way it means to go, while it gathers: cmdMean), q (quiet since), say, sa, sb (what it is doing, cmdSay), th ([x, y] of the threat it answers), done (taken).
+ * kg (the enemy guns it knew of when it set off, by id: a new one on the way and it thinks again), gT (when it looks at the way next), wT and wr (when it last looked for a way in vain, and what its guns would cost), wyT (when it last picked the way it means to go, while it gathers: cmdMean), laT (since when it waits in front of the target for another army: staffLate), q (quiet since), say, sa, sb (what it is doing, cmdSay), th ([x, y] of the threat it answers), done (taken).
  * Defend a line and Defend a front (cmdLine) keep more: see "Lines that read the ground"; Push to a line (cmdAdv) more again: see "Push to a line".
  * Goals are a table, CMD_GOALS: a new one is an entry there, a think of its own and its words in CMD_SAYS ("Take and keep
  * territory", 'terr', is put in by js/territories.js, in a Territories game: Push from mast to mast, leaving guards).
@@ -16080,7 +16089,7 @@ function cmdTell(g, k, text, x, y, kind) {
 }
 
 /** A new phase for commander g. */
-function cmdPhase(g, ph) { const o = g.ord; delete o.hot; if (o.ph) delete o.wyT; o.ph = ph; o.t = S.time; o.fd = undefined; o.q = 0; delete o.wT; }
+function cmdPhase(g, ph) { const o = g.ord; delete o.hot; if (o.ph) delete o.wyT; o.ph = ph; o.t = S.time; o.fd = undefined; o.q = 0; delete o.wT; delete o.laT; }
 
 /**
  * Where g's robots gather: beside a garrison of its owner's that holds Ammo, on the way to (tx, ty), or where they stand
@@ -16697,7 +16706,9 @@ function cmdPush(g, r, us) {
     cmdFormUp(g, r, go, P[0], P[1], dir); cmdColumn(go, 0);
     const close = go.filter((u) => cmdAtPlace(u, o.wi === o.way.length - 1 ? 1.4 : 2.6)).length, busy = go.some((u) => u.fight && S.time - (u.hurtT ?? -99) < 3);
     if (!busy && (close >= go.length * (o.wi === o.way.length - 1 ? 0.9 : 0.75) || S.time - o.t > CMD.stuck)) {
-      if (o.wi < o.way.length - 1) { o.wi++; o.t = S.time; o.fd = undefined; marchTogether(go); } else cmdPhase(g, o.done ? 'keep' : 'strike');
+      if (o.wi < o.way.length - 1) { o.wi++; o.t = S.time; o.fd = undefined; marchTogether(go); }
+      else if (!o.done && !fT.n && !gunsUp.length && S.time - (g.hitT ?? -99) > 5 && staffLate(g) && S.time - (o.laT ??= S.time) < STAFF.war.late) { cmdSay(o, 'join'); return P; } // (another army is still on its way there: both go in together)
+      else cmdPhase(g, o.done ? 'keep' : 'strike');
     }
     if (fT.n && S.time - (g.hitT ?? -99) < 3) o.hot = 1; else delete o.hot; // (met on the way: all of them fight it, cmdUnit)
     cmdSay(o, fT.n && busy ? 'strike' : cmdWayWord(o), fT.n && busy ? gone.length : o.d8, fT.n);
@@ -18959,7 +18970,7 @@ function bayOf(b) { return S.bots.filter((u) => !u.dead && BOTS[u.type].troop &&
 /** Is carrier c parked at its Barracks, free for a ride (fuelled, not badly hurt)? */
 function carrierFree(c) { return !c.dead && !c.trip && !c.task && !!c.inside && c.inside === c.home && (c.bat ?? 100) >= TROOP.go && c.hp >= c.maxHp * 0.5; }
 /** Can army robot u ride a Troop Carrier (it walks: not a Gunship, nor anything in a vehicle already)? */
-function canRide(u) { return isArmy(u) && !BOTS[u.type].special && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
+function canRide(u) { return isArmy(u) && !BOTS[u.type].special && !BOTS[u.type].jugg && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
 /** Can bot u ride a Troop Carrier: an army robot that walks (canRide), or a Worker not in or on anything already (trainRider)? */
 function carrierRider(u) { return isArmy(u) ? canRide(u) : !!u && u.type === 'worker' && trainRider(u); }
 
@@ -26750,7 +26761,7 @@ function harrowSlam(u) {
   for (const v of harrowBotsNear(x, y, H.slamR)) {
     hit.add(v.owner);
     damageBot(v, H.slamBot);
-    if (!v.dead) { v.stunT = Math.round((S.time + H.stun) * 1000) / 1000; v.cd = Math.max(v.cd || 0, H.stun); v.path = null; }
+    if (!v.dead && !BOTS[v.type].jugg) { v.stunT = Math.round((S.time + H.stun) * 1000) / 1000; v.cd = Math.max(v.cd || 0, H.stun); v.path = null; }
   }
   for (const b of harrowBuildingsNear(x, y, H.slamR)) {
     hit.add(b.owner);
@@ -26844,6 +26855,7 @@ function harrowTick(u, dt) {
       return;
     }
   }
+  if (typeof jugLure === 'function' && jugLure(u, t, dt)) return; // (an Ironback that shoots it)
   // what it's after
   let b = t.tb ? getE(t.tb) : null;
   if (!b || !harrowFoe(b) || (harrowSpares(b) && b.armor <= harrowFloor(b)) || S.time >= (t.re || 0)) {
@@ -29169,7 +29181,7 @@ function trideById(id) { for (const R of S.trides || []) if (R.id === id) return
 function trainRider(u) {
   if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
-  return isArmy(u) ? !BOTS[u.type].craft && !BOTS[u.type].special : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
+  return isArmy(u) ? !BOTS[u.type].craft && !BOTS[u.type].special && !BOTS[u.type].jugg : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
 }
 /** The Troop Car (and Airship) seats rider u takes: a Freight Truck, Tanker or Grader four, a Hauler or Paver two, anyone else one. */
 function trideSeat(u) { return !u ? 1 : u.type === 'truck' || u.type === 'tanker' || u.type === 'grader' ? 4 : u.type === 'hauler' || u.type === 'paver' ? 2 : 1; }
@@ -40323,7 +40335,7 @@ function orderSquad(owner, u, i, j, ids, kind, n) {
 
 /** Army robots of `ids` a Dropship can fetch (ones that walk, out in the field: not aboard or inside anything). */
 function fetchable(owner, ids) {
-  return ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].crawler && !v.ferryWait && !v.dropping && !v.inside && botZone(v) >= 0);
+  return ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && !BOTS[v.type].jugg && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].crawler && !v.ferryWait && !v.dropping && !v.inside && botZone(v) >= 0);
 }
 
 /**
@@ -42056,8 +42068,9 @@ function fogCheckSave(o, bad) {
 const STAFF = {
   keep: { m: [0, 1, 2, 4, 8], a: [0, 10, 25, 50] },
   back: 40, army: 9, close: 15, wait: 90, cut: 150, flakHit: 4.5, dare: 0.85, // (the most hits a second in a Flak Gun's reach has cost a bomber, measured: 3 on average)
-  war: { near: 12, step: [12, 8, 0], join: 75, fresh: 15, no: 180, sea: 30 }, nukeRest: 180, nukeWorth: 9,
-  hand: 120, guard: 12, hold: 10, shell: 8, fit: { hp: 0.45, mag: 4 },
+  war: { near: 12, step: [12, 8, 0], join: 75, late: 10, fresh: 15, no: 180, sea: 30, fronts: 3, guard: { part: 0.2, min: 3, max: 8 }, land: { wait: 8, reach: 26, clear: 7, near: 14, give: 180, few: 3 } }, nukeRest: 180, nukeWorth: 9,
+  hand: 120, pikes: 0.85, guard: 12, alarm: 40, hold: 10, // (alarm: how far from a Port on guard they go out to meet warships, which sink one in seconds; pikes: they go hunting only at this many of theirs to one of ours, or fewer: six against six by the enemy's pens lost, six against five won)
+  shell: 8, fit: { hp: 0.45, mag: 4 },
 };
 /** What the Missile and Air commanders can be told to go for, a bit each in this order. `v`: worth; `m`, `a`: whose list it is on. */
 const STAFF_AIMS = {
@@ -42503,9 +42516,13 @@ function staffSea(p, F) {
   if (!fit.length) { F.say = 'port'; return; }
   const foe = S.bots.filter((e) => !e.dead && !e.inside && e.owner >= 0 && foes(e.owner, p) && (BOTS[e.type].sea || BOTS[e.type].sub) && staffSees(p, e) && !(BOTS[e.type].sub && !fit.some((u) => subHeard(e, u.x, u.y))));
   const armed = (e) => isWarship(e) || !!BOTS[e.type].gunship, left = new Set(fit);
-  /** The ships still free, at the foes' ships within r tiles of any of `at`: warships first, then the nearest. How many went. */
-  const meet = (at, r) => {
-    const L = foe.filter((e) => at.some((q) => dist2(q.x, q.y, e.x, e.y) <= r * r));
+  /** The ships still free, at the foes' ships within r tiles (warships: ra) of any of `at`: warships first, then the nearest. How many went. */
+  const meet = (at, r, ra = r) => {
+    const L = foe.filter((e) => {
+      let d = Infinity; for (const q of at) d = Math.min(d, dist2(q.x, q.y, e.x, e.y));
+      if (d <= r * r) return true;
+      return armed(e) && d <= ra * ra && !S.buildings.some((b) => !b.dead && foes(b.owner, p) && (BDEFS[b.type].port || BDEFS[b.type].pad) && dist2(b.x + 0.5, b.y + 0.5, e.x, e.y) <= d); // (far out: only one that has come nearer to us than to its own Ports)
+    });
     if (!L.length) return 0;
     let n = 0;
     for (const u of [...left]) {
@@ -42532,7 +42549,7 @@ function staffSea(p, F) {
   if (!left.size) return;
   const say = (w) => { if (!danger) F.say = w; }, X = F.x + 0.5, Y = F.y + 0.5;
   const post = () => { for (const u of left) staffHome(p, u); };
-  if (F.goal === 'guard') { say(meet([...homes, ...mine], STAFF.guard) ? 'fight' : 'guard'); post(); return; }
+  if (F.goal === 'guard') { say(meet(homes.length || mine.length ? [...homes, ...mine] : fit, STAFF.guard, STAFF.alarm) ? 'fight' : 'guard'); post(); return; }
   if (F.goal === 'escort') {
     const L = mine.filter((u) => u.path || u.sf || (u.vel || 0) > 0.05).sort((a, c) => (ferryAboard(c).length ? 1 : 0) - (ferryAboard(a).length ? 1 : 0) || a.id - c.id);
     let n = 0;
@@ -42549,7 +42566,7 @@ function staffSea(p, F) {
     const L = foe.filter((e) => [...left].some((u) => staffReach(u, e)));
     if (!L.length) { say('watch'); post(); return; }
     const c = [...left][0], e = L.sort((a, b) => dist2(a.x, a.y, c.x, c.y) - dist2(b.x, b.y, c.x, c.y) || a.id - b.id)[0], them = L.filter((q) => armed(q) && dist2(q.x, q.y, e.x, e.y) <= 64).length;
-    if (them > left.size * 1.4) { say('strong'); post(); return; }
+    if (them > left.size * (isWarship(c) ? 1.4 : STAFF.pikes)) { say('strong'); post(); return; }
     if (!together()) { say('gather'); return; }
     meet([e], STAFF.guard); say('hunt'); post(); return;
   }
@@ -42579,10 +42596,14 @@ function staffSeaGun(b) { return BDEFS[b.type].coast || BDEFS[b.type].torp ? 2 :
  *   was        which of 'm', 'a', 's' it turned on itself (off again after)
  *   ss, sg     the job it gave the ships, and the one they had ([goal, x, y]); seaT when it looked last
  *   no         buildings no army found a way to: [id, when]; nw since when none of them finds one
+ *   fr         more bases it attacks at the same time (STAFF.war.fronts in all): [{ co, b, x, y, nw }]; an army's place in the list is the
+ *              fifth of its entry in gs (0: the one above)
+ *   gd, hg     1: it leaves guards at home; the army of guards it made (they go back to an army of its when it stops)
+ *   lz         armies crossing the water: [army, the shore tile x, y, the tile by the Port where they wait x, y, since] (staffSail)
  * The armies stay under their own commanders (cmdPush); they set off together (staffJoint) and count each other in a fight
  * (staffBeside). An army the player gives another order is the player's again.
  */
-const staffWarSays = ['', 'ready', 'soft', 'go', 'strike', 'back', 'noway', 'noarmy', 'done', 'lost'];
+const staffWarSays = ['', 'ready', 'soft', 'go', 'strike', 'back', 'noway', 'noarmy', 'done', 'lost', 'sail'];
 /** An army that holds a line or a front: it stays there unless its player says otherwise. */
 function staffKeeps(g) { return cmdOn(g) && cmdHolds(g.ord); }
 /** Can the Theater commander be sent at b? '' or why not. */
@@ -42592,10 +42613,13 @@ function staffWarWhy(p, b) {
   return warOn() ? '' : 'You are at peace.';
 }
 /** Send p's whole war machine at building id, with armies gids, as hard as st. '' or why not. */
-function staffWarStart(p, id, st, gids) {
+function staffWarStart(p, id, st, gids, add) {
   const b = getE(id), why = staffWarWhy(p, b);
   if (why) return why;
   const Fs = staffOf(p), t = staffWarOf(p), first = !t.on;
+  if (add && !first) return staffWarAdd(p, Fs, b);
+  if (!first && b.id === t.b) { staffWarArmies(p, t, gids); staffWar(p, Fs); return ''; } // (only which armies go changes)
+  delete t.fr; delete t.lz;
   t.on = 1; t.co = b.owner; t.b = b.id; t.x = b.x; t.y = b.y; t.st = clamp(st | 0, 0, 2); t.say = 'ready';
   delete t.no; delete t.nw; delete t.seaT;
   if (first) {
@@ -42607,16 +42631,83 @@ function staffWarStart(p, id, st, gids) {
     const us = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp && !u.inside && !BOTS[u.type].special && !u.dropping);
     if (us.length >= 3) { const id2 = agNew(p, us.map((u) => u.id)); if (typeof id2 === 'number') { mine = agList(p); gids = [id2]; } }
   }
-  const old = new Map(t.gs.map((e) => [e[0], e]));
-  t.gs = mine.filter((g) => gids.includes(g.id)).map((g) => (!first && old.get(g.id)) || [g.id, 0, 0, 0]);
+  if (first) t.gs = [];
+  for (const e of t.gs) e[4] = 0;
+  staffWarArmies(p, t, gids);
+  if (first && t.gd) staffGuards(p, t);
   staffWar(p, Fs);
   return '';
+}
+/** The armies under the Theater commander: those of gids (never its guards at home). One new to it goes at the first base. */
+function staffWarArmies(p, t, gids) {
+  const old = new Map(t.gs.map((e) => [e[0], e]));
+  t.gs = agList(p).filter((g) => gids.includes(g.id) && g.id !== t.hg).map((g) => old.get(g.id) || [g.id, 0, 0, 0, 0]);
+  if (t.lz) t.lz = t.lz.filter((q) => t.gs.some((e) => e[0] === q[0]));
+  staffWarTidy(t);
+}
+/** The bases it attacks: itself (the first), then the others. */
+function staffFronts(t) { return t.fr ? [t, ...t.fr] : [t]; }
+/** A base no army goes for any more is off the list (the first one's place is taken by the next). */
+function staffWarTidy(t) {
+  if (!t.fr) return;
+  for (let k = t.fr.length; k >= 0; k--) if (t.gs.length && !t.gs.some((e) => e[4] === k)) staffWarDrop(t, k);
+}
+/** Base k off the list: its armies go for the first one. */
+function staffWarDrop(t, k) {
+  if (!t.fr || !t.fr.length) return;
+  const q = k ? null : t.fr[0];
+  if (q) { t.co = q.co; t.b = q.b; t.x = q.x; t.y = q.y; delete t.nw; if (q.nw) t.nw = q.nw; delete t.seaT; }
+  t.fr.splice(k ? k - 1 : 0, 1);
+  for (const e of t.gs) e[4] = e[4] === k ? 0 : e[4] > k ? e[4] - 1 : e[4];
+  if (!t.fr.length) delete t.fr;
+}
+/** Building b's base is attacked too, at the same time: the army nearest it, of those not alone at theirs, goes there. '' or why not. */
+function staffWarAdd(p, Fs, b) {
+  const t = Fs.t, W = STAFF.war, F = staffFronts(t);
+  if (F.some((f) => f.co === b.owner && dist2(f.x, f.y, b.x, b.y) <= W.near * W.near)) return 'You are attacking there already.';
+  if (F.length >= W.fronts) return `${W.fronts} bases at a time at most.`;
+  let best = null, bd = Infinity;
+  for (const e of t.gs) {
+    const g = agById(e[0]); if (!g || t.gs.filter((q) => q[4] === e[4]).length < 2) continue;
+    const us = agMembers(g).filter((u) => !u.inside), m = us.length ? cmdMiddle(us) : rallyById(g.flag), d = m ? dist2(m.x, m.y, b.x, b.y) : 1e9;
+    if (d < bd) { bd = d; best = e; }
+  }
+  if (!best) return `Each base needs an army of its own, and you have ${t.gs.length} there.`;
+  (t.fr = t.fr || []).push({ co: b.owner, b: b.id, x: b.x, y: b.y });
+  best[4] = t.fr.length;
+  if (t.lz) t.lz = t.lz.filter((q) => q[0] !== best[0]);
+  staffWar(p, Fs);
+  return '';
+}
+/** Guards at home: some of the armies that go (the nearest to the Command Base, a few of each at most) stay there as an army of their own. */
+function staffGuards(p, t) {
+  const L = getE(S.players[p].lander), G = STAFF.war.guard;
+  if (!L || L.dead || agById(t.hg)) return;
+  const by = t.gs.map((e) => agById(e[0])).filter(Boolean).map((g) => agMembers(g).filter((u) => !u.grpNew && isArmy(u) && agFree(u)).sort((a, c) => dist2(a.x, a.y, L.x, L.y) - dist2(c.x, c.y, L.x, L.y) || a.id - c.id));
+  const all = by.reduce((n, l) => n + l.length, 0), want = clamp(Math.round(all * G.part), G.min, G.max), us = by.flatMap((l) => l.slice(0, Math.floor(l.length * 0.34))).filter((u) => S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === S.zone[tIdx(L.x, L.y)] || u.inside)
+    .sort((a, c) => dist2(a.x, a.y, L.x, L.y) - dist2(c.x, c.y, L.x, L.y) || a.id - c.id).slice(0, want);
+  if (us.length < G.min) return;
+  const id = agNew(p, us.map((u) => u.id));
+  if (typeof id !== 'number') { postMsg(p, 'No guards were left at home: you have as many armies as you can.', L.x, L.y, 'warn'); return; }
+  const g = agById(id);
+  g.name = 'Home guard'; g.home = { b: L.id }; t.hg = id;
+  agSetOrder(g, 'defend', [], AGROUP.radii[AGROUP.radii.length - 1]);
+}
+/** The guards go back to the first army of its (they stay an army if there is none, or their player gave them something else to do). */
+function staffGuardsOff(p, t) {
+  const g = agById(t.hg), to = t.gs.map((e) => agById(e[0])).find(Boolean);
+  delete t.hg;
+  if (!g || g.owner !== p || !to || g.ord.k !== 'defend' || g.paused) return;
+  const us = agMembers(g);
+  agDisband(g, true);
+  agTake(to, us.filter((u) => !u.dead));
 }
 /** Off: each army keeps its last order; what the Theater commander turned on is off again, and the ships have their old job. */
 function staffWarStop(p, say) {
   const Fs = staffOf(p), t = Fs.t;
   if (!t || !t.on) return;
-  t.on = 0; t.say = say || ''; t.gs = []; delete t.no; delete t.nw; delete t.seaT;
+  staffGuardsOff(p, t);
+  t.on = 0; t.say = say || ''; t.gs = []; delete t.no; delete t.nw; delete t.seaT; delete t.fr; delete t.lz;
   if (t.sg && t.ss && t.ss === [Fs.s.goal, Fs.s.x, Fs.s.y].join()) { [Fs.s.goal, Fs.s.x, Fs.s.y] = t.sg; delete Fs.s.go; for (const u of staffShips(p)) delete u.sk; }
   for (const k of t.was) if (Fs[k].on) staffSet(p, k, 'on', 0);
   t.was = ''; delete t.ss; delete t.sg;
@@ -42630,6 +42721,11 @@ function staffWarTune(p, what, v) {
     const b = getE(t.b);
     return staffWarWhy(p, b) ? false : !staffWarStart(p, b.id, t.st, agList(p).filter((g) => !staffKeeps(g)).map((g) => g.id));
   }
+  if (what === 'back') { // (guards at home)
+    if (v) t.gd = 1; else delete t.gd;
+    if (t.on) { if (v) staffGuards(p, t); else staffGuardsOff(p, t); }
+    return true;
+  }
   if (what !== 'hard') return false;
   t.st = clamp(v | 0, 0, 2);
   if (t.on) for (const e of t.gs) { const g = agById(e[0]); if (g && e[1] && cmdOn(g) && g.ord.tb === e[1]) { g.ord.st = t.st; g.ord.lookT = 0; } }
@@ -42638,17 +42734,17 @@ function staffWarTune(p, what, v) {
 /** Is b by the place the Theater commander is at now, and of use to strike first (a gun, Flak, a Silo, an Outpost)? */
 function staffWarAt(Fs, b) {
   const t = Fs.t, k = STAFF_OF[b.type];
-  return !!t && !!t.on && (k === 'mortar' || k === 'guns' || k === 'flak' || k === 'big' || k === 'forts') && dist2(b.x, b.y, t.x, t.y) <= STAFF.war.near * STAFF.war.near;
+  return !!t && !!t.on && (k === 'mortar' || k === 'guns' || k === 'flak' || k === 'big' || k === 'forts') && staffFronts(t).some((f) => dist2(b.x, b.y, f.x, f.y) <= STAFF.war.near * STAFF.war.near);
 }
 /** The next building of the colony to take: what is armed round the last one (Bold passes that by), then its Command Base, then whatever stands. */
-function staffWarNext(p, t) {
+function staffWarNext(p, t, f = t) {
   const near = STAFF.war.step[t.st], no = new Set((t.no || []).map((q) => q[0]));
   let a = null, ad = near * near, L = null, c = null, cd = Infinity;
   for (const b of S.buildings) {
-    if (b.owner !== t.co || b.dead || no.has(b.id) || BDEFS[b.type].barrier || b.sunk || !staffSees(p, b)) continue;
+    if (b.owner !== f.co || b.dead || no.has(b.id) || BDEFS[b.type].barrier || b.sunk || !staffSees(p, b)) continue;
     if (b.type === 'lander') { L = b; continue; }
     if (!b.built) continue;
-    const d = dist2(b.x, b.y, t.x, t.y), k = STAFF_OF[b.type];
+    const d = dist2(b.x, b.y, f.x, f.y), k = STAFF_OF[b.type];
     if (d < ad && (k === 'mortar' || k === 'guns' || k === 'big' || k === 'forts')) { a = b; ad = d; }
     if (d < cd) { c = b; cd = d; }
   }
@@ -42656,74 +42752,182 @@ function staffWarNext(p, t) {
 }
 /** A step of it, once a second. */
 function staffWar(p, Fs) {
-  const t = Fs.t, now = Math.floor(S.time), P = S.players[t.co], W = STAFF.war;
-  if (!P || P.out || P.absent || !foes(t.co, p)) {
-    const won = P && P.out;
-    if (won) postMsg(p, 'The enemy colony has fallen. Your Theater commander waits for the next target.', t.x, t.y, 'good');
-    staffWarStop(p, won ? 'done' : '');
-    return;
-  }
+  const t = Fs.t, now = Math.floor(S.time), W = STAFF.war;
+  for (const e of t.gs) e[4] = e[4] || 0; // (a save from before it could attack several bases)
   if (t.no) { t.no = t.no.filter((q) => now - q[1] < W.no); if (!t.no.length) delete t.no; }
-  // Where: the building it is at, till that is taken or gone.
-  let b = getE(t.b);
-  if (!b || b.dead || b.owner !== t.co || b.sunk) {
-    b = staffWarNext(p, t);
-    if (!b) { postMsg(p, 'Your Theater commander sees nothing left to attack there.', t.x, t.y, 'warn'); staffWarStop(p, 'lost'); return; }
-    t.b = b.id; t.x = b.x; t.y = b.y; delete t.nw; delete t.seaT;
+  // Where: the building each base's armies are at, till that is taken or gone. A colony that has fallen, or has nothing left, is off the list.
+  for (let k = t.fr ? t.fr.length : 0; k >= 0; k--) {
+    const f = k ? t.fr[k - 1] : t, P = S.players[f.co];
+    let b = getE(f.b);
+    if (!P || P.out || P.absent || !foes(f.co, p)) {
+      const won = P && P.out;
+      if (t.fr) { if (won) postMsg(p, 'An enemy colony has fallen. Your Theater commander sends those armies to the next base.', f.x, f.y, 'good'); staffWarDrop(t, k); continue; }
+      if (won) postMsg(p, 'The enemy colony has fallen. Your Theater commander waits for the next target.', f.x, f.y, 'good');
+      staffWarStop(p, won ? 'done' : '');
+      return;
+    }
+    if (b && !b.dead && b.owner === f.co && !b.sunk) continue;
+    b = staffWarNext(p, t, f);
+    if (!b) {
+      if (t.fr) { staffWarDrop(t, k); continue; }
+      postMsg(p, 'Your Theater commander sees nothing left to attack there.', f.x, f.y, 'warn'); staffWarStop(p, 'lost'); return;
+    }
+    f.b = b.id; f.x = b.x; f.y = b.y; delete f.nw; if (!k) delete t.seaT;
     postMsg(p, `Your Theater commander moves on to the enemy ${BDEFS[b.type].name}.`, b.x, b.y);
   }
   // The armies.
+  t.gs = t.gs.filter((e) => {
+    const g = agById(e[0]), z = t.lz && t.lz.find((q) => q[0] === e[0]);
+    if (!g || g.owner !== p) return false;
+    if (z) return !g.paused && g.ord.k === 'defend' && g.ord.pts.length === 1 && g.ord.pts[0][0] === z[3] && g.ord.pts[0][1] === z[4];
+    return !(e[1] && !(cmdOn(g) && g.ord.goal === 'push' && g.ord.tb === e[1])); // (else its player gave it something else to do)
+  });
+  if (t.lz) { t.lz = t.lz.filter((q) => t.gs.some((e) => e[0] === q[0])); if (!t.lz.length) delete t.lz; }
+  staffWarTidy(t);
   let able = 0, stuck = 0;
   const ph = {};
-  t.gs = t.gs.filter((e) => {
-    const g = agById(e[0]);
-    if (!g || g.owner !== p) return false;
-    if (e[1] && !(cmdOn(g) && g.ord.goal === 'push' && g.ord.tb === e[1])) return false; // (its player gave it something else to do)
-    if (g.paused && e[1]) return true;
-    if (e[1] !== t.b) {
-      if (cmdSet(g, 'push', [[t.x, t.y]], t.b, t.st)) { able++; stuck++; return true; }
-      e[1] = t.b; e[2] = e[3] = 0;
+  staffFronts(t).forEach((f, k) => {
+    let can = 0, no = 0;
+    for (const e of t.gs) {
+      if (e[4] !== k) continue;
+      const g = agById(e[0]);
+      if (t.lz && t.lz.some((q) => q[0] === g.id)) { can++; ph.sail = 1; continue; } // (staffSail)
+      if (g.paused && e[1]) continue;
+      if (e[1] !== f.b) {
+        if (cmdSet(g, 'push', [[f.x, f.y]], f.b, t.st)) { can++; no++; continue; }
+        e[1] = f.b; e[2] = e[3] = 0;
+      }
+      if (!agMembers(g).some((u) => !u.grpNew)) continue;
+      can++;
+      if (g.ord.say === 'noway') no++;
+      else ph[g.ord.say === 'gun' ? 'gun' : g.ord.ph || 'gather'] = 1;
     }
-    if (!agMembers(g).some((u) => !u.grpNew)) return true;
-    able++;
-    if (g.ord.say === 'noway') stuck++;
-    else ph[g.ord.say === 'gun' ? 'gun' : g.ord.ph || 'gather'] = 1;
-    return true;
+    able += can; stuck += no;
+    // No way there for any of them: by Ferry, if they can; else another building, if there is one they may get to. The Missiles and bombs go on meanwhile.
+    if (can && no === can) {
+      f.nw = f.nw || now;
+      if (now - f.nw >= W.land.wait && t.gs.some((e) => e[4] === k && staffSail(p, t, f, agById(e[0])))) { delete f.nw; return; }
+      if (now - f.nw >= 20) {
+        (t.no = t.no || []).push([f.b, now]); if (t.no.length > 40) t.no.shift();
+        const c = staffWarNext(p, t, f); delete f.nw;
+        if (c) { f.b = c.id; f.x = c.x; f.y = c.y; if (!k) delete t.seaT; }
+      }
+    } else if (no) { // (some can walk there and some can't: those cross)
+      for (const e of t.gs) if (e[4] === k && agById(e[0]).ord.say === 'noway') staffSail(p, t, f, agById(e[0]));
+      delete f.nw;
+    } else delete f.nw;
   });
-  // No way there for any of them: another building, if there is one they may get to; the Missiles and bombs go on meanwhile.
-  if (able && stuck === able) {
-    t.nw = t.nw || now;
-    if (now - t.nw >= 20) {
-      (t.no = t.no || []).push([t.b, now]); if (t.no.length > 40) t.no.shift();
-      const c = staffWarNext(p, t); delete t.nw;
-      if (c) { t.b = c.id; t.x = c.x; t.y = c.y; delete t.seaT; }
-    }
-  } else delete t.nw;
+  if (t.lz) for (const z of t.lz.slice()) staffCross(p, t, z);
   // The ships: at the coast there if they can reach it, else outside that colony's nearest port, else on guard.
   if (Fs.s.on && now - (t.seaT ?? -99) >= W.sea && staffShips(p).length) {
     t.seaT = now;
     if (!t.ss || t.ss === [Fs.s.goal, Fs.s.x, Fs.s.y].join()) {
       const us = staffShips(p), by = S.buildings.filter((e) => staffMark(p, e) && dist2(e.x, e.y, t.x, t.y) <= STAFF.shell * STAFF.shell).slice(0, 12);
       let to = ['guard', -1, -1];
-      if (by.some((e) => us.some((u) => staffReach(u, e)))) to = ['shell', t.x, t.y];
+      if (t.lz) to = ['escort', -1, -1]; // (the Ferries with an army aboard)
+      else if (by.some((e) => us.some((u) => staffReach(u, e)))) to = ['shell', t.x, t.y];
       else { let q = null, qd = Infinity; for (const e of S.buildings) if (e.owner === t.co && !e.dead && e.built && BDEFS[e.type].port && staffSees(p, e)) { const d = dist2(e.x, e.y, t.x, t.y); if (d < qd) { qd = d; q = e; } } if (q) to = ['block', q.x, q.y]; }
       if (to.join() !== [Fs.s.goal, Fs.s.x, Fs.s.y].join()) { [Fs.s.goal, Fs.s.x, Fs.s.y] = to; delete Fs.s.go; for (const u of us) delete u.sk; }
       t.ss = to.join();
     }
   }
-  t.say = !t.gs.length ? 'noarmy' : able && stuck === able ? 'noway' : ph.strike ? 'strike' : ph.go ? 'go' : ph.back ? 'back' : ph.gun ? 'soft' : 'ready';
+  t.say = !t.gs.length ? 'noarmy' : able && stuck === able ? 'noway' : ph.strike ? 'strike' : ph.go ? 'go' : ph.sail ? 'sail' : ph.back ? 'back' : ph.gun ? 'soft' : 'ready';
 }
 /** The Theater commander group g is under, with g's entry in it: [t, entry], or null. */
 function staffWarGroup(g) {
   const F = S.players[g.owner].staff, t = F && F.t;
-  if (!t || !t.on || g.ord.tb !== t.b) return null;
-  const e = t.gs.find((q) => q[0] === g.id && q[1] === t.b);
-  return e ? [t, e] : null;
+  if (!t || !t.on || !g.ord.tb) return null;
+  const e = t.gs.find((q) => q[0] === g.id), f = e && (e[4] ? t.fr && t.fr[e[4] - 1] : t);
+  if (!f || g.ord.tb !== f.b || e[1] !== f.b) return null;
+  return [{ b: f.b, gs: t.gs.filter((q) => q[4] === e[4]) }, e];
+}
+/**
+ * Army g can't walk to base f: over the water, then. By a Port of ours it can walk to with a Ferry of its own, to the shore nearest the target that no
+ * enemy gun reaches and that the target can be walked to from. The army waits by the Port (its order for as long: Defend area), the Ferries carry it over
+ * a load at a time (staffCross), and ashore it goes on with its attack. True if it is on its way.
+ */
+function staffSail(p, t, f, g) {
+  if (!g || g.paused || (t.lz && t.lz.some((q) => q[0] === g.id))) return false;
+  const us = agMembers(g).filter((u) => !u.inside && !u.grpNew && isArmy(u)), b = getE(f.b), W = STAFF.war.land;
+  if (us.length < W.few || !b || b.dead || !S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].ferry)) return false;
+  const m = cmdMiddle(us), zones = new Set(), comp = seaNet().comp, near = us.slice().sort((a, c) => dist2(a.x, a.y, m.x, m.y) - dist2(c.x, c.y, m.x, m.y) || a.id - c.id)[0], z0 = S.zone[tIdx(Math.floor(near.x), Math.floor(near.y))];
+  for (let j = b.y - 2; j <= b.y + 2; j++) for (let i = b.x - 2; i <= b.x + 2; i++) if (inMap(i, j) && walkable(tIdx(i, j)) && S.terrain[tIdx(i, j)] === T_GROUND) zones.add(S.zone[tIdx(i, j)]);
+  zones.delete(z0);
+  if (!zones.size) return false;
+  let best = null, bd = Infinity;
+  for (const q of S.buildings) {
+    if (q.dead || !q.built || q.owner !== p || !BDEFS[q.type].port || !S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].ferry && (u.inside === q.id || (u.home === q.id && !u.inside)))) continue;
+    const at = cmdTile(p, q.x, q.y, z0, false, 4), docks = portComps(q);
+    if (!at) continue;
+    for (let j = b.y - W.reach; j <= b.y + W.reach; j++) for (let i = b.x - W.reach; i <= b.x + W.reach; i++) {
+      if (!inMap(i, j)) continue;
+      const k = tIdx(i, j), d = dist(i, j, b.x, b.y), v = d + dist(i, j, q.x, q.y) * 0.25 + dist(m.x, m.y, q.x, q.y) * 0.5;
+      if (d < W.clear || v >= bd || S.terrain[k] !== T_GROUND || S.bAt[k] || !zones.has(S.zone[k]) || !walkable(k)) continue;
+      if (!portDocks(i, j).some((w) => docks.includes(comp[w])) || cmdGunsAt(p, i + 0.5, j + 0.5, 1.5).length) continue;
+      bd = v; best = [i, j, at[0], at[1], q];
+    }
+  }
+  if (!best || agSetOrder(g, 'defend', [[best[2], best[3]]], AGROUP.radii[0])) return false;
+  (t.lz = t.lz || []).push([g.id, best[0], best[1], best[2], best[3], Math.floor(S.time)]);
+  const e = t.gs.find((q) => q[0] === g.id); if (e) e[1] = e[2] = e[3] = 0;
+  delete t.seaT;
+  postMsg(p, `The ${g.name} crosses the water by Ferry, and lands near the enemy ${BDEFS[b.type].name}.`, best[0], best[1]);
+  return true;
+}
+/** Is unit u of a crossing army ashore already, on the beach it was landed on? (It stays there till the others have come: agTick.) */
+function staffAshore(g, u) {
+  const F = S.players[g.owner].staff, t = F && F.t, r = t && t.lz && u.task && u.task.type === 'hold' && t.lz.some((q) => q[0] === g.id) ? rallyById(u.task.rally) : null;
+  return !!r && !r.grp && r.landing !== undefined;
+}
+/** A step of army z[0]'s crossing: Ferries tied up near where it waits take a load each; once all are ashore (or no more can come) it attacks. */
+function staffCross(p, t, z) {
+  const [id, x, y, mx, my, since] = z, g = agById(id), W = STAFF.war.land, now = S.time, us = agMembers(g).filter((u) => !u.grpNew && isArmy(u));
+  const over = us.filter((u) => staffAshore(g, u)), sea = us.filter((u) => u.ferryWait || (u.task && u.task.type === 'board')), left = us.filter((u) => !over.includes(u) && !sea.includes(u));
+  const fs = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].ferry), tired = now - since > W.give;
+  const go = left.filter((u) => !u.inside && botArmed(u) && agFree(u) && u.hp >= u.maxHp * 0.5);
+  const most = over.length >= W.few && over.length >= us.length * 0.7; // (most of it over: it doesn't stand there waiting for the last few)
+  let sent = 0;
+  if (!tired && !most) for (const f of fs) {
+    if (!go.length) break;
+    const h = f.inside ? getE(f.inside) : null;
+    if (!h || dist2(h.x, h.y, mx, my) > 36 || landingBlocked(p, f, x, y)) continue;
+    const near = go.filter((u) => dist2(u.x, u.y, h.x, h.y) <= W.near * W.near), n = Math.min(ferryCap(p), near.length);
+    if (!n || (n < Math.min(ferryCap(p), go.length) && now - since < 30)) continue; // (a full load, unless they are long in coming)
+    const load = near.sort((a, c) => dist2(a.x, a.y, h.x, h.y) - dist2(c.x, c.y, h.x, h.y) || a.id - c.id).slice(0, n);
+    for (const v of ferryAboard(f)) v.ferryWait.ferry = 0; // (the line's passengers get off and wait for the next sailing)
+    f.aboard = [];
+    for (const u of load) { suitUp(u); u.path = null; u.march = 0; u.task = { type: 'board', port: h.id, ferry: f.id }; go.splice(go.indexOf(u), 1); }
+    f.landing = { x, y, phase: 'gather', since: now, n };
+    ferryChanged(); sent++; z[5] = Math.floor(now); // (the time to give up is counted from the last load)
+  }
+  if (sent || (sea.length && !(tired && now - since > W.give * 2))) return;
+  if (left.length && fs.length && !tired && !most) return;
+  t.lz = t.lz.filter((q) => q !== z); if (!t.lz.length) delete t.lz;
+  delete t.seaT;
+  if (over.length < W.few) { const e = t.gs.find((q) => q[0] === id), f = e && staffFronts(t)[e[4]]; if (f) (t.no = t.no || []).push([f.b, Math.floor(now)]); return; } // (nothing came of it: elsewhere)
+  for (const u of us) if (!over.includes(u)) { delete u.grp; if (u.task && u.task.type === 'hold' && u.task.rally === g.flag) callBack(u); } // (those left behind are free again)
+  postMsg(p, `The ${g.name} is ashore: ${over.length} robots.`, x, y, 'good');
+}
+/** The player's other armies on a Push at the very building army g is after (none of them led by the Theater commander). */
+function staffSame(g) {
+  if (!g.ord || !g.ord.tb) return [];
+  return agList(g.owner).filter((h) => h !== g && !h.paused && h.ord && h.ord.goal === 'push' && h.ord.tb === g.ord.tb && h.ord.say !== 'noway' && !staffWarGroup(h));
+}
+/** What those add to army g when it weighs whether to set off: the ones on their way or fighting there, and the ones gathered and ready. (Two armies, each too weak alone, waited for ever: Dec 30 2026.) */
+function staffPartners(g) {
+  let p = 0;
+  for (const h of staffSame(g)) {
+    const o = h.ord, us = agMembers(h).filter((u) => !u.grpNew && !u.inside && u.task);
+    if (o.ph === 'go' || o.ph === 'strike') p += cmdStrength(us.filter((u) => u.task.go));
+    else if (o.ph === 'gather' && o.m) { const [x, y] = agPt(o.m), L = us.filter((u) => dist2(u.x, u.y, x, y) <= 25 && botArmed(u)); if (L.length * 2 >= us.length) p += cmdStrength(L); }
+  }
+  return p ? { p, wait: false } : null;
 }
 /** Army g stands ready with strength `mine` (cmdPush). With others under the Theater commander: { p: theirs, ready or in it, wait: some are still gathering }. */
 function staffJoint(g, mine) {
   const X = staffWarGroup(g);
-  if (!X || X[0].gs.length < 2) return null;
+  if (!X) return staffPartners(g);
+  if (X[0].gs.length < 2) return null;
   const now = Math.floor(S.time);
   X[1][2] = Math.round(mine * 10); X[1][3] = now;
   let p = 0, wait = false;
@@ -42738,18 +42942,25 @@ function staffJoint(g, mine) {
   }
   return { p, wait };
 }
-/** The strength of the Theater commander's other armies that fight beside g, round `at`. */
+/** Is another army that goes for the same target still on its way there? (The first one there waits for it a moment: one after the other they are beaten one by one.) */
+function staffLate(g) {
+  const X = staffWarGroup(g), L = X ? X[0].gs.filter((e) => e !== X[1] && e[1] === X[0].b).map((e) => agById(e[0])) : staffSame(g);
+  return L.some((h) => h && !h.paused && h.ord.ph === 'go' && h.ord.way && agMembers(h).some((u) => u.task && u.task.go));
+}
+/** The strength of the other armies after the same target (the Theater commander's, or staffSame) that fight beside g, around `at`. */
 function staffBeside(g, at) {
-  const X = staffWarGroup(g);
-  if (!X || X[0].gs.length < 2) return 0;
-  const ids = new Set(X[0].gs.map((e) => e[0]).filter((id) => id !== g.id)), r2 = CMD.near * CMD.near;
+  const X = staffWarGroup(g), L = X ? X[0].gs.map((e) => e[0]).filter((id) => id !== g.id) : staffSame(g).map((h) => h.id);
+  if (!L.length) return 0;
+  const ids = new Set(L), r2 = CMD.near * CMD.near;
   return cmdStrength(S.bots.filter((u) => !u.dead && !u.inside && u.owner === g.owner && ids.has(u.grp) && dist2(u.x, u.y, at.x, at.y) <= r2));
 }
 /** Is a save's Theater commander t one the game could have made? */
 function staffWarOk(t, o, int, opt, pairs, big) {
   const job = (q) => Array.isArray(q) && q.length === 3 && ownKey(STAFF_SEA, q[0]) && int(q[1], -1, o.W - 1) && int(q[2], -1, 9999);
   return !!t && typeof t === 'object' && int(t.on, 0, 1) && int(t.st, 0, 2) && int(t.co, -1, o.players.length - 1) && int(t.x, -1, o.W - 1) && int(t.y, -1, 9999) && int(t.b, 0, big) && staffWarSays.includes(t.say) &&
-    typeof t.was === 'string' && /^m?a?s?$/.test(t.was) && Array.isArray(t.gs) && t.gs.length <= AGROUP.max && t.gs.every((e) => Array.isArray(e) && e.length === 4 && e.every((v) => int(v, 0, big))) &&
+    typeof t.was === 'string' && /^m?a?s?$/.test(t.was) && Array.isArray(t.gs) && t.gs.length <= AGROUP.max && t.gs.every((e) => Array.isArray(e) && (e.length === 4 || (e.length === 5 && int(e[4], 0, (t.fr || []).length))) && e.every((v) => int(v, 0, big))) && opt(t.gd, 0, 1) && opt(t.hg, 0, big) &&
+    (t.fr === undefined || (Array.isArray(t.fr) && t.fr.length > 0 && t.fr.length < STAFF.war.fronts && t.fr.every((f) => !!f && int(f.co, 0, o.players.length - 1) && int(f.b, 0, big) && int(f.x, 0, o.W - 1) && int(f.y, 0, o.H - 1) && opt(f.nw, 0, big)))) &&
+    (t.lz === undefined || (Array.isArray(t.lz) && t.lz.length > 0 && t.lz.length <= AGROUP.max && t.lz.every((q) => Array.isArray(q) && q.length === 6 && int(q[0], 1, big) && int(q[1], 0, o.W - 1) && int(q[2], 0, o.H - 1) && int(q[3], 0, o.W - 1) && int(q[4], 0, o.H - 1) && int(q[5], 0, big)))) &&
     pairs(t.no) && opt(t.nw, 0, big) && opt(t.seaT, 0, big) && (t.sg === undefined || job(t.sg)) && (t.ss === undefined || (typeof t.ss === 'string' && t.ss.length < 40 && /^[a-z]+,-?\d+,-?\d+$/.test(t.ss))) && (!t.on || (t.co >= 0 && t.x >= 0 && t.y >= 0 && !!t.sg));
 }
 
@@ -42761,7 +42972,7 @@ function staffHash(int, str) {
     if (!F) continue;
     int(-171); int(P.id);
     for (const k of ['m', 'a', 's']) { const c = F[k]; int(c.on); int(c.aims || 0); int(c.keep || 0); int(c.back || 0); int(c.open); str(c.say); int(c.at || 0); int(c.wt || 0); }
-    if (F.t) { const t = F.t; int(t.on); int(t.co); int(t.x); int(t.y); int(t.b); int(t.st); str(t.was); str(t.say); for (const e of t.gs) for (const v of e) int(v); for (const e of t.no || []) for (const v of e) int(v); str(t.ss || ''); int(t.seaT || 0); int(t.nw || 0); }
+    if (F.t) { const t = F.t; int(t.on); int(t.co); int(t.x); int(t.y); int(t.b); int(t.st); str(t.was); str(t.say); for (const e of t.gs) for (const v of e) int(v); for (const e of t.no || []) for (const v of e) int(v); str(t.ss || ''); int(t.seaT || 0); int(t.nw || 0); int(t.gd || 0); int(t.hg || 0); for (const f of t.fr || []) { int(f.co); int(f.b); int(f.x); int(f.y); int(f.nw || 0); } for (const e of t.lz || []) for (const v of e) int(v); }
     int(F.s.x); int(F.s.y); str(F.s.goal); int(F.s.go || 0); int(F.m.nk ? F.m.nk.b : 0); int(F.m.hb ? F.m.hb.length : 0); int(F.a.fk ? F.a.fk[0] : 0); int(F.a.rd ? F.a.rd.length : 0);
   }
 }

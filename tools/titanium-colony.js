@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const js = (f) => path.join(__dirname, '..', 'js', f + '.js');
-const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'titanium', 'plate', 'parts', 'missions', 'orders', 'lockstep'];
+const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'titanium', 'plate', 'parts', 'juggernaut', 'missions', 'orders', 'lockstep'];
 const script = new vm.Script(files.map((f) => fs.readFileSync(js(f), 'utf8')).join('\n'), { filename: 'game.js' });
 
 /** A game of its own (every script but the screen's). */

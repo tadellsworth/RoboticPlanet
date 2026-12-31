@@ -820,8 +820,9 @@ only for this map (`ensureTownArt`: `art/town/town-art.js` and the pictures of t
 (so `TOWN_KINDS` heights are the art's); a building whose picture covers one of your robots (or one selected) fades
 (`townHides`: the robot drawn before it, a point of its body on the building's solid pixels, `townSprite` and
 `artMask`, so never its neighbor); a tap picks a building by its picture too, upper floors and roof included, the
-one in front where they overlap (`townAtTap`; a robot drawn in front of it first). The ground, shadows (one
-layer), lamps, sentries, haze and the name are drawn in code. The mission **Passenger Town** (First Contact)
+one in front where they overlap (`townAtTap`; a robot drawn in front of it first). The ground (one picture, shadows and
+all), lamps and sentries are drawn from rendered pieces (`art/town/st-*`, `sentry-*`; a sentry turns toward the robot it shoots), the haze and the
+name in code. The mission **Passenger Town** (First Contact)
 teaches it (and joining a road to the avenue). `node tools/city-test.js [--games n minutes] [--only k]` checks the
 layouts for two, three and four (symmetry and fairness, joined, the avenues, the Trade Posts), stripping, sentries (and
 the Murmur), the save (and an older one) and AI games with two, three and four colonies.
@@ -1657,8 +1658,13 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **The Theater commander** (`staffWar`, by the three above; `staff.t`; the owner, Dec 30 2026). One order, `theater(building, hard, armies)`, puts every ticked army under a Push at the same
   building, turns the other three on (`was`: off again after) and gives the ships a job there (`ss`). Building gone, `staffWarNext` picks the next, up to the Command Base. `staffJoint`
   in `cmdPush` lets its armies count each other's strength and set off together; `staffBeside` counts them in a fight. Missiles fall while the armies still gather. An army whose order is no
-  longer the one it gave is its player's again. `node tools/staff-war-bench.js <seed> <war|apart>` plays the same battle with and without it: six seeds Dec 30, won 6 of 6 in 90 to 129 s against
-  5 of 6 in 109 to 285 s, no bomber lost either way.
+  longer the one it gave is its player's again. It attacks up to `STAFF.war.fronts` bases at once (`t.fr`, the fifth argument of the order; an entry's fifth number in `gs` is its base; `staffWarAdd`, `staffWarDrop`),
+  leaves guards at home (`t.gd`, order `staff t back`; `staffGuards`) and lands armies that can't walk there (`staffSail` picks the Port and the beach, `staffCross` loads the Ferries and waits for
+  most of the army; `t.lz`; until then the army has Defend area by the Port, and those ashore stay on the beach, `staffAshore`). Without it, armies pushing at the same building count each other
+  (`staffSame`, `staffPartners`), and either way the first one there waits up to `STAFF.war.late` s for the other (`staffLate`).
+  `node tools/staff-war-bench.js <seed> <war|apart|alone>` plays the same battle three ways, nine maps (seeds 21 to 30 but 24), Dec 30: under the Theater commander all 9 won in 84 to 199 s; each army, the Missiles and the
+  bombers under their own commanders all 9 in 84 to 289 s; with nobody leading the Missiles and bombers 3 of 9. No bomber was lost to Flak. `node tools/staff-sea-bench.js <seed> <job> <led|hand>` does ships against
+  ships: five Destroyers hunting four sank 35 of 40 in ten games and lost none; on guard they sank 31 of 32 and lost 3, though four raiders still wreck a Port in seconds (two were stopped short of it in 4 games of 6); and `node tools/staff-pike-bench.js` Pikes (six against three to five: they win; six against six by the enemy's pens: they lose four for two, so they wait, `STAFF.pikes`).
 - **Fog of war** (`settings.fog`, `S.fog`, `FOG` at the end of js/sim.js; Custom Game → Advanced → Murmur, night and storms and Multiplayer, off by default, every map, not
   Horde). Every 10 ticks `fogTick` works out, in blocks of 2 tiles, what each colony and its allies see (`fogLook`, `fogSight`): ground once seen is a bit in
   `S.fog.seen[p]`, `u.fv` has a bit for each player who sees a robot now, `b.fk` one for each who has ever seen a building. Command Bases are known to all.
@@ -1845,7 +1851,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Grove Planter | A worker plants new stalk groves |
 | Smelter | 2 Ore + 2 Fiber → 3 **Alloy** (15 s; it keeps 6 of each on hand, `hopper`) |
 | Chip Fab | Crystal + Alloy → **Chip** |
-| Bot Foundry | Alloy + Chip → a new **Worker**, **Warbot**, **Bulwark**, **Torch**, **Skirmisher**, **Arc Caster** or **Railgunner** (and the vehicles) |
+| Bot Foundry | Alloy + Chip → a new **Worker**, **Warbot**, **Bulwark**, **Torch**, **Skirmisher**, **Arc Caster** or **Railgunner**, with Titanium on an **Ironback** (and the vehicles) |
 | Outpost | Holds a wide ring of land (buildings inside it can't be cut off; defenses can go there) and garrisons Warbots |
 | Pulse Turret | Turns to aim and shoots enemy bots, 5 tiles out, 5 a shot every 1.3 s, armor 20 (12 and 4 a shot before the November 2026 balance pass); uses Crystal as ammo (3 Cement, 3 Alloy) |
 | Bunker | A pillbox for 2 warbots who fire out (3½ tiles) with their own Ammo; armor 40 (was 32); claims no land; wrecked, not captured |
@@ -4505,7 +4511,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   made and used a minute (`goodRates`: the last two minutes), the net with *empty in m:ss*; its chain both ways
   (`ecChainSet`: up to the raw goods, down to where it ends) as a small diagram; **Made by** / **Used by**, every
   building with its state (`ecState`: working, waiting for an input, output full, unstaffed, no road, stopped, from its
-  status, `stallWhy` and `wantsStaff`), problems first, a page at a time, tap to go there; and its top problems.
+  status, `stallWhy` and `wantsStaff`; for Machine Parts, `partsUsers` and how long each building has left), problems first, a page at a time, tap to go there; and its top problems.
   **Whole economy**: every good a node (stock, made and used a minute; red when something waits and you have none,
   amber when it runs out within 5 minutes) in columns by how far it is from the raw goods, links from each input to
   its output for each kind of factory you have and on to four ends (Building sites, Robots, Upkeep, Guns), width by the
@@ -6965,9 +6971,22 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Drawn in code: the chest plate in its side's
     color on a robot in Plate (`plateDraw`, `PLATE_AT` in `js/plate.js`) and the cog lying on the roof of a building that runs by itself,
     gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`.
+  - **The Ironback** (`js/juggernaut.js`, `JUGG` and `BOTS.juggernaut` in `js/defs.js`): a slow siege tank on six legs from the Bot Foundry, open
+    with the Plate Mill (`jugWhy`). Eight rounds of parts, each with `JUGG.ti` Titanium (`jugNext`, `jugShort`, `jugRound`: 8 Alloy, 8 Chips, 16
+    Titanium in all); `most` 2 a colony, `places` 4 each under the robot limit. 100 health, half a warbot's speed, no battery. The turret
+    (`jugAim`, `jugFire`): reach 5, every 4 s, 10 damage and 35% of it within 0.8 tiles, 14 to a building, 18 to a fort; four side guns, none behind.
+    A Railgunner's slug does 70% more to it. **Cliffs** (`jugCliff`, `jugClimb`, `jugClimbing`): with `routeOpts`' `cliff` its paths cross one
+    level at a time, 10 s each, no firing and 1.5 times the damage meanwhile; whoever is within 9 tiles is told. Not High Relay's peak, and never
+    a rival's, which keeps to Ramps. **Harrow:** the slam hurts and doesn't stun, its gun does 75%, and `jugLure` has a Harrow go for the
+    one that shot it within 8 tiles. It takes on 16 Plate and hands it out (`jugPlate`), and is repaired standing by a building (`jugMend`).
+    **Rivals** from Commander up order one from 20 minutes in with an army of 12 and the Titanium in hand (`jugRival`, `JUGG.rival`), count one as 8
+    robots (`aiArmyOf`), rest their Plate Mill while they save for it (`jugSaving`), recycle Warbots for its places, and answer one with three Railgunners (`aiAnswers`). Its state is `u.j`, in the save and the fingerprint (`jugHash`,
+    `jugCheckSave`). **Measured** (Dec 30 2026, in the open): one beats 10 warbots with 8 health left and loses to 12, beats 2 Railgunners and
+    loses to 4, takes a Harrow from 240 to about 150 before it falls; two kill it and lose one. Drawing: `js/juggernaut-ui.js`. Test:
+    `tools/juggernaut-test.js`. Mission: *Ironback*.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
-    measure and the last step (the Stevedore): IDEAS.md, "Titanium, Plate and Machine Parts".
+    measure and what comes next: IDEAS.md, "Titanium, Plate and Machine Parts".
 - **Planetary events** (`EVENTS` in `js/defs.js`, `updateEvents` in `js/sim.js`; new-game option; in missions only with
   `events: true`, as in Trade Winds, whose setup brings the first one forward with `S.nextEvent`): the
   first after 8 minutes, then one every 5–8 minutes (2–3 in a mission, `MISSION_EVENT_GAP`), never one of the last two
@@ -8730,8 +8749,8 @@ clouds' drift (`natureCloudTime`).
   `drawNeeded`). Only with **Menu background** on **Planet** (`menuBg` /
   `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows its scenes, dark under the title, the console and the rail, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
-- **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): 25 colonies, two of them at war (`war`: `mscWar` keeps the attack coming, and in the Murmur's the colony fires a nuclear missile on its own base 90 s in, `MSCWAR.nuke`), that were played by the computer for 14 to 26 minutes and saved (`art/menu/<id>.gz`, 20 to 50 KB
-  each, 640 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Sunlit Reef, The Giant Forest, The Geode, The Salt Mirror, Stormhold and Orbital platforms. The camera drifts slowly along it while the scene stays, starting and ending at rest (`mscCam`).
+- **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): 26 colonies, two of them at war (`war`: `mscWar` keeps the attack coming, and in the Murmur's the colony fires a nuclear missile on its own base 90 s in, `MSCWAR.nuke`), that were played by the computer for 14 to 26 minutes and saved (`art/menu/<id>.gz`, 20 to 50 KB
+  each, 750 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Sunlit Reef, The Giant Forest, The Geode, The Salt Mirror, Stormhold and Orbital platforms. The camera drifts slowly along it while the scene stays, starting and ending at rest (`mscCam`).
   Most show a landmark. The game in a scene plays on. After `MSCENE.stay` (3 minutes) the picture fades out and the next one in, 1.5 s each; the order is
   shuffled, kept on the device (`terrafall.menuscenes`), and no scene comes twice until all have been seen (`mscPick`). The next one is fetched, unpacked, baked (`bakeSteps`) and drawn once out of sight
   (`mscWarm`), a piece a frame, while the last picture fades, and if its file or pictures aren't here yet the old scene stays. The night pictures of its buildings and robots come before it does (`mscLit`). A first visit opens in the Rust by day (`mscEasy`), so it needs hardly more pictures than before; later scenes fetch their own map's
@@ -9053,8 +9072,8 @@ art/contingency/          the four callsigns' emblems (renderer/post/contingency
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Contingency; tools/retake-pictures.js: Missions, Co-op scenarios; the Main Campaign's a crop of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/maps/                 the pictures on the Special maps' cards in the map picker, one a map (`pic` in js/defs.js; taken by tools/map-cards.js) (maps-art.js beside the one-file build)
 art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
-art/town/                 Passenger Town's buildings (renderer/blend/town_game.py; town-art.js lists them): loaded only
-                          for that map
+art/town/                 Passenger Town's buildings (renderer/blend/town_game.py; town-art.js lists them), streets and sentries
+                          (town_street.py; street-art.js): loaded only for that map
 tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
                           pictures (paint.py, sky.py), the outlines and places (lines.py), the atlas (atlas.py); data/ is the
                           land as small files for other tools; world_table.py makes the Global War's map of them (js/worldmap.js); finer.py

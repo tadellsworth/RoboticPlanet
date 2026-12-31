@@ -5011,6 +5011,7 @@ function advStep(dt) {
 function advNeeds(b, out) {
   if (typeof plateNeeds === 'function') plateNeeds(b, out);
   if (typeof partsNeeds === 'function') partsNeeds(b, out);
+  if (typeof jugNeeds === 'function') jugNeeds(b, out);
 }
 /** Their state in the game's fingerprint (hashState). */
 function advHash(int, num, str) {
@@ -5018,6 +5019,7 @@ function advHash(int, num, str) {
   if (typeof tiHash === 'function') tiHash(int, num, str);
   if (typeof plateHash === 'function') plateHash(int, num, str);
   if (typeof partsHash === 'function') partsHash(int, num, str);
+  if (typeof jugHash === 'function') jugHash(int, num, str);
 }
 /** Their fields in a save o (checkSaveIn): bad() refuses it. Asked of every save, with the switch on or off. */
 function advCheckSave(o, bad) {
@@ -5028,6 +5030,7 @@ function advCheckSave(o, bad) {
   if (typeof tiCheckSave === 'function') tiCheckSave(o, bad);
   if (typeof plateCheckSave === 'function') plateCheckSave(o, bad);
   if (typeof partsCheckSave === 'function') partsCheckSave(o, bad);
+  if (typeof jugCheckSave === 'function') jugCheckSave(o, bad);
 }
 
 /** The resources a building of `type` gathers: its own, plus for Ore Mines uranium in a Nuclear race and Titanium where it is in the game (those first). */
@@ -6256,7 +6259,7 @@ function addBot(owner, type, x, y) {
     task: null, carry: null, carryN: 0, hp: maxHp, maxHp,
     inside: 0, cd: 0, fight: 0, scanT: 0, idleT: 0, face: 0, busy: 0, bat: 100,
   };
-  if (type === 'warbot' || BOTS[type].flank || BOTS[type].railgun) bot.ammo = botMag(type, owner);
+  if (type === 'warbot' || BOTS[type].flank || BOTS[type].railgun || BOTS[type].jugg) bot.ammo = botMag(type, owner);
   if (botTank(type)) bot.gel = botTank(type, owner).cap;
   if (BOTS[type].shield) { bot.sh = refitVal(owner, type, 'shield'); bot.shAim = 0; }
   S.bots.push(bot);
@@ -6266,6 +6269,7 @@ function addBot(owner, type, x, y) {
 }
 
 function enterBuilding(bot, b) {
+  if (BOTS[bot.type].jugg) return; // (too big: js/juggernaut.js)
   bot.march = 0;
   bot.inside = b.id;
   bot.x = b.x + 0.5; bot.y = b.y + 0.5;
@@ -8455,6 +8459,7 @@ function taskRefs(task, id) {
 function killBot(bot, quiet) {
   if (bot.dead) return;
   if (S.contingency && !quiet && typeof contFell === 'function') contFell(bot); // (into a Crucible near by: js/contingency-units.js)
+  if (bot.j && !quiet && typeof jugFell === 'function') jugFell(bot); // (js/juggernaut.js)
   // A warbot carrying loot drops its crate where it falls (anyone's warbots can pick it up).
   if (bot.loot && typeof addLoot === 'function' && inMap(Math.floor(bot.x), Math.floor(bot.y))) { addLoot(Math.floor(bot.x), Math.floor(bot.y), { [bot.loot]: 1 }); bot.loot = null; }
   // A Crawler wrecked on the move spills the goods it was carrying. (A plane's load is lost with it.)
@@ -9481,7 +9486,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
         if (d.pts.length < G1[0] || d.pts.length > G1[1] || !id(d.tb) || !id(d.sub ?? 0) || !id(d.tg ?? 0) || !int(d.st, 0, 2) || !int(d.sh, 0, 100) || !CMD_GOALS[d.goal].phs.includes(d.ph) || !ownKey(CMD_SAYS, d.say)) bad();
         if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way ? d.way.length : 48) - 1)) || (d.ph === 'go' && !d.way)) bad();
         if ((d.bad != null && !(Array.isArray(d.bad) && d.bad.length <= 6 && d.bad.every((q) => Array.isArray(q) && q.length === 3 && pt(q.slice(0, 2)) && Number.isFinite(q[2])))) || (d.told != null && !(obj(d.told) && Object.values(d.told).every(Number.isFinite)))) bad();
-        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr', 'wyT'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
+        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr', 'wyT', 'laT'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
         if ((d.dr != null && !(d.goal === 'push' && Array.isArray(d.dr) && d.dr.length && d.dr.length <= CMD.drawn.most && d.dr.every(pt))) || (d.dw != null && !(d.dr != null && int(d.dw, 1, 2))) || !n(d.dT, -1e9, 1e9)) bad(); // (Push: the path drawn for it)
         // (Harass: the colony it raids and its packs; a request open, and what it has been told to leave be)
         const tile = (v) => v == null || int(v, -1, o.W * o.H - 1), ids = (v, most) => Array.isArray(v) && v.length <= most && v.every(id);

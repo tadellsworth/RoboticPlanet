@@ -29,7 +29,7 @@ const lmArtKey = (key) => /^lm-/.test(key); // (as js/landmarks.js: LANDMARK_ART
 const spaceArtKey = (key) => /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^(flagship|line|shuttle|dropship|gunship|mod|grave|rock)(-[a-zA-Z\d-]+)?-(paint|form)$|^obox(-up)?(@\d)?$|^orb-(seg|hinge|truss|soil|tray|plate|wear|rim|cap|rubble)$|^hull-orb-(face|lamps)$|^grave-(hulk|arbdeck|rim|skirt|heap)$|^hull-grave-(face|lamps)$|^rock-(plain|ore|crystal)(-[23])?-turn$/.test(key); // (as js/space.js: SPACE_ART)
 // Titanium's art likewise (dist/titanium-art.js: the Plate Mill, the Machine Shop, the three goods' icons, and each time of
 // day's re-lit set: loaded in a game with Titanium on, ensureAdvArt in js/render.js).
-const advArtKey = (key) => /^(platemill|machineshop|basetruck)(-|@)|^icon-(titanium|plate|mparts)$/.test(key); // (as js/render.js: ADV_ART)
+const advArtKey = (key) => /^(platemill|machineshop|basetruck|juggernaut)(-|@)|^icon-(titanium|plate|mparts)$/.test(key); // (as js/render.js: ADV_ART)
 // Caves under the map (dist/cave-<look>.js: ensureCaveArt in js/caves-ui.js, the looks a map needs).
 const CAVE_LOOKS = ['limestone', 'sandstone', 'geode', 'deep'], caveData = {};
 const caveLookOf = (key) => CAVE_LOOKS.find((l) => key.startsWith('cave-' + l + '-')) || null;
@@ -174,9 +174,10 @@ let townBytes = 0;
 {
   const sb = { window: {} };
   vm.runInNewContext(read('art/town/town-art.js'), sb);
+  vm.runInNewContext(read('art/town/street-art.js'), sb); // (its streets and sentries)
   const A = sb.window.TOWN_ART, data = {};
   for (const f of fs.readdirSync(path.join(root, 'art/town'))) if (f.endsWith('.webp')) data[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/town', f)).toString('base64')}`;
-  const js = `window.TOWN_ART = ${JSON.stringify({ ...A, data })};\n`;
+  const js = `window.TOWN_STREET = ${JSON.stringify(sb.window.TOWN_STREET)};\nwindow.TOWN_ART = ${JSON.stringify({ ...A, data })};\n`;
   fs.writeFileSync(path.join(root, 'dist', 'town.js'), js);
   townBytes = js.length;
 }

@@ -264,7 +264,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   gupbegin: 2, guppulse: 1.2, gupecho: 1.2, gupanswer: 5,
   sundercharge: 2, sunderthud: 0.12, sunderfire: 1, sunderquake: 0.8,
   deepstage: 3, atmosstage: 4, stormbolt: 1,
-  harrow: 4, harrowslam: 1.5, harrowdown: 4, lanterndown: 1,
+  harrow: 4, harrowslam: 1.5, harrowdown: 4, lanterndown: 1, juggun: 0.25, jugclimb: 0.8, jugdown: 1,
   torpfire: 0.12, torphit: 0.12, castoff: 0.5, dock: 0.5, engoff: 0.3, engon: 0.3, subsink: 0.5, seastone: 0.8,
   icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
   reefbreak: 0.2, reefstuck: 1.5, tideturn: 8, // (The Sunlit Reef)
@@ -901,6 +901,27 @@ function sfx(name, dest, y, dur) {
       _noise(0.08, 0.2, { type: 'lowpass', freq: 1400, attack: 0.001, dest: D });
       _noise(1.1, 0.12, { type: 'lowpass', freq: 380, to: 90, attack: 0.01, delay: 0.02, dest: D });
       _tone(46, 0.7, 'sine', 0.16, 28, 0.0, D);
+      break;
+    // The Ironback: its heavy gun (two booms and a long roll), its feet finding a hold in a cliff, its fall.
+    case 'juggun':
+      // (Two pairs, JUGG.gun.gap apart, like a battleship's main guns: a hard crack, a deep boom that shakes, a long roll after.)
+      for (const [w, l] of [[0, 1], [0.42, 0.9]]) {
+        _noise(0.07, 0.2 * l, { type: 'lowpass', freq: 1900, attack: 0.001, delay: w, dest: D });
+        _noise(1.3, 0.2 * l, { type: 'lowpass', freq: 520, to: 60, attack: 0.004, delay: w, dest: D });
+        _tone(62, 1.1, 'sine', 0.26 * l, 24, w, D);
+        _tone(96, 0.35, 'triangle', 0.1 * l, 36, w, D);
+      }
+      _noise(2.8, 0.085, { type: 'lowpass', freq: 260, to: 55, attack: 0.25, delay: 0.55, dest: D });
+      _noise(1.6, 0.045, { type: 'lowpass', freq: 420, to: 80, attack: 0.12, delay: 1.15, dest: D }); // (it comes back off the hills)
+      break;
+    case 'jugclimb':
+      _tone(58, 0.3, 'sine', 0.12, 34, 0, D);
+      _noise(0.12, 0.07, { type: 'lowpass', freq: 700, attack: 0.002, dest: D });
+      _noise(0.7, 0.05, { type: 'bandpass', freq: 900, to: 420, q: 0.7, attack: 0.05, delay: 0.1, dest: D }); // (loose stone)
+      break;
+    case 'jugdown':
+      blast(D, { size: 1.2, far, gain: 0.55, deep: true });
+      _tone(52, 0.9, 'sine', 0.16, 24, 0.35, D); _noise(0.5, 0.1, { type: 'lowpass', freq: 500, to: 120, attack: 0.004, delay: 0.35, dest: D });
       break;
     // A warship's main gun: the crack of it, its thump, and a short roll over the water; and a Coastal Battery's, far heavier:
     // a deep, slow boom and a long roll. (navalShell, js/sim.js: a shell coming down is 'shellhit'.)

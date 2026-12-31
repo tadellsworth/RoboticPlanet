@@ -374,7 +374,7 @@ const ORDERS = {
   foundryOrder(p, id, k, d) {
     const b = ownB(p, id); if (!b || b.type !== 'foundry' || !ownKey(BOTS, k) || BOTS[k].magpod || (S.ocean && seaBotOff(k))) return;
     b.orders = b.orders || {};
-    b.orders[k] = d === 0 ? 0 : clamp((b.orders[k] || 0) + (d | 0), 0, 99);
+    b.orders[k] = d === 0 ? 0 : clamp((b.orders[k] || 0) + (d | 0), 0, BOTS[k].jugg ? (typeof jugLeft === 'function' ? jugLeft(p, b) : 0) : 99);
     if (!hasOrders(b)) delete b.orders;
   },
   /** Move bot kind k up (d = -1) or down in the Foundry's build order, past the kinds not in `shown`. */
@@ -584,6 +584,7 @@ const ORDERS = {
       return result;
     };
     let s = spec || {};
+    if (s.i == null || s.j == null) s = { ...s, i: undefined, j: undefined }; // (half a tile is none: a null would count as 0, and stand as such in a ride's or a save's tile)
     // (A front's army, picked by F or its card (js/fronts.js), sent: the Standing Orders mission counts it.)
     if (s.front && units.some((u) => isArmy(u)) && S.players[p] && S.players[p].stats) S.players[p].stats.frontSent = (S.players[p].stats.frontSent || 0) + 1;
     // (Space: Gunships in the selection take the order as craft do, and a Dropship picked with robots lands them: spaceCommand.)
@@ -1062,7 +1063,7 @@ const ORDERS = {
   /** The Missile commander's question about a nuclear launch answered: launch, or not now. '' or why not. */
   staffNuke(p, yes) { return human(p) ? staffNuke(p, !!yes) : 'No.'; },
   /** The Theater commander: p's armies gids, Missiles, bombers and ships all at enemy building bid and its base, as hard as st (0 Careful, 1 Balanced, 2 Bold). '' or why not. */
-  theater(p, bid, st, gids) { return human(p) ? staffWarStart(p, bid | 0, st | 0, Array.isArray(gids) ? gids : []) : 'No.'; },
+  theater(p, bid, st, gids, add) { return human(p) ? staffWarStart(p, bid | 0, st | 0, Array.isArray(gids) ? gids : [], !!add) : 'No.'; },
 };
 
 /* ------------------------------------------------------------------ what an order may hold
@@ -1133,7 +1134,7 @@ const ORDER_ARGS = {
   hubLink: 'n n', hubOff: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
-  staff: 'm|a|s|t on|aims|keep|back|open|hard n', theater: 'id n ids', staffSea: 'guard|escort|hunt|hold|block|shell n? n?', staffNuke: 'on', bombRoad: 'id n n',
+  staff: 'm|a|s|t on|aims|keep|back|open|hard n', theater: 'id n ids on?', staffSea: 'guard|escort|hunt|hold|block|shell n? n?', staffNuke: 'on', bombRoad: 'id n n',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
   strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', reefShot: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', deck: 'n n', takeCover: '', deckLegs: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', basePack: '', baseDrive: 'n n', baseMove: 'n n', baseSet: '', deploy: 'id', yardAdd: 'id',

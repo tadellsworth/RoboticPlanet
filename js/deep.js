@@ -976,6 +976,7 @@ function ucRoadPlan(p, id) {
 function ucRoadWhy(p, T) {
   const C = ugCaveAt(T.p[0]), mine = (S.tunnels || []).filter((o) => o.o === p && !o.nat && o.op && [o.p[0], o.p[o.p.length - 1]].some((t) => ugRow((t / S.W) | 0) && ugCaveAt(t) === C)), no = 'No road can reach it yet: ';
   if (!mine.length) return `${no}bore a tunnel into the cave above first, then lay road through it.`;
+  if (mine.some((o) => tunOpen(o) && tunRoad(o))) return `${no}your tunnel has road, but it does not join your Command Base to the way down. Lay road from both portals. Build an Outpost where the ground is not yours.`;
   if (mine.some(tunOpen)) return `${no}lay road through your tunnel into the cave above first (click its portal).`;
   return mine.some((o) => !(o.cv && o.cv.length)) ? 'No road can reach it: a portal of your tunnel into the cave above is gone. Build a new Tunnel Portal on that closed end (Build, Move), then lay road through it.'
     : 'No road can reach it: your tunnel into the cave above has caved in. Click its portal to see how it is being cleared.';

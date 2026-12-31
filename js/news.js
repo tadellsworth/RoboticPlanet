@@ -18,7 +18,9 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-30', when: 'December 30', title: 'The Murmur remade, new commanders, skins and The Sunlit Reef', items: [
+  { at: '2026-12-30', when: 'December 30', title: 'The Ironback, the Murmur remade, new commanders, skins and The Sunlit Reef', items: [
+    ['The Ironback', 'A slow siege tank that climbs cliffs, worth about nine warbots. It costs 16 Titanium: turn Titanium on in Custom Game, or play the mission Ironback.', { card: 'juggernaut', name: 'Ironback', line: 'A siege tank that climbs cliffs' }],
+    ['Clearer advice on roads to the Underway', 'When your tunnel has road but does not join your base to the way down, the game now says so.', 'small'],
     ['The Murmur, remade', 'All six have new bodies, new movement and new voices. They stand, look at you, strike and fall.', { card: 'murmur', name: 'The Murmur', line: 'New bodies and new voices' }],
     ['The Lantern', 'A Murmur that flies. In Horde, on Commander and Warlord, it crosses your Walls to drain your power, so build Flak Guns.', { card: 'lantern', name: 'The Lantern', line: 'Flies over Walls in Horde' }],
     ['The Deep', 'Murmur nests have a new look. Count the white hands to tell the level: one, two, then a full ring of fingers.', 'small'],
@@ -28,7 +30,13 @@ const NEWS = [
     ['Murmur medals', 'All ten are redrawn from the real creatures, and there is a new one: kill a Lantern to earn it.', 'small'],
     ['Horde medals', 'Ten new medals: one for a win on each level, and five for hard things, such as clearing wave 40. Each has its achievement.', 'small'],
     ['Seven war medals redrawn', 'General, Warmaster, Kingbreaker, Iron Legion, Doomsday, Godslayer and One Colony Left have new art.', 'small'],
+    ['Passenger Town\'s streets', 'New paving, sidewalks, planted islands and street lamps. The roof sentries are redrawn too, and turn to face what they shoot.', 'small'],
+    ['Machine Parts in the Economy panel', 'Used by now lists every building that runs on them and how long each has left.', 'small'],
     ['Theater commander', 'Pick an enemy base. It sends your armies, Missiles, bombers and ships at it as one, until that colony falls.', { card: 'staff', name: 'Commanders', line: 'One leads your whole war' }],
+    ['Attack several bases', 'The Theater commander can attack up to three bases at once, one army or more at each.', 'small'],
+    ['Landings by sea', 'If your army can\'t walk to the target, the Theater commander sends it across by Ferry. You need a Port and a Ferry.', 'small'],
+    ['Guards at home', 'Tick it in the Theater commander\'s menu and one robot in five stays to defend your Command Base.', 'small'],
+    ['Smarter commanders', 'Armies sent at the same target go in together, and ships on guard meet enemy warships before they reach your port.', 'small'],
     ['Missile, Air and Sea commanders', 'They fire your Silos, send your bombers and lead your warships and submarines. Tick what to go for at the top right. Nuclear launches always ask you first.', 'small'],
     ['Commanders back up your armies', 'When an army with a commander attacks, Missiles and bombs hit the guns in front of it and cut the road behind them.', 'small'],
     ['Armies that march in order', 'A commander on Push sets off sooner, keeps Bulwarks in front and Railgunners behind, and avoids or destroys new Mortar Pits on the way.', 'small'],

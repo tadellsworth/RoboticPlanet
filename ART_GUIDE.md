@@ -1731,7 +1731,7 @@ The light moves on by about two and a half of the day's twelve minutes while a s
 `blue` begins with a lit colony at night and ends in full morning light (good for a landmark at the end), `night` stays night. `dusk` soon gets too dark for violet, brown and red ground. Weather over 0.3 grays the picture.
 Buildings are lost in a dark ground without lamps, and a landmark at the start of a path must stand right of the title: at least 16 tiles from the map's left edge.
 
-**The set** (Dec 28 2026): 24 scenes, 690 KB. Two are at war (the owner's ask): `siege` (Emberwood, an army and Missiles) and `swarm` (the Polar Caps by night, the Murmur from every side, ended by a nuclear missile 90 seconds in). Their ground is torn up when the file is made (`warStage`, tools/menu-scenes.js) and the fight kept going while they show (`mscWar`, js/menuscenes.js). The rest: Two of the Rust by day (the first visit's), the other eleven regions, three on Ithaca I and the five special maps The Gray Sound, Under the Ice, The Giant Forest, The Geode and The
+**The set** (Dec 30 2026): 26 scenes, 750 KB. Two are at war (the owner's ask): `siege` (Emberwood, an army and Missiles) and `swarm` (the Polar Caps by night, the Murmur from every side, ended by a nuclear missile 90 seconds in). Their ground is torn up when the file is made (`warStage`, tools/menu-scenes.js) and the fight kept going while they show (`mscWar`, js/menuscenes.js). The rest: Two of the Rust by day (the first visit's), the other eleven regions, three on Ithaca I and the five special maps The Gray Sound, Under the Ice, The Giant Forest, The Geode and The
 Salt Mirror. Maps of size 2 with the "Lakes" shape give the best coasts; from about minute 16 the colonies have rail. Of the space maps, Orbital platforms is in it (its planet's picture comes with the scene, `mscOrbArt`, and its camera may look past the map's edge); the others are not.
 
 ### Batch 16: the Hollow, the Murmur's tunnels, and new Fiber and Oil (installed)
@@ -3903,7 +3903,7 @@ are drawn.
 Scrap, bones, stumps and the healing ground's grass have art since Batch 62 (the code drawing above is their fallback);
 keep any new leftovers flat on the ground and small, since they are baked at 32 px a tile and redrawn at 64 or 128 close up.
 
-### Batch 33: Passenger Town's buildings (installed; the ground drawn in code)
+### Batch 33: Passenger Town's buildings, streets and sentries (installed)
 
 The owner's art direction (Nov 22 2026): the mood of the dense sci-fi cities of *Industries of Titan*, not their
 content: our own buildings, in our camera view. A dense grid of blocks packed with mid-rise and taller buildings of
@@ -3956,14 +3956,29 @@ lots that town has, the stripped ones once stripping starts); in the one-file co
 render laid over it at the share the lights are on. A lot size the art doesn't have uses its kind's nearest, stretched
 across; with no art at all (still loading) a building is a plain block.
 
-**The rest is drawn in code** (`js/city.js`):
+**The streets, lamps and sentries** are rendered too (Dec 30 2026; `renderer/blend/town_street.py`, the same materials, light and view):
+
+    python town_street.py render <work> [name ...]   the 27 pictures (THREADS=1, four at once: a few minutes)
+    python town_street.py install <work>             art/town/st-*.webp, sentry-*.webp and street-art.js
+
+| File | What |
+| --- | --- |
+| `st-road`, `st-walk`, `st-plaza`, `st-paint` | Asphalt, sidewalk slabs, plaza paving and worn paint: 4 x 4 tiles at 64 px a tile, repeating without a seam. The game fills shapes with them |
+| `st-manhole`, `st-drain`, `st-patch1/2`, `st-crack1/2`, `st-weed1..3` | Wear on the street, each with its middle marked (`fl`) |
+| `st-fountain`, `st-planter`, `st-bench`, `st-median1/2` | A plaza's furniture; the curbed islands down the avenue (one planted, one dry) |
+| `st-lamp` | A street lamp, on its foot; its light is the game's |
+| `sentry-0` ... `sentry-7` | The roof sentry, an old white Accord security robot with cut corners, a blue band, a narrow cyan visor and its carbine, facing east and then around by way of north, 128 px a tile |
+| `st-lamp-g`, `sentry-0-g` ... | Its own lights alone (visor, strip, aerial), laid over it in the dark |
+| `street-art.js` | `window.TOWN_STREET`: each picture's px a tile, size and `fl`. In the one-file copy it is in `dist/town.js` too |
+
+**What the game draws with them** (`js/city.js`):
 
 | What | How it's drawn |
 |---|---|
-| Streets and lots (`townGroundCanvas`) | One picture of the whole town at 16 px a tile, made again only when a building comes down, its look changes or the roads on it change, drawn with the ground (graded with it at dusk and night): asphalt with grit, concrete block slabs with a pale curb and its shadow, dashed lane lines down every street, light thin zebra crossings, parking bays, plazas (paving grid, planters, a dry fountain), stripped lots. Roads on it (the avenues, old Accord roads, and any a colony lays) are cut out in the shape the map draws roads, so they show through. A square town (four colonies) fades out on all four sides; a round one (three) is clipped to its outline (`townEdge`) and fades out around it. Every building's shadow goes on it as one layer (where two fall together they don't darken twice), at 45%. |
+| Streets and lots (`townGroundCanvas`) | One picture of the whole town at 40 px a tile (`townGroundPx`: fewer for a big town, 9 million pixels at most), made again only when a building comes down, its look changes or the roads on it change, drawn with the ground (graded with it at dusk and night; halved copies when zoomed out): the rendered asphalt, block slabs with a stone curb and its shadow, dashed lane lines down every street and light thin zebra crossings in worn paint, patches, cracks, manholes, drains and weeds (the same every time), parking bays, plazas (paving, planters, benches, a dry fountain), stripped lots. Roads on it (the avenues, old Accord roads, and any a colony lays) are cut out in the shape the map draws roads, so they show through, with a planted island in the gap where four road tiles meet. A square town (four colonies) fades out on all four sides; a round one (three) is clipped to its outline (`townEdge`) and fades out around it. Every building's shadow goes on it as one layer (where two fall together they don't darken twice), at 45%. |
 | Buildings (`townDraw`) | The sprite for the time of day (halved copies for drawing it small; a few graded versions made a frame, kept while in use), sorted with the robots by their foot. A building in front of one of your robots (or one you've selected) fades to 35% while it's behind it. At night a few lit windows falter now and then. |
-| Sentries (`townSentryDraw`) | A squat white Accord security robot with a blue band and a lit cyan visor, on its look's `roof` mark; its armor bar once hit. |
-| The rest | The civic tower's beacon pulsing from dusk to dawn and a tower's red light blinking (on their marks), street lamps at the crossings (lit at night, with light pools), the WELCOME TO ITHACA sign (the landmarks' `lm-sign` art and glow) at each end, the haze (`townHaze`: a band over the town, thicker at the map's edges, banks of it drifting east) and the name in atlas lettering zoomed out. |
+| Sentries (`townSentryDraw`) | The rendered robot on its look's `roof` mark, lit for the time of day. It turns, an eighth at a time, toward the nearest robot in its reach, the one it shoots (`townSentryFace`: looks only); its armor bar once hit. |
+| The rest | The civic tower's beacon pulsing from dusk to dawn and a tower's red light blinking (on their marks), street lamps at the crossings (`st-lamp`, lit at night, with light pools), the WELCOME TO ITHACA sign (the landmarks' `lm-sign` art and glow) at each end, the haze (`townHaze`: a band over the town, thicker at the map's edges, banks of it drifting east) and the name in atlas lettering zoomed out. |
 
 ### The Walking Factory (installed)
 
@@ -5629,3 +5644,16 @@ side by side facing the viewer: they read as eyes. And the eight free unit ones 
 **The player card** (`art/card/`): `<id>.webp` is the same medal at 320, cropped as the 128 one is (the card shows it at 160, so sharp on fine screens); a
 medal with no picture here shows none on the card. `banner.webp`, 800 × 380, is the battle across the top, cut from a screenshot of the game's
 siege menu scene; the page fades its lower half into the card.
+
+### The Ironback (installed)
+
+`art/bots/juggernaut-*.webp`, with a set for the morning, evening and night. Rendered from a 3D model: `tank()` in `renderer/blend/stevedore.py`, look B of three (the
+owner's pick, Dec 30 2026: dark, squared off, a tank's hull on six short legs). `python3 renderer/blend/juggernaut_game.py jobs` lists the
+140 pictures, `render <out> <job…>` makes them (about 27 s each) and `install <out> art` crops, scales and names them. From above, nose to the right:
+
+- `hull@T-f0..7`: the hull and legs walking, 512 px for 2.88 tiles. T is 0 or 1, the team's color.
+- `turret@T`: the turret alone, 432 px for 2.4 tiles, turned by the game around a point a little behind its middle.
+- `up@T-f0..3`, `down@T-f0..3`: climbing a cliff up and down.
+- `wreck`: what is left of one, for 45 seconds.
+
+`js/juggernaut-ui.js` puts them together, with its shadow and bars. Loaded only in a game with Titanium on (`ADV_ART`).

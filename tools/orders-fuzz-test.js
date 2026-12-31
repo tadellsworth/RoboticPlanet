@@ -30,7 +30,7 @@
 const fs = require('fs'), path = require('path');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean), SHARE = +arg('share', 6), SLOW = process.argv.includes('--slow');
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'juggernaut', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 
 /* In each copy: the setting up, what an honest page sends, the wrong values, and the look at everybody else's things. */
 const LIB = `
@@ -66,6 +66,13 @@ const deepen = () => {
   const d = ucDigBy(PEOPLE[0]); d.w = UC.digSecs; d.pd = UC.digSecs / UC.digStep; step(60);
   const w = ucWays()[0], [ex, ey] = XY(w.p[1]), free = () => ugTiles(ucCave()).filter((t) => S.zone[t] === S.zone[w.p[1]] && !tunEndWhy(t) && !S.bAt[t] && !ugNatAt(t)).sort(by(ex, ey));
   for (const p of PEOPLE) { ugLearn(p, ucCave()); for (const type of ['outpost', 'tap', 'tap', 'tap', 'turret']) { const l = free(), b = addBuilding(p, type, ...XY(l[Math.min(l.length - 1, p === PEOPLE[0] ? 6 : 40)]), true); b.armor = 2; if (type === 'outpost') computeTerritory(); else if (type === 'tap') addBot(p, 'worker', ...XY(free()[0])).bat = 100; } }
+  // (road from the first one's own roads to its tunnel, and from there to the way down: Lay road has only the rest to do)
+  const T0 = S.tunnels.find((o) => o.o === PEOPLE[0] && !o.nat), L0 = getE(S.players[PEOPLE[0]].lander), q0 = PEOPLE[0], pave = (l) => { for (const t of l) if (!S.road[t] && !S.bAt[t]) { S.res[t] = 0; S.amt[t] = 0; S.road[t] = 1; S.pave[t] = 1; S.wown[t] = q0; } };
+  const way = (a, done) => { // (over ground, up and down by the Ramps, from tile a to the first that will do; through as few buildings as can be, and those go)
+    const from = new Map([[a, -1]]); let q = [a], late = []; while (q.length || late.length) { if (!q.length) { q = late; late = []; } const t = q.shift(); if (done(t)) { const l = []; for (let k = t; k >= 0; k = from.get(k)) l.push(k); return l; }
+      for (const d of [1, -1, W, -W]) { const n = t + d; if (n < 0 || from.has(n) || Math.abs((n % W) - (t % W)) > 1 || !walkable(n) || !canStep(t, n)) continue; from.set(n, t); (S.bAt[n] && !done(n) ? late : q).push(n); } } return []; };
+  const net = roadNet(q0).comp, home = new Set(buildingNets(L0)), up = way(T0.p[0], (t) => home.has(net[t]) && S.road[t] > 0); for (const t of up) if (S.bAt[t] && t !== T0.p[0]) destroyBuilding(getE(S.bAt[t]));
+  pave(up); pave(way(T0.p[T0.p.length - 1], (t) => t === w.p[0])); S.roadVer = (S.roadVer || 0) + 1; S.planVer = (S.planVer || 0) + 1;
   S.uc.stir = 90; computeTerritory();
 };
 const top_ = () => { // (goods and robots again, so that orders keep finding something to do; every Foundry about to finish a robot)
@@ -84,7 +91,7 @@ const top_ = () => { // (goods and robots again, so that orders keep finding som
   const line = (p, n) => { const [i, j] = at(p), l = []; for (let k = 0; k < n; k++) if (inMap(i + k, j)) l.push(tIdx(i + k, j)); return l; }, G = (p) => { const l = agList(p); return l.length ? pick(l).id : 0; }, C = (p) => { const l = agList(p).filter(cmdOn); return l.length ? pick(l).id : G(p); }, on = () => rnd() < 0.5;
   const F = (p) => { const E = getE(foe(p).lander) || { x: S.W >> 1, y: S.H >> 1 }; return [E.x, E.y]; }, station = (d) => d.station && !d.terminal, freight = (d) => d.rail, ferry = (d) => d.ferry;
   HONEST = {
-    theater: (p) => [EB(p), (rnd() * 3) | 0, agList(p).map((g) => g.id)], staff: () => { const k = pick(['m', 'a', 's', 't']), w = pick(['on', 'aims', 'keep', 'back', 'open', 'hard']); return [k, w, w === 'aims' ? (rnd() * 256) | 0 : w === 'keep' ? (rnd() * 5) | 0 : rnd() < 0.8 ? 1 : 0]; }, staffSea: (p) => [pick(Object.keys(STAFF_SEA)), ...F(p)], staffNuke: () => [rnd() < 0.5],
+    theater: (p) => { const a = [EB(p), (rnd() * 3) | 0, agList(p).map((g) => g.id)]; return S.players[p].staff && S.players[p].staff.t && S.players[p].staff.t.on && on() ? [...a, true] : a; }, staff: () => { const k = pick(['m', 'a', 's', 't']), w = pick(['on', 'aims', 'keep', 'back', 'open', 'hard']); return [k, w, w === 'aims' ? (rnd() * 256) | 0 : w === 'keep' ? (rnd() * 5) | 0 : rnd() < 0.8 ? 1 : 0]; }, staffSea: (p) => [pick(Object.keys(STAFF_SEA)), ...F(p)], staffNuke: () => [rnd() < 0.5],
     bombRoad: (p) => [U(p, (d) => d.bomber), ...xy(road(foe(p).id))],
     wear: () => [pick(["", ...Object.keys(SKINS)])], rivalDifficulty: () => [pick(Object.keys(DIFFICULTY))], contQuit: () => [], contCard: (p) => [(rnd() * 3) | 0, ...F(p)], lend: (p) => [idOf(S.players.filter((P) => P.id !== p)), on()], surrender: () => [],
     prio: (p) => [B(p), pick(['low', 'normal', 'high'])], smode: (p) => [B(p, (d) => d.store), pick(['normal', 'fill', 'empty'])], accept: (p) => [B(p, (d) => d.store), pick(['ore', 'ammo', 'chip'])], pmode: (p) => [B(p, (d) => d.roadworks), pick(['marked', 'all'])], autoSupply: (p) => [B(p, station), on()], keep: (p) => [B(p, (d) => d.store), 'ammo', pick([5, -5])], ammoKeep: (p) => [S.players[p].lander, 6], cap: (p) => [B(p, (d) => d.store), 'ore', pick([1, -1])],

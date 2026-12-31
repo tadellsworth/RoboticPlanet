@@ -84,6 +84,7 @@ const _DX = Int32Array.from(_DIRS, (d) => d[0]), _DY = Int32Array.from(_DIRS, (d
  * opts.safe: a danger map (dangerMap): a goods carrier's way round enemy guns, or none. Tiles a gun covers (bit 1) are
  *   closed, but for the first SAFE_POCKET tiles out of the cover it starts in (see safeRoute).
  * opts.level: the route stays on the level it starts on (the surface, or the caves under it: UG).
+ * opts.climb: what a cliff one level high costs an Ironback (jugCliff); unset, a cliff is shut. opts.noTun: no tunnels (it is too wide).
  * opts.maxExpanded: bound a speculative route search. Actual movement uses the full search.
  * opts.lane: the bot's speed factor along an Express lane (laneSpeed), 0 or unset for a bot barred from the lane: it
  *   goes along the lane's service path instead (onShoulder), either way, at Asphalt speed.
@@ -112,6 +113,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const start = sy * W + sx, goal = gy * W + gx;
   if (start === goal) return [];
   if (!walkable(goal)) return null;
+  const climb = (opts && opts.climb) || 0; // (an Ironback: over a cliff one level high, at this cost)
   _pfEnsure(N);
   if (_pf.gen >= 0x3ffffffe) { _pf.n = 0; _pfEnsure(N); } // (cls holds the search's number in 30 bits)
   const gen = ++_pf.gen;
@@ -242,7 +244,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         // (canStep: cliffs block; ramps connect levels)
         if (likeC && (terrain[nt] === T_GROUND || (wade !== null && wade[nt] === 1))) {
           const de = ec - elev[nt];
-          if (de !== 0 && !((de === 1 || de === -1) && (ramp[cur] === 1 || ramp[nt] === 1))) continue;
+          if (de !== 0 && !((de === 1 || de === -1) && (ramp[cur] === 1 || ramp[nt] === 1))) { if (!climb || !jugCliff(cur, nt)) continue; wall += climb; }
         } else if (!canStep(cur, nt)) continue;
         if (ov && road[nt] && over[nt] && nt !== goal) { overpass(cur, nt, _DIRS[d], wall); continue; }
       }
@@ -300,7 +302,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     // at road cost with road laid through it, else as off-road ground (closed to road-bound ones).
     if (S.tunnels && S.bAt[cur] && who !== undefined) {
       const T = tunAt(cur, who);
-      if (T && (!roadOnly || tunRoad(T)) && !(level && tunCave(T))) {
+      if (T && !(opts && opts.noTun) && (!roadOnly || tunRoad(T)) && !(level && tunCave(T))) {
         const nt = tunOther(T, cur);
         if (closed[nt] !== gen && !(safe && (safe[nt] & 1))) {
           const ni = nt % W, nj = (nt / W) | 0;
