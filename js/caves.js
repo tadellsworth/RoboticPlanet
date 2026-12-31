@@ -339,7 +339,7 @@ function ugSurveyStep(u, t, dt) {
   for (const c of fresh) c.kn[u.owner] = 1;
   if (S.players[u.owner].stats) S.players[u.owner].stats.surveys = (S.players[u.owner].stats.surveys || 0) + 1;
   if (dn) {
-    if (fresh.length) postMsg(u.owner, `Survey: ${fresh.length === 1 ? 'another cave lies' : `${fresh.length} more caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'}. Bore into it from this cave's floor.`, X, Y, 'good');
+    if (fresh.length) postMsg(u.owner, `Survey: ${fresh.length === 1 ? 'another cave lies' : `${fresh.length} more caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'}. Bore into it from this cave's floor.${S.brock && fresh.some(ugNest) ? ' Something is moving in there.' : ''}`, X, Y, 'good');
     else postMsg(u.owner, near.length ? 'Survey: no more caves near here than you know of.' : `Survey: no other cave within ${ugReach()} tiles.`, X, Y, 'info');
     ucHeard(u);
     return;

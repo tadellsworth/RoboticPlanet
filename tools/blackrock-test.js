@@ -48,6 +48,9 @@ for (const np of [2, 3, 4]) {
       }
       if (!holds(S.ug.c[S.brock.mid - 1])[R_URANIUM]) no('middle');
       if ((S.posts || []).length || S.events || S.ls || S.mn) no('sky');
+      const river = S.ug.c.filter((c) => ugTiles(c).some((t) => S.terrain[t] === T_WATER)), grove = S.ug.c.filter((c) => holds(c)[R_STALK]);
+      if (river.length !== S.brock.homes.length) no('rivers', river.length); if (grove.length !== 2 * S.brock.homes.length) no('groves', grove.length);
+      for (const c of river) { const zs = {}; for (const t of ugTiles(c)) if (S.terrain[t] === T_GROUND) zs[S.zone[t]] = (zs[S.zone[t]] || 0) + 1; if (Object.values(zs).filter((n) => n >= 4).length !== 2) no('banks', zs); }
       deals.add(S.ug.c.map((c) => Object.keys(holds(c)).join('')).join());
     }
     return { bad, deals: deals.size, W: S.W, H: S.H, n: S.players.length };
@@ -92,6 +95,27 @@ const dn = run(p1, `${NEW}
   return { seen, over, home, why, open, secs: Math.round(S.time - t0), rock: tunDigTime(0), msgs: S.msgs.map((m) => m.text).slice(-5) };
 `);
 check('digging takes 12 s a tile, a Survey reaches 25 tiles, and the way down takes 5 minutes from the middle cave but not from home', dn.rock === 12 && dn.seen.length >= 3 && Math.max(...dn.seen) <= 25 && Math.max(...dn.seen) > 15 && dn.over >= 3 && /middle/.test(dn.home) && !dn.why && dn.open && dn.secs >= 300 && dn.secs < 330, dn);
+// ---- groves grow back; the Murmur's caves
+const gr = run(p1, `${NEW}
+  mkGame(2, 11); quiet(); const t = S.brock.grove[0], c = ugCaveAt(t); const all = S.brock.grove.filter((q) => ugCaveAt(q) === c); for (const q of all) S.amt[q] = 1;
+  const at = ugTiles(c).filter((q) => S.terrain[q] === T_GROUND && !S.res[q] && S.zone[q] === S.zone[t]).sort((p, q) => dist2(p % S.W, (p / S.W) | 0, t % S.W, (t / S.W) | 0) - dist2(q % S.W, (q / S.W) | 0, t % S.W, (t / S.W) | 0));
+  addBuilding(0, 'harvester', at[0] % S.W, (at[0] / S.W) | 0, true); addBot(0, 'worker', at[1] % S.W + 0.5, ((at[1] / S.W) | 0) + 0.5);
+  const cut = step(120, () => all.some((q) => S.grow[q] < 1)), q0 = all.find((q) => S.grow[q] < 1), a = [S.res[q0], S.amt[q0]]; for (const b of S.buildings) if (b.type === 'harvester') destroyBuilding(b, false, true); const s0 = S.time; return { cut, a, ripe: step(900, () => S.grow[q0] >= 1), secs: S.time - s0, type: S.res[q0] === R_STALK && S.amt[q0] > 1 };
+`);
+check('a mushroom grove that is cut grows back where it stood', gr.cut && gr.ripe && gr.type, gr);
+const mu = [2, 3, 4].map((np) => run(p1, `${NEW}
+  const bad = []; let n = 0, all = 0;
+  for (const seed of [1, 7, 11, 42]) {
+    mkGame(${np}, seed, { murmur: 'active' });
+    const N = S.buildings.filter((b) => !b.dead && b.type === 'nest'), d = S.players.filter((P) => getE(P.lander)).map((P) => { const L = getE(P.lander); return N.map((b) => +Math.sqrt(dist2(b.x, b.y, L.x, L.y)).toFixed(1)).filter((v, i) => ugCaveAt(tIdx(N[i].x, N[i].y)).id !== S.brock.mid).sort((a, b) => a - b); });
+    if (new Set(d.map((l) => l.join())).size !== 1) bad.push(['uneven', d]); if (d[0].some((v) => v < 24)) bad.push(['near', d[0]]);
+    n += N.length; all += S.ug.c.length - S.brock.homes.length;
+  }
+  const known = S.ug.c.every((c) => c.kn.length === S.players.length);
+  quiet(); step(240); const j = serializeGame(), h0 = hashState(); let same = false; try { deserializeGame(j); same = hashState() === h0; } catch (e) { bad.push(String(e)); } const st = S.bots.filter((u) => !u.dead && u.owner === wildOwner() && !ugCaveAt(tIdx(Math.floor(u.x), Math.floor(u.y)))).length;
+  return { bad, known, same, share: n / all, stray: st, top: S.bots.filter((u) => u.y < S.H).length };
+`));
+check('with the Murmur on, about one cave in five has a nest, the same for each colony, none near a home, and nothing comes out of the rock', mu.every((m) => !m.bad.length && m.known && m.same && m.share > 0.15 && m.share < 0.27 && !m.stray && !m.top), mu);
 const p2 = mk(), a2 = run(p2, `${PLAY} return hashState();`), p3 = mk(), a3 = run(p3, `${PLAY} return hashState();`);
 check('the same game twice comes out the same', a2 === a3, [a2, a3]);
 check('a save loads to the same state and plays on the same; a broken one is refused', sv.same && sv.on && !sv.bad, sv);

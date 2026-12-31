@@ -9,7 +9,11 @@
  * - The plan is fixed; the seed shapes each cave and deals out what the ones at a like distance hold. Every colony has the same
  *   caves at the same distances: half a turn for two, quarter turns for three or four (with three, one home is empty).
  *
- * S.brock: { v, homes: the cave ids of the home caverns in player order (the spare one last), mid: the middle cave's id }
+ * - Mushroom groves (R_STALK on S.brock.grove): cut for Fiber, and they grow back where they stood. They glow (js/blackrock-ui.js).
+ * - Underground rivers cross some caves from wall to wall: Water for a Water Pump, and robots need a bridge to the far bank.
+ * - With the Murmur on, about one cave in five has a nest, never one of the first caves round a home.
+ *
+ * S.brock: { v, homes: the cave ids of the home caverns in player order (the spare one last), mid: the middle cave's id, grove: the groves' tiles }
  */
 const BROCK = {
   ver: 1, seed: 0xb10c,
@@ -18,8 +22,10 @@ const BROCK = {
   big: { W: 96, H: 96, home: [17, 78, 8.6], near: [[11, 57, 4.4], [39, 84, 4.4], [31, 60, 4.1], [20, 62, 2.7]], far: [[43, 66, 4.0], [20, 49, 3.9], [37, 54, 3.2], [33, 74, 2.8]], mid: [48, 48, 5.2] },
   // What they hold, dealt by the seed within each ring: Ore, Crystal, Stone, Oil, Uranium (tiles).
   hold: { home: { ore: 14, crystal: 12, stone: 8 }, mid: { ore: 16, crystal: 14, uranium: 6 },
-    near: [{ ore: 12, oil: 3 }, { ore: 10, crystal: 11 }, { crystal: 12, stone: 6 }, { ore: 8, stone: 6 }],
-    far: [{ crystal: 10, uranium: 3 }, { ore: 12 }, { crystal: 9, stone: 5 }, { ore: 9, crystal: 6 }] },
+    near: [{ ore: 12, oil: 3 }, { ore: 10, crystal: 11 }, { crystal: 12, grove: 9 }, { ore: 8, stone: 6 }],
+    far: [{ crystal: 10, uranium: 3 }, { ore: 12 }, { grove: 9, stone: 5 }, { ore: 9, crystal: 6 }] },
+  river: { off: 1.7, half: 1.02, bank: 5 }, // (in the first of the far caves: how far off its middle it runs, half its width, the least floor on its far side)
+  nests: { small: [1, 1], big: [2, 0], off: 26 }, // off: tiles from any home, at least; how many sets of far caves have a nest, and whether the middle one does
   rich: 2.5, wall: 3, edge: 3, // how much more a tile holds than on the surface; tiles of rock kept between caves, and at the map's edge
   stock: { fiber: 124, fuel: 40, stone: 12, cement: 26, alloy: 12 }, // what a colony lands with here, on top of START_STOCK
   dig: 12, reach: 25, down: 300, downFrom: 20, // seconds to dig a tile; tiles a Survey reaches; seconds down to the Underway, from a cave this near the middle
@@ -44,13 +50,14 @@ function brockTurns(x, y, W, H, four) {
 /** A new game on it (layGame, before the colonies land): the caves' rows, every cave, and what is in it. */
 function brockStart(m) {
   const O = BROCK, W = S.W, H = S.H, N = W * H, k = H + UG.gap, rows = k + H, L = m.four ? O.big : O.small, rng = makeRng((S.seed ^ O.seed) >>> 0);
-  const turns = (x, y) => brockTurns(x, y, W, H, m.four), deep = (x, y) => (y + k) * W + x, KIND = { ore: R_ORE, crystal: R_CRYSTAL, stone: R_BOULDER, oil: R_OIL, uranium: R_URANIUM };
+  const turns = (x, y) => brockTurns(x, y, W, H, m.four), deep = (x, y) => (y + k) * W + x, KIND = { grove: R_STALK, ore: R_ORE, crystal: R_CRYSTAL, stone: R_BOULDER, oil: R_OIL, uranium: R_URANIUM };
   ugGrow(N, W * rows);
   S.cave = new Uint8Array(W * rows).fill(2, N);
   S.ug = { rows, k, c: [] };
   S.brock = { v: O.ver, homes: [], mid: 0 };
   const deal = (list) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const plan = [{ at: L.home, hold: O.hold.home, home: 1 }, { at: L.mid, hold: O.hold.mid, mid: 1 }, ...deal(O.hold.near.slice(0, L.near.length)).map((hold, i) => ({ at: L.near[i], hold })), ...deal(O.hold.far.slice(0, L.far.length)).map((hold, i) => ({ at: L.far[i], hold }))];
+  S.brock.grove = [];
+  const plan = [{ at: L.home, hold: O.hold.home, home: 1 }, { at: L.mid, hold: O.hold.mid, mid: 1 }, ...deal(O.hold.near.slice(0, L.near.length)).map((hold, i) => ({ at: L.near[i], hold })), ...deal(O.hold.far.slice(0, L.far.length)).map((hold, i) => ({ at: L.far[i], hold, far: 1, river: i === 0 ? 1 : 0 }))];
   const inPlan = (x, y) => x >= O.edge && y >= O.edge && x < W - O.edge && y < H - O.edge;
   // Room for every home and the middle first, then the caves round them: rock stays between any two.
   plan.forEach((q, g) => {
@@ -72,11 +79,12 @@ function brockStart(m) {
     const floor = new Set(blob.map(([x, y]) => y * W + x));
     if (q.mid) for (const [x, y] of blob) for (const [a, b] of turns(x, y)) floor.add(b * W + a); // (the middle one is its own twin)
     const own = [...floor].sort((a, b) => a - b), round = (t) => { let n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if ((di || dj) && floor.has(t + dj * W + di)) n++; return n; };
+    const wet = q.river ? brockRiver(own, cx, cy, rng) : new Set();
     const twins = (t) => (q.mid ? turns(t % W, (t / W) | 0).map(([a, b]) => b * W + a) : [t]), res = new Map(), keep = q.home ? 4.6 : 1.5;
-    for (const kind of ['oil', 'uranium', 'ore', 'crystal', 'stone']) { // (the rare ones first: a small cave can run out of room)
+    for (const kind of ['oil', 'uranium', 'grove', 'ore', 'crystal', 'stone']) { // (the rare ones first: a small cave can run out of room)
       const n = q.hold[kind] || 0;
       if (!n || (kind === 'uranium' && !S.settings.nuke)) continue;
-      const free = (t) => !res.has(t) && dist2(t % W, (t / W) | 0, cx, cy) >= keep * keep, wall = own.filter((t) => free(t) && round(t) < 7 && round(t) > 2);
+      const free = (t) => !res.has(t) && !wet.has(t) && dist2(t % W, (t / W) | 0, cx, cy) >= keep * keep, wall = own.filter((t) => free(t) && round(t) < 7 && round(t) > 2);
       if (!wall.length) continue;
       // (a home's fields: each on a side of its own, clear of the lamp's)
       const a = q.home ? brockSide(wall, cx, cy, kind) : wall[Math.floor(rng() * wall.length)], ax = a % W, ay = (a / W) | 0;
@@ -88,12 +96,49 @@ function brockStart(m) {
     mids.forEach(([x, y], n) => {
       const c = { id: S.ug.c.length + 1, x, y, r: 0, n: own.length, g: g + 1, op: q.home ? 1 : 0, nat: 0, kn: S.players.map((P) => (q.home && n === P.id ? 3 : 0)) };
       const turn = (t) => (q.mid ? [t % W, (t / W) | 0] : turns(t % W, (t / W) | 0)[n]);
-      for (const t of own) { const [a, b] = turn(t), u = deep(a, b); S.terrain[u] = T_GROUND; S.cave[u] = 1; c.r = Math.max(c.r, Math.ceil(Math.sqrt(dist2(a, b, x, y)))); }
-      for (const [t, kind] of res) { const [a, b] = turn(t), u = deep(a, b); S.res[u] = kind; S.amt[u] = amount(kind); }
+      for (const t of own) { const [a, b] = turn(t), u = deep(a, b); S.terrain[u] = wet.has(t) ? T_WATER : T_GROUND; S.cave[u] = 1; c.r = Math.max(c.r, Math.ceil(Math.sqrt(dist2(a, b, x, y)))); }
+      for (const [t, kind] of res) { const [a, b] = turn(t), u = deep(a, b); S.res[u] = kind; S.amt[u] = kind === R_STALK ? RES[R_STALK].amount : amount(kind); if (kind === R_STALK) S.brock.grove.push(u); }
+      if (q.far) c.far = g; // (for its nests, below)
       S.ug.c.push(c);
       if (q.home) S.brock.homes.push(c.id); else if (q.mid) S.brock.mid = c.id;
     });
   });
+}
+/** The river across a cave's floor `own` (middle cx, cy): the tiles under water, wall to wall, with floor on both sides. */
+function brockRiver(own, cx, cy, rng) {
+  const O = BROCK.river, W = S.W; let best = new Set();
+  for (let n = 0; n < 24; n++) {
+    const a = rng() * 2 * Math.PI, nx = dcos(a), ny = dsin(a), d = (t) => ((t % W) - cx) * nx + (((t / W) | 0) - cy) * ny - O.off;
+    const wet = new Set(own.filter((t) => Math.abs(d(t)) <= O.half)), past = own.filter((t) => d(t) > O.half).length;
+    if (wet.size > 6 && past >= O.bank) return wet;
+    if (past >= 3 && wet.size > best.size) best = wet;
+  }
+  return best;
+}
+/** Is tile t part of a mushroom grove? (Cut down, it grows back there: harvestStep's end, js/sim.js.) */
+function brockGrove(t) { return S.brock.grove.includes(t); }
+/** The Murmur's nests (with it on): in whole sets of the far caves, so that every colony has them at the same distances, and on a small map in the middle. */
+function brockNests() {
+  if (!S.wildlife || !S.mur) return;
+  const G = S.brock, W = S.W, H = S.H, four = G.homes.length > 2, [sets, mid] = BROCK.nests[four ? 'big' : 'small'], rng = makeRng((S.seed ^ BROCK.seed ^ 0x51) >>> 0);
+  const roomy = (u) => S.terrain[u] === T_GROUND && !S.res[u] && !S.bAt[u] && [u - 1, u + 1, u - W, u + W].every((v) => S.terrain[v] === T_GROUND && !S.res[v]);
+  const by = new Map(); for (const c of S.ug.c) if (c.far && G.homes.every((h) => dist2(c.x, c.y, S.ug.c[h - 1].x, S.ug.c[h - 1].y) >= sq(BROCK.nests.off))) { if (!by.has(c.far)) by.set(c.far, []); by.get(c.far).push(c); }
+  const order = [...by.values()].map((l) => [rng(), l]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), nest = (u) => {
+    const b = addBuilding(wildOwner(), 'nest', u % W, (u / W) | 0, true);
+    b.level = 1;
+    for (const g in WILD.loot) b.stock[g] = WILD.loot[g];
+    for (let q = 0; q < WILD.guards + 1; q++) spawnCritter(b, 'scuttler');
+    murmurAdopt(b);
+  };
+  let left = sets;
+  for (const l of order) {
+    if (!left) break;
+    const spots = ugTiles(l[0]).filter(roomy); if (!spots.length) continue;
+    const f = ugFold(spots[Math.floor(rng() * spots.length)]);
+    for (const [x, y] of brockTurns(f % W, (f / W) | 0, W, H, four)) nest(tIdx(x, y + S.ug.k));
+    left--;
+  }
+  if (mid) { const c = S.ug.c[G.mid - 1], spots = ugTiles(c).filter(roomy).sort((a, b) => dist2(a % W, ((a / W) | 0) - S.ug.k, (W - 1) / 2, (H - 1) / 2) - dist2(b % W, ((b / W) | 0) - S.ug.k, (W - 1) / 2, (H - 1) / 2) || a - b); if (spots.length) nest(spots[0]); }
 }
 /** Of a home's wall tiles, the one its field of `kind` starts from: up left, up right, down right (the lamp has the left). */
 function brockSide(wall, cx, cy, kind) {
@@ -104,7 +149,7 @@ function brockSide(wall, cx, cy, kind) {
 }
 /** Once the colonies are down (layGame): their stock, the Tunneler and the Grove Lamp, turned as each home is. */
 function brockHomes() {
-  const O = BROCK, four = S.players.length > 2, spin = (p, [x, y]) => { if (!four) return p ? [-x, -y] : [x, y]; let a = x, b = y; for (let r = 0; r < p; r++) [a, b] = [-b, a]; return [a, b]; };
+  const O = BROCK, four = S.brock.homes.length > 2, spin = (p, [x, y]) => { if (!four) return p ? [-x, -y] : [x, y]; let a = x, b = y; for (let r = 0; r < p; r++) [a, b] = [-b, a]; return [a, b]; };
   for (const P of S.players) {
     const L = P.absent ? null : getE(P.lander);
     if (!L) continue;
@@ -115,7 +160,8 @@ function brockHomes() {
   }
 }
 /** The last of a new game (layGame): any layer made since is grown to the whole grid. */
-function brockLast() { ugGrow(S.W * S.H, S.W * S.ug.rows); computeZones(); computeTerritory(); }
+function brockLast() { ugGrow(S.W * S.H, S.W * S.ug.rows); for (const c of S.ug.c) while (c.kn.length < S.players.length) c.kn.push(0); computeZones(); brockNests(); for (const c of S.ug.c) delete c.far; // (kn: the Murmur is a player too, and joined since)
+  computeTerritory(); }
 /** Is cave c over the Underway: the middle one, or one next to it? */
 function brockOver(c) { return !!c && Math.sqrt(dist2(c.x, c.y, (S.W - 1) / 2, (S.H - 1) / 2)) <= BROCK.downFrom; }
 /** The setup of a game on it: no weather and nothing from the sky. */
@@ -138,8 +184,9 @@ function brockOff(type) {
 
 /* ------------------------------------------------------------------ the check of a multiplayer game, and of a save */
 
-function brockHash(int) { const G = S.brock; int(G.v); int(G.mid); for (const c of G.homes) int(c); }
+function brockHash(int) { const G = S.brock; int(G.v); int(G.mid); for (const c of G.homes) int(c); for (const t of G.grove) int(t); }
 function brockCheckSave(o, bad) {
   const G = o.brock, n = o.ug && Array.isArray(o.ug.c) ? o.ug.c.length : 0, id = (v) => Number.isInteger(v) && v >= 1 && v <= n;
-  if (!(SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).rock || !G || typeof G !== 'object' || G.v !== BROCK.ver || !id(G.mid) || !Array.isArray(G.homes) || G.homes.length !== (o.players.length > 2 ? 4 : 2) || !G.homes.every(id)) bad();
+  if (!(SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).rock || !G || typeof G !== 'object' || G.v !== BROCK.ver || !id(G.mid) || !Array.isArray(G.homes) || G.homes.length !== (o.W === BROCK.big.W ? 4 : 2) || !G.homes.every(id) ||
+    !Array.isArray(G.grove) || G.grove.length > 400 || !G.grove.every((t) => Number.isInteger(t) && t >= o.W * o.ug.k && t < o.W * o.ug.rows)) bad();
 }

@@ -8808,7 +8808,8 @@ function digDone(b, t, node) {
   const k = Math.min(def.dig || 1, S.amt[node]);
   S.amt[node] -= k;
   // A Bloom vein cut down to nothing grows back (VEIN.regrow); anything else is gone.
-  if (S.amt[node] === 0 && ty === R_VEIN) { S.amt[node] = veinFull(); S.grow[node] = 0; } else if (S.amt[node] === 0) S.res[node] = R_NONE;
+  if (S.amt[node] === 0 && ty === R_STALK && S.brock && brockGrove(node)) { S.amt[node] = RES[R_STALK].amount; S.grow[node] = 0; } // (Blackrock: a mushroom grove grows back)
+  else if (S.amt[node] === 0 && ty === R_VEIN) { S.amt[node] = veinFull(); S.grow[node] = 0; } else if (S.amt[node] === 0) S.res[node] = R_NONE;
   // (Cutting the Bloom draws the Murmur: see veinLure. Only where they're in the game.)
   if (ty === R_VEIN && wildOn()) b.veinT = S.time;
   markDirty(ni, nj);
