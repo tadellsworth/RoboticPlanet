@@ -1814,6 +1814,33 @@ minute 5), nothing sent until 24 stand, then everyone at the Command Base. Score
 
 Open: other doctrines note a fort as beaten (`P.beaten`) when their march killed everyone and ran out of Ammo, too.
 
+## Why the Architect fires no Missiles, Dec 31 2026 (two tries, neither shipped)
+
+Eight Warlord Architect games (four v a Steward, four v the turtler at 1.5x; Standard 111 and 112, Crater, Oases, Long haul, Crossroads, Rift, River
+delta 111), traced every minute. Missiles were fired in one of them (4, on Rift). Score 4.5 of 8. Four of the eight were over before minute 20.
+
+- **It doesn't start.** After minute 8.5 a check of `aiMissilePlan` said no in 74 of 109 minutes: Workers to spare in 41, the army within 4 of its
+  rival's in 40, a Mine and a Harvester with 3 tiles or more in reach in 33 (more than one can fail at once). Its Mines are down to a tile or two by
+  minutes 6 to 9.
+- **Then Chips.** The Missile Factory's site on Crossroads and Rift had its Alloy and waited minutes for 2 Chips.
+- **Then the Silo stands too far out.** On Long haul its site was 66 tiles from the base. It had all its goods at minute 26 and stood half
+  built until past minute 31.
+- **`AI_ALL_IN`** ends the program at minute 28, with 40 to 58 Alloy lying idle on Long haul.
+
+| | Missiles fired in | score of 8 |
+|---|---|---|
+| live | 1 game | 4.5 |
+| goes ahead with 10 Alloy idle, whatever its Mines, Workers and the hour, and an army up to 10 behind; the Foundry rests 90 s, not 45 | 2 games | 4.5 |
+| the same, also with an army 8 ahead, and `callBuilder` for a Missile Factory or Silo site with its goods in | 0 games | 4.5 |
+
+The mark set beforehand was Missiles in 4 of the 8. Ten idle Alloy is rare outside long games. `callBuilder` helped in quiet places, but on Long haul
+it answered "Enemies nearby" from minute 25 to 30: the site itself was under threat. Starting sooner, the program was still at the Missile Factory or
+the first Silo's site when the game ended. Keeping Alloy back for the Silos was tried twice before and cost wins both times (17 to 14 on branch
+parity-nov22, and 6 to 4 of 16 with the Foundry resting for as long as a site waited).
+
+*Open:* Missiles as a weapon for long games only (idle Alloy, no end at minute 28, a Silo site out of the enemy's reach), judged on games that last;
+or texts that promise fewer of them.
+
 ## The Warden's forts and the answer to a rush, Dec 31 2026 (forts not shipped; the answer shipped, the owner's yes)
 
 **The Warden with real forts** (Warlord): 4 turrets, Walls on 3 sides and a Keep in the first 15 minutes, fewer and bigger marches, and the answer to a rush.
