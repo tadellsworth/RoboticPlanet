@@ -5551,6 +5551,7 @@ function spaceOff(type) {
   if (S.stilt && stiltOff(type)) return stiltOff(type); // (Stormhold: what needs land: js/stormhold.js)
   if (S.brock && brockOff(type)) return brockOff(type); // (Blackrock: what needs a sky: js/blackrock.js)
   if (def.stilts && !S.stilt) return `The ${def.name} can only be built on Stormhold.`;
+  if (def.rock && !S.brock) return `The ${def.name} can only be built on Blackrock.`;
   if (def.sea && !S.stilt) return `The ${def.name} can only be built on the ocean floor maps.`;
   if (spaceMap()) {
     if (def.airfield || def.mast) return 'No aircraft in space. Build a Launch Pad for spacecraft.';
@@ -5572,12 +5573,13 @@ function worldBan(type, t) {
   const sp = spaceOff(type);
   if (sp) return sp;
   if (S && S.ocean) return t === undefined ? '' : seaSpotWhy(type, t);
+  if (S && S.brock && BDEFS[type] && BDEFS[type].door && t !== undefined && !wkOn(t)) return 'A Blast Door goes in a dug tunnel.';
   if (BDEFS[type] && BDEFS[type].lamp) return lampWhy(type, t); // (grow lamps, for caves alone: js/lamps.js)
   // (Terraforming stage 2: nothing to grow on the moon or under a cavern roof, and no water in the lava lakes.)
   if (BDEFS[type] && BDEFS[type].t2) {
     if (biome() === 'lunar') return 'Nothing can grow on Argos: there is no air or water for soil, groves or irrigation.';
     if (hollowOn()) return 'Nothing can grow on this map: there is no light underground.';
-    if (S && S.ug && t !== undefined) { const w = caveBan('grower', t) && 'There is no light in the caves. Build it on the surface.'; if (w) return w; }
+    if (S && S.ug && t !== undefined && !(S.brock && BDEFS[type].wpump)) { const w = caveBan('grower', t) && 'There is no light in the caves. Build it on the surface.'; if (w) return w; }
     if (BDEFS[type].wpump && biome() === 'volcanic') return 'No Water Pump in the Cinderlands: its lakes are lava.';
     if (S && S.caves && t !== undefined) { const w = caveBan('grower', t); if (w) return w; }
   }
@@ -5806,7 +5808,7 @@ function passTile(t, who) {
   if (BDEFS[b.type].pylon) return !!S.road[t];
   if (b.type === 'saphead' || b.type === 'sapexit') return who !== undefined && who === b.owner; // (stage 4: its owner's robots go down and up a sap through it)
   if (b.type === 'portal') return who === undefined ? !!(b.built && typeof tunAt === 'function' && tunAt(t) && tunRoad(tunAt(t))) : who === b.owner || (S.ug && tunCave(tunById(b.tun))); // (a tunnel's portal: its owner's robots go through, anyone's where it leads to a cave; the road network joins through one with road laid inside: TUNNEL)
-  return (b.type === 'outpost' || b.type === 'keep' || b.type === 'gate' || b.type === 'ropeway') && (who === undefined || who === b.owner);
+  return (b.type === 'outpost' || b.type === 'keep' || BDEFS[b.type].gate || b.type === 'ropeway') && (who === undefined || who === b.owner);
 }
 
 /** The tile at the far end of the Viaduct whose abutment stands on tile t (both built), or -1. */
@@ -6208,7 +6210,7 @@ function addBuilding(owner, type, x, y, built) {
   if (def.station) { S.sigVer = (S.sigVer || 0) + 1; if (built) stationRail(b); } // (the track beside it: platforms, sections of their own: railBlocks; through it: railThru)
   if (def.long) { b.mdAxis = 'ew'; longClaim(b); } // (a Mass Driver: two tiles, see longTile)
   if (def.foot) footClaim(b); // (a megastructure: a square of tiles, see footTiles)
-  if (type === 'outpost' || type === 'keep' || type === 'gate' || type === 'ropeway' || type === 'viaduct') outpostRoads(x, y); // roads run through it
+  if (type === 'outpost' || type === 'keep' || def.gate || type === 'ropeway' || type === 'viaduct') outpostRoads(x, y); // roads run through it
   return b;
 }
 
@@ -6745,7 +6747,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   }
   // An Outpost or a Gate can stand on a road: the road runs through it. (Another colony's plan is no road: a building
   // put up there calls it off, PLAN_X.)
-  if ((S.road[t] || planBy(t, owner)) && type !== 'outpost' && type !== 'keep' && type !== 'gate' && type !== 'ropeway' && type !== 'viaduct') {
+  if ((S.road[t] || planBy(t, owner)) && type !== 'outpost' && type !== 'keep' && !def.gate && type !== 'ropeway' && type !== 'viaduct') {
     return { ok: false, reason: def.barrier ? 'There is a road here: a wall line across a road gets a Gate there.' : S.road[t] ? 'There is a road here.' : 'A road is planned here.' };
   }
   if (def.barrier && (S.road[t] || planBy(t, owner)) && crossTile(t)) return { ok: false, reason: 'Not on a bridge or tunnel.' };
@@ -7008,7 +7010,7 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
   // holds the road it stands on (b.road): the road is laid again when the Gate goes (destroyBuilding), so its
   // Cement stays in it. A road only planned there is called off: there was no road, so none comes back.
   const t = tIdx(i, j);
-  const held = type === 'gate' && S.road[t] > 0 && roadOwnedBy(owner, t);
+  const held = def.gate && S.road[t] > 0 && roadOwnedBy(owner, t);
   if (S.plan[t]) cancelPlan(t);
   if (S.road[t]) removeRoad(owner, i, j, held);
   if (def.long) { const [i2, j2] = longTile(i, j, axis), t2 = tIdx(i2, j2); if (S.plan[t2]) cancelPlan(t2); if (S.road[t2]) removeRoad(owner, i2, j2, false); markDirty(i2, j2); }
@@ -8634,7 +8636,7 @@ function destroyBuilding(b, burn, quiet) {
   S.bAt[tIdx(b.x, b.y)] = 0;
   if (BDEFS[b.type].long) { longRelease(b); const [i2, j2] = longTile(b.x, b.y, b.mdAxis); if (inMap(i2, j2)) markDirty(i2, j2); }
   if (BDEFS[b.type].foot) footRelease(b);
-  if (b.type === 'outpost' || b.type === 'keep' || b.type === 'gate' || b.type === 'ropeway' || b.type === 'viaduct') outpostRoads(b.x, b.y);
+  if (b.type === 'outpost' || b.type === 'keep' || BDEFS[b.type].gate || b.type === 'ropeway' || b.type === 'viaduct') outpostRoads(b.x, b.y);
   // A Ropeway is two stations, a Viaduct two abutments: one going takes the other with it.
   if ((b.type === 'ropeway' || b.type === 'viaduct') && b.link) {
     const o = getE(b.link); b.link = 0;
@@ -8644,7 +8646,7 @@ function destroyBuilding(b, burn, quiet) {
     computeZones();
   }
   // A Gate that stood on a road leaves the road behind when it goes.
-  if (b.type === 'gate' && b.road) setRoad(b.x, b.y, true, b.owner);
+  if (BDEFS[b.type].gate && b.road) setRoad(b.x, b.y, true, b.owner);
   markDirty(b.x, b.y);
   // A Port at one end of a ferry line: the line goes with it, and the areas it joined are apart again.
   if (BDEFS[b.type].port && b.ferryTo) {
@@ -9603,6 +9605,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (o.falls != null && !(Array.isArray(o.falls) && o.falls.length <= 512 && o.falls.every((F) => obj(F) && id(F.id) && Array.isArray(F.c) && F.c.length <= 128 && F.c.every((c) => Array.isArray(c) && c.length === 4 && tile(c[0]) && c.every((v) => Number.isInteger(v) && v >= 0))))) bad();
     if (o.drills != null && !(Array.isArray(o.drills) && o.drills.length <= 1024 && o.drills.every((d) => obj(d) && ['x', 'y', 't'].every((k) => Number.isFinite(d[k])) && owner(d.p) && (d.l == null || (id(d.tn) && Array.isArray(d.l) && d.l.length <= TUNNEL.most && d.l.every(tile)))))) bad();
     for (const u of o.bots) if (['tnI', 'tnF', 'tnR'].some((k) => u[k] != null && !id(u[k])) || ['tnS', 'tnT', 'fuelWait'].some((k) => u[k] != null && !Number.isFinite(u[k])) || (u.tnK != null && u.tnK !== 0 && u.tnK !== 1) || (u.bStat != null && typeof u.bStat !== 'string') ||
+      (u.task && u.task.br !== undefined && !(u.task.type === 'bore' && Number.isFinite(u.task.br))) ||
       (u.task && u.task.type === 'bore' && !((u.task.r == null || (Array.isArray(u.task.r) && u.task.r.length <= TUNNEL.most && u.task.r.every(tile))) && (u.task.tn == null || id(u.task.tn)) && (u.task.e == null || u.task.e === 0 || u.task.e === 1) && ['up', 'at', 'pd', 'to'].every((k) => (k === 'to' ? u.task[k] == null || tile(u.task[k]) : u.task[k] == null || (u.task[k] === 1 && (o.tunnels || []).some((T) => T.id === u.task.tn)))) && (u.task.wide == null || u.task.wide === 1) && (u.task.w == null || Number.isFinite(u.task.w)) && [0, 1, 2].includes(u.task.ph))) ||
       (u.task && u.task.type === 'tunlay' && !(id(u.task.tn) && id(u.task.at) && Number.isFinite(u.task.prog)))) bad();
     for (const b of o.buildings) if ((b.tun != null && !(b.type === 'portal' && id(b.tun))) || (b.end != null && b.end !== 0 && b.end !== 1)) bad();
@@ -10107,7 +10110,7 @@ function railBlocked(owner, t, resOk, extra) {
     else if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, far)) return 'Track can only bridge out from your land or your own track.'; }
     else if (!reachZone(owner, t) && !(S.uc && ucAt(t) && [t - 1, t + 1, t - S.W, t + S.W].some(far))) return 'Your bots can\'t reach there yet.';
   }
-  if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
+  if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && BDEFS[via.type].gate && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
   if (S.res[t] === R_TITANIUM) return TI_KEEP;
   if (S.res[t] && S.res[t] !== R_OIL && !(resOk && railClearable(owner, t))) return 'Clear the resources here first.'; // (an oil seep stays underground, under the track; a player's drag clears them: railClearable)
   if (S.tidal && S.tidal[t] && !riverOpen(t)) return flatWhy();

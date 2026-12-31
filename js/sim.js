@@ -8090,7 +8090,7 @@ function tunHear(T, t) {
   for (const e of S.buildings) {
     if (e.dead || e.owner < 0 || heard.has(e.owner) || !foes(e.owner, T.o) || isWild(e.owner)) continue;
     const q = e.owner, P = S.players[q], d2 = dist2(e.x, ugPlanY(e.y), i, j); // (heard in a cave as above it)
-    if (d2 > (P && !P.ai ? TUNNEL.near * TUNNEL.near : r2)) continue;
+    if (d2 > (BDEFS[e.type].rock && !BDEFS[e.type].door && e.built ? BROCK.hear * BROCK.hear : P && !P.ai ? TUNNEL.near * TUNNEL.near : r2)) continue; // (a Listening Post hears farther)
     heard.add(q);
     if (P && !P.ai && !P.absent) { tunHeard(P, T, t); continue; }
     if (!P || P.absent || (T.h[q] ?? -1e9) > S.time - TUNNEL.alertEvery) continue;
@@ -8119,6 +8119,7 @@ function tunHeard(P, T, t) {
 /** The tunnels' clock (simStep): robots inside come up at the far end; the marks of drilling fade. */
 function tunTick() {
   if (S.ug && S.tick % 15 === 12) ugTick(); // (the caves: who has seen what, a Tunneler's Survey: js/caves.js)
+  if (S.brock && S.tick % 30 === 16) brockTick(); // (Blackrock: what its Listening Posts hear: js/blackrock.js)
   if (S.hubs && S.tick % 15 === 5) hubTick(); // (caves being linked by rail: js/hubs.js)
   if (S.tunnels && S.tick % 30 === 21) tunSweep();
   if (S.uc && S.uc.cores) coreTick(); // (a Harrow's cores: js/deep.js)

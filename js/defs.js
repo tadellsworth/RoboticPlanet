@@ -2831,6 +2831,15 @@ const BDEFS = {
     name: 'Lightning Rod', short: 'Rod', desc: 'Takes every lightning strike within 8 tiles, so your buildings stay on. For 40 seconds after a strike, factories within 4 tiles of it work a third faster.',
     cost: { alloy: 4, chip: 1 }, stilts: true, armor: 8, buildTime: 10,
   },
+  // Blackrock's own (js/blackrock.js).
+  earpost: {
+    name: 'Listening Post', short: 'Listen', desc: 'Hears enemies dig and march within 18 tiles, through solid rock. An orange line shows a dig. An arrow at the post shows which way marching robots are.',
+    cost: { alloy: 3, chip: 2 }, rock: true, armor: 10, buildTime: 10, war: true,
+  },
+  blastdoor: {
+    name: 'Blast Door', short: 'Door', desc: 'Closes a dug tunnel. Your robots and trains pass. Enemies have to destroy it. In an extra large tunnel one click places two, side by side. Paid from storage.',
+    cost: { cement: 6, alloy: 4 }, rock: true, door: true, barrier: true, gate: true, prepaid: true, armor: 80, buildTime: 12, war: true,
+  },
   // Terraforming, stage 2 (SOIL, GROVE, IRR, SHIFT): on the Terraform tab. `t2`: the player's alone (rivals never build them).
   composter: {
     name: 'Composter', desc: 'Improves the soil around it. Haulers bring a Fiber and a Stone for each batch. Every open tile in reach gets richer over time, from barren to improving to rich. Bio Farms can plant on rich soil, and crops on richer soil grow faster and give more Fuel.',
@@ -3094,14 +3103,14 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['pdome', 'harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'rod', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'coreworks', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'rod', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'earpost', 'blastdoor', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'coreworks', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'grovelamp', 'farmlamp', 'portal']; // (Tunnel Portal on Move; the nine before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['pdome', 'kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'platemill', 'machineshop', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'terminal', 'portal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'rod', 'repair', 'works', 'silo', 'nukesilo', 'coreworks'], walls: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'rod', 'earpost', 'blastdoor', 'repair', 'works', 'silo', 'nukesilo', 'coreworks'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];
@@ -4185,6 +4194,8 @@ const FLAVOR = {
   machineshop: 'The manual asks for one attendant, for safety. The attendant has been reassigned.',
   wall: 'Rated against dust storms. Tested against neighbors.',
   gate: 'Opens for friendly traffic. Friendly traffic is freight.',
+  earpost: 'Four microphones and a drum of cable. Most nights it hears water.',
+  blastdoor: 'Built for the drill crews, to close behind them. It closes in front of them just as well.',
   ropeway: 'Cabins rated for six passengers each. Carrying Ore.',
   viaduct: 'Spanned to passenger standard, with a viewing rail.',
   lab: 'Open questions: 1. The Murmur. 2. Everything else.',

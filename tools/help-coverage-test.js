@@ -23,7 +23,7 @@ let fails = 0;
 const check = (name, ok, info) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || info === undefined ? '' : '  ' + JSON.stringify(info))); };
 
 // Every building in the build menu, and every robot that isn't switched off, by name.
-const missingB = BUILD_MENU.filter((t) => BDEFS[t] && !(BDEFS[t].sea && SHAPE_PRESETS.some((p) => p.ocean && p.hidden)) && !text.includes(BDEFS[t].name.toLowerCase())).map((t) => BDEFS[t].name);
+const missingB = BUILD_MENU.filter((t) => BDEFS[t] && !(BDEFS[t].sea && SHAPE_PRESETS.some((p) => p.ocean && p.hidden)) && !(BDEFS[t].rock && SHAPE_PRESETS.some((p) => p.rock && p.hidden)) && !text.includes(BDEFS[t].name.toLowerCase())).map((t) => BDEFS[t].name);
 check('every building in the build menu is named', !missingB.length, missingB);
 const missingR = Object.keys(BOTS).filter((k) => !BOTS[k].wild && !(BOTS[k].sub && SHAPE_PRESETS.some((p) => p.ocean && p.hidden)) && !text.includes(BOTS[k].name.toLowerCase())).map((k) => BOTS[k].name);
 check('every robot and vehicle you can make is named', !missingR.length, missingR);

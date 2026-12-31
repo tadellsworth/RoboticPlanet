@@ -13,7 +13,11 @@
  * - Underground rivers cross some caves from wall to wall: Water for a Water Pump, and robots need a bridge to the far bank.
  * - With the Murmur on, about one cave in five has a nest, never one of the first caves round a home.
  *
- * S.brock: { v, homes: the cave ids of the home caverns in player order (the spare one last), mid: the middle cave's id, grove: the groves' tiles }
+ * S.brock: { v, homes: the cave ids of the home caverns in player order (the spare one last), mid: the middle cave's id,  grove: the groves' tiles, ear: what each Listening Post hears
+ * march, { b: the post, p: whose, a: which way (0..7, east first, on round through south), n: tiles off, t: when, m: when its owner was last told } }
+ *
+ * - Listening Post: hears a dig (tunHear) and unseen enemies on the move within BROCK.hear tiles.
+ * - Blast Door: a Gate for a dug tunnel. Breaching charge: a Tunneler blows open the last BROCK.charge.tiles of its dig at once.
  */
 const BROCK = {
   ver: 1, seed: 0xb10c,
@@ -29,6 +33,8 @@ const BROCK = {
   rich: 2.5, wall: 3, edge: 3, // how much more a tile holds than on the surface; tiles of rock kept between caves, and at the map's edge
   stock: { fiber: 124, fuel: 40, stone: 12, cement: 26, alloy: 12 }, // what a colony lands with here, on top of START_STOCK
   dig: 12, reach: 25, down: 300, downFrom: 20, // seconds to dig a tile; tiles a Survey reaches; seconds down to the Underway, from a cave this near the middle
+  hear: 18, tell: 60, // tiles a Listening Post hears; seconds between its messages about marching
+  charge: { tiles: 3, fuse: 3, cost: { ammo: 4 } }, // the breaching charge
   lamp: [-6, 1], tunneler: [3, 0], // where they start, from the Command Base
 };
 
@@ -182,11 +188,86 @@ function brockOff(type) {
   return '';
 }
 
+/* ------------------------------------------------------------------ listening, breaching, closing a tunnel */
+
+const BROCK_WAYS = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'];
+/** Can colony p see tile t of the caves: in a cave it knows, or a tunnel it knows of? */
+function brockSees(p, t) { const c = ugCaveAt(t); return c ? ugKnows(p, c) >= 3 : wkAt(t).some((T) => wkKnows(p, T)); }
+/** Once a second: each Listening Post hears the nearest unseen enemy on the move within reach. */
+function brockTick() {
+  const G = S.brock, posts = S.buildings.filter((b) => !b.dead && b.built && b.type === 'earpost' && b.owner >= 0), old = G.ear || [], r2 = BROCK.hear * BROCK.hear;
+  if (!posts.length) { if (G.ear) delete G.ear; return; }
+  const out = [], foe = S.bots.filter((u) => !u.dead && !u.inside && !u.tnF && u.moved && ugRow(u.y) && !ucRow(u.y));
+  for (const b of posts) {
+    const e = old.find((q) => q.b === b.id && q.p === b.owner) || { b: b.id, p: b.owner, a: 0, n: 0, t: -1e9, m: -1e9 };
+    let best = null, bd = r2 + 0.01;
+    for (const u of foe) { const d = dist2(u.x, u.y, b.x + 0.5, b.y + 0.5); if (d < bd && foes(b.owner, u.owner) && !brockSees(b.owner, botTile(u))) { bd = d; best = u; } }
+    if (best) {
+      e.a = ((Math.round((datan2(best.y - b.y - 0.5, best.x - b.x - 0.5) * 4) / Math.PI) % 8) + 8) % 8; e.n = Math.max(1, Math.round(Math.sqrt(bd))); e.t = S.time;
+      const P = S.players[b.owner];
+      if (P && !P.absent && S.time - Math.max(...old.filter((q) => q.p === e.p).map((q) => q.m), e.m) >= BROCK.tell) { e.m = S.time; if (!P.ai) postMsg(b.owner, `Your Listening Post hears enemies marching, ${e.n} tiles to the ${BROCK_WAYS[e.a]}.`, b.x, b.y, 'warn'); }
+    }
+    out.push(e);
+  }
+  G.ear = out;
+}
+/** Where the rock ahead of tunnel T's face ends: the step that is open floor already (or its last), and how many tiles of rock are left up to it. */
+function brockAhead(T) {
+  let k = T.d, n = 0;
+  for (; k < T.p.length; k++) { if (S.terrain[wkFloor(T, k)] === T_ROCK) n++; else if (n) return { k, n }; } // (its first steps can lie on the floor it starts from)
+  return { k: T.p.length - 1, n };
+}
+/** Why Tunneler u of colony p can't use its breaching charge now ('' if it can). */
+function brockBreachWhy(p, u) {
+  const C = BROCK.charge, T = u && u.tnF ? tunById(u.tnF) : null, left = T ? brockAhead(T).n : 0;
+  if (!S.brock) return 'Breaching charges are for Blackrock only.';
+  if (!T || T.op || (T.cv && T.cv.length) || !u.task || u.task.type !== 'bore') return 'The Tunneler has to be digging a tunnel.';
+  if (u.task.br !== undefined) return 'The charge is already set.';
+  if (left > C.tiles) return `Too far: ${left} tiles are left. It blows open the last ${C.tiles}.`;
+  if (!canPay(p, C.cost)) return `A breaching charge takes ${costText(C.cost)}.`;
+  return '';
+}
+/** Tunneler u sets its charge ('' or why not). */
+function brockBreach(p, u) {
+  const why = brockBreachWhy(p, u);
+  if (why) return why;
+  for (const g in BROCK.charge.cost) takeGood(p, g, BROCK.charge.cost[g]);
+  u.task.br = BROCK.charge.fuse;
+  return '';
+}
+/** Its charge burns down (wkStep), and what is left of tunnel T opens at once. */
+function brockBlow(u, T, dt) {
+  const t = u.task; t.br -= dt; u.working = 1; u.path = null; u.vel = 0; u.bStat = `Breaching charge: ${Math.max(0, Math.ceil(t.br))} s`;
+  if (t.br > 0) return;
+  delete t.br;
+  const last = brockAhead(T).k, end = wkFloor(T, last);
+  if (last < T.p.length - 1 && !tunEndWhy(end)) { T.p.length = last + 1; T.p[last] = end; } // (a cave's floor, met sooner than planned)
+  for (let k = T.d; k <= last; k++) { const f = wkFloor(T, k); addFx('boom', (f % S.W) + (T.wide ? 1 : 0.5), ((f / S.W) | 0) + (T.wide ? 1 : 0.5), { r: T.wide ? 1.8 : 1.2 }); }
+  T.d = last + 1; T.acc = 0; T.fu = 0;
+  tunHear(T, ugFold(T.p[last]));
+  if (T.d >= T.p.length) wkDone(u, T); else wkBroke(T, wkSync().dug);
+}
+/** A Blast Door just placed in an extra large tunnel gets its other half on the tile beside it. */
+function brockDoorPair(p, b) {
+  const W = S.W, t = tIdx(b.x, b.y);
+  for (const T of wkAt(t)) {
+    if (!T.wide) continue;
+    for (let k = 1; k < Math.min(T.d, T.p.length); k++) {
+      const f = wkFloor(T, k), a = wkFloor(T, k - 1), i = (t % W) - (f % W), j = ((t / W) | 0) - ((f / W) | 0);
+      if (i < 0 || i > 1 || j < 0 || j > 1) continue;
+      const across = Math.abs((f % W) - (a % W)) >= Math.abs(((f / W) | 0) - ((a / W) | 0)), q = across ? (j ? t - W : t + W) : i ? t - 1 : t + 1;
+      if (!S.bAt[q]) { const r = placeSite(p, 'blastdoor', q % W, (q / W) | 0); if (r.ok) r.building.placedAt = S.time; }
+      return;
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ the check of a multiplayer game, and of a save */
 
-function brockHash(int) { const G = S.brock; int(G.v); int(G.mid); for (const c of G.homes) int(c); for (const t of G.grove) int(t); }
+function brockHash(int) { const G = S.brock; int(G.v); int(G.mid); for (const c of G.homes) int(c); for (const t of G.grove) int(t); for (const e of G.ear || []) { int(e.b); int(e.a); int(e.n); } }
 function brockCheckSave(o, bad) {
   const G = o.brock, n = o.ug && Array.isArray(o.ug.c) ? o.ug.c.length : 0, id = (v) => Number.isInteger(v) && v >= 1 && v <= n;
   if (!(SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).rock || !G || typeof G !== 'object' || G.v !== BROCK.ver || !id(G.mid) || !Array.isArray(G.homes) || G.homes.length !== (o.W === BROCK.big.W ? 4 : 2) || !G.homes.every(id) ||
-    !Array.isArray(G.grove) || G.grove.length > 400 || !G.grove.every((t) => Number.isInteger(t) && t >= o.W * o.ug.k && t < o.W * o.ug.rows)) bad();
+    !Array.isArray(G.grove) || G.grove.length > 400 || !G.grove.every((t) => Number.isInteger(t) && t >= o.W * o.ug.k && t < o.W * o.ug.rows) ||
+    (G.ear !== undefined && !(Array.isArray(G.ear) && G.ear.length <= 200 && G.ear.every((e) => e && Number.isInteger(e.b) && Number.isInteger(e.p) && e.p >= 0 && e.p < 8 && Number.isInteger(e.a) && e.a >= 0 && e.a < 8 && Number.isInteger(e.n) && Number.isFinite(e.t) && Number.isFinite(e.m))))) bad();
 }

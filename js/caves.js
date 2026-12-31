@@ -759,6 +759,7 @@ function wkStep(u, t, dt) {
     if (!wkGo(u, t, s, dt, 'Your Tunneler can\'t drive to where the tunnel stops: the way is shut.')) return;
     t.ph = 2; T.u = u.id; u.tnF = T.id;
   }
+  if (t.br !== undefined) { brockBlow(u, T, dt); return; } // (Blackrock: its breaching charge is set)
   // At the face: up to the floor just dug, then on with the next.
   const sx = (s % W) + 0.5, sy = ((s / W) | 0) + 0.5, d = Math.sqrt(dist2(u.x, u.y, sx, sy));
   if (d > 1.6) { t.ph = 0; u.tnF = 0; return; }
