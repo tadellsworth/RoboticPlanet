@@ -1661,7 +1661,9 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   longer the one it gave is its player's again. It attacks up to `STAFF.war.fronts` bases at once (`t.fr`, the fifth argument of the order; an entry's fifth number in `gs` is its base; `staffWarAdd`, `staffWarDrop`),
   leaves guards at home (`t.gd`, order `staff t back`; `staffGuards`) and lands armies that can't walk there (`staffSail` picks the Port and the beach, `staffCross` loads the Ferries and waits for
   most of the army; `t.lz`; until then the army has Defend area by the Port, and those ashore stay on the beach, `staffAshore`). Without it, armies pushing at the same building count each other
-  (`staffSame`, `staffPartners`), and either way the first one there waits up to `STAFF.war.late` s for the other (`staffLate`).
+  (`staffSame`, `staffPartners`), and either way the first one there waits up to `STAFF.war.late` s for the other (`staffLate`). They gather in one place (`staffMeet`: up to `STAFF.war.bend`
+  tiles out of the way) and the later one takes the way of the first unless another is clearly better (`staffWay`; made to take it, they lost more). An army its player sends at the Theater commander's target comes under it (`staffWarJoin`), but for those left out
+  or unticked (`t.ex`).
   `node tools/staff-war-bench.js <seed> <war|apart|alone>` plays the same battle three ways, nine maps (seeds 21 to 30 but 24), Dec 30: under the Theater commander all 9 won in 84 to 199 s; each army, the Missiles and the
   bombers under their own commanders all 9 in 84 to 289 s; with nobody leading the Missiles and bombers 3 of 9. No bomber was lost to Flak. `node tools/staff-sea-bench.js <seed> <job> <led|hand>` does ships against
   ships: five Destroyers hunting four sank 35 of 40 in ten games and lost none; on guard they sank 31 of 32 and lost 3, though four raiders still wreck a Port in seconds (two were stopped short of it in 4 games of 6); and `node tools/staff-pike-bench.js` Pikes (six against three to five: they win; six against six by the enemy's pens: they lose four for two, so they wait, `STAFF.pikes`).
@@ -5283,7 +5285,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the style's `odds` and `guns`); *go* along its way together, halting every `CMD.leap` tiles, each at the pace that keeps the column in
     order (`cmdColumn`, `task.pace`, `task.col`: Bulwarks ahead, Railgunners last); *strike*, a Mortar Pit that reaches them first, at a run (spreading
     out under its shells was worse: slower to get there); *back* when its
-    strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. On a new goal, an army standing together, fit
+    strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. Robots that left the attack to reload or be repaired rejoin it
+    (`cmdRejoin`, `task.jn`): at once within `early.off` tiles of it, else from the muster in parties of `CMD.join`; within `CMD.meet` tiles they are part of it (`task.go`), and count only then.
+    The muster moves up to a military building with Ammo well nearer the target (`cmdNearer`); with enemies within `CMD.haul.foe` tiles of it, `haul.part` of the army is away at once at most;
+    supplies over `haul.far` tiles from the attack are said (`cmdHaul`).
+    It falls back to `cmdFallTo`: `CMD.fall[0]` tiles, or as many more as takes it out of the guns' reach, while most of it is in the attack and fit; else to the muster or a nearer military building. On a new goal, an army standing together, fit
     and `CMD.press.odds` times strong enough goes at once from where it is (`cmdPress`). A way that failed is marked down for
     `CMD.forget` s, and it wants `CMD.more` times the odds after each beating.
   - *The way in* (`cmdWayIn`): eight ways around the target and around each gun by it, each scored by the Warbots it should
@@ -5385,7 +5391,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     robots at each way through, where they meet the enemy. On a map with caves it draws the level in view: what of an order lies on the other is left out, a way down ends at its opening (`wmPart`, `wmIn`). A line is one smooth curve (`wmFront`), the enemy on the side `cmdFit` put him (`wmSide`); an arrow of a push to a line is cut to run between the two (`wmBetween`); labels, banners and the fronts' names (`frontNameAt`) take a place where they cover none of it (`wmPlaceAll`, `wmUnder`, `wmUi`). The marks run on their own clock (`WM.t`), which rests while paused, on
     Graphics: Saver and with `LESS_MOTION`. It finds its own ways over the ground (`wmFoot`), never the game's `findPath`. **Shift+Q**
     or the minimap's **ORDERS** hides them all (`botfall.orders`).
-  - Tests: `commander-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
+  - Tests: `commander-test.js`, `commander-regroup-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
     `commander-bench.js`, `commander-front-bench.js`, `commander-adv-bench.js`, `harass-bench.js`, `commander-games.js` (see Testing).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
@@ -10085,6 +10091,7 @@ node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
+node tools/commander-regroup-test.js        # Push: robots rejoin the fight, short retreats, supplies, armies at one target together (10 s)
 node tools/commander-front-test.js [1,2,...]   # lines that read the ground, Defend a front
 node tools/commander-adv-test.js [1,2,...]     # Push to a line
 node tools/commander-caves-test.js [1,2,...]   # all of it on a map with caves, a special unit in an army, robots riding
