@@ -16869,9 +16869,42 @@ function cmdFormUp2(pool, x, y, dir, o) {
   cmdPlaces(pool, x, y, dir);
 }
 
-/** Commander g breaks off its attack (say: why) and marches back to the muster. */
+/**
+ * Where g's robots `off`, of its robots us, fall back to: the muster, or a military building of ours if one is nearer. While most of the army is
+ * with them and they are fit to go in again (health and Ammo at CMD.fall[3] and [4] on average), only part of the way there: CMD.fall[0] tiles, or as many
+ * more as it takes to be out of the enemy guns' reach and off his robots.
+ */
+function cmdFallTo(g, us, off) {
+  const at = cmdMiddle(off), o = g.ord, F = CMD.fall, open = (i, j, pad) => !gunCovers(g.owner, tIdx(i, j)) && !cmdGunsAt(g.owner, i + 0.5, j + 0.5, pad).length;
+  let D = o.m, bd = cmdWalkTo(at, D);
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== g.owner || !BDEFS[b.type].mil || BDEFS[b.type].bunker || !ugSame(b.y, at.y)) continue;
+    const d = dist(at.x, at.y, b.x, b.y); if (d >= bd) continue;
+    const s = cmdTile(g.owner, b.x, b.y, at.z, true, 3); if (s && !cmdFoesAt(g.owner, s[0], s[1], 8).n) { D = s; bd = d; }
+  }
+  let hp = 0, am = 0; for (const u of off) { hp += u.hp / u.maxHp; am += agAmmoFrac(u); }
+  if (bd <= F[0] + 4 || off.length * 2 < us.length || hp < off.length * F[3] || am < off.length * F[4]) return D;
+  if (o.dr && o.way) { // (along the path drawn for it: back to a marker of it they have passed)
+    for (let k = Math.min(o.wi || 0, o.way.length - 1); k >= 0; k--) { const [i, j] = o.way[k], t = tIdx(i, j); if (dist(i, j, at.x, at.y) >= F[0] * 0.8 && walkable(t) && !S.bAt[t] && S.zone[t] === at.z && open(i, j, F[1]) && !cmdFoesAt(g.owner, i, j, F[2]).n) return [i, j]; }
+    return o.m;
+  }
+  const c = cmdTile(g.owner, at.x, at.y, at.z, false, 3), p = c && findPath(c[0], c[1], D[0], D[1], undefined, { who: g.owner, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, coverMap: dangerMap(g.owner) });
+  if (!p) return D;
+  for (let k = F[0]; k < p.length; k++) {
+    const q = p[k], t = Array.isArray(q) ? tIdx(q[0], q[1]) : q, i = t % S.W, j = (t / S.W) | 0;
+    if (dist(i, j, at.x, at.y) < F[0] * 0.8 || !walkable(t) || S.bAt[t] || S.zone[t] !== at.z || !open(i, j, F[1]) || cmdFoesAt(g.owner, i, j, F[2]).n) continue;
+    return [i, j];
+  }
+  return D;
+}
+/** How far it is from `at` to tile m, by the way down if there is one between. */
+function cmdWalkTo(at, m) { return ugSame(at.y, m[1]) ? dist(at.x, at.y, m[0], m[1]) : cmdAway(at.x, at.y, m[0], m[1]); }
+
+/** Commander g breaks off its attack (say: why): a short way back, to gather there (cmdFallTo); out of Ammo, to the muster. */
 function cmdBack(g, r, us, say, a, b) {
-  const o = g.ord, M = agPt(o.m);
+  const o = g.ord, off = us.filter((u) => u.task && u.task.type === 'hold' && u.task.go);
+  if (say !== 'dry' && off.length) { o.m = cmdFallTo(g, us, off); o.mT = S.time; }
+  const M = agPt(o.m);
   if (o.ph === 'strike' && o.a && say !== 'dry') { (o.bad = (o.bad || []).filter((q) => q[2] > S.time)).push([o.a[0], o.a[1], S.time + CMD.forget]); if (o.bad.length > 6) o.bad.shift(); o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); }
   else if (o.ph === 'go' && o.dw === 1) o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); // (stopped on the path drawn: more of them next time, and what guards the path is counted then: cmdWaySteps)
   cmdPhase(g, 'back'); cmdSay(o, say, a, b); o.tg = 0;
@@ -18815,6 +18848,8 @@ function cmdUnit(u, t, r, g, dt, power) {
   if (t.phase === 'recharge') { u.fight = 0; holdRally(u, t, r, dt, power); return; }
   const hx = t.cx ?? r.x, hy = t.cy ?? r.y, strike = !!t.go && (o.ph === 'strike' || !!o.hot);
   let foe = null;
+  // (falling back: they shoot at those who come after them, and walk on)
+  if (armed && march && o.ph === 'back' && !(u.cd > 0) && !bt.railgun && (o.goal === 'push' || o.goal === 'terr') && (u.scanT -= dt) <= 0) { u.scanT = 0.3; const p = cmdPick(u); if (p && armyInRange(u, p)) { cmdFire(u, p, power); u.scanT = 0; } }
   if (armed && !march) {
     foe = u.fight ? getE(u.fight) : null;
     const line = cmdHolds(o), prey = t.go === 3 && strike, look = prey ? CMD.harass.chase : strike && o.wait ? CMD.adv.met - 0.2 : strike ? (S.time - (g.hitT ?? -99) < 3 ? CMD.reach.strike : CMD.wait) : line ? (t.go ? (S.time - (g.hitT ?? -99) < 3 ? CMD.leash : CMD.wait) : 3.5) : o.ph === 'keep' ? 5 : 4;

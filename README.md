@@ -5284,7 +5284,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     order (`cmdColumn`, `task.pace`, `task.col`: Bulwarks ahead, Railgunners last); *strike*, a Mortar Pit that reaches them first, at a run (spreading
     out under its shells was worse: slower to get there); *back* when its
     strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. Robots that left the attack to reload or be repaired rejoin it
-    (`cmdRejoin`, `task.jn`): at once within `early.off` tiles of it, else from the muster in parties of `CMD.join`; within `CMD.meet` tiles they are part of it (`task.go`), and count only then. On a new goal, an army standing together, fit
+    (`cmdRejoin`, `task.jn`): at once within `early.off` tiles of it, else from the muster in parties of `CMD.join`; within `CMD.meet` tiles they are part of it (`task.go`), and count only then.
+    It falls back to `cmdFallTo`: `CMD.fall[0]` tiles, or as many more as takes it out of the guns' reach, while most of it is in the attack and fit; else to the muster or a nearer military building. On a new goal, an army standing together, fit
     and `CMD.press.odds` times strong enough goes at once from where it is (`cmdPress`). A way that failed is marked down for
     `CMD.forget` s, and it wants `CMD.more` times the odds after each beating.
   - *The way in* (`cmdWayIn`): eight ways around the target and around each gun by it, each scored by the Warbots it should

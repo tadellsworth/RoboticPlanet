@@ -31,5 +31,14 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('those near it do not walk back to the gathering place first', r.low < 13, r);
   check('saved and loaded on their way it plays on the same; a save with nonsense there is refused', r.same && r.bad, r);
 }
+{ // A short way back.
+  const r = run(`const us = put(0, 12, 24, 54), g = army(us), o = {}; o.at = sec(200, () => g.ord.ph === 'strike'); const M = g.ord.m.slice(); for (const u of us) { u.hp = u.maxHp; } const en = put(1, 30, 24, 12);
+    o.back = sec(60, () => g.ord.ph === 'back'); const w = live(us).filter((u) => u.march > S.time), a = cmdMiddle(live(us)); o.n = w.length; o.d = dist(a.x, a.y, g.ord.m[0], g.ord.m[1]); o.far = dist(a.x, a.y, M[0], M[1]); o.gun = cmdGunsAt(0, g.ord.m[0] + 0.5, g.ord.m[1] + 0.5).length;
+    const am = w.map((u) => u.ammo); let shot = 0; sec(8, () => { w.forEach((u, k) => { if (!u.dead && u.march > S.time && u.ammo < am[k]) shot++; }); return shot > 0; }); o.shot = shot; return o;`);
+  check('beaten, but fit: they fall back a short way, not all the way to where they gathered', r.back && r.n >= 4 && r.far > 25 && r.d < 22 && r.d > 8 && !r.gun, r);
+  check('they shoot at those who come after them on the way', r.shot > 0, r);
+  const d = run(`const us = put(0, 12, 24, 54), g = army(us), o = {}; o.at = sec(200, () => g.ord.ph === 'strike'); const M = g.ord.m.slice(); for (const u of us) u.hp = u.maxHp * 0.4; put(1, 30, 24, 12); o.back = sec(60, () => g.ord.ph === 'back'); o.d = dist(M[0], M[1], g.ord.m[0], g.ord.m[1]); return o;`);
+  check('badly damaged, they go back to the gathering place by the Outpost', d.back && d.d <= 5, d);
+}
 console.log(fails ? `\ncommander-regroup-test: ${fails} FAILED` : '\ncommander-regroup-test: all passed');
 process.exit(fails ? 1 : 0);

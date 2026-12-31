@@ -22,6 +22,7 @@ const NEWS = [
     ['A Harrow in the Underway', 'Drill too much there with the Murmur on and the ground shakes. A minute later a much bigger pack and a Harrow come up. It stays until you kill it.', 'small'],
     ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
     ['Armies keep together', 'A robot that leaves an attack for Ammo or repairs now goes back to the fight, not to the place where the army gathered.', 'small'],
+    ['Shorter retreats', 'A beaten army falls back a short way instead of all the way. It shoots at enemies that follow.', 'small'],
     ['Rich caves on every map', 'The Resources setting no longer makes the caves poorer. Their Ore and Crystal hold as much on Scarce as on Abundant.', 'small'],
   ] },
   { at: '2026-12-30', when: 'December 30', title: 'The Ironback, the Murmur remade, new commanders, skins and The Sunlit Reef', items: [
