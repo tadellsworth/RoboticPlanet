@@ -45,13 +45,15 @@ function staffLook(k) {
   if (k === 't') return (P.staff && P.staff.t) || { on: 0, co: -1, b: 0, st: 1, gs: [], say: '' };
   return (P.staff || { m: { on: 0, aims: STAFF_BIT.mortar | STAFF_BIT.big | STAFF_BIT.harrow, keep: 1, back: 1, open: 1, say: '' }, a: { on: 0, aims: STAFF_BIT.move | STAFF_BIT.make, keep: 1, open: 1, say: '' }, s: { on: 0, goal: 'guard', x: -1, y: -1, open: 1, say: '' } })[k];
 }
+/** The Theater commander's armies are too few for its base: how many it has and needs. */
+function staffWeak(F, n) { const b = getE(F.b); if (!b || F.say !== 'weak') return ''; const q = cmdSize(ME, b.x, b.y, b, staffWarMen(F, 0)); return `Too few robots for ${n}: ${q.have} of about ${Math.max(q.n, q.have + 1)}`; }
 /** What commander k is doing, in a few words. */
 function staffSays(k, F) {
   if (k === 't') {
     const b = getE(F.b), n = b && !b.dead ? `the ${BDEFS[b.type].name}` : 'their base';
     const more = F.fr ? ` (${F.fr.length + 1} bases)` : '';
     if (!F.on) return { done: 'Enemy colony destroyed. Pick the next.', lost: 'Nothing left there. Pick another base.' }[F.say] || 'Pick an enemy base to attack';
-    return ({ soft: 'Hitting the guns first', go: `Marching on ${n}`, strike: `Attacking ${n}`, back: 'Falling back to regroup', sail: 'Crossing by Ferry', noway: navalMap() ? 'No way there. Build a Port and a Ferry' : 'No way there on foot', noarmy: 'No army: striking from afar' }[F.say] || `Getting ready: ${n}`) + more;
+    return ({ soft: 'Hitting the guns first', go: `Marching on ${n}`, strike: `Attacking ${n}`, back: 'Falling back to regroup', sail: 'Crossing by Ferry', weak: staffWeak(F, n), noway: navalMap() ? 'No way there. Build a Port and a Ferry' : 'No way there on foot', noarmy: 'No army: striking from afar' }[F.say] || `Getting ready: ${n}`) + more;
   }
   if (!F.on) return 'Off. Click to set it up.';
   const D = F.sb ? BDEFS[F.sb] || BOTS[F.sb] : null, at = D ? D.name : 'target', sub = S.ocean ? 'submarines' : 'ships';

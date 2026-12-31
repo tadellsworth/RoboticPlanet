@@ -3004,7 +3004,7 @@ features lean that way.
 itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Dec 23: assigned from an
 army's card in three clicks, with **Defend a front** and **Push to a line**; Dec 24: a push's way drawn on the map by hand (README "Armies"). Kept for later:
 
-- **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
+- **Escort**: built Dec 31 2026 (README "Commanders"). Still open: staying with one convoy as it moves, rather than guarding its route.
 - **Landing**: (the Theater commander does it since Dec 30 2026; an army of its own still can't) gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
 - **Air, Missile and Sea commanders**: built Dec 30 2026 (README "The Missile, Air and Sea commanders"), with help for a pushing army.
   Measured over many seeds Dec 30 (README). Still open: the defaults after the owner has played.
@@ -3012,7 +3012,7 @@ army's card in three clicks, with **Defend a front** and **Push to a line**; Dec
 - Test note (Dec 29 2026): `tools/orders-fuzz-test.js --only deep` says ucRoad did nothing there; it did so before these commanders too (the spots it draws at random).
 - **Theater commander**: built Dec 30 2026 (README). Landings, guards at home and several bases at once: built the same day. Still open: Ammo for an army on a far shore (it has what it carried), and landings by air.
 - **Siege**: surrounds a strong base, cuts its roads, wears it down with Mortar Pits (the player approves building).
-- **Fall back to a line**: an orderly retreat to a line the player draws, Bulwarks covering the rear.
+- **Fall back to a line** and the **strength check**: built Dec 31 2026 (README "Commanders").
 - **Joint attack**: two commanders hit one target from different sides at the same moment.
 
 Where the next ones attach: a new goal is an entry in `CMD_GOALS` (its points, its check, its think, its phases),

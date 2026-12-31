@@ -5343,6 +5343,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     commander of his own): with 1.4 times his strength the line was reached and held in 18 of 18, in 87 seconds, at a cost of 3 parts in 31; at even
     strength in 14 of 18, in 152 seconds; at 0.7 times it stood off and lost nobody. (A line held there from the start, as before: 8, 4 and 0; an
     army's plain Attack: 5, 1 and 0.)
+  - **Strength check** (`cmdSize`, numbers in `CMD.size`; shown by `wmSize` in `js/warmap.js`, Dec 31 2026): the guns within `guns` tiles of a target and the robots within `foes`, only those the player sees or has scouted, against the
+    army picked. *Measured* on about 400 attacks: under 0.9 times the defenders' strength nearly all failed; at 1.0 to 1.1 three in four won, at 44% of the robots; from 1.2 on nearly all won. So it says to send `odds` (1.3) times it. A Theater
+    commander's army waits for `go` (1.15) times it, `STAFF.war.hold` s at most (`staffHold`), and one short for `STAFF.war.short` s gets an army from another base if one is free (`staffWarHelp`). In 12 battles of `staff-war-bench.js` it won the same
+    10 as before, in about the same time.
+  - **Fall back to a line** (order `fall`, kept as goal `line` in phase `fall`; `cmdFallen`, numbers in `CMD.fallen`): each robot gets its place on the line at once and walks there, shooting at whoever comes in reach (`cmdUnit`); Bulwarks stand till the
+    others are `lead` tiles ahead, then follow. With `there` of them at the line it is held as any other. *Measured* (Dec 31 2026, a beaten army of 12 to 24 going back 20 tiles to three Turrets and a small reserve, 14 battles): 76 robots were left
+    against 40 when told to Defend that line, and the enemy lost more. The Bulwarks' stand made no difference to that count.
+  - **Escort** (goal `escort`, `cmdEscort`, numbers in `CMD.escort`): `cmdRoad` finds the road or track along the points clicked (`ord.rt`, every `step` tiles). Parties of about `party` go up and down a stretch each. A band within `see` tiles is met by
+    `answer` times its strength, nearest first: they draw up on the route, and go at it once `edge` times as strong. *Measured* (8 games, three raids each from both sides of a 42-tile road): 8 of 336 road tiles were lost, 76 on Patrol, 35 with a line drawn along it.
   - **Harass** (`cmdHarass`, numbers in `CMD.harass`): the army waits at its muster and goes out in packs (`ord.pk`), each
     with its own way and spot. `cmdPrey` gathers what a raid is worth (`cmdPrize`: a building's cost and use; Haulers and
     the like; road, track and pipe tiles) into spots, leaves out what guns cover or a guard of `dare` times the pack's
@@ -5399,7 +5408,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     robots at each way through, where they meet the enemy. On a map with caves it draws the level in view: what of an order lies on the other is left out, a way down ends at its opening (`wmPart`, `wmIn`). A line is one smooth curve (`wmFront`), the enemy on the side `cmdFit` put him (`wmSide`); an arrow of a push to a line is cut to run between the two (`wmBetween`); labels, banners and the fronts' names (`frontNameAt`) take a place where they cover none of it (`wmPlaceAll`, `wmUnder`, `wmUi`). The marks run on their own clock (`WM.t`), which rests while paused, on
     Graphics: Saver and with `LESS_MOTION`. It finds its own ways over the ground (`wmFoot`), never the game's `findPath`. **Shift+Q**
     or the minimap's **ORDERS** hides them all (`botfall.orders`).
-  - Tests: `commander-test.js`, `commander-regroup-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
+  - Tests: `commander-test.js`, `commander-regroup-test.js`, `commander-orders-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-orders-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
     `commander-bench.js`, `commander-front-bench.js`, `commander-adv-bench.js`, `harass-bench.js`, `commander-games.js` (see Testing).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
@@ -10099,6 +10108,8 @@ node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
+node tools/commander-orders-test.js         # the strength check, Fall back to a line, Escort (20 s)
+node tools/commander-orders-e2e.js [outDir] # the same three by clicking (browser)
 node tools/commander-regroup-test.js        # Push: robots rejoin the fight, short retreats, supplies, armies at one target together (10 s)
 node tools/commander-front-test.js [1,2,...]   # lines that read the ground, Defend a front
 node tools/commander-adv-test.js [1,2,...]     # Push to a line
