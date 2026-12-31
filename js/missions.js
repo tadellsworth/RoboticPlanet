@@ -2221,7 +2221,7 @@ const MISSIONS = [
     id: 'hollowground', name: 'Hollow Ground', chapter: 'First Contact',
     brief: 'There is a cave under your colony, with rich Ore and Crystal. Find it with your Tunneler, bore down into it and start mining.',
     intro: [
-      'Under most planets lie <b>caves</b>, whose Ore and Crystal deposits hold two and a half times as much as those on the surface. Nearly all are sealed and don\'t show on the surface.',
+      'Under most planets lie <b>caves</b>, whose Ore and Crystal deposits hold about four times as much as those on the surface. Nearly all are sealed and don\'t show on the surface.',
       'The Tunneler\'s <b>Survey</b> (<kbd>V</kbd>) finds hollow ground within 15 tiles, as a rough patch. A <b>Bore</b> (<kbd>B</kbd>) that ends in the patch breaks in: when it is close, the cave\'s true outline shows.',
       '<b>SURFACE | CAVES</b> by the minimap (<kbd>U</kbd>) turns the view between the ground and what lies under it, over the same spot.',
       'Down there you build, pave and mine as on the surface, but there are no crops and no aircraft. Haulers bring the goods up on a road through the tunnel. <b>Link by rail</b> uses trains instead: it plans the tunnel, track and stations for you.',
@@ -2298,10 +2298,10 @@ const MISSIONS = [
     brief: 'A low hum comes up through the floor of the cave you opened. Finish the old shaft there, mine the richest Crystal on the planet, and prepare for the Murmur attack that drilling causes.',
     intro: [
       'Far under the caves is one more cave, the biggest. A <b>Survey</b> made down in a cave finds it, and the Tunneler\'s <b>Dig down</b> reaches it: 12 minutes from the start. This shaft is nearly finished.',
-      'A tile of Crystal there holds eight times as much as on the surface. The way down can\'t be shut again; <b>road</b> over both its ends lets Haulers through. The minimap fills in as your robots see the ground.',
-      'The more drills work, the louder the hum. <b>Two</b> drills never cause an attack. At its loudest the hum <b>stops</b>. 25 seconds later the Murmur come up at the mound, and the one root still lit shows the way they take.',
+      'A tile of Crystal or Ore there holds 240, more than ten times as much as on the surface. The way down can\'t be shut again; <b>road</b> over both its ends lets Haulers through. The minimap fills in as your robots see the ground.',
+      'The more drills work, the louder the hum. <b>Two</b> drills never cause an attack. At its loudest the hum <b>stops</b> and the ground shakes. One minute later the Murmur come up at the mound, and the one root still lit shows the way they take.',
       'They attack drills and guns until they break. Press <b>Repair</b> on the card and they start again by themselves. <b>Stop drills</b> makes the hum go down.',
-      'Turrets by the drills and warbots beside them hold the first waves. Later ones are bigger.',
+      'Turrets by the drills and warbots beside them hold this attack. In other games they are bigger, and a <b>Harrow</b> comes up last. It is too big for the tunnels, so it stays there until you kill it.',
     ],
     mode: 'colony', seed: 30, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, war: true, murmur: 'quiet', limit: [0, 0, 45],
     setup(S) {
