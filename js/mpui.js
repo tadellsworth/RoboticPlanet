@@ -406,7 +406,7 @@ function mpSummary(size = menuSize()) {
   const otherBiome = chosenSecondBiome(m, size), own = m.shapeRnd ? '' : mapLook(m.shape), sea = own === 'seafloor'; // (own: the map's look, whatever the biome picked)
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
-  else bits.push(m.shapeRnd ? RND_MAPS[rndMapsOk(m.shapeRnd)].say : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' || own === 'geode' || own === 'salt' || own === 'storm' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
+  else bits.push(m.shapeRnd ? RND_MAPS[rndMapsOk(m.shapeRnd)].say : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' || own === 'geode' || own === 'salt' || own === 'storm' || own === 'blackrock' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
   if (!colony && menuVictory() !== 'capture') bits.push(VICTORY[menuVictory()].name);
   if (m.nuke && !sea) bits.push('Nuclear race');

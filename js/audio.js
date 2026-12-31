@@ -272,6 +272,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   gemblow: 0.12, gemturn: 0.4, gemgrow: 1, // (The Geode)
   saltcrack: 0.25, saltbreak: 0.15, flamingos: 1.2, // (The Salt Mirror)
   decktip: 0.8, deckfall: 0.5, skybolt: 0.3, bigwave: 3, // (Stormhold)
+  bore: 0.3, cavefall: 0.4, cavenuke: 2, btruck: 0.5, geiger: 0.4, // (js/cave-sounds.js)
   glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
@@ -283,6 +284,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
  * whistle is heard only near by, a missile's roar further.)
  */
 const BLAST_SIZE = {
+  bore: 0.5, cavefall: 1.5, cavenuke: 3.2, btruck: 0.6, geiger: 0.4, // (js/cave-sounds.js: a dig and a Bomb Truck on screen, a tunnel falling in near by, the truck's blast everywhere)
   survey: 0.8, breakin: 1.6, // (a Tunneler's Survey on screen; its bore breaking into a cave, near by)
   ucheard: 1.6, ucopen: 3, uchush: 3, ucwake: 3, ucgroan: 3, // (the deep cavern: what a Survey hears of it, near by; broken into, gone silent, awake, its roof groaning: wherever you look)
   rumble: 2.4, eruption: 2.8, launch: 1.6, takeoff: 0.8, chute: 0.7, hit: 0.7, clank: 0.5, produce: 0.4, // (a gun not listed is 1)
@@ -819,6 +821,7 @@ function sfx(name, dest, y, dur) {
       break;
     }
     case 'collapse': rubble(D, far); break;
+    case 'bore': case 'cavefall': case 'cavenuke': case 'btruck': case 'geiger': caveSfx(name, D, far); break; // (js/cave-sounds.js)
     case 'takedown': // a building taken apart: bolts run out, sheets of steel lifted off and stacked
       for (let k = 0; k < 4; k++) { const at = k * 0.62; for (let i = 0; i < 6; i++) _noise(0.025, 0.04, { type: 'bandpass', freq: 1500 + k * 120 + Math.random() * 300, q: 4, delay: at + i * 0.045, dest: D }); const f = 190 + Math.random() * 90; _noise(0.07, 0.07, { type: 'bandpass', freq: 1900, q: 1.4, delay: at + 0.4, dest: D }); _tone(f, 0.32, 'triangle', 0.03, f * 0.96, at + 0.4, D); }
       _noise(0.4, 0.09, { freq: 420, to: 120, delay: 2.7, dest: D }); break;
@@ -2401,6 +2404,7 @@ function updateBeds(live, dt) {
   ucxHumBed(live, dt, zl);
   if (live && below && !UCHUM.hush) caveSounds(dt, zl);
   if (live && b === 'seafloor') seaSounds(dt, zl);
+  if (live && S && S.ug) digSounds(dt); // (Tunnelers digging, Bomb Trucks: js/cave-sounds.js)
   if (live && BIOME_CALLS[b]) {
     B.chirp -= dt;
     if (B.chirp <= 0) {

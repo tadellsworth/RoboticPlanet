@@ -42,7 +42,7 @@ function stormDoes(k) { return STORM_DOES[k] + (k === 'sea' && S.terr && S.terr.
 function noSkiesWhy(shape) {
   const SH = SHAPE_PRESETS[shape || 0] || {};
   if (SH.ocean) return `Not on ${SH.name}: it lies under the sea.`;
-  if (SH.hollow || SH.caves || SH.alwaysNight || SH.geode) return `Not on ${SH.name}: it lies underground.`;
+  if (SH.hollow || SH.caves || SH.alwaysNight || SH.geode || SH.rock) return `Not on ${SH.name}: it lies underground.`;
   if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `Not on ${SH.name}: it lies above the sky.`;
   return '';
 }

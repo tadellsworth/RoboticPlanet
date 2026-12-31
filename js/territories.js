@@ -47,7 +47,7 @@ const TERR_NAMES = ['First Stake', 'Long Acre', 'Orchard Tract', 'School Field',
 /** Why a map type has no territories ('' if it has): the maps in space (rocks and decks), and the caves the Pathfinder never mapped. */
 function noTerrWhy(shape) {
   const SH = SHAPE_PRESETS[shape || 0] || {};
-  if (SH.hollow || SH.caves) return `No territories on ${SH.name}.`;
+  if (SH.hollow || SH.caves || SH.rock) return `No territories on ${SH.name}.`;
   if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `No territories on ${SH.name}.`;
   if (SH.ocean) return `No territories on ${SH.name}.`;
   if (SH.geode) return `No territories in ${SH.name}.`;

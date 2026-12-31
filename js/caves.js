@@ -924,7 +924,7 @@ function wkCaveIn(T, k, by, what) {
   if (!r.shut.length) computeTerritory(); // (another tunnel holds the floor open: its end may claim nothing now all the same)
   for (const t of r.shut) addFx('dust', (t % W) + 0.5, ((t / W) | 0) + 0.5, { r: 0.6 });
   const f = wkFloor(T, clamp(k, 0, T.p.length - 1)), x = f % W, y = (f / W) | 0;
-  addFx('dustcloud', x + 0.5, y + 0.5, { r: 1.4 });
+  addFx('dustcloud', x + 0.5, y + 0.5, { r: 1.4 }); sfx('cavefall', x + 0.5, y + 0.5);
   const tn = T.u ? getE(T.u) : null;
   if (tn && !tn.dead && tn.task && tn.task.type === 'bore' && tn.task.ph === 2) { tn.task.ph = 0; tn.tnF = 0; } else if (!tn || tn.dead) T.u = 0;
   if (by !== T.o || what !== 'a Cave in') T.kn |= by >= 0 ? 1 << by : 0;
@@ -987,7 +987,7 @@ function roofFall(x, y2, R, by, what) {
     out.fell = c.length;
     fallGround(c);
     out.lost = wkCrush(new Set(c.map((v) => v[0])), zone, (u) => !BOTS[u.type].behemoth && !BOTS[u.type].jugg && !BOTS[u.type].mcb);
-    addFx('dustcloud', x, y2, { r: R, life: 3 });
+    addFx('dustcloud', x, y2, { r: R, life: 3 }); sfx('cavefall', x, y2);
     const C = ugCaveAt(c[0][0]);
     for (const Q of S.players) if (!Q.absent && !Q.out && !isWild(Q.id) && Q.id !== by && C && ugKnows(Q.id, C) >= 3) postMsg(Q.id, `${what} brought down part of a cave's roof. To clear the rock, use a Grader's Cave in beside it.`, Math.floor(x), Math.floor(y2), 'bad');
   }

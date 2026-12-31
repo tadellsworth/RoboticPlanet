@@ -190,3 +190,42 @@ function btruckSiloRows(b) {
     + (b.timer > 0 ? `<div class="bar"><div style="width:${Math.min(100, Math.round((b.timer / BTRUCK.secs) * 100))}%"></div></div>` : '')
     + `<div class="kv"><span>Your Bomb Truck</span><span>${out ? '<b>Ready</b>' : 'Not built yet'}</span></div><div class="kv"><span>Blast</span><span>${BTRUCK.radius} tiles</span></div>`;
 }
+
+/* ------------------------------------------------------------------ the menus' pictures */
+
+/** White veins of quartz over the black rock in the box (x, y, w, h), k the size of things. Each is the same every time. */
+function brockVeins(ctx, x, y, w, h, k, n) {
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let q = 0; q < n; q++) {
+    let a = (hash2(q, 1, 7201) - 0.5) * 1.1 + (q % 3 ? 0.5 : -0.9), px = x + hash2(q, 2, 7201) * w * 0.8 - w * 0.1, py = y + hash2(q, 3, 7201) * h;
+    ctx.beginPath(); ctx.moveTo(px, py);
+    for (let i = 0; i < 9; i++) { a += (hash2(q, i, 7202) - 0.5) * 0.7; px += Math.cos(a) * k * 0.09; py += Math.sin(a) * k * 0.09; ctx.lineTo(px, py); }
+    ctx.strokeStyle = `rgba(232,232,226,${0.28 + 0.4 * hash2(q, 4, 7201)})`; ctx.lineWidth = Math.max(0.7, k * (0.004 + 0.008 * hash2(q, 5, 7201))); ctx.stroke();
+  }
+  ctx.restore();
+}
+/** The map's sketch (drawShapeThumb): four home caverns, the caves between them, some dug tunnels, the middle. */
+function brockThumb({ ctx, x0, y0, mw, mh, X, Y }) {
+  const L = BROCK.big, at = (x, y) => brockTurns(x, y, L.W, L.H, true), U = Math.min(mw, mh), dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X((x + 0.5) / L.W), Y((y + 0.5) / L.H), Math.max(1, (U * r) / L.W), 0, 7); ctx.fill(); };
+  ctx.fillStyle = '#17181c'; ctx.fillRect(x0, y0, mw, mh); brockVeins(ctx, x0, y0, mw, mh, U, 16);
+  const way = (a, b) => { const p = at(...a), q = at(...b); p.forEach((u, n) => { ctx.strokeStyle = '#8d9096'; ctx.lineWidth = Math.max(1.4, U * 0.022); ctx.beginPath(); ctx.moveTo(X(u[0] / L.W), Y(u[1] / L.H)); ctx.lineTo(X(q[n][0] / L.W), Y(q[n][1] / L.H)); ctx.stroke(); }); };
+  way(L.home, L.near[2]); way(L.near[2], L.far[2]); way(L.far[2], L.mid);
+  for (const [x, y, r] of [...L.near, ...L.far]) for (const [a, b] of at(x, y)) dot(a, b, r, '#6f7278');
+  dot(L.mid[0] - 0.5, L.mid[1] - 0.5, L.mid[2] + 1, '#a3a6ac');
+  at(L.home[0], L.home[1]).forEach(([a, b], n) => { dot(a, b, L.home[2], '#b9bcc2'); dot(a, b, 3.6, PLAYER_COLORS[n] || '#fff'); });
+}
+/** The rest of the preview (flatPreview): rock with veins, and each colony's own cavern. The caves to find are not shown. */
+function brockPreview(g, m, s) {
+  const L = m.brock.four ? BROCK.big : BROCK.small, k = m.H + UG.gap;
+  g.fillStyle = '#17181c'; g.fillRect(0, 0, m.W * s, m.H * s); brockVeins(g, 0, 0, m.W * s, m.H * s, Math.min(m.W, m.H) * s, 26);
+  if (m.bases[0] && m.bases[0].y >= m.H) m.bases = m.bases.map((b) => ({ ...b, y: b.y - k })); // (this map is only for the picture)
+  brockTurns(L.home[0], L.home[1], m.W, m.H, m.brock.four).forEach(([x, y]) => { g.fillStyle = '#a6a9af'; g.beginPath(); for (let q = 0; q < 40; q++) { const a = (q / 40) * 6.283, r = L.home[2] * s * (0.93 + 0.14 * hash2(q >> 1, x, 7203)); g.lineTo((x + 0.5) * s + Math.cos(a) * r, (y + 0.5) * s + Math.sin(a) * r); } g.fill(); });
+}
+/** The Biome row's swatch: gray grit below a wall of black rock, a mushroom's light. */
+function brockSwatch(ctx, w, h) {
+  const g = ctx.createLinearGradient(0, h * 0.4, 0, h); g.addColorStop(0, '#5b5d63'); g.addColorStop(1, '#a5a8ad'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  for (let q = 0; q < 90; q++) { ctx.fillStyle = q % 2 ? 'rgba(40,42,48,0.35)' : 'rgba(236,236,230,0.35)'; ctx.fillRect(hash2(q, 1, 7204) * w, h * (0.42 + 0.58 * hash2(q, 2, 7204)), Math.max(1, w * 0.012), Math.max(1, w * 0.01)); }
+  ctx.fillStyle = '#17181c'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, 0); for (let q = 8; q >= 0; q--) ctx.lineTo((q / 8) * w, h * (0.4 + 0.14 * hash2(q, 3, 7204))); ctx.fill();
+  brockVeins(ctx, 0, 0, w, h * 0.42, w, 9);
+  const e = brockPic('grove-1'); if (e) { const k = h * 0.62; ctx.drawImage(e.img, w * 0.66 - k / 2, h * 0.66 - k / 2, k, k); }
+}

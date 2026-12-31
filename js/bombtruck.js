@@ -79,7 +79,7 @@ function btruckTick() {
 /** The blast e: { x, y, p }. */
 function btruckBlast(e) {
   const { x, y, p } = e, r = BTRUCK.radius, R2 = r * r, W = S.W, lost = S.players.map(() => 0), bots = S.players.map(() => 0);
-  addFx('nuke', x, y, { life: 2, r }); sfx('nuke', x, y);
+  addFx('nuke', x, y, { life: 2, r }); sfx('cavenuke', x, y);
   LAND_HOLD = 1;
   try {
     for (const b of S.buildings.slice()) {

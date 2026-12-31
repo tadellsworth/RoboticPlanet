@@ -597,8 +597,8 @@ function ugRubble(ctx, T, P, z) {
   for (const c of T.cv || []) { // a cave-in: the bore filled with rubble
     const Q = P.slice(Math.max(0, c[0]), c[1] + 1); if (!Q.length) continue;
     if (Q.length === 1) Q.push([Q[0][0] + 0.1, Q[0][1]]);
-    ctx.lineCap = 'round'; for (const [col, w] of [['#241910', 0.8], ['#5c4331', 0.66]]) { ctx.strokeStyle = col; ctx.lineWidth = w * z * wide; ctx.beginPath(); Q.forEach(([x, y], q) => (q ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
-    Q.forEach(([x, y], q) => { for (let s = 0; s < 7 * wide; s++) { const a = s * 2.4 + q, r = wide * z * (0.08 + 0.2 * ((s * 0.37 + q * 0.21) % 1)), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, d = z * (0.06 + 0.05 * ((s * 0.61) % 1)); ctx.fillStyle = 'rgba(20,13,8,0.8)'; ctx.beginPath(); ctx.arc(X, Y + d * 0.35, d * 1.15, 0, 7); ctx.fill(); ctx.fillStyle = s % 2 ? '#8d6d52' : '#a98a6c'; ctx.beginPath(); ctx.arc(X, Y, d, 0, 7); ctx.fill(); } });
+    ctx.lineCap = 'round'; for (const [col, w] of S.brock ? [['#0b0b0d', 0.8], ['#2a2b2f', 0.66]] : [['#241910', 0.8], ['#5c4331', 0.66]]) { ctx.strokeStyle = col; ctx.lineWidth = w * z * wide; ctx.beginPath(); Q.forEach(([x, y], q) => (q ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
+    Q.forEach(([x, y], q) => { for (let s = 0; s < 7 * wide; s++) { const a = s * 2.4 + q, r = wide * z * (0.08 + 0.2 * ((s * 0.37 + q * 0.21) % 1)), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, d = z * (0.06 + 0.05 * ((s * 0.61) % 1)); ctx.fillStyle = 'rgba(20,13,8,0.8)'; ctx.beginPath(); ctx.arc(X, Y + d * 0.35, d * 1.15, 0, 7); ctx.fill(); ctx.fillStyle = S.brock ? (s % 5 ? s % 2 ? '#3d3e43' : '#55565c' : '#c9c8c4') : s % 2 ? '#8d6d52' : '#a98a6c'; ctx.beginPath(); ctx.arc(X, Y, d, 0, 7); ctx.fill(); } });
   }
 }
 /** Through the rock: what stands above, in outline, and your tunnels, lit. */

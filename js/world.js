@@ -6492,7 +6492,7 @@ function cutOff(b) {
 function landShare(p) {
   let land = 0, mine = 0;
   const home = homeZone(p);
-  for (let t = 0; t < S.W * S.H; t++) { // (the surface: caves under it count for nobody's share)
+  for (let t = S.brock ? S.W * S.H : 0, N = S.W * (S.brock ? S.ug.rows : S.H); t < N; t++) { // (the surface: caves under it count for nobody's share, but on Blackrock they are the land)
     if (S.terrain[t] !== T_GROUND || S.zone[t] !== home) continue;
     land++;
     if (S.owner[t] === p) mine++;
