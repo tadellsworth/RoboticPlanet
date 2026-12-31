@@ -1275,11 +1275,12 @@ function aiThink(p) {
   // the building it saves for goes first and nothing else that costs Alloy or Chips is started.
   // (A site of that kind already going up is the one being saved for, not a reason for one more: asking for
   // "one more" every time left some rivals with several Missile Factories, or many Silos.)
+  const sieging = aiSiege(p, me);
   const saving = few ? null : aiMissilePlan(p, me, counts, kinds, workers, staffed);
   const railSaving = aiRailSaving(P); // (saving for a railway on Long haul: aiRail)
   if (saving) plan = [[saving, (counts[saving] || 0) + (me.some((b) => b.type === saving && !b.built) ? 0 : 1)]].concat(plan);
   // (An Architect's doesn't wait for a free site either: with both sites always taken it stood in the queue for minutes.)
-  if (saving && st.missiles && !me.some((b) => b.type === saving && !b.built)) siteCap = Math.max(siteCap, maxSites + 1);
+  if (saving && (st.missiles || sieging) && !me.some((b) => b.type === saving && !b.built)) siteCap = Math.max(siteCap, maxSites + 1);
   if (needArmory) plan = [['armory', 1]].concat(plan);
   // Workers no longer haul, so spare ones go to work: another gatherer for the scarcest raw good.
   if (S.time > 150 && workers - staffed >= 4 && canStaffMore) {
@@ -1645,7 +1646,7 @@ function aiThink(p) {
       // So is an Architect's Missile Factory or Silo: waiting for the whole price to lie in storage while the Foundry and
       // the Chip Fab drew on it, it saved for a Silo for minutes at a time and seldom built one.
       const defenceNow = ((restoreCharge || (chargeFirst && type === 'charger')) && counts.smelter && aiAffordable(p, type, ['alloy'])) || (defence(type) && counts.smelter && aiAffordable(p, type, ['alloy', 'chip'])) || ((type === 'terminal' || type === 'airfield') && aiAffordable(p, type, ['alloy'])) || (type === 'launchpad' && counts.smelter && aiAffordable(p, type, ['alloy', 'chip'])) || (S.ocean && seaNow(p, type)) ||
-        (st.missiles && type === saving && counts.smelter && counts.fab && aiAffordable(p, type, ['alloy', 'chip'])) ||
+        ((st.missiles || sieging) && type === saving && counts.smelter && counts.fab && aiAffordable(p, type, ['alloy', 'chip'])) ||
         ((type === 'refinery' || type === 'pump') && (P.fuelAhead || P.fuelShort) && aiSharp(p) && rates.alloy.made > 0 && aiAffordable(p, type, ['alloy'])) || // (AI_FUEL_AHEAD: its Alloy never lies in store, the Foundry takes it as it comes)
         (type === 'refinery' && oilFirst && aiAffordable(p, type, ['alloy'])) || // (the Hollow's first Refinery: see oilFirst)
         (type === 'mortar' && blobFirst && aiAffordable(p, type, ['alloy'])) || // (against a blob: see blobFirst)
@@ -1662,6 +1663,7 @@ function aiThink(p) {
       // seed 11 a Turtle's last clusters were single ones, its Chips ran dry at minute 30 and its army never grew again.)
       if (type === 'outpost' && dryOut && !P.digOk) continue; // (refused this second: aiDryGain)
       const spot = aiFindSpot(p, type, lander, ((islandWar || aiNoCrops(p) || oreLow) && type === 'mine' && starved.includes(type)) || (type === 'tap' && crLow && !counts.tap), spotMemo);
+      if (type === 'silo' && sieging && !spot) P.siegeSpot = S.time + 30; // (no land in reach of it: looked for again in half a minute)
       if (spot && type === 'outpost' && dryOut && P.digOk && !aiDryGain(p, { i: spot.x, j: spot.y })) continue;
       const placed = spot ? placeSite(p, type, spot.x, spot.y) : null;
       if (spot) spotMemo.reach = null;
@@ -1852,7 +1854,7 @@ function aiThink(p) {
     hauler: Math.max(AI_SCRAP.minHaulers, Math.ceil(wantHaulers * AI_FUEL.leanHaul)),
   } : null;
   if (lean) wantWorkers = Math.min(wantWorkers, lean.worker);
-  const wantTankers = P.fuelShort ? Math.min(5, 1 + Math.floor(liquidBlds / 3)) : Math.min(4, 1 + Math.floor(liquidBlds / 5)); // (short of Fuel: AI_FUEL)
+  const wantTankers = P.fuelShort ? Math.min(5, 1 + Math.floor(liquidBlds / 3)) : Math.max(P.siege ? AI_SIEGE.tankers : 0, Math.min(4, 1 + Math.floor(liquidBlds / 5))); // (short of Fuel: AI_FUEL)
   // A forward Depot with supply orders gets a Freight Truck to keep it stocked (and one more for every 35 buildings).
   const wantTrucks = me.some((d) => d.keep && d.built && BDEFS[d.type].store && !BDEFS[d.type].terminal) ? 1 + Math.floor(me.length / 35) : 0; // (storage's supply orders: a garrison's Ammo goes by Hauler)
   const army = aiArmyKinds(kinds); // (the whole army, specialists too)
@@ -1944,6 +1946,7 @@ function aiThink(p) {
     for (const crew in crewNeed) if ((kinds[crew] || 0) < crewNeed[crew] && !(b.orders[crew] > 0)) b.orders[crew] = 1;
     // No Tanker left: Fuel only trickles by Hauler, so a new one comes before anything else.
     if (!(kinds.tanker > 0) && !(b.orders.tanker > 0)) b.orders.tanker = 1;
+    if (P.siege) for (const k of ['truck', 'tanker']) if ((kinds[k] || 0) < aiSiegeWants(p, k) && !(b.orders[k] > 0)) b.orders[k] = 1; // (aiSiege)
     // Saving up for missiles (or feeding the Missile Factory): the Foundry rests so Alloy and Chips
     // pile up, unless workers are badly short.
     // (Not while the army is well behind: warbots come first.)
@@ -1963,7 +1966,7 @@ function aiThink(p) {
       if (!P.misRest || P.misRest.id !== missileSite.id) P.misRest = { id: missileSite.id, t: S.time };
       misRest = S.time - P.misRest.t < AI_MISSILE_REST && army >= Math.max(4, aiArmyOf(rivalOf(p)) - 2);
     }
-    const forMissiles = (saving || P.feedMissiles) && (st.missiles ? misRest
+    const forMissiles = (saving || P.feedMissiles) && (sieging ? true : st.missiles ? misRest
       : !armyBehind && (!smart || (workers >= wantWorkers && (kinds.hauler || 0) >= wantHaulers)));
     // (Saving for a crossing with a fair army already: the Foundry rests even if workers are short.)
     // (Saving for a railway on Long haul, aiRail: only with a clear lead over its rival's army (AI_RAIL_HAUL.lead), and
@@ -2024,10 +2027,10 @@ function aiThink(p) {
     if ((tradeFirst || me.some((t) => BDEFS[t.type].terminal)) && !(kinds.roadtrain > 0) && !(b.orders.roadtrain > 0)) b.orders.roadtrain = 1;
     // No room under the bot limit but the army's: only the army's specialists (and a first Tanker) are made.
     // (a Tunneler, aiTunnel, is a war tool: it stays.)
-    if (!civilOk) for (const k in b.orders) if (!(BOTS[k] && BOTS[k].army) && k !== 'tunneler' && !(k === 'tanker' && !(kinds.tanker > 0)) && !(k === 'agribot' && aiSharp(p) && (kinds.agribot || 0) < (crewNeed.agribot || 0))) delete b.orders[k];
+    if (!civilOk) for (const k in b.orders) if (!(BOTS[k] && BOTS[k].army) && k !== 'tunneler' && !(k === 'tanker' && !(kinds.tanker > 0)) && !(P.siege && (kinds[k] || 0) < aiSiegeWants(p, k)) && !(k === 'agribot' && aiSharp(p) && (kinds.agribot || 0) < (crewNeed.agribot || 0))) delete b.orders[k];
     // A kind it scrapped lately isn't ordered again (but a Tanker when it has none: see aiScrap), nor are Haulers in place
     // of the Freight Trucks it scrapped (they count towards its Haulers), past AI_SCRAP.minHaulers.
-    for (const k in b.orders) if ((aiScrapHeld(P, k) && !(k === 'tanker' && !(kinds.tanker > 0))) ||
+    for (const k in b.orders) if ((aiScrapHeld(P, k) && !(k === 'tanker' && !(kinds.tanker > 0)) && !(P.siege && (kinds[k] || 0) < aiSiegeWants(p, k))) ||
       (k === 'hauler' && aiScrapHeld(P, 'truck') && (kinds.hauler || 0) >= AI_SCRAP.minHaulers)) delete b.orders[k];
     break;
   }
@@ -2036,7 +2039,7 @@ function aiThink(p) {
   // sits at the limit full of Workers, trucks and crews it has no work for), when it's starved of Alloy or Chips, or
   // when they have stood idle for minutes while the Foundry waits for parts (see AI_SCRAP).
   if (S.mode !== 'colony') {
-    const use = { worker: needWorkers, hauler: wantHaulers, tanker: wantTankers, truck: wantTrucks, agribot: 0, paver: 0,
+    const use = { worker: needWorkers, hauler: wantHaulers, tanker: wantTankers, truck: Math.max(wantTrucks, aiSiegeWants(p, 'truck')), agribot: 0, paver: 0,
       roadtrain: tradeFirst || wantTrucks || me.some((t) => BDEFS[t.type].terminal) ? 1 : 0 }; // (a Terminal to serve, or a far Depot)
     for (const b of me) { const crew = BDEFS[b.type].crew; if (crew) use[crew] = (use[crew] || 0) + 1; } // (sites too: they will take one)
     aiScrap(p, { me, few, smart, room: armyRoom - spare, use, lean });
@@ -2137,14 +2140,14 @@ function aiThink(p) {
     for (const m of S.missiles) if (m.owner === p && m.target && !m.nuke) coming.set(m.target, (coming.get(m.target) || 0) + dmg);
     // An Architect on Normal or Hard rains them on what its rival lives on (aiMissileWorth), and under siege into the
     // army at its gates (aiMissileKnot).
-    const rain = !!st.missiles && diffAtLeast('normal');
+    const rain = !!st.missiles && diffAtLeast('normal'), siegeAt = P.siege ? getE(S.players[P.siege.q].lander) : null;
     if (rain && P.homeCall > S.time) for (const silo of me) {
       if (silo.type !== 'silo' || !siloReady(silo)) continue;
       const k = aiMissileKnot(p, lander, silo);
       if (k) fireMissileAt(silo, k.i, k.j);
     }
     for (const silo of me) {
-      if (!siloReady(silo)) continue;
+      if (silo.type !== 'silo' || !siloReady(silo)) continue; // (not the Missile Factory with a Missile in it)
       let best = null, bs = -Infinity;
       for (const e of S.buildings) {
         if (e.dead || e.owner !== enemy || !e.built || e.kh === 1) continue; // (The Giant Forest: none it can't see under the trees)
@@ -2160,6 +2163,9 @@ function aiThink(p) {
           (BDEFS[e.type].mandate && (e.mnTo === p || (e.mnHold ?? -1) >= 0) ? 30 : 0) + // (a Mandate Array locking onto it, or holding a colony)
           (soft && aiDefReach(e) && dist2(e.x, e.y, soft.x, soft.y) <= 64 ? 6 : 0); // (the guns holding back an attack: see step 5)
         if (aiDomed(p, e.x + 0.5, e.y + 0.5)) continue; // (under a Shield Dome: the Missile would only wear it down)
+        if (siegeAt && !aiSiegeGun(e, siegeAt)) continue; // (a siege: nothing but the guns over the base, below)
+        if (siegeAt && (missileBlocked(silo, e.x, e.y) || aiSiegeWorth(e, siegeAt) <= bs)) continue;
+        if (siegeAt) { bs = aiSiegeWorth(e, siegeAt); best = e; continue; }
         if (s > bs && !(rain && s < 1)) { bs = s; best = e; } // (an Architect's: nothing worth less, such as a Wall)
       }
       if (best && fireMissile(p, best)) coming.set(best.id, (coming.get(best.id) || 0) + dmg);
@@ -7010,6 +7016,7 @@ function aiPush(p, lvl, army, enemyArmy) {
  */
 const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6, meet: 0, from: 420, most: 60, share: 0.65, sure: 1.5, wait: 120 };
 function aiWave(p, army, them, enemy) {
+  if (S.players[p].siege && S.players[p].siege.q === enemy && S.players[p].siege.on && army >= them * AI_SIEGE.wave + 4) return !(S.players[p].homeCall > S.time); // (a siege with its Silo up: everyone, whatever a third colony has)
   return S.victory !== 'uplinks' && aiSharp(p) && S.time >= (aiStyle(p).waveFrom || AI_WAVE.from) && army >= them * AI_WAVE.lead + AI_WAVE.plus && !(S.players[p].homeCall > S.time) && // (not in an Uplinks game: its front forts' last robots hold its Uplinks)
     (nColonies() < 3 || S.players.every((Q) => Q.absent || Q.out || Q.id === enemy || isWild(Q.id) || !foes(p, Q.id) || aiArmyOf(Q.id) * 2 <= army)); // (three and more colonies: not with another foe's army half as big as its own)
 }
@@ -8063,10 +8070,68 @@ function aiMissileFirst(p, me, placing) {
   if (me.some((b) => !b.built && (b.type === 'munitions' || b.type === 'silo'))) return true;
   return placing && S.time < AI_MISSILE_CITY && !me.some((b) => b.built && b.type === 'silo');
 }
+const AI_SIEGE = { from: 1200, lead: 2, plus: 8, hold: 60, keep: 1.3, wave: 1.5, most: 1500, rest: 300, r: 12, aims: 3, silos: 2, ahead: 2, call: 20, tankers: 3, trucks: 3, swap: 30 };
+/** Is building e one of the guns a siege of Command Base L knocks out? */
+function aiSiegeGun(e, L) { return e.owner === L.owner && e.built && !e.dead && (e.type === 'turret' || e.type === 'mortar' || e.type === 'bunker' || e.type === 'minigun' || e.type === 'disruptor') && dist2(e.x, e.y, L.x, L.y) <= AI_SIEGE.r * AI_SIEGE.r; }
+/** Which of them a Missile goes for: one it destroys before one it only damages (a Bunker: repaired before the next lands), then the nearest to the base. */
+function aiSiegeWorth(e, L) { return (e.armor <= BDEFS.silo.missile.damage ? 200 : 100) - dist(e.x, e.y, L.x, L.y); }
+/** How many robots of kind k a siege keeps at least (its Missiles' Fuel, its Silos' goods). */
+function aiSiegeWants(p, k) { return !S.players[p].siege || botBanned(p, k) ? 0 : k === 'tanker' ? AI_SIEGE.tankers : k === 'truck' ? AI_SIEGE.trucks : 0; }
+/** How many of them a Silo at (x, y) reaches. */
+function aiSiegeAims(L, x, y) { let n = 0; for (const e of S.buildings) if (aiSiegeGun(e, L) && dist(x, y, e.x, e.y) <= BDEFS.silo.missile.range && !caveAt(e.x + 0.5, e.y + 0.5)) n++; return n; }
+/**
+ * A siege (Warlord and up, from AI_SIEGE.from, not in an Uplinks game). A base late in a game takes more warbots than the
+ * robot limit leaves a colony (45 to 57 against an army of 40), so a rival far ahead never stormed it. With `lead` times
+ * its foe's army and `plus` more for `hold` s, it knocks out the guns over the foe's Command Base with Missiles, the nearest
+ * first: a Missile Factory, then up to `silos` Silos where `aims` of those guns are in reach (aiMissilePlan, aiFindSpot).
+ * Once a Silo stands (`on`) every garrison may join the storm (aiWave), and aiMarch sends it when it is enough. It keeps
+ * to that foe until it is out, its lead is gone (`keep`) or `most` s have passed; then `rest` s before the next.
+ */
+function aiSiege(p, me) {
+  const P = S.players[p], Q = AI_SIEGE, stop = (rest) => { P.siege = null; P.siegeT = 0; if (rest) P.siegeNo = S.time + Q.rest; return false; };
+  if (!P.siege && S.time < Q.from) return false;
+  if (S.mode !== 'versus' || S.mission || S.scen || !aiSharp(p) || S.victory === 'uplinks' || aiBan(p, 'silo')) return P.siege ? stop(false) : false;
+  const q = P.siege ? P.siege.q : rivalOf(p), F = S.players[q], L = F && !F.out && getE(F.lander);
+  if (!L || L.dead || L.owner !== q || !foes(q, p) || caveAt(L.x + 0.5, L.y + 0.5) || (S.ug && ugHides(p, tIdx(L.x, L.y)))) return stop(false);
+  const army = aiArmyOf(p), them = aiArmyOf(q);
+  if (P.siege) {
+    if (army < them * Q.keep + 4 || S.time - P.siege.t > Q.most) return stop(true); // (a raid on its own base doesn't end it: aiMarch waits for that)
+    // (With one Tanker the Missile Factory waited minutes for Fuel, and a far Silo's goods wait for a Freight Truck: it has
+    // more of both made. At the robot limit a Hauler with nothing to carry makes room for the next.)
+    const have = { tanker: 0, truck: 0 };
+    let n = 0, h = null;
+    for (const u of S.bots) { if (u.dead || u.owner !== p) continue; n++; if (have[u.type] !== undefined) have[u.type]++; else if (u.type === 'hauler' && !u.carry && (!u.task || u.task.type === 'home') && !recycling(u) && recyclable(u) && !(h && h.id < u.id)) h = u; }
+    if ((have.tanker < Q.tankers || have.truck < Q.trucks) && n >= botCap(p) && h && S.time - (P.siegeSwap ?? -999) >= Q.swap) { const fo = recycleFoundry(h); if (fo) { P.siegeSwap = S.time; startRecycle(h, fo); } }
+    if (!P.siege.on && me.some((b) => b.type === 'silo' && b.built && aiSiegeAims(L, b.x, b.y))) P.siege.on = 1; // (and it stays on: with the guns gone, the storm)
+    return true;
+  }
+  if (S.time < (P.siegeNo || 0) || army < them * Q.lead + Q.plus || S.zone[tIdx(L.x, L.y)] !== homeZone(p)) { P.siegeT = 0; return false; }
+  if (!P.siegeT) { P.siegeT = S.time; return false; }
+  if (S.time - P.siegeT < Q.hold) return false;
+  P.siege = { q, t: S.time, on: 0 };
+  return true;
+}
+/** A siege's Missile Factory and Silos: what it saves for next, or null (aiMissilePlan). */
+function aiSiegePlan(p, me) {
+  const P = S.players[p], Q = AI_SIEGE, L = getE(S.players[P.siege.q].lander), r = BDEFS.silo.ammoCap;
+  const site = me.find((b) => !b.built && (b.type === 'munitions' || b.type === 'silo')), silos = me.filter((b) => b.type === 'silo' && b.built && aiSiegeAims(L, b.x, b.y));
+  const room = silos.some((b) => (b.stock.warhead || 0) + (b.inc.warhead || 0) < r), lying = me.reduce((n, b) => n + (b.type === 'munitions' && b.built ? b.stock.warhead || 0 : 0), 0);
+  for (const b of me) if (b.type === 'munitions' && b.built) { const rest = !room && lying >= Q.ahead; if (!!b.paused !== rest) setPaused(b, rest); }
+  if (site) {
+    site.prio = 'high';
+    if (!site.builder && siteReady(site) && S.time - (P.siegeCall ?? -999) >= Q.call) { P.siegeCall = S.time; callBuilder(p, site); } // (its goods in and nobody building: it calls a builder, as a player can)
+    return site.type;
+  }
+  if (!me.some((b) => b.type === 'munitions')) return 'munitions';
+  if (!silos.length || (silos.length < Q.silos && silos.every((b) => (b.stock.warhead || 0) >= 1 || b.reload > 0))) return S.time < (P.siegeSpot || 0) ? null : 'silo';
+  P.feedMissiles = silos.reduce((n, b) => n + (b.stock.warhead || 0) + (b.inc.warhead || 0), lying) < silos.length * r;
+  return null;
+}
 function aiMissilePlan(p, me, counts, kinds, workers, staffed) {
   const P = S.players[p], lvl = aiLevel(p), st = aiStyle(p);
   P.feedMissiles = false;
   if (S.mode === 'colony') return null;
+  if (P.siege) { P.saveStart = 0; return aiSiegePlan(p, me); }
   const site = me.find((b) => !b.built && (b.type === 'munitions' || b.type === 'silo'));
   // A Silo site waiting for Alloy: the Missile Factory stops eating it until the Silo stands. It rests too while
   // no Silo that's built has room for another Missile: with nowhere to load them it only turned Alloy, Chips
@@ -9124,15 +9189,25 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
         s = -Math.abs(dHome - 8) * 0.8 - dist(i, j, ex, ey) * 0.15 + Math.min(cover, 12) * 0.7;
         // Uplinks: beside one of ours (or a free one its ring would take), to hold it.
         if (S.victory === 'uplinks' && (S.uplinks || []).some((u) => u.owner === p || u.owner < 0 ? dist(i, j, u.x, u.y) <= BDEFS.keep.terr - 1 : false)) s += 12;
+      } else if (type === 'munitions' && S.players[p].siege) {
+        if (rc > 0 || ![...roadSides(p, i, j)].some((u) => S.road[u] && !(reach[u] > 0))) continue; // (a siege's: beside a road that is there, as no Worker may be free to lay one)
+        s = -dHome;
       } else if (type === 'terminal') {
         // Out far enough to pay well (but not past the bonus), away from the enemy, close to our roads.
         s = Math.min(dHome, TERMINAL.minDist + TERMINAL.maxBonus / TERMINAL.perTile) * 0.5 + dist(i, j, ex, ey) * 0.3 - rc * 0.4;
       } else if (type === 'silo') {
-        s = -dist(i, j, ex, ey); // as close to the enemy as our land allows
+        // A siege's: where the most of the guns over the base are in reach, out of their warbots' reach, near home (aiSiege).
+        const sg = S.players[p].siege, sL = sg && getE(S.players[sg.q].lander);
+        if (sL) {
+          if (dist2(i, j, sL.x, sL.y) > (BDEFS.silo.missile.range + AI_SIEGE.r) ** 2) continue;
+          const n = aiSiegeAims(sL, i, j);
+          if (n < AI_SIEGE.aims || dangerAt(p, i, j)) continue;
+          s = Math.min(n, 8) * 4 - dHome * 0.15;
+        } else s = -dist(i, j, ex, ey); // as close to the enemy as our land allows
         // An Architect's stand back: the spot nearest home with six of its rival's buildings in a Missile's reach (fewer
         // count for less), out of reach of an attack from any of them if it can be. (Up at the border its Silos were
         // the first thing the rival's warbots reached.)
-        if (foeB) {
+        if (foeB && !sL) {
           let n = 0, near = Infinity;
           for (const b of foeB) { const d = dist(i, j, b.x, b.y); if (d <= BDEFS.silo.missile.range) n++; if (d < near) near = d; }
           s = n ? Math.min(n, 6) * 4 - Math.max(0, ATTACK_RANGE + 2 - near) * 1.5 - dHome * 0.15 : s - 50;

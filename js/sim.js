@@ -13349,6 +13349,7 @@ function rivalOf(p) {
   const P = S.players[p];
   // (In turns, one that is no foe any more, a Mandate Array's holder, is dropped at once.)
   const live = P.rival >= 0 && S.players[P.rival] && !S.players[P.rival].out && (!turns || enemy(P.rival));
+  if (live && P.siege && P.siege.q === P.rival) return P.rival; // (a siege is seen through: aiSiege)
   if (live && S.time < (P.rivalUntil || 0)) return P.rival;
   if (turns) {
     if (live && S.time < (P.rivalUntil || 0) + RIVAL_TURN.see && (P.stormOn || (P.march && rallyById(P.march)))) return P.rival;
