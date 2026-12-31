@@ -2157,14 +2157,14 @@ const PLATE = {
  * turn: the hull's, radians/s; `stand`: further round than this it stands to turn. climb: s a level, `takes` times the
  * damage meanwhile, `seen` tiles off an enemy hears of it. plate: pieces carried, given within `hand` tiles. by: how near a
  * building it reloads and is repaired. guard, home: with no order it keeps `home` tiles off its Command Base and goes for enemies within `guard`.
- * worth: robots a rival counts one as. rival: one of theirs from `at` s, with `army` robots and `keep` Alloy and Chips.
+ * worth: robots a rival counts one as. rival: one of theirs from `at` s, with `army` robots, `keep` Alloy and `chip` Chips in store; its Plate Mill rests for one only with `plate` Plate in store.
  */
 const JUGG = {
   most: 2, places: 4, ti: 2, load: 6,
   gun: { range: 5, min: 1.1, reload: 4, dmg: 10, blast: 0.8, splash: 0.35, harrow: 0.75, turn: 0.8, bld: 14, fort: 18, wall: 12, bldReach: 4.5, shells: 4, gap: 0.42, fly: 14 },
   side: { range: 1.9, reload: 0.9, dmg: 1, at: [0.6, -0.6, 1.5, -1.5], arc: 0.8 },
   turn: 0.8, stand: 0.7, climb: { secs: 10, takes: 1.5, seen: 9, path: 14 }, plate: 16, hand: 2.6, by: 2.6, guard: 6, home: 2.5, lure: 8, worth: 8,
-  rival: { at: 1200, army: 12, keep: 4, join: 45 },
+  rival: { at: 1200, army: 12, keep: 4, chip: 1, plate: 8, join: 45 },
 };
 /**
  * Machine Parts (js/parts.js): a building of a kind in `types` fitted with them runs with no Worker. One lasts `life`

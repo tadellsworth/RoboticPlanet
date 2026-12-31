@@ -6988,7 +6988,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     a rival's, which keeps to Ramps. **Harrow:** the slam hurts and doesn't stun, its gun does 75%, and `jugLure` has a Harrow go for the
     one that shot it within 8 tiles. It takes on 16 Plate and hands it out (`jugPlate`), and is repaired standing by a building (`jugMend`).
     **Rivals** from Commander up order one from 20 minutes in with an army of 12 and the Titanium in hand (`jugRival`, `JUGG.rival`), count one as 8
-    robots (`aiArmyOf`), rest their Plate Mill while they save for it (`jugSaving`), recycle Warbots for its places, and answer one with three Railgunners (`aiAnswers`). Its state is `u.j`, in the save and the fingerprint (`jugHash`,
+    robots (`aiArmyOf`), make Plate first and save Titanium for it only with `JUGG.rival.plate` 8 Plate in store (`jugSaving`; until Dec 30 2026 the Mill rested from minute 20 on and the Titanium lay unused), recycle Warbots for its places, and answer one with three Railgunners (`aiAnswers`). Its state is `u.j`, in the save and the fingerprint (`jugHash`,
     `jugCheckSave`). **Measured** (Dec 30 2026, in the open): one beats 10 warbots with 8 health left and loses to 12, beats 2 Railgunners and
     loses to 4, takes a Harrow from 240 to about 150 before it falls; two kill it and lose one. Drawing: `js/juggernaut-ui.js`. Test:
     `tools/juggernaut-test.js`. Mission: *Ironback*.
