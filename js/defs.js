@@ -223,6 +223,9 @@ const BOTS = {
     desc: 'Carries out your Terraform plans (Build → Terraform: raise, lower, flatten, fill shallows, dig a channel, break a Ramp, yours or an enemy\'s) and builds Ramps (Paths → Ramps), faster than a Worker. Digging gives Stone. Raising or filling ground costs Stone. It has a big battery. When you send it to break an enemy\'s Ramp, escort it: it works under fire.' },
   // The Tunneler (TUNNEL): a slow, heavy drill tank from the Bot Foundry. It bores tunnels along a route of straight
   // runs (its panel's Bore, B), underground at the dig face while it cuts; it does nothing else.
+  // The bomb on wheels (`btruck`: BTRUCK, js/bombtruck.js): from a Nuclear Silo on Blackrock only.
+  bombtruck: { name: 'Bomb Truck', plural: 'Bomb Trucks', speed: WORKER_SPEED * 0.6, hp: 8, btruck: true, offroad: true, offSlow: 0.8, parts: 4, war: true,
+    desc: 'A nuclear bomb on a truck. It destroys everything within 4 tiles and caves in tunnels and the roof there. It goes off when you press Detonate, or when it is destroyed. Radiation stays for 2 minutes. A Command Base in the blast is left almost destroyed. It is slow, weak, and fits only through extra large tunnels. A Nuclear Silo builds it on Blackrock. A colony can have one at a time.' },
   tunneler: { name: 'Tunneler', plural: 'Tunnelers', speed: WORKER_SPEED * 0.42, hp: 40, tunneler: true, offroad: true, offSlow: 0.7, parts: 12,
     desc: 'A heavy drill tank that bores tunnels. Drive it to where the tunnel should start and give it a Bore order (B). The route is straight runs with bends, of any length, under hills, cliffs, rivers, roads, buildings and enemy land. It takes 20 s a tile through soil and 35 s through rock or under water, and burns 1 Fuel a tile. It digs underground, but its entrance portal and spoil heap are on the surface, where enemies can destroy them. When it breaks through, an exit portal opens and your robots can use the tunnel. Workers can lay road or rail inside: open a portal\'s panel.' },
   roadtrain: { name: 'Road Train', plural: 'Road Trains', speed: WORKER_SPEED * 1.35, hp: 14, haul: true, truck: true, train: true, mixed: true, carry: 30, roadOnly: true, parts: 4, accel: 1.0, brake: 2.5,
@@ -336,7 +339,7 @@ const BOTS = {
   lantern:  { name: 'Lantern', plural: 'Lanterns', speed: WORKER_SPEED * 1.1, hp: 165, wild: true, bite: 0, lantern: true,
     desc: 'The only Murmur that flies. It comes in Horde, in the later Commander and Warlord waves. It flies over your Walls to a Generator or Fuel Station, comes down over it and drains the power for 20 seconds, then flies to the next. With none left it attacks your Command Base. Flak Guns hit it at any time. Warbots and your other armed robots can hit it only while it drains. Pulse Turrets, Minigun Nests, Bunkers and Mortar Pits can\'t hit it.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'juggernaut', 'earthshaker', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'bombtruck', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'juggernaut', 'earthshaker', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
 /*
  * Who carries what (see dispatch):
  * - Haulers (2 goods) do the short runs: between buildings less than TRUCK_MIN_DIST tiles apart.
@@ -854,7 +857,7 @@ const EW = {
     teeth: { k: 3, cost: { cement: 1, alloy: 1 }, time: 14, hp: 90 },
   },
   slow: { bank: 0.4, trench: 0.6, teeth: 0.85 }, cover: { bank: 0.6, trench: 0.5 }, coverR: 1.6, path: { bank: 4, trench: 1.5, teeth: 0.5 },
-  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'bulwark', 'grader', 'tunneler', 'brute', 'juggernaut', 'earthshaker'],
+  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'bulwark', 'grader', 'tunneler', 'bombtruck', 'brute', 'juggernaut', 'earthshaker'],
   worn: 0.6, blast: 14, breach: 2, light: 0.25, fix: 0.5, fixTime: 10,
 };
 /*
@@ -2219,6 +2222,8 @@ const PARTS = {
 const URANIUM_DEPOSITS = 6;
 const NUKE_LAUNCH = 10; // (looks only) the missile waits in its Silo, warning lights flashing, until this many seconds before impact, then climbs away
 const NUKE = { parts: { fissile: 6, alloy: 4, chip: 2 }, assemble: 60, range: 40, flight: 30, radius: 6, scorch: 240, direct: 2 }; // direct: a Command Base this near the impact is destroyed
+/** What a Nuclear Silo needs for its next bomb: a missile's parts, or on Blackrock the Bomb Truck's. */
+function nukeParts() { return S && S.brock ? BTRUCK.parts : NUKE.parts; }
 const EVAC_MARGIN = 1.5; // an evacuation clears this much beyond the blast radius
 /*
  * Radiation (the owner's design, Nov 2026). A nuclear blast's fallout (RAD.nuke, a tile past its blast) and a Nuclear
@@ -2231,7 +2236,7 @@ const EVAC_MARGIN = 1.5; // an evacuation clears this much beyond the blast radi
  * with it; fallout already on the ground is not kept out by one. A breached Reactor is left a ruin (S.ruins) with a broken
  * stack, smoking and, at night, glowing green and blue into the sky for `glow` s; then it is a cold wreck.
  */
-const RAD = { reactor: { r: 4, life: 300 }, nuke: { r: 7, life: 330 }, hurt: 0.02, edge: 0.5, work: 0.5, path: 10, glow: 300, ruins: 12, max: 24 };
+const RAD = { reactor: { r: 4, life: 300 }, nuke: { r: 7, life: 330 }, bomb: { r: 4, life: 120 }, hurt: 0.02, edge: 0.5, work: 0.5, path: 10, glow: 300, ruins: 12, max: 24 };
 
 /*
  * Megastructures (the Megastructures setting on game setup, on by default; missions keep their own: megaOn). Late-game,
@@ -4243,6 +4248,7 @@ const FLAVOR = {
   sluice: 'Built to water the colonists\' fields. Opened on someone else\'s.',
   saphead: 'Utility tunnel, per the city plan. Utilities: one warbot company.',
   sapexit: 'Utility access hatch. Not on the city plan.',
+  bombtruck: 'Six canisters, one driver\'s seat, no driver. The manual is one page long.',
   tunneler: 'Cut to the Accord road gauge, for convoys due at Arrival. It still cuts to gauge. The convoys are someone else\'s now.',
   portal: 'Headwall to the Accord standard: two lanes, sodium lamps, a plaque for an opening nobody attended.',
   express: 'Arterial, built to the standard. Speed limit posted. Nobody reads it.',

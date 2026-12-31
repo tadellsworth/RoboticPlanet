@@ -67,6 +67,7 @@ function randomSeed() { return 1 + Math.floor(Math.random() * 999998); }
 function iconFor(type, owner) {
   const key = type + '@' + artTeam(owner || 0);
   if (S && (S.ocean || S.stilt) && BDEFS[type] && BDEFS[type].sea && typeof penIcon === 'function') return penIcon(type, owner || 0) || buildingIcon(type, 96, owner || 0); // (The Gray Sound's: js/ocean-pen-ui.js)
+  if (BDEFS[type] && BDEFS[type].rock) return brockIcon(type, owner || 0); // (Blackrock's: js/blackrock-ui.js)
   if (type === 'rod') return stormIcon('rod', owner || 0); // (Stormhold's Lightning Rod: js/stormhold-orders-ui.js)
   if (!UI.icons[key]) UI.icons[key] = buildingIcon(type, 96, owner || 0);
   return UI.icons[key];
@@ -3969,7 +3970,7 @@ function refreshSelection() {
   // (Graders only: their right-click, GRADER_HAND)
   const mouseHint = bar.querySelector('.sel-mouse'), gOnly = UI.sel.every((id) => { const v = getE(id); return v && BOTS[v.type].grader; });
   const tOnly = UI.sel.length === 1 && BOTS[(getE(UI.sel[0]) || {}).type || 'hauler'].mcb;
-  const mh = tOnly ? 'Right-click the map: the base truck drives there and waits. Press Place on its panel to choose where your Command Base sets up. Esc clears.' : gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works on that site. Press Back to automatic on its panel to let it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || (S.ocean && seaSelHint(UI.sel)) || (!S.ocean && spaceMap() && spaceSelHint(UI.sel)) || SEL_MOUSE_HINT;
+  const mh = S.brock && UI.sel.length && UI.sel.every((id) => { const v = getE(id); return v && v.type === 'bombtruck'; }) ? 'Right-click open ground to drive it there. Press Detonate on its panel to set it off. Esc clears.' : tOnly ? 'Right-click the map: the base truck drives there and waits. Press Place on its panel to choose where your Command Base sets up. Esc clears.' : gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works on that site. Press Back to automatic on its panel to let it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || (S.ocean && seaSelHint(UI.sel)) || (!S.ocean && spaceMap() && spaceSelHint(UI.sel)) || SEL_MOUSE_HINT;
   if (mouseHint.textContent !== mh) mouseHint.textContent = mh;
   $('sel-undo').hidden = !undo;
   // Recycle: these robots to the Bot Foundry, to be taken apart (several: a second tap within 3 s).
@@ -4035,7 +4036,7 @@ function onMapCommand(i, j, wx, wy, done) {
     return;
   }
   // Your Tunneler, its panel open: right-click ground to drive it there (through your tunnels too).
-  if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].tunneler) {
+  if (fpick && !fpick.dead && fpick.owner === ME && (BOTS[fpick.type].tunneler || BOTS[fpick.type].btruck)) {
     act('park', [[fpick.id], i, j], (n) => {
       if (!n) { sfx('error'); toast(fpick.tnF ? 'It is underground cutting a tunnel: Pause it first.' : 'It can\'t drive there: right-click open ground.', 'warn'); return; }
       sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
@@ -8278,7 +8279,7 @@ function onMapTap(i, j, wx, wy) {
     else if (s.kind === 'bld') openBuildingSheet(s.e);
     else if (s.kind === 'town') townSheet(s.e);
     else {
-      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].craft || ((BOTS[bot.type].grader || BOTS[bot.type].tunneler || BOTS[bot.type].mcb) && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND; and the Tunneler: orderPark, TUNNEL)
+      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].craft || ((BOTS[bot.type].grader || BOTS[bot.type].tunneler || BOTS[bot.type].btruck || BOTS[bot.type].mcb) && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND; and the Tunneler: orderPark, TUNNEL)
       if (mine && !INPUT.mouse) { closeSheet(); touchSelect(bot); return; } // (a finger selects it: its panel is behind Info on the selection bar)
       if (mine) selectBots([bot.id], INPUT.shift);
       openBotSheet(bot);
@@ -10642,7 +10643,9 @@ function openBuildingSheet(b) {
       if (!pr.why && pr.tiles.length <= 40) html += `<button class="btn" id="sh-pipefuel">Pipe Fuel to it: ${pr.tiles.length} tile${pr.tiles.length === 1 ? '' : 's'}, ${costText(pr.cost)}</button>
         <p class="hint">A pipeline from storage, a Refinery or a Bio Farm keeps it supplied with Fuel without Tanker trips. It runs over roads and track. Raiders can break it.</p>`;
     }
-    if (def.nukeSilo && b.built) {
+    if (def.nukeSilo && b.built && S.brock) {
+      html += '<button class="btn primary big" id="sh-btruck">Show the Bomb Truck</button><p class="hint">Builds one Bomb Truck at a time once its parts are in. It drives out beside the Silo.</p>'; // (Blackrock: js/bombtruck.js)
+    } else if (def.nukeSilo && b.built) {
       html += `<button class="btn primary big danger-glow" id="sh-aim">Aim nuclear missile</button>
         <p class="hint" id="sh-aim-hint"></p>`;
     }
@@ -11286,7 +11289,8 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Land</span><span>${CITY.land} tiles around its center; it counts twice for Domination</span></div>`);
       if (mine) parts.push(`<div class="kv"><span>Lights</span><span>${goodTag('fuel', `${b.stock.fuel || 0}/${def.fuelCap}`, !(b.stock.fuel > 0))} (a Fuel a minute at night)${b.cDry ? ': <b>out of Fuel</b>, its bonus is halved' : ''}</span></div>`);
     }
-    if (def.nukeSilo && mine) {
+    if (def.nukeSilo && mine && S.brock) parts.push(btruckSiloRows(b)); // (js/blackrock-ui.js)
+    else if (def.nukeSilo && mine) {
       parts.push(`<div class="section-label">Nuclear missile parts</div><div class="goodlist">${Object.keys(NUKE.parts).map((g) =>
         goodTag(g, `${b.armed ? NUKE.parts[g] : Math.min(b.stock[g] || 0, NUKE.parts[g])}/${NUKE.parts[g]}`, !b.armed && (b.stock[g] || 0) < NUKE.parts[g])).join(' ')}</div>`);
       if (!b.armed && b.timer > 0) parts.push(`<div class="bar"><div style="width:${Math.round((b.timer / NUKE.assemble) * 100)}%"></div></div>`);
@@ -11353,6 +11357,8 @@ function refreshBuildingSheet(b) {
     $('sh-storm').textContent = b.aeStorm ? 'Move the storm' : 'Storm Front';
     $('sh-storm-hint').textContent = why || `Tap Storm Front, then a spot anywhere on the map (not within ${ATMOS.r[st - 1] + STORM.r} tiles of the Engine, nor in another Engine's circle): a ${STORM.r}-tile storm stays there while the Engine has power. In it, enemy robots move at ${Math.round(STORM.slow * 100)}% speed, their sites build at ${Math.round(STORM.build * 100)}% speed and their guns have ${Math.round(STORM.range * 100)}% range${st >= 3 ? '; their crops stop growing and die after ' + Math.round(STORM.drought / 60) + ' minutes' : ' (from stage Green, their crops die too)'}${st >= 4 ? '; lightning hits one of their buildings about once a minute' : ' (from stage Garden, lightning too)'}. You can move it again after a minute.`;
     if ($('sh-stormoff')) $('sh-stormoff').hidden = !b.aeStorm;
+  } else if ($('sh-btruck')) {
+    const u = btruckOf(b.owner); $('sh-btruck').disabled = !u; $('sh-btruck').onclick = () => { const v = btruckOf(b.owner); if (v) { sfx('click'); centerOn(v.x, v.y); selectBots([v.id], false); openBotSheet(v); } };
   } else if ($('sh-aim') && def.nukeSilo) {
     $('sh-aim').disabled = !b.armed || !!S.nukesOff;
     $('sh-aim-hint').textContent = S.nukesOff ? 'Nukes are switched off. Turn them on again in the Boosts menu.' : b.armed ? `Shows its ${NUKE.range}-tile range: tap a spot inside it to see the ${NUKE.radius}-tile blast, then launch.` : 'Builds a nuclear missile once its parts are in.';
@@ -11875,6 +11881,7 @@ function botActivity(u) {
     return t && t.type === 'home' ? `Avoiding ${who}: taking cover in storage` : `Avoiding ${who}: waiting for them to leave`;
   }
   if (BOTS[u.type].grader) { const g = graderActivity(u, nm); if (g) return g; } // (where it rests, and your orders: GRADER_HAND)
+  if (BOTS[u.type].btruck) return btruckActivity(u); // (js/blackrock-ui.js)
   if (BOTS[u.type].tunneler && typeof tunActivity === 'function') return tunActivity(u); // (js/tunnel.js)
   if (t && t.type === 'tunlay') { const T = tunById(t.tn); return T ? `Laying ${T.lay || 'road'} in a tunnel: ${T.lay === 'rail' ? T.rl : T.rd} of ${tunIn(T)} tiles` : 'Laying road in a tunnel'; } // (TUNNEL)
   if (t && t.type === 'charge') return u.inside ? 'Recharging its battery' : 'Going to recharge its battery';
@@ -12218,7 +12225,7 @@ function basePackAsk() {
 }
 /** Pick where the Command Base goes (BASE_MOVE in js/sim.js): a click on the map, down in a cave too (U shows the caves). */
 function basePick() { setMode('basego'); showBanner(`Click where your <b>Command Base</b> should stand. Green: the truck drives there and sets it up.${S.ug ? ' For a cave, press <b>U</b> first.' : ''}`, null, 'Cancel'); }
-function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.mcb && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital && !bt.shaker && !bt.sub; }
+function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.mcb && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital && !bt.shaker && !bt.btruck && !bt.sub; }
 
 /** The Recycle section of one of your robots' panels: Recycle this unit (or why not), or Keep this unit while it's on its way. */
 function refreshRecycle(u) {
@@ -12271,6 +12278,7 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].grader ? `<div class="section-label">Orders</div><div class="kv"><span>Mode</span><span id="sh-gmode"></span></div>
       <div class="actions"><button class="btn primary" id="sh-gsel">Select it</button><button class="btn" id="sh-gauto" hidden>Back to automatic</button><button class="btn ghost" id="sh-gnext">Next Grader<kbd>⇧J</kbd></button></div>
       <p class="hint">Graders work automatically. To control one yourself, select it (click it, or <b>Shift+J</b> for each of your Graders in turn, even one resting in a building), then <b>right-click</b> ground: it drives there and waits, and takes no other jobs. <b>Right-click</b> one of your unbuilt Earthworks or Ramp sites: it works on that one, then is automatic again. It still goes to charge when it needs to, then returns. <b>Back to automatic</b> lets it pick its own jobs again.</p>` : ''}
+    ${u.owner === ME && BOTS[u.type].btruck ? btruckButtons() : ''}
     ${u.owner === ME && BOTS[u.type].tunneler && typeof tunBotButtons === 'function' ? tunBotButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].mcb ? '<div class="actions"><button class="btn primary" id="sh-bgo">Place the Command Base</button><button class="btn" id="sh-bset">Set up here</button></div><p class="hint">Right-click the map to drive the truck there; it waits for you. <b>Place</b> shows where the Command Base would stand, then the truck goes there and sets it up.</p>' : ''}
     ${u.owner === ME && BOTS[u.type].crawler && !BOTS[u.type].mcb ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
@@ -12289,6 +12297,7 @@ function openBotSheet(u) {
     $('sh-dhold').onclick = () => nv('hold', 'The Destroyer holds its position and fires at enemies in range.');
     $('sh-dhome').onclick = () => nv('home', 'The Destroyer is going to the nearest Port.');
   }
+  if (BOTS[u.type].btruck && u.owner === ME) btruckBind(u);
   if (BOTS[u.type].tunneler && u.owner === ME && typeof tunBotBind === 'function') tunBotBind(u); // (js/tunnel.js)
   if ($('sh-gauto')) $('sh-gauto').onclick = () => act('grader', [[u.id], { auto: 1 }], (r) => {
     if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That Grader is gone.', 'warn'); return; }
@@ -12442,8 +12451,8 @@ function refreshMoveStepper(i, j) {
 }
 
 /** A deposit's name (and several of them) as this map has it: the stalks of The Gray Sound are Lantern Kelp. */
-function resName(r) { return S && S.ocean && r === R_STALK ? 'Lantern Kelp' : RES[r].name; }
-function resPlural(r) { return S && S.ocean && r === R_STALK ? 'Lantern Kelp' : RES[r].name + 's'; }
+function resName(r) { return r === R_STALK && S && S.ocean ? 'Lantern Kelp' : r === R_STALK && S && S.brock ? 'Glowcap' : RES[r].name; }
+function resPlural(r) { return r === R_STALK && S && S.ocean ? 'Lantern Kelp' : r === R_STALK && S && S.brock ? 'Glowcaps' : RES[r].name + 's'; }
 
 function openResourceSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
@@ -13161,7 +13170,7 @@ function refreshPopSheet() {
     else add(u.type, 'free');
   }
   const part = (o, k, label) => (o[k] ? `${o[k]} ${label}` : '');
-  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval) && !((S.ocean || BOTS[k].sub || BOTS[k].jugg) && botBanned(ME, k)))).map((k) => {
+  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval) && !((S.ocean || BOTS[k].sub || BOTS[k].jugg || BOTS[k].btruck) && botBanned(ME, k)))).map((k) => {
     const o = n[k] || { total: 0 };
     const bits = BOTS[k].army
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]

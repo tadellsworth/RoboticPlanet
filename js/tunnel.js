@@ -70,7 +70,7 @@ function tunBotButtons(u) {
   const T = u.tnF ? tunById(u.tnF) : null;
   const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
   const N = !u.tnF && !u.tnI ? tunNearest(ME, u) : null;
-  return `${S.ug ? '<div id="sh-uc"></div>' : ''}<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop" hidden>Pause</button><button class="btn" id="sh-bcancel" hidden>Cancel dig</button><button class="btn" id="sh-bback"${N && !N.T.wk ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Look for hollow ground: takes ${UG.survey} s where it stands, reaches ${ugReach()} tiles around it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div><div id="sh-digs"></div>
+  return `${S.ug ? '<div id="sh-uc"></div>' : ''}<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop" hidden>Pause</button><button class="btn" id="sh-bcancel" hidden>Cancel dig</button>${brockBreachBtn()}<button class="btn" id="sh-bback"${N && !N.T.wk ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Look for hollow ground: takes ${UG.survey} s where it stands, reaches ${ugReach()} tiles around it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div><div id="sh-digs"></div>
     <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${S.brock ? `${BROCK.dig} s a tile, ` : `${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, `}${TUNNEL.fuel} Fuel a tile. <b>Pause</b> brings it up and keeps the shaft: <b>Resume</b> goes on with it. <b>Cancel dig</b> collapses the shaft and removes its entrance. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels if needed. After it breaks through on enemy land, it drives back to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands still for ${UG.survey} s and finds hollow ground within ${ugReach()} tiles. Only you see it, as a rough patch. End a Bore on the patch to break into the cave. It works from inside a cave too, and there it also finds what is under that cave.</p>` : ''}`;
 }
 /** They follow what it does while the panel is open. */
@@ -81,6 +81,7 @@ function tunBotSync(u) {
   const bore = !linked && !deep && u.task && u.task.type === 'bore', c = $('sh-bcancel'), T = bore && u.task.tn ? tunById(u.task.tn) : null; // (at work on a rail link: its row there has Pause and Call off)
   if (s) { s.hidden = !bore; const l = T && (T.d > 1 || tunPortal(T.a)) ? 'Pause' : 'Cancel'; if (s.textContent !== l) s.textContent = l; } // (nothing is dug yet: there is nothing to keep)
   if (c) { c.hidden = !T || T.op || !(T.d > 1 || tunPortal(T.a)); const l = T && tunArmed(T.id) ? 'Sure?' : 'Cancel dig'; if (c.textContent !== l) c.textContent = l; }
+  if (S.brock) brockBreachSync(u, !!T && !T.op);
   const el = $('sh-digs');
   if (el && liveHtml(el, tunDigs(u))) tunDigsBind(el);
   if (v) v.disabled = !!(u.tnF || u.tnI || deep || (u.task && u.task.type === 'survey'));
@@ -95,6 +96,7 @@ function tunBotBind(u) {
   };
   const x = $('sh-bcancel');
   if (x) x.onclick = () => { const v = getE(u.id); if (v && v.task && v.task.tn) tunDrop(v.task.tn); };
+  if (S.brock) brockBreachBind(u);
   const sv = $('sh-survey');
   if (sv) sv.onclick = () => act('survey', [u.id], (r) => {
     if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
@@ -493,6 +495,7 @@ function tunMarks(ctx, ox, oy, z, v0, v1) {
 }
 /** The drilling you heard: rings spreading round the rough mark for a while, with a drill's glyph. */
 function tunDrills(ctx, ox, oy, z) {
+  if (S.brock) brockEars(ctx, ox, oy, z); // (Blackrock's Listening Posts: js/blackrock-ui.js)
   if (!S.drills) return;
   ctx.save();
   for (const r of S.drills) {

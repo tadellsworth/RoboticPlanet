@@ -374,7 +374,7 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   }
   else tiles((i, j, px, py, t) => lie(i, j, t));
   ctx.over = false;
-  if (V.near && S.buildings.some((b) => BDEFS[b.type].lamp) && caves.some((q) => ugView(q.c) >= 3 || q.tun)) drawStalks(ctx, i0 - 1, j0, i1 + 1, j1 + 2); // (a Grove Lamp's stalks: js/lamps.js)
+  if (V.near && (S.brock || S.buildings.some((b) => BDEFS[b.type].lamp)) && caves.some((q) => ugView(q.c) >= 3 || q.tun)) drawStalks(ctx, i0 - 1, j0, i1 + 1, j1 + 2); // (a Grove Lamp's stalks: js/lamps.js)
   ctx.restore();
 }
 /** The whole level at the whole-map bake's sharpness (far out). */
@@ -443,6 +443,7 @@ function ugLamps(v0, v1) {
   const W = S.W;
   for (let j = Math.max(S.H, Math.floor(v0.y) - 2); j <= Math.min(S.ug.rows - 1, Math.ceil(v1.y) + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i <= Math.min(W - 1, Math.ceil(v1.x) + 2); i++) {
     const t = j * W + i, r = S.res[t];
+    if (r === R_STALK && S.brock) { if (ugKnownAt(i, j) && !reedUnder(t)) out.push(brockGroveLamp(i, j)); continue; } // (Blackrock's mushrooms glow)
     if ((r !== R_CRYSTAL && r !== R_URANIUM) || S.bAt[t] || !ugKnownAt(i, j)) continue;
     out.push({ x: i + 0.5, y: j + 0.5, r: 1.7, c: r === R_CRYSTAL ? [0.55, 0.85, 1] : [0.6, 1, 0.45], k: lit(i, j).key === 'geode' ? 0.55 : 0.36, s: 1 });
   }

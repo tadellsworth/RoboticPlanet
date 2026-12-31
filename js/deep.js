@@ -353,7 +353,7 @@ function* ucLayoutTry(seed, W, H, n, go) {
 
 /** This game's layout (worked out once, from the map's seed), or null before anyone has heard the hollow. */
 const _ucLay = { key: '', L: null, run: null, road: null };
-function ucLayFor() { const q = S.uc, key = `${S.seed}:${S.W}:${S.H}:${q.n}:${q.v}`; if (_ucLay.key !== key) { _ucLay.key = key; _ucLay.L = null; _ucLay.road = null; _ucLay.run = ucLayoutRun(S.seed, S.W, S.H, q.n); } return _ucLay; }
+function ucLayFor() { const q = S.uc, key = `${S.seed}:${S.W}:${ugTop()}:${q.n}:${q.v}`; if (_ucLay.key !== key) { _ucLay.key = key; _ucLay.L = null; _ucLay.road = null; _ucLay.run = ucLayoutRun(S.seed, S.W, ugTop(), q.n); } return _ucLay; }
 function ucLay() { if (!S || !S.uc) return null; const C = ucLayFor(); while (!C.L) { const r = C.run.next(); if (r.done) { C.L = r.value; C.run = null; } } return C.L; }
 /** One more piece of the layout, ahead of time (while a dig is under way). */
 function ucWarm() { const C = ucLayFor(); if (C.L) return; const r = C.run.next(); if (r.done) { C.L = r.value; C.run = null; } }
@@ -411,7 +411,7 @@ function ucThere(p) { return ucHeld(p).length > 0 || S.bots.some((u) => u.owner 
 function ucBeenIn(p) {
   if (ucThere(p)) return true;
   const l = S.uc.seen && S.uc.seen[p]; if (!l) return false;
-  const K = ucBlocks(S.W, S.H), at = (v, o) => Math.floor((v - o) / UC.block), feet = ucWays().filter((T) => T.by === p).map((T) => [at(T.p[1] % S.W, S.uc.x0), at((T.p[1] / S.W) | 0, S.uc.y0)]), r = sq(UC.sight / UC.block);
+  const K = ucBlocks(S.W, ugTop()), at = (v, o) => Math.floor((v - o) / UC.block), feet = ucWays().filter((T) => T.by === p).map((T) => [at(T.p[1] % S.W, S.uc.x0), at((T.p[1] / S.W) | 0, S.uc.y0)]), r = sq(UC.sight / UC.block);
   for (let n = 0; n < K.w * K.h; n++) if ((l[n >> 5] >> (n & 31)) & 1 && feet.every(([a, b]) => dist2(n % K.w, (n / K.w) | 0, a, b) > r)) return true;
   return false;
 }
@@ -426,7 +426,7 @@ function ucHumLine(p, c) {
 /** S.uc, made with the first Survey that hears it (or by a mission's setup). */
 function ucMake() {
   if (!S.uc) {
-    const n = Math.max(1, Math.min(4, ucColonies().length)), z = ucSize(S.W, S.H);
+    const n = Math.max(1, Math.min(4, ucColonies().length)), z = ucSize(S.W, ugTop());
     S.uc = { v: UC.v, n, x0: (S.W - z.w) >> 1, y0: S.ug.rows + UC.pad, heard: S.players.map(() => 0), digs: [], open: 0, cid: 0, nw: 0, due: 0, stir: 0, by: S.players.map(() => 0), ph: 'calm', phT: 0, root: -1, foe: -1, up: null, wakes: 0, rocks: [] };
   }
   return S.uc;
@@ -826,7 +826,7 @@ function ucBlocks(W, H) { const z = ucSize(W, H), w = Math.ceil(z.w / UC.block),
  * buildings that stand, and the foot of its way down. Whole numbers and order-free, so every device has the same. Allies' share is added in reading (ucSaw).
  */
 function ucSight(B) {
-  const q = S.uc, z = UC.block, K = ucBlocks(S.W, S.H), w = K.w, h = K.h, r = Math.floor(UC.sight / z), done = new Set(), out = B || S.players.map(() => new Array(K.n).fill(0)), half = [];
+  const q = S.uc, z = UC.block, K = ucBlocks(S.W, ugTop()), w = K.w, h = K.h, r = Math.floor(UC.sight / z), done = new Set(), out = B || S.players.map(() => new Array(K.n).fill(0)), half = [];
   for (let k = 0; k <= r; k++) half.push(Math.floor(Math.sqrt(sq(UC.sight / z) - k * k))); // (how far to either side it sees, k rows of blocks up or down)
   const eye = (p, x, y) => {
     const a = Math.floor((x - q.x0) / z), b = Math.floor((y - q.y0) / z), k = (b * w + a) * 64 + p, l = out[p];
@@ -1082,7 +1082,7 @@ let _ucSeen = { of: null, tick: -1, l: null }; // (let go in tickForget, js/sim.
 function ucSaw(p, t) {
   const q = S.uc, x = t % S.W, y = (t / S.W) | 0; if (!q || !q.open || y < q.y0) return true;
   if (!q.seen && (_ucSeen.of !== q || _ucSeen.tick !== S.tick)) _ucSeen = { of: q, tick: S.tick, l: ucSight() }; // (an older save, its first half second: as it will be; for the screen alone, a rule asks for q.seen itself)
-  const K = ucBlocks(S.W, S.H), a = Math.floor((x - q.x0) / UC.block), n = Math.floor((y - q.y0) / UC.block) * K.w + a; if (a < 0 || a >= K.w) return false;
+  const K = ucBlocks(S.W, ugTop()), a = Math.floor((x - q.x0) / UC.block), n = Math.floor((y - q.y0) / UC.block) * K.w + a; if (a < 0 || a >= K.w) return false;
   return (q.seen || _ucSeen.l).some((l, o) => ((l[n >> 5] >> (n & 31)) & 1) === 1 && !foes(p, o));
 }
 /** How loud colony p hears the hum, 0 to 1: faint through a cave's floor, 0 in the silence before they come. */

@@ -274,11 +274,11 @@ function ugMap() {
   return _ugMap;
 }
 /** The cave tile t (or the point x, y) is in, or null. */
-function ugCaveAt(t) { return S.ug && t >= S.W * S.H ? S.ug.c[ugMap().at[t] - 1] || null : null; }
+function ugCaveAt(t) { return S.ug && t >= S.W * ugTop() ? S.ug.c[ugMap().at[t] - 1] || null : null; }
 /** Every tile of cave c, its pillars too, in order. */
 function ugTiles(c) {
   const W = S.W, out = [], at = ugMap().at, y0 = c.y + S.ug.k;
-  for (let y = Math.max(S.H, y0 - c.r - 2); y <= Math.min(S.ug.rows - 1, y0 + c.r + 2); y++) for (let x = Math.max(0, c.x - c.r - 2); x <= Math.min(W - 1, c.x + c.r + 2); x++) if (at[y * W + x] === c.id) out.push(y * W + x);
+  for (let y = Math.max(ugTop(), y0 - c.r - 2); y <= Math.min(S.ug.rows - 1, y0 + c.r + 2); y++) for (let x = Math.max(0, c.x - c.r - 2); x <= Math.min(W - 1, c.x + c.r + 2); x++) if (at[y * W + x] === c.id) out.push(y * W + x);
   return out;
 }
 /** The natural opening with an end on tile t (its tunnel), or null. */
@@ -385,7 +385,7 @@ function ugBoreFace(u, T, k) {
   const down = f + S.ug.k * W, last = T.p.length - 1, C = S.ug.c[T.cave - 1];
   const shut = (t) => !!tunEndWhy(t) || (!!S.uc && ucHole(t)); // (nor on a way down to what lies under the caves, or a dig for one: js/deep.js)
   if (T.p[k] !== down && ugCaveAt(down) === C && !shut(down) && !(k < last && ugKnows(T.o, C) >= 3)) { T.p.length = k + 1; T.p[k] = down; return; } // (one it has been in: to the spot it was given)
-  if (k !== last || (T.p[k] >= S.H * W && ugCaveAt(T.p[k]) === C && !shut(T.p[k]))) return;
+  if (k !== last || (T.p[k] >= ugTop() * W && ugCaveAt(T.p[k]) === C && !shut(T.p[k]))) return;
   // At its end with no floor under it: on to the nearest.
   let to = -1, bd = Infinity;
   for (const t of ugTiles(C)) { if (shut(t)) continue; const g = ugFold(t), d = dist2(g % W, (g / W) | 0, x, y); if (d < bd) { bd = d; to = t; } }
@@ -422,9 +422,9 @@ function ugBrokeIn(T, e, c = ugCaveAt(T.p[T.p.length - 1])) { // (a dug tunnel, 
 /** Colony p finds out all about cave c: its own robots are inside, or it saw the traffic, or heard the drilling. */
 function ugLearn(p, c) { if (c.kn[p] < 3) c.kn[p] = 3; }
 /** The Murmur's nest in cave c, or null. */
-function ugNest(c) { return (S.wildlife && S.buildings.find((b) => b.type === 'nest' && b.y >= S.H && !b.dead && ugCaveAt(tIdx(b.x, b.y)) === c)) || null; }
+function ugNest(c) { return (S.wildlife && S.buildings.find((b) => b.type === 'nest' && b.y >= ugTop() && !b.dead && ugCaveAt(tIdx(b.x, b.y)) === c)) || null; }
 /** Has colony p a building in cave c? */
-function ugHolds(p, c) { for (const b of S.buildings) if (b.owner === p && b.y >= S.H && !b.dead && ugCaveAt(tIdx(b.x, b.y)) === c) return true; return false; }
+function ugHolds(p, c) { for (const b of S.buildings) if (b.owner === p && b.y >= ugTop() && !b.dead && ugCaveAt(tIdx(b.x, b.y)) === c) return true; return false; }
 /**
  * The caves' clock (tunTick, twice a second). A colony learns of a cave only from what it could notice itself: its robots
  * are in it; it has a robot or building near a foe's way in while there is traffic (ugSees); it heard the drilling, and the
@@ -435,14 +435,14 @@ function ugTick() {
   const W = S.W, busy = new Map(), inside = new Map();
   for (const u of S.bots) {
     if (u.dead || isWild(u.owner)) continue;
-    if (u.y >= S.H) {
+    if (u.y >= ugTop()) {
       const c = ugCaveAt((u.y | 0) * W + (u.x | 0));
       if (c) { if (c.kn[u.owner] < 3 && typeof ucHumLine === 'function') { const hum = ucHumLine(u.owner, c); if (hum) postMsg(u.owner, `Your robots are down in a cave.${hum}`, u.x | 0, u.y | 0, 'info'); } ugLearn(u.owner, c); if (!u.inside && isArmy(u)) { const l = inside.get(c.id); if (l) l.push(u); else inside.set(c.id, [u]); } }
     }
     if (u.tnI && !busy.has(u.tnI)) busy.set(u.tnI, u.owner);
   }
   if (!S.tunnels) return;
-  if (inside.size || S.bots.some((u) => u.y >= S.H)) wkSee();
+  if (inside.size || S.bots.some((u) => u.y >= ugTop())) wkSee();
   if (S.tick % 30 === 27 || S.tick % 30 === 12) wkWays();
   if (S.mode !== 'colony' && S.tick % 30 < 15) ugWarn(inside);
   for (const T of S.tunnels) {
@@ -462,7 +462,7 @@ function ugTick() {
  */
 function ugWarn(inside) {
   const hold = new Map();
-  for (const b of S.buildings) if (b.y >= S.H && !b.dead && b.owner >= 0 && !isWild(b.owner)) { const c = ugCaveAt(tIdx(b.x, b.y)); if (c) { const s = hold.get(c.id); if (s) s.add(b.owner); else hold.set(c.id, new Set([b.owner])); } }
+  for (const b of S.buildings) if (b.y >= ugTop() && !b.dead && b.owner >= 0 && !isWild(b.owner)) { const c = ugCaveAt(tIdx(b.x, b.y)); if (c) { const s = hold.get(c.id); if (s) s.add(b.owner); else hold.set(c.id, new Set([b.owner])); } }
   if (!hold.size) return;
   const tell = (p, c, text, x, y) => { (c.al = c.al || {})[p] = S.time; postMsg(p, text, Math.floor(x), Math.floor(y), 'bad'); if (isMe(p)) sfx('alert'); };
   const who = (l) => `${l.length} warbot${l.length === 1 ? '' : 's'} from ${playerName(l[0].owner)}`;
@@ -472,8 +472,8 @@ function ugWarn(inside) {
     const l = (inside.get(id) || []).filter((u) => foes(u.owner, p));
     if (l.length) { tell(p, c, `${who(l)} ${l.length === 1 ? 'is' : 'are'} ${c.deep ? `in ${ucThe()} with you` : 'inside your cave'}! Send warbots down (U shows ${c.deep ? 'it' : 'the cave'}) to defend your buildings there.`, l[0].x, l[0].y); continue; }
     for (const T of S.tunnels) {
-      const t = T.p[0], w = T.p[T.p.length - 1], up = t < S.W * S.H ? t : w; // (its end on the surface)
-      if (up >= S.W * S.H || !T.op || (ugCaveAt(t) !== c && ugCaveAt(w) !== c)) continue;
+      const t = T.p[0], w = T.p[T.p.length - 1], up = t < S.W * ugTop() ? t : w; // (its end on the surface)
+      if (up >= S.W * ugTop() || !T.op || (ugCaveAt(t) !== c && ugCaveAt(w) !== c)) continue;
       const x = (up % S.W) + 0.5, y = ((up / S.W) | 0) + 0.5, near = S.bots.filter((u) => !u.dead && !u.inside && !u.under && isArmy(u) && !isWild(u.owner) && dist2(u.x, u.y, x, y) <= sq(UG.gate)), bad = near.filter((u) => foes(u.owner, p) && botArmed(u));
       if (!bad.length || near.some((u) => u.owner === p)) continue;
       if (S.buildings.some((b) => !b.dead && b.built && b.owner === p && gunReach(b) > 0 && dist2(b.x + 0.5, b.y + 0.5, x, y) <= sq(gunReach(b)))) continue; // (a gun of its own covers it)
@@ -511,9 +511,9 @@ function ugSees(p, T) {
  */
 let _wk = { of: null, v: -1, at: null }, _wkV = 0;
 /** The tile of floor under step k of tunnel T's route. */
-function wkFloor(T, k) { const t = T.p[k]; return t >= S.H * S.W ? t : t + S.ug.k * S.W; }
+function wkFloor(T, k) { const t = T.p[k]; return t >= ugTop() * S.W ? t : t + S.ug.k * S.W; }
 /** Is end k (0, 1) of tunnel T up on the surface? */
-function wkUp(T, k) { return T.p[k ? T.p.length - 1 : 0] < S.H * S.W; }
+function wkUp(T, k) { return T.p[k ? T.p.length - 1 : 0] < ugTop() * S.W; }
 /** The tile the second portal of a wide tunnel goes on, beside the one at end k of route p. */
 function wkPair(p, k) {
   const W = S.W, a = ugFold(p[k ? p.length - 1 : 0]), b = ugFold(p[k ? p.length - 2 : 1]), t = p[k ? p.length - 1 : 0];
@@ -539,7 +539,7 @@ function wkTiles(T, all) {
 }
 /** The dug tunnels over tile t of the caves' rows (one of another's can cross it), or an empty list. */
 function wkAt(t) {
-  if (!S.ug || !S.tunnels || t < S.H * S.W) return [];
+  if (!S.ug || !S.tunnels || t < ugTop() * S.W) return [];
   if (_wk.of !== S.ug || _wk.v !== _wkV || _wk.n !== S.tunnels) {
     _wk = { of: S.ug, v: _wkV, n: S.tunnels, at: new Map() };
     for (const T of S.tunnels) if (T.wk) for (const u of wkTiles(T)) { const l = _wk.at.get(u); if (l) l.push(T); else _wk.at.set(u, [T]); }
@@ -547,7 +547,7 @@ function wkAt(t) {
   return _wk.at.get(t) || [];
 }
 /** Is tile t the floor of a dug tunnel (not of a cave)? */
-function wkOn(t) { return !!S.ug && t >= S.H * S.W && S.cave[t] > 2; }
+function wkOn(t) { return !!S.ug && t >= ugTop() * S.W && S.cave[t] > 2; }
 /** Does colony p know of dug tunnel T? */
 function wkKnows(p, T) { return p >= 0 && (teamOf(p) === teamOf(T.o) || !!((T.kn || 0) & (1 << p))); }
 /** Has tunnel T all it needs at end k: a portal standing if it is up on the surface? */
@@ -577,13 +577,13 @@ function wkFill(t) {
 function wkSync() {
   const dug = [], shut = [];
   if (!S.ug) return { dug, shut };
-  const W = S.W, N = S.H * W, M = W * S.ug.rows, want = new Map(), need = [];
+  const W = S.W, N = ugTop() * W, M = W * S.ug.rows, want = new Map(), need = [];
   let ch = 0;
   for (const T of S.tunnels || []) {
     if (T.nat && !T.sh && !want.has(T.p[1])) want.set(T.p[1], 3);
     if (!T.wk) continue;
     for (const t of wkTiles(T)) if (T.wide || !want.has(t)) want.set(t, T.wide ? 4 : 3);
-    for (const id of [T.a, T.b, T.a2, T.b2]) { const e = tunPortal(id); if (e && e.built && e.y < S.H) need.push({ T, t: tIdx(e.x, e.y) }); }
+    for (const id of [T.a, T.b, T.a2, T.b2]) { const e = tunPortal(id); if (e && e.built && e.y < ugTop()) need.push({ T, t: tIdx(e.x, e.y) }); }
   }
   for (let t = N; t < M; t++) {
     const c = S.cave[t], w = c === 1 && S.terrain[t] !== T_ROCK ? 0 : want.get(t) || 0;
@@ -622,7 +622,7 @@ function wkCrush(shut, zone, kills, out = -1) {
     const at = botTile(u);
     if (!shut.has(at)) { if (u.path && u.path.slice(u.pi).some((t) => shut.has(t))) dropPath(u); continue; }
     if (kills(u)) { lost++; killBot(u); continue; }
-    const to = out >= 0 ? out : nearestTile(at, (t) => t >= S.H * S.W && S.terrain[t] === T_GROUND && !S.bAt[t] && zone[t] === zone[at]);
+    const to = out >= 0 ? out : nearestTile(at, (t) => t >= ugTop() * S.W && S.terrain[t] === T_GROUND && !S.bAt[t] && zone[t] === zone[at]);
     if (to >= 0) moveOff(u, to, 0); else { lost++; killBot(u); }
   }
   return lost;
@@ -664,7 +664,7 @@ function wkIs(T, t) {
   if (T.p[0] === t || (T.op && T.p[T.p.length - 1] === t)) return true;
   const e = S.bAt[t] ? getE(S.bAt[t]) : null;
   if (e && e.tun === T.id) return true;
-  return t >= S.H * S.W && wkTiles(T, true).has(t) && (S.cave[t] !== 1 || t === wkFloor(T, 0) || t === wkFloor(T, T.p.length - 1));
+  return t >= ugTop() * S.W && wkTiles(T, true).has(t) && (S.cave[t] !== 1 || t === wkFloor(T, 0) || t === wkFloor(T, T.p.length - 1));
 }
 /** boreResumable for a dug tunnel: colony p's that the dig can go on with, from tile t of it: { T, e, up } (up: its portal at end e is lost), or null. */
 function wkResumable(T, t) {
@@ -687,10 +687,10 @@ function wkSend(u, R) {
 /** Why a dug tunnel can't take route `list` ('' if it can), besides what holds for any (boreWhy). */
 function wkWhy(p, list, wide) {
   const W = S.W, n = list.length;
-  for (const t of list) { const f = ugFold(t), x = f % W, y = (f / W) | 0; if (x < 1 || y < 1 || x > W - (wide ? 3 : 2) || y > S.H - (wide ? 3 : 2)) return 'Keep the tunnel off the map\'s edge.'; }
+  for (const t of list) { const f = ugFold(t), x = f % W, y = (f / W) | 0; if (x < 1 || y < 1 || x > W - (wide ? 3 : 2) || y > ugTop() - (wide ? 3 : 2)) return 'Keep the tunnel off the map\'s edge.'; }
   for (const k of [0, 1]) {
     const t = list[k ? n - 1 : 0], who = k ? 'Its exit: ' : 'Its entrance: ';
-    if (t >= S.H * W) continue;
+    if (t >= ugTop() * W) continue;
     for (const s of wide ? [t, wkPair(list, k)] : [t]) {
       const why = tunEndWhy(s);
       if (why) return who + (s === t ? why : `an extra large tunnel needs two tiles side by side. ${why}`);
@@ -718,7 +718,7 @@ function wkGo(u, t, s, dt, text) {
 }
 /** A Tunneler's Bore on a map with caves (boreStep): to the entrance or back to the face (ph 0), putting up a portal (1), digging (2). */
 function wkStep(u, t, dt) {
-  const P = S.players[u.owner], W = S.W, N = S.H * W, e = t.e || 0;
+  const P = S.players[u.owner], W = S.W, N = ugTop() * W, e = t.e || 0;
   let T = t.tn ? tunById(t.tn) : null;
   if (t.tn && !T) { u.task = null; u.tnF = 0; u.bStat = undefined; u.path = null; u.vel = 0; return; }
   if (t.ph === 0 && !T) {
@@ -838,7 +838,7 @@ function wkDone(u, T) {
 function wkAside(u, t) {
   const W = S.W, x = t % W, y = (t / W) | 0; let best = -1, bd = 37;
   for (let b = -6; b <= 6; b++) for (let a = -6; a <= 6; a++) {
-    const d = a * a + b * b, q = t + b * W + a; if (d < 4 || d >= bd || x + a < 1 || x + a >= W - 1 || y + b < S.H || y + b >= S.ug.rows) continue;
+    const d = a * a + b * b, q = t + b * W + a; if (d < 4 || d >= bd || x + a < 1 || x + a >= W - 1 || y + b < ugTop() || y + b >= S.ug.rows) continue;
     if (S.cave[q] === 1 && walkable(q) && !S.res[q] && !S.bAt[q] && !S.road[q] && !S.rail[q] && S.zone[q] === botZone(u)) { bd = d; best = q; }
   }
   return best;
@@ -869,7 +869,7 @@ function wkReopen(u, t, T, e, dt) {
 function wkBusy(T) {
   const L = new Set([...wkTiles(T)].filter((t) => S.cave[t] > 2 && wkAt(t).every((q) => q === T))), sh = (S.tunnels || []).filter((q) => q.sh === T.id).map((q) => q.id);
   if (S.bots.some((u) => !u.dead && (sh.includes(u.tnI) || sh.includes(u.tnR) || (!u.inside && !BOTS[u.type].air && L.has(botTile(u)) && !(u.owner === T.o && BOTS[u.type].tunneler))))) return 'Robots are inside. Try again when they are out.';
-  if (S.buildings.some((b) => !b.dead && b.y >= S.H && L.has(tIdx(b.x, b.y)))) return 'Buildings stand in it. Demolish them first.';
+  if (S.buildings.some((b) => !b.dead && b.y >= ugTop() && L.has(tIdx(b.x, b.y)))) return 'Buildings stand in it. Demolish them first.';
   return '';
 }
 /** The ground after a dug tunnel is gone, or a portal of one (S.tunnels as it is now): robots where it closes get out, onto tile `out` or the nearest floor. */
@@ -938,18 +938,12 @@ function wkCaveIn(T, k, by, what) {
  */
 /** A Quake of colony `by` landed at (x, y) on the surface, r tiles wide: what it does below. { caved, fell, lost }. */
 function quakeBelow(x, y, r, by, hurt, stunned) {
-  const W = S.W, out = { caved: 0, fell: 0, lost: 0 }, near = (t, d) => { const f = ugFold(t); return dist2((f % W) + 0.5, ((f / W) | 0) + 0.5, x, y) <= d * d; };
-  for (const T of (S.tunnels || []).slice()) {
-    if (T.nat) { if (!T.sh && !T.deep && !T.plug && T.op && T.p.some((t) => near(t, r))) { T.plug = 1; out.caved++; tunChanged(); } continue; }
-    const top = T.op ? T.p.length - 2 : Math.min(T.d, T.p.length) - 1;
-    for (let k = 1; k <= top; k++) if (near(T.p[k], r) && !(T.cv && T.cv.some((c) => k >= c[0] && k <= c[1]))) { tunCaveIn(T, Math.min(k + CAVE.len, top), by, 'a Quake'); out.caved++; if (!T.op) break; }
-  }
+  const out = { caved: tunnelsFall(x, y, r, by, 'a Quake'), fell: 0, lost: 0 };
   if (!S.ug) return out;
-  const k = S.ug.k, y2 = y + k, zone = S.zone, c = [], way = new Set();
+  const y2 = y + S.ug.k;
   if (y2 >= S.ug.rows) return out;
-  for (const T of S.tunnels || []) if (T.nat) way.add(T.p[0]).add(T.p[1]); // (the foot of a way up stays clear)
   for (const e of S.buildings) {
-    if (e.dead || !e.built || e.y < S.H || e.y >= S.ug.rows || BDEFS[e.type].wild || e.owner < 0 || footDist(e, x, y2) > r) continue;
+    if (e.dead || !e.built || e.y < ugTop() || e.y >= S.ug.rows || BDEFS[e.type].wild || e.owner < 0 || footDist(e, x, y2) > r) continue;
     const def = BDEFS[e.type], take = def.armor * (e.type === 'lander' || def.keep ? SUNDER.baseDmg : SUNDER.dmg);
     e.armor = Math.min(e.armor, Math.max(def.armor * SUNDER.floor, e.armor - take)); e.crack = 1; e.lastHit = S.time;
     if (foes(e.owner, by)) hitByNow(e.owner, by);
@@ -960,8 +954,27 @@ function quakeBelow(x, y, r, by, hurt, stunned) {
     u.stunT = Math.round((S.time + SUNDER.stun) * 1000) / 1000; u.cd = Math.max(u.cd || 0, SUNDER.stun);
     if (stunned[u.owner] !== undefined) stunned[u.owner]++;
   }
-  for (let j = Math.floor(y2 - SUNDER.fall); j <= Math.floor(y2 + SUNDER.fall); j++) for (let i = Math.floor(x - SUNDER.fall); i <= Math.floor(x + SUNDER.fall); i++) {
-    if (i < 0 || i >= W || j < S.H || j >= S.ug.rows || dist2(i + 0.5, j + 0.5, x, y2) > SUNDER.fall * SUNDER.fall) continue;
+  Object.assign(out, roofFall(x, y2, SUNDER.fall, by, 'A Quake'));
+  addFx('sunderhit', x, y2, { life: 4, r, deep: 0 });
+  return out;
+}
+/** Every dug tunnel within r tiles of (x, y), told by the surface's rows, caves in, and a natural opening is filled. How many places. */
+function tunnelsFall(x, y, r, by, what) {
+  const W = S.W, near = (t, d) => { const f = ugFold(t); return dist2((f % W) + 0.5, ((f / W) | 0) + 0.5, x, y) <= d * d; };
+  let n = 0;
+  for (const T of (S.tunnels || []).slice()) {
+    if (T.nat) { if (!T.sh && !T.deep && !T.plug && T.op && T.p.some((t) => near(t, r))) { T.plug = 1; n++; tunChanged(); } continue; }
+    const top = T.op ? T.p.length - 2 : Math.min(T.d, T.p.length) - 1;
+    for (let k = 1; k <= top; k++) if (near(T.p[k], r) && !(T.cv && T.cv.some((c) => k >= c[0] && k <= c[1]))) { tunCaveIn(T, Math.min(k + CAVE.len, top), by, what); n++; if (!T.op) break; }
+  }
+  return n;
+}
+/** The caves' roof comes down within R tiles of (x, y2), a spot in the caves' rows. { fell: tiles, lost: robots }. */
+function roofFall(x, y2, R, by, what) {
+  const W = S.W, zone = S.zone, c = [], way = new Set(), out = { fell: 0, lost: 0 };
+  for (const T of S.tunnels || []) if (T.nat) way.add(T.p[0]).add(T.p[1]); // (the foot of a way up stays clear)
+  for (let j = Math.floor(y2 - R); j <= Math.floor(y2 + R); j++) for (let i = Math.floor(x - R); i <= Math.floor(x + R); i++) {
+    if (i < 0 || i >= W || j < ugTop() || j >= S.ug.rows || dist2(i + 0.5, j + 0.5, x, y2) > R * R) continue;
     const t = j * W + i, b = S.bAt[t] ? getE(S.bAt[t]) : null;
     if (S.cave[t] !== 1 || S.terrain[t] !== T_GROUND || way.has(t) || (b && !b.dead && b.built)) continue;
     c.push([t, S.res[t] | 0, S.amt[t] | 0, S.elev[t] | 0]);
@@ -972,11 +985,10 @@ function quakeBelow(x, y, r, by, hurt, stunned) {
     out.fell = c.length;
     fallGround(c);
     out.lost = wkCrush(new Set(c.map((v) => v[0])), zone, (u) => !BOTS[u.type].behemoth && !BOTS[u.type].jugg && !BOTS[u.type].mcb);
-    addFx('dustcloud', x, y2, { r: SUNDER.fall, life: 3 });
+    addFx('dustcloud', x, y2, { r: R, life: 3 });
     const C = ugCaveAt(c[0][0]);
-    for (const Q of S.players) if (!Q.absent && !Q.out && !isWild(Q.id) && Q.id !== by && C && ugKnows(Q.id, C) >= 3) postMsg(Q.id, 'A Quake brought down part of a cave\'s roof. To clear the rock, use a Grader\'s Cave in beside it.', Math.floor(x), Math.floor(y2), 'bad');
+    for (const Q of S.players) if (!Q.absent && !Q.out && !isWild(Q.id) && Q.id !== by && C && ugKnows(Q.id, C) >= 3) postMsg(Q.id, `${what} brought down part of a cave's roof. To clear the rock, use a Grader's Cave in beside it.`, Math.floor(x), Math.floor(y2), 'bad');
   }
-  addFx('sunderhit', x, y2, { life: 4, r, deep: 0 });
   return out;
 }
 /** The ground of a fall's tiles changed: drawn and worked out again. */
@@ -989,7 +1001,7 @@ function fallGround(c) {
 }
 /** The fall with rock still lying on or right beside tile t of the caves' rows, or null. */
 function fallNear(t) {
-  if (!S.falls || !S.falls.length || t < S.H * S.W) return null;
+  if (!S.falls || !S.falls.length || t < ugTop() * S.W) return null;
   const W = S.W, i = t % W, j = (t / W) | 0;
   return S.falls.find((F) => F.c.some(([q]) => S.terrain[q] === T_ROCK && Math.abs((q % W) - i) <= 1 && Math.abs(((q / W) | 0) - j) <= 1)) || null;
 }
@@ -1031,7 +1043,7 @@ function wkLine(T) {
 }
 /** Where a second lane runs through wide tunnel T, beside wkLine and off it wherever it can: from its other portal at one end to that at the other. */
 function wkLane(T) {
-  const W = S.W, L = new Set(wkLine(T)), all = wkTiles(T, true), end = (k) => { const s = wkPair(T.p, k); return s >= S.H * W ? s : s + S.ug.k * W; }, a = end(0), b = end(1);
+  const W = S.W, L = new Set(wkLine(T)), all = wkTiles(T, true), end = (k) => { const s = wkPair(T.p, k); return s >= ugTop() * W ? s : s + S.ug.k * W; }, a = end(0), b = end(1);
   const cost = new Map([[a, 0]]), from = new Map(), heap = new MinHeap(), done = new Set();
   all.add(a); all.add(b); heap.push(a, 0);
   while (heap.size) {
@@ -1068,7 +1080,7 @@ function wkWays() {
     const all = T.op && !T.cv ? wkTiles(T) : null, last = T.p.length - 1;
     const runs = (L) => {
       if (!all || !L) return 0;
-      const ends = [0, 1].map((k) => { const s = wkFloor(T, k ? last : 0), q = T.wide ? wkPair(T.p, k) : -1; return [s, q < 0 ? -1 : q >= S.H * W ? q : q + S.ug.k * W].filter((t) => t >= 0 && L[t]); });
+      const ends = [0, 1].map((k) => { const s = wkFloor(T, k ? last : 0), q = T.wide ? wkPair(T.p, k) : -1; return [s, q < 0 ? -1 : q >= ugTop() * W ? q : q + S.ug.k * W].filter((t) => t >= 0 && L[t]); });
       const seen = new Set(ends[0]), q = [...ends[0]];
       for (let h = 0; h < q.length; h++) { if (ends[1].includes(q[h])) return 1; for (const u of [q[h] - 1, q[h] + 1, q[h] - W, q[h] + W]) if (L[u] && all.has(u) && !seen.has(u)) { seen.add(u); q.push(u); } }
       return 0;
@@ -1082,7 +1094,7 @@ function wkWays() {
 function wkSee() {
   const W = S.W, M = W * S.ug.rows;
   for (const u of S.bots) {
-    if (u.dead || u.y < S.H || isWild(u.owner)) continue;
+    if (u.dead || u.y < ugTop() || isWild(u.owner)) continue;
     const t = botTile(u);
     for (const d of [0, 2, -2, 2 * W, -2 * W, 4, -4, 4 * W, -4 * W, 3 * W + 3, 3 * W - 3, -3 * W + 3, -3 * W - 3]) if (t + d < M) for (const T of wkAt(t + d)) if (!wkKnows(u.owner, T)) T.kn = (T.kn || 0) | (1 << u.owner);
   }
@@ -1113,7 +1125,7 @@ function ugHash(int, num) {
  * War's from 1.1 to 2.6 MB, with some 5 MB for all of a browser's saves.)
  */
 function ugPack(o, k, a) {
-  const N = S.W * S.H, runs = [];
+  const N = S.W * ugTop(), runs = [];
   for (let t = N; t < a.length;) { let u = t + 1; while (u < a.length && a[u] === a[t]) u++; runs.push(u - t, a[t]); t = u; }
   (o.ugl = o.ugl || {})[k] = runs;
   return Array.from(a.subarray(0, N));

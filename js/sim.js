@@ -118,7 +118,8 @@ function simStep(dt) {
     if (thought) { if (!S.teams) P.aiT = 5 * dt; continue; }
     thought = true;
     P.aiT = DIFFICULTY[S.difficulty].think;
-    if (S.fog) fogThink(P.id); else aiThink(P.id);
+    if (S.brock && typeof brockThink === 'function') brockThink(P.id); // (Blackrock: the caves are its map, js/blackrock-ai.js)
+    else if (S.fog) fogThink(P.id); else aiThink(P.id);
   }
   if (S.allyShips && S.allyShips.length && S.tick % 30 === 21) allyShipsTick(); // (goods sent by air from a computer ally: ai.js)
   if (S.allyRuns && S.allyRuns.length && S.tick % 30 === 22) allyRunsTick(); // (and by truck: ai.js)
@@ -436,7 +437,7 @@ function needsOf(b) {
     out.push(['alloy', def.alloyCap - (b.stock.alloy || 0) - (b.inc.alloy || 0)]);
   } else if (def.nukeSilo) {
     // The parts for one nuclear missile, until it's built.
-    if (!b.armed) for (const g in NUKE.parts) out.push([g, NUKE.parts[g] - (b.stock[g] || 0) - (b.inc[g] || 0)]);
+    if (!b.armed) for (const g in nukeParts()) out.push([g, nukeParts()[g] - (b.stock[g] || 0) - (b.inc[g] || 0)]);
   } else if (def.coreworks) {
     if (b.core) for (const g in SHAKER.parts) out.push([g, SHAKER.parts[g] - (b.stock[g] || 0) - (b.inc[g] || 0)]); // (nothing before the core is in)
   } else if (def.roadworks) {
@@ -829,7 +830,7 @@ function feedPreview(owner, type, x, y) {
 /** Does a building of this kind use good g (as an input, ammo, fuel or repairs)? */
 function typeUses(def, g) {
   return !!((def.inp && def.inp[g]) || def.ammo === g || (def.fuelCap && g === 'fuel') || (def.repair && g === 'alloy') ||
-    (def.roadworks && (g === 'asphalt' || g === 'alloy')) || (def.ammoStock && g === 'ammo') || (def.nukeSilo && NUKE.parts[g]) || (def.coreworks && SHAKER.parts[g]) || (def.bots && (g === 'alloy' || g === 'chip')));
+    (def.roadworks && (g === 'asphalt' || g === 'alloy')) || (def.ammoStock && g === 'ammo') || (def.nukeSilo && nukeParts()[g]) || (def.coreworks && SHAKER.parts[g]) || (def.bots && (g === 'alloy' || g === 'chip')));
 }
 
 /** Is building b being fed by a neighbour (so it works FEED_BOOST faster)? */
@@ -1833,6 +1834,7 @@ function routeOpts(u) {
   if (bt.roadOnly && !haulerStranded(u) && !salvField(u) && !(u.task && u.task.type === 'core')) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
   if (bt.jugg) { o.noRope = o.noFerry = o.noAir = o.noTun = true; if (bt.shaker) o.crush = SHAKER.breach; else if (!(S.players[u.owner] && S.players[u.owner].ai)) o.climb = JUGG.climb.path; } // (an Ironback: on foot everywhere, and over cliffs; a rival's keeps to the Ramps)
+  if (bt.btruck) o.noRope = o.noFerry = o.noAir = o.noTun = true; // (a Bomb Truck: extra large tunnels only)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
   if (isArmy(u) && !u.fight && !cmdOnDrawn(u)) o.cover = u.owner; // and out of the enemy's guns (on the path a player drew for it, that path: cmdOnDrawn)
@@ -1919,7 +1921,7 @@ function squadRoute(u, st, x, y) {
   let p = findPath(st % S.W, (st / S.W) | 0, x, y, undefined, o), n = _pf.work;
   if (!p && o.safe) { delete o.safe; p = findPath(st % S.W, (st / S.W) | 0, x, y, undefined, o); n += _pf.work; } // (no way round: the dear way through, as any march)
   ROUTES.work = n;
-  ROUTES.list.push({ st, goal, key, p, n, cut: !p && S.uc && S.uc.open && st >= S.W * S.H && walkable(goal) ? _pf.closed.slice(0, S.W * S.ug.rows).map((v) => (v === _pf.gen ? 1 : 0)) : null });
+  ROUTES.list.push({ st, goal, key, p, n, cut: !p && S.uc && S.uc.open && st >= S.W * ugTop() && walkable(goal) ? _pf.closed.slice(0, S.W * S.ug.rows).map((v) => (v === _pf.gen ? 1 : 0)) : null });
   return p && p.slice();
 }
 
@@ -5125,6 +5127,7 @@ function updateWorker(u, dt) {
   if (BOTS[u.type].airship) { updateAirship(u, dt); return; }
   if (BOTS[u.type].craft) { updateCraft(u, dt); return; } // (a spacecraft: Shuttle, Dropship, Gunship)
   if (BOTS[u.type].magpod) { if (recycling(u)) stopRecycle(u); updatePod(u, dt); return; }
+  if (BOTS[u.type].btruck && typeof updateBombtruck === 'function') { updateBombtruck(u, dt); return; } // (js/bombtruck.js)
   if (BOTS[u.type].tunneler && (!u.task || u.task.type === 'bore' || u.task.type === 'park' || u.task.type === 'survey' || u.task.type === 'ucdig') && updateTunneler(u, dt)) return; // (the Tunneler: TUNNEL)
   if (BOTS[u.type].air) { updatePlane(u, dt); return; }
   if (u.task && u.task.type === 'flee') { doFlee(u, dt); return; }
@@ -7646,9 +7649,9 @@ function tunRail(T) { return !!T && (T.nat ? natRail(T) >= 0 : T.wk ? T.rl === 1
 /** Whose track runs down natural opening T: the colony with track of its own on both its ends (an opening is no one's, so the track there says whose it is), or -1. */
 function natRail(T) { if (T.sh) return S.rail && S.rail[T.p[1]] ? wayOwner(T.p[1]) : -1; const a = T.p[0], b = T.p[T.p.length - 1], o = S.rail && S.rail[a] && S.rail[b] ? wayOwner(a) : -1; return o >= 0 && wayOwner(b) === o ? o : -1; }
 /** Is all of tunnel T down among the caves (from one cave to another: UG)? It lies as deep as they do: no Missile or bomb reaches it. */
-function tunDeep(T) { return !!S.ug && !!T && T.p[0] >= S.H * S.W && T.p[T.p.length - 1] >= S.H * S.W; }
+function tunDeep(T) { return !!S.ug && !!T && T.p[0] >= ugTop() * S.W && T.p[T.p.length - 1] >= ugTop() * S.W; }
 /** Does tunnel T lead to a cave (an end down in one: UG)? Anyone goes through it then, foes too. */
-function tunCave(T) { return !!S.ug && !!T && (T.wk === 1 || T.p[0] >= S.H * S.W || T.p[T.p.length - 1] >= S.H * S.W); }
+function tunCave(T) { return !!S.ug && !!T && (T.wk === 1 || T.p[0] >= ugTop() * S.W || T.p[T.p.length - 1] >= ugTop() * S.W); }
 /** Is tunnel T open for its owner's traffic: broken through, nothing caved in, a built portal at each end? */
 function tunOpen(T) { return !!T && T.op === 1 && (T.nat === 1 ? !T.plug : (!(T.cv && T.cv.length) && (T.wk ? wkEnd(T, 0) && wkEnd(T, 1) : !!tunEnd(T, 0) && !!tunEnd(T, 1)))); }
 /** The length of one step of a tunnel, from tile a to tile b (a diagonal one 1.41; an end down in a cave counts as on the plan). */
@@ -7752,7 +7755,7 @@ function boreWhy(p, u, list, wide) {
     if (k > 0 && k < list.length - 1 && !tunUnder(t)) return 'A tunnel can\'t run under a chasm or lava.';
   }
   if (wide && !S.ug) return 'Extra large tunnels are only for maps with caves.';
-  const s = list[0], why = S.ug && s >= S.H * W ? wkEndWhy(p, s) : tunEndWhy(s);
+  const s = list[0], why = S.ug && s >= ugTop() * W ? wkEndWhy(p, s) : tunEndWhy(s);
   if (why) return 'Its entrance: ' + why;
   if (S.owner[s] >= 0 && S.owner[s] !== p) return 'Its entrance goes on your land or unclaimed land.';
   if (S.uc && ucHole(s)) return 'Its entrance: a way down lies there, or one is being dug.';
@@ -7760,7 +7763,7 @@ function boreWhy(p, u, list, wide) {
   const x = list[list.length - 1], cw = S.ug && ugRow((x / W) | 0) ? ugBoreWhy(p, x) : null; // (into a cave: one p knows of; '' for a patch only surveyed, whose floor nobody has seen)
   if (cw) return cw;
   if (S.uc && cw === null && ucHole(x)) return 'Its exit: a way down lies there, or one is being dug.';
-  const ew = cw === '' ? '' : S.ug && x >= S.H * W ? wkEndWhy(p, x) : tunEndWhy(x);
+  const ew = cw === '' ? '' : S.ug && x >= ugTop() * W ? wkEndWhy(p, x) : tunEndWhy(x);
   if (ew) return 'Its exit: ' + ew;
   return S.ug ? wkWhy(p, list, wide) : '';
 }
@@ -8119,6 +8122,7 @@ function tunHeard(P, T, t) {
 /** The tunnels' clock (simStep): robots inside come up at the far end; the marks of drilling fade. */
 function tunTick() {
   if (S.ug && S.tick % 15 === 12) ugTick(); // (the caves: who has seen what, a Tunneler's Survey: js/caves.js)
+  if (S.brock) btruckTick(); // (its Bomb Trucks: js/bombtruck.js)
   if (S.brock && S.tick % 30 === 16) brockTick(); // (Blackrock: what its Listening Posts hear: js/blackrock.js)
   if (S.hubs && S.tick % 15 === 5) hubTick(); // (caves being linked by rail: js/hubs.js)
   if (S.tunnels && S.tick % 30 === 21) tunSweep();
@@ -8246,7 +8250,7 @@ function caveWayAt(t) {
   const i = t % S.W, j = (t / S.W) | 0;
   let best = null, bd = 2;
   for (const T of S.tunnels) {
-    if (T.wk) { if (bd > 1 && T.cv && (t >= S.H * S.W ? wkNear(T, t, 1, true) >= 0 : [0, 1].some((k) => wkUp(T, k) && Math.max(Math.abs((T.p[k ? T.p.length - 1 : 0] % S.W) - i), Math.abs(((T.p[k ? T.p.length - 1 : 0] / S.W) | 0) - j)) <= 1))) { bd = 1; best = { T, shut: true }; } continue; } // (beside its rubble, or one of its portals)
+    if (T.wk) { if (bd > 1 && T.cv && (t >= ugTop() * S.W ? wkNear(T, t, 1, true) >= 0 : [0, 1].some((k) => wkUp(T, k) && Math.max(Math.abs((T.p[k ? T.p.length - 1 : 0] % S.W) - i), Math.abs(((T.p[k ? T.p.length - 1 : 0] / S.W) | 0) - j)) <= 1))) { bd = 1; best = { T, shut: true }; } continue; } // (beside its rubble, or one of its portals)
     if (T.deep || T.sh || !T.op || !tunCave(T)) continue;
     const shut = T.nat ? !!T.plug : !!(T.cv && T.cv.length && tunEnd(T, 0) && tunEnd(T, 1));
     if (!T.nat && !shut) continue; // (an open tunnel: Cave in's own, tunCaveAt)
@@ -10037,7 +10041,7 @@ function spawnFromFoundry(b) {
 /** Could robot u be taken to a Bot Foundry and recycled? Not planes, ships, trains or the Murmur: nothing that can't get there. */
 function recyclable(u) {
   const bt = u && BOTS[u.type];
-  return !!bt && !u.dead && !bt.wild && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.capital && !bt.shaker && !u.dropping && !(u.ferryWait && u.ferryWait.ferry); // (never a capital ship: a Flagship lost loses the game)
+  return !!bt && !u.dead && !bt.wild && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.capital && !bt.shaker && !bt.btruck && !u.dropping && !(u.ferryWait && u.ferryWait.ferry); // (never a capital ship: a Flagship lost loses the game)
 }
 
 /** Is robot u on its way to be recycled (or waiting to set off again once it's safe)? */
@@ -10416,7 +10420,7 @@ function setTruce(on) {
 }
 
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
-function botBanned(p, kind) { return !!BOTS[kind]?.shaker || (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.jugg && !(typeof jugMayBuild === 'function' && jugMayBuild(p))) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
+function botBanned(p, kind) { return !!BOTS[kind]?.shaker || !!BOTS[kind]?.btruck || (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.jugg && !(typeof jugMayBuild === 'function' && jugMayBuild(p))) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
 function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : S.stilt && kind === 'pike' ? false : spaceMap() ? !!(bt.air || bt.sub) : !!bt.craft); }
 
@@ -12439,7 +12443,7 @@ function gunOver(p, x, y) {
  * Does robot u stay clear of enemy guns (anything but a fighter: warbots, aircraft and craft go in)? Not a trade
  * convoy with its escort, nor a Road Train of a rival whose convoys press on (convoysPress).
  */
-function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.craft && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
+function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.btruck && !bt.air && !bt.wild && !bt.sea && !bt.craft && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
 /** Has trade convoy u its escort with it (within 6 tiles)? Then it doesn't give way to enemy warbots: it holds while they fight (convoyHolds). */
 function escorted(u) {
   for (const v of S.bots) if (!v.dead && v.owner === u.owner && v.task && v.task.type === 'escort' && v.task.bot === u.id && dist2(v.x, v.y, u.x, u.y) < 36) return true;
@@ -14813,12 +14817,12 @@ function orderable(owner, ids) {
 }
 /** Selected units: warbots, spacecraft, Graders (GRADER_HAND) and the Tunneler. */
 function selectable(owner, ids) {
-  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].craft || BOTS[u.type].grader || BOTS[u.type].tunneler || BOTS[u.type].destroyer || BOTS[u.type].mcb)); // (and the base truck: driveBase) // (and Destroyers: navalCommand) // (and spacecraft: spaceCommand; Graders: orderGrader; the Tunneler: orderPark, ORDERS.bore)
+  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].craft || BOTS[u.type].grader || BOTS[u.type].tunneler || BOTS[u.type].btruck || BOTS[u.type].destroyer || BOTS[u.type].mcb)); // (and the base truck: driveBase) // (and Destroyers: navalCommand) // (and spacecraft: spaceCommand; Graders: orderGrader; the Tunneler: orderPark, ORDERS.bore)
 }
 /** A selected Tunneler sent to (i, j): it drives there and waits (updateTunneler). */
 function orderPark(owner, ids, i, j) {
   if (!inMap(i, j) || !walkable(tIdx(i, j))) return 0;
-  const trucks = ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && BOTS[u.type].tunneler && !u.tnF);
+  const trucks = ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (BOTS[u.type].tunneler || BOTS[u.type].btruck) && !u.tnF);
   for (const u of trucks) { u.path = null; u.task = { type: 'park', i, j }; u.post = { i, j }; }
   return trucks.length;
 }
@@ -20138,6 +20142,7 @@ function setNukes(on) {
 /** A Nuclear Silo assembles its missile once all the parts are in, then waits to be fired. */
 function updateNukeSilo(b, dt) {
   if (S.nukesOff) { b.status = 'Nukes are switched off (Boosts)'; b.working = false; return; }
+  if (S.brock) { btruckBuild(b, dt); return; } // (Blackrock: a Bomb Truck, js/bombtruck.js)
   if (b.armed) { b.status = 'Nuclear missile ready to fire'; return; }
   const missing = Object.keys(NUKE.parts).filter((g) => (b.stock[g] || 0) < NUKE.parts[g]);
   if (missing.length) {
@@ -28854,7 +28859,7 @@ function baseShaft(p, L) {
   for (const T of (S.tunnels || []).slice().reverse()) {
     if (T.nat || !T.op || !tunCave(T) || !baseWays(L, null, T)) continue;
     if (T.wk) { wkShaft(p, T); return; }
-    const a = T.p[0], b = T.p[T.p.length - 1], up = a < S.H * S.W ? a : b, dn = up === a ? b : a;
+    const a = T.p[0], b = T.p[T.p.length - 1], up = a < ugTop() * S.W ? a : b, dn = up === a ? b : a;
     for (const u of S.bots) if (!u.dead && u.tnI === T.id) killBot(u);
     for (const id of [T.a, T.b]) { const e = getE(id); if (e && !e.dead) { e.tun = 0; e.gone = 1; destroyBuilding(e, false, true); } }
     Object.assign(T, { o: -1, nat: 1, p: [up, dn], d: 2, acc: 0, fu: 0, a: 0, b: 0, op: 1, rd: 0, rl: 0, cv: null, u: 0, sp: 0, h: {} });
@@ -35514,7 +35519,7 @@ function hashState() {
   }
   if (S.forest) forestHash(int, num); // (The Giant Forest: its trees, js/forest.js)
   if (S.geode) geodeHash(int, num); // (The Geode: its crystals, js/geode.js)
-  if (S.brock) brockHash(int); // (Blackrock: its caves, js/blackrock.js)
+  if (S.brock) brockHash(int, num); // (Blackrock: its caves, js/blackrock.js)
   if (S.stilt) stiltHash(int, num); // (Stormhold: its decks and weather, js/stormhold.js)
   if (S.fog) fogHash(int); // (Fog of war)
   staffHash(int, str); // (the Missile, Air and Sea commanders)

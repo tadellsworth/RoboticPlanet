@@ -18,16 +18,18 @@ function inMap(i, j) { return i >= 0 && j >= 0 && i < S.W && j < (S.ug ? S.ug.ro
  */
 /** Rows of the whole grid: the surface's, and the caves' below them. */
 function mapRows() { return S.ug ? S.ug.rows : S.H; }
+/** The surface's height, where there are caves: the first row that is not the surface's. (S.H itself, but while a rival thinks on Blackrock: brockThink, js/blackrock-ai.js.) */
+function ugTop() { return S.ug.k - UG.gap; }
 /** Is row (or height) y down in the caves' rows? */
-function ugRow(y) { return !!S.ug && y >= S.H; }
+function ugRow(y) { return !!S.ug && y >= ugTop(); }
 /** Which level height y is on: 0 the surface, 1 the caves under it, 2 the great cavern under those (js/deep.js), once somebody has dug down to it. */
-function ugTier(y) { return !S.ug || y < S.H ? 0 : S.uc && S.uc.open && ucRow(y) ? 2 : 1; }
+function ugTier(y) { return !S.ug || y < ugTop() ? 0 : S.uc && S.uc.open && ucRow(y) ? 2 : 1; }
 /** Are heights y1 and y2 on the same level? */
 function ugSame(y1, y2) { return !S.ug || ugTier(y1) === ugTier(y2); }
 /** Height y as it lies on the plan of the surface (a cave's, the surface's right above it; in the great cavern under them, js/deep.js: the map's last row). */
-function ugFlat(y) { return S.ug && y >= S.H ? Math.min(y - S.ug.k, S.H - 1) : y; }
+function ugFlat(y) { return S.ug && y >= ugTop() ? Math.min(y - S.ug.k, ugTop() - 1) : y; }
 /** The same, but down in the great cavern as many rows south of the map as it lies: for how far away it is. */
-function ugPlanY(y) { return S.ug && y >= S.H ? y - S.ug.k : y; }
+function ugPlanY(y) { return S.ug && y >= ugTop() ? y - S.ug.k : y; }
 /**
  * How far apart two points are for choosing the nearest of several (a store, a charger, who goes): as ever on one level; from one
  * level to the other as on the plan, the way there being a tunnel, and UG.cross tiles more. ugD2 is its square. (Ranges, sight
@@ -35,19 +37,19 @@ function ugPlanY(y) { return S.ug && y >= S.H ? y - S.ug.k : y; }
  */
 function ugD(ax, ay, bx, by) {
   const dx = ax - bx;
-  if (!S.ug || (ay >= S.H) === (by >= S.H)) { const dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
+  if (!S.ug || (ay >= ugTop()) === (by >= ugTop())) { const dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
   const dy = ugPlanY(ay) - ugPlanY(by);
   return Math.sqrt(dx * dx + dy * dy) + UG.cross;
 }
 function ugD2(ax, ay, bx, by) {
-  if (!S.ug || (ay >= S.H) === (by >= S.H)) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
+  if (!S.ug || (ay >= ugTop()) === (by >= ugTop())) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
   const d = ugD(ax, ay, bx, by);
   return d * d;
 }
 /** The same along the grid (steps across and down). */
-function ugMan(ax, ay, bx, by) { return !S.ug || (ay >= S.H) === (by >= S.H) ? Math.abs(ax - bx) + Math.abs(ay - by) : Math.abs(ax - bx) + Math.abs(ugPlanY(ay) - ugPlanY(by)) + UG.cross; }
+function ugMan(ax, ay, bx, by) { return !S.ug || (ay >= ugTop()) === (by >= ugTop()) ? Math.abs(ax - bx) + Math.abs(ay - by) : Math.abs(ax - bx) + Math.abs(ugPlanY(ay) - ugPlanY(by)) + UG.cross; }
 /** Tile t's place on the plan of the surface: itself, or for a cave tile the surface tile right above it (in the great cavern: one in the map's last row). */
-function ugFold(t) { if (!S.ug || t < S.H * S.W) return t; const f = t - S.ug.k * S.W; return f < S.H * S.W ? f : (S.H - 1) * S.W + (f % S.W); }
+function ugFold(t) { if (!S.ug || t < ugTop() * S.W) return t; const f = t - S.ug.k * S.W; return f < ugTop() * S.W ? f : (ugTop() - 1) * S.W + (f % S.W); }
 function getE(id) { return id ? S.byId.get(id) || null : null; }
 
 /* ------------------------------------------------------------------ map generation */
@@ -5623,7 +5625,7 @@ function caveBan(type, t) {
   if (d.farm && !lampFarm(t)) return 'There is no light in the caves. Build a Farm Lamp first (Terraform tab), and the Bio Farm in its light.';
   if (d.airfield || d.mast) return 'No aircraft in the caves: the roof is in the way. Build it on the surface.';
   if (d.mdriver || d.catcher) return 'No Mass Driver in the caves: the roof is in the way. Build it on the surface.';
-  if (type === 'munitions' || d.missile || d.nukeSilo) return 'No Missiles from the caves: the roof is in the way. Build it on the surface.';
+  if (type === 'munitions' || d.missile || (d.nukeSilo && !S.brock)) return 'No Missiles from the caves: the roof is in the way. Build it on the surface.';
   if (d.lance || (d.sunder && !S.brock)) return 'It can\'t fire from under the roof. Build it on the surface.';
   if (d.atmos || d.lift || (S.caves && d.gup)) return 'It needs open sky. Build it on the surface.';
   if (d.coreworks) return 'The Earthshaker is too big to get out of a cave. Build it on the surface.';
@@ -8474,6 +8476,7 @@ function taskRefs(task, id) {
 function killBot(bot, quiet) {
   if (bot.dead) return;
   if (S.contingency && !quiet && typeof contFell === 'function') contFell(bot); // (into a Crucible near by: js/contingency-units.js)
+  if (BOTS[bot.type].btruck && !quiet && typeof btruckFell === 'function') btruckFell(bot); // (js/bombtruck.js)
   if (bot.j && !quiet && typeof jugFell === 'function') jugFell(bot); // (js/juggernaut.js)
   // A warbot carrying loot drops its crate where it falls (anyone's warbots can pick it up).
   if (bot.loot && typeof addLoot === 'function' && inMap(Math.floor(bot.x), Math.floor(bot.y))) { addLoot(Math.floor(bot.x), Math.floor(bot.y), { [bot.loot]: 1 }); bot.loot = null; }

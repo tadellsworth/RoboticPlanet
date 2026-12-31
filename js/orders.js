@@ -516,6 +516,8 @@ const ORDERS = {
   survey(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ugSurveyOrder(p, u) : 'That Tunneler is gone.' }; },
   /** Its breaching charge (Blackrock): the last tiles of its dig blown open at once. */
   breach(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? brockBreach(p, u) : 'That Tunneler is gone.' }; },
+  /** A Bomb Truck set off by hand (js/bombtruck.js). */
+  detonate(p, uid) { return { why: btruckFire(p, ownU(p, uid, 'btruck')) }; },
   /** Dig down from a cave to the great cavern far under it (js/deep.js), or on with a dig begun before; boreStop stops it. */
   ucDig(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ucDigOrder(p, u.id) : 'That Tunneler is gone.' }; },
   /** All of p's drills down there stopped (on) or started again. */
@@ -1148,7 +1150,7 @@ const ORDER_ARGS = {
   seaGlass: 'id on?', seaMendAll: 'id', layRoad: 'id', yard: 'id BOTS n', foundryOrder: 'id robot n', foundryMove: 'id robot n rows?',
   trade: '', research: 'TECHS', cancelResearch: '', refit: 'REFITS', cancelRefit: '', evac: '',
   // building and paths
-  place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles on?', survey: 'id', breach: 'id', boreStop: 'id',
+  place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles on?', survey: 'id', breach: 'id', detonate: 'id', boreStop: 'id',
   ucDig: 'id', ucHush: 'on', ucRoad: 'id', ucMend: '', coreFetch: 'id id?',
   hubLink: 'n n', hubOff: 'id', hubPause: 'id on', tunCancel: 'id', tunBack: 'id', tunLay: 'id road|rail', tunRun: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army

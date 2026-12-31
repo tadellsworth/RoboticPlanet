@@ -22,7 +22,7 @@
 // 11. The whole map asked for as building sites (`sites`): MAX_OPEN at once, and no slower for it.
 // 12. An Express lane marked in the second the game is paused in, and a device that comes back then (`pause`): both play on alike.
 //
-// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,ice,reef,forest,geode,salt,storm,deep,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
+// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,ice,reef,forest,geode,salt,storm,deep,rock,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
 //   (about 3 minutes; --js DIR: the js/ in DIR, another version of the game; --share N: each game does one wrong value in N,
 //   another one in each game: 6, so that the six games do them all between them; 1: every game does all; --slow: a save after
 //   every order, to say which one spoils it; --log: how far it is, and what the orders cost)
@@ -30,7 +30,7 @@
 const fs = require('fs'), path = require('path');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean), SHARE = +arg('share', 6), SLOW = process.argv.includes('--slow');
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'juggernaut', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'juggernaut', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'blackrock', 'bombtruck', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 
 /* In each copy: the setting up, what an honest page sends, the wrong values, and the look at everybody else's things. */
 const LIB = `
@@ -107,6 +107,7 @@ const top_ = () => { // (goods and robots again, so that orders keep finding som
     place: (p) => { const type = pick(BUILD_MENU); return [type, ...at(p), ...(BDEFS[type].lift ? [3] : BDEFS[type].mdriver ? ['ns'] : [])]; }, moveBuilding: (p) => [B(p, (d) => !d.wild), ...at(p), ...pick([[], ['ew']])], link: (p) => { const [i, j] = at(p); return [pick(['viaduct', 'ropeway']), i, j, clamp(i + 5, 0, S.W - 1), j]; },
     paths: (p) => [{ del: [road(p)], railDel: line(p, 2), ramps: [T(p)], walls: [[T(p), 'wall'], [T(p), 'gate']], add: line(p, 6), express: line(p, 5).map((t) => [t, 2]), rail: line(p, 6), pipeDel: line(p, 1), pipe: line(p, 4), clear: line(p, 5), clearDel: line(p, 2) }],
     terraform: (p) => [pick(TF_TOOLS), line(p, 4), 1], sluice: (p) => [B(p, (d) => d.sluice), on()], sap: (p) => [B(p, (d, b) => b.type === 'saphead'), line(p, 5)], bore: (p) => [U(p, (d) => d.tunneler), line(p, 7), on()], tunRun: () => [S.tunnels && S.tunnels.length ? pick(S.tunnels).id : 1, pick(['road', 'rail'])], survey: (p) => [U(p, (d) => d.tunneler)], boreStop: (p) => [U(p, (d) => d.tunneler)], hubLink: (p) => [T(p), S.ug ? (S.ug.c[0].y + S.ug.k) * S.W + S.ug.c[0].x : T(p)], hubOff: () => [S.hubs && S.hubs.length ? S.hubs[0].id : 1], hubPause: () => [S.hubs && S.hubs.length ? S.hubs[0].id : 1, on()], tunCancel: () => [S.tunnels && S.tunnels.length ? pick(S.tunnels).id : 1], tunBack: (p) => [U(p, (d) => d.tunneler)], tunLay: (p) => [B(p, (d) => d.portal), pick(['road', 'rail'])],
+    breach: (p) => [U(p, (d) => d.tunneler)], detonate: (p) => [U(p, (d) => d.btruck)],
     ucDig: (p) => [U(p, (d) => d.tunneler)], ucHush: () => [pick([1, 0])], ucRoad: () => [idOf((S.tunnels || []).filter((w) => w.deep)) || 1], ucMend: () => [], coreFetch: (p) => [idOf((S.uc && S.uc.cores) || []) || 1, on() ? U(p, (d) => d.truck) : 0],
     roadCrew: () => [pick(ROAD_CREWS)], paveMark: (p) => [...xy(road(p)), on()], roadDir: (p) => [...xy(road(p)), 1 + ((rnd() * 5) | 0)], railSignal: (p) => at(p), junction: (p) => xy(road(p)),
     command: (p) => [on() ? US(p) : US(p, (d) => !d.sea && !d.air, 7), pick([() => ({ i: at(p)[0], j: at(p)[1] }), () => ({ i: F(p)[0], j: F(p)[1], queue: 1 }), () => ({ b: EB(p) }), () => ({ b: B(p, (d) => d.mil) }), () => ({ foe: EU(p) }), () => ({ b: B(p, (d) => d.repair), front: 1 }), () => ({ ew: 1, i: at(p)[0], j: at(p)[1] }), () => ({ ferry: U(p, ferry) }), () => ({ carrier: U(p, (d) => d.troop) }), () => ({ i: at(p)[0], j: at(p)[1], flag: 1 })])()],
@@ -172,7 +173,7 @@ const sent = (p, name, args, raw) => {
   const o2 = look ? others(p) : ''; LAST = look ? [p, S.tick, o2] : null; const g2 = GROUND = MY ? '' : ground();
   const plain = BACK ? paidBack : dull;
   if (o !== o2 && plain(o) !== plain(o2)) { let k = 0; while (o[k] === o2[k]) k++; return 'changed somebody else\\'s: ' + o.slice(Math.max(0, k - 60), k + 40) + ' -> ' + o2.slice(Math.max(0, k - 20), k + 40); }
-  return g !== g2 ? 'changed the ground there and then' : '';
+  return g !== g2 && name !== 'tunCancel' ? 'changed the ground there and then' : ''; // (Cancel on a dig fills its whole shaft in at once: the owner's rule)
 };
 const step = (n) => { LAST = GROUND = null; for (let k = 0; k < n; k++) simStep(SIM_STEP); };
 const say = (v) => { const s = JSON.stringify(v, (k, x) => (x === undefined ? 'undefined' : typeof x === 'number' && !Number.isFinite(x) ? String(x) : x)) || String(v); return s.length > 160 ? s.slice(0, 160) + '...' : s; };
@@ -201,6 +202,14 @@ const GAMES = {
   storm: [`newGame({ shape: SHAPE_PRESETS.findIndex((s) => s.stilts), size: 1, seed: 11, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', upgrades: 'full' });`,
     `for (const p of PEOPLE) { const L = getE(S.players[p].lander), h = stiltOf(L.x, L.y), s = L.y < S.H / 2 ? 1 : -1; for (const n of [2, 3]) stiltSet(h + s * n * S.stilt.cw, 1, p); for (let k = 0; k < 6; k++) { const u = addBot(p, 'warbot', L.x, L.y); u.bat = 100; u.ammo = botMag('warbot', p); } Object.assign(L.stock, { cement: 90, alloy: 60 }); preBuild(p, 'mortar', L.x, L.y, { reach: 20 }); preBuild(p, 'port', L.x, L.y, { reach: 20 }); const [x, y] = stiltMid(h + s * 4 * S.stilt.cw); const d = addBot(p, 'destroyer', x, y); d.fuel = 100; d.ammo = 20; } S.stilt.wv.at = S.time + 20; step(100);`],
   deep: [`newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'active', caves: true, upgrades: 'full', nuke: true });`, 'deepen();'],
+  // (Blackrock: a Tunneler near the end of its dig, for the breaching charge, and Bomb Trucks)
+  rock: [`newGame({ shape: SHAPE_PRESETS.findIndex((s) => s.rock), size: 1, seed: 11, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', upgrades: 'full', nuke: true });`,
+    `for (const p of PEOPLE) { const L = getE(S.players[p].lander), W = S.W, tn = S.bots.find((u) => u.owner === p && u.type === 'tunneler'); Object.assign(L.stock, { fuel: 200, ammo: 60 }); for (let k = 0; k < 3; k++) addBot(p, 'bombtruck', L.x, L.y);
+      const C = S.ug.c.filter((c) => !S.brock.homes.includes(c.id)).sort((a, b) => dist2(a.x, a.y + S.ug.k, L.x, L.y) - dist2(b.x, b.y + S.ug.k, L.x, L.y))[1], gx = C.x, gy = C.y + S.ug.k; C.kn[p] = 1;
+      const from = ugTiles(S.ug.c[S.brock.homes[p] - 1]).filter((t) => !tunEndWhy(t) && S.zone[t] === botZone(tn)).sort((a, b) => dist2(a % W, (a / W) | 0, gx, gy) - dist2(b % W, (b / W) | 0, gx, gy))[0], rt = [from]; let x = from % W, y = (from / W) | 0;
+      while (x !== gx || y !== gy) { if (x !== gx) x += Math.sign(gx - x); else y += Math.sign(gy - y); rt.push(tIdx(x, y)); } for (let q = 1; q < rt.length - 1; q++) rt[q] = ugFold(rt[q]);
+      applyOrder(p, 'bore', [tn.id, rt, 0]); }
+    for (let k = 0; k < 30 * 900 && !S.bots.some((u) => !u.dead && u.owner === 0 && u.type === 'tunneler' && !brockBreachWhy(0, u)); k++) simStep(SIM_STEP);`],
 };
 
 // (a copy is one big function's insides: three times as quick as a vm context, whose globals are slow)
@@ -208,7 +217,7 @@ const make = new Function('sfx', 'console', 'WARN', `'use strict';\n${FILES.map(
 /* Orders that find nothing to do but in one kind of game: every wrong value there. */
 const HOME = {};
 const HOME_OF = (game) => Object.keys(HOME).filter((name) => HOME[name] === game);
-for (const [game, list] of Object.entries({ void: 'tow squad capital fyard wing gunships outpost craftHome', sea: 'sail ferryBack sailOut embark disembark foundPort landing navy ferryLine', caves: 'bore survey boreStop hubLink hubPause hubOff tunBack tunLay tunRun tunCancel', deep: 'ucDig ucHush ucRoad ucMend', battle: 'contCard contQuit', ice: 'iceShot iceCut seaGlass seaMendAll subQuiet', reef: 'reefShot', forest: 'treeCut treeBurn trunkCut treeShoot trunkClear', geode: 'gemTurn gemShoot', salt: 'saltSpread saltFollow saltBreak', storm: 'deck takeCover deckLegs' })) for (const name of list.split(' ')) HOME[name] = game;
+for (const [game, list] of Object.entries({ void: 'tow squad capital fyard wing gunships outpost craftHome', sea: 'sail ferryBack sailOut embark disembark foundPort landing navy ferryLine', caves: 'bore survey boreStop hubLink hubPause hubOff tunBack tunLay tunRun tunCancel', deep: 'ucDig ucHush ucRoad ucMend', battle: 'contCard contQuit', ice: 'iceShot iceCut seaGlass seaMendAll subQuiet', reef: 'reefShot', forest: 'treeCut treeBurn trunkCut treeShoot trunkClear', geode: 'gemTurn gemShoot', salt: 'saltSpread saltFollow saltBreak', storm: 'deck takeCover deckLegs', rock: 'breach detonate' })) for (const name of list.split(' ')) HOME[name] = game;
 const JOIN = 'ME = PEOPLE[MY]; MP.on = true; MP.humans = PEOPLE.slice(); MP.ctl = new Map();'; // (each copy is one person's page in a multiplayer game)
 const mk = (me) => { const warn = [], c = make(() => {}, { log() {}, error() {}, warn(...a) { warn.push(a.join(' ')); } }, warn); c(`MY = ${me};`); return c; };
 const run = (c, code) => { const r = c(code); return r === undefined ? null : JSON.parse(JSON.stringify(r)); };

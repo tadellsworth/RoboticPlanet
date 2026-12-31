@@ -5209,6 +5209,7 @@ function biomeRes(type) { return type === R_BOULDER || type === R_ORE || type ==
 function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // A Stalk is a clump of Lantern Cane drawn in code for its stage (js/reedcane.js; on the map drawStalks draws them, after
   // the ground round them). Here, as an icon (drawDepletedRes), its foot is set a little low so the clump sits in the middle.
+  if (type === R_STALK && S.brock && typeof brockPic === 'function' && brockPic('grove-1')) { brockPut(ctx, brockPic('grove-1'), BROCK_ART.grove, cx, cy + s * 0.22, s, 0.8); return; } // (Blackrock's mushrooms)
   if (type === R_STALK && S.ocean && typeof kelpIcon === 'function' && kelpIcon(ctx, cx, cy, s)) return; // (The Gray Sound's is Lantern Kelp)
   if (type === R_STALK && typeof reedArt === 'function') { drawArt(ctx, reedArt(0, reedState(grow, amt), 'art'), cx, cy + s * 0.28, s); return; }
   const crop = type === R_CROP && landCropOn() ? landCrop(grow, i, j) : null; // (window.NEWLAND: js/land-cane.js)
@@ -5597,6 +5598,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (type === 'deepcore') { drawDeep(ctx, cx, cy, s, owner, b); return; }
   if (type === 'atmos') { drawAtmos(ctx, cx, cy, s, owner, b); return; }
   if ((type === 'lance' || type === 'dome') && !artFor(type, owner)) { drawMegaPlain(ctx, type, cx, cy, s, owner, b); if (type === 'lance' && b) drawLanceCharge(ctx, b, cx, cy, s); return; } // (a Maglev pylon standing is drawn with its line, under the guideway: drawMaglevs)
+  if (BDEFS[type] && BDEFS[type].rock && brockDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (Blackrock: js/blackrock-ui.js)
   if (type === 'rod' && stormRod(ctx, cx, cy, s, owner, b)) return; // (Stormhold: js/stormhold-ui.js)
   if (BDEFS[type] && BDEFS[type].sea && typeof seaDrawBuilding === 'function' && !artFor(type, owner) && seaDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (a Sub Pen, a Torpedo Turret: js/ocean-subs-ui.js)
   if ((type === 'launchpad' || type === 'pdturret') && typeof spaceDrawBuilding === 'function' && spaceDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (space: js/space.js)
@@ -9346,6 +9348,7 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].train) { drawRoadTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].crawler) { drawCrawler(ctx, u.face || 0, sx, sy, s, u.owner, false, u.odo || 0, false, u); return; }
   if (BOTS[u.type].grader) { drawGrader(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; }
+  if (BOTS[u.type].btruck) { drawBombtruck(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (js/blackrock-ui.js)
   if (BOTS[u.type].tunneler && typeof drawTunneler === 'function') { drawTunneler(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (js/tunnel.js)
   if (BOTS[u.type].troop) { drawCarrier(ctx, u, sx, sy, u.parked ? s * 0.62 : s); if (!u.parked) botBars(ctx, u, sx, sy, s); return; } // (a Troop Carrier: its art, drawCarrier)
   const color = PLAYER_COLORS[u.owner];
@@ -11583,6 +11586,7 @@ function render(dtReal) {
   drawScorch(ctx, ox, oy, z);
   if (typeof drawRadGround === 'function') drawRadGround(ctx, ox, oy, z, v0, v1); // (radiation zones: dead grass, the haze, the edge: js/radfx.js)
   drawDecals(ctx, ox, oy, z, inView);
+  if (S.brock) btruckRing(ctx, ox, oy, z); // (a picked Bomb Truck's blast: js/blackrock-ui.js)
   if (typeof jugGround === 'function') jugGround(ctx, ox, oy, z, inView); // (a fallen Ironback, a selected one's reach: js/juggernaut-ui.js)
   if (S.contingency && typeof drawSpecialGround === 'function') drawSpecialGround(ctx, ox, oy, z, inView); // (wet ground, reach rings, landing spots: js/contingency-units-ui.js)
   drawCuts(ctx, ox, oy, z); // (the Lance of Corvane's trenches, glowing as they cool)

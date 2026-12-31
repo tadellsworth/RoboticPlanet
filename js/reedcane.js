@@ -237,6 +237,7 @@ function drawStalks(ctx, i0, j0, i1, j1, glow) {
       if (S.res[t] !== R_STALK) continue;
       R.reedAt[t] = 1;
       const under = reedUnder(t);
+      if (S.brock) { if (!glow) brockDrawShroom(ctx, i, j, under); continue; } // (Blackrock: glowing mushrooms, js/blackrock-ui.js)
       if (glow && under) continue;
       const P = reedVariant(i, j), x = (i + 0.5 + P.dx) * TP, y = (j + 0.5 + P.dy) * TP;
       const st = reedState(S.grow[t], S.amt[t]);
@@ -264,6 +265,7 @@ function reedNear(i, j) {
  * at this zoom to show single rings). One cached sprite a clump in view, each pulsing a little on its own.
  */
 function drawReedLights(ctx, ox, oy, z, v0, v1) {
+  if (S.brock) { brockGlow(ctx, ox, oy, z, v0, v1); return; } // (Blackrock: js/blackrock-ui.js)
   const under = ugOn(); // (in the caves it is always dark)
   if ((!R.glowMap && !under) || S.hollow || S.ocean) return;
   const mix = !under && typeof SKY !== 'undefined' && SKY.mixed; // (Moving night: each Stalk as bright as the night is where it stands)

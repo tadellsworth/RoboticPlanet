@@ -140,7 +140,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   };
   heap.clear();
   const top = topPave(), minStep = ROAD_PREFERENCE / Math.max(PAVE[top].speed, top === 3 ? lane : 0);
-  const ugk = S.ug ? S.ug.k : 0, sh = S.H, gyp = ugPlanY(gy); // (caves: how far it is on the plan, a cave lying right under its surface; never more than the way there)
+  const ugk = S.ug ? S.ug.k : 0, sh = ugk ? ugTop() : S.H, gyp = ugPlanY(gy); // (caves: how far it is on the plan, a cave lying right under its surface; never more than the way there)
   // (To the great cavern under them, or out of it: by whichever of its ways down is the shortest. ends: how far round to the end on this side, dl: the rest.)
   const low = ugk && S.uc ? ucTop() : Infinity, gd = gy >= low, ends = low < Infinity ? ucWays().map((T) => { const a = T.p[gd ? 0 : 1], b = T.p[gd ? 1 : 0], x = Math.abs((b % W) - gx), y = Math.abs(ugPlanY((b / W) | 0) - gyp); return { x: a % W, y: ugPlanY((a / W) | 0), dl: tunLen(T) + Math.max(x, y) + 0.4142 * Math.min(x, y) }; }) : null;
   const h = (i, j) => {

@@ -255,6 +255,13 @@ let stormBytes = 0;
   stormBytes = js.length;
 }
 
+// Blackrock's pictures (art/blackrock) likewise (dist/blackrock-art.js, loaded for a game on that map: see brockPic in js/blackrock-ui.js).
+{
+  const dir = path.join(root, 'art/blackrock'), data = {};
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.webp')) data[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
+  fs.writeFileSync(path.join(root, 'dist', 'blackrock-art.js'), `window.BLACKROCK_ART = ${JSON.stringify(data)};\n`);
+}
+
 // The Ring's backdrop (art/ring: the list and layout, ring-art.js, and its pictures) goes in a bundle of its own beside the
 // page (dist/ring-art.js, loaded for a game on The Ring: see ensureRingArt in js/ring.js).
 let ringBytes = 0;
@@ -341,7 +348,7 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>\n/, '')
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icon}" type="image/png">`)
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`)
-  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.MAPS_BUNDLE = true;\nwindow.MENU_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.FOREST_BUNDLE = true;\nwindow.GEODE_BUNDLE = true;\nwindow.SALT_BUNDLE = true;\nwindow.STORM_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.NEWS_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
+  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.MAPS_BUNDLE = true;\nwindow.MENU_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.FOREST_BUNDLE = true;\nwindow.GEODE_BUNDLE = true;\nwindow.SALT_BUNDLE = true;\nwindow.STORM_BUNDLE = true;\nwindow.BLACKROCK_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.NEWS_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'terrafall.html');

@@ -126,7 +126,7 @@ function brockGrove(t) { return S.brock.grove.includes(t); }
 /** The Murmur's nests (with it on): in whole sets of the far caves, so that every colony has them at the same distances, and on a small map in the middle. */
 function brockNests() {
   if (!S.wildlife || !S.mur) return;
-  const G = S.brock, W = S.W, H = S.H, four = G.homes.length > 2, [sets, mid] = BROCK.nests[four ? 'big' : 'small'], rng = makeRng((S.seed ^ BROCK.seed ^ 0x51) >>> 0);
+  const G = S.brock, W = S.W, H = ugTop(), four = G.homes.length > 2, [sets, mid] = BROCK.nests[four ? 'big' : 'small'], rng = makeRng((S.seed ^ BROCK.seed ^ 0x51) >>> 0);
   const roomy = (u) => S.terrain[u] === T_GROUND && !S.res[u] && !S.bAt[u] && [u - 1, u + 1, u - W, u + W].every((v) => S.terrain[v] === T_GROUND && !S.res[v]);
   const by = new Map(); for (const c of S.ug.c) if (c.far && G.homes.every((h) => dist2(c.x, c.y, S.ug.c[h - 1].x, S.ug.c[h - 1].y) >= sq(BROCK.nests.off))) { if (!by.has(c.far)) by.set(c.far, []); by.get(c.far).push(c); }
   const order = [...by.values()].map((l) => [rng(), l]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), nest = (u) => {
@@ -166,10 +166,10 @@ function brockHomes() {
   }
 }
 /** The last of a new game (layGame): any layer made since is grown to the whole grid. */
-function brockLast() { ugGrow(S.W * S.H, S.W * S.ug.rows); for (const c of S.ug.c) while (c.kn.length < S.players.length) c.kn.push(0); computeZones(); brockNests(); for (const c of S.ug.c) delete c.far; // (kn: the Murmur is a player too, and joined since)
+function brockLast() { ugGrow(S.W * ugTop(), S.W * S.ug.rows); for (const c of S.ug.c) while (c.kn.length < S.players.length) c.kn.push(0); computeZones(); brockNests(); for (const c of S.ug.c) delete c.far; // (kn: the Murmur is a player too, and joined since)
   computeTerritory(); }
 /** Is cave c over the Underway: the middle one, or one next to it? */
-function brockOver(c) { return !!c && Math.sqrt(dist2(c.x, c.y, (S.W - 1) / 2, (S.H - 1) / 2)) <= BROCK.downFrom; }
+function brockOver(c) { return !!c && Math.sqrt(dist2(c.x, c.y, (S.W - 1) / 2, (ugTop() - 1) / 2)) <= BROCK.downFrom; }
 /** The setup of a game on it: no weather and nothing from the sky. */
 function brockOpts(o) {
   return { ...o, events: false, movingNight: false, localStorms: false, caves: false, upWin: false, greenWin: false, moveBase: false, supply: false, victory: o.victory === 'domination' ? 'domination' : 'capture',
@@ -181,7 +181,7 @@ function brockOff(type) {
   if (!d) return '';
   if (d.airfield || d.mast) return 'No aircraft on this map: it is underground.';
   if (d.flak) return 'No Flak Gun on this map: there are no aircraft.';
-  if (type === 'munitions' || d.missile || d.nukeSilo) return 'No Missiles on this map: it is underground.';
+  if (type === 'munitions' || d.missile) return 'No Missiles on this map: it is underground.';
   if (d.lance || d.mdriver || d.catcher || d.lift || d.gup || d.atmos || d.rsv || d.lvl || d.coreworks) return `No ${d.name} on this map: it needs the surface.`;
   if (d.terminal) return 'No Trade Posts on this map.';
   if (d.port || d.coast) return 'There is no water here for ships.';
@@ -264,10 +264,11 @@ function brockDoorPair(p, b) {
 
 /* ------------------------------------------------------------------ the check of a multiplayer game, and of a save */
 
-function brockHash(int) { const G = S.brock; int(G.v); int(G.mid); for (const c of G.homes) int(c); for (const t of G.grove) int(t); for (const e of G.ear || []) { int(e.b); int(e.a); int(e.n); } }
+function brockHash(int, num) { const G = S.brock; int(G.v); int(G.mid); for (const c of G.homes) int(c); for (const t of G.grove) int(t); for (const e of G.ear || []) { int(e.b); int(e.a); int(e.n); } btruckHash(int, num); }
 function brockCheckSave(o, bad) {
   const G = o.brock, n = o.ug && Array.isArray(o.ug.c) ? o.ug.c.length : 0, id = (v) => Number.isInteger(v) && v >= 1 && v <= n;
   if (!(SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).rock || !G || typeof G !== 'object' || G.v !== BROCK.ver || !id(G.mid) || !Array.isArray(G.homes) || G.homes.length !== (o.W === BROCK.big.W ? 4 : 2) || !G.homes.every(id) ||
     !Array.isArray(G.grove) || G.grove.length > 400 || !G.grove.every((t) => Number.isInteger(t) && t >= o.W * o.ug.k && t < o.W * o.ug.rows) ||
     (G.ear !== undefined && !(Array.isArray(G.ear) && G.ear.length <= 200 && G.ear.every((e) => e && Number.isInteger(e.b) && Number.isInteger(e.p) && e.p >= 0 && e.p < 8 && Number.isInteger(e.a) && e.a >= 0 && e.a < 8 && Number.isInteger(e.n) && Number.isFinite(e.t) && Number.isFinite(e.m))))) bad();
+  btruckCheckSave(o, bad);
 }

@@ -9,7 +9,7 @@ const BSITE = {
   cycle: 5.6,                       // s for one round of a Worker's jobs
   pile: [0.13, 0.4],                // where it stands at the pile of beams (tiles from the site's middle)
   spots: [[-0.4, 0.14], [0.4, 0.16], [-0.2, 0.42], [0.3, 0.42], [-0.4, 0.02], [0.4, 0.02], [0.03, 0.43]], // and at its work
-  not: new Set(['wall', 'gate', 'ramp', 'magpylon', 'portal', 'sluice', 'saphead', 'sapexit', 'viaduct', 'ropeway', 'deck', 'earthwork', 'dropost', 'rod', 'mast', 'mdriver', 'pdome', 'torpturret']), // (no pad to stand on, or a shape of their own)
+  not: new Set(['wall', 'gate', 'ramp', 'magpylon', 'portal', 'sluice', 'saphead', 'sapexit', 'viaduct', 'ropeway', 'deck', 'earthwork', 'dropost', 'rod', 'mast', 'mdriver', 'pdome', 'torpturret', 'earpost', 'blastdoor']), // (no pad to stand on, or a shape of their own)
   skins: new Map(), at: new Map(), tops: {},
 };
 

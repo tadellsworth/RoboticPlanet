@@ -6,7 +6,7 @@
 // Run: node tools/blackrock-gear-test.js
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const files = fs.readFileSync(path.join(__dirname, 'caves-test.js'), 'utf8').match(/const files = \[([^\]]+)\]/)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
-if (!files.includes('blackrock')) files.splice(files.indexOf('caves') + 1, 0, 'blackrock');
+if (!files.includes('blackrock')) files.splice(files.indexOf('caves') + 1, 0, 'blackrock', 'bombtruck');
 const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const c = { console, sfx: () => {} }; vm.createContext(c); script.runInContext(c);
 const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, c));
@@ -85,4 +85,36 @@ const r = run(`${NEW}
 check('a river: a Water Pump can stand on its bank, and a bridge joins the banks', r.bank && !r.ban && r.n >= 1 && r.zs === 2 && r.one < 3, r);
 const o = run(`newGame({ shape: 0, seed: 3, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', caves: true }); return ['earpost', 'blastdoor'].map((t) => worldBan(t, 50));`);
 check('neither can be built on other maps', o.every((w) => /only be built on Blackrock/.test(w)), o);
+const b = run(`${NEW}
+  const C = first(), out = {}; for (const u of S.bots) if (u.owner === 0 && u.type === 'warbot') u.x = L.x + 0.5;
+  // built in a Nuclear Silo, one at a time
+  const at = ugTiles(home).filter((t) => canPlace(0, 'nukesilo', t % W, (t / W) | 0).ok).sort((a, z) => dist2(a % W, (a / W) | 0, L.x, L.y) - dist2(z % W, (z / W) | 0, L.x, L.y))[0];
+  out.ban = worldBan('nukesilo'); const N = addBuilding(0, 'nukesilo', at % W, (at / W) | 0, true); N.stock = { fissile: 6, alloy: 8, chip: 4 };
+  out.made = step(70, () => btruckOf(0)); step(80); out.one = S.bots.filter((u) => !u.dead && u.type === 'bombtruck').length; out.stat = N.status; out.left = N.stock.fissile;
+  const u = btruckOf(0); out.foundry = botBanned(0, 'bombtruck');
+  // an ordinary tunnel is too narrow, an extra large one is not
+  const j0 = serializeGame();
+  for (const wide of [0, 1]) {
+    deserializeGame(j0); const tn2 = S.bots.find((q) => q.owner === 0 && q.type === 'tunneler'), c = S.ug.c[C.id - 1], v = btruckOf(0);
+    const goal = ugPatch(c), gx = Math.floor(goal.x), gy = Math.floor(goal.y) + S.ug.k;
+    const from = ugTiles(home).filter((t) => !tunEndWhy(t) && !tunEndWhy(t + 1) && !tunEndWhy(t + W) && !tunEndWhy(t + W + 1) && S.zone[t] === botZone(tn2)).sort((a, z) => dist2(a % W, (a / W) | 0, gx, gy) - dist2(z % W, (z / W) | 0, gx, gy))[0];
+    const rt = [from]; let x = from % W, y = (from / W) | 0; while (x !== gx || y !== gy) { if (x !== gx) x += Math.sign(gx - x); else y += Math.sign(gy - y); rt.push(tIdx(x, y)); } for (let q = 1; q < rt.length - 1; q++) rt[q] = ugFold(rt[q]);
+    Object.assign(getE(S.players[0].lander).stock, { fuel: 300 }); applyOrder(0, 'bore', [tn2.id, rt, wide]); const T = () => (S.tunnels || []).find((q) => q.o === 0 && q.wk); step(1500, () => T() && T().op); step(5);
+    applyOrder(0, 'park', [[v.id], gx, gy]); step(120, () => v.dead || dist2(v.x, v.y, gx + 0.5, gy + 0.5) < 2); out['far' + wide] = +Math.sqrt(dist2(v.x, v.y, gx + 0.5, gy + 0.5)).toFixed(1);
+    if (wide) { // set off in the tunnel's middle: it falls in, and what stands round the truck is lost
+      const Tn = T(), k = Tn.p.length >> 1, f = wkFloor(Tn, k); v.x = f % W + 0.5; v.y = ((f / W) | 0) + 0.5; const q = addBot(1, 'worker', (f % W) + 1, (f / W) | 0), j1 = serializeGame();
+      step(3); out.seen = v.bsn && v.bsn[1] > 0; out.why = applyOrder(0, 'detonate', [v.id]).why; step(0.2); out.gone = q.dead && v.dead; out.caved = !!(Tn.cv && Tn.cv.length); out.shut = S.terrain[f] === T_ROCK; out.rad = (S.rads || []).length;
+      const j2 = serializeGame(), h = hashState(); deserializeGame(j2); out.same = hashState() === h;
+      // destroyed, it goes off as well; beside a Command Base it leaves it standing
+      deserializeGame(j1); const v2 = btruckOf(0), Q = getE(S.players[1].lander), g0 = Q.garrison.length; v2.x = Q.x + 2.5; v2.y = Q.y + 0.5; const near = S.buildings.filter((e) => !e.dead && e.owner === 1 && e !== Q && dist2(e.x, e.y, v2.x, v2.y) < 9).length, g1 = S.bots.filter((e) => !e.dead && e.owner === 1).length;
+      damageFrom(1, v2, 99); step(0.2); out.base = [!!Q.dead, Q.armor, g1, S.bots.filter((e) => !e.dead && e.owner === 1).length]; out.fall = (S.falls || []).reduce((n, F) => n + F.c.length, 0); step(60); out.still = !Q.dead && !S.players[1].out;
+      const j3 = serializeGame(), h3 = hashState(); deserializeGame(j3); out.same2 = hashState() === h3;
+    }
+  }
+  return out;
+`);
+check('a Nuclear Silo builds one Bomb Truck at a time; no Foundry does', !b.ban && b.made && b.one === 1 && b.left === 3 && /one Bomb Truck/.test(b.stat) && b.foundry, b);
+check('it needs an extra large tunnel', b.far0 > 4 && b.far1 < 2, b);
+check('set off in a tunnel, it takes what is near and the tunnel falls in, with radiation; those near it were told', b.seen && !b.why && b.gone && b.caved && b.shut && b.rad === 1 && b.same, b);
+check('destroyed, it goes off too: a Command Base there is left almost destroyed, the roof falls', b.base[0] === false && b.base[1] <= 2 && b.base[3] < b.base[2] && b.fall > 10 && b.still && b.same2, b);
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);
