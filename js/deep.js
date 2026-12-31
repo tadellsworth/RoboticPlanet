@@ -35,7 +35,7 @@ const UC = {
   digSecs: 720, digStep: 30, fuel: 2, cement: 1, len: 24, pad: 8,
   hold: { crystal: 240, ore: 240, uranium: 60 }, // (what a tile holds, whatever the game's Resources setting: the owner, Dec 30 2026)
   ore: { most: 8, near: 17, apart: 9 }, oreSmall: { most: 16, near: 17, apart: 5 }, // (fields of twelve tiles, of four in a small cavern: ucOre, placed as the Titanium is)
-  titan: { most: 10, amount: 240, near: 17, apart: 11 }, // (with Titanium on: groups of four tiles, this many on a big map (fewer on a small one), one by each way in first: ucTitan)
+  titan: { most: 10, amount: 120, near: 17, apart: 11 }, // (with Titanium on: groups of four tiles, this many on a big map (fewer on a small one), one by each way in first: ucTitan)
   // The meter, in points a minute: each drill at work adds `add`, and it falls by `fall` all the time (so `free` drills never rouse them).
   add: 1.5, fall: 3, free: 2, loud: 75, hush: 60, tremor: 10, last: 180, rest: 180, groan: 20,
   // Who comes, by the game's clock: [minute, Scuttlers, Brutes, Spitters], sliding between; on Quiet, `quiet` of that. They come up over `rise` seconds.
