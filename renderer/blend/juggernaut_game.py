@@ -1,4 +1,4 @@
-"""The Juggernaut's art for the game: look "e" of stevedore.py (tank()), seen from straight above, facing +x.
+"""The Ironback's art for the game: look "e" of stevedore.py (tank()), seen from straight above, facing +x.
 
     python juggernaut_game.py jobs [what ...]           the pictures to make, one a line
     python juggernaut_game.py render <outDir> <job> ...  makes them (skips what's there); THREADS=1 and four at once

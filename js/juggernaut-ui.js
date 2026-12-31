@@ -1,7 +1,7 @@
 'use strict';
 /*
- * The Juggernaut on the screen (its rules: js/juggernaut.js; its art: renderer/blend/juggernaut_game.py, ART_GUIDE "The
- * Juggernaut"). drawJugg draws one: its hull at its own slow heading, walking (eight frames a step of all six legs), the turret
+ * The Ironback on the screen (its rules: js/juggernaut.js; its art: renderer/blend/juggernaut_game.py, ART_GUIDE "The
+ * Ironback"). drawJugg draws one: its hull at its own slow heading, walking (eight frames a step of all six legs), the turret
  * on top where its gun points, kicking back as it fires; or the whole of it nose up (or down) a cliff. jugGround draws a fallen
  * one's hull, and what a selected one reaches. Everything here only reads the game.
  */

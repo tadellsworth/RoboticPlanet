@@ -18,8 +18,9 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-30', when: 'December 30', title: 'The Juggernaut, the Murmur remade, new commanders, skins and The Sunlit Reef', items: [
-    ['The Juggernaut', 'A slow siege tank that climbs cliffs, worth about nine warbots. It costs 16 Titanium: turn Titanium on in Custom Game, or play the mission Juggernaut.', { card: 'juggernaut', name: 'Juggernaut', line: 'A siege tank that climbs cliffs' }],
+  { at: '2026-12-30', when: 'December 30', title: 'The Ironback, the Murmur remade, new commanders, skins and The Sunlit Reef', items: [
+    ['The Ironback', 'A slow siege tank that climbs cliffs, worth about nine warbots. It costs 16 Titanium: turn Titanium on in Custom Game, or play the mission Ironback.', { card: 'juggernaut', name: 'Ironback', line: 'A siege tank that climbs cliffs' }],
+    ['Clearer advice on roads to the Underway', 'When your tunnel has road but does not join your base to the way down, the game now says so.', 'small'],
     ['The Murmur, remade', 'All six have new bodies, new movement and new voices. They stand, look at you, strike and fall.', { card: 'murmur', name: 'The Murmur', line: 'New bodies and new voices' }],
     ['The Lantern', 'A Murmur that flies. In Horde, on Commander and Warlord, it crosses your Walls to drain your power, so build Flak Guns.', { card: 'lantern', name: 'The Lantern', line: 'Flies over Walls in Horde' }],
     ['The Deep', 'Murmur nests have a new look. Count the white hands to tell the level: one, two, then a full ring of fingers.', 'small'],

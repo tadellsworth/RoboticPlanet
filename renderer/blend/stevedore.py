@@ -1,4 +1,4 @@
-"""The giant walking war robot, six looks to pick from. "e" is the Juggernaut, in the game: juggernaut_game.py makes its art.
+"""The giant walking war robot, six looks to pick from. "e" is the Ironback, in the game: juggernaut_game.py makes its art.
 
     python stevedore.py <outDir> <a..f>-<hero|top> ... [quick]
 
@@ -326,7 +326,7 @@ def boxleg(q, x, s, y, z, dx, st, w=.13, up=0.):
 
 
 def tank(part='all', gait=None, Z=.42):
-    """Squared off: a slab-sided tank's hull and a flat wedge of a turret on six square legs, all of it dark: the Juggernaut (the owner's pick, Dec 30
+    """Squared off: a slab-sided tank's hull and a flat wedge of a turret on six square legs, all of it dark: the Ironback (the owner's pick, Dec 30
     2026). part: 'all', 'hull' (no turret) or 'turret'; gait(leg 0..2 from the front, side): (how far it steps ahead, its foot off the ground); Z: how
     high the hull rides."""
     q = Bot('e'); box = lambda m, rows, cut=.07: q.add(m, *K_hull(rows, cut))

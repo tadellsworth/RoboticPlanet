@@ -489,7 +489,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
 - **On for everyone?** On by default, off by default, or on only in Versus: their call once they have played it. With it off, nothing changes for anybody.
 
-**The last step, the giant walking war robot: in the game as the Juggernaut** (Dec 30 2026; README, "The Juggernaut"). The owner: "powerful as a late game unit
+**The last step, the giant walking war robot: in the game as the Ironback** (Dec 30 2026; README, "The Ironback"). The owner: "powerful as a late game unit
 but not overpowered, and costs titanium of course". Open: it needs Titanium, so there is none in Horde, where most Harrows are; rivals don't climb with theirs;
 the numbers come from fights in the open, so watch it against forts and in long games.
 

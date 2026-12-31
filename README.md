@@ -1851,7 +1851,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Grove Planter | A worker plants new stalk groves |
 | Smelter | 2 Ore + 2 Fiber → 3 **Alloy** (15 s; it keeps 6 of each on hand, `hopper`) |
 | Chip Fab | Crystal + Alloy → **Chip** |
-| Bot Foundry | Alloy + Chip → a new **Worker**, **Warbot**, **Bulwark**, **Torch**, **Skirmisher**, **Arc Caster** or **Railgunner**, with Titanium on a **Juggernaut** (and the vehicles) |
+| Bot Foundry | Alloy + Chip → a new **Worker**, **Warbot**, **Bulwark**, **Torch**, **Skirmisher**, **Arc Caster** or **Railgunner**, with Titanium on an **Ironback** (and the vehicles) |
 | Outpost | Holds a wide ring of land (buildings inside it can't be cut off; defenses can go there) and garrisons Warbots |
 | Pulse Turret | Turns to aim and shoots enemy bots, 5 tiles out, 5 a shot every 1.3 s, armor 20 (12 and 4 a shot before the November 2026 balance pass); uses Crystal as ammo (3 Cement, 3 Alloy) |
 | Bunker | A pillbox for 2 warbots who fire out (3½ tiles) with their own Ammo; armor 40 (was 32); claims no land; wrecked, not captured |
@@ -6968,7 +6968,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Drawn in code: the chest plate in its side's
     color on a robot in Plate (`plateDraw`, `PLATE_AT` in `js/plate.js`) and the cog lying on the roof of a building that runs by itself,
     gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`.
-  - **The Juggernaut** (`js/juggernaut.js`, `JUGG` and `BOTS.juggernaut` in `js/defs.js`): a slow siege tank on six legs from the Bot Foundry, open
+  - **The Ironback** (`js/juggernaut.js`, `JUGG` and `BOTS.juggernaut` in `js/defs.js`): a slow siege tank on six legs from the Bot Foundry, open
     with the Plate Mill (`jugWhy`). Eight rounds of parts, each with `JUGG.ti` Titanium (`jugNext`, `jugShort`, `jugRound`: 8 Alloy, 8 Chips, 16
     Titanium in all); `most` 2 a colony, `places` 4 each under the robot limit. 100 health, half a warbot's speed, no battery. The turret
     (`jugAim`, `jugFire`): reach 5, every 4 s, 10 damage and 35% of it within 0.8 tiles, 14 to a building, 18 to a fort; four side guns, none behind.
@@ -6980,7 +6980,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     robots (`aiArmyOf`), rest their Plate Mill while they save for it (`jugSaving`), recycle Warbots for its places, and answer one with three Railgunners (`aiAnswers`). Its state is `u.j`, in the save and the fingerprint (`jugHash`,
     `jugCheckSave`). **Measured** (Dec 30 2026, in the open): one beats 10 warbots with 8 health left and loses to 12, beats 2 Railgunners and
     loses to 4, takes a Harrow from 240 to about 150 before it falls; two kill it and lose one. Drawing: `js/juggernaut-ui.js`. Test:
-    `tools/juggernaut-test.js`. Mission: *Juggernaut*.
+    `tools/juggernaut-test.js`. Mission: *Ironback*.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
     measure and what comes next: IDEAS.md, "Titanium, Plate and Machine Parts".

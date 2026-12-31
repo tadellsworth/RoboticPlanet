@@ -1,8 +1,8 @@
-// Headless checks for the Juggernaut (js/juggernaut.js), with the real game code:
+// Headless checks for the Ironback (js/juggernaut.js), with the real game code:
 //  1. Building one: only with Titanium on and from 12:00; 8 rounds of 1 Alloy, 1 Chip and 2 Titanium each; two a colony, and each
 //     takes four places under the robot limit; it goes into no building, Troop Carrier or tunnel.
 //  2. Moving: half a warbot's speed; over a cliff one level high (10 s, no shooting, half as much damage again, the enemy near told),
-//     not over two levels or onto High Relay's peak; a warbot, and a rival's, never. The mission Juggernaut can be won with it.
+//     not over two levels or onto High Relay's peak; a warbot, and a rival's, never. The mission Ironback can be won with it.
 //  3. Guns: the heavy gun turns before it fires and hits a circle; nothing covers its back; a Bulwark's shield stops a shell; a
 //     Harrow's slam doesn't stun it; it shoots a building it is sent against; it holds its fire in a group told to.
 //  4. Supply: Ammo and repairs standing by a building, no charging, Plate given out.

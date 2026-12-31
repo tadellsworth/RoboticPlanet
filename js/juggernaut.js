@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Terrafall: the Juggernaut (BOTS.juggernaut, numbers: JUGG in js/defs.js), the giant walking war robot. Titanium on only
+ * Terrafall: the Ironback (BOTS.juggernaut, numbers: JUGG in js/defs.js), the giant walking war robot. Titanium on only
  * (advOn). The rules, no screens: js/juggernaut-ui.js draws it.
  *
  * Built at the Bot Foundry like any robot, each of its rounds of parts taking JUGG.ti Titanium more (jugNeeds, jugRound).
@@ -32,7 +32,7 @@ function jugState(u) {
 
 /* ------------------------------------------------------------------ building one */
 
-/** Player p's Juggernauts on the map. */
+/** Player p's Ironbacks on the map. */
 function jugCount(p) { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === p && BOTS[u.type].jugg) n++; return n; }
 /** Why player p can't have one built now: '' if it can. */
 function jugWhy(p) {
@@ -49,7 +49,7 @@ function jugLeft(p, b) {
   return Math.max(0, n);
 }
 /**
- * Is rival p (Commander or Warlord) after a Juggernaut: late in the game (JUGG.rival), with an army behind it and none of its
+ * Is rival p (Commander or Warlord) after an Ironback: late in the game (JUGG.rival), with an army behind it and none of its
  * own? Its Plate Mill rests meanwhile: it would use up all its Titanium.
  */
 function jugSaving(p) {
@@ -69,7 +69,7 @@ function jugRival(p, b) {
   if (over > 0) recycleSpare(p, 'warbot', 0, over);
   (b.orders || (b.orders = {})).juggernaut = 1;
 }
-/** Is Bot Foundry b's next robot a Juggernaut? */
+/** Is Bot Foundry b's next robot an Ironback? */
 function jugNext(b) { return !!BDEFS[b.type].bots && nextBotKind(b) === 'juggernaut'; }
 /** The Titanium Foundry b wants brought for it: for the rounds still to do, JUGG.load at most at a time. */
 function jugNeeds(b, out) {
@@ -85,8 +85,8 @@ function jugRound(b) { if (!jugNext(b)) return; bump(b.stock, 'titanium', -JUGG.
 function jugBuilt(u) {
   jugState(u);
   const i = Math.floor(u.x), j = Math.floor(u.y);
-  postMsg(u.owner, 'Your Juggernaut is ready. Select it and give it orders like a warbot. It is slow, but it can climb a cliff one level high.', i, j, 'good');
-  for (const P of S.players) if (P.id !== u.owner && !P.absent && !P.out && foes(P.id, u.owner)) postMsg(P.id, `${playerName(u.owner, true)} has built a Juggernaut. Railgunners, Mortar Pits and Missiles do the most damage to it.`, undefined, undefined, 'bad');
+  postMsg(u.owner, 'Your Ironback is ready. Select it and give it orders like a warbot. It is slow, but it can climb a cliff one level high.', i, j, 'good');
+  for (const P of S.players) if (P.id !== u.owner && !P.absent && !P.out && foes(P.id, u.owner)) postMsg(P.id, `${playerName(u.owner, true)} has built an Ironback. Railgunners, Mortar Pits and Missiles do the most damage to it.`, undefined, undefined, 'bad');
 }
 
 /* ------------------------------------------------------------------ its turn */
@@ -95,7 +95,7 @@ function jugCalm(u, s) { return S.time - (u.hurtT ?? -99) >= s; }
 /** Angle h turned toward `to` by at most `by`. */
 function jugTurn(h, to, by) { const d = wrapAngle(to - h); return Math.abs(d) <= by ? to : wrapAngle(h + Math.sign(d) * by); }
 
-/** Juggernaut u's step before the common army code (warbotAct). True: that was its whole turn. */
+/** Ironback u's step before the common army code (warbotAct). True: that was its whole turn. */
 function jugAct(u, dt) {
   const j = jugState(u);
   u.bat = 100;
@@ -122,7 +122,7 @@ function jugAct(u, dt) {
 }
 
 /**
- * A rival's attacks are made up of the robots in its buildings (sendToRally), and a Juggernaut is in none: a sound one
+ * A rival's attacks are made up of the robots in its buildings (sendToRally), and an Ironback is in none: a sound one
  * goes along with a march (P.march) that set out less than JUGG.rival.join s ago, if there is a way there. True if it does.
  */
 function jugMarch(u) {
@@ -287,7 +287,7 @@ function jugFire(u, j, e, bld, tx, ty) {
 }
 
 /**
- * Harrow h (its task t) goes after the nearest Juggernaut that shot at it in the last few seconds, in a straight line over open
+ * Harrow h (its task t) goes after the nearest Ironback that shot at it in the last few seconds, in a straight line over open
  * ground, and leaves the colony's buildings alone meanwhile. True if it does.
  */
 function jugLure(h, t, dt) {
@@ -345,7 +345,7 @@ function jugClimb(u, j) {
   for (const P of S.players) {
     if (P.id === u.owner || P.absent || P.out || !foes(P.id, u.owner)) continue;
     const see = S.bots.some((v) => !v.dead && v.owner === P.id && dist2(v.x, v.y, u.x, u.y) <= sq(JUGG.climb.seen)) || S.buildings.some((b) => !b.dead && b.owner === P.id && dist2(b.x + 0.5, b.y + 0.5, u.x, u.y) <= sq(JUGG.climb.seen));
-    if (see) { postMsg(P.id, 'An enemy Juggernaut is climbing a cliff near you. It can\'t shoot until it is up, and it takes half as much damage again.', Math.floor(u.x), Math.floor(u.y), 'bad'); if (isMe(P.id)) sfx('alert'); }
+    if (see) { postMsg(P.id, 'An enemy Ironback is climbing a cliff near you. It can\'t shoot until it is up, and it takes half as much damage again.', Math.floor(u.x), Math.floor(u.y), 'bad'); if (isMe(P.id)) sfx('alert'); }
   }
   return true;
 }

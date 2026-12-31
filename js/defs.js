@@ -299,7 +299,7 @@ const BOTS = {
   railgunner: { name: 'Railgunner', plural: 'Railgunners', speed: WARBOT_SPEED * 0.7, hp: 16, war: true, army: true, railgun: true, parts: 3, range: 5, mag: 4, ammoShots: 2,
     desc: 'A slow, long-range gun robot. It charges for a moment (you see a glint at the muzzle), then fires one heavy slug up to 5 tiles at where its target was. The slug goes through every enemy robot in that line, and through a Bulwark\'s shield into the Bulwark. A fast robot can dodge it. It reloads slowly. Each Ammo is two slugs, and it holds four. Up close it has only a weak sidearm: Skirmishers counter it.' },
   // The giant (`jugg`: JUGG, js/juggernaut.js): Titanium on only. An army robot with its own guns, too big for any building.
-  juggernaut: { name: 'Juggernaut', plural: 'Juggernauts', speed: WARBOT_SPEED * 0.5, hp: 100, war: true, army: true, jugg: true, parts: 8, range: 4.5, mag: 20, ammoShots: 2,
+  juggernaut: { name: 'Ironback', plural: 'Ironbacks', speed: WARBOT_SPEED * 0.5, hp: 100, war: true, army: true, jugg: true, parts: 8, range: 4.5, mag: 20, ammoShots: 2,
     desc: 'A giant walking war robot, worth about nine warbots in a fight. Its heavy gun reaches 5 tiles, hits every enemy robot in a small circle and hurts a Harrow. A Harrow it shoots goes after it and leaves your buildings alone. Alone it takes about a third off a Harrow. Four light guns protect its front and sides. It climbs a cliff one level high in about 10 seconds, but it can\'t shoot while it climbs and takes half as much damage again. It carries up to 16 Plate and gives it to your robots near it. It needs no charging. It is slow, and slow to turn. Railgunners (70% more damage), Bulwarks, Mortar Pits, Missiles and robots attacking from behind counter it. It takes 16 Titanium. A colony can have two, and each takes four places under the robot limit. It can\'t enter buildings, Tunnels, Troop Carriers or trains.' },
   // The four callsigns' special units (`special`: CONT_UNITS, js/contingency-units.js): one each, in a Contingency battle only,
   // from the Bot Foundry. They have no gun: ordered like warbots, they go behind the army and do their own work.
@@ -2150,7 +2150,7 @@ const PLATE = {
   foe: 9, calm: 8, far: 25, barracks: 12, away: 0.5, pow: 0.4, rival: 10,
 };
 /**
- * The Juggernaut (js/juggernaut.js). `most` a colony, each filling `places` under the robot limit; `ti` Titanium for each
+ * The Ironback (js/juggernaut.js; called the Juggernaut for its first hours, Dec 30 2026: its key, files and pictures keep that name, so saves load). `most` a colony, each filling `places` under the robot limit; `ti` Titanium for each
  * round of parts (BOTS parts), at most `load` waiting at the Foundry. gun: the turret's (reach, `min` closest, s between
  * shots, damage, `splash` of it to enemies within `blast` tiles, `harrow` of it to a Harrow, `turn` radians/s; to a building, a gun or fort, a Wall,
  * within `bldReach`; drawn as `shells` red shells, a pair every `gap` s, `fly` tiles a second). side: the four light guns (`at` from the hull's front, each covering `arc` either way: none behind).

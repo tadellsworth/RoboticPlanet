@@ -5645,7 +5645,7 @@ side by side facing the viewer: they read as eyes. And the eight free unit ones 
 medal with no picture here shows none on the card. `banner.webp`, 800 × 380, is the battle across the top, cut from a screenshot of the game's
 siege menu scene; the page fades its lower half into the card.
 
-### The Juggernaut (installed)
+### The Ironback (installed)
 
 `art/bots/juggernaut-*.webp`, with a set for the morning, evening and night. Rendered from a 3D model: `tank()` in `renderer/blend/stevedore.py`, look B of three (the
 owner's pick, Dec 30 2026: dark, squared off, a tank's hull on six short legs). `python3 renderer/blend/juggernaut_game.py jobs` lists the

@@ -1442,7 +1442,7 @@ function armyMul(p) {
 
 function botCount(owner) {
   let n = 0;
-  for (const u of S.bots) if (!u.dead && u.owner === owner) n += BOTS[u.type].jugg ? JUGG.places : 1; // (a Juggernaut fills four places)
+  for (const u of S.bots) if (!u.dead && u.owner === owner) n += BOTS[u.type].jugg ? JUGG.places : 1; // (an Ironback fills four places)
   return n;
 }
 
@@ -1830,7 +1830,7 @@ function routeOpts(u) {
   const o = { who: u.owner, breach: (isArmy(u) && !bt.special && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u) && !salvField(u)) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
-  if (bt.jugg) { o.noRope = o.noFerry = o.noAir = o.noTun = true; if (!(S.players[u.owner] && S.players[u.owner].ai)) o.climb = JUGG.climb.path; } // (a Juggernaut: on foot everywhere, and over cliffs; a rival's keeps to the Ramps)
+  if (bt.jugg) { o.noRope = o.noFerry = o.noAir = o.noTun = true; if (!(S.players[u.owner] && S.players[u.owner].ai)) o.climb = JUGG.climb.path; } // (an Ironback: on foot everywhere, and over cliffs; a rival's keeps to the Ramps)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
   if (isArmy(u) && !u.fight && !cmdOnDrawn(u)) o.cover = u.owner; // and out of the enemy's guns (on the path a player drew for it, that path: cmdOnDrawn)
@@ -4118,7 +4118,7 @@ function goRepair(u) {
 function updateRepairStation(b, def, dt) {
   const slots = def.repair.slots;
   const hurt = [];
-  for (const u of S.bots) if ((u.inside === b.id || (u.j && u.j.m === b.id)) && !u.dead && u.hp < u.maxHp) hurt.push(u); // (u.j.m: a Juggernaut standing by it)
+  for (const u of S.bots) if ((u.inside === b.id || (u.j && u.j.m === b.id)) && !u.dead && u.hp < u.maxHp) hurt.push(u); // (u.j.m: an Ironback standing by it)
   if (!hurt.length) {
     b.status = repairDry(b) ? 'Out of Alloy: it can\'t repair robots' : 'Ready: damaged robots come here for repairs';
     return;
@@ -11555,7 +11555,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (modOn('fragile')) dmg *= MODS.fragile.takes; // (a challenge modifier)
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
-  if (u.j) dmg = jugHurt(u, dmg); // (a Juggernaut on a cliff)
+  if (u.j) dmg = jugHurt(u, dmg); // (an Ironback on a cliff)
   if (S.contingency && typeof contArmor === 'function') dmg *= contArmor(u); // (a Quartermaster near: js/contingency-units.js)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
   if (DMGBY && !nat && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
@@ -26855,7 +26855,7 @@ function harrowTick(u, dt) {
       return;
     }
   }
-  if (typeof jugLure === 'function' && jugLure(u, t, dt)) return; // (a Juggernaut that shoots it)
+  if (typeof jugLure === 'function' && jugLure(u, t, dt)) return; // (an Ironback that shoots it)
   // what it's after
   let b = t.tb ? getE(t.tb) : null;
   if (!b || !harrowFoe(b) || (harrowSpares(b) && b.armor <= harrowFloor(b)) || S.time >= (t.re || 0)) {

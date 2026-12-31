@@ -1,4 +1,4 @@
-// Browser check for the Juggernaut (js/juggernaut.js, js/juggernaut-ui.js), on index.html from file://: in the mission Juggernaut the
+// Browser check for the Ironback (js/juggernaut.js, js/juggernaut-ui.js), on index.html from file://: in the mission Ironback the
 // Foundry's row offers one by its +1, says what it costs, and stops at what a colony may have; its pictures load; it is drawn
 // walking, climbing, firing, by night and wrecked with no error; a click on its hull picks it, its panel says what it carries;
 // Horde's Foundry doesn't list it, and free play says when it opens. About a minute.

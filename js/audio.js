@@ -902,7 +902,7 @@ function sfx(name, dest, y, dur) {
       _noise(1.1, 0.12, { type: 'lowpass', freq: 380, to: 90, attack: 0.01, delay: 0.02, dest: D });
       _tone(46, 0.7, 'sine', 0.16, 28, 0.0, D);
       break;
-    // The Juggernaut: its heavy gun (two booms and a long roll), its feet finding a hold in a cliff, its fall.
+    // The Ironback: its heavy gun (two booms and a long roll), its feet finding a hold in a cliff, its fall.
     case 'juggun':
       // (Two pairs, JUGG.gun.gap apart, like a battleship's main guns: a hard crack, a deep boom that shakes, a long roll after.)
       for (const [w, l] of [[0, 1], [0.42, 0.9]]) {

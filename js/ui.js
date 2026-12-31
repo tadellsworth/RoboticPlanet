@@ -11093,7 +11093,7 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Fuel goes</span><span>${b.pipedFuel ? 'by pipe, to storage and buildings that use it' : 'by pipe to buildings that use it; a Tanker takes the rest'}</span></div>`);
     }
     if (def.inp && mine && !def.pump && !def.compost) {
-      const ins = Object.keys(def.inp).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.hopper || INPUT_CAP}`, !(b.stock[g] > 0))).join('') + (def.bots && typeof jugNext === 'function' && jugNext(b) ? goodTag('titanium', `${b.stock.titanium || 0}/${JUGG.load}`, !(b.stock.titanium > 0)) : ''); // (what it keeps on hand: a Smelter keeps 6; a Juggernaut's Titanium)
+      const ins = Object.keys(def.inp).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.hopper || INPUT_CAP}`, !(b.stock[g] > 0))).join('') + (def.bots && typeof jugNext === 'function' && jugNext(b) ? goodTag('titanium', `${b.stock.titanium || 0}/${JUGG.load}`, !(b.stock.titanium > 0)) : ''); // (what it keeps on hand: a Smelter keeps 6; an Ironback's Titanium)
       const outs = def.make ? Object.keys(def.make).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.out[g]}`)).join('') : '';
       const recipe = Object.keys(def.inp).map((g) => GOOD[g].name).join(' + ') + ' → ' + (def.make ? Object.keys(def.make).map((g) => GOOD[g].name).join('') : 'a new bot');
       const slow = def.make && def.make.fuel && modFuelRate() < 1; // (Half Fuel, a challenge modifier)
@@ -11695,7 +11695,7 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && (BOTS[k].jugg ? advOn() && versus && !(S.ban && S.ban[k]) : !botBanned(ME, k)), kinds = foundryList(b).filter(shows); // (the Juggernaut: its row says why it can't be built yet, jugWhy) ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Gray Sound)
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && (BOTS[k].jugg ? advOn() && versus && !(S.ban && S.ban[k]) : !botBanned(ME, k)), kinds = foundryList(b).filter(shows); // (the Ironback: its row says why it can't be built yet, jugWhy) ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Gray Sound)
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>

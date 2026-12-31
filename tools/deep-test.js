@@ -662,9 +662,9 @@ if (want(16)) {
   if (part(16, 5)) {
     const r = run(c, `
       const o = {}; mkGame({ seed: 13, size: 3, murmur: 'off' }); quiet(); give(0, { fuel: 300, cement: 300, alloy: 300, stone: 300 }); const M = mouth(0, 0); open(0); const T = way(0), say = (t) => canPlace(0, 'depot', ...XY(t)).reason; o.top = say(T.p[0]); o.foot = say(T.p[1]);
-      const nat = S.tunnels.find((x) => x.nat && !x.deep); o.nat = nat ? say(nat.p[0]) : null; const why = () => ucRoadPlan(0, T.id).why; o.ok = why(); S.road[M.p[0]] = 0; const L0 = ucRoadWhy(0, T); o.road = L0; destroyBuilding(getE(M.a)); step(1); o.gone = [tunOpen(M), ucRoadWhy(0, T)]; S.tunnels = S.tunnels.filter((x) => x !== M); tunChanged(); o.none = ucRoadWhy(0, T); return o;`);
+      const nat = S.tunnels.find((x) => x.nat && !x.deep); o.nat = nat ? say(nat.p[0]) : null; const why = () => ucRoadPlan(0, T.id).why; o.ok = why(); S.road[M.p[0]] = 0; const L0 = ucRoadWhy(0, T); o.join = L0; const rd = M.rd; M.rd = 0; o.road = ucRoadWhy(0, T); M.rd = rd; destroyBuilding(getE(M.a)); step(1); o.gone = [tunOpen(M), ucRoadWhy(0, T)]; S.tunnels = S.tunnels.filter((x) => x !== M); tunChanged(); o.none = ucRoadWhy(0, T); return o;`);
     check('nothing is built on a way down, and it is called what it is at both ends', /way down to the Underway/.test(r.top) && /way up to the caves/.test(r.foot) && !/natural/.test(r.top + r.foot) && (r.nat === null || /natural opening/.test(r.nat)), r);
-    check('why no road gets down names what is wrong: no road through the tunnel, its portal gone, no tunnel', r.ok === '' && /lay road through your tunnel/.test(r.road) && r.gone[0] === false && /new Tunnel Portal/.test(r.gone[1]) && /bore a tunnel into the cave/.test(r.none), r);
+    check('why no road gets down names what is wrong: road in the tunnel that joins nothing, no road through the tunnel, its portal gone, no tunnel', r.ok === '' && /tunnel has road, but/.test(r.join) && /lay road through your tunnel/.test(r.road) && r.gone[0] === false && /new Tunnel Portal/.test(r.gone[1]) && /bore a tunnel into the cave/.test(r.none), r);
   }
   if (part(16, 7)) for (const [seed, first] of [[29, true], [29, false], [13, true]]) { // (the card's Outpost and its Lay road, in either order: the road stopped short of the Outpost, which was never built)
     const r = run(c, `

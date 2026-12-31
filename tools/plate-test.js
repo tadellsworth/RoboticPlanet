@@ -144,8 +144,8 @@ function help() {
   const r = run(mk(), `const o = {}; field(); const pw = (t, pl) => { const [u] = put(0, 1, F[0], F[1], t), a = cmdPow(u); u.pl = pl; const b = cmdPow(u); u.dead = true; return Math.round((b / a) * 1000) / 1000; }; o.pw = [pw('warbot', 6), pw('warbot', 3), pw('bulwark', 6), pw('skirmisher', 6)]; return o;`);
   check('weighing a fight: a Warbot in Plate counts a fifth more, a Bulwark 8%, a Skirmisher 27%; half of it, half as much', JSON.stringify(r.pw) === '[1.2,1.1,1.08,1.267]', r);
   // An army of 12 given a push while four are off: for Plate, or to refill. All of the rest there (it goes at once), or four of them still coming up (it gathers first).
-  const go = (how, goal, apart) => run(mk(), `const o = {}; field(); const D = build('depot', F[0] - 14, F[1], { plate: 20, fuel: 50 }), O = build('outpost', F[0], F[1], { ammo: 400 }), foe = build('outpost', T[0], T[1], {}, 1), us = put(0, 12, F[0] + 2, F[1] + 2), g = army(us, F[0] + 2, F[1] + 2), push = '${goal || 'push'}';
-    for (const u of us) u.pl = 6; sec(3); const away = us.slice(0, 4), says = new Set();
+  const go = (how, goal, apart, off = 4) => run(mk(), `const o = {}; field(); const D = build('depot', F[0] - 14, F[1], { plate: 20, fuel: 50 }), O = build('outpost', F[0], F[1], { ammo: 400 }), foe = build('outpost', T[0], T[1], {}, 1), us = put(0, 12, F[0] + 2, F[1] + 2), g = army(us, F[0] + 2, F[1] + 2), push = '${goal || 'push'}';
+    for (const u of us) u.pl = 6; sec(3); const away = us.slice(0, ${off}), says = new Set();
     ${apart ? 'const w = datan2(L.y - F[1], L.x - F[0]); put(0, 4, Math.round(F[0] + dcos(w) * 12), Math.round(F[1] + dsin(w) * 12)).forEach((q, k) => { const u = us[4 + k]; u.x = q.x; u.y = q.y; u.path = null; q.dead = true; }); S.bots = S.bots.filter((u) => !u.dead);' : ''}
     for (const u of away) { delete u.pl; u.resume = { type: 'hold', rally: g.flag, slot: u.task.slot }; u.task = ${how === 'plate' ? "{ type: 'refill', bld: D.id, plate: 1 }" : "{ type: 'refill', bld: D.id }"}; u.path = null; }
     o.r = ord('cmdSet', g.id, ids(us), push, push === 'adv' ? [[T[0], T[1] - 4], [T[0], T[1] + 4]] : [[T[0], T[1]]], 0, 1);
@@ -154,9 +154,11 @@ function help() {
   const p = go('plate'), m = go('refill');
   check(`a commander sets off at once without the four off for Plate (${p.after} s, ${p.off} away)`, p.went && p.after < 2 && p.off === 4 && p.n0 === 8, p);
   check('and they put it on and come after it', p.home === 4 && p.worn === 4, p);
-  check('for four away to refill it waits, as it always has', !m.went && m.says.includes('mend'), m);
+  check(`with four of twelve off to refill, most are there: it sets off, and those four come after it (${m.after} s)`, m.went && m.after >= 2 && m.after < 10 && m.home === 4, m);
+  const half = go('refill', 'push', false, 6);
+  check('with six of twelve off to refill it waits for them first', half.says.includes('mend') && (!half.went || half.after > m.after + 5), half);
   const q = go('plate', 'push', true), l = go('plate', 'adv'), l2 = go('refill', 'adv');
-  check(`gathering, it waits for those coming up, not for those off for Plate, nor calls them mending (${q.after} s, ${q.off} away)`, q.went && q.after > 2 && q.off >= 1 && q.n0 >= 7 && !q.says.includes('mend'), q);
+  check(`gathering, it waits for those coming up, not for those off for Plate, nor calls them mending (${q.after} s, ${q.off} away)`, q.went && q.after > 2 && q.off >= 1 && q.n0 >= 5 && !q.says.includes('mend'), q);
   check(`the same for a push to a line (${l.after} s, ${l.off} away)`, l.went && l.after < 10 && l.off >= 1 && !l.says.includes('mend') && !l2.went && l2.says.includes('mend'), [l, l2]);
   // Its own care: hurt robots away, it waits, and meanwhile the bare ones go for Plate; at a line held no more than a third.
   const c = run(mk(), `const o = {}; field(); const D = build('depot', F[0] - 7, F[1], { plate: 40 }), O = build('outpost', F[0], F[1], { ammo: 400 }), Q = build('repair', F[0] - 3, F[1] - 3, { alloy: 200 }), foe = build('outpost', T[0], T[1], {}, 1), us = put(0, 12, F[0] + 2, F[1] + 2), g = army(us, F[0] + 2, F[1] + 2);

@@ -1654,7 +1654,7 @@ function aiThink(p) {
   // Machine Shop it took stands still, and so does a Mill taken by a rival below Commander: AI_TI.)
   if (advOn() && !few) for (const b of me) {
     if (!b.built || (b.type !== 'platemill' && b.type !== 'machineshop')) continue;
-    const rest = b.type === 'machineshop' || !aiTiOn(p) || forBridge || forFoundry || labSave || (aiRailSaving(P) && P.railRest && !(P.homeCall > S.time)) || (typeof jugSaving === 'function' && jugSaving(p)); // (saving for a Juggernaut: js/juggernaut.js)
+    const rest = b.type === 'machineshop' || !aiTiOn(p) || forBridge || forFoundry || labSave || (aiRailSaving(P) && P.railRest && !(P.homeCall > S.time)) || (typeof jugSaving === 'function' && jugSaving(p)); // (saving for an Ironback: js/juggernaut.js)
     if (!!b.paused !== !!rest) setPaused(b, rest);
   }
   for (const b of me) {
@@ -1938,7 +1938,7 @@ function aiThink(p) {
       else if (next && !['skirmisher', 'arccaster', 'railgunner'].some(ordered)) b.orders[next] = 1;
       else if ((kinds.torch || 0) < wantT && !ordered('torch') && !botBanned(p, 'torch') && goodTotal(p, 'fuel') >= 3) b.orders.torch = 1;
     }
-    if (typeof jugRival === 'function' && !handsFirst) jugRival(p, b); // (a Juggernaut late in the game: js/juggernaut.js)
+    if (typeof jugRival === 'function' && !handsFirst) jugRival(p, b); // (an Ironback late in the game: js/juggernaut.js)
     // An attack held back by enemy guns (P.shieldWant, in the last minute): a Bulwark to lead the next one, if it has
     // none, whatever the size of its army.
     if (S.mode !== 'colony' && S.time - (P.shieldWant ?? -999) < 60 && !(kinds.bulwark > 0) && !(b.orders.bulwark > 0) && !botBanned(p, 'bulwark')) b.orders.bulwark = 1;
