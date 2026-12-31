@@ -554,6 +554,7 @@ function supCut(l) { const e = S.terr.sup.b.find((q) => q[0] === l.a.id && q[1] 
 /** Is tunnel T, into a cave, a way of the side's (mine(p): is colony p of it): its own and open, or a natural opening it holds the ground at the lower end of or has its own road or track through? */
 function supCaveWay(T, mine) {
   if (!tunOpen(T)) return false;
+  if (T.wk) return mine(T.o);
   if (!T.nat) return mine(tunEnd(T, 0).owner) && mine(tunEnd(T, 1).owner);
   const a = T.p[0], b = T.p[T.p.length - 1];
   return mine(S.owner[b]) || mine(natRail(T)) || !!(S.road[a] && S.road[b] && mine(wayOwner(a)) && mine(wayOwner(b)));
@@ -568,9 +569,10 @@ function supCaves(mine, put) {
   if (!S.ug || !S.tunnels) return;
   const W = S.W, M = S.terr.m, map = ttyMap(), E = []; // (the ends: { t, o: its tunnel's other end (index), c: the cave it is in (0: up on the surface), l: the tunnel's length })
   for (const T of S.tunnels) {
-    if (!tunCave(T) || !supCaveWay(T, mine)) continue;
+    if (!tunCave(T) || T.sh || !supCaveWay(T, mine)) continue;
     const a = T.p[0], b = T.p[T.p.length - 1], l = tunLen(T), n = E.length, ca = ugCaveAt(a), cb = ugCaveAt(b);
-    E.push({ t: a, o: n + 1, c: ca ? ca.id : 0, l }, { t: b, o: n, c: cb ? cb.id : 0, l });
+    const at = (t, c, k) => (c ? c.id : t >= W * S.H ? 1000 + n + k : 0); // (an end in a dug tunnel's side: a place of its own)
+    E.push({ t: a, o: n + 1, c: at(a, ca, 0), l }, { t: b, o: n, c: at(b, cb, 1), l });
   }
   const n = E.length, D = (x, y, t) => dist(x, y, t % W, (t / W) | 0);
   for (let s = 0; s < n; s++) {
@@ -602,10 +604,10 @@ function supCaveCut(s, i, j) {
   const W = S.W, M = S.terr.m;
   let best = null, bd = Infinity;
   for (const T of S.tunnels || []) {
-    if (!tunCave(T) || !T.op || (T.nat ? supCaveWay(T, (p) => p >= 0 && teamOf(p) === s) : teamOf(T.o) !== s || tunOpen(T))) continue;
+    if (!tunCave(T) || T.sh || !T.op || (T.nat ? supCaveWay(T, (p) => p >= 0 && teamOf(p) === s) : teamOf(T.o) !== s || tunOpen(T))) continue;
     for (const k of T.nat ? [1] : [0, 1]) {
       const t = k ? T.p[T.p.length - 1] : T.p[0], x = t % W, y = (t / W) | 0;
-      if (!T.nat && tunEnd(T, k) && !(T.cv && T.cv.length)) continue;
+      if (!T.nat && (T.wk ? wkEnd(T, k) : tunEnd(T, k)) && !(T.cv && T.cv.length)) continue;
       const d = Math.min(ugD(x, y, M[i].x, M[i].y), ugD(x, y, M[j].x, M[j].y));
       if (d < bd) { bd = d; best = [x, y]; }
     }

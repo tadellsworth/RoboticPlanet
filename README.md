@@ -1710,13 +1710,23 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   (`tunCave`) lets **anyone** through. A portal shot down seals that end. Road inside as in any tunnel; Lay road on a building down there plans its whole way home (`tunRoadWay`, in `roadSearch`); track, Rail Stations and trains work too (*Cave hubs* below). One whose
   far portal is lost is opened again by a Tunneler from inside, or from the open where it stood (`boreResumable`'s `up`, `tunReopen`: a portal's goods, 6 s; whichever end was clicked, from the one it can get to): no Worker may be able to get there. The land it claims is the cave's alone. Nothing for the sky or for the sun (`caveBan`), no day, weather, Missile, bomb or fallout; nor into
   a tunnel from cave to cave (`tunDeep`), which only a Grader's Cave in reaches.
+- **Quakes below ground** (the owner, Dec 31 2026: "collapse tunnels and parts of caves"; `quakeBelow` in `js/caves.js`, called by `sunderLand`). A
+  Quake's circle counts on both levels, and it is aimed from either view (`setSunderAim` keeps the surface tile; the Underway's rows are refused). Every
+  dug tunnel in it caves in, on any map (`tunCaveIn`), a natural opening in it is filled (`T.plug`), and within `SUNDER.fall` (3) tiles of its middle a
+  cave's open floor turns to rock (`S.falls`: `{ id, c: [[tile, deposit, amount, level]] }`, saved and hashed), its roads, track and robots lost;
+  buildings there only crack. A Grader's Cave in beside it (`fallNear` in `caveWayAt`, then `fallClear`) digs all of it out, deposits included.
+- **Dug tunnels as floor** (the owner, Dec 31 2026: "visible just like a new walkway and I can manually lay down whatever I want"; the block of that name in `js/caves.js`). On a map with caves every tunnel dug since is `T.wk`: its tiles are open floor in the caves' rows, `S.cave` 3 (normal) or 4
+  (`T.wide`, extra large, 2 by 2 a step; `TUNNEL.wideFuel` 2, `TUNNEL.wideTime` 1.6), opened step by step behind the Tunneler (`wkSync`). Robots, roads, track, fights and sight work on it by the ordinary rules. An end on the surface has a portal (two side by side when wide; either keeps it open) and under it a *shaft*, an
+  entry of its own in `S.tunnels` (`{ nat: 1, sh: T.id, o: -1 }`) that routes, areas and roads follow like a natural opening. A tunnel may end in another one (`T.hit`). The giants (`jugg`) and a Harrow pass only `S.cave` 4 and wide shafts (`findPath`'s `noTun`, `harrowGround`). A cave-in (`T.cv`, `wkCaved`) turns its stretch back to rock and
+  destroys what is in it; a Tunneler (**Resume**, `wkSend`) or a Grader's Cave in digs it out. Orders: `bore(id, route, wide)`, `tunRun(id, 'road' | 'rail')` (road or track from end to end, `wkLay`), `tunLay` on a portal. `T.kn` is who knows of it. Rivals dig as they did. Tunnels in older saves, and on maps without caves, keep the
+  rules of *The Tunneler and tunnels*. Drawn as part of the caves (`ugShapes` merges both; a new tile repaints only the rock around it, `ugDugMark`, `ugDugPaint`); its panel is `tunWkPanel` (js/tunnel.js). Test: `node tools/walk-tunnel-test.js`.
 - **Cave hubs** (Dec 23 2026, the owner's pick; `js/hubs.js`, part of the simulation): caves linked by rail, planned and built with one order. No new building and no new rule for a player to learn: a link is a Bore, Rail Stations, track,
   track inside the tunnel, a Freight Train and road to the mines around the cave's station, each as it is without it.
   - *The plan:* `hubPlan(p, from, to)` for two tiles, one of them in a cave at least; it only reads the game (the shape of what it returns is at the top of the file: tiles of the bore, track, ramps, road and stations, portals to repair, the
     price item by item, what storage lacks, the time, or `why` not in plain words with the button that helps, `fix`). An end is the Rail Station of yours clicked, or one within `HUB.near` 12 tiles of the spot on that level, or a new one there (`hubSpot`: in a cave right
     beside a mine of yours if it can). It never works out the danger map (`dangerMap`: a plan is also looked at on one device alone): it reads the guns the game wrote down last (`hubGuns`, `S.dng`). A train already on the line is found wherever it is, in a tunnel or a station too (`hubTrainOn`, `hubTrains`), so a line is never sold a second one. In a cave of which it knows the inside, a rival's guns, buildings or the Murmur's nests are told in `miss` (`k: 'rival'`). The way between them (`hubCross`) is the cheapest of: a tunnel of yours there already (unfinished, caved in or with a portal lost too), a natural opening, or a new Bore, straight where it can be, that comes up within `HUB.leash` 12 tiles of
     the surface station (24 if there's no room) and never under an enemy gun. In Territories with supply lines it comes up on the station's own territory if its side holds that and there is a spot in reach (`HUB.land`), so that the supply line runs. Track in the open weighs twice track below. About 10 to 70 ms of processor time on an Immense map (a far natural opening, whose track runs a long way over the surface, is the slow one: `pathRoute`), so a screen asks once for each spot, not on every mouse move.
-  - *The order:* `hubLink(from, to)` starts it, `hubOff(id)` calls it off (what isn't built is dropped and its goods come back; what stands stays). `S.hubs` holds the links under way, `HUB.most` 6 a colony. `hubTick`, twice a second, looks at each afresh and orders whatever is missing now, so
+  - *The order:* `hubLink(from, to)` starts it, `hubOff(id)` calls it off (what isn't built is dropped and its goods come back; a dig of its own not through yet collapses, `tunCollapse`; the rest that stands stays), `hubPause(id, on)` holds it (`H.pz`; its Tunneler comes up, `hubStep` does nothing). `S.hubs` holds the links under way, `HUB.most` 6 a colony. `hubTick`, twice a second, looks at each afresh and orders whatever is missing now, so
     a lost Tunneler, a portal shot down, a cave-in or a load from a save needs no rule of its own. Goods short don't stop the order: it takes each as it comes. What it waits for is said once (`HUB_WAIT`; 11: another colony holds the ground in the cave, `hubTaken`), Stop on the Tunneler at work on it (`boreStop`, `hubOfBot`) calls it off as well, and `hubsOf(p)` gives a screen each link's state. The first train is ordered at the station
     on the home roads, its parts paid straight from storage. With a train on the line the link is done and leaves the list; one that breaks later is repaired by the same order, whose plan is then the repair alone.
   - *Track through a natural opening:* yours while your own track lies on both its tiles (`natRail`); `railNbrs` joins the two. A train is in the open at both, to be shot at, and raiders can tear up either tile.
@@ -1906,7 +1916,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Plate Mill | 8 Cement, 6 Alloy, 3 Chips, armor 10 (Titanium on, from 12 minutes in): 1 Alloy + 2 Titanium → 3 **Plate**, armor for warbots, in 30 s; keeps 4 of each on hand, holds 6, stock limit 20; a Worker runs it |
 | Machine Shop | 8 Cement, 6 Alloy, 3 Chips, armor 10 (Titanium on, from 12 minutes in): 1 Chip + 4 Titanium → 6 **Machine Parts** in 2 minutes; keeps 4 of each on hand, holds 12, stock limit 20; a Worker runs it |
 | Lance of Corvane | 40 Cement, 30 Alloy, 15 Chips, 10 Crystal, 3 × 3 tiles, one per colony (Megastructures): aimed at any spot, it charges 90 s (45 s on a Reactor, `LANCE.reactorCharge`; reload 4 min, 3 on a Reactor, `reactorReload`) and fires a beam across the whole map: a 2-tile core (`LANCE.width`) that destroys everything it touches, and a 1-tile scorched edge either side (`LANCE.edge`) that takes half the armor or health (`edgeDmg`) of what's there and destroys nothing; needs 2 Generators with Fuel or a Reactor within 4 tiles (see Megastructures below); with both, the Generators unless Use Reactor is on (`b.lUseR`, the order `lanceReactor`; a rival switches it on once it has chosen the Lance over the nukes); the charge's source and length are kept (`b.lSrc`, `b.lTime`; an older save's charge takes 90 s) |
-| Sundering Ray | 50 Cement, 30 Alloy, 12 Chips, 8 Crystal, 3 × 3 tiles, armor 90, one per colony (Megastructures), from 18 minutes in, everywhere (on Argos a Quake weapon only): winds up 60 s (40 on a Reactor; reload 5 min, 4) on 2 Generators with Fuel within 4 tiles or a Reactor with 1 Uranium a blow, then a ripple through the ground: Strike the Deep (anywhere, with the Murmur on) caves in every tunnel in a 16-tile circle, seals its exits for 2 nights, takes a third off its nests and stops their next raid; a Quake (within 30 tiles) takes 40% of full armor off every building in a 5-tile circle (never below 10%; a Command Base or Keep 20%), cracks their foundations (half speed until repaired), roads, track and Walls, stuns robots; a Shield Dome doesn't stop it; the Murmur come for it the next night (see Megastructures below) |
+| Sundering Ray | 50 Cement, 30 Alloy, 12 Chips, 8 Crystal, 3 × 3 tiles, armor 90, one per colony (Megastructures), from 18 minutes in, everywhere (on Argos a Quake weapon only): winds up 60 s (40 on a Reactor; reload 5 min, 4) on 2 Generators with Fuel within 4 tiles or a Reactor with 1 Uranium a blow, then a ripple through the ground: Strike the Deep (anywhere, with the Murmur on) caves in every tunnel in a 16-tile circle, seals its exits for 2 nights, takes a third off its nests and stops their next raid; a Quake (within 30 tiles) takes 40% of full armor off every building in a 5-tile circle (never below 10%; a Command Base or Keep 20%), cracks their foundations (half speed until repaired), roads, track and Walls, stuns robots, and below ground collapses dug tunnels and, within 3 tiles of its middle, a cave's roof; a Shield Dome doesn't stop it; the Murmur come for it the next night (see Megastructures below) |
 | Shield Dome | 30 Cement, 24 Alloy, 12 Chips, 20 Crystal, 2 × 2 tiles, one per colony (Megastructures): a dome 9 tiles around it that stops Missiles, bombs, shells, Ringfall, canisters and a Lance shot from outside, and a nuke (the Dome itself is destroyed by it, everything under it saved: `domeHit`); 100 strength; a Crystal every 20 s and a Generator within 4 tiles; can be turned off (30 s to come back up) |
 | Arrival City | 60 Cement, 30 Alloy, 15 Chips, 24 Fiber, 4 × 4 tiles, one per colony (Megastructures), from 12 minutes in, not on Argos: +20% work for factories, gatherers and builders within 8 tiles; holds 6 tiles of land that count twice in Domination; never destroyed (knocked out at 0, then seized by warbots at its walls for 40 s, as any megastructure: see Megastructures below); a Fuel a minute at night for its lights (see Megastructures below) |
 | Great Uplink | 50 Cement, 40 Alloy, 30 Chips, 24 Crystal, 3 × 3 tiles, armor 120, one per colony, only with the Great Uplink win on (and Megastructures), not in Colony or the Hollow: Begin transmission from 25 minutes in, with 3 Generators with Fuel within 4 tiles (a Fuel every 30 s each while it transmits), or a Nuclear Reactor and 1 Generator (a Uranium every 4 minutes); Stand down loses the transmission; 8 minutes of transmission make contact and win the game for its colony and team; an enemy warbot within 3 tiles jams it, and jammed or unpowered its clock runs back at half speed (see Megastructures below) |
@@ -2478,7 +2488,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     panel open: `orderPark` drives it there (task `park`), through its open tunnels too (`tunRide` takes it once it's
     not at a face, `u.tnF`). **Back through tunnel** (`ORDERS.tunBack`, `tunBackOrder`): through the open tunnel whose
     portal is within `TUNNEL.backNear` (6) tiles (`tunNearest`), to stand by the other portal (`tunStand`: the open tile
-    beside it away from the bore). `boreStop` calls it off.
+    beside it away from the bore). `boreStop` pauses it (**Pause**): the shaft stays, `tunPaused`, listed on the Tunneler's
+    panel (`tunDigs`) with **Resume** (`orderBore` on the entrance) and **Cancel dig** (`ORDERS.tunCancel`, `tunCancel` → `tunCollapse`:
+    the whole tunnel, its portals and its record go; an open one too, **Collapse tunnel**, not with robots inside nor the last way to a
+    moved Command Base). Dismantling a dig's entrance or a tunnel's last portal does the same; `tunSweep` drops a dig left with no portal, an older save's too.
   - **Digging** (`boreStep`): ph 0 drives to the entrance; ph 1 puts the entrance portal up (`TUNNEL.entry` 6 s); ph 2
     at the face (`u.tnF`, `u.under`: out of reach, `aloft`): each tile `tunDigTime` (`soil` 20 s, `rock` 35 s for
     `T_ROCK`, water or a ford), its `fuel` (1) taken from storage first (`takeGood`; none: it waits). No `mult`: the
@@ -2512,10 +2525,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Cave-ins** (`tunCaveIn`): `CAVE.len` (3) tiles each way of the bore cut so far (`T.cv`, merged); robots inside the
     stretch (`tunRiderIdx`) and a Tunneler at the face there are lost; the tunnel shut until bored out. A Grader's Cave
     in on or by a tunnel tile, or within `TUNNEL.mark` (4) of a drilling mark heard (`tunCaveOk`, `t4Job`, `t4CaveIn` →
-    `tunCaveAt`); a Missile (`missileImpact`) or a bomb (`bombImpact`) within `blast` (1.2) of a tile (`tunBlast`).
+    `tunCaveAt`); right beside an enemy
+    portal it destroys that too (**Collapse with a Grader** on an enemy portal's panel, `tunFoePanel`); a Missile (`missileImpact`) or a bomb (`bombImpact`) within `blast` (1.2) of a tile (`tunBlast`).
   - **Drilling heard** (`tunHear`): each tile cut, a foe with a building within `hear` (6) tiles gets a message and a
     mark `fuzz` (3) tiles off (`S.drills`, faded after `markFor`; a rival's `P.raided`), once per `alertEvery` (40) s a
-    tunnel (`T.h`).
+    tunnel (`T.h`). A person hears from `near` (10) tiles and exactly (`tunHeard`): one mark a dig in `S.drills` with its tiles heard (`l`), drawn as an
+    orange line at the face (`tunFoeLine`, `tunMini`) until `live` (45) s without a sound; told again only after `again` (120) s of quiet. The rival's hearing is unchanged.
   - **Views** (`js/tunnel.js`): `tunMarks` (your tunnels faint and dashed, the traffic as dots, the face; the drilling
     marks), `tunUnderView` (U or the minimap's UNDER, `R.under`: the screen grayed by a `saturation` fill and darkened
     to a third, building outlines, your tunnels lit with road or track, cave-ins, portals, traffic, the Tunneler's face;
@@ -4989,7 +5004,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   feeds and what feeds it; the belts are drawn over the gap between buildings, a crate riding across with each good
   (`drawFeeds`, `drawFeedLink`). The AI puts its factories beside their suppliers (`AI_FEED` in `aiSearchSpot`).
   **Smoke:** trucks emit faint diesel puffs, with at most 48 active at once, and working buildings smoke and steam from their chimneys (`vehicleSmoke`, `buildingSmoke` in
-  `js/render.js`; the points are in `art/emitters.js`). The Generator plays its working loop (`generator-work-0…7`).
+  `js/render.js`; the points are in `art/emitters.js`). The Generator plays its working loop (`generator-work-0…7`), and so do the Foundry, Chip Fab, Armory,
+  Munitions Plant, Kiln, Ore Mine, Quarry, Crystal Tap and Harvester (ART_GUIDE Batch 84; 8 to 24 frames, `WORK_LOOPS`).
   Balance (`fuelprobe.js` AI games over every map shape, 45 minutes): colonies use a bit over half the Fuel they make,
   Fuel Stations stand dry about 2% of the time and trucks run empty almost never; trucks take about a tenth of the
   Fuel, a Generator a fifth where there is one.
@@ -5359,6 +5375,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     against 40 when told to Defend that line, and the enemy lost more. The Bulwarks' stand made no difference to that count.
   - **Escort** (goal `escort`, `cmdEscort`, numbers in `CMD.escort`): `cmdRoad` finds the road or track along the points clicked (`ord.rt`, every `step` tiles). Parties of about `party` go up and down a stretch each. A band within `see` tiles is met by
     `answer` times its strength, nearest first: they draw up on the route, and go at it once `edge` times as strong. *Measured* (8 games, three raids each from both sides of a 42-tile road): 8 of 336 road tiles were lost, 76 on Patrol, 35 with a line drawn along it.
+  - **Defend an area** (goal `area`, `cmdArea`, numbers in `CMD.area`): `ord.pts` is a circle (its middle and a tile of its edge) or the corners of a drawn shape, at most `pts`. `cmdAreaOf` works out the ground in it (kept outside the state),
+    `cmdAreaFit` says why one can't be. Parties of about `party`, one for each `room` tiles, stand spread evenly over it (`cmdAreaSpots`). What comes within `see` tiles is met as on an Escort: both use `cmdWard`. Picked in `js/armies.js`
+    (`cmdAreaRing`, `cmdAreaDrawn`: a drag's outline in as few corners as keep its shape), drawn by `wmArea`.
   - **Harass** (`cmdHarass`, numbers in `CMD.harass`): the army waits at its muster and goes out in packs (`ord.pk`), each
     with its own way and spot. `cmdPrey` gathers what a raid is worth (`cmdPrize`: a building's cost and use; Haulers and
     the like; road, track and pipe tiles) into spots, leaves out what guns cover or a guard of `dare` times the pack's
@@ -6154,7 +6173,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Harvester, a Grove Planter and a second Mine come first, straight after its Ammo Plant, and a second Bio Farm after
   its second Smelter: the economy audit of Nov 26 2026), turns them into an army that grows
   from early on (`army` 1.3, `armyFrom` 0.7, `grace` 1.0: it won 6 of 16 AI games at 0.9 and 1.15, 8 as it is) and goes for Missile Silos (up to
-  three) once its Bot Foundry runs: its program (`aiMissilePlan`) starts from eight minutes (`AI_MISSILE_FROM`), with its economy running (a Mine and a
+  three) once its Bot Foundry runs. In most games it fires none (Dec 31 2026: of 8 Colonist games a Silo stood in 3, the first at 17 to 25 minutes, and Missiles flew in 1). Its program (`aiMissilePlan`) starts from eight minutes (`AI_MISSILE_FROM`), with its economy running (a Mine and a
   Harvester at work: Nov 26 2026), once its army is no more
   than `AI_MISSILE_GAP` (4) behind its rival's (four at least; two ahead, as it was, put its Silos at 24 minutes on
   average under pressure: November 2026 balance pass) and two workers to spare (none, once the Missile Factory stands); the Missile Factory and then each Silo (the next once
@@ -10121,7 +10140,7 @@ node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
-node tools/commander-orders-test.js         # the strength check, Fall back to a line, Escort (20 s)
+node tools/commander-orders-test.js         # the strength check, Fall back to a line, Escort, Defend an area (20 s)
 node tools/commander-orders-e2e.js [outDir] # the same three by clicking (browser)
 node tools/commander-regroup-test.js        # Push: robots rejoin the fight, short retreats, supplies, armies at one target together (10 s)
 node tools/commander-front-test.js [1,2,...]   # lines that read the ground, Defend a front

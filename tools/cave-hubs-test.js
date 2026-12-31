@@ -3,7 +3,7 @@
 //  1. A cave linked to the surface from nothing: the plan and its price, the order, the first train, Ore dug down there arriving above.
 //  2. That cave linked to another, underground all the way: the second cave's Ore arrives at the first and goes on up. Bombs don't reach the tunnel between.
 //  3. What each refusal says, and the button with it.
-//  4. Calling off: at the start, in the middle of the dig and once stations are up; what was paid comes back, what stands stays.
+//  4. Calling off: at the start, in the middle of the dig and once stations are up; what was paid comes back, a shaft not through yet is gone, the rest of what stands stays.
 //  5. Things lost on the way: the Tunneler, a portal on the surface, a portal down in the cave; and goods running out.
 //  6. Through a natural opening: track down it, whose it is, a train through it, and cut when the track at the hole is shot.
 //  7. Supply lines through caves (Territories): on, cut by a lost portal and by a cave-in, mended; a natural opening counts only by its rule.
@@ -156,18 +156,18 @@ if (want(4)) {
     o.early = [S.hubs, (S.tunnels || []).length, u.task && u.task.type === 'bore', stations().length, S.railPlan && S.railPlan.some((v) => v), sum(), g0];
     const q2 = applyOrder(0, 'hubLink', [n0, mid(C)]);
     step(400, () => S.tunnels && S.tunnels.length && S.tunnels[0].d >= 3 && !S.tunnels[0].op);
-    const T = S.tunnels[0]; o.dug = [T.d, T.op, T.p.length]; o.id = q2.id;
+    let T = S.tunnels[0]; o.dug = [T.d, T.op, T.p.length]; o.id = q2.id;
     o.mid = applyOrder(0, 'hubOff', [q2.id]).why; step(30);
-    o.after = [S.hubs, u.tnF || 0, u.dead, T.d < T.p.length, !!tunPortal(T.a), stations().filter((b) => !b.built).length, S.railPlan && S.railPlan.some((v) => v)];
-    const P = hubPlan(0, n0, mid(C)); o.goon = [P.why, P.via, P.tun === T.id, P.bore.length];
-    const r3 = applyOrder(0, 'hubLink', [n0, mid(C)]); step(900, () => T.op && stations().length && stations().every((b) => b.built) && stations().length === 2);
+    o.after = [S.hubs, u.tnF || 0, u.dead, S.tunnels.length, !!tunPortal(T.a), stations().filter((b) => !b.built).length, S.railPlan && S.railPlan.some((v) => v)];
+    const P = hubPlan(0, n0, mid(C)); o.goon = [P.why, P.via, P.bore.length > 2];
+    const r3 = applyOrder(0, 'hubLink', [n0, mid(C)]); step(900, () => (T = S.tunnels[0]) && T.op && stations().length && stations().every((b) => b.built) && stations().length === 2);
     o.late = [applyOrder(0, 'hubOff', [r3.id]).why, S.hubs, T.op, stations().length, said(0, /called off/)];
     const r4 = link(n0, mid(C)); o.end = [r4.why, r4.done];
     return o;
   `);
   check('called off at once: nothing is left of it and nothing was spent', r.first === '' && r.early[0] === null && !r.early[1] && !r.early[2] && !r.early[3] && !r.early[4] && r.early[5].every((v, k) => Math.abs(v - r.early[6][k]) <= 2), r);
-  check('called off part way through the dig: the Tunneler comes up, sites and plans go, the tunnel so far stays', r.mid === '' && r.after[0] === null && !r.after[1] && !r.after[2] && r.after[3] && r.after[4] && !r.after[5] && !r.after[6], r);
-  check('ordered again, it goes on with that tunnel to the end', r.goon[0] === '' && r.goon[1] === 'tunnel' && r.goon[2] && r.late[0] === '' && r.late[2] && r.late[3] === 2 && r.late[4] && r.end[1], r);
+  check('called off part way through the dig: the Tunneler comes up, sites and plans go, the shaft and its portal are gone', r.mid === '' && r.after[0] === null && !r.after[1] && !r.after[2] && r.after[3] === 0 && !r.after[4] && !r.after[5] && !r.after[6], r);
+  check('ordered again, it digs anew to the end', r.goon[0] === '' && r.goon[1] === 'bore' && r.goon[2] && r.late[0] === '' && r.late[2] && r.late[3] === 2 && r.late[4] && r.end[1], r);
 }
 
 /* ---- 5. Things lost on the way */
@@ -183,10 +183,10 @@ if (want(5)) {
     o.lost = [d0, H && H.wait, H && H.fix && H.fix.type, said(0, /Your rail link waits: you have no Tunneler/)];
     addBot(0, 'tunneler', L().x + 1, L().y + 2);
     o.took = step(400, () => T.op); o.told = hubsOf(0).map((h) => h.wait);
-    // The portal up here goes, then the one below.
+    // The portal up here goes, then its floor caves in down by the cave (there is no portal there).
     step(4); destroyBuilding(tunPortal(T.a), 1); step(2); const n1 = !!tunPortal(T.a);
     o.top = [n1, step(300, () => tunOpen(T))];
-    const lay = T.rl; destroyBuilding(tunPortal(T.b), 1); step(2); const n2 = !!tunPortal(T.b); let how = '';
+    const lay = T.rl; tunCaveIn(T, T.p.length - 2, 0, 'a Cave in'); step(2); const n2 = tunOpen(T); let how = '';
     o.low = [n2, step(500, () => { const h = hubsOf(0)[0]; if (h) how = h.text; return tunOpen(T); }), how, lay];
     // Out of goods for a while.
     const keep = Object.assign({}, L().stock); for (const g in L().stock) L().stock[g] = 0; L().stock.fuel = 40;
@@ -194,13 +194,13 @@ if (want(5)) {
     Object.assign(L().stock, keep, { cement: 300, alloy: 200, chip: 40 });
     o.end = step(900, () => !S.hubs); o.on = inCave(C) && railLinked(inCave(C), stations().find((b) => b.y < S.H));
     // Broken once it runs: the same order mends it.
-    destroyBuilding(tunPortal(T.b), 1); step(5); const P = hubPlan(0, n0, mid(C)); o.fix = [P.why, P.via, P.mend.length, P.stations.length, P.track.length, P.parts.map((q) => q.what)];
+    destroyBuilding(tunPortal(T.a), 1); step(5); const P = hubPlan(0, n0, mid(C)); o.fix = [P.why, P.via, P.mend.length, P.stations.length, P.track.length, P.parts.map((q) => q.what)];
     const f = link(n0, mid(C)); o.mended = [f.why, f.done, tunOpen(T)];
     return o;
   `);
   console.log('  ' + JSON.stringify(r));
   check('its Tunneler lost: the link waits and says so; a new one goes on with the same bore', r.lost[1] && /no Tunneler/.test(r.lost[1]) && r.lost[2] === 'foundry' && r.lost[3] && r.took, r);
-  check('a portal lost up here, then the one in the cave: each is put up again', r.top[0] === false && r.top[1] && r.low[0] === false && r.low[1], r);
+  check('a portal lost up here, then a cave-in down by the cave: the portal is put up again, the tunnel dug out', r.top[0] === false && r.top[1] && r.low[0] === false && r.low[1], r);
   check('out of goods: it says of what, and finishes when they come in', r.dry && /short of/.test(r.dry[0]) && r.end && r.on, r);
   check('a finished link that is broken: the plan is the repair alone, and the same order mends it', r.fix[0] === '' && r.fix[1] === 'tunnel' && r.fix[2] === 1 && r.fix[3] === 0 && r.fix[4] === 0 && r.mended[1] && r.mended[2], r);
 }
@@ -328,7 +328,7 @@ if (want(8)) {
   check(`${q.bad.length} broken saves are refused, a sound one isn't`, q.bad.every(Boolean) && q.good, q);
   // The same while the Tunneler puts a lost portal up again.
   const c = run(a, `
-    const T = S.tunnels.filter((x) => x.o === 0 && x.op)[0], P = getE(T.b), o = {}; destroyBuilding(P, 1);
+    const T = S.tunnels.filter((x) => x.o === 0 && x.op)[0], P = getE(T.a), o = {}; destroyBuilding(P, 1);
     const l = applyOrder(0, 'bore', [S.bots.find((w) => !w.dead && w.owner === 0 && w.type === 'tunneler').id, [T.p[0]]]); o.why = l.why;
     const u = () => S.bots.find((w) => !w.dead && w.owner === 0 && w.task && w.task.type === 'bore' && w.task.pd);
     o.at = step(200, () => !!u()); step(2); o.w = u() && u().task.w; o.txt = serializeGame(); o.h0 = hashState(); const w = u(); if (w) { w.task.w += 0.5; o.h1 = hashState(); w.task.w -= 0.5; } step(40); o.up = tunOpen(T); o.tick = S.tick; o.h = hashState(); return o;
@@ -446,8 +446,9 @@ if (want(14)) {
     applyOrder(0, 'hubOff', [q2.id]);
     // The far cave's ground taken by another colony while the bore runs.
     step(400, () => S.tunnels && S.tunnels.length && S.tunnels[0].d >= 2); o.of = hubOfBot(u()) && hubOfBot(u()).id === q.id;
-    const mine = new Map(); for (const t of ugTiles(C)) { mine.set(t, S.owner[t]); S.owner[t] = 1; } step(300, () => { for (const t of ugTiles(C)) if (S.owner[t] !== 0) S.owner[t] = 1; const h = hubsOf(0)[0]; return h && /another colony/.test(h.wait); }); o.taken = hubsOf(0).map((h) => h.wait)[0]; step(6); o.said = said(0, /waits: another colony holds the ground/);
-    for (const t of ugTiles(C)) if (S.owner[t] === 1) S.owner[t] = -1; computeTerritory(); o.free = step(900, () => !S.hubs) && !!inCave(C);
+    const e = S.tunnels[0].p[S.tunnels[0].p.length - 1], at0 = ugTiles(C).filter((t) => !tunEndWhy(t) && !S.bAt[t]).sort((x, y) => dist2(...XY(x), ...XY(e)) - dist2(...XY(y), ...XY(e)))[8], fort = addBuilding(1, 'outpost', ...XY(at0), true); fort.garrison = []; computeTerritory();
+    step(200, () => { const h = hubsOf(0)[0]; return h && /another colony/.test(h.wait); }); o.taken = hubsOf(0).map((h) => h.wait)[0]; step(6); o.said = said(0, /waits: another colony holds the ground/);
+    destroyBuilding(fort, 0); computeTerritory(); o.free = step(900, () => !S.hubs) && !!inCave(C);
     // It has a turret in the cave: known, the plan says so; not known, it says nothing.
     const D = S.ug.c[${SECOND - 1}], at = ugTiles(D).filter((t) => !tunEndWhy(t))[4], b = addBuilding(1, 'turret', ...XY(at), true); b.shots = 5; step(1);
     const hid = hubPlan(0, n0, mid(D)); D.kn[0] = 3; const P = hubPlan(0, n0, mid(D)); o.guns = [hid.miss.some((m) => m.k === 'rival'), P.why, (P.miss.find((m) => m.k === 'rival') || {}).text];

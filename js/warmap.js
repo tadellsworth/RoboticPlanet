@@ -422,6 +422,22 @@ function wmHatchRing(x, y, r, gap) {
   e.arc(x, y, r, 0, Math.PI * 2);
   return { hatch: h, edge: e, box: [x - r, y - r, x + r, y + r] };
 }
+/** An area to defend (its points as an order has them: js/sim.js cmdAreaOf): a circle, or the shape drawn. Kept while it is asked for. */
+function wmArea(pts, gap) {
+  const key = 'a' + gap + ':' + pts.join('/'), was = WM.own.get(key); if (was) return was;
+  const P = pts.map((p) => [p[0] + 0.5, p[1] + 0.5]); let c;
+  if (P.length === 2) c = wmHatchRing(P[0][0], P[0][1], Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) + 0.3, gap * 0.71);
+  else {
+    const h = new Path2D(), e = new Path2D(), box = [1e9, 1e9, -1e9, -1e9], n = P.length; let lo = Infinity, hi = -Infinity;
+    P.forEach((p, k) => { if (k) e.lineTo(p[0], p[1]); else e.moveTo(p[0], p[1]); wmBox(box, p[0], p[1]); lo = Math.min(lo, p[0] + p[1]); hi = Math.max(hi, p[0] + p[1]); }); e.closePath();
+    for (let d = Math.ceil(lo / gap) * gap + 0.01; d < hi; d += gap) { // (the slant x + y = d, where it is inside)
+      const X = []; for (let k = 0; k < n; k++) { const a = P[k], b = P[(k + 1) % n], s = a[0] + a[1] - d, t = b[0] + b[1] - d; if ((s > 0) !== (t > 0)) X.push(a[0] + ((b[0] - a[0]) * s) / (s - t)); }
+      X.sort((a, b) => a - b); for (let k = 0; k + 1 < X.length; k += 2) { h.moveTo(X[k], d - X[k]); h.lineTo(X[k + 1], d - X[k + 1]); }
+    }
+    c = { hatch: h, edge: e, box };
+  }
+  if (WM.own.size > 200) WM.own.clear(); WM.own.set(key, c); return c;
+}
 /** Colony p's land, hatched (its border stays its own: `theirs`); territory m's ground, outlined. Kept while it stays the same. */
 function wmLand(p, gap) {
   const low = ugOn(), key = 'p' + p + ':' + gap + (low ? 'u' : ''), ver = S.territoryVer; let c = WM.own.get(key);
@@ -539,6 +555,11 @@ function wmMakeOn(g, A, zz) {
     return G;
   }
   if (o.goal === 'escort') { G.route = wmRoute(o.rt); if (back) home(); return G; }
+  if (o.goal === 'area') {
+    G.land.push(wmArea(o.pts, zz < 9 ? 6 : zz < 20 ? 4 : 2)); if (back) { home(); return G; }
+    const c = cmdAreaOf(o.pts), q = c.circle ? o.pts[0] : (() => { const t = c.T[c.T.length >> 1]; return t === undefined ? o.pts[0] : [t % S.W, (t / S.W) | 0]; })(); if (A.k && c.off(A.wx, A.wy) > 16) { const C = wmWay(at, [], q[0] + 0.5, q[1] + 0.5); if (C.len > 3) G.arrows.push({ C, w: w * 0.75, join: 1 }); } // (on its way there)
+    return G;
+  }
   if (o.goal === 'harass') {
     const r = CMD.harass.rad, c = o.pts[0], gap = zz < 9 ? 6 : zz < 20 ? 4 : 2;
     G.land.push(o.co < 0 ? wmHatchRing(c[0] + 0.5, c[1] + 0.5, r, gap * 0.71) : wmLand(o.co, gap));
@@ -1063,6 +1084,10 @@ function wmPickMake(P, h, zz) {
     return G;
   }
   if (P.cmd === 'terr') { if (S.terr) { const m = hp ? ttyOf(h) : null, gap = zz < 20 ? 4 : 2; pts.forEach((p) => { const q = ttyMastAt(tIdx(p[0], p[1])); if (q) { const l = wmTerr(q, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box, x: q.x + 0.5, y: q.y + 0.5, tick: 1, terr: 1, now: 1 }); } }); if (m && !pts.some((p) => p[0] === m.x && p[1] === m.y)) { const l = wmTerr(m, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box }); } G.dots = []; } return G; }
+  if (P.cmd === 'area') {
+    const dr = P.path && P.path.length > 2 ? cmdAreaDrawn(P.path) : null, a = dr ? (dr.length > 2 ? dr : null) : pts.length && hp ? cmdAreaRing(pts[0], hp[0], hp[1]) : null; if (!a) return G;
+    const f = cmdAreaFit(ME, a); G.land.push(wmArea(a, zz < 9 ? 6 : zz < 20 ? 4 : 2)); G.bad = f.why; G.say = `defend this area, ${cmdAreaWords(a)}${n && f.n / n > CMD.area.big ? `: large for ${robotsWord(n)}` : ''}`; return G;
+  }
   if (P.cmd === 'escort') { const q = P.next || P.fit; if (q && q.pts.length > 1) { G.route = wmRoute(q.pts); G.say = `guard ${q.len} tiles`; } else if (hp && !pts.length) G.say = 'no road or track here'; return G; }
   // A front to defend, a line to hold, a line to push to: what Done gives now, or with a click here (js/armies.js has worked them out).
   const nx = hp ? P.next : null, one = pts.length === 1 && P.cmd === 'front' ? wmFits(P.front) : null, had = pts.length > 1 ? P.fit : one ? P.front : hp ? P.near : null, by = one ? had : nx || had, bad = one ? '' : (by && by.why) || '', w2 = by && by.with ? agById(by.with) : null;
@@ -1081,7 +1106,7 @@ function wmDrawPick(ctx, P, z, view) {
   let G = WM.pick;
   if (!G || (G.key !== key && R.time - G.at > 0.05) || (G.ask && G.key === key && G.ask() !== G.plan)) { G = WM.pick = wmPickMake(P, h, zz); G.arrows = G.arrows.filter((a) => a.C.len > 0.3); G.key = key; G.at = R.time; for (const F of [G.front, G.dest]) if (F) wmOverOf(F); }
   const C = wmCol(G.Q.g ? agColor(G.Q.g) : wmNextColor()), bad = G.bad ? wmCol('#ff6b6b') : C, px = 1 / z;
-  for (const L of G.land) wmDrawLand(ctx, L, C, z, 0.95, view);
+  for (const L of G.land) wmDrawLand(ctx, L, bad, z, 0.95, view);
   if (G.arrows.length && !G.arrows[0].sh) { for (const a of G.arrows) { const w = Math.max(a.w, WARMAP.minW / zz), ring = a.at ? [a.at[0], a.at[1], Math.max(1.7, 11 / zz)] : null, s0 = ring ? clamp(wmOut(a.C, ring) - w * 0.6, 0, Math.max(0, a.C.len - Math.min(a.C.len * 0.8, w * 1.7))) : a.off || a.from ? 0 : Math.min(1, a.C.len * 0.2); a.sh = wmArrow(a.C, s0, w, { off: a.off, from: a.from, to: a.to, gap: a.gap || 0.3, ring }); a.box = wmBoxOf(a.C, w); } wmJoinUp(G.arrows); }
   if (G.ring) wmDrawRing(ctx, G.ring, C, z, 1, 1);
   for (const a of G.arrows) wmDrawArrow(ctx, a, C, z, 1, 0.7, 0, 0, view);

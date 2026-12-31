@@ -441,7 +441,7 @@ function applyTOD() {
       }
     }
     // every glowing part throws light onto its surroundings
-    const gm = mats.find(m => m.userData && m.userData.glow);
+    const gm = o.userData.lamp || mats.find(m => m.userData && m.userData.glow);
     if (!gm || k <= 0 || o.userData.pad) return;
     const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return;
     const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());

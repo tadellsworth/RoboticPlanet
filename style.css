@@ -375,7 +375,7 @@ body.mode-on:not(.mode-road) #sea-alarm { bottom: calc(var(--safe-b) + 210px); }
 #banner-text .err { color: var(--danger); }
 #banner-text .keep-all { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 13px; }
 #banner-text .keep-all .seg button { padding: 4px 12px; }
-#banner-text #strike-kind button { flex: none; white-space: nowrap; } /* the bomber's payload: Bomb or Napalm */
+#banner-text #strike-kind button, #banner-text #bore-size button { flex: none; white-space: nowrap; } /* the bomber's payload: Bomb or Napalm */
 #banner-text .ok { color: var(--good); }
 .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .banner-actions .road-seg { flex: 1 1 100%; }
@@ -5866,6 +5866,10 @@ body.photo .mm-orders { display: none; }
 .lk-live + .lk-live { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 202, 122, 0.2); }
 .lk-bar { height: 5px; margin: 6px 0; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .lk-bar i { display: block; height: 100%; border-radius: 3px; background: #ffd36b; }
+.tun-dig { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.tun-dig span { flex: 1; min-width: 0; line-height: 1.3; }
+.tun-dig .btn { flex: none; min-height: 0; padding: 4px 10px; }
+@media (pointer: fine) { .tun-dig .btn { min-height: 32px !important; } }
 .lk-foot { display: flex; align-items: center; gap: 8px; }
 .lk-foot .ev-desc { flex: 1; min-width: 0; line-height: 1.3; }
 .lk-foot .btn { flex: none; min-height: 0; padding: 4px 10px; }

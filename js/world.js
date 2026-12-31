@@ -5605,7 +5605,7 @@ function worldBan(type, t) {
  * Orbital Lift, Atmosphere Engine or Great Uplink). The same buildings go up on the surface.
  */
 function caveBan(type, t) {
-  if (!S || !S.cave || S.cave[t] !== 1) return '';
+  if (!S || !S.cave || !caveTile(t)) return '';
   const d = BDEFS[type];
   if (!d) return '';
   if (S.caves && (type === 'grower' || d.farm)) return 'Nothing can grow in the caves: there is no light. Build it on the surface. The caves have Ore, Crystal, Stone and oil.';
@@ -5625,7 +5625,7 @@ function caveBan(type, t) {
 /* ---- Grow lamps: plants underground (BDEFS.grovelamp, BDEFS.farmlamp, LAMP; what they are is told in js/lamps.js) */
 
 /** Is tile t in a cave under the map, or in the Underway, where lamps can stand? (Not in the Hollow or Hollowgate, which are about what they lack, nor in a sea cave.) */
-function lampRoof(t) { return !!S.ug && S.cave[t] === 1; }
+function lampRoof(t) { return !!S.ug && caveTile(t); }
 /** Does this map have any such ground (the build menu shows the lamps only then)? */
 function lampMap() { return !!S.ug; }
 /** Why lamp `type` can't stand on tile t ('' if it can): worldBan asks. */
@@ -6065,6 +6065,7 @@ function reachMap(owner) {
   const seed = (t) => { if (dist[t]) { dist[t] = 0; q.push(t); } };
   for (const b of S.buildings) if (!b.dead && b.owner === owner && b.built && (BDEFS[b.type].mil || civClaims(b) || BDEFS[b.type].terminal)) seed(tIdx(b.x, b.y)); // (a Trade Terminal reaches out though it holds no land)
   for (let t = 0; t < N; t++) if ((S.road[t] || (S.rail && S.rail[t])) && wayOwner(t) === owner) seed(t);
+  if (S.ug) for (const T of S.tunnels || []) if (T.wk && T.o === owner && tunOpen(T)) for (const k of [0, 1]) if (!wkUp(T, k)) seed(wkFloor(T, k ? T.p.length - 1 : 0)); // (where a tunnel it dug opens into a cave)
   if (S.uc) for (const T of ucWays()) if (T.by === owner) seed(T.p[1]); // (the foot of a way it dug to the great cavern: js/deep.js)
   for (let h = 0; h < q.length; h++) {
     const t = q[h], d = dist[t];
@@ -6338,6 +6339,7 @@ function computeTerritory() {
     else if (BDEFS[b.type].city) for (const t of cityRing(b)) { const dd = cityRingD(b, t); if (dd < d[b.owner][t]) d[b.owner][t] = dd; } // (Arrival City: a military claim round its middle)
     else if (civClaims(b)) stamp(c, b, CIV_CLAIM);
   }
+  if (S.ug) for (const T of S.tunnels || []) if (T.wk && tunOpen(T)) for (const k of [0, 1]) if (!wkUp(T, k)) { const t = wkFloor(T, k ? T.p.length - 1 : 0); stamp(c, { x: t % W, y: (t / W) | 0, owner: T.o }, CIV_CLAIM); } // (a dug tunnel's end down in a cave, which has no portal: js/caves.js)
   const nearest = (arr, t) => {
     let best = Infinity, who = -1, tie = false;
     for (let p = 0; p < arr.length; p++) {
@@ -6700,7 +6702,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: S.res[t] === R_TITANIUM ? TI_BUILD : 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
   if (S.uc && ucDigAt(t)) return { ok: false, reason: 'You can\'t build here: a Tunneler is digging down.' };
-  if (S.ug && ugNatAt(t)) return { ok: false, reason: ugNatAt(t).deep ? `The way ${ucRow(j) ? 'up to the caves' : `down to ${ucThe()}`}: you can't build on it. Guard it from beside it.` : 'A natural opening down to a cave: you can\'t build on it. Guard it from beside it.' };
+  if (S.ug && ugNatAt(t)) return { ok: false, reason: ugNatAt(t).sh ? 'The way up to a tunnel portal: you can\'t build on it.' : ugNatAt(t).deep ? `The way ${ucRow(j) ? 'up to the caves' : `down to ${ucThe()}`}: you can't build on it. Guard it from beside it.` : 'A natural opening down to a cave: you can\'t build on it. Guard it from beside it.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
   if (def.colony && !labOn()) return { ok: false, reason: 'Upgrades are off in this game (game setup: Upgrades).' };
   if (def.refit && !refitOn()) return { ok: false, reason: 'Refits are only with Upgrades on Full (game setup: Upgrades).' };
@@ -7734,7 +7736,7 @@ function roadNet(who) {
     if (b.type !== 'ropeway') parentT[find(parentT, compT[t])] = find(parentT, compT[o]); // (a Viaduct, or a tunnel with road laid through it: TUNNEL)
   }
   // (a natural opening down to a cave with road up to it at both ends: anyone's)
-  if (S.ug) for (const T of S.tunnels || []) if (T.nat && !T.plug && comp[T.p[0]] >= 0 && comp[T.p[T.p.length - 1]] >= 0) {
+  if (S.ug) for (const T of S.tunnels || []) if (T.nat && !T.sh && !T.plug && comp[T.p[0]] >= 0 && comp[T.p[T.p.length - 1]] >= 0) {
     const t = T.p[0], o = T.p[T.p.length - 1];
     parent[find(parent, comp[t])] = find(parent, comp[o]);
     parentT[find(parentT, compT[t])] = find(parentT, compT[o]);
@@ -9588,9 +9590,11 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       (T.plug == null || (T.plug === 1 && T.nat === 1 && !T.deep)) && Number.isInteger(T.rl) && T.rl >= 0 && T.rl <= T.p.length && (T.lay == null || T.lay === 'road' || T.lay === 'rail') && (T.lw == null || id(T.lw)) && id(T.u) && (T.sp == null || id(T.sp)) &&
       (T.cv == null || (Array.isArray(T.cv) && T.cv.length <= 64 && T.cv.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isInteger) && c[0] >= 1 && c[0] <= c[1] && c[1] < T.p.length))) &&
       obj(T.h) && Object.keys(T.h).every((k) => /^\d+$/.test(k) && Number.isFinite(T.h[k]))))) bad();
-    if (o.drills != null && !(Array.isArray(o.drills) && o.drills.length <= 1024 && o.drills.every((d) => obj(d) && ['x', 'y', 't'].every((k) => Number.isFinite(d[k])) && owner(d.p)))) bad();
+    for (const k of ['fallN', 'fallV']) if (o[k] != null && !id(o[k])) bad();
+    if (o.falls != null && !(Array.isArray(o.falls) && o.falls.length <= 512 && o.falls.every((F) => obj(F) && id(F.id) && Array.isArray(F.c) && F.c.length <= 128 && F.c.every((c) => Array.isArray(c) && c.length === 4 && tile(c[0]) && c.every((v) => Number.isInteger(v) && v >= 0))))) bad();
+    if (o.drills != null && !(Array.isArray(o.drills) && o.drills.length <= 1024 && o.drills.every((d) => obj(d) && ['x', 'y', 't'].every((k) => Number.isFinite(d[k])) && owner(d.p) && (d.l == null || (id(d.tn) && Array.isArray(d.l) && d.l.length <= TUNNEL.most && d.l.every(tile)))))) bad();
     for (const u of o.bots) if (['tnI', 'tnF', 'tnR'].some((k) => u[k] != null && !id(u[k])) || ['tnS', 'tnT', 'fuelWait'].some((k) => u[k] != null && !Number.isFinite(u[k])) || (u.tnK != null && u.tnK !== 0 && u.tnK !== 1) || (u.bStat != null && typeof u.bStat !== 'string') ||
-      (u.task && u.task.type === 'bore' && !((u.task.r == null || (Array.isArray(u.task.r) && u.task.r.length <= TUNNEL.most && u.task.r.every(tile))) && (u.task.tn == null || id(u.task.tn)) && (u.task.e == null || u.task.e === 0 || u.task.e === 1) && ['up', 'at', 'pd'].every((k) => u.task[k] == null || (u.task[k] === 1 && (o.tunnels || []).some((T) => T.id === u.task.tn))) && (u.task.w == null || Number.isFinite(u.task.w)) && [0, 1, 2].includes(u.task.ph))) ||
+      (u.task && u.task.type === 'bore' && !((u.task.r == null || (Array.isArray(u.task.r) && u.task.r.length <= TUNNEL.most && u.task.r.every(tile))) && (u.task.tn == null || id(u.task.tn)) && (u.task.e == null || u.task.e === 0 || u.task.e === 1) && ['up', 'at', 'pd', 'to'].every((k) => (k === 'to' ? u.task[k] == null || tile(u.task[k]) : u.task[k] == null || (u.task[k] === 1 && (o.tunnels || []).some((T) => T.id === u.task.tn)))) && (u.task.wide == null || u.task.wide === 1) && (u.task.w == null || Number.isFinite(u.task.w)) && [0, 1, 2].includes(u.task.ph))) ||
       (u.task && u.task.type === 'tunlay' && !(id(u.task.tn) && id(u.task.at) && Number.isFinite(u.task.prog)))) bad();
     for (const b of o.buildings) if ((b.tun != null && !(b.type === 'portal' && id(b.tun))) || (b.end != null && b.end !== 0 && b.end !== 1)) bad();
   }
@@ -9942,8 +9946,8 @@ function railBeside(a, b, at = railAt) {
 function railNbrs(a) {
   const W = S.W, N = W * mapRows(), ai = a % W, out = [];
   for (const b of [ai > 0 ? a - 1 : -1, ai < W - 1 ? a + 1 : -1, a - W, a + W]) if (b >= 0 && b < N && railStep(a, b)) out.push(b);
-  if (S.bAt[a]) { const v = viaLink(a); if (v >= 0 && S.rail[v]) out.push(v); if (S.tunnels) { const r = tunRailLink(a); if (r >= 0 && railThru(r)) out.push(r); } } // (and through a tunnel with track laid inside: TUNNEL)
-  else if (S.ug && S.rail && S.rail[a]) { const r = tunRailLink(a); if (r >= 0) out.push(r); } // (down a natural opening with track at both ends: natRail)
+  if (S.bAt[a]) { const v = viaLink(a); if (v >= 0 && S.rail[v]) out.push(v); if (S.tunnels) { const r = tunRailLink(a); if (r >= 0 && (railThru(r) || (S.rail[r] && railThru(a)))) out.push(r); } } // (and through a tunnel with track laid inside: TUNNEL)
+  else if (S.ug && S.rail && S.rail[a]) { const r = tunRailLink(a); if (r >= 0 && (S.rail[r] || railThru(r))) out.push(r); } // (down a natural opening with track at both ends: natRail)
   return out;
 }
 

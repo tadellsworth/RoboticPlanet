@@ -195,6 +195,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     return e;
   };
   let expanded = 0;
+  const big = !!(S.ug && opts && opts.noTun);
   const most = opts?.maxExpanded || N;
   while (heap.size) {
     const cur = heap.pop();
@@ -248,6 +249,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         } else if (!canStep(cur, nt)) continue;
         if (ov && road[nt] && over[nt] && nt !== goal) { overpass(cur, nt, _DIRS[d], wall); continue; }
       }
+      if (big && S.cave[nt] === 3) continue; // (too big for a tunnel that is not extra large)
       if (safe && shut(cur, nt)) continue;
       const far = d < 4 ? 1 : 1.4142;
       let ng = gc + far * ((oneWay ? costOf(cur, dx, dy) : cc) + (tcS[nt] === gen ? tc[nt] : costOf(nt, dx, dy))) * 0.5 + wall;
@@ -269,8 +271,8 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     if (!bAt[cur]) {
       // (A natural opening down to a cave: anyone goes through, a road-bound robot where road runs up to it on both sides.)
       const nt = ugk && !level ? ugOpening(cur) : -1;
-      if (nt >= 0 && closed[nt] !== gen && !(safe && (safe[nt] & 1)) && (!roadOnly || ((road[cur] && road[nt]) || nt === goal))) {
-        const ng = gc + tunLen(ugNatAt(cur)) * (road[cur] && road[nt] ? ROAD_PREFERENCE / PAVE[1].speed : offMul);
+      if (nt >= 0 && closed[nt] !== gen && !(safe && (safe[nt] & 1)) && (!roadOnly || (tunRoad(ugNatAt(cur)) || nt === goal)) && !(opts && opts.noTun && ugNatAt(cur).sh && !ugNatAt(cur).wide)) {
+        const ng = gc + tunLen(ugNatAt(cur)) * (tunRoad(ugNatAt(cur)) ? ROAD_PREFERENCE / PAVE[1].speed : offMul);
         if (stamp[nt] !== gen || ng < g[nt]) { stamp[nt] = gen; g[nt] = ng; from[nt] = cur; heap.push(nt, ng + h(nt % W, (nt / W) | 0)); }
       }
       continue; // (the rest: ways across from a building the bot goes through)
@@ -302,7 +304,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     // at road cost with road laid through it, else as off-road ground (closed to road-bound ones).
     if (S.tunnels && S.bAt[cur] && who !== undefined) {
       const T = tunAt(cur, who);
-      if (T && !(opts && opts.noTun) && (!roadOnly || tunRoad(T)) && !(level && tunCave(T))) {
+      if (T && !(opts && opts.noTun && !T.wide) && (!roadOnly || tunRoad(T)) && !(level && tunCave(T))) {
         const nt = tunOther(T, cur);
         if (closed[nt] !== gen && !(safe && (safe[nt] & 1))) {
           const ni = nt % W, nj = (nt / W) | 0;
@@ -481,7 +483,7 @@ function walkTimes(goal, who, cap, maxTiles, visit) {
       // (a tunnel of its own: as long as the tunnel, at road pace with road laid through it, else off-road: TUNNEL)
       const T = S.tunnels && who !== undefined ? tunAt(cur, who) : null;
       if (T) reach(cur, tunOther(T, cur), gc + (tunLen(T) * inv) / (tunRoad(T) ? PAVE[1].speed : OFFROAD_SLOW));
-    } else if (S.ug) { const nt = ugOpening(cur); if (nt >= 0) reach(cur, nt, gc + (tunLen(ugNatAt(cur)) * inv) / (road[cur] && road[nt] ? PAVE[1].speed : OFFROAD_SLOW)); } // (a natural opening down to a cave)
+    } else if (S.ug) { const nt = ugOpening(cur); if (nt >= 0) reach(cur, nt, gc + (tunLen(ugNatAt(cur)) * inv) / (tunRoad(ugNatAt(cur)) ? PAVE[1].speed : OFFROAD_SLOW)); } // (a natural opening down to a cave)
   }
   return seen;
 }

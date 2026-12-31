@@ -3575,6 +3575,7 @@ function initKeyboard() {
     if (R.mode === 'strike' && (k === 'b' || k === 'n')) { e.preventDefault(); setStrikeKind(k === 'n' ? 'napalm' : 'bomb'); return; }
     // Planning a Bore: Backspace takes the last point back (js/tunnel.js).
     if (R.mode === 'bore' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); boreUndo(); return; }
+    if (R.mode === 'bore' && k === 'x' && S.ug) { e.preventDefault(); boreSize(); return; } // (Normal or Extra large)
     if (R.mode === 'hublink' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); linkBack(); return; } // (choosing where a rail link goes: js/hubs-ui.js)
     // In the Terraform mode a tool's letter switches to it (R, L, F, H, C: js/terraform.js).
     const pans = keyPans(k); // (a letter the player has given to moving the map does only that: js/keys.js)
@@ -4036,7 +4037,7 @@ function onMapCommand(i, j, wx, wy, done) {
   // Your Tunneler, its panel open: right-click ground to drive it there (through your tunnels too).
   if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].tunneler) {
     act('park', [[fpick.id], i, j], (n) => {
-      if (!n) { sfx('error'); toast(fpick.tnF ? 'It is underground cutting a tunnel: Stop it first.' : 'It can\'t drive there: right-click open ground.', 'warn'); return; }
+      if (!n) { sfx('error'); toast(fpick.tnF ? 'It is underground cutting a tunnel: Pause it first.' : 'It can\'t drive there: right-click open ground.', 'warn'); return; }
       sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
       refreshSheet();
     });
@@ -4204,7 +4205,7 @@ function onMapCommand(i, j, wx, wy, done) {
     }
     if (!n && tuns.length && tuns.length === rest.length) {
       sfx('error');
-      toast(tuns.some((v) => v.tnF) ? 'The Tunneler is underground cutting a tunnel: press Stop on its panel first.' : 'The Tunneler can\'t drive there: right-click open ground it can reach.', 'warn');
+      toast(tuns.some((v) => v.tnF) ? 'The Tunneler is underground cutting a tunnel: press Pause on its panel first.' : 'The Tunneler can\'t drive there: right-click open ground it can reach.', 'warn');
       return;
     }
     if (!n) {
@@ -7362,7 +7363,8 @@ function startAim(silo, mode) {
   const avail = Math.max(120, Math.min(R.w - 16, bottom - top));
   R.cam.z = clamp(avail / (2 * range + 2), Math.max(minZoom(), onTouch() ? AIM_TILE : 0), maxZoom());
   const sc = ray ? bCentre(silo) : { x: silo.x + 0.5, y: silo.y + 0.5 };
-  centerOn(sc.x, sc.y + (R.h / 2 - (top + bottom) / 2) / R.cam.z);
+  const low = ray && typeof ugOn === 'function' && ugOn() ? S.ug.k : 0; // (a Quake aimed from below: the view stays there)
+  centerOn(sc.x, low + sc.y + (R.h / 2 - (top + bottom) / 2) / R.cam.z);
 }
 const AIM_TILE = 20;
 
@@ -7419,7 +7421,7 @@ function showAimBanner(problem) {
     const deep = UI.aimMode === 'deep', T = sunderTime(silo);
     html += R.aim
       ? (deep ? `<b>${silo.sOn ? 'Turn the Ray here?' : 'Strike the Deep here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s (everyone hears it), then fires.`} In the ${SUNDER.deep}-tile circle every Murmur tunnel caves in, the exits are sealed for ${SUNDER.sealNights} nights and the nests are damaged and don't raid the next night. Other nests nearby attack the Ray that night.`
-        : `<b>${silo.sOn ? 'Turn the Quake here?' : 'Quake here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s. Everyone sees a ring here ${SUNDER.warn} s before it hits.`} In the ${SUNDER.quake}-tile circle, buildings lose ${Math.round(SUNDER.dmg * 100)}% of their armor (never below ${Math.round(SUNDER.floor * 100)}%, including your own) and crack, roads and track crack, and robots are stunned. A Shield Dome doesn't stop it.`)
+        : `<b>${silo.sOn ? 'Turn the Quake here?' : 'Quake here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s. Everyone sees a ring here ${SUNDER.warn} s before it hits.`} In the ${SUNDER.quake}-tile circle, buildings lose ${Math.round(SUNDER.dmg * 100)}% of their armor (never below ${Math.round(SUNDER.floor * 100)}%, including your own) and crack, roads and track crack, and robots are stunned. A Shield Dome doesn't stop it.${S.ug ? ` Below, dug tunnels in the circle collapse, and a cave's roof falls in within ${SUNDER.fall} tiles of the middle: robots there are lost.` : S.tunnels && S.tunnels.length ? ' Dug tunnels in the circle collapse.' : ''}`)
       : deep ? `Tap a spot anywhere on the map: the ${SUNDER.deep}-tile circle where the Murmur's tunnels cave in.` : `Tap a spot inside the ring (${SUNDER.range} tiles from the Ray): the ${SUNDER.quake}-tile circle the Quake lands on.`;
     showBanner(html + (R.aim && onTouch() ? ' Drag the crosshair to move it.' : ''), R.aim ? (silo.sOn ? 'Aim here' : deep ? 'Strike' : 'Quake') : null, 'Cancel');
     return;
@@ -9943,6 +9945,7 @@ function sheetSpot() {
   if (k === 'gem') { if (!S.geode || !id) return null; const [x, y] = gemPlace(id - 1); return { x, y }; } // (js/geode-orders-ui.js)
   if (k === 'terr') { const m = S.terr && S.terr.m[id - 1]; return m ? { x: m.x + 0.5, y: m.y + 0.5 } : null; }
   if (k === 'cave') { const c = S.ug && S.ug.c[id - 1]; return c ? { x: c.x + 0.5, y: c.y + (ugOn() ? S.ug.k : 0) + 0.5 } : null; } // (js/hubs-ui.js)
+  if (k === 'tunnel') return UI.tunTile >= 0 ? { x: (UI.tunTile % S.W) + 0.5, y: ((UI.tunTile / S.W) | 0) + 0.5 } : null; // (js/tunnel.js)
   if (k === 'ucway') { const T = (S.tunnels || []).find((o) => o.id === id), t = T ? T.p[UI.ucWay && !UI.ucWay.up ? 0 : 1] : -1; return t >= 0 ? { x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 } : null; } // (js/deep-ui.js)
   if (k === 'core') { const c = typeof coreById === 'function' && coreById(id); return c ? { x: c.x, y: c.y } : null; } // (js/shaker-ui.js)
   if (k === 'bridge') { const B = S.orb && S.orb.br[id]; return B ? { x: (B.x0 + B.x1 + 1) / 2, y: (B.y0 + B.y1 + 1) / 2 } : null; } // (Orbital platforms: the middle of the bridge)
@@ -10438,7 +10441,7 @@ function openBuildingSheet(b) {
   const def = BDEFS[b.type];
   const mine = b.owner === ME && !megaDark(b); // (a megastructure knocked out or offline: nothing to command, see megaParts)
   R.selected = b.id; R.selTile = -1; UI.selBot = 0;
-  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : spaceMap() && b.type === 'dropost' ? SPACE_DROPOST : b.type === 'mine' && advOn() ? TI_MINE : def.desc;
+  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : def.portal && !mine && foes(b.owner, ME) ? 'One end of an enemy tunnel. Their robots come out here.' : S.ocean ? seaDesc(def.desc) : spaceMap() && b.type === 'dropost' ? SPACE_DROPOST : b.type === 'mine' && advOn() ? TI_MINE : def.desc;
   const style = !mine && b.type === 'lander' && S.players[b.owner] && S.players[b.owner].ai && isDoctrine(S.players[b.owner].style) && S.players[b.owner].style;
   if (style && S.mode !== 'colony' && !S.mission) desc += ` <b>${docLabel(style)}:</b> it ${PERSONALITIES[style].desc}.`;
   if (!mine && b.type === 'lander' && S.mission && captureLocked(b, ME)) desc += ' <b>Finish your other goals first.</b> Until then it can\'t drop below 1 armor.';
@@ -13436,6 +13439,8 @@ function refreshSheet() {
     refreshTerrSheet(); // (js/territories-ui.js)
   } else if (UI.sheetKind === 'cave') {
     refreshCaveSheet(); // (js/hubs-ui.js)
+  } else if (UI.sheetKind === 'tunnel') {
+    refreshTunSheet(); // (js/tunnel.js)
   } else if (UI.sheetKind === 'ucway') {
     ucxWayRefresh(); // (js/deep-ui.js)
   } else if (UI.sheetKind === 'core') {

@@ -71,6 +71,7 @@ const s2 = run(c1, `${NEW}
   const o = S.ug.c.find((c) => c !== G.C && !c.op), W = S.W, f = ugFold(ugTiles(o).filter((t) => !tunEndWhy(t))[0]);
   // (they hear a bore to another cave from a building near its face; it breaks in a while later, with nothing of theirs near its ends)
   const T = { id: ++S.tunN, o: 0, p: [G.s, G.s + 1, f + S.ug.k * W], d: 1, acc: 0, fu: 0, a: 0, b: 0, op: 0, rd: 0, rl: 0, cv: null, u: 0, sp: 0, h: { 1: S.time } };
+  T.a = addBuilding(0, 'portal', G.s % W, (G.s / W) | 0, true).id; getE(T.a).tun = T.id; // (a dig with no portal is dropped: tunSweep)
   S.tunnels.push(T); step(5); const before = o.kn[1];
   T.op = 1; T.d = 3; step(2);
   return { before, after: o.kn[1], me: o.kn[0] };

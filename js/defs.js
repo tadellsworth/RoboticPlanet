@@ -300,10 +300,10 @@ const BOTS = {
     desc: 'A slow, long-range gun robot. It charges for a moment (you see a glint at the muzzle), then fires one heavy slug up to 5 tiles at where its target was. The slug goes through every enemy robot in that line, and through a Bulwark\'s shield into the Bulwark. A fast robot can dodge it. It reloads slowly. Each Ammo is two slugs, and it holds four. Up close it has only a weak sidearm: Skirmishers counter it.' },
   // The giant (`jugg`: JUGG, js/juggernaut.js): Titanium on only. An army robot with its own guns, too big for any building.
   juggernaut: { name: 'Ironback', plural: 'Ironbacks', speed: WARBOT_SPEED * 0.5, hp: 100, war: true, army: true, jugg: true, parts: 8, range: 4.5, mag: 20, ammoShots: 2,
-    desc: 'A giant walking war robot, worth about nine warbots in a fight. Its heavy gun reaches 5 tiles, hits every enemy robot in a small circle and hurts a Harrow. A Harrow it shoots goes after it and leaves your buildings alone. Alone it takes about a third off a Harrow. Four light guns protect its front and sides. It climbs a cliff one level high in about 10 seconds, but it can\'t shoot while it climbs and takes half as much damage again. It carries up to 16 Plate and gives it to your robots near it. It needs no charging. It is slow, and slow to turn. Railgunners (70% more damage), Bulwarks, Mortar Pits, Missiles and robots attacking from behind counter it. It takes 16 Titanium. A colony can have two, and each takes four places under the robot limit. It can\'t enter buildings, Tunnels, Troop Carriers or trains.' },
+    desc: 'A giant walking war robot, worth about nine warbots in a fight. Its heavy gun reaches 5 tiles, hits every enemy robot in a small circle and hurts a Harrow. A Harrow it shoots goes after it and leaves your buildings alone. Alone it takes about a third off a Harrow. Four light guns protect its front and sides. It climbs a cliff one level high in about 10 seconds, but it can\'t shoot while it climbs and takes half as much damage again. It carries up to 16 Plate and gives it to your robots near it. It needs no charging. It is slow, and slow to turn. Railgunners (70% more damage), Bulwarks, Mortar Pits, Missiles and robots attacking from behind counter it. It takes 16 Titanium. A colony can have two, and each takes four places under the robot limit. It can\'t enter buildings, Troop Carriers, trains or tunnels that aren\'t extra large.' },
   // The colony's own Harrow (`shaker`: SHAKER, js/deep.js), as big (`jugg`: too big for any building): from a Core Works only.
   earthshaker: { name: 'Earthshaker', plural: 'Earthshakers', speed: WARBOT_SPEED * 0.4, hp: 200, war: true, army: true, jugg: true, shaker: true, range: 2.1,
-    desc: 'A giant war machine built around a Harrow\'s core. It slams the ground: that stuns and hurts every enemy robot within 3 tiles, and breaks the Walls and buildings there. It walks straight through enemy Walls and smashes the buildings it passes. Small arms do about a third of their damage to it. Railgunners, Torches, Mortar Pits and Missiles hurt it badly. It is slow, has no gun, and is too big for tunnels and caves. A colony can have one, and each needs a new core.' },
+    desc: 'A giant war machine built around a Harrow\'s core. It slams the ground: that stuns and hurts every enemy robot within 3 tiles, and breaks the Walls and buildings there. It walks straight through enemy Walls and smashes the buildings it passes. Small arms do about a third of their damage to it. Railgunners, Torches, Mortar Pits and Missiles hurt it badly. It is slow, has no gun, and fits only through extra large tunnels. A colony can have one, and each needs a new core.' },
   // The four callsigns' special units (`special`: CONT_UNITS, js/contingency-units.js): one each, in a Contingency battle only,
   // from the Bot Foundry. They have no gun: ordered like warbots, they go behind the army and do their own work.
   quartermaster: { name: 'Quartermaster', plural: 'Quartermasters', speed: WARBOT_SPEED * 1.1, hp: 50, war: true, army: true, special: true, range: 0.01, parts: 5,
@@ -902,9 +902,10 @@ const CAVE = { len: 3, time: 14 };
  * `most` bounds a route's tiles (no limit in play: longer than any map is wide). `walk`: a tile of tunnel with no road
  * costs routes as a tile of open ground. Done cutting, the Tunneler drives like any robot (through its tunnels too); one
  * that broke through on a foe's land drives back through to the entrance unless given another order, and its Back
- * through tunnel order takes it through the tunnel whose portal is within `backNear` tiles.
+ * through tunnel order takes it through the tunnel whose portal is within `backNear` tiles. A person hears a dig from `near`
+ * tiles and sees the tiles it cut there (`live`: seconds after the last one it still counts as at work; `again`: told anew).
  */
-const TUNNEL = { soil: 20, rock: 35, fuel: 1, stone: 1, spoilCap: 12, entry: 6, hear: 6, alertEvery: 40, fuzz: 3, lay: 3, blast: 1.2, mark: 4, markFor: 180, most: 1200, portalArmor: 30, backNear: 6 };
+const TUNNEL = { soil: 20, rock: 35, fuel: 1, stone: 1, spoilCap: 12, entry: 6, hear: 6, alertEvery: 40, fuzz: 3, lay: 3, blast: 1.2, mark: 4, markFor: 180, most: 1200, portalArmor: 30, backNear: 6, near: 10, live: 45, again: 120, wideFuel: 2, wideTime: 1.6 };
 const SAP = { most: 30, reach: 30, dig: 8, hear: 1, tremorEvery: 20, tremorFuzz: 2, exitArmor: 20, cost: 0.6 };
 const SEA_MIN = 20, FERRY_SEATS = 6, FERRY_WAIT = 5, FERRY_GIVEUP = 90, FERRY_COST = 1.4, FERRY_BOARD = 8;
 /** A Ferry founding a Port on another shore (orderFoundPort): the kit it loads at its Port, the land the new Port claims, the Workers it takes. */
@@ -1747,6 +1748,7 @@ const CMD = { size: { guns: 9, foes: 14, odds: 1.3, go: 1.15 }, style: [{ odds: 
   reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
   fallen: { guard: 0.35, near: 9, there: 0.6, most: 120, lead: [2, 6] }, // (Fall back to a line, cmdFallen)
   escort: { snap: 3, step: 3, one: 15, most: 160, look: 10, see: 14, meet: 5, band: 8, party: 6, parties: 4, apart: 16, turn: 20, answer: 2.4, edge: 1.3 }, // (cmdRoad, cmdEscort)
+  area: { rad: [3, 20], tiles: [9, 1300], pts: 24, see: 8, party: 5, parties: 6, room: 45, turn: 20, big: 60 }, // (Defend an area, cmdArea: a circle's radius, the ground in it, the points of a drawn one; `see` tiles round it are watched; parties of about `party`, one for each `room` tiles, laid out again every `turn` s; `big`: tiles a robot, more is a lot)
   adv: { stride: 6, far: 11, near: 3.5, party: 7, least: 4, lanes: 4, piece: 13, merge: 3.5, half: [0.3, 3.5, 9], gap: 0.42, detour: 14, look: 13, by: 7, by2: 3.5, join: 14, help: [18, 0.8], form: 6.5, off: 9.5, easy: 2, few: 0.25, close: 5, fit: [0.62, 0.4], rest: 60, there: 0.75, stuck: 12,
     level: [90, 1.5], back: [12, 9, 7], out: [0.75, 0.55, 0.4], dare: [1.05, 0.9, 0.7], safe: 8.5, cool: 60, near2: 10, pace: 1.6, tail: 3, clear: 9, bait: [6, 30], stand: [3.3, 5.1], fore: 0.4, met: 1.7 },
   drawn: { most: 40, least: 3, step: 4, snap: 2, look: 2000, walk: 100, ahead: 5, bend: [1.3, 3], join: 0.5, far: 240, tired: 180, shut: [1.45, 2.5], legs: 4, in: 3.5 },
@@ -1939,9 +1941,9 @@ const CAVES = {
 /** Does map type `shape` (or, with none given, the current game's) have the caves (Hollowgate)? */
 function cavesShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (typeof S !== 'undefined' && S && S.settings && S.settings.shape) || 0 : shape || 0]; return !!(P && P.caves); }
 /** Is tile t inside the caves of Hollowgate (S.cave 1)? Missiles, bombs and aircraft don't reach it, nothing grows there, the sky's weather stays out. */
-function caveTile(t) { return !!(typeof S !== 'undefined' && S && S.cave && S.cave[t] === 1); }
+function caveTile(t) { return !!(typeof S !== 'undefined' && S && S.cave && (S.cave[t] === 1 || S.cave[t] > 2)); } // (3, 4: a tunnel dug as floor, js/caves.js)
 /** Is the point (x, y) (tile units, anywhere on a tile) inside the caves? */
-function caveAt(x, y) { return !!(S && S.cave && x >= 0 && y >= 0 && x < S.W && y < (S.ug ? S.ug.rows : S.H) && S.cave[(y | 0) * S.W + (x | 0)] === 1); }
+function caveAt(x, y) { return !!(S && S.cave && x >= 0 && y >= 0 && x < S.W && y < (S.ug ? S.ug.rows : S.H) && caveTile((y | 0) * S.W + (x | 0))); }
 /** Is tile t the wall between the caves and the surface (rock no road tunnels through)? */
 function caveWall(t) { return !!(S && S.cave && S.cave[t] === 2); }
 /**
@@ -2412,11 +2414,12 @@ const GUP_ANSWER = 'Signal acknowledged. Source unidentified. Further instructio
  * night every nest within `lure` tiles sends its packs at it first, `packMul` times bigger (Active; normal size on
  * Quiet: b.sLure). In the Hollow every blow also brings `rocks` rocks down from the roof inside its circle. Opens `at`
  * s into a free-play game (at once in a mission that teaches it). One per colony; everywhere, on Argos (no Murmur) a
- * Quake weapon only. Its cracks on the ground show for `scar` s (S.sunders keeps the last `keep` blows).
+ * Quake weapon only. Below ground (js/caves.js, quakeBelow) a Quake caves in every dug tunnel in its circle and brings a cave's roof down
+ * within `fall` tiles of its middle. Its cracks on the ground show for `scar` s (S.sunders keeps the last `keep` blows).
  */
 const SUNDER = { at: 1080, charge: 60, reactorCharge: 40, reload: 300, reactorReload: 240, gens: 2, reach: 4, genFuel: 30, uranium: 1,
   deep: 16, quake: 5, range: 30, warn: 20, dmg: 0.4, floor: 0.1, baseDmg: 0.2, stun: 4, crackWork: 0.5, crackSpeed: 0.5, wallTakes: 2,
-  nestHit: 1 / 3, sealNights: 2, lure: 40, packMul: 1.5, speed: 10, travelMin: 1.5, travelMax: 6, mend: 4, rocks: 3, scar: 300, keep: 8, stroke: 0.55 };
+  nestHit: 1 / 3, sealNights: 2, lure: 40, packMul: 1.5, speed: 10, travelMin: 1.5, travelMax: 6, mend: 4, rocks: 3, scar: 300, keep: 8, stroke: 0.55, fall: 3 };
 /*
  * The Deep Core (BDEFS.deepcore; the owner's look A, the Headframe, Nov 21 2026): a 3 x 3 winding tower over a shaft that
  * goes deeper by itself while it has power, bringing up Ore, then Crystal, then a little Uranium, and never running dry.
@@ -2986,7 +2989,7 @@ const BDEFS = {
   },
   sunder: {
     name: 'Sundering Ray', short: 'Ray',
-    desc: 'Attacks through the ground, 3 by 3 tiles. Its panel has two attacks. Strike the Deep (only with the Murmur on): aim anywhere. Within 16 tiles, all Murmur tunnels cave in, all tunnel exits are sealed for 2 nights, every nest loses a third of its armor and sends no raid the next night, and any Sapper underground dies. Quake: aim within 30 tiles of it. A ring on the ground warns everyone for 20 seconds. Then, within 5 tiles, buildings lose 40% of their full armor but never drop below 10% (a Command Base or Keep loses half as much), and they work at half speed until fully repaired. Roads and track there are half as fast until a Worker repairs them, Walls take double damage until repaired, and robots are stunned for 4 seconds. It winds up for 60 seconds before each attack, and every colony is warned. It needs 2 Generators with Fuel within 4 tiles (they burn Fuel fast while it winds up) or a Nuclear Reactor there with 1 Uranium an attack (40 s wind-up). It takes 5 minutes to reload. A Shield Dome does not stop it. The night after an attack, Murmur nests within 40 tiles attack it first, in bigger packs. One per colony. Opens 18 minutes into a game.',
+    desc: 'Attacks through the ground, 3 by 3 tiles. Its panel has two attacks. Strike the Deep (only with the Murmur on): aim anywhere. Within 16 tiles, all Murmur tunnels cave in, all tunnel exits are sealed for 2 nights, every nest loses a third of its armor and sends no raid the next night, and any Sapper underground dies. Quake: aim within 30 tiles of it. A ring on the ground warns everyone for 20 seconds. Then, within 5 tiles, buildings lose 40% of their full armor but never drop below 10% (a Command Base or Keep loses half as much), and they work at half speed until fully repaired. Roads and track there are half as fast until a Worker repairs them, Walls take double damage until repaired, and robots are stunned for 4 seconds. It reaches the caves right below too: dug tunnels in the circle collapse, and a cave\'s roof falls in within 3 tiles of the middle. It winds up for 60 seconds before each attack, and every colony is warned. It needs 2 Generators with Fuel within 4 tiles (they burn Fuel fast while it winds up) or a Nuclear Reactor there with 1 Uranium an attack (40 s wind-up). It takes 5 minutes to reload. A Shield Dome does not stop it. The night after an attack, Murmur nests within 40 tiles attack it first, in bigger packs. One per colony. Opens 18 minutes into a game.',
     cost: { cement: 50, alloy: 30, chip: 12, crystal: 8 }, sunder: true, mega: true, foot: 3, armor: 90, buildTime: 240, war: true,
   },
   city: {
@@ -3432,12 +3435,12 @@ const PERSONALITIES = {
     grace: 0.6, threshold: 0.8, army: 1.35, armyFrom: 0.4, raids: 0.6,
   },
   tycoon: {
-    name: 'Architect', plain: 'tycoon', noun: 'an Architect', desc: 'builds a big economy first, then fires Missiles at you (or a nuclear missile, in a Nuclear race)',
-    tag: 'a big economy, then Missiles',
+    name: 'Architect', plain: 'tycoon', noun: 'an Architect', desc: 'builds a big economy first, and in some games fires Missiles at you (or a nuclear missile, in a Nuclear race)',
+    tag: 'a big economy, sometimes Missiles',
     quote: 'When the colonists come, they\'ll find a city. Mine.',
-    play: 'Builds the biggest economy: its robots work 15% faster, it adds Smelters and Chip Fabs, and later a Trade Terminal at a Trade Post. That economy pays for a steady army. Once it has two Outposts, its Bot Foundry and a few warbots and Workers to spare (usually 8 to 14 minutes in, at Colonist level), it builds a Missile Factory, then up to three Silos. It builds Arrival City only after the first Silo stands. Up to four turrets guard its base, and its army mixes Skirmishers, Arc Casters and Railgunners.',
-    tip: 'its Silos take time and Alloy. Attack before they are ready, or capture them.',
-    weak: 'Its Silos take time, and Alloy it could spend on warbots. Attack before they are ready, or capture them. Spread your buildings out so one Missile can\'t hit many.',
+    play: 'Builds the biggest economy: its robots work 15% faster, it adds Smelters and Chip Fabs, and later a Trade Terminal at a Trade Post. That economy pays for a steady army. In some games it also builds a Missile Factory and up to three Silos, usually after 15 minutes. In most games it fires no Missiles. It builds Arrival City after its first Silo, or after 18 minutes if it has none. Up to four turrets guard its base, and its army mixes Skirmishers, Arc Casters and Railgunners.',
+    tip: 'its economy gets stronger over time. Attack early. If it builds a Silo, capture or destroy it.',
+    weak: 'Its economy gets stronger over time, so attack early. If it builds a Silo, capture or destroy it. Spread your buildings out so one Missile can\'t hit many.',
     voice: {
       attack: ['I\'ve paved more road this year than your Sponsor did in a century.', 'When the colonists come, they\'ll find a city. Mine.',
         'Your layout is inefficient. Allow me.', 'Zoning review complete. You are not in the plan.'],

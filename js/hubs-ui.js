@@ -55,7 +55,8 @@ function linkNet() {
   for (const s of all) if (s.v > 0) out.c[s.v].st.push(s);
   for (const s of all) if (s.v > 0) for (const o of all) if (o.v !== s.v && o.v >= 0 && s.n.some((k) => o.n.includes(k)) && !out.c[s.v].to.some((q) => q[0] === o.v && (o.v || linkName(0, q[1]) === linkName(0, o.t)))) out.c[s.v].to.push([o.v, o.t]);
   for (const T of S.tunnels || []) {
-    const ends = [T.p[0], T.p[T.p.length - 1]].map(hubLevel), railed = T.nat ? S.rail && ends.some((v, k) => S.rail[k ? T.p[T.p.length - 1] : T.p[0]] && v >= 0) : T.o === me && T.op && T.rl > 0 && T.rl >= tunIn(T);
+    if (T.sh) continue; // (a dug tunnel's way up to its portal: the tunnel itself counts)
+    const ends = [T.p[0], T.p[T.p.length - 1]].map(hubLevel), railed = T.nat ? S.rail && ends.some((v, k) => S.rail[k ? T.p[T.p.length - 1] : T.p[0]] && v >= 0) : T.o === me && T.op && (T.wk ? tunRail(T) || (!tunOpen(T) && wkLine(T).some((t) => S.rail[t])) : T.rl > 0 && T.rl >= tunIn(T));
     if (me < 0 || !railed || !ends.some((v) => v > 0)) continue;
     const open = tunOpen(T);
     if (!open) out.cut.add(T.id);
@@ -219,7 +220,7 @@ function linkFit() {
   const F = UI.link, P = F && F.P;
   if (!P) return;
   const l = [F.fix, F.pick, ...P.bore, ...P.ends, ...P.stations].filter((t) => t >= 0).map((t) => linkXY(t, R.ug)), dy = R.ug ? 0 : S.ug.k;
-  for (const q of ugShapes().list) if ([P.from, P.to].some((E) => E && E.cave === q.c.id)) l.push([q.x0, q.y0 - dy - 1], [q.x1, q.y1 - dy]); // (all of a cave it joins, its name above it)
+  for (const q of ugShapes().own) if ([P.from, P.to].some((E) => E && E.cave === q.c.id)) l.push([q.x0, q.y0 - dy - 1], [q.x1, q.y1 - dy]); // (all of a cave it joins, its name above it)
   for (const E of [P.from, P.to]) if (E && E.rough && E.cave) { const p = ugPatch(S.ug.c[E.cave - 1]), y = p.y + (R.ug ? S.ug.k : 0); l.push([p.x - p.r, y - p.r], [p.x + p.r, y + p.r]); }
   const x0 = Math.min(...l.map((p) => p[0])) - 1.5, x1 = Math.max(...l.map((p) => p[0])) + 1.5, y0 = Math.min(...l.map((p) => p[1])) - 1.5, y1 = Math.max(...l.map((p) => p[1])) + 1.5;
   const top = 150, bot = isWide() ? 285 : 200, side = isWide() ? 70 : 20, w = Math.max(200, R.w - side * 2), h = Math.max(160, R.h - top - bot), z = R.cam.z;
@@ -361,7 +362,7 @@ function linkRow(h, go) {
   const arm = UI.linkArm === h.id && performance.now() - UI.linkArmAt <= 4000;
   return `<div class="lk-live"><div class="ev-head"><b>Linking ${esc(linkWay(h).replace(/^Your/, 'your'))}</b></div>
     <div class="lk-bar"><i style="width:${Math.round(h.frac * 100)}%"></i></div>
-    <div class="lk-foot"><span class="ev-desc">${esc(h.text)}${h.wait ? `. <span class="lk-wait">It waits: ${esc(h.wait)}.</span>` : ''}</span>${h.wait && h.fix ? `<button class="btn small" data-lkfix="${h.id}">${esc(h.fix.label)}</button>` : go ? `<button class="btn small" data-lkgo="${h.id}">Go</button>` : ''}<button class="btn small" data-lkoff="${h.id}">${arm ? 'Sure?' : 'Call off'}</button></div></div>`;
+    <div class="lk-foot"><span class="ev-desc">${esc(h.text)}${h.wait ? `. <span class="lk-wait">It waits: ${esc(h.wait)}.</span>` : ''}</span>${h.wait && h.fix ? `<button class="btn small" data-lkfix="${h.id}">${esc(h.fix.label)}</button>` : go ? `<button class="btn small" data-lkgo="${h.id}">Go</button>` : ''}<button class="btn small" data-lkpause="${h.id}">${h.pz ? 'Resume' : 'Pause'}</button><button class="btn small" data-lkoff="${h.id}">${arm ? 'Sure?' : 'Call off'}</button></div></div>`;
 }
 /** On a Tunneler's panel (tunBotSync): the link it is at work on, with Call off (its Stop, there). True if there is one. */
 function linkBotInfo(u) {
@@ -373,6 +374,7 @@ function linkBotInfo(u) {
 function linkBind(el) {
   const of = (id) => hubsOf(ME).find((h) => h.id === id);
   for (const b of el.querySelectorAll('[data-lkoff]')) b.onclick = (e) => { e.stopPropagation(); linkOff(+b.dataset.lkoff, b); };
+  for (const b of el.querySelectorAll('[data-lkpause]')) b.onclick = (e) => { e.stopPropagation(); const h = of(+b.dataset.lkpause); if (h) act('hubPause', [h.id, !h.pz], (r) => { if (r && r.why) { sfx('error'); toast(r.why, 'warn'); } else sfx('order'); UI.hudT = 0; refreshSheet(); }); };
   for (const b of el.querySelectorAll('[data-lkfix]')) b.onclick = () => { const h = of(+b.dataset.lkfix); if (h) linkFix(h.fix); };
   for (const b of el.querySelectorAll('[data-lkgo]')) b.onclick = () => { const h = of(+b.dataset.lkgo); if (h) { const [x, y] = linkXY(linkMid(h), 1); sfx('click'); centerOn(x, y); } };
 }
@@ -486,7 +488,7 @@ function linkPlanDraw(ctx, ox, oy, z, v0, v1) {
     // The caves you know: on the surface a faint outline of each, and everywhere the two ends lit.
     const pick = F.P && (F.to ? F.P.from : F.P.to), over = linkHover();
     ctx.save(); ctx.translate(ox, oy - (below ? 0 : S.ug.k * z)); ctx.scale(z, z); ctx.lineJoin = 'round';
-    for (const q of ugShapes().list) {
+    for (const q of ugShapes().own) {
       const lit = q.c.id === F.cave || (pick && q.c.id === pick.cave), hot = q.c === over;
       if (below && !lit && !hot) continue;
       if (!below) { ctx.fillStyle = lit ? 'rgba(10,8,4,0.34)' : 'rgba(10,8,4,0.2)'; ctx.fill(q.path, 'evenodd'); }
@@ -560,7 +562,7 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     if (!below && !F && !(v === 1 && z >= 16)) continue; // (on the surface: only hollow ground's own tag)
     if (!v || z < 7) continue;
     if (v === 1) { const p = ugPatch(c), q = worldToScreen(p.x, p.y + (below ? k : 0)), f = clamp(z * 0.34, 11, 17); if (z >= 16) R.linkHit.push({ c, x: q.x - f * 9, y: q.y - f, w: f * 18, h: f * 2 }); else linkPill(ctx, { c }, q.x, q.y, 11, '', ''); continue; }
-    const s = ugShapes().list.find((q) => q.c === c);
+    const s = ugShapes().own.find((q) => q.c === c);
     if (!s || s.x1 < v0.x - 2 || s.x0 > v1.x + 2 || s.y1 + (below ? 0 : -k) < v0.y - 2 || s.y0 + (below ? 0 : -k) > v1.y + 3) continue;
     const pick = !!F && !!F.P && c.id === (F.to ? F.P.from : F.P.to)?.cave, Q = N.c[c.id], mark = Q.cuts.length ? 'cut' : Q.to.length ? 'ok' : '', f = clamp(z * 0.4, 11, 15);
     const word = pick && F.mine && !F.P.why && F.P.via ? 'click again to link' : mark === 'cut' ? (Q.to.length ? `cut off from ${Q.cuts[0].name}` : 'cut off') : '', half = linkPillWide(ctx, linkPillName({ c }), f, mark, word).w / 2;
@@ -638,6 +640,10 @@ function linkNameTap(i, j, wx, wy) {
   const hit = linkHitAt(wx, wy), t = ugOn() && inMap(i, j) ? tIdx(i, j) : -1;
   const way = hit ? hit.way && { T: hit.way, up: hit.up } : t >= 0 && !(UI.sel && UI.sel.length) && !S.bots.some((u) => !u.dead && !u.inside && dist2(u.x, u.y, wx, wy) < 0.16) ? ucxWayAt(t) : null;
   if (way) { sfx('click'); ucxWaySheet(way.T, way.up); return true; }
+  if (!hit && t >= 0 && wkOn(t) && !S.bAt[t] && ugKnownAt(i, j) && !(UI.sel && UI.sel.length) && !(UI.sheetKind === 'tunnel' && UI.tunTile === t && (S.road[t] || (S.rail && S.rail[t]))) && !S.bots.some((u) => !u.dead && !u.inside && dist2(u.x, u.y, wx, wy) < 0.36)) { // (the floor of a dug tunnel: js/tunnel.js; clicked again, its road or track)
+    const l = wkAt(t), T = l.find((q) => q.o === ME) || l[0];
+    if (T) { sfx('click'); openTunSheet(T, t); return true; }
+  }
   let c = hit && hit.c;
   if (!c && t >= 0 && ugRow(j)) { const q = ugCaveAt(t); c = q && ugView(q) === 2 ? q : !(q && ugView(q) === 3) && S.ug.c.find((o) => ugView(o) === 1 && linkOnPatch(o, ugFold(t))); }
   if (!c || (!ugOn() && inMap(i, j) && S.bAt[tIdx(i, j)])) return false;
@@ -650,7 +656,8 @@ function linkBreaks(ctx, ox, oy, z, v0, v1, N) {
   for (const T of S.tunnels || []) {
     if (T.nat || T.o !== ME || !T.op || !tunInView(T, v0, v1)) continue;
     const at = (T.cv || []).map((c) => T.p[(c[0] + c[1]) >> 1]);
-    for (const [e, t] of [[T.a, T.p[0]], [T.b, T.p[T.p.length - 1]]]) if (!tunPortal(e)) at.push(t);
+    if (T.wk) for (const k of tunLost(T)) at.push(T.p[k ? T.p.length - 1 : 0]);
+    else for (const [e, t] of [[T.a, T.p[0]], [T.b, T.p[T.p.length - 1]]]) if (!tunPortal(e)) at.push(t);
     for (const t of at) { const [x, y] = tunPt(t, ox, oy, z); supMark(ctx, x, y, clamp(z * 0.34, 8, 15), N.cut.has(T.id) ? 'cut' : 'block'); }
   }
 }
@@ -675,7 +682,7 @@ function linkMini(ctx, sx) {
   ctx.lineJoin = 'round';
   for (const T of S.tunnels || []) {
     if (T.nat || (T.o !== ME && !UI.watch)) continue;
-    const rail = T.op && T.rl > 0 && T.rl >= tunIn(T), cut = N.cut.has(T.id);
+    const rail = T.op && T.rl > 0 && tunRail(T), cut = N.cut.has(T.id);
     path(T); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(5,6,9,0.85)'; ctx.lineWidth = rail ? u * 1.9 : u * 1.2; ctx.stroke();
     ctx.lineCap = 'butt'; ctx.strokeStyle = cut ? LINK.cut : rail ? '#ffe6b8' : '#c98a45'; ctx.lineWidth = rail ? u : u * 0.6; if (cut || !T.op) ctx.setLineDash([u * 1.3, u * 1.1]); ctx.stroke(); ctx.setLineDash([]);
   }

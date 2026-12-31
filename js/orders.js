@@ -353,7 +353,13 @@ const ORDERS = {
     const cur = stockLimit(b), base = cur === Infinity ? (BDEFS[b.type].limit || 20) - d : cur;
     b.limit = clamp(Math.round((base + d) / 5) * 5, 5, 500);
   },
-  demolish(p, id) { const b = ownB(p, id); return b && b.type !== 'lander' && !(BDEFS[b.type].portal && baseLastWay(p, tunById(b.tun))) ? demolish(b) : null; },
+  demolish(p, id) {
+    const b = ownB(p, id), T = b && BDEFS[b.type].portal ? tunById(b.tun) : null;
+    if (!b || b.type === 'lander' || (T && baseLastWay(p, T))) return null;
+    const r = demolish(b);
+    if (r && T && (!T.op || (!tunPortal(T.a) && !tunPortal(T.b)))) tunCancel(p, T.id); // (the entrance of a dig, or a tunnel's last portal: no ruin is left)
+    return r;
+  },
   repair(p, id) { const b = ownB(p, id); return b ? requestRepair(p, b) : 'That building is gone.'; },
   /** A dome's glass (The Gray Sound): mend it for Cement, or (`raise`) put it up again once broken. Mend every flooded factory under it. */
   seaGlass(p, id, raise) { const b = ownB(p, id); return b ? seaGlassWork(p, b, !!raise) : 'That building is gone.'; },
@@ -503,8 +509,8 @@ const ORDERS = {
   /** Terraforming stage 4: open (on) or shut Sluice `id` ('' or why not: sluiceOrder). */
   sluice(p, id, on) { const b = getE(id | 0); return { why: sluiceOrder(p, b, !!on) }; },
   /** Terraforming stage 4: Sap Head `id`'s sap along `list` (tiles out from beside it), dug again from the start ('' or why not: sapPlan). */
-  /** The Tunneler (TUNNEL): bore route `list` (tiles, the entrance first; or one portal tile of a tunnel to go on with), or stop. */
-  bore(p, uid, list) { const u = ownU(p, uid, 'tunneler'); return { why: u ? orderBore(p, u, Array.isArray(list) ? list.slice(0, TUNNEL.most + 1).map((t) => t | 0) : []) : 'That Tunneler is gone.' }; },
+  /** The Tunneler (TUNNEL): bore route `list` (tiles, the entrance first; or one tile of a tunnel to go on with; wide: an extra large one), or stop. */
+  bore(p, uid, list, wide) { const u = ownU(p, uid, 'tunneler'); return { why: u ? orderBore(p, u, Array.isArray(list) ? list.slice(0, TUNNEL.most + 1).map((t) => t | 0) : [], wide ? 1 : 0) : 'That Tunneler is gone.' }; },
   /** Its Survey: hollow ground near where it stands (UG, js/caves.js). */
   survey(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ugSurveyOrder(p, u) : 'That Tunneler is gone.' }; },
   /** Dig down from a cave to the great cavern far under it (js/deep.js), or on with a dig begun before; boreStop stops it. */
@@ -518,6 +524,10 @@ const ORDERS = {
   /** Freight Truck `uid` (0: the nearest free one) goes for the Harrow's core `id` and brings it home: { why, u } (js/deep.js). */
   coreFetch(p, id, uid) { return coreFetch(p, id, uid || 0); },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'), H = u && S.hubs ? hubOfBot(u) : null; return H ? !hubOff(p, H.id) : !!u && boreStop(u); }, // (at work on a rail link: that is called off, or it would be sent straight back)
+  /** Give tunnel `id` up: it collapses, portals too ('' or why not). */
+  tunCancel(p, id) { return { why: tunCancel(p, id | 0) }; },
+  /** Link `id` is paused (on: its Tunneler comes up, nothing new is begun) or goes on. */
+  hubPause(p, id, on) { return { why: hubPause(p, id | 0, !!on) }; },
   /** Link by rail: the tunnel, stations, track and train between tiles `from` and `to`, one of them in a cave at least, as hubPlan (js/hubs.js) plans it. { why, fix, id }. */
   hubLink(p, from, to) { return hubLink(p, from | 0, to | 0); },
   /** Call off link `id` ('' or why not). */
@@ -526,6 +536,8 @@ const ORDERS = {
   tunBack(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? tunBackOrder(p, u) : 'That Tunneler is gone.' }; },
   /** Road or rail laid all through the tunnel whose portal is building `id` (its panel), paid now. */
   tunLay(p, id, kind) { const b = ownB(p, id); return { why: b && BDEFS[b.type].portal ? tunLayOrder(p, tunById(b.tun), kind === 'rail' ? 'rail' : 'road') : 'That portal is gone.' }; },
+  /** The same for a tunnel by its own id (one dug as floor may have no portal: T.wk). */
+  tunRun(p, id, kind) { return { why: tunLayOrder(p, tunById(id | 0), kind === 'rail' ? 'rail' : 'road') }; },
   sap(p, id, list) { const b = getE(id | 0); return { why: sapPlan(p, b, Array.isArray(list) ? list.slice(0, SAP.most + 1).map((t) => t | 0) : []) }; },
   /** The road crew limit: at most v Workers lay planned road at once (one of ROAD_CREWS; 0: no limit). */
   roadCrew(p, v) { if (ROAD_CREWS.includes(v)) S.players[p].roadCrew = v; },
@@ -1133,9 +1145,9 @@ const ORDER_ARGS = {
   seaGlass: 'id on?', seaMendAll: 'id', layRoad: 'id', yard: 'id BOTS n', foundryOrder: 'id robot n', foundryMove: 'id robot n rows?',
   trade: '', research: 'TECHS', cancelResearch: '', refit: 'REFITS', cancelRefit: '', evac: '',
   // building and paths
-  place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles', survey: 'id', boreStop: 'id',
+  place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles on?', survey: 'id', boreStop: 'id',
   ucDig: 'id', ucHush: 'on', ucRoad: 'id', ucMend: '', coreFetch: 'id id?',
-  hubLink: 'n n', hubOff: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
+  hubLink: 'n n', hubOff: 'id', hubPause: 'id on', tunCancel: 'id', tunBack: 'id', tunLay: 'id road|rail', tunRun: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   staff: 'm|a|s|t on|aims|keep|back|open|hard n', theater: 'id n ids on?', staffSea: 'guard|escort|hunt|hold|block|shell n? n?', staffNuke: 'on', bombRoad: 'id n n',

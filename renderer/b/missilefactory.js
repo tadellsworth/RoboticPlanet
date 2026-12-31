@@ -6,7 +6,9 @@
 // glowing bands on the propellant tanks, amber and team beacons.
 import { missile } from './missile.js';
 import { power } from './powerkit.js';
+import { loop, litMat } from './worklib.js';
 export default function (L) {
+  const W = loop(L); // (the working loop's moving parts: ?part=work&f=k&n=N, and ?part=base without them; ART_GUIDE Batch 84)
   const { box, cyl, beam, pipe, hoop, lamp, pointLight, ao, mesh, sphere, group, ladder, M, THREE, TEAM } = L;
   const gun = M.paint('#4b5157'), olive = M.paint('#5d6247'), rib = M.ribbed('#a9a296'), yel = M.paint('#b8952e'), glow = M.emit(TEAM, 2.4);
   L.seed(201);
@@ -31,8 +33,16 @@ export default function (L) {
   // gantry crane over the cradle
   for (const x of [-4.1, 3.9]) { beam([x, 0, mz - 1.1], [x, 3.7, mz], 0.24, 0.24, yel); beam([x, 0, mz + 1.1], [x, 3.7, mz], 0.24, 0.24, yel); box(0.6, 0.2, 2.6, M.chrome, x, 0, mz, { dirt: 0, cast: false }); }
   box(8.3, 0.45, 0.5, yel, -0.1, 3.7, mz, { dirt: 0 });
-  box(0.8, 0.5, 0.8, gun, 0.6, 3.25, mz); box(0.03, 1.0, 0.03, M.dark, 0.6, 2.25, mz, { dirt: 0 });
-  box(0.9, 0.1, 0.4, M.steel, 0.6, 2.15, mz, { dirt: 0 });
+  // (the crane's trolley: along the gantry with a fin on its hook, let down at the tail, back up and away for the next)
+  const T = W.on ? 0.6 - 3.3 * (0.5 - 0.5 * Math.cos(Math.PI * 2 * W.u)) : 0.6, dn = W.on ? 0.55 * Math.max(0, 1 - Math.abs(W.u - 0.5) / 0.14) : 0, hk = 2.15 + (W.on ? 0.3 : 0) - dn;
+  W.mv(box(0.8, 0.5, 0.8, gun, T, 3.25, mz), box(0.03, 3.25 - hk, 0.03, M.dark, T, hk, mz, { dirt: 0 }), box(0.9, 0.1, 0.4, M.steel, T, hk, mz, { dirt: 0 }));
+  if (W.on) {
+    W.mv(box(0.84, 0.12, 0.05, glow, T, 3.42, mz + 0.42, { cast: false, dirt: 0 }));
+    if (W.u < 0.5) W.mv(box(0.7, 0.42, 0.1, M.paint('#d8d3c7', { rivets: false }), T, hk - 0.42, mz, { dirt: 0 }), box(0.72, 0.1, 0.11, M.hazard, T, hk - 0.2, mz, { dirt: 0 }));
+    const wx = W.u < 0.5 ? 0.9 : -0.9, on = 0.55 + 0.6 * Math.abs(Math.sin(W.f * 2.3)); // a welder's arc along the body, hopping between two seams
+    if (W.f % 6 < 5) { W.mv(L.sphere(0.13, litMat(L, '#dff1ff', 4, on + 0.25), wx, my + 0.35, mz + 0.55, { cast: false, dirt: 0 }));
+      for (let i = 0; i < 7; i++) { const t = ((W.f * 3 + i * 5) % 9) / 9, a = i * 0.9 - 2.7; W.mv(box(0.045, 0.045, 0.045, litMat(L, '#ffc36a', 3.2, 1.3 * (1 - t)), wx + Math.sin(a) * t * 0.8, my + 0.35 + 0.35 * t - 1.1 * t * t, mz + 0.62 + 0.55 * t, { cast: false, dirt: 0 })); } }
+  }
   lamp(-4.1, 4.3, mz, TEAM, { shape: 'sphere', size: 0.16, intensity: 3, dist: 3, k: 3 });
   lamp(3.9, 4.3, mz, TEAM, { shape: 'sphere', size: 0.16, intensity: 3, dist: 3, k: 3 });
 
@@ -88,4 +98,5 @@ export default function (L) {
   // pole floodlight by the parts crates at the front left
   flood(-4.15, 0, 3.35, 2.0, 0.55); ao(-4.15, 3.35, 0.4, 0.4, 0.3);
   box(0.3, 0.36, 0.24, P.steel, 3.6, 0.25, -0.58, { dirt: 0.3 }); box(0.07, 0.06, 0.03, P.green, 3.53, 0.48, -0.45, nc); box(0.07, 0.06, 0.03, P.glow, 3.67, 0.48, -0.45, nc);
+  W.done();
 }
