@@ -40,5 +40,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const d = run(`const us = put(0, 12, 24, 54), g = army(us), o = {}; o.at = sec(200, () => g.ord.ph === 'strike'); const M = g.ord.m.slice(); for (const u of us) u.hp = u.maxHp * 0.4; put(1, 30, 24, 12); o.back = sec(60, () => g.ord.ph === 'back'); o.d = dist(M[0], M[1], g.ord.m[0], g.ord.m[1]); return o;`);
   check('badly damaged, they go back to the gathering place by the Outpost', d.back && d.d <= 5, d);
 }
+{ // Supplies.
+  const AWAY = `const away = () => us.filter((u) => !u.dead && (agAwayReload(g, u) || u.task.type === 'repair')).length;`;
+  const r = run(`const us = put(0, 12, 24, 54), g = army(us); sec(1); const o = {}; ${AWAY} for (const u of us) u.hp = u.maxHp * 0.5; const e = put(1, 1, 24, 40)[0]; e.ammo = 0; e.hp = e.maxHp = 9999; o.near = 0; g.ord.ph = 'gather'; sec(6, () => { e.x = 24.5; e.y = 40.5; e.path = null; o.near = Math.max(o.near, away()); });
+    e.dead = true; o.all = 0; sec(10, () => { o.all = Math.max(o.all, away()); }); return o;`);
+  check('with enemies near the gathering place about a third go for repairs at a time; with none near, all who need to', r.near >= 2 && r.near <= 5 && r.all > r.near, r);
+  const m = run(`const us = put(0, 12, 24, 54), g = army(us, D, 0), o = {}; const en = put(1, 40, 24, 12), xy = en.map((u) => [u.x, u.y]), still = () => { en.forEach((u, k) => { [u.x, u.y] = xy[k]; u.path = null; }); }; sec(8, still); o.ph = g.ord.ph; o.m = g.ord.m.slice(); const N = addBuilding(0, 'outpost', 24, 38, true); N.stock.ammo = 300; ready(); sec(45, still); o.ph2 = g.ord.ph; o.m2 = g.ord.m.slice(); o.y = cmdMiddle(us).y; return o;`);
+  check('an Outpost with Ammo built nearer the front: they move up to it', m.ph === 'gather' && m.m[1] > 48 && m.m2[1] < 44 && m.y < 46, m);
+  const f = run(`const us = put(0, 12, 24, 54), g = army(us); sec(120); const far = told(/nearest (Ammo|Repair Station) is \\d+ tiles away\\. Build/); S.msgs = []; return { far, ph: g.ord.ph };`);
+  check('a front far from Ammo or repairs: its player is told once, and what to build', f.far.length === 1, f);
+}
 console.log(fails ? `\ncommander-regroup-test: ${fails} FAILED` : '\ncommander-regroup-test: all passed');
 process.exit(fails ? 1 : 0);

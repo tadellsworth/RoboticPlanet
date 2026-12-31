@@ -16671,10 +16671,10 @@ function cmdPush(g, r, us) {
   }
   const pool = on.filter((u) => !u.task.go);
   if (o.ph === 'gather') {
-    if (S.time - o.t > 1 && S.time - (o.mT || 0) > 20 && cmdFoesAt(g.owner, M[0], M[1], 7).n === 0 && gunCovers(g.owner, tIdx(o.m[0], o.m[1]))) { o.mT = S.time; const m = cmdMuster(g, us, T.x, T.y); if (m) { o.m = m; delete o.wyT; } }
+    if (S.time - o.t > 1 && S.time - (o.mT || 0) > 20 && cmdFoesAt(g.owner, M[0], M[1], 7).n === 0) { o.mT = S.time; const cov = gunCovers(g.owner, tIdx(o.m[0], o.m[1])), m = cov || cmdNearer(g, o.m, T) ? cmdMuster(g, us, T.x, T.y) : null; if (m && (cov || dist(m[0], m[1], T.x, T.y) + CMD.haul.up <= dist(o.m[0], o.m[1], T.x, T.y))) { o.m = m; delete o.wyT; } }
     for (const u of on) { delete u.task.go; delete u.task.jn; }
     cmdFormUp(g, r, on, M[0], M[1], dirT);
-    cmdCare(g, r, us, us.length, K.mend, 0.75);
+    cmdCare(g, r, us, cmdFoesAt(g.owner, M[0], M[1], CMD.haul.foe).n ? Math.max(2, Math.ceil(us.length * CMD.haul.part)) : us.length, K.mend, 0.75); // (enemies near: most of them stay to fight)
     const here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25 && botArmed(u)), wait = S.time - o.t, coming = agMembers(g).filter((u) => u.grpNew).length; // (those already marching up are in us)
     const all = us.length - cmdOff(us) + (wait < CMD.recruit ? coming : 0); // (those off for Plate come after: cmdOff)
     // (most of them there, and the rest close behind: they needn't all stand and wait, if those there would do by themselves)
@@ -16718,7 +16718,7 @@ function cmdPush(g, r, us) {
   if (!gone.length) { cmdPhase(g, 'gather'); return M; }
   // Those left at the muster hold it; a few at a time, ready again, they go in after the rest while it goes well.
   const rest = pool.filter((u) => !u.task.jn);
-  if (rest.length) { cmdFormUp2(rest, M[0], M[1], dirT, o); cmdCare(g, r, us.filter((u) => !(u.task && (u.task.go || u.task.jn))), us.length, K.mend, 0.75); }
+  if (rest.length) { cmdFormUp2(rest, M[0], M[1], dirT, o); cmdCare(g, r, us.filter((u) => !(u.task && (u.task.go || u.task.jn))), Math.max(2, Math.ceil(us.length * CMD.haul.part)), K.mend, 0.75); }
   const at = cmdMiddle(gone), fT = cmdFoesAt(g.owner, at.x, at.y, CMD.near), gunsUp = cmdGunsAt(g.owner, at.x, at.y, 0.5);
   let gp = 0; for (const b of gunsUp) gp += cmdGunPow(b);
   const mine = cmdStrength(gone) + staffBeside(g, at), theirs = fT.p + gp * 0.6;
@@ -16728,6 +16728,7 @@ function cmdPush(g, r, us) {
     if (o.ph === 'strike' && gone.length && dry * 2 > gone.length) { cmdBack(g, r, us, 'dry'); return M; }
   }
   cmdRejoin(g, us, pool, at, M, mine, theirs);
+  cmdHaul(g, at);
   if (o.ph === 'go' && o.dw === 1 && go.length && S.time >= (o.dT || 0)) { // (along a drawn path: is the next of it still open? else round that spot from here)
     let u = go[0]; for (const v of go) if (dist2(v.x, v.y, at.x, at.y) < dist2(u.x, u.y, at.x, at.y)) u = v; // (from where one of them stands: their middle can be on a cliff, or across the water)
     const c = cmdTile(g.owner, u.x, u.y, S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))], false, 3), X = c && cmdPathShut(g, Math.max(0, o.wi - 1), CMD.drawn.legs, c);
@@ -16869,21 +16870,37 @@ function cmdFormUp2(pool, x, y, dir, o) {
   cmdPlaces(pool, x, y, dir);
 }
 
+/** Does a military building of g's owner's with Ammo stand well nearer target T than its muster m, so that it could gather there? */
+function cmdNearer(g, m, T) {
+  const d = dist(m[0], m[1], T.x, T.y) - CMD.haul.up - 3;
+  return S.buildings.some((b) => !b.dead && b.built && b.owner === g.owner && BDEFS[b.type].mil && !BDEFS[b.type].bunker && (b.stock.ammo || 0) > 0 && ugSame(b.y, T.y) && dist(b.x, b.y, T.x, T.y) <= d);
+}
+/** The attack, at `at`, is far from where its robots reload or are repaired: its player hears of it, every CMD.haul.msg s at most. */
+function cmdHaul(g, at) {
+  const o = g.ord, H = CMD.haul; if (S.time - ((o.told || {}).haul ?? -999) < H.msg) return;
+  let am = Infinity, fix = Infinity;
+  for (const b of S.buildings) {
+    const D = BDEFS[b.type]; if (b.dead || !b.built || b.owner !== g.owner || !(D.mil || D.repair)) continue;
+    const d = cmdWalkTo(at, [b.x, b.y]); if (D.mil && (b.stock.ammo || 0) > 0) am = Math.min(am, d); if (D.repair && !repairDry(b)) fix = Math.min(fix, d);
+  }
+  const far = Math.max(am === Infinity ? 0 : am, fix === Infinity ? 0 : fix); if (far < H.far) return; // (none at all: cmdAsk says so)
+  cmdTell(g, 'haul', `the nearest ${am === far ? 'Ammo' : 'Repair Station'} is ${Math.round(far)} tiles away. ${am === far ? 'Build an Outpost closer and stock it with Ammo.' : 'Build one closer to the front.'}`, at.x, at.y, 'warn');
+}
 /**
  * Where g's robots `off`, of its robots us, fall back to: the muster, or a military building of ours if one is nearer. While most of the army is
  * with them and they are fit to go in again (health and Ammo at CMD.fall[3] and [4] on average), only part of the way there: CMD.fall[0] tiles, or as many
  * more as it takes to be out of the enemy guns' reach and off his robots.
  */
-function cmdFallTo(g, us, off) {
+function cmdFallTo(g, us, off, dry) {
   const at = cmdMiddle(off), o = g.ord, F = CMD.fall, open = (i, j, pad) => !gunCovers(g.owner, tIdx(i, j)) && !cmdGunsAt(g.owner, i + 0.5, j + 0.5, pad).length;
   let D = o.m, bd = cmdWalkTo(at, D);
   for (const b of S.buildings) {
-    if (b.dead || !b.built || b.owner !== g.owner || !BDEFS[b.type].mil || BDEFS[b.type].bunker || !ugSame(b.y, at.y)) continue;
+    if (b.dead || !b.built || b.owner !== g.owner || !BDEFS[b.type].mil || BDEFS[b.type].bunker || !ugSame(b.y, at.y) || (dry && !(b.stock.ammo > 0))) continue;
     const d = dist(at.x, at.y, b.x, b.y); if (d >= bd) continue;
     const s = cmdTile(g.owner, b.x, b.y, at.z, true, 3); if (s && !cmdFoesAt(g.owner, s[0], s[1], 8).n) { D = s; bd = d; }
   }
   let hp = 0, am = 0; for (const u of off) { hp += u.hp / u.maxHp; am += agAmmoFrac(u); }
-  if (bd <= F[0] + 4 || off.length * 2 < us.length || hp < off.length * F[3] || am < off.length * F[4]) return D;
+  if (dry || bd <= F[0] + 4 || off.length * 2 < us.length || hp < off.length * F[3] || am < off.length * F[4]) return D;
   if (o.dr && o.way) { // (along the path drawn for it: back to a marker of it they have passed)
     for (let k = Math.min(o.wi || 0, o.way.length - 1); k >= 0; k--) { const [i, j] = o.way[k], t = tIdx(i, j); if (dist(i, j, at.x, at.y) >= F[0] * 0.8 && walkable(t) && !S.bAt[t] && S.zone[t] === at.z && open(i, j, F[1]) && !cmdFoesAt(g.owner, i, j, F[2]).n) return [i, j]; }
     return o.m;
@@ -16900,10 +16917,10 @@ function cmdFallTo(g, us, off) {
 /** How far it is from `at` to tile m, by the way down if there is one between. */
 function cmdWalkTo(at, m) { return ugSame(at.y, m[1]) ? dist(at.x, at.y, m[0], m[1]) : cmdAway(at.x, at.y, m[0], m[1]); }
 
-/** Commander g breaks off its attack (say: why): a short way back, to gather there (cmdFallTo); out of Ammo, to the muster. */
+/** Commander g breaks off its attack (say: why): a short way back, to gather there (cmdFallTo); out of Ammo, to where there is some. */
 function cmdBack(g, r, us, say, a, b) {
   const o = g.ord, off = us.filter((u) => u.task && u.task.type === 'hold' && u.task.go);
-  if (say !== 'dry' && off.length) { o.m = cmdFallTo(g, us, off); o.mT = S.time; }
+  if (off.length) { o.m = cmdFallTo(g, us, off, say === 'dry'); o.mT = S.time; }
   const M = agPt(o.m);
   if (o.ph === 'strike' && o.a && say !== 'dry') { (o.bad = (o.bad || []).filter((q) => q[2] > S.time)).push([o.a[0], o.a[1], S.time + CMD.forget]); if (o.bad.length > 6) o.bad.shift(); o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); }
   else if (o.ph === 'go' && o.dw === 1) o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); // (stopped on the path drawn: more of them next time, and what guards the path is counted then: cmdWaySteps)
