@@ -4680,6 +4680,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Rival boost (hidden):** tap the clock three times quickly, or press **`**, to give a rival a supply drop, 4 armed
   Warbots or 3 Workers at its Command Base (`BOOST` in `js/defs.js`, `boostRival` in `js/sim.js`), for a game you're
   winning too easily. The game pauses while it's open.
+  - **Nukes** (`setNukes`, `nukesLive`, `S.nukesOff`): off for everyone, no Nuclear Silo can be placed, none assembles or launches, and a launch
+    still in its silo is called off with its missile kept; on, a game without a Nuclear race gets one (`settings.nuke`). Rivals plan without them
+    meanwhile. A game it was used in sets no records (`S.truced`). Test: `tools/nukes-switch-test.js`.
   - **Rivals can't build** (`BANNABLE`, `setBan`, `botBanned`): stops every rival making a robot type. Tunnelers too: one a rival
     has comes up at once and bores no more (`setBan`, `aiTunnel`); finished tunnels stay. Test: `tools/tunneler-ban-test.js`.
   - **Knocked-out rivals** (`comeBack(p, how, head)`, `COMEBACK`; not in missions, Horde, co-op scenarios, Contingency or The Void Fleet): a fallen
@@ -8311,8 +8314,9 @@ and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in 
 added one piece at a time. See **[ART_GUIDE.md](ART_GUIDE.md)** for specs, the style brief and prompts,
 including the remaining pieces (goods icons).
 
-Work is acted out in code (`workPose`, `drawWorkUnder` and `drawWorkOver` in `js/render.js`): a builder circles its site
-welding, sparks flying; a worker paving spreads fresh concrete across the tile (bridge decks and tunnel linings too);
+Work is acted out in code (`workPose`, `drawWorkUnder` and `drawWorkOver` in `js/render.js`): a building goes up steel frame first,
+then its walls, with a scaffold and a crane, while its Worker carries beams from the pile, sets them, welds and hammers (`js/buildsite-ui.js`, test
+`tools/buildsite-e2e.js`; walls, ramps, bridges and megastructures keep their own building looks); a worker paving spreads fresh concrete across the tile (bridge decks and tunnel linings too);
 a Paver lays asphalt that steams behind it. **Gathering** (`harvestPose`, `harvestAnim`, `drawHarvest`): a robot stops
 at the near edge of what it gathers, facing in (it eases back onto its path as it leaves), and works it with an arm.
 It scythes Reedcane in sweeping arcs, flecks of cane flying the way the blade went (Bloom veins shed glowing violet

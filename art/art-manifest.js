@@ -315,6 +315,8 @@ const ART_MANIFEST = {
   'depot@0': B3D('buildings/depot@0.webp'), 'depot@1': B3D('buildings/depot@1.webp'),
   'grower@0': B3D('buildings/grower@0.webp'), 'grower@1': B3D('buildings/grower@1.webp'),
   'site@0': B3D('buildings/site@0.webp'), 'site@1': B3D('buildings/site@1.webp'),
+  // (a site's parts while a building goes up: js/buildsite-ui.js, renderer/tools/install_site.py)
+  ...Object.fromEntries(['site-base@0', 'site-base@1', ...[0, 1].flatMap((l) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `crane-${l}-f${k}`)), 'scaf-1', 'scaf-2', 'scaf-3'].map((k) => [k, B3D(`buildings/${k}.webp`)])),
   water: 'tiles/water.webp',
   rock: 'tiles/rock.webp',
 

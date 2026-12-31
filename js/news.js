@@ -24,6 +24,8 @@ const NEWS = [
     ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
     ['Rivals go after cores', 'On Commander and above, rivals attack a truck that carries a Harrow\'s core, take the core and build an Earthshaker of their own.', 'small'],
     ['Rematch in multiplayer', 'The host presses Rematch on the end screen, and the others join from theirs. Same planet, same settings.', 'small'],
+    ['Watch buildings go up', 'The steel frame rises first, then the walls, while a crane swings beams in and the Worker carries, welds and hammers them into place.', 'small'],
+    ['Boosts: nukes on or off', 'The hidden Boosts menu can turn nuclear missiles off or on for everyone in the middle of a game.', 'small'],
     ['Carts for Machine Parts', 'An Ore Mine, Quarry, Harvester and Crystal Tap that run on Machine Parts each send out their own cart: a drill, a spiked drum, blades or a laser.', 'small'],
     ['The planet in 3D, always', 'On Custom Game some biomes could fall back to the old flat map when their picture did not load. Now every biome shows in 3D.', 'small'],
     ['Titanium is rarer', 'A deposit now holds 80, down from 240. In the Underway each tile holds 120. Saved games keep the deposits they have.', 'small'],

@@ -2827,6 +2827,12 @@ function renderBoost() {
   // The rivals' truce (setTruce in js/sim.js).
   if (!truceOff()) html += `<div class="boost-row"><div class="boost-head"><b>Rival truce</b><small>${S.truce ? 'on' : 'off'}</small></div><button class="btn small ban-chip${S.truce ? ' on' : ''}" id="bo-truce" aria-pressed="${!!S.truce}">${S.truce ? 'End the truce' : 'Start a truce'}</button>` +
     `<p class="hint">Rivals stop fighting each other and fight only you.${S.terr || S.victory === 'domination' || S.victory === 'uplinks' ? ' Careful: they count as one side for winning the game.' : ''}</p></div>`;
+  // Nuclear missiles, for everyone (setNukes in js/sim.js).
+  if (!nukeSwitchOff()) {
+    const on = nukesLive(), bare = !on && !S.nukesOff && !S.res.includes(R_URANIUM);
+    html += `<div class="boost-row"><div class="boost-head"><b>Nukes</b><small>${on ? 'on' : 'off'}</small></div><button class="btn small ban-chip${on ? '' : ' on'}" id="bo-nukes" aria-pressed="${!on}">${on ? 'Turn nukes off' : 'Turn nukes on'}</button>` +
+      `<p class="hint">Off: nobody, you or a rival, can build a Nuclear Silo or launch. A launch still counting down in its Silo is canceled. One already in the air still lands. Finished missiles are kept for when you turn nukes on again.${bare ? ' This map has no Uranium: put some down with <b>Paint the terrain</b>.' : ''}</p></div>`;
+  }
   // Unit types every rival can be stopped making, for the rest of this game.
   if (rivals.length) {
     html += `<div class="boost-row ban-row"><div class="boost-head"><b>Rivals can't build</b><small>for the rest of this game</small></div><div class="ban-chips">` +
@@ -2852,6 +2858,13 @@ function renderBoost() {
     const on = !S.truce;
     recNote(ME, '~truce', [on]);
     $('bo-msg').textContent = setTruce(on) || (on ? 'The rivals now fight only you.' : 'The rivals fight each other again.');
+    sfx('click');
+    renderBoost();
+  };
+  if ($('bo-nukes')) $('bo-nukes').onclick = () => {
+    const on = !nukesLive();
+    recNote(ME, '~nukes', [on]);
+    $('bo-msg').textContent = setNukes(on) || (on ? 'Nukes are on for everyone.' : 'Nukes are off for everyone.');
     sfx('click');
     renderBoost();
   };
@@ -11338,8 +11351,8 @@ function refreshBuildingSheet(b) {
     $('sh-storm-hint').textContent = why || `Tap Storm Front, then a spot anywhere on the map (not within ${ATMOS.r[st - 1] + STORM.r} tiles of the Engine, nor in another Engine's circle): a ${STORM.r}-tile storm stays there while the Engine has power. In it, enemy robots move at ${Math.round(STORM.slow * 100)}% speed, their sites build at ${Math.round(STORM.build * 100)}% speed and their guns have ${Math.round(STORM.range * 100)}% range${st >= 3 ? '; their crops stop growing and die after ' + Math.round(STORM.drought / 60) + ' minutes' : ' (from stage Green, their crops die too)'}${st >= 4 ? '; lightning hits one of their buildings about once a minute' : ' (from stage Garden, lightning too)'}. You can move it again after a minute.`;
     if ($('sh-stormoff')) $('sh-stormoff').hidden = !b.aeStorm;
   } else if ($('sh-aim') && def.nukeSilo) {
-    $('sh-aim').disabled = !b.armed;
-    $('sh-aim-hint').textContent = b.armed ? `Shows its ${NUKE.range}-tile range: tap a spot inside it to see the ${NUKE.radius}-tile blast, then launch.` : 'Builds a nuclear missile once its parts are in.';
+    $('sh-aim').disabled = !b.armed || !!S.nukesOff;
+    $('sh-aim-hint').textContent = S.nukesOff ? 'Nukes are switched off. Turn them on again in the Boosts menu.' : b.armed ? `Shows its ${NUKE.range}-tile range: tap a spot inside it to see the ${NUKE.radius}-tile blast, then launch.` : 'Builds a nuclear missile once its parts are in.';
   } else if ($('sh-aim')) {
     const why = !(b.stock.warhead > 0) ? 'No Missiles loaded yet: haulers bring them from a Missile Factory.' : b.reload > 0 ? `Reloading: ready in ${Math.ceil(b.reload)}s.` : '';
     $('sh-aim').disabled = !!why;

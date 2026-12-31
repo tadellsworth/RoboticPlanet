@@ -6624,7 +6624,7 @@ function drawSite(ctx, type, cx, cy, s, owner, b) {
   if (type === 'deck') { stormSite(ctx, cx, cy, s, owner, b); return; } // (Stormhold: js/stormhold-ui.js)
   const color = PLAYER_COLORS[owner];
   const art = artFor('site', owner);
-  if (art) drawArt(ctx, art, cx, cy, s);
+  if (typeof bsSite === 'function' && bsSite(ctx, type, cx, cy, s, owner, b)) { /* (going up before your eyes: js/buildsite-ui.js) */ } else if (art) drawArt(ctx, art, cx, cy, s);
   else {
     const w = s * 0.8;
     ctx.fillStyle = 'rgba(40,25,15,0.25)';
@@ -9551,6 +9551,7 @@ function workPose(u) {
   if (t.type === 'staff') { const h = harvestPose(u, t); if (h) return h; } // (gathering: see harvestPose)
   // Clearing ground (Paths → Clear): it works the resource as a gatherer would (scythe, drill, hammer, beam) and takes nothing.
   if (t.type === 'clear') return harvestPose(u, { clear: true, phase: t.phase === 'go' ? 'toNode' : 'work', node: t.tile, timer: CLEAR.time - (t.prog || 0) });
+  if (t.type === 'build' && t.phase !== 'go' && typeof bsPose === 'function') { const p = bsPose(u, t); if (p) return p; } // (its jobs at a building site: js/buildsite-ui.js)
   if (!u.busy) return null;
   if (t.type === 'build' && t.phase === 'work') {
     const a = R.time * 0.7 + u.id * 1.7, r = 0.33;
@@ -9623,6 +9624,7 @@ function drawWorkUnder(ctx, u, pose, ox, oy, z) {
 function drawWorkOver(ctx, u, pose, sx, sy, z) {
   if (pose.kind === 'walk') return;
   if (pose.kind === 'harvest') { drawHarvest(ctx, u, pose, sx, sy, z); return; }
+  if (pose.kind === 'build') { bsWork(ctx, u, pose, sx, sy, z); return; }
   const T = R.time, seed = u.id * 7.31;
   if (pose.kind === 'weld' || pose.kind === 'repair') {
     // The arm reaches in to the frame (building) or the damaged panel (mending), the torch or wrench on its end.

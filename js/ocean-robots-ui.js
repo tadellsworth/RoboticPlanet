@@ -381,7 +381,7 @@ function seaFizz(ctx, x, y, z, n, w, up, sd, al = 1) {
 function suitWorkOver(ctx, u, pose, x, y, z) {
   const wet = 1 - (suitState().dry || 0), at = (f, d) => [x + Math.cos(f) * d * z, y + Math.sin(f) * d * z];
   if (wet < 0.5 || z < 14) return;
-  if (pose.kind === 'weld') { const [a, b] = at(pose.face, 0.3); seaFizz(ctx, a, b, z, 14, 0.07, 0.75, u.id * 7); }
+  if (pose.kind === 'weld' || pose.act === 'weld') { const [a, b] = at(pose.face, 0.3); seaFizz(ctx, a, b, z, 14, 0.07, 0.75, u.id * 7); }
   else if (pose.kind === 'repair') { if (pose.on) { const [a, b] = at(pose.face, 0.3); seaFizz(ctx, a, b, z, 6, 0.08, 0.5, u.id * 7); } }
   else if (pose.kind === 'asphalt') { const [a, b] = at(u.face || 0, -0.3); seaFizz(ctx, a, b, z, 20, 0.42, 0.7, u.id * 7); }
   else if (pose.kind === 'concrete' || pose.kind === 'deck') seaFizz(ctx, x, y, z, 6, 0.4, 0.4, u.id * 7, 0.8);
