@@ -100,7 +100,7 @@ function brockDrill(p, A, L) {
   if (S.time - A.pt < 40) return;
   // A dig of its own left unfinished or caved in: on with it, once no enemy stands where it stopped. One it can't get back to is given up.
   for (const T of (S.tunnels || []).slice()) {
-    if (T.o !== p || T.nat || T.deep || !(T.op ? T.cv && T.cv.length : 1) || A.cut === T.id) continue; // (cut: it filled that one in itself)
+    if (T.o !== p || T.nat || T.deep || !(T.op ? T.cv && T.cv.length : 1) || A.cut === T.id || (T.u && T.u !== tn.id && getE(T.u))) continue; // (cut: it filled that one in itself; u: another Tunneler is at it)
     const key = `t${T.id}`, left = T.cv && T.cv.length ? T.cv.reduce((n, c) => n + c[1] - c[0] + 1, 0) : T.p.length - T.d;
     if (A.no[key] > S.time) continue;
     if (goodTotal(p, 'fuel') < Math.min(left, 12) * (T.wide ? 2 : 1)) return;

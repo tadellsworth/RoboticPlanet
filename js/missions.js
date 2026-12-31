@@ -174,6 +174,41 @@ function deepFoothold(S, L) {
   return D0;
 }
 
+/** Blackrock's mission: a goal pointing at your robot of this type and a button of its panel. */
+function brockGoalBot(type, ui) { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === type); return u ? { e: u, ui } : null; }
+/** The straight way from cave A to cave B for colony o's tunnel, near its ends' middles: the route orderBore takes. */
+function brockWay(o, A, B, wide, zone) {
+  const W = S.W, k = S.ug.k, ok = (t) => !tunEndWhy(t) && (!wide || [1, W, W + 1].every((d) => !tunEndWhy(t + d)));
+  const gap = (l, x, y) => l.filter(ok).sort((a, b) => dist2(a % W, (a / W) | 0, x, y) - dist2(b % W, (b / W) | 0, x, y) || a - b)[0];
+  const s = gap(ugTiles(A).filter((t) => zone === undefined || S.zone[t] === zone), B.x, B.y + k), e = gap(ugTiles(B), s % W, (s / W) | 0), p = [s]; let x = s % W, y = (s / W) | 0;
+  const ex = e % W, ey = (e / W) | 0;
+  while (x !== ex || y !== ey) { if (x !== ex && (Math.abs(ex - x) >= Math.abs(ey - y) || y === ey)) x += Math.sign(ex - x); else y += Math.sign(ey - y); p.push(tIdx(x, y)); }
+  return p.map((t, n) => (n && n < p.length - 1 ? ugFold(t) : t));
+}
+/** A tunnel of colony o from cave A to cave B, already dug. */
+function brockReady(o, A, B, wide) {
+  const L = getE(S.players[o].lander), u = addBot(o, 'tunneler', L.x + 3.5, L.y + 3.5), p = brockWay(o, A, B, wide, homeZone(o));
+  S.tunN = (S.tunN || 0) + 1;
+  const T = { id: S.tunN, o, p, d: p.length, acc: 0, fu: 0, a: 0, b: 0, op: 0, rd: 0, rl: 0, cv: null, u: u.id, sp: 0, h: {}, wk: 1, kn: 0, hit: [] }; if (wide) T.wide = 1;
+  S.tunnels = (S.tunnels || []).concat([T]); u.task = null;
+  wkDone(u, T); removeBot(u); T.u = 0; B.kn[o] = 3; B.op = 1; S.players[o].stats.tunnels = 0;
+  computeZones(); tunChanged(); computeTerritory();
+  return T;
+}
+
+/** The enemy's dig: from a cave near the player's cavern that isn't theirs yet, all but the last tiles of the way there done. The tunnel's id, or -1. */
+function brockFoeDig(S, L) {
+  const k = S.ug.k, H = S.ug.c[S.brock.homes[0] - 1], F = S.mission.fort, f = getE(F), C = S.ug.c.filter((c) => !S.brock.homes.includes(c.id) && ugKnows(0, c) < 3 && !(f && ugCaveAt(tIdx(f.x, f.y)) === c)).sort((a, b) => dist2(a.x, a.y + k, L.x, L.y) - dist2(b.x, b.y + k, L.x, L.y))[0];
+  if (!C) return -1;
+  const p = brockWay(1, C, H, 0), at = p.length - 6, x = p[0] % S.W, y = (p[0] / S.W) | 0; if (at < 1) return -1;
+  S.tunN = (S.tunN || 0) + 1; C.kn[1] = 3; C.op = 1;
+  const u = addBot(1, 'tunneler', x + 0.5, y + 0.5), T = { id: S.tunN, o: 1, p, d: at, acc: 0, fu: 0, a: 0, b: 0, op: 0, rd: 0, rl: 0, cv: null, u: u.id, sp: 0, h: {}, wk: 1, kn: 0, hit: [C.id] };
+  S.tunnels = (S.tunnels || []).concat([T]); wkSync(); computeZones(); tunChanged();
+  const t = wkFloor(T, at - 1); u.x = (t % S.W) + 0.5; u.y = ((t / S.W) | 0) + 0.5; u.bat = 100; u.task = { type: 'bore', tn: T.id, e: 0, ph: 0 };
+  const B = getE(S.players[1].lander); if (B) B.stock.fuel = (B.stock.fuel || 0) + 80; // (a rival keeps the first of it for its chargers)
+  return T.id;
+}
+
 function preBuild(owner, type, x, y, opts) {
   const o = opts || {}, reach = o.reach || 12;
   for (let r = 0; r <= reach; r++) {
@@ -3953,6 +3988,67 @@ const MISSIONS = [
         now(S) { return S.stilt.tilt.some((q) => q[2] === 0) ? 'The deck is falling.' : S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.type === 'nlegs') ? 'Your Destroyers are shooting at its legs.' : ''; },
         hint: 'Select your <b>Destroyers</b> → <b>Shoot Legs</b>, then click the marked rival deck.',
         ui: '#sel-legs' },
+    ],
+  },
+  // Blackrock (js/blackrock.js): a Survey, a dig into a cave, an enemy dig caved in with a Grader, and an enemy fort blown up with a Bomb Truck.
+  // (S.mission.foe: the cave the enemy digs from; fort: its Outpost, in a cave an extra large tunnel already leads to.)
+  {
+    id: 'blackrock', name: 'Blackrock', chapter: 'War',
+    brief: 'You are sealed in a cavern under the ground. Find a cave, dig to it, collapse the enemy\'s tunnel, then destroy their fort with a Bomb Truck.',
+    intro: [
+      'Blackrock has <b>no surface</b>. Your cavern is sealed, and other caves are hidden in the rock around it. They hold Ore, Crystal, Stone and oil.',
+      'A <b>Survey</b> finds caves within 25 tiles. A <b>Bore</b> digs to one: 12 seconds and 1 Fuel a tile. An <b>Extra large</b> tunnel takes 19 seconds and 2 Fuel a tile.',
+      '<b>Your enemies dig too.</b> An orange line shows a dig you can hear. A Grader\'s <b>Cave in</b> collapses a tunnel that reaches you, with everyone in it.',
+      'No missile flies down here. A <b>Bomb Truck</b> carries the bomb. It destroys everything within <b>4 tiles</b>, and the roof comes down. It also goes off when it is destroyed, so keep it away from your own base.',
+      'A Bomb Truck only fits through an <b>extra large</b> tunnel. One already leads to the enemy\'s fort.',
+    ],
+    mode: 'versus', seed: 11, size: 1, rough: 1, rich: 3, biome: 'blackrock', players: 2, style: 'balanced', nuke: true, shape: SHAPE_PRESETS.findIndex((s) => s.rock),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 45],
+    setup(S, diff) {
+      kit(S, KIT8, 5);
+      const L = getE(S.players[0].lander), M = S.mission, k = S.ug.k, near = S.ug.c.filter((c) => !S.brock.homes.includes(c.id)).sort((a, b) => dist2(a.x, a.y + k, L.x, L.y) - dist2(b.x, b.y + k, L.x, L.y));
+      Object.assign(L.stock, { fuel: (L.stock.fuel || 0) + 90, cement: (L.stock.cement || 0) + 40, alloy: (L.stock.alloy || 0) + mPick([30, 24, 16], diff), ammo: (L.stock.ammo || 0) + 30 });
+      addBot(0, 'grader', L.x - 1.5, L.y + 2.5);
+      for (let n = 0; n < mPick([8, 6, 4], diff); n++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      // The fort, and the way to it.
+      const F = near[1], t = ugTiles(F).filter((q) => !tunEndWhy(q)).sort((a, b) => dist2(a % S.W, ((a / S.W) | 0) - k, F.x, F.y) - dist2(b % S.W, ((b / S.W) | 0) - k, F.x, F.y))[0];
+      brockReady(0, S.ug.c[S.brock.homes[0] - 1], F, 1);
+      const b = addBuilding(1, 'outpost', t % S.W, (t / S.W) | 0, true); M.fort = b.id; M.dug = 0; M.truck = 0;
+      const by = ugTiles(F).filter((q) => S.terrain[q] === T_GROUND && !S.bAt[q] && !S.res[q] && dist2(q % S.W, (q / S.W) | 0, b.x, b.y) < 7).sort((a, c) => a - c);
+      for (let n = 0; n < mPick([4, 6, 8], diff) && by.length; n++) { const q = by[n % by.length], u = addBot(1, 'warbot', q % S.W, (q / S.W) | 0); u.ammo = botMag('warbot', 1); u.task = { type: 'stand', i: q % S.W, j: (q / S.W) | 0 }; }
+      computeTerritory();
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    /** The enemy's dig toward your cavern, once you have a cave (another if it is stopped), then your Bomb Truck (another if the fort still stands). */
+    tick(S, M) {
+      const s = S.players[0].stats, L = getE(S.players[0].lander), T = M.dug > 0 ? tunById(M.dug) : null;
+      if (!(s.tunCaved > 0)) {
+        const u = T && T.u ? getE(T.u) : null;
+        if ((s.tunnels || 0) > 0 && !(T && (T.op || (u && !u.dead))) && S.time > (M.again || 0)) { M.again = S.time + 20; M.dug = brockFoeDig(S, L); }
+      } else if (getE(M.fort) && !btruckOf(0) && S.time > (M.next || 0)) {
+        M.next = S.time + 20;
+        const t = ugTiles(S.ug.c[S.brock.homes[0] - 1]).filter((q) => walkable(q) && !S.bAt[q] && !S.res[q] && !S.road[q] && S.zone[q] === homeZone(0) && dist2(q % S.W, (q / S.W) | 0, L.x, L.y) > 9).sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y) || a - b)[0];
+        const u = addBot(0, 'bombtruck', t % S.W, (t / S.W) | 0); u.bat = 100;
+        postMsg(0, 'Your Bomb Truck is here. Right-click to drive it. Press Detonate to set it off.', u.x | 0, u.y | 0, 'good');
+      }
+    },
+    goals: [
+      { kind: 'brockFind', n: 1, text: 'Find the caves near you with a Survey', count: (P) => P.stats.surveys || 0,
+        hint: 'Select your <b>Tunneler</b> → <b>Survey</b> (<kbd>V</kbd>). It takes 15 seconds.',
+        focus: () => brockGoalBot('tunneler', '#sh-survey'), ui: '#sh-survey' },
+      { kind: 'brockDig', n: 1, text: 'Dig a tunnel to a new cave', count: (P) => P.stats.tunnels || 0,
+        now: (S) => (S.bots.some((u) => !u.dead && u.owner === 0 && u.tnF) ? 'Your Tunneler is digging. <b>1×</b> (<kbd>]</kbd>) speeds time up.' : ''),
+        hint: '<b>Tunneler</b> → <b>Bore</b> (<kbd>B</kbd>): click the floor by your cavern\'s wall, then the middle of the rough patch; <kbd>Enter</kbd>.',
+        focus: () => brockGoalBot('tunneler', '#sh-bore, #banner-ok'), ui: '#sh-bore, #banner-ok' },
+      { kind: 'brockShut', n: 1, text: 'Collapse the enemy\'s tunnel with a Grader', count: (P) => P.stats.tunCaved || 0,
+        now: (S) => { const T = S.mission.dug > 0 ? tunById(S.mission.dug) : null; return !(S.players[0].stats.tunnels > 0) ? 'The enemy starts digging once you have a second cave.' : T && !T.op ? 'The enemy is digging toward your cavern. The orange line shows where.' : ''; },
+        focus: (S) => { const T = S.mission.dug > 0 ? tunById(S.mission.dug) : null, t = T && T.op ? wkFloor(T, T.p.length - 2) : -1; return t >= 0 ? { e: { x: t % S.W, y: (t / S.W) | 0 }, ui: '#banner-ok' } : null; },
+        hint: 'When it breaks through, click the tunnel\'s floor → <b>Collapse with a Grader</b>. Or <b>Build</b> (<kbd>B</kbd>) → <b>Terraform</b> (<kbd>6</kbd>) → <b>Cave in</b> (<kbd>V</kbd>), then click the tunnel.',
+        ui: "#btn-build, #build-tabs [data-g='terra']" },
+      { kind: 'brockBomb', n: 1, text: 'Destroy the enemy\'s fort with a Bomb Truck', count: (P, S) => (getE(S.mission.fort) ? 0 : 1),
+        now: (S) => (S.players[0].stats.tunCaved > 0 ? '' : 'You get a Bomb Truck once the enemy\'s tunnel has collapsed.'),
+        hint: 'Select the <b>Bomb Truck</b>, <b>right-click</b> beside the enemy\'s Outpost, then press <b>Detonate</b> twice. It also goes off when they shoot it.',
+        focus: () => brockGoalBot('bombtruck', '#sh-boom'), ui: '#sh-boom' },
     ],
   },
   {
