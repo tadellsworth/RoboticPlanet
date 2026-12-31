@@ -1004,7 +1004,7 @@ const ORDERS = {
    * A commander (sim.js "Commanders") for p's units `ids`: put on group gid (they join it), or on a new group of them (gid
    * 0). goal 'push' (pts: [the spot], tb: the building to take or 0), 'line' (hold the line drawn: pts, 2 to 5 tiles), 'adv' (push to
    * the line drawn, then hold it: pts, 2 to 5 tiles), 'front'
-   * (defend the front at that place on the border: pts: [the place]) or 'harass' (tb: any
+   * (defend the front at that place on the border: pts: [the place]), 'fall' (fall back to the line drawn, then hold it: pts, 2 to 5 tiles), 'escort' (guard the road or track along pts, 1 to 5 tiles) or 'harass' (tb: any
    * building of the colony to raid, or pts: [the middle of the ground to raid], tb 0), st its style (0
    * Careful, 1 Balanced, 2 Bold; -1 as it is). path: the way drawn for a push, 1 to CMD.drawn.most tiles from the army to the target
    * (left out: the commander picks its own). The group's id, or why not.

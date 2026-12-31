@@ -6,7 +6,9 @@
  * textures and deposits, in one small sheet a biome (art/planet, tools/planet-art.py). Cloud shadows, glints on the water and a pulse at each place are drawn over
  * the finished picture, 20 times a second, only while it is on show.
  *
- * renderPreview (js/ui.js) calls planetSlab for any picture large enough; if anything here fails, it draws the flat one.
+ * renderPreview (js/ui.js) calls planetSlab for any picture large enough; if anything here fails, it draws the flat one. A biome's sheet that
+ * can't be had (the site's host turns a browser away after many requests) is no failure: another one's grain stands in under the biome's own
+ * colors, and the picture is drawn again once the sheet comes (slabGet, slabAgain).
  */
 const SLAB = {
   min: 190, // pixels: a smaller box gets the flat picture
@@ -14,7 +16,9 @@ const SLAB = {
   far: 0.74, // how wide the far edge is beside the near one
   step: 1.15, // how high a level of ground stands, in tiles
   own: { geode: 'hollow', storm: 'polar', salt: 'desert' }, // maps with a look of their own: whose textures grain it
-  sheets: new Map(), live: new Map(), timer: 0,
+  late: 4000, tries: 6, // ms to wait for a sheet before one stands in, and how often it's asked for again
+  had: null, // the last sheet that came
+  sheets: new Map(), again: new Set(), live: new Map(), timer: 0,
 };
 
 /** Biome b's sheet: { d: its pixels, img, avg: [ground, rock, water] } (a promise; fails when it can't be had). */
@@ -24,12 +28,30 @@ function slabSheet(b) {
       const c = document.createElement('canvas'); c.width = 768; c.height = 352;
       const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
       const d = g.getImageData(0, 0, 768, 256).data, avg = [0, 1, 2].map((q) => { const a = [0, 0, 0]; let n = 0; for (let y = 0; y < 256; y += 5) for (let x = 0; x < 256; x += 5) { const o = (y * 768 + q * 256 + x) * 4; for (let k = 0; k < 3; k++) a[k] += d[o + k]; n++; } return a.map((v) => Math.max(8, v / n)); });
-      return { d, img: c, avg };
+      return (SLAB.had = { d, img: c, avg });
     });
     p.catch(() => SLAB.sheets.delete(b)); // (asked for again next time)
     SLAB.sheets.set(b, p);
   }
   return SLAB.sheets.get(b);
+}
+
+/** Biome b's sheet, or one that stands in for it (stand: true) while it can't be had. */
+async function slabGet(b) {
+  const p = slabSheet(b); let t = 0;
+  try { return await Promise.race([p, new Promise((ok, no) => { t = setTimeout(() => no(new Error('slow')), SLAB.late); })]); } catch (e) { slabAgain(b); } finally { clearTimeout(t); }
+  if (SLAB.had) return { ...SLAB.had, stand: true };
+  const c = document.createElement('canvas'); c.width = 768; c.height = 352; // (not one of them here yet: plain grain, deposits as dots)
+  const d = new Uint8ClampedArray(768 * 256 * 4); for (let y = 0; y < 256; y++) for (let x = 0; x < 768; x++) { const v = 96 + 40 * hash2(x, y, 81) + 40 * slabNoise((x & 255) / 9, y / 9, 82), o = (y * 768 + x) * 4; d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255; }
+  return { d, img: null, avg: [0, 1, 2].map(() => [136, 136, 136]), stand: true };
+}
+/** Ask for b's sheet till it comes, less and less often, then draw again what is waiting for it. */
+async function slabAgain(b) {
+  if (SLAB.again.has(b)) return;
+  SLAB.again.add(b); let got = false;
+  for (let k = 0; k < SLAB.tries && !got; k++) { if (k) await new Promise((ok) => setTimeout(ok, 1000 * 2 ** k)); got = await slabSheet(b).then(() => true, () => false); }
+  SLAB.again.delete(b);
+  if (got) for (const [cv, L] of [...SLAB.live]) if (L.want === b && cv.isConnected) planetSlab(cv, L.m, L.p).catch(() => {});
 }
 
 const slabEase = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -41,7 +63,7 @@ function slabNoise(x, y, k) {
 /** The land in points, s to a tile: colour, height in tiles, water and empty space. Works a slice at a time (`rest`), so the menu never stops. */
 async function slabLand(m, p, sheet, s, rest) {
   const W = m.W, H = m.H, w = W * s, h = H * s, N = w * h, T = m.terrain, E = m.elev, F = m.fert, Rp = m.ramp;
-  const space = ringShape(p.st.shape || 0), tiles = previewTiles(m, p), lava = p.st.biome === 'volcanic' && !mapLook(p.st.shape || 0), own = !tiles.mixed;
+  const space = ringShape(p.st.shape || 0), tiles = previewTiles(m, p), lava = p.st.biome === 'volcanic' && !mapLook(p.st.shape || 0), own = !tiles.mixed && !sheet.stand;
   const K = m.stilt ? (t) => m.stilt.k[Math.floor(((t / W) | 0) / 4) * m.stilt.cw + Math.floor((t % W) / 4)] : null, deck = K && ((t) => K(t) === 3 || K(t) === 4);
   const isW = (t) => (deck ? !deck(t) : T[t] === T_WATER), kind = new Uint8Array(W * H); // 0 land, 1 water, 2 rock, 3 chasm
   for (let t = 0; t < W * H; t++) kind[t] = isW(t) ? 1 : deck ? 0 : T[t] === T_ROCK ? 2 : T[t] === T_CHASM ? 3 : 0;
@@ -162,7 +184,8 @@ async function planetSlab(cv, m, p) {
   let slice = 14; // milliseconds at a time; longer on a machine whose every frame is slow, or it would take for ever
   const rest = async () => { const a = performance.now(); if (a - t0 > slice) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); slice = clamp((t0 - a) * 1.5, 14, 160); } if (stale()) throw OVER; };
   try {
-    const shape = p.st.shape || 0, station = ringShape(shape) && !SHAPE_PRESETS[shape].asteroids, look = mapLook(shape), sheet = await slabSheet(station ? 'deck' : m.region ? 'desert' : SLAB.own[look] || look || p.st.biome || 'desert');
+    const shape = p.st.shape || 0, station = ringShape(shape) && !SHAPE_PRESETS[shape].asteroids, look = mapLook(shape), want = station ? 'deck' : m.region ? 'desert' : SLAB.own[look] || look || p.st.biome || 'desert', sheet = await slabGet(want);
+    if (sheet.stand) Object.assign(now, { want, m, p });
     if (stale()) return;
     t0 = performance.now();
     const [bw, bh] = cv.box || [cv.clientWidth, cv.clientHeight], dpr = Math.min(2, window.devicePixelRatio || 1), W = m.W, H = m.H;
@@ -224,7 +247,7 @@ function slabDeposits(g, m, sheet, at) {
     const [x, y, z] = at(t % W, (t / W) | 0), a = g.createRadialGradient(x, y, 0, x, y, z * 1.5); a.addColorStop(0, `rgba(${c},0.42)`); a.addColorStop(1, `rgba(${c},0)`); g.fillStyle = a; g.fillRect(x - z * 1.5, y - z * 1.5, z * 3, z * 3);
   }
   for (const t of list) {
-    const r = m.res[t], [x, y, z] = at(t % W, (t / W) | 0), n = cell[r];
+    const r = m.res[t], [x, y, z] = at(t % W, (t / W) | 0), n = sheet.img ? cell[r] : undefined;
     if (r === R_OIL) { g.fillStyle = 'rgba(12,10,9,0.92)'; g.beginPath(); g.ellipse(x, y, z * 0.62, z * 0.44, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(150,170,190,0.4)'; g.beginPath(); g.ellipse(x - z * 0.18, y - z * 0.14, z * 0.2, z * 0.07, -0.4, 0, 7); g.fill(); }
     else if (n === undefined) { g.fillStyle = `rgb(${MM_COLORS[r] || [220, 220, 220]})`; g.beginPath(); g.arc(x, y, z * 0.4, 0, 7); g.fill(); }
     else { const q = z * (r === R_STALK ? 1.7 : 1.8); g.drawImage(sheet.img, (n + (r === R_STALK && t % 3 === 0 ? 1 : 0)) * 96, 256, 96, 96, x - q / 2, y - q * 0.62, q, q); }

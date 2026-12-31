@@ -30,6 +30,7 @@
  */
 const WARMAP = {
   look: 5, zq: 3, step: 0.5,
+  size: [5, 15, 32],                     // (a defense up to this strong, in Warbots, is light, medium, strong)
   wide: [1.3, 2.05], minW: 15,           // (an arrow's width in tiles, by how many robots; and in pixels at least, zoomed out)
   chev: 1.5, run: 1.9, beat: 0.9,        // (chevrons: tiles apart, tiles a second; the pulse, times a second)
   plan: [0.08, 5, 3, 0.25, 10],          // (the way under the mouse: wmPlan; one being drawn: wmPathNow)
@@ -445,9 +446,9 @@ const wmGap = (zz) => Math.max(0.62, 11 / zz);
 /** What tells one drawing of an order from the next: nothing that only moves along it (its robots, how far they are). */
 function wmKey(g) {
   const o = g.ord, f = (q) => (q && q.parts ? q.parts.map((p) => `${p.open ? 1 : 0}${p.pts.length},${p.pts[0]},${p.pts[p.pts.length >> 1]},${p.pts[p.pts.length - 1]}`).join('/') + (q.gates || []).join('/') : ''), w = (q) => (q ? q.join('/') : '');
-  const ph = o.ph === 'back' ? 'b' : o.ph === 'keep' ? 'k' : o.goal === 'adv' && o.ph === 'line' ? 'l' : o.say === 'noway' ? 'n' : '';
+  const ph = o.ph === 'back' ? 'b' : o.ph === 'fall' ? 'f' : o.ph === 'keep' ? 'k' : o.goal === 'adv' && o.ph === 'line' ? 'l' : o.say === 'noway' ? 'n' : '';
   const t = o.goal === 'push' || o.goal === 'terr' ? wmTarget(o) : null;
-  return [o.goal, ph, o.done ? 'd' : '', w(o.pts), o.m, w(o.way), t ? [t.x, t.y] : '', o.sub && getE(o.sub) && !getE(o.sub).dead ? o.sub : 0, f(o.fit), f(o.to), (o.lanes || []).map((l) => [l.length, l[0], l[l.length >> 1], l[l.length - 1]]).join('/'),
+  return [o.goal, ph, o.done ? 'd' : '', w(o.pts), o.rt ? `${o.rt.length},${o.rt[0]},${o.rt[o.rt.length - 1]}` : '', o.m, w(o.way), t ? [t.x, t.y] : '', o.sub && getE(o.sub) && !getE(o.sub).dead ? o.sub : 0, f(o.fit), f(o.to), (o.lanes || []).map((l) => [l.length, l[0], l[l.length >> 1], l[l.length - 1]]).join('/'),
     o.goal === 'harass' ? o.co : '', o.goal === 'terr' && S.terr ? cmdTerrMasts(o).map((m) => (cmdTerrOurs(g, m) ? 1 : 0)).join('') : ''].join('|');
 }
 /** The part of way P (points) on level WM.lev: with the army (at WM.me) on it, the part it is on; with it on another, the first part there still ahead of it. None: []. */
@@ -537,6 +538,7 @@ function wmMakeOn(g, A, zz) {
     }
     return G;
   }
+  if (o.goal === 'escort') { G.route = wmRoute(o.rt); if (back) home(); return G; }
   if (o.goal === 'harass') {
     const r = CMD.harass.rad, c = o.pts[0], gap = zz < 9 ? 6 : zz < 20 ? 4 : 2;
     G.land.push(o.co < 0 ? wmHatchRing(c[0] + 0.5, c[1] + 0.5, r, gap * 0.71) : wmLand(o.co, gap));
@@ -793,6 +795,22 @@ function wmDrawAim(ctx, x, y, r, C, z, al, beat, small) {
   ctx.globalAlpha = al; ctx.strokeStyle = WM_DARK + '0.85)'; ctx.lineWidth = (w + 3.4) * px; ctx.stroke(); ctx.strokeStyle = small ? C.c : WARMAP.mark; ctx.lineWidth = w * px; ctx.stroke();
   if (!small) { ctx.beginPath(); ctx.arc(x, y, q * 1.17, 0, Math.PI * 2); ctx.strokeStyle = C.c; ctx.lineWidth = 1.6 * px; ctx.stroke(); }
 }
+/** A route to guard (tiles along a road or track) as a curve; the part of it on the level in view. */
+function wmRoute(rt) { const P = (rt || []).filter((p) => ugTier(p[1]) === ugTier(rt[0][1])).map((p) => [p[0] + 0.5, p[1] + 0.5]); return P.length > 1 ? wmCurve(wmSmooth(P, 1, true)) : null; }
+/** It drawn: a band along both sides of the road, open in the middle so the road shows, with a post at each end. */
+function wmDrawRoute(ctx, K, C, z, al) {
+  const px = 1 / z, w = Math.max(0.62, 7 * px);
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  for (const s of [-1, 1]) {
+    const p = new Path2D(); wmTrace(p, K.x.map((x, k) => [x - K.ty[k] * w * s, K.y[k] + K.tx[k] * w * s]));
+    ctx.setLineDash([]); ctx.globalAlpha = al * 0.75; ctx.strokeStyle = WM_DARK + '0.85)'; ctx.lineWidth = 5.4 * px; ctx.stroke(p);
+    ctx.setLineDash([11 * px, 6 * px]); ctx.globalAlpha = al; ctx.strokeStyle = C.c; ctx.lineWidth = 2.8 * px; ctx.stroke(p);
+  }
+  ctx.setLineDash([]);
+  for (const k of [0, K.n - 1]) for (const [c, l] of [[WM_DARK + '0.85)', 6.4], [C.hi, 3.4]]) { ctx.beginPath(); ctx.moveTo(K.x[k] - K.ty[k] * w * 1.7, K.y[k] + K.tx[k] * w * 1.7); ctx.lineTo(K.x[k] + K.ty[k] * w * 1.7, K.y[k] - K.tx[k] * w * 1.7); ctx.strokeStyle = c; ctx.lineWidth = l * px; ctx.stroke(); }
+  ctx.restore();
+}
+
 /** Where it gathers: a ring in the army's colour. */
 function wmDrawRing(ctx, R0, C, z, al, plan) {
   const px = 1 / z, r = Math.max(R0[2], 11 * px);
@@ -864,6 +882,7 @@ function wmDrawOrder(ctx, g, A, G, z, al, view, lines) {
   if (!lines) {
     for (const L of G.land) wmDrawLand(ctx, L, C, z, al, view);
     if (G.fort) wmDrawFort(ctx, G.fort, C, z, al);
+    if (G.route) wmDrawRoute(ctx, G.route, C, z, al);
     if (G.ring && (plan || G.grey || G.packs)) wmDrawRing(ctx, G.ring, grey, z, al, plan || G.packs || G.grey);
     for (const a of G.arrows) if (a.sh) wmDrawArrow(ctx, a, a.join || !G.grey ? C : grey, z, al, plan, live, beat, view);
     return;
@@ -997,9 +1016,32 @@ function wmPathNow(P, Q, b, t, dr) {
   let r = it.next(); while (!r.done && performance.now() - t0 < WARMAP.plan[4]) r = it.next();
   return !r.done ? dr : r.value ? cmdStrides(r.value) : null;
 }
+/** How strong the enemy is where the mouse points and whether these robots are enough (js/sim.js cmdSize), in words: [the first line, the second, is it enough]. b: a building, or null for tile t. */
+function wmSize(b, t, us) {
+  const q = cmdSize(ME, t[0] + 0.5, t[1] + 0.5, b, us), one = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`, there = [q.guns ? one(q.guns, 'gun') : '', q.foes ? one(q.foes, 'robot') : ''].filter(Boolean).join(', ');
+  const D = WARMAP.size, words = !there ? (q.dark ? 'Not scouted yet' : 'No defense seen') : `${q.p <= D[0] ? 'Light' : q.p <= D[1] ? 'Medium' : q.p <= D[2] ? 'Strong' : 'Very strong'} defense: ${there}`;
+  if (!q.have) return [words, '', true];
+  const on = b ? new Set(us) : null, more = b ? agList(ME).filter((g) => cmdOn(g) && !g.paused && g.ord.goal === 'push' && g.ord.tb === b.id).reduce((a, g) => a.concat(agMembers(g).filter((u) => !on.has(u))), []) : []; // (those of other armies on their way there count too)
+  const ok = q.mine + cmdFull(more) >= q.want, step = q.n > 20 ? 5 : 1, need = Math.max(q.have + more.length + 1, Math.ceil(q.n / step) * step);
+  return [words, !there ? '' : `You have ${one(q.have, 'robot')}${more.length ? ` and ${more.length} on the way` : ''}${ok ? ': enough' : `. Send about ${need}`}`, ok];
+}
+/** The strength lines under the mouse's label: pills at (x, y) and below it. */
+function wmSizePills(ctx, L, x, y, C) {
+  L.slice(0, 2).filter(Boolean).forEach((s, k) => { const w = Math.round(wmText(ctx, WM_FONT, s)) + 18, X = clamp(x + w / 2, w / 2 + 6, Math.max(w / 2 + 6, R.w - w / 2 - 6)); wmPill(ctx, X, y + k * 27, w, 24, k ? wmCol(L[2] ? '#7fe08a' : '#ffb347') : C, 0, s, 1, true); });
+}
+/** The mouse on an enemy building while a base is picked for the Theater commander: what stands there against all its armies. */
+function wmStaffPick(ctx) {
+  const how = R.mode === 'staffpick' ? UI.staffPick : ''; if ((how !== 'war' && how !== 'add') || !R.mouse || R.hover < 0) return;
+  const K = WM.staff || (WM.staff = { key: '', at: 0, L: null }), id = S.bAt[R.hover], b = id ? getE(id) : null, key = b && !b.dead && b.owner >= 0 && foes(b.owner, ME) && !staffWarWhy(ME, b) ? `${b.id}|${how}` : ''; if (!key) return;
+  if (K.key !== key || !(R.time - K.at < 0.5 && R.time >= K.at)) {
+    const F = staffLook('t'), no = STF_WAR ? STF_WAR.no : null, gs = F.on && F.gs.length ? F.gs.map((e) => agById(e[0])).filter(Boolean) : agList(ME).filter((g) => (no ? !no.has(g.id) : !staffKeeps(g)));
+    K.key = key; K.at = R.time; K.L = wmSize(b, [b.x, b.y], how === 'add' ? [] : gs.flatMap((g) => agMembers(g)));
+  }
+  ctx.save(); ctx.textBaseline = 'middle'; ctx.setLineDash([]); ctx.lineJoin = 'round'; wmSizePills(ctx, K.L, R.mouse.x + 18, clamp(R.mouse.y + 26, 20, R.h - 47), wmCol('#ff9a4a')); ctx.restore(); ctx.globalAlpha = 1;
+}
 /**
  * The picture of the order being given, following the mouse: worked out again when the mouse comes to another tile or a
- * point is added. { front, dest, arrows, aim, land, dots, say (its label), bad (why it can't be) }.
+ * point is added. { front, dest, arrows, aim, land, dots, say (its label), size (wmSize), bad (why it can't be) }.
  */
 function wmPickMake(P, h, zz) {
   const Q = wmPickFor(P), each = (f) => { for (const l of wmLevels()) { WM.lev = l; f(l); } }; WM.me = [Q.x, Q.y]; // (each level in view: its own part of the way)
@@ -1015,16 +1057,18 @@ function wmPickMake(P, h, zz) {
       if (dr && !long && !W0 && Q.k && t) { const V = wmPathNow(P, Q, T, t, dr); if (V) each(() => wmMain(G, at, V, G.aim, w, null)); else G.say += ': this path can\'t be walked'; }
       if (dr && W0 && W0.w && !W0.w.drawn) G.say += ': this path can\'t be walked, so they pick their own';
       if (W0) { if (W0.m) G.ring = [W0.m[0] + 0.5, W0.m[1] + 0.5, 1.7]; if (W0.w) each(() => wmMain(G, W0.m || at, W0.w.way, G.aim, w, W0.m)); else G.say += ': robots can\'t walk there'; }
+      if (Q.k && t && !long && !(W0 && !W0.w)) G.size = wmSize(T, t, Q.g ? agMembers(Q.g) : (P.ids || []).map(getE).filter((u) => u && !u.dead));
     }
     else { const co = T ? T.owner : -1, gap = zz < 9 ? 6 : zz < 20 ? 4 : 2; G.land.push(co < 0 ? wmHatchRing(c.x, c.y, CMD.harass.rad, gap * 0.71) : wmLand(co, gap)); G.say = co < 0 ? 'raid the ground here' : `raid ${playerName(co)}'s colony`; } // (no arrow: its packs pick their own ways when they set off)
     return G;
   }
   if (P.cmd === 'terr') { if (S.terr) { const m = hp ? ttyOf(h) : null, gap = zz < 20 ? 4 : 2; pts.forEach((p) => { const q = ttyMastAt(tIdx(p[0], p[1])); if (q) { const l = wmTerr(q, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box, x: q.x + 0.5, y: q.y + 0.5, tick: 1, terr: 1, now: 1 }); } }); if (m && !pts.some((p) => p[0] === m.x && p[1] === m.y)) { const l = wmTerr(m, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box }); } G.dots = []; } return G; }
+  if (P.cmd === 'escort') { const q = P.next || P.fit; if (q && q.pts.length > 1) { G.route = wmRoute(q.pts); G.say = `guard ${q.len} tiles`; } else if (hp && !pts.length) G.say = 'no road or track here'; return G; }
   // A front to defend, a line to hold, a line to push to: what Done gives now, or with a click here (js/armies.js has worked them out).
   const nx = hp ? P.next : null, one = pts.length === 1 && P.cmd === 'front' ? wmFits(P.front) : null, had = pts.length > 1 ? P.fit : one ? P.front : hp ? P.near : null, by = one ? had : nx || had, bad = one ? '' : (by && by.why) || '', w2 = by && by.with ? agById(by.with) : null;
   const F = one || wmFits(by) || (bad && pts.length + (nx ? 1 : 0) > 1 ? wmPlainFit(nx ? pts.concat([hp]) : pts) : null), own = pts.length + (nx && !one ? 1 : 0) > 1;
   G.bad = bad; G.with = w2 ? w2.id : 0; if (!F) return G;
-  G.say = (P.cmd === 'adv' ? 'push to this line' : own ? 'defend this line' : 'defend this front') + (w2 ? `, with the ${w2.name}` : '');
+  G.say = (P.cmd === 'adv' ? 'push to this line' : P.cmd === 'fall' ? 'fall back to this line' : own ? 'defend this line' : 'defend this front') + (w2 ? `, with the ${w2.name}` : '');
   if (one && nx) { const l = wmFits(nx); if (!nx.why) G.say = 'Done keeps this front. Click to draw your own line'; if (l) G.alt = wmFront(l.parts, [], wmSide(l.parts), zz, false); } // (the front found is what Done takes: a line of your own from here on is shown beside it, faint)
   if (P.cmd === 'adv') {
     const m = [Q.x, Q.y], D = wmFront(F.parts, [], ugSame(m[1], F.parts[0].pts[0][1]) ? -wmSide(F.parts, m) : wmSide(F.parts), zz, true); G.dest = D;
@@ -1041,6 +1085,7 @@ function wmDrawPick(ctx, P, z, view) {
   if (G.arrows.length && !G.arrows[0].sh) { for (const a of G.arrows) { const w = Math.max(a.w, WARMAP.minW / zz), ring = a.at ? [a.at[0], a.at[1], Math.max(1.7, 11 / zz)] : null, s0 = ring ? clamp(wmOut(a.C, ring) - w * 0.6, 0, Math.max(0, a.C.len - Math.min(a.C.len * 0.8, w * 1.7))) : a.off || a.from ? 0 : Math.min(1, a.C.len * 0.2); a.sh = wmArrow(a.C, s0, w, { off: a.off, from: a.from, to: a.to, gap: a.gap || 0.3, ring }); a.box = wmBoxOf(a.C, w); } wmJoinUp(G.arrows); }
   if (G.ring) wmDrawRing(ctx, G.ring, C, z, 1, 1);
   for (const a of G.arrows) wmDrawArrow(ctx, a, C, z, 1, 0.7, 0, 0, view);
+  if (G.route) wmDrawRoute(ctx, G.route, C, z, 1);
   if (G.alt) wmDrawFront(ctx, G.alt, C, z, 0.4, { dest: 1, live: 0 }, view);
   if (G.dest) wmDrawFront(ctx, G.dest, bad, z, 1, { dest: 1, live: 0 }, view);
   if (G.front) wmDrawFront(ctx, G.front, bad, z, 1, { live: 0, wait: 1 }, view);
@@ -1082,6 +1127,7 @@ function wmSpots(A) {
     out.push([m[0], m[1], m[3] * sd, -m[2] * sd, 6.4], [m[0], m[1], -m[3] * sd, m[2] * sd, 1.5]);
   }
   if (arrow && arrow.sh) { const H = arrow.sh; for (const f of [0.45, 0.62, 0.28, 0.12, 0.8]) { const s = H.t0 + (H.L - H.t0) * f, m = wmAt(H.K, s), h = H.hw(Math.min(s, H.head)) + 0.2, up = m[2] > 0 ? 1 : -1; for (const c of [0.8, 1]) out.push([m[0], m[1], m[3] * up, -m[2] * up, h, c], [m[0], m[1], -m[3] * up, m[2] * up, h, c]); } }
+  if (G.route) { const c = G.route; for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) { const m = wmAt(c, c.len * f), up = m[2] > 0 ? 1 : -1; out.push([m[0], m[1], m[3] * up, -m[2] * up, 0.9], [m[0], m[1], -m[3] * up, m[2] * up, 0.9]); } }
   if (G.fort) out.push([G.fort[0], G.fort[1], 0, 1, G.fort[2] + 0.5], [G.fort[0], G.fort[1], 0, -1, G.fort[2] + 0.5]);
   if (G.ring && !arrow) out.push([G.ring[0], G.ring[1], 0, 1, G.ring[2]], [G.ring[0], G.ring[1], 0, -1, G.ring[2]]);
   if (!out.length || ugTier(A.y) === here) out.push([A.x, A.y, 0, 1, 1.8], [A.x, A.y, 0, -1, 1.8]);
@@ -1095,6 +1141,7 @@ function wmBody(A, gap) {
   if (G.ring && (A.gather || G.grey || G.packs)) ring(G.ring[0], G.ring[1], G.ring[2]);
   if (G.aim) { out.push(G.aim.x, G.aim.y); ring(G.aim.x, G.aim.y, G.aim.r * 1.3); }
   if (G.fort) ring(G.fort[0], G.fort[1], G.fort[2] + 0.3);
+  if (G.route) for (let k = 0; k < G.route.n; k += n) out.push(G.route.x[k], G.route.y[k]);
   if (G.packs && A.pk) for (const Q of A.pk.values()) for (let k = 0; k < Q.C.n; k += n) out.push(Q.C.x[k], Q.C.y[k]);
   if (S.uc && S.uc.open) for (let k = out.length - 2; k >= 0; k -= 2) if (ugTier(out[k + 1]) === 2 && !ucAt(tIdx(Math.floor(out[k]), Math.floor(out[k + 1])))) out.splice(k, 2); // (what would lie on the black round the great cavern is not drawn: no label stands by it)
   out.to = out.length; // (a label is about these: not about where nature closes a line)
@@ -1198,7 +1245,7 @@ function wmPill(ctx, x, y, w, h, C, n, text, al, sel) {
 /** The labels, the gates' counts and the territories' numbers: over everything standing, at one size whatever the zoom. */
 function warmapTop(ctx, z) {
   if (!wmShown()) return;
-  const pick = UI.agPick && UI.agPick.cmd ? UI.agPick : null;
+  const pick = UI.agPick && UI.agPick.cmd ? UI.agPick : null; if (!pick) wmStaffPick(ctx);
   if ((!WM.on || !S.agroups || !S.agroups.length) && !pick) return;
   const t0 = performance.now(), gs = WM.on ? agList(ME).filter((g) => cmdOn(g) && WM.g.get(g.id) && WM.g.get(g.id).geo && !(pick && pick.g === g.id)) : [], wide = cmdViewOn();
   ctx.save(); ctx.textBaseline = 'middle'; ctx.setLineDash([]); ctx.lineJoin = 'round';
@@ -1239,9 +1286,10 @@ function warmapTop(ctx, z) {
     wmPlaceAll(ctx, its, z, put);
   }
   if (pre && (pre.say || pre.bad) && R.mouse) {
-    const C = wmCol(pre.bad ? '#ff6b6b' : pre.Q.g ? agColor(pre.Q.g) : wmNextColor()), text = pre.bad || pre.say[0].toUpperCase() + pre.say.slice(1), w = Math.round(wmText(ctx, WM_FONT, text)) + (pre.Q.g ? 38 : 18), m = R.mouse, y = clamp(m.y + 26, 20, R.h - 20);
+    const C = wmCol(pre.bad ? '#ff6b6b' : pre.Q.g ? agColor(pre.Q.g) : wmNextColor()), text = pre.bad || pre.say[0].toUpperCase() + pre.say.slice(1), w = Math.round(wmText(ctx, WM_FONT, text)) + (pre.Q.g ? 38 : 18), m = R.mouse, y = clamp(m.y + 26, 20, R.h - 20 - (pre.size ? 54 : 0));
     const end = wmUi().reduce((e, b) => (b[0] > m.x && b[1] < y + 12 && b[3] > y - 12 ? Math.min(e, b[0]) : e), R.w), x = clamp(m.x + 18 + w / 2, w / 2 + 6, Math.max(w / 2 + 6, end - w / 2 - 6)); // (never under the cards)
     wmPill(ctx, x, y, w, 24, C, pre.Q.g ? pre.Q.g.n : 0, text, 1, true);
+    if (pre.size) wmSizePills(ctx, pre.size, x - w / 2, y + 27, C);
   }
   ctx.restore();
   ctx.globalAlpha = 1;
@@ -1316,6 +1364,7 @@ function warmapMini(ctx, k) {
     }
     if (G.aim) { ctx.beginPath(); ctx.arc(G.aim.x * k, G.aim.y * k, 3.6, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(4,8,13,0.8)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = WARMAP.mark; ctx.lineWidth = 1.4; ctx.stroke(); }
     if (G.packs) for (const p of g.ord.pk || []) if (p.ph !== 'home') { ctx.beginPath(); ctx.arc((p.a[0] + 0.5) * k, (p.a[1] + 0.5) * k, 2.2, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = 'rgba(4,8,13,0.8)'; ctx.lineWidth = 1; ctx.stroke(); }
+    if (G.route) line(G.route, 0, G.route.len, w, c, [3, 2]);
     if (G.fort) { ctx.beginPath(); ctx.arc(G.fort[0] * k, G.fort[1] * k, 4, 0, Math.PI * 2); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); }
   }
   ctx.restore();

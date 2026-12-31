@@ -57,6 +57,8 @@ const CMD_MENU = [
   { k: 'adv', id: 'cmd-adv', name: 'Push to a line', how: 'Moves the army up to a line you draw.', d: 'M3 4.6h18M7.4 21v-9.4M3.8 14.8l3.6-3.6 3.6 3.6M16.6 21v-9.4M13 14.8l3.6-3.6 3.6 3.6' },
   { k: 'push', id: 'cmd-push', name: 'Push at a target', how: 'Takes an enemy building or a spot.', d: 'M12 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2M12 2v6M12 16v6M2 12h6M16 12h6' },
   { k: 'harass', id: 'cmd-harass', name: 'Harass', how: 'Quick raids on weakly guarded targets.', d: 'M13.4 2.6L5.2 13.6h5.6l-1.4 7.8 8.8-11.6h-5.8z' },
+  { k: 'fall', id: 'cmd-fall', name: 'Fall back to a line', how: 'Goes back to a line you draw, and holds it.', d: 'M3 19.4h18M7.4 3v9.4M3.8 9.2l3.6 3.6L11 9.2M16.6 3v9.4M13 9.2l3.6 3.6 3.6-3.6' },
+  { k: 'escort', id: 'cmd-escort', name: 'Escort', how: 'Guards a road, a track or a convoy\'s route.', d: 'M8.6 21.4L10.6 2.6M15.4 21.4L13.4 2.6M12 5v2.6M12 10.6v2.8M12 16.6v3M2.8 8.4v7.2M21.2 8.4v7.2' },
   { k: 'terr', id: 'cmd-terr', name: 'Take and keep territory', how: 'Takes the ones you pick, and guards them.', d: 'M6 21.4V3.4M6 4.4l12.4 3.4L6 12.6M3.4 21.4h5.2', when: () => !!S.terr },
 ];
 function cmdGoalIcon(k) { const G = CMD_MENU.find((q) => q.k === (k === 'line' ? 'front' : k)) || CMD_MENU[2]; return `<svg class="cmd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${G.d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`; }
@@ -88,12 +90,16 @@ function cmdHoldWords(F) {
   if (n && open - G.reduce((a, g) => a + g[2], 0) < 1.5) return `${n} way${n > 1 ? 's' : ''} in`;
   return shut >= 3 ? `${t} open tile${s}` : `${t} tile${s}`;
 }
+/** What a route (its tiles) is: a road or a track. */
+function cmdRouteWord(rt) { return rt && rt.length && rt.filter((p) => S.rail && S.rail[tIdx(p[0], p[1])] && !S.road[tIdx(p[0], p[1])]).length * 2 > rt.length ? 'track' : 'road'; }
 /** The goal of a commander's order o, short: "Push: Outpost". */
 function cmdGoalShort(o) {
   const b = o.tb ? getE(o.tb) : null;
   if (o.goal === 'push') return b && !b.dead ? (b.type === 'lander' ? 'Push: their base' : `Push: ${BDEFS[b.type].name}`) : 'Push: a spot';
   if (o.goal === 'harass') return o.co >= 0 ? `Harass ${playerName(o.co)}` : 'Harass an area';
   if (o.goal === 'terr') return o.pts.length > 1 ? `Keep ${o.pts.length} territories` : 'Keep a territory';
+  if (o.goal === 'escort') return `Escort: ${cmdRouteWord(o.rt)}`;
+  if (o.goal === 'line' && o.ph === 'fall') return 'Fall back to a line';
   return o.goal === 'line' ? 'Defend your line' : o.goal === 'adv' ? 'Push to a line' : 'Defend a front';
 }
 /** The commander's words, short enough for a card (about 24 letters fit on it; the whole of them: agDoing, in its tip and its panel). */
@@ -104,6 +110,7 @@ const CMD_BRIEF = { // (its label on the map says the same: js/warmap.js wmWords
   guns: (o) => `Knocking out guns: ${o.sa} left`, siege: () => 'Shelling the guns', back: (o) => `Falling back: ${o.sb} to ${o.sa}`, hurt: () => 'Falling back: losing there',
   dry: () => 'Falling back to reload', meet: (o) => `Attacked: ${o.sa} against ${o.sb}`, none: () => 'Waits for new robots', quiet: () => 'Targets guarded: waiting', gone: () => 'No targets left there', seek: () => 'Looking for a way in',
   nohold: () => 'No enemy can come there', noway: () => 'No ground route there', keep: () => 'Taken: holding it',
+  fall: (o) => `Falling back: ${o.sa} of ${o.sb} there`, post: () => 'Guarding the route', noroad: () => 'No road or track left',
   path: () => 'Following your path', prowl: (o) => cmdPackWords(o), raid: (o) => cmdPackWords(o), home: () => 'Going home to repair',
   line: (o) => (o.goal === 'adv' ? 'Line reached: holding it' : o.fit ? `Holding ${cmdHoldWords(o.fit)}` : 'Holding the line'),
   step: (o) => (o.sa > 0 ? `Going forward: ${Math.round(o.sa)} tile${Math.round(o.sa) === 1 ? '' : 's'} left` : 'Taking the line'), form: () => 'Grouping up to attack', level: () => 'Waiting for the others', yield: () => 'Falling back: too strong',
@@ -570,9 +577,9 @@ function cmdStartPick(gid, ids, goal, st) {
   cmdPickBanner();
 }
 /** Does this goal take a line (2 to 5 points)? */
-function cmdPickLine(P) { return P.cmd === 'front' || P.cmd === 'adv'; }
+function cmdPickLine(P) { return P.cmd === 'front' || P.cmd === 'adv' || P.cmd === 'fall' || P.cmd === 'escort'; }
 /** Can it be given as it stands? */
-function cmdPickReady(P) { return P.cmd === 'terr' ? P.pts.length > 0 : cmdPickLine(P) && (P.pts.length > 1 ? !!P.fit && !P.fit.why : P.cmd === 'front' && P.pts.length === 1 && !!P.front && !P.front.why); }
+function cmdPickReady(P) { return P.cmd === 'terr' ? P.pts.length > 0 : cmdPickLine(P) && (P.pts.length > 1 || (P.cmd === 'escort' && P.pts.length) ? !!P.fit && !P.fit.why : P.cmd === 'front' && P.pts.length === 1 && !!P.front && !P.front.why); }
 /** What was found there, in words: how long, how many ways in, and whether it is long for so few robots. */
 function cmdPickWords(P, F) {
   if (F.why) return `<span class="err">${esc(F.why)}</span> Right-click removes the last point.`;
@@ -582,10 +589,12 @@ function cmdPickWords(P, F) {
 function cmdPickBanner(note) {
   const P = UI.agPick; if (!P) return;
   if (P.cmd === 'terr') { cmdTerrBanner(P, note); return; } // (js/territories-ui.js)
+  if (P.cmd === 'escort') { cmdRouteBanner(P, note); return; }
   const n = P.pts.length, line = cmdPickLine(P), F = n > 1 ? P.fit : P.front, more = F && F.why ? '' : ` <b>Done</b> (or Enter)${n < 5 ? `, or more points (${n} of 5)` : ''}.`;
   const text = P.cmd === 'push' ? (P.path ? '<b>Your path</b>: let go on the enemy building to take, or on a spot. The army goes this way.' : `Click the enemy building to take, or a spot on open ground.${onTouch() ? '' : ' Or hold and drag from the army to it to draw the way there.'}`)
     : P.cmd === 'harass' ? `Click any building of the enemy colony to harass, or open ground to raid only what is within ${CMD.harass.rad} tiles of it.`
     : P.cmd === 'adv' ? (n > 1 ? `<b>The line to reach</b>: ${cmdPickWords(P, F)}${more}` : n ? 'Now the next point of the line it should reach.' : 'Draw the line it should push to: click 2 to 5 points across the ground ahead.')
+    : P.cmd === 'fall' ? (n > 1 ? `<b>The line to fall back to</b>: ${cmdPickWords(P, F)}${more}` : n ? 'Now the next point of the line to fall back to.' : 'Draw the line it should fall back to and hold: click 2 to 5 points behind the army.')
     : n > 1 ? `<b>Your line</b>: ${cmdPickWords(P, F)}${more}`
     : n ? (P.front ? `<b>The front here</b>: ${cmdPickWords(P, F)} <b>Done</b> (Enter, or the same spot again), or click more points to draw your own line.` : 'First point of your line. Click the next one.')
     : P.near ? `<b>The front here</b>: ${cmdPickWords(P, P.near)} Click it, then <b>Done</b> (or Enter).` : 'Point at your border where it faces the enemy: the front there is highlighted. Or click 2 to 5 points to draw your own line.';
@@ -593,10 +602,25 @@ function cmdPickBanner(note) {
   $('banner').classList.add('picking');
   if (line) $('banner-ok').disabled = !cmdPickReady(P);
 }
+/** The banner while a route to guard is picked. */
+function cmdRouteBanner(P, note) {
+  const n = P.pts.length, F = P.fit, big = CMD.escort.apart, thin = F && !F.why && P.n && F.len / P.n > big / 3;
+  const text = !n ? 'Click a road or a track to guard, or a truck or a train to guard its route.' : F.why ? `<span class="err">${esc(F.why)}</span> Right-click removes the last point.`
+    : `<b>The ${cmdRouteWord(F.pts)} to guard</b>: ${F.len} tiles.${thin ? ` <span class="err">Long for ${robotsWord(P.n)}.</span>` : ''} <b>Done</b> (or Enter)${n < 5 ? ', or click further along it to guard up to there' : ''}.`;
+  showBanner((note ? `<span class="err">${note}</span> ` : '') + text, 'Done', 'Cancel');
+  $('banner').classList.add('picking'); $('banner-ok').disabled = !cmdPickReady(P);
+}
+/** The two ends of the route of the vehicle of ours clicked at (wx, wy), or null: a truck's or convoy's (from the building it loads at to the one it goes to), a train's (the track by it alone). */
+function cmdConvoyAt(wx, wy) {
+  let u = null, bd = 1; for (const v of S.bots) { if (v.dead || v.inside || v.owner !== ME || isArmy(v)) continue; const d = dist2(v.x, v.y, wx, wy); if (d < bd) { bd = d; u = v; } }
+  if (!u) return null; const t = u.task || {}, b = getE(u.trade || t.dst || 0), a = getE(t.src || 0), here = [Math.floor(u.x), Math.floor(u.y)], q = (e) => (e && !e.dead && e.ent === 'b' ? [e.x, e.y] : null);
+  const L = [q(a) || here, q(b)].filter(Boolean), one = [here], F = cmdRoad(L); return L.length > 1 && !F.why ? L : cmdRoad(one).why ? null : one;
+}
 /** The mouse on another tile while picking (onMapHover): the front there, or the line with that tile added. */
 function cmdPickHover(i, j) {
   const P = UI.agPick; if (!P || !cmdPickLine(P)) return;
   P.at = inMap(i, j) ? [i, j] : null; P.next = null;
+  if (P.cmd === 'escort') { const q = P.at && P.pts.length < 5 ? cmdRoad(P.pts.concat([P.at])) : null; P.next = q && !q.why ? q : null; R.dirty = true; return; }
   const t = P.at ? cmdPickTile(i, j) : null;
   if (P.pts.length) { if (t && P.pts.length < 5 && !P.pts.some((p) => p[0] === t[0] && p[1] === t[1])) P.next = cmdFit(ME, P.pts.concat([t]), P.n, P.cmd === 'adv' ? 'adv' : 'line', P.g); R.dirty = true; return; }
   if (P.cmd !== 'front') return;
@@ -613,7 +637,7 @@ function cmdPickNot(i, j) {
   return p && !ugSame(p[1], j) ? `Your line starts ${ugTier(p[1]) === 2 ? `in ${ucThe()}: the rest of it must be there too` : ugRow(p[1]) ? 'in a cave: the rest of it must be in that cave too' : 'on the surface: the rest of it must be on the surface too'}.` : ugHides(ME, tIdx(i, j)) ? 'You have not found that cave yet.' : '';
 }
 /** What the points clicked so far come to. */
-function cmdPickFit(P) { const n = P.pts.length; P.next = null; P.fit = n > 1 ? cmdFit(ME, P.pts, P.n, P.cmd === 'adv' ? 'adv' : 'line', P.g) : null; if (n === 1 && P.cmd === 'front') P.front = cmdFrontAt(ME, P.hit[0], P.hit[1], P.n, P.g); if (!n) P.front = null; R.dirty = true; }
+function cmdPickFit(P) { const n = P.pts.length; P.next = null; if (P.cmd === 'escort') { P.fit = n ? cmdRoad(P.pts) : null; R.dirty = true; return; } P.fit = n > 1 ? cmdFit(ME, P.pts, P.n, P.cmd === 'adv' ? 'adv' : 'line', P.g) : null; if (n === 1 && P.cmd === 'front') P.front = cmdFrontAt(ME, P.hit[0], P.hit[1], P.n, P.g); if (!n) P.front = null; R.dirty = true; }
 /** A click on the map while picking a commander's goal (agPickTap). The same spot again: Done. path: the way drawn there, for a push (cmdPathGrab). */
 function cmdPickTap(i, j, wx, wy, path) {
   const P = UI.agPick, b = buildingAtTap(i, j, wx, wy);
@@ -625,11 +649,13 @@ function cmdPickTap(i, j, wx, wy, path) {
     cmdPickSend([b ? [b.x, b.y] : t], b ? b.id : 0, path);
     return;
   }
+  const car = P.cmd === 'escort' && !P.pts.length ? cmdConvoyAt(wx, wy) : null; if (car) { P.pts = car; sfx('click'); cmdPickFit(P); cmdPickBanner(); return; }
   const last = P.pts[P.pts.length - 1];
   if (last && Math.max(Math.abs(last[0] - i), Math.abs(last[1] - j)) <= 1 && cmdPickReady(P)) { cmdPickDone(); return; }
   if (P.pts.length >= 5) { sfx('error'); cmdPickBanner('A line has 5 points at most.'); return; }
   const t = cmdPickTile(i, j);
   if (!t) { sfx('error'); cmdPickBanner(cmdPickNot(i, j)); return; }
+  if (P.cmd === 'escort') { const why = cmdRoad(P.pts.concat([t])).why; if (why) { sfx('error'); cmdPickBanner(why); return; } }
   if (!P.pts.length) P.hit = t;
   P.pts.push(t); P.near = null; sfx('click');
   cmdPickFit(P); cmdPickBanner();
@@ -682,13 +708,13 @@ function cmdPickDone() { const P = UI.agPick; if (P && cmdPickReady(P)) cmdPickS
 function cmdPickSend(pts, tb, path) {
   const P = UI.agPick; if (!P) return;
   const goal = P.cmd === 'front' && pts.length > 1 ? 'line' : P.cmd, was = P.g ? cmdOn(agById(P.g)) : false, line = cmdPickLine(P);
-  let words = line ? cmdFitWords(pts.length > 1 ? P.fit : P.front) : '';
+  let words = goal === 'escort' ? `${P.fit.len} tiles of ${cmdRouteWord(P.fit.pts)}` : line ? cmdFitWords(pts.length > 1 ? P.fit : P.front) : '';
   act('cmdSet', [P.g, P.ids, goal, pts.map((p) => p.slice()), tb, P.st].concat(path ? [path] : []), (r) => {
     if (typeof r !== 'number') { sfx('error'); if (UI.agPick) cmdPickBanner(esc(r || 'That did not work.')); else toast(r || 'That did not work.', 'warn'); return; }
     const g = agById(r), b = tb ? getE(tb) : null, who = `The ${g.name}${was ? '' : ' has a commander: it'}`, F = g.ord.goal === 'adv' ? g.ord.to : g.ord.fit;
-    const has = line && F && F.parts && F.parts.length, part = has && g.ord.rr && g.ord.rr[1] - g.ord.rr[0] < 0.999 ? 'its part of ' : ''; if (has) words = cmdFitWords(F); // (what it really took: shared with another army, a stretch of it)
+    const has = line && goal !== 'escort' && F && F.parts && F.parts.length, part = has && g.ord.rr && g.ord.rr[1] - g.ord.rr[0] < 0.999 ? 'its part of ' : ''; if (has) words = cmdFitWords(F); // (what it really took: shared with another army, a stretch of it)
     sfx('order'); haptic('order');
-    toast(goal === 'terr' ? `${who} takes ${pts.length > 1 ? `those ${pts.length} territories, one by one,` : 'that territory'} and guards what it holds.` : goal === 'front' ? `${who} defends ${part}the front there: ${words}.` : goal === 'line' ? `${who} defends ${part}your line: ${words}.` : goal === 'adv' ? `${who} pushes to that line: ${words}.`
+    toast(goal === 'terr' ? `${who} takes ${pts.length > 1 ? `those ${pts.length} territories, one by one,` : 'that territory'} and guards what it holds.` : goal === 'front' ? `${who} defends ${part}the front there: ${words}.` : goal === 'line' ? `${who} defends ${part}your line: ${words}.` : goal === 'adv' ? `${who} pushes to that line: ${words}.` : goal === 'fall' ? `${who} falls back to that line and holds it: ${words}.` : goal === 'escort' ? `${who} guards ${words}.`
       : goal === 'harass' ? `${who} raids ${b ? `${playerName(b.owner)}'s colony` : 'that area'}, picking its own targets.` : `${who} attacks ${b ? `the ${BDEFS[b.type].name}` : 'that spot'} ${g.ord.dr && g.ord.dw !== 2 ? 'along your path ' : ''}when it is ready.${g.ord.dr && g.ord.dw !== 2 ? cmdPathGuns(g.ord) : ''}`, 'good');
     setMode('normal');
     if (P.ids.length) selectBots([], false); // (they are its robots now: a stray right-click would take them off it)

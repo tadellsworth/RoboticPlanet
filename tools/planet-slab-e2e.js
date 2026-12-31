@@ -1,6 +1,6 @@
 // The planet on the setup screen as a slab (js/planet-slab.js): every map draws one, at its real layout, without an error;
-// a small box gets the flat picture; the last of several quick changes is the one shown; if the art can't be had, the flat
-// picture stands in.
+// a small box gets the flat picture; the last of several quick changes is the one shown; if a biome's art can't be had,
+// it is still a slab, in the biome's colors, and the art goes on when it comes.
 // Run: node tools/planet-slab-e2e.js   (about a minute; needs playwright: NODE_PATH)
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..'); let bad = 0;
@@ -38,8 +38,14 @@ const check = (n, ok, d) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   await P.waitForFunction(() => !document.getElementById('m-pv').classList.contains('busy') && say().slab, null, { timeout: 30000 }).then(() => check('the setup screen draws it by itself, and says when it is done', true), () => check('the setup screen draws it by itself, and says when it is done', false));
   const Q = await open(true);
   await Q.evaluate(() => { pick(3); PV.drawn = ''; schedulePreview(true); }); await Q.waitForTimeout(2500);
-  const f = await Q.evaluate(() => ({ ...say(), busy: document.getElementById('m-pv').classList.contains('busy') }));
-  check('without its art, the flat picture stands in', !f.slab && !f.busy && f.full > 0.2, f);
+  const now = () => Q.evaluate(() => ({ ...say(), busy: document.getElementById('m-pv').classList.contains('busy'), want: SLAB.live.get(document.getElementById('m-preview'))?.want })), out = process.argv[2];
+  const f = await now(); if (out) await Q.screenshot({ path: path.join(out, 'none.png') });
+  check('with no art at all it is still a slab, asking again', f.slab && !f.busy && f.full > 0.04 && f.tones > 20 && !!f.want, f);
+  await Q.unroute('**/art/planet/**'); await Q.route('**/art/planet/desert.webp', (r) => r.abort());
+  await Q.waitForFunction(() => { const L = SLAB.live.get(document.getElementById('m-preview')); return L && L.base && !L.want; }, null, { timeout: 40000 }).then(() => check('the art goes on by itself once it comes', true), () => check('the art goes on by itself once it comes', false));
+  await Q.evaluate(() => { pick(0); PV.drawn = ''; schedulePreview(true); }); await Q.waitForTimeout(2500); const h = await now(); if (out) await Q.screenshot({ path: path.join(out, 'stand.png') });
+  check('one biome\'s art missing: another\'s grain in its own colors', h.slab && !h.busy && h.want === 'desert' && await Q.evaluate(() => !!SLAB.had), h);
+  await Q.unroute('**/art/planet/desert.webp'); await Q.waitForFunction(() => { const L = SLAB.live.get(document.getElementById('m-preview')); return L && L.base && !L.want; }, null, { timeout: 40000 }).catch(() => {}); if (out) await Q.screenshot({ path: path.join(out, 'real.png') });
   check('no errors on the page', !errs.length, errs);
   console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 })();
