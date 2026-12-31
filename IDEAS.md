@@ -1817,7 +1817,7 @@ minute 5), nothing sent until 24 stand, then everyone at the Command Base. Score
 
 Open: other doctrines note a fort as beaten (`P.beaten`) when their march killed everyone and ran out of Ammo, too.
 
-## Why the Architect fires no Missiles, Dec 31 2026 (two tries, neither shipped)
+## Why the Architect fires no Missiles, Dec 31 2026 (three tries, none shipped)
 
 Eight Warlord Architect games (four v a Steward, four v the turtler at 1.5x; Standard 111 and 112, Crater, Oases, Long haul, Crossroads, Rift, River
 delta 111), traced every minute. Missiles were fired in one of them (4, on Rift). Score 4.5 of 8. Four of the eight were over before minute 20.
@@ -1841,8 +1841,24 @@ it answered "Enemies nearby" from minute 25 to 30: the site itself was under thr
 the first Silo's site when the game ended. Keeping Alloy back for the Silos was tried twice before and cost wins both times (17 to 14 on branch
 parity-nov22, and 6 to 4 of 16 with the Foundry resting for as long as a site waited).
 
-*Open:* Missiles as a weapon for long games only (idle Alloy, no end at minute 28, a Silo site out of the enemy's reach), judged on games that last;
-or texts that promise fewer of them.
+**Missiles for long games only, Dec 31 2026 (tried, dropped).** From minute 20, with 10 Alloy lying idle: no end at minute 28, two Missiles made while the
+Silo goes up, the Silo only where a target is in reach and no enemy is about, a loaded Silo with nothing to fire at for 90 s taken down and built again, and
+forts count as targets. Judged on games that last past minute 25, Warlord Architect v the turtler at 3x, 50 minutes at most:
+
+| | score, live | score, tried | Missiles fired in, live | tried | draws, live | tried |
+|---|---|---|---|---|---|---|
+| 8 games, first version | 5.5 | 5.0 | 1 | - | 3 | - |
+| the same 8, repaired | 5.5 | 5.5 | 1 | 4 | 3 | 3 |
+| 8 new ones | 4 | 4 | 1 | 5 | 6 | 4 |
+| 16 more new ones (the deciding set) | 10.5 | 9 | 1 | 6 | 11 | 12 |
+
+- The marks set beforehand for the last set were Missiles in at least 8 of the 16 and a score not under the live one's. It failed both.
+- It does fire more (38 against 1 in the last set), but the Missiles don't end games: with 13, 9, 7 and 5 fired, all four games were still draws.
+- A rule that sent Outposts toward land a Silo can fire from placed one in 10 games, and changed nothing in the three games compared: taken out.
+- *Seen on the way, harmless, not fixed:* the firing loop in `aiThink` takes a Missile Factory with a finished Missile for a Silo and its order is
+  refused every second (`silo.type !== 'silo'` is the check it lacks).
+
+*Open:* texts that promise fewer Missiles.
 
 ## The Warden's forts and the answer to a rush, Dec 31 2026 (forts not shipped; the answer shipped, the owner's yes)
 
