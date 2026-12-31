@@ -1854,7 +1854,7 @@ the versions were fixed on the same six positions they were judged on.
 - Eight Missiles went at Bunkers. A Bunker (armor 40) takes two and was repaired between them (guns one Missile destroys go first).
 - At the robot limit no Worker was free to lay one tile of road to the Missile Factory: over 5 minutes (it goes beside a road that is there). Workers idle at
   a Depot only pave near it.
-- The storm was called off once the guns were gone, because no Silo had a gun in reach any more: 41 robots against 1, and the base stood (it stays on).
+- The storm was called off once the guns were gone, because no Silo had a gun in reach by then: 41 robots against 1, and the base stood (it stays on).
 - **Not solved: the Silo is slow.** 40 to 70 tiles out, its goods took up to 17 minutes to come together with three Freight Trucks. Chips were nearly always at 0
   to 3, and the site, the Missiles and the new trucks all want them. The enemy had its base rebuilt or its army back (11 to 26) by then.
 
