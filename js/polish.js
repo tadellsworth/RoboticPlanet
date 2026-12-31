@@ -295,16 +295,19 @@ function surrenderClick() {
   UI.paused = false;
 }
 
-/** The end screen's Rematch: the game just played (from the new-game menu or a mission) over again; not in multiplayer. */
+/** The end screen's Rematch: the game just played (from the new-game menu or a mission) over again; in multiplayer a new room (js/rematch.js). */
 function syncRematch() {
   const L = UI.lastGame, b = $('o-rematch');
-  const ok = !!L && L.s === S && !MP.on && !UI.watch && (!L.mission || (S.winner === ME && L.mission[0] + 1 < MISSIONS.length));
+  if (MP.on) { remSync(b); return; }
+  b.textContent = 'Rematch'; b.disabled = false; b.classList.remove('primary'); $('o-new').classList.add('primary');
+  const ok = !!L && L.s === S && !UI.watch && (!L.mission || (S.winner === ME && L.mission[0] + 1 < MISSIONS.length));
   b.hidden = !ok;
   b.title = ok ? 'The same planet, mode, rivals and rules again, from the start' : '';
 }
 function rematch() {
   const L = UI.lastGame;
-  if (!L || L.s !== S || MP.on) return;
+  if (MP.on) { remGo(); return; }
+  if (!L || L.s !== S) return;
   $('screen-over').hidden = true;
   sfx('click');
   if (L.mission) startMission(L.mission[0], L.mission[1]);

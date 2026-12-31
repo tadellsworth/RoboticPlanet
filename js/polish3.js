@@ -299,6 +299,7 @@ function chatSign(seat) {
 function chatIn(m) {
   if (!m || typeof m.text !== 'string') return;
   if (m.by === NET.seat) return; // (my own, back from a relay that sends it to everyone)
+  if (remHear(m)) return; // (the host has a rematch: js/rematch.js)
   if (m.id && P3.seen.has(m.id)) return;
   if (m.id) P3.seen.add(m.id);
   let name = '';

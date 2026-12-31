@@ -14690,6 +14690,7 @@ function followRallies() {
     if (r.target) { const b = getE(r.target); if (!b || b.dead || !foes(b.owner, r.owner)) recallRally(r.id); continue; }
     if (!r.follow) continue;
     const e = getE(r.follow);
+    if (r.core && (!e || e.dead)) { r.follow = 0; continue; } // (a rival's band after a truck with a Harrow's core: it stays by the core, aiCore)
     if (!e || e.dead || !foes(e.owner, r.owner)) {
       // A person's hunt goes on to the next enemy robot near the kill (HUNT_CHAIN tiles), nearest first; with none
       // left there, its warbots hold the ground where it ended instead of walking home. (A rival's comes back.)

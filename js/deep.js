@@ -1097,7 +1097,7 @@ function ucHum(p) {
  */
 function ucVersion() {
   const all = Object.getOwnPropertyNames(globalThis).filter((n) => /^uc[A-Z]/.test(n) && typeof globalThis[n] === 'function').sort();
-  return all.map((n) => String(globalThis[n])).join('|') + JSON.stringify(UC);
+  return all.map((n) => String(globalThis[n])).join('|') + JSON.stringify([UC, SHAKER, CORE_AI]) + [aiCore, aiCorePick, aiCoreBand, aiCoreWant, aiCoreHome, coreFetch, coreHaul, updateCoreWorks].map(String).join('|');
 }
 /** Its part of hashState. */
 function ucHash(int, num) {
@@ -1259,6 +1259,75 @@ function coreTick() {
       postMsg(P.id, P.id !== p ? 'A truck has dropped a Harrow\'s core. Any Freight Truck can take it.' : alive ? 'Your truck put the core down. Click the core to send a truck for it.' : 'Your truck with the core is destroyed, and the core lies there. Send another one before a rival does.', Math.floor(c.x), Math.floor(c.y), P.id === p ? 'bad' : 'warn');
     }
   }
+}
+
+/**
+ * Rivals and cores (Commander and up; the owner, Dec 31 2026). One that knows of a core goes for it (aiCore, every CORE_AI.every s): it sends a
+ * band after a foe's truck that carries one, stands by the core where the truck fell, and sends a Freight Truck of its own for a core that lies
+ * free; the band walks beside it. It knows what a person in its place would: a truck it can see (fog), a cave it knows, a core that was dropped
+ * (everyone is told). It digs no way down and hunts no Harrow. With a core home it builds a Core Works (aiCoreWant: a plan entry, aiThink), gives it
+ * its Alloy and Chips first while it isn't losing, and makes room under the robot limit; its Earthshaker marches as its Ironbacks do. Never in a mission.
+ * P.cor: look when it last looked, r its band's flag, c the core that is for, t when it gives up, no when it may try again to send a truck, room when it last made room.
+ */
+const CORE_AI = { every: 2, near: 9, least: 4, most: 16, keep: 2, far: 24, ahead: 1.5, wait: 15, room: 20 };
+function aiCoreOn(p) { return !!(S.uc && S.uc.cores) && !S.mission && warOn() && aiRides(p); }
+/** Does rival p want a Core Works put up now? Once it has a core of its own at home, or on the way. */
+function aiCoreWant(p, me) {
+  if (!aiCoreOn(p) || me.some((b) => b.type === 'coreworks') || !me.some((b) => b.type === 'foundry' && b.built) || !aiLabCalm(p) || shkCount(p) >= SHAKER.most) return false;
+  return S.uc.cores.some((c) => { const u = coreTruck(c); return u ? c.on && u.owner === p : aiCoreHome(p, c); });
+}
+/** Does core c lie on p's own land on the surface? Its Core Works sends for it by itself then. */
+function aiCoreHome(p, c) { return !ugRow(Math.floor(c.y)) && S.owner[tIdx(Math.floor(c.x), Math.floor(c.y))] === p; }
+/** The core rival p goes for: one on its own truck, else the nearest to its Command Base that it knows of, out of reach of its foes' guns. */
+function aiCorePick(p, L) {
+  let best = null, bd = Infinity;
+  for (const c of S.uc.cores) {
+    const u = coreTruck(c), t = tIdx(Math.floor(c.x), Math.floor(c.y));
+    if (u && u.owner === p) return c;
+    if (u && c.on && (!foes(u.owner, p) || isWild(u.owner) || u.under || u.tnI || !fogKnows(p, u))) continue;
+    if (!(u && c.on) && aiCoreHome(p, c)) continue;
+    if (ugHides(p, t) || gunCovers(p, t)) continue;
+    const d = dist(c.x, c.y, L.x, L.y); if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+/** Rival p sends a band for core c: after truck u that has it, or to where it lies. Only one that can win there and still keep some at home. */
+function aiCoreBand(p, c, u, A, L) {
+  const P = S.players[p], i = Math.floor(c.x), j = Math.floor(c.y);
+  if (P.stormOn || P.homeCall > S.time || P.homeFirst > S.time || !walkable(tIdx(i, j))) return;
+  const need = Math.max(CORE_AI.least, Math.ceil(agFoesNear(p, c.x, c.y, CORE_AI.near) * 1.3) + 2);
+  if (need > CORE_AI.most || rallyAvailable(p, i, j, true) < need + CORE_AI.keep) return;
+  if (u) { // (a truck nearly home is let go: from its nearest fort a band must be there before that)
+    const H = getE(S.players[u.owner].lander); let d = Infinity;
+    for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && BDEFS[b.type].mil && armedIn(b)) d = Math.min(d, dist(b.x, b.y, u.x, u.y));
+    if (d > (H ? dist(H.x, H.y, u.x, u.y) : 0) * CORE_AI.ahead) return;
+  }
+  if (aiRouteHot(p, i, j)) return;
+  const { sent, rally } = sendToRally(p, i, j, need, true, true);
+  if (!sent) return;
+  rally.core = c.id; if (u) rally.follow = u.id;
+  A.r = rally.id; A.c = c.id; A.t = S.time + 60 + 3 * dist(i, j, L.x, L.y);
+}
+function aiCore(p, me, L, busy) {
+  if (!aiCoreOn(p) || !L || L.dead) return;
+  const P = S.players[p], A = P.cor || (P.cor = { look: -99, r: 0, c: 0, t: 0, no: 0, room: -99 });
+  if (S.time - A.look < CORE_AI.every) return;
+  A.look = S.time;
+  for (const b of me) if (b.type === 'coreworks' && b.built && b.core) {
+    if (aiLabCalm(p)) b.prio = 'high'; else delete b.prio;
+    const over = botCount(p) + SHAKER.places - botCap(p);
+    if (over > 0 && !(b.timer > 0) && shkCount(p) < SHAKER.most && S.time - A.room > CORE_AI.room && Object.keys(SHAKER.parts).every((g) => (b.stock[g] || 0) >= SHAKER.parts[g])) { A.room = S.time; recycleSpare(p, 'warbot', 0, over); }
+  }
+  let r = A.r ? rallyById(A.r) : null;
+  const c = aiCorePick(p, L);
+  if (A.r && (!r || !c || c.id !== A.c || S.time > A.t || !rallyMembers(A.r).length)) { if (r) recallRally(r.id); A.r = 0; r = null; }
+  if (!c || busy) return;
+  const u = coreTruck(c), i = Math.floor(c.x), j = Math.floor(c.y);
+  if (u && u.owner !== p && c.on) { if (r) r.follow = u.id; else aiCoreBand(p, c, u, A, L); return; }
+  if (r) { r.follow = 0; const at = u && c.on ? [Math.floor(u.x), Math.floor(u.y)] : [i, j]; if (walkable(tIdx(at[0], at[1]))) { r.x = at[0] + 0.5; r.y = at[1] + 0.5; } }
+  if (u && u.owner === p) { if (!r && dist(c.x, c.y, L.x, L.y) > CORE_AI.far) aiCoreBand(p, c, null, A, L); return; }
+  if (agFoesNear(p, c.x, c.y, CORE_AI.near)) { if (!r) aiCoreBand(p, c, null, A, L); return; }
+  if (S.time >= (A.no || 0) && coreFetch(p, c.id, 0).why) A.no = S.time + CORE_AI.wait;
 }
 
 /** Player p's Earthshakers. */

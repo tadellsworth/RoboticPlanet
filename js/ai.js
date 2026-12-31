@@ -1584,11 +1584,12 @@ function aiThink(p) {
   if (replaceCharger) plan = [['charger', 1]].concat(plan.filter(([type]) => type !== 'charger'));
   // (Its Research Lab and Refit Works go up past the usual cap on sites, upCap: one site of its own, nothing else with
   // it. Under the cap the Lab waited behind the colony's other sites and went up at 10 to 12 minutes, not 8.)
-  const labWant = aiLabWant(p, me), worksWant = aiWorksWant(p, me), millWant = aiMillWant(p, me), upCap = siteCap;
+  const labWant = aiLabWant(p, me), worksWant = aiWorksWant(p, me), millWant = aiMillWant(p, me), coreWant = typeof aiCoreWant === 'function' && aiCoreWant(p, me), upCap = siteCap;
   if (labWant) plan = [['lab', 1]].concat(plan); // (the Upgrades setting on: one Research Lab, once it can spare it: AI_LAB)
   if (worksWant) plan = [['works', 1]].concat(plan); // (Upgrades on Full: one Refit Works: AI_REFIT)
   if (millWant) plan = [['platemill', 1]].concat(plan); // (the Titanium switch: one Plate Mill: AI_TI)
-  if ((labWant || worksWant || millWant) && !me.some((b) => (b.type === 'lab' || b.type === 'works' || b.type === 'platemill') && !b.built)) siteCap = Math.max(siteCap, sites + 1);
+  if (coreWant) plan = [['coreworks', 1]].concat(plan); // (it has a Harrow's core: aiCore in js/deep.js)
+  if ((labWant || worksWant || millWant || coreWant) && !me.some((b) => (b.type === 'lab' || b.type === 'works' || b.type === 'platemill' || b.type === 'coreworks') && !b.built)) siteCap = Math.max(siteCap, sites + 1);
   if (chargeFirst || fuelRush) siteCap = Math.max(siteCap, maxSites + 1); // (aiSharp: one place, theirs alone: `own`)
   const dryOnly = dryOut && starved.length === 1 && !cementStarved && !fiberStarved && !tradeFirst;
   if (sites < siteCap && !(aiSharp(p) && siteCount(p) >= MAX_SITES - (S.time - (P.nukeSlot ?? -999) < 25 ? 1 : 0))) { // (aiSharp: its megastructures' sites and the Outpost it digs from count to MAX_SITES too: placeSite would refuse)
@@ -1597,7 +1598,7 @@ function aiThink(p) {
     for (const [type, want0] of plan) {
       const own = sites <= maxSites && ((chargeFirst && type === 'charger') || (fuelRush && (type === 'farm' || type === 'pump' || type === 'refinery')) ||
         (dryOnly && ((flakFirst && type === airGun) || (upFirst && type === 'bunker') || (blobFirst && type === 'mortar') || (reactorFirst && type === 'reactor') || (nukeFirst && type === 'nukesilo'))));
-      if (sites >= upCap && type !== 'lab' && type !== 'works' && type !== 'platemill' && !own) continue; // (the room made for the Lab, the Works or the Plate Mill: theirs alone)
+      if (sites >= upCap && type !== 'lab' && type !== 'works' && type !== 'platemill' && type !== 'coreworks' && !own) continue; // (the room made for the Lab, the Works, the Plate Mill or the Core Works: theirs alone)
       if (type === 'turret' && firstTurret && S.time <= defAt && !aiMurCut(P)) continue;
       const restoreCharge = type === 'charger' && replaceCharger;
       const hillPit = type === 'mortar' && blobFirst && !!P.defWant.hill; // (The Redoubt's hill, aiHillPits: before the extra sites for supply and its savings)
@@ -1648,7 +1649,7 @@ function aiThink(p) {
         ((type === 'refinery' || type === 'pump') && (P.fuelAhead || P.fuelShort) && aiSharp(p) && rates.alloy.made > 0 && aiAffordable(p, type, ['alloy'])) || // (AI_FUEL_AHEAD: its Alloy never lies in store, the Foundry takes it as it comes)
         (type === 'refinery' && oilFirst && aiAffordable(p, type, ['alloy'])) || // (the Hollow's first Refinery: see oilFirst)
         (type === 'mortar' && blobFirst && aiAffordable(p, type, ['alloy'])) || // (against a blob: see blobFirst)
-        ((type === 'lab' || type === 'works' || type === 'platemill') && aiAffordable(p, type, ['alloy', 'chip'])); // (its Research Lab, Refit Works and Plate Mill: AI_LAB, AI_REFIT, AI_TI)
+        ((type === 'lab' || type === 'works' || type === 'platemill' || type === 'coreworks') && aiAffordable(p, type, ['alloy', 'chip'])); // (its Research Lab, Refit Works and Plate Mill: AI_LAB, AI_REFIT, AI_TI)
       if (!aiAffordable(p, type) && !defenceNow) {
         if ((BDEFS[type].cost.fiber || 0) > playerGoods(p).fiber) P.fiberWait = S.time; // (the Smelters rest for it: see above)
         if (key(type) && (!counts[type] || (type === 'outpost' && !dryOut) || type === 'tap')) {
@@ -2174,6 +2175,7 @@ function aiThink(p) {
   // 4b) Megastructures: the Lance of Corvane (or the nukes), and a Shield Dome when threatened (late in the game).
   aiUranium(p, me, lander, !few && (sites + megaSites < maxSites + 1 || (aiSharp(p) && aiNukeFly(p) && !me.some((b) => !b.built && b.uDig)))); // (AI_NUKE: a site of its own)
   aiTitanium(p, me, lander, counts, few); // (the Titanium switch: AI_TI)
+  if (S.uc && S.uc.cores && typeof aiCore === 'function') aiCore(p, me, lander, few || heldBack); // (Harrows' cores: js/deep.js)
   aiMega(p, me, lander, !few && sites + megaSites < maxSites + 1 && !(aiRelentOn(p) && P.starved)); // (starved of Ore or Crystal, a Commander or Warlord starts none: aiBreakout)
   // Held back: it only answers raids on its land and its allies' (aiCounterRaid).
   if (heldBack) { if (S.mode !== 'colony') aiCounterRaid(p); return; }
