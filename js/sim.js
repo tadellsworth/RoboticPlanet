@@ -26683,9 +26683,11 @@ function isHarrow(u) { return !!(u && u.ent === 'u' && BOTS[u.type] && BOTS[u.ty
 /** How much further than its middle a shot reaches it: its body's half-width (only the Harrow's is big). */
 function botBodyR(u) { return u && BOTS[u.type] && BOTS[u.type].behemoth ? HARROW.r : 0; }
 /** Buildings it never wrecks (they have to be captured): a Command Base, Keep, megastructure or Arrival City; it knocks them down to HARROW.floor of their armor and walks on. */
-function harrowSpares(b) { const d = BDEFS[b.type]; return b.type === 'lander' || !!d.keep || !!d.mega || !!d.city; }
+function harrowSpares(b) { const d = BDEFS[b.type]; return b.type === 'lander' || !!d.keep || !!d.mega || !!d.city || harrowDeep(b); }
+/** Is b a finished building in the Underway? Nothing the Murmur do there tears one down: it is left broken, at its last armor (js/deep.js). */
+function harrowDeep(b) { return !!S.uc && ucRow(b.y) && !!b.built && !BDEFS[b.type].barrier; }
 /** The least armor it leaves building b with (0: none, it's wrecked). */
-function harrowFloor(b) { if (S.horde && b.type === 'lander') return HORDE.fall; return harrowSpares(b) ? Math.max(1, Math.round(BDEFS[b.type].armor * HARROW.floor)) : 0; }
+function harrowFloor(b) { if (harrowDeep(b)) return 1; if (S.horde && b.type === 'lander') return HORDE.fall; return harrowSpares(b) ? Math.max(1, Math.round(BDEFS[b.type].armor * HARROW.floor)) : 0; }
 /** Is building b a colony's, for the Harrow to go for (not the Murmur's)? */
 function harrowFoe(b) { return !!b && !b.dead && b.owner >= 0 && !isWild(b.owner) && !BDEFS[b.type].wild && S.players[b.owner]; }
 /** The Murmur's state for the Harrow (S.mur.hw and its lists), made if missing. */
@@ -26706,7 +26708,7 @@ function harrowGround(t) { return (S.terrain[t] === T_GROUND && !(S.lava && S.la
 
 /**
  * A Harrow comes up out of the ground at (x, y) (tiles) and goes for colony p: a cave-in crater there, its pack with it
- * (when a nest is left to send one: o.nest, else the nearest), and every colony told. o: { nest, noEscort, quiet }.
+ * (when a nest is left to send one: o.nest, else the nearest), and every colony told. o: { nest, noEscort, quiet, deep }.
  * Returns the Harrow, or null where it can't (no Murmur in the game, or no ground there). Missions and the campaigns
  * call this; the Hollow's mound and the Active roll do too.
  */
@@ -26725,11 +26727,12 @@ function spawnHarrow(x, y, p, o = {}) {
     if (!best) return null;
     [i, j] = best;
   }
-  const nest = o.nest ? getE(o.nest) : harrowNest(i + 0.5, j + 0.5);
+  const nest = o.deep ? null : o.nest ? getE(o.nest) : harrowNest(i + 0.5, j + 0.5);
   const u = addBot(wildOwner(), 'harrow', i, j);
   u.nest = nest && !nest.dead ? nest.id : 0;
   u.pose = 'up'; u.poseT = 0; u.charge = 0.9; u.riders = u.nest ? HARROW.riders : 0;
   u.task = { type: 'harrow', p, tb: 0, ph: 'up', born: Math.round(S.time * 1000) / 1000, slamAt: S.time + HARROW.up + 4 };
+  if (o.deep) u.task.dp = 1; // (the Underway's: js/deep.js)
   const L = getE(S.players[p].lander);
   if (L) u.face = datan2(L.y + 0.5 - u.y, L.x + 0.5 - u.x);
   // the ground caves in round it: crushed where it comes up (Walls, roads and all)
@@ -26786,11 +26789,11 @@ function harrowBuildingsNear(x, y, r) {
 
 /** What it goes for: its colony's building scoring most on charge (and the Command Base), less the way there; another colony's when its own has none. */
 function harrowTarget(u) {
-  const t = u.task, H = HARROW;
+  const t = u.task, H = HARROW, G = t.dp ? ucHarrowGround(u) : null; // (the Underway's: only what it can walk to there)
   const pick = (ok) => {
     let best = null, bs = -Infinity;
     for (const b of S.buildings) {
-      if (!harrowFoe(b) || !ok(b) || (harrowSpares(b) && b.armor <= harrowFloor(b))) continue;
+      if (!harrowFoe(b) || !ok(b) || (G && !ucHarrowCan(b, G)) || (harrowSpares(b) && b.armor <= harrowFloor(b))) continue;
       const c = bCentre(b), s = chargeWorth(b) * H.charge + (b.type === 'lander' ? 2 : 0) - dist(c.x, c.y, u.x, u.y) * H.far;
       if (s > bs || (s === bs && best && b.id < best.id)) { bs = s; best = b; }
     }
@@ -26847,10 +26850,10 @@ function harrowBatter(u, b) {
   addFx('spark', (u.x + c.x) / 2, (u.y + c.y) / 2, { color: '#c77dff' });
   b.lastHit = S.time; b.wildHit = S.time;
   const P = S.players[b.owner]; if (P) { const R = P.raided || (P.raided = {}); R.x = c.x; R.y = c.y; R.t = S.time; }
-  const charged = chargeWorth(b) >= 3;
+  const charged = chargeWorth(b) >= 3, was = b.armor;
   b.armor -= H.smash * (BDEFS[b.type].barrier ? 2 : 1) * (b.built ? 1 : 2) * hordeBaseTakes(b);
   if (b.armor <= harrowFloor(b)) {
-    if (harrowSpares(b)) { b.armor = Math.min(BDEFS[b.type].armor, Math.max(b.armor, harrowFloor(b))); u.task.tb = 0; u.task.path = null; }
+    if (harrowSpares(b)) { b.armor = Math.min(BDEFS[b.type].armor, Math.max(b.armor, harrowFloor(b))); u.task.tb = 0; u.task.path = null; if (harrowDeep(b)) ucBeaten(b, was); }
     else {
       postMsg(b.owner, `A Harrow crushed your ${BDEFS[b.type].name}.`, b.x, b.y, 'lost');
       destroyBuilding(b, true);
@@ -26894,7 +26897,7 @@ function harrowSlam(u) {
     hit.add(b.owner);
     b.lastHit = S.time; b.wildHit = S.time;
     if (BDEFS[b.type].barrier) { destroyBuilding(b, true); continue; }
-    if (harrowSpares(b)) b.armor = Math.max(Math.min(b.armor, harrowFloor(b)), b.armor - H.slamBld * hordeBaseTakes(b)); else { b.armor -= H.slamBld; if (b.armor <= 0) destroyBuilding(b, true); }
+    if (harrowSpares(b)) { const was = b.armor; b.armor = Math.max(Math.min(b.armor, harrowFloor(b)), b.armor - H.slamBld * hordeBaseTakes(b)); if (harrowDeep(b)) ucBeaten(b, was); } else { b.armor -= H.slamBld; if (b.armor <= 0) destroyBuilding(b, true); }
   }
   const R0 = Math.ceil(H.slamR), ci = Math.floor(x), cj = Math.floor(y);
   for (let dj = -R0; dj <= R0; dj++) for (let di = -R0; di <= R0; di++) {
@@ -26963,7 +26966,7 @@ function harrowTick(u, dt) {
     if (u.poseT >= H.rear + 0.6) { t.ph = 'go'; t.hit = 0; t.slamAt = S.time + H.slamEvery; murmurPose(u, 'walk'); }
     return;
   }
-  if (S.time - t.born > H.stay) { harrowDown(u); return; }
+  if (S.time - t.born > H.stay && !t.dp) { harrowDown(u); return; }
   if (u.pose === 'hurt' && u.poseT > 0.45) murmurPose(u, 'walk');
   // the slam: when enough of a colony is round it
   if (S.time >= (t.slamAt || 0)) {
@@ -26985,24 +26988,42 @@ function harrowTick(u, dt) {
   if (typeof jugLure === 'function' && jugLure(u, t, dt)) return; // (an Ironback that shoots it)
   // what it's after
   let b = t.tb ? getE(t.tb) : null;
-  if (!b || !harrowFoe(b) || (harrowSpares(b) && b.armor <= harrowFloor(b)) || S.time >= (t.re || 0)) {
+  const spent = !b || !harrowFoe(b) || (harrowSpares(b) && b.armor <= harrowFloor(b));
+  if (t.dp && spent && S.time < (t.re || 0) && !t.tb) b = null; // (the Underway's, with nothing to go for: it looks again in a while)
+  else if (spent || S.time >= (t.re || 0)) {
     const nb = harrowTarget(u);
-    if (!nb) { harrowDown(u, 'The Harrow found nothing left to attack, and went back down into the ground.'); return; }
-    if (!b || nb.id !== b.id) t.path = null;
-    b = nb; t.tb = nb.id; t.re = S.time + H.repath;
+    if (!nb && t.dp) { if (b) t.path = null; b = null; t.tb = 0; t.re = S.time + 6; }
+    else if (!nb) { harrowDown(u, 'The Harrow found nothing left to attack, and went back down into the ground.'); return; }
+    else {
+      if (!b || nb.id !== b.id) t.path = null;
+      b = nb; t.tb = nb.id; t.re = S.time + H.repath;
+    }
+  }
+  if (!b) { // (it walks round the cavern, and stands a while between)
+    if (!t.path || t.pi >= t.path.length) {
+      if (S.time < (t.rest || 0)) return;
+      t.rest = Math.round((S.time + 8) * 1000) / 1000; t.path = ucHarrowRoam(u); t.pi = 0;
+      if (!t.path || !t.path.length) { t.path = null; return; }
+    }
+    harrowWalk(u, null, dt); return;
   }
   const c = bCentre(b), F = (BDEFS[b.type].foot || 1) / 2;
   if (dist(u.x, u.y, c.x, c.y) <= H.reach + F) { harrowBatter(u, b); return; }
   // on along its route; what stands in the way it batters down
   if (!t.path || t.pi >= t.path.length) {
     const p = harrowPath(Math.floor(u.x), Math.floor(u.y), Math.floor(c.x), Math.floor(c.y));
+    if (!p && t.dp) { t.tb = 0; t.re = S.time + 6; return; }
     if (!p) { t.tb = 0; t.re = 0; t.miss = (t.miss || 0) + 1; if (t.miss > 4) harrowDown(u); return; }
     t.path = p; t.pi = 0; t.miss = 0;
   }
-  const nt = t.path[t.pi];
+  harrowWalk(u, b, dt);
+}
+/** Harrow u on along its route (u.task.path) toward building b (null: nowhere in particular), battering down what stands in the way. */
+function harrowWalk(u, b, dt) {
+  const t = u.task, nt = t.path[t.pi];
   if (nt === undefined) { t.path = null; return; }
   const blk = S.bAt[nt] ? getE(S.bAt[nt]) : null;
-  if (blk && harrowFoe(blk) && blk.id !== b.id && !(harrowSpares(blk) && blk.armor <= harrowFloor(blk))) { harrowBatter(u, blk); return; }
+  if (blk && harrowFoe(blk) && !(b && blk.id === b.id) && !(harrowSpares(blk) && blk.armor <= harrowFloor(blk))) { harrowBatter(u, blk); return; }
   const tx = (nt % S.W) + 0.5, ty = ((nt / S.W) | 0) + 0.5, dx = tx - u.x, dy = ty - u.y, d = Math.sqrt(dx * dx + dy * dy);
   const s = Math.min(d, BOTS.harrow.speed * dt);
   const before = tIdx(Math.floor(u.x), Math.floor(u.y));
@@ -35195,7 +35216,7 @@ function hashState() {
   for (const u of S.bots) if (u.task && (u.task.thr || u.task.av || u.task.scat)) { int(u.id); int(u.task.thr || 0); num(u.task.thrT || 0); int(u.task.av || 0); num(u.task.scat || 0); }
   for (const u of S.bots) if (u.pose !== undefined) { int(u.id); str(u.pose); num(u.charge || 0); int(u.under || 0); } // (the Murmur's other forms)
   // The Harrow: its task, its riders, when it comes and the marks it leaves.
-  for (const u of S.bots) if (u.task && u.task.type === 'harrow') { const t = u.task; int(u.id); int(t.p); int(t.tb || 0); str(t.ph); num(t.slamAt); num(t.born); num(t.re || 0); int(t.pi || 0); int(t.path ? t.path.length : -1); int(t.hit || 0); int(t.miss || 0); int(u.riders || 0); }
+  for (const u of S.bots) if (u.task && u.task.type === 'harrow') { const t = u.task; int(u.id); int(t.p); int(t.tb || 0); str(t.ph); num(t.slamAt); num(t.born); num(t.re || 0); int(t.pi || 0); int(t.path ? t.path.length : -1); int(t.hit || 0); int(t.miss || 0); int(u.riders || 0); if (t.dp) { int(1); num(t.rest || 0); } }
   for (const u of S.bots) if (u.task && u.task.type === 'lantern') { const t = u.task; int(u.id); int(t.p); int(t.b || 0); str(t.ph); num(t.t); num(u.alt || 0); int(t.done.length); }
   if (S.mur && S.mur.hw) { const w = S.mur.hw; int(w.roll); int(w.night); int(w.done); int(w.mound); for (const k of ['craters', 'cracks', 'husks']) for (const c of S.mur[k] || []) { num(c.x); num(c.y); num(c.t); } }
   for (const b of S.buildings) if (b.br) for (const r of b.br) { int(r.h); int(r.g); num(r.k); }

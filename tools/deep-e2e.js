@@ -206,13 +206,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.evaluate(() => { S.uc.stir = 74.8; S.time = Math.max(S.time, 1500); }); await run(20, "S.uc.ph === 'loud'");
       check('loud: a message says so, the card turns amber', await until(() => document.getElementById('uc-card').classList.contains('amber') && UI.msgLog.some((m) => /is loud now/.test(m.text))) && await says('uc-card', 'the Murmur attack in'), { t: await text('uc-card'), m: await page.evaluate(() => [document.getElementById('uc-card').className, S.uc.ph, UI.msgLog.slice(-3).map((m) => m.text)]) });
       await page.evaluate(() => { S.uc.stir = 99.8; }); await run(20, "S.uc.ph === 'hush'"); await run(1);
-      const q0 = await says('uc-card', 'Murmur attack coming.*Your drilling woke the Murmur\\. They will attack in .*, along the [a-z-]+ root.*Go'), q1 = await face();
+      const q0 = await says('uc-card', 'Murmur attack coming.*Your drilling woke the Murmur\\. The ground is shaking\\. They will attack in .*, along the [a-z-]+ root.*Go'), q1 = await face();
       check('the silence: the card is red and says which root they come along; no hum at all', q0 && q1.red && q1.hum === 0, { t: await text('uc-card'), q1 });
       await page.click('#uc-card [data-ucgo]'); await wait(500);
       const q2 = await page.evaluate(() => { const D = DL.D, p = D.veins[S.uc.root].p; return { at: dlAt(), d: Math.min(...p.map((q) => Math.hypot(D.x0 + q[0] - R.cam.x, D.y0 + q[1] - R.cam.y))) }; });
       check('Go: the view is on that root', q2.at && q2.d < 6, q2);
       await page.evaluate(() => { const M = DL.D.mound; window._fr0 = DP.frame; R.cam.x = DL.D.x0 + M.cx; R.cam.y = DL.D.y0 + M.cy; R.cam.z = 30; clampCam(); }); await painted(); await wait(1500); await shot('silence');
-      await run(30, "S.uc.ph === 'wake'"); await run(6); await wait(700);
+      await run(70, "S.uc.ph === 'wake'"); await run(6); await wait(700);
       const k0 = await face();
       check('they are awake, and come up at the mound\'s foot', await says('uc-card', 'Murmur attack in') && k0.foes >= 5, { k0, t: await text('uc-card') });
       await shot('awake');
@@ -220,7 +220,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       const sv = await page.evaluate(() => { const s = serializeGame(), h = hashState(); deserializeGame(s); enterGame(true); UI.paused = true; UI.plan = true; return { up: !R.ug, same: h === hashState(), kb: Math.round(s.length / 1024), ph: S.uc.ph, foes: S.bots.filter((u) => u.deep && !u.dead).length }; });
       await until(() => dlKnown()); if (await page.evaluate(() => !R.ug)) { await page.click('#mm-under span:nth-child(2)'); await wait(400); } if (!(await page.evaluate(() => dlAt()))) await page.click('#mm-under .uc-t'); await wait(400); await page.evaluate(() => { window._fr0 = DP.frame; });
       check('a save loaded in the middle of it is the same game, and is drawn again', sv.same && sv.up && sv.ph === 'wake' && sv.foes === k0.foes && await painted() && await says('uc-card', 'Murmur attack in'), { sv, t: await text('uc-card') });
-      await run(240, "S.uc.ph === 'rest'"); const g0 = await face();
+      await run(240, "S.uc.ph === 'rest'"); await run(4); const hw = await page.evaluate(() => { UI.ucQ = null; ucCard(); return !!ucHarrow(); }); check('the Harrow is still there, and the card says so', hw && await says('uc-card', 'The Harrow is still there, until you kill it'), await text('uc-card')); await page.evaluate(() => { damageBot(ucHarrow(), 9999); }); await run(1); await wait(500); const g0 = await face();
       const beat = await page.evaluate(() => { const v = ucView(ME); return { still: ucDrills(ME).filter(ucBroken).length, broken: v.broken, mend: v.mend, up: ucDrills(ME).length, stir: S.uc.stir }; });
       check('they are gone, what they beat down stands, and the card says what is broken', g0.foes === 0 && beat.up === n0 && beat.stir === 0 && beat.still > 0 && await says('uc-card', `${beat.still} of your drills? (are|is) broken|${beat.still} of your drills are broken`), { g0, beat, t: await text('uc-card') });
       const gone = await text('uc-card'), glow = await page.evaluate(() => ucDrills(ME).filter((b) => ucBroken(b) && buildingNightOn(b)).length);

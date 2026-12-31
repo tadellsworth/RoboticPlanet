@@ -138,9 +138,8 @@ function ugMake(seed) {
   S.cave = new Uint8Array(W * rows).fill(2, N);
   S.ug = { rows, k, c: [] };
   const deep = (x, y) => (y + k) * W + x;
-  const amount = (g) => {
-    const rp = RESOURCE_PRESETS[S.settings.rich ?? DEFAULT_RICH];
-    return clamp(Math.round(RES[g].amount * (g === R_URANIUM ? 1 : rp.amount) * UG.rich * (g === R_CRYSTAL && modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255);
+  const amount = (g) => { // (the same at every Resources setting: as on Abundant)
+    return clamp(Math.round(RES[g].amount * (g === R_URANIUM ? 1 : RESOURCE_PRESETS[RESOURCE_PRESETS.length - 1].amount) * UG.rich * (g === R_CRYSTAL && modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255);
   };
   let nid = 0;
   for (const s of sets) {

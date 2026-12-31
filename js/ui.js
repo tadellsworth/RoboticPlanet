@@ -11778,7 +11778,7 @@ function murmurActivity(u) {
   if (u.under) return 'Tunneling underground';
   if (u.fight) return 'Fighting';
   if (BOTS[u.type].lantern) { const b = t.b ? getE(t.b) : null, n = b ? `the ${BDEFS[b.type].name}` : 'your colony'; return t.ph === 'feed' ? (b && b.type === 'lander' ? 'Attacking the Command Base: robots can hit it now' : `Draining ${n}: robots can hit it now`) : t.ph === 'down' ? `Coming down over ${n}` : t.ph === 'up' ? 'Taking off' : `Flying to ${n}: only Flak Guns can hit it`; }
-  if (BOTS[u.type].behemoth) return 'Walking toward a colony: the ground breaks under it';
+  if (BOTS[u.type].behemoth) return u.task && u.task.dp ? 'Too big for the tunnels: it stays in the Underway until it is killed' : 'Walking toward a colony: the ground breaks under it';
   if (t.type === 'guard') return 'Guarding its nest';
   if (t.type === 'avenge') return 'Chasing whatever attacked its nest';
   if (t.type === 'raid' || t.type === 'rally') return t.night ? 'On a night raid' : 'On a raid';
@@ -11919,6 +11919,7 @@ function handlingText(u, t) {
 
 /** My Silos that reach the Harrow u: { b, why } (why: what keeps it from firing now, or ''). */
 function harrowSilos(u) {
+  if (caveAt(u.x, u.y)) return []; // (no Missile reaches down there)
   const i = Math.floor(u.x), j = Math.floor(u.y);
   return S.buildings.filter((b) => b.owner === ME && b.type === 'silo' && b.built && !b.dead && dist(b.x, b.y, i, j) <= BDEFS.silo.missile.range).map((b) => ({ b, why: missileBlocked(b, i, j) }));
 }

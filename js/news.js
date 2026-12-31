@@ -18,6 +18,11 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
+  { at: '2026-12-31', when: 'December 31', title: 'A richer Underway, and a Harrow in it', items: [
+    ['A Harrow in the Underway', 'Drill too much there with the Murmur on and the ground shakes. A minute later a much bigger pack and a Harrow come up. It stays until you kill it.', 'small'],
+    ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
+    ['Rich caves on every map', 'The Resources setting no longer makes the caves poorer. Their Ore and Crystal hold as much on Scarce as on Abundant.', 'small'],
+  ] },
   { at: '2026-12-30', when: 'December 30', title: 'The Ironback, the Murmur remade, new commanders, skins and The Sunlit Reef', items: [
     ['The Ironback', 'A slow siege tank that climbs cliffs, worth about nine warbots. It costs 16 Titanium: turn Titanium on in Custom Game, or play the mission Ironback.', { card: 'juggernaut', name: 'Ironback', line: 'A siege tank that climbs cliffs' }],
     ['Rivals use their Titanium', 'From minute 20 their Plate Mills stopped and the Titanium lay unused. Now they keep making Plate for their warbots.', 'small'],

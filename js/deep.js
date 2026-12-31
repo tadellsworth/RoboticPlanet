@@ -19,7 +19,7 @@
  *   stir      0 to 100: how far the Murmur down there are roused (with the Murmur off: the strain on the roof)
  *   least     absent, or what stir never sinks below until they have been roused once (a mission's)
  *   by        [colony]: how much its drills have done to rouse them since the last time
- *   ph, phT   'calm', 'loud' (from UC.loud up), 'hush' (they are roused: silence, then they come), 'wake' (they are up), 'rest'; the
+ *   ph, phT   'calm', 'loud' (from UC.loud up), 'hush' (they are roused: the hum stops and the ground shakes, then they come), 'wake' (they are up), 'rest'; the
  *             game time it ends (0: when it changes by itself)
  *   root      the vein of the layout they come along, foe the colony they come for, up: how many of each are still to come
  *   wakes     how often they were roused
@@ -32,12 +32,15 @@ const UC = {
   v: 1,
   // The dig: seconds, and what each step of digStep seconds takes from storage. The way down: as long as a tunnel of len tiles.
   digSecs: 720, digStep: 30, fuel: 2, cement: 1, len: 24, pad: 8,
-  crystal: 8, uranium: 5, // (times what a tile holds on the surface)
-  titan: { most: 6, amount: 240, near: 17, apart: 11 }, // (with Titanium on: groups of four tiles, this many on a big map (fewer on a small one), one by each way in first: ucTitan)
+  hold: { crystal: 240, ore: 240, uranium: 60 }, // (what a tile holds, whatever the game's Resources setting: the owner, Dec 30 2026)
+  ore: { most: 8, near: 17, apart: 9 }, oreSmall: { most: 16, near: 17, apart: 5 }, // (fields of twelve tiles, of four in a small cavern: ucOre, placed as the Titanium is)
+  titan: { most: 10, amount: 240, near: 17, apart: 11 }, // (with Titanium on: groups of four tiles, this many on a big map (fewer on a small one), one by each way in first: ucTitan)
   // The meter, in points a minute: each drill at work adds `add`, and it falls by `fall` all the time (so `free` drills never rouse them).
-  add: 1.5, fall: 3, free: 2, loud: 75, hush: 25, last: 180, rest: 180, groan: 20,
+  add: 1.5, fall: 3, free: 2, loud: 75, hush: 60, tremor: 10, last: 180, rest: 180, groan: 20,
   // Who comes, by the game's clock: [minute, Scuttlers, Brutes, Spitters], sliding between; on Quiet, `quiet` of that. They come up over `rise` seconds.
-  waves: [[30, 14, 3, 0], [60, 22, 5, 2], [90, 32, 10, 4]], quiet: 0.6, rise: 8,
+  waves: [[30, 20, 4, 0], [60, 36, 8, 3], [90, 55, 14, 6]], quiet: 0.6, rise: 8, mission: 0.7, // (`mission`: of that in a mission, and no Harrow)
+  // The Harrow that comes up after them (the owner, Dec 31 2026), too big for any tunnel: its health by the clock as a share of a full-grown one's, [minute, share].
+  harrow: [[30, 0.5], [90, 1]],
   mute: 6,     // seconds their charge crawls over a gun battered down to its last armor (it is silent until it is mended: ucMute)
   drills: ['tap', 'mine', 'quarry'],
   // What a colony has seen of it (S.uc.seen): how many tiles a robot, a building or the foot of its way down sees, a good way past its lamps, in blocks of so many tiles a side.
@@ -549,10 +552,7 @@ function ucDigStep(u, t, dt) {
 /* ------------------------------------------------------------------ opening it */
 
 /** What a tile of the cavern holds of resource g. */
-function ucAmount(g) {
-  const rp = RESOURCE_PRESETS[S.settings.rich ?? DEFAULT_RICH];
-  return g === R_URANIUM ? clamp(Math.round(RES[g].amount * UC.uranium), 1, 255) : clamp(Math.round(RES[g].amount * rp.amount * UC.crystal * (modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255);
-}
+function ucAmount(g) { return clamp(Math.round(UC.hold[RES[g].key] * (g === R_CRYSTAL && modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255); }
 /** The first dig is through: its rows come under the caves' (rock, then its ground), and it is a cave like the others, that nobody knows yet. */
 function ucGrow() {
   const q = S.uc, L = ucLay(), W = S.W, k = S.ug.k, was = S.ug.rows, rows = q.y0 + L.h, id = S.ug.c.length + 1;
@@ -576,6 +576,7 @@ function ucGrow() {
   S.ug.c.push(C);
   q.open = 1; q.cid = id;
   ucTitan();
+  ucOre();
 }
 /**
  * With Titanium on, the cavern has groups of it (the owner, Dec 29 2026): two by two tiles on open floor robots can walk to, beside the layout and
@@ -585,33 +586,49 @@ function ucGrow() {
  */
 function ucTitan() {
   const q = S.uc; if (!q || !q.open || q.ti || !advOn()) return;
-  const L = ucLay(), { w, h, sym } = L, W = S.W, mx = w >> 1, my = h >> 1, sd = (S.seed ^ 0x71a7) | 0, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? '#' : L.rows[y][x]), T = (x, y) => (q.y0 + y) * W + q.x0 + x;
+  q.ti = ucGroups(UC.titan, [[0, 0], [1, 0], [0, 1], [1, 1]], 2, R_TITANIUM, UC.titan.amount, 0x71a7, new Set());
+}
+/** Its Ore, in fields of twelve tiles laid the same way, clear of the Titanium. S.uc.or: their tiles. */
+function ucOre() {
+  const q = S.uc; if (!q || !q.open || q.or) return;
+  const cells = []; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) if ((a % 3) || (b % 3)) cells.push([a, b]);
+  const off = new Set(q.ti || []);
+  q.or = ucGroups(UC.ore, cells, 4, R_ORE, ucAmount(R_ORE), 0x3c19, off);
+  if (!q.or.length) q.or = ucGroups(UC.oreSmall, [[0, 0], [1, 0], [0, 1], [1, 1]], 2, R_ORE, ucAmount(R_ORE), 0x3c19, off); // (a small cavern has no room for those)
+}
+/** A save whose cavern was open before it was this rich: its Ore is laid, and the Crystal and Uranium still there hold what they do now. */
+function ucEnrich() {
+  const q = S.uc; if (!q || !q.open || q.or) return;
+  for (let t = q.y0 * S.W; t < S.res.length; t++) if (S.res[t] === R_CRYSTAL || S.res[t] === R_URANIUM) S.amt[t] = Math.max(S.amt[t], ucAmount(S.res[t]));
+  ucOre();
+}
+/** Lay groups of resource `type`, `amount` a tile, as K says (UC.titan, UC.ore): `cells` in a square of `n` tiles, off the tiles in `off`. Their tiles. */
+function ucGroups(K, cells, n, type, amount, salt, off) {
+  const q = S.uc, out = [], L = ucLay(), { w, h, sym } = L, W = S.W, mx = w >> 1, my = h >> 1, sd = (S.seed ^ salt) | 0, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? '#' : L.rows[y][x]), T = (x, y) => (q.y0 + y) * W + q.x0 + x, c = (n - 1) / 2;
   const turns = [(x, y) => [x, y]]; if (sym > 1) turns.push((x, y) => [2 * mx - x, 2 * my - y]); if (sym === 4) turns.push((x, y) => [2 * mx - x, y], (x, y) => [x, 2 * my - y]);
-  const z = S.zone.length > T(L.necks[0].x, L.necks[0].y) ? S.zone[T(L.necks[0].x, L.necks[0].y)] : -1;
   const free = (x, y) => { const t = T(x, y); return at(x, y) === '.' && S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && !S.road[t] && !(S.rail && S.rail[t]) && !S.buildings.some((b) => !b.dead && b.y * W + b.x === t) && !(S.tunnels || []).some((v) => v.p[0] === t || v.p[1] === t); };
   const from = (x, y) => Math.min(...L.necks.map((n) => dhypot(x - n.x, y - n.y)));
   // (off the straight ways from each way in to the middle, so that nothing is walled off)
-  const lane = (x, y) => Math.min(...L.necks.map((n) => ucOff(x + 1, y + 1, n.x + 0.5, n.y + 0.5, mx + 0.5, my + 0.5)));
+  const lane = (x, y) => Math.min(...L.necks.map((e) => ucOff(x + c + 0.5, y + c + 0.5, e.x + 0.5, e.y + 0.5, mx + 0.5, my + 0.5)));
   const foot = new Uint8Array(w * h), l0 = [L.necks[0].y * w + L.necks[0].x]; foot[l0[0]] = 1;
   for (let k = 0; k < l0.length; k++) { const x = l0[k] % w, y = (l0[k] / w) | 0; for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if ('.^CUp'.includes(at(i, j)) && !foot[j * w + i]) { foot[j * w + i] = 1; l0.push(j * w + i); } }
   const list = [];
-  for (let y = 3; y < h - 4; y++) for (let x = 3; x < w - 4; x++) {
+  for (let y = 3; y < h - n - 2; y++) for (let x = 3; x < w - n - 2; x++) {
     if (!foot[y * w + x]) continue;
-    let ok = lane(x, y) >= 2.4 && from(x, y) >= 5;
-    for (let b = -1; b <= 2 && ok; b++) for (let a = -1; a <= 2 && ok; a++) ok = a >= 0 && a < 2 && b >= 0 && b < 2 ? at(x + a, y + b) === '.' : '.^p'.includes(at(x + a, y + b)); // (open floor all round it)
+    let ok = lane(x, y) >= n / 2 + 1.4 && from(x, y) >= 5;
+    for (let b = -1; b <= n && ok; b++) for (let a = -1; a <= n && ok; a++) ok = !off.has(T(x + a, y + b)) && (a >= 0 && a < n && b >= 0 && b < n ? at(x + a, y + b) === '.' : '.^p'.includes(at(x + a, y + b))); // (open floor all round it)
     if (ok) list.push([x, y, from(x, y), hash2(x, y, sd)]);
   }
-  const got = [], most = Math.max(turns.length, Math.round(UC.titan.most * Math.min(1, (w * h) / 4000)));
-  for (const near of [1, 0]) for (const e of list.filter((v) => !near || v[2] <= UC.titan.near).sort((a, b) => a[3] - b[3] || a[1] - b[1] || a[0] - b[0])) {
+  const got = [], most = Math.max(turns.length, Math.round(K.most * Math.min(1, (w * h) / 4000)));
+  for (const near of [1, 0]) for (const e of list.filter((v) => !near || v[2] <= K.near).sort((a, b) => a[3] - b[3] || a[1] - b[1] || a[0] - b[0])) {
     if (got.length >= (near ? turns.length : most)) break;
-    const g = turns.map((f) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => f(e[0] + a, e[1] + b))), mid = g.map((l) => [l.reduce((s, p) => s + p[0], 0) / 4, l.reduce((s, p) => s + p[1], 0) / 4]);
-    if (!g.every((l) => l.every(([x, y]) => at(x, y) === '.'))) continue;
-    if (mid.some((m, k) => [...got, ...mid.slice(0, k)].some((o) => dhypot(o[0] - m[0], o[1] - m[1]) < UC.titan.apart))) continue;
-    q.ti = q.ti || [];
-    for (const l of g) for (const [x, y] of l) if (free(x, y)) { const t = T(x, y); S.res[t] = R_TITANIUM; S.amt[t] = UC.titan.amount; S.grow[t] = 1; if (S.decor) S.decor[t] = 0; q.ti.push(t); }
+    const g = turns.map((f) => cells.map(([a, b]) => f(e[0] + a, e[1] + b))), mid = g.map((l) => [l.reduce((s, p) => s + p[0], 0) / l.length, l.reduce((s, p) => s + p[1], 0) / l.length]);
+    if (!g.every((l) => l.every(([x, y]) => at(x, y) === '.' && !off.has(T(x, y))))) continue;
+    if (mid.some((m, k) => [...got, ...mid.slice(0, k)].some((o) => dhypot(o[0] - m[0], o[1] - m[1]) < K.apart))) continue;
+    for (const l of g) for (const [x, y] of l) if (free(x, y)) { const t = T(x, y); S.res[t] = type; S.amt[t] = amount; S.grow[t] = 1; if (S.decor) S.decor[t] = 0; out.push(t); }
     got.push(...mid);
   }
-  if (!q.ti) q.ti = [];
+  return out;
 }
 /** The tile colony p's way down comes out on: by its own edge of the cavern (necks: the first colony's, the one opposite, then the two between), or as near as there is room. */
 function ucNeck(p) {
@@ -684,7 +701,7 @@ function ucRoad(k) {
 function ucWave(t) {
   const w = UC.waves, m = clamp(t / 60, w[0][0], w[w.length - 1][0]); let k = 1;
   while (k < w.length - 1 && m > w[k][0]) k++;
-  const a = w[k - 1], b = w[k], f = (m - a[0]) / (b[0] - a[0]), n = murmurLevel() === 'quiet' ? UC.quiet : 1;
+  const a = w[k - 1], b = w[k], f = (m - a[0]) / (b[0] - a[0]), n = (murmurLevel() === 'quiet' ? UC.quiet : 1) * (S.mission ? UC.mission : 1);
   return [1, 2, 3].map((i) => Math.round((a[i] + (b[i] - a[i]) * f) * n));
 }
 /** Word to every colony with a building or a robot down there, or, where nobody has, to those with a way down. */
@@ -739,6 +756,7 @@ function ucTick() {
   }
   if (!q.open) return;
   q.seen = ucSight(q.seen);
+  if (q.ph !== 'hush' && q.ph !== 'wake') ucLetOut();
   // --- The hum.
   const work = ucDrills().filter(ucWorks), off = !wildOn(), T = S.time;
   if (q.ph === 'calm' || q.ph === 'loud') {
@@ -756,12 +774,12 @@ function ucTick() {
       if (off) {
         q.rocks = ucRocks(work, q.phT);
         ucTell(() => `Rock will fall from the roof of ${ucThe()} on the marked spots in ${UC.groan} seconds. Get your robots off them. Stop drills halves the damage to your drills.`, 'bad');
-      } else ucTell((p) => `The hum in ${ucThe()} has stopped. ${p === q.foe ? 'Your' : `${playerName(q.foe)}'s`} drilling woke the Murmur. They will attack along the ${ucDir(q.root)} root.`, 'bad');
+      } else ucTell((p) => `The hum in ${ucThe()} has stopped. ${p === q.foe ? 'Your' : `${playerName(q.foe)}'s`} drilling woke the Murmur. The ground is shaking: they attack along the ${ucDir(q.root)} root in ${UC.hush} seconds.`, 'bad');
       sfx(off ? 'ucgroan' : 'uchush');
     }
     return;
   }
-  if (T < q.phT && q.ph !== 'wake') return;
+  if (T < q.phT && q.ph !== 'wake') { if (q.ph === 'hush' && !off) ucTremor(UC.hush - (q.phT - T), dt); return; }
   if (q.ph === 'hush') {
     const told = ucShake() ? ` Every colony felt it and now knows of ${ucThe()}.` : '';
     if (off) {
@@ -784,12 +802,13 @@ function ucTick() {
       for (let n = Math.ceil(ucWave(T).reduce((a, b) => a + b, 0) / (UC.rise / dt)); n > 0 && ucSpawn(); n--);
       if (all > 0) return;
       q.up = null;
+      ucHarrowUp();
     }
     // (With nothing of anyone's down there they don't hang round. What they broke they keep until their time is over, or until someone drives them off.)
     if (T < q.phT && !ucHeld().some((b) => !BDEFS[b.type].barrier) && !S.bots.some((u) => !u.dead && !u.deep && ucRow(u.y) && !u.inside)) q.phT = Math.min(q.phT, T + 6);
     if (T < q.phT && S.bots.some((u) => u.deep && !u.dead)) return;
-    for (const b of ucDrills()) if (ucBroken(b)) unstaff(b);
-    ucTell((p) => { const l = ucLeft(p); return l ? `The Murmur are gone from ${ucThe()}. ${l}` : `The Murmur are gone from ${ucThe()}. The hum is low again.`; }, (p) => (ucLeft(p) ? 'bad' : 'good'));
+    ucLetOut();
+    ucTell((p) => { const l = ucLeft(p); const h = ucHarrow() ? `The other Murmur are gone from ${ucThe()}, but the Harrow is still there.` : `The Murmur are gone from ${ucThe()}.`; return `${h} ${l || 'The hum is low again.'}`; }, (p) => (ucLeft(p) ? 'bad' : 'good'));
     ucRest();
     return;
   }
@@ -846,6 +865,49 @@ function ucSpawn() {
   if (k === 2) { u.charge = 0.8; u.pose = 'walk'; u.poseT = 0; }
   addFx('dust', u.x, u.y, { r: 0.8 });
   return true;
+}
+/** While they are on their way up: every UC.tremor seconds the ground shakes, harder each time (`e`: seconds since the hum stopped). */
+function ucTremor(e, dt) {
+  const n = Math.floor(e / UC.tremor); if (n < 1 || n === Math.floor((e - dt) / UC.tremor)) return;
+  const c = ucCave(), M = ucLay().mound, x = S.uc.x0 + M.cx, y = S.uc.y0 + M.cy;
+  addFx('quake', c.x, c.y + S.ug.k, { life: 3 + n * 0.4, amp: 1 + n, deep: 1 });
+  for (let k = 0; k < 4 + n; k++) { const a = hash2(k, n, S.seed) * 2 * Math.PI, r = M.w * 0.6 + hash2(n, k, S.seed) * 6; addFx('dust', x + dcos(a) * r, y + dsin(a) * r, { r: 0.8 + n * 0.12 }); }
+  sfx('ucgroan');
+}
+/** The Workers shut in broken drills come out, unless the Harrow is near. */
+function ucLetOut() {
+  let h; for (const b of ucDrills()) if (b.staff && ucBroken(b)) { if (h === undefined) h = ucHarrow(); if (!h || dist2(h.x, h.y, b.x, b.y) > 100) unstaff(b); }
+}
+/** The Harrow that lives in the cavern now, or null. */
+function ucHarrow() { return (S.uc && S.uc.open && S.bots.find((u) => !u.dead && u.task && u.task.type === 'harrow' && u.task.dp)) || null; }
+/** The last of them, once the rest are up: a Harrow, at the mound's foot. Too big for any tunnel, it stays until it is killed (task.dp: harrowTick), so there is never a second. */
+function ucHarrowUp() {
+  const q = S.uc; if (S.mission || ucHarrow() || !S.players[q.foe]) return;
+  const l = ucFoot(q.root); if (!l.length) return;
+  const t = l[0], u = spawnHarrow(t % S.W, (t / S.W) | 0, q.foe, { deep: 1, quiet: 1 }); if (!u) return;
+  const [a, b] = UC.harrow, f = clamp((S.time / 60 - a[0]) / (b[0] - a[0]), 0, 1);
+  u.hp = u.maxHp = Math.round(BOTS.harrow.hp * (a[1] + (b[1] - a[1]) * f) * (murmurLevel() === 'quiet' ? UC.quiet : 1));
+  ucTell(() => `A Harrow, the biggest of the Murmur, has come up in ${ucThe()}. It is too big for the tunnels, so it stays there until you kill it. Railgunners and Torches hurt it most.`, 'lost', Math.floor(u.x), Math.floor(u.y));
+}
+/** The ground the Harrow u can walk to from where it stands: 1 for each such tile, from the cavern's first row on. */
+function ucHarrowGround(u) {
+  const W = S.W, y0 = S.uc.y0, G = new Uint8Array(S.res.length - y0 * W), l = [tIdx(Math.floor(u.x), Math.floor(u.y))]; G[l[0] - y0 * W] = 1;
+  for (let k = 0; k < l.length; k++) for (const d of [1, -1, W, -W]) { const t = l[k] + d, i = t - y0 * W; if (i < 0 || i >= G.length || G[i] || S.cave[t] !== 1 || !harrowGround(t) || !canStep(l[k], t)) continue; G[i] = 1; l.push(t); }
+  return G;
+}
+/** Can it get at building b over ground G (ucHarrowGround)? */
+function ucHarrowCan(b, G) {
+  if (b.y < S.uc.y0) return false;
+  const n = BDEFS[b.type].foot || 1, c = bCentre(b), r = (n + 1) / 2, o = S.uc.y0 * S.W;
+  return [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, d]) => { const x = Math.floor(c.x + a), y = Math.floor(c.y + d); return inMap(x, y) && y >= S.uc.y0 && G[tIdx(x, y) - o] === 1; });
+}
+/** With nothing left standing to go for it walks round the cavern: the way to its next spot, a stretch along one of the roots. Null: it stands a while. */
+function ucHarrowRoam(u) {
+  const G = ucHarrowGround(u), o = S.uc.y0 * S.W, l = [], L = ucLay(), k = Math.floor(S.time);
+  L.veins.forEach((v) => { if (v.of !== undefined) return; for (let i = 0; i < v.p.length; i += 4) { const x = S.uc.x0 + Math.floor(v.p[i][0]), y = S.uc.y0 + Math.floor(v.p[i][1]), t = tIdx(x, y); if (inMap(x, y) && G[t - o] && dist2(x, y, u.x, u.y) > 36) l.push(t); } });
+  if (!l.length) return null;
+  const t = l[Math.floor(hash2(u.id, k, S.seed) * l.length) % l.length];
+  return harrowPath(Math.floor(u.x), Math.floor(u.y), t % S.W, (t / S.W) | 0);
 }
 /** Would creature u go for building b: a colony's, down here, not beaten yet? */
 function ucWants(b) { return !b.dead && b.owner >= 0 && !isWild(b.owner) && b.y >= ucTop() && (!b.built || !!BDEFS[b.type].barrier || b.armor > 1); }
@@ -1062,6 +1124,7 @@ function ucCheckSave(o) {
   if ((q.ph === 'hush' || q.ph === 'wake') && !(q.root >= 0 || (q.ph === 'hush' && Array.isArray(q.rocks) && q.rocks.length))) return false;
   if (q.up != null && !(Array.isArray(q.up) && q.up.length === 3 && q.up.every((v) => int(v, 0, 1000)))) return false;
   if (q.ti != null && !(q.open && Array.isArray(q.ti) && q.ti.length <= 64 && q.ti.every((t) => int(t, W * q.y0, W * G.rows - 1)))) return false;
+  if (q.or != null && !(q.open && Array.isArray(q.or) && q.or.length <= 256 && q.or.every((t) => int(t, W * q.y0, W * G.rows - 1)))) return false;
   if (q.seen != null && !(q.open && Array.isArray(q.seen) && q.seen.length === np && q.seen.every((l) => Array.isArray(l) && l.length === ucBlocks(W, o.H).n && l.every((v) => int(v, -2147483648, 2147483647))))) return false;
   if (!Array.isArray(q.rocks) || q.rocks.length > 500 || !q.rocks.every((r) => r && int(r.x, 1, W - 2) && int(r.y, q.y0, G.rows - 2) && fin(r.at))) return false;
   if (!Array.isArray(q.digs) || q.digs.length > np || !q.digs.every((d) => d && int(d.id, 1, 1e6) && int(d.o, 0, np - 1) && Number.isSafeInteger(d.u) && int(d.f, W * o.H, W * (q.open ? top : G.rows) - 1) && fin(d.w) && d.w >= 0 && d.w <= UC.digSecs && int(d.pd, 0, UC.digSecs / UC.digStep) && ['dig', 'wait', 'stop'].includes(d.st) && typeof d.why === 'string')) return false;
