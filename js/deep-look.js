@@ -734,7 +734,7 @@ function dlFrame(dt) {
   if (DP.askS !== S.ug) { DP.askS = S.ug; DP.askedAt = 0; ensureCaveArt(); } // (someone has heard it: its art is on its way)
   dlLaid();
   // (a dig of yours past halfway: its outlines and its light are worked out already, a little a frame, so it is ready when you break through)
-  if (!S.uc.open && S.uc.digs && S.uc.digs.some((q) => q.o === ME && q.w > UC.digSecs / 2)) { if (!DL.D || DL.D.of !== S.ug || DL.D.y0 !== S.uc.y0) { const o = ucLay(); if (o) dlSet(o, S.uc.x0, S.uc.y0, null); } dlWork(Math.max(R.ug ? 2.5 : 1.5, slow / 3)); return; }
+  if (!S.uc.open && S.uc.digs && S.uc.digs.some((q) => q.o === ME && q.w > ucDigSecs() / 2)) { if (!DL.D || DL.D.of !== S.ug || DL.D.y0 !== S.uc.y0) { const o = ucLay(); if (o) dlSet(o, S.uc.x0, S.uc.y0, null); } dlWork(Math.max(R.ug ? 2.5 : 1.5, slow / 3)); return; }
   if (S.uc.open && DL.D && DL.D.of === S.ug && !DL.D.c) DL.D.c = ucCave();
   if (!dlKnown()) return;
   // how stirred it is: the light in the roots breathes and runs faster; and goes out, but for one, in the silence before they come
@@ -1076,7 +1076,7 @@ function dlDigs(ctx, ox, oy, z, v0, v1, light) {
   if (!R.ug || !S.uc || !S.uc.digs || !S.uc.digs.length) return;
   for (const d of S.uc.digs) {
     const x = (d.f % S.W) + 0.5, y = ((d.f / S.W) | 0) + 0.5, c = d.f >= 0 && ugCaveAt(d.f); if (!c || !ugKnownAt(x | 0, y | 0) || x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 3 || y > v1.y + 3) continue;
-    const k = clamp(d.w / UC.digSecs, 0, 1), L = ugLookOf(c);
+    const k = clamp(d.w / ucDigSecs(), 0, 1), L = ugLookOf(c);
     if (light) { const a = clamp(k * 1.6 - 0.5, 0, 1); if (a > 0) { const s = (1.6 + 1.8 * k) * z; ctx.globalAlpha = a * (0.8 + 0.2 * Math.sin(R.time * 0.9)); ctx.drawImage(DL.soft('way', [[0, 'rgba(150,80,255,0.62)'], [0.3, 'rgba(122,56,240,0.34)'], [0.65, 'rgba(90,34,210,0.12)'], [1, 'rgba(70,20,190,0)']]), ox + x * z - s / 2, oy + y * z - s / 2, s, s); ctx.globalAlpha = 1; } continue; }
     const f = ugArt(L, 'foot') || ugArt(ugMain(), 'foot'), i = ugArt(L, 'open') || ugArt(ugMain(), 'open'), r = 3.1 * z, s = (1.7 + 2.0 * k) * z;
     if (f) { ctx.globalAlpha = 0.9; ctx.drawImage(f.img, ox + x * z - r / 2, oy + y * z - r / 2, r, r); } if (i) { ctx.globalAlpha = clamp(0.35 + k, 0, 1); ctx.drawImage(i.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); } ctx.globalAlpha = 1;

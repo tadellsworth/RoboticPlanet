@@ -31,6 +31,7 @@ function ugWhyNot(shape) {
   if (P.ocean) return `No caves on ${P.name}: robots can't dig under the sea bed.`;
   if (P.forest) return `No caves on ${P.name}: tree roots fill the ground.`;
   if (P.geode) return `No caves on ${P.name}: the ground is solid crystal.`;
+  if (P.rock) return `${P.name} is already all caves.`;
   if (P.stilts) return `No caves on ${P.name}: there is no land.`;
   if (P.salt) return `No caves on ${P.name}: there is only brine under the crust.`;
   return '';
@@ -324,6 +325,8 @@ function ugSurveyOrder(p, u) {
   u.task = { type: 'survey', w: 0 }; u.path = null; u.post = null; u.vel = 0;
   return '';
 }
+/** How far a Survey reaches (tiles). */
+function ugReach() { return S.brock ? BROCK.reach : UG.reach; }
 /** A Tunneler at its Survey: it stands and listens, then hollow ground within UG.reach tiles shows. (Down in a cave: the other caves as near as that, and what lies far under it, js/deep.js.) */
 function ugSurveyStep(u, t, dt) {
   u.vel = 0; u.drive = 0; u.working = 1;
@@ -332,18 +335,18 @@ function ugSurveyStep(u, t, dt) {
   if (t.w < UG.survey) { u.bStat = `Surveying: ${Math.ceil(UG.survey - t.w)} s`; return; }
   u.task = null; u.bStat = undefined;
   const X = Math.floor(u.x), Y = Math.floor(u.y), dn = ugRow(u.y), f = ugFold(tIdx(X, Y)), sx = u.x - X + (f % S.W), sy = u.y - Y + ((f / S.W) | 0), here = dn ? ugCaveAt(tIdx(X, Y)) : null;
-  const near = !S.ug ? [] : S.ug.c.filter((c) => !c.deep && c !== here && Math.sqrt(dist2(sx, sy, c.x + 0.5, c.y + 0.5)) - c.r <= UG.reach), fresh = near.filter((c) => !ugKnows(u.owner, c));
+  const near = !S.ug ? [] : S.ug.c.filter((c) => !c.deep && c !== here && Math.sqrt(dist2(sx, sy, c.x + 0.5, c.y + 0.5)) - c.r <= ugReach()), fresh = near.filter((c) => !ugKnows(u.owner, c));
   for (const c of fresh) c.kn[u.owner] = 1;
   if (S.players[u.owner].stats) S.players[u.owner].stats.surveys = (S.players[u.owner].stats.surveys || 0) + 1;
   if (dn) {
     if (fresh.length) postMsg(u.owner, `Survey: ${fresh.length === 1 ? 'another cave lies' : `${fresh.length} more caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'}. Bore into it from this cave's floor.`, X, Y, 'good');
-    else postMsg(u.owner, near.length ? 'Survey: no more caves near here than you know of.' : `Survey: no other cave within ${UG.reach} tiles.`, X, Y, 'info');
+    else postMsg(u.owner, near.length ? 'Survey: no more caves near here than you know of.' : `Survey: no other cave within ${ugReach()} tiles.`, X, Y, 'info');
     ucHeard(u);
     return;
   }
   const x = X, y = Y;
   if (fresh.length) postMsg(u.owner, `Survey: hollow ground below. ${fresh.length === 1 ? 'A cave lies' : `${fresh.length} caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'} on the Underground view (U). Bore into it to open it.`, x, y, 'good');
-  else postMsg(u.owner, near.length ? 'Survey: no more hollow ground here than you know of.' : `Survey: solid rock within ${UG.reach} tiles. Survey somewhere else.`, x, y, 'info');
+  else postMsg(u.owner, near.length ? 'Survey: no more hollow ground here than you know of.' : `Survey: solid rock within ${ugReach()} tiles. Survey somewhere else.`, x, y, 'info');
 }
 
 /** Why colony p can't bore into the cave at tile x: a reason, '' for one it only has a rough patch of (it finds the floor as it digs), or null: judge the tile itself. */

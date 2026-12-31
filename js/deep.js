@@ -435,14 +435,17 @@ function ucMake() {
 function ucHeard(u) {
   const p = u.owner, x = Math.floor(u.x), y = Math.floor(u.y);
   ucMake();
-  const again = S.uc.heard[p], c = ucCave(), d = ucDigBy(p), secs = UC.digSecs - (d ? d.w : 0); // (d: a mission's, begun before)
+  const again = S.uc.heard[p], c = ucCave(), d = ucDigBy(p), secs = ucDigSecs() - (d ? d.w : 0); // (d: a mission's, begun before)
   S.uc.heard[p] = 1;
   if (ucWays().some((T) => T.by === p)) postMsg(p, `Survey: only ${ucThe()} is under this cave. You have a way down already.`, x, y, 'info');
+  else if (S.brock && !brockOver(ucIn(u))) postMsg(p, `Survey: ${ucThe()} is far below the middle of the map. Dig down to it from the middle cave or one next to it.`, x, y, 'info'); // (Blackrock)
   else if (again || (c && ugKnows(p, c) >= 3)) postMsg(p, `Survey: ${ucThe()} is far below here. Use Dig down (on the Tunneler's panel) to make your own way into it.`, x, y, 'good');
   else postMsg(p, `Survey: a huge cavern is far below this cave, too deep for a Bore. Dig down (on the Tunneler's panel) reaches it in ${secs < 90 ? `${Math.ceil(secs)} seconds` : `${Math.round(secs / 60)} minutes`}.`, x, y, 'good');
   if (isMe(p)) sfx('ucheard', u.x, u.y);
 }
 
+/** How long the way down takes to dig (seconds). */
+function ucDigSecs() { return S.brock ? BROCK.down : UC.digSecs; }
 /** Colony p's dig (S.uc.digs), or null. */
 function ucDigBy(p) { return (S.uc && S.uc.digs.find((d) => d.o === p)) || null; }
 /** Is tile t where someone digs down (someone other than colony `but`)? Nothing is built there, no ground moved, no Bore comes up. */
@@ -484,8 +487,8 @@ function ucDigSpot(u) { const c = ucIn(u); return c ? ucDigNear(c, S.zone[tIdx(M
  * it, in the cave it is in; in another cave it starts from nothing (what is dug is a hole in one floor, not in another).
  */
 function ucDigPlan(p, uid) {
-  const u = getE(uid), own = ucDigBy(p), here = u && !u.dead ? ucIn(u) : null, back = !!own && !!u && own.f >= 0 && ucDigOk(own.f, p) && S.zone[own.f] === botZone(u), moved = !!own && !!here && !back && own.w > 0 && ugCaveAt(own.f) !== here, d = moved ? null : own, left = d ? Math.max(0, UC.digSecs / UC.digStep - d.pd) : UC.digSecs / UC.digStep;
-  const R = { why: '', fix: '', cost: { fuel: left * UC.fuel, cement: left * UC.cement }, short: {}, secs: Math.max(0, UC.digSecs - (d ? d.w : 0)), from: -1, anew: moved ? Math.floor((100 * own.w) / UC.digSecs) : 0 };
+  const u = getE(uid), own = ucDigBy(p), here = u && !u.dead ? ucIn(u) : null, back = !!own && !!u && own.f >= 0 && ucDigOk(own.f, p) && S.zone[own.f] === botZone(u), moved = !!own && !!here && !back && own.w > 0 && ugCaveAt(own.f) !== here, d = moved ? null : own, left = d ? Math.max(0, ucDigSecs() / UC.digStep - d.pd) : ucDigSecs() / UC.digStep;
+  const R = { why: '', fix: '', cost: { fuel: left * UC.fuel, cement: left * UC.cement }, short: {}, secs: Math.max(0, ucDigSecs() - (d ? d.w : 0)), from: -1, anew: moved ? Math.floor((100 * own.w) / ucDigSecs()) : 0 };
   const have = spendable(p); for (const g in R.cost) if ((have[g] || 0) < R.cost[g]) R.short[g] = R.cost[g] - Math.floor(have[g] || 0);
   const no = (why, fix) => { R.why = why; R.fix = fix || ''; return R; };
   if (!u || u.dead || u.owner !== p || !BOTS[u.type].tunneler) return no('That Tunneler is gone.');
@@ -498,6 +501,7 @@ function ucDigPlan(p, uid) {
   if (back) { R.from = own.f; return R; } // (on with the one begun: from anywhere it can drive there)
   if (ucRow(u.y)) return no('There is nothing under this.');
   if (!ucIn(u)) return no('Too deep from here: dig down from a cave.', 'Drive it into a cave of yours');
+  if (S.brock && !brockOver(ucIn(u))) return no('Too far from the middle: the Underway is under the middle cave.', 'Drive it into the middle cave or one next to it'); // (Blackrock)
   R.from = ucDigSpot(u);
   return R.from < 0 ? no('No open floor in reach here to dig down from.') : R;
 }
@@ -531,7 +535,7 @@ function ucDigStep(u, t, dt) {
     return;
   }
   u.vel = 0; u.path = null; t.went = 0;
-  if (d.w >= UC.digSecs) { u.working = 1; return; } // (through: ucTick opens it)
+  if (d.w >= ucDigSecs()) { u.working = 1; return; } // (through: ucTick opens it)
   if (d.w >= d.pd * UC.digStep) {
     if (d.st === 'wait' && (S.tick + u.id) % 15) return;
     const cost = { fuel: UC.fuel, cement: UC.cement };
@@ -546,8 +550,8 @@ function ucDigStep(u, t, dt) {
   }
   u.working = 1;
   if (Math.floor(d.w / 3) !== Math.floor((d.w + dt) / 3)) addFx('dust', u.x, u.y, { r: 0.5 });
-  d.w = Math.min(UC.digSecs, d.w + dt);
-  u.bStat = `Digging down: ${Math.floor((100 * d.w) / UC.digSecs)}%`;
+  d.w = Math.min(ucDigSecs(), d.w + dt);
+  u.bStat = `Digging down: ${Math.floor((100 * d.w) / ucDigSecs())}%`;
 }
 
 /* ------------------------------------------------------------------ opening it */
@@ -751,7 +755,7 @@ function ucTick() {
   }
   if (q.due) { const d = q.digs.find((o) => o.id === q.due); q.due = 0; if (d) ucBreak(d); }
   else {
-    const d = q.digs.find((o) => o.w >= UC.digSecs);
+    const d = q.digs.find((o) => o.w >= ucDigSecs());
     if (d) { if (!q.open) ucGrow(); q.due = d.id; } // (its way opens half a second later: two smaller jobs, not one big one)
     else if (q.digs.length) ucWarm();
   }
@@ -1060,7 +1064,7 @@ function ucMendOrder(p) {
   return R;
 }
 /** Colony p's dig: { pct, left: seconds, st, why }, or null. */
-function ucDigOf(p) { const d = S && S.uc && S.uc.heard[p] ? ucDigBy(p) : null; return d ? { pct: Math.min(100, Math.floor((100 * d.w) / UC.digSecs)), left: Math.max(0, Math.ceil(UC.digSecs - d.w)), st: d.st, why: d.why || '' } : null; }
+function ucDigOf(p) { const d = S && S.uc && S.uc.heard[p] ? ucDigBy(p) : null; return d ? { pct: Math.min(100, Math.floor((100 * d.w) / ucDigSecs())), left: Math.max(0, Math.ceil(ucDigSecs() - d.w)), st: d.st, why: d.why || '' } : null; }
 /**
  * What colony p sees of it: { known: 0 no, 1 yes, off: the Murmur are off, stir, drills: at work, everyone's, mine: p's own standing there, free: how many never
  * wake them, eta: seconds until they wake at this pace (-1: never), stopped: all of p's are stopped, ph, left: seconds left of it (0: until something

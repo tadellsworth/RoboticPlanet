@@ -348,6 +348,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).geode) return geodeMap(seed, W, H, cfg); // (The Geode: see js/geode.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).salt) return saltMap(seed, W, H, cfg); // (The Salt Mirror: see js/salt.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).stilts) return stiltMap(seed, W, H, cfg); // (Stormhold: see js/stormhold.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).rock) return brockMap(seed, W, H, cfg); // (Blackrock: see js/blackrock.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Gray Sound: the ocean floor, see js/ocean.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
@@ -4885,6 +4886,7 @@ function mapDims(st) {
   const d = mapDims0(st), sh = SHAPE_PRESETS[st.shape || 0];
   if (sh.world) return { W: PLANET.w, H: PLANET.h };
   if (sh.stilts) return stiltDims(st); // (Stormhold: a grid of deck sections)
+  if (sh.rock) return brockDims(st); // (Blackrock: one size for two, one for more)
   // Hollowgate: an odd width (a middle column to mirror about), and wider for four colonies (two side by side in each half).
   if (sh.caves) return { W: (st.players === 4 ? Math.round(d.W * 1.45) : d.W) | 1, H: d.H };
   // The Redoubt: its bigger planet kept within Planetary's tile budget (Immense for four would be half as big again).
@@ -5125,6 +5127,7 @@ function layGame(opts) {
   settings.shape = horde ? hordeShape(pair) : liveShape(clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1)); // (a removed map type: the one standing in for it)
   if (SHAPE_PRESETS[settings.shape].geode) opts = geodeOpts(opts); // (The Geode: a closed roof, so no events or missiles)
   if (SHAPE_PRESETS[settings.shape].stilts) opts = stiltOpts(opts); // (Stormhold: its own weather)
+  if (SHAPE_PRESETS[settings.shape].rock) opts = brockOpts(opts); // (Blackrock: no weather, nothing from the sky)
   if (SHAPE_PRESETS[settings.shape].ocean) opts = oceanOpts(opts); // (The Gray Sound: no events, missiles or megastructures down there)
   // Free-for-all: three players (you and two rivals) on the map shapes that have room for three, or
   // four (you and three rivals) on Crossroads.
@@ -5153,6 +5156,7 @@ function layGame(opts) {
   if (SHAPE_PRESETS[settings.shape].geode) { settings.biome = 'geode'; delete settings.biome2; } // (The Geode: its own look)
   if (SHAPE_PRESETS[settings.shape].salt) { settings.biome = 'salt'; delete settings.biome2; } // (The Salt Mirror: its own look)
   if (SHAPE_PRESETS[settings.shape].stilts) { settings.biome = 'storm'; delete settings.biome2; } // (Stormhold: its own look)
+  if (SHAPE_PRESETS[settings.shape].rock) { settings.biome = 'blackrock'; delete settings.biome2; } // (Blackrock: its own look)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -5225,6 +5229,7 @@ function layGame(opts) {
   if (m.geode) geodeStart(m.geode); // (The Geode: its crystals: js/geode.js)
   if (m.salt) saltStart(m.salt); // (The Salt Mirror: its crust: js/salt.js)
   if (m.stilt) stiltStart(m.stilt); // (Stormhold: its decks and seabed: js/stormhold.js)
+  if (m.brock) brockStart(m.brock); // (Blackrock: its caves: js/blackrock.js)
   if (m.ocean) oceanStart(m); // (The Gray Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
@@ -5237,7 +5242,7 @@ function layGame(opts) {
   const preRes = S.res.slice(), preAmt = S.amt.slice(); // (what the town or the yard cuts at home is laid again beside it: homeFieldFloor)
   if (SHAPE_PRESETS[settings.shape].city) townSetup(seed, m.bases); // (Passenger Town: the empty town between the bases)
   if (SHAPE_PRESETS[settings.shape].walker) walkerSetup(m.bases); // (the Walking Factory: its yard and loop round the middle)
-  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world', 'ocean', 'stilts'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
+  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world', 'ocean', 'stilts', 'rock'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
     // (The Redoubt: the edge sites by their symmetry, the hill on its own.)
     if (fortMap(settings)) { if (m.bases.length > 1) homeFieldFloor(m.bases.slice(1), settings, preRes, preAmt); homeFieldFloor(m.bases.slice(0, 1), settings, preRes, preAmt, true); }
     else homeFieldFloor(m.bases, settings, preRes, preAmt); // (what a later layer cut from the starter fields: see homeFieldFloor)
@@ -5306,6 +5311,7 @@ function layGame(opts) {
     S.players[p].stats.startBots = S.players[p].stats.bots;
   }
   if (S.stilt) stiltHomes(); // (Stormhold: whose each home platform is, more stock, and the salvage)
+  if (S.brock) brockHomes(); // (Blackrock: more stock, a Tunneler and a Grove Lamp)
   if (S.ocean) for (const b of S.buildings) if (b.type === 'lander') seaUp(b); // (The Gray Sound: a Command Base comes down with its dome)
   modsSetup(humans);
   computeZones();
@@ -5340,6 +5346,7 @@ function layGame(opts) {
   if (S.space) for (const m of S.space.mods) for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) S.decor[tIdx(m.x + di, m.y + dj)] = 0; // (nor on a derelict module)
   scarSetup(); // (War scars: its layers and lists)
   if (opts.caves === true && !opts.layout && typeof ugMake === 'function' && !ugWhyNot(settings.shape) && !S.horde && !S.scen && !opts.contingency) ugMake(seed); // (Caves under the map: js/caves.js; only when asked for, so older games and saves play as before)
+  if (S.brock) brockLast(); // (Blackrock: every layer as long as its grid)
   if (opts.under && S.ug) opts.under(S); // (a mission's setup down in the caves: What Lies Under)
   if (settings.advanced && !opts.layout && !S.mission && typeof tiPlace === 'function') tiPlace(seed); // (Titanium's spots: js/titanium.js; last of all, so that nothing else moves for them)
   // A word on how this kind of planet plays.
@@ -5542,6 +5549,7 @@ function spaceOff(type) {
   if (S.ocean) return seaOff(type); // (The Gray Sound: what doesn't work under the sea: js/ocean.js)
   if (S.geode && gemOff(type)) return gemOff(type); // (The Geode: what a closed roof rules out: js/geode.js)
   if (S.stilt && stiltOff(type)) return stiltOff(type); // (Stormhold: what needs land: js/stormhold.js)
+  if (S.brock && brockOff(type)) return brockOff(type); // (Blackrock: what needs a sky: js/blackrock.js)
   if (def.stilts && !S.stilt) return `The ${def.name} can only be built on Stormhold.`;
   if (def.sea && !S.stilt) return `The ${def.name} can only be built on the ocean floor maps.`;
   if (spaceMap()) {
@@ -5614,7 +5622,7 @@ function caveBan(type, t) {
   if (d.airfield || d.mast) return 'No aircraft in the caves: the roof is in the way. Build it on the surface.';
   if (d.mdriver || d.catcher) return 'No Mass Driver in the caves: the roof is in the way. Build it on the surface.';
   if (type === 'munitions' || d.missile || d.nukeSilo) return 'No Missiles from the caves: the roof is in the way. Build it on the surface.';
-  if (d.lance || d.sunder) return 'It can\'t fire from under the roof. Build it on the surface.';
+  if (d.lance || (d.sunder && !S.brock)) return 'It can\'t fire from under the roof. Build it on the surface.';
   if (d.atmos || d.lift || (S.caves && d.gup)) return 'It needs open sky. Build it on the surface.';
   if (d.coreworks) return 'The Earthshaker is too big to get out of a cave. Build it on the surface.';
   if (S.uc && ucAt(t) && (d.port || d.coast)) return 'No ships down here: these lakes don\'t join open water.';
@@ -9020,6 +9028,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.forest != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).forest) forestCheckSave(o, bad); // (The Giant Forest: its trees)
   if (o.geode != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).geode) geodeCheckSave(o, bad); // (The Geode: its crystals)
   if (o.stilt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).stilts) stiltCheckSave(o, bad); // (Stormhold: its decks and weather)
+  if (o.brock != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).rock) brockCheckSave(o, bad); // (Blackrock: its caves)
   if (o.salt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).salt) saltCheckSave(o, bad); // (The Salt Mirror: its crust and trails)
   if (o.fog != null) fogCheckSave(o, bad); // (Fog of war)
   staffCheckSave(o, bad); // (the Missile, Air and Sea commanders)

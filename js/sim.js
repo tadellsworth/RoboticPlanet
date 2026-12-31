@@ -7715,7 +7715,7 @@ function tunRiderIdx(u) {
   return tunIdxAt(T, clamp((S.time - u.tnS) / Math.max(0.01, u.tnT - u.tnS), 0, 1), u.tnK);
 }
 /** Seconds the Tunneler takes to cut tile t: through soil, or through rock or under water. */
-function tunDigTime(t) { return S.terrain[t] === T_ROCK || S.terrain[t] === T_WATER || (S.ford && S.ford[t]) ? TUNNEL.rock : TUNNEL.soil; }
+function tunDigTime(t) { return S.terrain[t] === T_ROCK || S.terrain[t] === T_WATER || (S.ford && S.ford[t]) ? (S.brock ? BROCK.dig : TUNNEL.rock) : TUNNEL.soil; }
 /** Can a tunnel run under tile t? Under anything but a chasm, lava or the map's edge. */
 function tunUnder(t) { return S.terrain[t] !== T_CHASM && !(S.lava && S.lava[t]); }
 /** Why a tunnel can't come up at tile t ('' if it can): open, level ground with nothing on it. */
@@ -13291,7 +13291,7 @@ function updateDomination() {
   const D = S.dom || (S.dom = { land: [], held: 0, ground: 0, lead: -1, t: 0, warned: 999 });
   const land = S.players.map(() => 0);
   let ground = 0;
-  for (let t = 0, N = S.W * S.H; t < N; t++) {
+  for (let t = S.brock ? S.W * S.H : 0, N = S.W * (S.brock ? S.ug.rows : S.H); t < N; t++) { // (Blackrock: the caves are its land)
     if (S.terrain[t] !== T_GROUND) continue;
     ground++;
     const o = S.owner[t];
@@ -24138,7 +24138,7 @@ function placeCaveNests() {
  */
 function placePosts(seed) {
   S.posts = [];
-  if (S.hollow || S.caves || S.ocean || S.geode || S.stilt) return; // (none in the Hollow, the Geode, the caves or on the sea floor: the Pathfinder, which built them, never mapped them)
+  if (S.hollow || S.caves || S.ocean || S.geode || S.stilt || S.brock) return; // (none in the Hollow, the Geode, the caves or on the sea floor: the Pathfinder, which built them, never mapped them)
   const Ls = S.players.filter((P) => !P.absent && !isWild(P.id)).map((P) => getE(P.lander)).filter((L) => L && !L.dead);
   if (!Ls.length) return;
   const grandCanyon = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0].grandCanyon;
@@ -35512,6 +35512,7 @@ function hashState() {
   }
   if (S.forest) forestHash(int, num); // (The Giant Forest: its trees, js/forest.js)
   if (S.geode) geodeHash(int, num); // (The Geode: its crystals, js/geode.js)
+  if (S.brock) brockHash(int); // (Blackrock: its caves, js/blackrock.js)
   if (S.stilt) stiltHash(int, num); // (Stormhold: its decks and weather, js/stormhold.js)
   if (S.fog) fogHash(int); // (Fog of war)
   staffHash(int, str); // (the Missile, Air and Sea commanders)

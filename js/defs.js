@@ -77,6 +77,8 @@ const BIOMES = {
   // The Salt Mirror's own look (js/salt.js): forced by its map type (SHAPE_PRESETS salt), never offered by the biome picker.
   // Stormhold's own look (js/stormhold.js): forced by its map type (SHAPE_PRESETS stilts), never offered by the biome picker.
   storm: { name: 'The Long Sea', kind: 'Open ocean', region: 'the Long Sea', plants: 0, silent: true, desc: 'Open ocean under a storm that never ends, with steel platforms on legs.' },
+  // Blackrock's own look (js/blackrock.js): forced by its map type (SHAPE_PRESETS rock), never offered by the biome picker.
+  blackrock: { name: 'Blackrock', kind: 'Underground caves', region: 'Blackrock', plants: 0, desc: 'Coal-black rock with white quartz veins, and caves with a pale gray floor.' },
   salt: { name: 'The Salt Mirror', kind: 'Salt flat', region: 'the Salt Mirror', plants: 0.1, silent: true, desc: 'A salt flat under an inch of water that reflects the sky. Desert islands, cacti and pools of deep brine.' },
   seafloor: { name: 'The Gray Sound', kind: 'Ocean floor', region: 'the Gray Sound', plants: 0.08, silent: true, desc: 'The floor of the southern sea, always dark: gray sand, glowing kelp, sea caves, hot vents and trenches.' },
 };
@@ -84,7 +86,7 @@ const BIOMES = {
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
  * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's.
  */
-const BIOME_ART = { geode: 'desert', salt: 'desert', storm: 'desert' }; // (the Geode's floor and rock are its own, laid over the ground: js/geode-ui.js; so is the Salt Mirror's salt: js/salt-ui.js)
+const BIOME_ART = { geode: 'desert', salt: 'desert', storm: 'desert', blackrock: 'volcanic' }; // (the Geode's floor and rock are its own, laid over the ground: js/geode-ui.js; so is the Salt Mirror's salt: js/salt-ui.js)
 /** The biome whose art draws biome b. */
 function artBiome(b) { return BIOME_ART[b] || b; }
 // (New biomes go on the end: the new-game screen saves the choice as its place in this list.)
@@ -94,7 +96,7 @@ function biomeAllowed(key, shape) {
 }
 /** Mixed scenery belongs on the largest surface maps on Ithaca I. Argos is a separate world. */
 function secondBiomeAllowed(key, primary, size, shape) {
-  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.geode && !SHAPE_PRESETS[shape]?.salt && !SHAPE_PRESETS[shape]?.stilts && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
+  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.geode && !SHAPE_PRESETS[shape]?.salt && !SHAPE_PRESETS[shape]?.stilts && !SHAPE_PRESETS[shape]?.rock && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
     key !== primary && key !== 'lunar' && BIOME_ORDER.includes(key) && biomeAllowed(key, shape);
 }
 const PLANT_KINDS = 6; // decorative plant varieties per biome
@@ -1427,6 +1429,10 @@ const SHAPE_PRESETS = [
   { name: 'The Sunlit Reef', kind: 'special', group: 'underwater', line: 'Submarines cross the reefs at high tide only.', pic: 'the-sunlit-reef', added: '2026-12-30', blurb: 'A map in bright, shallow water, always day. A coral reef with two gaps surrounds each base. At low tide the reefs block robots, submarines and torpedoes. At high tide submarines and torpedoes go over them. Torpedoes and Torches break coral, and it grows back. Factories need glass domes.', w: 1.8, h: 0.857, ocean: true, reef: true, flat: true, noMurmur: true, alwaysDay: true, minSize: 1, noRandom: true,
     look: 'Pale sand and bright coral under clear, sunlit water.',
     tip: 'The Sunlit Reef: a reef with two gaps surrounds your base. Robots always use the gaps. Submarines and torpedoes go over the reefs at high tide only. The first high tide comes at 7 minutes, and the tide clock on the left counts down to each change. A submarine over a reef when the water drops is stuck until the next high tide. Build Torpedo Turrets at the gaps, then around your base before high tide. The ring of coral in the middle has the most Ore and Crystal.' },
+  // Blackrock (js/blackrock.js, BROCK): no surface, sealed home caverns and hidden caves in solid rock. Two to four; one size for two, one for more. Always its own look.
+  { name: 'Blackrock', kind: 'special', group: 'underground', line: 'No surface: survey the rock and dig to the caves you find.', added: '2027-01-01', blurb: 'A war under the ground, with no surface. Each colony starts sealed in its own cavern with a Tunneler. Survey the rock to find hidden caves, dig to them, and stop your rivals from digging to you. The Underway lies below the middle.', w: 1, h: 1, rock: true, quad4: true, flat: true, players: 4, minSize: 1, maxSize: 1, noRandom: true, hidden: true,
+    look: 'Coal-black rock with white quartz veins and a pale gray floor.',
+    tip: 'Blackrock: your cavern is sealed. Select the Tunneler and press Survey to find caves in the rock, then Bore to dig to one. Ore, Crystal, Stone and oil are in the caves. Rivals dig too, and you can hear them when they are close. A Grader can cave in a tunnel that breaks through to you. No aircraft or Missiles on this map.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden: true`, which newGame plays only when a test asks for it by its index)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }

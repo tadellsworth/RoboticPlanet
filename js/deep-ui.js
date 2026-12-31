@@ -229,7 +229,7 @@ function ucxDigHtml(card) {
 function ucxBind(el) {
   const on = (sel, f) => { for (const b of el.querySelectorAll(sel)) b.onclick = (e) => { e.stopPropagation(); f(b); }; }, no = (r) => { sfx('error'); toast(r.why, 'warn'); };
   const after = () => { UI.ucQ = null; ucCard(); refreshSheet(); };
-  on('[data-ucdig]', (b) => { const P = ucDigPlan(ME, +b.dataset.ucdig); act('ucDig', [+b.dataset.ucdig], (r) => { if (r && r.why) { no(r); return; } sfx('order'); toast(`Digging down: ${fmtClock(P.secs)} ${P.secs < UC.digSecs ? 'to go' : 'in all'}.`, 'info'); after(); }); });
+  on('[data-ucdig]', (b) => { const P = ucDigPlan(ME, +b.dataset.ucdig); act('ucDig', [+b.dataset.ucdig], (r) => { if (r && r.why) { no(r); return; } sfx('order'); toast(`Digging down: ${fmtClock(P.secs)} ${P.secs < ucDigSecs() ? 'to go' : 'in all'}.`, 'info'); after(); }); });
   on('[data-ucmend]', () => act('ucMend', [], (r) => { if (r && r.why) { no(r); return; } sfx('order'); toast(`Workers repair ${r.n} building${r.n === 1 ? '' : 's'} there: ${r.cost} Cement.${r.left ? ` ${r.left} more need Cement.` : ''}`, 'info'); after(); }));
   on('[data-ucroad]', (b) => act('ucRoad', [+b.dataset.ucroad], ({ laid, why }) => { UI.ucRoad = null; if (why) { no({ why }); return; } sfx('place'); toast(`Planned ${laid} road tile${laid === 1 ? '' : 's'}: free Workers pave them.`, 'info'); after(); }));
   on('[data-ucplace]', (b) => { sfx('click'); const T = S.tunnels.find((o) => o.deep && o.by === ME); if (T && !dlAt()) { const t = dlEnds(T).b; ucxGo((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); } enterPlaceMode(b.dataset.ucplace); });

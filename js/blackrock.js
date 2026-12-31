@@ -1,0 +1,145 @@
+'use strict';
+/*
+ * Blackrock (SHAPE_PRESETS rock; IDEAS.md): a war under the ground, for two to four. There is no surface. This file holds the
+ * map and what is its own. Every hook in the shared files asks S.brock first, so no other map runs any of it.
+ *
+ * - The grid is that of any game with caves (js/caves.js): the surface's rows, solid rock here from edge to edge and never
+ *   shown, then the caves' rows below them. So surveys, tunnels, hidden caves, Quakes and the Underway work as they do there.
+ * - Each colony starts in a sealed home cavern with a Tunneler and a Grove Lamp. Smaller caves lie hidden in the rock round it.
+ * - The plan is fixed; the seed shapes each cave and deals out what the ones at a like distance hold. Every colony has the same
+ *   caves at the same distances: half a turn for two, quarter turns for three or four (with three, one home is empty).
+ *
+ * S.brock: { v, homes: the cave ids of the home caverns in player order (the spare one last), mid: the middle cave's id }
+ */
+const BROCK = {
+  ver: 1, seed: 0xb10c,
+  // The plan for the first colony (the bottom of the map; bottom left for four): [x, y, radius]. home; near: a first dig away; far: the rest; mid: the middle.
+  small: { W: 60, H: 84, home: [47, 65, 8.6], near: [[29, 73, 4.4], [49, 47, 4.2], [33, 54, 4.0]], far: [[13, 70, 4.4], [49, 23, 3.6], [19, 55, 3.9], [7, 49, 3.2]], mid: [30, 42, 5.2] },
+  big: { W: 96, H: 96, home: [17, 78, 8.6], near: [[11, 57, 4.4], [39, 84, 4.4], [31, 60, 4.1], [20, 62, 2.7]], far: [[43, 66, 4.0], [20, 49, 3.9], [37, 54, 3.2], [33, 74, 2.8]], mid: [48, 48, 5.2] },
+  // What they hold, dealt by the seed within each ring: Ore, Crystal, Stone, Oil, Uranium (tiles).
+  hold: { home: { ore: 14, crystal: 12, stone: 8 }, mid: { ore: 16, crystal: 14, uranium: 6 },
+    near: [{ ore: 12, oil: 3 }, { ore: 10, crystal: 11 }, { crystal: 12, stone: 6 }, { ore: 8, stone: 6 }],
+    far: [{ crystal: 10, uranium: 3 }, { ore: 12 }, { crystal: 9, stone: 5 }, { ore: 9, crystal: 6 }] },
+  rich: 2.5, wall: 3, edge: 3, // how much more a tile holds than on the surface; tiles of rock kept between caves, and at the map's edge
+  stock: { fiber: 124, fuel: 40, stone: 12, cement: 26, alloy: 12 }, // what a colony lands with here, on top of START_STOCK
+  dig: 12, reach: 25, down: 300, downFrom: 20, // seconds to dig a tile; tiles a Survey reaches; seconds down to the Underway, from a cave this near the middle
+  lamp: [-6, 1], tunneler: [3, 0], // where they start, from the Command Base
+};
+
+/** Its size: one for two colonies, one for more. */
+function brockDims(st) { const L = st.players > 2 ? BROCK.big : BROCK.small; return { W: L.W, H: L.H }; }
+/** The surface (generateMap): solid rock. The colonies' places are in the caves' rows, which brockStart adds. */
+function brockMap(seed, W, H, cfg) {
+  const N = W * H, L = cfg.players > 2 ? BROCK.big : BROCK.small, at = brockTurns(L.home[0], L.home[1], W, H, cfg.players > 2);
+  return { terrain: new Uint8Array(N).fill(T_ROCK), res: new Uint8Array(N), amt: new Uint8Array(N), grow: new Float32Array(N).fill(1), elev: new Uint8Array(N), ramp: new Uint8Array(N), fert: new Uint8Array(N),
+    bases: at.map(([x, y]) => ({ x, y: y + H + UG.gap })).slice(0, cfg.players), spare: null, choke: null, lava: null, ford: null, tidal: null, fault: null, volcano: null, brock: { four: cfg.players > 2 } };
+}
+/** Spot (x, y) of the plan with its twins, in player order. */
+function brockTurns(x, y, W, H, four) {
+  if (!four) return [[x, y], [W - 1 - x, H - 1 - y]];
+  const out = [[x, y]];
+  for (let r = 1, a = x, b = y; r < 4; r++) { [a, b] = [W - 1 - b, a]; out.push([a, b]); }
+  return out;
+}
+/** A new game on it (layGame, before the colonies land): the caves' rows, every cave, and what is in it. */
+function brockStart(m) {
+  const O = BROCK, W = S.W, H = S.H, N = W * H, k = H + UG.gap, rows = k + H, L = m.four ? O.big : O.small, rng = makeRng((S.seed ^ O.seed) >>> 0);
+  const turns = (x, y) => brockTurns(x, y, W, H, m.four), deep = (x, y) => (y + k) * W + x, KIND = { ore: R_ORE, crystal: R_CRYSTAL, stone: R_BOULDER, oil: R_OIL, uranium: R_URANIUM };
+  ugGrow(N, W * rows);
+  S.cave = new Uint8Array(W * rows).fill(2, N);
+  S.ug = { rows, k, c: [] };
+  S.brock = { v: O.ver, homes: [], mid: 0 };
+  const deal = (list) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const plan = [{ at: L.home, hold: O.hold.home, home: 1 }, { at: L.mid, hold: O.hold.mid, mid: 1 }, ...deal(O.hold.near.slice(0, L.near.length)).map((hold, i) => ({ at: L.near[i], hold })), ...deal(O.hold.far.slice(0, L.far.length)).map((hold, i) => ({ at: L.far[i], hold }))];
+  const inPlan = (x, y) => x >= O.edge && y >= O.edge && x < W - O.edge && y < H - O.edge;
+  // Room for every home and the middle first, then the caves round them: rock stays between any two.
+  plan.forEach((q, g) => {
+    const [cx, cy, r] = q.at, mids = q.mid ? [[cx, cy]] : turns(cx, cy);
+    const clear = (x, y) => {
+      if (!inPlan(x, y)) return false;
+      const at = turns(x, y);
+      if (!q.mid && at.some(([c, d], n) => at.some(([a, b], j) => j < n && Math.abs(c - a) <= O.wall && Math.abs(d - b) <= O.wall))) return false;
+      for (let dj = -O.wall; dj <= O.wall; dj++) for (let di = -O.wall; di <= O.wall; di++) if (inPlan(x + di, y + dj) && S.cave[deep(x + di, y + dj)] === 1) return false;
+      return true;
+    };
+    let blob = null;
+    const least = Math.round(Math.PI * r * r * 0.8);
+    for (let n = 0; n < 16 && (!blob || blob.length < least); n++) { const b = ugBlob(cx, cy, r, rng, clear); if (!blob || b.length > blob.length) blob = b; }
+    if (q.home) { // (all of the ground its first buildings stand on)
+      const has = new Set(blob.map(([x, y]) => y * W + x)), R = Math.floor(r - 1.6);
+      for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R && !has.has((cy + j) * W + cx + i)) blob.push([cx + i, cy + j]);
+    }
+    const floor = new Set(blob.map(([x, y]) => y * W + x));
+    if (q.mid) for (const [x, y] of blob) for (const [a, b] of turns(x, y)) floor.add(b * W + a); // (the middle one is its own twin)
+    const own = [...floor].sort((a, b) => a - b), round = (t) => { let n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if ((di || dj) && floor.has(t + dj * W + di)) n++; return n; };
+    const twins = (t) => (q.mid ? turns(t % W, (t / W) | 0).map(([a, b]) => b * W + a) : [t]), res = new Map(), keep = q.home ? 4.6 : 1.5;
+    for (const kind of ['oil', 'uranium', 'ore', 'crystal', 'stone']) { // (the rare ones first: a small cave can run out of room)
+      const n = q.hold[kind] || 0;
+      if (!n || (kind === 'uranium' && !S.settings.nuke)) continue;
+      const free = (t) => !res.has(t) && dist2(t % W, (t / W) | 0, cx, cy) >= keep * keep, wall = own.filter((t) => free(t) && round(t) < 7 && round(t) > 2);
+      if (!wall.length) continue;
+      // (a home's fields: each on a side of its own, clear of the lamp's)
+      const a = q.home ? brockSide(wall, cx, cy, kind) : wall[Math.floor(rng() * wall.length)], ax = a % W, ay = (a / W) | 0;
+      const near = own.filter(free).map((t) => [dist2(t % W, (t / W) | 0, ax, ay) + rng() * 2, t]).sort((p, s) => p[0] - s[0] || p[1] - s[1]);
+      let laid = 0;
+      for (const [, t] of near) { if (laid >= n) break; if (res.has(t)) continue; for (const u of twins(t)) if (!res.has(u)) { res.set(u, KIND[kind]); laid++; } }
+    }
+    const amount = (g2) => clamp(Math.round(RES[g2].amount * (g2 === R_URANIUM ? 1 : (RESOURCE_PRESETS[S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount) * (q.home ? 1.4 : O.rich) * (g2 === R_CRYSTAL && modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255);
+    mids.forEach(([x, y], n) => {
+      const c = { id: S.ug.c.length + 1, x, y, r: 0, n: own.length, g: g + 1, op: q.home ? 1 : 0, nat: 0, kn: S.players.map((P) => (q.home && n === P.id ? 3 : 0)) };
+      const turn = (t) => (q.mid ? [t % W, (t / W) | 0] : turns(t % W, (t / W) | 0)[n]);
+      for (const t of own) { const [a, b] = turn(t), u = deep(a, b); S.terrain[u] = T_GROUND; S.cave[u] = 1; c.r = Math.max(c.r, Math.ceil(Math.sqrt(dist2(a, b, x, y)))); }
+      for (const [t, kind] of res) { const [a, b] = turn(t), u = deep(a, b); S.res[u] = kind; S.amt[u] = amount(kind); }
+      S.ug.c.push(c);
+      if (q.home) S.brock.homes.push(c.id); else if (q.mid) S.brock.mid = c.id;
+    });
+  });
+}
+/** Of a home's wall tiles, the one its field of `kind` starts from: up left, up right, down right (the lamp has the left). */
+function brockSide(wall, cx, cy, kind) {
+  const [dx, dy] = { ore: [-0.5, -0.9], crystal: [0.8, -0.6], stone: [0.6, 0.8] }[kind] || [0, 1];
+  let best = wall[0], bs = -Infinity;
+  for (const t of wall) { const s = (t % S.W - cx) * dx + (((t / S.W) | 0) - cy) * dy; if (s > bs) { bs = s; best = t; } }
+  return best;
+}
+/** Once the colonies are down (layGame): their stock, the Tunneler and the Grove Lamp, turned as each home is. */
+function brockHomes() {
+  const O = BROCK, four = S.players.length > 2, spin = (p, [x, y]) => { if (!four) return p ? [-x, -y] : [x, y]; let a = x, b = y; for (let r = 0; r < p; r++) [a, b] = [-b, a]; return [a, b]; };
+  for (const P of S.players) {
+    const L = P.absent ? null : getE(P.lander);
+    if (!L) continue;
+    for (const g in O.stock) L.stock[g] = (L.stock[g] || 0) + O.stock[g];
+    const [a, b] = spin(P.id, O.lamp), [c, d] = spin(P.id, O.tunneler);
+    addBuilding(P.id, 'grovelamp', L.x + a, L.y + b, true);
+    addBot(P.id, 'tunneler', L.x + c, L.y + d);
+  }
+}
+/** The last of a new game (layGame): any layer made since is grown to the whole grid. */
+function brockLast() { ugGrow(S.W * S.H, S.W * S.ug.rows); computeZones(); computeTerritory(); }
+/** Is cave c over the Underway: the middle one, or one next to it? */
+function brockOver(c) { return !!c && Math.sqrt(dist2(c.x, c.y, (S.W - 1) / 2, (S.H - 1) / 2)) <= BROCK.downFrom; }
+/** The setup of a game on it: no weather and nothing from the sky. */
+function brockOpts(o) {
+  return { ...o, events: false, movingNight: false, localStorms: false, caves: false, upWin: false, greenWin: false, moveBase: false, supply: false, victory: o.victory === 'domination' ? 'domination' : 'capture',
+    mods: Array.isArray(o.mods) ? o.mods.filter((k) => k !== 'dust') : o.mods };
+}
+/** Why building `type` can't be built on it at all ('' if it can): spaceOff asks. */
+function brockOff(type) {
+  const d = BDEFS[type];
+  if (!d) return '';
+  if (d.airfield || d.mast) return 'No aircraft on this map: it is underground.';
+  if (d.flak) return 'No Flak Gun on this map: there are no aircraft.';
+  if (type === 'munitions' || d.missile || d.nukeSilo) return 'No Missiles on this map: it is underground.';
+  if (d.lance || d.mdriver || d.catcher || d.lift || d.gup || d.atmos || d.rsv || d.lvl || d.coreworks) return `No ${d.name} on this map: it needs the surface.`;
+  if (d.terminal) return 'No Trade Posts on this map.';
+  if (d.port || d.coast) return 'There is no water here for ships.';
+  return '';
+}
+
+/* ------------------------------------------------------------------ the check of a multiplayer game, and of a save */
+
+function brockHash(int) { const G = S.brock; int(G.v); int(G.mid); for (const c of G.homes) int(c); }
+function brockCheckSave(o, bad) {
+  const G = o.brock, n = o.ug && Array.isArray(o.ug.c) ? o.ug.c.length : 0, id = (v) => Number.isInteger(v) && v >= 1 && v <= n;
+  if (!(SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).rock || !G || typeof G !== 'object' || G.v !== BROCK.ver || !id(G.mid) || !Array.isArray(G.homes) || G.homes.length !== (o.players.length > 2 ? 4 : 2) || !G.homes.every(id)) bad();
+}

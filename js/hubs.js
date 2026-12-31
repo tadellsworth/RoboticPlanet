@@ -238,7 +238,7 @@ function hubCross(p, A, B, ban = []) {
       continue;
     }
     if (T.o !== p) continue;
-    const left = (T.op ? 0 : T.p.length - T.d) + (T.cv ? T.cv.reduce((n, c) => n + c[1] - c[0] + 1, 0) : 0), lost = tunLost(T).length, secs = left * TUNNEL.soil + lost * 20;
+    const left = (T.op ? 0 : T.p.length - T.d) + (T.cv ? T.cv.reduce((n, c) => n + c[1] - c[0] + 1, 0) : 0), lost = tunLost(T).length, secs = left * (S.brock ? BROCK.dig : TUNNEL.soil) + lost * 20;
     take(hubFar(A.st, x[0]) + hubFar(B.st, x[1]) + secs * HUB.dig, { k: 'tunnel', T, x, list: [], secs });
   }
   if ((A.c && A.c.deep) || (B.c && B.c.deep)) return best; // (the great cavern, js/deep.js: too deep for a Bore, so only a way down that is there)
@@ -253,7 +253,7 @@ function hubCross(p, A, B, ban = []) {
     const f = ugFold(s), x = f % W, y = (f / W) | 0, ds = hubFar(A.st, s) + off(s);
     for (const [gx, gy, dt, t] of q) {
       const L = Math.max(Math.abs(gx - x), Math.abs(gy - y));
-      if (L < 2 || (best && ds + dt + L * TUNNEL.soil * HUB.dig >= best.sc)) continue;
+      if (L < 2 || (best && ds + dt + L * (S.brock ? BROCK.dig : TUNNEL.soil) * HUB.dig >= best.sc)) continue;
       const r = hubRun(s, t);
       if (!r || r.list.length > TUNNEL.most) continue;
       dug = true;
