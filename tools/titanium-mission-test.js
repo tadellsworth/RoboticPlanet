@@ -8,7 +8,7 @@
 // Usage: node tools/titanium-mission-test.js [land]   ("land": only 1 and 2, a few seconds; all of it, a minute or two on an idle machine, longer on a busy one)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'titanium', 'plate', 'parts', 'missions', 'orders'];
+const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'titanium', 'plate', 'parts', 'juggernaut', 'missions', 'orders'];
 const src = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
 const mk = () => {
   const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Uint16Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, performance, sfx: () => {} };

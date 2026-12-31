@@ -5644,3 +5644,16 @@ side by side facing the viewer: they read as eyes. And the eight free unit ones 
 **The player card** (`art/card/`): `<id>.webp` is the same medal at 320, cropped as the 128 one is (the card shows it at 160, so sharp on fine screens); a
 medal with no picture here shows none on the card. `banner.webp`, 800 × 380, is the battle across the top, cut from a screenshot of the game's
 siege menu scene; the page fades its lower half into the card.
+
+### The Ironback (installed)
+
+`art/bots/juggernaut-*.webp`, with a set for the morning, evening and night. Rendered from a 3D model: `tank()` in `renderer/blend/stevedore.py`, look B of three (the
+owner's pick, Dec 30 2026: dark, squared off, a tank's hull on six short legs). `python3 renderer/blend/juggernaut_game.py jobs` lists the
+140 pictures, `render <out> <job…>` makes them (about 27 s each) and `install <out> art` crops, scales and names them. From above, nose to the right:
+
+- `hull@T-f0..7`: the hull and legs walking, 512 px for 2.88 tiles. T is 0 or 1, the team's color.
+- `turret@T`: the turret alone, 432 px for 2.4 tiles, turned by the game around a point a little behind its middle.
+- `up@T-f0..3`, `down@T-f0..3`: climbing a cliff up and down.
+- `wreck`: what is left of one, for 45 seconds.
+
+`js/juggernaut-ui.js` puts them together, with its shadow and bars. Loaded only in a game with Titanium on (`ADV_ART`).

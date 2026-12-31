@@ -374,7 +374,7 @@ const ORDERS = {
   foundryOrder(p, id, k, d) {
     const b = ownB(p, id); if (!b || b.type !== 'foundry' || !ownKey(BOTS, k) || BOTS[k].magpod || (S.ocean && seaBotOff(k))) return;
     b.orders = b.orders || {};
-    b.orders[k] = d === 0 ? 0 : clamp((b.orders[k] || 0) + (d | 0), 0, 99);
+    b.orders[k] = d === 0 ? 0 : clamp((b.orders[k] || 0) + (d | 0), 0, BOTS[k].jugg ? (typeof jugLeft === 'function' ? jugLeft(p, b) : 0) : 99);
     if (!hasOrders(b)) delete b.orders;
   },
   /** Move bot kind k up (d = -1) or down in the Foundry's build order, past the kinds not in `shown`. */
@@ -584,6 +584,7 @@ const ORDERS = {
       return result;
     };
     let s = spec || {};
+    if (s.i == null || s.j == null) s = { ...s, i: undefined, j: undefined }; // (half a tile is none: a null would count as 0, and stand as such in a ride's or a save's tile)
     // (A front's army, picked by F or its card (js/fronts.js), sent: the Standing Orders mission counts it.)
     if (s.front && units.some((u) => isArmy(u)) && S.players[p] && S.players[p].stats) S.players[p].stats.frontSent = (S.players[p].stats.frontSent || 0) + 1;
     // (Space: Gunships in the selection take the order as craft do, and a Dropship picked with robots lands them: spaceCommand.)

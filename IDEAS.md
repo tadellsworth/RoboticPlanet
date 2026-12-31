@@ -489,21 +489,9 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
 - **On for everyone?** On by default, off by default, or on only in Versus: their call once they have played it. With it off, nothing changes for anybody.
 
-**The last step: a giant walking war robot** (first called the Stevedore; the name is still open. Not in the game: a plan waits for the owner's yes).
-- **The owner's words (Dec 30 2026):** "a helpful counter to Harrows as well as vs other computers as a small army in and of itself"; "Not a full counter but could
-  help fight or hold off a harrow. Not nearly as strong though"; an assault walker, not a mech; squat; "let it climb cliffs?" (their idea); "slow and
-  lumbering to compensate for its power".
-- **The look: picked, B** ("B looks awesome"): dark, squared off, a tank's hull and a flat turret on six short square legs. `tank()` in
-  `renderer/blend/stevedore.py` (`e-hero`, `e-top`, `e-climb`), with the looks that were passed over.
-- **Proposed, all first guesses:** 90 health; half a Warbot's speed, slow to turn; a heavy gun with a 5 tile reach and a small blast, and four light ones; worth about
-  6 Warbots, costs about the metal of 8, in four rounds at the Bot Foundry; 4 places under the robot limit; two to a colony. A Harrow's slam hurts it but
-  does not stun it, and its gun does a Harrow full damage: alone it takes off about a third of a Harrow's health before it falls.
-- **Cliffs, proposed:** one level at a time, about 10 s, no firing and half again the damage while it climbs; the defender is told if they can see it; not
-  on High Relay's peak. `canStep` (js/world.js) is the check that refuses a cliff today.
-- **What it takes, to settle:** Alloy, Plate and Machine Parts was the first idea, but Horde has no Titanium and has most of the Harrows. Proposed: Alloy, Chips and
-  Fuel everywhere; with Titanium on, it also carries some 16 Plate to the front.
-- **What to watch:** bench it as Contingency's special units were. It must not make the Bulwark pointless, and a rival has to have an answer to it:
-  Railgunners, Missiles, Mortar Pits, a Lance. It is dear in art: legs, wreck, night lights, every color.
+**The last step, the giant walking war robot: in the game as the Ironback** (Dec 30 2026; README, "The Ironback"). The owner: "powerful as a late game unit
+but not overpowered, and costs titanium of course". Open: it needs Titanium, so there is none in Horde, where most Harrows are; rivals don't climb with theirs;
+the numbers come from fights in the open, so watch it against forts and in long games.
 
 ## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it; built Dec 23-24 2026)
 
@@ -1801,6 +1789,24 @@ shipped: *Lance answer v1 and v2* (`lance-answer-v1`, `-v2`): cut the Lance's ha
 its own Lance starved the Foundry: fortress 7.5 → 7 both. **Worth another look:** the strike priorities alone, or the Dome
 only once the Lance has fired; the answer has to come before the first shot. Not built: siege instead of waves (the rival
 orders no Grader), leaner land.
+
+## The Herald's rush, Dec 30-31 2026 (rival types: each to play its own way; shipped at Warlord on the owner's word, "Put it live")
+
+At Warlord the five doctrines played almost alike (20 bench games, the turtler at 1.5 times its economy): every march's threshold is at its least, every army
+as big as the parts allow, 25 to 33 fighting robots at minute 10 for all five. The Warden stood behind 0 to 3 Walls, the Architect fired no Missile.
+Raising the Herald's `army` to 2 or 3 changed nothing: parts, not wants, set its army. What did: past 12 Workers and 4 Haulers every part to warbots (24 v 12 at
+minute 5), nothing sent until 24 stand, then everyone at the Command Base. Scores, wins and half the draws, against the live Herald on the same maps:
+
+- Rush at 24, everywhere: 19 v 18.5 of 24 (wins before minute 15: 15 v 4). Under the mark of +2 set beforehand.
+- The plain army target after the rush: 4 of 9 hard maps, as before. Workers and Haulers first after it: 4.5 of 9. Dropped alone, kept with the next.
+- A second wave at once when three times the enemy's army is left (the storm had killed everyone, run out of Ammo, and been noted as beaten there): 16 v 19.5 on 24
+  fresh maps. Failed. It wins by minute 10 or hardly at all.
+- Only with a walk of 104 tiles or less between the bases (over 48 games it won 18 of 21 early up to there, 10 of 27 beyond): 19.5 v 18 on 24 fresh near maps, 1 draw v
+  4, 19 wins before minute 15 v 10. Asked for twice the live one's early wins, 20: one short. Two of the maps played the same as two others, so 22 different games.
+- Sovereign: 21 robots set off at minute 2, won by 5 in both looks. Kept out: `aiSovereign`.
+- Weak on Crossroads (0 of 2). A rush that fails loses by minute 18 to 22: that is its weak spot.
+
+Open: other doctrines note a fort as beaten (`P.beaten`) when their march killed everyone and ran out of Ammo, too.
 
 ## The sharper Warlord: counters to the owner's sealed line, Dec 7 2026 (counters 1 and 2 shipped)
 

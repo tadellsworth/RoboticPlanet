@@ -7571,6 +7571,14 @@ function crossingTools() {
   toolFit();
 }
 
+/** How far a swap is along, for the panel of either building. */
+function swapHint(b) {
+  const c = swapMate(b), at = (e) => e && (getE(e.fixer) ? (getE(e.fixer).task || {}).phase === 'work' ? 'a Worker is on it' : 'a Worker is on its way' : 'waiting for a free Worker');
+  if (!c) return '';
+  const say = (e) => `${BDEFS[e.type].name} ${Math.floor(100 * (1 - e.sw / (BDEFS[e.type].buildTime || 1)))}%${e.sw > 0 ? ` (${at(e)})` : ''}`;
+  return `Trading places with your ${BDEFS[c.type].name}. ${say(b)}, ${say(c)}. Both keep working until then.`;
+}
+
 function enterPlaceMode(type, moveFrom) {
   // (Viaducts and Ropeways are Paths tools: the Paths banner's place and look, Paths lit, and a plan sketched there kept.)
   const crossing = CROSSING_TOOLS.includes(type);
@@ -7588,7 +7596,7 @@ function enterPlaceMode(type, moveFrom) {
     : type === 'ropeway' ? `Tap a highlighted spot for the Ropeway's <b>near station</b>, where your roads are. Then tap the far end. ${costInline(BDEFS.ropeway.cost, have)}`
     : type === 'viaduct' ? `Tap a highlighted spot ${S.ocean ? 'at the edge of a trench' : 'on a clifftop'} for the Viaduct's <b>near end</b>, where your roads are. Then tap the far end, across the ${S.ocean ? 'trench' : 'valley'}. ${costInline(BDEFS.viaduct.cost, have)} a tile spanned, paid from storage as the goods come in.`
     : moveFrom && BDEFS[type].mega ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's built there for free, slowly (${MEGA_MOVE.time === 1.5 ? '1.5 times' : MEGA_MOVE.time + ' times'} its build time), and the old one is shut down until then.`
-    : moveFrom ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's built there for free (in its normal build time), and the old one keeps working until then.`
+    : moveFrom ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's built there for free (in its normal build time), and the old one keeps working until then.${BDEFS[type].foot || BDEFS[type].long ? '' : ' Or tap <b>another of your buildings</b> to swap the two.'}`
     : `Tap a highlighted spot to place ${/^[AEIOU]/i.test(BDEFS[type].name) ? 'an' : 'a'} <b>${BDEFS[type].name}</b>${S.ocean ? seaCardNote(type) : ''}.`, null, 'Cancel');
   if (BDEFS[type] && BDEFS[type].long) mdTurnBanner();
   if (BDEFS[type] && BDEFS[type].lift) liftTurnBanner();
@@ -7749,11 +7757,12 @@ function confirmBanner() {
   }
   if (R.mode !== 'place' || !R.ghost || !R.ghost.ok) return;
   const { type, x, y } = R.ghost;
-  const from = UI.moveFrom ? getE(UI.moveFrom) : null;
+  const from = UI.moveFrom ? getE(UI.moveFrom) : null, swap = from && S.bAt[tIdx(x, y)] && S.bAt[tIdx(x, y)] !== from.id ? BDEFS[(getE(S.bAt[tIdx(x, y)]) || from).type].name : '';
   const ax = BDEFS[type].long ? [UI.mdAxis || 'ew'] : BDEFS[type].lift ? [liftDirOf(UI.liftDir)] : []; // (a Mass Driver: which way its two tiles lie; an Orbital Lift: its fall line)
   act(from ? 'moveBuilding' : 'place', from ? [from.id, x, y, ...ax] : [type, x, y, ...ax], (res) => {
     if (!res.ok) { sfx('error'); showBanner(`<span class="err">${res.reason}</span>`, null, 'Cancel'); return; }
-    if (from) toast(BDEFS[type].mega ? `Moving the ${BDEFS[type].name}: workers build it here, slowly (no goods needed). The old one is shut down until it's ready.` : `Moving the ${BDEFS[type].name}: workers build it here (no goods needed). The old one keeps working until it's ready.`, 'good');
+    if (swap) toast(`Swapping the ${BDEFS[type].name} and the ${swap}: a Worker goes to each. Both keep working until they trade places.`, 'good');
+    else if (from) toast(BDEFS[type].mega ? `Moving the ${BDEFS[type].name}: workers build it here, slowly (no goods needed). The old one is shut down until it's ready.` : `Moving the ${BDEFS[type].name}: workers build it here (no goods needed). The old one keeps working until it's ready.`, 'good');
     else noteSiteUndo(res.id);
     UI.moveFrom = 0;
     sfx('place'); haptic('order');
@@ -7975,6 +7984,14 @@ function onMapTap(i, j, wx, wy) {
     if (type === 'viaduct') { viaductTap(i, j); return; }
     if (type === 'maglev') { maglevTap(i, j); return; }
     if (R.ghost && R.ghost.x === i && R.ghost.y === j && R.ghost.ok) { confirmBanner(); return; }
+    const mv = UI.moveFrom ? getE(UI.moveFrom) : null, on = mv && S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
+    if (on && on !== mv && on.owner === ME && !on.dead) { // (onto another of yours: they swap, startSwap)
+      const why = swapWhy(ME, mv, on);
+      R.ghost = { type, x: on.x, y: on.y, ok: !why };
+      if (why) { sfx('error'); showBanner(`<span class="err">${why}</span>`, null, 'Cancel'); }
+      else showBanner(`Swap your <b>${BDEFS[type].name}</b> and <b>${BDEFS[on.type].name}</b>? It's free, and both keep working until they trade places.`, 'Swap', 'Cancel');
+      return;
+    }
     const chk = asMoving(UI.moveFrom, () => canPlace(ME, type, i, j, false, type === 'mdriver' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift ? liftDirOf(UI.liftDir) : undefined));
     R.ghost = { type, x: i, y: j, ok: chk.ok };
     if (chk.ok) {
@@ -8337,6 +8354,7 @@ function unitPickD(u, at, wx, wy) {
     return e <= 1 ? e * 0.3 : -1;
   };
   if (bt.sea) { const [hl, hb] = SHIP_SHAPE[u.type] || [0.4, 0.1]; return hull(2 * hl + 0.12, 2 * hb + 0.22); } // (drawShip: 2 tiles of art)
+  if (bt.jugg) { const h = u.j ? u.j.h : u.face || 0, c = Math.cos(h), s = Math.sin(h), dx = wx - x, dy = wy - y, e = sq((dx * c + dy * s) / 1.15) + sq((-dx * s + dy * c) / 0.85); return e <= 1 ? e * 0.3 : -1; } // (its hull)
   if (bt.airship) { const alt = u.flight ? u.alt || 0 : 0, F = AIRSHIP_ART.frame * (0.94 + 0.1 * alt); return hull(F * 0.39, F * 0.19); } // (drawAirship)
   if (bt.air) { const alt = u.flight ? u.alt || 0 : 0, L = (1.6 + 0.85 * alt) * (bt.bomber ? 0.72 : 1); return hull(L * 0.45, L * 0.34); } // (drawPlane: wings as wide as it is long)
   if ((bt.rail || bt.train) && !u.inside) { // (its wagons, back along the track)
@@ -10644,7 +10662,7 @@ function openBuildingSheet(b) {
     html += '<div class="actions">';
     if (pausable(b) && b.built) html += `<button class="btn" id="sh-pause"></button>`;
     if (b.owner === ME && def.mega && b.built && !b.moving && !movable(b)) html += `<button class="btn" id="sh-move" disabled>Move</button><p class="hint" id="sh-move-hint">${megaMoveWhy(b) || 'It can\'t be moved now.'}</p>`; // (a megastructure busy: MEGA_MOVE)
-    else if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? (def.mega ? 'Packed up: its new site is being built, slowly, and it does no work until then. When it\'s finished, its progress moves over and this one is removed. Cancel move puts it back to work here.' : 'Its new site is being built. When it\'s finished, everything here moves over and this one is removed.') : def.mega ? `Move it to another spot, slowly: no goods needed, but ${MEGA_MOVE.time === 1.5 ? '1.5 times' : MEGA_MOVE.time + ' times'} its build time (about ${fmtSecs(Math.round(def.buildTime * MEGA_MOVE.time))} of a Worker's time), and it is shut down until the new one is ready. Its stage, stock and settings go with it.` : 'Move it to another spot: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
+    else if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.sw != null ? 'Cancel swap' : b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.sw != null ? swapHint(b) : b.moving ? (def.mega ? 'Packed up: its new site is being built, slowly, and it does no work until then. When it\'s finished, its progress moves over and this one is removed. Cancel move puts it back to work here.' : 'Its new site is being built. When it\'s finished, everything here moves over and this one is removed.') : def.mega ? `Move it to another spot, slowly: no goods needed, but ${MEGA_MOVE.time === 1.5 ? '1.5 times' : MEGA_MOVE.time + ' times'} its build time (about ${fmtSecs(Math.round(def.buildTime * MEGA_MOVE.time))} of a Worker's time), and it is shut down until the new one is ready. Its stage, stock and settings go with it.` : 'Move it to another spot: no goods needed, just its build time. It keeps working until the new one is ready. Move it onto another of your buildings to swap the two.'}</p>`;
     if (b.owner === ME && b.type === 'wall' && b.built) {
       if (gateQueued(b)) { const gc = gateUpgradeCost(), have = spendable(ME), lack = Object.keys(gc).filter((g) => (have[g] || 0) < gc[g]).map((g) => GOOD[g].name).join(' and '); html += `<button class="btn" id="sh-gate" data-off="1">Cancel Gate</button><p class="hint">Waiting for goods: it becomes a Gate as soon as ${costText(gateUpgradeCost())} is in storage${lack ? ` (short of ${lack} now)` : ''}, after older plans waiting for goods. Nothing is paid until then.</p>`; }
       else html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage. If you are short, it waits and converts once the goods come in.</p>`;
@@ -10663,7 +10681,7 @@ function openBuildingSheet(b) {
   }
   if (!(S.ocean && b.type === 'dropost')) html += flavorLine(b.type); // (a Drop Outpost's is about the air)
   openSheet('bld', b.id, html);
-  UI.sheetMine = mine; UI.sheetDark = megaDark(b); UI.sheetMove = def.mega ? `${!!b.moving}${movable(b)}` : ''; UI.sheetGate = b.type + gateQueued(b); // (a megastructure that can move now, or can't: MEGA_MOVE)
+  UI.sheetMine = mine; UI.sheetDark = megaDark(b); UI.sheetMove = def.mega ? `${!!b.moving}${movable(b)}` : b.sw != null ? 'swap' : ''; UI.sheetGate = b.type + gateQueued(b); // (a megastructure that can move now, or can't: MEGA_MOVE)
   if (mine) {
     // (each setting is an order: refreshSheet once it's done)
     const set = (name, ...args) => { act(name, [b.id, ...args], () => refreshSheet()); sfx('click'); };
@@ -10694,7 +10712,8 @@ function openBuildingSheet(b) {
     if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.onclick = () => set('omode', btn.dataset.v);
     if ($('sh-pause')) $('sh-pause').onclick = () => set('pause', !b.paused);
     if ($('sh-move')) $('sh-move').onclick = () => {
-      if (b.moving) { act('cancelMove', [b.id], () => { toast(`Move canceled: the ${def.name} stays where it is.`, 'info'); if (!b.dead) openBuildingSheet(b); }); sfx('click'); return; }
+      const swapping = b.sw != null;
+      if (b.moving) { act('cancelMove', [b.id], () => { toast(`${swapping ? 'Swap' : 'Move'} canceled: the ${def.name} stays where it is.`, 'info'); if (!b.dead) openBuildingSheet(b); }); sfx('click'); return; }
       sfx('click'); enterPlaceMode(b.type, b.id);
     };
     if ($('sh-mbase')) $('sh-mbase').onclick = () => { const why = basePackWhy(ME); if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click');
@@ -10990,6 +11009,7 @@ function refreshBuildingSheet(b) {
   const gun = mine && b.underFire && !BDEFS[b.type].war ? gunOver(ME, b.x, b.y) : null;
   const foes = mine && !gun && !BDEFS[b.type].war && !(def.staff && b.staff) && !noHand(b) && foesAt(b); // (a staffed building says so itself, and one on Machine Parts)
   const ufNow = mine && braveB(b) && (gun || foes || b.underFire);
+  if (b.sw != null && $('sh-move-hint')) $('sh-move-hint').textContent = swapHint(b);
   if ($('sh-uf-hint')) $('sh-uf-hint').textContent = b.uf ? (ufNow ? 'Working under fire: Workers and Haulers keep working here with enemies near. They can be destroyed.' : 'On: when enemies come near, Workers and Haulers keep building, repairing, running and supplying this instead of staying away (they can be destroyed).')
     : S.players[ME].uf ? 'Work under fire: everywhere is on in the Workforce panel, so it already applies here.' : 'Workers and Haulers stay away from enemies. Turn this on to make them build, repair, run and supply this even under attack (they can be destroyed).';
   $('sh-status').textContent = ufNow ? (gun ? `Working under fire: an enemy ${BDEFS[gun.type].name} covers it. Your robots keep working because Work under fire is on.` : 'Working under fire: enemies are near. Your workers and haulers keep working because Work under fire is on.')
@@ -11092,7 +11112,7 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Fuel goes</span><span>${b.pipedFuel ? 'by pipe, to storage and buildings that use it' : 'by pipe to buildings that use it; a Tanker takes the rest'}</span></div>`);
     }
     if (def.inp && mine && !def.pump && !def.compost) {
-      const ins = Object.keys(def.inp).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.hopper || INPUT_CAP}`, !(b.stock[g] > 0))).join(''); // (what it keeps on hand: a Smelter keeps 6)
+      const ins = Object.keys(def.inp).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.hopper || INPUT_CAP}`, !(b.stock[g] > 0))).join('') + (def.bots && typeof jugNext === 'function' && jugNext(b) ? goodTag('titanium', `${b.stock.titanium || 0}/${JUGG.load}`, !(b.stock.titanium > 0)) : ''); // (what it keeps on hand: a Smelter keeps 6; an Ironback's Titanium)
       const outs = def.make ? Object.keys(def.make).map((g) => goodTag(g, `${b.stock[g] || 0}/${def.out[g]}`)).join('') : '';
       const recipe = Object.keys(def.inp).map((g) => GOOD[g].name).join(' + ') + ' → ' + (def.make ? Object.keys(def.make).map((g) => GOOD[g].name).join('') : 'a new bot');
       const slow = def.make && def.make.fuel && modFuelRate() < 1; // (Half Fuel, a challenge modifier)
@@ -11514,6 +11534,12 @@ function refreshBuildingSheet(b) {
   for (const k of BOT_ORDER) {
     if (!$('sh-o-' + k)) continue;
     const n = (b.orders && b.orders[k]) || 0;
+    if (BOTS[k].jugg) { // (what it takes, or why it can't be built yet)
+      const why = n ? '' : jugWhy(ME), left = jugLeft(ME, b) > n;
+      $('sh-o-' + k).textContent = why || `${n ? n + ' queued' : 'none queued'} · ${JUGG.ti * BOTS[k].parts} Titanium each`;
+      for (const q of $('sh-orders').querySelectorAll(`[data-k="${k}"][data-d="1"]`)) q.disabled = !left;
+      continue;
+    }
     $('sh-o-' + k).textContent = n ? `${n} queued` : 'none queued';
   }
   refreshBombButton(b);
@@ -11688,11 +11714,11 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && !botBanned(ME, k), kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Gray Sound)
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && (BOTS[k].jugg ? advOn() && versus && !(S.ban && S.ban[k]) : !botBanned(ME, k)), kinds = foundryList(b).filter(shows); // (the Ironback: its row says why it can't be built yet, jugWhy) ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Gray Sound)
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
-    <button class="btn" data-k="${k}" data-d="1">+1</button><button class="btn" data-k="${k}" data-d="5">+5</button>
+    <button class="btn" data-k="${k}" data-d="1">+1</button>${BOTS[k].jugg ? '<span></span>' : `<button class="btn" data-k="${k}" data-d="5">+5</button>`}
     <button class="btn ghost" data-k="${k}" data-d="0">Clear</button></div>`).join('');
   for (const btn of el.querySelectorAll('button')) btn.onclick = () => {
     const k = btn.dataset.k;
@@ -11766,6 +11792,7 @@ function botActivity(u) {
   if (BOTS[u.type].wild) return murmurActivity(u);
   if (BOTS[u.type].mcb) { const m = baseOfTruck(u.id); return !m || m.k === 'drive' ? (m && m.w === 2 ? 'Waiting: right-click the map to drive it' : m && m.w ? 'Driving where you sent it' : 'Driving to where your Command Base will stand') : m.k === 'pack' ? 'Packing up' : 'Setting up'; }
   if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
+  if (u.j && typeof jugDoing === 'function') { const d = jugDoing(u); if (d) return d; } // (js/juggernaut-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (S.forest && woodActivity(u, t)) return woodActivity(u, t); // (at a tree or a trunk: js/forest-orders-ui.js)
@@ -13114,7 +13141,7 @@ function refreshPopSheet() {
     else add(u.type, 'free');
   }
   const part = (o, k, label) => (o[k] ? `${o[k]} ${label}` : '');
-  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval) && !((S.ocean || BOTS[k].sub) && botBanned(ME, k)))).map((k) => {
+  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval) && !((S.ocean || BOTS[k].sub || BOTS[k].jugg) && botBanned(ME, k)))).map((k) => {
     const o = n[k] || { total: 0 };
     const bits = BOTS[k].army
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
@@ -13297,7 +13324,7 @@ function refreshSheet() {
     const b = getE(UI.sheetFor);
     if (!b || b.dead) { closeSheet(); return; }
     // Captured (or won back) while its panel was open: the panel is built again for its new owner.
-    if ((b.owner === ME && !megaDark(b)) !== UI.sheetMine || megaDark(b) !== UI.sheetDark || (BDEFS[b.type].mega && `${!!b.moving}${movable(b)}` !== UI.sheetMove) || ((b.type === 'wall' || b.type === 'gate') && b.type + gateQueued(b) !== UI.sheetGate)) { openBuildingSheet(b); return; } // (or a megastructure knocked out, seized, back online: MEGA; packed up, or free to move: MEGA_MOVE)
+    if ((b.owner === ME && !megaDark(b)) !== UI.sheetMine || megaDark(b) !== UI.sheetDark || (BDEFS[b.type].mega ? `${!!b.moving}${movable(b)}` : b.sw != null ? 'swap' : '') !== UI.sheetMove || ((b.type === 'wall' || b.type === 'gate') && b.type + gateQueued(b) !== UI.sheetGate)) { openBuildingSheet(b); return; } // (or a megastructure knocked out, seized, back online: MEGA; packed up, or free to move: MEGA_MOVE)
     refreshBuildingSheet(b);
     if (isWide()) foldLong($('sheet-body'));
   } else if (UI.sheetKind === 'bot') {
@@ -13313,7 +13340,7 @@ function refreshSheet() {
     $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
-      BOTS[u.type].wild || BOTS[u.type].special ? '' : // (the Murmur: no battery)
+      BOTS[u.type].wild || BOTS[u.type].special ? '' : BOTS[u.type].jugg ? `<div class="kv"><span>Power</span><span>its own: no charging</span></div>` + (u.j && advOn() ? `<div class="kv"><span>Plate to hand out</span><span>${u.j.p} / ${JUGG.plate}</span></div>` : '') : // (the Murmur: no battery)
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (empty: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
@@ -13323,7 +13350,7 @@ function refreshSheet() {
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
       (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) / refitVal(u.owner, 'arccaster', 'cells'))}%;background:#8fd8ff"></div></div>` : '') +
-      (u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
+      (u.type === 'warbot' || BOTS[u.type].jugg || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
       (S.terr ? supBotRow(u) : '') + // (Supply lines: js/territories-ui.js)
       (advOn() ? advBotLine(u) : '') + // (Titanium: the Plate on it)
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +

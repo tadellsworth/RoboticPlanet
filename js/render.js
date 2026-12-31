@@ -467,7 +467,7 @@ function ensureMurmurArt() {
  * todAdvAdd), so a game without it fetches nothing more. In a single-file copy it's a bundle beside the page
  * (titanium-art.js: the day art and each time's set). The base truck's (the Moveable Command Base: drawBaseTruck) comes with it.
  */
-const ADV_ART = /^(platemill|machineshop|basetruck)(-|@)|^icon-(titanium|plate|mparts)$/;
+const ADV_ART = /^(platemill|machineshop|basetruck|juggernaut)(-|@)|^icon-(titanium|plate|mparts)$/;
 const _advArt = { state: '' };
 function advArtKey(key) { return ADV_ART.test(key); }
 function ensureAdvArt() {
@@ -9329,6 +9329,7 @@ function drawBot(ctx, u, sx, sy, s) {
   if (u.toss && typeof drawTossed === 'function' && drawTossed(ctx, u, sx, sy, s)) return; // (knocked over by a Rainmaker's jet: js/contingency-units-ui.js)
   if (BOTS[u.type].mcb) { drawBaseTruck(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (the Command Base on the move)
   if (BOTS[u.type].special && typeof drawSpecial === 'function') { drawSpecial(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (a callsign's own unit)
+  if (BOTS[u.type].jugg && typeof drawJugg === 'function') { drawJugg(ctx, u, sx, sy, s); return; } // (js/juggernaut-ui.js)
   if (BOTS[u.type].craft) return; // (spacecraft: drawn over everything, as aircraft are, spaceDrawAir in js/space.js)
   if (BOTS[u.type].wild) { drawCritter(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].sea) { drawShip(ctx, u, sx, sy, s); return; }
@@ -11240,8 +11241,24 @@ function refreshOverlay(type) {
     const t = j * S.W + i;
     if ((S.owner[t] === ME || (S.owner[t] < 0 && (inReach(ME, t) || (type === 'outpost' && S.terr && ttyPost(ME, t))))) && asMoving(typeof UI !== 'undefined' && R.mode === 'place' ? UI.moveFrom : 0, () => canPlace(ME, type, i, j, false, BDEFS[type] && BDEFS[type].long && typeof UI !== 'undefined' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift && typeof UI !== 'undefined' ? liftDirOf(UI.liftDir) : undefined)).ok) valid[t] = 1; // (cheap test first: most of the map is out of reach)
   }
+  { const mv = typeof UI !== 'undefined' && R.mode === 'place' && UI.moveFrom ? getE(UI.moveFrom) : null; // (your other buildings it can swap with: startSwap)
+    if (mv && !mv.dead) for (const c of S.buildings) if (c !== mv && !c.dead && c.owner === ME && !swapWhy(ME, mv, c)) valid[tIdx(c.x, c.y)] = 1; }
   if (type === 'viaduct' && S.ocean) for (let t = 0; t < valid.length; t++) if (valid[t] && !seaSpans(ME, t)) valid[t] = 0; // (only the edges of a trench it can cross)
   R.overlay = { type, valid, at: R.time };
+}
+
+/** Your buildings trading places (startSwap): a dashed line between the two, and a bar on each for its Worker's progress. */
+function drawSwaps(ctx, ox, oy, z) {
+  for (const b of S.buildings) {
+    if (b.sw == null || b.dead || b.owner !== ME) continue;
+    const c = swapMate(b); if (!c) continue;
+    const x = ox + (b.x + 0.5) * z, y = oy + (b.y + 0.5) * z, w = z * 0.7, h = Math.max(3, z * 0.07);
+    ctx.save();
+    if (b.id < c.id) { ctx.strokeStyle = PLAYER_COLORS[ME]; ctx.globalAlpha = 0.75; ctx.lineWidth = Math.max(1.5, z * 0.035); ctx.setLineDash([z * 0.14, z * 0.1]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ox + (c.x + 0.5) * z, oy + (c.y + 0.5) * z); ctx.stroke(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = 'rgba(5, 10, 16, 0.8)'; ctx.fillRect(x - w / 2 - 1, y + z * 0.4 - 1, w + 2, h + 2);
+    ctx.fillStyle = PLAYER_COLORS[ME]; ctx.fillRect(x - w / 2, y + z * 0.4, w * (1 - b.sw / (BDEFS[b.type].buildTime || 1)), h);
+    ctx.restore();
+  }
 }
 
 /* ------------------------------------------------------------------ main draw */
@@ -11562,6 +11579,7 @@ function render(dtReal) {
   drawScorch(ctx, ox, oy, z);
   if (typeof drawRadGround === 'function') drawRadGround(ctx, ox, oy, z, v0, v1); // (radiation zones: dead grass, the haze, the edge: js/radfx.js)
   drawDecals(ctx, ox, oy, z, inView);
+  if (typeof jugGround === 'function') jugGround(ctx, ox, oy, z, inView); // (a fallen Ironback, a selected one's reach: js/juggernaut-ui.js)
   if (S.contingency && typeof drawSpecialGround === 'function') drawSpecialGround(ctx, ox, oy, z, inView); // (wet ground, reach rings, landing spots: js/contingency-units-ui.js)
   drawCuts(ctx, ox, oy, z); // (the Lance of Corvane's trenches, glowing as they cool)
   drawSunderGround(ctx, ox, oy, z, v0, v1); // (the Sundering Ray: its ripples, cracks, cracked roads and the Quake's ring)
@@ -11629,7 +11647,7 @@ function render(dtReal) {
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
-  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && !BOTS[u.type].lantern && inView(u.x, u.y, 1) && !(u.kh === 1 && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
+  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && !BOTS[u.type].lantern && inView(u.x, u.y, BOTS[u.type].jugg ? 2 : 1) && !(u.kh === 1 && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
   if (ug) linkTrains(items, z, v0, v1); // (trains in a tunnel, on the caves' level: js/hubs-ui.js)
   // Planes parked at an Airfield: one waits at the head of the runway, lined up to roll; the rest are in the
   // hangar (a tag on the Airfield says how many). Nothing parks off the runway, on ground other things use.
@@ -11860,7 +11878,7 @@ function render(dtReal) {
         // Selected (desktop): a green ring on the ground under it.
         ctx.strokeStyle = 'rgba(125,255,160,0.95)';
         ctx.lineWidth = Math.max(1.5, z * 0.045);
-        ctx.beginPath(); ctx.ellipse(ox + (e.x + jx) * z, oy + (e.y + jy) * z + z * 0.06, z * 0.3, z * 0.2, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); const wd = B0.jugg ? 4.4 : 1; ctx.ellipse(ox + (e.x + jx) * z, oy + (e.y + jy) * z + z * 0.06, z * 0.3 * wd, z * 0.2 * wd, 0, 0, Math.PI * 2); ctx.stroke();
       }
       const face = e.face, ga = ctx.globalAlpha; // (both put back whatever happens in between: its heading is part of the game, and a multiplayer game's devices compare it)
       try {
@@ -11950,6 +11968,7 @@ function render(dtReal) {
     ctx.globalAlpha = 1;
     ctx.strokeRect(ox + E.i * z + 1, oy + E.j * z + 1, z - 2, z - 2);
   }
+  drawSwaps(ctx, ox, oy, z);
   if (R.ghost && R.ghost.type === 'airfield' && inMap(R.ghost.x, R.ghost.y)) {
     const rwy = runwayDir(ME, R.ghost.x, R.ghost.y);
     if (rwy) { ctx.globalAlpha = 0.7; drawRunway(ctx, ox, oy, z, R.ghost.x, R.ghost.y, rwy, true); ctx.globalAlpha = 1; }
@@ -11985,7 +12004,7 @@ function render(dtReal) {
   if (sb && !sb.inside) {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(ox + sb.x * z, oy + (sb.y - (BOTS[sb.type].magpod ? MAGLEV.head : 0)) * z, z * 0.32, 0, Math.PI * 2); ctx.stroke(); // (a Maglev pod rides at deck height)
+    ctx.beginPath(); ctx.arc(ox + sb.x * z, oy + (sb.y - (BOTS[sb.type].magpod ? MAGLEV.head : 0)) * z, z * (BOTS[sb.type].jugg ? 1.3 : 0.32), 0, Math.PI * 2); ctx.stroke(); // (a Maglev pod rides at deck height)
   }
   // Mouse hover: outline the tile under the pointer while laying roads or placing lights.
   if (R.hover >= 0 && R.mode === 'road') {
@@ -14984,6 +15003,7 @@ function drawEffects(ctx, ox, oy, z) {
       case 'fire': drawFireFx(ctx, f, x, y, z, k); break;
       case 'flame': drawFlameFx(ctx, f, x, y, z, k); break;
       case 'chain': drawChainFx(ctx, f, ox, oy, z, k); break;
+      case 'jugsalvo': if (typeof drawJugSalvo === 'function') drawJugSalvo(ctx, f, ox, oy, z); break; // (js/juggernaut-ui.js)
       case 'railshot': drawRailFx(ctx, f, x, y, ox + f.x2 * z, oy + f.y2 * z, z, k); break;
       case 'railhit': drawRailHitFx(ctx, f, x, y, z, k); break;
       case 'railglint': drawRailGlintFx(ctx, f, x, y, z, k); break;

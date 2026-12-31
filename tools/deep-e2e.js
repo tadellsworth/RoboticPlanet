@@ -392,7 +392,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('while the target is picked: the way to it is drawn from the way\'s foot, on the floor of the cavern alone', i0.floor > 300 && i0.black === 0, i0); await shot('army-pick');
       await page.mouse.click(...p0); await wait(700); await page.evaluate(() => { FR.t = -1e9; refreshAgCards(); }); await wait(300); const s0 = await at();
       check('Push at a spot down there, from the cave above: ordered in three clicks', s0.goal === 'push' && s0.T[0][0] === G.T[0] && s0.T[0][1] === G.T[1] && s0.tier[1] === 12, s0);
-      check('its card says where they are and what for', /^1 \| 1st \| Cave \d+ \| 12 \|/.test(await card(1)) && /Push/.test(await card(1)), await card(1));
+      check('its card says where they are and what for', /^1 \| 1st \| Cave \d+ \| Rally \| 12 \|/.test(await card(1)) && /Push/.test(await card(1)), await card(1));
       await wait(700); const l0 = await levs(); check('the arrow has a part on each side of the way, each on its own level', !!l0 && l0.some((a) => a[0] === 1 && a[1] === '1') && l0.some((a) => a[0] === 2 && a[1] === '2') && l0.every((a) => a[1] === String(a[0])), l0);
       const i1 = await ink(); check('its order over the cavern: on the floor alone', i1.floor > 300 && i1.black === 0, i1); await shot('army-push');
       await see((G.from[0] + G.end[0]) / 2, (G.from[1] + G.end[1]) / 2, 9); const i2 = await ink(); check('with caves and cavern both in the picture: on the floor of both, nothing on the rock and the black', i2.floor > 20 && i2.black === 0, i2); await shot('army-both');
@@ -617,7 +617,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('a new game starts clean: no card, two levels on the switch', z.card && z.tag === 'SURFACE CAVES' && !z.at && !z.known && !z.uc, z);
       await begin({ seed: 9, size: 2, victory: 'territories' }); await page.evaluate(() => { UCSET.open(window._T); UI.ucBeen = S.ug; ucxGo(); openCaveSheet(ucCave()); }); await wait(1500);
       const tt = [await text('sheet'), await page.evaluate(() => [...document.querySelectorAll('.win-note')].map((q) => q.textContent).join(' '))];
-      check('in Territories it is said that only the surface counts, on its panel and by the count', /Territories only the surface counts/i.test(tt[0]) && /Only the surface counts/.test(tt[1]), tt); await page.evaluate(() => closeSheet());
+      check('in Territories it is said that only the surface counts, on its panel and by the count', /Territories none down here: only the surface counts/i.test(tt[0]) && /Only the surface counts/.test(tt[1]), tt); await page.evaluate(() => closeSheet());
       const hp = await page.evaluate(() => { const s = document.getElementById('hs-deep'); return { t: s && s.querySelector('h3').textContent, n: UC.name }; });
       check('How to play names it from the one constant', hp.t === hp.n, hp);
     }

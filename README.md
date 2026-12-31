@@ -1851,7 +1851,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Grove Planter | A worker plants new stalk groves |
 | Smelter | 2 Ore + 2 Fiber → 3 **Alloy** (15 s; it keeps 6 of each on hand, `hopper`) |
 | Chip Fab | Crystal + Alloy → **Chip** |
-| Bot Foundry | Alloy + Chip → a new **Worker**, **Warbot**, **Bulwark**, **Torch**, **Skirmisher**, **Arc Caster** or **Railgunner** (and the vehicles) |
+| Bot Foundry | Alloy + Chip → a new **Worker**, **Warbot**, **Bulwark**, **Torch**, **Skirmisher**, **Arc Caster** or **Railgunner**, with Titanium on an **Ironback** (and the vehicles) |
 | Outpost | Holds a wide ring of land (buildings inside it can't be cut off; defenses can go there) and garrisons Warbots |
 | Pulse Turret | Turns to aim and shoots enemy bots, 5 tiles out, 5 a shot every 1.3 s, armor 20 (12 and 4 a shot before the November 2026 balance pass); uses Crystal as ammo (3 Cement, 3 Alloy) |
 | Bunker | A pillbox for 2 warbots who fire out (3½ tiles) with their own Ammo; armor 40 (was 32); claims no land; wrecked, not captured |
@@ -4852,6 +4852,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   work in hand (`MOVE_KEEPS`: orders and parts, a Silo's reload, a finished nuclear missile), its armor as it stood, a
   Port's ferry line and stationed warbots, then takes the old one down quietly. Calling the move off, demolishing either
   end or losing the old one takes the site down (`cancelMove`), so no building comes free.
+  **Swapping two:** moved onto another of your finished buildings, the two trade places (`startSwap`, the owner's ask, Dec 30
+  2026). There is no free tile for a site, so each gets a Worker who puts in its usual build time (`b.sw`, the seconds left;
+  `b.moving`, the other one) through the ordinary repair job (`handsWanted`, `swapWork`); both keep working, and once both are
+  ready `finishSwap` puts each where the other stood with `finishMove`. Free, two of the six sites, called off by Cancel swap
+  on either or by losing one. `swapWhy` says why not: each must pass its own placing rules at the other's spot; not two of a
+  kind, nor two-tile buildings or megastructures. Rivals don't swap. Test: `tools/swap-test.js`.
   Megastructures move too, slowly (`MEGA_MOVE`, the owner's call, Dec 10 2026): not while knocked out or offline, nor
   while the Lance or the Ray charges, the Uplink transmits or a climber rides the Lift (`megaMoveWhy`). The site is
   checked with `MOVE_OF` set so the one-per-colony rule in `megaBlocked` doesn't count the one moving (the placing
@@ -6098,7 +6104,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   waiting there (they answer a flag on their land). Its favorite of all is the road its rival's trade convoys run (the
   lanes of its Terminals, `aiConvoyLanes`: three times the score, and the raid waits a minute longer there for a convoy,
   `P.raid.convoy`), out of the guns' reach. Its attacks put a working building, Fuel
-  Station or Depot that little guards ahead of a fort. The **Herald** (`rusher`): the fastest-growing army, raids now and then, few turrets. The **Architect** (`tycoon`): its bots work 15%
+  Station or Depot that little guards ahead of a fort. The **Herald** (`rusher`): the fastest-growing army, raids now and then, few turrets.
+  At Warlord it opens with a rush (`AI_SHARP_STYLE.rusher.rush`, `aiRush`, Dec 31 2026; two colonies, a walk of 104 tiles or less between the Command Bases,
+  `AI_RUSH_WALK`, `P.rushWalk`; not in Uplinks, a mission or at Sovereign): past 12 Workers and 4 Haulers every part goes to warbots, it holds every march, raid
+  and side job until it has 24 (or minute 5½, `aiRushWait`), then storms the enemy's Command Base with everyone, warbots following until the storm is over. With
+  three times the enemy's army left it goes again at once (`aiRout`); otherwise Workers (18) and Haulers (10) come before the army until minute 15. `tools/herald-rush-test.js`. The **Architect** (`tycoon`): its bots work 15%
   faster (`econ`), it builds extra Smelters and Chip Fabs (and a second Crystal Tap), each after its inputs (a third
   Harvester, a Grove Planter and a second Mine come first, straight after its Ammo Plant, and a second Bio Farm after
   its second Smelter: the economy audit of Nov 26 2026), turns them into an army that grows
@@ -6968,9 +6978,22 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Drawn in code: the chest plate in its side's
     color on a robot in Plate (`plateDraw`, `PLATE_AT` in `js/plate.js`) and the cog lying on the roof of a building that runs by itself,
     gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`.
+  - **The Ironback** (`js/juggernaut.js`, `JUGG` and `BOTS.juggernaut` in `js/defs.js`): a slow siege tank on six legs from the Bot Foundry, open
+    with the Plate Mill (`jugWhy`). Eight rounds of parts, each with `JUGG.ti` Titanium (`jugNext`, `jugShort`, `jugRound`: 8 Alloy, 8 Chips, 16
+    Titanium in all); `most` 2 a colony, `places` 4 each under the robot limit. 100 health, half a warbot's speed, no battery. The turret
+    (`jugAim`, `jugFire`): reach 5, every 4 s, 10 damage and 35% of it within 0.8 tiles, 14 to a building, 18 to a fort; four side guns, none behind.
+    A Railgunner's slug does 70% more to it. **Cliffs** (`jugCliff`, `jugClimb`, `jugClimbing`): with `routeOpts`' `cliff` its paths cross one
+    level at a time, 10 s each, no firing and 1.5 times the damage meanwhile; whoever is within 9 tiles is told. Not High Relay's peak, and never
+    a rival's, which keeps to Ramps. **Harrow:** the slam hurts and doesn't stun, its gun does 75%, and `jugLure` has a Harrow go for the
+    one that shot it within 8 tiles. It takes on 16 Plate and hands it out (`jugPlate`), and is repaired standing by a building (`jugMend`).
+    **Rivals** from Commander up order one from 20 minutes in with an army of 12 and the Titanium in hand (`jugRival`, `JUGG.rival`), count one as 8
+    robots (`aiArmyOf`), rest their Plate Mill while they save for it (`jugSaving`), recycle Warbots for its places, and answer one with three Railgunners (`aiAnswers`). Its state is `u.j`, in the save and the fingerprint (`jugHash`,
+    `jugCheckSave`). **Measured** (Dec 30 2026, in the open): one beats 10 warbots with 8 health left and loses to 12, beats 2 Railgunners and
+    loses to 4, takes a Harrow from 240 to about 150 before it falls; two kill it and lose one. Drawing: `js/juggernaut-ui.js`. Test:
+    `tools/juggernaut-test.js`. Mission: *Ironback*.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
-    measure and the last step (a giant walking war robot): IDEAS.md, "Titanium, Plate and Machine Parts".
+    measure and what comes next: IDEAS.md, "Titanium, Plate and Machine Parts".
 - **Planetary events** (`EVENTS` in `js/defs.js`, `updateEvents` in `js/sim.js`; new-game option; in missions only with
   `events: true`, as in Trade Winds, whose setup brings the first one forward with `S.nextEvent`): the
   first after 8 minutes, then one every 5–8 minutes (2–3 in a mission, `MISSION_EVENT_GAP`), never one of the last two

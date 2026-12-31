@@ -106,6 +106,7 @@ function wfWhat(u) {
     if (t.phase === 'go') return { k: 'building', s: `Walking to build the ${wfName(b)}`, at: b };
     return { k: 'building', s: `Building the ${wfName(b)} (${Math.round((b.progress || 0) * 100)}%)`, at: b };
   }
+  if (tt === 'fix' && b && !(b.fixLeft > 0) && b.sw != null) return { k: 'building', s: `${t.phase === 'go' ? 'Walking to' : 'Getting'} the ${wfName(b)}${t.phase === 'go' ? ' to get it' : ''} ready to swap`, at: b };
   if (tt === 'fix' && b) return { k: 'building', s: `${t.phase === 'go' ? 'Walking to repair' : 'Repairing'} the ${wfName(b)}`, at: b };
   if (tt === 'mend') return { k: 'building', s: 'Repairing a road cracked by a Quake', at: t.tile };
   if (tt === 'magfix') return { k: 'building', s: 'Rebuilding a Maglev pylon', at: b };

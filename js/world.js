@@ -5011,6 +5011,7 @@ function advStep(dt) {
 function advNeeds(b, out) {
   if (typeof plateNeeds === 'function') plateNeeds(b, out);
   if (typeof partsNeeds === 'function') partsNeeds(b, out);
+  if (typeof jugNeeds === 'function') jugNeeds(b, out);
 }
 /** Their state in the game's fingerprint (hashState). */
 function advHash(int, num, str) {
@@ -5018,6 +5019,7 @@ function advHash(int, num, str) {
   if (typeof tiHash === 'function') tiHash(int, num, str);
   if (typeof plateHash === 'function') plateHash(int, num, str);
   if (typeof partsHash === 'function') partsHash(int, num, str);
+  if (typeof jugHash === 'function') jugHash(int, num, str);
 }
 /** Their fields in a save o (checkSaveIn): bad() refuses it. Asked of every save, with the switch on or off. */
 function advCheckSave(o, bad) {
@@ -5028,6 +5030,7 @@ function advCheckSave(o, bad) {
   if (typeof tiCheckSave === 'function') tiCheckSave(o, bad);
   if (typeof plateCheckSave === 'function') plateCheckSave(o, bad);
   if (typeof partsCheckSave === 'function') partsCheckSave(o, bad);
+  if (typeof jugCheckSave === 'function') jugCheckSave(o, bad);
 }
 
 /** The resources a building of `type` gathers: its own, plus for Ore Mines uranium in a Nuclear race and Titanium where it is in the game (those first). */
@@ -6256,7 +6259,7 @@ function addBot(owner, type, x, y) {
     task: null, carry: null, carryN: 0, hp: maxHp, maxHp,
     inside: 0, cd: 0, fight: 0, scanT: 0, idleT: 0, face: 0, busy: 0, bat: 100,
   };
-  if (type === 'warbot' || BOTS[type].flank || BOTS[type].railgun) bot.ammo = botMag(type, owner);
+  if (type === 'warbot' || BOTS[type].flank || BOTS[type].railgun || BOTS[type].jugg) bot.ammo = botMag(type, owner);
   if (botTank(type)) bot.gel = botTank(type, owner).cap;
   if (BOTS[type].shield) { bot.sh = refitVal(owner, type, 'shield'); bot.shAim = 0; }
   S.bots.push(bot);
@@ -6266,6 +6269,7 @@ function addBot(owner, type, x, y) {
 }
 
 function enterBuilding(bot, b) {
+  if (BOTS[bot.type].jugg) return; // (too big: js/juggernaut.js)
   bot.march = 0;
   bot.inside = b.id;
   bot.x = b.x + 0.5; bot.y = b.y + 0.5;
@@ -6942,7 +6946,7 @@ function keepsRoadSide(u, t) {
 
 function siteCount(owner) {
   let n = 0;
-  for (const b of S.buildings) if (!b.dead && b.owner === owner && !b.built && !BDEFS[b.type].prepaid && !BDEFS[b.type].ramp && !BDEFS[b.type].earthwork) n++; // Ramps are part of a path, like roads
+  for (const b of S.buildings) if (!b.dead && b.owner === owner && (b.built ? b.sw != null : !BDEFS[b.type].prepaid && !BDEFS[b.type].ramp && !BDEFS[b.type].earthwork)) n++; // (b.sw: half a swap, startSwap) Ramps are part of a path, like roads
   return n;
 }
 
@@ -8455,6 +8459,7 @@ function taskRefs(task, id) {
 function killBot(bot, quiet) {
   if (bot.dead) return;
   if (S.contingency && !quiet && typeof contFell === 'function') contFell(bot); // (into a Crucible near by: js/contingency-units.js)
+  if (bot.j && !quiet && typeof jugFell === 'function') jugFell(bot); // (js/juggernaut.js)
   // A warbot carrying loot drops its crate where it falls (anyone's warbots can pick it up).
   if (bot.loot && typeof addLoot === 'function' && inMap(Math.floor(bot.x), Math.floor(bot.y))) { addLoot(Math.floor(bot.x), Math.floor(bot.y), { [bot.loot]: 1 }); bot.loot = null; }
   // A Crawler wrecked on the move spills the goods it was carrying. (A plane's load is lost with it.)
@@ -8590,6 +8595,7 @@ function destroyBuilding(b, burn, quiet) {
   if (b.type === 'reactor' && b.built && burn && typeof reactorDown === 'function') reactorDown(b);
   if (b.type === 'farmlamp' && b.built) lampOut(b); // (its farm ground goes with it: js/lamps.js)
   // A building on the move: losing the old one calls the move off; a cancelled new site frees the old.
+  if (b.sw != null && b.moving && burn && typeof swapMate === 'function') { const c = swapMate(b); if (c) postMsg(b.owner, `The swap is off: your ${BDEFS[b.type].name} was destroyed.`, c.x, c.y, 'warn'); }
   if (b.moving && typeof cancelMove === 'function') cancelMove(b);
   if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) { o.moving = 0; if (!o.dead && BDEFS[o.type].mega && typeof megaUnpack === 'function' && !megaDark(o)) megaUnpack(o); } b.moveFrom = 0; } // (a megastructure packed up for it goes back to work: MEGA_MOVE)
   // A Refinery destroyed by force explodes: its Crude and Fuel burn in the blast (see fuelBlast).
@@ -9195,6 +9201,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (b.mdAuto != null && !(obj(b.mdAuto) && Object.keys(b.mdAuto).length <= 64 && Object.keys(b.mdAuto).every((k) => /^[0-9]+$/.test(k) && obj(b.mdAuto[k]) && Object.keys(b.mdAuto[k]).every((g) => ownKey(GOOD, g) && Number.isFinite(b.mdAuto[k][g]))))) bad();
     // on the move (startMove): the site going up, the building it moves; a site's own build time (a megastructure's slow move: MEGA_MOVE, a Viaduct's, a Maglev line's)
     for (const k of ['moving', 'moveFrom']) if (b[k] != null && !(Number.isSafeInteger(b[k]) && b[k] >= 0)) bad();
+    if (b.sw != null && !(Number.isFinite(b.sw) && b.sw >= 0)) bad(); // (its half of a swap: startSwap)
     if (b.buildTime != null && !(Number.isFinite(b.buildTime) && b.buildTime >= 0)) bad();
     // a megastructure's state (the Lance: its aim, charge and power; the Shield Dome: its strength): plain numbers and words
     if (b.lAim != null && !(Array.isArray(b.lAim) && b.lAim.length === 2 && Number.isInteger(b.lAim[0]) && Number.isInteger(b.lAim[1]) && b.lAim[0] >= 0 && b.lAim[1] >= 0 && b.lAim[0] < o.W && b.lAim[1] < o.H)) bad();
