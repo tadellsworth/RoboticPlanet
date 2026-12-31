@@ -2502,6 +2502,19 @@ in the caves (js/lamps.js), the owner's pick of three looks each (A for both). T
 panels; the Farm Lamp is a round bed of crops under one big warm lamp on an arm. Scene `renderer/b/growlight.js` (`k=grove|farm`, `v=a|b|c`).
 From renderer/: `bash tools/render_lamps.sh && python3 tools/install_lamps.py`. Their light on the cave floor is drawn by the game.
 
+### Batch 82: the carts of Machine Parts (installed)
+
+What an Ore Mine, Quarry, Harvester or Crystal Tap that runs on Machine Parts sends out to dig (`partsCart`, js/parts.js): the owner's look A of three, a
+tracked cart with a tray, and a tool for each building. Scene `renderer/b/drillcart.js` (`v=a|b|c`, `tool=`, `load=`, `f=0..3`, `view=hero`). From renderer/:
+`bash tools/render_drillcart.sh out/cart <day|morning|evening|night>` for each time, then `python3 tools/install_drillcart.py out/cart`. In `bots/`, 192 px,
+0.74 tile across, facing right, laid over each other in this order, at all four times of day; they load with Titanium's art.
+
+| Key | What |
+|---|---|
+| `digcart@0-f0` … `@1-f3` | The body, its tracks rolling; the sides and the roof in its owner's color |
+| `digcart-load-ore`, `-stone`, `-uranium`, `-titanium`, `-fiber`, `-crystal` | What lies in the tray on the way back |
+| `digcart-drill-f0` … `f3`, `-drum-`, `-reaper-`, `-laser-` | The tool, turning at the deposit (the laser's beam is drawn by the game) |
+
 ### Batch 78: bridges, track, pipes and the loot crate, redrawn (installed)
 
 The owner's picks from three looks each (Dec 28 2026): bridges B "Steel And Timber", track C "Dark And Lit", pipes A and
@@ -4552,8 +4565,7 @@ those marks, and when the two show.
 **Beside the pictures** of Batches 74 to 76 the three goods keep a flat color each (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts
 `#e2b04a`): crates, charts and the guide use them.
 
-**Still wanted, no choice needed:** a Hauler's load of each of the three goods, and the drill cart that goes out from a Mine or a Quarry with nobody
-in it (`partsCart`, in code now).
+**Still wanted, no choice needed:** a Hauler's load of each of the three goods. (The cart that goes out with nobody in it: Batch 82.)
 
 ### The natural land: how it is drawn and made (Dec 26 2026)
 

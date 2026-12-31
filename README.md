@@ -7015,7 +7015,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     only in a game with the switch on (`ensureAdvArt`, `ADV_ART`, as a space map's does), its sets for the time of day with it (`ADV_TOD_KEYS`,
     `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Drawn in code: the chest plate in its side's
     color on a robot in Plate (`plateDraw`, `PLATE_AT` in `js/plate.js`) and the cog lying on the roof of a building that runs by itself,
-    gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`.
+    gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`. A gatherer that runs by itself sends out a cart
+    (`partsCart`, `DIGCART`): one body with its building's tool and its load laid over it; `partsCartAt` says where it is. Test: `tools/digcart-e2e.js`.
   - **The Ironback** (`js/juggernaut.js`, `JUGG` and `BOTS.juggernaut` in `js/defs.js`): a slow siege tank on six legs from the Bot Foundry, open
     with the Plate Mill (`jugWhy`). Eight rounds of parts, each with `JUGG.ti` Titanium (`jugNext`, `jugShort`, `jugRound`: 8 Alloy, 8 Chips, 16
     Titanium in all); `most` 2 a colony, `places` 4 each under the robot limit. 100 health, half a warbot's speed, no battery. The turret

@@ -278,7 +278,7 @@ function partsNeeds(b, out) {
 /**
  * Building b's machine digs (called each tick for a finished gatherer that isn't stopped or empty): the same spot, the same
  * time there and the same walk out and back as a Worker of its own would have, only that nobody walks: b.mpDig is its
- * job, { phase, timer, wait, node, ... } like a Worker's task (doStaff), and the drill cart on the map is only drawn. True
+ * job, { phase, timer, wait, node, ... } like a Worker's task (doStaff), and the cart on the map is only drawn. True
  * while it is at it (a trip begun is finished even if the Part is used up on the way).
  */
 function partsDig(b, dt) {
@@ -540,41 +540,54 @@ function partsCog(ctx, x, y, r, a, low, z) {
   if (low) { fxGlow(ctx, x, y - th, r * 2.2, '#ffa42e', 0.3 + 0.3 * night); fxGround(ctx, x, y, z * 0.4, '#ffa42e', 0.35); } else fxGlow(ctx, x, y - th, r * 0.8, '#eaf4ff', 0.1 + 0.35 * night);
 }
 
-/** Where building b's machine is on its way out or back: { x, y, a (its heading) } in tiles, or null while it is in. */
+/*
+ * The cart a gatherer that runs by itself sends out (ART_GUIDE Batch 82): one body, with its building's tool in front and what it dug in its tray.
+ * tool: the picture; reach: how far its tip is from the cart's middle, in tiles.
+ */
+const DIGCART = {
+  size: 0.74, turn: 0.5, step: 1 / 30, // tiles across the picture; s to turn round at the deposit; tiles driven to a frame of its tracks
+  tools: { mine: ['drill', 0.34], quarry: ['drum', 0.28], harvester: ['reaper', 0.28], tap: ['laser', 0.32] },
+  loads: new Set(['ore', 'stone', 'uranium', 'titanium', 'fiber', 'crystal']),
+};
+/** Where building b's cart is on its way: { x, y, a (where it points), d (tiles driven, for its tracks), out (0 at its building, 1 clear of it) }, or null when it's in. */
 function partsCartAt(b) {
   const t = b.mpDig;
   if (!t || !t.path || !t.path.length || !(t.walk > 0) || (t.phase !== 'toNode' && t.phase !== 'work' && t.phase !== 'back')) return null;
-  const f = Math.max(0, Math.min(1, t.phase === 'work' ? 1 : t.phase === 'back' ? t.timer / t.walk : 1 - t.timer / t.walk));
+  const back = t.phase === 'back', f = Math.max(0, Math.min(1, t.phase === 'work' ? 1 : back ? t.timer / t.walk : 1 - t.timer / t.walk));
   const pts = [[b.x + 0.5, b.y + 0.5]];
   for (const q of t.path) pts.push([(q % S.W) + 0.5, ((q / S.W) | 0) + 0.5]);
-  let len = 0;
-  for (let i = 1; i < pts.length; i++) len += Math.sqrt(dist2(pts[i][0], pts[i][1], pts[i - 1][0], pts[i - 1][1]));
-  let d = f * len;
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.sqrt(dist2(x0, y0, x1, y1));
-    if (d > l && i < pts.length - 1) { d -= l; continue; }
-    const k = l ? Math.min(1, d / l) : 0;
-    return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, a: datan2(y1 - y0, x1 - x0) + (t.phase === 'back' ? Math.PI : 0) };
-  }
-  return null;
+  const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.sqrt(dist2(pts[i][0], pts[i][1], pts[i - 1][0], pts[i - 1][1])));
+  const len = L[L.length - 1], end = Math.max(len * 0.5, len - (DIGCART.tools[b.type] || DIGCART.tools.mine)[1] - 0.12), d = f * end; // (it stops with its tool at the deposit)
+  const at = (q) => {
+    q = Math.max(0, Math.min(len, q)); let i = 1; while (i < L.length - 1 && q > L[i]) i++;
+    const l = L[i] - L[i - 1], k = l ? (q - L[i - 1]) / l : 0; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k];
+  };
+  const [x, y] = at(d), p = at(d - 0.25), n = at(d + 0.25); // (it leans into its corners)
+  let a = datan2(n[1] - p[1], n[0] - p[0]);
+  if (back) { const e = f > 0.5 && t.good ? Math.min(1, (t.walk - t.timer) / DIGCART.turn) : 1; a += Math.PI * e * e * (3 - 2 * e); }
+  return { x, y, a, d: back ? -d : d, out: Math.max(0, Math.min(1, (d - 0.3) / 0.35)) };
 }
 
-/** The drill cart of a mine that runs by itself: on tracks, its bit ahead (turning at the rock), what it dug on its back. */
-function partsCart(ctx, x, y, s, a, owner, work, good) {
-  const u = s / 32, jig = work ? dsin(R.time * 34) * 0.35 * u : 0;
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 1 * u, y + 1.6 * u, 7 * u, 5 * u, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.translate(x, y); ctx.rotate(a); ctx.translate(jig, 0);
-  ctx.fillStyle = '#1d2024'; ctx.fillRect(-6 * u, -4.6 * u, 10.5 * u, 2.2 * u); ctx.fillRect(-6 * u, 2.4 * u, 10.5 * u, 2.2 * u); // (its tracks)
-  ctx.fillStyle = '#4a5058'; for (let k = 0; k < 4; k++) { ctx.fillRect((-5 + k * 2.6) * u, -4.6 * u, 0.8 * u, 2.2 * u); ctx.fillRect((-5 + k * 2.6) * u, 2.4 * u, 0.8 * u, 2.2 * u); }
-  ctx.fillStyle = '#8d959e'; ctx.fillRect(-5.4 * u, -2.8 * u, 9.4 * u, 5.6 * u);
-  ctx.fillStyle = PLAYER_COLORS[owner] || '#9ba4b4'; ctx.fillRect(1.6 * u, -2.8 * u, 1.6 * u, 5.6 * u);
-  ctx.fillStyle = '#2b2f35'; ctx.fillRect(-4.8 * u, -2.1 * u, 5.6 * u, 4.2 * u); // (its tray)
-  if (good && GOOD[good]) { ctx.fillStyle = GOOD[good].color; for (const [i, j, q] of [[-3.3, -0.7, 1.4], [-1.2, 0.6, 1.5], [-3, 1, 1.1], [-0.6, -1, 1.1]]) { ctx.beginPath(); ctx.arc(i * u, j * u, q * u, 0, Math.PI * 2); ctx.fill(); } }
-  ctx.fillStyle = '#d5dbe2'; ctx.beginPath(); ctx.moveTo(4 * u, -2.4 * u); ctx.lineTo(9 * u, 0); ctx.lineTo(4 * u, 2.4 * u); ctx.closePath(); ctx.fill(); // (the bit)
-  ctx.strokeStyle = '#6a727b'; ctx.lineWidth = Math.max(0.6, 0.7 * u);
-  const w = work ? (R.time * 9) % 1 : 0;
-  for (let k = 0; k < 3; k++) { const q = (k + w) / 3, i = 4 + q * 4.6, h = 2.2 * (1 - q); ctx.beginPath(); ctx.moveTo(i * u, -h * u); ctx.lineTo((i + 0.8) * u, h * u); ctx.stroke(); }
+/** Draw the cart c (partsCartAt) of building b at screen point x, y, s px a tile. */
+function partsCart(ctx, x, y, s, c, b) {
+  const t = b.mpDig, [tool] = DIGCART.tools[b.type] || DIGCART.tools.mine, work = t.phase === 'work', sz = s * DIGCART.size;
+  const fr = (v) => ((Math.floor(v) % 4) + 4) % 4, body = artFor('digcart', b.owner), turn = work ? fr(R.time * (tool === 'laser' ? 0 : 14) + b.id) : 0;
+  const car = ART[`digcart@${artTeam(b.owner)}-f${fr(c.d / DIGCART.step)}`] || body, top = ART[`digcart-${tool}-f${turn}`], load = t.good && DIGCART.loads.has(t.good) ? ART['digcart-load-' + t.good] : null;
+  if (work && tool !== 'laser') { const j = dsin(R.time * 34) * 0.008 * s; x += dcos(c.a) * j; y += dsin(c.a) * j; }
+  ctx.save(); ctx.globalAlpha *= c.out;
+  drawBotShadow(ctx, { face: c.a }, x, y, s * 0.27, s * 0.18);
+  if (car) drawArt(ctx, car, x, y, sz, c.a);
+  else { // (its picture isn't in yet)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(c.a); ctx.fillStyle = '#c08a24'; ctx.fillRect(-s * 0.26, -s * 0.15, s * 0.4, s * 0.3); ctx.fillStyle = PLAYER_COLORS[b.owner] || '#9ba4b4'; ctx.fillRect(-s * 0.2, -s * 0.13, s * 0.26, s * 0.04); ctx.fillRect(-s * 0.2, s * 0.09, s * 0.26, s * 0.04); ctx.restore();
+  }
+  if (load) drawArt(ctx, load, x, y, sz, c.a);
+  if (work && tool === 'laser' && fr(R.time * 1.3 + b.id * 0.3) < 3) { // (its beam plays over the cluster, with a pause now and then)
+    const w = dsin(R.time * 2.6 + b.id) * 0.22, cx = dcos(c.a), cy = dsin(c.a), x0 = x + cx * s * 0.3, y0 = y + cy * s * 0.3, x1 = x + (cx * 0.62 - cy * w) * s, y1 = y + (cy * 0.62 + cx * w) * s, k = 0.85 + 0.15 * dsin(R.time * 53);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (const [q, col, al] of [[0.07, '150,80,255', 0.3], [0.03, '190,140,255', 0.65], [0.01, '255,255,255', 0.95]]) { ctx.strokeStyle = `rgba(${col},${al * k})`; ctx.lineWidth = Math.max(1, s * q); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+    harvGlow(ctx, x1, y1, s * 0.14, [190, 140, 255], 0.85 * k); ctx.restore();
+  }
+  if (top) drawArt(ctx, top, x, y, sz, c.a);
   ctx.restore();
 }
 
@@ -583,6 +596,9 @@ function partsDrawOver(ctx, ox, oy, z, inView) {
   for (const b of S.buildings) {
     if (!b.mpDig || b.dead || !b.mpDig.path) continue;
     const c = partsCartAt(b);
-    if (c && inView(c.x, c.y, 1)) partsCart(ctx, ox + c.x * z, oy + c.y * z, z, c.a, b.owner, b.mpDig.phase === 'work', b.mpDig.good);
+    if (!c || !(c.out > 0) || !inView(c.x, c.y, 1) || (typeof fogDark === 'function' && fogDark(Math.floor(c.y) * S.W + Math.floor(c.x)))) continue;
+    if (typeof skyAt === 'function') skyAt(c.x, c.y); // (Moving night: in the light there)
+    partsCart(ctx, ox + c.x * z, oy + c.y * z, z, c, b);
   }
+  if (typeof skyBack === 'function') skyBack();
 }

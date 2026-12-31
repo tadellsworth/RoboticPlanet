@@ -467,7 +467,7 @@ function ensureMurmurArt() {
  * todAdvAdd), so a game without it fetches nothing more. In a single-file copy it's a bundle beside the page
  * (titanium-art.js: the day art and each time's set). The base truck's (the Moveable Command Base: drawBaseTruck) comes with it.
  */
-const ADV_ART = /^(platemill|machineshop|basetruck|juggernaut|earthshaker|coreworks)(-|@)|^icon-(titanium|plate|mparts)$/;
+const ADV_ART = /^(platemill|machineshop|basetruck|juggernaut|earthshaker|coreworks|digcart)(-|@)|^icon-(titanium|plate|mparts)$/;
 const _advArt = { state: '' };
 function advArtKey(key) { return ADV_ART.test(key); }
 function ensureAdvArt() {
