@@ -21,6 +21,7 @@ const NEWS = [
   { at: '2026-12-30', when: 'December 30', title: 'The Ironback, the Murmur remade, new commanders, skins and The Sunlit Reef', items: [
     ['The Ironback', 'A slow siege tank that climbs cliffs, worth about nine warbots. It costs 16 Titanium: turn Titanium on in Custom Game, or play the mission Ironback.', { card: 'juggernaut', name: 'Ironback', line: 'A siege tank that climbs cliffs' }],
     ['Rivals use their Titanium', 'From minute 20 their Plate Mills stopped and the Titanium lay unused. Now they keep making Plate for their warbots.', 'small'],
+    ['Boosts: no rival Tunnelers', 'In the hidden Boosts menu, tap Tunnelers under Rivals can\'t build. Rivals stop making them and stop digging.', 'small'],
     ['Stop a nuclear launch', 'Destroy a Nuclear Silo while the missile is still in it and the launch is canceled. You have 20 seconds.', 'small'],
     ['Borrow a robot from an army', 'Give up to half an army your own order and the rest carry on with their commander. Press Bring back on its card to return them.', 'small'],
     ['Swap two buildings', 'Move a building onto another of yours and they trade places. It is free, and both keep working until they switch.', 'small'],

@@ -4665,6 +4665,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Rival boost (hidden):** tap the clock three times quickly, or press **`**, to give a rival a supply drop, 4 armed
   Warbots or 3 Workers at its Command Base (`BOOST` in `js/defs.js`, `boostRival` in `js/sim.js`), for a game you're
   winning too easily. The game pauses while it's open.
+  - **Rivals can't build** (`BANNABLE`, `setBan`, `botBanned`): stops every rival making a robot type. Tunnelers too: one a rival
+    has comes up at once and bores no more (`setBan`, `aiTunnel`); finished tunnels stay. Test: `tools/tunneler-ban-test.js`.
   - **Knocked-out rivals** (`comeBack(p, how, head)`, `COMEBACK`; not in missions, Horde, co-op scenarios, Contingency or The Void Fleet): a fallen
     rival is back with a new Command Base on open ground (`'land'`: `comeSpot`, `comeLand`; Ore, Crystal and oil are laid beside it if there is little)
     or with every building it had at its fall that still stands (`'take'`: `P.fell`, noted by `noteFall`; an older save falls back on what stands near its

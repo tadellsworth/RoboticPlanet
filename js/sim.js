@@ -10329,6 +10329,10 @@ function setBan(kind, on) {
   S.ban = S.ban || {};
   if (!on) { delete S.ban[kind]; return; }
   S.ban[kind] = true;
+  if (kind === 'tunneler') { // (the ones they have come up and bore no more: aiTunnel)
+    for (const u of S.bots) if (!u.dead && u.owner > 0 && BOTS[u.type].tunneler && u.task) boreStop(u);
+    for (const P of S.players) if (P.id !== 0) P.tunPlan = null;
+  }
   for (const b of S.buildings) {
     if (b.dead || b.owner === 0) continue;
     if (b.orders && b.orders[kind]) { delete b.orders[kind]; if (!hasOrders(b)) delete b.orders; }

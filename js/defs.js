@@ -2536,9 +2536,9 @@ const COMEBACK = { far: [26, 20, 15, 11, 8], crew: { worker: 8, hauler: 4 }, gua
   head: { bots: { worker: 6, hauler: 3, warbot: 10 }, goods: { cement: 120, stone: 40, fiber: 60, ore: 40, crystal: 30, alloy: 60, chip: 30, fuel: 60, ammo: 60 } }, clear: 7, old: 20 };
 /**
  * The unit types the hidden menu can stop every rival making for the rest of a game (S.ban): their Bot
- * Foundry, shipyard and hangar skip them, and the computer stops planning round them. Ones they have carry on.
+ * Foundry, shipyard and hangar skip them, and the computer stops planning round them. Ones they have carry on (but a Tunneler stops boring: setBan).
  */
-const BANNABLE = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'juggernaut', 'bomber', 'ferry'];
+const BANNABLE = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'juggernaut', 'bomber', 'ferry', 'tunneler'];
 /**
  * The Boosts menu's Terrain painter (js/painter.js; the rules: paintTerrain in js/sim.js): its tools, each brushed over
  * tiles while the game is paused. Rock and Clear rock; Raise and Lower a level (0 to TERRA.top); Add and Delete Ramp;

@@ -3955,7 +3955,7 @@ function aiTunnel(p, lander) {
   // (short of Fuel at the face for `stall` s: it stops and comes up, to go on later with the Fuel in hand)
   if (tn.tnF && /Fuel/.test(tn.bStat || '')) { if (!tn.fuelWait) tn.fuelWait = S.time; else if (S.time - tn.fuelWait > AI_TUNNEL.stall) { boreStop(tn); delete tn.fuelWait; P.tunAt = S.time + AI_TUNNEL.stall; return; } }
   else if (tn.fuelWait) delete tn.fuelWait;
-  if (tn.task || tn.tnF || S.time - (P.tunAt || -1e9) < AI_TUNNEL.every) return;
+  if (botBanned(p, 'tunneler') || tn.task || tn.tnF || S.time - (P.tunAt || -1e9) < AI_TUNNEL.every) return;
   P.tunAt = S.time;
   // a tunnel of its own left caved in or unfinished: on with that one
   for (const T of T0) {
