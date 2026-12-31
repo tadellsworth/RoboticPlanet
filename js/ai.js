@@ -3941,6 +3941,7 @@ function aiRopeway(p, maxSites) {
 const AI_TUNNEL = { alloy: 8, chips: 5, from: 1500, every: 20, army: 0.6, raidArmy: 0.9, fuel: 10, keepFuel: 2, stall: 180, most: 2, detour: 0, minLen: 10, maxLen: 60, raidNear: 9, strike: 8, hunt: 4, see: 14 };
 function aiTunnel(p, lander) {
   const P = S.players[p];
+  if (S.brock) return; // (its digging there is brockDrill's: js/blackrock-ai.js)
   if (S.mode === 'colony' || S.time < AI_TUNNEL.from || S.tick % 30 !== (p * 7) % 30) return;
   aiPortalHunt(p);
   const T0 = S.tunnels ? S.tunnels.filter((T) => T.o === p) : [];

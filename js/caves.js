@@ -325,6 +325,8 @@ function ugSurveyOrder(p, u) {
   u.task = { type: 'survey', w: 0 }; u.path = null; u.post = null; u.vel = 0;
   return '';
 }
+/** Does cave c hold oil? (Blackrock: a Survey hears that too.) */
+function ugOil(c) { return ugTiles(c).some((t) => S.res[t] === R_OIL); }
 /** How far a Survey reaches (tiles). */
 function ugReach() { return S.brock ? BROCK.reach : UG.reach; }
 /** A Tunneler at its Survey: it stands and listens, then hollow ground within UG.reach tiles shows. (Down in a cave: the other caves as near as that, and what lies far under it, js/deep.js.) */
@@ -339,7 +341,7 @@ function ugSurveyStep(u, t, dt) {
   for (const c of fresh) c.kn[u.owner] = 1;
   if (S.players[u.owner].stats) S.players[u.owner].stats.surveys = (S.players[u.owner].stats.surveys || 0) + 1;
   if (dn) {
-    if (fresh.length) postMsg(u.owner, `Survey: ${fresh.length === 1 ? 'another cave lies' : `${fresh.length} more caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'}. Bore into it from this cave's floor.${S.brock && fresh.some(ugNest) ? ' Something is moving in there.' : ''}`, X, Y, 'good');
+    if (fresh.length) postMsg(u.owner, `Survey: ${fresh.length === 1 ? 'another cave lies' : `${fresh.length} more caves lie`} near here, in the rough patch${fresh.length === 1 ? '' : 'es'}. Bore into it from this cave's floor.${S.brock && fresh.some(ugNest) ? ' Something is moving in there.' : ''}${S.brock && fresh.some(ugOil) ? ` There is oil in ${fresh.length === 1 ? 'it' : 'one of them'}.` : ''}`, X, Y, 'good');
     else postMsg(u.owner, near.length ? 'Survey: no more caves near here than you know of.' : `Survey: no other cave within ${ugReach()} tiles.`, X, Y, 'info');
     ucHeard(u);
     return;
