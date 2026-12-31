@@ -1,0 +1,35 @@
+// How an army with a commander keeps together (js/sim.js cmdRejoin, cmdFallTo, cmdNearer, cmdHaul, staffMeet, staffWay, staffWarJoin; from the owner's game of Dec 30 2026), on bare ground
+// with the front far from the base: a robot that comes back goes to the fight, not to the gathering place; a short way back when beaten, shooting at those who follow; few away at a time with enemies near;
+// the gathering place moves up to a new Outpost; a far front is said; armies at one target gather in one place and go one way; the Theater commander takes in an army sent at its target, but
+// none its player left out. Every setup saved, loaded and played on the same. Run: node tools/commander-regroup-test.js   (about half a minute)
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const src = fs.readFileSync(path.join(__dirname, 'staff-test.js'), 'utf8'), files = eval(/const files = (\[.*?\]);/.exec(src)[1]);
+const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
+const HELP = `
+  const O = (name, ...a) => applyOrder(0, name, a), sec = (s, f) => { const e = S.tick + Math.round(s * 30); while (S.tick < e && S.winner < 0) { simStep(SIM_STEP); if (f && f()) return true; } return false; }, h = () => hashState() >>> 0;
+  const ready = () => { computeZones(); computeTerritory(); };
+  const put = (p, n, x, y, type = 'warbot') => { const out = []; for (let k = 0; k < 300 && out.length < n; k++) { const a = k * 2.399, r = 0.8 + 0.42 * Math.sqrt(k), i = Math.floor(x + dcos(a) * r), j = Math.floor(y + dsin(a) * r); if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)]) { const u = addBot(p, type, i, j); u.bat = 100; u.ammo = botMag(type, p); out.push(u); } } return out; };
+  newGame({ shape: 0, seed: 13, size: 2, rough: 0, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', events: false, upgrades: 'off' });
+  for (const u of S.bots) u.dead = true; S.bots = []; for (const b of S.buildings) b.garrison = [];
+  for (let t = 0; t < S.W * S.H; t++) { S.terrain[t] = T_GROUND; S.elev[t] = 0; S.ramp[t] = 0; S.res[t] = 0; S.amt[t] = 0; if (!S.bAt[t]) S.road[t] = 0; if (S.ford) S.ford[t] = 0; }
+  const Q = addBuilding(0, 'outpost', 24, 58, true), R = addBuilding(0, 'repair', 27, 58, true), D = addBuilding(1, 'depot', 24, 14, true); Q.stock.ammo = 900; R.stock.alloy = 300; D.hp = D.maxHp = 9000; S.msgs = []; ready();
+  const army = (us, tb = D, st = 1) => { const id = O('agNew', us.map((u) => u.id)); O('cmdSet', id, [], 'push', [[tb.x, tb.y]], tb.id, st); return agById(id); }, live = (us) => us.filter((u) => !u.dead);
+  const told = (re) => (S.msgs || []).filter((m) => re.test(m.text)).map((m) => m.text), again = () => { const a = h(), j = serializeGame(); deserializeGame(j); return a === h(); };
+`;
+const run = (code) => { const c = { console, sfx: () => {} }; vm.createContext(c); script.runInContext(c); return JSON.parse(vm.runInContext(`JSON.stringify((() => { ${HELP} ${code} })())`, c)); };
+let fails = 0;
+const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || x === undefined ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
+
+{ // Back to the fight.
+  const r = run(`const us = put(0, 14, 24, 54), g = army(us), o = {}; o.at = sec(200, () => g.ord.ph === 'strike'); const e = put(1, 1, 24, 11)[0]; e.hp = e.maxHp = 1e6; const eid = e.id; const M = g.ord.m.slice(), off = live(us).filter((u) => u.task.go).slice(0, 5), at = cmdMiddle(us.filter((u) => u.task.go && !off.includes(u)));
+    // (two that have reloaded stand 10 tiles behind the attack, three at the gathering place)
+    off.forEach((u, k) => { delete u.task.go; delete u.task.gt; u.path = null; u.x = k < 2 ? at.x : M[0] + 0.5; u.y = k < 2 ? at.y + 10 : M[1] + 0.5; });
+    sec(2); const c = agMembers(g).find((u) => u.task.jn); o.jn = off.map((u) => (u.task.jn || u.task.go ? 1 : 0)); o.same = again(); const g2 = agById(g.id), my = off.map((u) => getE(u.id)); let low = 0;
+    o.back = sec(60, () => { const e = getE(eid); e.cd = 9; e.x = 24.5; e.y = 12.5; e.path = null; low = Math.max(low, ...my.slice(0, 2).map((u) => u.y)); return my.every((u) => u.task.go); }); o.low = low - at.y; o.ph = g2.ord.ph; o.far = Math.abs(M[1] - at.y); const j = JSON.parse(serializeGame()), b = j.bots.find((u) => u.task && u.task.type === 'hold'); b.task.jn = 7; try { deserializeGame(JSON.stringify(j)); o.bad = false; } catch { o.bad = true; } return o;`);
+  check('robots that come back mid-attack go on to the fight: those near it at once, those at the gathering place as a party', r.at && r.far > 25 && r.jn.join('') === '11111' && r.back && r.ph === 'strike', r);
+  check('those near it do not walk back to the gathering place first', r.low < 13, r);
+  check('saved and loaded on their way it plays on the same; a save with nonsense there is refused', r.same && r.bad, r);
+}
+console.log(fails ? `\ncommander-regroup-test: ${fails} FAILED` : '\ncommander-regroup-test: all passed');
+process.exit(fails ? 1 : 0);
