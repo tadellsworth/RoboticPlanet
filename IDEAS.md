@@ -1814,7 +1814,7 @@ minute 5), nothing sent until 24 stand, then everyone at the Command Base. Score
 
 Open: other doctrines note a fort as beaten (`P.beaten`) when their march killed everyone and ran out of Ammo, too.
 
-## The Warden's forts and the answer to a rush, Dec 31 2026 (forts not shipped; the answer passed)
+## The Warden's forts and the answer to a rush, Dec 31 2026 (forts not shipped; the answer shipped, the owner's yes)
 
 **The Warden with real forts** (Warlord): 4 turrets, Walls on 3 sides and a Keep in the first 15 minutes, fewer and bigger marches, and the answer to a rush.
 With the Murmur Active its Walls wait until minute 20 by design (`AI_TURTLE_ACTIVE`), so in most bench games today's Warden stands behind none.
