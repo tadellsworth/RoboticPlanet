@@ -11651,7 +11651,7 @@ function render(dtReal) {
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
-  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && !BOTS[u.type].lantern && inView(u.x, u.y, BOTS[u.type].jugg ? 2 : 1) && !(u.kh === 1 && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
+  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !(u.tnF && u.under) && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && !BOTS[u.type].lantern && inView(u.x, u.y, BOTS[u.type].jugg ? 2 : 1) && !(u.kh === 1 && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
   if (ug) linkTrains(items, z, v0, v1); // (trains in a tunnel, on the caves' level: js/hubs-ui.js)
   // Planes parked at an Airfield: one waits at the head of the runway, lined up to roll; the rest are in the
   // hangar (a tag on the Airfield says how many). Nothing parks off the runway, on ground other things use.

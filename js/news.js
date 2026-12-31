@@ -26,6 +26,8 @@ const NEWS = [
     ['Rematch in multiplayer', 'The host presses Rematch on the end screen, and the others join from theirs. Same planet, same settings.', 'small'],
     ['Pause or cancel a dig', 'Pause keeps the shaft so you can go on later. Cancel collapses all of it, so no half-dug tunnels are left behind.', 'small'],
     ['See enemies digging', 'An orange line shows an enemy Tunneler that digs near you. When its tunnel breaks through, click its portal, then Collapse with a Grader.', 'small'],
+    ['Tunnels you can see and pave', 'On maps with caves, a dug tunnel is open floor below ground. Robots walk through it, and you lay road or track in it yourself.', 'small'],
+    ['Extra large tunnels', 'Press X while you plan a Bore. Two tiles wide: road and track fit side by side, and an Ironback fits through. So does a Harrow.', 'small'],
     ['Watch buildings go up', 'The steel frame rises first, then the walls, while a crane swings beams in and the Worker carries, welds and hammers them into place.', 'small'],
     ['Boosts: nukes on or off', 'The hidden Boosts menu can turn nuclear missiles off or on for everyone in the middle of a game.', 'small'],
     ['Carts for Machine Parts', 'An Ore Mine, Quarry, Harvester and Crystal Tap that run on Machine Parts each send out their own cart: a drill, a spiked drum, blades or a laser.', 'small'],

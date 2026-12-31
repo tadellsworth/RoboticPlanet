@@ -375,7 +375,7 @@ body.mode-on:not(.mode-road) #sea-alarm { bottom: calc(var(--safe-b) + 210px); }
 #banner-text .err { color: var(--danger); }
 #banner-text .keep-all { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 13px; }
 #banner-text .keep-all .seg button { padding: 4px 12px; }
-#banner-text #strike-kind button { flex: none; white-space: nowrap; } /* the bomber's payload: Bomb or Napalm */
+#banner-text #strike-kind button, #banner-text #bore-size button { flex: none; white-space: nowrap; } /* the bomber's payload: Bomb or Napalm */
 #banner-text .ok { color: var(--good); }
 .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .banner-actions .road-seg { flex: 1 1 100%; }

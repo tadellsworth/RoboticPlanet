@@ -300,10 +300,10 @@ const BOTS = {
     desc: 'A slow, long-range gun robot. It charges for a moment (you see a glint at the muzzle), then fires one heavy slug up to 5 tiles at where its target was. The slug goes through every enemy robot in that line, and through a Bulwark\'s shield into the Bulwark. A fast robot can dodge it. It reloads slowly. Each Ammo is two slugs, and it holds four. Up close it has only a weak sidearm: Skirmishers counter it.' },
   // The giant (`jugg`: JUGG, js/juggernaut.js): Titanium on only. An army robot with its own guns, too big for any building.
   juggernaut: { name: 'Ironback', plural: 'Ironbacks', speed: WARBOT_SPEED * 0.5, hp: 100, war: true, army: true, jugg: true, parts: 8, range: 4.5, mag: 20, ammoShots: 2,
-    desc: 'A giant walking war robot, worth about nine warbots in a fight. Its heavy gun reaches 5 tiles, hits every enemy robot in a small circle and hurts a Harrow. A Harrow it shoots goes after it and leaves your buildings alone. Alone it takes about a third off a Harrow. Four light guns protect its front and sides. It climbs a cliff one level high in about 10 seconds, but it can\'t shoot while it climbs and takes half as much damage again. It carries up to 16 Plate and gives it to your robots near it. It needs no charging. It is slow, and slow to turn. Railgunners (70% more damage), Bulwarks, Mortar Pits, Missiles and robots attacking from behind counter it. It takes 16 Titanium. A colony can have two, and each takes four places under the robot limit. It can\'t enter buildings, Tunnels, Troop Carriers or trains.' },
+    desc: 'A giant walking war robot, worth about nine warbots in a fight. Its heavy gun reaches 5 tiles, hits every enemy robot in a small circle and hurts a Harrow. A Harrow it shoots goes after it and leaves your buildings alone. Alone it takes about a third off a Harrow. Four light guns protect its front and sides. It climbs a cliff one level high in about 10 seconds, but it can\'t shoot while it climbs and takes half as much damage again. It carries up to 16 Plate and gives it to your robots near it. It needs no charging. It is slow, and slow to turn. Railgunners (70% more damage), Bulwarks, Mortar Pits, Missiles and robots attacking from behind counter it. It takes 16 Titanium. A colony can have two, and each takes four places under the robot limit. It can\'t enter buildings, Troop Carriers, trains or tunnels that aren\'t extra large.' },
   // The colony's own Harrow (`shaker`: SHAKER, js/deep.js), as big (`jugg`: too big for any building): from a Core Works only.
   earthshaker: { name: 'Earthshaker', plural: 'Earthshakers', speed: WARBOT_SPEED * 0.4, hp: 200, war: true, army: true, jugg: true, shaker: true, range: 2.1,
-    desc: 'A giant war machine built around a Harrow\'s core. It slams the ground: that stuns and hurts every enemy robot within 3 tiles, and breaks the Walls and buildings there. It walks straight through enemy Walls and smashes the buildings it passes. Small arms do about a third of their damage to it. Railgunners, Torches, Mortar Pits and Missiles hurt it badly. It is slow, has no gun, and is too big for tunnels and caves. A colony can have one, and each needs a new core.' },
+    desc: 'A giant war machine built around a Harrow\'s core. It slams the ground: that stuns and hurts every enemy robot within 3 tiles, and breaks the Walls and buildings there. It walks straight through enemy Walls and smashes the buildings it passes. Small arms do about a third of their damage to it. Railgunners, Torches, Mortar Pits and Missiles hurt it badly. It is slow, has no gun, and fits only through extra large tunnels. A colony can have one, and each needs a new core.' },
   // The four callsigns' special units (`special`: CONT_UNITS, js/contingency-units.js): one each, in a Contingency battle only,
   // from the Bot Foundry. They have no gun: ordered like warbots, they go behind the army and do their own work.
   quartermaster: { name: 'Quartermaster', plural: 'Quartermasters', speed: WARBOT_SPEED * 1.1, hp: 50, war: true, army: true, special: true, range: 0.01, parts: 5,
@@ -905,7 +905,7 @@ const CAVE = { len: 3, time: 14 };
  * through tunnel order takes it through the tunnel whose portal is within `backNear` tiles. A person hears a dig from `near`
  * tiles and sees the tiles it cut there (`live`: seconds after the last one it still counts as at work; `again`: told anew).
  */
-const TUNNEL = { soil: 20, rock: 35, fuel: 1, stone: 1, spoilCap: 12, entry: 6, hear: 6, alertEvery: 40, fuzz: 3, lay: 3, blast: 1.2, mark: 4, markFor: 180, most: 1200, portalArmor: 30, backNear: 6, near: 10, live: 45, again: 120 };
+const TUNNEL = { soil: 20, rock: 35, fuel: 1, stone: 1, spoilCap: 12, entry: 6, hear: 6, alertEvery: 40, fuzz: 3, lay: 3, blast: 1.2, mark: 4, markFor: 180, most: 1200, portalArmor: 30, backNear: 6, near: 10, live: 45, again: 120, wideFuel: 2, wideTime: 1.6 };
 const SAP = { most: 30, reach: 30, dig: 8, hear: 1, tremorEvery: 20, tremorFuzz: 2, exitArmor: 20, cost: 0.6 };
 const SEA_MIN = 20, FERRY_SEATS = 6, FERRY_WAIT = 5, FERRY_GIVEUP = 90, FERRY_COST = 1.4, FERRY_BOARD = 8;
 /** A Ferry founding a Port on another shore (orderFoundPort): the kit it loads at its Port, the land the new Port claims, the Workers it takes. */
@@ -1940,9 +1940,9 @@ const CAVES = {
 /** Does map type `shape` (or, with none given, the current game's) have the caves (Hollowgate)? */
 function cavesShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (typeof S !== 'undefined' && S && S.settings && S.settings.shape) || 0 : shape || 0]; return !!(P && P.caves); }
 /** Is tile t inside the caves of Hollowgate (S.cave 1)? Missiles, bombs and aircraft don't reach it, nothing grows there, the sky's weather stays out. */
-function caveTile(t) { return !!(typeof S !== 'undefined' && S && S.cave && S.cave[t] === 1); }
+function caveTile(t) { return !!(typeof S !== 'undefined' && S && S.cave && (S.cave[t] === 1 || S.cave[t] > 2)); } // (3, 4: a tunnel dug as floor, js/caves.js)
 /** Is the point (x, y) (tile units, anywhere on a tile) inside the caves? */
-function caveAt(x, y) { return !!(S && S.cave && x >= 0 && y >= 0 && x < S.W && y < (S.ug ? S.ug.rows : S.H) && S.cave[(y | 0) * S.W + (x | 0)] === 1); }
+function caveAt(x, y) { return !!(S && S.cave && x >= 0 && y >= 0 && x < S.W && y < (S.ug ? S.ug.rows : S.H) && caveTile((y | 0) * S.W + (x | 0))); }
 /** Is tile t the wall between the caves and the surface (rock no road tunnels through)? */
 function caveWall(t) { return !!(S && S.cave && S.cave[t] === 2); }
 /**

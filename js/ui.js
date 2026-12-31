@@ -3575,6 +3575,7 @@ function initKeyboard() {
     if (R.mode === 'strike' && (k === 'b' || k === 'n')) { e.preventDefault(); setStrikeKind(k === 'n' ? 'napalm' : 'bomb'); return; }
     // Planning a Bore: Backspace takes the last point back (js/tunnel.js).
     if (R.mode === 'bore' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); boreUndo(); return; }
+    if (R.mode === 'bore' && k === 'x' && S.ug) { e.preventDefault(); boreSize(); return; } // (Normal or Extra large)
     if (R.mode === 'hublink' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); linkBack(); return; } // (choosing where a rail link goes: js/hubs-ui.js)
     // In the Terraform mode a tool's letter switches to it (R, L, F, H, C: js/terraform.js).
     const pans = keyPans(k); // (a letter the player has given to moving the map does only that: js/keys.js)
@@ -9943,6 +9944,7 @@ function sheetSpot() {
   if (k === 'gem') { if (!S.geode || !id) return null; const [x, y] = gemPlace(id - 1); return { x, y }; } // (js/geode-orders-ui.js)
   if (k === 'terr') { const m = S.terr && S.terr.m[id - 1]; return m ? { x: m.x + 0.5, y: m.y + 0.5 } : null; }
   if (k === 'cave') { const c = S.ug && S.ug.c[id - 1]; return c ? { x: c.x + 0.5, y: c.y + (ugOn() ? S.ug.k : 0) + 0.5 } : null; } // (js/hubs-ui.js)
+  if (k === 'tunnel') return UI.tunTile >= 0 ? { x: (UI.tunTile % S.W) + 0.5, y: ((UI.tunTile / S.W) | 0) + 0.5 } : null; // (js/tunnel.js)
   if (k === 'ucway') { const T = (S.tunnels || []).find((o) => o.id === id), t = T ? T.p[UI.ucWay && !UI.ucWay.up ? 0 : 1] : -1; return t >= 0 ? { x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 } : null; } // (js/deep-ui.js)
   if (k === 'core') { const c = typeof coreById === 'function' && coreById(id); return c ? { x: c.x, y: c.y } : null; } // (js/shaker-ui.js)
   if (k === 'bridge') { const B = S.orb && S.orb.br[id]; return B ? { x: (B.x0 + B.x1 + 1) / 2, y: (B.y0 + B.y1 + 1) / 2 } : null; } // (Orbital platforms: the middle of the bridge)
@@ -13436,6 +13438,8 @@ function refreshSheet() {
     refreshTerrSheet(); // (js/territories-ui.js)
   } else if (UI.sheetKind === 'cave') {
     refreshCaveSheet(); // (js/hubs-ui.js)
+  } else if (UI.sheetKind === 'tunnel') {
+    refreshTunSheet(); // (js/tunnel.js)
   } else if (UI.sheetKind === 'ucway') {
     ucxWayRefresh(); // (js/deep-ui.js)
   } else if (UI.sheetKind === 'core') {

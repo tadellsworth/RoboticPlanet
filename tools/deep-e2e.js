@@ -159,7 +159,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.evaluate(() => { const T = S.tunnels.find((t) => t.deep); window._e = T.p[1]; openBotSheet(getE(window._T)); }); await wait(300);
       await page.keyboard.press('b'); await wait(300);
       const e = await page.evaluate(() => [window._e % S.W, (window._e / S.W) | 0]); await page.evaluate(() => { document.getElementById('toasts').textContent = ''; });
-      await tile(e[0], e[1]);
+      await tile(e[0], e[1] - 6); // (above the planning card, which lies over the way up's own foot)
       const bw = await page.evaluate(() => ({ t: document.getElementById('toasts').innerText, n: UI.bore ? UI.bore.pts.length : -1 }));
       check('a Bore clicked down there: too deep, and no point is set', /Too deep for a Bore/.test(bw.t) && bw.n === 0, bw);
       await page.keyboard.press('Escape'); await page.evaluate(() => { setMode('normal'); closeSheet(); });
