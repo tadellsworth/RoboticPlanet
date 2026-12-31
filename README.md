@@ -6164,7 +6164,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Harvester, a Grove Planter and a second Mine come first, straight after its Ammo Plant, and a second Bio Farm after
   its second Smelter: the economy audit of Nov 26 2026), turns them into an army that grows
   from early on (`army` 1.3, `armyFrom` 0.7, `grace` 1.0: it won 6 of 16 AI games at 0.9 and 1.15, 8 as it is) and goes for Missile Silos (up to
-  three) once its Bot Foundry runs: its program (`aiMissilePlan`) starts from eight minutes (`AI_MISSILE_FROM`), with its economy running (a Mine and a
+  three) once its Bot Foundry runs. In most games it fires none (Dec 31 2026: of 8 Colonist games a Silo stood in 3, the first at 17 to 25 minutes, and Missiles flew in 1). Its program (`aiMissilePlan`) starts from eight minutes (`AI_MISSILE_FROM`), with its economy running (a Mine and a
   Harvester at work: Nov 26 2026), once its army is no more
   than `AI_MISSILE_GAP` (4) behind its rival's (four at least; two ahead, as it was, put its Silos at 24 minutes on
   average under pressure: November 2026 balance pass) and two workers to spare (none, once the Missile Factory stands); the Missile Factory and then each Silo (the next once
