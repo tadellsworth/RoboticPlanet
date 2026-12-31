@@ -4206,7 +4206,7 @@ const MISSIONS = [
         ui: '#agcards [data-k="a"], #st-on, #st-a-make' },
       { kind: 'stafft', n: 1, text: 'Send the Theater commander at their base',
         count: (P) => (P.staff && P.staff.t && P.staff.t.co >= 0 ? 1 : 0),
-        hint: 'Click <b>Theater commander</b> at the right → <b>Pick an enemy base</b>, then click their base. Everything you have goes.',
+        hint: 'Click <b>Theater commander</b> at the right → <b>Pick an enemy base</b>, then click their base. Armies you send later join.',
         ui: '#agcards [data-k="t"], #st-pick' },
       { kind: 'capture',
         hint: 'Tap their base → <b>Drop bomb</b> (<kbd>Z</kbd>) to weaken it. <b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) right beside it.',

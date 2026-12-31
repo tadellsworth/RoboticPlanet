@@ -1661,7 +1661,9 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   longer the one it gave is its player's again. It attacks up to `STAFF.war.fronts` bases at once (`t.fr`, the fifth argument of the order; an entry's fifth number in `gs` is its base; `staffWarAdd`, `staffWarDrop`),
   leaves guards at home (`t.gd`, order `staff t back`; `staffGuards`) and lands armies that can't walk there (`staffSail` picks the Port and the beach, `staffCross` loads the Ferries and waits for
   most of the army; `t.lz`; until then the army has Defend area by the Port, and those ashore stay on the beach, `staffAshore`). Without it, armies pushing at the same building count each other
-  (`staffSame`, `staffPartners`), and either way the first one there waits up to `STAFF.war.late` s for the other (`staffLate`).
+  (`staffSame`, `staffPartners`), and either way the first one there waits up to `STAFF.war.late` s for the other (`staffLate`). They gather in one place (`staffMeet`: up to `STAFF.war.bend`
+  tiles out of the way) and the later one takes the way of the first unless another is clearly better (`staffWay`; made to take it, they lost more). An army its player sends at the Theater commander's target comes under it (`staffWarJoin`), but for those left out
+  or unticked (`t.ex`).
   `node tools/staff-war-bench.js <seed> <war|apart|alone>` plays the same battle three ways, nine maps (seeds 21 to 30 but 24), Dec 30: under the Theater commander all 9 won in 84 to 199 s; each army, the Missiles and the
   bombers under their own commanders all 9 in 84 to 289 s; with nobody leading the Missiles and bombers 3 of 9. No bomber was lost to Flak. `node tools/staff-sea-bench.js <seed> <job> <led|hand>` does ships against
   ships: five Destroyers hunting four sank 35 of 40 in ten games and lost none; on guard they sank 31 of 32 and lost 3, though four raiders still wreck a Port in seconds (two were stopped short of it in 4 games of 6); and `node tools/staff-pike-bench.js` Pikes (six against three to five: they win; six against six by the enemy's pens: they lose four for two, so they wait, `STAFF.pikes`).

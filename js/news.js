@@ -23,6 +23,7 @@ const NEWS = [
     ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
     ['Armies keep together', 'A robot that leaves an attack for Ammo or repairs now goes back to the fight, not to the place where the army gathered.', 'small'],
     ['Shorter retreats', 'A beaten army falls back a short way instead of all the way. It shoots at enemies that follow.', 'small'],
+    ['Armies attack together', 'Armies sent at the same building gather in one place and set off together. One you send at the Theater commander\'s target joins its attack.', 'small'],
     ['Supplies near the front', 'Build an Outpost with Ammo near the front and your army gathers there. Its commander tells you when Ammo or repairs are too far away.', 'small'],
     ['Rich caves on every map', 'The Resources setting no longer makes the caves poorer. Their Ore and Crystal hold as much on Scarce as on Abundant.', 'small'],
   ] },

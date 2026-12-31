@@ -50,5 +50,18 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const f = run(`const us = put(0, 12, 24, 54), g = army(us); sec(120); const far = told(/nearest (Ammo|Repair Station) is \\d+ tiles away\\. Build/); S.msgs = []; return { far, ph: g.ord.ph };`);
   check('a front far from Ammo or repairs: its player is told once, and what to build', f.far.length === 1, f);
 }
+{ // Two armies.
+  const TWO = `const P2 = addBuilding(0, 'outpost', 38, 56, true); P2.stock.ammo = 900; ready(); const a = put(0, 10, 24, 54), b = put(0, 10, 40, 60);`;
+  const r = run(`${TWO} D.hp = D.maxHp = 1500; const g = [army(a), army(b)], o = { go: [0, 0] }; put(1, 8, 24, 11); sec(2); sec(200, () => { g.forEach((q, k) => { if (!o.go[k] && q.ord.ph === 'go') { o.go[k] = S.time; o['m' + k] = q.ord.m.slice(); o['w' + k] = JSON.stringify([q.ord.a, q.ord.way]); } }); return o.go[0] && o.go[1]; }); o.gap = Math.abs(o.go[0] - o.go[1]); o.one = o.m0 && o.m1 ? dist(o.m0[0], o.m0[1], o.m1[0], o.m1[1]) : 99; o.way = o.w0 === o.w1; delete o.w0; delete o.w1; o.same = again(); return o;`);
+  check('two armies sent at one target gather in one place, set off together and take one way', r.go[0] > 0 && r.go[1] > 0 && r.gap <= 12 && r.one <= 2 && r.way && r.same, r);
+  const T = `const t = () => S.players[0].staff.t, inn = (g) => t().gs.some((e) => e[0] === g.id);`;
+  const s = run(`${TWO} ${T} const A = O('agNew', a.map((u) => u.id)), o = {}; O('theater', D.id, 1, [A]); sec(2); const g = army(b); sec(2); o.in = inn(g); o.told = told(/joins the Theater commander/).length;
+    O('theater', D.id, 1, [A]); o.out = !inn(g); sec(5); o.stays = !inn(g); o.push = g.ord.goal === 'push'; o.same = again(); sec(5); const g2 = agById(g.id); o.still = !inn(g2); O('theater', D.id, 1, [A, g.id]); sec(2); o.ticked = inn(g2); O('staff', 't', 'on', 0); o.off = t().ex === undefined; return o;`);
+  check('an army sent at the Theater commander\'s target comes under it, and its player is told once', s.in && s.told === 1, s);
+  check('unticked, it stays out, over a save too, until it is ticked again', s.out && s.stays && s.push && s.same && s.still && s.ticked && s.off, s);
+  const p = run(`${TWO} ${T} const A = O('agNew', a.map((u) => u.id)), g = army(b), o = {}; O('theater', D.id, 1, [A]); sec(4); o.left = !inn(g); const c = army(put(0, 6, 30, 60)); O('agPause', c.id, 1); c.paused = c.paused || 1; sec(3); o.paused = !inn(c);
+    const j = JSON.parse(serializeGame()); delete j.players[0].staff.t.ex; deserializeGame(JSON.stringify(j)); sec(3); o.old = !inn(agById(g.id)); const bad = JSON.parse(serializeGame()); bad.players[0].staff.t.ex = ['x']; try { deserializeGame(JSON.stringify(bad)); o.bad = false; } catch { o.bad = true; } return o;`);
+  check('left out from the start or paused, it is left alone; a save from before loads, and takes nobody in it had not; nonsense is refused', p.left && p.paused && p.old && p.bad, p);
+}
 console.log(fails ? `\ncommander-regroup-test: ${fails} FAILED` : '\ncommander-regroup-test: all passed');
 process.exit(fails ? 1 : 0);
