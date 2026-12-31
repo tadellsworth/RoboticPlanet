@@ -378,8 +378,8 @@ ones, black stone and crystal under the Bloom, the volcanic lands and Argos (the
 **To look at after the owner has played it:** how rich the caves are (2.5 times a field on Abundant, at every Resources setting) against the dig it takes; whether the first one lies near enough;
 whether the warnings come too often; a rival that would dig for a cave itself (today none does).
 
-**Something only the Underway has (asked for by the owner, Dec 31 2026; ideas, nothing built, waits for their pick):**
-- *Harrow Core* (recommended): the Harrow down there leaves its core when it dies. Haul it home and one building turns it into a single strong weapon. It makes the fight worth it, and only colonies that dig deep get it.
+**Something only the Underway has (asked for by the owner, Dec 31 2026; the first is built, the others wait for their pick):**
+- *Harrow Core*: **built as the Earthshaker** (Dec 31 2026; README, "The Harrow's core and the Earthshaker"). To look at after the owner has played it: its strength, its four minutes, and whether computer rivals should fetch cores too.
 - *Resonance crystal*: a new deposit by the mound, a few tiles a map, mined with a Crystal Tap. It upgrades guns and robots for the rest of the game. Mining it raises the hum twice as fast.
 - *A vanguard's vault*: a sealed door in the far wall, opened by a Tunneler in some minutes, with one old war machine inside. First come, first served.
 - *Hum Lure*: a device made of the Underway's crystal that sends the Murmur at a rival's base for a night.

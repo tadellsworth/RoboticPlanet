@@ -18,7 +18,8 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-31', when: 'December 31', title: 'A richer Underway, and a Harrow in it', items: [
+  { at: '2026-12-31', when: 'December 31', title: 'The Earthshaker, and a richer Underway', items: [
+    ['The Earthshaker', 'Kill the Harrow in the Underway and truck its core home. A Core Works builds it into a giant that slams the ground and walks through Walls.', { card: 'earthshaker', name: 'Earthshaker', line: 'Built from a Harrow\'s core' }],
     ['A Harrow in the Underway', 'Drill too much there with the Murmur on and the ground shakes. A minute later a much bigger pack and a Harrow come up. It stays until you kill it.', 'small'],
     ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
     ['Armies keep together', 'A robot that leaves an attack for Ammo or repairs now goes back to the fight, not to the place where the army gathered.', 'small'],
@@ -274,7 +275,7 @@ const NEWS = [
 ];
 
 /** The cards of What's new: how many show; a picture's size and weight (KB); and how long the words may be to fit the tiles in a window 900 wide (word: the longest word of a name; first: a line up to its first comma). */
-const NEWS_CARD = { n: 5, w: 720, h: 450, kb: 70, name: 16, word: 10, line: 56, first: 32 };
+const NEWS_CARD = { n: 5, w: 720, h: 450, kb: 70, name: 16, word: 11, line: 56, first: 32 };
 /** The newest items with a card (n of them), newest first: the card, its day (at), its title, and its place in NEWS (day, item). */
 function newsCards(n = NEWS_CARD.n) {
   return NEWS.flatMap((d, day) => d.items.map(([title, , c], item) => ({ ...(c && c.card ? c : null), at: d.at, title, day, item }))).filter((c) => c.card).slice(0, n);

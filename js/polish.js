@@ -161,7 +161,7 @@ const PANEL_TOPICS = { ally: 'hs-ally', army: 'hs-army', rally: 'hs-army', agrou
 /** Where a name's own section isn't the one that names it most. */
 const TOPIC_FIX = {
   lander: 'hs-start', outpost: 'hs-land', foundry: 'hs-bots', worker: 'hs-bots', hauler: 'hs-bots', repair: 'hs-defence', wall: 'hs-defence', gate: 'hs-defence',
-  reservoir: 'hs-bigprojects', leveller: 'hs-bigprojects', silo: 'hs-missiles', nukesilo: 'hs-missiles', munitions: 'hs-missiles', reactor: 'hs-missiles', warbot: 'hs-army', nest: 'hs-murmur', burrow: 'hs-murmur',
+  reservoir: 'hs-bigprojects', leveller: 'hs-bigprojects', silo: 'hs-missiles', nukesilo: 'hs-missiles', coreworks: 'hs-deep', earthshaker: 'hs-deep', munitions: 'hs-missiles', reactor: 'hs-missiles', warbot: 'hs-army', nest: 'hs-murmur', burrow: 'hs-murmur',
 };
 
 /**

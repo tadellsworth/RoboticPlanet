@@ -268,6 +268,7 @@ function aiAnswers(p, wb, army) {
     want.arccaster += Math.min(3, Math.ceil(((them.bulwark || 0) + theirArmy / 8) / 2));
     want.railgunner += Math.min(2, them.bulwark || 0);
   }
+  if (them.earthshaker) want.railgunner += 4;
   if (them.juggernaut) want.railgunner += 3 * them.juggernaut; // (what hurts one most)
   if ((them.railgunner || 0) + (them.arccaster || 0) >= 2) want.skirmisher += Math.min(4, (them.railgunner || 0) + (them.arccaster || 0));
   if ((them.skirmisher || 0) >= 4) want.skirmisher = Math.min(want.skirmisher, 1);
@@ -609,7 +610,7 @@ function aiFrost(p, lvl) {
   }
 }
 
-function aiArmyOf(q) { let n = 0; if (q >= 0) for (const u of S.bots) if (!u.dead && u.owner === q && isArmy(u)) n += u.type === 'juggernaut' ? JUGG.worth : 1; return n; }
+function aiArmyOf(q) { let n = 0; if (q >= 0) for (const u of S.bots) if (!u.dead && u.owner === q && isArmy(u)) n += u.type === 'juggernaut' ? JUGG.worth : u.type === 'earthshaker' ? SHAKER.worth : 1; return n; }
 
 /**
  * Rival p's difficulty settings with its doctrine applied (later or earlier attacks, bigger or smaller). The attack

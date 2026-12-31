@@ -26,6 +26,7 @@ function jugShadow(ctx, a, x, y, size, ang, off, alpha) {
 }
 
 function drawJugg(ctx, u, x, y, z) {
+  if (BOTS[u.type].shaker && typeof drawShaker === 'function') { drawShaker(ctx, u, x, y, z); return; } // (js/shaker-ui.js)
   const K = JUG_LOOK, j = u.j || { h: u.face || 0, a: u.face || 0, c1: -1 }, T = artTeam(u.owner), size = z * K.wide;
   if (j.c1 >= 0) {
     // up (or down) a cliff: from the tile it left to the one it's bound for, its legs working slowly
@@ -66,6 +67,7 @@ function jugBars(ctx, u, x, y, z) {
 
 /** Under the robots: hulls of the fallen, and the reach of a selected one's heavy gun. */
 function jugGround(ctx, ox, oy, z, inView) {
+  if (typeof shkGround === 'function') shkGround(ctx, ox, oy, z, inView); // (js/shaker-ui.js)
   for (const f of S.fx) {
     if (f.type !== 'jugwreck' || f.t < 0 || !inView(f.x, f.y, 3)) continue;
     const a = ART['juggernaut-wreck'], x = ox + f.x * z, y = oy + f.y * z, size = z * JUG_LOOK.wide;
@@ -106,6 +108,7 @@ function drawJugSalvo(ctx, f, ox, oy, z) {
 
 /** What it's doing, for its panel; '' where the common words will do. */
 function jugDoing(u) {
+  if (BOTS[u.type].shaker) return typeof shkDoing === 'function' ? shkDoing(u) : '';
   const j = u.j; if (!j) return '';
   if (j.c1 >= 0) return `Climbing ${S.elev[j.c1] > S.elev[j.c0] ? 'up' : 'down'} a cliff (${Math.max(1, Math.ceil(JUGG.climb.secs - j.ct))} s): it can't shoot, and takes ${Math.round((JUGG.climb.takes - 1) * 100)}% more damage`;
   if (j.m) return 'Being repaired at the Repair Station';

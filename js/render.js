@@ -467,7 +467,7 @@ function ensureMurmurArt() {
  * todAdvAdd), so a game without it fetches nothing more. In a single-file copy it's a bundle beside the page
  * (titanium-art.js: the day art and each time's set). The base truck's (the Moveable Command Base: drawBaseTruck) comes with it.
  */
-const ADV_ART = /^(platemill|machineshop|basetruck|juggernaut)(-|@)|^icon-(titanium|plate|mparts)$/;
+const ADV_ART = /^(platemill|machineshop|basetruck|juggernaut|earthshaker|coreworks)(-|@)|^icon-(titanium|plate|mparts)$/;
 const _advArt = { state: '' };
 function advArtKey(key) { return ADV_ART.test(key); }
 function ensureAdvArt() {
@@ -5609,6 +5609,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     const k = siloRise(b, siloReady(b));
     if (empty && k < 1) { full = k > 0 ? art : null; fade = k; art = empty; }
   }
+  if (art && type === 'coreworks' && b && b.core) art = artFor('coreworks-lit', owner) || art; // (a Harrow's core in its cradle)
   // A Nuclear Silo: its open shaft (nukesilo-empty), with the missile drawn in code standing in it (drawSiloIcbm), raised
   // as it's armed, and kept in it through a strike's countdown until liftoff.
   let icbm = null;
@@ -5654,6 +5655,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     // A working loop (<type>-work-0…7, only the parts that move), played at 8 frames a second while it works.
     if (b && b.built && working && ART[type + '-work-0']) drawArt(ctx, ART[`${type}-work-${Math.floor(t * (WORK_FPS[type] || 8)) % 8}`] || ART[type + '-work-0'], cx, cy, s);
     if (full) { ctx.globalAlpha = fade; drawArt(ctx, full, cx, cy, s); ctx.globalAlpha = 1; }
+    if (type === 'coreworks' && b && b.core && !R.inMap) fxGlow(ctx, cx, cy, s * 0.9, '#8426ff', (0.3 + 0.35 * (TOD.active ? TOD.state.headlights : 0)) * (0.75 + 0.25 * Math.sin(R.time * (b.working ? 6 : 2.4) + b.id)));
     if (icbm && icbm.up > 0) drawSiloIcbm(ctx, b, cx, cy, s, icbm.up, icbm.m);
     if (icbm && icbm.m && !R.inMap) drawNukeSiloAlarm(ctx, b, cx, cy, s, icbm.m);
     if (type === 'viaduct' && b) viaductJoins(ctx, b, cx, cy, s);
@@ -11891,6 +11893,7 @@ function render(dtReal) {
         if (S.salt && e.saltT) saltSunk(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); else // (stuck where the salt broke: half under the brine, js/salt-ui.js)
         drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
         if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
+        if (e.type === 'truck' && e.task && e.task.type === 'core' && e.task.on && typeof coreAboard === 'function') coreAboard(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (a Harrow's core on it: js/shaker-ui.js)
         if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
         if (BOTS[e.type].truck) vehicleSmoke(e, e.x + jx, e.y + jy, e.face || 0);
         if (e.loot) drawCrate(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - z * 0.22, z * 0.2, e.loot);
@@ -15317,7 +15320,7 @@ function buildingIcon(type, size, owner) {
     if (head) ctx.drawImage(artMip(head, size * 0.92), size * 0.04, size * 0.04, size * 0.92, size * 0.92);
     return c.toDataURL();
   }
-  drawBuilding(ctx, type, size / 2, size / 2 + (type === 'lander' ? 0 : size * 0.02), type === 'lander' ? size * 0.55 : (size * 0.86) / (type === 'subpen' ? 2 : 1), owner || 0,
+  drawBuilding(ctx, type, size / 2, size / 2 + (type === 'lander' ? 0 : size * 0.02), type === 'lander' ? size * 0.55 : (size * 0.86) / (type === 'subpen' || type === 'coreworks' ? 2 : 1), owner || 0,
     { built: true, garrison: [], stock: {}, aim: -Math.PI / 4 });
   return c.toDataURL();
 }

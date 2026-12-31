@@ -437,6 +437,8 @@ function needsOf(b) {
   } else if (def.nukeSilo) {
     // The parts for one nuclear missile, until it's built.
     if (!b.armed) for (const g in NUKE.parts) out.push([g, NUKE.parts[g] - (b.stock[g] || 0) - (b.inc[g] || 0)]);
+  } else if (def.coreworks) {
+    if (b.core) for (const g in SHAKER.parts) out.push([g, SHAKER.parts[g] - (b.stock[g] || 0) - (b.inc[g] || 0)]); // (nothing before the core is in)
   } else if (def.roadworks) {
     out.push(['asphalt', 3 - (b.stock.asphalt || 0) - (b.inc.asphalt || 0)]);
     if (expressMarked(b.owner)) out.push(['alloy', 2 - (b.stock.alloy || 0) - (b.inc.alloy || 0)]); // (an Express lane's barrier and lamps: a quarter a tile)
@@ -827,7 +829,7 @@ function feedPreview(owner, type, x, y) {
 /** Does a building of this kind use good g (as an input, ammo, fuel or repairs)? */
 function typeUses(def, g) {
   return !!((def.inp && def.inp[g]) || def.ammo === g || (def.fuelCap && g === 'fuel') || (def.repair && g === 'alloy') ||
-    (def.roadworks && (g === 'asphalt' || g === 'alloy')) || (def.ammoStock && g === 'ammo') || (def.nukeSilo && NUKE.parts[g]) || (def.bots && (g === 'alloy' || g === 'chip')));
+    (def.roadworks && (g === 'asphalt' || g === 'alloy')) || (def.ammoStock && g === 'ammo') || (def.nukeSilo && NUKE.parts[g]) || (def.coreworks && SHAKER.parts[g]) || (def.bots && (g === 'alloy' || g === 'chip')));
 }
 
 /** Is building b being fed by a neighbour (so it works FEED_BOOST faster)? */
@@ -1442,7 +1444,7 @@ function armyMul(p) {
 
 function botCount(owner) {
   let n = 0;
-  for (const u of S.bots) if (!u.dead && u.owner === owner) n += BOTS[u.type].jugg ? JUGG.places : 1; // (an Ironback fills four places)
+  for (const u of S.bots) if (!u.dead && u.owner === owner) n += BOTS[u.type].shaker ? SHAKER.places : BOTS[u.type].jugg ? JUGG.places : 1; // (an Ironback fills four places)
   return n;
 }
 
@@ -1799,7 +1801,7 @@ function nearestEnemyBot(owner, x, y, range, preferWar, ownLand, land, accepts) 
     if (S.ocean && seaMiss(u)) continue; // (The Gray Sound: safe under glass, or hidden in the kelp)
     if ((S.forest || S.salt) && leafMiss(u, x, y)) continue; // (The Giant Forest: out of sight under the trees)
     if (ownLand && !isArmy(u) && foes(S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))], owner)) continue;
-    const br = BOTS[u.type].behemoth ? HARROW.r : 0, d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, x, y)) - br)) : dist2(u.x, u.y, x, y); // (the Harrow: in reach of its body, not its middle)
+    const br = botBodyR(u), d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, x, y)) - br)) : dist2(u.x, u.y, x, y); // (the Harrow: in reach of its body, not its middle)
     if (d > bd && !(preferWar && d <= bwd)) continue;
     if (accepts && !accepts(u)) continue;
     if (d <= bd) { bd = d; best = u; }
@@ -1828,9 +1830,9 @@ function haulerStranded(u) {
 function routeOpts(u) {
   const bt = BOTS[u.type];
   const o = { who: u.owner, breach: (isArmy(u) && !bt.special && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
-  if (bt.roadOnly && !haulerStranded(u) && !salvField(u)) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
+  if (bt.roadOnly && !haulerStranded(u) && !salvField(u) && !(u.task && u.task.type === 'core')) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
-  if (bt.jugg) { o.noRope = o.noFerry = o.noAir = o.noTun = true; if (!(S.players[u.owner] && S.players[u.owner].ai)) o.climb = JUGG.climb.path; } // (an Ironback: on foot everywhere, and over cliffs; a rival's keeps to the Ramps)
+  if (bt.jugg) { o.noRope = o.noFerry = o.noAir = o.noTun = true; if (bt.shaker) o.crush = SHAKER.breach; else if (!(S.players[u.owner] && S.players[u.owner].ai)) o.climb = JUGG.climb.path; } // (an Ironback: on foot everywhere, and over cliffs; a rival's keeps to the Ramps)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
   if (isArmy(u) && !u.fight && !cmdOnDrawn(u)) o.cover = u.owner; // and out of the enemy's guns (on the path a player drew for it, that path: cmdOnDrawn)
@@ -5174,6 +5176,7 @@ function updateWorker(u, dt) {
     }
   } else if (t.type === 'cover') {
     if (!u.path || moveAlong(u, dt)) { u.task = null; u.path = null; u.vel = 0; } // out of their reach: it waits here (see foeSweep)
+  } else if (t.type === 'core') { coreHaul(u, t, dt); // (fetching a Harrow's core: js/deep.js)
   } else if (t.type === 'gpark') { doGraderPark(u, t, dt); // (a Grader sent there by hand: GRADER_HAND)
   } else if (t.type === 'home') {
     const h = getE(t.bld);
@@ -8045,6 +8048,7 @@ function tunHear(T, t) {
 function tunTick() {
   if (S.ug && S.tick % 15 === 12) ugTick(); // (the caves: who has seen what, a Tunneler's Survey: js/caves.js)
   if (S.hubs && S.tick % 15 === 5) hubTick(); // (caves being linked by rail: js/hubs.js)
+  if (S.uc && S.uc.cores) coreTick(); // (a Harrow's cores: js/deep.js)
   if (S.uc && S.tick % 15 === 9) ucTick(); // (what lies far under them: js/deep.js)
   if (S.drills && S.tick % 300 === 0) { S.drills = S.drills.filter((r) => S.time - r.t < TUNNEL.markFor); if (!S.drills.length) S.drills = null; }
 }
@@ -9616,6 +9620,7 @@ function updateBuilding(b, dt) {
   else if (def.saphead) updateSapHead(b, dt * S.players[b.owner].mult); // (stage 4: SAP)
   else if (def.inp) produce(b, def, dt * S.players[b.owner].mult);
   else if (def.missile) updateSilo(b, def);
+  else if (def.coreworks) updateCoreWorks(b, dt * S.players[b.owner].mult);
   else if (def.nukeSilo) updateNukeSilo(b, dt * S.players[b.owner].mult);
   else if (def.disrupt) updateDisruptor(b, def, dt);
   else if (def.coast) updateCoastal(b, def, dt); // (a Coastal Battery: "Warships")
@@ -9939,7 +9944,7 @@ function spawnFromFoundry(b) {
 /** Could robot u be taken to a Bot Foundry and recycled? Not planes, ships, trains or the Murmur: nothing that can't get there. */
 function recyclable(u) {
   const bt = u && BOTS[u.type];
-  return !!bt && !u.dead && !bt.wild && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.capital && !u.dropping && !(u.ferryWait && u.ferryWait.ferry); // (never a capital ship: a Flagship lost loses the game)
+  return !!bt && !u.dead && !bt.wild && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.capital && !bt.shaker && !u.dropping && !(u.ferryWait && u.ferryWait.ferry); // (never a capital ship: a Flagship lost loses the game)
 }
 
 /** Is robot u on its way to be recycled (or waiting to set off again once it's safe)? */
@@ -9987,6 +9992,7 @@ function recycleWhy(u, foundry) {
   if (!u || u.dead) return 'That robot is gone.';
   const bt = BOTS[u.type];
   if (bt.air || bt.sea || bt.rail || bt.magpod) return `${aOrAn(bt.name)} can't get to a Bot Foundry, so it can't be recycled.`;
+  if (bt.shaker) return `${aOrAn(bt.name)} can't be recycled: no Foundry can take a Harrow's core apart.`;
   if (!recyclable(u)) return 'It can\'t be recycled right now.';
   if (u.task && u.task.type === 'recycle') return 'It\'s already on its way to be recycled.';
   if (foundry === undefined ? recycleFoundry(u) : foundry) return '';
@@ -10317,7 +10323,7 @@ function setTruce(on) {
 }
 
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
-function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.jugg && !(typeof jugMayBuild === 'function' && jugMayBuild(p))) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
+function botBanned(p, kind) { return !!BOTS[kind]?.shaker || (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.jugg && !(typeof jugMayBuild === 'function' && jugMayBuild(p))) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
 function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : S.stilt && kind === 'pike' ? false : spaceMap() ? !!(bt.air || bt.sub) : !!bt.craft); }
 
@@ -10469,7 +10475,7 @@ function focusDist(b, t) {
   const cx = b.x + 0.5, cy = b.y + 0.5;
   if (BDEFS[t.type]) { const c = bCentre(t); return Math.sqrt(dist2(c.x, c.y, cx, cy)); }
   const d = Math.sqrt(dist2(t.x, t.y, cx, cy));
-  return BOTS[t.type].behemoth ? Math.max(0, d - HARROW.r) : d;
+  return Math.max(0, d - botBodyR(t));
 }
 /** Why defence b can't aim at t now (a short sentence for the player), or '' if it can. */
 function focusWhy(b, t) {
@@ -10927,10 +10933,10 @@ function torchFire(u, tx, ty, power, bld) {
   u.fought = 1;
   for (const v of S.bots) {
     if (v.dead || v.inside || !foes(v.owner, u.owner) || v.dropping || (BOTS[v.type].air && v.flight) || (S.ocean && seaIn(v))) continue;
-    const dx = v.x - u.x, dy = v.y - u.y, d = dhypot(dx, dy);
-    if (d > R || d < 0.05 || (dx * ca + dy * sa) / d < c) continue;
+    const dx = v.x - u.x, dy = v.y - u.y, d = dhypot(dx, dy), big = BOTS[v.type].shaker ? SHAKER.r : 0; // (big: an Earthshaker, reached at its body's edge)
+    if (d > R + big || d < 0.05 || (dx * ca + dy * sa) / d < c) continue;
     // Fire wraps round a shield: TORCH.shieldPass of it gets past, and the rest burns the shield TORCH.shieldMul as fast.
-    let dmg = TORCH.bot * power;
+    let dmg = TORCH.bot * power * (big ? SHAKER.flame : 1);
     const w = SHIELDS.length ? shieldAt(v, u.x, u.y) : null;
     if (w) {
       const blocked = dmg * (1 - TORCH.shieldPass), want = blocked * TORCH.shieldMul, took = Math.min(w.sh, want);
@@ -10999,7 +11005,7 @@ function shieldTake(w, v, sx, sy, took, dmg) {
 /** How far army unit u reaches to hit a building (a Bulwark goes in closest; a Railgunner stands well off). */
 function armyBldReach(u) {
   const bt = BOTS[u.type];
-  return bt.shield ? 1.7 : bt.jugg ? JUGG.gun.bldReach - 0.4 : bt.flame ? 2.05 : bt.arc ? BOTS.arccaster.range - 0.1 : bt.railgun ? RAIL.bldReach : WARBOT_HIT.reach;
+  return bt.shield ? 1.7 : bt.shaker ? SHAKER.bld : bt.jugg ? JUGG.gun.bldReach - 0.4 : bt.flame ? 2.05 : bt.arc ? BOTS.arccaster.range - 0.1 : bt.railgun ? RAIL.bldReach : WARBOT_HIT.reach;
 }
 
 /**
@@ -11559,6 +11565,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (S.ocean && !nat && sx !== undefined && seaApart(sx, sy, u.x, u.y)) return; // (the glass stops it)
   // (the Harrow: small arms do HARROW.small of their damage; a heavy blow makes it flinch)
   if (BOTS[u.type].behemoth) { if (small) dmg *= HARROW.small; if (dmg >= 6 && u.task && u.task.ph === 'go' && u.pose !== 'hurt') murmurPose(u, 'hurt'); }
+  if (small && BOTS[u.type].shaker) dmg *= SHAKER.small;
   if (sx !== undefined && SHIELDS.length) { dmg = shieldBlock(u, sx, sy, dmg); if (dmg <= 0) return; }
   if (u.armored) dmg *= TRAIN_ARMOR.takes; // an armored train's plating
   if (modOn('fragile')) dmg *= MODS.fragile.takes; // (a challenge modifier)
@@ -11980,7 +11987,7 @@ function gatherShy(b, node, foe) {
 function shyNode(b, t) { if (b.shyNodes) for (const e of b.shyNodes) if (e[0] === t && e[1] > S.time) return true; return false; }
 /** How long building b waits before another carrier is sent after its last turn-back from the Murmur (s). */
 function shyRoadWait(n) { return Math.min(SHY_ROAD.max, SHY_ROAD.wait * 2 ** Math.max(0, n - 1)); }
-const SAFE_FREE = new Set(['flee', 'cover', 'drive', 'park', 'gpark', 'board', 'dock', 'recycle']); // (running for cover, or sent by hand)
+const SAFE_FREE = new Set(['flee', 'cover', 'drive', 'park', 'gpark', 'core', 'board', 'dock', 'recycle']); // (running for cover, or sent by hand)
 
 /*
  * Goods carriers never drive into enemy guns (the owner, Nov 23 2026: on Volcano the rival joined its road to the far
@@ -14756,7 +14763,7 @@ function armyOrderRoute(u, i, j, inRange, known) {
   const from = (v) => { const ropeEnd = v.ride >= 0 && v.path?.[v.pi] === v.ride ? v.ride : null; return ropeEnd ?? deckEnds(v)?.[0] ?? tIdx(Math.floor(v.x), Math.floor(v.y)); };
   const start = from(u), v = { ...u, fight: 0, task: null }, W = S.W, goal = j * W + i;
   if (!known || S.ocean) return !!squadRoute(v, start, i, j);
-  const o = routeOpts(v), kind = [o.who, o.breach, o.noRope, o.noFerry, o.noAir, o.roadOnly, o.level, o.ew || 0, o.climb || 0].join(), plain = !o.safe && !o.roadOnly;
+  const o = routeOpts(v), kind = [o.who, o.breach, o.noRope, o.noFerry, o.noAir, o.roadOnly, o.level, o.ew || 0, o.climb || 0, o.crush || 1].join(), plain = !o.safe && !o.roadOnly;
   if (plain) for (const q of known.shut) if (q.kind === kind && q.at.has(start)) return false;
   if (plain) for (const q of known.ways) {
     if (q.kind !== kind) continue;
@@ -19849,9 +19856,9 @@ function missileImpact(m) {
   if (S.dam) damBlast(m.x1, m.y1, m.owner, 'missile'); // (The Dam: a Missile on or by a foe's dam takes a big piece of it)
   const hitU = m.bot ? getE(m.bot) : null; // (the robot it was locked onto takes the full hit if it's still under it)
   const direct = hitU && !hitU.dead && !hitU.inside && dist2(hitU.x, hitU.y, m.x1, m.y1) <= 0.6 * 0.6 ? hitU : null;
-  if (direct) { hitByNow(direct.owner, m.owner); damageFrom(m.owner, direct, isHarrow(direct) ? HARROW.missile : md.damage); }
+  if (direct) { hitByNow(direct.owner, m.owner); damageFrom(m.owner, direct, isHarrow(direct) ? HARROW.missile : direct.ent === 'u' && BOTS[direct.type].shaker ? SHAKER.missile : md.damage); }
   for (const u of S.bots) {
-    if (u !== direct && !u.dead && !u.inside && foes(u.owner, m.owner) && dist2(u.x, u.y, m.x1, m.y1) <= sq(md.splash + botBodyR(u))) damageFrom(m.owner, u, isHarrow(u) ? HARROW.missile : md.botDamage);
+    if (u !== direct && !u.dead && !u.inside && foes(u.owner, m.owner) && dist2(u.x, u.y, m.x1, m.y1) <= sq(md.splash + botBodyR(u))) damageFrom(m.owner, u, isHarrow(u) ? HARROW.missile : BOTS[u.type].shaker ? SHAKER.missile : md.botDamage);
   }
   // The blast craters the roads around it.
   const ci = Math.floor(m.x1), cj = Math.floor(m.y1), R0 = Math.ceil(MISSILE_ROAD);
@@ -21183,7 +21190,7 @@ function undoSite(b) {
 
 /** Settings a building keeps when it moves. */
 const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject', 'order', 'orders', 'omode', 'mode', 'gprio', 'keepW', 'keepWk', 'keepHl', 'keepTk', 'keepTn', 'aiCrew', 'pmode', 'airSupply', 'yard', 'yardParts',
-  'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot', 'mpT', 'mpOn', 'mpOff']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile, what is left of a Machine Part, its place and its switch)
+  'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot', 'mpT', 'mpOn', 'mpOff', 'core']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile, what is left of a Machine Part, its place and its switch)
 
 /**
  * What a megastructure carries to its new spot (MEGA_MOVE), on top of MOVE_KEEPS and its stock: what it has built up and
@@ -21384,6 +21391,7 @@ function finishMove(nb) {
     if (BDEFS[nb.type].atmos) nb.aeP = 0; // (its circle grows out again from here; the land it changed stays changed)
     if (S.players[nb.owner]) S.players[nb.owner].stats.megaMoved = (S.players[nb.owner].stats.megaMoved || 0) + 1;
   }
+  if (nb.core && old.timer > 0) nb.timer = old.timer; // (a Core Works' machine goes on where it was)
   nb.armor = clamp(old.armor, 1, nb.armor); // as it stood: a move is no repair
   // (it cost what the old one did, not the nothing the move cost: dismantling it leaves that)
   if (old.cost) nb.cost = JSON.parse(JSON.stringify(old.cost)); else delete nb.cost;
@@ -23450,7 +23458,7 @@ function gunBld(u) { return u.type === 'warbot' ? refitVal(u.owner, 'warbot', 'b
 /** Has player p researched upgrade k (see TECHS)? */
 function tech(p, k) { const P = S.players[p]; return !!(P && P.tech && P.tech[k]); }
 /** Speed, battery drain and carrying for bot u, with planetary events and research applied. */
-function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (S.fs && S.fs.on ? fsSlow(u) : 1) * (S.ice ? iceSlow(u) : 1) * (S.ls && S.ls.list.length ? stormPace(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
+function speedMul(u) { return (u.task?.pace || 1) * (u.task && u.task.type === 'core' && u.task.on ? SHAKER.slow : 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (S.fs && S.fs.on ? fsSlow(u) : 1) * (S.ice ? iceSlow(u) : 1) * (S.ls && S.ls.list.length ? stormPace(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
 function drainMul(u) { return evDrain(u.x, u.y) * (tech(u.owner, 'cells') ? CELLS.drain : 1); }
 /** How fast player p's chargers charge (Long-life Cells, or Fast Charging from an old save). */
 function chargeMul(p) { return tech(p, 'cells') || tech(p, 'charge') ? CELLS.rate : 1; }
@@ -26756,7 +26764,7 @@ function shorted(b) { return !!(b && ((b.shortT && b.shortT > S.time) || (S.uc &
  */
 function isHarrow(u) { return !!(u && u.ent === 'u' && BOTS[u.type] && BOTS[u.type].behemoth); }
 /** How much further than its middle a shot reaches it: its body's half-width (only the Harrow's is big). */
-function botBodyR(u) { return u && BOTS[u.type] && BOTS[u.type].behemoth ? HARROW.r : 0; }
+function botBodyR(u) { return u && BOTS[u.type] && BOTS[u.type].behemoth ? HARROW.r : u && BOTS[u.type] && BOTS[u.type].shaker ? SHAKER.r : 0; }
 /** Buildings it never wrecks (they have to be captured): a Command Base, Keep, megastructure or Arrival City; it knocks them down to HARROW.floor of their armor and walks on. */
 function harrowSpares(b) { const d = BDEFS[b.type]; return b.type === 'lander' || !!d.keep || !!d.mega || !!d.city || harrowDeep(b); }
 /** Is b a finished building in the Underway? Nothing the Murmur do there tears one down: it is left broken, at its last armor (js/deep.js). */
@@ -27020,13 +27028,14 @@ function harrowDied(u) {
   if (nest && !nest.dead) for (let k = 0; k < (u.riders || 0); k++) spawnCritter({ id: nest.id, x: Math.floor(u.x), y: Math.floor(u.y) }, 'scuttler', { type: 'home' });
   u.riders = 0;
   addLoot(Math.floor(u.x), Math.floor(u.y), { crystal: H.loot });
+  const core = !!(S.uc && S.uc.open && ucAt(tIdx(Math.floor(u.x), Math.floor(u.y)))) && coreFall(u.x, u.y); // (the Underway's leaves its core: js/deep.js)
   addFx('ring', u.x, u.y, { color: WILD_COLOR, r: 3, life: 1.6 });
   for (let k = 0; k < 6; k++) addFx('dust', u.x + (hash2(u.id, k, 11) - 0.5) * 3, u.y + (hash2(u.id, k, 12) - 0.5) * 3, { r: 1.3 });
   sfx('harrowdown', u.x, u.y);
   let by = -1, bd = 100; // (the colony whose army stood nearest: its kill)
   for (const v of S.bots) if (!v.dead && isArmy(v) && v.owner >= 0 && !isWild(v.owner)) { const d = dist2(v.x, v.y, u.x, u.y); if (d < bd) { bd = d; by = v.owner; } }
   if (by >= 0 && S.players[by]) S.players[by].stats.harrows = (S.players[by].stats.harrows || 0) + 1;
-  for (const P of S.players) if (!P.absent && !P.out && !isWild(P.id)) postMsg(P.id, P.id === by ? 'The Harrow is destroyed. It left Crystal where it fell: send a Worker for it.' : 'The Harrow is destroyed.', Math.floor(u.x), Math.floor(u.y), P.id === by ? 'good' : 'info');
+  for (const P of S.players) if (!P.absent && !P.out && !isWild(P.id)) postMsg(P.id, core ? 'The Harrow is destroyed, and its core is still whole. Click the core to send a Freight Truck for it.' : P.id === by ? 'The Harrow is destroyed. It left Crystal where it fell: send a Worker for it.' : 'The Harrow is destroyed.', Math.floor(u.x), Math.floor(u.y), P.id === by ? 'good' : 'info');
 }
 
 /** One Harrow's turn (from updateCritter): coming up, then on at its colony, battering, slamming and tearing up the ground. */
@@ -32237,7 +32246,7 @@ function airSuppliable(b) {
   if (!def || b.dead || def.airfield || def.pad || def.wild || b.type === 'lander') return false;
   if (caveTile(tIdx(b.x, b.y))) return false; // (Hollowgate: no plane flies into the caves)
   if (!b.built) return !storeFunded(b);
-  return !!(def.store || def.ammoStock || def.inp || def.ammo || def.fuelCap || def.repair || def.nukeSilo || def.roadworks || def.charger || def.bots);
+  return !!(def.store || def.ammoStock || def.inp || def.ammo || def.fuelCap || def.repair || def.nukeSilo || def.coreworks || def.roadworks || def.charger || def.bots);
 }
 
 /**
@@ -42301,7 +42310,7 @@ const STAFF_AIMS = {
   mortar: { v: 12, m: 1, a: 1, t: ['mortar'] },
   guns: { v: 9, m: 1, a: 1, t: ['turret', 'minigun', 'bunker', 'disruptor', 'coastal', 'pdturret', 'torpturret'] },
   flak: { v: 8, m: 1, a: 1, t: ['flak'] },
-  big: { v: 14, m: 1, a: 1, t: ['silo', 'nukesilo', 'lance', 'sunder', 'mandate', 'gup'] },
+  big: { v: 14, m: 1, a: 1, t: ['silo', 'nukesilo', 'lance', 'sunder', 'mandate', 'gup', 'coreworks'] },
   make: { v: 6, m: 1, a: 1, t: ['munitions', 'armory', 'foundry', 'fab', 'smelter', 'platemill', 'machineshop', 'reactor', 'generator', 'refinery', 'fueltank', 'pump'] },
   move: { v: 7, m: 1, a: 1, t: ['viaduct', 'ropeway', 'station', 'depot', 'terminal', 'magterm', 'airfield', 'port', 'roadworks'] },
   forts: { v: 5, m: 1, a: 1, t: ['outpost', 'keep', 'barracks', 'repair', 'lander'] },

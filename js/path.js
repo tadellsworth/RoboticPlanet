@@ -96,7 +96,7 @@ const _DX = Int32Array.from(_DIRS, (d) => d[0]), _DY = Int32Array.from(_DIRS, (d
  */
 function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const roadOnly = !!(opts && opts.roadOnly), offMul = (opts && opts.offMul) || 1, lane = (opts && opts.lane) || 0;
-  const who = opts ? opts.who : undefined, breach = !!(opts && opts.breach);
+  const who = opts ? opts.who : undefined, breach = !!(opts && opts.breach), crush = (opts && opts.crush) || 1; // (crush: the Earthshaker's, what a Wall counts for: SHAKER.breach)
   const ferryOk = who !== undefined && !(opts && opts.noFerry) && navalOk();
   const airOk = who !== undefined && !(opts && opts.noAir) && airLines().size > 0; // (Workers, Haulers and Warbots ride Airship lines)
   const lineTile = (t) => (ferryOk && ferryLink(t) >= 0) || (airOk && airLink(t) >= 0); // a Port or Mast where a ride starts
@@ -173,7 +173,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
       let w = 0;
       if (S.bAt[nb] && nb !== goal && !passTile(nb, who) && !(lineTile(nb) && getE(S.bAt[nb]).owner === who)) {
         if (!breach || !breachable(nb, who)) return;
-        w = BREACH_COST + Math.max(0, getE(S.bAt[nb]).armor) * BREACH_PER_ARMOR;
+        w = (BREACH_COST + Math.max(0, getE(S.bAt[nb]).armor) * BREACH_PER_ARMOR) * crush;
       }
       if (roadOnly && !roadLike(nb) && nb !== goal && !(ferryOk && ferryLink(nb) >= 0)) return;
       ng += (tileCost(b, dx, dy, offMul, lane) + tileCost(nb, dx, dy, offMul, lane)) * 0.5 + w + extra(nb);
@@ -224,7 +224,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         }
         if (bAt[nt] && nt !== goal && !passTile(nt, who) && !(lineTile(nt) && getE(bAt[nt]).owner === who)) {
           if (!breach || d >= 4 || !breachable(nt, who)) continue;
-          wall = BREACH_COST + Math.max(0, getE(bAt[nt]).armor) * BREACH_PER_ARMOR;
+          wall = (BREACH_COST + Math.max(0, getE(bAt[nt]).armor) * BREACH_PER_ARMOR) * crush;
         }
         if (sea) { // (in through a foe's whole glass: only by breaking it, from straight in front)
           const g = seaShut(who, cur, nt);

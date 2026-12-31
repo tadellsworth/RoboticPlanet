@@ -33,7 +33,7 @@ function jugState(u) {
 /* ------------------------------------------------------------------ building one */
 
 /** Player p's Ironbacks on the map. */
-function jugCount(p) { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === p && BOTS[u.type].jugg) n++; return n; }
+function jugCount(p) { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === p && u.type === 'juggernaut') n++; return n; }
 /** Why player p can't have one built now: '' if it can. */
 function jugWhy(p) {
   if (!advOn() || !warOn()) return 'It takes Titanium, which is off in this game.';
@@ -102,6 +102,7 @@ function jugTurn(h, to, by) { const d = wrapAngle(to - h); return Math.abs(d) <=
 
 /** Ironback u's step before the common army code (warbotAct). True: that was its whole turn. */
 function jugAct(u, dt) {
+  if (BOTS[u.type].shaker) return shkAct(u, dt); // (js/deep.js)
   const j = jugState(u);
   u.bat = 100;
   if (j.c1 >= 0) { u.cd = 9; jugClimbing(u, j, dt); return true; }
@@ -176,7 +177,7 @@ function jugMend(u, j, t, dt) {
   if (!c || c.dead || c.owner !== u.owner || repairDry(c) || u.hp >= u.maxHp - 0.01) { j.m = 0; u.path = null; u.task = null; resumeAfterRepair(u); return; }
   if (dist2(u.x, u.y, c.x + 0.5, c.y + 0.5) <= sq(JUGG.by)) { u.path = null; u.vel = 0; j.m = c.id; return; }
   j.m = 0;
-  if (jugClimb(u, j)) return;
+  if (!BOTS[u.type].shaker && jugClimb(u, j)) return;
   if (travel(u, c.x, c.y, dt) === null) { u.task = null; resumeAfterRepair(u); }
   j.h = jugTurn(j.h, u.face, JUGG.turn * dt);
 }
@@ -316,6 +317,7 @@ function jugLure(h, t, dt) {
 
 /** One lost: its hull lies there a while (drawn only: js/juggernaut-ui.js). */
 function jugFell(u) {
+  if (BOTS[u.type].shaker) { shkFell(u); return; }
   addFx('jugwreck', u.x, u.y, { a: u.j.h, life: 45 });
   for (let k = 0; k < 3; k++) addFx('boom', u.x + (hash2(u.id, k, 21) - 0.5) * 1.6, u.y + (hash2(u.id, k, 22) - 0.5) * 1.1, { r: 0.7, t: -0.18 * k });
   addFx('smoke', u.x, u.y, { r: 1.4, life: 4 });
@@ -375,7 +377,7 @@ function jugCheckSave(o, bad) {
   for (const u of o.bots || []) {
     if (!u || u.j == null) continue;
     const j = u.j;
-    if (u.type !== 'juggernaut' || typeof j !== 'object' || Object.keys(j).length !== JUG_KEYS.length || !JUG_KEYS.every((k) => Number.isFinite(j[k]))) { bad(); continue; }
+    if (!(BOTS[u.type] && BOTS[u.type].jugg) || typeof j !== 'object' || Object.keys(j).length !== JUG_KEYS.length || !JUG_KEYS.every((k) => Number.isFinite(j[k]))) { bad(); continue; }
     if (![j.c0, j.c1].every((t) => Number.isInteger(t) && t >= -1 && !(t >= N)) || (j.c1 >= 0) !== (j.c0 >= 0) || j.p < 0 || j.p > 99) bad();
   }
 }

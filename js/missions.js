@@ -3219,6 +3219,54 @@ const MISSIONS = [
         hint: 'Click the Ironback, then <b>right-click</b> the red Outpost. Lost it? Build another: you have Titanium for three.' },
     ],
   },
+  // The Earthshaker (the end of js/deep.js): a core fetched, a Core Works, and the machine through a Wall to an Outpost.
+  {
+    id: 'earthshaker', name: 'Earthshaker', chapter: 'War',
+    brief: 'A truck bringing a Harrow\'s core home was destroyed on the way. Fetch the core, build a machine around it, and send it through the rival\'s Wall.',
+    intro: [
+      'A <b>Harrow</b> killed in <b>the Underway</b> leaves its <b>core</b> where it falls. Only a <b>Freight Truck</b> can carry it. This one lies northwest of your base.',
+      'If the truck is destroyed the core drops there, and a rival can take it. So send guards along.',
+      'A <b>Core Works</b> (Defend tab) turns the core, 40 Alloy and 20 Chips into an <b>Earthshaker</b> in four minutes.',
+      'It <b>slams the ground</b> by itself when enemies are close: every enemy robot within 3 tiles is hurt and can\'t move for 3 seconds. It walks straight through Walls.',
+      '<b>Railgunners</b>, Torches, Mortar Pits and Missiles hurt it badly. Small arms do about a third of their damage.',
+      'One to a colony. It fills 6 places under the robot limit and is too big for tunnels and caves.',
+    ],
+    mode: 'versus', seed: 7718, size: 1, rough: 1, rich: 3, biome: 'desert', shape: 0, style: 'balanced', caves: true,
+    rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 0],
+    setup(S, diff) {
+      const L = getE(S.players[0].lander), q = SHAKER.parts, e0 = S.elev[tIdx(L.x, L.y)];
+      for (const [x, y, r] of [[L.x - 9, L.y - 9, 3], [L.x + 12, L.y - 16, 8]]) for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) { // (level ground for the core and for the Outpost)
+        const t = inMap(i, j) ? tIdx(i, j) : -1; if (t < 0 || S.bAt[t] || dist2(i, j, x, y) > r * r) continue;
+        S.terrain[t] = T_GROUND; S.res[t] = R_NONE; S.amt[t] = 0; S.ramp[t] = 0; S.fert[t] = 0; S.elev[t] = e0; if (S.ford) S.ford[t] = 0;
+      }
+      terrainChanged();
+      kit(S, [...KIT8, 'armory'], 6);
+      L.stock.alloy += q.alloy + 14; L.stock.chip += q.chip + 6; L.stock.cement += 24; L.stock.ammo = (L.stock.ammo || 0) + 6;
+      const T = addBot(0, 'truck', L.x + 1, L.y + 2); T.bat = 100;
+      for (let k = 0; k < 4; k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+      const x = L.x + 12, y = L.y - 16, o = addBuilding(1, 'outpost', x, y, true);
+      for (let k = 0; k < mPick([4, 6, 8], diff); k++) enterBuilding(addBot(1, 'warbot', o.x, o.y), o);
+      for (let k = -4; k <= 4; k++) if (canPlace(1, 'wall', x + k, y + 4, true).ok) addBuilding(1, 'wall', x + k, y + 4, true);
+      S.players[1].stats.startBots = S.players[1].stats.bots;
+      S.mission.post = { x, y };
+      computeTerritory();
+    },
+    under(S) { const L = getE(S.players[0].lander); ucMake(); coreFall(L.x - 8.5, L.y - 8.5); },
+    goals: [
+      { kind: 'coreworks', n: 1, text: 'Build a Core Works', at: 'coreworks',
+        count: (P, S) => (S.buildings.some((b) => !b.dead && b.owner === 0 && b.type === 'coreworks' && b.built) || P.stats.shakers ? 1 : 0),
+        hint: '<b>Build</b> (<kbd>B</kbd>) → Defend (<kbd>4</kbd>) → <b>Core Works</b> (<kbd>J</kbd>). It is 2 by 2 tiles and needs a road.' },
+      { kind: 'core', n: 1, text: 'Bring the core to it',
+        count: (P, S) => (S.buildings.some((b) => !b.dead && b.owner === 0 && b.core) || P.stats.shakers ? 1 : 0),
+        hint: 'Click the violet core, northwest of your base → <b>Send a Freight Truck</b>.', ui: '[data-corego]' },
+      { kind: 'shaker', n: 1, text: 'Build the Earthshaker', at: 'coreworks', count: (P) => P.stats.shakers || 0,
+        hint: 'Haulers bring its 40 Alloy and 20 Chips by themselves. Then it takes four minutes.' },
+      { kind: 'wallpost', n: 1, text: 'Take the Outpost behind the Wall',
+        count: (P, S) => { const m = S.mission.post; return m && !S.buildings.some((b) => !b.dead && b.owner === 1 && b.type === 'outpost' && b.x === m.x && b.y === m.y) ? 1 : 0; },
+        hint: 'Click the Earthshaker, then <b>right-click</b> the red Outpost, northeast of your base.' },
+    ],
+  },
   {
     id: 'convoy', name: 'Convoy', chapter: 'War',
     brief: 'A Salvager holds the Trade Post and raids every road it can reach. Wreck its convoys, take the Post, and keep your own route running.',

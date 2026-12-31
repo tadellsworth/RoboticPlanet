@@ -323,7 +323,7 @@ function whyConsumer(b) {
   const def = BDEFS[b.type];
   if (!def || !b.built || def.inp || def.wild || def.mega) return false;
   if (def.store) return b.type !== 'lander' && !def.terminal && !def.airfield && !def.pad && !def.mast && !def.port && !def.mdriver && !def.catcher && !def.lift;
-  return !!(def.ammo || def.ammoStock || def.fuelCap || def.repair || def.roadworks || def.nukeSilo);
+  return !!(def.ammo || def.ammoStock || def.fuelCap || def.repair || def.roadworks || def.nukeSilo || (def.coreworks && b.core));
 }
 
 /** The first good b needs (needsOf) and holds none of (beyond what's promised away), with none on the way, or null. */
