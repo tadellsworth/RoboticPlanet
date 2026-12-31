@@ -156,8 +156,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const c = S.ug.c[window._c - 1], u = getE(window._T), t = ugTiles(c).find((q) => S.terrain[q] === T_GROUND && !S.bAt[q] && !S.res[q] && !S.road[q] && boreWhy(ME, u, [q, q + 1, q + 2]) !== 'x' && [1, -1, S.W, -S.W].every((d) => S.terrain[q + d] === T_GROUND && !S.bAt[q + d]));
     return { t: [t % S.W, (t / S.W) | 0], x: c.x, y: c.y, r: c.r };
   });
-  const up = await page.evaluate(({ t, x, y, r }) => { // (open level ground beside the cave, above)
-    for (let d = r + 2; d < r + 12; d++) for (const [a, b] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]]) { const i = x + a, j = y + b; if (i < 3 || j < 3 || i >= S.W - 3 || j >= S.H - 3) continue; if (!tunEndWhy(tIdx(i, j)) && !ugCaveAt(tIdx(i, j + S.ug.k))) return [i, j]; }
+  const up = await page.evaluate(({ t, x, y, r }) => { // (open level ground beside the cave, above, with no tunnel of yours below: a click there joins that one)
+    for (let d = r + 2; d < r + 12; d++) for (const [a, b] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]]) { const i = x + a, j = y + b; if (i < 3 || j < 3 || i >= S.W - 3 || j >= S.H - 3) continue; if (!tunEndWhy(tIdx(i, j)) && !ugCaveAt(tIdx(i, j + S.ug.k)) && !wkOn(tIdx(i, j + S.ug.k))) return [i, j]; }
     return null;
   }, pb);
   await page.evaluate(() => { const u = getE(window._T); boreStart(u); });

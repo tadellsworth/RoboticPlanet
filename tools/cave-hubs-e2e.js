@@ -148,16 +148,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('from the cave\'s panel (L) to a second cave, picked in the banner, agreed with Enter: linked under the ground all the way', q1.mode === 'hublink' && q2.on.includes(`Cave ${g.B}`) && ok2 && n2.a.includes(g.B) && n2.b.includes(g.A) && n2.deep, { q1, q2, ok2, n2 });
   await look((g.ax + (await page.evaluate((B) => S.ug.c[B - 1].x, g.B))) / 2, g.ay + g.k - 6, 20, true); await wait(1500); await shot('network');
 
-  // (a train on its way through a tunnel: drawn along the bore on the caves' level, and nothing of it over the rock)
+  // (a train on its way through a tunnel is on its floor, on the track in it, and drawn there like any other)
   const tr = await page.evaluate((A) => {
     const c = S.ug.c[A - 1], s = S.buildings.find((q) => q.type === 'station' && q.y >= S.H && ugCaveAt(tIdx(q.x, q.y)) === c), at = ugTiles(c).map((t) => [t % S.W, (t / S.W) | 0]).filter(([x, y]) => canPlace(ME, 'mine', x, y).ok).sort((p, q) => dist2(...p, s.x, s.y) - dist2(...q, s.x, s.y))[0];
     if (!at) return { at }; addBuilding(ME, 'mine', ...at, true);
-    const f = () => S.bots.find((q) => q.owner === ME && q.type === 'freight' && q.tnR), ok = run(500, f); if (!ok) return { ok }; run(0.4);
+    const f = () => S.bots.find((q) => q.owner === ME && q.type === 'freight' && !q.under && wkAt(tIdx(Math.floor(q.x), Math.floor(q.y))).length && !ugCaveAt(tIdx(Math.floor(q.x), Math.floor(q.y)))), ok = run(500, f); if (!ok) return { ok }; run(0.4);
     const u = f(), all = [{ x: -1e6, y: -1e6 }, { x: 1e6, y: 1e6 }], items = []; if (!u) return { gone: 1 }; ugFlip(true); linkTrains(items, 24, ...all);
-    const T = tunById(u.tnR), e = items[0], near = e && Math.min(...T.p.map((t) => Math.hypot((t % S.W) + 0.5 - e.x, ((ugFold(t) / S.W) | 0) + S.ug.k + 0.5 - e.y)));
-    return { n: items.length, near, glow: railTrainsInView(...all).some(([q]) => q === u) };
+    const t = tIdx(Math.floor(u.x), Math.floor(u.y));
+    return { n: items.length, track: !!S.rail[t], seen: railTrainsInView(...all).some(([q]) => q === u) };
   }, g.A);
-  check('a train in a tunnel is drawn running along it on the caves\' level', tr.n === 1 && tr.near < 0.75 && !tr.glow, tr);
+  check('a train in a tunnel is drawn running along it on the caves\' level', tr.n === 0 && tr.track && tr.seen, tr);
 
   await page.evaluate((A) => openCaveSheet(S.ug.c[A - 1]), g.A); await wait(500);
   const gs = await page.evaluate(() => document.getElementById('sheet').innerText.replace(/\s+/g, ' ')); await page.evaluate(() => closeSheet());
@@ -170,7 +170,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const lb = await press('#sh-linkrail'), r1 = await ban(), cost = await page.evaluate(() => UI.link.P.cost);
   await press('#banner-ok'); const ok3 = await page.evaluate(() => !!S.hubs && run(600, () => !S.hubs)), n3 = await page.evaluate((B) => { R.linkN = null; return linkNet().c[B].to.length; }, g.B);
   check('a cave-in cuts it off, on the map and in the panel', cut.to === 0 && /cave-in/.test(cut.why) && nb && /cut off: a cave-in/.test(s2), { cut, nb, s2 });
-  check('Link by rail to the same place mends it, for the price of the repair alone', lb && /still to bore/.test(r1.text) && Object.keys(cost).join() === 'fuel' && ok3 && n3 > 0, { lb, r1, cost, ok3, n3 });
+  check('Link by rail to the same place mends it, for the price of the repair alone (its tiles to dig, and the track in them)', lb && /still to bore/.test(r1.text) && cost.fuel > 0 && cost.fuel <= 6 && ok3 && n3 > 0, { lb, r1, cost, ok3, n3 });
 
   /* ---- 7. Territories */
   const t1 = await page.evaluate(() => {

@@ -509,8 +509,8 @@ const ORDERS = {
   /** Terraforming stage 4: open (on) or shut Sluice `id` ('' or why not: sluiceOrder). */
   sluice(p, id, on) { const b = getE(id | 0); return { why: sluiceOrder(p, b, !!on) }; },
   /** Terraforming stage 4: Sap Head `id`'s sap along `list` (tiles out from beside it), dug again from the start ('' or why not: sapPlan). */
-  /** The Tunneler (TUNNEL): bore route `list` (tiles, the entrance first; or one portal tile of a tunnel to go on with), or stop. */
-  bore(p, uid, list) { const u = ownU(p, uid, 'tunneler'); return { why: u ? orderBore(p, u, Array.isArray(list) ? list.slice(0, TUNNEL.most + 1).map((t) => t | 0) : []) : 'That Tunneler is gone.' }; },
+  /** The Tunneler (TUNNEL): bore route `list` (tiles, the entrance first; or one tile of a tunnel to go on with; wide: an extra large one), or stop. */
+  bore(p, uid, list, wide) { const u = ownU(p, uid, 'tunneler'); return { why: u ? orderBore(p, u, Array.isArray(list) ? list.slice(0, TUNNEL.most + 1).map((t) => t | 0) : [], wide ? 1 : 0) : 'That Tunneler is gone.' }; },
   /** Its Survey: hollow ground near where it stands (UG, js/caves.js). */
   survey(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ugSurveyOrder(p, u) : 'That Tunneler is gone.' }; },
   /** Dig down from a cave to the great cavern far under it (js/deep.js), or on with a dig begun before; boreStop stops it. */
@@ -536,6 +536,8 @@ const ORDERS = {
   tunBack(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? tunBackOrder(p, u) : 'That Tunneler is gone.' }; },
   /** Road or rail laid all through the tunnel whose portal is building `id` (its panel), paid now. */
   tunLay(p, id, kind) { const b = ownB(p, id); return { why: b && BDEFS[b.type].portal ? tunLayOrder(p, tunById(b.tun), kind === 'rail' ? 'rail' : 'road') : 'That portal is gone.' }; },
+  /** The same for a tunnel by its own id (one dug as floor may have no portal: T.wk). */
+  tunRun(p, id, kind) { return { why: tunLayOrder(p, tunById(id | 0), kind === 'rail' ? 'rail' : 'road') }; },
   sap(p, id, list) { const b = getE(id | 0); return { why: sapPlan(p, b, Array.isArray(list) ? list.slice(0, SAP.most + 1).map((t) => t | 0) : []) }; },
   /** The road crew limit: at most v Workers lay planned road at once (one of ROAD_CREWS; 0: no limit). */
   roadCrew(p, v) { if (ROAD_CREWS.includes(v)) S.players[p].roadCrew = v; },
@@ -1143,9 +1145,9 @@ const ORDER_ARGS = {
   seaGlass: 'id on?', seaMendAll: 'id', layRoad: 'id', yard: 'id BOTS n', foundryOrder: 'id robot n', foundryMove: 'id robot n rows?',
   trade: '', research: 'TECHS', cancelResearch: '', refit: 'REFITS', cancelRefit: '', evac: '',
   // building and paths
-  place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles', survey: 'id', boreStop: 'id',
+  place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles on?', survey: 'id', boreStop: 'id',
   ucDig: 'id', ucHush: 'on', ucRoad: 'id', ucMend: '', coreFetch: 'id id?',
-  hubLink: 'n n', hubOff: 'id', hubPause: 'id on', tunCancel: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
+  hubLink: 'n n', hubOff: 'id', hubPause: 'id on', tunCancel: 'id', tunBack: 'id', tunLay: 'id road|rail', tunRun: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   staff: 'm|a|s|t on|aims|keep|back|open|hard n', theater: 'id n ids on?', staffSea: 'guard|escort|hunt|hold|block|shell n? n?', staffNuke: 'on', bombRoad: 'id n n',

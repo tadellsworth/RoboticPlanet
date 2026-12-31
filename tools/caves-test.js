@@ -77,18 +77,18 @@ const s2 = run(c2, `${NEW}
   const done = step(900, () => { if (!knAt2 && ugKnows(0, C) >= 2 && T() && !T().op) knAt2 = T().d; return T() && T().op; });
   const X = T() && T().p[T().p.length - 1];
   Object.assign(globalThis, { FX: { C: C.id, tn: tn.id, T: T() && T().id, X } });
-  return { before, why, kn0, kn1, off, r, knAt2, done, secs: Math.round(S.time - t0), tiles: T() && T().p.length, floor: X >= S.H * W && ugCaveAt(X) === C, kn: C.kn, op: C.op, b: T() && getE(T().b) && [getE(T().b).x, getE(T().b).y], tnRow: ugRow(tn.y), sameZone: S.zone[X] === S.zone[tIdx(L.x, L.y)] || S.zone[X] === botZone(tn), msgs: S.msgs.map((m) => m.text).slice(-6) };
+  return { before, why, kn0, kn1, off, r, knAt2, done, secs: Math.round(S.time - t0), tiles: T() && T().p.length, floor: X >= S.H * W && ugCaveAt(X) === C, kn: C.kn, op: C.op, b: T() && T().b, tnRow: ugRow(tn.y), sameZone: S.zone[X] === S.zone[tIdx(L.x, L.y)] || S.zone[X] === botZone(tn), msgs: S.msgs.map((m) => m.text).slice(-6) };
 `);
 check('a Bore down into rock you know nothing of is refused', /Survey first/.test(s2.before), s2);
 check('a Survey finds the cave: a rough patch, near it and not exact', s2.why === '' && s2.kn0 === 0 && s2.kn1 === 1 && s2.off <= 3, s2);
-check('a Bore at the patch shows the outline when near and breaks in on open floor', s2.r === '' && s2.knAt2 > 0 && s2.done && s2.floor && s2.op === 1 && s2.kn[0] === 3 && s2.tnRow, s2);
+check('a Bore at the patch shows the outline when near and breaks in on open floor, with no portal there', s2.r === '' && s2.knAt2 > 0 && s2.done && s2.floor && s2.op === 1 && s2.kn[0] === 3 && !s2.b && s2.tnRow, s2);
 check('the cave is joined to the surface by that tunnel only; the rival knows nothing of it', s2.sameZone && s2.kn[1] === 0, s2);
 
 // ---- 3. Working in it
 const s3 = run(c2, `${NEW}
-  const C = S.ug.c[FX.C - 1], T = S.tunnels.find((q) => q.id === FX.T), L = getE(S.players[0].lander), W = S.W, A = getE(T.a), B = getE(T.b);
+  const C = S.ug.c[FX.C - 1], T = S.tunnels.find((q) => q.id === FX.T), L = getE(S.players[0].lander), W = S.W, A = getE(T.a), B = { x: T.p[T.p.length - 1] % S.W, y: (T.p[T.p.length - 1] / S.W) | 0 };
   const lay = applyOrder(0, 'tunLay', [T.a, 'road']).why;
-  // A mine beside the ore and road from it to the portal in the cave; road from the Command Base to the portal above.
+  // A mine beside the ore and road from it to where the tunnel opens into the cave; road from the Command Base to the portal above.
   const ore = ugTiles(C).filter((t) => S.res[t] === R_ORE), best = ugTiles(C).filter((t) => canPlace(0, 'mine', t % W, (t / W) | 0).ok).map((t) => [ore.filter((o) => dist2(o % W, (o / W) | 0, t % W, (t / W) | 0) <= 16).length * 4 - dist(t % W, (t / W) | 0, B.x, B.y), t]).sort((a, b) => b[0] - a[0])[0];
   const mineAt = XY(best[1]), pl = applyOrder(0, 'place', ['mine', mineAt[0], mineAt[1]]);
   const flood = (from, to) => { // (open tiles a road can go on, from beside one building to beside the other)
@@ -121,7 +121,7 @@ const c3 = mk();
 vm.runInContext(`globalThis.SAVED = ${JSON.stringify(vm.runInContext('serializeGame()', c2))}; globalThis.FX = ${JSON.stringify(vm.runInContext('FX', c2))};`, c3);
 const s3b = run(c3, `${NEW}
   deserializeGame(SAVED); quiet();
-  const C = S.ug.c[FX.C - 1], T = S.tunnels.find((q) => q.id === FX.T), W = S.W, A = getE(T.a), B = getE(T.b), L = getE(S.players[0].lander);
+  const C = S.ug.c[FX.C - 1], T = S.tunnels.find((q) => q.id === FX.T), W = S.W, A = getE(T.a), B = { x: T.p[T.p.length - 1] % S.W, y: (T.p[T.p.length - 1] / S.W) | 0 }, L = getE(S.players[0].lander);
   Object.assign(L.stock, { cement: 300, alloy: 200, chip: 60, stone: 80 });
   // A Rail Station near each portal, on that portal's level, and track from it to the portal.
   const bare = (t) => !railBlocked(0, t) && !S.road[t] && !S.bAt[t];
@@ -146,14 +146,14 @@ const s3b = run(c3, `${NEW}
   u.task = { type: 'home', bld: at(b).id };
   const sent = goTo(u, b.x, b.y);
   let hid = false;
-  const there = step(240, () => { if (u.tnR) hid = true; return u.inside === at(b).id; });
+  const there = step(240, () => { if (S.cave[tIdx(Math.floor(u.x), Math.floor(u.y))] === 3) hid = true; return u.inside === at(b).id; });
   return { roads, pa: pa && (pa.reason || pa.ok), pb: pb && (pb.reason || pb.ok), lay, inside, done, rl: T.rl, rail: tunRail(T), stations: [at(a) && at(a).built, at(b) && at(b).built], sent, there, hid, u: [u.x, u.y, u.inside, u.dead], a: [a.x, a.y, a.way.length], b: [b.x, b.y, b.way.length] };
 `);
 check('a Rail Station and track go in the cave, and a Freight Train runs down to it through the tunnel', s3b.done && s3b.sent && s3b.there && s3b.hid, s3b);
 
 // ---- 4. Fighting in it
 const s4 = run(c2, `${NEW}
-  const C = S.ug.c[FX.C - 1], T = S.tunnels.find((q) => q.id === FX.T), W = S.W, A = getE(T.a), B = getE(T.b);
+  const C = S.ug.c[FX.C - 1], T = S.tunnels.find((q) => q.id === FX.T), W = S.W, A = getE(T.a), B = { x: T.p[T.p.length - 1] % S.W, y: (T.p[T.p.length - 1] / S.W) | 0 };
   const free = ugTiles(C).filter((t) => S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]).sort((a, b) => dist2(...XY(b), B.x, B.y) - dist2(...XY(a), B.x, B.y));
   // One of mine and one of theirs start on the surface by the portal, their Warbot a way off, and go where they are sent: into the cave.
   const st = tunStand(T, 0), [sx, sy] = XY(st), mine = addBot(0, 'warbot', sx, sy);
@@ -171,8 +171,8 @@ const s4 = run(c2, `${NEW}
   const go2 = applyOrder(1, 'command', [[foe.id, foe2.id], { i: gx, j: gy }]);
   let foeIn = 0, foeUnder = 0, hit = 0, dead = 0;
   step(180, () => {
-    if (foe.under) foeUnder = 1;
-    if (ugRow(foe.y) && !foe.under) foeIn = 1;
+    if (S.cave[tIdx(Math.floor(foe.x), Math.floor(foe.y))] === 3) foeUnder = 1; // (the tunnel's own floor)
+    if (ugRow(foe.y) && ugCaveAt(tIdx(Math.floor(foe.x), Math.floor(foe.y))) === C) foeIn = 1;
     if (foeIn && (foe.hp < foe.maxHp || foe2.hp < foe2.maxHp)) hit |= 1;
     if (mine.hp < hp0) hit |= 2;
     dead = (mine.dead ? 1 : 0) + (foe.dead ? 1 : 0) + (foe2.dead ? 1 : 0);
@@ -271,8 +271,8 @@ const s9 = run(mk(), `${NEW}
     const t = l.map(([i, j]) => tIdx(i, j)); t[t.length - 1] += S.ug.k * W;
     if (!boreWhy(0, u, t)) r = applyOrder(0, 'bore', [u.id, t]);
   }
-  step(900, () => c.op); mark();
-  const T = S.tunnels.find((q) => q.o === 0), lay = applyOrder(0, 'tunLay', [T.b, 'road']); step(300, () => tunRoad(T)); step(2); mark();
+  step(900, () => c.op && S.tunnels.some((q) => q.o === 0 && q.op)); mark();
+  const T = S.tunnels.find((q) => q.o === 0), lay = applyOrder(0, 'tunLay', [T.a, 'road']); step(300, () => tunRoad(T)); step(2); mark();
   const e = T.p[T.p.length - 1], spots = ugTiles(c).filter((t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && [1, -1, W, -W].some((o) => S.res[t + o] === R_ORE)).sort((p, q) => dist2(...XY(p), ...XY(e)) - dist2(...XY(q), ...XY(e)));
   let pl = null, m = null; for (const t of spots) { pl = applyOrder(0, 'place', ['mine', ...XY(t)]); m = S.buildings.find((b) => !b.dead && b.type === 'mine' && ugRow(b.y)); if (m) break; }
   const rr = m && roadRouteTo(0, m), route = rr ? [rr.length, rr.filter((t) => ugRow((t / W) | 0)).length] : null, lr = m && applyOrder(0, 'layRoad', [m.id]); // (one click: road in the cave, and from the entrance home)
