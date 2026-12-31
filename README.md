@@ -8337,7 +8337,7 @@ Work is acted out in code (`workPose`, `drawWorkUnder` and `drawWorkOver` in `js
 then its walls, with a scaffold and a crane, while its Worker carries beams from the pile, sets them, welds and hammers (`js/buildsite-ui.js`, test
 `tools/buildsite-e2e.js`; ramps, bridges and megastructures keep their own building looks). A Wall or a Gate goes up on a footing in three panels let
 down on cables (`bsWall`). A building taken down goes the same way back in 3.6 s: walls, frame, pile (`bsDown`; the simulation has it gone at once). A
-building below 88% armor shows 2 to 7 holes (`bsMarks`; `bsMost`: one for about 3.5 s of repair), and the Worker mending it closes them one at a time with a plate (`bsFix`), behind a scaffold if it
+building below 88% armor shows 2 to 7 holes (`bsMarks`; `bsMost`: one for about 3.5 s of repair), and the Worker repairing it closes them one at a time with a plate (`bsFix`), behind a scaffold if it
 started under half; all of it only drawn, no time changed (`tools/mend-e2e.js`); a worker paving spreads fresh concrete across the tile (bridge decks and tunnel linings too);
 a Paver lays asphalt that steams behind it. **Gathering** (`harvestPose`, `harvestAnim`, `drawHarvest`): a robot stops
 at the near edge of what it gathers, facing in (it eases back onto its path as it leaves), and works it with an arm.

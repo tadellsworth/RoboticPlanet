@@ -223,7 +223,7 @@ function bsBits() {
     ring(12.5, 0.8); g.fillStyle = '#8d8f90'; g.fill(); ring(11.4, 0); g.fillStyle = '#17120f'; g.fill(); g.save(); g.clip(); g.strokeStyle = '#5b3324'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-14, -3 + v); g.lineTo(14, 1 + v); g.moveTo(-3 + v * 2, -14); g.lineTo(-1 + v * 2, 14); g.stroke(); g.restore(); // (the steel shows in it)
   });
   const plate = mk((g) => { g.fillStyle = 'rgba(10,8,6,0.35)'; g.fillRect(-14, -11, 31, 27); g.fillStyle = '#98a1aa'; g.fillRect(-16, -13.5, 32, 27); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(-16, -13.5, 32, 2); g.fillStyle = 'rgba(20,24,30,0.45)'; g.fillRect(-16, 11.5, 32, 2); g.fillStyle = '#4e555d'; for (const x of [-12, 12]) for (const y of [-9.5, 9]) { g.beginPath(); g.arc(x, y, 1.9, 0, 7); g.fill(); } });
-  const H = [hole(0), hole(1), hole(2)], night = H.map((h) => mk((g) => { g.drawImage(h, -24, -24); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(6,10,26,0.72)'; g.fillRect(-24, -24, 48, 48); }));
+  const H = [hole(0), hole(1), hole(2)], night = H.map((h) => mk((g) => { g.drawImage(h, -24, -24); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(6,10,26,0.42)'; g.fillRect(-24, -24, 48, 48); }));
   return (BSITE.bits = { hole: H, night, plate });
 }
 /** The places a Worker mends building b from (BSITE.fix; a Wall's or a Gate's lie along it). */
