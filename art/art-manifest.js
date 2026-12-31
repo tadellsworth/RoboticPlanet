@@ -357,6 +357,8 @@ const ART_MANIFEST = {
   // The Command Base on the move (the Moveable Command Base; ART_GUIDE Batch 79, renderer/b/mcb.js and mcbpack.js, look A, the
   // Hauler): four driving frames, twelve of it packing up in the base's own framing, and the empty pad (drawBaseTruck).
   ...Object.fromEntries([['pad', 'pad'], ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((k) => ['p' + k, 'p' + k])].map(([k, f]) => [`basetruck-${k}@0`, { src: `buildings/base-truck-${f}@0.webp`, scale: 2.4, anchor: [0.5, 0.615] }])),
+  // (the carts of the gatherers that run on Machine Parts, in layers: js/parts.js, renderer/tools/install_drillcart.py)
+  ...Object.fromEntries([...[0, 1].map((t) => '@' + t), '-drill', '-drum', '-reaper', '-laser'].flatMap((k) => [0, 1, 2, 3].map((f) => `digcart${k}-f${f}`)).concat(['ore', 'stone', 'uranium', 'titanium', 'fiber', 'crystal'].map((l) => 'digcart-load-' + l)).map((k) => [k, `bots/${k}.webp`])),
   ...Object.fromEntries([0, 1, 2, 3].map((k) => [`basetruck-f${k}@0`, `bots/base-truck@0-f${k}.webp`])),
   // The Machine Shop (Titanium; ART_GUIDE Batch 74, renderer/b/machshop.js): whole, without its arm, and the arm alone on its way
   // from the table to the belt (one set for every team, cropped to one square; drawMshopArm in js/render.js).
