@@ -50,21 +50,26 @@ function jugLeft(p, b) {
 }
 /**
  * Is rival p (Commander or Warlord) after an Ironback: late in the game (JUGG.rival), with an army behind it and none of its
- * own? Its Plate Mill rests meanwhile: it would use up all its Titanium.
+ * own?
  */
-function jugSaving(p) {
+function jugWants(p) {
   const R = JUGG.rival;
   if (!advOn() || S.time < R.at || !aiTiOn(p) || !jugMayBuild(p) || jugCount(p) || S.players[p].homeCall > S.time) return false;
   return aiArmyOf(p) >= Math.max(R.army, aiLevel(p).threshold);
 }
+/**
+ * Does its Plate Mill rest for one? Only with JUGG.rival.plate Plate in store already: Plate comes first, and what Titanium it mines after that is saved up.
+ * (It rested all the time from minute 20 on, and with no Chips to spare for an Ironback the Titanium lay unused: Dec 30 2026.)
+ */
+function jugSaving(p) { return jugWants(p) && goodTotal(p, 'plate') >= JUGG.rival.plate; }
 /**
  * Its Foundry b orders one with the Titanium in hand: one at a time. With no room under the robot limit, Warbots at rest are
  * recycled for it. (It takes the Ramps: routeOpts.)
  */
 function jugRival(p, b) {
   const R = JUGG.rival;
-  if (!jugSaving(p) || (b.orders && b.orders.juggernaut > 0) || S.buildings.some((c) => !c.dead && c.owner === p && c.orders && c.orders.juggernaut > 0)) return;
-  if (goodTotal(p, 'titanium') < JUGG.ti * BOTS.juggernaut.parts || goodTotal(p, 'alloy') < R.keep || goodTotal(p, 'chip') < R.keep) return;
+  if (!jugWants(p) || (b.orders && b.orders.juggernaut > 0) || S.buildings.some((c) => !c.dead && c.owner === p && c.orders && c.orders.juggernaut > 0)) return;
+  if (goodTotal(p, 'titanium') < JUGG.ti * BOTS.juggernaut.parts || goodTotal(p, 'alloy') < R.keep || goodTotal(p, 'chip') < R.chip) return;
   const over = botCount(p) + JUGG.places - botCap(p);
   if (over > 0) recycleSpare(p, 'warbot', 0, over);
   (b.orders || (b.orders = {})).juggernaut = 1;

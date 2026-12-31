@@ -2831,7 +2831,7 @@ function renderBoost() {
   if (rivals.length) {
     html += `<div class="boost-row ban-row"><div class="boost-head"><b>Rivals can't build</b><small>for the rest of this game</small></div><div class="ban-chips">` +
       BANNABLE.filter((k) => !S.ocean || !spaceBotOff(k)).map((k) => { const on = !!(S.ban && S.ban[k]); return `<button class="btn small ban-chip${on ? ' on' : ''}" data-ban="${k}" aria-pressed="${on}">${on ? '⊘ ' : ''}${BOTS[k].plural}</button>`; }).join('') +
-      '</div><p class="hint">Tap one to stop every rival making it. Tap it again to allow it. Rivals keep the ones they already have. Queued ones are canceled.</p></div>';
+      '</div><p class="hint">Tap one to stop every rival making it. Tap it again to allow it. Rivals keep the ones they already have, but their Tunnelers stop digging. Queued ones are canceled.</p></div>';
   }
   body.innerHTML = html;
   if ($('bo-head')) $('bo-head').onchange = (e) => { UI.backHead = e.target.checked; };

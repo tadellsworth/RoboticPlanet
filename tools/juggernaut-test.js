@@ -156,6 +156,9 @@ const J = (code) => run(g, code);
     }
     const w = aiAnswers(1, 12, 14).railgunner; addBot(0, 'juggernaut', F[0], F[1]); return { o, w, w2: aiAnswers(1, 12, 14).railgunner, n: aiArmyOf(0) };`), v = Object.values(r.o);
   check('a Commander orders one late, with an army and the Titanium; nobody else, no sooner', v[0] === 1 && v.slice(1).every((n) => !n), r);
+  const s = J(`field({ humans: [0], difficulty: 'hard' }); S.time = 1300; S.tick = 39000; S.players[1].homeCall = 0; for (let k = 0; k < 14; k++) addBot(1, 'warbot', E.x, E.y + 2);
+    const at = (n) => { E.stock.plate = n; return jugSaving(1); }; return [at(0), at(JUGG.rival.plate - 1), at(JUGG.rival.plate)];`);
+  check('its Plate Mill works until there is Plate in store, and only then rests to save Titanium for one', !s[0] && !s[1] && s[2], s);
   const m = J(`field({ humans: [0], difficulty: 'hard' }); S.time = 1300; S.tick = 39000; const P = S.players[1], u = addBot(1, 'juggernaut', E.x, E.y + 3), lone = jugMarch(u); // (no march out)
     const q = sendToRally(1, F[0], F[1], 0).rally; const w = addBot(1, 'warbot', E.x + 1, E.y + 3); S.rallies.push(q); w.task = { type: 'hold', rally: q.id, slot: 0 }; P.march = q.id; P.lastMarch = S.time; P.homeCall = 0;
     const goes = jugMarch(u), with_ = u.task && u.task.rally === q.id; u.task = null; P.lastMarch = S.time - 100; const late = jugMarch(u); u.hp = 10; P.lastMarch = S.time; return { lone, goes, with_, late, hurt: jugMarch(u) };`);
