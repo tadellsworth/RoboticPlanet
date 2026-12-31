@@ -4,7 +4,9 @@
 // wall, cables to the cooling bank, floodlights, beacons). Its lights are team-coloured: render one image per team. Base
 // render only.
 import { power } from './powerkit.js';
+import { loop, litMat } from './worklib.js';
 export default function (L) {
+  const LP = loop(L); // (the working loop's moving parts: ?part=work&f=k&n=N, and ?part=base without them; ART_GUIDE Batch 84)
   const { box, cyl, hcyl, beam, pipe, lamp, pointLight, ao, mesh, canvasTex, group, sphere, M, THREE, ACCENT, ladder } = L;
   const gun = M.paint('#50565c'), warm = M.paint('#8c8579'), off = M.paint('#c9c5ba', { panelW: 128, panelH: 256 });
   L.seed(51);
@@ -34,13 +36,26 @@ export default function (L) {
   const pgeo = new THREE.PlaneGeometry(4.0, 3.0); pgeo.rotateX(-Math.PI / 2); mesh(pgeo, pm, bx - 0.3, H + 0.09, bz + 0.45, { cast: false, dirt: 0 });
   box(4.2, 0.06, 3.2, gun, bx - 0.3, H, bz + 0.45, { dirt: 0, cast: false });
   pointLight(ACCENT, 5, bx - 0.3, H + 1.2, bz + 0.6, 4);
+  if (LP.on) for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) { // pulses of light running out along the circuit's traces, and its core brightening as they leave
+    const n = 1024, d0 = n * 0.38, x0 = d0 + (i + 0.5) * (n * 0.24) / 6, off2 = (i - 2.5) * 46, e = Math.abs(i - 2.5) * 12, P = [[x0, d0], [x0, d0 - 50 - e], [x0 + off2, d0 - 110 - e], [x0 + off2, 82]];
+    const len = P.slice(1).map((p, k) => Math.hypot(p[0] - P[k][0], p[1] - P[k][1])), all = len.reduce((a, b) => a + b);
+    for (let q = 0; q < 3; q++) {
+      const t = LP.fr(LP.u + ((i * 5 + r * 3) % 8) / 8) - q * 0.05; if (t < 0) continue;
+      let d = t * all, k = 0; while (k < 2 && d > len[k]) d -= len[k++];
+      const v = d / len[k], a = r * Math.PI / 2, dx = P[k][0] + (P[k + 1][0] - P[k][0]) * v - n / 2, dy = P[k][1] + (P[k + 1][1] - P[k][1]) * v - n / 2;
+      const X = (dx * Math.cos(a) - dy * Math.sin(a)) / n, Y = (dx * Math.sin(a) + dy * Math.cos(a)) / n;
+      LP.mv(box(0.12 - q * 0.025, 0.03, 0.12 - q * 0.025, litMat(L, '#efffc8', 3.4, 1.3 - q * 0.35), bx - 0.3 + X * 4, H + 0.1, bz + 0.45 + Y * 3, { cast: false, dirt: 0 }));
+    }
+  }
+  if (LP.on) LP.mv(box(0.5, 0.02, 0.38, litMat(L, ACCENT, 2.2, 0.75 + 0.45 * LP.sin(2)), bx - 0.3, H + 0.1, bz + 0.45, { cast: false, dirt: 0 }));
 
   // roof fans and a duct unit
   for (const fx of [bx - 2.3, bx + 2.1]) {
     const fz = bz - 2.0;
-    cyl(0.78, 0.6, gun, fx, H, fz, { dirt: 0 }); cyl(0.66, 0.02, M.dark, fx, H + 0.6, fz, { dirt: 0, cast: false });
-    for (let k = 0; k < 4; k++) { const g = group(fx, H + 0.63, fz); g.rotation.y = k * Math.PI / 4 + 0.3; box(1.2, 0.03, 0.16, M.steel, 0, 0, 0, { parent: g, dirt: 0 }); }
-    cyl(0.14, 0.08, M.steel, fx, H + 0.6, fz, { dirt: 0 });
+    cyl(0.78, 0.6, gun, fx, H, fz, { dirt: 0 }); LP.mv(cyl(0.66, 0.02, M.dark, fx, H + 0.6, fz, { dirt: 0, cast: false }));
+    for (let k = 0; k < 4; k++) { const g = LP.mv(group(fx, H + 0.63, fz)); g.rotation.y = k * Math.PI / 4 + 0.3 + LP.u * 3 * Math.PI / 4 * (fx < bx ? 1 : -1); box(1.2, 0.03, 0.16, M.steel, 0, 0, 0, { parent: g, dirt: 0 }); }
+    LP.mv(cyl(0.14, 0.08, M.steel, fx, H + 0.6, fz, { dirt: 0 }));
+    if (LP.on) LP.mv(sphere(0.09, litMat(L, '#d6f2ff', 3, 1.2), fx, H + 0.74, fz, { cast: false, dirt: 0 }));
   }
   box(1.2, 0.7, 0.9, M.grille(), bx + 2.5, H, bz + 1.6);
   ladder(bx - W / 2 - 0.05, 0, H + 0.3, bz + 1.2, { ry: Math.PI / 2 });
@@ -101,4 +116,5 @@ export default function (L) {
     K.beacon(bx + 2.95, H + 0.8, bz + 1.95);
   }
   // ---------------------------------------------------------------- end of power layer
+  LP.done();
 }

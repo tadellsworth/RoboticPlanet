@@ -3,7 +3,9 @@
 // guard's rim and the hopper, lit windows, a transformer yard with arcing insulators and a conduit to the turret, a power
 // pole, floodlights, cables and beacons). Its lights are team-coloured: render one image per team. Base render only.
 import { power } from './powerkit.js';
+import { loop } from './worklib.js';
 export default function (L) {
+  const W = loop(L); // (the working loop's moving parts: ?part=work&f=k&n=N, and ?part=base without them; ART_GUIDE Batch 84)
   const { box, cyl, hcyl, beam, pipe, lamp, pointLight, ao, mesh, group, rnd, M, THREE, ACCENT } = L;
   const gun = M.paint('#50565c'), warm = M.paint('#8c8579'), rib = M.ribbed('#b1aa9d'), yel = M.paint('#b8952e');
   const blade = M.plain('#9ea5ab', 0.32, 0.85);
@@ -31,11 +33,16 @@ export default function (L) {
   pipe([[tx - 0.45, 2.1, tz + 0.3], [hub[0] - 0.45, 3.1, hub[2] - 0.5]], 0.06, M.dark);
 
   // the saw blade facing the camera: big teeth, slotted disc, hazard guard over the top
-  hcyl(1.8, 0.1, blade, hub[0], hub[1], hub[2], { axis: 'z', seg: 64 });
-  for (let k = 0; k < 26; k++) { const a = (k / 26) * Math.PI * 2; const g = group(hub[0] + Math.cos(a) * 1.82, hub[1] + Math.sin(a) * 1.82, hub[2]); g.rotation.z = a - Math.PI / 2; mesh(new THREE.ConeGeometry(0.17, 0.34, 4), M.steel, 0, 0.12, 0, { parent: g, dirt: 0 }); }
-  hcyl(1.15, 0.12, M.steel, hub[0], hub[1], hub[2] + 0.01, { axis: 'z', seg: 48 });
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.3; const g = group(hub[0] + Math.cos(a) * 1.45, hub[1] + Math.sin(a) * 1.45, hub[2] + 0.06); g.rotation.z = a; box(0.42, 0.07, 0.02, M.dark, 0, -0.035, 0, { parent: g, dirt: 0, cast: false }); }
-  hcyl(0.42, 0.36, M.dark, hub[0], hub[1], hub[2], { axis: 'z' });
+  const saw = [hcyl(1.8, 0.1, blade, hub[0], hub[1], hub[2], { axis: 'z', seg: 64 })];
+  for (let k = 0; k < 26; k++) { const a = (k / 26) * Math.PI * 2; const g = group(hub[0] + Math.cos(a) * 1.82, hub[1] + Math.sin(a) * 1.82, hub[2]); saw.push(g); g.rotation.z = a - Math.PI / 2; mesh(new THREE.ConeGeometry(0.17, 0.34, 4), M.steel, 0, 0.12, 0, { parent: g, dirt: 0 }); }
+  saw.push(hcyl(1.15, 0.12, M.steel, hub[0], hub[1], hub[2] + 0.01, { axis: 'z', seg: 48 }));
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.3; const g = group(hub[0] + Math.cos(a) * 1.45, hub[1] + Math.sin(a) * 1.45, hub[2] + 0.06); saw.push(g); g.rotation.z = a; box(0.42, 0.07, 0.02, M.dark, 0, -0.035, 0, { parent: g, dirt: 0, cast: false }); }
+  saw.push(hcyl(0.42, 0.36, M.dark, hub[0], hub[1], hub[2], { axis: 'z' }));
+  W.spin(saw, hub, 'z', -W.u * Math.PI); // (half a turn a loop: 26 teeth and 6 slots, alike after it)
+  if (W.on) for (let i = 0; i < 14; i++) { // chopped fiber flying off the blade's foot, down to the belt
+    const t = W.fr(W.u * 2 + i / 14), v = 1.1 + 0.9 * ((i * 37) % 11) / 11;
+    W.mv(box(0.16, 0.05, 0.08, i % 3 ? M.plain('#5fbf90') : M.emit('#5ff5c0', 1.4), hub[0] - 0.5 - v * t, hub[1] - 1.5 + 1.1 * v * t - 2.1 * t * t, hub[2] + 0.35 + 0.8 * t, { dirt: 0, cast: false, ry: i, rz: i * 2 + t * 6 }));
+  }
   const guard = new THREE.TorusGeometry(2.12, 0.22, 10, 40, Math.PI * 0.8); guard.rotateZ(Math.PI * 0.12);
   mesh(guard, M.hazard, hub[0], hub[1], hub[2], { dirt: 0 });
   lamp(tx, 2.25, tz, ACCENT, { size: 0.22, intensity: 4, dist: 3, k: 3 });
@@ -55,15 +62,14 @@ export default function (L) {
   pointLight(ACCENT, 6, hx, 2.0, hz + 0.4, 4);
 
   // conveyor from under the saw up into the hopper
-  beam([1.0, 1.0, 2.75], [-0.55, 1.45, 2.75], 0.75, 0.12, M.dark);
+  W.mv(beam([1.0, 1.0, 2.75], [-0.55, 1.45, 2.75], 0.75, 0.12, M.dark));
   beam([1.0, 1.1, 2.33], [-0.55, 1.55, 2.33], 0.08, 0.14, yel); beam([1.0, 1.1, 3.17], [-0.55, 1.55, 3.17], 0.08, 0.14, yel);
   for (const x of [0.8, -0.3]) { box(0.1, x > 0 ? 1.0 : 1.35, 0.1, M.steel, x, 0, 2.35); box(0.1, x > 0 ? 1.0 : 1.35, 0.1, M.steel, x, 0, 3.15); }
-  for (const t of [0.15, 0.45, 0.75]) { const x = 1.0 - 1.55 * t, y = 1.08 + 0.45 * t; box(0.22, 0.06, 0.12, fibre[t === 0.45 ? 3 : 1], x, y, 2.75, { dirt: 0 }); }
+  for (const t0 of W.on ? [-0.15, 0.15, 0.45, 0.75] : [0.15, 0.45, 0.75]) { const t = t0 + 0.3 * W.u, x = 1.0 - 1.55 * t, y = 1.08 + 0.45 * t; if (t < 0) continue; W.mv(box(0.22, 0.06, 0.12, fibre[1], x, y, 2.75, { dirt: 0 })); }
 
   pipe([[0.1, 0.6, -2.5], [1.5, 0.6, -2.5]], 0.17, M.steel);
-  // ================================================================ power layer (lights and electricity), base render only
-  const PART = new URLSearchParams(location.search).get('part');
-  if (!PART || PART === 'base') {
+  // ================================================================ power layer (lights and electricity)
+  { // (in the layer of moving parts too: it lights them)
     const K = power(L), nc = { dirt: 0, cast: false };
     // team light strips: the shed's roof edges, the saw guard's outer rim, the turret's top edge and base, the hopper front
     K.strip(4.6, sx, SH + 0.17, sz + 2.03); K.strip(4.0, sx + 2.33, SH + 0.17, sz, Math.PI / 2);
@@ -100,4 +106,5 @@ export default function (L) {
     K.beacon(tx + 0.75, 2.3, tz - 0.75);
   }
   // ---------------------------------------------------------------- end of power layer
+  W.done();
 }

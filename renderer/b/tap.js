@@ -4,7 +4,9 @@
 // the frame, floodlights, status lights, amber obstruction beacons). Its lights are team-coloured: render one image per
 // team. Base render only.
 import { power } from './powerkit.js';
+import { loop, litMat } from './worklib.js';
 export default function (L) {
+  const W = loop(L); // (the working loop's moving parts: ?part=work&f=k&n=N, and ?part=base without them; ART_GUIDE Batch 84)
   const { box, cyl, hcyl, beam, pipe, hoop, lamp, pointLight, ao, mesh, crystal, rnd, M, THREE, ACCENT, ladder } = L;
   const gun = M.paint('#50565c'), warm = M.paint('#8c8579'), off = M.paint('#c2bcaf');
   const cry = M.crystal('#5440e6', '#2f22a0', 0.3), conduit = M.emit(ACCENT, 2.0);
@@ -36,6 +38,12 @@ export default function (L) {
   for (const s of [-1, 1]) { box(2 * P + 0.4, 0.32, 0.36, gun, cx, H + 0.5, cz + s * P, { dirt: 0 }); box(0.36, 0.32, 2 * P + 0.4, gun, cx + s * P, H + 0.5, cz, { dirt: 0 }); }
   box(2 * P + 0.4, 0.12, 0.08, M.hazard, cx, H + 0.6, cz + P + 0.2, { dirt: 0 });
   hoop(1.0, 0.11, M.emit(ACCENT, 1.4), cx, H + 0.25, cz, { cast: false });
+  if (W.on) {
+    for (let i = 0; i < 3; i++) { // rings of light drawn up the crystal into the frame's own ring
+      const t = W.fr(W.u + i / 3), e = Math.sin(Math.PI * t); W.mv(hoop(1.25 - 0.3 * t, 0.035 + 0.03 * e, litMat(L, '#c9bcff', 3, 0.15 + 1.25 * e), cx, 1.0 + (H - 0.75) * t, cz, { cast: false }));
+    }
+    W.mv(hoop(1.0, 0.13, litMat(L, ACCENT, 2.6, 0.7 + 0.6 * Math.max(0, W.sin(3, 0.1))), cx, H + 0.25, cz, { cast: false }));
+  }
   beam([cx - P, H + 0.66, cz], [cx + P, H + 0.66, cz], 0.18, 0.18, M.steel);
   ladder(cx + P + 0.3, 0.5, H + 0.5, cz + 0.6, { ry: Math.PI / 2 });
 
@@ -51,6 +59,13 @@ export default function (L) {
   box(1.8, 0.14, 2.6, warm, bx, 1.5, bz, { dirt: 0 }); ao(bx, bz, 1.6, 2.4, 0.5);
   pipe([[cx - 0.8, 0.3, cz + 1.7], [cx - 0.8, 0.3, bz - 0.7], [bx + 0.8, 0.3, bz - 0.7]], 0.12, conduit);
   pipe([[cx - 1.9, 0.25, cz - 1.9], [-3.9, 0.25, cz - 1.9], [-3.9, 0.25, bz - 1.2]], 0.15, M.steel);
+  if (W.on) { // charges running down the conduits, to the tank and to the capacitors, whose lights fill up
+    const run = (P, k, s) => { const len = P.slice(1).map((p, i) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1], p[2] - P[i][2])), all = len.reduce((a, b) => a + b);
+      for (let i = 0; i < k; i++) { let d = W.fr(W.u + i / k) * all, j = 0; while (j < len.length - 1 && d > len[j]) d -= len[j++]; const v = d / len[j], p = P[j].map((c, m) => c + (P[j + 1][m] - c) * v); W.mv(L.sphere(s, litMat(L, '#ffffff', 3.4, 1.4), ...p, { cast: false, dirt: 0 })); } };
+    run([[cx + 0.8, 0.3, cz + 1.7], [cx + 0.8, 0.3, tz], [tx - 1.3, 0.3, tz], [tx - 1.3, 1.25, tz]], 3, 0.2);
+    run([[cx - 0.8, 0.3, cz + 1.7], [cx - 0.8, 0.3, bz - 0.7], [bx + 0.8, 0.3, bz - 0.7]], 2, 0.19);
+    [[0.6, -0.7], [0.6, 0.7], [1.0, -0.7], [1.0, 0.7]].forEach(([y, dz], i) => { const on = W.u * 5 > i + 0.5 ? 1.5 : 0.2; W.mv(box(1.0, 0.18, 0.05, litMat(L, '#ddd4ff', 2.6, on), bx, y, bz + dz + 0.52, { cast: false, dirt: 0 })); });
+  }
   // control kiosk (back right)
   box(1.3, 1.6, 1.1, off, 2.9, 0, -3.1); box(1.4, 0.12, 1.2, gun, 2.9, 1.6, -3.1, { dirt: 0 }); ao(2.9, -3.1, 1.3, 1.1, 0.5);
   box(0.7, 0.35, 0.05, M.emit(ACCENT, 1.2), 2.9, 0.95, -2.53, { cast: false });
@@ -91,4 +106,5 @@ export default function (L) {
     K.beacon(3.3, 1.8, -3.4); K.beacon(bx - 0.6, 1.72, bz - 1.0);
   }
   // ---------------------------------------------------------------- end of power layer
+  W.done();
 }

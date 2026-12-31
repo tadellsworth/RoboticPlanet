@@ -4,7 +4,9 @@
 // kiln, a floodlight pole fed by cable, beacons). Its lights are team-coloured: render one image per team. Base render
 // only.
 import { power } from './powerkit.js';
+import { loop, litMat } from './worklib.js';
 export default function (L) {
+  const W = loop(L); // (the working loop's moving parts: ?part=work&f=k&n=N, and ?part=base without them; ART_GUIDE Batch 84)
   const { box, cyl, hcyl, beam, pipe, hoop, lamp, pointLight, ao, mesh, sphere, ladder, catwalk, group, M, THREE, ACCENT } = L;
   const gun = M.paint('#50565c'), off = M.paint('#cfcbc0'), warm = M.paint('#8c8579'), kilnM = M.paint('#7d6a5a', { panelW: 512, panelH: 128 });
   const silo = M.rough('#bdb8ad');
@@ -13,6 +15,12 @@ export default function (L) {
   // rotary kiln: inclined along x, three piers with tyre rings
   const kz = 1.0, ky = 1.55, KL = 7.0, tilt = 0.06;
   const k = hcyl(0.72, KL, kilnM, -0.1, ky, kz, { axis: 'x', seg: 40 }); k.rotation.z = tilt;
+  { // the drum turns: ten ribs along it and the girth gear's teeth, on by one a loop (seamless)
+    const g = L.group(-0.1, ky, kz); g.rotation.z = tilt; const r = L.group(0, 0, 0); g.add(r); r.rotation.x = W.u * Math.PI / 5;
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, c = L.group(0, 0, 0); r.add(c); c.rotation.x = a; box(KL - 0.3, 0.09, 0.13, M.steel, 0, 0.7, 0, { parent: c, dirt: 0 }); }
+    for (let i = 0; i < 20; i++) { const c = L.group(0, 0, 0); r.add(c); c.rotation.x = i * Math.PI / 10; box(0.24, 0.14, 0.12, M.paint('#5b8d8b', { rivets: false }), 1.3, 0.94, 0, { parent: c, dirt: 0 }); }
+    W.mv(k, g);
+  }
   for (const x of [-2.4, 0, 2.4]) {
     const y = ky + x * Math.tan(tilt);
     box(0.9, y - 0.55, 1.4, M.concrete, x - 0.1, 0, kz); mesh(new THREE.TorusGeometry(0.8, 0.11, 10, 40), M.steel, x - 0.1, y, kz, { ry: Math.PI / 2, dirt: 0 });
@@ -24,7 +32,8 @@ export default function (L) {
   // firing hood at the low end with the kiln's glow, clinker cooler below
   const hx = -3.95;
   box(1.2, 2.5, 1.9, gun, hx, 0, kz); box(1.3, 0.16, 2.0, warm, hx, 2.5, kz, { dirt: 0 });
-  box(0.8, 0.8, 0.06, M.emit(ACCENT, 2.6), hx, 1.15, kz + 0.96, { cast: false });
+  if (!W.base) W.mv(box(0.8, 0.8, 0.06, W.on ? litMat(L, ACCENT, 2.6, 1 + 0.22 * W.sin(1) + 0.18 * W.sin(3, 0.2)) : M.emit(ACCENT, 2.6), hx, 1.15, kz + 0.96, { cast: false }));
+  if (W.on) for (let i = 0; i < 5; i++) { const t = W.fr(W.u + i * 0.2), x = hx - 0.28 + 0.14 * i; W.mv(box(0.05, 0.05, 0.05, litMat(L, '#ffd08a', 3, 1.2 * (1 - t)), x + 0.2 * t * Math.sin(i * 7), 1.5 + 0.9 * t, kz + 1.05 + 0.35 * t, { cast: false, dirt: 0 })); }
   box(0.95, 0.12, 0.08, M.hazard, hx, 2.05, kz + 0.97, { dirt: 0 });
   cyl(0.3, 1.4, M.steel, hx, 2.66, kz - 0.3, { soot: 0.6 });
   pointLight(ACCENT, 12, hx + 0.2, 1.2, kz + 1.8, 4);
@@ -51,9 +60,8 @@ export default function (L) {
   beam([-2.9, 5.0, -3.1], [-0.9, 5.0, -3.1], 0.5, 0.18, M.grating);
   pipe([[-0.9, 4.4, -2.3], [-0.9, 4.4, -1.4], [2.4, 4.4, -1.4], [tx - 0.75, 4.4, tz - 0.4]], 0.14, M.steel);
   ladder(-2.0, 0, 4.9, -2.2);
-  // ================================================================ power layer (lights and electricity), base render only
-  const PART = new URLSearchParams(location.search).get('part');
-  if (!PART || PART === 'base') {
+  // ================================================================ power layer (lights and electricity)
+  { // (in the layer of moving parts too: it lights them)
     const K = power(L), nc = { dirt: 0, cast: false };
     // team light strips: the preheater tower's roof edges and front corner, the firing hood's eaves, a ring at each
     // silo's shoulder, along the silo bridge
@@ -86,4 +94,5 @@ export default function (L) {
     for (const x of [-2.9, -0.9]) K.beacon(x, 5.27, -3.1);
   }
   // ---------------------------------------------------------------- end of power layer
+  W.done();
 }

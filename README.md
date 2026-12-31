@@ -4994,7 +4994,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   feeds and what feeds it; the belts are drawn over the gap between buildings, a crate riding across with each good
   (`drawFeeds`, `drawFeedLink`). The AI puts its factories beside their suppliers (`AI_FEED` in `aiSearchSpot`).
   **Smoke:** trucks emit faint diesel puffs, with at most 48 active at once, and working buildings smoke and steam from their chimneys (`vehicleSmoke`, `buildingSmoke` in
-  `js/render.js`; the points are in `art/emitters.js`). The Generator plays its working loop (`generator-work-0…7`).
+  `js/render.js`; the points are in `art/emitters.js`). The Generator plays its working loop (`generator-work-0…7`), and so do the Foundry, Chip Fab, Armory,
+  Munitions Plant, Kiln, Ore Mine, Quarry, Crystal Tap and Harvester (ART_GUIDE Batch 84; 8 to 24 frames, `WORK_LOOPS`).
   Balance (`fuelprobe.js` AI games over every map shape, 45 minutes): colonies use a bit over half the Fuel they make,
   Fuel Stations stand dry about 2% of the time and trucks run empty almost never; trucks take about a tenth of the
   Fuel, a Generator a fifth where there is one.
@@ -5364,6 +5365,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     against 40 when told to Defend that line, and the enemy lost more. The Bulwarks' stand made no difference to that count.
   - **Escort** (goal `escort`, `cmdEscort`, numbers in `CMD.escort`): `cmdRoad` finds the road or track along the points clicked (`ord.rt`, every `step` tiles). Parties of about `party` go up and down a stretch each. A band within `see` tiles is met by
     `answer` times its strength, nearest first: they draw up on the route, and go at it once `edge` times as strong. *Measured* (8 games, three raids each from both sides of a 42-tile road): 8 of 336 road tiles were lost, 76 on Patrol, 35 with a line drawn along it.
+  - **Defend an area** (goal `area`, `cmdArea`, numbers in `CMD.area`): `ord.pts` is a circle (its middle and a tile of its edge) or the corners of a drawn shape, at most `pts`. `cmdAreaOf` works out the ground in it (kept outside the state),
+    `cmdAreaFit` says why one can't be. Parties of about `party`, one for each `room` tiles, stand spread evenly over it (`cmdAreaSpots`). What comes within `see` tiles is met as on an Escort: both use `cmdWard`. Picked in `js/armies.js`
+    (`cmdAreaRing`, `cmdAreaDrawn`: a drag's outline in as few corners as keep its shape), drawn by `wmArea`.
   - **Harass** (`cmdHarass`, numbers in `CMD.harass`): the army waits at its muster and goes out in packs (`ord.pk`), each
     with its own way and spot. `cmdPrey` gathers what a raid is worth (`cmdPrize`: a building's cost and use; Haulers and
     the like; road, track and pipe tiles) into spots, leaves out what guns cover or a guard of `dare` times the pack's
@@ -10126,7 +10130,7 @@ node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
-node tools/commander-orders-test.js         # the strength check, Fall back to a line, Escort (20 s)
+node tools/commander-orders-test.js         # the strength check, Fall back to a line, Escort, Defend an area (20 s)
 node tools/commander-orders-e2e.js [outDir] # the same three by clicking (browser)
 node tools/commander-regroup-test.js        # Push: robots rejoin the fight, short retreats, supplies, armies at one target together (10 s)
 node tools/commander-front-test.js [1,2,...]   # lines that read the ground, Defend a front
