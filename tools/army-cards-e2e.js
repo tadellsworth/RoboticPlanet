@@ -209,7 +209,14 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const b2 = await box('#agcards .agcard[data-g="3"] .ag-name'), to = await where(E[0], E[1]);
   await page.mouse.move(b2.x + 5, b2.y + 8); await page.mouse.down(); await page.mouse.move(b2.x - 60, b2.y + 40, { steps: 3 }); await page.mouse.move(to[0], to[1], { steps: 3 }); await page.mouse.up();
   check('a card dragged onto the map sends the army', await page.evaluate(() => agByN(3).ord.k === 'attack' && Math.hypot(agByN(3).ord.pts[0][0] - getE(E2E.E).x, agByN(3).ord.pts[0][1] - getE(E2E.E).y) < 3), await page.evaluate(() => agByN(3).ord));
-  await page.evaluate(() => { const u = agMembers(agByN(1))[0]; act('command', [[u.id], { i: Math.floor(u.x) + 1, j: Math.floor(u.y) }]); refreshAgCards(); });
+  // One robot of it ordered away: it steps out, the rest carry on, and Bring back sends it back.
+  const one = await page.evaluate(() => { const g = agByN(1), us = agMembers(g), u = us[0]; act('command', [[u.id], { i: Math.floor(u.x) + 1, j: Math.floor(u.y) }]); selectBots([], false); refreshAgCards(); return { n: us.length, now: agMembers(g).length, p: g.paused }; });
+  check('one robot ordered away steps out; the card offers Bring back', one.now === one.n - 1 && !one.p && /Bring 1 back/.test((await text('.agcard[data-g="1"]'))[0]), [one, await text('.agcard[data-g="1"]')]);
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: `${out}/bring-back.png` });
+  await page.click('.agcard[data-g="1"] [data-a="callin"]');
+  check('Bring back: it is in the army again', await page.evaluate((n) => agMembers(agByN(1)).length === n && !agOuts(agByN(1)).length, one.n), null);
+  await page.evaluate(() => { const us = agMembers(agByN(1)), u = us[0]; act('command', [us.map((v) => v.id), { i: Math.floor(u.x) + 1, j: Math.floor(u.y) }]); refreshAgCards(); });
   check('an order of yours: the card says so, with Resume', /^1 \| 1st \| Your orders \|.*Commander paused \| Resume/.test((await text('.agcard[data-g="1"]'))[0]), await text('.agcard[data-g="1"]'));
   await page.waitForTimeout(450); // (for 0.4 s after a card was dragged the column takes no click: AGK.noClick)
   await page.click('.agcard[data-g="1"] [data-a="back"]');

@@ -14360,7 +14360,7 @@ function openAgSheet(g) {
     <div class="ag-row ag-beh" id="ag-rels"><span class="label-note">Reload rotation:</span><button class="btn small" id="ag-rel-1" data-v="1">On</button><button class="btn small" id="ag-rel-0" data-v="0">Off</button></div>
     <div class="ag-row ag-beh" id="ag-sts"><span class="label-note">Stance:</span>${AGROUP.stances.map((v) => `<button class="btn small" id="ag-st-${v}" data-v="${v}">${AG_STANCE_NAMES[v]}</button>`).join('')}</div>
     <p class="hint" id="ag-beh-how"></p>
-    <div class="army-cmds"><button class="btn primary" id="ag-resume">Back to order</button><button class="btn" id="ag-select">Select</button><button class="btn" id="ag-goto">Go to</button><button class="btn" id="ag-home">Set home</button><button class="btn danger" id="ag-disband">Disband</button></div>`);
+    <div class="army-cmds"><button class="btn primary" id="ag-resume">Back to order</button><button class="btn primary" id="ag-callin" hidden>Bring back</button><button class="btn" id="ag-select">Select</button><button class="btn" id="ag-goto">Go to</button><button class="btn" id="ag-home">Set home</button><button class="btn danger" id="ag-disband">Disband</button></div>`);
   $('ag-name-in').value = g.name;
   $('ag-name-in').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('ag-name').click(); } if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); } };
   const G = () => agById(g.id);
@@ -14389,6 +14389,7 @@ function openAgSheet(g) {
   for (const b of $('ag-rets').querySelectorAll('[data-v]')) b.onclick = () => beh([+b.dataset.v, null, null], (q, B) => (B.ret ? `The ${q.name}'s units go for repairs below ${B.ret}% health.` : `The ${q.name}'s units keep fighting even when badly damaged.`));
   for (const b of $('ag-rels').querySelectorAll('[data-v]')) b.onclick = () => beh([null, +b.dataset.v, null], (q, B) => (B.rel ? `The ${q.name} restocks Ammo a few at a time.` : `The ${q.name}'s units each go for Ammo when they run out.`));
   for (const b of $('ag-sts').querySelectorAll('[data-v]')) b.onclick = () => beh([null, null, b.dataset.v], (q, B) => `The ${q.name}: ${AG_STANCE_NAMES[B.st]}.`);
+  $('ag-callin').onclick = () => { const q = G(); if (q) { sfx('order'); act('agBack', [q.id], (n) => { if (n) toast(`${robotsWord(n)} on the way back to the ${q.name}.`, 'good'); refreshAgSheet(); refreshAgCards(); }); } };
   $('ag-resume').onclick = () => { const q = G(); if (q) { sfx('order'); act('agResume', [q.id], () => { toast(`The ${q.name} is back on its order.`, 'info'); refreshAgSheet(); }); } };
   $('ag-select').onclick = () => { const q = G(); if (q) { closeSheet(); AGK.tapN = 0; agCardTap(q.n); } };
   $('ag-goto').onclick = () => { const q = G(); if (q) { sfx('click'); agCenter(q); } };
@@ -14441,6 +14442,7 @@ function refreshAgSheet() {
   set('ag-beh-how', cmdOn(g) ? (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station, then back to the commander's gathering point. ` : 'Retreat off: they keep fighting even when badly damaged. ') + 'The rest (reloading, when to shoot, when to pull back) is up to the commander.' : (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station and comes back repaired${noRep ? ' (you have none yet: build one, or they keep fighting)' : ''}. ` : 'Retreat off: they keep fighting even when badly damaged. ') +
     (B.rel ? 'Reload rotation: low on Ammo, they restock a few at a time, never more than a third at once. ' : 'Reload rotation off: each goes for Ammo when it runs out. ') + AG_STANCE_HOW[B.st]);
   $('ag-resume').hidden = !g.paused;
+  { const n = agOuts(g).length; $('ag-callin').hidden = !n; set('ag-callin', `Bring ${n} back`); }
   const arm = UI.agDisbandArm && performance.now() - UI.agDisbandArm < 3000;
   set('ag-disband', arm ? 'Tap again to disband' : 'Disband');
   // Follow: which group, when there's a choice.

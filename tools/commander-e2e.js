@@ -110,8 +110,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.screenshot({ path: `${out}/commander-7-strike.png` });
   check('the card says what it is doing', await page.evaluate(() => document.querySelector('#agcards .agcard[data-g="1"] .ag-doing').textContent === armySay(agByN(1), agStats(agByN(1)))), await page.evaluate(() => [agDoing(agByN(1)), document.querySelector('#agcards .agcard[data-g="1"]').textContent]));
   check('the Outpost is taken', await run(240, 'getE(E2E.E) && (getE(E2E.E).dead || getE(E2E.E).owner === ME)'), await page.evaluate(() => [agByN(1).ord, agDoing(agByN(1))]));
-  // Hands on: an order of yours pauses it, Back to order brings them back, Dismiss leaves a group on Hold.
-  await page.evaluate(() => { const g = agByN(1), u = agMembers(g)[0]; ORDERS.command(ME, [u.id], { i: Math.floor(u.x) + 1, j: Math.floor(u.y) }); });
+  // Hands on: an order of yours to the army pauses it, Back to order brings them back, Dismiss leaves a group on Hold.
+  await page.evaluate(() => { const g = agByN(1), us = agMembers(g), u = us[0]; ORDERS.command(ME, us.map((v) => v.id), { i: Math.floor(u.x) + 1, j: Math.floor(u.y) }); });
   check('an order of yours pauses it', await page.evaluate(() => agByN(1).paused === 1 && /Paused/.test(agDoing(agByN(1)))), await page.evaluate(() => [agByN(1).paused, agDoing(agByN(1))]));
   await page.evaluate(() => { UI.paused = false; refreshAgCards(); });
   await page.click('#agcards .agcard[data-g="1"]', { button: 'right' });

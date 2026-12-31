@@ -20,6 +20,8 @@
 const NEWS = [
   { at: '2026-12-30', when: 'December 30', title: 'The Ironback, the Murmur remade, new commanders, skins and The Sunlit Reef', items: [
     ['The Ironback', 'A slow siege tank that climbs cliffs, worth about nine warbots. It costs 16 Titanium: turn Titanium on in Custom Game, or play the mission Ironback.', { card: 'juggernaut', name: 'Ironback', line: 'A siege tank that climbs cliffs' }],
+    ['Stop a nuclear launch', 'Destroy a Nuclear Silo while the missile is still in it and the launch is canceled. You have 20 seconds.', 'small'],
+    ['Borrow a robot from an army', 'Give up to half an army your own order and the rest carry on with their commander. Press Bring back on its card to return them.', 'small'],
     ['Swap two buildings', 'Move a building onto another of yours and they trade places. It is free, and both keep working until they switch.', 'small'],
     ['The Herald rushes', 'On Warlord, with two colonies and the bases close, a Herald sends about 20 warbots at your Command Base between minutes 3 and 8. Build guns there early.', 'small'],
     ['Clearer advice on roads to the Underway', 'When your tunnel has road but does not join your base to the way down, the game now says so.', 'small'],

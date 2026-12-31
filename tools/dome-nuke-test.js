@@ -33,6 +33,20 @@ const scene = (dome) => `
   const left = S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && dist(b.x, b.y, cx, cy) <= NUKE.radius && !BDEFS[b.type].dome).length;
   return { domeUp: D ? true : null, domeDead: D ? !!D.dead : null, was, left, rads: (S.rads || []).length, h: hashState(), msg: (S.players[0].msgs || []).slice(-3) };
 `;
+// A Silo destroyed during the countdown takes its missile with it; one destroyed after liftoff doesn't stop it.
+for (const [when, stops] of [[5, true], [19, true], [22, false]]) {
+  const r = run(mk(), `
+    newGame({ seed: 7, mode: 'versus', players: 2, size: 1, murmur: 'off', nuke: true, events: false });
+    for (const P of S.players) P.aiT = 1e9;
+    const L = getE(S.players[1].lander); let B = null;
+    for (let d = 3; d < 9 && !B; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) if (!B) B = preBuild(1, 'nukesilo', L.x + dx, L.y + dy, {}) || null;
+    B.built = true; B.armed = 1;
+    const tx = L.x, ty = L.y, near = S.bots.length; fireNukeAt(B, tx, ty); startEvac(1);
+    const go = (s) => { for (let k = Math.round(s / SIM_STEP); k--;) simStep(SIM_STEP); };
+    go(${when}); const n = S.missiles.length; destroyBuilding(B, true); const after = S.missiles.length, evac = (S.evac[1] || []).length;
+    go(31 - ${when}); return { n, after, evac, blasts: (S.blasts || []).length, msg: S.missiles.length };`);
+  check(`Silo destroyed ${when} s into the launch: ${stops ? 'the launch is canceled, no blast, the evacuation over' : 'the missile in the air still lands'}`, r.n === 1 && (stops ? r.after === 0 && r.evac === 0 && r.blasts === 0 : r.after === 1 && r.blasts === 1), r);
+}
 {
   const r = run(mk(), scene(true));
   check(`with a Dome up: it is destroyed by the nuke`, r.domeUp && r.domeDead === true, r);

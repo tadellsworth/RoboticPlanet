@@ -14658,7 +14658,7 @@ function drawNukeFall(ctx, m, f, ox, oy, z) {
 function drawNukeAfter(ctx, ox, oy, z) {
   if (R.nukeAfterS !== S) { R.nukeAfterS = S; R.nukeLive = new Set(); R.nukeGone = []; }
   const live = new Set(S.missiles.filter((m) => m.nuke));
-  for (const m of R.nukeLive) if (!live.has(m)) R.nukeGone.push({ m, end: S.time });
+  for (const m of R.nukeLive) if (!live.has(m) && !m.off) R.nukeGone.push({ m, end: S.time });
   R.nukeLive = live;
   R.nukeGone = R.nukeGone.filter((g) => S.time - g.end < 9 && S.time >= g.end);
   for (const g of R.nukeGone) drawNukeClimb(ctx, g.m, nukePhase({ t: g.m.dur, dur: g.m.dur }).lift, S.time - g.end, ox, oy, z);

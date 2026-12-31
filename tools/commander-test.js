@@ -4,7 +4,7 @@
 //     of the robots given, its numbers, style and share.
 //  2. Push: gathers, marches, attacks together (nobody left out, nobody ahead), takes the target, holds it.
 //  3. Hold: robots stand along the line, meet an attack where it comes, and go back to their places.
-//  4. Taken over: robots given an order obey it and the commander waits; Back to order brings them back.
+//  4. Taken over: an army given an order obeys it and the commander waits; Back to order brings them back.
 //  5. Dismissed: an ordinary group on Hold with the size it had, nothing of the commander's left; any other order does it too.
 //  6. Shares: new robots dealt 50/30/20, garrisons first, a full commander passed over, the last share to the others.
 //  7. Robots dying, all of them; new ones: it starts again. The target gone before it set off. Home colony out of the game.
@@ -159,6 +159,26 @@ function help() {
   check('Hold: robots stand along the line, end to end', r.doing === 'Holding the line' && r.off < 6 && r.most < 2.6 && r.along > 8, r);
   check('an attack is met and beaten', r.dead && /^Fighting off an attack: \d+ against \d+/.test(r.met), r);
   check('nobody chases far past the line; after it they go back to their places', r.out < 9 && r.after === 'Holding the line' && r.along2 > 7, r);
+}
+
+// 4 b. A few robots ordered away: they step out, the commander goes on with the rest, and they come when sent back.
+{
+  const c = mk();
+  const r = run(c, `field(); const us = put(0, 10, F[0], F[1] - 3), gid = ord('agNew', ids(us)), g = agById(gid); ord('agSize', gid, 10);
+    ord('cmdSet', gid, [], 'push', [T], 0, 1); sec(3); const L = getE(S.players[0].lander), s = agSpot(L.x + 4, L.y + 4), A = us.slice(0, 2), o = {}, size = g.size;
+    ord('command', ids(A), { i: s[0], j: s[1] }); o.out = [g.paused, agMembers(g).length, agOuts(g).length, A.every((u) => !u.grp)];
+    sec(12); o.away = A.filter((u) => dist(u.x, u.y, s[0], s[1]) < dist(F[0], F[1] - 3, s[0], s[1]) && !u.grp).length; o.on = [g.ord.k, g.ord.goal, g.paused, agMembers(g).length];
+    const text = serializeGame(), h = hashState(); deserializeGame(text); checkSave(JSON.parse(text)); o.save = hashState() === h; const G = agById(gid), B = agOuts(G); o.kept = B.length;
+    o.sent = ord('agBack', gid); sec(4); o.back = [agMembers(G).length, agOuts(G).length, B.every((u) => u.task && u.task.rally === G.flag), G.size === size, G.paused];
+    ord('command', [B[0].id], { i: s[0], j: s[1] }); ord('agAdd', gid, [B[0].id]); o.add = [agMembers(G).length, agOuts(G).length];
+    ord('command', agMembers(G).slice(0, 6).map((u) => u.id), { i: s[0], j: s[1] }); o.most = [G.paused, agMembers(G).length]; ord('agResume', gid);
+    ord('command', [B[0].id], { i: s[0], j: s[1] }); ord('agDisband', gid); sec(1); o.gone = B[0].grpOut === undefined; return o;`);
+  check('two of ten ordered away leave the army; its commander is not paused', r.out.join() === '0,8,2,true', r);
+  check('they obey, and the commander goes on with the rest', r.away === 2 && r.on.join() === 'cmd,push,0,8', r);
+  check('a save keeps them', r.save && r.kept === 2, r);
+  check('Bring back, and Add, put them in it again', r.sent === 2 && r.back.join() === '10,0,true,true,0' && r.add.join() === '10,0', r);
+  check('more than half ordered: you lead it, and it waits', r.most.join() === '1,10', r);
+  check('an army disbanded forgets them', r.gone, r);
 }
 
 // 4 and 5. Taken over and back; dismissed.
