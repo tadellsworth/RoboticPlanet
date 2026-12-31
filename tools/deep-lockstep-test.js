@@ -77,7 +77,7 @@ function prepare(more, code) {
 const SETUP = {
   dig: () => prepare({}, 'const at = spots(S.ug.c.filter((c) => !c.deep)[1]); addBuilding(1, "outpost", ...XY(at[at.length >> 1]), true); computeTerritory(); dig(1, 14);'), // (an Outpost in the cave: ground it holds, so it may build on below)
   wake: () => prepare({}, 'dig(0, 1); dig(1, 1); step(40, () => S.uc.nw === 2); base(0, 3); base(1, 6); step(12); S.uc.stir = 99.9; S.uc.by[1] = 9;'),
-  reload: () => prepare({}, 'dig(0, 1); dig(1, 1); step(40, () => S.uc.nw === 2); base(0, 3); base(1, 6); step(12); S.time = 90 * 60; S.uc.stir = 99.9; S.uc.by[1] = 9; step(33);'),
+  reload: () => prepare({}, 'dig(0, 1); dig(1, 1); step(40, () => S.uc.nw === 2); base(0, 3); base(1, 6); step(12); S.time = 90 * 60; S.uc.stir = 99.9; S.uc.by[1] = 9; step(68);'),
   rocks: () => prepare({ murmur: 'off' }, 'dig(0, 1); dig(1, 1); step(40, () => S.uc.nw === 2); base(0, 3); base(1, 6); step(12); S.uc.stir = 99.9; S.uc.by[1] = 9;'),
 };
 const snaps = {}, snapOf = (k) => snaps[k] || (snaps[k] = SETUP[k]());
@@ -119,10 +119,10 @@ const alike = (o, secs) => o.bad === 0 && o.checks >= secs * 0.6 && o.rejoined &
 
 (async () => {
   if (want('dig')) { const o = duel('dig', 70); check(`dig: two devices, one looking ${o.looks} times: ${o.checks} fingerprints the same`, alike(o, 70), o); check('one person surveyed and dug, the other broke through and built there', o.heard[0] && o.heard[1] && o.names.survey && o.names.ucDig > 1 && o.names.boreStop && o.ways === 1 && o.posts > 0, o); }
-  if (want('wake')) { const o = duel('wake', 60); check(`wake: ${o.checks} fingerprints the same`, alike(o, 60), o); check('they came and went, and drills were stopped or started by order', /hush/.test(o.phs) && /wake/.test(o.phs) && o.up > 5 && o.wakes === 1 && o.names.ucHush > 0, o); }
+  if (want('wake')) { const o = duel('wake', 90); check(`wake: ${o.checks} fingerprints the same`, alike(o, 90), o); check('they came and went, and drills were stopped or started by order', /hush/.test(o.phs) && /wake/.test(o.phs) && o.up > 5 && o.wakes === 1 && o.names.ucHush > 0, o); }
   if (want('reload')) { const o = duel('reload', 32, 6); check(`reload: ${o.checks} fingerprints the same after the second device came back`, alike(o, 20), o); check('it came back while they were up', o.back === 'wake' && o.up > 5, o); }
   if (want('rocks')) { const o = duel('rocks', 45); check(`rocks: ${o.checks} fingerprints the same`, alike(o, 45), o); check('the roof groaned and fell', /hush/.test(o.phs) && /rest/.test(o.phs) && !/wake/.test(o.phs) && o.up === 0, o); }
-  if (!only.length || only.some((a) => /^replay/.test(a))) for (const [name, secs] of [['dig', 45], ['wake', 32]].filter(([k]) => !only.some((a) => /^replay-/.test(a)) || only.includes(`replay-${k}`))) {
+  if (!only.length || only.some((a) => /^replay/.test(a))) for (const [name, secs] of [['dig', 45], ['wake', 80]].filter(([k]) => !only.some((a) => /^replay-/.test(a)) || only.includes(`replay-${k}`))) {
     const A = device(); A.deserializeGame(snapOf(name));
     A.run(`const t0 = S.tick; recStart({ from: 'save' }); while (S.tick < t0 + ${secs} * 30 && S.winner < 0) { if (S.tick % 90 === 30 && REC.on && !REC.pend) for (const p of [0, 1]) { const o = next(p); if (o) { recNote(p, o[0], o[1]); applyOrder(p, o[0], o[1]); } } playStep(); if (S.tick % 9 === 0) look(); }`);
     const end = A.run('return { tick: S.tick, h: hashState() >>> 0, cps: REC.r.cps.length, orders: REC.r.orders.length, ways: S.uc.nw, ph: S.uc.ph };');

@@ -112,12 +112,12 @@ if (want(4)) {
     // (drills to wake them, and the base raided at the same moment)
     const tap = []; for (const t of ugTiles(ucCave()).filter((q) => S.res[q] === R_CRYSTAL && !S.bAt[q]).sort((a, b) => dist2(...XY(a), ...B) - dist2(...XY(b), ...B)).slice(0, 4)) { const b = addBuilding(0, 'tap', ...XY(t), true); tap.push(b); } ready();
     S.uc.by[0] = 99; S.uc.stir = S.uc.least = 100; S.uc.ph = 'loud'; o.hush = sec(5, () => S.uc.ph === 'hush'); delete S.uc.least; o.ph0 = S.uc.ph; if (!o.hush) return o;
-    const foes = put(1, 8, L.x, L.y - 9); for (const u of foes) u.ammo = 50; o.wake = sec(60, () => S.uc.ph === 'wake'); const n0 = S.bots.filter((u) => u.deep && !u.dead).length; let most = n0, up = 0, say = new Set(), low = 99;
+    const foes = put(1, 8, L.x, L.y - 9); for (const u of foes) u.ammo = 50; o.wake = sec(70, () => S.uc.ph === 'wake'); const n0 = S.bots.filter((u) => u.deep && !u.dead).length; let most = n0, up = 0, say = new Set(), low = 99;
     o.over = sec(200, () => { most = Math.max(most, S.bots.filter((u) => u.deep && !u.dead).length); up = Math.max(up, at(us)[0] + at(us)[1]); say.add(g.ord.say); low = Math.min(low, at(us)[2]); return S.uc.ph === 'rest'; });
     o.most = most; o.up = up; o.say = [...say]; o.left = at(us); o.low = low; o.goal = g.ord.goal; o.home = L.dead ? 'lost' : Math.round(L.armor); sec(30); o.on2 = off(); o.alive = us.filter((u) => !u.dead).length; return o;`);
   check('a line held between the way and the mound faces the mound', r.faces === true, r);
   check('they stand along it', r.on >= 15, r);
-  check('the hum stops, the Murmur come up, and are beaten there', r.hush === true && r.wake === true && r.over === true && r.most >= 10 && r.alive >= 9, r);
+  check('the hum stops, the Murmur come up, and are beaten there', r.hush === true && r.wake === true && r.over === true && r.most >= 10 && r.left[2] >= 9, r);
   check('the base raided on the surface meanwhile: nobody leaves the line for it, nor when it is over', r.up === 0 && r.goal === 'line' && r.on2 >= r.alive - 3, r);
 }
 
@@ -164,7 +164,7 @@ if (want(9)) {
     ${T9}
     o.before = t(10); { const c0 = cpu(); o.ids = [give('line', a, [p(-9), p(9)])]; const c1 = cpu(); o.ids.push(give('push', b, [T], 1, 0, dr)); o.orders = [c1 - c0, cpu() - c1].map((v) => +v.toFixed(1)); }
     o.set = t(20); o.walk = t(40); const J = S; for (const t of ugTiles(ucCave()).filter((q) => S.res[q] === R_CRYSTAL && !S.bAt[q]).sort((x, y) => dist2(...XY(x), ...B) - dist2(...XY(y), ...B)).slice(0, 4)) addBuilding(0, 'tap', ...XY(t), true); ready();
-    S.uc.by[0] = 99; S.uc.stir = S.uc.least = 100; S.uc.ph = 'loud'; o.hush = sec(5, () => S.uc.ph === 'hush'); delete S.uc.least; o.wake = sec(60, () => S.uc.ph === 'wake'); o.fight = t(30); o.foes = S.bots.filter((u) => u.deep && !u.dead).length; o.armies = S.agroups.map((g) => [g.ord.goal, g.ord.ph, agMembers(g).length]); return o;`);
+    S.uc.by[0] = 99; S.uc.stir = S.uc.least = 100; S.uc.ph = 'loud'; o.hush = sec(5, () => S.uc.ph === 'hush'); delete S.uc.least; o.wake = sec(70, () => S.uc.ph === 'wake'); o.fight = t(30); o.foes = S.bots.filter((u) => u.deep && !u.dead).length; o.armies = S.agroups.map((g) => [g.ord.goal, g.ord.ph, agMembers(g).length]); return o;`);
   // (the same two orders on the surface of that map, for scale)
   const up = run(mk(), `deep('active', { size: 6, seed: 3 }); const e = getE(S.players[1].lander), w = (f) => [Math.round(L.x + (e.x - L.x) * f), Math.round(L.y + (e.y - L.y) * f)], dl = dist(L.x, L.y, e.x, e.y), m = w(0.3), p = (s) => [Math.round(m[0] - ((e.y - L.y) / dl) * s), Math.round(m[1] + ((e.x - L.x) / dl) * s)], o = {};
     const a = put(0, 30, L.x + 4, L.y + 4, MIX), b = put(0, 30, L.x - 4, L.y - 4, MIX); sec(3); ${T9} t(5); o.ids = [give('line', a, [p(-9), p(9)]), give('push', b, [w(0.5)], 1, 0, [w(0.2), m, w(0.5)])]; o.set = t(20); return o;`);

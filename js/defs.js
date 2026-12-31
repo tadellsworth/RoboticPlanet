@@ -1943,7 +1943,7 @@ function caveWall(t) { return !!(S && S.cave && S.cave[t] === 2); }
  *   share     caves on each colony's share of the map, by Size; `most` in all
  *   r         a cave's radius (tiles, least and most), least the fewest tiles of floor; apart the rock between caves of a group (2 or 3 lie together, for
  *             tunnels between them); base how far the nearest one keeps from a Command Base, and `near` how far off it is at most
- *   rich      deposits hold this many times a surface one; ore, crystal, stone, uranium the share of the floor they take
+ *   rich      deposits hold this many times a surface one on Abundant, whatever the game's Resources setting (the owner, Dec 30 2026); ore, crystal, stone, uranium the share of the floor they take
  *             (Uranium in a Nuclear race only, as on the surface)
  *   open      on Huge maps and bigger each share has one natural opening; on smaller ones one in `open` games has them.
  *             openLen: as long as a tunnel of that many tiles; openBase how far one keeps from a Command Base

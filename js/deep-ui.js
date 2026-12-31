@@ -88,9 +88,11 @@ function ucxWords(v) {
     if (v.ph === 'hush' || v.ph === 'wake') return { tone: 'red', head: 'Rockfall coming', text: `Rock will fall in ${ucxName()} inside the rings. Move your robots out of them. Stop drills halves the damage.`, time: left };
     if (v.ph === 'rest') return ucxHurt(v, { tone: 'calm', head: UCX_NAME(), text: `The rockfall is over.${left ? ' No more rock will fall for now.' : ''}`, time: left });
   } else {
-    if (v.ph === 'hush') return { tone: 'red', head: 'Murmur attack coming', text: `${mine ? 'Your drilling woke the Murmur' : 'The Murmur are awake'}. They will attack in ${ucxName()}, ${way}.`, time: left, go: ucxRootAt(v) };
+    if (v.ph === 'hush') return { tone: 'red', head: 'Murmur attack coming', text: `${mine ? 'Your drilling woke the Murmur' : 'The Murmur are awake'}. The ground is shaking. They will attack in ${ucxName()}, ${way}.`, time: left, go: ucxRootAt(v) };
     if (v.ph === 'wake') return { tone: 'red', head: `Murmur attack in ${ucxName()}`, text: mine ? `They came ${way} and are attacking what you have there.` : v.held ? `They came ${way}. They attack another colony first, and anything in their way.` : `They came ${way}. They are attacking another colony, not yours.`, time: '', go: ucxRootAt(v) };
-    if (v.ph === 'rest') return ucxHurt(v, { tone: 'calm', head: UCX_NAME(), text: 'The Murmur are gone. The hum is low again.', time: left });
+    const h = ucHarrow(); // (too big for the tunnels: it stays until it is killed)
+    if (h && !v.broken) return { tone: 'red', head: `A Harrow in ${ucxName()}`, text: 'It is too big for the tunnels, so it stays there until you kill it. Railgunners and Torches hurt it most.', time: '', go: ucSaw(ME, tIdx(Math.floor(h.x), Math.floor(h.y))) ? [h.x, h.y] : null };
+    if (v.ph === 'rest') return ucxHurt(v, { tone: 'calm', head: UCX_NAME(), text: h ? 'The Harrow is still there, until you kill it.' : 'The Murmur are gone. The hum is low again.', time: left });
   }
   const end = v.off ? 'rock falls' : 'the Murmur attack', sinks = v.stir > 3 ? (v.off ? ' The strain is going down.' : ' The hum is going down.') : '', tone = v.ph === 'loud' || v.stir >= UC.loud ? 'amber' : '';
   if (v.broken) return ucxHurt(v, { tone, head: UCX_NAME(), text: '', time: '' });
@@ -102,7 +104,8 @@ function ucxWords(v) {
 function ucxHurt(v, w) {
   if (!v.broken) return w;
   const n = v.still, m = v.broken - n, head = n ? `${n} of your drills ${n === 1 ? 'is' : 'are'} broken` : `${m} of your buildings ${m === 1 ? 'is' : 'are'} broken`;
-  return { ...w, tone: 'amber', head, text: `${v.ph === 'rest' ? (v.off ? 'The rockfall is over. ' : 'The attack is over. ') : ''}${n ? `Broken drills don't work until they are repaired${v.mend ? '' : ': Workers are on it'}.${m ? ` ${m} more building${m === 1 ? ' is' : 's are'} badly damaged too, but still ${m === 1 ? 'stands' : 'stand'}.` : ''}` : `Broken guns don't fire until they are repaired${v.mend ? '.' : ': Workers are on it.'}`}` };
+  const over = !v.off && ucHarrow() ? 'The Harrow is still there, until you kill it. ' : v.ph === 'rest' ? (v.off ? 'The rockfall is over. ' : 'The attack is over. ') : '';
+  return { ...w, tone: 'amber', head, text: `${over}${n ? `Broken drills don't work until they are repaired${v.mend ? '' : ': Workers are on it'}.${m ? ` ${m} more building${m === 1 ? ' is' : 's are'} badly damaged too, but still ${m === 1 ? 'stands' : 'stand'}.` : ''}` : `Broken guns don't fire until they are repaired${v.mend ? '.' : ': Workers are on it.'}`}` };
 }
 /** The meter, 0 to 100: the hum, or the strain. In the silence it is empty and dark. */
 function ucxMeter(v) {
@@ -355,7 +358,7 @@ function ucxVein(ctx, q, u, hot) {
 function ucxGround(M, v, all, k) {
   const D = DL.D, P = ucxPlan(), dead = ucxDead(v), W = S.W, know = ugView(D.c) >= 3, w = Math.round(MM.w * k), h = Math.round(MM.h * k); if (!P) return null;
   const F = all ? null : ucxFog(), res = []; if (know) for (const f of D.fields) for (const [x, y] of f.tiles) { const t = (y + D.y0) * W + x + D.x0; if (S.res[t] && (all || ucSaw(ME, t))) res.push(t); }
-  if (know) for (const t of S.uc.ti || []) if (S.res[t] && (all || ucSaw(ME, t))) res.push(t); // (the Titanium: ucTitan)
+  if (know) for (const t of [...(S.uc.ti || []), ...(S.uc.or || [])]) if (S.res[t] && (all || ucSaw(ME, t))) res.push(t); // (the Titanium and the Ore: ucTitan, ucOre)
   const key = [w, h, M.s, dead, know, F ? F.key : 'all', S.roadVer, res.length].join(), Q = D.mini || (D.mini = { c: document.createElement('canvas'), key: '' }); if (Q.key === key) return Q.c;
   Q.key = key; Q.c.width = w; Q.c.height = h; const ctx = Q.c.getContext('2d'), u = 1 / M.s;
   ctx.setTransform(k * M.s, 0, 0, k * M.s, -k * M.s * M.x, -k * M.s * M.y); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(P, D.x0, D.y0, D.w, D.h);

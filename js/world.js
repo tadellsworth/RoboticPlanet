@@ -9314,8 +9314,9 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (u.task?.type === 'harrow') {
       const t = u.task;
       if (u.type !== 'harrow' || !Number.isInteger(t.p) || !o.players[t.p] || !['up', 'go', 'slam'].includes(t.ph) || !['born', 'slamAt'].every((k) => Number.isFinite(t[k]))) bad();
-      for (const k of ['tb', 're', 'pi', 'hit', 'miss']) if (t[k] != null && !Number.isFinite(t[k])) bad();
-      if (t.path != null && !(Array.isArray(t.path) && t.path.length <= o.W * o.H && t.path.every((q) => Number.isInteger(q) && q >= 0 && q < o.W * o.H))) bad();
+      for (const k of ['tb', 're', 'pi', 'hit', 'miss', 'rest']) if (t[k] != null && !Number.isFinite(t[k])) bad();
+      if (t.dp != null && !(t.dp === 1 && o.uc && o.uc.open)) bad();
+      if (t.path != null && !(Array.isArray(t.path) && t.path.length <= o.terrain.length && t.path.every((q) => Number.isInteger(q) && q >= 0 && q < o.terrain.length))) bad();
     } else if (u.type === 'harrow' && u.task != null) bad();
     // A Lantern (LANTERN): its colony, the building it's after, its phase and the ones it has drained; how high it is.
     if (u.type === 'lantern' ? !(obj(u.task) && u.task.type === 'lantern' && o.players[u.task.p] && ['go', 'down', 'feed', 'up'].includes(u.task.ph) && Number.isSafeInteger(u.task.b) && Number.isFinite(u.task.t) && Array.isArray(u.task.done) && u.task.done.length < 5000 && u.task.done.every(Number.isSafeInteger) && Number.isFinite(u.alt) && u.alt >= 0 && u.alt <= 1) : u.task?.type === 'lantern') bad();
@@ -9783,6 +9784,7 @@ function deserializeGame(json) {
     // (The load's own count of the land is not a change of land: the AI's "no spot found" notes, which hold only while the land is as it was, keep holding, as in a game that wasn't saved.)
     for (const P of S.players) if (P.noSpot) for (const k in P.noSpot) if (P.noSpot[k] && P.noSpot[k].ver === terrWas) P.noSpot[k].ver = S.territoryVer;
     if (S.uc && S.uc.open && !S.uc.ti) ucTitan(); // (a save whose Underway was open before it had Titanium)
+    if (S.uc && S.uc.open && !S.uc.or) ucEnrich(); // (... or before it had Ore)
     scarSetup(); // (a save from before War scars: Full from here on, its land unscarred)
   } catch (e) { S = prev; throw e; }
   return S;
