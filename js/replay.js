@@ -280,6 +280,7 @@ function rpApply() {
       else if (name === '~boost' && typeof boostRival === 'function' && S.players[args[0]] && typeof args[1] === 'string') boostRival(args[0], args[1]);
       else if (name === '~back' && typeof comeBack === 'function' && S.players[args[0]] && (args[1] === 'land' || args[1] === 'take')) comeBack(args[0], args[1], !!args[2]);
       else if (name === '~truce' && typeof setTruce === 'function') setTruce(!!args[0]);
+      else if (name === '~nukes' && typeof setNukes === 'function') setNukes(!!args[0]);
       else if (name === '~ban' && typeof setBan === 'function' && ownKey(BOTS, args[0])) setBan(args[0], !!args[1]);
     } catch (e) { /* (a bad one is dropped, as applyOrder drops a bad order) */ }
   }

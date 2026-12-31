@@ -2502,6 +2502,20 @@ in the caves (js/lamps.js), the owner's pick of three looks each (A for both). T
 panels; the Farm Lamp is a round bed of crops under one big warm lamp on an arm. Scene `renderer/b/growlight.js` (`k=grove|farm`, `v=a|b|c`).
 From renderer/: `bash tools/render_lamps.sh && python3 tools/install_lamps.py`. Their light on the cave floor is drawn by the game.
 
+### Batch 83: a building going up (installed)
+
+The owner's look A, "Assembly" (`js/buildsite-ui.js`): the site's pad and materials, the finished building rising over it (its red steel frame first, then
+its walls: both made by the game from the building's own picture), a scaffold in front and a crane that swings beams in. Scene `renderer/b/site.js` (`part=base|crane|scaf`,
+`swing=` degrees, `load=0`, `lv=1..3`; without `part`, the old whole site, `site@T`, still used by buildings of another shape). From renderer/:
+`bash tools/render_site.sh out/site <day|morning|evening|night>` for each time, then `python3 tools/install_site.py out/site`. In `buildings/`, in a
+building's usual frame (scale 1.4, anchor [0.5, 0.615]).
+
+| Key | What |
+|---|---|
+| `site-base@0`, `site-base@1` | The pad with its slab, rebar, beams, blocks and pipes, for each team (512 px) |
+| `crane-1-f0` … `f9`, `crane-0-f0` … `f9` | The crane alone, its jib turned 0 to 54 degrees to the front, with a beam on the hook and without (320 px) |
+| `scaf-1`, `scaf-2`, `scaf-3` | The scaffold alone, one to three levels high (320 px) |
+
 ### Batch 82: the carts of Machine Parts (installed)
 
 What an Ore Mine, Quarry, Harvester or Crystal Tap that runs on Machine Parts sends out to dig (`partsCart`, js/parts.js): the owner's look A of three, a

@@ -6688,6 +6688,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (!def.lift && S.players[owner] && S.players[owner].ai && typeof aiOnLiftLine === 'function' && aiOnLiftLine(owner, t)) return { ok: false, reason: 'That is on its Orbital Lift\'s fall line.' };
   if (def.coreworks && !(typeof coreOpen === 'function' && coreOpen())) return { ok: false, reason: 'It needs a Harrow\'s core, and those are in the Underway: with the Murmur on, open the way down first.' };
   if (def.nuke && !nukeOn()) return { ok: false, reason: 'Only in a Nuclear race.' };
+  if (def.nukeSilo && S.nukesOff) return { ok: false, reason: 'Nukes are switched off (Boosts).' };
   const ban = worldBan(type, t) || (S.ocean ? seaPlaceWhy(owner, type, t) : ''); // (The Gray Sound: what needs air, and what can't be under glass)
   if (ban) return { ok: false, reason: ban };
   if (def.wpump && !tfSides(t).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]))) return { ok: false, reason: 'A Water Pump goes on the shore, right beside water (a lake, the sea or a canal).' };

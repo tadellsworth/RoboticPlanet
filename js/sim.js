@@ -20022,8 +20022,29 @@ function missileImpact(m) {
 
 /* ------------------------------------------------------------------ nuclear race */
 
+/** Can the hidden menu switch nukes in this game? '' or why not. */
+function nukeSwitchOff() { return !S || S.mission || S.scen || S.contingency || S.vf || S.hollow || S.watch ? 'Not in this kind of game.' : ''; }
+/** May anyone build and launch nuclear missiles now? (A Nuclear race, and not switched off in the hidden menu: S.nukesOff.) */
+function nukesLive() { return nukeOn() && !S.nukesOff; }
+/**
+ * The hidden menu's Nukes switch, for everyone. Off: no new Nuclear Silos, none assembles or launches, a launch still in its silo is called off
+ * (the missile stays there, ready), one already in the air comes down. On: as before, or a Nuclear race from now on in a game without. '' or why not.
+ */
+function setNukes(on) {
+  const why = nukeSwitchOff();
+  if (why) return why;
+  if (nukesLive() === !!on) return '';
+  S.truced = true; // (no records from this game: metaAssisted)
+  if (on) { delete S.nukesOff; S.settings.nuke = true; return ''; }
+  S.nukesOff = true;
+  for (const m of S.missiles.filter((q) => q.nuke && !nukeAway(q))) { const b = getE(m.from); if (b && !b.dead) { nukeScrub(b, true); b.armed = 1; } }
+  for (const P of S.players) { if (P.megaPick === 'nuke') { delete P.megaPick; delete P.megaTry; } delete P.nukeSave; delete P.nukeReady; }
+  return '';
+}
+
 /** A Nuclear Silo assembles its missile once all the parts are in, then waits to be fired. */
 function updateNukeSilo(b, dt) {
+  if (S.nukesOff) { b.status = 'Nukes are switched off (Boosts)'; b.working = false; return; }
   if (b.armed) { b.status = 'Nuclear missile ready to fire'; return; }
   const missing = Object.keys(NUKE.parts).filter((g) => (b.stock[g] || 0) < NUKE.parts[g]);
   if (missing.length) {
@@ -20045,6 +20066,7 @@ function updateNukeSilo(b, dt) {
 /** Can this Nuclear Silo fire at tile (i, j)? '' if so, otherwise why not. */
 function nukeBlocked(silo, i, j) {
   if (!silo || silo.dead || !silo.built) return 'That Silo is gone.';
+  if (S.nukesOff) return 'Nukes are switched off (Boosts).';
   if (!silo.armed) return 'No nuclear missile yet: it needs 6 Enriched Uranium, 4 Alloy and 2 Chips, then a minute to assemble.';
   if (!inMap(i, j)) return 'Off the map.';
   if (dist(silo.x, silo.y, i, j) > NUKE.range) return `Out of range: nuclear missiles reach ${NUKE.range} tiles.`;
@@ -20080,12 +20102,13 @@ function fireNukeAt(silo, i, j) {
 /** Has nuclear missile m left its Silo? (NUKE_LAUNCH s before impact: drawNukeFlight shows it so.) */
 function nukeAway(m) { return m.dur - m.t <= Math.min(NUKE_LAUNCH, m.dur * 0.5); }
 /** Nuclear Silo b is destroyed: a missile still in its shaft is lost with it, the launch called off (the owner, Dec 30 2026). One in the air flies on. */
-function nukeScrub(b) {
+function nukeScrub(b, quiet) {
   const off = S.missiles.filter((m) => m.nuke && m.from === b.id && !nukeAway(m));
   if (!off.length) return;
   for (const m of off) m.off = 1; // (no smoke of a climb: drawNukeAfter)
   S.missiles = S.missiles.filter((m) => !off.includes(m));
   for (const m of off) if (S.evac) for (const p in S.evac) if (!S.missiles.some((n) => n.nuke && n.x1 === m.x1 && n.y1 === m.y1)) S.evac[p] = (S.evac[p] || []).filter((e) => e.x !== m.x1 || e.y !== m.y1);
+  if (quiet) return; // (switched off in the hidden menu: setNukes)
   for (const P of S.players) if (!P.absent && !P.out) {
     if (P.id === b.owner) postMsg(P.id, 'Launch canceled: your Nuclear Silo was destroyed with the missile still in it.', b.x, b.y, 'bad');
     else postMsg(P.id, `Nuclear launch canceled: ${playerName(b.owner)}'s Silo was destroyed before liftoff.`, b.x, b.y, 'good');
@@ -42659,7 +42682,7 @@ function staffAsk(p, F, silo, n) {
     if (!s || s.dead || s.owner !== p || !s.armed || !e || e.dead || !foes(e.owner, p)) delete F.nk;
     return;
   }
-  if (!silo || n % 15 !== 0 || (F.nkT || 0) > S.time || !nukeOn()) return;
+  if (!silo || n % 15 !== 0 || (F.nkT || 0) > S.time || !nukesLive()) return;
   const R2 = NUKE.radius * NUKE.radius, F2 = RAD.nuke.r * RAD.nuke.r;
   let best = null, bs = STAFF.nukeWorth;
   for (const c of S.buildings) {

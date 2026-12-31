@@ -1156,7 +1156,7 @@ function aiThink(p) {
     const k = plan.findIndex(([t]) => t === 'depot'); // (after the first Generator, where the Missile Factory used to stand in the plan)
     const nuke = [];
     if (goodTotal(p, 'uranium') > 0 || me.some((b) => b.type === 'mine' && reachableRes(b.x, b.y, BDEFS.mine.radius, R_URANIUM) > 0)) nuke.push(['reactor', 1]);
-    if (counts.reactor && goodTotal(p, 'fissile') + goodTotal(p, 'uranium') / 2 >= 2 && P.megaPick !== 'lance' && P.megaPick !== 'sunder') nuke.push(['nukesilo', 1]); // (not when it chose the Lance: aiMegaPick)
+    if (counts.reactor && goodTotal(p, 'fissile') + goodTotal(p, 'uranium') / 2 >= 2 && P.megaPick !== 'lance' && P.megaPick !== 'sunder' && !S.nukesOff) nuke.push(['nukesilo', 1]); // (not when it chose the Lance: aiMegaPick)
     plan = plan.slice(0, k).concat(nuke, plan.slice(k));
   }
   // Under attack at the front: a Bunker, a Mortar Pit or a Disruptor Tower beside the fort that is being hit
@@ -2170,7 +2170,7 @@ function aiThink(p) {
   //     blast ring of any heading this way.
   if (!few && !heldBack && aiSharp(p) && aiNukeFly(p)) aiNukeForward(p, me); // (AI_NUKE)
   if (aiSharp(p) && P.nukeReady && !me.some((b) => b.type === 'nukesilo' && b.built && b.armed && !b.dead)) delete P.nukeReady; // (fired, or lost)
-  if (nukeOn() && !heldBack) for (const silo of me) if (silo.type === 'nukesilo' && silo.armed && silo.built) aiFireNuke(p, silo);
+  if (nukeOn() && !S.nukesOff && !heldBack) for (const silo of me) if (silo.type === 'nukesilo' && silo.armed && silo.built) aiFireNuke(p, silo);
   if (S.missiles.some((m) => m.nuke) && nukesThreatening(p).some((m) => !evacuating(p, m))) startEvac(p);
   // 4b) Megastructures: the Lance of Corvane (or the nukes), and a Shield Dome when threatened (late in the game).
   aiUranium(p, me, lander, !few && (sites + megaSites < maxSites + 1 || (aiSharp(p) && aiNukeFly(p) && !me.some((b) => !b.built && b.uDig)))); // (AI_NUKE: a site of its own)
@@ -4896,7 +4896,7 @@ function aiMegaMain(p) { const st = S.players[p].style; return st === 'balanced'
 const AI_NUKE = { from: 600, claim: 15, want: 12, reach: 39, look: 5, clear: 7, hold: 0.9, rest: 150, site: 900, siloAt: 2, wait: 900, slow: 210, fortGap: 20, step: 4, score: 20, march: 10, forts: 10 };
 /** Can a nuclear missile of p's ever land on a foe's Command Base in this game? (Not in an endless dust storm, nor with every one of them under a cave roof.) */
 function aiNukeFly(p) {
-  if (!nukeOn() || (modOn('dust') && !ringShape())) return false;
+  if (!nukeOn() || S.nukesOff || (modOn('dust') && !ringShape())) return false;
   return !S.cave || S.players.some((Q) => { const L = !Q.out && !Q.absent && foes(Q.id, p) && !isWild(Q.id) ? getE(Q.lander) : null; return !!L && !L.dead && !caveAt(L.x + 0.5, L.y + 0.5); });
 }
 /** All of p's Uranium, counted in Uranium (an Enriched one is two): in storage, on its way, in its Reactor and in its Nuclear Silo (a finished missile's too). */
@@ -5294,6 +5294,7 @@ function aiMegaPick(p) {
   // (The Lance only with half its cost in hand, the owner's call of Nov 22 2026: chosen without it, 28 rivals in 160
   // games gave up their Silo for a Lance none of them ever placed. Short of it: no choice yet, and the Nuclear Silo
   // plan goes on; once a Silo stands or is going up, the nukes it is.)
+  if (S.nukesOff) return aiHalfway(p, 'lance') ? 'lance' : null; // (nukes switched off in the hidden menu)
   if (score > 0 && !aiHalfway(p, 'lance')) return S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'nukesilo') ? 'nuke' : null;
   return score > 0 ? 'lance' : 'nuke';
 }
