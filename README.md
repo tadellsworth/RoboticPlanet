@@ -4852,6 +4852,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   work in hand (`MOVE_KEEPS`: orders and parts, a Silo's reload, a finished nuclear missile), its armor as it stood, a
   Port's ferry line and stationed warbots, then takes the old one down quietly. Calling the move off, demolishing either
   end or losing the old one takes the site down (`cancelMove`), so no building comes free.
+  **Swapping two:** moved onto another of your finished buildings, the two trade places (`startSwap`, the owner's ask, Dec 30
+  2026). There is no free tile for a site, so each gets a Worker who puts in its usual build time (`b.sw`, the seconds left;
+  `b.moving`, the other one) through the ordinary repair job (`handsWanted`, `swapWork`); both keep working, and once both are
+  ready `finishSwap` puts each where the other stood with `finishMove`. Free, two of the six sites, called off by Cancel swap
+  on either or by losing one. `swapWhy` says why not: each must pass its own placing rules at the other's spot; not two of a
+  kind, nor two-tile buildings or megastructures. Rivals don't swap. Test: `tools/swap-test.js`.
   Megastructures move too, slowly (`MEGA_MOVE`, the owner's call, Dec 10 2026): not while knocked out or offline, nor
   while the Lance or the Ray charges, the Uplink transmits or a climber rides the Lift (`megaMoveWhy`). The site is
   checked with `MOVE_OF` set so the one-per-colony rule in `megaBlocked` doesn't count the one moving (the placing

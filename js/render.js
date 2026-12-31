@@ -11241,8 +11241,24 @@ function refreshOverlay(type) {
     const t = j * S.W + i;
     if ((S.owner[t] === ME || (S.owner[t] < 0 && (inReach(ME, t) || (type === 'outpost' && S.terr && ttyPost(ME, t))))) && asMoving(typeof UI !== 'undefined' && R.mode === 'place' ? UI.moveFrom : 0, () => canPlace(ME, type, i, j, false, BDEFS[type] && BDEFS[type].long && typeof UI !== 'undefined' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift && typeof UI !== 'undefined' ? liftDirOf(UI.liftDir) : undefined)).ok) valid[t] = 1; // (cheap test first: most of the map is out of reach)
   }
+  { const mv = typeof UI !== 'undefined' && R.mode === 'place' && UI.moveFrom ? getE(UI.moveFrom) : null; // (your other buildings it can swap with: startSwap)
+    if (mv && !mv.dead) for (const c of S.buildings) if (c !== mv && !c.dead && c.owner === ME && !swapWhy(ME, mv, c)) valid[tIdx(c.x, c.y)] = 1; }
   if (type === 'viaduct' && S.ocean) for (let t = 0; t < valid.length; t++) if (valid[t] && !seaSpans(ME, t)) valid[t] = 0; // (only the edges of a trench it can cross)
   R.overlay = { type, valid, at: R.time };
+}
+
+/** Your buildings trading places (startSwap): a dashed line between the two, and a bar on each for its Worker's progress. */
+function drawSwaps(ctx, ox, oy, z) {
+  for (const b of S.buildings) {
+    if (b.sw == null || b.dead || b.owner !== ME) continue;
+    const c = swapMate(b); if (!c) continue;
+    const x = ox + (b.x + 0.5) * z, y = oy + (b.y + 0.5) * z, w = z * 0.7, h = Math.max(3, z * 0.07);
+    ctx.save();
+    if (b.id < c.id) { ctx.strokeStyle = PLAYER_COLORS[ME]; ctx.globalAlpha = 0.75; ctx.lineWidth = Math.max(1.5, z * 0.035); ctx.setLineDash([z * 0.14, z * 0.1]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ox + (c.x + 0.5) * z, oy + (c.y + 0.5) * z); ctx.stroke(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = 'rgba(5, 10, 16, 0.8)'; ctx.fillRect(x - w / 2 - 1, y + z * 0.4 - 1, w + 2, h + 2);
+    ctx.fillStyle = PLAYER_COLORS[ME]; ctx.fillRect(x - w / 2, y + z * 0.4, w * (1 - b.sw / (BDEFS[b.type].buildTime || 1)), h);
+    ctx.restore();
+  }
 }
 
 /* ------------------------------------------------------------------ main draw */
@@ -11952,6 +11968,7 @@ function render(dtReal) {
     ctx.globalAlpha = 1;
     ctx.strokeRect(ox + E.i * z + 1, oy + E.j * z + 1, z - 2, z - 2);
   }
+  drawSwaps(ctx, ox, oy, z);
   if (R.ghost && R.ghost.type === 'airfield' && inMap(R.ghost.x, R.ghost.y)) {
     const rwy = runwayDir(ME, R.ghost.x, R.ghost.y);
     if (rwy) { ctx.globalAlpha = 0.7; drawRunway(ctx, ox, oy, z, R.ghost.x, R.ghost.y, rwy, true); ctx.globalAlpha = 1; }

@@ -6946,7 +6946,7 @@ function keepsRoadSide(u, t) {
 
 function siteCount(owner) {
   let n = 0;
-  for (const b of S.buildings) if (!b.dead && b.owner === owner && !b.built && !BDEFS[b.type].prepaid && !BDEFS[b.type].ramp && !BDEFS[b.type].earthwork) n++; // Ramps are part of a path, like roads
+  for (const b of S.buildings) if (!b.dead && b.owner === owner && (b.built ? b.sw != null : !BDEFS[b.type].prepaid && !BDEFS[b.type].ramp && !BDEFS[b.type].earthwork)) n++; // (b.sw: half a swap, startSwap) Ramps are part of a path, like roads
   return n;
 }
 
@@ -8595,6 +8595,7 @@ function destroyBuilding(b, burn, quiet) {
   if (b.type === 'reactor' && b.built && burn && typeof reactorDown === 'function') reactorDown(b);
   if (b.type === 'farmlamp' && b.built) lampOut(b); // (its farm ground goes with it: js/lamps.js)
   // A building on the move: losing the old one calls the move off; a cancelled new site frees the old.
+  if (b.sw != null && b.moving && burn && typeof swapMate === 'function') { const c = swapMate(b); if (c) postMsg(b.owner, `The swap is off: your ${BDEFS[b.type].name} was destroyed.`, c.x, c.y, 'warn'); }
   if (b.moving && typeof cancelMove === 'function') cancelMove(b);
   if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) { o.moving = 0; if (!o.dead && BDEFS[o.type].mega && typeof megaUnpack === 'function' && !megaDark(o)) megaUnpack(o); } b.moveFrom = 0; } // (a megastructure packed up for it goes back to work: MEGA_MOVE)
   // A Refinery destroyed by force explodes: its Crude and Fuel burn in the blast (see fuelBlast).
@@ -9200,6 +9201,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (b.mdAuto != null && !(obj(b.mdAuto) && Object.keys(b.mdAuto).length <= 64 && Object.keys(b.mdAuto).every((k) => /^[0-9]+$/.test(k) && obj(b.mdAuto[k]) && Object.keys(b.mdAuto[k]).every((g) => ownKey(GOOD, g) && Number.isFinite(b.mdAuto[k][g]))))) bad();
     // on the move (startMove): the site going up, the building it moves; a site's own build time (a megastructure's slow move: MEGA_MOVE, a Viaduct's, a Maglev line's)
     for (const k of ['moving', 'moveFrom']) if (b[k] != null && !(Number.isSafeInteger(b[k]) && b[k] >= 0)) bad();
+    if (b.sw != null && !(Number.isFinite(b.sw) && b.sw >= 0)) bad(); // (its half of a swap: startSwap)
     if (b.buildTime != null && !(Number.isFinite(b.buildTime) && b.buildTime >= 0)) bad();
     // a megastructure's state (the Lance: its aim, charge and power; the Shield Dome: its strength): plain numbers and words
     if (b.lAim != null && !(Array.isArray(b.lAim) && b.lAim.length === 2 && Number.isInteger(b.lAim[0]) && Number.isInteger(b.lAim[1]) && b.lAim[0] >= 0 && b.lAim[1] >= 0 && b.lAim[0] < o.W && b.lAim[1] < o.H)) bad();

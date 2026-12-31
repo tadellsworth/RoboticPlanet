@@ -3073,7 +3073,7 @@ function dispatch(p) {
   {
     let builds = 0, runs = 0, urgent = 0, idleW = 0, urgentRow = Infinity;
     for (const b of blds) {
-      if (!b.built ? !b.builder && siteReady(b) : b.fixLeft > 0 && !b.fixer) { if (!(P.danger && dangerAt(p, b.x, b.y) && !braveB(b))) builds++; }
+      if (!b.built ? !b.builder && siteReady(b) : handsWanted(b)) { if (!(P.danger && dangerAt(p, b.x, b.y) && !braveB(b))) builds++; }
       else if (staffable(b) && !stallWhy(b)) { runs++; if (rankOf(b) < 0) { urgent++; if (W && W.order) urgentRow = Math.min(urgentRow, W.idx(wfRowOf(b.type))); } }
     }
     if (builds || runs) {
@@ -3123,7 +3123,7 @@ function dispatch(p) {
   // ...each to the nearest building or repair of ours set to Work under fire that waits for a builder.
   if (braveIdle.length) for (const b of blds) {
     if (!b.uf || !braveIdle.length) continue;
-    const job = !b.built ? (!b.builder && siteReady(b) && b.type !== 'wall' ? 'build' : null) : b.fixLeft > 0 && !b.fixer ? 'fix' : null;
+    const job = !b.built ? (!b.builder && siteReady(b) && b.type !== 'wall' ? 'build' : null) : handsWanted(b) ? 'fix' : null;
     if (!job) continue;
     const at = job === 'build' ? siteWorkAt(b) : b, z = S.zone[tIdx(at.x, at.y)];
     let best = -1, bd = Infinity;
@@ -3429,7 +3429,7 @@ function dispatch(p) {
       if (W.counts[k] >= min) continue;
       if (k === 'pave') { stepPave(min - W.counts[k]); continue; }
       const jobs = k === 'sites' ? blds.filter((b) => !b.built && !b.builder && siteReady(b) && b.type !== 'wall' && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b)))
-        : k === 'repair' ? blds.filter((b) => b.built && b.fixLeft > 0 && !b.fixer && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b)))
+        : k === 'repair' ? blds.filter((b) => b.built && handsWanted(b) && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b)))
           : blds.filter((b) => wfRowOf(b.type) === k && staffable(b) && !stallWhy(b)).sort((a, c) => prioRank(a) - prioRank(c) || rankOf(a) - rankOf(c) || a.born - c.born);
       // (stole: Workers taken off other buildings this pass; later: those of them still on their way out, free next pass)
       let stole = 0, later = 0, none = false;
@@ -3496,7 +3496,7 @@ function dispatch(p) {
     for (const b of blds) {
       if (!idle.length) return true;
       if (W && W.full('repair')) break;
-      if (b.built && b.fixLeft > 0 && !b.fixer && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b))) {
+      if (b.built && handsWanted(b) && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b))) {
         const u = take(b.x, b.y, 'build');
         if (u && nearSoon(u, b)) { idle.push(u); continue; }
         if (u) { assignFix(u, b); if (W && u.task && u.task.type === 'fix') W.add('repair'); }
@@ -4173,15 +4173,19 @@ function assignFix(u, b) {
   if (!goTo(u, b.x, b.y)) cancelTask(u);
 }
 
+/** Does finished building b wait for a Worker: a repair paid for, or its half of a swap (startSwap)? */
+function handsWanted(b) { return (b.fixLeft > 0 || b.sw > 0) && !b.fixer; }
+
 /** A worker repairing a building: walk over, then restore armor until the paid repair is done. */
 function doFix(u, t, dt) {
   const b = getE(t.bld);
-  if (!b || b.dead || !b.built || b.owner !== u.owner || !(b.fixLeft > 0)) { cancelTask(u); return; }
+  if (!b || b.dead || !b.built || b.owner !== u.owner || !(b.fixLeft > 0 || b.sw > 0)) { cancelTask(u); return; }
   if (t.phase === 'go') {
     if (moveAlong(u, dt)) t.phase = 'work';
     return;
   }
   if (mustRecharge(u) || headBack(u, t)) { cancelTask(u); if (!mustRecharge(u)) goCharge(u); return; }
+  if (!(b.fixLeft > 0)) { swapWork(u, b, dt); return; } // (trading places with another building: startSwap)
   const full = armorMax(b); // (a defence refitted to Mk III has more: REFITS.defence)
   if (b.sg && b.armor <= 0.01 && b.sgT > 0) { u.busy = 1; return; } // (a foe holding it on its capture clock: no repair takes, SIEGE)
   if (b.sunk || (b.gl && seaPend(b) > 0)) { seaFix(u, b, dt); return; } // (a flooded factory, or a dome's glass: js/ocean.js)
@@ -5715,7 +5719,7 @@ function completeBuilding(b) {
   S.players[b.owner].stats.built++;
   if (DEFENCE_TYPES.has(b.type) && !def.barrier && !def.missile && !def.nukeSilo) logFirst('def', b.owner, { b: b.type }); // (the game's story)
   markDirty(b.x, b.y);
-  postMsg(b.owner, `${def.name} is complete.` + (def.roadworks && paveMode(b) === 'marked' && !roadsMarked(b.owner) ? ' Mark the roads it should pave in Paths (Pave).' : ''), b.x, b.y, 'good');
+  if (!b.moveFrom) postMsg(b.owner, `${def.name} is complete.` + (def.roadworks && paveMode(b) === 'marked' && !roadsMarked(b.owner) ? ' Mark the roads it should pave in Paths (Pave).' : ''), b.x, b.y, 'good');
   if (isMe(b.owner)) sfx('complete');
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner] });
   if (def.glass) seaUp(b); // (a Pressure Dome: its glass goes up, js/ocean.js)
@@ -9559,6 +9563,7 @@ function updateBuilding(b, dt) {
   if (def.mega && (b.mDown || b.mOff)) { megaDarkStep(b, dt); return; } // (knocked out, or seized and not online yet: MEGA)
   if (b.sg && siegeStep(b, dt)) return; // (a Command Base or a Keep beaten to 0: its capture clock, SIEGE)
   repairHint(b);
+  if (b.sw != null) swapCheck(b); // (trading places: startSwap)
   if (def.mega && b.moving) { megaPackStep(b, dt); return; } // (packed up to move: MEGA_MOVE)
   if (def.gup) updateGup(b, dt); // (first: cut off or paused, its transmission runs back as without power)
   if (def.mandate) updateMandate(b, dt); // (the same: cut off or paused, its lock runs back and its hold starves)
@@ -20914,7 +20919,7 @@ function wfRebalance(p, dry) {
   for (const b of blds) {
     if (P.danger && dangerAt(p, b.x, b.y) && !braveB(b)) continue;
     if (!b.built) { if (!b.builder && siteReady(b)) add('sites'); }
-    else if (b.fixLeft > 0 && !b.fixer) add('repair');
+    else if (handsWanted(b)) add('repair');
     else if (wantsStaff(b) && !stallWhy(b)) add(wfRowOf(b.type));
   }
   let idle = 0;
@@ -21109,6 +21114,8 @@ function startMove(owner, b, i, j, axis) {
   if (b && b.owner === owner && def.mega && b.built && !b.dead && !b.moving && megaMoveWhy(b)) return { ok: false, reason: megaMoveWhy(b) };
   if (!b || b.owner !== owner || !movable(b)) return { ok: false, reason: 'This building can\'t be moved.' };
   if (b.x === i && b.y === j && (!def.long || (axis || b.mdAxis) === b.mdAxis) && !(def.lift && liftDirOf(axis) !== (b.lfDir || 0))) return { ok: false, reason: 'That\'s where it is now.' };
+  const there = inMap(i, j) && S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
+  if (there && there !== b && there.owner === owner && !there.dead) return startSwap(owner, b, there);
   const was = MOVE_OF;
   MOVE_OF = def.mega ? b.id : 0; // (one per colony: not counting the one that moves, megaBlocked)
   let res;
@@ -21151,10 +21158,80 @@ function megaPackStep(b, dt) {
   b.status = `Packed up to move: shut down until its new site is finished (${Math.floor(100 * ((s && s.progress) || 0))}% built). Its goods and progress move with it`;
 }
 
-/** Call off building b's move: the site at the new spot comes down (nothing was spent on it). */
+/*
+ * Moving a building onto another of yours swaps the two (the owner, Dec 30 2026). Neither spot is free for a site, so a
+ * Worker goes to each building instead and puts in its usual build time there (b.sw: the seconds left; b.moving: the other
+ * building). Both keep working; when both halves are done they trade places at once (finishSwap, by the same finishMove as
+ * a move). It takes no goods and two of the six sites (siteCount).
+ */
+/** Why a and c can't trade places ('' if they can). `on`: a swap under way is asked about, not a new one. */
+function swapWhy(owner, a, c, on) {
+  const big = (d) => d.foot || d.long || d.mega, A = BDEFS[a.type], C = BDEFS[c.type];
+  if (!on) {
+    if (!c.built) return `That ${C.name} is still being built.`;
+    if (c.moving) return `Your ${C.name} is on the move already.`;
+    if (!movable(c) && !big(C)) return `Your ${C.name} can't be moved, so they can't swap.`;
+    if (a.type === c.type) return `That is ${aOrAn(C.name)} too: a swap would change nothing.`;
+    if (siteCount(owner) + 2 > MAX_SITES) return `A swap takes 2 of your ${MAX_SITES} construction sites: finish some first.`;
+  }
+  if (big(A) || big(C)) return `The ${big(A) ? A.name : C.name} is too big to swap: move it to open ground.`;
+  const ta = tIdx(a.x, a.y), tc = tIdx(c.x, c.y);
+  // (each where the other stands, with the other already gone from there and something on its own old tile)
+  let r = null, q = null;
+  try { S.bAt[tc] = 0; r = canPlace(owner, a.type, c.x, c.y, true); } finally { S.bAt[tc] = c.id; }
+  if (!r.ok) return `Your ${A.name} can't go there. ${r.reason}`;
+  try { S.bAt[ta] = 0; q = canPlace(owner, c.type, a.x, a.y, true); } finally { S.bAt[ta] = a.id; }
+  return q.ok ? '' : `Your ${C.name} can't go where the ${A.name} is. ${q.reason}`;
+}
+function startSwap(owner, a, c) {
+  const why = swapWhy(owner, a, c);
+  if (why) return { ok: false, reason: why };
+  a.moving = c.id; c.moving = a.id;
+  a.sw = BDEFS[a.type].buildTime || 1; c.sw = BDEFS[c.type].buildTime || 1;
+  return { ok: true, building: c };
+}
+/** The building b trades places with, or null. */
+function swapMate(b) { const c = b.sw != null && b.moving ? getE(b.moving) : null; return c && !c.dead && c.sw != null && c.moving === b.id && c.owner === b.owner ? c : null; }
+/** Each tick of a building in a swap: off when the other is gone or taken. */
+function swapCheck(b) { if (!swapMate(b)) cancelMove(b); }
+/** Worker u puts dt seconds into building b's half of a swap. */
+function swapWork(u, b, dt) {
+  const c = swapMate(b);
+  if (!c) { cancelMove(b); cancelTask(u); return; }
+  b.sw = Math.max(0, b.sw - dt * S.players[u.owner].mult * (BOTS[u.type].rate || 1) * batFactor(u) * cityBoost(u.owner, b.x + 0.5, b.y + 0.5) * radWork(b) * stormWork(b));
+  u.busy = 1;
+  if (b.sw > 0.0001) return;
+  b.sw = 0;
+  cancelTask(u);
+  u.idleT = 0;
+  if (!(c.sw > 0)) finishSwap(b, c);
+}
+let SWAPPING = false; // (finishSwap says it once, for both)
+function finishSwap(a, c) {
+  const owner = a.owner, why = swapWhy(owner, a, c, true), A = BDEFS[a.type], C = BDEFS[c.type];
+  if (why) { cancelMove(a); postMsg(owner, `The swap is off. ${why}`, a.x, a.y, 'warn'); return; }
+  const ax = a.x, ay = a.y, cx = c.x, cy = c.y;
+  a.moving = c.moving = 0; delete a.sw; delete c.sw;
+  const put = (o, x, y) => {
+    const n = addBuilding(owner, o.type, x, y, false);
+    n.cost = {}; n.moveFrom = o.id; o.moving = n.id;
+    if (BDEFS[o.type].airfield) { n.rwy = runwayDir(owner, x, y); _rwy.S = null; }
+    completeBuilding(n);
+    return n;
+  };
+  SWAPPING = true;
+  // (the first takes the other's tile over from it; the second goes where the first stood, free by then)
+  try { const n = put(a, cx, cy); put(c, ax, ay); S.bAt[tIdx(cx, cy)] = n.id; markDirty(cx, cy); } finally { SWAPPING = false; }
+  if (S.players[owner]) S.players[owner].stats.swaps = (S.players[owner].stats.swaps || 0) + 1;
+  computeTerritory();
+  postMsg(owner, `Your ${A.name} and ${C.name} have traded places.`, cx, cy, 'good');
+}
+
+/** Call off building b's move: the site at the new spot comes down (nothing was spent on it). A swap: both stay. */
 function cancelMove(b) {
   const s = getE(b.moving);
   b.moving = 0;
+  if (b.sw != null) { delete b.sw; if (s && s.sw != null && s.moving === b.id) { s.moving = 0; delete s.sw; } return; }
   if (s && !s.dead && !s.built && s.moveFrom === b.id) { s.moveFrom = 0; s.gone = 1; destroyBuilding(s, false, true); }
   if (BDEFS[b.type].mega && !b.dead && !megaDark(b)) megaUnpack(b);
 }
@@ -21216,7 +21293,7 @@ function finishMove(nb) {
   destroyBuilding(old, false, true);
   addFx('smoke', old.x + 0.5, old.y + 0.5, { r: 0.7 });
   if (mega) computeTerritory(); // (Arrival City's land goes with it)
-  postMsg(nb.owner, `The ${BDEFS[nb.type].name} has moved here.`, nb.x, nb.y, 'good');
+  if (!SWAPPING) postMsg(nb.owner, `The ${BDEFS[nb.type].name} has moved here.`, nb.x, nb.y, 'good');
 }
 
 /* ------------------------------------------------------------------ statistics */
@@ -34900,7 +34977,7 @@ function hashState() {
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
     if (b.xd) { int(-78); int(b.xd); } // (a Ramp planned as part of an Express lane: completeRamp)
-    if (b.moving || b.moveFrom) { int(-74); int(b.moving || 0); int(b.moveFrom || 0); num(b.buildTime || 0); } // (on the move, and its new site: startMove; a megastructure's slow one, MEGA_MOVE)
+    if (b.moving || b.moveFrom) { int(-74); int(b.moving || 0); int(b.moveFrom || 0); num(b.buildTime || 0); if (b.sw != null) { int(-87); num(b.sw); } } // (on the move, and its new site: startMove; a megastructure's slow one, MEGA_MOVE)
     if (b.cy) { int(-86); num(b.cyAt || 0); int(b.cyN || 0); } // (a yard: CONTAINER; its boxes handled)
     if (b.uf || b.aiUf) { int(-83); int(b.uf || 0); int(b.aiUf || 0); } // (Work under fire: ORDERS.uf, a rival's own: aiUnderFire)
     if (b.ammoKeep) { int(-79); int(b.ammoKeep); } // (a Command Base's Keep Ammo here: ORDERS.ammoKeep)

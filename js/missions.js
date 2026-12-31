@@ -675,7 +675,7 @@ const MISSIONS = [
     goals: [
       { kind: 'moved', n: 1, text: 'Move the Cement Works beside the Quarry', at: 'kiln',
         count: (P, S) => ((P.stats.moved || 0) > 0 && S.buildings.some((b) => !b.dead && b.owner === 0 && b.built && b.type === 'kiln' && touching(b).some((c) => c.type === 'quarry')) ? 1 : 0),
-        hint: 'Tap the Cement Works → <b>Move</b> (<kbd>M</kbd>), then a free spot touching the Quarry → <b>Build here</b>. It\'s free.',
+        hint: 'Tap the Cement Works → <b>Move</b> (<kbd>M</kbd>), then a free spot touching the Quarry (or a building there, to swap).',
         ui: '#sh-move' },
       // (Plan while paused: S.mission.planned is counted by act() in js/ui.js, a site or road placed while planning.)
       { kind: 'planned', n: 1, text: 'Place a building while paused',
