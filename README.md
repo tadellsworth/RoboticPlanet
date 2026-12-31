@@ -8335,7 +8335,10 @@ including the remaining pieces (goods icons).
 
 Work is acted out in code (`workPose`, `drawWorkUnder` and `drawWorkOver` in `js/render.js`): a building goes up steel frame first,
 then its walls, with a scaffold and a crane, while its Worker carries beams from the pile, sets them, welds and hammers (`js/buildsite-ui.js`, test
-`tools/buildsite-e2e.js`; walls, ramps, bridges and megastructures keep their own building looks); a worker paving spreads fresh concrete across the tile (bridge decks and tunnel linings too);
+`tools/buildsite-e2e.js`; ramps, bridges and megastructures keep their own building looks). A Wall or a Gate goes up on a footing in three panels let
+down on cables (`bsWall`). A building taken down goes the same way back in 3.6 s: walls, frame, pile (`bsDown`; the simulation has it gone at once). A
+building below 88% armor shows 2 to 7 holes (`bsMarks`; `bsMost`: one for about 3.5 s of repair), and the Worker repairing it closes them one at a time with a plate (`bsFix`), behind a scaffold if it
+started under half; all of it only drawn, no time changed (`tools/mend-e2e.js`); a worker paving spreads fresh concrete across the tile (bridge decks and tunnel linings too);
 a Paver lays asphalt that steams behind it. **Gathering** (`harvestPose`, `harvestAnim`, `drawHarvest`): a robot stops
 at the near edge of what it gathers, facing in (it eases back onto its path as it leaves), and works it with an arm.
 It scythes Reedcane in sweeping arcs, flecks of cane flying the way the blade went (Bloom veins shed glowing violet
@@ -8352,7 +8355,7 @@ Weapon effects are drawn in code: muzzle flashes, tracers, gun smoke, dust kicks
 target (sparks on buildings), the Disruptor's arcs, and blasts with a fireball, flying debris, smoke and a scorch mark.
 A Mortar Pit's shot also lights its tube's muzzle (`mortar-flash-0…15`, the one for the tube's direction, fading over
 0.15 s), as a Bunker's firing slit flashes (`bunker-fire`).
-A destroyed building shakes, leans and sinks into the ground in a dust cloud, with secondary blasts, and leaves rubble.
+A building destroyed by force shakes, leans and sinks into the ground in a dust cloud, with secondary blasts, and leaves rubble.
 Big blasts and quakes near the middle of the screen shake the view (`fxShake`), unless the device is set to reduce
 motion (`LESS_MOTION`). Each frame starts from a clean canvas state (no dash offset, line ends or text baseline left
 over from the last one), and a train's wagons start again behind it after it drove unseen (`trailOf`).

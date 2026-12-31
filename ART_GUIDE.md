@@ -1428,7 +1428,7 @@ still drawn in code. Remove a line from the manifest to get the code drawing bac
 | A Disruptor Tower pulses | an electric **arc** jumps from its orb to every enemy robot it drains |
 | A missile lands | a big blast (flash, fireball, debris, smoke, scorch) |
 | A robot is destroyed | a small blast and a scorch mark |
-| A building is destroyed | it shakes, leans and **sinks into the ground**; a main blast, then two smaller blasts 0.35 s and 0.7 s later; a **dust cloud** billows out from its base; it leaves **rubble** and a scorch mark that fade over about a minute and a half |
+| A building is destroyed (one taken down on purpose comes apart instead: `bsDown`) | it shakes, leans and **sinks into the ground**; a main blast, then two smaller blasts 0.35 s and 0.7 s later; a **dust cloud** billows out from its base; it leaves **rubble** and a scorch mark that fade over about a minute and a half |
 
 **The war on the land** (`js/warfx.js`, all drawn in code, no sheets): what a fight leaves in the air and on the
 ground after the effects above are over. The owner's theme: the immense beauty of the planet, torn apart by war, and
@@ -2529,6 +2529,9 @@ its walls: both made by the game from the building's own picture), a scaffold in
 `swing=` degrees, `load=0`, `lv=1..3`; without `part`, the old whole site, `site@T`, still used by buildings of another shape). From renderer/:
 `bash tools/render_site.sh out/site <day|morning|evening|night>` for each time, then `python3 tools/install_site.py out/site`. In `buildings/`, in a
 building's usual frame (scale 1.4, anchor [0.5, 0.615]).
+
+The scaffold also stands before a badly damaged building while it is repaired. The holes in a damaged building and the plates that close them are drawn by the game
+(`bsBits`), as are a Wall's footing, cables and hook (`bsWall`).
 
 | Key | What |
 |---|---|
