@@ -1,7 +1,7 @@
 // Titanium on the map (js/titanium.js), with the switch on.
 //
 // The maps: every map type, size and number of players, several seeds each. Every colony has a spot of its own (one tile
-// of 240) and the middle has its sets (TITANIUM.mid: two tiles of 240 each, one spot for each side); they lie on open
+// of 80) and the middle has its sets (TITANIUM.mid: two tiles of 80 each, one spot for each side); they lie on open
 // ground off everything that may not be built on or beside; an Ore Mine fits within 4 tiles and an Outpost within 6;
 // a colony walks to its own on foot and no other is as near; the one the briefing card names is the nearest on foot; the walks to the middle ones are as even as the map lets
 // them be; and nothing else on the map has moved: the same game with the switch off is the same but for those tiles.
@@ -69,7 +69,7 @@ globalThis.fits = (type, t, r, p) => { // could colony p put one up within r til
 };
 globalThis.tileBad = (t, who, bad) => { // what is wrong with the ground of a deposit's tile, and how near the nearest Ore is
   const W = S.W, i = t % W, j = (t / W) | 0; let ore = 99;
-  const why = S.amt[t] !== 240 ? 'not 240' : S.terrain[t] !== T_GROUND ? 'not on ground' : S.bAt[t] ? 'under a building' : S.ramp[t] ? 'on a slope' : S.road[t] || (S.rail && S.rail[t]) ? 'on a road' : S.fert[t] ? 'on fertile soil'
+  const why = S.amt[t] !== 80 ? 'not 80' : S.terrain[t] !== T_GROUND ? 'not on ground' : S.bAt[t] ? 'under a building' : S.ramp[t] ? 'on a slope' : S.road[t] || (S.rail && S.rail[t]) ? 'on a road' : S.fert[t] ? 'on fertile soil'
     : S.lava && S.lava[t] ? 'on lava' : S.tidal && S.tidal[t] ? 'on a tidal flat' : postAt(t) || padAt(i + 0.5, j + 0.5) ? 'on a post\\'s ground' : uplinkAt(t) ? 'on an Uplink' : orbTile(t) ? 'on a drawbridge' : S.dam && damAt(t) ? 'on the dam'
     : S.town && townRuinAt(t) ? 'on a ruin' : S.walker && walkerYard(i, j) ? 'on the yard' : S.landmarks && lmWhy(t) ? 'on a landmark' : (S.scrap || []).some((q) => q && Math.floor(q.x) === i && Math.floor(q.y) === j && q.n > 0) ? '' : '';
   if (why) bad.push([i, j, why]);
@@ -140,7 +140,7 @@ function map(m, n, z, s) {
   const room = m.name === 'The Void Fleet' ? Math.min(want, 1) : want; // (three small rocks between the home stations: room for one set, on any size)
   sum.want += room; sum.sets += Math.min(room, sets);
   if (sets < want) sum.short.push(`${name}: ${r.mid.length} of ${want * per} middle spots`);
-  check(name + ': middle spots of two tiles, no more than its sets', r.mid.every((v) => v.k === 2 && v.n === 480) && r.mid.length <= want * per, r.mid.map((v) => v.k));
+  check(name + ': middle spots of two tiles, no more than its sets', r.mid.every((v) => v.k === 2 && v.n === 160) && r.mid.length <= want * per, r.mid.map((v) => v.k));
   if (r.joined && !r.caves) for (const v of r.mid) {
     const w = v.w.map((x, q) => [x, q]).sort((a, b) => a[0] - b[0]), o = w.find((x) => r.foes[w[0][1]][x[1]]), e = o ? o[0] / w[0][0] - 1 : 9;
     if (e <= 0.145) sum.even++; else if (e <= 0.4) sum.to35++; else { sum.more++; sum.lean.push(`${name}: ${(e * 100).toFixed(0)}% further for one side`); }
@@ -177,7 +177,7 @@ function war(v, s) {
     return JSON.stringify(out, (k, v) => (v === Infinity ? 1e9 : v));`));
   if (r.off) { check(name + ': Titanium with the switch on', false); return; }
   const near = [0, 1].map((p) => r.own.find((x) => x.w[p] < x.w[1 - p]));
-  check(name + ': two spots of one tile, one nearer to each colony', r.own.length === 2 && near.every((x) => x && x.n === 240), r.own);
+  check(name + ': two spots of one tile, one nearer to each colony', r.own.length === 2 && near.every((x) => x && x.n === 80), r.own);
   if (near.every(Boolean)) {
     const w = near.map((x, p) => x.w[p]), off = Math.max(...w) / Math.min(...w) - 1;
     walks.push({ v, off, w });
@@ -188,7 +188,7 @@ function war(v, s) {
     check(name + ': and still does once roads, bridges or ferries join all the land', r.aiAll.every((t, p) => near[p].ts.includes(t)), r.aiAll);
     check(name + ': the briefing names its own', r.named.every((t, p) => near[p].ts.includes(t)), r.named);
   }
-  check(name + ': two to four more, two tiles each', r.more.length >= 2 && r.more.length <= 4 && r.more.every((x) => x.ts.length === 2 && x.n === 480), r.more);
+  check(name + ': two to four more, two tiles each', r.more.length >= 2 && r.more.length <= 4 && r.more.every((x) => x.ts.length === 2 && x.n === 160), r.more);
   check(name + ': those lie between the homes, or on a continent that is home to neither', r.more.every((x) => x.abroad || (r.way < 1e8 && Math.max(...x.w) <= Math.min(...x.w) * 1.4)), r.more.map((x) => [x.x, x.y, x.w]));
   const far = r.more.filter((x) => x.abroad), lean = far.reduce((n, x) => n + x.sea[0] - x.sea[1], 0) / Math.max(1, far.length);
   check(name + ': the ones over the sea lean to neither side together', Math.abs(lean) <= 5, far.map((x) => x.sea));
@@ -241,7 +241,7 @@ if (!WORD || RULES) {
     globalThis.MID = tiSpots().find((s) => s.ts.length === 2).ts;
     globalThis.land = (t, r, p) => { const i0 = t % S.W, j0 = (t / S.W) | 0; for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) if (inMap(i, j)) S.owner[tIdx(i, j)] = p; };
     land(OWN, 9, 0);`);
-  const there = () => run('return S.res[OWN] === R_TITANIUM && S.amt[OWN] === 240;');
+  const there = () => run('return S.res[OWN] === R_TITANIUM && S.amt[OWN] === 80;');
   const keep = run('return TI_KEEP;');
   const open = JSON.parse(run(`const x = OWN % S.W, y = (OWN / S.W) | 0; return JSON.stringify(Object.keys(BDEFS).filter((k) => BDEFS[k].cost && canPlace(0, k, x, y, true).ok && !(BDEFS[k].foot > 1)));`));
   check('no building goes on a deposit', !open.length, open);
@@ -261,7 +261,7 @@ if (!WORD || RULES) {
     for (let j = 3; j < S.H - 14 && !at; j++) for (let i = 3; i < W - 14 && !at; i++) { let ok = true; for (let b = -1; b <= 9 && ok; b++) for (let a = -1; a <= 9 && ok; a++) { const t = tIdx(i + a, j + b); if (S.bAt[t] || S.res[t] === R_TITANIUM || S.road[t] || postAt(t) || padAt(i + a + 0.5, j + b + 0.5) || uplinkAt(t)) ok = false; } if (ok) at = [i, j]; }
     if (!at) return JSON.stringify(null);
     const [i, j] = at; for (let b = -1; b <= 9; b++) for (let a = -1; a <= 9; a++) { const t = tIdx(i + a, j + b); S.elev[t] = 2; S.terrain[t] = T_GROUND; S.res[t] = 0; S.amt[t] = 0; S.ramp[t] = 0; S.owner[t] = 0; } for (let b = 0; b < 5; b++) for (let a = F; a < F + 6; a++) S.elev[tIdx(i + a, j + b)] = 1;
-    const t = tIdx(i + F + 2, j + 2), dry = rsvBasin(0, i, j); S.res[t] = R_TITANIUM; S.amt[t] = 240; const w = rsvBasin(0, i, j); S.res[t] = 0; S.amt[t] = 0;
+    const t = tIdx(i + F + 2, j + 2), dry = rsvBasin(0, i, j); S.res[t] = R_TITANIUM; S.amt[t] = 80; const w = rsvBasin(0, i, j); S.res[t] = 0; S.amt[t] = 0;
     return JSON.stringify([dry.why || dry.ts.length, w.why || '']);`));
   check('no Reservoir over one (the same basin without it is fine)', rsv && typeof rsv[0] === 'number' && /Titanium deposit/.test(rsv[1]), rsv);
   check('a flood washes over it', run('sluiceReach({ owner: 0, x: 1, y: 1, fl: { rs: S.time } }, [OWN]); return true;') && there());
@@ -274,7 +274,7 @@ if (!WORD || RULES) {
   check('two Mines stand by it, no Ore in reach', mines.length === 2, mines);
   const play = (s, each = '') => run(`const seen = new Set(), L = getE(S.players[0].lander); for (let k = 0; k < ${s} * 30; k++) { simStep(SIM_STEP); land(OWN, 9, globalThis.WHO || 0); ${each} for (const id of MINES) { const b = getE(id); if (b) seen.add((b.status || '') + (b.staff ? '' : ' (nobody)')); } } return [...seen].join(' | ');`);
   let said = play(200, 'for (const id of MINES) { const b = getE(id); if (b && b.stock.titanium >= 6) b.stock.titanium = 0; }');
-  check('one Mine digs it', /Gathering Titanium/.test(said) && run('return S.amt[OWN] < 240;'), said);
+  check('one Mine digs it', /Gathering Titanium/.test(said) && run('return S.amt[OWN] < 80;'), said);
   check('the other says "Another Mine is digging this Titanium."', /Another Mine is digging this Titanium\./.test(said) && !/No ore|left in reach/i.test(said), said);
   run('const L = getE(S.players[0].lander); bump(L.stock, "titanium", 60);');
   play(60);
