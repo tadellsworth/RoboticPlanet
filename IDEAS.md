@@ -106,8 +106,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Challenge modifiers: no bridges, no defenses; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
 - Leaderboards: all-time boards, streaks and Mission times; the Daily's and the Weekly's boards are in the game (Dec 26 2026) (*Global leaderboards*).
 - Neutral sites (*Neutral sites*).
-- Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
-- Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*).
+- Horde on other maps, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
+- Team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*).
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
 - Multiplayer Contingency (CONTINGENCY.md, *Multiplayer*; built Dec 23 2026), left: a short campaign alone.
   Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: every device works out the year, and one that comes to another result takes the host's copy, so it can stay (`lint-ok`).
@@ -379,7 +379,7 @@ ones, black stone and crystal under the Bloom, the volcanic lands and Argos (the
 whether the warnings come too often; a rival that would dig for a cave itself (today none does).
 
 **Something only the Underway has (asked for by the owner, Dec 31 2026; the first is built, the others wait for their pick):**
-- *Harrow Core*: **built as the Earthshaker** (Dec 31 2026; README, "The Harrow's core and the Earthshaker"). To look at after the owner has played it: its strength, its four minutes, and whether computer rivals should fetch cores too.
+- *Harrow Core*: **built as the Earthshaker** (Dec 31 2026; README, "The Harrow's core and the Earthshaker"). To look at after the owner has played it: its strength, its four minutes. Rivals go after cores since Dec 31 2026 (README); they don't dig down or hunt the Harrow themselves.
 - *Resonance crystal*: a new deposit by the mound, a few tiles a map, mined with a Crystal Tap. It upgrades guns and robots for the rest of the game. Mining it raises the hum twice as fast.
 - *A vanguard's vault*: a sealed door in the far wall, opened by a Tunneler in some minutes, with one old war machine inside. First come, first served.
 - *Hum Lure*: a device made of the Underway's crystal that sends the Murmur at a rival's base for a night.
@@ -2491,8 +2491,7 @@ Open:
 - **Pings in a free-for-all** go nowhere (team-only): should a 1 vs 1 or FFA allow pinging for yourself, as a marker?
 - **Colors beyond the four teams** would need more recolors (`recolorArt`).
 - **Chat filter**: none beyond plain text and a rate limit; muting one player could come later.
-- **Rematch in multiplayer:** a host-side Rematch that reopens the lobby with the same settings and seed, waiting for
-  everyone to tap ready.
+- **Rematch in multiplayer:** built Dec 31 2026 (js/rematch.js). Left: guests can't ask for one with a button, and with the host gone nobody can start one.
 - **Surrender with teams:** it gives up only your colony; should it ask the team, or offer the ally your colony?
 - **−N popups** where construction spends goods, or the +N ones off by a switch of their own?
 - Rings for a big picked army are skipped above 12 robots; a single outline around their combined reach could replace them.
@@ -3402,8 +3401,7 @@ The owner's answers: Fixed or Endless as a setting, Long Haul only for now, pure
 uncapped (Nov 26); co-op side by side on Long Haul 2v2. Left / open:
 - Balance from real play (the gaps, the growth, the Harrow's health in the early boss waves, the salvage, the Command
   Base's toughness, the Maw's 600 armor); is co-op's ×1.8 right?
-- Horde on other maps (the Maw opposite you); side by side for three or four; a Rematch for co-op Horde from the end
-  screen; whether a held-over backlog should show on the top bar.
+- Horde on other maps (the Maw opposite you); side by side for three or four; whether a held-over backlog should show on the top bar.
 - Art: the Maw is drawn from the nest art (bigger, ringed with spires); its own mound and mouths would look better.
 
 ## Terraforming (stages 1 to 5 built Nov 26-27 2026)

@@ -3225,7 +3225,7 @@ const MISSIONS = [
     brief: 'A truck bringing a Harrow\'s core home was destroyed on the way. Fetch the core, build a machine around it, and send it through the rival\'s Wall.',
     intro: [
       'A <b>Harrow</b> killed in <b>the Underway</b> leaves its <b>core</b> where it falls. Only a <b>Freight Truck</b> can carry it. This one lies northwest of your base.',
-      'If the truck is destroyed the core drops there, and a rival can take it. So send guards along.',
+      'If the truck is destroyed the core drops there. On Commander and above, rivals come for it. So send guards along.',
       'A <b>Core Works</b> (Defend tab) turns the core, 40 Alloy and 20 Chips into an <b>Earthshaker</b> in four minutes.',
       'It <b>slams the ground</b> by itself when enemies are close: every enemy robot within 3 tiles is hurt and can\'t move for 3 seconds. It walks straight through Walls.',
       '<b>Railgunners</b>, Torches, Mortar Pits and Missiles hurt it badly. Small arms do about a third of their damage.',

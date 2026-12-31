@@ -25,7 +25,7 @@ const ok = (name, is, x) => { console.log((is ? 'PASS ' : 'FAIL ') + name + (is 
 
 /* Files the check does without though one of its own calls something of theirs: they draw, speak or belong to a mode no board has. */
 const DRAWS = ['audio', 'blueprint', 'caves-ui', 'contingency', 'contingency-battle', 'contingency-units', 'contingency-mp-play', 'contingency-mp-ui', 'coop', 'daynight', 'forest-orders-ui', 'fx', 'goals', 'input', 'land-look', 'leaders', 'lockstep', 'main', 'mpui', 'nature', 'net', 'qol',
-  'reedcane', 'render', 'scenarios', 'skies-draw', 'ui', 'wildlife'];
+  'reedcane', 'render', 'scenarios', 'skies-draw', 'ui', 'wildlife', 'colorblind', 'murmur-voices', 'rematch', 'skins'];
 {
   const read = (f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1'), fns = (s) => [...s.matchAll(/^(?:async )?function\*? (\w+)/gm)].map((m) => m[1]);
   const src = MODULES.map(read).join('\n'), mine = new Set(fns(src)), odd = [];
