@@ -73,6 +73,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#banner-ok'); await page.waitForTimeout(2500);
   const x = await page.evaluate(() => { const g = agByN(1), o = g.ord; return { goal: o.goal, n: (o.rt || []).length, say: armySay(g, agStats(g)), short: cmdGoalShort(o), route: !!(WM.A && 1) }; }); await page.screenshot({ path: `${out}/orders-6-escort.png` });
   check('Escort: the army guards that road', x.goal === 'escort' && x.n > 5 && x.short === 'Escort: road', x);
+  // The Theater commander's pick says it too, for all the armies that would go.
+  await page.evaluate(([x, y]) => { setMode('staffpick'); UI.staffPick = 'war'; showBanner(STF_WAR_ASK, null, 'Cancel'); go(x, y, 40); }, e); await page.waitForTimeout(300);
+  s = await page.evaluate(([i, j]) => at(i, j), e); await page.mouse.move(s[0] - 4, s[1]); await page.mouse.move(s[0], s[1]); await page.waitForTimeout(1200);
+  const w = await page.evaluate(() => WM.staff && WM.staff.L); await page.screenshot({ path: `${out}/orders-7-theater.png` });
+  check('the Theater commander\'s pick says how strong the base is', !!w && /defense|scouted/.test(w[0]) && /You have \d+ robot/.test(w[1]), w);
   check('no errors', errors.length === 0, errors.slice(0, 5));
   await browser.close(); console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);
 })();
