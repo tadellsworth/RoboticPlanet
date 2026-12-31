@@ -6,7 +6,7 @@
  * (the map is the same from every side). It gives the same orders as a person (survey, bore, breach, terraform, place).
  *
  * P.brk: { t: when it last looked, sv: caves it surveyed from, job: 'survey' | 'dig' | '', c: the cave that is for, go: a drive's end
- *   (s), nx: no new dig before then, war: digs begun toward enemies, wt: when the last of those was, no: { cave id: not before },
+ *   (s), nx: no new dig before then, war: digs begun toward enemies, wt: when the last of those was, wars: their tunnels' ids, lorry: 1 with one begun wide enough for its Bomb Truck, no: { cave id: not before },
  *   pt: when it last stopped a dig for want of Fuel, gt: when it last filled in a tunnel, ft: when it last looked at its farms }
  */
 const BROCK_AI = {
@@ -142,13 +142,14 @@ function brockLine(s, x, y) {
 function brockCut(list, c, p) {
   for (let k = 2; k < list.length - 1; k++) { const t = ugFold(list[k]) + S.ug.k * S.W; if (S.terrain[t] === T_GROUND && ugCaveAt(t) === c && !wkEndWhy(p, t)) { list.length = k + 1; list[k] = t; return; } }
 }
-/** Does dig `list` leave the floor it starts from with nothing in its way, and not come up in a cave it can reach anyway? */
-function brockClear(list, p) {
+/** Does dig `list` leave the floor it starts from with nothing in its way, and not come up in a cave it can reach anyway (`thru`: it may)? */
+function brockClear(list, p, thru, wide) {
   let rock = 0; const z = homeZone(p);
   for (let k = 0; k < list.length - 1; k++) {
     const t = ugFold(list[k]) + S.ug.k * S.W;
     if (S.terrain[t] === T_ROCK) { rock = 1; continue; }
-    if (S.zone[t] === z || S.bAt[t]) { if (rock || S.bAt[t] || !walkable(t)) return false; }
+    for (const u of wide ? [t, t + 1, t + S.W, t + S.W + 1] : [t]) if (S.bAt[u] && !(getE(S.bAt[u]) || {}).tf) return false;
+    if (!walkable(t) || (rock && !thru && S.zone[t] === z)) return false;
   }
   return true;
 }
@@ -157,8 +158,8 @@ function brockFoesBy(p, x, y) {
   const r2 = BROCK_AI.seen * BROCK_AI.seen;
   return S.bots.some((u) => !u.dead && !u.inside && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, x + 0.5, y + 0.5) <= r2 && brockSees(p, botTile(u))) || gunCovers(p, tIdx(x, y));
 }
-/** The shortest dig for Tunneler tn from floor it can stand on to (x, y) on the plan: a list for orderBore, or null. `from`: only out of these caves; `to`: a cave whose floor it ends on as soon as it meets it. */
-function brockRoute(p, tn, from, x, y, wide, shun, to) {
+/** The shortest dig for Tunneler tn from floor it can stand on to (x, y) on the plan: a list for orderBore, or null. `from`: only out of these caves; `to`: a cave whose floor it ends on as soon as it meets it; `thru`: it may cross other caves on its way. */
+function brockRoute(p, tn, from, x, y, wide, shun, to, thru) {
   const W = S.W, k = S.ug.k, z = botZone(tn), opts = [];
   for (const c of from) for (const t of ugTiles(c)) {
     if (S.zone[t] !== z || wkEndWhy(p, t) || S.road[t] || (S.owner[t] >= 0 && S.owner[t] !== p) || ugNatAt(t)) continue;
@@ -167,7 +168,7 @@ function brockRoute(p, tn, from, x, y, wide, shun, to) {
     opts.push([d, t]);
   }
   opts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const [, t] of opts.slice(0, 6)) { const list = brockLine(t, x, y); if (to) brockCut(list, to, p); if (list.length >= 3 && brockClear(list, p) && !boreWhy(p, tn, list, wide)) return list; }
+  for (const [, t] of opts.slice(0, 6)) { const list = brockLine(t, x, y); if (to) brockCut(list, to, p); if (list.length >= 3 && brockClear(list, p, thru, wide) && !boreWhy(p, tn, list, wide)) return list; }
   return null;
 }
 /** The Fuel for dig `list` in hand, and what it keeps? A long one starts with part of it: more comes while it digs. */
@@ -196,12 +197,17 @@ function brockDig(p, A, L, tn, mine) {
   A.job = 'dig'; A.c = best.id; A.nx = S.time + K.rest[S.difficulty];
 }
 
+/** Has rival p a Bomb Truck, or a Silo to build one, and no way for it out of its home cavern to an enemy's? */
+function brockLorry(p, A) {
+  if (S.nukesOff || A.lorry || !(btruckOf(p) || S.buildings.some((b) => !b.dead && b.built && b.owner === p && b.type === 'nukesilo'))) return false;
+  return true;
+}
 /** Its army can walk to some enemy's Command Base? */
 function brockThere(p, q) { const B = getE(S.players[q].lander), z = homeZone(p); return !!B && !B.dead && S.zone[tIdx(B.x, B.y)] === z; }
 /** A dig toward an enemy: the first once it is strong enough, another later on if that one didn't win it. True if it began one, or is saving for it. */
 function brockWar(p, A, L, tn, mine) {
   const K = BROCK_AI, d = S.difficulty, army = brockArmy(p);
-  if (S.mode === 'colony' || S.time < K.war[d] || army < K.army[d] || A.war >= K.ways || S.time - A.wt < K.again) return false;
+  if (S.mode === 'colony' || S.time < K.war[d] || army < K.army[d] || (!brockLorry(p, A) && (A.war >= K.ways || S.time - A.wt < K.again))) return false;
   let foe = -1, fd = Infinity;
   for (const Q of S.players) {
     const B = getE(Q.lander);
@@ -221,11 +227,13 @@ function brockWar(p, A, L, tn, mine) {
   const off = A.war % 3 === 0 ? 0 : A.war % 3 === 1 ? 5 : -5, l = Math.max(1, dist(L.x, L.y, B.x, B.y)), tx = Math.round(bx - ((B.y - L.y) / l) * off + ((L.x - B.x) / l) * 5), ty = Math.round(by + ((B.x - L.x) / l) * off + ((L.y - B.y) / l) * 5);
   const H = S.ug.c[S.brock.homes[foe] - 1];
   if (H && !ugKnows(p, H)) H.kn[p] = 1; // (every home lies as its own does)
-  const list = brockRoute(p, tn, mine.filter((c) => c !== H), tx, ty, wide, shun, H);
+  // (with a Bomb Truck or one coming: all the way from its own home cavern, wide enough for it, unless it has such a way)
+  const lorry = wide && brockLorry(p, A);
+  const list = brockRoute(p, tn, lorry ? S.ug.c.filter((c) => c.id === S.brock.homes[p]) : mine.filter((c) => c !== H), lorry ? bx : tx, lorry ? by : ty, wide, lorry ? null : shun, H, lorry);
   if (!list) return false;
   if (!brockFuel(p, list, wide)) return true;
   if (orderBore(p, tn, list, wide)) return false;
-  A.job = 'war'; A.c = H ? H.id : 0; A.war++; A.wt = S.time; A.nx = S.time + K.rest[d];
+  A.job = 'war'; A.c = H ? H.id : 0; if (lorry) A.lorry = 1; else A.war++; A.wt = S.time; A.nx = S.time + K.rest[d];
   return true;
 }
 
