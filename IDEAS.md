@@ -1790,6 +1790,24 @@ its own Lance starved the Foundry: fortress 7.5 → 7 both. **Worth another look
 only once the Lance has fired; the answer has to come before the first shot. Not built: siege instead of waves (the rival
 orders no Grader), leaner land.
 
+## The Herald's rush, Dec 30-31 2026 (rival types: each to play its own way; waits for the owner's word)
+
+At Warlord the five doctrines played almost alike (20 bench games, the turtler at 1.5 times its economy): every march's threshold is at its least, every army
+as big as the parts allow, 25 to 33 fighting robots at minute 10 for all five. The Warden stood behind 0 to 3 Walls, the Architect fired no Missile.
+Raising the Herald's `army` to 2 or 3 changed nothing: parts, not wants, set its army. What did: past 12 Workers and 4 Haulers every part to warbots (24 v 12 at
+minute 5), nothing sent until 24 stand, then everyone at the Command Base. Scores, wins and half the draws, against the live Herald on the same maps:
+
+- Rush at 24, everywhere: 19 v 18.5 of 24 (wins before minute 15: 15 v 4). Under the mark of +2 set beforehand.
+- The plain army target after the rush: 4 of 9 hard maps, as before. Workers and Haulers first after it: 4.5 of 9. Dropped alone, kept with the next.
+- A second wave at once when three times the enemy's army is left (the storm had killed everyone, run out of Ammo, and been noted as beaten there): 16 v 19.5 on 24
+  fresh maps. Failed. It wins by minute 10 or hardly at all.
+- Only with a walk of 104 tiles or less between the bases (over 48 games it won 18 of 21 early up to there, 10 of 27 beyond): 19.5 v 18 on 24 fresh near maps, 1 draw v
+  4, 19 wins before minute 15 v 10. Asked for twice the live one's early wins, 20: one short. Two of the maps played the same as two others, so 22 different games.
+- Sovereign: 21 robots set off at minute 2, won by 5 in both looks. Kept out: `aiSovereign`.
+- Weak on Crossroads (0 of 2). A rush that fails loses by minute 18 to 22: that is its weak spot.
+
+Open: other doctrines note a fort as beaten (`P.beaten`) when their march killed everyone and ran out of Ammo, too.
+
 ## The sharper Warlord: counters to the owner's sealed line, Dec 7 2026 (counters 1 and 2 shipped)
 
 The owner's ask and the scoring rule are under *The rules for the rival and its bench*. The owner settled the sealed

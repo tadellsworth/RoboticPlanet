@@ -1,7 +1,7 @@
-// The Herald's rush at Warlord and Sovereign (AI_SHARP_STYLE, aiRush in js/ai.js; Dec 30 2026), with the real game code:
+// The Herald's rush at Warlord (AI_SHARP_STYLE, aiRush in js/ai.js; Dec 31 2026), with the real game code:
 //  1. At Warlord it has 20 fighting robots and more by 5:00 with 20 civilians or fewer, twice a Steward's army and near it,
 //     no raid before its storm, and by then a storm of the enemy Command Base is on its way.
-//  2. No rush at Commander, in an Uplinks game, in a mission, with three colonies, or for another doctrine.
+//  2. No rush at Commander or Sovereign, on a long walk (Long haul), in an Uplinks game, in a mission, with three colonies, or for another doctrine.
 //  3. The same game twice plays the same, and one saved in the middle of the rush plays on the same (hashState).
 // Run: node tools/herald-rush-test.js
 const fs = require('node:fs');
@@ -23,12 +23,14 @@ check('by 5:00 at least 20 fighting robots, and at most 20 others', a.army >= 20
 check('half as many again as a Steward and more', a.army >= b.army * 1.5, [a, b]);
 check('a storm of the enemy Command Base by then, with 16 or more, and no raid before it', a.storm && a.storm[1] >= 16 && a.storm[2] && (a.raid === null || a.raid > a.storm[0]), a);
 
-const rush = (o, more = '') => run(start(o), `${more} return [!!aiRush(1), aiRushWait(1), S.players[1].style, S.victory];`);
-check('a rush at Warlord and at Sovereign', rush({})[0] && rush({ difficulty: 'sovereign' })[0]);
+const rush = (o, more = '') => run(start(o), `${more} aiThink(1); return [!!aiRush(1), aiRushWait(1), S.players[1].style, S.victory];`);
+check('a rush at Warlord', rush({})[0]);
+check('none at Sovereign', !rush({ difficulty: 'sovereign' })[0]);
+check('none on a long walk', !rush({ shape: 1 })[0]);
 check('none at Commander', !rush({ difficulty: 'hard' })[0]);
 check('none in Uplinks', !rush({}, "S.victory = 'uplinks';")[0]);
 check('none in a mission', !rush({}, 'S.mission = 1;')[0]);
-check('none with three colonies', (() => { const c = start({ players: 3, shape: 10 }); const r = run(c, 'return [nColonies(), !!aiRush(1)];'); return r[0] === 3 && !r[1]; })());
+check('none with three colonies', (() => { const c = start({ players: 3, shape: 10 }); const r = run(c, 'aiThink(1); return [nColonies(), !!aiRush(1)];'); return r[0] === 3 && !r[1]; })());
 check('none for the other doctrines', ['balanced', 'turtle', 'raider', 'tycoon'].every((style) => !rush({ style })[0]));
 
 const c = start(); play(c, 150);
