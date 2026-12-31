@@ -108,7 +108,7 @@ const controls = [
   ['masts', 1, ['Take it'], ['#sh-terr-send', '#win-card']],
   ['masts', 2, ['Build an Outpost here'], ['#win-card', '#sh-terr-post']],
   ['masts', 3, ['Assign a commander', 'Take and keep territory', 'Done'], ['#cmd-terr', '#banner-ok']],
-  ['standing', 6, ['Raid (R)'], []],
+  ['standing', 8, ['Raid (R)'], []],
   ['motorpool', 1, ['Barracks', 'Vehicle bay', 'Troop Carriers', '+1'], ["#sh-yard .yard-row[data-k='carrier'] [data-d='1']"]],
   ['motorpool', 3, ['Attack (Q)', 'Done'], ['#banner-ok']],
   ['motorpool', 4, ['Fill with warbots (Q)', 'Drive somewhere (G)'], ['#sh-tcarmy', '#sh-tcgo']],
@@ -204,7 +204,7 @@ const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js'
 for (const id of ['ag-order-raid', 'ag-ret-50', 'ag-st-agg', 'ag-st-hold']) assert.ok(/ag-order-\$\{k\}|ag-ret-\$\{v\}|ag-st-\$\{v\}/.test(uiSource), `the group panel makes ${id}`);
 {
   const goals = byId.get('standing').goals, raid = goals.find((g) => g.kind === 'agraid'), beh = goals.find((g) => g.kind === 'agbeh');
-  assert.equal(goals.indexOf(raid), 5); assert.equal(goals.indexOf(beh), 6);
+  assert.equal(goals.indexOf(raid), 7); assert.equal(goals.indexOf(beh), 8);
   assert.deepEqual(raid.ui.split(',').map((q) => q.trim()), ['#agcards .agcard', '#ag-order-raid'], 'the Raid goal lights the card and the Raid button');
   assert.deepEqual(beh.ui.split(',').map((q) => q.trim()), ['#ag-ret-50', '#ag-st-agg', '#ag-st-hold'], 'the behaviour goal lights its buttons');
   const G = (k, b) => ({ agroups: [{ owner: 0, ord: { k }, beh: b }, { owner: 1, ord: { k: 'raid' }, beh: { ret: 50, rel: 1, st: 'agg' } }] });

@@ -33,6 +33,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     o.same = again(); g = agById(id); o.bad = [bad((d) => { d.rt = 'x'; }), bad((d) => { d.rt = [[-5, 2]]; }), bad((d) => { delete d.rt; })]; o.foe = 0;
     for (const [x, y] of [[12, 14], [36, 56]]) { const e = put(1, 4, x, y), q = applyOrder(1, 'agNew', [e.map((u) => u.id)]); applyOrder(1, 'agOrder', [q, 'raid', [[x, 35]]]); let met = 0; sec(80, () => { if (g.ord.say === 'meet') met = 1; }); o['met' + y] = met; o.foe += e.filter((u) => !u.dead).length; }
     o.road = road(); o.left = agMembers(g).filter((u) => !u.dead).length; return o;`);
+  const e = run(`${ROAD} const us = put(0, 3, 24, 38), id = O('agNew', us.map((u) => u.id)); O('cmdSet', id, [], 'escort', [[24, 36]], 0, 1); sec(5); for (const u of us) killBot(u); sec(5); const g = agById(id); if (!g) return { gone: 1 }; const a = [g.ord.ph, g.ord.say]; for (let i = 3; i < 45; i++) setRoad(i, 36, false); sec(15); const same = again(), n = put(0, 4, 24, 40); O('agAdd', id, n.map((u) => u.id)); sec(10); return { a, same, ph: agById(id) && agById(id).ord.ph };`);
+  check('an army that loses all its robots, and the road torn up: it still saves and loads', e.gone || (e.a[0] === 'post' && e.a[1] === 'none' && e.same), e);
   check('the army spreads out along the road', typeof r.why === 'number' && r.say === 'post' && r.wide > 14 && r.off < 8, r);
   check('raiders from either side are met, and the road stays', r.met14 && r.met56 && r.road >= 40 && r.left >= 10 && r.foe <= 3, r);
   check('saved and loaded it plays on the same; nonsense is refused', r.same && r.bad.every(Boolean), r);

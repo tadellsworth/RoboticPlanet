@@ -15972,7 +15972,7 @@ function agSetBeh(g, ret, rel, st) {
  * to shoot: it never builds, spends, or uses bombers or missiles, and gets no bonus of any kind. There is no fog of war:
  * it reads what the map shows its player (Sappers under the ground and robots inside buildings but the guns' own aside).
  *
- * g.ord: goal ('push', 'line', 'front', 'adv', 'harass', 'terr'), pts (Push: [the spot]; Defend a line and Push to a line: its 2 to 5 points as drawn; Defend a front: [the place picked]), tb (Push: the building to
+ * g.ord: goal ('push', 'line', 'front', 'adv', 'harass', 'terr', 'escort'; Fall back to a line is a 'line' in phase 'fall', fb 1, with its rear guard gd and whether that stands gs; Escort: rt the route, rT when it was last looked over), pts (Push: [the spot]; Defend a line and Push to a line: its 2 to 5 points as drawn; Defend a front: [the place picked]), tb (Push: the building to
  * take, 0 a spot), st (style: 0 Careful, 1 Balanced, 2 Bold), ph (the phase, below), t (since when), m (the muster: a safe
  * tile), way (the tiles its marker goes through), wi (which of them it is at), a (where the attack goes in from), sub (the
  * gun on the outside it is after first, 0 the target itself), rd and d8 (is it a way round, and by which side), tg (the
@@ -16683,7 +16683,7 @@ function cmdThink(g, r, us) {
   delete r.rad; delete r.safe; delete r.target; delete r.follow; delete r.raid;
   // (a callsign's special unit has no gun and keeps behind the others by itself: it is given no place in a line, nor counted on there; mended with the rest)
   const line = o.goal === 'line' || o.goal === 'front' || o.goal === 'adv', sp = S.contingency && line ? live.filter((u) => BOTS[u.type].special) : []; if (sp.length) { for (const u of sp) live.splice(live.indexOf(u), 1); cmdCare(g, r, sp, 1, CMD.style[o.st].mend, 0); }
-  if (!live.length) { cmdSay(o, 'none'); o.th = null; if (o.goal === 'push' || o.goal === 'terr') { delete o.way; o.wi = 0; } CMD_NEED = null; cmdAsk(g, live); if (o.goal === 'line' || o.goal === 'front') return cmdLine(g, r, live); if (o.goal === 'adv') return cmdAdv(g, r, live); if (o.ph !== 'gather') cmdPhase(g, 'gather'); return o.m ? agPt(o.m) : [r.x, r.y]; }
+  if (!live.length) { cmdSay(o, 'none'); o.th = null; if (o.goal === 'push' || o.goal === 'terr') { delete o.way; o.wi = 0; } CMD_NEED = null; cmdAsk(g, live); if (o.goal === 'line' || o.goal === 'front') return cmdLine(g, r, live); if (o.goal === 'adv') return cmdAdv(g, r, live); if (o.goal === 'escort') return cmdEscort(g, r, live); if (o.ph !== 'gather') cmdPhase(g, 'gather'); return o.m ? agPt(o.m) : [r.x, r.y]; }
   CMD_NEED = null;
   const at = CMD_GOALS[o.goal].think(g, r, live);
   cmdAsk(g, live);
@@ -17903,7 +17903,7 @@ function cmdEscort(g, r, us) {
   if (!o.rt || S.time - (o.rT ?? -99) > E.look) { o.rT = S.time; const R = cmdRoad(o.pts); if (!R.why && (!o.rt || R.len >= o.rt.length * E.step * 0.5)) o.rt = R.pts; } // (torn up somewhere: they stay on the way as it was)
   if (!o.rt) { cmdSay(o, 'noroad'); return [r.x, r.y]; }
   if (!o.ph) cmdPhase(g, 'post');
-  const P = o.rt.map(agPt), n = P.length, mid = P[n >> 1]; if (!on.length) { cmdSay(o, 'post', us.length); return mid; }
+  const P = o.rt.map(agPt), n = P.length, mid = P[n >> 1]; if (!on.length) { if (us.length) cmdSay(o, 'post', us.length); return mid; }
   if (o.ph === 'back') {
     const M = agPt(o.m), here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25), c = o.th ? agPt(o.th) : mid, f = cmdFoesAt(g.owner, c[0], c[1], E.see);
     for (const u of on) delete u.task.go; cmdFormUp(g, r, on, M[0], M[1], datan2(mid[1] - M[1], mid[0] - M[0])); if (S.time - o.t > 4) cmdCare(g, r, us, us.length, K.mend, 0.75);

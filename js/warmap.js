@@ -1023,7 +1023,7 @@ function wmSize(b, t, us) {
   if (!q.have) return [words, '', true];
   const on = b ? new Set(us) : null, more = b ? agList(ME).filter((g) => cmdOn(g) && !g.paused && g.ord.goal === 'push' && g.ord.tb === b.id).reduce((a, g) => a.concat(agMembers(g).filter((u) => !on.has(u))), []) : []; // (those of other armies on their way there count too)
   const ok = q.mine + cmdFull(more) >= q.want, step = q.n > 20 ? 5 : 1, need = Math.max(q.have + more.length + 1, Math.ceil(q.n / step) * step);
-  return [words, !there ? '' : `You have ${robotsWord(q.have)}${more.length ? ` and ${more.length} on the way` : ''}${ok ? ': enough' : `. Send about ${need}`}`, ok];
+  return [words, !there ? '' : `You have ${one(q.have, 'robot')}${more.length ? ` and ${more.length} on the way` : ''}${ok ? ': enough' : `. Send about ${need}`}`, ok];
 }
 /** The strength lines under the mouse's label: pills at (x, y) and below it. */
 function wmSizePills(ctx, L, x, y, C) {
