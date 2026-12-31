@@ -1822,7 +1822,17 @@ minute 8. With 12 enemy fighting robots or more and 6 ahead, before minute 8, ev
 - 48 full games on fresh maps (asked for +4 against a Herald): **12.5 v 3.5 of 16** (Steward 2.5 v 0, Warden 4 v 1, Salvager 3 v 1.5, Architect 3 v 1, of 4 each), and
   against the turtler 7 v 6.5 of 8, draws 0 v 1.
 
-**Next for the Warden:** something that costs less than early forts, tried one part at a time.
+- Sovereign, 4 short games against a Herald with it and without: 0 v 2 lost by minute 7.
+
+**The Warden's marches alone** (no forts; at least 10 robots, 2 more than the enemy, a beaten place forgotten when 3 times ahead), on top of the answer, 16 new
+maps, asked for +2: **9.5 v 9, dropped.** A Steward 2.5 v 2 of 8, the turtler 7 v 7 of 8. Over both rounds today's Warden scored 5 of 14 against a Steward.
+
+**Why a Warlord with 36 warbots sat still for six minutes against 24** (the owner's three-way game of Dec 30, at the robot limit). Not proven, the save is from 13
+minutes later. Its count for the owner's Command Base (`aiAnswerNeed`, his army put back home, 28 robots) asks for 34, 43 with no Bulwark along (`aiTakeNeed`), more than
+it could send of 36. After a beaten attack `aiBattles` also keeps it off the place for five minutes. Ammo is an unlikely cause: over four three-way games of Stewards (minute 8
+on) the stores were at 2 or less in 31 to 100% of the minutes, but only 1 to 9% of the warbots were dry; in one-on-one games 0 to 10%.
+
+**Next for the Warden:** find out why it loses to a Steward before changing it again.
 
 ## The sharper Warlord: counters to the owner's sealed line, Dec 7 2026 (counters 1 and 2 shipped)
 
