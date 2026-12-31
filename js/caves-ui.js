@@ -432,7 +432,10 @@ function ugLamps(v0, v1) {
     if (D.lamp && b.built) { out.push(lampLight(b)); continue; } // (a grow lamp: js/lamps.js)
     out.push({ x: b.x + 0.5, y: b.y + 0.62, r: !b.built ? 1.6 : portal ? 3.6 : D.turret || D.range ? 3.4 : 3.9, c: portal ? [1, 0.74, 0.42] : lit(b.x, b.y).lamp, k: b.built ? 0.8 : 0.4, s: 1 });
   }
-  for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && see(u.x, u.y, 4) && ugKnownAt(u.x | 0, u.y | 0)) out.push({ x: u.x, y: u.y, r: 1.9, c: lit(u.x, u.y).lamp, k: 0.42 });
+  for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && see(u.x, u.y, 4) && ugKnownAt(u.x | 0, u.y | 0)) {
+    out.push({ x: u.x, y: u.y, r: BOTS[u.type].tunneler ? 3.6 : 1.9, c: lit(u.x, u.y).lamp, k: BOTS[u.type].tunneler ? 0.8 : 0.42 });
+    if (BOTS[u.type].tunneler) { const x = u.x + Math.cos(u.face || 0) * 1.7, y = u.y + Math.sin(u.face || 0) * 1.7; if (ugKnownAt(x | 0, y | 0)) out.push({ x, y, r: 3, c: [1, 0.93, 0.78], k: 0.7 }); } // (its headlights on the floor ahead)
+  }
   for (const e of streetLamps(v0, v1)) if (e.j >= S.H) out.push({ x: e.i + 0.5, y: e.j + 0.5, r: 3.6, c: [1, 0.88, 0.68], k: 0.8, s: 1 });
   const W = S.W;
   for (let j = Math.max(S.H, Math.floor(v0.y) - 2); j <= Math.min(S.ug.rows - 1, Math.ceil(v1.y) + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i <= Math.min(W - 1, Math.ceil(v1.x) + 2); i++) {
