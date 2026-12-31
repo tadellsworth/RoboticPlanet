@@ -1790,7 +1790,7 @@ its own Lance starved the Foundry: fortress 7.5 → 7 both. **Worth another look
 only once the Lance has fired; the answer has to come before the first shot. Not built: siege instead of waves (the rival
 orders no Grader), leaner land.
 
-## The Herald's rush, Dec 30-31 2026 (rival types: each to play its own way; waits for the owner's word)
+## The Herald's rush, Dec 30-31 2026 (rival types: each to play its own way; shipped at Warlord on the owner's word, "Put it live")
 
 At Warlord the five doctrines played almost alike (20 bench games, the turtler at 1.5 times its economy): every march's threshold is at its least, every army
 as big as the parts allow, 25 to 33 fighting robots at minute 10 for all five. The Warden stood behind 0 to 3 Walls, the Architect fired no Missile.
