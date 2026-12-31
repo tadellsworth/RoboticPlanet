@@ -29,16 +29,18 @@
 //           the page, is given the game as it stopped, agrees to go back to the restore point, and both play on in step.
 //  - away:  a game nobody touches pauses and says so, not while someone moves the mouse; the room sleeps through the
 //           pause; a key goes on with it, both in step.
+//  - rematch: the end screen's Rematch (js/rematch.js): the host's opens a new room with the same planet, the other one's lights up and joins it, colors
+//           kept; a random map stays the one it was; a second rematch of that; a click before the room is there.
 //  - other: a game of another version has no Join; a relay without a Board (today's) shows neither number, list nor
 //           switch and still hosts and joins by code; no server at all: nothing shown, no error; a resumed game stays private. The
 //           server's limit for the day reached: Host and Join say so, and single player starts as ever.
 //  - look:  the pictures (with outDir): the menu, the list full and empty, the lobby as host and guest, at 1280, 1600, 1920
 //           and a phone: nothing runs off the screen or its tile, and the lobby's head stays on one row.
-// Usage: node tools/open-games-e2e.js [medals|list|rude|press|line|twice|rest|stop|away|other|look|all] [outDir] [width: that size of look alone]
+// Usage: node tools/open-games-e2e.js [medals|list|rude|press|line|twice|rest|stop|away|rematch|other|look|all] [outDir] [width: that size of look alone]
 'use strict';
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const PARTS = ['medals', 'list', 'rude', 'press', 'line', 'twice', 'rest', 'stop', 'away', 'other', 'look'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const PARTS = ['medals', 'list', 'rude', 'press', 'line', 'twice', 'rest', 'stop', 'away', 'rematch', 'other', 'look'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
 const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -621,6 +623,36 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await until(b, () => MP.paused); await b.mouse.move(300, 300); await b.waitForTimeout(1500);
     check('away: a pause somebody made stays, whatever moves', await b.evaluate(() => MP.paused && /^Paused by Ada/.test(document.getElementById('mp-banner-text').textContent)), await txt(b, '#mp-banner'));
     for (const p of [a, b]) await p.close0();
+  }
+
+  if (want('rematch')) {
+    fresh();
+    const [a, b] = await Promise.all([page('Ada'), page('Bo')]);
+    const btn = (p) => p.evaluate(() => { const e = document.getElementById('o-rematch'); return document.getElementById('screen-over').hidden || e.hidden ? null : [e.textContent, e.disabled]; });
+    const play = async () => {
+      await b.evaluate(() => { const r = document.getElementById('mp-ready'); if (r) r.click(); }); await until(a, () => NET.seats.length === 2 && NET.seats.every((s) => s.seat === NET.host || s.ready));
+      await a.evaluate(() => mpHostStart()); const on = await until(a, () => MP.on && S && S.time > 1, null, 120000) && await until(b, () => MP.on && S && S.time > 1, null, 120000);
+      const g = await a.evaluate(() => { const s = NET.startMsg.settings; return { code: NET.code, seed: S.seed, shape: s.shape, biome: s.biome, look: s.look, size: s.size }; }); await b.evaluate(() => act('surrender', [ME]));
+      const over = await until(a, () => !document.getElementById('screen-over').hidden, null, 90000) && await until(b, () => !document.getElementById('screen-over').hidden, null, 90000); return { on, over, ...g };
+    };
+    const code = await hostGame(a, false, { shapeRnd: 1, biomeRnd: 1, size: { versus: 0, colony: 0 } }); await open(b); await b.fill('#mp-code', code); await b.click('#mp-join'); await until(b, () => NET.state === 'lobby' && NET.seats.length === 2);
+    await b.evaluate(() => netLobbySend({ t: 'prefs', color: 3 })); await until(a, () => NET.seats.some((s) => s.color === 3));
+    const one = await play(); check('rematch: the game starts and ends', one.on && one.over, one);
+    check('rematch: the host has the button, the other one\'s waits', JSON.stringify(await btn(a)) === '["Rematch",false]' && /host starts it/.test((await btn(b))[0]) && (await btn(b))[1], [await btn(a), await btn(b)]);
+    await shot(b, 'rematch-wait'); let held; W.gate = new Promise((r) => { held = r; }); await a.click('#o-rematch');
+    check('rematch: the other one\'s lights up', await until(b, () => /^Join Ada's rematch$/.test(document.getElementById('o-rematch').textContent) && !document.getElementById('o-rematch').disabled), await btn(b)); await shot(b, 'rematch-offer');
+    held(); W.gate = null; await b.click('#o-rematch');
+    check('rematch: both are in one new lobby', await until(b, () => NET.state === 'lobby' && NET.seats.length === 2 && !document.getElementById('mp-lobby').hidden) && await a.evaluate(() => NET.state === 'lobby' && NET.seat === NET.host && !MP.on) && await a.evaluate(() => NET.code) !== one.code && await a.evaluate(() => NET.code) === await b.evaluate(() => NET.code));
+    check('rematch: the color comes along', await until(a, () => NET.seats.some((s) => s.name === 'Bo' && s.color === 3))); await shot(a, 'rematch-lobby');
+    const two = await play(); check('rematch: the same planet again', two.on && two.over && ['seed', 'shape', 'biome', 'size', 'look'].every((k) => String(one[k]) === String(two[k])), [one, two]);
+    // (again, and this time the room is late: the other one is there first, and goes on trying)
+    await a.evaluate(() => { const c = netConnect; netConnect = (...x) => { netConnect = c; NET.state = 'off'; setTimeout(() => c(...x), 2500); }; }); await a.click('#o-rematch'); await until(b, () => !document.getElementById('o-rematch').disabled); await b.click('#o-rematch');
+    check('rematch: one there before the room is made gets in all the same', await until(b, () => NET.state === 'lobby' && NET.seats.length === 2, null, 30000), await b.evaluate(() => [NET.state, NET.error]));
+    check('rematch: everyone back on their side, by name', await a.evaluate(() => { const bo = NET.seats.find((s) => s.name === 'Bo').seat; REM.team = new Map([['Ada', 1], ['Bo', 0]]); REM.coop = new Map([['Bo', true]]); remLobby(); return UI.mpTeamOf[NET.seat] === 1 && UI.mpTeamOf[bo] === 0 && UI.mpCoopOf[bo] === true; }));
+    await b.click('#mp-leave'); await a.click('#mp-leave');
+    await a.evaluate(() => { document.getElementById('screen-mp').hidden = true; UI.menu.seed = 5; Object.assign(UI.menu, { shape: 0, mode: 'versus' }); startNewGame(); }); await until(a, () => S && !MP.on && UI.inGame);
+    await a.evaluate(() => { S.winner = 0; showGameOver(); }); check('rematch: single player\'s is as it was', JSON.stringify(await btn(a)) === '["Rematch",false]', await btn(a));
+    await Promise.all([a, b].map((p) => p.close0()));
   }
 
   if (want('other')) {

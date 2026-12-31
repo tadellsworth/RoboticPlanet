@@ -22,6 +22,8 @@ const NEWS = [
     ['The Earthshaker', 'Kill the Harrow in the Underway and truck its core home. A Core Works builds it into a giant that slams the ground and walks through Walls.', { card: 'earthshaker', name: 'Earthshaker', line: 'Built from a Harrow\'s core' }],
     ['A Harrow in the Underway', 'Drill too much there with the Murmur on and the ground shakes. A minute later a much bigger pack and a Harrow come up. It stays until you kill it.', 'small'],
     ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
+    ['Rivals go after cores', 'On Commander and above, rivals attack a truck that carries a Harrow\'s core, take the core and build an Earthshaker of their own.', 'small'],
+    ['Rematch in multiplayer', 'The host presses Rematch on the end screen, and the others join from theirs. Same planet, same settings.', 'small'],
     ['Titanium is rarer', 'A deposit now holds 80, down from 240. In the Underway each tile holds 120. Saved games keep the deposits they have.', 'small'],
     ['Armies keep together', 'A robot that leaves an attack for Ammo or repairs now goes back to the fight, not to the place where the army gathered.', 'small'],
     ['Shorter retreats', 'A beaten army falls back a short way instead of all the way. It shoots at enemies that follow.', 'small'],

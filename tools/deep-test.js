@@ -32,9 +32,9 @@
 // 18. What the last check before it went live found: the portal lost with every Hauler down below, and the base above goes on (its Workers carry by hand, and only
 //     then); Lay road for more than four Outposts at once.
 // 19. The Harrow's core: left where it falls, fetched by a Freight Truck, dropped when the truck is lost, taken by a rival, made into an Earthshaker at a Core
-//     Works; the Earthshaker's slam, its way through Walls, what small arms do to it; saves in the middle.
+//     Works; the Earthshaker's slam, its way through Walls, what small arms do to it; saves in the middle. Rivals (Commander up) fetch a core, go after a truck that carries one, and build an Earthshaker.
 // Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 18 split it)
-// The long ones can be had in pieces: 4.1 and 4.2, 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9, 18.1 and 18.2, 19.1 to 19.3.
+// The long ones can be had in pieces: 4.1 and 4.2, 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9, 18.1 and 18.2, 19.1 to 19.7.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -856,6 +856,34 @@ if (part(19, 4)) for (const d of [0, 2]) {
     let was = '', sent = 0; step(1500, () => { const z = done(), e = S.bots.find((u) => !u.dead && u.type === 'earthshaker'); if (z !== was) { was = z; o.at.push([Math.round(S.time), z]); } if (e && !sent) { sent = 1; const m = S.mission.post, p = S.buildings.find((v) => !v.dead && v.x === m.x && v.y === m.y); applyOrder(0, 'command', [[e.id], { b: p.id }]); } if (e) o.hp = Math.round(e.hp); return z === '1111' || S.winner >= 0; });
     const W1 = S.buildings.find((v) => !v.dead && v.type === 'coreworks'); o.w = W1 && [W1.built, W1.core, W1.status, W1.stock]; o.res = S.mission.result; return o;`);
   console.log('  ', JSON.stringify(r)); check(`the mission Earthshaker can be won with a player's orders (level ${d + 1})`, r.load && r.at.at(-1)[1] === '1111', r);
+}
+
+// (rivals and cores: aiCore. p 1 is a Commander rival that thinks as in a game; p 0 stands still)
+const RIV = `${SHK} var rgame = (more) => { mkGame({ difficulty: 'hard', murmur: 'off', ...more }); mouth(0, 0); open(0, 0); S.uc.cores = []; S.uc.coreN = 0; };
+  var haul = (p, c) => { const T = addBot(p, 'truck', Math.floor(c.x), Math.floor(c.y)); T.bat = 100; if (!coreGo(T, c)) throw new Error('no way'); T.path = null; T.task.on = 1; c.on = 1; return T; };
+  var lay = (x, y) => { const c = { id: S.nextId++, x: x + 0.5, y: y + 0.5, u: 0, on: 0, o: -1 }; S.uc.cores.push(c); return c; };
+  var near = (p, r0, r1) => { const l = L(p), z = S.zone[tIdx(l.x + 1, l.y + 2)]; for (let r = r0; r < r1; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const x = l.x + i, y = l.y + j; if (!inMap(x, y) || ugRow(y)) continue; const t = tIdx(x, y); if (S.zone[t] === z && walkable(t) && !S.bAt[t] && S.owner[t] < 0) return [x, y]; } };
+  var troops = (p, n) => { const b = L(p); for (let k = 0; k < n; k++) { const u = addBot(p, 'warbot', b.x, b.y + 1); u.ammo = WARBOT_AMMO; u.bat = 100; } };
+  var bands = () => S.rallies.filter((r) => r.owner === 1 && r.core);`;
+if (part(19, 5)) {
+  const r = run(mk(), `${RIV} rgame(); const o = {}; troops(1, 12); troops(0, 40); give(1, { cement: 60, alloy: 160, chip: 80 }); step(20); const [x, y] = near(1, 18, 45), c = lay(x, y); for (let k = 0; k < 2; k++) { const T = addBot(1, 'truck', L(1).x + 1, L(1).y + 2); T.bat = 100; } const t0 = S.time, at = {};
+    bld(1, 'foundry', tIdx(...(() => { const l = L(1); for (let r = 3; r < 20; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (inMap(l.x + i, l.y + j) && canPlace(1, 'foundry', l.x + i, l.y + j, true).ok) return [l.x + i, l.y + j]; })()));
+    const mark = (k, v) => { if (v && !at[k]) at[k] = Math.round(S.time - t0); };
+    let h = null; step(1500, () => { const w = S.buildings.find((b) => !b.dead && b.owner === 1 && b.type === 'coreworks'); mark('truck', c.on); mark('site', w); mark('built', w && w.built); mark('core', w && w.core); mark('shaker', shkCount(1) && S.bots.some((u) => !u.dead && u.type === 'earthshaker')); if (at.truck && !h) { const s = serializeGame(); h = 1; const a = hashState(); deserializeGame(s); o.save = hashState() === a; return true; } return at.shaker; });
+    o.at = { ...at }; const at2 = at; step(1500, () => { const w = S.buildings.find((b) => !b.dead && b.owner === 1 && b.type === 'coreworks'); mark('site', w); mark('built', w && w.built); mark('core', w && w.core); mark('shaker', S.bots.some((u) => !u.dead && u.type === 'earthshaker' && u.owner === 1)); return at.shaker; }); o.at = at; const w = S.buildings.find((b) => !b.dead && b.owner === 1 && b.type === 'coreworks'); o.w = w && [w.built, w.core, w.status, w.stock, w.timer]; o.why = [aiCoreOn(1), aiCoreWant(1, S.buildings.filter((b) => !b.dead && b.owner === 1)), aiLabCalm(1), S.uc.cores.map((c) => [c.x, c.y, c.u, c.on, aiCoreHome(1, c)]), S.buildings.filter((b) => !b.dead && b.owner === 1).map((b) => b.type + (b.built ? '' : '*')).join(' '), S.players[1].noSpot, S.players[1].cor, S.players[1].fuelShort, S.players[1].homeCall, S.time, aiArmyOf(1), aiArmyOf(0)]; o.goods = playerGoods(1); o.cap = [botCount(1), botCap(1)]; return o;`);
+  console.log('  ', JSON.stringify(r)); check('a rival fetches a core that lies free, and builds its own Earthshaker', r.save && r.at.truck && r.at.site && r.at.built && r.at.core && r.at.shaker, r);
+}
+if (part(19, 6)) {
+  const r = run(mk(), `${RIV} rgame(); const o = {}; troops(1, 16); step(20); const [x, y] = near(1, 20, 45), c = lay(x, y), T = haul(0, c);
+    o.band = step(30, () => bands().length); o.n = bands().length && rallyMembers(bands()[0].id).length; o.follow = bands().length && bands()[0].follow === T.id; const V = addBot(1, 'truck', L(1).x + 1, L(1).y + 2); V.bat = 100;
+    const t0 = S.time; o.shot = step(300, () => T.dead); o.t = Math.round(S.time - t0); o.took = step(400, () => c.on && getE(c.u) && getE(c.u).owner === 1); o.home = step(500, () => !S.uc.cores.length || (!c.on && aiCoreHome(1, c))); { const u = getE(c.u); o.d = [c.x, c.y, L(1).x, L(1).y, u && [u.type, u.owner, u.bat, u.task, u.bStat, !!u.path]]; } step(30); o.back = bands().length === 0; return o;`);
+  console.log('  ', JSON.stringify(r)); check('a rival sends a band after a truck that carries a core, and takes the core', r.band && r.n >= 4 && r.follow && r.shot && r.took && r.home && r.back, r);
+}
+if (part(19, 7)) {
+  const go = (more, before) => run(mk(), `${RIV} rgame(${more}); const o = {}; troops(1, 16); step(20); const [x, y] = near(1, 18, 45), c = lay(x, y); const V = addBot(1, 'truck', L(1).x + 1, L(1).y + 2); V.bat = 100; ${before || ''} const foe = c.on ? getE(c.u) : null; o.r = step(60, () => (foe ? !foe.dead && bands().length > 0 : c.u > 0 || bands().length > 0)); return o;`);
+  const T = `const T = haul(0, c);`;
+  const r = { easy: go(`{ difficulty: 'normal' }`).r, open: go(`{}`).r, many: go(`{}`, `for (let k = 0; k < 16; k++) { const u = addBot(0, 'warbot', x, y); u.ammo = WARBOT_AMMO; u.task = { type: 'stand', i: x, j: y }; }`).r, unseen: go(`{ fog: true }`, T + `const a = fogKnows; fogKnows = (p, e) => (e === T ? false : a(p, e));`).r, seen: go(`{}`, T).r };
+  check('below Commander rivals leave cores alone; none goes where too many foes stand, or after a truck it can\'t see', r.easy === false && r.open === true && r.many === false && r.unseen === false && r.seen === true, r);
 }
 
 console.log(fails ? `${fails} FAILED` : 'deep: OK');

@@ -198,6 +198,7 @@ function initMulti() {
   NET.onError = (why) => {
     if (LAUNCH.on) mpLaunchStop();
     if (why === 'taken' && NET.create) { netConnect(netRandomCode(), { create: true, name: NET.name, place: NET.place, gid: NET.gid }); return; } // (that code's in use: another)
+    if (remRetry(why)) return; // (js/rematch.js)
     if (typeof cgmError === 'function' && cgmError(why)) return; // (a Contingency campaign's room: js/contingency-mp-ui.js)
     if (UI.mpResume && why !== 'taken') UI.mpResume = null; // (a resumed game's lobby that couldn't be made)
     if (UI.mpSetup) { UI.mpSetup = false; showMenuView('home'); } // (the room went while its host was in Change settings)
@@ -214,6 +215,7 @@ function initMulti() {
     UI.mpWasRejoin = false;
   };
   NET.onLobby = () => {
+    if (!NET.started) remLobby(); // (js/rematch.js)
     if (typeof cgmLobby === 'function' && cgmLobby()) return; // (a Contingency campaign's)
     if (!NET.started) { onlineNews(); if (!UI.mpSetup) { if ($('screen-mp').hidden) openMulti(); mpView('lobby'); } renderLobby(); return; }
     mpPresence();
@@ -861,6 +863,7 @@ function mpHostStart() {
   const cols = settings.teams ? 4 : settings.cols || Math.max(settings.players, own.length);
   settings.look = mpLook(slots, cols);
   settings.gid = netRandomId(); // (the game's id: the host's restore point and the others' places, if it's ever resumed: js/mprestore.js)
+  remNote(settings); // (for a rematch: js/rematch.js)
   netLobbySend({ t: 'start', settings, slots });
 }
 
