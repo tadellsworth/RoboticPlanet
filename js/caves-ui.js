@@ -33,16 +33,19 @@ const UG_LOOKS = {
   // black columns, seams of lit crystal
   geode: { amb: [0.45, 0.51, 0.62], rockAmb: [0.52, 0.56, 0.66], face: [[10, 12, 18], [64, 72, 88]], bands: 2, rim: 'rgba(120,236,238,0.75)', deep: 'rgba(5,6,10,0.95)', reach: 2.2, night: 0.72,
     lamp: [1, 0.9, 0.76], day: [0.94, 0.98, 1], h: 0.6, ghost: '130,214,222', off: '#07080c' },
+  // Blackrock: coal-black rock with white quartz veins, pale gray grit
+  vein: { amb: [0.60, 0.61, 0.64], rockAmb: [0.98, 1, 1.05], face: [[20, 21, 25], [112, 114, 120]], bands: 0, rim: 'rgba(236,236,230,0.6)', deep: 'rgba(8,8,10,0.86)', reach: 3.6, night: 0.62,
+    lamp: [1, 0.88, 0.7], day: [1, 0.98, 0.92], h: 0.62, ghost: '214,216,220', off: '#0b0b0d' },
 };
 for (const k in UG_LOOKS) UG_LOOKS[k].key = k;
 const UG_DEEP = 'rgba(9,9,11,0.97)'; // (the dark far into the rock, where a map has caves of two looks: theirs meet there unseen)
 /** What the player sees of cave c: as its own colony knows it (kn), all of every cave in a game being watched. */
 function ugView(c) { return UI.watch ? 3 : ugKnows(ME, c); }
 /** The look of the ground over surface tile t. */
-function ugLookAt(t) { return UG_LOOKS[UG_BIOMES[renderBiomeAt(t)] || 'sandstone']; }
+function ugLookAt(t) { return S.brock ? UG_LOOKS.vein : UG_LOOKS[UG_BIOMES[renderBiomeAt(t)] || 'sandstone']; }
 /** Cave c's look. (Worked out once a game; the biomes are in by the first frame: applyBiome.) */
 function ugLookOf(c) {
-  if (R.ugL?.of !== S.ug || R.ugL.n !== S.ug.c.length) R.ugL = { of: S.ug, n: S.ug.c.length, by: S.ug.c.map((q) => (q.deep ? UG_LOOKS.deep : ugLookAt(q.y * S.W + q.x))), main: UG_LOOKS[UG_BIOMES[R.biome] || 'sandstone'], at: -1, now: null };
+  if (R.ugL?.of !== S.ug || R.ugL.n !== S.ug.c.length) R.ugL = { of: S.ug, n: S.ug.c.length, by: S.ug.c.map((q) => (q.deep ? UG_LOOKS.deep : ugLookAt(q.y * S.W + q.x))), main: S.brock ? UG_LOOKS.vein : UG_LOOKS[UG_BIOMES[R.biome] || 'sandstone'], at: -1, now: null };
   return R.ugL.by[c.id - 1];
 }
 /** The map's own look: the rock far from any cave. */
@@ -86,7 +89,7 @@ function ugOn() { return !!(R.ug && S && S.ug); }
 function ugFlip(on) {
   if (!S || !S.ug) return;
   const to = on === undefined ? !R.ug : !!on;
-  if (to === !!R.ug) return;
+  if (to === !!R.ug || (S.brock && !to)) return; // (Blackrock has no surface to look at)
   if (typeof followStop === 'function') followStop(); // (the player's own look elsewhere)
   if (UI.watch && UI.watch.follow) watchFollow(false);
   if (!dlFlip(to)) R.cam.y += to ? S.ug.k : -S.ug.k;
@@ -118,7 +121,7 @@ function ugTag(el) {
     el.setAttribute('aria-label', el.title);
   }
   if (!on) return false;
-  el.hidden = !(typeof UI !== 'undefined' && UI.inGame);
+  el.hidden = !(typeof UI !== 'undefined' && UI.inGame) || (!!S.brock && !(S.uc && S.uc.open)); // (Blackrock: no surface, so nothing to switch between until there is a way down)
   el.classList.remove('on'); el.classList.toggle('low', !!R.ug); el.setAttribute('aria-pressed', R.ug ? 'true' : 'false');
   ucxTag(el);
   if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); if (!ucxTagTap(e)) tunToggleView(); }; // (as tunTag's, js/tunnel.js)
@@ -432,7 +435,10 @@ function ugLamps(v0, v1) {
     if (D.lamp && b.built) { out.push(lampLight(b)); continue; } // (a grow lamp: js/lamps.js)
     out.push({ x: b.x + 0.5, y: b.y + 0.62, r: !b.built ? 1.6 : portal ? 3.6 : D.turret || D.range ? 3.4 : 3.9, c: portal ? [1, 0.74, 0.42] : lit(b.x, b.y).lamp, k: b.built ? 0.8 : 0.4, s: 1 });
   }
-  for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && see(u.x, u.y, 4) && ugKnownAt(u.x | 0, u.y | 0)) out.push({ x: u.x, y: u.y, r: 1.9, c: lit(u.x, u.y).lamp, k: 0.42 });
+  for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && see(u.x, u.y, 4) && ugKnownAt(u.x | 0, u.y | 0)) {
+    out.push({ x: u.x, y: u.y, r: BOTS[u.type].tunneler ? 3.6 : 1.9, c: lit(u.x, u.y).lamp, k: BOTS[u.type].tunneler ? 0.8 : 0.42 });
+    if (BOTS[u.type].tunneler) { const x = u.x + Math.cos(u.face || 0) * 1.7, y = u.y + Math.sin(u.face || 0) * 1.7; if (ugKnownAt(x | 0, y | 0)) out.push({ x, y, r: 3, c: [1, 0.93, 0.78], k: 0.7 }); } // (its headlights on the floor ahead)
+  }
   for (const e of streetLamps(v0, v1)) if (e.j >= S.H) out.push({ x: e.i + 0.5, y: e.j + 0.5, r: 3.6, c: [1, 0.88, 0.68], k: 0.8, s: 1 });
   const W = S.W;
   for (let j = Math.max(S.H, Math.floor(v0.y) - 2); j <= Math.min(S.ug.rows - 1, Math.ceil(v1.y) + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i <= Math.min(W - 1, Math.ceil(v1.x) + 2); i++) {

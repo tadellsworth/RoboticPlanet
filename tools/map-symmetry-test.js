@@ -166,6 +166,7 @@ const check = new Function('assert', 'sfx', source + `
   }
 
   for (const [shape, preset] of SHAPE_PRESETS.entries()) {
+    if (preset.rock) continue; // (Blackrock has no surface to compare: tools/blackrock-test.js checks its caves)
     if (preset.world) continue; // (Ithaca I: no symmetry, by design: tools/world-map-test.js has its fairness)
     if (preset.removed) continue; // (a removed map type: a new game gets its stand-in, tested as itself)
     for (let players = minPlayers(shape); players <= maxPlayers(shape); players++) {

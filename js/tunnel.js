@@ -669,7 +669,7 @@ function drawTunneler(ctx, u, sx, sy, s, under) {
   const art = ART[`tunneler@${team}-f${f}`] || ART[`tunneler@${team}-f0`];
   const a = u.face || 0;
   if (!under) drawBotShadow(ctx, u, sx, sy, s * 0.42, s * 0.3);
-  if (art) { drawArt(ctx, art, sx, sy, s, a); return; } // (2.17 tiles across: its manifest scale)
+  if (art) { drawArt(ctx, art, sx, sy, s, a); tunLights(ctx, u, art, sx, sy, s, a); return; } // (2.17 tiles across: its manifest scale)
   ctx.save(); ctx.translate(sx, sy); ctx.rotate(a);
   const L = s * 0.85, Wd = s * 0.5;
   ctx.fillStyle = '#1d1f22'; ctx.fillRect(-L * 0.5, -Wd * 0.55, L * 0.72, Wd * 0.24); ctx.fillRect(-L * 0.5, Wd * 0.31, L * 0.72, Wd * 0.24); // treads
@@ -680,6 +680,23 @@ function drawTunneler(ctx, u, sx, sy, s, under) {
   ctx.strokeStyle = '#a89270'; ctx.lineWidth = Math.max(1, s * 0.03);
   for (let k = 0; k < 4; k++) { const x = L * (0.18 + ((k + f / 4) % 4) * 0.1); ctx.beginPath(); ctx.moveTo(x, -Wd * 0.38 * (1 - (x - L * 0.14) / (L * 0.44))); ctx.lineTo(x + L * 0.05, Wd * 0.38 * (1 - (x - L * 0.14) / (L * 0.44))); ctx.stroke(); }
   ctx.restore();
+}
+
+/**
+ * The Tunneler's lights after dark and below ground: its work lamps on its own hull (the same picture added over itself),
+ * a beam from each shoulder lamp, and the amber beacon on the cab, flashing while it digs. Its light on a cave's floor is
+ * ugLamps' (js/caves-ui.js).
+ */
+function tunLights(ctx, u, art, x, y, s, a) {
+  const n = TOD.active ? TOD.state.headlights : 0; if (n < 0.02 || (S.ocean && typeof ugRow === 'function' && !ugRow(u.y))) return;
+  const c = Math.cos(a), sn = Math.sin(a), at = (f, r) => [x + (c * f - sn * r) * s, y + (sn * f + c * r) * s];
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.6 * n; drawArt(ctx, art, x, y, s, a);
+  ctx.restore();
+  if (typeof fxGlow !== 'function') return;
+  if (typeof spLamps === 'function') spLamps(ctx, x, y, s * 2.17, a, { front: 0.226, wide: 0.0968 }, 0.85 * n); // (js/contingency-units-ui.js)
+  const work = u.tnF || u.task && u.task.type === 'bore', [bx, by] = at(0.1, -0.15);
+  fxGlow(ctx, bx, by, s * 0.3, '#ffa632', n * (work ? 0.35 + 0.5 * (0.5 + 0.5 * Math.sin((R.time || 0) * 5 + u.id)) : 0.3));
 }
 
 /**

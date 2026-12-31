@@ -86,7 +86,7 @@ const BIOMES = {
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
  * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's.
  */
-const BIOME_ART = { geode: 'desert', salt: 'desert', storm: 'desert', blackrock: 'volcanic' }; // (the Geode's floor and rock are its own, laid over the ground: js/geode-ui.js; so is the Salt Mirror's salt: js/salt-ui.js)
+const BIOME_ART = { geode: 'desert', salt: 'desert', storm: 'desert', blackrock: 'desert' }; // (the Geode's floor and rock are its own, laid over the ground: js/geode-ui.js; so is the Salt Mirror's salt: js/salt-ui.js)
 /** The biome whose art draws biome b. */
 function artBiome(b) { return BIOME_ART[b] || b; }
 // (New biomes go on the end: the new-game screen saves the choice as its place in this list.)
