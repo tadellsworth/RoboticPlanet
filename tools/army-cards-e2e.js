@@ -98,7 +98,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await look(front[0], front[1]);
   await page.click('#agcards .agcard[data-g="1"] [data-a="cmd"]');
   const menu = await text('#cmdmenu .cm-goals b');
-  check('the goals: Defend a front, Push to a line, Push at a target, Harass', menu.join() === 'Defend a front,Push to a line,Push at a target,Harass', menu);
+  check('the goals: Defend a front, Push to a line, Push at a target, Harass, Fall back to a line, Escort', menu.join() === 'Defend a front,Push to a line,Push at a target,Harass,Fall back to a line,Escort', menu);
   await page.screenshot({ path: `${out}/army-cards-3-goals.png` });
   await page.click('#cmd-front');
   check('the banner says what to do, and Done waits', /border/.test(await banner()) && await page.evaluate(() => document.getElementById('banner-ok').disabled), await banner());
