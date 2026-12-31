@@ -224,6 +224,19 @@ function aiRush(p) {
 }
 /** Has p's rush left the enemy with next to no army (its next wave goes at once)? */
 function aiRout(p, army, foe) { return S.time < 900 && S.players[p].lastMarch > 0 && army >= foe * 3 + 3; }
+/**
+ * A rush coming at p (Warlord and up, two colonies): before AI_ALARM.to s the enemy has `foe` fighting robots or more and
+ * `lead` more than p. Then its Bot Foundry makes warbots only (aiThink), once it has `workers` Workers (and a Hauler when under
+ * `haulers`), till it is within `near` of the enemy's. Off under fog of war: it couldn't have counted them.
+ */
+const AI_ALARM = { to: 480, foe: 12, lead: 6, near: 2, workers: 10, haulers: 3 };
+function aiAlarm(p) {
+  const P = S.players[p], A = AI_ALARM;
+  if (S.time >= A.to || !aiSharp(p) || S.mission || S.mode === 'colony' || fogOn() || nColonies() !== 2) { P.alarm = 0; return false; }
+  const foe = aiArmyOf(rivalOf(p)), lead = foe - aiArmyOf(p);
+  P.alarm = foe >= A.foe && lead >= (P.alarm ? A.near : A.lead) ? 1 : 0; // (once on, till its army is nearly as big)
+  return !!P.alarm;
+}
 /** Is p still gathering for its rush's storm? */
 function aiRushWait(p) { const R = aiRush(p); return !!R && S.time < R.by && aiArmyOf(p) < R.army; }
 /** Player q's army: its warbots, Bulwarks and Torches (none for no player). */
@@ -1892,6 +1905,7 @@ function aiThink(p) {
     for (const id of P.triage) { const b = getE(id); if (b && !b.dead && b.owner === p && b.paused) setPaused(b, false); }
     delete P.triage;
   }
+  const alarm = aiAlarm(p);
   const missileSite = st.missiles ? aiMissileShort(p, me) : null; // (an Architect's missile site waiting for Alloy or Chips)
   for (const b of me) {
     if (b.type !== 'foundry' || !b.built) continue;
@@ -1911,6 +1925,12 @@ function aiThink(p) {
     if ((rout || (rush && (!(P.lastMarch > 0) || P.stormOn))) && workers >= st.rush.workers && (rout || unarmed < 4)) {
       b.mode = 'warbot';
       b.orders = (kinds.hauler || 0) < st.rush.haulers ? { hauler: 1 } : (kinds.bulwark || 0) < Math.floor(army / 8) && !botBanned(p, 'bulwark') ? { bulwark: 1 } : {};
+      continue;
+    }
+    // (A rush coming, aiAlarm: every part to warbots, till its army is near the enemy's.)
+    if (alarm && workers >= AI_ALARM.workers && !botBanned(p, 'warbot') && unarmed < Math.max(4, army / 3)) {
+      b.mode = 'warbot';
+      b.orders = (kinds.hauler || 0) < AI_ALARM.haulers ? { hauler: 1 } : {};
       continue;
     }
     // (Workers scrapped lately (see aiScrap): no spare ones made in their place, only the ones its buildings call for.)

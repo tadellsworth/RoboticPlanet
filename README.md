@@ -6111,7 +6111,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   At Warlord it opens with a rush (`AI_SHARP_STYLE.rusher.rush`, `aiRush`, Dec 31 2026; two colonies, a walk of 104 tiles or less between the Command Bases,
   `AI_RUSH_WALK`, `P.rushWalk`; not in Uplinks, a mission or at Sovereign): past 12 Workers and 4 Haulers every part goes to warbots, it holds every march, raid
   and side job until it has 24 (or minute 5½, `aiRushWait`), then storms the enemy's Command Base with everyone, warbots following until the storm is over. With
-  three times the enemy's army left it goes again at once (`aiRout`); otherwise Workers (18) and Haulers (10) come before the army until minute 15. `tools/herald-rush-test.js`. The **Architect** (`tycoon`): its bots work 15%
+  three times the enemy's army left it goes again at once (`aiRout`); otherwise Workers (18) and Haulers (10) come before the army until minute 15. `tools/herald-rush-test.js`. The answer to a rush, for any doctrine at Warlord and up (`AI_ALARM`, `aiAlarm`,
+  Dec 31 2026; two colonies, no mission, no fog of war): before minute 8, with 12 enemy fighting robots or more and 6 more than its own, its Bot Foundry makes warbots
+  only (from 10 Workers and 3 Haulers) until it is within 2 of the enemy's army. `tools/rush-answer-test.js`. The **Architect** (`tycoon`): its bots work 15%
   faster (`econ`), it builds extra Smelters and Chip Fabs (and a second Crystal Tap), each after its inputs (a third
   Harvester, a Grove Planter and a second Mine come first, straight after its Ammo Plant, and a second Bio Farm after
   its second Smelter: the economy audit of Nov 26 2026), turns them into an army that grows

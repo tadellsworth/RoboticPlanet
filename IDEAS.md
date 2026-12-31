@@ -1808,6 +1808,22 @@ minute 5), nothing sent until 24 stand, then everyone at the Command Base. Score
 
 Open: other doctrines note a fort as beaten (`P.beaten`) when their march killed everyone and ran out of Ammo, too.
 
+## The Warden's forts and the answer to a rush, Dec 31 2026 (forts not shipped; the answer passed)
+
+**The Warden with real forts** (Warlord): 4 turrets, Walls on 3 sides and a Keep in the first 15 minutes, fewer and bigger marches, and the answer to a rush.
+With the Murmur Active its Walls wait until minute 20 by design (`AI_TURTLE_ACTIVE`), so in most bench games today's Warden stands behind none.
+- First 16 maps: without the answer 5 v the live Warden's 6; with it 10.5 v 6.
+- 24 fresh maps, the deciding set (asked for +2): **12.5 v 14.5, failed.** Against a Herald 3 v 1 of 6, a Steward 0.5 v 3 of 6, the turtler 9 v 10.5 of 12.
+  Draws 7 v 5. The likely cause, not measured by itself: the forts' Cement, Alloy and Chips come out of the army while the enemy grows.
+
+**The answer to a rush alone, for every doctrine** (`AI_ALARM`): against a live Herald today's Warlords have 8 to 11 warbots to its 24 at minute 5 and most are lost by
+minute 8. With 12 enemy fighting robots or more and 6 ahead, before minute 8, every part goes to warbots until 2 behind.
+- 8 short games, 2 a doctrine: lost by minute 8, 0 v 6.
+- 48 full games on fresh maps (asked for +4 against a Herald): **12.5 v 3.5 of 16** (Steward 2.5 v 0, Warden 4 v 1, Salvager 3 v 1.5, Architect 3 v 1, of 4 each), and
+  against the turtler 7 v 6.5 of 8, draws 0 v 1.
+
+**Next for the Warden:** something that costs less than early forts, tried one part at a time.
+
 ## The sharper Warlord: counters to the owner's sealed line, Dec 7 2026 (counters 1 and 2 shipped)
 
 The owner's ask and the scoring rule are under *The rules for the rival and its bench*. The owner settled the sealed
