@@ -20,6 +20,10 @@
 const NEWS = [
   { at: '2026-12-31', when: 'December 31', title: 'The Earthshaker, and a richer Underway', items: [
     ['The Earthshaker', 'Kill the Harrow in the Underway and truck its core home. A Core Works builds it into a giant that slams the ground and walks through Walls.', { card: 'earthshaker', name: 'Earthshaker', line: 'Built from a Harrow\'s core' }],
+    ['Defend an area', 'A new goal for commanders. Click the middle of a circle and then its edge, or hold and drag to draw any shape. The army guards what is inside.', 'small'],
+    ['Factories at work', 'The Foundry, Chip Fab, Armory, Munitions Plant, Kiln, Mine, Quarry, Tap and Harvester now have moving parts while they work.', 'small'],
+    ['Repairs you can see', 'Damaged buildings show holes, and a Worker closes them one at a time. A badly damaged one gets a scaffold.', 'small'],
+    ['Taken down in pieces', 'A building you dismantle comes apart: walls first, then the frame. Walls and Gates go up panel by panel.', 'small'],
     ['A Harrow in the Underway', 'Drill too much there with the Murmur on and the ground shakes. A minute later a much bigger pack and a Harrow come up. It stays until you kill it.', 'small'],
     ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
     ['Rivals go after cores', 'On Commander and above, rivals attack a truck that carries a Harrow\'s core, take the core and build an Earthshaker of their own.', 'small'],

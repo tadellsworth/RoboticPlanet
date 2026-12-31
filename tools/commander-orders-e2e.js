@@ -73,6 +73,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#banner-ok'); await page.waitForTimeout(2500);
   const x = await page.evaluate(() => { const g = agByN(1), o = g.ord; return { goal: o.goal, n: (o.rt || []).length, say: armySay(g, agStats(g)), short: cmdGoalShort(o), route: !!(WM.A && 1) }; }); await page.screenshot({ path: `${out}/orders-6-escort.png` });
   check('Escort: the army guards that road', x.goal === 'escort' && x.n > 5 && x.short === 'Escort: road', x);
+  // Defend an area: two clicks for a circle; then a shape drawn by dragging.
+  const c = await page.evaluate(() => { const m = cmdMiddle(agMembers(agByN(1))), x = Math.floor(m.x), y = Math.floor(m.y); go(x, y, 26); return [x, y]; }), mv = async (i, j) => { const q = await page.evaluate(([a, b]) => at(a, b), [i, j]); await page.mouse.move(q[0], q[1], { steps: 4 }); };
+  await page.click(card); await page.click('#cmd-area'); await page.waitForTimeout(300); await click(c); await mv(c[0] + 7, c[1]); await page.waitForTimeout(500); await page.screenshot({ path: `${out}/orders-8-circle.png` });
+  await click([c[0] + 7, c[1]]); await page.waitForTimeout(1500); let k = await page.evaluate(() => { const g = agByN(1), o = g.ord; return { goal: o.goal, pts: o.pts, say: armySay(g, agStats(g)), mode: UI.mode }; }); await page.screenshot({ path: `${out}/orders-9-circle-on.png` });
+  check('Defend an area: two clicks give a circle, and the order goes at once', k.goal === 'area' && k.pts.length === 2 && Math.abs(k.pts[1][0] - k.pts[0][0]) === 7 && /^Guarding the area|^Meeting|enem/i.test(k.say), k);
+  await page.click(card); await page.click('#cmd-area'); await page.waitForTimeout(300); const sh = [[-9, -5], [0, -7], [9, -5], [8, 1], [1, 0], [0, 6], [-8, 5], [-10, 0]]; await mv(c[0] + sh[0][0], c[1] + sh[0][1]); await page.mouse.down(); for (const q of sh.slice(1)) await mv(c[0] + q[0], c[1] + q[1]);
+  await page.waitForTimeout(400); await page.screenshot({ path: `${out}/orders-10-draw.png` }); await page.mouse.up(); await page.waitForTimeout(1500);
+  k = await page.evaluate(() => { const g = agByN(1), o = g.ord; return { goal: o.goal, pts: o.pts, short: cmdGoalShort(o) }; }); await page.screenshot({ path: `${out}/orders-11-drawn.png` });
+  check('Defend an area: a shape drawn by dragging', k.goal === 'area' && k.pts.length > 4 && k.pts.length <= 24 && k.short === 'Defend an area', k);
   // The Theater commander's pick says it too, for all the armies that would go.
   await page.evaluate(([x, y]) => { setMode('staffpick'); UI.staffPick = 'war'; showBanner(STF_WAR_ASK, null, 'Cancel'); go(x, y, 40); }, e); await page.waitForTimeout(300);
   s = await page.evaluate(([i, j]) => at(i, j), e); await page.mouse.move(s[0] - 4, s[1]); await page.mouse.move(s[0], s[1]); await page.waitForTimeout(1200);

@@ -1817,6 +1817,52 @@ minute 5), nothing sent until 24 stand, then everyone at the Command Base. Score
 
 Open: other doctrines note a fort as beaten (`P.beaten`) when their march killed everyone and ran out of Ammo, too.
 
+## Sieges, and why three Warlords can't finish each other, Dec 31 2026 (three tries, none shipped: 3 of 6 bases, mark 4)
+
+**The game.** The owner sent a save with three Warlords an hour in, none of them out. Played on for 25 and 60 minutes more, nobody was knocked out,
+also with the owner's own colony (underground) left out of the turns, or with each rival kept on one enemy.
+
+- The armies stop growing around minute 24, at about 100 robots for the three together. Their defenses go on from 75 to 125.
+- In 48 looks at a Warlord far ahead of its rival (army 18 / 32 / 43: low, middle, high), a storm of the base needed 36 / 46 / 58 robots and it could send
+  0 / 3 / 18. It was never enough. Each defense adds about three robots to what a storm needs.
+- The attack with everyone (`aiWave`) was off all that time: a third colony had a fair army.
+
+**The idea.** A Warlord far ahead (twice the enemy's army and 8 more for a minute, from minute 20) lays siege to one enemy: a Missile Factory and up to two
+Silos, Missiles only at the guns within 12 tiles of its Command Base, then a storm with everyone, whatever a third colony has. It stays on that enemy
+until it is out, the lead is gone or 25 minutes have passed. (The owner said yes to that on Dec 31 2026, as an exception to even-or-random turns. It holds
+only for a siege.)
+
+Six positions played on from the save, one Warlord with 40 to 45 robots against 7 to 11. The marks were set beforehand.
+
+| | bases taken | minutes played |
+|---|---|---|
+| live | 0 of 6 | 15, and again 25 |
+| the army called in, guns left alone | 0 of 6 | 15 |
+| guns knocked out for free (one every 45 s) | 4 of 6 | 15 |
+| both, free | 6 of 6 (after 6 to 12 minutes) | 15 |
+| both, paid for: first version | 3 of 6 (mark: 4) | 25 |
+| second version | 3 of 6 | 25 |
+| third version | 3 of 6 | 25 |
+
+It took the same three bases each time. In one of them the Warlord fired no Missile at all, so at most two are the siege's. No full games were played, and
+the versions were fixed on the same six positions they were judged on.
+
+**What went wrong, and what was fixed on the way:**
+
+- One Tanker did all the Fuel runs, and the Missile Factory waited up to 9 minutes for Fuel (three Tankers in a siege, a Hauler recycled for each at the
+  robot limit: they came).
+- Eight Missiles went at Bunkers. A Bunker (armor 40) takes two and was repaired between them (guns one Missile destroys go first).
+- At the robot limit no Worker was free to lay one tile of road to the Missile Factory: over 5 minutes (it goes beside a road that is there). Workers idle at
+  a Depot only pave near it.
+- The storm was called off once the guns were gone, because no Silo had a gun in reach by then: 41 robots against 1, and the base stood (it stays on).
+- **Not solved: the Silo is slow.** 40 to 70 tiles out, its goods took up to 17 minutes to come together with three Freight Trucks. Chips were nearly always at 0
+  to 3, and the site, the Missiles and the new trucks all want them. The enemy had its base rebuilt or its army back (11 to 26) by then.
+
+What might be different next time: goods for a far Silo that come in one trip, or a siege that starts while Chips are in store. Two sets of full games (three-way, and
+v the turtler) would have to decide it.
+
+A small bug found on the way, still there and harmless: the Silo firing loop also asks a Missile Factory that holds a finished Missile, and is refused each second.
+
 ## Why the Architect fires no Missiles, Dec 31 2026 (three tries, none shipped)
 
 Eight Warlord Architect games (four v a Steward, four v the turtler at 1.5x; Standard 111 and 112, Crater, Oases, Long haul, Crossroads, Rift, River

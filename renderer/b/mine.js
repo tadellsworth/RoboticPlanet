@@ -4,7 +4,9 @@
 // junction box feeding the derrick, a floodlight pole, a rail signal, beacons). Its lights are team-coloured: render one
 // image per team. Base render only.
 import { power } from './powerkit.js';
+import { loop, litMat } from './worklib.js';
 export default function (L) {
+  const W = loop(L); // (the working loop's moving parts: ?part=work&f=k&n=N, and ?part=base without them; ART_GUIDE Batch 84)
   const { box, cyl, beam, pipe, lamp, pointLight, ao, mesh, rnd, M, THREE, ACCENT, ladder, catwalk } = L;
   const gun = M.paint('#50565c'), warm = M.paint('#8c8579'), oxide = M.paint('#7a4532'), rib = M.ribbed('#b1aa9d');
   L.seed(31);
@@ -31,7 +33,15 @@ export default function (L) {
   box(1.5, 1.1, 1.3, gun, cx, H + 0.18, cz);
   box(1.6, 0.14, 1.4, M.hazard, cx, H + 1.28, cz, { dirt: 0 });
   cyl(0.12, H - 0.2, M.chrome, cx, 0.2, cz, { dirt: 0 });
-  box(0.6, 0.7, 0.6, M.paint('#b8952e'), cx, 3.9, cz);
+  // (the drill's traveling block: runs the string down and hauls it back, twice a loop; the shaft flares as it bites)
+  const by = W.on ? 3.45 + 1.25 * Math.cos(Math.PI * 4 * W.u) : 3.9;
+  W.mv(box(0.6, 0.7, 0.6, M.paint('#b8952e'), cx, by, cz), W.on && box(0.62, 0.12, 0.62, M.hazard, cx, by + 0.28, cz, { dirt: 0 }));
+  if (W.on) {
+    const bite = Math.max(0, -Math.cos(Math.PI * 4 * W.u));
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + W.u * Math.PI * 4; W.mv(box(0.09, 0.09, 0.09, M.steel, cx + Math.cos(a) * 0.17, by - 1.0 - 0.35 * (i % 2), cz + Math.sin(a) * 0.17, { dirt: 0, ry: -a })); }
+    W.mv(box(1.5, 0.02, 1.5, litMat(L, ACCENT, 1.8, 0.55 + 0.75 * bite), cx, 0.03, cz, { cast: false, dirt: 0 }));
+    if (bite > 0) for (let i = 0; i < 12; i++) { const t = W.fr(W.u * 6 + i * 0.27), a = i * 2.4, r = 0.35 + 0.7 * t; W.mv(box(0.06, 0.06, 0.06, litMat(L, '#ffb060', 3.2, 1.3 * bite * (1 - t)), cx + Math.cos(a) * r, 0.7 + 1.5 * t - 1.1 * t * t, cz + Math.sin(a) * r, { cast: false, dirt: 0 })); }
+  }
   cyl(0.45, 0.3, M.steel, cx, 0.65, cz);
   lamp(cx, H + 1.5, cz, ACCENT, { shape: 'sphere', size: 0.22, intensity: 6, dist: 4 });
   lamp(cx + 0.78, H + 0.6, cz + 0.66, ACCENT, { size: 0.14, intensity: 3, dist: 3 });
@@ -39,11 +49,10 @@ export default function (L) {
   // rails and ore cart (front right)
   for (let x = 0.7; x < 4.6; x += 0.42) box(0.18, 0.06, 1.1, M.wood, x, 0, 2.1, { dirt: 0 });
   box(3.9, 0.09, 0.08, M.chrome, 2.65, 0.06, 1.78, { dirt: 0 }); box(3.9, 0.09, 0.08, M.chrome, 2.65, 0.06, 2.42, { dirt: 0 });
-  const kx = 2.9, kz = 2.1;
-  for (const [i, j] of [[-0.55, -0.32], [0.55, -0.32], [-0.55, 0.32], [0.55, 0.32]]) L.hcyl(0.2, 0.1, M.dark, kx + i, 0.25, kz + j, { axis: 'z' });
-  box(1.5, 0.12, 0.9, M.steel, kx, 0.28, kz, { dirt: 0 });
-  cyl(0.82, 0.75, oxide, kx, 0.4, kz, { rTop: 1.0, seg: 4, ry: Math.PI / 4 });
-  for (let i = 0; i < 16; i++) { const glow = i % 4 === 0; mesh(new THREE.DodecahedronGeometry(0.16 + rnd() * 0.08, 0), glow ? M.emit(ACCENT, 1.6) : M.rough('#2c2926'), kx + (rnd() - 0.5) * 1.0, 1.15 + rnd() * 0.15, kz + (rnd() - 0.5) * 0.9, { rx: rnd() * 3, ry: rnd() * 3, dirt: 0 }); }
+  const roll = W.on ? 0.5 - 0.5 * Math.cos(Math.PI * 2 * W.u) : 0, kx = 2.9 + 0.75 - 1.95 * roll - (W.on ? 0 : 0.75), kz = 2.1; // (the cart: in to the shaft and out again)
+  for (const [i, j] of [[-0.55, -0.32], [0.55, -0.32], [-0.55, 0.32], [0.55, 0.32]]) W.mv(L.hcyl(0.2, 0.1, M.dark, kx + i, 0.25, kz + j, { axis: 'z' }));
+  W.mv(box(1.5, 0.12, 0.9, M.steel, kx, 0.28, kz, { dirt: 0 }), cyl(0.82, 0.75, oxide, kx, 0.4, kz, { rTop: 1.0, seg: 4, ry: Math.PI / 4 }));
+  for (let i = 0; i < 16; i++) { const glow = i % 4 === 0; const lump = mesh(new THREE.DodecahedronGeometry(0.16 + rnd() * 0.08, 0), glow ? M.emit(ACCENT, 1.6) : M.rough('#2c2926'), kx + (rnd() - 0.5) * 1.0, 1.15 + rnd() * 0.15, kz + (rnd() - 0.5) * 0.9, { rx: rnd() * 3, ry: rnd() * 3, dirt: 0 });  W.mv(lump); }
   ao(kx, kz, 1.6, 1.0, 0.5); pointLight(ACCENT, 5, kx, 1.8, kz + 0.3, 3);
 
   // winch house (back right) with hoist cable to the derrick top
@@ -96,4 +105,5 @@ export default function (L) {
     K.beacon(cx - 0.65, H + 1.5, cz - 0.5);
   }
   // ---------------------------------------------------------------- end of power layer
+  W.done();
 }

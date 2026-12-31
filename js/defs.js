@@ -1757,6 +1757,7 @@ const CMD = { size: { guns: 9, foes: 14, odds: 1.3, go: 1.15 }, style: [{ odds: 
   reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
   fallen: { guard: 0.35, near: 9, there: 0.6, most: 120, lead: [2, 6] }, // (Fall back to a line, cmdFallen)
   escort: { snap: 3, step: 3, one: 15, most: 160, look: 10, see: 14, meet: 5, band: 8, party: 6, parties: 4, apart: 16, turn: 20, answer: 2.4, edge: 1.3 }, // (cmdRoad, cmdEscort)
+  area: { rad: [3, 20], tiles: [9, 1300], pts: 24, see: 8, party: 5, parties: 6, room: 45, turn: 20, big: 60 }, // (Defend an area, cmdArea: a circle's radius, the ground in it, the points of a drawn one; `see` tiles round it are watched; parties of about `party`, one for each `room` tiles, laid out again every `turn` s; `big`: tiles a robot, more is a lot)
   adv: { stride: 6, far: 11, near: 3.5, party: 7, least: 4, lanes: 4, piece: 13, merge: 3.5, half: [0.3, 3.5, 9], gap: 0.42, detour: 14, look: 13, by: 7, by2: 3.5, join: 14, help: [18, 0.8], form: 6.5, off: 9.5, easy: 2, few: 0.25, close: 5, fit: [0.62, 0.4], rest: 60, there: 0.75, stuck: 12,
     level: [90, 1.5], back: [12, 9, 7], out: [0.75, 0.55, 0.4], dare: [1.05, 0.9, 0.7], safe: 8.5, cool: 60, near2: 10, pace: 1.6, tail: 3, clear: 9, bait: [6, 30], stand: [3.3, 5.1], fore: 0.4, met: 1.7 },
   drawn: { most: 40, least: 3, step: 4, snap: 2, look: 2000, walk: 100, ahead: 5, bend: [1.3, 3], join: 0.5, far: 240, tired: 180, shut: [1.45, 2.5], legs: 4, in: 3.5 },

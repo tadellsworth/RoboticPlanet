@@ -5,7 +5,9 @@
 // glowing band on the stack, a transformer yard (right) cabled to the hall and conduited through a junction box
 // into the shell press, status lights on the press, amber beacons.
 import { power } from './powerkit.js';
+import { loop, litMat } from './worklib.js';
 export default function (L) {
+  const W = loop(L); // (the working loop's moving parts: ?part=work&f=k&n=N, and ?part=base without them; ART_GUIDE Batch 84)
   const { box, cyl, beam, pipe, hoop, lamp, pointLight, ao, mesh, sphere, group, M, THREE, TEAM } = L;
   const gun = M.paint('#4b5157'), olive = M.paint('#5d6247'), oliveR = M.ribbed('#646a4e'), glow = M.emit(TEAM, 2.4);
   const brass = M.plain('#c9a043', 0.28, 0.9), tip = M.plain('#2c2a26', 0.5, 0.6);
@@ -25,12 +27,17 @@ export default function (L) {
   for (const x of [-3.8, -1.6, 0.6]) { box(0.1, cy, 0.1, M.steel, x, 0, cz - 0.4); box(0.1, cy, 0.1, M.steel, x, 0, cz + 0.4); }
   box(5.0, 0.12, 0.9, M.dark, -1.5, cy, cz, { dirt: 0 });
   box(5.0, 0.16, 0.08, M.paint('#b8952e', { rivets: false }), -1.5, cy, cz - 0.49, { dirt: 0 }); box(5.0, 0.16, 0.08, M.paint('#b8952e', { rivets: false }), -1.5, cy, cz + 0.49, { dirt: 0 });
-  for (let x = -3.8; x < 0.9; x += 0.32) for (const dz of [-0.2, 0.2]) { cyl(0.08, 0.3, brass, x, cy + 0.12, cz + dz, { seg: 14, dirt: 0 }); mesh(new THREE.ConeGeometry(0.08, 0.16, 14), tip, x, cy + 0.5, cz + dz, { dirt: 0 }); }
-  const px = 2.0;
+  for (let x0 = -3.8; x0 < 0.9; x0 += 0.32) for (const dz of [-0.2, 0.2]) { const x = x0 + 0.32 * W.fr(W.u * 2); W.mv(cyl(0.08, 0.3, brass, x, cy + 0.12, cz + dz, { seg: 14, dirt: 0 })); W.mv(mesh(new THREE.ConeGeometry(0.08, 0.16, 14), tip, x, cy + 0.5, cz + dz, { dirt: 0 })); }
+  const px = 2.0, st = !W.on ? 0 : W.u < 0.2 ? W.u / 0.2 : Math.max(0, 1 - (W.u - 0.2) / 0.6); // (the press: down hard, up slowly)
   box(1.6, 2.0, 1.5, gun, px, 0, cz); ao(px, cz, 1.6, 1.5, 0.5);
   box(1.0, 0.7, 0.08, M.plain('#121518', 0.6, 0.2), px - 0.81, 0.85, cz, { dirt: 0, ry: Math.PI / 2 });
   box(1.62, 0.18, 1.52, M.hazard, px, 1.3, cz, { dirt: 0 });
-  cyl(0.22, 0.7, M.chrome, px, 2.0, cz, { dirt: 0 }); box(0.8, 0.3, 0.8, olive, px, 2.7, cz, { dirt: 0 });
+  W.mv(cyl(0.22, 0.75 - 0.55 * st, M.chrome, px, 2.0, cz, { dirt: 0 }), box(0.8, 0.3, 0.8, olive, px, 2.7 - 0.52 * st + (W.on ? 0.1 : 0), cz, { dirt: 0 }));
+  if (W.on) {
+    const hot = Math.max(0, 1 - Math.abs(W.u - 0.25) / 0.2);
+    W.mv(box(0.06, 0.5, 0.8, litMat(L, '#ffb347', 3, 0.15 + 1.25 * hot), px - 0.86, 0.95, cz, { cast: false, dirt: 0 }), box(0.5, 0.08, 0.06, litMat(L, '#ffe2a8', 3, 0.3 + 1.1 * hot), px, 1.7, cz + 0.77, { cast: false, dirt: 0 }));
+    if (hot > 0) for (let i = 0; i < 9; i++) { const t = (W.u - 0.05) * 1.6, a = 0.5 + i * 0.28; W.mv(box(0.05, 0.05, 0.05, litMat(L, '#ffd08a', 3.2, 1.3 * hot), px - 0.9 - Math.sin(a) * t * 1.6, 1.4 + (0.6 + (i % 3) * 0.5) * t - 1.4 * t * t, cz + 0.2 + Math.cos(a) * t * 1.3, { cast: false, dirt: 0 })); }
+  }
   box(0.5, 0.08, 0.05, glow, px, 1.7, cz + 0.76, { cast: false });
   pointLight(TEAM, 4, px - 1.2, 1.4, cz + 0.8, 3);
 
@@ -85,4 +92,5 @@ export default function (L) {
   // pole floodlight by the shell pallet, lighting the apron
   flood(4.05, 0, 1.35, 2.1, -0.85); ao(4.05, 1.35, 0.4, 0.4, 0.3);
   P.beacon(hx + 1.8 - 0.62, 1.98, fz + 0.12, '#ffb347');
+  W.done();
 }

@@ -39,5 +39,21 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('raiders from either side are met, and the road stays', r.met14 && r.met56 && r.road >= 40 && r.left >= 10 && r.foe <= 3, r);
   check('saved and loaded it plays on the same; nonsense is refused', r.same && r.bad.every(Boolean), r);
 }
+{ // Defend an area.
+  const f = run(`const c = h(), a = cmdAreaFit(0, [[24, 36], [32, 36]]), sq = cmdAreaFit(0, [[10, 30], [30, 30], [30, 40], [10, 40]]), L = cmdAreaFit(0, [[10, 30], [30, 30], [30, 34], [14, 34], [14, 44], [10, 44]]), small = cmdAreaFit(0, [[24, 36], [25, 36]]), big = cmdAreaFit(0, [[2, 2], [46, 2], [46, 46], [2, 46]]), A = cmdAreaOf([[10, 30], [30, 30], [30, 34], [14, 34], [14, 44], [10, 44]]); return { a, sq, L, small: small.why, big: big.why, in: A.off(12.5, 40.5), out: A.off(24.5, 40.5), same: c === h() };`);
+  check('a circle and a drawn shape have the ground inside them, and too small or too big is refused', !f.a.why && f.a.n > 190 && f.a.n < 240 && f.sq.n > 215 && f.sq.n <= 231 && f.L.n < 170 && /too small/.test(f.small) && /too big/.test(f.big) && f.in === 0 && f.out > 20 && f.same, f);
+  for (const [name, pts] of [['a circle', [[24, 36], [34, 36]]], ['a drawn shape', [[8, 28], [40, 28], [40, 34], [16, 34], [16, 46], [8, 46]]]]) {
+    const r = run(`const us = put(0, 16, 24, 40), P = ${JSON.stringify(pts)}, id = O('agNew', us.map((u) => u.id)), o = { why: O('cmdSet', id, [], 'area', P, 0, 1) }; sec(40); let g = agById(id); const A = cmdAreaOf(P); o.say = g.ord.say; const l = live(us); o.in = l.filter((u) => A.off(u.x, u.y) < 1).length; const xs = l.map((u) => u.x), ys = l.map((u) => u.y); o.wide = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      o.same = again(); g = agById(id); o.bad = [bad((d) => { d.pts = [[1, 2]]; }), bad((d) => { d.ph = 'strike'; }), bad((d) => { d.rt = [[1, 1]]; })];
+      const far = put(1, 3, 24, 12); for (const u of far) u.task = { type: 'stand', i: Math.floor(u.x), j: Math.floor(u.y), target: 0 }; sec(20); o.stay = live(us).every((u) => A.off(u.x, u.y) < 9); for (const u of far) killBot(u);
+      o.foe = 0; o.met = 0; for (const [x, y] of [[12, 14], [36, 20]]) { const e = put(1, 5, x, y), q = applyOrder(1, 'agNew', [e.map((u) => u.id)]); applyOrder(1, 'agOrder', [q, 'attack', [P[0]]]); let met = 0; sec(80, () => { if (g.ord.say === 'meet') met = 1; }); o.met += met; o.foe += e.filter((u) => !u.dead).length; }
+      sec(30); const m = agMembers(g).filter((u) => !u.dead); o.left = m.length; o.back = m.filter((u) => A.off(u.x, u.y) < 1).length; return o;`);
+    check(`${name}: the army spreads out inside it and doesn't chase those far off`, typeof r.why === 'number' && r.say === 'post' && r.in >= 14 && r.wide > 9 && r.stay, r);
+    check(`${name}: attackers are met and beaten, then the army goes back to its places`, r.met === 2 && r.foe === 0 && r.left >= 11 && r.back >= r.left - 3, r);
+    check(`${name}: saved and loaded it plays on the same; nonsense is refused`, r.same && r.bad.every(Boolean), r);
+  }
+  const z = run(`const us = put(0, 3, 24, 38), id = O('agNew', us.map((u) => u.id)); O('cmdSet', id, [], 'area', [[24, 36], [30, 36]], 0, 1); sec(5); for (const u of us) killBot(u); sec(5); const g = agById(id); if (!g) return { gone: 1 }; const a = g.ord.say, same = again(), n = put(0, 4, 24, 44); O('agAdd', id, n.map((u) => u.id)); sec(25); return { a, same, say: agById(id) && agById(id).ord.say };`);
+  check('an army that loses all its robots still saves and loads, and new ones take over', z.gone || (z.a === 'none' && z.same && z.say === 'post'), z);
+}
 console.log(fails ? `\ncommander-orders-test: ${fails} FAILED` : '\ncommander-orders-test: all passed');
 process.exit(fails ? 1 : 0);

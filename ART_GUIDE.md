@@ -1428,7 +1428,7 @@ still drawn in code. Remove a line from the manifest to get the code drawing bac
 | A Disruptor Tower pulses | an electric **arc** jumps from its orb to every enemy robot it drains |
 | A missile lands | a big blast (flash, fireball, debris, smoke, scorch) |
 | A robot is destroyed | a small blast and a scorch mark |
-| A building is destroyed | it shakes, leans and **sinks into the ground**; a main blast, then two smaller blasts 0.35 s and 0.7 s later; a **dust cloud** billows out from its base; it leaves **rubble** and a scorch mark that fade over about a minute and a half |
+| A building is destroyed (one taken down on purpose comes apart instead: `bsDown`) | it shakes, leans and **sinks into the ground**; a main blast, then two smaller blasts 0.35 s and 0.7 s later; a **dust cloud** billows out from its base; it leaves **rubble** and a scorch mark that fade over about a minute and a half |
 
 **The war on the land** (`js/warfx.js`, all drawn in code, no sheets): what a fight leaves in the air and on the
 ground after the effects above are over. The owner's theme: the immense beauty of the planet, torn apart by war, and
@@ -2502,6 +2502,26 @@ in the caves (js/lamps.js), the owner's pick of three looks each (A for both). T
 panels; the Farm Lamp is a round bed of crops under one big warm lamp on an arm. Scene `renderer/b/growlight.js` (`k=grove|farm`, `v=a|b|c`).
 From renderer/: `bash tools/render_lamps.sh && python3 tools/install_lamps.py`. Their light on the cave floor is drawn by the game.
 
+### Batch 84: the factories at work (installed)
+
+Nine buildings' working loops, played while they work (8 frames a second): `buildings/<b>-work-<k>.webp`, the moving parts alone, one set for every
+team, cropped to one square a building (`WORK_LOOPS` in `art/art-manifest.js`), and `buildings/<b>-base@{0,1}.webp`, the building without them, where they
+leave the place they stand in when idle. The same under `tod/{morning,evening,night}/`. The scenes are the buildings' own (`renderer/b/`), with `part=work`,
+`f=` and `n=` (the frame, of how many) or `part=base`; `loop()` in `renderer/b/worklib.js` holds what moves. From renderer/:
+`bash tools/render_works.sh out/works <day|morning|evening|night>` for each time, then `python3 tools/install_works.py out/works`.
+
+| Building | Frames | What moves |
+|---|---|---|
+| Robot Foundry | 16, base | The two arms that weld the robot in the doorway, and the gear over it |
+| Chip Fab | 8 | Pulses of light along the big circuit's traces, and its core |
+| Armory | 16, base | The press, and the rounds on the belt through it |
+| Munitions Plant | 24, base | The crane's trolley bringing a fin to the Missile, and a welder's arc |
+| Kiln | 8 | The drum (its idle picture, `kiln@{0,1}`, has ribs so that it can be seen turning) |
+| Ore Mine | 24, base | The drill's block going up and down, and the ore cart |
+| Quarry | 16, base | The hammer that drops on the rock, and the stones on the belt |
+| Crystal Tap | 16 | Rings of light drawn up the crystal, and charges running to the tank |
+| Harvester | 8 | The saw blade, and the cut fiber on the belt |
+
 ### Batch 83: a building going up (installed)
 
 The owner's look A, "Assembly" (`js/buildsite-ui.js`): the site's pad and materials, the finished building rising over it (its red steel frame first, then
@@ -2509,6 +2529,9 @@ its walls: both made by the game from the building's own picture), a scaffold in
 `swing=` degrees, `load=0`, `lv=1..3`; without `part`, the old whole site, `site@T`, still used by buildings of another shape). From renderer/:
 `bash tools/render_site.sh out/site <day|morning|evening|night>` for each time, then `python3 tools/install_site.py out/site`. In `buildings/`, in a
 building's usual frame (scale 1.4, anchor [0.5, 0.615]).
+
+The scaffold also stands before a badly damaged building while it is repaired. The holes in a damaged building and the plates that close them are drawn by the game
+(`bsBits`), as are a Wall's footing, cables and hook (`bsWall`).
 
 | Key | What |
 |---|---|

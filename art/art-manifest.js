@@ -87,6 +87,11 @@ const DEEP_FRAME = { scale: 5.071, anchor: [0.5, 0.6] }; // (the Deep Core's wid
 const SUNDER_FRAME = { scale: 5.071, anchor: [0.5, 0.56] }; // (the Sundering Ray's wide frame, as the Lance's: see tools/install_sunder.py)
 const T5_FRAME = { scale: 5.071, anchor: [0.5, 0.6] }; // (Terraforming stage 5's Reservoir and Leveller, framed as the Deep Core: see tools/install_t5.py)
 const ATMOS_FRAME = { scale: 6.7843, anchor: [0.5, 0.66] }; // (the Atmosphere Engine's wide frame, as Arrival City's: see tools/install_atmos.py)
+/** The factories' working loops: how many frames, and the square cut out of the 512 px picture (its corner's x and y, its side); renderer/tools/install_works.py says them. */
+const WORK_LOOPS = {
+  foundry: [16, 191, 90, 320], fab: [8, 125, 127, 224], armory: [16, 111, 231, 248], munitions: [24, 114, 274, 208], kiln: [8, 66, 184, 328],
+  mine: [24, 169, 186, 264], quarry: [16, 123, 134, 264], tap: [16, 88, 91, 352], harvester: [8, 227, 263, 200],
+};
 function B3D(src, scale) { return { src, scale: scale || 1.4, anchor: [0.5, 0.615] }; }
 
 // Biomes whose ground, water or plants glow at night: which pieces have glow art (see bakeGlow).
@@ -539,6 +544,10 @@ const ART_MANIFEST = {
   // a stroke, drawn over the pump without its beam ('pump-base') while it pumps.
   ...Object.fromEntries(['smelter', 'refinery', 'pump'].flatMap((b) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [`${b}-work-${k}`, B3D(`buildings/${b}-work-${k}.webp`)]))),
   'pump-base@0': B3D('buildings/pump-base@0.webp'), 'pump-base@1': B3D('buildings/pump-base@1.webp'),
+  // The factories at work (ART_GUIDE Batch 84): each one's moving parts, cropped to a square (WORK_LOOPS), over its picture, or over the
+  // building without them ('<b>-base') where they leave the place they stand in when idle; at every time of day.
+  ...Object.fromEntries(Object.entries(WORK_LOOPS).flatMap(([b, [n, x, y, s]]) => Array.from({ length: n }, (_, k) => [`${b}-work-${k}`, { src: `buildings/${b}-work-${k}.webp`, scale: +((1.4 * s) / 512).toFixed(4), anchor: [+((256 - x) / s).toFixed(4), +((314.88 - y) / s).toFixed(4)] }]))),
+  ...Object.fromEntries(['foundry', 'armory', 'munitions', 'mine', 'quarry'].flatMap((b) => [0, 1].map((t) => [`${b}-base@${t}`, B3D(`buildings/${b}-base@${t}.webp`)]))),
   // Terraforming, stage 2 (ART_GUIDE Batch 36: renderer/b/composter.js, nursery.js, wpump.js, installed by
   // tools/install_t2.py): the Composter (concept A "Drum"), the Tree Nursery (concept C "Pivot") and the Water Pump
   // (concept B "Screw Lift"; its key is wpump, as the Oil Pump's is pump), each with its working loop (the drum, the

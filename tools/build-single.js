@@ -12,7 +12,7 @@ let html = read('index.html');
 // Inline custom art as data URIs.
 const manifestSrc = read('art/art-manifest.js');
 const sandbox = { window: { NEWLAND: true } }; // (js/land-on.js: the natural land's pictures are listed too)
-vm.runInNewContext(manifestSrc.replace('const ART_MANIFEST', 'this.ART_MANIFEST') + '\n;this.LAND = { LAND_RES, LAND_METALS, LAND_METAL_ART };', sandbox);
+vm.runInNewContext(manifestSrc.replace('const ART_MANIFEST', 'this.ART_MANIFEST') + '\n;this.LAND = { WORK_LOOPS, LAND_RES, LAND_METALS, LAND_METAL_ART };', sandbox);
 const manifest = sandbox.ART_MANIFEST || {};
 const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 // The newer biomes' art goes in a bundle of its own beside the page (dist/biome-<b>.js, loaded when that

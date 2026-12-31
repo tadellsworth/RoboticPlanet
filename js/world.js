@@ -8667,7 +8667,7 @@ function destroyBuilding(b, burn, quiet) {
     airChanged();
   }
   // (blown up: an explosion; taken down on purpose, dismantled or moved: no wreck, the rubble just comes down)
-  if (!quiet) { collapseFx(b, burn); sfx(burn ? 'boom' : 'collapse', b.x + 0.5, b.y + 0.5); }
+  if (!quiet) { collapseFx(b, burn); sfx(burn ? 'boom' : b.built && typeof bsCan === 'function' && bsCan(b.type) ? 'takedown' : 'collapse', b.x + 0.5, b.y + 0.5); }
   if ((BDEFS[b.type].mil || civClaims(b)) && b.built && !(typeof LAND_HOLD !== 'undefined' && LAND_HOLD)) computeTerritory(); // (a nuclear blast works the land out once, when it's done: nukeImpact)
   if (burn && b.built && !quiet && typeof scarBuildingDown === 'function') { const pile = scarBuildingDown(b); if (typeof bruinAdd === 'function') bruinAdd(b, pile); } // (its rubble stays, War scars; and its ruin, BRUIN)
   if (boom >= 0) fuelBlast(b.x + 0.5, b.y + 0.5, b.type, boom, b.owner);
@@ -8833,16 +8833,16 @@ function blastFx(x, y, r, opts) {
 
 /**
  * A building coming down. Destroyed (burn): a fireball and two more blasts as it goes, then it sinks
- * and crumbles into a cloud of dust. Dismantled or lost: the same collapse and dust, without the fire.
+ * and crumbles into a cloud of dust. Dismantled or lost: it comes apart piece by piece (bsDown, js/buildsite-ui.js; a kind without that sinks, without the fire).
  * Either way it leaves rubble on the ground for a while (and a scorch mark if it burned).
  */
 function collapseFx(b, burn) {
   const big = b.type === 'lander' ? 1.6 : 1, x = b.x + 0.5, y = b.y + 0.5;
-  const h = (k) => hash2(b.x * 7 + k, b.y * 13, b.id);
+  const h = (k) => hash2(b.x * 7 + k, b.y * 13, b.id), apart = !burn && typeof bsCan === 'function' && bsCan(b.type); // (taken down piece by piece: bsDown, js/buildsite-ui.js)
   if (b.built && !BDEFS[b.type].viaduct && b.type !== 'ropeway') {
-    addFx('collapse', x, y, { btype: b.type, owner: b.owner, life: 1.5, aim: b.aim, s: big, lean: h(1) < 0.5 ? -1 : 1, t: burn ? -0.15 : 0, burn: !!burn }); // (burn: destroyed by force, not taken down: js/warfx.js sets an oil well alight)
+    addFx('collapse', x, y, { btype: b.type, owner: b.owner, life: apart && b.built ? BSITE.down : 1.5, aim: b.aim, s: big, lean: h(1) < 0.5 ? -1 : 1, t: burn ? -0.15 : 0, burn: !!burn }); // (burn: destroyed by force, not taken down: js/warfx.js sets an oil well alight)
   }
-  addFx('dustcloud', x, y + 0.25 * big, { r: 0.9 * big, life: 2.2, t: burn ? -0.3 : 0, seed: b.id });
+  addFx('dustcloud', x, y + 0.25 * big, { r: (apart ? 0.5 : 0.9) * big, life: 2.2, t: burn ? -0.3 : apart && b.built ? -2.6 : 0, seed: b.id });
   if (burn) {
     addFx('fire', x, y + 0.1, { r: 0.42 * big, life: 16, t: -0.4, seed: b.id % 97 }); // the wreck burns for a while
     blastFx(x, y, 1.1 * big);

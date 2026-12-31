@@ -5177,6 +5177,8 @@ function drawBurnt(ctx, i, j, x, y) {
 
 /** Working loops played slower than 8 frames a second: the Tree Nursery's pivot boom sweeps round in 4 s. */
 const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in turn, a little slower)
+/** Working loops of more than 8 frames (WORK_LOOPS in art/art-manifest.js: the Mine's cage going down and up, the Foundry's arm). */
+const WORK_N = typeof WORK_LOOPS === 'object' ? Object.fromEntries(Object.entries(WORK_LOOPS).map(([k, v]) => [k, v[0]])) : {};
 
 /** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest; Uranium loses shards and Titanium slabs instead, resArt). */
 function resArtScale(type, amt, grow, i, j) {
@@ -5654,9 +5656,10 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     if (b && BDEFS[type].mega) drawMegaArt(ctx, art, cx, cy, s, b); else drawArt(ctx, art, cx, cy, s * (type === 'lander' && !art.scale ? 1.6 : 1), type === 'turret' && b && !art.anchor ? b.aim : 0);
     if (S.uc && b && b.id && ucBroken(b)) drawHeadDark(ctx, art, cx, cy, s); // (a drill broken down in the Underway: no light in it until it is mended)
     if (b && BDEFS[type].mega) megaNight(ctx, art, cx, cy, s, owner, b); // (the Lance's and the Dome's lights at night)
-    // A working loop (<type>-work-0…7, only the parts that move), played at 8 frames a second while it works.
-    if (b && b.built && working && ART[type + '-work-0']) drawArt(ctx, ART[`${type}-work-${Math.floor(t * (WORK_FPS[type] || 8)) % 8}`] || ART[type + '-work-0'], cx, cy, s);
+    // A working loop (<type>-work-0…7, or as many as WORK_N says, only the parts that move), played at 8 frames a second while it works (each building of a kind at its own point of it).
+    if (b && b.built && working && ART[type + '-work-0']) drawArt(ctx, ART[`${type}-work-${Math.floor(t * (WORK_FPS[type] || 8) + (WORK_N[type] ? (b.id || 0) * 5 : 0)) % (WORK_N[type] || 8)}`] || ART[type + '-work-0'], cx, cy, s);
     if (full) { ctx.globalAlpha = fade; drawArt(ctx, full, cx, cy, s); ctx.globalAlpha = 1; }
+    if (b && b.id && typeof bsMarks === 'function') bsMarks(ctx, cx, cy, s, b); // (holes shot in it, and the plates and scaffold of its repair: js/buildsite-ui.js)
     if (type === 'coreworks' && b && b.core && !R.inMap) fxGlow(ctx, cx, cy, s * 0.9, '#8426ff', (0.3 + 0.35 * (TOD.active ? TOD.state.headlights : 0)) * (0.75 + 0.25 * Math.sin(R.time * (b.working ? 6 : 2.4) + b.id)));
     if (icbm && icbm.up > 0) drawSiloIcbm(ctx, b, cx, cy, s, icbm.up, icbm.m);
     if (icbm && icbm.m && !R.inMap) drawNukeSiloAlarm(ctx, b, cx, cy, s, icbm.m);
@@ -5726,7 +5729,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   const u = s / 32;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  if (type === 'wall' || type === 'gate') { (ART['wall-post@0'] ? drawBarrierArt : drawBarrier)(ctx, type, cx, cy, s, owner, b); return; }
+  if (type === 'wall' || type === 'gate') { (ART['wall-post@0'] ? drawBarrierArt : drawBarrier)(ctx, type, cx, cy, s, owner, b); if (b && b.id && b.built && typeof bsMarks === 'function') bsMarks(ctx, cx, cy, s, b); return; }
   switch (type) {
     case 'lander': {
       const r = s * 0.78;
@@ -9561,6 +9564,7 @@ function workPose(u) {
     return { kind: 'weld', dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, face: a + Math.PI };
   }
   if (t.type === 'fix' && t.phase === 'work') {
+    { const p = typeof bsFix === 'function' && bsFix(u, t); if (p) return p; } // (a hole at a time: js/buildsite-ui.js)
     // Mending a building: it works one spot a while, then moves round to the next.
     const q = R.time / 2.4 + u.id * 0.37, k = Math.floor(q), f = q - k, ang = (n) => (hash2(n, u.id, 7741) * 2 - 1) * Math.PI;
     const a = ang(k) + wrapAngle(ang(k + 1) - ang(k)) * smoothstep01(clamp((f - 0.78) / 0.22, 0, 1)), r = 0.34;
@@ -15081,6 +15085,7 @@ function drawEffects(ctx, ox, oy, z) {
         break;
       }
       case 'collapse': {
+        if (typeof bsDown === 'function' && bsDown(ctx, f, x, y, z)) break; // (taken down on purpose, piece by piece: js/buildsite-ui.js)
         // The building sinking into the ground as it breaks up: shaking, leaning over, then gone.
         const s = f.s || 1, ground = y + z * 0.5 * s, ease = k * k, lean = (f.lean || 1) * 0.16 * ease;
         const shake = Math.sin(f.t * 55) * z * 0.035 * (1 - k);

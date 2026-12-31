@@ -819,6 +819,9 @@ function sfx(name, dest, y, dur) {
       break;
     }
     case 'collapse': rubble(D, far); break;
+    case 'takedown': // a building taken apart: bolts run out, sheets of steel lifted off and stacked
+      for (let k = 0; k < 4; k++) { const at = k * 0.62; for (let i = 0; i < 6; i++) _noise(0.025, 0.04, { type: 'bandpass', freq: 1500 + k * 120 + Math.random() * 300, q: 4, delay: at + i * 0.045, dest: D }); const f = 190 + Math.random() * 90; _noise(0.07, 0.07, { type: 'bandpass', freq: 1900, q: 1.4, delay: at + 0.4, dest: D }); _tone(f, 0.32, 'triangle', 0.03, f * 0.96, at + 0.4, D); }
+      _noise(0.4, 0.09, { freq: 420, to: 120, delay: 2.7, dest: D }); break;
     case 'deepsurge': {
       const tier = clamp(dur || 1, 1, 3), f = [0, 63, 51, 42][tier], tail = 1.1 + 0.35 * tier;
       _tone(f, tail, 'sine', 0.04 + 0.015 * tier, f * 0.72, 0, D);
