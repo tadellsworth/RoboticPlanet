@@ -378,8 +378,8 @@ ones, black stone and crystal under the Bloom, the volcanic lands and Argos (the
 **To look at after the owner has played it:** how rich the caves are (2.5 times a field on Abundant, at every Resources setting) against the dig it takes; whether the first one lies near enough;
 whether the warnings come too often; a rival that would dig for a cave itself (today none does).
 
-**Something only the Underway has (asked for by the owner, Dec 31 2026; ideas, nothing built, waits for their pick):**
-- *Harrow Core* (recommended): the Harrow down there leaves its core when it dies. Haul it home and one building turns it into a single strong weapon. It makes the fight worth it, and only colonies that dig deep get it.
+**Something only the Underway has (asked for by the owner, Dec 31 2026; the first is built, the others wait for their pick):**
+- *Harrow Core*: **built as the Earthshaker** (Dec 31 2026; README, "The Harrow's core and the Earthshaker"). To look at after the owner has played it: its strength, its four minutes, and whether computer rivals should fetch cores too.
 - *Resonance crystal*: a new deposit by the mound, a few tiles a map, mined with a Crystal Tap. It upgrades guns and robots for the rest of the game. Mining it raises the hum twice as fast.
 - *A vanguard's vault*: a sealed door in the far wall, opened by a Tunneler in some minutes, with one old war machine inside. First come, first served.
 - *Hum Lure*: a device made of the Underway's crystal that sends the Murmur at a rival's base for a night.
@@ -1813,6 +1813,59 @@ minute 5), nothing sent until 24 stand, then everyone at the Command Base. Score
 - Weak on Crossroads (0 of 2). A rush that fails loses by minute 18 to 22: that is its weak spot.
 
 Open: other doctrines note a fort as beaten (`P.beaten`) when their march killed everyone and ran out of Ammo, too.
+
+## Why the Architect fires no Missiles, Dec 31 2026 (two tries, neither shipped)
+
+Eight Warlord Architect games (four v a Steward, four v the turtler at 1.5x; Standard 111 and 112, Crater, Oases, Long haul, Crossroads, Rift, River
+delta 111), traced every minute. Missiles were fired in one of them (4, on Rift). Score 4.5 of 8. Four of the eight were over before minute 20.
+
+- **It doesn't start.** After minute 8.5 a check of `aiMissilePlan` said no in 74 of 109 minutes: Workers to spare in 41, the army within 4 of its
+  rival's in 40, a Mine and a Harvester with 3 tiles or more in reach in 33 (more than one can fail at once). Its Mines are down to a tile or two by
+  minutes 6 to 9.
+- **Then Chips.** The Missile Factory's site on Crossroads and Rift had its Alloy and waited minutes for 2 Chips.
+- **Then the Silo stands too far out.** On Long haul its site was 66 tiles from the base. It had all its goods at minute 26 and stood half
+  built until past minute 31.
+- **`AI_ALL_IN`** ends the program at minute 28, with 40 to 58 Alloy lying idle on Long haul.
+
+| | Missiles fired in | score of 8 |
+|---|---|---|
+| live | 1 game | 4.5 |
+| goes ahead with 10 Alloy idle, whatever its Mines, Workers and the hour, and an army up to 10 behind; the Foundry rests 90 s, not 45 | 2 games | 4.5 |
+| the same, also with an army 8 ahead, and `callBuilder` for a Missile Factory or Silo site with its goods in | 0 games | 4.5 |
+
+The mark set beforehand was Missiles in 4 of the 8. Ten idle Alloy is rare outside long games. `callBuilder` helped in quiet places, but on Long haul
+it answered "Enemies nearby" from minute 25 to 30: the site itself was under threat. Starting sooner, the program was still at the Missile Factory or
+the first Silo's site when the game ended. Keeping Alloy back for the Silos was tried twice before and cost wins both times (17 to 14 on branch
+parity-nov22, and 6 to 4 of 16 with the Foundry resting for as long as a site waited).
+
+*Open:* Missiles as a weapon for long games only (idle Alloy, no end at minute 28, a Silo site out of the enemy's reach), judged on games that last;
+or texts that promise fewer of them.
+
+## The Warden's forts and the answer to a rush, Dec 31 2026 (forts not shipped; the answer shipped, the owner's yes)
+
+**The Warden with real forts** (Warlord): 4 turrets, Walls on 3 sides and a Keep in the first 15 minutes, fewer and bigger marches, and the answer to a rush.
+With the Murmur Active its Walls wait until minute 20 by design (`AI_TURTLE_ACTIVE`), so in most bench games today's Warden stands behind none.
+- First 16 maps: without the answer 5 v the live Warden's 6; with it 10.5 v 6.
+- 24 fresh maps, the deciding set (asked for +2): **12.5 v 14.5, failed.** Against a Herald 3 v 1 of 6, a Steward 0.5 v 3 of 6, the turtler 9 v 10.5 of 12.
+  Draws 7 v 5. The likely cause, not measured by itself: the forts' Cement, Alloy and Chips come out of the army while the enemy grows.
+
+**The answer to a rush alone, for every doctrine** (`AI_ALARM`): against a live Herald today's Warlords have 8 to 11 warbots to its 24 at minute 5 and most are lost by
+minute 8. With 12 enemy fighting robots or more and 6 ahead, before minute 8, every part goes to warbots until 2 behind.
+- 8 short games, 2 a doctrine: lost by minute 8, 0 v 6.
+- 48 full games on fresh maps (asked for +4 against a Herald): **12.5 v 3.5 of 16** (Steward 2.5 v 0, Warden 4 v 1, Salvager 3 v 1.5, Architect 3 v 1, of 4 each), and
+  against the turtler 7 v 6.5 of 8, draws 0 v 1.
+
+- Sovereign, 4 short games against a Herald with it and without: 0 v 2 lost by minute 7.
+
+**The Warden's marches alone** (no forts; at least 10 robots, 2 more than the enemy, a beaten place forgotten when 3 times ahead), on top of the answer, 16 new
+maps, asked for +2: **9.5 v 9, dropped.** A Steward 2.5 v 2 of 8, the turtler 7 v 7 of 8. Over both rounds today's Warden scored 5 of 14 against a Steward.
+
+**Why a Warlord with 36 warbots sat still for six minutes against 24** (the owner's three-way game of Dec 30, at the robot limit). Not proven, the save is from 13
+minutes later. Its count for the owner's Command Base (`aiAnswerNeed`, his army put back home, 28 robots) asks for 34, 43 with no Bulwark along (`aiTakeNeed`), more than
+it could send of 36. After a beaten attack `aiBattles` also keeps it off the place for five minutes. Ammo is an unlikely cause: over four three-way games of Stewards (minute 8
+on) the stores were at 2 or less in 31 to 100% of the minutes, but only 1 to 9% of the warbots were dry; in one-on-one games 0 to 10%.
+
+**Next for the Warden:** find out why it loses to a Steward before changing it again.
 
 ## The sharper Warlord: counters to the owner's sealed line, Dec 7 2026 (counters 1 and 2 shipped)
 

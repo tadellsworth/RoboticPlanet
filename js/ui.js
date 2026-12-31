@@ -3008,7 +3008,7 @@ const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { pdome: 'p', kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g', platemill: 'p', machineshop: 'e' }, // (the Pressure Dome: P, on The Gray Sound alone; with Titanium on, never there, the Plate Mill, P, and the Machine Shop, E for machinE)
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', subpen: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', torpturret: 'p', rod: 'l', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', torpturret: 'p', rod: 'l', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n', coreworks: 'j' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -4043,6 +4043,7 @@ function onMapCommand(i, j, wx, wy, done) {
   // defence of yours that reaches it).
   const dpick = !UI.sel.length && UI.sheetKind === 'bld' ? getE(UI.sheetFor) : null;
   if (dpick && !dpick.dead && dpick.owner === ME && dpick.built && canFocus(BDEFS[dpick.type])) { focusAt(dpick, i, j, wx, wy, !!INPUT.shift, null, done); return; }
+  if (S.uc && S.uc.cores && typeof coreClick === 'function' && coreClick(wx, wy, UI.sel.length ? UI.sel : fpick ? [fpick.id] : [])) { if (done) done(); return; } // (a Freight Truck sent for a Harrow's core: js/shaker-ui.js)
   if (!UI.sel.length) return;
   const b = buildingAtTap(i, j, wx, wy) || seaGlassTap(i, j);
   // (Passenger Town: a building tapped by its upper floors or roof, in front of what's on the tile, is the one meant)
@@ -8354,7 +8355,7 @@ function unitPickD(u, at, wx, wy) {
     return e <= 1 ? e * 0.3 : -1;
   };
   if (bt.sea) { const [hl, hb] = SHIP_SHAPE[u.type] || [0.4, 0.1]; return hull(2 * hl + 0.12, 2 * hb + 0.22); } // (drawShip: 2 tiles of art)
-  if (bt.jugg) { const h = u.j ? u.j.h : u.face || 0, c = Math.cos(h), s = Math.sin(h), dx = wx - x, dy = wy - y, e = sq((dx * c + dy * s) / 1.15) + sq((-dx * s + dy * c) / 0.85); return e <= 1 ? e * 0.3 : -1; } // (its hull)
+  if (bt.jugg) { const h = u.j ? u.j.h : u.face || 0, c = Math.cos(h), s = Math.sin(h), dx = wx - x, dy = wy - y, e = sq((dx * c + dy * s) / (bt.shaker ? 1.5 : 1.15)) + sq((-dx * s + dy * c) / (bt.shaker ? 1.5 : 0.85)); return e <= 1 ? e * 0.3 : -1; } // (its hull)
   if (bt.airship) { const alt = u.flight ? u.alt || 0 : 0, F = AIRSHIP_ART.frame * (0.94 + 0.1 * alt); return hull(F * 0.39, F * 0.19); } // (drawAirship)
   if (bt.air) { const alt = u.flight ? u.alt || 0 : 0, L = (1.6 + 0.85 * alt) * (bt.bomber ? 0.72 : 1); return hull(L * 0.45, L * 0.34); } // (drawPlane: wings as wide as it is long)
   if ((bt.rail || bt.train) && !u.inside) { // (its wagons, back along the track)
@@ -9930,6 +9931,7 @@ function sheetSpot() {
   if (k === 'terr') { const m = S.terr && S.terr.m[id - 1]; return m ? { x: m.x + 0.5, y: m.y + 0.5 } : null; }
   if (k === 'cave') { const c = S.ug && S.ug.c[id - 1]; return c ? { x: c.x + 0.5, y: c.y + (ugOn() ? S.ug.k : 0) + 0.5 } : null; } // (js/hubs-ui.js)
   if (k === 'ucway') { const T = (S.tunnels || []).find((o) => o.id === id), t = T ? T.p[UI.ucWay && !UI.ucWay.up ? 0 : 1] : -1; return t >= 0 ? { x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 } : null; } // (js/deep-ui.js)
+  if (k === 'core') { const c = typeof coreById === 'function' && coreById(id); return c ? { x: c.x, y: c.y } : null; } // (js/shaker-ui.js)
   if (k === 'bridge') { const B = S.orb && S.orb.br[id]; return B ? { x: (B.x0 + B.x1 + 1) / 2, y: (B.y0 + B.y1 + 1) / 2 } : null; } // (Orbital platforms: the middle of the bridge)
   return null;
 }
@@ -10030,7 +10032,7 @@ function costInline(cost, have) {
 function openBuildMenu() {
   const have = playerGoods(ME);
   const sites = siteCount(ME);
-  const list = BUILD_MENU.filter((t) => !(BDEFS[t].war && !warOn()) && !(BDEFS[t].nuke && !nukeOn()) && !(BDEFS[t].mega && !megaOn()) && !(BDEFS[t].gup && !gupWinOn()) && !(BDEFS[t].colony && !labOn()) && !(BDEFS[t].refit && !refitOn()) && !(BDEFS[t].adv && !advOn()) && !(BDEFS[t].naval && !navalOk()) && !modNoBuild(t) && !spaceHidden(t)); // (space: no Airfield, Mast or Flak out there, no Launch Pad or Point-Defence anywhere else)
+  const list = BUILD_MENU.filter((t) => !(BDEFS[t].war && !warOn()) && !(BDEFS[t].nuke && !nukeOn()) && !(BDEFS[t].coreworks && !coreOpen()) && !(BDEFS[t].mega && !megaOn()) && !(BDEFS[t].gup && !gupWinOn()) && !(BDEFS[t].colony && !labOn()) && !(BDEFS[t].refit && !refitOn()) && !(BDEFS[t].adv && !advOn()) && !(BDEFS[t].naval && !navalOk()) && !modNoBuild(t) && !spaceHidden(t)); // (space: no Airfield, Mast or Flak out there, no Launch Pad or Point-Defence anywhere else)
   const groupOf = (t) => (BUILD_GROUPS.find((g) => g.types.includes(t)) || BUILD_GROUPS[0]).key;
   const ordered = BUILD_GROUPS.flatMap((g) => g.types).filter((t) => list.includes(t));
   if (!UI.buildTab) { try { UI.buildTab = localStorage.getItem('botfall.buildTab') || 'gather'; } catch (e) { UI.buildTab = 'gather'; } }
@@ -11275,6 +11277,7 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Nuclear missile</span><span>${b.armed ? '<b>Ready to launch</b>' : 'Not built yet'}</span></div>`);
       parts.push(`<div class="kv"><span>Range · blast</span><span>${NUKE.range} tiles · ${NUKE.radius} tiles</span></div>`);
     }
+    if (def.coreworks && mine && b.built) parts.push(coreWorksRows(b)); // (js/shaker-ui.js)
     if (def.repair && mine) {
       let inside = 0;
       for (const u of S.bots) if (!u.dead && u.inside === b.id) inside++;
@@ -11297,7 +11300,7 @@ function refreshBuildingSheet(b) {
   }
   if (S.geode && gemLitText(b)) { const [s, how] = gemLitText(b); parts.push(`<div class="kv"><span>Light</span><span${how === 'bad' ? ' class="err"' : ''}>${s}</span></div>`); } // (js/geode-orders-ui.js)
   if (S.mn || S.ls) parts.push(skyRows(b)); // (Moving night: the gun's reach in the dark; Local storms: the one over it)
-  if (!pressIn($('sh-dyn'))) $('sh-dyn').innerHTML = parts.join(''); // (a long paragraph in it has a More button: foldLong)
+  if (!pressIn($('sh-dyn'))) { $('sh-dyn').innerHTML = parts.join(''); if (def.coreworks) coreWorksBind(b); } // (a long paragraph in it has a More button: foldLong)
   // (a tunnel's portal: its lines and Lay road / Lay rail in a box of their own, redrawn and bound again only when they
   // change, so a click isn't lost to the panel's refresh: js/tunnel.js)
   const tunEl = $('sh-tun');
@@ -11714,7 +11717,7 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && (BOTS[k].jugg ? advOn() && versus && !(S.ban && S.ban[k]) : !botBanned(ME, k)), kinds = foundryList(b).filter(shows); // (the Ironback: its row says why it can't be built yet, jugWhy) ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Gray Sound)
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && (BOTS[k].shaker ? false : BOTS[k].jugg ? advOn() && versus && !(S.ban && S.ban[k]) : !botBanned(ME, k)), kinds = foundryList(b).filter(shows); // (the Ironback: its row says why it can't be built yet, jugWhy) ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Gray Sound)
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
@@ -12199,7 +12202,7 @@ function basePackAsk() {
 }
 /** Pick where the Command Base goes (BASE_MOVE in js/sim.js): a click on the map, down in a cave too (U shows the caves). */
 function basePick() { setMode('basego'); showBanner(`Click where your <b>Command Base</b> should stand. Green: the truck drives there and sets it up.${S.ug ? ' For a cave, press <b>U</b> first.' : ''}`, null, 'Cancel'); }
-function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.mcb && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital && !bt.sub; }
+function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.mcb && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital && !bt.shaker && !bt.sub; }
 
 /** The Recycle section of one of your robots' panels: Recycle this unit (or why not), or Keep this unit while it's on its way. */
 function refreshRecycle(u) {
@@ -13341,7 +13344,7 @@ function refreshSheet() {
     $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
-      BOTS[u.type].wild || BOTS[u.type].special ? '' : BOTS[u.type].jugg ? `<div class="kv"><span>Power</span><span>its own: no charging</span></div>` + (u.j && advOn() ? `<div class="kv"><span>Plate to hand out</span><span>${u.j.p} / ${JUGG.plate}</span></div>` : '') : // (the Murmur: no battery)
+      BOTS[u.type].wild || BOTS[u.type].special ? '' : BOTS[u.type].shaker ? shkRows(u) : BOTS[u.type].jugg ? `<div class="kv"><span>Power</span><span>its own: no charging</span></div>` + (u.j && advOn() ? `<div class="kv"><span>Plate to hand out</span><span>${u.j.p} / ${JUGG.plate}</span></div>` : '') : // (the Murmur: no battery)
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (empty: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
@@ -13351,7 +13354,7 @@ function refreshSheet() {
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
       (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) / refitVal(u.owner, 'arccaster', 'cells'))}%;background:#8fd8ff"></div></div>` : '') +
-      (u.type === 'warbot' || BOTS[u.type].jugg || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
+      (u.type === 'warbot' || u.type === 'juggernaut' || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
       (S.terr ? supBotRow(u) : '') + // (Supply lines: js/territories-ui.js)
       (advOn() ? advBotLine(u) : '') + // (Titanium: the Plate on it)
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +
@@ -13422,6 +13425,8 @@ function refreshSheet() {
     refreshCaveSheet(); // (js/hubs-ui.js)
   } else if (UI.sheetKind === 'ucway') {
     ucxWayRefresh(); // (js/deep-ui.js)
+  } else if (UI.sheetKind === 'core') {
+    coreRefresh(); // (js/shaker-ui.js)
   } else if (UI.sheetKind === 'bridge') {
     const k = UI.sheetFor, B = S.orb && S.orb.br[k];
     if (!B) { closeSheet(); return; }

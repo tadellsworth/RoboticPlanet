@@ -577,6 +577,7 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     if (c.deep && below && DL.D) { const m = DL.D.mound, a = worldToScreen(DL.D.x0 + m.x - 1, DL.D.y0 + m.y - 3), b = worldToScreen(DL.D.x0 + m.x + m.w + 1, DL.D.y0 + m.y + m.h + 1), w = Math.max(f * 5, half); if (py + f > a.y && py - f < b.y && at.x + w > a.x && at.x - w < b.x) { at.x = a.x > R.w - b.x ? a.x - w : b.x + w; clear(); } }
     linkPill(ctx, { c }, at.x, py, f, mark, word, !!F && (c.id === F.cave || pick));
   }
+  if (!F && typeof coreTags === 'function') coreTags(ctx, z, v0, v1); // (Harrows' cores: js/shaker-ui.js)
   if (below && !F) ucxWayTags(ctx, z, v0, v1); // (the ways down to the deep cavern: js/deep-ui.js)
   // Where on the surface it can come up: your base, your stations, your territories, each with its name to click.
   if (F && F.cave) for (const q of F.l || []) {
@@ -622,7 +623,7 @@ function linkPill(ctx, at, x, y, f, mark, word, lit) {
   ctx.fillStyle = hot || lit || open ? '#fff4dc' : c ? '#ffd99a' : '#dcebf7'; ctx.fillText(txt, X + f * 0.65 + lead, y + 1);
   if (word) { ctx.font = `600 ${f * 0.92}px 'Chakra Petch', system-ui, sans-serif`; ctx.fillStyle = mark === 'cut' ? LINK.cut : '#c9bda6'; ctx.fillText(word, X + f * 0.65 + lead + a + f * 0.6, y + 1); }
   ctx.restore();
-  R.linkHit.push({ c: at.c, way: at.way, up: at.up, t: at.t, name: at.name, x: X, y: Y, w, h });
+  R.linkHit.push({ c: at.c, core: at.core, way: at.way, up: at.up, t: at.t, name: at.name, x: X, y: Y, w, h });
 }
 /** The tag (a cave's name: { c }, or a place of yours up here: { t }) at world point (wx, wy) on the screen, or null. */
 function linkHitAt(wx, wy) {
@@ -633,6 +634,7 @@ function linkHitAt(wx, wy) {
 }
 /** A click on a cave's name, or below ground anywhere on one nobody of yours has been in (onMapTap): its panel. True if there was one. */
 function linkNameTap(i, j, wx, wy) {
+  const core = typeof coreAt === 'function' && !(UI.sel && UI.sel.length) ? coreAt(wx, wy) : null; if (core && !core.on) { sfx('click'); coreSheet(core); return true; } // (js/shaker-ui.js)
   const hit = linkHitAt(wx, wy), t = ugOn() && inMap(i, j) ? tIdx(i, j) : -1;
   const way = hit ? hit.way && { T: hit.way, up: hit.up } : t >= 0 && !(UI.sel && UI.sel.length) && !S.bots.some((u) => !u.dead && !u.inside && dist2(u.x, u.y, wx, wy) < 0.16) ? ucxWayAt(t) : null;
   if (way) { sfx('click'); ucxWaySheet(way.T, way.up); return true; }

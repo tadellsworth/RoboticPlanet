@@ -364,6 +364,8 @@ const ART_MANIFEST = {
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => [`machineshop-work-${k}`, { src: `buildings/machine-shop-work-${k}.webp`, scale: 1.0664, anchor: [0.5, 0.5272] }])),
   // The Ironback (Titanium; ART_GUIDE, The Ironback; renderer/blend/juggernaut_game.py): drawn by js/juggernaut-ui.js.
   ...(() => { const o = {}, add = (k) => { o['juggernaut-' + k] = `bots/juggernaut-${k}.webp`; }; for (const t of [0, 1]) { for (let f = 0; f < 8; f++) add(`hull@${t}-f${f}`); add('turret@' + t); for (let f = 0; f < 4; f++) { add(`up@${t}-f${f}`); add(`down@${t}-f${f}`); } } add('wreck'); return o; })(),
+  // The Earthshaker and its Core Works (ART_GUIDE, The Earthshaker; renderer/blend/earthshaker_game.py): drawn by js/shaker-ui.js.
+  ...(() => { const o = { 'earthshaker-wreck': 'bots/earthshaker-wreck.webp', 'earthshaker-core': 'bots/earthshaker-core.webp' }; for (const t of [0, 1]) { for (let f = 0; f < 8; f++) o[`earthshaker-walk@${t}-f${f}`] = `bots/earthshaker-walk@${t}-f${f}.webp`; for (let f = 0; f < 3; f++) o[`earthshaker-slam@${t}-f${f}`] = `bots/earthshaker-slam@${t}-f${f}.webp`; for (const k of ['', '-lit']) o[`coreworks${k}@${t}`] = { src: `buildings/coreworks${k}@${t}.webp`, scale: 2.6, anchor: [0.5, 0.6154] }; } return o; })(),
   // The Plate Mill (Titanium; ART_GUIDE Batch 75, renderer/b/platemill.js): the big press over its pit; while it works, the
   // empty pit goes over it and the table and the ram move in it (millDraw in js/plate.js), each cropped to a square of its own.
   'platemill@0': B3D('buildings/plate-mill@0.webp'), 'platemill@1': B3D('buildings/plate-mill@1.webp'),

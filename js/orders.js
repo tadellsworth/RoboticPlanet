@@ -515,6 +515,8 @@ const ORDERS = {
   ucRoad(p, id) { return ucRoadOrder(p, id | 0); },
   /** Everything of theirs down there mended, the drills first: { why, n, cost, left }. */
   ucMend(p) { return ucMendOrder(p); },
+  /** Freight Truck `uid` (0: the nearest free one) goes for the Harrow's core `id` and brings it home: { why, u } (js/deep.js). */
+  coreFetch(p, id, uid) { return coreFetch(p, id, uid || 0); },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'), H = u && S.hubs ? hubOfBot(u) : null; return H ? !hubOff(p, H.id) : !!u && boreStop(u); }, // (at work on a rail link: that is called off, or it would be sent straight back)
   /** Link by rail: the tunnel, stations, track and train between tiles `from` and `to`, one of them in a cave at least, as hubPlan (js/hubs.js) plans it. { why, fix, id }. */
   hubLink(p, from, to) { return hubLink(p, from | 0, to | 0); },
@@ -1132,7 +1134,7 @@ const ORDER_ARGS = {
   trade: '', research: 'TECHS', cancelResearch: '', refit: 'REFITS', cancelRefit: '', evac: '',
   // building and paths
   place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles', survey: 'id', boreStop: 'id',
-  ucDig: 'id', ucHush: 'on', ucRoad: 'id', ucMend: '',
+  ucDig: 'id', ucHush: 'on', ucRoad: 'id', ucMend: '', coreFetch: 'id id?',
   hubLink: 'n n', hubOff: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
   // the army
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',

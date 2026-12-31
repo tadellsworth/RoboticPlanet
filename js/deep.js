@@ -24,6 +24,7 @@
  *   root      the vein of the layout they come along, foe the colony they come for, up: how many of each are still to come
  *   wakes     how often they were roused
  *   rocks     with the Murmur off: where rock is about to fall ({ x, y, at })
+ *   cores     absent until a Harrow dies down there: its cores ({ id, x, y, u: the truck fetching it, 0 none, on: 1 aboard, o: the colony whose truck was last at it, -1 none }; coreN: how many there have been): the Earthshaker, below
  *   seen      [colony]: what it has seen of the ground, one bit for each block of UC.block by UC.block tiles, row by row, in whole numbers of 32 bits (ucSight).
  *             Only the small map and lists of deposits go by it: no rule does. A save from before there was one has none until its first half second
  */
@@ -1109,6 +1110,8 @@ function ucHash(int, num) {
   for (const l of q.seen || []) for (const v of l) int(v);
   for (const r of q.rocks) { int(r.x); int(r.y); num(r.at); }
   for (const d of q.digs) { int(d.id); int(d.o); int(d.u); int(d.f); num(d.w); int(d.pd); int(['dig', 'wait', 'stop'].indexOf(d.st)); }
+  if (q.cores) { int(-105); int(q.coreN || 0); for (const c of q.cores) { int(c.id); num(c.x); num(c.y); int(c.u); int(c.on); int(c.o); } }
+  for (const b of S.buildings) if (b.core || b.type === 'coreworks') { int(-110); int(b.id); int(b.core || 0); num(b.timer || 0); }
   for (const u of S.bots) if (u.deep && !u.dead && u.task) { int(u.id); int(u.task.k || 0); int(u.task.b || 0); }
 }
 /** Is what a save holds of it (o.uc, the great cave in o.ug.c, its ways, its creatures) what this game can run? (ugCheckSave) */
@@ -1128,8 +1131,251 @@ function ucCheckSave(o) {
   if (q.seen != null && !(q.open && Array.isArray(q.seen) && q.seen.length === np && q.seen.every((l) => Array.isArray(l) && l.length === ucBlocks(W, o.H).n && l.every((v) => int(v, -2147483648, 2147483647))))) return false;
   if (!Array.isArray(q.rocks) || q.rocks.length > 500 || !q.rocks.every((r) => r && int(r.x, 1, W - 2) && int(r.y, q.y0, G.rows - 2) && fin(r.at))) return false;
   if (!Array.isArray(q.digs) || q.digs.length > np || !q.digs.every((d) => d && int(d.id, 1, 1e6) && int(d.o, 0, np - 1) && Number.isSafeInteger(d.u) && int(d.f, W * o.H, W * (q.open ? top : G.rows) - 1) && fin(d.w) && d.w >= 0 && d.w <= UC.digSecs && int(d.pd, 0, UC.digSecs / UC.digStep) && ['dig', 'wait', 'stop'].includes(d.st) && typeof d.why === 'string')) return false;
+  if (q.cores != null && !(Array.isArray(q.cores) && q.cores.length <= SHAKER.cores && q.cores.every((c) => c && int(c.id, 1, 1e6) && fin(c.x) && fin(c.y) && c.x >= 0 && c.y >= 0 && c.x < W && c.y < G.rows && Number.isSafeInteger(c.u) && c.u >= 0 && int(c.on, 0, 1) && int(c.o, -1, np - 1)) && int(q.coreN, 0, 1e6))) return false;
+  if ((Array.isArray(o.buildings) ? o.buildings : []).some((b) => b && b.core != null && !(b.type === 'coreworks' && (b.core === 0 || b.core === 1)))) return false;
   if (new Set(q.digs.map((d) => d.o)).size !== q.digs.length) return false;
   if (q.open ? !(deep.length === 1 && deep[0].deep === 1 && deep[0].id === q.cid) : deep.length || q.cid) return false;
   if (!T.every((v) => v.deep === 1 && v.nat === 1 && v.len === UC.len && q.open && int(v.by, 0, np - 1) && Array.isArray(v.p) && v.p.length === 2 && v.p.every(Number.isInteger) && v.p[0] >= W * o.H && v.p[0] < W * top && v.p[1] >= W * q.y0) || T.length !== q.nw) return false;
   return B.every((u) => (u.deep == null || (u.deep === 1 && q.open)) && (!u.task || (u.task.type === 'uc' ? u.deep === 1 && int(u.task.k, 0, 1e4) && Number.isSafeInteger(u.task.b) && fin(u.task.n) && (u.task.no == null || Number.isSafeInteger(u.task.no)) && (u.task.sink == null || fin(u.task.sink)) : u.task.type !== 'ucdig' || int(u.task.id, 1, 1e6))));
+}
+
+/* ------------------------------------------------------------------ the Harrow's core and the Earthshaker (the owner, Dec 31 2026)
+ *
+ * A Harrow killed in the Underway leaves its core where it fell (S.uc.cores: coreFall). A Freight Truck fetches it (coreFetch; task
+ * { type: 'core', id, on: 1 with it aboard }: coreHaul), off the road where it must, and slower with it aboard. A truck lost, or sent elsewhere, leaves it where it was,
+ * and anybody may take it. It goes to its owner's Core Works, or with none waiting, beside their Command Base; an empty Core Works fetches one that
+ * lies on its owner's land by itself. With a core in (b.core), it takes SHAKER.parts, works for SHAKER.secs (b.timer), and an Earthshaker walks out.
+ *
+ * The Earthshaker (BOTS.earthshaker, SHAKER) is one of the giants (`jugg`: js/juggernaut.js, whose limits, turning, repairs and going home it shares), with
+ * no gun: jugAct hands over to shkAct. Its state is the Ironback's u.j: h its heading, g s until its next blow, s0 s until its next slam, s1 s into
+ * one (0: none), s2 1 once it has struck, s3 how many it has done, f what it last hit (id), gt when, b and bt a building it was told to break.
+ */
+
+/** Are there Harrows' cores to be had in this game: a way down open and the Murmur on, or one has been about already? */
+function coreOpen() { return !!(S && S.uc && warOn() && ((S.uc.open && wildOn()) || S.uc.cores)); }
+/** A core comes to lie at (x, y). True if it does. */
+function coreFall(x, y) {
+  const q = S.uc; if (!q) return false;
+  const l = q.cores || (q.cores = []); if (l.length >= SHAKER.cores) return false;
+  q.coreN = (q.coreN || 0) + 1;
+  l.push({ id: q.coreN, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, u: 0, on: 0, o: -1 }); return true;
+}
+/** Core Works b goes, or is taken down: the core in it lies there. */
+function coreSpill(b) { if (!b.core) return; const c = bCentre(b); b.core = 0; coreFall(c.x, c.y); }
+function coreById(id) { return (S.uc && S.uc.cores && S.uc.cores.find((c) => c.id === id)) || null; }
+/** Core c's truck, if one is still at it. */
+function coreTruck(c) { const u = c.u ? getE(c.u) : null; return u && !u.dead && u.task && u.task.type === 'core' && u.task.id === c.id ? u : null; }
+/** Player p's Core Works that waits for a core, one with none on its way first. */
+function coreHall(p, but) {
+  const l = S.buildings.filter((b) => !b.dead && b.built && b.owner === p && b.type === 'coreworks' && !b.core && !b.paused);
+  return l.find((b) => !S.bots.some((u) => u !== but && !u.dead && u.task && u.task.type === 'core' && u.task.to === b.id)) || null;
+}
+/** May Freight Truck u go for a core now? '' or why not. */
+function coreTruckWhy(u) {
+  if (!u || u.dead || u.type !== 'truck') return 'Only a Freight Truck can carry it.';
+  if (u.dropping || u.ride >= 0 || u.trr || recycling(u)) return 'That Freight Truck is busy.';
+  if (cargoCount(u)) return 'That Freight Truck has goods aboard. Send one that is empty.';
+  return '';
+}
+/** Player p sends truck uid (0: the nearest free one that can get there) for core id: { why } or { u }. */
+function coreFetch(p, id, uid) {
+  const c = coreById(id); if (!c) return { why: 'That core is gone.' };
+  const now = coreTruck(c);
+  if (now && now.owner === p && (c.on || !uid || uid === now.id)) return { why: c.on ? 'Your truck has it aboard already.' : 'A truck is on its way for it already.' };
+  if (now && c.on) return { why: `${playerName(now.owner, true)} has it on a truck. Destroy the truck and it drops the core.` };
+  let l;
+  if (uid) { const u = getE(uid), why = u && u.owner === p ? coreTruckWhy(u) : 'That truck is gone.'; if (why) return { why }; l = [u]; }
+  else {
+    l = S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'truck' && !coreTruckWhy(u) && !(u.task && u.task.type === 'core'));
+    if (!l.length) return { why: S.bots.some((u) => !u.dead && u.owner === p && u.type === 'truck') ? 'All your Freight Trucks are busy. Try again in a moment, or select one and right-click the core.' : 'You need a Freight Truck: order one at a Bot Foundry.' };
+    const cost = (u) => ugD(u.x, u.y, c.x, c.y) + (u.task && u.task.type !== 'home' ? 40 : 0) + ((u.bat ?? 100) < 40 ? 60 : 0);
+    l = l.map((u) => [cost(u), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).slice(0, 3).map((e) => e[1]);
+  }
+  for (const u of l) if (coreGo(u, c)) return { u: u.id };
+  return { why: 'No way there for a Freight Truck.' };
+}
+/** Truck u sets off for core c. False: it can't get there (it goes on with what it did). */
+function coreGo(u, c) {
+  const was = u.task, path = u.path, pi = u.pi, goal = u.goal; u.task = { type: 'core', id: c.id, on: 0, to: 0 };
+  const ok = goTo(u, Math.floor(c.x), Math.floor(c.y)), way = u.path, k = u.pi, g = u.goal;
+  u.task = was; u.path = path; u.pi = pi; u.goal = goal; if (!ok) return false;
+  if (u.owner >= 0 && c.u && c.u !== u.id) { const v = coreTruck(c); if (v && v.owner === u.owner) { v.task = null; v.path = null; } }
+  cancelTask(u); exitBuilding(u); u.allyRun = 0; delete u.allyRun;
+  u.task = { type: 'core', id: c.id, on: 0, to: 0 }; u.path = way; u.pi = k; u.goal = g; u.shyUntil = 0; c.u = u.id; c.o = u.owner; c.on = 0; return true;
+}
+/** With the core aboard: on to an empty Core Works, or the Command Base. False: no way. */
+function coreHome(u, t) {
+  const h = coreHall(u.owner, u), L = getE(S.players[u.owner].lander);
+  for (const b of [h, L]) if (b && !b.dead && goTo(u, b.x, b.y)) { t.to = b.id; return true; }
+  return false;
+}
+/** Truck u at it (updateWorker). */
+function coreHaul(u, t, dt) {
+  const c = coreById(t.id);
+  if (!c || (c.u && c.u !== u.id && coreTruck(c) && (c.on || coreTruck(c).owner === u.owner))) { u.task = null; u.path = null; return; }
+  if (!t.on) {
+    c.u = c.u || u.id;
+    if (dist2(u.x, u.y, c.x, c.y) <= 1.5 || !u.path) {
+      if (dist2(u.x, u.y, c.x, c.y) > 6) { if (S.tick % 30 === u.id % 30 && !goTo(u, Math.floor(c.x), Math.floor(c.y))) { u.task = null; c.u = 0; postMsg(u.owner, 'Your truck can\'t get to the core.', Math.floor(c.x), Math.floor(c.y), 'warn'); } return; }
+      u.path = null; u.vel = 0; t.on = 1; c.on = 1; c.u = u.id; c.o = u.owner;
+      sfx('harrowslam', u.x, u.y);
+      postMsg(u.owner, 'Your truck has the core aboard and is bringing it home. Guard it: if the truck is destroyed, anyone can take the core.', Math.floor(u.x), Math.floor(u.y), 'good');
+      return;
+    }
+    if (moveAlong(u, dt)) u.path = null;
+    return;
+  }
+  if (!u.under && !u.tnI) { c.x = Math.round(u.x * 100) / 100; c.y = Math.round(u.y * 100) / 100; }
+  const b = t.to ? getE(t.to) : null;
+  if (!b || b.dead || b.owner !== u.owner || (b.type === 'coreworks' && (b.core || !b.built)) || !u.path) {
+    if (b && !b.dead && b.owner === u.owner && footDist(b, u.x, u.y) <= 1.6 && !(b.type === 'coreworks' && b.core)) { coreThere(u, t, c, b); return; }
+    if (S.tick % 30 === u.id % 30 && !coreHome(u, t) && S.tick % 900 === u.id % 900) postMsg(u.owner, 'The truck with the core finds no way home. Lay a road or clear the way for it.', Math.floor(u.x), Math.floor(u.y), 'warn');
+    return;
+  }
+  if (moveAlong(u, dt) || footDist(b, u.x, u.y) <= 1.2) coreThere(u, t, c, b);
+}
+/** It is there: into the Core Works, or on the ground by the Command Base. */
+function coreThere(u, t, c, b) {
+  u.task = null; u.path = null; c.u = 0; c.on = 0;
+  if (b.type === 'coreworks') {
+    b.core = 1; S.uc.cores.splice(S.uc.cores.indexOf(c), 1);
+    postMsg(u.owner, `The core is in your Core Works. It needs ${SHAKER.parts.alloy} Alloy and ${SHAKER.parts.chip} Chips now.`, b.x, b.y, 'good');
+    return;
+  }
+  const free = (i, j) => { const n = inMap(i, j) ? tIdx(i, j) : -1; return n >= 0 && !S.bAt[n] && !S.road[n] && !(S.rail && S.rail[n]) && !S.res[n] && walkable(n) && !S.uc.cores.some((o) => o !== c && dist2(o.x, o.y, i + 0.5, j + 0.5) < 1); };
+  let best = null, bd = Infinity;
+  for (let dj = -5; dj <= 5; dj++) for (let di = -5; di <= 5; di++) { const i = b.x + di, j = b.y + dj, d = dist2(i + 0.5, j + 0.5, u.x, u.y); if (d < bd && free(i, j)) { bd = d; best = [i + 0.5, j + 0.5]; } }
+  if (best) { c.x = best[0]; c.y = best[1]; }
+  postMsg(u.owner, S.buildings.some((o) => !o.dead && o.owner === u.owner && o.type === 'coreworks') ? 'The core is by your Command Base. Your Core Works fetches it when it is empty.' : 'The core is by your Command Base. Build a Core Works (Defend tab) to turn it into an Earthshaker.', Math.floor(c.x), Math.floor(c.y), 'good');
+}
+/** Each step with cores about: one whose truck is lost, or was sent elsewhere, lies where it was. */
+function coreTick() {
+  for (const c of S.uc.cores) {
+    if (!c.u || coreTruck(c)) continue;
+    const u = getE(c.u), p = c.o, on = c.on, alive = !!u && !u.dead; c.u = 0; c.on = 0;
+    if (!on) continue;
+    for (const P of S.players) {
+      if (P.absent || P.out || isWild(P.id) || (P.id !== p && alive)) continue;
+      postMsg(P.id, P.id !== p ? 'A truck has dropped a Harrow\'s core. Any Freight Truck can take it.' : alive ? 'Your truck put the core down. Click the core to send a truck for it.' : 'Your truck with the core is destroyed, and the core lies there. Send another one before a rival does.', Math.floor(c.x), Math.floor(c.y), P.id === p ? 'bad' : 'warn');
+    }
+  }
+}
+
+/** Player p's Earthshakers. */
+function shkCount(p) { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === p && BOTS[u.type].shaker) n++; return n; }
+/** Why Core Works b, with its core and its parts in, can't start ('' if it can). */
+function coreWait(b) {
+  if (shkCount(b.owner) >= SHAKER.most) return 'You have an Earthshaker: one is the most a colony can have';
+  if (S.buildings.some((o) => o !== b && !o.dead && o.owner === b.owner && o.type === 'coreworks' && o.timer > 0)) return 'Your other Core Works is building one';
+  const over = botCount(b.owner) + SHAKER.places - botCap(b.owner);
+  return over > 0 && !(b.timer > 0) ? `Waiting for room: an Earthshaker fills ${SHAKER.places} places under the robot limit (${over} too many robots)` : '';
+}
+/** Core Works b, each step (updateBuilding). */
+function updateCoreWorks(b, dt) {
+  if (!b.core) {
+    b.timer = 0;
+    const c = S.uc && S.uc.cores ? S.uc.cores.find((o) => { const u = coreTruck(o); return u && u.owner === b.owner; }) : null;
+    b.status = c ? (c.on ? 'A truck is bringing a core' : 'A truck is on its way to a core') : 'Waiting for a Harrow\'s core';
+    if (!c && S.uc && S.uc.cores && S.tick % 60 === b.id % 60 && coreHall(b.owner) === b) for (const o of S.uc.cores) if (!coreTruck(o) && !ugRow(o.y) && S.owner[tIdx(Math.floor(o.x), Math.floor(o.y))] === b.owner && !coreFetch(b.owner, o.id, 0).why) break;
+    return;
+  }
+  const missing = Object.keys(SHAKER.parts).filter((g) => (b.stock[g] || 0) < SHAKER.parts[g]);
+  if (missing.length) { b.status = 'Waiting for ' + missing.map((g) => `${SHAKER.parts[g] - Math.floor(b.stock[g] || 0)} ${GOOD[g].name}`).join(', '); b.timer = 0; return; }
+  const why = coreWait(b); if (why) { b.status = why; return; }
+  b.working = true; b.timer = (b.timer || 0) + dt;
+  b.status = `Building an Earthshaker (${fmtSecs(Math.max(0, Math.ceil(SHAKER.secs - b.timer)))})`;
+  if (b.timer < SHAKER.secs) return;
+  for (const g in SHAKER.parts) { bump(b.stock, g, -SHAKER.parts[g]); usedGood(b.owner, g, SHAKER.parts[g]); }
+  b.timer = 0; b.core = 0; b.status = '';
+  const c = bCentre(b), u = addBot(b.owner, 'earthshaker', b.x, b.y);
+  u.x = c.x; u.y = c.y + 0.3; u.face = 1.571; jugState(u).h = 1.571;
+  addFx('ring', c.x, c.y, { color: '#8a4bff', r: 3, life: 1.6 }); sfx('harrowslam', c.x, c.y);
+  const P = S.players[b.owner]; if (P && P.stats) P.stats.shakers = (P.stats.shakers || 0) + 1;
+  postMsg(b.owner, 'Your Earthshaker is ready. Select it and give it orders like a warbot. It slams the ground by itself when enemies are close.', b.x, b.y, 'good');
+  for (const Q of S.players) if (Q.id !== b.owner && !Q.absent && !Q.out && foes(Q.id, b.owner)) postMsg(Q.id, `${playerName(b.owner, true)} has built an Earthshaker. Railgunners, Torches, Mortar Pits and Missiles do the most damage to it.`, undefined, undefined, 'bad');
+}
+
+/** Earthshaker u's step before the common army code (jugAct). True: that was its whole turn. */
+function shkAct(u, dt) {
+  const j = jugState(u), K = SHAKER, L = K.slam, t = u.task;
+  u.bat = 100; u.cd = 9; // (no gun: the common code never shoots for it)
+  j.g = Math.max(0, j.g - dt * vetReload(u)); j.s0 = Math.max(0, j.s0 - dt);
+  if (j.s1 > 0) {
+    j.s1 += dt; u.vel = 0; u.moved = 0; u.fought = 1;
+    if (!j.s2 && j.s1 >= L.rear) { j.s2 = 1; shkSlam(u, j); }
+    if (j.s1 >= L.rear + L.after) { j.s1 = 0; j.s2 = 0; j.s0 = L.every; }
+    return true;
+  }
+  const hush = jugHush(u);
+  if (!hush && j.s0 <= 0 && S.tick % 5 === u.id % 5 && shkWorth(u, j)) { j.s1 = dt; j.s2 = 0; u.vel = 0; return true; }
+  if (!hush && j.g <= 0 && (S.tick % 3 === u.id % 3)) shkHit(u, j);
+  if (j.m && !(t && t.type === 'repair')) j.m = 0;
+  if (t && t.type === 'repair') { jugMend(u, j, t, dt); return true; }
+  if (t && ['garrison', 'topup', 'loot', 'board', 'refill'].includes(t.type)) { cancelTask(u); u.path = null; }
+  const nx = u.path ? u.path[u.pi] : undefined;
+  if (nx !== undefined && nx !== tIdx(Math.floor(u.x), Math.floor(u.y))) u.face = datan2(((nx / S.W) | 0) + 0.5 - u.y, (nx % S.W) + 0.5 - u.x);
+  j.h = jugTurn(j.h, u.face, K.turn * dt);
+  if (nx !== undefined && Math.abs(wrapAngle(u.face - j.h)) > K.stand) { u.vel = 0; return true; } // (it turns before it walks off another way)
+  if (!u.task && !u.fight) { jugHome(u, j, dt); return true; }
+  return false;
+}
+/** The middle of its slam, a little ahead of it. */
+function shkAt(u, j) { const d = SHAKER.slam.ahead; return [u.x + dcos(j.h) * d, u.y + dsin(j.h) * d]; }
+/** Is enemy building b one it breaks: not a Command Base or Keep beaten already, nor a megastructure knocked out? */
+function shkFoeB(u, b) { return !b.dead && b.owner >= 0 && foes(b.owner, u.owner) && b.armor > 0.01 && !b.mDown && !b.under; }
+/** The enemies its slam would hit: { bots, bs }. */
+function shkNear(u, j) {
+  const [x, y] = shkAt(u, j), r = SHAKER.slam.r, bots = [], bs = [];
+  for (const v of S.bots) if (dist2(v.x, v.y, x, y) <= sq(r + botBodyR(v)) && jugCan(u, v)) bots.push(v);
+  for (const b of S.buildings) { if (!shkFoeB(u, b)) continue; const c = bCentre(b), F = (BDEFS[b.type].foot || 1) / 2; if (dist2(c.x, c.y, x, y) <= sq(r + F)) bs.push(b); }
+  return { bots, bs, x, y };
+}
+/** Is a slam worth it now? */
+function shkWorth(u, j) {
+  const N = shkNear(u, j), L = SHAKER.slam; let n = 0;
+  for (const v of N.bots) n += BOTS[v.type].behemoth ? L.min : armedThreat(v) ? 1 : 0.5;
+  return n >= L.min || N.bots.length + N.bs.filter((b) => !BDEFS[b.type].barrier).length >= L.any;
+}
+/** Its fists come down. */
+function shkSlam(u, j) {
+  const L = SHAKER.slam, { bots, bs, x, y } = shkNear(u, j);
+  j.s3 = (j.s3 || 0) + 1; j.gt = Math.round(S.time * 1000) / 1000;
+  for (const v of bots) {
+    damageBot(v, L.dmg * (BOTS[v.type].behemoth ? SHAKER.harrow : 1));
+    if (!v.dead && !BOTS[v.type].jugg && !BOTS[v.type].behemoth) { v.stunT = Math.round((S.time + L.stun) * 1000) / 1000; v.cd = Math.max(v.cd || 0, L.stun); v.path = null; }
+  }
+  for (const b of bs) if (!b.dead) { const d = BDEFS[b.type]; hitBuilding(b, d.barrier ? 999 : L.bld * (b.type === 'lander' || d.keep || d.mega ? L.hard : 1), u.owner, u); }
+  const R0 = Math.ceil(L.r), ci = Math.floor(x), cj = Math.floor(y);
+  for (let dj = -R0; dj <= R0; dj++) for (let di = -R0; di <= R0; di++) {
+    if (!inMap(ci + di, cj + dj) || di * di + dj * dj > L.r * L.r) continue;
+    const t = tIdx(ci + di, cj + dj);
+    if (!S.bAt[t] && S.road[t] && !crossTile(t) && foes(wayOwner(t), u.owner)) wreckRoad(t, wayOwner(t), '');
+  }
+  addFx('shkcrack', x, y, { a: j.h, life: 30 });
+  addFx('ring', x, y, { color: '#8a4bff', r: L.r + 0.4, life: 0.9 }); addFx('flash', x, y, { r: 1.3, life: 0.2 });
+  for (let k = 0; k < 8; k++) { const a = k * 0.785 + hash2(u.id, k, S.tick) * 0.4; addFx('dust', x + dcos(a) * 1.9, y + dsin(a) * 1.9, { r: 1 }); }
+  sfx('harrowslam', x, y);
+}
+/** Its fist: at the enemy robot nearest to it, else at the building it was told to break, else at any enemy building it passes. */
+function shkHit(u, j) {
+  const K = SHAKER; let v = null, bd = Infinity;
+  for (const w of S.bots) { if (dist2(w.x, w.y, u.x, u.y) > sq(K.reach + HARROW.r) || !jugCan(u, w)) continue; const d = jugGap(u, w) + (w.id === u.fight ? -0.5 : 0); if (jugGap(u, w) <= K.reach && d < bd) { bd = d; v = w; } }
+  const o = S.time - j.bt < 1 ? getE(j.b) : null, near = (b) => footDist(b, u.x, u.y) <= K.reach;
+  let b = null;
+  if (o && shkFoeB(u, o) && near(o)) b = o;
+  else if (!v) for (const q of S.buildings) { if (!shkFoeB(u, q) || BDEFS[q.type].barrier || !near(q)) continue; const d = footDist(q, u.x, u.y) + (DEFENCE_TYPES.has(q.type) ? -3 : 0); if (d < bd) { bd = d; b = q; } }
+  if (b && v && armedThreat(v) && !BDEFS[b.type].barrier) b = null;
+  const e = b || v; if (!e) return;
+  j.g = b && BDEFS[b.type].barrier ? K.wall : K.every; j.gt = Math.round(S.time * 1000) / 1000; j.f = e.id; u.fought = 1;
+  const x = b ? bCentre(b).x : v.x, y = b ? bCentre(b).y : v.y;
+  addFx('dust', (u.x + x * 2) / 3, (u.y + y * 2) / 3, { r: 0.8 }); addFx('spark', (u.x + x) / 2, (u.y + y) / 2, { color: '#a06bff' });
+  if (isMe(u.owner) || isMe(e.owner)) sfx('hit', u.x, u.y);
+  if (b) hitBuilding(b, BDEFS[b.type].barrier ? 999 : K.smash, u.owner, u); else damageBot(v, K.bite * (BOTS[v.type].behemoth ? K.harrow : 1), u.x, u.y);
+}
+/** One destroyed: its hull lies there a while (drawn only). */
+function shkFell(u) {
+  addFx('shkwreck', u.x, u.y, { a: u.j.h, life: 50 });
+  for (let k = 0; k < 4; k++) addFx('boom', u.x + (hash2(u.id, k, 21) - 0.5) * 2, u.y + (hash2(u.id, k, 22) - 0.5) * 1.6, { r: 0.8, t: -0.2 * k });
+  addFx('ring', u.x, u.y, { color: '#8a4bff', r: 3, life: 1.4 }); addFx('smoke', u.x, u.y, { r: 1.6, life: 4 });
+  sfx('jugdown', u.x, u.y);
 }

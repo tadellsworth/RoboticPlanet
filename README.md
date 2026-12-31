@@ -1661,7 +1661,9 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   longer the one it gave is its player's again. It attacks up to `STAFF.war.fronts` bases at once (`t.fr`, the fifth argument of the order; an entry's fifth number in `gs` is its base; `staffWarAdd`, `staffWarDrop`),
   leaves guards at home (`t.gd`, order `staff t back`; `staffGuards`) and lands armies that can't walk there (`staffSail` picks the Port and the beach, `staffCross` loads the Ferries and waits for
   most of the army; `t.lz`; until then the army has Defend area by the Port, and those ashore stay on the beach, `staffAshore`). Without it, armies pushing at the same building count each other
-  (`staffSame`, `staffPartners`), and either way the first one there waits up to `STAFF.war.late` s for the other (`staffLate`).
+  (`staffSame`, `staffPartners`), and either way the first one there waits up to `STAFF.war.late` s for the other (`staffLate`). They gather in one place (`staffMeet`: up to `STAFF.war.bend`
+  tiles out of the way) and the later one takes the way of the first unless another is clearly better (`staffWay`; made to take it, they lost more). An army its player sends at the Theater commander's target comes under it (`staffWarJoin`), but for those left out
+  or unticked (`t.ex`).
   `node tools/staff-war-bench.js <seed> <war|apart|alone>` plays the same battle three ways, nine maps (seeds 21 to 30 but 24), Dec 30: under the Theater commander all 9 won in 84 to 199 s; each army, the Missiles and the
   bombers under their own commanders all 9 in 84 to 289 s; with nobody leading the Missiles and bombers 3 of 9. No bomber was lost to Flak. `node tools/staff-sea-bench.js <seed> <job> <led|hand>` does ships against
   ships: five Destroyers hunting four sank 35 of 40 in ten games and lost none; on guard they sank 31 of 32 and lost 3, though four raiders still wreck a Port in seconds (two were stopped short of it in 4 games of 6); and `node tools/staff-pike-bench.js` Pikes (six against three to five: they win; six against six by the enemy's pens: they lose four for two, so they wait, `STAFF.pikes`).
@@ -1772,6 +1774,14 @@ else in the code: the guide and the page take it from there.
   a line begun on another level are refused in words (`cmdNowhere`, `cmdBlack`). A commander keeps to its goal when home is attacked, there as anywhere. On screen the place is a cave's (`frontWord`: "The Underway"); caves and cavern are one picture, so an order across the way has an arrow on each side of it, and nothing
   is drawn on the black (`wmLevels`, `dlClip`). `node tools/deep-commander-test.js [sections]`, and part `army` of `tools/deep-e2e.js`.
 - **The card's next step** (`ucxNext` in `js/deep-ui.js`): an Outpost, the road, then, with track down there that ends in the cave above, that cave's own rail link home (`ucxRailOn`); each has its own Later. With an Outpost there and the way paved it comes back while that Outpost has no road (`posts` and `up` of `ucRoadPlan`). Whether you have been in yet, and so "You are through" or the next step, the page knows by the view (`ucxBeen`); in a game loaded since, by the game: anything of yours there, or more seen than the way's foot shows (`ucBeenIn`), or on this device that the view was down there before (`ucxLooked`, `terrafall.underway` in localStorage, the last such game; the save holds nothing of it). The cavern's name on the map, like a cave's, keeps clear of the messages, the cards and the goods (two rows of them on a narrower screen) at the top while they stand there, moved beside the mound too (`R.linkTop` in `linkTags`; how wide it is: `linkPillWide`). A way's own name lies under it, over it or beside it, where it covers the fewest buildings (`ucxWayTags`): right by a tunnel's portal it took the clicks meant for the portal. The third part of the switch goes down and up, **CAVES** goes up from the cavern too.
+- **The Harrow's core and the Earthshaker** (the owner, Dec 31 2026: "Do C with your name"; the end of `js/deep.js`, `SHAKER`, `BOTS.earthshaker` and `BDEFS.coreworks` in `js/defs.js`; drawn
+  by `js/shaker-ui.js`). A Harrow killed in the cavern leaves its core (`coreFall`, `S.uc.cores`). Order `coreFetch` sends a Freight Truck (the nearest free one, or one picked), on or off the road,
+  at `slow` 0.55 of its speed with the core aboard (`coreHaul`, task `core`; it never runs for cover); the truck lost or sent elsewhere, the core lies there for anyone (`coreTick`). It goes to an empty Core Works,
+  else beside the Command Base, from where an empty Core Works fetches it by itself. The Core Works (`updateCoreWorks`; 2 by 2, surface only, once a way down is open with the Murmur on: `coreOpen`) takes 40 Alloy and 20 Chips
+  and 240 s; it waits while its owner has an Earthshaker or no room for its 6 places. Every foe is told when one walks out. Destroyed or taken down, it drops the core in it. **The machine** is one of the giants (`jugg`),
+  with the Ironback's state `u.j`, turning, repairs and going home, and `shkAct` for the rest: a slam every 10 s with two enemy robots near (`shkSlam`: 6 damage, 3 s stunned, 25 to buildings, 40% of it to Command Bases, Keeps and megastructures, Walls gone), a blow
+  every 2.5 s between (`shkHit`), Walls in its way broken in a second each and counted at `breach` 0.2 in its route. **Measured** in the open: alone it beats 20 warbots with 111 of 200 health left, 30 with 26, 5 Railgunners with 70, 7 Torches with 20 and one Ironback; it
+  loses to 7 Railgunners, to 2 Ironbacks, and to 6 warbots with 4 Torches. Computer rivals fetch no cores; they answer one with four more Railgunners. Mission: *Earthshaker*. Tests: `node tools/deep-test.js 19`.
 - **What the screen reads:** `ucView`, `ucHum`, `ucSaw`, `ucDigOf`, `ucDigPlan`, `ucLay`, `ucCave`, `ucAt`; they write nothing.
 - **Saves and hashes:** `S.uc`, the cavern in `S.ug.c`, its ways and its creatures go in both, checked by `ucCheckSave` (a save from before `S.uc.seen` loads, and has it filled from where things stand). A game with caves in which nobody has surveyed down there holds nothing of it and hashes as before.
 - **Tests:** `node tools/deep-test.js [sections]` (every map size, finding, dig, ground, hum, fights, rocks, rivals, saves, older games, step time, the mission, what has been seen, and all that testers found), `node tools/deep-lockstep-test.js [pieces]` (two devices, one of them looking all the time: a dig, a waking, a reload in the middle of one, falling rock; and replays). `node tools/deep-e2e.js [OUTDIR|-] [part ...]` (the screen with real clicks and keys: `find`, `next`, `names`, `hum`, `off`, `ground`, `read`, `seen`, `army`, `small`, `two`, `mission`; `two` is a multiplayer game on two pages, one playing down there and the other looking on, some five minutes), `node tools/deep-scene.js OUTDIR [name ...]` (pictures of all of it). All can be had in pieces (their heads say which), for a busy computer. For a page of your own at the cavern without an hour of play load `tools/deep-setup.js` into it: it goes by the rules, only fast.
@@ -5283,7 +5293,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the style's `odds` and `guns`); *go* along its way together, halting every `CMD.leap` tiles, each at the pace that keeps the column in
     order (`cmdColumn`, `task.pace`, `task.col`: Bulwarks ahead, Railgunners last); *strike*, a Mortar Pit that reaches them first, at a run (spreading
     out under its shells was worse: slower to get there); *back* when its
-    strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. On a new goal, an army standing together, fit
+    strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. Robots that left the attack to reload or be repaired rejoin it
+    (`cmdRejoin`, `task.jn`): at once within `early.off` tiles of it, else from the muster in parties of `CMD.join`; within `CMD.meet` tiles they are part of it (`task.go`), and count only then.
+    The muster moves up to a military building with Ammo well nearer the target (`cmdNearer`); with enemies within `CMD.haul.foe` tiles of it, `haul.part` of the army is away at once at most;
+    supplies over `haul.far` tiles from the attack are said (`cmdHaul`).
+    It falls back to `cmdFallTo`: `CMD.fall[0]` tiles, or as many more as takes it out of the guns' reach, while most of it is in the attack and fit; else to the muster or a nearer military building. On a new goal, an army standing together, fit
     and `CMD.press.odds` times strong enough goes at once from where it is (`cmdPress`). A way that failed is marked down for
     `CMD.forget` s, and it wants `CMD.more` times the odds after each beating.
   - *The way in* (`cmdWayIn`): eight ways around the target and around each gun by it, each scored by the Warbots it should
@@ -5385,7 +5399,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     robots at each way through, where they meet the enemy. On a map with caves it draws the level in view: what of an order lies on the other is left out, a way down ends at its opening (`wmPart`, `wmIn`). A line is one smooth curve (`wmFront`), the enemy on the side `cmdFit` put him (`wmSide`); an arrow of a push to a line is cut to run between the two (`wmBetween`); labels, banners and the fronts' names (`frontNameAt`) take a place where they cover none of it (`wmPlaceAll`, `wmUnder`, `wmUi`). The marks run on their own clock (`WM.t`), which rests while paused, on
     Graphics: Saver and with `LESS_MOTION`. It finds its own ways over the ground (`wmFoot`), never the game's `findPath`. **Shift+Q**
     or the minimap's **ORDERS** hides them all (`botfall.orders`).
-  - Tests: `commander-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
+  - Tests: `commander-test.js`, `commander-regroup-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
     `commander-bench.js`, `commander-front-bench.js`, `commander-adv-bench.js`, `harass-bench.js`, `commander-games.js` (see Testing).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
@@ -6113,7 +6127,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   At Warlord it opens with a rush (`AI_SHARP_STYLE.rusher.rush`, `aiRush`, Dec 31 2026; two colonies, a walk of 104 tiles or less between the Command Bases,
   `AI_RUSH_WALK`, `P.rushWalk`; not in Uplinks, a mission or at Sovereign): past 12 Workers and 4 Haulers every part goes to warbots, it holds every march, raid
   and side job until it has 24 (or minute 5½, `aiRushWait`), then storms the enemy's Command Base with everyone, warbots following until the storm is over. With
-  three times the enemy's army left it goes again at once (`aiRout`); otherwise Workers (18) and Haulers (10) come before the army until minute 15. `tools/herald-rush-test.js`. The **Architect** (`tycoon`): its bots work 15%
+  three times the enemy's army left it goes again at once (`aiRout`); otherwise Workers (18) and Haulers (10) come before the army until minute 15. `tools/herald-rush-test.js`. The answer to a rush, for any doctrine at Warlord and up (`AI_ALARM`, `aiAlarm`,
+  Dec 31 2026; two colonies, no mission, no fog of war): before minute 8, with 12 enemy fighting robots or more and 6 more than its own, its Bot Foundry makes warbots
+  only (from 10 Workers and 3 Haulers) until it is within 2 of the enemy's army. `tools/rush-answer-test.js`. The **Architect** (`tycoon`): its bots work 15%
   faster (`econ`), it builds extra Smelters and Chip Fabs (and a second Crystal Tap), each after its inputs (a third
   Harvester, a Grove Planter and a second Mine come first, straight after its Ammo Plant, and a second Bio Farm after
   its second Smelter: the economy audit of Nov 26 2026), turns them into an army that grows
@@ -10083,6 +10099,7 @@ node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
+node tools/commander-regroup-test.js        # Push: robots rejoin the fight, short retreats, supplies, armies at one target together (10 s)
 node tools/commander-front-test.js [1,2,...]   # lines that read the ground, Defend a front
 node tools/commander-adv-test.js [1,2,...]     # Push to a line
 node tools/commander-caves-test.js [1,2,...]   # all of it on a map with caves, a special unit in an army, robots riding

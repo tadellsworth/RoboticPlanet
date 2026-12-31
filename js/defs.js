@@ -301,6 +301,9 @@ const BOTS = {
   // The giant (`jugg`: JUGG, js/juggernaut.js): Titanium on only. An army robot with its own guns, too big for any building.
   juggernaut: { name: 'Ironback', plural: 'Ironbacks', speed: WARBOT_SPEED * 0.5, hp: 100, war: true, army: true, jugg: true, parts: 8, range: 4.5, mag: 20, ammoShots: 2,
     desc: 'A giant walking war robot, worth about nine warbots in a fight. Its heavy gun reaches 5 tiles, hits every enemy robot in a small circle and hurts a Harrow. A Harrow it shoots goes after it and leaves your buildings alone. Alone it takes about a third off a Harrow. Four light guns protect its front and sides. It climbs a cliff one level high in about 10 seconds, but it can\'t shoot while it climbs and takes half as much damage again. It carries up to 16 Plate and gives it to your robots near it. It needs no charging. It is slow, and slow to turn. Railgunners (70% more damage), Bulwarks, Mortar Pits, Missiles and robots attacking from behind counter it. It takes 16 Titanium. A colony can have two, and each takes four places under the robot limit. It can\'t enter buildings, Tunnels, Troop Carriers or trains.' },
+  // The colony's own Harrow (`shaker`: SHAKER, js/deep.js), as big (`jugg`: too big for any building): from a Core Works only.
+  earthshaker: { name: 'Earthshaker', plural: 'Earthshakers', speed: WARBOT_SPEED * 0.4, hp: 200, war: true, army: true, jugg: true, shaker: true, range: 2.1,
+    desc: 'A giant war machine built around a Harrow\'s core. It slams the ground: that stuns and hurts every enemy robot within 3 tiles, and breaks the Walls and buildings there. It walks straight through enemy Walls and smashes the buildings it passes. Small arms do about a third of their damage to it. Railgunners, Torches, Mortar Pits and Missiles hurt it badly. It is slow, has no gun, and is too big for tunnels and caves. A colony can have one, and each needs a new core.' },
   // The four callsigns' special units (`special`: CONT_UNITS, js/contingency-units.js): one each, in a Contingency battle only,
   // from the Bot Foundry. They have no gun: ordered like warbots, they go behind the army and do their own work.
   quartermaster: { name: 'Quartermaster', plural: 'Quartermasters', speed: WARBOT_SPEED * 1.1, hp: 50, war: true, army: true, special: true, range: 0.01, parts: 5,
@@ -331,7 +334,7 @@ const BOTS = {
   lantern:  { name: 'Lantern', plural: 'Lanterns', speed: WORKER_SPEED * 1.1, hp: 165, wild: true, bite: 0, lantern: true,
     desc: 'The only Murmur that flies. It comes in Horde, in the later Commander and Warlord waves. It flies over your Walls to a Generator or Fuel Station, comes down over it and drains the power for 20 seconds, then flies to the next. With none left it attacks your Command Base. Flak Guns hit it at any time. Warbots and your other armed robots can hit it only while it drains. Pulse Turrets, Minigun Nests, Bunkers and Mortar Pits can\'t hit it.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'juggernaut', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'juggernaut', 'earthshaker', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
 /*
  * Who carries what (see dispatch):
  * - Haulers (2 goods) do the short runs: between buildings less than TRUCK_MIN_DIST tiles apart.
@@ -849,7 +852,7 @@ const EW = {
     teeth: { k: 3, cost: { cement: 1, alloy: 1 }, time: 14, hp: 90 },
   },
   slow: { bank: 0.4, trench: 0.6, teeth: 0.85 }, cover: { bank: 0.6, trench: 0.5 }, coverR: 1.6, path: { bank: 4, trench: 1.5, teeth: 0.5 },
-  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'bulwark', 'grader', 'tunneler', 'brute', 'juggernaut'],
+  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'bulwark', 'grader', 'tunneler', 'brute', 'juggernaut', 'earthshaker'],
   worn: 0.6, blast: 14, breach: 2, light: 0.25, fix: 0.5, fixTime: 10,
 };
 /*
@@ -1724,13 +1727,16 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, fell: 60, radii: [4,
  * `out` of their strength (by style; come upon on its way it gives way at once under `dare`), `back` tiles (by style) to a line `safe` from their guns; `cool` s before it tries there again. `fit`: the health and
  * Ammo it wants on average before it goes on (waiting `rest` s for it at most); `there`: how many must be in them, or none nearer for `stuck` s, before the next step;
  * `level`: how long it waits for others on the same line, and how far behind; `clear`: a weak band this near the line taken is gone out at.
+ * join, meet (cmdRejoin): robots go back to an attack this many at a time from the muster, and are part of it again within `meet` tiles.
+ * fall (cmdFallTo): how many tiles back at least, how far outside a gun's reach, how far from enemy robots; and the health and Ammo, on average, under which they go all the way to their supplies.
+ * haul: with enemies within `foe` tiles of the muster at most `part` of the army is away for repairs at once; the muster moves `up` tiles or more nearer the target, or stays; Ammo or repairs over `far` tiles from the attack are said, every `msg` s at most.
  * drawn (a push along a path you drew, sim.js "The path you drew"): `most` points in the order, and a drag that gets less than `least` tiles away is a click; followed by points `step` tiles apart, each on open ground within `snap` tiles; one further on foot than
  * `bend` (times the straight way, and tiles more) is passed over for one of the next `ahead`, `look` tiles searched for each (none for one over `walk` tiles off by the shortest way); it is joined where near, a tile further along it counting `join`;
  * `far` tiles is as long as it may be drawn (robots run low on a longer march), and 1.25 times that as long as it may come to on foot; past `tired` you are told it is a long march; a stride of it is blocked when it is further on foot than `shut`; `legs` of them, from the one they are on, are looked at on the march.
  */
 const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
   guns: { turret: 2, minigun: 2, mortar: 4, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14, at: 4.5, stay: 1,
-  straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
+  straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, meet: 6, fall: [12, 2, 9, 0.6, 0.4], haul: { part: 0.34, foe: 18, up: 8, far: 28, msg: 240 }, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
   lineAll: 120, hold: { near: 5.5, tight: 2, off: 0.7, shut: 0.07, shutOff: 0.05, rim: 2, land: 0.25, room: 0.7, wall: 0.3, bank: 0.7, by: 0.85, out: 1.35, pass: 4, pull: 0.5, slide: [4.6, 0.35, 1.1], ends: 5, scrap: 1.2, gate: 7, least: 0.12, farther: 45, recall: 600,
     see: 20, chase: 20, idle: 10, sally: 25, met: 1.5, head: 6, doubt: 3, ring: 1.15, line: 0.6, gap: 0.62, rail: 2.4, home: 1, men: [3, 0.6, 22], spareAt: 10, spare: 0.15, stay: 0.15, edge: 0.7, sure: 5, door: 2, join: 1.6, steady: 2, narrow: 3, drift: 0.15, snap: 0.12, same: 6, over: 0.25, look: 10, calm: 8, move: 2.5, leap: 14, front: [6, 1.1, 10, 45], close: 2, tail: 3, border: 14, turn: 12 },
   early: { part: 0.6, odds: 1.25, off: 14 }, watch: { ahead: 18, every: 1 }, column: { k: 0.35, slow: 0.4, lead: 1 }, // (cmdPush: setting off with those that are there, the guns that go up on the way, keeping in order on the march)
@@ -2159,6 +2165,18 @@ const PLATE = {
  * building it reloads and is repaired. guard, home: with no order it keeps `home` tiles off its Command Base and goes for enemies within `guard`.
  * worth: robots a rival counts one as. rival: one of theirs from `at` s, with `army` robots, `keep` Alloy and `chip` Chips in store; its Plate Mill rests for one only with `plate` Plate in store.
  */
+/**
+ * The Earthshaker and what it is made from (js/deep.js). `most` a colony, filling `places` under the robot limit; `r` its body;
+ * `small`: what small arms do of their damage; `flame`: how many times a Torch's; `missile`: what a Missile does. A blow every `every` seconds: `bite` to a robot (`harrow`
+ * times that to a Harrow), `smash` to a building, `wall` seconds after a Wall. The slam: `min` enemy robots (or `any` robots and buildings)
+ * within r, `rear` seconds with its fists up; `hard`: how much of it a Command Base, a Keep or a megastructure takes. `breach`: what a Wall
+ * in its way counts for in its route, of what it does for a warbot. The Core Works: `parts` and `secs` for one. `slow`: a truck's speed with a core aboard.
+ */
+const SHAKER = {
+  most: 1, places: 6, r: 0.8, small: 0.35, flame: 3, missile: 45, every: 2.5, bite: 10, harrow: 2, smash: 14, wall: 0.9, reach: 2.1, bld: 1.9,
+  slam: { r: 3, ahead: 1.2, min: 2, any: 4, every: 10, rear: 1.1, after: 0.5, dmg: 6, stun: 3, bld: 25, hard: 0.4 },
+  turn: 0.8, stand: 0.7, worth: 12, breach: 0.2, parts: { alloy: 40, chip: 20 }, secs: 240, slow: 0.55, cores: 8,
+};
 const JUGG = {
   most: 2, places: 4, ti: 2, load: 6,
   gun: { range: 5, min: 1.1, reload: 4, dmg: 10, blast: 0.8, splash: 0.35, harrow: 0.75, turn: 0.8, bld: 14, fort: 18, wall: 12, bldReach: 4.5, shells: 4, gap: 0.42, fly: 14 },
@@ -2749,6 +2767,10 @@ const BDEFS = {
     desc: 'Builds one nuclear missile at a time from 6 Enriched Uranium, 4 Alloy and 2 Chips, then fires it up to 40 tiles. It destroys everything within 6 tiles of where it lands. Nuclear race only.',
     cost: { cement: 8, alloy: 6, chip: 4 }, nukeSilo: true, armor: 18, buildTime: 24, war: true, nuke: true,
   },
+  coreworks: {
+    name: 'Core Works', desc: 'Builds an Earthshaker, 2 by 2 tiles. It needs a Harrow\'s core: kill the Harrow in the Underway and bring its core up with a Freight Truck. Then it takes 40 Alloy and 20 Chips, and four minutes. Surface only.',
+    cost: { cement: 16, alloy: 10, chip: 4 }, coreworks: true, foot: 2, armor: 30, buildTime: 30, war: true,
+  },
   generator: {
     name: 'Generator', desc: 'Burns Fuel to speed up the buildings around it: every factory, Refinery, Oil Pump and Bot Foundry within 4 tiles works a third faster while it runs. It burns one Fuel every 40 seconds, and only while something in reach is working. Tankers bring its Fuel.',
     cost: { cement: 3, alloy: 2 }, burner: { radius: 4, boost: 1 / 3, perFuel: 40 }, fuelCap: 4, armor: 8, buildTime: 10,
@@ -3058,14 +3080,14 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['pdome', 'harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'rod', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'rod', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'coreworks', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'grovelamp', 'farmlamp', 'portal']; // (Tunnel Portal on Move; the nine before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['pdome', 'kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'platemill', 'machineshop', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'terminal', 'portal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'rod', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'rod', 'repair', 'works', 'silo', 'nukesilo', 'coreworks'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];
@@ -4134,6 +4156,7 @@ const FLAVOR = {
   munitions: 'Survey rocket airframes. Contingency payloads.',
   silo: 'Countdown hardware from the survey program. It still counts down.',
   reactor: 'Enrichment meant for the colonists’ reactors. The contingency orders found another use.',
+  coreworks: 'Four cranes and a cradle. The cradle was measured from something that was still warm.',
   nukesilo: 'Two-key launch system. The second key was never assigned.',
   generator: 'Sized for a town’s evening peak. The town has not been built.',
   charger: 'Bays marked for buses and ambulances. Robots use all of them.',
@@ -4217,6 +4240,7 @@ const FLAVOR = {
   skirmisher: 'Survey runner, rated for crossing the Rust in a day. It still makes good time.',
   arccaster: 'Grid-fault tester. Every fault it finds now is on purpose.',
   juggernaut: 'A siege tank on six legs. The manual has a chapter on cliffs and none on reversing.',
+  earthshaker: 'The core still hums. The crews turned the volume of the reactor up so they don\'t hear it.',
   railgunner: 'Mass-driver test rig, cut down to carry. The range card still lists ore.',
   quartermaster: 'The flood barrier is rated for a hundred-year river. The river never came.',
   crucible: 'It logs what it melts by weight. There is no column for whose.',

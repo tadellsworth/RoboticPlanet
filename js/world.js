@@ -5616,6 +5616,7 @@ function caveBan(type, t) {
   if (type === 'munitions' || d.missile || d.nukeSilo) return 'No Missiles from the caves: the roof is in the way. Build it on the surface.';
   if (d.lance || d.sunder) return 'It can\'t fire from under the roof. Build it on the surface.';
   if (d.atmos || d.lift || (S.caves && d.gup)) return 'It needs open sky. Build it on the surface.';
+  if (d.coreworks) return 'The Earthshaker is too big to get out of a cave. Build it on the surface.';
   if (S.uc && ucAt(t) && (d.port || d.coast)) return 'No ships down here: these lakes don\'t join open water.';
   if (S.ug && (d.rsv || d.lvl)) return `The ${d.name} reshapes the land above. Build it on the surface.`; // (the Shield Dome, Arrival City, the Deep Core, the Great Uplink and the Mandate Array do stand in a cave: the owner, Dec 29 2026)
   return '';
@@ -6685,6 +6686,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (liftWreckAt(t)) return { ok: false, reason: LIFT_WRECK_WHY };
   // (A rival keeps its buildings off its own Orbital Lift's fall line: aiOnLiftLine.)
   if (!def.lift && S.players[owner] && S.players[owner].ai && typeof aiOnLiftLine === 'function' && aiOnLiftLine(owner, t)) return { ok: false, reason: 'That is on its Orbital Lift\'s fall line.' };
+  if (def.coreworks && !coreOpen()) return { ok: false, reason: 'It needs a Harrow\'s core, and those are in the Underway: with the Murmur on, open the way down first.' };
   if (def.nuke && !nukeOn()) return { ok: false, reason: 'Only in a Nuclear race.' };
   const ban = worldBan(type, t) || (S.ocean ? seaPlaceWhy(owner, type, t) : ''); // (The Gray Sound: what needs air, and what can't be under glass)
   if (ban) return { ok: false, reason: ban };
@@ -8615,7 +8617,8 @@ function destroyBuilding(b, burn, quiet) {
   if (burn && b.owner >= 0 && S.players[b.owner] && S.players[b.owner].ai) (S.players[b.owner].avoid = S.players[b.owner].avoid || []).push({ x: b.x, y: b.y, until: S.time + 300, r2: 16 });
   if (BDEFS[b.type].station) { S.sigVer = (S.sigVer || 0) + 1; if (b.built) stationRail(b); } // (its platforms are plain track again: railBlocks; none runs through it: railThru)
   b.dead = true;
-  if (BDEFS[b.type].nukeSilo && !quiet && typeof nukeScrub === 'function') nukeScrub(b); // (a missile still in its shaft goes with it; not when the Silo has moved)
+  if (BDEFS[b.type].nukeSilo && !quiet && typeof nukeScrub === 'function') nukeScrub(b);
+  if (b.core && !quiet) coreSpill(b); // (a missile still in its shaft goes with it; not when the Silo has moved)
   S.byId.delete(b.id);
   S.bAt[tIdx(b.x, b.y)] = 0;
   if (BDEFS[b.type].long) { longRelease(b); const [i2, j2] = longTile(b.x, b.y, b.mdAxis); if (inMap(i2, j2)) markDirty(i2, j2); }
@@ -9557,7 +9560,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(BOTS[u.type].drain ? u.task.ride == null && u.task.keep == null : Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad(); // (a full Leech on its way home has a task of that name too, with no ride: murmurCarry. Refused from Dec 1 2026 to Dec 23, and the save with it)
   for (const u of o.bots) if ((u.xp != null && !(Number.isFinite(u.xp) && u.xp >= 0)) || (u.vet != null && !(Number.isInteger(u.vet) && u.vet >= 0 && u.vet < VET.names.length))) bad(); // (veterans: VET)
-  for (const u of o.bots) if (u.task && ((u.task.cx != null && !(Number.isFinite(u.task.cx) && Number.isFinite(u.task.cy) && u.task.cx >= 0 && u.task.cy >= 0 && u.task.cx <= o.W && u.task.cy <= o.H)) || (u.task.go != null && ![1, 2, 3].includes(u.task.go) && u.task.type === 'hold'))) bad(); // (its place under a commander)
+  for (const u of o.bots) if (u.task && ((u.task.cx != null && !(Number.isFinite(u.task.cx) && Number.isFinite(u.task.cy) && u.task.cx >= 0 && u.task.cy >= 0 && u.task.cx <= o.W && u.task.cy <= o.H)) || (u.task.go != null && ![1, 2, 3].includes(u.task.go) && u.task.type === 'hold') || (u.task.jn != null && u.task.jn !== 1))) bad(); // (its place under a commander)
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpOut != null && !Number.isSafeInteger(u.grpOut)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
   for (const u of o.bots) if (u.hjFrom != null && !(Number.isInteger(u.hjFrom) && u.hjFrom >= 0 && u.hjFrom < o.players.length)) bad(); // (handed over by a Mandate Array's hold)
   // A computer ally's supply runs by truck (S.allyRuns: ai.js) and the vehicles on them (u.allyRun, task 'ally').

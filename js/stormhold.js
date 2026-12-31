@@ -581,7 +581,7 @@ function stiltLegTick() {
 /* ------------------------------------------------------------------ lightning, and calm spells */
 
 /** How tall a building stands, for the lightning. */
-const STILT_TALL = { rod: 20, reactor: 6, refinery: 5, smelter: 5, foundry: 5, lander: 4, keep: 4, armory: 4, fab: 4, platemill: 4, machineshop: 4, munitions: 4, lab: 4, port: 4, kiln: 3, tarworks: 3, barracks: 3, generator: 3, outpost: 3, mast: 6 };
+const STILT_TALL = { rod: 20, reactor: 6, refinery: 5, smelter: 5, foundry: 5, lander: 4, keep: 4, armory: 4, fab: 4, platemill: 4, coreworks: 4, machineshop: 4, munitions: 4, lab: 4, port: 4, kiln: 3, tarworks: 3, barracks: 3, generator: 3, outpost: 3, mast: 6 };
 function stiltTall(b) { const d = BDEFS[b.type]; return d.mega ? 8 : STILT_TALL[b.type] || (d.barrier || d.glass ? 0 : 1); }
 /** Is it calm now? */
 function stiltCalm() { const c = S.stilt.calm; return S.time >= c.at && S.time < c.at + STILT.calm.lasts; }

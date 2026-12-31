@@ -5645,6 +5645,19 @@ side by side facing the viewer: they read as eyes. And the eight free unit ones 
 medal with no picture here shows none on the card. `banner.webp`, 800 × 380, is the battle across the top, cut from a screenshot of the game's
 siege menu scene; the page fades its lower half into the card.
 
+### The Earthshaker (installed)
+
+`art/bots/earthshaker-*.webp` and `art/buildings/coreworks*.webp`, with a set for the morning, evening and night. Rendered from a 3D model (`renderer/blend/earthshaker.py`), look C of three, the Hammer (the owner's pick,
+Dec 31 2026): dark steel, huge shoulders and fists, walking on its knuckles, the Harrow's violet core (`#8426ff`) as a reactor in its back. It must read as a machine, never as Murmur. `python3 renderer/blend/earthshaker_game.py jobs` lists
+the 112 pictures, `render <out> <job…>` makes them and `install <out> art` puts them in place.
+
+- `earthshaker-walk@T-f0..7`: one full step, from above, facing right, 640 px for 4.8 tiles; the picture's middle is 0.12 tiles ahead of the machine's.
+- `earthshaker-slam@T-f0..2`: fists half up, up, and down on the ground (the last one for every blow too).
+- `earthshaker-wreck`: fallen, its lights out. `earthshaker-core`: the core on the ground, 192 px for 1.7 tiles; smaller on a truck.
+- `coreworks@T`, `coreworks-lit@T`: the yard of the Core Works, empty and with a core in its cradle, 512 px for 2.6 tiles, on 2 by 2.
+
+`js/shaker-ui.js` draws them, with the shadow, the core's glow and the cracks of a slam in code. They load with Titanium's art (`ADV_ART`), or once a way down to the Underway is open.
+
 ### The Ironback (installed)
 
 `art/bots/juggernaut-*.webp`, with a set for the morning, evening and night. Rendered from a 3D model: `tank()` in `renderer/blend/stevedore.py`, look B of three (the

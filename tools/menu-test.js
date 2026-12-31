@@ -149,11 +149,11 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
       for (const [width, height] of [[900, 650], [1280, 720], [1440, 900]]) {
         await p.setViewportSize({ width, height });
         for (const n of [1, 2, 3, 4]) odd.push(...await deal(n));
-        odd.push(...await deal(5, null, ['Moving Mountains', 'Commanders Wait'], 'Early version: moving mountains, and more')); odd.push(...await deal(5, 'no-such-picture-'));
+        odd.push(...await deal(5, null, ['Moving Mountains', 'Earthshaker Wait'], 'Early version: moving mountains, and more')); odd.push(...await deal(5, 'no-such-picture-'));
       }
       check('desktop: fewer cards, the longest words allowed and a missing picture all leave a whole row', !odd.length && real === 5, [odd, real]);
       const thin = []; await p.evaluate(() => { window._slim = 0; }); // (the thin forms of the row, in a low or a narrow window)
-      await p.setViewportSize({ width: 1280, height: 720 }); thin.push(...await deal(5, null, ['Moving Mountains', 'Commanders Wait'], 'Early version: moving mountains, and more'));
+      await p.setViewportSize({ width: 1280, height: 720 }); thin.push(...await deal(5, null, ['Moving Mountains', 'Earthshaker Wait'], 'Early version: moving mountains, and more'));
       for (const width of [900, 960, 1024, 1100, 1180, 1280, 1366]) for (const height of [600, 640, 680, 720, 768]) {
         await p.setViewportSize({ width, height });
         for (const on of [all.slice(0, 2), all.slice(0, 4), all]) thin.push(...await place(on, false));

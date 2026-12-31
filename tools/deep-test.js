@@ -31,8 +31,10 @@
 //     the same after a save. An army sent along a drawn path down there.
 // 18. What the last check before it went live found: the portal lost with every Hauler down below, and the base above goes on (its Workers carry by hand, and only
 //     then); Lay road for more than four Outposts at once.
+// 19. The Harrow's core: left where it falls, fetched by a Freight Truck, dropped when the truck is lost, taken by a rival, made into an Earthshaker at a Core
+//     Works; the Earthshaker's slam, its way through Walls, what small arms do to it; saves in the middle.
 // Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 18 split it)
-// The long ones can be had in pieces: 4.1 and 4.2, 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9, 18.1 and 18.2.
+// The long ones can be had in pieces: 4.1 and 4.2, 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9, 18.1 and 18.2, 19.1 to 19.3.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -807,6 +809,53 @@ if (want(18)) {
     console.log('  ' + JSON.stringify(r));
     check(`${r.picked} Outposts without a road all get one at one press of Lay road, and are built`, r.picked > 4 && r.posts > 2 && r.laid === r.n && r.rest[0] === 0 && r.rest[2] && r.built === true && r.home === r.picked, r);
   }
+}
+
+/* ---- 19. The Harrow's core and the Earthshaker */
+const SHK = `var die = (x, y) => { const h = addBot(wildOwner(), 'harrow', x, y); h.x = x; h.y = y; h.task = { type: 'harrow', ph: 'go', dp: 1 }; damageBot(h, 1e6); return S.uc.cores && S.uc.cores[S.uc.cores.length - 1]; };
+  var flat = () => { const l = L(0); for (let r = 6; r < 30; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const x = l.x + i, y = l.y + j; if (x > 8 && y > 8 && x < S.W - 9 && y < S.H - 9 && canPlace(0, 'coreworks', x, y, true).ok) return [x, y]; } };
+  var works = () => { const [x, y] = flat(), b = addBuilding(0, 'coreworks', x, y, true); return b; };
+  var field = (R0) => { const R = R0 || 9; for (let y = R + 3; y < S.H - R - 3; y++) for (let x = R + 3; x < S.W - R - 3; x++) { let ok = 1; for (let j = -R; ok && j <= R; j++) for (let i = -R; i <= R; i++) { const t = tIdx(x + i, y + j); if (S.bAt[t] || S.terrain[t] !== T_GROUND || S.elev[t] !== S.elev[tIdx(x, y)]) { ok = 0; break; } } if (ok) return [x, y]; } const [x, y] = [S.W >> 1, S.H >> 1]; for (let j = -R - 2; j <= R + 2; j++) for (let i = -R - 2; i <= R + 2; i++) { const t = tIdx(x + i, y + j), b = S.bAt[t] && getE(S.bAt[t]); if (b) destroyBuilding(b, false); S.terrain[t] = T_GROUND; S.elev[t] = 1; S.res[t] = 0; S.amt[t] = 0; } computeZones(); return [x, y]; };`;
+if (part(19, 1)) {
+  const r = run(mk(), `${SHK} mkGame(); quiet(); const o = {}; o.shut = canPlace(0, 'coreworks', L(0).x + 4, L(0).y + 4, true).reason; mouth(0, 0); open(0, 0); const f = way(0).p[1], [fx, fy] = XY(f);
+    for (const u of S.bots) if (u.owner === 0 && u.type === 'truck') u.dead = true;
+    o.none = !S.uc.cores; const c = die(fx + 0.5, fy + 0.5); o.core = !!c; o.told = said(0, /core is still whole/); o.surface = (() => { const n = S.uc.cores.length; const h = addBot(wildOwner(), 'harrow', L(0).x + 6, L(0).y); h.x = L(0).x + 6; h.y = L(0).y; h.task = { type: 'harrow', ph: 'go' }; damageBot(h, 1e6); return S.uc.cores.length === n; })();
+    o.noTruck = applyOrder(0, 'coreFetch', [c.id, 0]).why; const w = put(0, 'warbot', tIdx(L(0).x + 1, L(0).y + 2)); o.warbot = applyOrder(0, 'coreFetch', [c.id, w.id]).why;
+    const T = put(0, 'truck', tIdx(L(0).x + 1, L(0).y + 2)); T.bat = 100; const W1 = works(); o.sent = applyOrder(0, 'coreFetch', [c.id, 0]); o.again = applyOrder(0, 'coreFetch', [c.id, 0]).why;
+    const t0 = S.time; o.got = step(600, () => c.on === 1); o.t1 = S.time - t0; o.x = [c.x, c.y, T.bat]; o.in = step(900, () => W1.core === 1); o.t2 = S.time - t0; o.left = S.uc.cores.length; o.task = T.task && T.task.type; o.st = [T.x, T.y, W1.x, W1.y, T.bStat, T.bat];
+    step(1); o.wait = W1.status; o.need = needsOf(W1); W1.stock = { alloy: 40, chip: 20 }; step(2); o.busy = W1.status; const h0 = hashState(); W1.timer = SHAKER.secs - 1; o.h = hashState() !== h0; o.out = step(5, () => S.bots.some((u) => u.type === 'earthshaker' && !u.dead)); const e = S.bots.find((u) => u.type === 'earthshaker');
+    o.places = e && botCount(0) - S.bots.filter((u) => !u.dead && u.owner === 0 && u !== e).length; o.empty = [W1.core, W1.stock.alloy || 0]; o.foe = said(1, /has built an Earthshaker/); o.mine = said(0, /Earthshaker is ready/); W1.core = 1; W1.stock = { alloy: 40, chip: 20 }; step(1); o.second = W1.status; o.ban = botBanned(0, 'earthshaker'); return o;`);
+  check('no Core Works before a way down is open', /Underway/.test(r.shut), r); check('the Underway\'s Harrow leaves its core, one on the surface none', r.none && r.core && r.told && r.surface, r);
+  check('only a Freight Truck fetches it', /Freight Truck/.test(r.noTruck) && /Freight Truck/.test(r.warbot) && r.sent.u && /already/.test(r.again), r);
+  check('it is brought up into the Core Works', r.got && r.in && r.left === 0, r); check('then it asks for its parts, and an Earthshaker walks out', /Alloy/.test(r.wait) && /Building/.test(r.busy) && r.h && r.out && r.empty[0] === 0 && r.empty[1] === 0, r);
+  check('6 places, told to both, one a colony, never at a Foundry', r.places === 6 && r.foe && r.mine && /one is the most/.test(r.second) && r.ban, r); console.log('  ', Math.round(r.t1), 's to it,', Math.round(r.t2), 's in all; battery', r.st[5]);
+}
+if (part(19, 2)) {
+  const r = run(mk(), `${SHK} mkGame(); quiet(); const o = {}; mouth(0, 0); open(0, 0); const [x, y] = field(), [fx, fy] = XY(way(0).p[1]), c = die(fx + 0.5, fy + 0.5); c.x = x + 0.5; c.y = y + 0.5; const T = addBot(0, 'truck', x + 3, y); T.bat = 100; applyOrder(0, 'coreFetch', [c.id, T.id]); step(30, () => c.on); step(3); o.on = c.on; const at = [c.x, c.y]; o.moved = Math.hypot(T.x - c.x, T.y - c.y) < 0.6;
+    const s = serializeGame(); damageBot(T, 1e6); step(0.2); o.drop = [c.on, c.u, dist(c.x, c.y, T.x, T.y) < 0.7]; o.told = [said(0, /destroyed, and the core/), said(1, /dropped a Harrow/)];
+    const V = addBot(1, 'truck', Math.floor(c.x) + 2, Math.floor(c.y)); V.bat = 100; o.rival = applyOrder(1, 'coreFetch', [c.id, V.id]); o.took = step(30, () => c.on && c.u === V.id); o.mineNow = applyOrder(0, 'coreFetch', [c.id, 0]).why; o.home = step(600, () => !c.on && !c.u); o.near = dist(c.x, c.y, L(1).x, L(1).y); const B = addBuilding(1, 'coreworks', ...(() => { const l = L(1); for (let r = 3; r < 30; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (inMap(l.x + i, l.y + j) && canPlace(1, 'coreworks', l.x + i, l.y + j, true).ok) return [l.x + i, l.y + j]; })(), true); o.self = step(120, () => B.core === 1); o.d = [B.status, c.x, c.y, S.owner[tIdx(c.x | 0, c.y | 0)], V.bStat, V.dead];
+    B.core = 1; destroyBuilding(B, true); o.spill = S.uc.cores.length;
+    deserializeGame(s); const h = hashState(); const s2 = serializeGame(); o.hash = h; step(20); const h1 = hashState(); deserializeGame(s2); o.same = hashState() === h; step(20); o.on2 = hashState() === h1; const bad = (f) => { const q = JSON.parse(s2); f(q.S || q.state || q); try { const g = deserializeGame(JSON.stringify(q)); return !g || g.error ? 1 : 0; } catch (e) { return 1; } };
+    o.bad = [bad((q) => { q.uc.cores[0].x = -4; }), bad((q) => { q.uc.cores = 'x'; }), bad((q) => { q.uc.cores[0].on = 7; }), bad((q) => { q.uc.cores[0].o = 40; })]; return o;`);
+  check('a lost truck drops it, and both hear', r.on && r.moved && r.drop[0] === 0 && r.drop[2] && r.told[0] && r.told[1], r); check('a rival colony can take it, to its base, and its Core Works fetches it', r.took && /has it on a truck/.test(r.mineNow) && r.home && r.near < 8 && r.self && r.spill === 1, r);
+  check('a save in the middle goes on the same; broken ones are refused', r.same && r.on2 && r.bad.every((v) => v === 1), r);
+}
+if (part(19, 3)) {
+  const r = run(mk(), `${SHK} mkGame({ murmur: 'off' }); quiet(); const o = {}, [x, y] = field(); const e = addBot(0, 'earthshaker', x - 4, y); e.task = null; jugState(e).h = 0; const F = []; for (let k = 0; k < 6; k++) { const v = addBot(1, 'warbot', x - 2, y - 1 + (k % 3)); v.x = x - 1.9 + 0.2 * k; v.y = y - 0.6 + 0.4 * (k % 3); v.ammo = 0; v.task = { type: 'stand', i: Math.floor(v.x), j: Math.floor(v.y) }; F.push(v); }
+    const hp = F[0].hp; o.slam = step(12, () => e.j.s3 > 0); o.stun = F.filter((v) => !v.dead && v.stunT > S.time).length; o.hurt = F.filter((v) => v.dead || v.hp < v.maxHp).length; o.hp = e.hp; for (const v of F) { v.dead = true; } step(1);
+    // through a wall
+    for (let j = -9; j <= 9; j++) { const b = addBuilding(1, 'wall', x + 2, y + j, true); if (b) b.armor = armorMax(b); } computeZones(); const T1 = addBuilding(1, 'outpost', x + 5, y, true); o.arm = T1.armor; e.x = x - 3.5; e.y = y + 0.5; e.path = null; e.task = null;
+    o.cmd = applyOrder(0, 'command', [[e.id], { b: T1.id }]); const t0 = S.time; o.beat = step(240, () => T1.dead || T1.owner === 0 || T1.armor <= 1); o.t = S.time - t0; o.walls = S.buildings.filter((b) => b.type === 'wall' && !b.dead).length; o.at = [e.x - x, e.y - y, e.task && e.task.type, e.hp];
+    // small arms against its armor
+    const a0 = e.hp; damageBot(e, 10, e.x + 1, e.y, false, true); o.small = a0 - e.hp; const a1 = e.hp; damageBot(e, 10); o.big = a1 - e.hp; return o;`);
+  check('its slam stuns and hurts all of them', r.slam && r.stun >= 1 && r.hurt === 6, r); check('through a Wall to what it was sent at', r.beat && r.walls < 19, r); check('small arms do a third to it', Math.abs(r.small - 3.5) < 0.01 && r.big === 10, r); console.log('  ', JSON.stringify(r));
+}
+if (part(19, 4)) for (const d of [0, 2]) {
+  const r = run(mk(), `newGame(missionOptions(MISSIONS.findIndex((m) => m.id === 'earthshaker'), ${d})); const o = { at: [] }, done = () => missionStates(S.mission).map((q) => (q.done ? 1 : 0)).join(''), P = S.players[0], l = L(0), c = S.uc.cores[0]; step(1);
+    let q = null; for (let r = 3; !q && r < 14; r++) for (let j = -r; !q && j <= r; j++) for (let i = -r; i <= r; i++) if (canPlace(0, 'coreworks', l.x + i, l.y + j).ok) { q = [l.x + i, l.y + j]; break; } applyOrder(0, 'place', ['coreworks', ...q]); const b = getE(S.bAt[tIdx(...q)]); applyOrder(0, 'layRoad', [b.id]); o.sent = applyOrder(0, 'coreFetch', [c.id, 0]); const s = serializeGame(); o.load = (() => { const h = hashState(); deserializeGame(s); return hashState() === h; })();
+    let was = '', sent = 0; step(1500, () => { const z = done(), e = S.bots.find((u) => !u.dead && u.type === 'earthshaker'); if (z !== was) { was = z; o.at.push([Math.round(S.time), z]); } if (e && !sent) { sent = 1; const m = S.mission.post, p = S.buildings.find((v) => !v.dead && v.x === m.x && v.y === m.y); applyOrder(0, 'command', [[e.id], { b: p.id }]); } if (e) o.hp = Math.round(e.hp); return z === '1111' || S.winner >= 0; });
+    const W1 = S.buildings.find((v) => !v.dead && v.type === 'coreworks'); o.w = W1 && [W1.built, W1.core, W1.status, W1.stock]; o.res = S.mission.result; return o;`);
+  console.log('  ', JSON.stringify(r)); check(`the mission Earthshaker can be won with a player's orders (level ${d + 1})`, r.load && r.at.at(-1)[1] === '1111', r);
 }
 
 console.log(fails ? `${fails} FAILED` : 'deep: OK');

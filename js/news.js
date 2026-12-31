@@ -18,10 +18,16 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-31', when: 'December 31', title: 'A richer Underway, and a Harrow in it', items: [
+  { at: '2026-12-31', when: 'December 31', title: 'The Earthshaker, and a richer Underway', items: [
+    ['The Earthshaker', 'Kill the Harrow in the Underway and truck its core home. A Core Works builds it into a giant that slams the ground and walks through Walls.', { card: 'earthshaker', name: 'Earthshaker', line: 'Built from a Harrow\'s core' }],
     ['A Harrow in the Underway', 'Drill too much there with the Murmur on and the ground shakes. A minute later a much bigger pack and a Harrow come up. It stays until you kill it.', 'small'],
     ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
+    ['Armies keep together', 'A robot that leaves an attack for Ammo or repairs now goes back to the fight, not to the place where the army gathered.', 'small'],
+    ['Shorter retreats', 'A beaten army falls back a short way instead of all the way. It shoots at enemies that follow.', 'small'],
+    ['Armies attack together', 'Armies sent at the same building gather in one place and set off together. One you send at the Theater commander\'s target joins its attack.', 'small'],
+    ['Supplies near the front', 'Build an Outpost with Ammo near the front and your army gathers there. Its commander tells you when Ammo or repairs are too far away.', 'small'],
     ['Rich caves on every map', 'The Resources setting no longer makes the caves poorer. Their Ore and Crystal hold as much on Scarce as on Abundant.', 'small'],
+    ['Warlords answer a rush', 'On Warlord and Sovereign, with two colonies: if you have far more warbots than the rival before minute 8, it makes only warbots until it nearly matches you.', 'small'],
   ] },
   { at: '2026-12-30', when: 'December 30', title: 'The Ironback, the Murmur remade, new commanders, skins and The Sunlit Reef', items: [
     ['The Ironback', 'A slow siege tank that climbs cliffs, worth about nine warbots. It costs 16 Titanium: turn Titanium on in Custom Game, or play the mission Ironback.', { card: 'juggernaut', name: 'Ironback', line: 'A siege tank that climbs cliffs' }],
@@ -269,7 +275,7 @@ const NEWS = [
 ];
 
 /** The cards of What's new: how many show; a picture's size and weight (KB); and how long the words may be to fit the tiles in a window 900 wide (word: the longest word of a name; first: a line up to its first comma). */
-const NEWS_CARD = { n: 5, w: 720, h: 450, kb: 70, name: 16, word: 10, line: 56, first: 32 };
+const NEWS_CARD = { n: 5, w: 720, h: 450, kb: 70, name: 16, word: 11, line: 56, first: 32 };
 /** The newest items with a card (n of them), newest first: the card, its day (at), its title, and its place in NEWS (day, item). */
 function newsCards(n = NEWS_CARD.n) {
   return NEWS.flatMap((d, day) => d.items.map(([title, , c], item) => ({ ...(c && c.card ? c : null), at: d.at, title, day, item }))).filter((c) => c.card).slice(0, n);
