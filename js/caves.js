@@ -925,6 +925,80 @@ function wkCaveIn(T, k, by, what) {
   postMsg(T.o, `A stretch of your tunnel caved in${what ? ` (${what})` : ''}${lost ? `: ${lost} robot${lost === 1 ? '' : 's'} lost` : ''}. To clear it, send a Tunneler (Bore, then click the tunnel) or use a Grader's Cave in beside the rubble.`, x, y, 'bad');
   if (by >= 0 && by !== T.o && S.players[by]) { postMsg(by, `You caved in ${foes(by, T.o) ? 'an enemy' : 'a'} tunnel${lost ? `. Robots lost inside: ${lost}` : ''}.`, x, y, 'good'); S.players[by].stats.tunCaved = (S.players[by].stats.tunCaved || 0) + 1; }
 }
+/*
+ * A Quake below ground (the Sundering Ray: SUNDER, sunderLand in js/sim.js; the owner, Dec 31 2026: "able to collapse tunnels and parts of
+ * caves"). Its circle counts on both levels. Every dug tunnel in it caves in (anyone's, on any map), a natural opening in it is filled, and
+ * within SUNDER.fall tiles of its middle a cave's roof comes down: the open floor there is rock until a Grader's Cave in beside it digs it
+ * all out again, or a Tunneler bores through. What stands there stays, cracked like what stands above. The Underway lies too deep.
+ *   S.falls   [{ id, c: [[tile, deposit, how much, level], ...] }]: each fall's tiles, and what lay on them (it is there again once dug out)
+ */
+/** A Quake of colony `by` landed at (x, y) on the surface, r tiles wide: what it does below. { caved, fell, lost }. */
+function quakeBelow(x, y, r, by, hurt, stunned) {
+  const W = S.W, out = { caved: 0, fell: 0, lost: 0 }, near = (t, d) => { const f = ugFold(t); return dist2((f % W) + 0.5, ((f / W) | 0) + 0.5, x, y) <= d * d; };
+  for (const T of (S.tunnels || []).slice()) {
+    if (T.nat) { if (!T.sh && !T.deep && !T.plug && T.op && T.p.some((t) => near(t, r))) { T.plug = 1; out.caved++; tunChanged(); } continue; }
+    const top = T.op ? T.p.length - 2 : Math.min(T.d, T.p.length) - 1;
+    for (let k = 1; k <= top; k++) if (near(T.p[k], r) && !(T.cv && T.cv.some((c) => k >= c[0] && k <= c[1]))) { tunCaveIn(T, Math.min(k + CAVE.len, top), by, 'a Quake'); out.caved++; if (!T.op) break; }
+  }
+  if (!S.ug) return out;
+  const k = S.ug.k, y2 = y + k, zone = S.zone, c = [], way = new Set();
+  if (y2 >= S.ug.rows) return out;
+  for (const T of S.tunnels || []) if (T.nat) way.add(T.p[0]).add(T.p[1]); // (the foot of a way up stays clear)
+  for (const e of S.buildings) {
+    if (e.dead || !e.built || e.y < S.H || e.y >= S.ug.rows || BDEFS[e.type].wild || e.owner < 0 || footDist(e, x, y2) > r) continue;
+    const def = BDEFS[e.type], take = def.armor * (e.type === 'lander' || def.keep ? SUNDER.baseDmg : SUNDER.dmg);
+    e.armor = Math.min(e.armor, Math.max(def.armor * SUNDER.floor, e.armor - take)); e.crack = 1; e.lastHit = S.time;
+    if (foes(e.owner, by)) hitByNow(e.owner, by);
+    if (hurt[e.owner] !== undefined) hurt[e.owner]++;
+  }
+  for (const u of S.bots) {
+    if (u.dead || u.inside || aloft(u) || BOTS[u.type].wild || !ugRow(u.y) || dist2(u.x, u.y, x, y2) > r * r) continue;
+    u.stunT = Math.round((S.time + SUNDER.stun) * 1000) / 1000; u.cd = Math.max(u.cd || 0, SUNDER.stun);
+    if (stunned[u.owner] !== undefined) stunned[u.owner]++;
+  }
+  for (let j = Math.floor(y2 - SUNDER.fall); j <= Math.floor(y2 + SUNDER.fall); j++) for (let i = Math.floor(x - SUNDER.fall); i <= Math.floor(x + SUNDER.fall); i++) {
+    if (i < 0 || i >= W || j < S.H || j >= S.ug.rows || dist2(i + 0.5, j + 0.5, x, y2) > SUNDER.fall * SUNDER.fall) continue;
+    const t = j * W + i, b = S.bAt[t] ? getE(S.bAt[t]) : null;
+    if (S.cave[t] !== 1 || S.terrain[t] !== T_GROUND || way.has(t) || (b && !b.dead && b.built)) continue;
+    c.push([t, S.res[t] | 0, S.amt[t] | 0, S.elev[t] | 0]);
+  }
+  if (c.length) {
+    for (const [t] of c) { wkFill(t); S.cave[t] = 1; } // (a cave's own rock: a pillar of it)
+    S.fallN = (S.fallN || 0) + 1; S.falls = (S.falls || []).concat([{ id: S.fallN, c }]);
+    out.fell = c.length;
+    fallGround(c);
+    out.lost = wkCrush(new Set(c.map((v) => v[0])), zone, (u) => !BOTS[u.type].behemoth && !BOTS[u.type].jugg && !BOTS[u.type].mcb);
+    addFx('dustcloud', x, y2, { r: SUNDER.fall, life: 3 });
+    const C = ugCaveAt(c[0][0]);
+    for (const Q of S.players) if (!Q.absent && !Q.out && !isWild(Q.id) && Q.id !== by && C && ugKnows(Q.id, C) >= 3) postMsg(Q.id, 'A Quake brought down part of a cave\'s roof. To clear the rock, use a Grader\'s Cave in beside it.', Math.floor(x), Math.floor(y2), 'bad');
+  }
+  addFx('sunderhit', x, y2, { life: 4, r, deep: 0 });
+  return out;
+}
+/** The ground of a fall's tiles changed: drawn and worked out again. */
+function fallGround(c) {
+  const W = S.W;
+  _wkV++;
+  for (const [t] of c) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) markDirty((t % W) + a, ((t / W) | 0) + b);
+  S.fallV = (S.fallV || 0) + 1;
+  terrainChanged();
+}
+/** The fall with rock still lying on or right beside tile t of the caves' rows, or null. */
+function fallNear(t) {
+  if (!S.falls || !S.falls.length || t < S.H * S.W) return null;
+  const W = S.W, i = t % W, j = (t / W) | 0;
+  return S.falls.find((F) => F.c.some(([q]) => S.terrain[q] === T_ROCK && Math.abs((q % W) - i) <= 1 && Math.abs(((q / W) | 0) - j) <= 1)) || null;
+}
+/** A Grader (site b) has dug fall F out: the floor is open again, with what lay on it. */
+function fallClear(F, b) {
+  const c = F.c.filter(([t]) => S.terrain[t] === T_ROCK && S.cave[t] === 1), P = S.players[b.owner];
+  for (const [t, res, amt, elev] of c) { S.terrain[t] = T_GROUND; S.res[t] = res; S.amt[t] = amt; S.elev[t] = elev; }
+  S.falls = S.falls.filter((q) => q !== F);
+  if (P) P.stats.fallDug = (P.stats.fallDug || 0) + 1;
+  fallGround(c);
+  addFx('dustcloud', b.x + 0.5, b.y + 0.5, { r: 1.6 });
+  postMsg(b.owner, 'The fallen rock is cleared: that part of the cave is open again.', b.x, b.y, 'good');
+}
 /** The step of dug tunnel T within r tiles of tile t (above it or down in it), of those open (`shut`: of those caved in): the nearest, or -1. */
 function wkNear(T, t, r, shut) {
   const W = S.W, f = ugFold(t), x = f % W, y = (f / W) | 0, w = T.wide ? 1 : 0, top = T.op ? T.p.length - 2 : Math.min(T.d, T.p.length) - 1;

@@ -2752,7 +2752,7 @@ const MISSIONS = [
       'The <b>Sundering Ray</b> (Mega tab) sends a shock through the ground to a spot you pick.',
       'It needs <b>2 Generators</b> with Fuel within 4 tiles. It winds up for 60 seconds, and every colony is warned.',
       '<b>Strike the Deep</b> caves in every tunnel in a 16-tile circle, seals the exits there for 2 nights and damages the nests.',
-      'A <b>Quake</b> is for use against a colony: it damages buildings, roads and Walls in a 5-tile circle. A Shield Dome doesn\'t stop it.',
+      'A <b>Quake</b> is for use against a colony: it damages buildings, roads and Walls in a 5-tile circle, and collapses tunnels and caves under it. A Shield Dome doesn\'t stop it.',
       'Every strike attracts the Murmur. The next night, nearby nests attack the Ray first, in bigger packs.',
     ],
     mode: 'colony', seed: 4417, size: 1, rough: 1, rich: 3, biome: 'swamp', war: true, mega: true, murmur: 'active', limit: [0, 0, 30],

@@ -8239,7 +8239,9 @@ function tunCaveOk(p, t) {
  * goes on in a foe's land, under fire. caveWayAt: { T, shut } for the entrance at or beside tile t, or null.
  */
 function caveWayAt(t) {
-  if (!S.ug || !S.tunnels) return null;
+  if (!S.ug) return null;
+  const F = fallNear(t); if (F) return { T: null, F, shut: true }; // (a cave's fallen roof: js/caves.js)
+  if (!S.tunnels) return null;
   const i = t % S.W, j = (t / S.W) | 0;
   let best = null, bd = 2;
   for (const T of S.tunnels) {
@@ -8254,7 +8256,7 @@ function caveWayAt(t) {
 /** The job Cave in would plan for `owner` on a cave entrance at or beside tile t ({ k: 'plug' or 'uncave', ... } or { why }), or null: none there. */
 function caveWayJob(owner, t) {
   const w = caveWayAt(t);
-  if (!w || (tunUnderTile(t, 1).some((h) => h.T !== w.T) && !w.shut && ugNatAt(t) !== w.T)) return null;
+  if (!w || (!w.F && tunUnderTile(t, 1).some((h) => h.T !== w.T) && !w.shut && ugNatAt(t) !== w.T)) return null;
   const i = t % S.W, j = (t / S.W) | 0, o = S.owner[t];
   if (S.bAt[t]) return { why: 'A building stands here. Pick another tile beside the entrance.' };
   if (S.terrain[t] !== T_GROUND) return { why: 'Pick open ground beside the entrance.' };
@@ -8269,6 +8271,7 @@ function caveWayJob(owner, t) {
 function caveWayDone(b, t, k) {
   const w = caveWayAt(t);
   if (!w || w.shut !== (k === 'uncave')) return;
+  if (w.F) { fallClear(w.F, b); return; }
   const T = w.T, C = ugOfTunnel(T), P = S.players[b.owner];
   if (k === 'plug') T.plug = 1; else if (T.nat) delete T.plug; else { T.cv = null; if (T.wk) { wkBroke(T, wkSync().dug); computeTerritory(); } }
   if (P) P.stats[k === 'plug' ? 'wayShut' : 'wayDug'] = (P.stats[k === 'plug' ? 'wayShut' : 'wayDug'] || 0) + 1;
@@ -35527,6 +35530,7 @@ function hashState() {
   }
   for (const u of S.bots) if (u.sapT) { int(u.id); num(u.sapT); int(u.sapFrom ?? -1); }
   // The Tunneler's tunnels (TUNNEL): each one's state, the robots and trains inside, the Tunneler at the face, the marks heard.
+  for (const F of S.falls || []) { int(F.id); for (const c of F.c) int(c[0]); }
   if (S.tunnels) for (const T of S.tunnels) { int(T.id); int(T.o); int(T.p.length); int(T.d); num(T.acc); int(T.fu); int(T.a); int(T.b); int(T.op); int(T.rd); int(T.rl); int(T.lay === 'road' ? 1 : T.lay === 'rail' ? 2 : 0); int(T.cv ? T.cv.length : 0); int(T.sp || 0); }
   for (const u of S.bots) if (u.tnI || u.tnF || u.tnR) { int(u.id); int(u.tnI || 0); int(u.tnF || 0); int(u.tnR || 0); num(u.tnT || 0); }
   if (S.ug) ugHash(int, num); // (the caves under the map: js/caves.js)
@@ -38341,6 +38345,8 @@ function sunderAimBlocked(b, i, j, mode) {
   if (mode !== 'deep' && mode !== 'quake') return 'Pick Strike the Deep or Quake.';
   if (!inMap(i, j)) return 'Off the map.';
   if (mode === 'deep') return sunderDeepOn() ? '' : 'No Murmur in this game: Strike the Deep has nothing to strike. A Quake still works.';
+  if (S.ug && j >= S.ug.rows) return 'Too deep: a Quake doesn\'t reach the Underway.';
+  if (ugRow(j)) j = ugFlat(j); // (aimed from below: it lands on both levels)
   const c = bCentre(b);
   if (dist(c.x, c.y, i + 0.5, j + 0.5) > SUNDER.range) return `Too far: a Quake reaches ${SUNDER.range} tiles from the Ray.`;
   if (caveAt(i + 0.5, j + 0.5)) return 'The Ray can\'t reach the caves.';
@@ -38357,6 +38363,7 @@ function sunderLocked(b) { return !!(b.sOn && b.sMode === 'quake' && b.sAim && s
 function setSunderAim(b, i, j, mode) {
   const why = sunderAimBlocked(b, i, j, mode);
   if (why) return why;
+  j = ugFlat(j); // (both levels: the aim is kept as on the surface)
   if (sunderLocked(b)) return 'The target ring is on the ground: the aim can\'t be changed now.';
   if (!b.sOn) {
     const no = sunderBlocked(b);
@@ -38582,6 +38589,7 @@ function sunderLand(w) {
       if (stunned[u.owner] !== undefined) stunned[u.owner]++;
     }
   }
+  const low = deep || typeof quakeBelow !== 'function' ? null : quakeBelow(x, y, r, by, hurt, stunned);
   // In the Hollow, rock comes down from the roof inside the circle (the tremors' rockfall, a few seconds on).
   if (S.tremor && S.hollow) {
     for (let k = 0, n = 0; k < SUNDER.rocks * 6 && n < SUNDER.rocks; k++) { // (on the cavern floor: a few tries for each)
@@ -38600,7 +38608,7 @@ function sunderLand(w) {
     if (Q.absent || Q.out || isWild(p)) continue;
     if (p === by) {
       postMsg(p, deep ? `Strike the Deep: ${caved} tunnel tile${caved === 1 ? '' : 's'} caved in, ${exits} exit${exits === 1 ? '' : 's'} sealed for ${SUNDER.sealNights} nights${nests ? `, ${nests} nest${nests === 1 ? '' : 's'} shaken (no raid from ${nests === 1 ? 'it' : 'them'} tomorrow night)` : ''}${sappers ? `, ${sappers} Sapper${sappers === 1 ? '' : 's'} crushed` : ''}. It attracted the Murmur: they attack the Ray the next night.`
-        : `The Quake landed: ${hurt.reduce((a, n, q) => a + (q === p ? 0 : n), 0)} rival building${hurt.reduce((a, n, q) => a + (q === p ? 0 : n), 0) === 1 ? '' : 's'} cracked${hurt[p] ? `, and ${hurt[p]} of your own` : ''}${roads ? `; ${roads} tiles of road and track cracked` : ''}.`, at[0], at[1], 'good');
+        : `The Quake landed: ${hurt.reduce((a, n, q) => a + (q === p ? 0 : n), 0)} rival building${hurt.reduce((a, n, q) => a + (q === p ? 0 : n), 0) === 1 ? '' : 's'} cracked${hurt[p] ? `, and ${hurt[p]} of your own` : ''}${low && low.caved ? '; tunnels under it collapsed' : ''}${low && low.fell ? `; a cave\'s roof fell in${low.lost ? ` (robots lost: ${low.lost})` : ''}` : ''}${roads ? `; ${roads} tiles of road and track cracked` : ''}.`, at[0], at[1], 'good');
     } else if (!deep && (hurt[p] || stunned[p])) {
       postMsg(p, `A Quake hit your colony: ${hurt[p]} building${hurt[p] === 1 ? '' : 's'} cracked (half speed until repaired to full), roads cracked until your Workers repair them.`, at[0], at[1], 'lost');
       if (isMe(p)) sfx('alert');

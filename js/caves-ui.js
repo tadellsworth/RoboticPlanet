@@ -190,7 +190,7 @@ function ugShapes() {
   ugMain(); if (R.land) landBare(); // (window.NEWLAND: the deposits' pictures, js/landres.js)
   let key = '';
   for (const k in UG_LOOKS) if (k !== 'deep') key += (ugArt(UG_LOOKS[k], 'ground') ? 1 : 0) + (ugArt(UG_LOOKS[k], 'rock') ? 2 : 0);
-  key += ':'; for (const c of S.ug.c) key += Math.max(1, ugView(c));
+  key += ':' + (S.fallV || 0) + ':'; for (const c of S.ug.c) key += Math.max(1, ugView(c));
   const was = R.ugS && R.ugS.of === S.ug && R.ugS.key === key ? R.ugS : null, dug = ugDugSeen(was);
   if (was && was.dug === dug) return was;
   const W = S.W, list = [], own = [], near = new Uint8Array(W * S.ug.rows);

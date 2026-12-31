@@ -7363,7 +7363,8 @@ function startAim(silo, mode) {
   const avail = Math.max(120, Math.min(R.w - 16, bottom - top));
   R.cam.z = clamp(avail / (2 * range + 2), Math.max(minZoom(), onTouch() ? AIM_TILE : 0), maxZoom());
   const sc = ray ? bCentre(silo) : { x: silo.x + 0.5, y: silo.y + 0.5 };
-  centerOn(sc.x, sc.y + (R.h / 2 - (top + bottom) / 2) / R.cam.z);
+  const low = ray && typeof ugOn === 'function' && ugOn() ? S.ug.k : 0; // (a Quake aimed from below: the view stays there)
+  centerOn(sc.x, low + sc.y + (R.h / 2 - (top + bottom) / 2) / R.cam.z);
 }
 const AIM_TILE = 20;
 
@@ -7420,7 +7421,7 @@ function showAimBanner(problem) {
     const deep = UI.aimMode === 'deep', T = sunderTime(silo);
     html += R.aim
       ? (deep ? `<b>${silo.sOn ? 'Turn the Ray here?' : 'Strike the Deep here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s (everyone hears it), then fires.`} In the ${SUNDER.deep}-tile circle every Murmur tunnel caves in, the exits are sealed for ${SUNDER.sealNights} nights and the nests are damaged and don't raid the next night. Other nests nearby attack the Ray that night.`
-        : `<b>${silo.sOn ? 'Turn the Quake here?' : 'Quake here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s. Everyone sees a ring here ${SUNDER.warn} s before it hits.`} In the ${SUNDER.quake}-tile circle, buildings lose ${Math.round(SUNDER.dmg * 100)}% of their armor (never below ${Math.round(SUNDER.floor * 100)}%, including your own) and crack, roads and track crack, and robots are stunned. A Shield Dome doesn't stop it.`)
+        : `<b>${silo.sOn ? 'Turn the Quake here?' : 'Quake here?'}</b> ${silo.sOn ? `It fires in ${fmtSecs(T - silo.sCharge)}.` : `It winds up for ${T} s. Everyone sees a ring here ${SUNDER.warn} s before it hits.`} In the ${SUNDER.quake}-tile circle, buildings lose ${Math.round(SUNDER.dmg * 100)}% of their armor (never below ${Math.round(SUNDER.floor * 100)}%, including your own) and crack, roads and track crack, and robots are stunned. A Shield Dome doesn't stop it.${S.ug ? ` Below, dug tunnels in the circle collapse, and a cave's roof falls in within ${SUNDER.fall} tiles of the middle: robots there are lost.` : S.tunnels && S.tunnels.length ? ' Dug tunnels in the circle collapse.' : ''}`)
       : deep ? `Tap a spot anywhere on the map: the ${SUNDER.deep}-tile circle where the Murmur's tunnels cave in.` : `Tap a spot inside the ring (${SUNDER.range} tiles from the Ray): the ${SUNDER.quake}-tile circle the Quake lands on.`;
     showBanner(html + (R.aim && onTouch() ? ' Drag the crosshair to move it.' : ''), R.aim ? (silo.sOn ? 'Aim here' : deep ? 'Strike' : 'Quake') : null, 'Cancel');
     return;

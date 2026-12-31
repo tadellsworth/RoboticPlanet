@@ -2413,11 +2413,12 @@ const GUP_ANSWER = 'Signal acknowledged. Source unidentified. Further instructio
  * night every nest within `lure` tiles sends its packs at it first, `packMul` times bigger (Active; normal size on
  * Quiet: b.sLure). In the Hollow every blow also brings `rocks` rocks down from the roof inside its circle. Opens `at`
  * s into a free-play game (at once in a mission that teaches it). One per colony; everywhere, on Argos (no Murmur) a
- * Quake weapon only. Its cracks on the ground show for `scar` s (S.sunders keeps the last `keep` blows).
+ * Quake weapon only. Below ground (js/caves.js, quakeBelow) a Quake caves in every dug tunnel in its circle and brings a cave's roof down
+ * within `fall` tiles of its middle. Its cracks on the ground show for `scar` s (S.sunders keeps the last `keep` blows).
  */
 const SUNDER = { at: 1080, charge: 60, reactorCharge: 40, reload: 300, reactorReload: 240, gens: 2, reach: 4, genFuel: 30, uranium: 1,
   deep: 16, quake: 5, range: 30, warn: 20, dmg: 0.4, floor: 0.1, baseDmg: 0.2, stun: 4, crackWork: 0.5, crackSpeed: 0.5, wallTakes: 2,
-  nestHit: 1 / 3, sealNights: 2, lure: 40, packMul: 1.5, speed: 10, travelMin: 1.5, travelMax: 6, mend: 4, rocks: 3, scar: 300, keep: 8, stroke: 0.55 };
+  nestHit: 1 / 3, sealNights: 2, lure: 40, packMul: 1.5, speed: 10, travelMin: 1.5, travelMax: 6, mend: 4, rocks: 3, scar: 300, keep: 8, stroke: 0.55, fall: 3 };
 /*
  * The Deep Core (BDEFS.deepcore; the owner's look A, the Headframe, Nov 21 2026): a 3 x 3 winding tower over a shaft that
  * goes deeper by itself while it has power, bringing up Ore, then Crystal, then a little Uranium, and never running dry.
@@ -2987,7 +2988,7 @@ const BDEFS = {
   },
   sunder: {
     name: 'Sundering Ray', short: 'Ray',
-    desc: 'Attacks through the ground, 3 by 3 tiles. Its panel has two attacks. Strike the Deep (only with the Murmur on): aim anywhere. Within 16 tiles, all Murmur tunnels cave in, all tunnel exits are sealed for 2 nights, every nest loses a third of its armor and sends no raid the next night, and any Sapper underground dies. Quake: aim within 30 tiles of it. A ring on the ground warns everyone for 20 seconds. Then, within 5 tiles, buildings lose 40% of their full armor but never drop below 10% (a Command Base or Keep loses half as much), and they work at half speed until fully repaired. Roads and track there are half as fast until a Worker repairs them, Walls take double damage until repaired, and robots are stunned for 4 seconds. It winds up for 60 seconds before each attack, and every colony is warned. It needs 2 Generators with Fuel within 4 tiles (they burn Fuel fast while it winds up) or a Nuclear Reactor there with 1 Uranium an attack (40 s wind-up). It takes 5 minutes to reload. A Shield Dome does not stop it. The night after an attack, Murmur nests within 40 tiles attack it first, in bigger packs. One per colony. Opens 18 minutes into a game.',
+    desc: 'Attacks through the ground, 3 by 3 tiles. Its panel has two attacks. Strike the Deep (only with the Murmur on): aim anywhere. Within 16 tiles, all Murmur tunnels cave in, all tunnel exits are sealed for 2 nights, every nest loses a third of its armor and sends no raid the next night, and any Sapper underground dies. Quake: aim within 30 tiles of it. A ring on the ground warns everyone for 20 seconds. Then, within 5 tiles, buildings lose 40% of their full armor but never drop below 10% (a Command Base or Keep loses half as much), and they work at half speed until fully repaired. Roads and track there are half as fast until a Worker repairs them, Walls take double damage until repaired, and robots are stunned for 4 seconds. It reaches the caves right below too: dug tunnels in the circle collapse, and a cave\'s roof falls in within 3 tiles of the middle. It winds up for 60 seconds before each attack, and every colony is warned. It needs 2 Generators with Fuel within 4 tiles (they burn Fuel fast while it winds up) or a Nuclear Reactor there with 1 Uranium an attack (40 s wind-up). It takes 5 minutes to reload. A Shield Dome does not stop it. The night after an attack, Murmur nests within 40 tiles attack it first, in bigger packs. One per colony. Opens 18 minutes into a game.',
     cost: { cement: 50, alloy: 30, chip: 12, crystal: 8 }, sunder: true, mega: true, foot: 3, armor: 90, buildTime: 240, war: true,
   },
   city: {

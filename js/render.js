@@ -19379,6 +19379,7 @@ function sunderCrack(x, y, a, len, n, seed) {
 
 /** The Ray's marks on the ground: the ripples running out, the heave on landing, the cracks after, cracked roads, the Quake's ring. */
 function drawSunderGround(ctx, ox, oy, z, v0, v1) {
+  if (typeof ugOn === 'function' && ugOn()) { const k = S.ug.k; oy += k * z; v0 = { x: v0.x, y: v0.y - k }; v1 = { x: v1.x, y: v1.y - k }; } // (a Quake lands on both levels: seen from below too)
   const W = S.sunders || [];
   const night = TOD.active ? TOD.state.lights || 0 : 0;
   ctx.save();
@@ -19471,7 +19472,7 @@ function drawSunderGround(ctx, ox, oy, z, v0, v1) {
 
 /** Over everything standing: dust kicked up along a ripple, cracks on cracked buildings, stunned robots. */
 function drawSunderAir(ctx, ox, oy, z) {
-  const W = S.sunders || [];
+  const W = S.sunders || [], low = typeof ugOn === 'function' && ugOn() ? S.ug.k : 0;
   ctx.save();
   for (const w of W) {
     if (w.done) continue;
@@ -19479,7 +19480,7 @@ function drawSunderAir(ctx, ox, oy, z) {
     for (let k = 0; k < 10; k++) {
       const s0 = len * f - k * 0.7;
       if (s0 < 0) break;
-      const q = k / 10, px = ox + (w.x0 + (w.x1 - w.x0) * s0 / len) * z, py = oy + (w.y0 + (w.y1 - w.y0) * s0 / len) * z, side = (hash2(w.id, k, 981) - 0.5) * z * 1.4;
+      const q = k / 10, px = ox + (w.x0 + (w.x1 - w.x0) * s0 / len) * z, py = oy + (low + w.y0 + (w.y1 - w.y0) * s0 / len) * z, side = (hash2(w.id, k, 981) - 0.5) * z * 1.4;
       ctx.fillStyle = `rgba(190,168,130,${0.28 * (1 - q)})`;
       ctx.beginPath(); ctx.arc(px - ((w.y1 - w.y0) / len) * side, py + ((w.x1 - w.x0) / len) * side - q * z * 0.5, z * (0.25 + q * 0.4), 0, Math.PI * 2); ctx.fill();
     }
@@ -19508,7 +19509,7 @@ function drawSunderAir(ctx, ox, oy, z) {
 
 /** Aiming the Ray: Strike the Deep's circle anywhere; a Quake's reach round the Ray (all else dimmed) and its circle. */
 function drawSunderAim(ctx, ox, oy, z, b) {
-  const deep = typeof UI !== 'undefined' && UI.aimMode === 'deep', c = bCentre(b), cx = ox + c.x * z, cy = oy + c.y * z;
+  const deep = typeof UI !== 'undefined' && UI.aimMode === 'deep', c = bCentre(b), low = typeof ugOn === 'function' && ugOn() ? S.ug.k : 0, cx = ox + c.x * z, cy = oy + (c.y + low) * z; // (low: aimed from the view below)
   if (!deep) {
     const rr = SUNDER.range * z;
     ctx.save();
@@ -19519,7 +19520,7 @@ function drawSunderAim(ctx, ox, oy, z, b) {
   }
   const sp = R.aim || R.aimHover;
   if (!sp) return;
-  const ok = !sunderAimBlocked(b, sp.i, sp.j, deep ? 'deep' : 'quake'), px = ox + (sp.i + 0.5) * z, py = oy + (sp.j + 0.5) * z, r = (deep ? SUNDER.deep : SUNDER.quake) * z;
+  const ok = !sunderAimBlocked(b, sp.i, sp.j, deep ? 'deep' : 'quake'), px = ox + (sp.i + 0.5) * z, py = oy + (ugFlat(sp.j) + low + 0.5) * z, r = (deep ? SUNDER.deep : SUNDER.quake) * z;
   // the ray's path through the ground, a dashed line from the bore to the spot
   ctx.save();
   ctx.strokeStyle = ok ? 'rgba(255,207,74,0.7)' : 'rgba(200,200,200,0.4)'; ctx.lineWidth = Math.max(1.5, z * 0.06); ctx.setLineDash([z * 0.25, z * 0.2]);
@@ -19528,6 +19529,7 @@ function drawSunderAim(ctx, ox, oy, z, b) {
   ctx.strokeStyle = !ok ? 'rgba(200,200,200,0.8)' : deep ? (R.aim ? '#c690ff' : 'rgba(198,144,255,0.8)') : (R.aim ? '#ff6a3a' : 'rgba(255,140,100,0.85)');
   ctx.lineWidth = Math.max(2, z * 0.07);
   ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (!deep && ok && low) { ctx.fillStyle = 'rgba(255,90,50,0.22)'; ctx.beginPath(); ctx.arc(px, py, SUNDER.fall * z, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } // (where a cave's roof comes down)
   // under Strike the Deep's circle, the Murmur's tunnels it would cave in
   if (deep && ok && S.tun) {
     ctx.fillStyle = 'rgba(200,150,255,0.35)';
