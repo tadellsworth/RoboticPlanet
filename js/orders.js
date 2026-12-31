@@ -908,7 +908,7 @@ const ORDERS = {
     return recallBots(p, us);
   },
   /** Robots (a list of ids, or one) sent to the nearest Bot Foundry to be recycled: how many went, or why none could. */
-  recycle(p, ids) { const us = ownIds(p, Array.isArray(ids) ? ids : [ids]); for (const id of us) { const u = getE(id); delete u.grp; delete u.grpNew; delete u.grpGo; } return orderRecycle(p, us); },
+  recycle(p, ids) { const us = ownIds(p, Array.isArray(ids) ? ids : [ids]); for (const id of us) { const u = getE(id); delete u.grp; delete u.grpOut; delete u.grpNew; delete u.grpGo; } return orderRecycle(p, us); },
   /** Robot `id` kept after all: its trip to be recycled is called off. True if it was on one. */
   unrecycle(p, id) { const u = ownU(p, id); if (!u || !recycling(u)) return false; stopRecycle(u); return true; },
   /** The Workers beyond what the colony needs (see workersWanted, spareBots) sent to be recycled: how many went. */
@@ -969,7 +969,7 @@ const ORDERS = {
   agLeave(p, ids) {
     let n = 0;
     for (const u of agOrderable(p, ownIds(p, Array.isArray(ids) ? ids : []))) {
-      if (!u.grp) continue;
+      if (!u.grp) { if (u.grpOut) { delete u.grpOut; n++; } continue; }
       const g = agById(u.grp);
       delete u.grp; delete u.grpNew; delete u.grpGo; n++;
       if (g && agGunOff(u, g.flag)) continue;
@@ -1064,6 +1064,8 @@ const ORDERS = {
   staffNuke(p, yes) { return human(p) ? staffNuke(p, !!yes) : 'No.'; },
   /** The Theater commander: p's armies gids, Missiles, bombers and ships all at enemy building bid and its base, as hard as st (0 Careful, 1 Balanced, 2 Bold). '' or why not. */
   theater(p, bid, st, gids, add) { return human(p) ? staffWarStart(p, bid | 0, st | 0, Array.isArray(gids) ? gids : [], !!add) : 'No.'; },
+  /** Group gid's robots that stepped out for an order of yours are sent back to it (agCallIn). How many. */
+  agBack(p, gid) { const g = agById(gid); return g && g.owner === p ? agCallIn(g) : 0; },
 };
 
 /* ------------------------------------------------------------------ what an order may hold
@@ -1148,7 +1150,7 @@ const ORDER_ARGS = {
   // Army Groups, their commanders, Troop Carriers
   agNew: 'ids', agAdd: 'id ids', agLeave: 'ids', agName: 'id text', agSize: 'id n', agPrio: 'id n', agHome: 'id id? n? n?', agOrder: 'id AG_ORDERS pts? n? id? on?',
   cmdSet: 'id? ids CMD_GOALS pts id? n pts?', cmdSend: 'id id', cmdIgnore: 'id id', cmdStyle: 'id n', cmdShare: 'id n', cmdDismiss: 'id',
-  agBeh: 'id n? on? STANCES?', agRide: 'id on', agReinf: 'id on', agRaidRep: 'id on', agResume: 'id', agDisband: 'id', tcDrive: 'id n n', tcWorkers: 'id', tcArmy: 'id', tcOut: 'id', tcHome: 'id',
+  agBeh: 'id n? on? STANCES?', agRide: 'id on', agReinf: 'id on', agRaidRep: 'id on', agResume: 'id', agBack: 'id', agDisband: 'id', tcDrive: 'id n n', tcWorkers: 'id', tcArmy: 'id', tcOut: 'id', tcHome: 'id',
 };
 /** (each line once, as the looks to be had at its arguments) */
 const ORDER_LOOKS = Object.fromEntries(Object.entries(ORDER_ARGS).map(([name, line]) => [name, line.split(' ').filter(Boolean).map((w) => {

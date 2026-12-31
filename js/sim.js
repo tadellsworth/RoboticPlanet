@@ -15433,6 +15433,12 @@ function agTick() {
   const all = S.agroups;
   // Units of a group that's gone (disbanded, its colony out) or isn't their owner's any more (captured) are free again.
   for (const u of S.bots) if (u.grp && !u.dead) { const g = agById(u.grp); if (!g || g.owner !== u.owner || !agUnit(u)) { delete u.grp; delete u.grpNew; delete u.grpGo; } }
+  // Units that stepped out of one (agManual): on its flag again (the order undone, or refused), they are in it again.
+  for (const u of S.bots) if (u.grpOut && !u.dead) {
+    const g = agById(u.grpOut);
+    if (!g || g.owner !== u.owner || u.grp) delete u.grpOut;
+    else if (u.task && u.task.type === 'hold' && u.task.rally === g.flag) { u.grp = g.id; delete u.grpOut; }
+  }
   for (const g of all.slice()) {
     if (!S.players[g.owner] || S.players[g.owner].out) { agDisband(g, true); continue; }
     // Home lost (wrecked, taken): it's the spot where it stood now.
@@ -15496,7 +15502,7 @@ function agPickFor(owner, f) {
     }
   }
   const counts = new Map();
-  for (const u of S.bots) if (!u.dead && u.grp && u.owner === owner) counts.set(u.grp, (counts.get(u.grp) || 0) + 1);
+  for (const u of S.bots) if (!u.dead && (u.grp || u.grpOut) && u.owner === owner) counts.set(u.grp || u.grpOut, (counts.get(u.grp || u.grpOut) || 0) + 1); // (the seats of those that stepped out are kept)
   // Commanders' shares of the new robots come next (cmdTurn); the rest of them go as they would without any commander.
   const turn = cmdTurn(owner, zone, counts);
   if (turn && turn.g) return turn.g;
@@ -15548,7 +15554,7 @@ function agMuster(g, us) {
 
 /** Take units `us` into group g (out of any other), their post given up: on its flag unless it waits for orders. */
 function agTake(g, us) {
-  for (const u of us) { u.grp = g.id; delete u.grpNew; delete u.grpGo; u.post = 0; if (u.wing) { u.wing = 0; if (u.sf) delete u.sf.face; } } // (a Gunship out of a Flagship's wing: its home is a Launch Pad again)
+  for (const u of us) { u.grp = g.id; delete u.grpOut; delete u.grpNew; delete u.grpGo; u.post = 0; if (u.wing) { u.wing = 0; if (u.sf) delete u.sf.face; } } // (a Gunship out of a Flagship's wing: its home is a Launch Pad again)
   if (!g.paused) agJoin(g, agFlag(g), us.filter((u) => !BOTS[u.type].gunship && agFree(u))); // (its Gunships: agGuns, next tick)
 }
 
@@ -15585,6 +15591,7 @@ function agNew(owner, ids) {
 
 /** Group g broken up: its units go back to the Reserve (home without stopping to fight), its flag comes down. */
 function agDisband(g, quiet) {
+  for (const u of agOuts(g)) delete u.grpOut;
   for (const u of S.bots) {
     if (u.dead || u.grp !== g.id) continue;
     delete u.grp; delete u.grpNew; delete u.grpGo;
@@ -15597,14 +15604,38 @@ function agDisband(g, quiet) {
   for (const q of S.agroups) if (q.owner === g.owner && q.ord.k === 'follow' && q.ord.g === g.id && !quiet) { q.ord = { k: 'hold', pts: [], at: 0 }; }
 }
 
-/** A direct order to units `us` (the selection's): their groups' standing orders wait (Back to order: agResume). */
+/**
+ * A direct order to units `us` (the selection's). Up to half of a group's units on the map: they step out of it (u.grpOut,
+ * the group's id) and the rest, their commander too, go on (the owner, Dec 30 2026); its seats for them are kept (agPickFor)
+ * till they are sent back (agBack), die or join another. More than half: you lead the group, and its standing order waits
+ * (Back to order: agResume).
+ */
 function agManual(owner, us) {
+  const part = new Map(); // (group id: does it go on without them?)
   for (const u of us) {
     if (!u || !u.grp || u.owner !== owner) continue;
     const g = agById(u.grp);
-    if (g) g.paused = 1;
+    if (g && !part.has(g.id)) {
+      const men = agMembers(g), mine = men.filter((v) => us.includes(v)).length, out = men.filter((v) => us.includes(v) || (!v.inside && !v.grpNew)).length;
+      part.set(g.id, !g.paused && !S.players[owner].ai && mine * 2 <= out);
+    }
+    if (g && part.get(g.id)) {
+      if (u.resume && u.resume.type === 'hold' && u.resume.rally === g.flag) u.resume = null;
+      delete u.grp; u.grpOut = g.id;
+    } else if (g) g.paused = 1;
     delete u.grpNew; delete u.grpGo;
   }
+}
+
+/** Group g's units that stepped out for an order of yours (agManual). */
+function agOuts(g) { return S.bots.filter((u) => !u.dead && u.grpOut === g.id && u.owner === g.owner); }
+/** They are sent back: into the group again, on their way to it. How many. */
+function agCallIn(g) {
+  const us = agOuts(g).filter(agUnit);
+  agTake(g, us);
+  for (const u of us) u.grpGo = 1;
+  if (agMembers(g).length > g.size) g.size = Math.min(AGROUP.maxSize, agMembers(g).length);
+  return us.length;
 }
 
 /** Back to order: group g's standing order goes on, and every unit of it that's free comes back to its flag. */
@@ -19810,6 +19841,21 @@ function fireNukeAt(silo, i, j) {
     if (atUs || atBase) doctrineVoice(silo.owner, ME, 'nuke', i, j, 1);
   }
   return true;
+}
+
+/** Has nuclear missile m left its Silo? (NUKE_LAUNCH s before impact: drawNukeFlight shows it so.) */
+function nukeAway(m) { return m.dur - m.t <= Math.min(NUKE_LAUNCH, m.dur * 0.5); }
+/** Nuclear Silo b is destroyed: a missile still in its shaft is lost with it, the launch called off (the owner, Dec 30 2026). One in the air flies on. */
+function nukeScrub(b) {
+  const off = S.missiles.filter((m) => m.nuke && m.from === b.id && !nukeAway(m));
+  if (!off.length) return;
+  for (const m of off) m.off = 1; // (no smoke of a climb: drawNukeAfter)
+  S.missiles = S.missiles.filter((m) => !off.includes(m));
+  for (const m of off) if (S.evac) for (const p in S.evac) if (!S.missiles.some((n) => n.nuke && n.x1 === m.x1 && n.y1 === m.y1)) S.evac[p] = (S.evac[p] || []).filter((e) => e.x !== m.x1 || e.y !== m.y1);
+  for (const P of S.players) if (!P.absent && !P.out) {
+    if (P.id === b.owner) postMsg(P.id, 'Launch canceled: your Nuclear Silo was destroyed with the missile still in it.', b.x, b.y, 'bad');
+    else postMsg(P.id, `Nuclear launch canceled: ${playerName(b.owner)}'s Silo was destroyed before liftoff.`, b.x, b.y, 'good');
+  }
 }
 
 /*
@@ -34946,6 +34992,7 @@ function hashState() {
     if (u.task?.focus) { int(u.task.focus); str(u.task.role); int(u.task.x); int(u.task.y); num(u.task.wait); }
     if (u.task?.type === 'avenge') { int(u.task.n); int(u.task.g || 0); int(u.task.wall || 0); } // (out after what shot at its nest: murmurAvenge)
     if (u.oq) { int(-90); for (const st of u.oq) { str(st[0]); int(st[1]); int(st[2] ?? -1); } } // (Shift-queued orders: queueTick)
+    if (u.grpOut) { int(-100); int(u.grpOut); } // (stepped out of an Army Group for an order: agManual)
     if (u.grp) { int(u.grp); int(u.grpNew || 0); int(u.grpGo || 0); int(u.task?.slot ?? -1); if (u.task?.cx !== undefined || u.task?.go) { int(-55); num(u.task.cx ?? -1); num(u.task.cy ?? -1); int(u.task.go || 0); } } // (an Army Group's; its place under a commander)
     if (u.task?.type === 'stand') { int(-97); int(u.task.i); int(u.task.j); int(u.task.target || 0); } // (Hold: STAND)
     if (u.task?.type === 'carry') { int(u.task.ride); const k = u.task.keep; str(k && k.type); int((k && (k.target || k.bld || k.rally)) || 0); } // (riding a Troop Carrier: the ride, and what it goes back to)
@@ -37693,7 +37740,7 @@ function mandateStop(b, quiet) {
 /** Hand robot u to colony `to` (a hold takes it, or it goes home): its orders dropped, held where it stands for a person. */
 function mandateHand(u, to) {
   readyForOrder(u);
-  delete u.grp; delete u.grpNew; delete u.grpGo; delete u.post; delete u.base;
+  delete u.grp; delete u.grpOut; delete u.grpNew; delete u.grpGo; delete u.post; delete u.base;
   u.tgt = 0;
   u.owner = to;
   u.task = null;

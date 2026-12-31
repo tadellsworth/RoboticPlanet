@@ -5030,7 +5030,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   sits in a garrison with no task, or gets any other order (`readyForOrder` deletes `u.oq`; `oqNext` puts it back for
   the queue's own next step), and a plain `command` drops the queues of every robot it is given. A garrison or Repair
   Station step ends a queue; at most `ORDER_QUEUE.max` (16) steps, the one under way counted. **Army Groups:** a queue is
-  a direct order like any right-click (`agManual` pauses the group); Back to order (`agJoin`, `readyForOrder`) drops it.
+  a direct order like any right-click (`agManual`: they step out of the group, or lead it); Back to order (`agJoin`, `readyForOrder`) drops it.
   The Army panel's Attack and Hold ground draw on garrisons, not the
   selection, so they don't queue. Lockstep: `u.oq` is in the save (`checkSave` checks every step) and in `hashState`;
   the rival AI never queues. The selection bar's status counts the orders still queued, and `drawOrderQueues`
@@ -5069,8 +5069,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   fighting for `AGROUP.dwell` 3 s; an attack also needs no enemy building within `RALLY_REACH2` nor armed robot within 5,
   and holds at its last, `ord.done`), **follow** 2.5 tiles behind the other group's units (`agFollowXY`; no cycles). Free
   units of the group (`agFree`: not being repaired, refilled, recycled, aboard or reloading in a garrison) are put back on
-  its flag (`agJoin`: `marchTogether`, `paceSquad`). A direct order (`command`, `undoCommand`, `scorch`) to a unit of a
-  group pauses it (`agManual`, `g.paused`) until **Back to order** (`agResume`); **Recall all** and a flag's Call them
+  its flag (`agJoin`: `marchTogether`, `paceSquad`). A direct order (`command`, `undoCommand`, `scorch`) to more than
+  half of a group's units on the map pauses it (`agManual`, `g.paused`) until **Back to order** (`agResume`); up to half step
+  out (`u.grpOut`, their seats kept) and the rest go on with their order or commander, until **Bring back** (`agBack`, `agCallIn`); **Recall all** and a flag's Call them
   back pause it too (`agRecall`), its flag staying. Garrisons never hand a group's unit out (`takeArmed`,
   `stationWarbots`); Ferries don't board them unless selected. **Reinforcements** (`agPickFor` in `spawnFromFoundry`):
   the Reserve (the old way: the rally point, else the Command Base) while the garrisons' keeps aren't covered by the
@@ -7178,7 +7179,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   strike is picked by a tap, ringed, then confirmed on the banner (`pickTarget`).
 - **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green: shards in black rock, fewer as it is dug. An Ore Mine within 4 tiles
   digs Uranium before ore; a Nuclear Reactor enriches it (2 → 1) and a Nuclear Silo assembles a missile from 6 Enriched
-  Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. Placed or selected, the Mine circles every deposit it can dig, Uranium and Titanium too (`gatherTypes`). It lands `NUKE.flight` (30) s after it's fired (the target is warned and sees the blast
+  Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. Placed or selected, the Mine circles every deposit it can dig, Uranium and Titanium too (`gatherTypes`). It lands `NUKE.flight` (30) s after it's fired, unless its Silo is destroyed before liftoff (`nukeScrub`, `nukeAway`) (the target is warned and sees the blast
   ring; the **Evacuate** button on the incoming-nuke card, or the AI by itself, sends every robot in the ring plus
   `EVAC_MARGIN` out of it and holds jobs there until the blast: `startEvac`, `evacSweep`, `doFlee`; spacecraft and
   capital ships keep their orders: `evacCraft` gets those parked or landed in the ring off the ground (a job still loading is
