@@ -622,6 +622,7 @@ function updateStormCard() {
   const el = $('storm-card');
   if (!el) return;
   if (S && S.reef) { coralCard(el); return; } // (The Sunlit Reef's tide clock: js/ocean-reef-ui.js)
+  if (S && S.cald) { caldCard(el); return; } // (Emerald Caldera's lava: js/caldera-ui.js)
   if (S && S.stilt) { stormCard(el); return; } // (Stormhold's giant wave: js/stormhold-orders-ui.js)
   const list = S && S.ls ? S.ls.list.filter((e) => S.time < e.t1) : [];
   if (!list.length) { if (!el.hidden) { el.hidden = true; el.dataset.key = ''; } return; }

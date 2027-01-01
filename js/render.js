@@ -273,7 +273,7 @@ function applyBiome() {
   const L = R.world = typeof worldLook === 'function' ? worldLook() : null; // (Ithaca I: every region's, js/worldview.js)
   const primary = R.primaryRegion = biomeRegion(L ? L.view || BIOME_ORDER[L.order[0]] : biome());
   // (Hollowgate: the caves are a second region of their own, the Hollow's, over S.cave's tiles; no other second biome there.)
-  const second = R.secondRegion = S.caves ? biomeRegion('hollow') : S.settings?.biome2 ? biomeRegion(S.settings.biome2) : null;
+  const second = R.secondRegion = S.caves ? biomeRegion('hollow') : S.cald ? biomeRegion('volcanic') : S.settings?.biome2 ? biomeRegion(S.settings.biome2) : null;
   THEME = primary.theme;
   R.biome = primary.biome;
   R.look = primary.look;
@@ -282,12 +282,13 @@ function applyBiome() {
   R.lavaGlow = null;
   R.biomeMix = second ? new Float32Array(S.W * S.H) : null;
   if (second) for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
-    R.biomeMix[tIdx(i, j)] = S.caves ? (S.cave[tIdx(i, j)] ? 1 : 0) : biomeMixAt(i, j, S.W, S.H, S.seed, S.settings.biomeBoundary);
+    R.biomeMix[tIdx(i, j)] = S.caves ? (S.cave[tIdx(i, j)] ? 1 : 0) : S.cald ? caldMix(tIdx(i, j)) : biomeMixAt(i, j, S.W, S.H, S.seed, S.settings.biomeBoundary);
   }
   if (!S.ocean && typeof seaBedDrop === 'function') seaBedDrop(); // (The Gray Sound's light let go: js/ocean-bed-ui.js)
   if (!S.forest && typeof woodDrop === 'function') woodDrop(); // (likewise the Giant Forest's pictures: js/forest-ui.js)
   if (!S.geode && typeof gemDrop === 'function') gemDrop(); // (and the Geode's: js/geode-ui.js)
   if (!S.salt && typeof saltDrop === 'function') saltDrop(); // (and the Salt Mirror's: js/salt-ui.js)
+  if (!S.cald) R.cald = null; // (and Emerald Caldera's: js/caldera-ui.js)
   if (!S.stilt && typeof stormDrop === 'function') stormDrop(); // (and Stormhold's: js/stormhold-ui.js)
   if (S.ug && typeof ensureCaveArt === 'function') { R.ugL = null; ensureCaveArt(); } // (caves under the map: the looks its biomes call for, js/caves-ui.js)
 }
@@ -381,7 +382,7 @@ function bakedArt(key) {
  * copy of the game each of these biomes' art is a bundle beside the page (biome-<b>.js), which keeps the page under
  * its 16 MB (the Forest's and the Polar Caps' joined the newer biomes there, Nov 2026: about 1 MB of the page).
  */
-const LAZY_BIOMES = ['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow', 'seafloor'];
+const LAZY_BIOMES = ['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow', 'seafloor', 'emerald'];
 function lazyBiomeOf(key) {
   if (TI_ART.test(key)) return 'titanium'; // (with no biome's set: ensureTiArt)
   for (const b of LAZY_BIOMES) if (key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) return b;
@@ -1730,7 +1731,7 @@ function blendTexture(ctx, art, weight, i, j, x, y) {
 
 function paintTile(ctx, i, j, other, blend) {
   const x = i * TP, y = j * TP, t = tIdx(i, j);
-  const terr = pillarAt(t) || S.forest || S.geode || S.salt ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js; the Geode's walls too: js/geode-ui.js; and the Salt Mirror's rocks, brine and holes: js/salt-ui.js)
+  const terr = pillarAt(t) || S.forest || S.geode || S.salt || (S.cald && S.terrain[t] === T_CHASM) ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js; the Geode's walls too: js/geode-ui.js; and the Salt Mirror's rocks, brine and holes: js/salt-ui.js)
   if (terr === T_CHASM && R.void) { if (R.land) landTile(ctx, i, j); else drawVoidTile(ctx, i, j, x, y); return; }
   const fertArt = R.land ? landTile(ctx, i, j) : paintGround(ctx, i, j, x, y, t, terr, other, blend); // (window.NEWLAND: js/land-look.js)
   if (lavaAnywhere() && !R.land) lavaCorners(ctx, i, j, x, y);
@@ -1899,9 +1900,10 @@ function drawPlant(ctx, v, i, j, x, y, glow) {
   if (S.ocean && seaBare(tIdx(i, j))) return; // (nothing grows in a sea cave, on a natural bridge or a hot vent)
   if (S.forest && !forestPlant(i, j)) return; // (js/forest-ui.js)
   if (S.stilt) return; // (nothing grows on steel)
+  if (S.cald) { v = caldPlant(v, i, j); if (!v) return; } // (Emerald Caldera: palms on the beaches, bare lava: js/caldera-ui.js)
   if (S.salt && !saltPlant(i, j)) return; // (nothing grows on the salt: js/salt-ui.js)
   const mix = R.biomeMix?.[tIdx(i, j)] || 0;
-  const local0 = (R.land && landFlora(i, j)) || (R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion); // (landFlora: window.NEWLAND, as the ground is drawn)
+  const local0 = S.cald ? R.primaryRegion : (R.land && landFlora(i, j)) || (R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion); // (landFlora: window.NEWLAND, as the ground is drawn)
   // (Ground the biome shift moved on grows its new biome's scenery: js/terraform2.js)
   const sb = S.shift && S.shift[tIdx(i, j)] && typeof t2ArtBiome === 'function' ? t2ArtBiome(tIdx(i, j)) : null;
   const local = sb ? { biome: sb, look: BIOME_LOOK[sb] || BIOME_LOOK.desert } : local0;
@@ -11417,6 +11419,7 @@ function render(dtReal) {
   if ((S.grove || S.wet) && typeof t2Ground === 'function') t2Ground(ctx, ox, oy, z, v0, v1); // (groves, sprinklers and their spray, graded with the ground: js/terraform2.js)
   if (S.geode && typeof geodeUnder === 'function') geodeUnder(ctx, ox, oy, z, v0, v1); // (The Geode: the big crystals that turn: js/geode-ui.js)
   if (S.salt && typeof saltUnder === 'function') saltUnder(ctx, ox, oy, z, v0, v1); // (The Salt Mirror: trails, cracks, holes, rocks and cacti: js/salt-ui.js)
+  if (S.cald && typeof caldUnder === 'function') caldUnder(ctx, ox, oy, z, v0, v1); // (Emerald Caldera: the tubes, the lava, the mountain and its waterfalls: js/caldera-ui.js)
   if (S.forest && typeof forestUnder === 'function') forestUnder(ctx, ox, oy, z, v0, v1); // (The Giant Forest: its ravine, trunks, stumps, ferns and mushrooms, graded with the ground: js/forest-ui.js)
   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
   if (S.ug) ugOpenings(ctx, ox, oy, z, v0, v1); // (the natural openings, and their foot below)
@@ -11898,7 +11901,7 @@ function render(dtReal) {
         // Being taken apart at a Bot Foundry: it fades as the parts come off.
         const apart = recyclingNow(e) ? clamp(e.task.t / recycleTime(e.type), 0, 1) : 0;
         if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
-        if (S.ocean || S.forest) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
+        if (S.ocean || S.forest || S.cald) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
         if (S.ocean && typeof suitAt === 'function') suitAt(e, jx, jy); // (its headlamps on the ground and the silt it stirs: js/ocean-robots-ui.js)
         if (S.salt && e.saltT) saltSunk(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); else // (stuck where the salt broke: half under the brine, js/salt-ui.js)
         drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
@@ -11941,6 +11944,7 @@ function render(dtReal) {
   if (S.geode && typeof geodeOver === 'function') geodeOver(ctx, ox, oy, z, v0, v1); // (The Geode: its light, and the beams: js/geode-ui.js)
   if (S.salt && typeof saltOver === 'function') saltOver(ctx, ox, oy, z, v0, v1); // (The Salt Mirror: robots stuck in a hole, and the shimmer: js/salt-ui.js)
   if (S.stilt && typeof sholdOver === 'function') sholdOver(ctx, ox, oy, z, v0, v1); // (Stormhold: the wave over low decks, spray, lamps: js/stormhold-ui.js)
+  if (S.cald && typeof caldOver === 'function') caldOver(ctx, ox, oy, z, v0, v1); // (Emerald Caldera: the rock over the tubes, steam, and the mist on the rim: js/caldera-ui.js)
   if (S.forest && typeof forestOver === 'function') forestOver(ctx, ox, oy, z, v0, v1); // (The Giant Forest: the light under the trees, and the treetops: js/forest-ui.js)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
@@ -15379,7 +15383,7 @@ function rebuildMinimapBase() {
   const team = PLAYER_COLORS.map((c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
   for (let t = 0; t < S.W * S.H; t++) {
     const terr = S.terrain[t];
-    let c = terr === T_WATER ? MM_COLORS.water : terr === T_CHASM ? (R.void ? MM_VOID : MM_COLORS.chasm) : terr === T_ROCK ? MM_COLORS.rock : S.res[t] === R_OIL ? MM_COLORS[R_OIL] : S.ramp[t] ? MM_COLORS.ramp
+    let c = terr === T_WATER ? MM_COLORS.water : terr === T_CHASM ? (R.void ? MM_VOID : S.cald ? [255, 110, 30] : MM_COLORS.chasm) : terr === T_ROCK ? MM_COLORS.rock : S.res[t] === R_OIL ? MM_COLORS[R_OIL] : S.ramp[t] ? MM_COLORS.ramp
       : S.fert && S.fert[t] ? MM_COLORS.fertile : (S.burnt && S.burnt[t]) || (S.ash && S.ash[t] > SCARS.light) ? MM_COLORS.burnt : S.crater && S.crater[t] >= 3 ? [70, 56, 40] : MM_COLORS.ground;
     const blend = R.biomeMix?.[t] || 0;
     if (R.world) { const g = regionAt(t).mm, key = c === MM_COLORS.ground ? 'ground' : c === MM_COLORS.water ? 'water' : c === MM_COLORS.rock ? 'rock' : c === MM_COLORS.ramp ? 'ramp' : null; if (key) c = g[key]; if (key && R.world.mix[t]) c = mixBiomeRGB(c, R.world.reg[R.world.oth[t]].mm[key], R.world.mix[t]); }

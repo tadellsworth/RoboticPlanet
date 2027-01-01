@@ -528,7 +528,7 @@ With Planetary events enabled, Immense Ringfall targets up to nine sites per col
 eleven (six at smaller sizes). On Immense and Planetary, rivals allow extra time for long marches. With a fixed map
 type and surface biome, the optional **Second biome** blends ground textures and plants along a winding transition.
 The primary biome covers about 65% of the land and sets weather and world rules. Argos and the Hollow use their own
-scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound, Under the Ice and The Sunlit Reef have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode, The Salt Mirror and Stormhold have looks of their own, biomes `geode`, `salt` and `storm`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
+scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound, Under the Ice and The Sunlit Reef have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode, The Salt Mirror, Stormhold and Emerald Caldera have looks of their own, biomes `geode`, `salt`, `storm` and `emerald`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
 Immense and seven at Planetary. Immense Four Isles has larger home and central islands. The Hollow has richer Ore
 and Oil deposits at the two largest sizes, and up to ten nest sites per side at Planetary. **More settings** (a collapsible section, its summary listing whatever isn't the default) holds the planet
 number, the **biome** (named for its region of Ithaca I, `BIOMES[k].name`, with its kind of ground under it, `kind`: the
@@ -1572,6 +1572,21 @@ and `broke` do.
 - **Where it is played**: Versus and two people online, Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or Contingency. The mission
   The Salt Mirror (War) teaches it. Saves: `saltCheckSave`; `saltHash` is in `hashState` on this map alone. `node tools/salt-test.js [part] [share]`, and
   `node tools/salt-e2e.js` (the buttons, in a browser). Art: `art/salt`, loaded for this map alone (`ensureSaltArt`), the owner's pick, Sky Mirror (ART_GUIDE.md).
+
+**Emerald Caldera** (`SHAPE_PRESETS` `caldera`, Special, under On the surface, two to four players, Medium to Immense, `noRandom`, no caves, no Territories; the owner's idea, rules
+and look, Dec 31 2026) is a green volcanic island in open sea, made after Kauai. js/caldera.js (`CALD`, its numbers; asked behind `S.cald`) holds the map and the rules,
+js/caldera-ui.js what is drawn. Biome `emerald`, forced; its pictures are in `art/biomes/emerald` (ART_GUIDE.md).
+- **The map** (`caldMap`): four equal quarters. The mountain (`kind` rock) is never crossed. `flow` numbers the tiles of the four lava arms (0 east, 1 south, 2 west, 3 north) by how far
+  along they lie; arms 0 and 2 are one tube, 1 and 3 the other. A trail of two ramps climbs from each coast to the rim, which has 12 steam `vents`.
+- **Surges** (`caldTick`): `ph` goes calm, warn (`warn`, 30 s), flow (`speed` tiles a second), hold (`hold`), cool (`cools` tiles a second). The first is at `first` (240 s), then one every
+  `gap` (240 to 360 s), one tube and then the other. A tile with lava is `T_CHASM` while it lasts (`caldPour`, `caldCool`). Robots and roads on it are lost. `caldClear` gets Workers, trucks, a
+  rival's robots and standing warbots out; warbots a player has sent somewhere go on. `caldLeaves` lays the deposits, the same at both ends.
+- **The rim**: a Thermal Plant goes on a vent only (`caldGeoWhy`) and also makes a Fuel every `fuel.every` (10) s (`caldSteamFuel`). Its output, `BDEFS.thermal.out`, is set on this map
+  alone (`caldRules`). Robots and buildings in the mist are hidden past `sight` (4) tiles (`caldMistTick`, `u.kh`, as on The Salt Mirror).
+- **Weather**: rain, more often and harder than elsewhere (js/weather.js), then a rainbow (`caldRainbow`). Looks only.
+- **The rival** plays it as any land map. Its robots path around a tube that is about to flood (`caldCost`) and it mines what lies near the lava's way. It builds no Thermal Plants.
+- **Where it is played**: Versus and online, Colony (Free play), Observer; Random: Special. The mission Emerald Caldera (War) teaches it. Saves: `caldCheckSave`; `caldHash` is in `hashState` on
+  this map alone. `node tools/caldera-test.js [part] [share]`.
 
 **Stormhold** (`SHAPE_PRESETS` `stilts`, Special, under On the surface, two to four players, one size (72 × 48 tiles for two, 88 × 72 for more), flat, `noMurmur`,
 `noRandom`, no caves, Capture or Domination; the owner's idea, rules and look (Slate Storm), Dec 28 2026) is open ocean with no land: each colony builds its ground.
@@ -8542,8 +8557,8 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
 
 - **Who** (`FAUNA_LIFE`, `FAUNA_KINDS`): deer and foxes in Greenreach and Emberwood, wildebeest and hares on the Long
   Grass, alligators and turtles in Blackwater, hares and arctic foxes in the Polar Caps, lizards and hares in the Rust,
-  lizards and ash beetles in Cinderlands, lizards, turtles and red shore crabs on the Shoals, and bison, lizards and turtles in
-  Steamwells. Deer, wildebeest and bison have distinct bodies, full build and coats, and graze, chew and look up;
+  lizards and ash beetles in Cinderlands, lizards, turtles and red shore crabs on the Shoals, bison, lizards and turtles in
+  Steamwells, and wild boar, junglefowl, scarlet junglebirds, turtles, crabs and gulls in Emerald Caldera. Deer, wildebeest and bison have distinct bodies, full build and coats, and graze, chew and look up;
   some deer are antlered stags. Sizes are true to each other (`size` in
   `FAUNA_KINDS`): about 2.7 m of animal to the tile, so a vulture's wings span little more than a wildebeest's length,
   and a herd keeps an animal's length between its members (`faunaNearSpot`). Gulls cry over the Shoals and
@@ -9116,6 +9131,8 @@ js/geode-ai.js            ...how a rival plays it (part of the simulation)
 js/geode-ui.js            ...and how it looks: the floor, the walls of crystal, the crystals and their beams, the light on the ground
 js/geode-orders-ui.js     ...its orders: Turn Crystal, Shoot Crystal, the ring of arrows, the panels of crystals and heaps, the tips
 js/geode-life-ui.js       ...and its own animals: silk moths in the beams, glass crabs at the crystals (looks only)
+js/caldera.js             Emerald Caldera: the map, the lava surges, the rim's vents and mist (part of the simulation)
+js/caldera-ui.js          ...and its look: the mountain, the tubes' roofs, lava, waterfalls, steam, mist, the rainbow, its card and tips
 js/salt.js                The Salt Mirror: the map, the shimmer, trails, the crust, following, spreading out and breaking (part of the simulation)
 js/salt-ai.js             ...how a rival plays it (part of the simulation)
 js/salt-life-ui.js        ...and its animals: flamingos that fly up when any robot comes near, shrimp in the brine (looks only)
@@ -9227,6 +9244,7 @@ tools/geode-life-e2e.js   ...and its moths and crabs: where they go, and that th
 tools/blackrock-test.js   Blackrock (js/blackrock.js): the map for two to four, surveys, digging, the Underway, saves
 tools/blackrock-gear-test.js  ...the Listening Post, breaching charge, Blast Door, rivers and the Bomb Truck
 tools/stormhold-test.js   Stormhold (js/stormhold.js): the map, decks, waves, legs, lightning, rivals, the mission, saves (the same way)
+tools/caldera-test.js     Emerald Caldera (js/caldera.js): the map, a surge, the rim, the mission, saves (the same way)
 tools/salt-test.js        The Salt Mirror (js/salt.js): the map, hiding, trails, the crust, its three orders, rivals, the mission, saves (the same way)
 tools/salt-life-e2e.js    ...and its flamingos and shrimp: where they go, what sends them up, and that they never touch the game (Playwright)
 tools/salt-e2e.js         The Salt Mirror's buttons, clicked in the real game: Follow Trail, Spread Out, Break the Crust, a Mortar Pit's, the tips

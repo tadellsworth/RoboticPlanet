@@ -1,7 +1,7 @@
 // What the Missile and Air commanders get done against a real colony (STAFF in js/sim.js): a rival plays <minutes> alone, then a player's Silos and bombers
 // near it work under their commanders for 6 minutes. Run: node tools/staff-bench.js <seed> [minutes]
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'caves', 'hubs', 'deep'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'caldera', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'caves', 'hubs', 'deep'];
 const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const NEW = `const mkGame = (more) => { newGame({ shape: 0, seed: 11, size: 1, rough: 1, rich: 2, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', ...more }); S.players[1].ai = null; };
   const step = (secs, fn) => { for (let k = 0; k < Math.round(secs * 30) && S.winner < 0; k++) { simStep(SIM_STEP); if (fn) fn(); } };

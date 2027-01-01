@@ -1,4 +1,4 @@
-"""strips.py [gnu bison doe stag gator]: renders the owner's picks (ART_GUIDE Batch 71) and writes their strips into art/fauna.
+"""strips.py [gnu bison doe stag boar rooster hen gator]: renders the owner's picks (ART_GUIDE Batch 71; the boar and the junglefowl: Emerald Caldera's wildlife) and writes their strips into art/fauna.
 Run ./build.sh first (g++). The frames, sizes and anchors are in kinds.py; the raw frames go to a temporary folder."""
 import subprocess, sys, os, tempfile
 from PIL import Image, ImageFilter

@@ -51,7 +51,7 @@ function noTerrWhy(shape) {
   if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `No territories on ${SH.name}.`;
   if (SH.ocean) return `No territories on ${SH.name}.`;
   if (SH.geode) return `No territories in ${SH.name}.`;
-  if (SH.salt || SH.stilts) return `No territories on ${SH.name}.`;
+  if (SH.salt || SH.stilts || SH.caldera) return `No territories on ${SH.name}.`;
   return '';
 }
 

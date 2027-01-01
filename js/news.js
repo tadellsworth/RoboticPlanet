@@ -26,7 +26,10 @@ const NEWS = [
     ['Glowing mushrooms and rivers', 'Some caves on Blackrock have Glowcaps, which Harvesters cut for Fiber, or a river to pump Water from.', 'small'],
     ['A new mission: Blackrock', 'Find a cave, dig to it, collapse an enemy tunnel and destroy a fort with a Bomb Truck. It is in the War chapter.', 'small'],
   ] },
-  { at: '2026-12-31', when: 'December 31', title: 'The Earthshaker, and a richer Underway', items: [
+  { at: '2026-12-31', when: 'December 31', title: 'Emerald Caldera, the Earthshaker, and a richer Underway', items: [
+    ['Emerald Caldera', 'A new map: a green volcanic island. Two lava tubes are the fastest way across, until lava pours out of one and leaves rich deposits.', { card: 'caldera', name: 'Emerald Caldera', line: 'A new map, with lava tubes under a volcano' }],
+    ['Fuel from steam', 'On Emerald Caldera, a Thermal Plant on a steam vent of the crater\'s misty rim makes 6 Fuel a minute. Nothing up there is seen from far away.', 'small'],
+    ['A caldera mission', 'Emerald Caldera is also a new mission: cross through a lava tube, escape a surge, mine what it leaves, and make Fuel on the rim.', 'small'],
     ['The Earthshaker', 'Kill the Harrow in the Underway and truck its core home. A Core Works builds it into a giant that slams the ground and walks through Walls.', { card: 'earthshaker', name: 'Earthshaker', line: 'Built from a Harrow\'s core' }],
     ['Defend an area', 'A new goal for commanders. Click the middle of a circle and then its edge, or hold and drag to draw any shape. The army guards what is inside.', 'small'],
     ['Factories at work', 'The Foundry, Chip Fab, Armory, Munitions Plant, Kiln, Mine, Quarry, Tap and Harvester now have moving parts while they work.', 'small'],

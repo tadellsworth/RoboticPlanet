@@ -49,6 +49,8 @@ WINGS.heron = { ...WINGS.owl, root: [0.14, 0.06], le: [0.2, 0.5], tip: [-0.14, 1
 WINGS.raven = { ...WINGS.hawk, root: [0.17, 0.07], le: [0.21, 0.47], tip: [-0.12, 0.95], wristZ: 0.46, fingers: 5, col: { ...WINGS.crow.col, cov: '#202028', flight: '#18171e' } };
 // the snowbird: the songbird's wing in snow-bunting colours (white panels, black primaries)
 WINGS.snowbird = { ...WINGS.songbird, col: { cov: '#f2efe8', covEdge: '#ffffff', bar: '#ffffff', gTip: '#ffffff', flight: '#1e1a18', flightEdge: '#6a5e52', sec: '#f4f2ec', secEdge: '#c8c0b4', tert: '#3a2e26', tertEdge: '#c89a68' } };
+// the junglebird (Emerald Caldera): the songbird's wing, black-green with a green gloss on the coverts and white inner tertials
+WINGS.junglebird = { ...WINGS.songbird, col: { cov: '#173a2a', covEdge: '#2a6442', bar: '#22543a', gTip: '#387a50', flight: '#10201a', flightEdge: '#2f5a44', sec: '#14291f', secEdge: '#3a7a54', tert: '#1a3026', tertEdge: '#d8dccc' } };
 WINGS.snowyowl = { ...WINGS.owl, col: { cov: '#f2f2ee', covEdge: '#ffffff', flight: '#eeede8', flightEdge: '#ffffff', tert: '#f0efea', tertEdge: '#ffffff', pBars: 'rgba(92,92,100,0.42)', sBars: 'rgba(92,92,100,0.3)', gTip: '#ffffff', spots: 'rgba(80,80,90,0.5)' } };
 
 /** The feathers of one wing in planform: [{ kind, base:[x,z], tip:[x,z], w }], drawn in this order (under first). */
@@ -159,7 +161,7 @@ export const POSES = {
     { name: 'recover', a1: 0.1, a2: 0.45, sw: 0.2, hs: 0.7, tail: 0.3 },
   ],
 };
-POSES.snowbird = POSES.songbird;
+POSES.snowbird = POSES.songbird; POSES.junglebird = POSES.songbird;
 POSES.crow = POSES.hawk; POSES.raven = POSES.hawk;
 // (Batch 61) the gull: the goose's steady beat on long narrow wings, and the landing (wings drawn in, tail fanned)
 POSES.gull = [...POSES.goose, { name: 'land', a1: 0.35, a2: 0.7, sw: 0.3, hs: 0.95, tail: 1.0 }];

@@ -62,8 +62,13 @@ const FAUNA_KINDS = {
   gull: { mode: 'flock', draw: 'gull', act: 'day', hab: 'shore', alt: 'open', min: 3, p: 0.84, n: [3, 6], z: 13, size: 0.24,
     col: ['#f1f0e8', '#bcc5c7', '#343d42'], ground: true },
   songbird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'tree', min: 4, p: 0.8, n: [5, 9], z: 22, size: 0.16, col: ['#6e5a42', '#e2c08a', '#221a14'], forage: 'edge' },
+  // (the scarlet honeycreeper of Emerald Caldera: a few at a time, a little larger than a songbird)
+  junglebird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'tree', min: 4, p: 0.8, n: [3, 6], z: 20, size: 0.18, col: ['#b8201a', '#d8442a', '#14291f'], forage: 'edge' },
   snowbird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'perch', alt: 'open', min: 1, p: 0.55, n: [6, 10], z: 22, size: 0.15, col: ['#ece8e0', '#a07a52', '#3e3630'], ground: true, forage: 'open' },
   deer: { mode: 'herd', draw: 'deer', act: 'day', hab: 'shore', min: 2, p: 0.7, alt: 'edge', n: [2, 4], z: 12, size: 0.64, stride: [0.41, 1.05], speed: 0.32, run: 2.7, spread: 1.5, col: ['#8e5c36', '#e8dccb', '#4a2e1a'] },
+  // Wild boar and junglefowl (Emerald Caldera): a few boar rooting at the forest's edge; a cock with his hens, scratching and pecking.
+  boar: { mode: 'herd', draw: 'boar', act: 'day', hab: 'edge', min: 4, p: 0.5, n: [2, 4], z: 12, size: 0.56, stride: [0.243, 0.591], speed: 0.24, run: 2.3, spread: 1.4, col: ['#3b3028', '#8c7a63', '#1a1512'] },
+  junglefowl: { mode: 'herd', draw: 'fowl', act: 'day', hab: 'edge', min: 4, p: 0.5, n: [2, 5], z: 16, size: 0.27, stride: [0.117, 0.279], speed: 0.16, run: 1.5, spread: 1.1, col: ['#b8501c', '#d09038', '#12302a'] },
   // Bison (Steamwells): a small herd grazing the warm grassland between the springs.
   bison: { mode: 'herd', draw: 'bison', act: 'day', hab: 'open', min: 20, p: 0.6, n: [3, 6], z: 10, size: 1.10, stride: [0.55, 1.35], speed: 0.2, run: 2.2, col: ['#5a3a24', '#8a6440', '#20140c'], spread: 2.4 },
   herd: { mode: 'herd', draw: 'antelope', act: 'day', hab: 'open', min: 26, p: 0.5, n: [5, 10], z: 9, size: 0.75, stride: [0.48, 1.2], speed: 0.26, run: 2.9, col: ['#635f57', '#969083', '#232321'], spread: 2.3 },
@@ -91,7 +96,7 @@ const FAUNA_KINDS = {
 /*
  * Who lives where: kinds (FAUNA_KINDS), glows (the night's lights: fireflies, eyes in the grass, glow-worms), what circles
  * the colony's lights at night, the carrion birds over a wreck, and which of the biome's plants (S.decor, 1-6) are trees
- * birds perch in, shrubs, grass and dead trees.
+ * birds perch in, shrubs, grass and dead trees. strict: kinds that keep to their first habitat here (gulls and turtles by the water).
  */
 const FAUNA_LIFE = {
   jungle: { kinds: ['deer', 'fox', 'songbird', 'owl'], glows: ['firefly'], light: 'moth', carrion: 'crow', trees: [1, 2, 3, 4] },
@@ -103,6 +108,7 @@ const FAUNA_LIFE = {
   volcanic: { kinds: ['beetle', 'lizard', 'crow1', 'hawk', 'embermoth'], light: 'embermoth', carrion: 'crow', trees: [], dead: [1] },
   springs: { kinds: ['bison', 'lizard', 'turtle', 'gull'], trees: [] },
   tropical: { kinds: ['lizard', 'turtle', 'gull', 'songbird', 'crab'], light: 'moth', trees: [1, 2, 3] },
+  emerald: { kinds: ['turtle', 'junglebird', 'crab', 'boar', 'junglefowl', 'gull'], light: 'moth', trees: [1, 2, 3, 4], strict: ['gull', 'turtle'] },
   alien: { kinds: ['hinge', 'switchtail', 'sailwing'], trees: [] },
   hollow: { kinds: ['crawler', 'hinge', 'cavewing'], glows: ['glowworm'], trees: [] },
 };
@@ -233,7 +239,9 @@ function faunaHab(ci, cj) { // (faunaLifeAt: Ithaca I's cells each have their ow
       if (faunaNext(i, j, T_GROUND) && !faunaDevelopment(i + 0.5, j + 0.5)) H.rock.push(t);
     } else if (ter === T_GROUND) {
       if (faunaBusy(t) || faunaDevelopment(i + 0.5, j + 0.5)) continue;
-      const v = S.decor ? S.decor[t] : 0, k = v ? ((v - 1) % PLANT_KINDS) + 1 : 0;
+      const bare = S.cald ? S.cald.kind[t] : 0; // (Emerald Caldera: nothing lives in the crater or on the lava's way, and the forest's animals keep off the black sand)
+      if (bare === CALD_K.flow || bare === CALD_K.crater || bare === CALD_K.lake) continue;
+      const k = faunaPlant(i, j);
       if (k && Lf.perch && Lf.perch.includes(k)) H.perch.push(t);
       if (k && Lf.dead && Lf.dead.includes(k)) H.dead.push(t);
       if (k && Lf.trees && Lf.trees.includes(k)) { H.tree.push(t); continue; }
@@ -241,17 +249,22 @@ function faunaHab(ci, cj) { // (faunaLifeAt: Ithaca I's cells each have their ow
       if ((S.green && S.green[t] >= 4) || (typeof lmGarden === 'function' && lmGarden(t))) H.garden.push(t); // (an Atmosphere Engine's Garden, or Passenger Town's lawns: the Pathfinder's deer and birds come back to it)
       if (faunaNext(i, j, T_WATER)) H.shore.push(t);
       // (deer away from water: open ground by the trees)
-      else if (Lf.trees && Lf.trees.length && faunaNearTree(i, j, Lf.trees)) H.edge.push(t);
+      else if (bare !== CALD_K.sand && Lf.trees && Lf.trees.length && faunaNearTree(i, j, Lf.trees)) H.edge.push(t);
     }
   }
   return H;
+}
+/** Which of its biome's plants (1-6) stands on tile (i, j), as it is drawn; 0: none. */
+function faunaPlant(i, j) {
+  let v = S.decor ? S.decor[j * S.W + i] : 0;
+  if (v && S.cald) v = caldPlant(v, i, j);
+  return v ? ((v - 1) % PLANT_KINDS) + 1 : 0;
 }
 function faunaNearTree(i, j, trees) {
   for (const [di, dj] of ARM_DIRS) {
     const a = i + di, b = j + dj;
     if (!inMap(a, b)) continue;
-    const v = S.decor ? S.decor[b * S.W + a] : 0;
-    if (v && trees.includes(((v - 1) % PLANT_KINDS) + 1) && S.terrain[b * S.W + a] === T_GROUND) return true;
+    if (trees.includes(faunaPlant(a, b)) && S.terrain[b * S.W + a] === T_GROUND) return true;
   }
   return false;
 }
@@ -264,7 +277,7 @@ function faunaRoster(c) {
   Lf.kinds.forEach((kind, ki) => {
     const K = FAUNA_KINDS[kind];
     let hab = K.hab, n = hab === 'any' ? 64 : c.hab[hab].length;
-    if (n < K.min && K.alt && c.hab[K.alt].length >= K.min * 2) { hab = K.alt; n = c.hab[hab].length; } // (deer: lake shores, else forest edges)
+    if (n < K.min && K.alt && !(Lf.strict && Lf.strict.includes(kind)) && c.hab[K.alt].length >= K.min * 2) { hab = K.alt; n = c.hab[hab].length; } // (deer: lake shores, else forest edges)
     if (n < K.min) return;
     const groups = n >= K.min * 5 && K.mode !== 'soar' ? 2 : 1;
     for (let g = 0; g < groups; g++) {
@@ -275,7 +288,7 @@ function faunaRoster(c) {
   // An Atmosphere Engine's Garden: deer and songbirds come in, whatever the land round it is (LORE.md, the garden).
   if (c.hab.garden.length >= 12) for (const [kind, ki] of [['deer', 91], ['songbird', 92]]) {
     const K = FAUNA_KINDS[kind], h = (s) => hash2(c.key, ki, seed + s);
-    if (K && !Lf.kinds.includes(kind) && h(0) < 0.8) out.push({ kind, K, hab: 'garden', rank: h(1) * 0.7, thr: h(2), a: null, back: 0, fled: false });
+    if (K && !Lf.kinds.includes(kind) && !(kind === 'songbird' && Lf.kinds.includes('junglebird')) && h(0) < 0.8) out.push({ kind, K, hab: 'garden', rank: h(1) * 0.7, thr: h(2), a: null, back: 0, fled: false });
   }
   c.gardenN = c.hab.garden.length;
   return out;
@@ -1025,6 +1038,7 @@ const FAUNA_MODES = {
         const m = faunaMember(s.x, s.y);
         m.head = Math.random() < 0.5;
         m.antlers = a.kind === 'deer' && Math.random() < 0.38;
+        m.hen = a.kind === 'junglefowl' && k > 0 && Math.random() < 0.85; // (one cock to a flock, seldom two)
         if (from && faunaPath(from.x, from.y, s.x, s.y)) { m.x = from.x + (Math.random() - 0.5) * 0.6; m.y = from.y + (Math.random() - 0.5) * 0.6; m.sp = K.speed * 2; m.mv = 1; }
         a.m.push(m);
       }
@@ -1890,9 +1904,10 @@ const FAUNA_SHEET = { songbird: 'songbird', snowbird: 'snowbird', hawk: 'hawk', 
   // (Batch 61: the rest; the hare's sheet goes by its coat, FAUNA_DRAW.hare)
   alligator: 'alligator', lizard: 'lizard', turtle: 'turtle', crab: 'crab', crawler: 'crawler', switchtail: 'switchtail', fox: 'fox', arcticfox: 'arcticfox',
   hare: 'hare', crow1: 'crow', crow: 'crow', raven: 'raven', duskbat: 'bat', embermoth: 'moth', deer: 'deer', bison: 'bison', herd: 'gnu',
-  sailwing: 'sailwing', cavewing: 'cavewing', gull: 'gull', heron: 'heron' }; // (the heron: Batch 63)
-const FAUNA_SHEET_LIFT = { alligator: 0.25, bison: 0.15, hinge: 0.4, beetle: 0.3, switchtail: 0.3, moth: 0.65, bat: 0.4, sailwing: 0.4, cavewing: 0.58 };
-const FAUNA_HERDS = new Set(['gnu', 'bison', 'deer', 'stag']); // (Batch 71's hoofed strips: 28 frames)
+  sailwing: 'sailwing', cavewing: 'cavewing', gull: 'gull', heron: 'heron', // (the heron: Batch 63)
+  boar: 'boar', junglefowl: 'junglefowl', junglebird: 'junglebird' }; // (Emerald Caldera's; the hens' sheet: FAUNA_DRAW.fowl)
+const FAUNA_SHEET_LIFT = { alligator: 0.25, bison: 0.15, boar: 0.15, hinge: 0.4, beetle: 0.3, switchtail: 0.3, moth: 0.65, bat: 0.4, sailwing: 0.4, cavewing: 0.58 };
+const FAUNA_HERDS = new Set(['gnu', 'bison', 'deer', 'stag', 'boar']); // (Batch 71's hoofed strips: 28 frames)
 const FAUNA_ART = { keys: null, regrade: 0, step: 0 }; // regrade: pixels graded this frame; step: counts the light's steps
 
 /** The loaded art for a sheet's pose (part: '', 'shadow' or 'glow'), or null: the manifest's key found once, with its biome. */
@@ -1903,12 +1918,12 @@ function faunaArt(sheet, pose, part) {
     K = FAUNA_ART.keys = {};
     for (const key of Object.keys(ART_MANIFEST)) {
       const m = /^fauna-([a-z]+)-([a-z]+)(?:-(shadow|glow))?(?:-[a-z]+)?$/.exec(key);
-      if (m) K[m[1] + '-' + m[2] + (m[3] ? '-' + m[3] : '')] = key;
+      if (m) { const k = m[1] + '-' + m[2] + (m[3] ? '-' + m[3] : ''); (K[k] || (K[k] = [])).push(key); } // (a kind of two biomes has a key for each: the crab)
     }
   }
-  const key = K[part ? sheet + '-' + pose + '-' + part : sheet + '-' + pose];
-  const A = key && ART[key];
-  return A && A.img && A.img.width ? A : null;
+  const keys = K[part ? sheet + '-' + pose + '-' + part : sheet + '-' + pose];
+  if (keys) for (const key of keys) { const A = ART[key]; if (A && A.img && A.img.width) return A; }
+  return null;
 }
 
 /** Frame k of A's strip as the light on screen shows it (faunaCol's grade, `lift` of the way back to itself), on a canvas of
@@ -1979,6 +1994,13 @@ function faunaArtFrame(sheet, pose, m, a) {
       if (m.head) return m.alert > 0 || Math.sin(FAUNA.t * 0.35 + m.ph * 5) > 0.55 ? 27 : 24;
       return Math.sin(FAUNA.t * 0.8 + m.ph * 3) > 0.45 ? 26 : 25;
     }
+    // junglefowl: walk 0..5, run 6..11, standing 12, the head coming down 13, pecking 14, head up on the watch 15
+    if (sheet === 'junglefowl' || sheet === 'junglehen') {
+      if (m.mv) return (faunaRuns(m, a.K) ? 6 : 0) + Math.floor(cyc(m.ph / TAU) * 6) % 6;
+      if (m.head) return m.alert > 0 || Math.sin(FAUNA.t * 0.6 + m.ph * 5) > 0.3 ? 15 : 12;
+      const c = cyc(FAUNA.t * 0.35 + m.ph); // (three quick pecks, then a look)
+      return c > 0.72 ? 12 : cyc(c * 4.17) < 0.45 ? 14 : 13;
+    }
     // foxes: walk 0..5, run 6..11, standing 12, nose down (sniffing) 13; hares: the bound 0..5 (a half turn of the phase), crouched 6;
     // the switchtail: walk 0..5, still 6
     if (sheet === 'hare' || sheet === 'snowhare') return m.mv ? Math.floor(cyc(m.ph / Math.PI) * 6) % 6 : 6;
@@ -2008,7 +2030,7 @@ function faunaArtFrame(sheet, pose, m, a) {
   if (sheet === 'bat') { const k = Math.floor(cyc(m.ph / TAU) * 6) % 6, b = m.bank || 0; return b < -0.4 ? 6 + k : b > 0.4 ? 12 + k : k; } // (banked: one wing shorter)
   if (sheet === 'sailwing' || sheet === 'cavewing') return Math.floor(cyc(m.ph * (sheet === 'sailwing' ? 1.18 : 0.9) / TAU) * 6) % 6; // (one slow beat)
   if (sheet === 'moth') { const c = Math.cos(m.ph); return Math.abs(c) > 0.8 ? 0 : Math.abs(c) < 0.3 ? 2 : Math.sin(m.ph) * c > 0 ? 1 : 3; }
-  if (sheet === 'songbird' || sheet === 'snowbird') {
+  if (sheet === 'songbird' || sheet === 'snowbird' || sheet === 'junglebird') {
     // up, down, spread, down, recover; and two beats in five the wings shut: the flap-and-bound of a small bird
     const n = m.ph / TAU, beat = Math.floor(n);
     return ((beat % 5) + 5) % 5 >= 3 ? 5 : Math.floor(cyc(n) * 5) % 5;
@@ -2166,6 +2188,44 @@ const FAUNA_DRAW = {
       ctx.fillStyle = faunaCol('#352b28'); ctx.beginPath(); faunaEll(ctx, 0.386, -0.502, 0.016, 0.013, 0); ctx.fill();
       ctx.fillStyle = faunaCol('#a84f3c'); ctx.beginPath(); faunaEll(ctx, 0.532, -0.451, 0.018, 0.010, 0); ctx.fill();
     }
+    ctx.restore();
+  },
+
+  /** A wild boar: a high bristly shoulder, light quarters and a long wedge of a head. */
+  boar(ctx, x, y, s, m, a) {
+    const [coat, light, shade] = a.K.col, run = m.mv && faunaRuns(m, a.K), bob = run ? Math.sin(m.ph * 2) * 0.02 : 0;
+    faunaHoofShadow(ctx, x, y, s, m, 0.06, 0.34);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
+    faunaHoofLegs(ctx, m, run, bob, -0.27, 0.15, -0.26, -0.26, 0.036, shade, shade);
+    ctx.translate(0, bob);
+    const low = !m.mv && !m.head ? 0.13 : 0; // (the snout down in the soil)
+    ctx.fillStyle = faunaCol(coat); ctx.beginPath(); ctx.moveTo(-0.39, -0.33);
+    ctx.bezierCurveTo(-0.35, -0.50, -0.06, -0.50, 0.12, -0.52);
+    ctx.quadraticCurveTo(0.27, -0.50, 0.38, -0.40 + low);
+    ctx.lineTo(0.60, -0.28 + low * 1.9); ctx.lineTo(0.57, -0.22 + low * 1.9);
+    ctx.quadraticCurveTo(0.36, -0.22 + low, 0.24, -0.23);
+    ctx.quadraticCurveTo(-0.05, -0.18, -0.30, -0.23); ctx.quadraticCurveTo(-0.38, -0.25, -0.39, -0.33); ctx.fill();
+    ctx.fillStyle = faunaCol(shade); ctx.beginPath(); ctx.moveTo(-0.12, -0.48); ctx.quadraticCurveTo(0.12, -0.59, 0.30, -0.46); ctx.quadraticCurveTo(0.12, -0.50, -0.12, -0.48);
+    ctx.moveTo(0.32, -0.44 + low * 0.7); ctx.lineTo(0.31, -0.54 + low * 0.7); ctx.lineTo(0.38, -0.41 + low * 0.7); ctx.fill();
+    ctx.strokeStyle = faunaCol(light); ctx.lineWidth = 0.014; ctx.beginPath(); ctx.moveTo(0.50, -0.25 + low * 1.6); ctx.lineTo(0.515, -0.29 + low * 1.6); ctx.stroke();
+    ctx.restore();
+  },
+
+  /** Junglefowl: a red-gold cock with an arching dark green tail, or a brown hen. */
+  fowl(ctx, x, y, s, m, a) {
+    const [red, gold, green] = m.hen ? ['#7a5638', '#a8804c', '#4a3626'] : a.K.col;
+    faunaShadow(ctx, x - faunaSide(m) * 0.06 * s, y - s * 0.02, s * 0.3, s * 0.07);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m), m.hen ? 'junglehen' : 'junglefowl')) return;
+    const peck = !m.mv && !m.head, hx = peck ? 0.36 : 0.28, hy = peck ? -0.10 : -0.86, step = m.mv ? Math.sin(m.ph) * 0.12 : 0.03;
+    ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s); ctx.lineCap = 'round';
+    ctx.strokeStyle = faunaCol('#8f8468'); ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(0, -0.35); ctx.lineTo(step, 0); ctx.moveTo(0, -0.35); ctx.lineTo(-step, -0.02); ctx.stroke();
+    ctx.strokeStyle = faunaCol(green); ctx.lineWidth = m.hen ? 0.12 : 0.15; ctx.beginPath(); ctx.moveTo(-0.22, -0.58);
+    if (m.hen) ctx.lineTo(-0.40, -0.80); else ctx.quadraticCurveTo(-0.48, -1.05, -0.72, -0.60);
+    ctx.stroke();
+    ctx.fillStyle = faunaCol(red); ctx.beginPath(); faunaEll(ctx, 0, -0.48, 0.30, 0.17, 0); ctx.fill();
+    ctx.strokeStyle = faunaCol(gold); ctx.lineWidth = 0.13; ctx.beginPath(); ctx.moveTo(0.18, -0.54); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.fillStyle = faunaCol('#b8281e'); ctx.beginPath(); faunaEll(ctx, hx + 0.02, hy - 0.07, 0.07, 0.04, 0); ctx.fill();
     ctx.restore();
   },
 

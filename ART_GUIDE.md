@@ -2351,6 +2351,23 @@ face under each edge, the rim, the lamps' light round buildings and robots, the 
 with a rim (`rim`) strong enough to find on its own biome's ground, by day and at night: checked on all eleven, limestone on snow and coral sand and black stone on ash
 and on the Moon among them. Colors, light and rim of each look are in `UG_LOOKS`. Thin glowing lines are drawn straight on the screen, not on the half-size light layer.
 
+### Emerald Caldera's wildlife (installed)
+
+Three kinds of its own, beside the turtles, gulls and Coral Atoll's crabs (`fauna-crab-walk-emerald` is the same file). All
+load with the biome (`-emerald`). Who lives where: `FAUNA_LIFE.emerald`; the boar and the fowl keep to the forest's edge, off
+the black sand, and nothing lives in the crater or on the lava's way.
+
+| Key | Frames | Scale, anchor | What |
+|---|---|---|---|
+| `boar-side-emerald` | 28 × 160 | 1.2, [0.4398, 0.686] | Wild boar: dark pale-tipped bristles, a crest down the spine, a long wedge of a head, short tusks. Frames as the deer's (`FAUNA_HERDS`) |
+| `junglefowl-side-emerald`, `junglehen-side-emerald` | 16 × 80 | 1.467, [0.5897, 0.8395] | Junglefowl: the cock red-gold with an arching dark green tail, the hen brown (`m.hen`). Walk 0-5, run 6-11, standing 12, head coming down 13, pecking 14, on the watch 15 |
+| `junglebird-fly-emerald`, `-shadow`, `junglebird-perch-emerald` | 6 × 64, 3 × 48 | 2.4, 1.6 | A scarlet honeycreeper with black-green wings and a long curved bill. Frames as the songbird's |
+
+The boar and the fowl are `renderer/herd` models (`boar.h`; `fowl.h`, a two-legged rig whose feathers are strands like the
+herd's fur, with the tail, wings, comb and legs as parts): `./build.sh`, then `python3 strips.py boar rooster hen`. The bird is
+in `renderer/b/fauna.js` (`tools/render_fauna2.sh <out> junglebird`, then `ONLY="junglebird-fly junglebird-perch" python3
+tools/install_fauna.py <out>`).
+
 ### Batch 72: alligators in the water (installed)
 
 The owner, of Batch 71's alligator: "have them swim around too" (Dec 22 2026). The same model (`renderer/herd`, kind `swimmer`:
@@ -5726,3 +5743,14 @@ owner's pick, Dec 30 2026: dark, squared off, a tank's hull on six short legs). 
 - `wreck`: what is left of one, for 45 seconds.
 
 `js/juggernaut-ui.js` puts them together, with its shadow and bars. Loaded only in a game with Titanium on (`ADV_ART`).
+
+### Emerald Caldera: the jungle island (installed, Dec 31 2026)
+
+The owner's pick from five sample pictures: deep emerald jungle, black sand, steep green ridges after the Na Pali coast, lava, mist and waterfalls.
+
+- **Pictures**: `art/biomes/emerald` (ground, rock, sand, the steam vent, giant trees, tree ferns, bamboo, the red-flowering ohia, palms and broad-leaf thicket), made by
+  `renderer/terrain/emerald_plants.py` and, for the greens, `renderer/terrain/emerald_recolor.py`. Loaded for this map alone. After a change run `python3 tools/land-small.py`.
+- **Drawn by js/caldera-ui.js**: the mountain and the roofs over the tubes (`caldMountain`, `caldRoofs`: height lines lit from the northwest and covered with the jungle ground, so
+  they match it), the lava (`caldLavaPic`, from the same lava picture as the Cinderlands), its cooling cracks (only the brightest lines, added to black rock, so nobody takes it for
+  lava), waterfalls, steam, mist and the rainbow. At night lava keeps its own brightness, with a soft glow around it.
+- **The map's card**: `node tools/map-cards.js emerald-caldera`.

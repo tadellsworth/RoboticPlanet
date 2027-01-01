@@ -794,7 +794,7 @@ function menuSummary() {
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuUpWin()) main.push('Great Uplink win');
   if (gwarOn()) main.push(m.start ? WORLD_STARTS[m.start - 1].name : 'Random landing sites');
-  else main.push(m.shapeRnd ? RND_MAPS[rndMapsOk(m.shapeRnd)].say : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' || own === 'geode' || own === 'salt' || own === 'storm' || own === 'blackrock' ? [] : [own === 'sea' ? BIOMES.seafloor.kind : own ? BIOMES[own === 'forest' ? 'jungle' : 'lunar'].name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
+  else main.push(m.shapeRnd ? RND_MAPS[rndMapsOk(m.shapeRnd)].say : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' || own === 'geode' || own === 'salt' || own === 'emerald' || own === 'storm' || own === 'blackrock' ? [] : [own === 'sea' ? BIOMES.seafloor.kind : own ? BIOMES[own === 'forest' ? 'jungle' : 'lunar'].name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
   const extra = [];
   if (!colony) {
     // The rivals' doctrines, unless every one is a Steward (the usual).
@@ -1133,7 +1133,7 @@ function advTweaks() {
     sw('m-movebase', 'movebase', 'Moveable Command Base', 0, menuBaseWhy()),
     { row: 'm-style-row', v: menuDocAll(), def: 1, why: vs ? '' : 'No rivals here', say: (v) => (v === -1 ? 'Mixed doctrines' : `${v ? docNameOf(v) : 'Random'} rival${cpus.length > 1 ? 's' : ''}`), put: (v) => { m.style = v; m.styles = [null, null, null, null]; } },
     { row: 'm-seats-row', why: !vs ? 'No rivals here' : mps ? 'Set in the lobby' : cpus.length < 2 ? '3 or 4 players' : '' }, // (part of the doctrines: no default of its own)
-    { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: sea ? 'The sea bed is flat' : SH.forest || SH.geode || SH.salt ? 'The land here is flat' : SH.stilts ? 'There is no land here' : SH.rock ? 'The caves here are flat' : '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
+    { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: sea ? 'The sea bed is flat' : SH.caldera ? 'The map sets its own hills' : SH.forest || SH.geode || SH.salt ? 'The land here is flat' : SH.stilts ? 'There is no land here' : SH.rock ? 'The caves here are flat' : '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
     { row: 'm-rich-row', v: m.rich, def: DEFAULT_RICH, why: '', say: (v) => RESOURCE_PRESETS[v].name + ' resources', put: (v) => { m.rich = v; } },
     sw('m-unlimited', 'unlimited', 'Unlimited resources', 0, mps ? 'Solo games only' : ''),
     { row: 'm-biome2-row', v: chosenSecondBiome(m, menuSize()), raw: m.biome2 || null, def: null, why: secondBiomeChoices(m, menuSize()).length ? '' : sea ? on : gwar ? 'Every biome is here' : rnd || m.biomeRnd ? 'Not with Random' : menuSize() < IMMENSE_SIZE ? 'Immense maps and up' : biomeForced(rnd, sh) ? on : 'Not on Argos', say: (v) => `${BIOMES[v].name} too`, put: (v) => { m.biome2 = v; } },
@@ -1488,9 +1488,9 @@ function shapePickRow(row, rnd, shape, np, when = 'when you land') {
   drawThumbOnce(row.querySelector('canvas'), 'shape:' + (rnd ? 'rnd' : shape), (cv) => drawShapeThumb(cv, rnd ? null : SH));
 }
 /** Does map type `shape` set its own look, whatever the biome picked? 'hollow' (The Hollow), 'ring' (The Ring: Argos's), 'orbital' (Orbital platforms: Argos's rules), 'sea' (The Gray Sound), or false. */
-function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape || 0]; return P ? (P.hollow ? 'hollow' : P.ocean ? 'sea' : P.asteroids ? 'ring' : P.orbital ? 'orbital' : P.graveyard ? 'grave' : P.vfleet ? 'vfleet' : P.world ? 'world' : P.forest ? 'forest' : P.geode ? 'geode' : P.salt ? 'salt' : P.stilts ? 'storm' : P.rock ? 'blackrock' : false) : false; }
+function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape || 0]; return P ? (P.hollow ? 'hollow' : P.ocean ? 'sea' : P.caldera ? 'emerald' : P.asteroids ? 'ring' : P.orbital ? 'orbital' : P.graveyard ? 'grave' : P.vfleet ? 'vfleet' : P.world ? 'world' : P.forest ? 'forest' : P.geode ? 'geode' : P.salt ? 'salt' : P.stilts ? 'storm' : P.rock ? 'blackrock' : false) : false; }
 /** The biome map type `shape` is drawn and named as, whatever the biome picked (biomeForced): the Hollow's own, the sea floor, Argos for the space maps; '' where the biome picked shows. */
-function mapLook(shape) { const own = biomeForced(false, shape); return !own || own === 'world' ? '' : own === 'hollow' ? 'hollow' : own === 'sea' ? 'seafloor' : own === 'forest' ? 'jungle' : own === 'geode' || own === 'salt' || own === 'storm' || own === 'blackrock' ? own : 'lunar'; }
+function mapLook(shape) { const own = biomeForced(false, shape); return !own || own === 'world' ? '' : own === 'hollow' ? 'hollow' : own === 'sea' ? 'seafloor' : own === 'forest' ? 'jungle' : own === 'geode' || own === 'salt' || own === 'storm' || own === 'blackrock' || own === 'emerald' ? own : 'lunar'; }
 /** A Biome row (.m-pick), shared likewise: Random or BIOME_ORDER[biome] (`forced`: 'hollow' or 'ring', the map type sets its own look). */
 function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0) {
   if (forced === 'world') { // (Ithaca I: every region its own)
@@ -1501,11 +1501,11 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
     drawThumbOnce(row.querySelector('canvas'), 'biome:world:' + artCount(), drawGwarMap);
     return;
   }
-  const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', wood = forced === 'forest', gem = forced === 'geode' || forced === 'salt' || forced === 'storm' || forced === 'blackrock', hollow = !!forced && !ring && !sea && !wood && !gem, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
+  const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', wood = forced === 'forest', gem = forced === 'geode' || forced === 'salt' || forced === 'storm' || forced === 'blackrock' || forced === 'emerald', hollow = !!forced && !ring && !sea && !wood && !gem, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
   if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); ensureSkyArt(SHAPE_PRESETS[shape]); }
   if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
   if (wood) { rnd = false; biome = BIOME_ORDER.indexOf('jungle'); ensureForestArt(); } // (The Giant Forest is Greenreach's; its pictures: js/forest-ui.js)
-  if (gem) { rnd = false; if (forced === 'salt') ensureSaltArt(); else if (forced === 'storm') ensureStormArt(); else if (forced === 'geode') ensureGeodeArt(); } // (The Geode and The Salt Mirror have looks of their own: js/geode-ui.js, js/salt-ui.js)
+  if (gem) { rnd = false; if (forced === 'emerald') ensureBiomeArt('emerald'); else if (forced === 'salt') ensureSaltArt(); else if (forced === 'storm') ensureStormArt(); else if (forced === 'geode') ensureGeodeArt(); } // (The Geode and The Salt Mirror have looks of their own: js/geode-ui.js, js/salt-ui.js)
   if (sea) { rnd = false; ensureBiomeArt('seafloor'); }
   const bk = hollow ? 'hollow' : gem ? forced : sea ? 'seafloor' : BIOME_ORDER[biome], seaP = sea && SHAPE_PRESETS[shape] || {}, name = rnd ? 'Random' : seaP.ice || seaP.reef ? seaP.name : hollow || sea || gem ? BIOMES[bk].name : biomeName(biome);
   row.querySelector('.m-pick-name').textContent = name;
@@ -1959,6 +1959,8 @@ function drawShapeThumb(cv, P) {
     brockThumb({ ctx, x0, y0, mw, mh, X, Y }); return; // (js/blackrock-ui.js)
   } else if (P.stilts) {
     stormThumb({ ctx, x0, y0, mw, mh, X, Y }); crags = 0; // (js/stormhold-ui.js)
+  } else if (P.caldera) {
+    caldThumb({ ctx, x0, y0, mw, mh, X, Y, line }); crags = 0; // (js/caldera-ui.js)
   } else if (P.salt) {
     saltThumb({ ctx, x0, y0, mw, mh, X, Y, line }); crags = 0; // (js/salt-ui.js)
   } else if (P.hollow) {
@@ -1997,7 +1999,7 @@ function drawShapeThumb(cv, P) {
     crags = 0;
   }
   // The maps made for three or four: their own layouts, with a base marker for each colony.
-  const off = P.ice ? ICE.base : P.reef ? [REEF.base[0] / REEF.w, REEF.base[1] / REEF.h] : P.forest ? FOREST.base : P.geode || P.salt ? (P.geode ? GEODE : SALT).base.map((v, k) => v / (k ? 72 : 48)) : P.stilts ? [(STILT.small.home[0] + 1.5) / STILT.small.cw, (STILT.small.home[1] + 1.5) / STILT.small.ch] : null; // (Under the Ice, The Giant Forest, The Geode and The Salt Mirror: their bases stand off to one side)
+  const off = P.caldera ? [0.5 - Math.cos(0.88) * 0.36, 0.5 + Math.sin(0.88) * 0.36] : P.ice ? ICE.base : P.reef ? [REEF.base[0] / REEF.w, REEF.base[1] / REEF.h] : P.forest ? FOREST.base : P.geode || P.salt ? (P.geode ? GEODE : SALT).base.map((v, k) => v / (k ? 72 : 48)) : P.stilts ? [(STILT.small.home[0] + 1.5) / STILT.small.cw, (STILT.small.home[1] + 1.5) / STILT.small.ch] : null; // (Under the Ice, The Giant Forest, The Geode and The Salt Mirror: their bases stand off to one side)
   let marks = off ? [off, off.map((a) => 1 - a)] : null;
   const disc = (fill) => { ctx.fillStyle = THUMB.space; ctx.fillRect(x0, y0, mw, mh); ctx.beginPath(); ctx.arc(X(0.5), Y(0.5), U * 0.48, 0, 7); ctx.fillStyle = fill; ctx.fill(); };
   const polar = (a, r) => [0.5 + (Math.cos(a) * r * U) / mw, 0.5 + (Math.sin(a) * r * U) / mh];
@@ -2455,11 +2457,11 @@ function previewPaint(m, p) {
 }
 /** Every tile's colour for the tilted picture (js/planet-slab.js), three numbers a tile; `rock`: a cliff's; `mixed`: more than one ground. */
 function previewTiles(m, p) {
-  const W = m.W, H = m.H, P = previewPaint(m, p), col = new Float32Array(W * H * 3), own = m.stilt || m.salt;
+  const W = m.W, H = m.H, P = previewPaint(m, p), col = new Float32Array(W * H * 3), own = m.stilt || m.salt || m.cald;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const [c, f] = P.at(i, j), o = (j * W + i) * 3; for (let k = 0; k < 3; k++) col[o + k] = Math.min(255, c[k] * f); }
   if (own) { // (Stormhold's sea and platforms, the Salt Mirror's salt: painted by their own pictures)
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true });
-    if (m.stilt) stormPreview(g, m, 1); else saltPreview(g, m, 1);
+    if (m.stilt) stormPreview(g, m, 1); else if (m.cald) caldPreview(g, m, 1); else saltPreview(g, m, 1);
     const d = g.getImageData(0, 0, W, H).data; for (let t = 0; t < W * H; t++) if (d[t * 4 + 3]) for (let k = 0; k < 3; k++) col[t * 3 + k] = d[t * 4 + k];
   }
   return { col, rock: P.C.rock, mixed: P.mixed || !!own };
@@ -2514,6 +2516,7 @@ function flatPreview(cv, m, p) {
   if (m.geode) geodePreview(oc, m, s); // (its walls and beams: js/geode-ui.js)
   if (m.brock) brockPreview(oc, m, s); // (its caverns: js/blackrock-ui.js)
   if (m.stilt) stormPreview(oc, m, s); // (its platforms and fields: js/stormhold-ui.js)
+  if (m.cald) caldPreview(oc, m, s); // (its black sand, mountain and lava: js/caldera-ui.js)
   if (m.salt) saltPreview(oc, m, s); // (its salt, firm ground and brine: js/salt-ui.js)
   // The planet on its dark panel, with a soft shadow.
   ctx.save();
@@ -4366,6 +4369,10 @@ function updateMapTip() {
   } else if (S.stilt && inMap(i, j) && !S.res[tIdx(i, j)] && stormTip(i, j)) {
     const [k, name, says] = stormTip(i, j);
     key = 'storm-' + k;
+    html = `<b>${name}</b><em>${says}</em>`;
+  } else if (S.cald && inMap(i, j) && !S.bAt[tIdx(i, j)] && caldTip(i, j)) {
+    const [k, name, says] = caldTip(i, j);
+    key = k;
     html = `<b>${name}</b><em>${says}</em>`;
   } else if (S.salt && inMap(i, j) && !S.res[tIdx(i, j)] && saltTip(i, j, w.x, w.y)) {
     const [k, name, says] = saltTip(i, j, w.x, w.y);
@@ -11829,6 +11836,8 @@ function botActivity(u) {
   if (S.geode && gemActivity(u, t)) return gemActivity(u, t); // (at a crystal: js/geode-orders-ui.js)
   if (S.stilt && t && t.type === 'nlegs') return 'Shooting at a deck\'s legs';
   if (S.stilt && t && t.type === 'cover') return 'Taking cover from the wave';
+  if (S.cald && t && t.type === 'flee') return 'Moving away from the lava';
+  if (S.cald && u.kh === 1) return 'Hidden in the mist';
   if (S.salt && saltActivity(u, t)) return saltActivity(u, t); // (stuck, breaking the crust, following a trail: js/salt-orders-ui.js)
   if ((S.ocean || S.forest) && typeof hideStatus === 'function' && hideStatus(u)) return hideStatus(u); // (The Gray Sound's hiding kelp, The Giant Forest's trees: js/ocean-hide-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }

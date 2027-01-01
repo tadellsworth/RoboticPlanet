@@ -12,7 +12,7 @@
 const WEATHER = {
   slot: 420,     // seconds: at most one spell of weather in each stretch this long (none in the first)
   chance: 0.5,   // of a spell in a stretch
-  kinds: { desert: 'sand', jungle: 'rain', polar: 'snow', volcanic: 'ash', lunar: 'meteors', autumn: 'leaves', savanna: 'dust', alien: 'aurora', swamp: 'fog', springs: 'fog', tropical: 'rain' },
+  kinds: { desert: 'sand', jungle: 'rain', polar: 'snow', volcanic: 'ash', lunar: 'meteors', autumn: 'leaves', savanna: 'dust', alien: 'aurora', swamp: 'fog', springs: 'fog', tropical: 'rain', emerald: 'rain' },
   names: { sand: 'A sandstorm', rain: 'A rainstorm', snow: 'A blizzard', ash: 'An ashfall', meteors: 'Ring dust', leaves: 'A gale', dust: 'Dust devils', aurora: 'An aurora', fog: 'A thick fog' },
 };
 let WX_ON = true;
@@ -33,12 +33,13 @@ function weatherAt(t) {
   if (!near) return null;
   if (WEATHER.over && WEATHER.over.of === S) { const o = WEATHER.over; return o.k > 0 ? { kind, k: o.k * near, front: 1, dir: 1, slot: 1, x: 60 } : null; } // (a scene behind the menu: the weather it asks for, js/menuscenes.js)
   const n = Math.floor(t / WEATHER.slot), seed = (S.seed || 1) | 0;
-  if (n < 1 || hash2(seed, n, 71) >= WEATHER.chance) return null;
+  const wet = viewBiome() === 'emerald'; // (Emerald Caldera: it rains often, and hard; then a rainbow: caldRainbow, js/caldera-ui.js)
+  if (n < 1 || hash2(seed, n, 71) >= (wet ? 0.85 : WEATHER.chance)) return null;
   const t0 = n * WEATHER.slot + 40 + hash2(seed, n, 72) * 160, len = 80 + hash2(seed, n, 73) * 90;
   const x = t - t0;
   if (x < 0 || x > len) return null;
   const rise = kind === 'rain' ? 10 : kind === 'fog' || kind === 'aurora' ? 24 : 14, fall = kind === 'fog' || kind === 'aurora' ? 24 : 16;
-  const k = clamp(Math.min(x / rise, (len - x) / fall), 0, 1) * (0.7 + 0.3 * hash2(seed, n, 74)) * near;
+  const k = clamp(Math.min(x / rise, (len - x) / fall), 0, 1) * (wet ? 1 : 0.7 + 0.3 * hash2(seed, n, 74)) * near;
   return { kind, k, front: clamp(x / rise, 0, 1), dir: hash2(seed, n, 75) < 0.5 ? 1 : -1, slot: n, x };
 }
 

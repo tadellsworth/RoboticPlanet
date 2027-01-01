@@ -638,6 +638,8 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   **Built, Dec 26 2026** ("Yeah do amethyst", to the plan page, https://claude.ai/artifact/98N2gXQ6Ki6m4zWQ5U6jTV). The rules as they are now: README, *The
   Geode*, and How to play. The numbers are the plan's. Its animals are in too, Dec 26 2026: the owner's picks of three looks each
   (https://claude.ai/artifact/4bgaLMi9JPquinEB1msPF6), **A, Silk Moth** and **A, Glass Crab**. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
+- **Emerald Caldera.** In the game since December 31, 2026: README, *Emerald Caldera*, and How to play. Left for later: rivals that build Thermal Plants
+  on the rim, and a scene of it behind the main menu.
 - **The Salt Mirror.** A white salt flat under an inch of water that reflects the sky and the Ring. Nothing to hide behind. Every robot leaves a
   trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
   **Built, Dec 26 2026** ("Do sky mirror, and your recs for the rest", to the plan page, https://claude.ai/artifact/Sb9r3nWVZ4PiGVgvWkzefr). The rules as they are
@@ -1864,6 +1866,32 @@ What might be different next time: goods for a far Silo that come in one trip, o
 v the turtler) would have to decide it.
 
 A small bug found on the way, still there and harmless: the Silo firing loop also asks a Missile Factory that holds a finished Missile, and is refused each second.
+
+## The Salvager's raids, Dec 31 2026 (measured; two tries, neither shipped)
+
+Sixteen Warlord games, 25 minutes at most, a Salvager v a Steward and v a Warden (Standard and Oases 151 and 152, Crossroads, Long haul, Crater, Rift 151),
+every raid logged. Score 11.5 of 16 (10 won, 3 lost, 3 unfinished). The owner's word from Nov 24 stands: a tough opponent, to be left as it is but for how it raids.
+
+- 67 raids, always three warbots. 54 reached their road. 77 of 201 warbots lost, for 68 civilian robots (nearly all Workers and Haulers), 57 buildings, 100
+  tiles of road and 40 warbots. (Anything lost within 7 tiles of the band counts, so a march close by may have a part in it.) 17 raids did no damage.
+- The 13 bands that never got there lost 30 of their 39 warbots. `agRaid` turns a band back when it is outnumbered at its target, not on the way.
+- A raid starts every 2 to 4 minutes (middle 2.7), not "every minute or two", which the texts said: one band at a time, often no three
+  warbots to spare, and sometimes no road clear of guns. At Colonist (8 games) 2.6 to 3.3, the first at minute 5 to 8. The texts are corrected.
+
+| same 16 games | live | turns back on the way too | and a second band |
+|---|---|---|---|
+| raids | 67 | 67 | 80 |
+| warbots lost | 77 | 41 | 45 |
+| civilian robots and buildings destroyed | 125 | 105 | 119 |
+| score | 11.5 | 11 | 9 |
+
+- **Turns back on the way** (more enemy warbots within 7 tiles of the band than it has). Marks: at most 0.92 warbots lost a raid (0.61, passed), at least 1.7
+  civilians and buildings a raid (1.57, failed), score 11.5 (failed).
+- **And a second band** of three at a road 15 tiles or more from the first's, while that is out, with two more warbots to spare. Marks: at most 77 warbots lost
+  (passed), 150 civilians and buildings (failed), score 11.5 (failed). Only 15 second bands went out.
+
+Saving raiders didn't win games. Half a point is luck, and two and a half may be too. Not measured, but likely: what limits the raids is warbots to spare, so a
+second band takes from the main army.
 
 ## Why the Architect fires no Missiles, Dec 31 2026 (three tries, none shipped)
 

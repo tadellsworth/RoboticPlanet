@@ -80,13 +80,14 @@ function tiLand() {
     if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.ford && S.ford[t]) || river[t]) continue;
     if (near(posts, i, j, 2) || near(ups, i, j, 1) || near(mouths, i, j, 0) || near(nests, i, j, WILD.clear) || near(halls, i, j, 1) || orbTile(t) || orbBoxTile(t)) continue;
     if ((S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) || (S.town && townRuinAt(t)) || (S.dam && damAt(t)) || (S.walker && walkerYard(i, j))) continue;
-    if ((S.space && spaceModAt(t)) || (S.grave && graveCoreAt(t)) || (S.ocean && seaKeepWhy(t)) || (S.forest && woodKeepWhy(t)) || (S.geode && gemKeepWhy(t)) || evBuildWhy(t)) continue;
+    if ((S.space && spaceModAt(t)) || (S.grave && graveCoreAt(t)) || (S.ocean && seaKeepWhy(t)) || (S.forest && woodKeepWhy(t)) || (S.geode && gemKeepWhy(t)) || (S.cald && caldKeepWhy(t)) || evBuildWhy(t)) continue;
     site[t] = 1;
   }
   const P = S.summit, breaches = S.hollow ? S.hollow.breaches : [];
   const ring = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
   for (let j = 3; j < H - 3; j++) for (let i = 3; i < W - 3; i++) {
     const t = j * W + i;
+    if (S.cald && caldNear(i, j, 1)) continue; // (Emerald Caldera: clear of the lava's way, and of the Titanium it leaves)
     if (!site[t] || S.fert[t] || near(posts, i, j, 3) || near(ups, i, j, 2) || near(mouths, i, j, 2) || near(mods, i, j, 3) || near(nests, i, j, 4)) continue;
     if (P && dist2(i, j, P.x, P.y) <= (P.rd + 1) * (P.rd + 1)) continue; // (High Relay: the peak and its roads)
     if (breaches.some((b) => dist2(i, j, b.x, b.y) <= (b.r + 1) * (b.r + 1)) || (S.grave && ring.some(([a, b]) => graveCoreAt(t + b * W + a)))) continue;
@@ -503,7 +504,7 @@ function tiSpots() {
 function tiNearest(L) {
   const F = tiField(tIdx(L.x, L.y), 1), far = (s) => { const w = Math.min(...s.ts.map((t) => F[t])); return w < 1e9 ? w : 1e9 + dist(s.x, s.y, L.x + 0.5, L.y + 0.5); };
   let best = null, d = Infinity;
-  for (const s of tiSpots()) { const w = far(s); if (w < d) { d = w; best = s; } }
+  for (const s of tiSpots()) { if (S.cald && S.cald.flow[s.ts[0]]) continue; const w = far(s); if (w < d) { d = w; best = s; } }
   return best;
 }
 

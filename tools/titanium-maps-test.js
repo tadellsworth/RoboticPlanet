@@ -25,7 +25,7 @@ const WORD = words.filter((a) => a !== 'long' && a !== 'rules').join(' ').toLowe
 const [PART, OF] = arg('part', '1/1').split('/').map(Number);
 const SEEDS = +arg('seeds', LONG ? 10 : WORD ? 3 : 1), SIZES = arg('sizes', '') ? arg('sizes', '').split(',').map(Number) : LONG || WORD ? [0, 1, 2, 3, 4, 5] : null;
 
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'caldera', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',
   'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
 const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, sfx: () => {} };
 vm.createContext(c);
@@ -107,6 +107,7 @@ function map(m, n, z, s) {
     const joined = L.every((q, a) => L.every((o, b) => a === b || Math.min(...[-2, -1, 0, 1, 2].map((k) => D[a][tIdx(o.b.x + k, o.b.y - 2)])) < Infinity));
     out.joined = joined;
     for (const s of tiSpots()) {
+      if (S.cald && s.ts.some((t) => S.cald.flow[t])) continue; // (what the lava leaves on Emerald Caldera, until the next surge)
       const v = { x: s.x, y: s.y, k: s.ts.length, n: s.n, w: D.map((d) => Math.min(...s.ts.map((t) => d[t]))) };
       let ore = 99;
       const who = L[v.w.indexOf(Math.min(...v.w))].p;
@@ -115,7 +116,7 @@ function map(m, n, z, s) {
       (s.ts.length === 1 ? out.own : out.mid).push(v);
     }
     // (the one the briefing card names, for each colony as if it were the player's: how far it is on foot, and how far the nearest is)
-    out.named = L.map((q, a) => { const far = (s) => Math.min(...s.ts.map((t) => D[a][t])); return [far(tiNearest(q.b)), Math.min(...tiSpots().map(far))]; });
+    out.named = L.map((q, a) => { const far = (s) => Math.min(...s.ts.map((t) => D[a][t])); return [far(tiNearest(q.b)), Math.min(...tiSpots().filter((s) => !S.cald || !S.cald.flow[s.ts[0]]).map(far))]; });
     out.dif = moved();
     return JSON.stringify(out, (k, v) => (v === Infinity ? 1e9 : v));`));
   const want = [0, 1, 1, 2, 2, 3][z], per = r.fort ? Math.max(2, r.n - 1) : r.n;

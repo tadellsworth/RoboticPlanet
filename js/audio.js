@@ -270,6 +270,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   reefbreak: 0.2, reefstuck: 1.5, tideturn: 8, // (The Sunlit Reef)
   treecreak: 0.8, treefall: 0.5, treefire: 0.7, treeburn: 0.9, logbreak: 0.3, // (The Giant Forest)
   gemblow: 0.12, gemturn: 0.4, gemgrow: 1, // (The Geode)
+  caldwarn: 0.6, caldsurge: 0.8, // (Emerald Caldera)
   saltcrack: 0.25, saltbreak: 0.15, flamingos: 1.2, // (The Salt Mirror)
   decktip: 0.8, deckfall: 0.5, skybolt: 0.3, bigwave: 3, // (Stormhold)
   bore: 0.3, cavefall: 0.4, cavenuke: 2, btruck: 0.5, geiger: 0.4, // (js/cave-sounds.js)
@@ -308,6 +309,7 @@ const BLAST_SIZE = {
   icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
   treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
   gemblow: 1.8, gemturn: 1.4, gemgrow: 0.6, // (a big crystal or a heap blowing up, one turned, one grown back)
+  caldwarn: 4.5, caldsurge: 7, // (the mountain rumbling before a surge; the lava breaking out)
   saltcrack: 0.6, saltbreak: 1.2, flamingos: 1.3, // (the crust cracking, and breaking under something; a flock of flamingos taking off)
   decktip: 2.4, deckfall: 2.8, skybolt: 3, bigwave: 3, // (a deck tipping, and falling; lightning; the giant wave)
   glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
@@ -1491,6 +1493,29 @@ function sfx(name, dest, y, dur) {
       bubbles(D, 14, 0.25, 1.4, 0.045, 160, 640);
       break;
     }
+    // Emerald Caldera. A lava surge on its way: the mountain grumbling deep down, stones rattling loose, steam starting to hiss at the mouth.
+    case 'caldwarn': {
+      const list = [];
+      mvRough(D, { type: 'lowpass', freq: 150, to: 90, q: 2, dur: 4.2, rate: 9, rateTo: 15, wave: 'sine', depth: 0.7, vol: 0.9, attack: 0.9 });
+      _tone(41, 4.2, 'sine', 0.24, 33, 0, D); _tone(57, 3.6, 'sine', 0.1, 44, 0.5, D);
+      for (let k = 0; k < 22; k++) list.push({ at: 0.5 + Math.random() * 3.2, len: 0.015 + Math.random() * 0.04, amp: 0.2 + Math.random() * 0.35, f: 380 + Math.random() * 1200 });
+      grains(D, list, 'bandpass', 4);
+      _noise(2.6, 0.07 * (1 - 0.5 * far), { type: 'highpass', freq: 2600, attack: 1.4, delay: 1.6, dest: D });
+      duckMusic(0.5, 2.5);
+      break;
+    }
+    // ...and the lava breaking out: a great thud, a long roar that rolls toward the sea, then the sea boiling.
+    case 'caldsurge': {
+      const list = [];
+      _tone(64, 1.4, 'sine', 0.34, 24, 0, D); _noise(0.5, 0.5, { freq: 700, to: 120, attack: 0.01, dest: D });
+      mvRough(D, { type: 'lowpass', freq: 420, to: 190, q: 1.2, dur: 6.2, rate: 7, rateTo: 4, wave: 'sine', depth: 0.45, vol: 0.85, attack: 0.5 });
+      for (let k = 0; k < 40; k++) list.push({ at: 0.2 + Math.random() * 5, len: 0.02 + Math.random() * 0.06, amp: 0.2 + Math.random() * 0.4, f: 240 + Math.random() * 900 });
+      grains(D, list, 'bandpass', 3);
+      bubbles(D, 26, 0.6, 5, 0.05, 60, 240);
+      _noise(3.6, 0.16 * (1 - 0.5 * far), { type: 'highpass', freq: 1800, attack: 1.6, delay: 2.6, dest: D });
+      duckMusic(0.45, 3.5);
+      break;
+    }
     // Stormhold. A deck's legs gone: steel groaning as it leans, rivets going one by one.
     case 'decktip': {
       const list = [];
@@ -2385,7 +2410,7 @@ function updateBeds(live, dt) {
   const below = typeof ugOn === 'function' && ugOn(); // (the view is in the caves: no wind, weather or creatures of the land, but the cave's own sounds)
   const b = below ? 'cave' : typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
   const wind = { desert: [480, 0.7, 0.03], jungle: [320, 0.6, 0.016], polar: [1100, 2.2, 0.035], volcanic: [180, 0.5, 0.03], lunar: [70, 0.4, 0.0025],
-    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], geode: [150, 0.4, 0.006], salt: [560, 0.8, 0.02], storm: [620, 0.7, 0.034], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
+    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], emerald: [340, 0.6, 0.019], hollow: [110, 0.3, 0.006], geode: [150, 0.4, 0.006], salt: [560, 0.8, 0.02], storm: [620, 0.7, 0.034], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
   const wx = live && !below ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
   B.gust -= dt;
   if (B.gust <= 0) {
@@ -3296,7 +3321,7 @@ function murmurAnswer(x, y) {
  * the owner turned them down to in Nov 2026, about 5 dB under where they were with the effects.
  */
 const NATURE_LEVEL = 0.9;
-const BIOME_CALLS = { springs: 1, tropical: 1, jungle: 1, autumn: 1, savanna: 1, swamp: 1, alien: 1, volcanic: 1, desert: 1, polar: 1 };
+const BIOME_CALLS = { emerald: 1, springs: 1, tropical: 1, jungle: 1, autumn: 1, savanna: 1, swamp: 1, alien: 1, volcanic: 1, desert: 1, polar: 1 };
 
 /**
  * Something heard somewhere out in the biome (w: how wild the view is, night: 0 to 1): birds by day and a night
@@ -3333,7 +3358,7 @@ function biomeCall(b, w, night) {
   if (!dark && typeof faunaHush === 'function' && Math.random() < faunaHush()) return; // (the birds fall silent before the Murmur come: js/wildlife.js)
   if (typeof faunaScarred === 'function' && Math.random() < faunaScarred()) return; // (none sing over a battlefield: War scars)
   const g = aroundVoice(0.8, 0.5 * (0.3 + 0.7 * w), AUDIO.natureBus), r = Math.random();
-  if (b === 'jungle' || b === 'autumn') {
+  if (b === 'jungle' || b === 'autumn' || b === 'emerald') {
     if (dark && r < 0.45) { const f = 380 + Math.random() * 80; _tone(f, 0.3, 'sine', 0.02, f * 0.95, 0, g); _tone(f * 0.86, 0.45, 'sine', 0.018, f * 0.8, 0.42, g); } // a night bird
     else jungleCall(g, dark);
   } else if ((b === 'tropical' || b === 'springs') && !dark && r < (b === 'tropical' ? 0.55 : 0.35)) {

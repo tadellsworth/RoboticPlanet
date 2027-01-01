@@ -93,7 +93,7 @@ function landNew() {
 function landDecked() { return orbitalShape() || voidShape() || graveShape(); }
 /** The biomes of the map in S (not Ithaca I's: worldLook's order). */
 function landBiomes() {
-  const L = [artBiome(biome())]; if (S.caves) L.push('hollow'); else if (S.settings.biome2) L.push(artBiome(S.settings.biome2)); return L;
+  const L = [artBiome(biome())]; if (S.caves) L.push('hollow'); else if (S.cald) L.push('volcanic'); else if (S.settings.biome2) L.push(artBiome(S.settings.biome2)); return L;
 }
 /** The old pictures of biome b that the natural ground, its water and its deposits stand in place of (its light at night is still asked after, and small). */
 const LAND_SPARE = /^(?:ground|water|rock|cliff|(?:boulder|ore|crystal|uranium-[1-4])(?:-glow)?)-([a-z]+)$/;
@@ -176,7 +176,7 @@ function landWantFor(o) {
   if (o.shape != null && spaceMap(o.shape)) { ensureSpaceArt(); ensureSkyArt(P); if (P.graveyard && window.NEWLAND) { const b = artBiome(mapLook(o.shape)); landOld(b); ensureLandArt(b); ensureBiomeArt(b); if (o.nuke) loadLandMetal('uranium', b, 3); } } // (its decks and the planet below them; the Graveyard keeps the old rock)
   if (P.world || P.ocean || P.graveyard) return;
   const own = o.shape == null ? '' : mapLook(o.shape), b = own || (o.biome && !biomeAllowed(o.biome, o.shape || 0) ? BIOME_ORDER[0] : o.biome); if (!b || !BIOMES[b]) return; // (as resolveRandom)
-  LANDR.likely = b; landWant(b, o.nuke, o.advanced); if (P.caves) landWant('hollow', o.nuke, o.advanced); else if (!own && o.biome2 && BIOMES[o.biome2]) landWant(o.biome2, o.nuke, o.advanced);
+  LANDR.likely = b; landWant(b, o.nuke, o.advanced); if (P.caves) landWant('hollow', o.nuke, o.advanced); else if (P.caldera) landWant('volcanic', o.nuke, o.advanced); else if (!own && o.biome2 && BIOMES[o.biome2]) landWant(o.biome2, o.nuke, o.advanced);
 }
 /** Ithaca I: the regions a first view can show at the landing sites `sites` (tiles; none: any of the six pairs', those at most of them first). The others follow once the game is on (landFar). */
 function landWantWorld(sites) {
