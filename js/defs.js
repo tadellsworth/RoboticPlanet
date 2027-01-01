@@ -3408,7 +3408,7 @@ const PERSONALITIES = {
     name: 'Salvager', plain: 'raider', noun: 'a Salvager', desc: 'keeps sending small groups of warbots to cut your roads',
     tag: 'raids your roads, again and again',
     quote: 'Nothing\'s coming from home. Everything on the road is supply.',
-    play: 'Attacks your roads more than your buildings. Its army grows early and fast. From about 5 minutes in (at Colonist level), it sends three warbots to your busiest unguarded road every minute or two and keeps none back. They destroy Haulers, trucks, the road and what stands beside it. It also attacks in force once it outnumbers what guards a target. At home it has only two turrets and seldom a Wall. Its army has many fast Skirmishers.',
+    play: 'Attacks your roads more than your buildings. Its army grows early and fast. From about 5 minutes in (at Colonist level), it sends three warbots to your busiest unguarded road every 2 to 4 minutes and keeps none back. They destroy Haulers, trucks, the road and what stands beside it. It also attacks in force once it outnumbers what guards a target. At home it has only two turrets and seldom a Wall. Its army has many fast Skirmishers.',
     tip: 'few warbots at home. Attack its base while its raiders are out.',
     weak: 'Few warbots at home. Guard your roads with Outposts, turrets and warbots on rally flags (large groups of warbots beat Skirmishers), and attack its base while its raiders are out.',
     voice: {
