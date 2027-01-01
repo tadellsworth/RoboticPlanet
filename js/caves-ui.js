@@ -481,6 +481,7 @@ function ugLamps(v0, v1) {
     const portal = b.type === 'portal', D = BDEFS[b.type];
     if (D.barrier) continue;
     if (D.lamp && b.built) { out.push(lampLight(b)); continue; } // (a grow lamp: js/lamps.js)
+    if (D.light && b.built) { out.push(brockLightLamp(b)); continue; } // (a Work Light: js/blackrock-ui.js)
     out.push({ x: b.x + 0.5, y: b.y + 0.62, r: !b.built ? 1.6 : portal ? 3.6 : D.turret || D.range ? 3.4 : 3.9, c: portal ? [1, 0.74, 0.42] : lit(b.x, b.y).lamp, k: b.built ? 0.8 : 0.4, s: 1 });
   }
   for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && see(u.x, u.y, 4) && ugKnownAt(u.x | 0, u.y | 0)) {
@@ -687,6 +688,7 @@ function ugOpenLight(ctx, ox, oy, z, v0, v1) {
   const day = ugDay();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (R.ug) lampGlows(ctx, ox, oy, z, v0, v1);
+  if (R.ug && S.brock) brockLightGlows(ctx, ox, oy, z, v0, v1);
   if (S.uc) dlDigs(ctx, ox, oy, z, v0, v1, true);
   for (const T of S.tunnels || []) {
     if (!T.nat || T.sh) continue;
@@ -858,6 +860,7 @@ function ugMinimap(ctx, sx, sy) {
   for (const c of S.ug.c) if (ugView(c) === 1 && !c.deep) { const p = ugPatch(c); ctx.strokeStyle = '#ffca7a'; ctx.lineWidth = 0.5; ctx.setLineDash([1.2, 0.8]); ctx.beginPath(); ctx.arc(p.x, p.y + k, p.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   linkMini(ctx, sx); // (your tunnels, and which caves they join: js/hubs-ui.js)
   for (const q of ugShapes().list) if (!q.c.deep) for (const t of q.floor) if (S.res[t] && ugKnownAt(t % W, (t / W) | 0)) { const c = MM_COLORS[S.res[t]]; if (c) { ctx.fillStyle = `rgb(${c.join(',')})`; ctx.fillRect((t % W) + 0.1, ((t / W) | 0) + 0.1, 0.8, 0.8); } }
+  if (S.brock && S.brock.dk && typeof fogMiniDark === 'function') fogMiniDark(ctx); // (Blackrock's dark: js/fog-ui.js)
   for (const b of S.buildings) if (!b.dead && b.y >= S.H && ugKnownAt(b.x, b.y)) { ctx.fillStyle = '#0a0d12'; ctx.fillRect(b.x - 0.4, b.y - 0.4, 1.8, 1.8); ctx.fillStyle = PLAYER_COLORS[b.owner] || '#fff'; ctx.fillRect(b.x - 0.15, b.y - 0.15, 1.3, 1.3); }
   for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && isArmy(u) && ugKnownAt(u.x | 0, u.y | 0)) { ctx.fillStyle = MM_WARBOT[u.owner] || '#fff'; ctx.fillRect(u.x - 0.6, u.y - 0.6, 1.2, 1.2); }
   if (typeof dlWays === 'function' && S.uc && S.uc.open) for (const T of dlWays()) { const t = dlEnds(T).a; ctx.fillStyle = '#b06bff'; ctx.strokeStyle = '#160b26'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc((t % W) + 0.5, ((t / W) | 0) + 0.5, Math.max(1.3, 2.6 / sx), 0, 7); ctx.fill(); ctx.stroke(); } // (the way down to the deep cavern)

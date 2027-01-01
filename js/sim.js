@@ -10727,7 +10727,7 @@ function updateMortar(b, def, dt) {
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
   for (const u of best ? [] : near) {
     const d = dist2(u.x, u.y, cx, cy);
-    if (d > r2 || d < min2 || (S.mn && darkMiss(u.x, u.y, d, rr)) || (S.ug && ugRock(cx, cy, u.x, u.y))) continue;
+    if (d > r2 || d < min2 || (S.mn && darkMiss(u.x, u.y, d, rr)) || (S.ug && ugRock(cx, cy, u.x, u.y)) || (S.brock && S.brock.dk && !fogKnows(b.owner, u))) continue; // (Blackrock: only at what its side has lit)
     let s = 0;
     for (const v of near) if (dist2(u.x, u.y, v.x, v.y) <= s2) s += isArmy(v) ? 2 : 1;
     if (s > bs) { bs = s; best = u; }
@@ -42589,7 +42589,8 @@ let _fogOf = -1; // (the rival thinking right now, in a game with fog: fogThink)
 
 function fogOn() { return !!(S && S.fog); }
 /** Its blocks: across, down, and how many whole numbers hold a bit for each. (The caves' rows lie under the surface's, and may grow.) */
-function fogGrid() { const w = Math.ceil(S.W / FOG.block), h = Math.ceil(mapRows() / FOG.block); return { w, h, n: (w * h + 31) >> 5 }; }
+function fogBlock() { return S.brock && S.brock.dk ? 1 : FOG.block; } // (Blackrock's dark: tile by tile)
+function fogGrid() { const z = fogBlock(), w = Math.ceil(S.W / z), h = Math.ceil(mapRows() / z); return { w, h, n: (w * h + 31) >> 5 }; }
 /** How far robot or building e sees, in tiles (0: not at all). */
 function fogSight(e) {
   const b = BDEFS[e.type];
@@ -42599,6 +42600,7 @@ function fogSight(e) {
 }
 /** Everything that player p (with their allies) has in sight now: calls f(first block, how many) for the blocks in a row. */
 function fogLook(p, f) {
+  if (S.brock && S.brock.dk) return brockLook(p, f); // (Blackrock: its light stops at rock, js/blackrock.js)
   const z = FOG.block, G = fogGrid(), W = G.w, top = Math.ceil(S.H / z), done = new Set();
   const eye = (x, y, r) => {
     const a = Math.floor(x / z), b = Math.floor(y / z), k = (b * W + a) * 64 + r;
@@ -42614,7 +42616,7 @@ function fogLook(p, f) {
 }
 /** Every third of a second: what each colony sees, what it has seen, and which of its enemies' robots and buildings it knows of. */
 function fogTick() {
-  const F = S.fog, G = fogGrid(), z = FOG.block;
+  const F = S.fog, G = fogGrid(), z = fogBlock();
   for (const u of S.bots) if (!u.dead) u.fv = 0;
   for (let p = 0; p < S.players.length; p++) {
     if (S.players[p].absent || isWild(p)) continue;
@@ -42633,15 +42635,15 @@ function fogKnows(p, e) { return !S.fog || !foes(e.owner, p) || (BDEFS[e.type] ?
 /** Has player p seen the ground at tile t? */
 function fogSeen(p, t) {
   const l = S.fog && S.fog.seen[p]; if (!l) return true;
-  const z = FOG.block, k = Math.floor(((t / S.W) | 0) / z) * Math.ceil(S.W / z) + Math.floor((t % S.W) / z);
+  const z = fogBlock(), k = Math.floor(((t / S.W) | 0) / z) * Math.ceil(S.W / z) + Math.floor((t % S.W) / z);
   return !!((l[k >> 5] || 0) & (1 << (k & 31)));
 }
 /** How much of the surface player p has seen, in percent. */
 function fogShare(p) {
   const l = S.fog && S.fog.seen[p]; if (!l) return 100;
-  const n = Math.ceil(S.W / FOG.block) * Math.ceil(S.H / FOG.block); let k = 0;
-  for (let t = 0; t < n; t++) if ((l[t >> 5] || 0) & (1 << (t & 31))) k++;
-  return Math.floor(k * 100 / n);
+  const z = fogBlock(), dark = z === 1, n = Math.ceil(S.W / z) * Math.ceil((dark ? mapRows() : S.H) / z), a = dark ? S.W * S.H : 0; let k = 0; // (Blackrock: of the caves' rows)
+  for (let t = a; t < n; t++) if ((l[t >> 5] || 0) & (1 << (t & 31))) k++;
+  return Math.floor(k * 100 / (n - a));
 }
 /** While rival p thinks, is e something it doesn't know of? */
 function fogHid(e) { return _fogOf >= 0 && !fogKnows(_fogOf, e); }
@@ -42664,7 +42666,7 @@ function fogHash(int) {
 }
 /** ...and of a save's (checkSave). */
 function fogCheckSave(o, bad) {
-  const F = o.fog, most = Math.ceil(o.W / FOG.block) * Math.ceil((o.ug && Number.isInteger(o.ug.rows) ? o.ug.rows : o.H) / FOG.block), mask = (v) => v === undefined || (Number.isInteger(v) && v >= 0 && v < 256);
+  const F = o.fog, z = o.brock && o.brock.dk ? 1 : FOG.block, most = Math.ceil(o.W / z) * Math.ceil((o.ug && Number.isInteger(o.ug.rows) ? o.ug.rows : o.H) / z), mask = (v) => v === undefined || (Number.isInteger(v) && v >= 0 && v < 256);
   if (!F || typeof F !== 'object' || !Array.isArray(F.seen) || F.seen.length > o.players.length) return bad();
   for (const l of F.seen) if (!Array.isArray(l) || l.length > (most + 31) >> 5 || !l.every((v) => Number.isInteger(v) && v >= -2147483648 && v <= 2147483647)) bad();
   for (const e of o.bots) if (e && !mask(e.fv)) bad();

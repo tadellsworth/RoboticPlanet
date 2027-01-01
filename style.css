@@ -525,6 +525,11 @@ body.mode-on:not(.mode-road) #sea-alarm { bottom: calc(var(--safe-b) + 210px); }
 .stepper .btn { width: 48px; font-size: 20px; padding: 6px 0; }
 .stepper .n { min-width: 40px; text-align: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
+/* Work Lights (Blackrock): the six colors on a lamp's panel */
+.lamp-colors { display: flex; gap: 10px; padding: 6px 2px 10px; }
+.lamp-colors button { width: 34px; height: 34px; border-radius: 50%; padding: 0; cursor: pointer; background: var(--lamp); border: 3px solid #10141b; outline: 2px solid rgba(255,255,255,0.22); box-shadow: 0 0 10px -2px var(--lamp); }
+.lamp-colors button:hover { outline-color: rgba(255,255,255,0.6); }
+.lamp-colors button.on { outline: 3px solid #fff; }
 .seg { display: flex; background: rgba(255,255,255,0.06); border-radius: 12px; padding: 3px; gap: 3px; }
 .seg button { flex: 1; border: 0; background: transparent; padding: 9px 6px; border-radius: 9px; font-weight: 700; color: var(--muted); }
 .seg button.on { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,0.08) inset; }

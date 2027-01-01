@@ -4053,7 +4053,7 @@ const MISSIONS = [
         ui: '#sel-legs' },
     ],
   },
-  // Blackrock (js/blackrock.js): a Survey, a dig into a cave, an enemy dig caved in with a Grader, and an enemy fort blown up with a Bomb Truck.
+  // Blackrock (js/blackrock.js): a Survey, a Work Light, a dig into a cave, an enemy dig caved in with a Grader, and an enemy fort blown up with a Bomb Truck.
   // (S.mission.foe: the cave the enemy digs from; fort: its Outpost, in a cave an extra large tunnel already leads to.)
   {
     id: 'blackrock', name: 'Blackrock', chapter: 'War',
@@ -4061,6 +4061,7 @@ const MISSIONS = [
     intro: [
       'Blackrock has <b>no surface</b>. Your cavern is sealed, and other caves are hidden in the rock around it. They hold Ore, Crystal, Stone and oil.',
       'A <b>Survey</b> finds caves within 25 tiles. A <b>Bore</b> digs to one: 12 seconds and 1 Fuel a tile. An <b>Extra large</b> tunnel takes 19 seconds and 2 Fuel a tile.',
+      '<b>It is dark down here.</b> You see only what your robots and buildings light. A <b>Work Light</b> keeps the ground within 7 tiles lit.',
       '<b>Your enemies dig too.</b> An orange line shows a dig you can hear. A Grader\'s <b>Cave in</b> collapses a tunnel that reaches you, with everyone in it.',
       'No missile flies down here. A <b>Bomb Truck</b> carries the bomb. It destroys everything within <b>4 tiles</b>, and the roof comes down. It also goes off when it is destroyed, so keep it away from your own base.',
       'A Bomb Truck only fits through an <b>extra large</b> tunnel. One already leads to the enemy\'s fort.',
@@ -4099,6 +4100,8 @@ const MISSIONS = [
       { kind: 'brockFind', n: 1, text: 'Find the caves near you with a Survey', count: (P) => P.stats.surveys || 0,
         hint: 'Select your <b>Tunneler</b> → <b>Survey</b> (<kbd>V</kbd>). It takes 15 seconds.',
         focus: () => brockGoalBot('tunneler', '#sh-survey'), ui: '#sh-survey' },
+      { kind: 'brockLight', n: 1, text: 'Light your cavern with a Work Light', count: (P, S) => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'worklight').length,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Work Light</b> (<kbd>Q</kbd>). Place it on the dark floor by the cavern\'s wall.', ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='worklight'], #banner-ok" },
       { kind: 'brockDig', n: 1, text: 'Dig a tunnel to a new cave', count: (P) => P.stats.tunnels || 0,
         now: (S) => (S.bots.some((u) => !u.dead && u.owner === 0 && u.tnF) ? 'Your Tunneler is digging. <b>1×</b> (<kbd>]</kbd>) speeds time up.' : ''),
         hint: '<b>Tunneler</b> → <b>Bore</b> (<kbd>B</kbd>): click the floor by your cavern\'s wall, then the middle of the rough patch; <kbd>Enter</kbd>.',

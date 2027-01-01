@@ -17,6 +17,7 @@
  * march, { b: the post, p: whose, a: which way (0..7, east first, on round through south), n: tiles off, t: when, m: when its owner was last told } }
  *
  * - Listening Post: hears a dig (tunHear) and unseen enemies on the move within BROCK.hear tiles.
+ * - Darkness (S.brock.dk): Fog of war kept tile by tile, whose light stops at rock (brockLook). Work Lights keep ground lit; Mortar Pits fire only at what their side sees.
  * - Blast Door: a Gate for a dug tunnel. Breaching charge: a Tunneler blows open the last BROCK.charge.tiles of its dig at once.
  */
 const BROCK = {
@@ -37,7 +38,15 @@ const BROCK = {
   dig: 12, reach: 25, down: 300, downFrom: 20, // seconds to dig a tile; tiles a Survey reaches; seconds down to the Underway, from a cave this near the middle
   hear: 18, tell: 60, // tiles a Listening Post hears; seconds between its messages about marching
   charge: { tiles: 3, fuse: 3, cost: { ammo: 4 } }, // the breaching charge
+  // The dark: how many tiles of it each thing lights (a Work Light: BDEFS.worklight.light). A gun lights `gun` more than it shoots, but a Mortar Pit no more than a building.
+  dark: { bot: 4, tunneler: 5, gun: 1, bld: 4, mil: 6, base: 7, lamp: 5, grove: 2 },
   lamp: [-6, 1], tunneler: [3, 0], // where they start, from the Command Base
+};
+
+/** The colors of a colony's Work Lights (S.players[p].lamp; the first unless it picks another): [name, as a color on the page, the light on the ground]. */
+const LAMP_COLORS = {
+  warm: ['Warm white', '#ffdcae', [1, 0.82, 0.58]], orange: ['Mining orange', '#ff8a2c', [1, 0.52, 0.18]], amber: ['Amber', '#ffc02e', [1, 0.74, 0.24]],
+  cold: ['Cold white', '#cfe6ff', [0.76, 0.89, 1]], red: ['Warning red', '#ff2a1c', [1, 0.2, 0.14]], green: ['Toxic green', '#7dff6a', [0.46, 1, 0.38]],
 };
 
 /** Its size: one for two colonies, one for more. */
@@ -62,7 +71,7 @@ function brockStart(m) {
   ugGrow(N, W * rows);
   S.cave = new Uint8Array(W * rows).fill(2, N);
   S.ug = { rows, k, c: [] };
-  S.brock = { v: O.ver, homes: [], mid: 0 };
+  S.brock = { v: O.ver, homes: [], mid: 0, dk: 1 };
   const deal = (list) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   S.brock.grove = [];
   const plan = [{ at: L.home, hold: O.hold.home, home: 1 }, { at: L.mid, hold: O.hold.mid, mid: 1 }, ...deal(O.hold.near.slice(0, L.near.length)).map((hold, i) => ({ at: L.near[i], hold })), ...deal(O.hold.far.slice(0, L.far.length)).map((hold, i) => ({ at: L.far[i], hold, far: 1, river: i === 0 ? 1 : 0 }))];
@@ -180,7 +189,7 @@ function brockLast() { ugGrow(S.W * ugTop(), S.W * S.ug.rows); for (const c of S
 function brockOver(c) { return !!c && Math.sqrt(dist2(c.x, c.y, (S.W - 1) / 2, (ugTop() - 1) / 2)) <= BROCK.downFrom; }
 /** The setup of a game on it: no weather and nothing from the sky. */
 function brockOpts(o) {
-  return { ...o, events: false, movingNight: false, localStorms: false, caves: false, upWin: false, greenWin: false, moveBase: false, supply: false, victory: o.victory === 'domination' ? 'domination' : 'capture',
+  return { ...o, fog: true, events: false, movingNight: false, localStorms: false, caves: false, upWin: false, greenWin: false, moveBase: false, supply: false, victory: o.victory === 'domination' ? 'domination' : 'capture',
     mods: Array.isArray(o.mods) ? o.mods.filter((k) => k !== 'dust') : o.mods };
 }
 /** Why building `type` can't be built on it at all ('' if it can): spaceOff asks. */
@@ -194,6 +203,50 @@ function brockOff(type) {
   if (d.terminal) return 'No Trade Posts on this map.';
   if (d.port || d.coast) return 'There is no water here for ships.';
   return '';
+}
+
+/* ------------------------------------------------------------------ the dark */
+
+/** Is this a game with the dark? (Those begun before Jan 1 2027 have none.) */
+function brockDark() { return !!(S && S.brock && S.brock.dk && S.fog); }
+/** How many tiles robot or building e lights. */
+function brockSight(e) {
+  const D = BROCK.dark, b = BDEFS[e.type], g = (d) => (d.range && !d.minRange ? d.range + D.gun : 0);
+  if (b) return !e.built ? 0 : b.light || (e.type === 'lander' ? D.base : Math.max(b.lamp ? D.lamp : b.mil ? D.mil : D.bld, g(b)));
+  const u = BOTS[e.type];
+  return Math.max(u.tunneler ? D.tunneler : D.bot, g(u));
+}
+const _brockRays = new Map();
+/** The lines from a tile to every tile up to r off, kept for each r: [di, dj, the tiles on the way as di, dj, ...], stepped as ugRock steps them. */
+function brockRays(r) {
+  let L = _brockRays.get(r);
+  if (!L) {
+    _brockRays.set(r, L = []); const m = Math.ceil(r), r2 = (r + 0.3) * (r + 0.3);
+    for (let b = -m; b <= m; b++) for (let a = -m; a <= m; a++) {
+      if (a * a + b * b > r2) continue;
+      const l = [], n = Math.ceil(Math.sqrt(a * a + b * b) * 4);
+      for (let k = 1; k < n; k++) { const i = Math.floor(0.5 + (a * k) / n), q = Math.floor(0.5 + (b * k) / n); if ((i || q) && (i !== a || q !== b)) l.push(i, q); }
+      L.push([a, b, l]);
+    }
+  }
+  return L;
+}
+/** Every tile lit from (x, y) up to r tiles away: f(tile). Rock stops it, as it stops a shot (ugRock); the face of the rock is lit. */
+function brockShine(x, y, r, f) {
+  const W = S.W, i = Math.floor(x), j = Math.floor(y), C = S.cave, G = S.terrain, top = S.H, low = mapRows();
+  for (const [a, b, l] of brockRays(r)) {
+    if (i + a < 0 || i + a >= W || j + b < top || j + b >= low) continue;
+    let run = 0, ok = true;
+    for (let k = 0; k < l.length; k += 2) { const t = (j + l[k + 1]) * W + i + l[k]; if (C[t] === 2 || G[t] === T_ROCK) { if (++run > 1) { ok = false; break; } } else run = 0; }
+    if (ok) f((j + b) * W + i + a);
+  }
+}
+/** What player p (with their allies) has lit now, for fogLook: f(tile, 1). The Glowcaps they have found light the ground round them. */
+function brockLook(p, f) {
+  const done = new Set(), g = (t) => f(t, 1), eye = (x, y, r) => { const k = (Math.floor(y) * S.W + Math.floor(x)) * 64 + Math.round(r * 2); if (r && ugRow(y) && !done.has(k)) { done.add(k); brockShine(x, y, r, g); } };
+  for (const b of S.buildings) if (!b.dead && b.owner >= 0 && !isWild(b.owner) && !foes(b.owner, p)) { const c = bCentre(b); eye(c.x, c.y, brockSight(b)); }
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && !foes(u.owner, p)) eye(u.x, u.y, brockSight(u));
+  for (const t of S.brock.grove) if (S.res[t] === R_STALK && fogSeen(p, t)) eye(t % S.W, (t / S.W) | 0, BROCK.dark.grove);
 }
 
 /* ------------------------------------------------------------------ listening, breaching, closing a tunnel */
@@ -279,5 +332,6 @@ function brockCheckSave(o, bad) {
   if (!(SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).rock || !G || typeof G !== 'object' || G.v !== BROCK.ver || !id(G.mid) || !Array.isArray(G.homes) || G.homes.length !== (o.W === BROCK.big.W ? 4 : 2) || !G.homes.every(id) ||
     !Array.isArray(G.grove) || G.grove.length > 400 || !G.grove.every((t) => Number.isInteger(t) && t >= o.W * o.ug.k && t < o.W * o.ug.rows) ||
     (G.ear !== undefined && !(Array.isArray(G.ear) && G.ear.length <= 200 && G.ear.every((e) => e && Number.isInteger(e.b) && Number.isInteger(e.p) && e.p >= 0 && e.p < 8 && Number.isInteger(e.a) && e.a >= 0 && e.a < 8 && Number.isInteger(e.n) && Number.isFinite(e.t) && Number.isFinite(e.m))))) bad();
+  if ((G.dk !== undefined && G.dk !== 1) || o.players.some((P) => P && P.lamp !== undefined && !Object.prototype.hasOwnProperty.call(LAMP_COLORS, P.lamp))) bad();
   btruckCheckSave(o, bad);
 }

@@ -6,6 +6,7 @@
  */
 const FOGX = {
   rgb: [7, 10, 16], black: 1, dim: 0.52, cave: 0.72, // how dark: never seen, seen before, never seen in the caves (their shape is known once they're found)
+  under: 0.6, deep: 0.9, // Blackrock's dark (brockDark): seen before, never seen
   look: 0.25, hz: 15, fade: 5, // s between two looks, times a second the picture is made, how fast it clears and closes
 };
 const FOGV = { of: null, w: 0, h: 0, goal: null, cur: null, c: null, img: null, lookAt: -9, at: -9 };
@@ -19,8 +20,9 @@ function fogDark(t) { return fogShown() && !fogSeen(ME, t); }
 
 /** How dark each block should be, its edges softened (the caves' rows apart from the surface's). */
 function fogGoal() {
-  const G = fogGrid(), n = G.w * G.h, V = FOGV, top = Math.ceil(S.H / FOG.block), l = S.fog.seen[ME] || [], raw = new Float32Array(n);
-  for (let k = 0; k < n; k++) raw[k] = (l[k >> 5] || 0) & (1 << (k & 31)) ? FOGX.dim : k >= top * G.w ? FOGX.cave : FOGX.black;
+  const G = fogGrid(), n = G.w * G.h, V = FOGV, top = Math.ceil(S.H / fogBlock()), l = S.fog.seen[ME] || [], raw = new Float32Array(n);
+  const dark = S.brock && S.brock.dk, was = dark ? FOGX.under : FOGX.dim, not = dark ? FOGX.deep : FOGX.cave;
+  for (let k = 0; k < n; k++) raw[k] = (l[k >> 5] || 0) & (1 << (k & 31)) ? was : k >= top * G.w ? not : FOGX.black;
   fogLook(ME, (a, m) => raw.fill(0, a, a + m));
   const fresh = V.of !== S || V.w !== G.w || V.h !== G.h;
   if (fresh) {
@@ -53,7 +55,7 @@ function fogPicture() {
 /** The dark over the map, on the level in view; then what is drawn on the map for this player alone, over it. */
 function drawFog(ctx, ox, oy, z, v0, v1) {
   const c = fogPicture(); if (!c) return;
-  const b = FOG.block, top = Math.ceil(S.H / b), below = typeof ugOn === 'function' && ugOn(), y0 = below ? top : 0, rows = (below ? c.height : top) - y0;
+  const b = fogBlock(), top = Math.ceil(S.H / b), below = typeof ugOn === 'function' && ugOn(), y0 = below ? top : 0, rows = (below ? c.height : top) - y0;
   if (rows > 0) {
     ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.beginPath(); ctx.rect(ox, oy + (below ? S.H : 0) * z, S.W * z, ((below ? mapRows() : S.H) - (below ? S.H : 0)) * z); ctx.clip();
@@ -61,16 +63,17 @@ function drawFog(ctx, ox, oy, z, v0, v1) {
     ctx.drawImage(c, 0, y0, c.width, rows, ox, oy + y0 * b * z, c.width * b * z, rows * b * z);
     ctx.restore();
   }
+  if (S.brock && S.brock.dk && below) { ctx.fillStyle = `rgba(${FOGX.rgb.join(',')},${FOGX.deep})`; for (const q of ugPast(ox, oy, z, 0)) ctx.fillRect(...q); } // (Blackrock: the rock past the map is as dark)
   if (typeof warmapGround === 'function') warmapGround(ctx, ox, oy, z);
   if (R.mode === 'aim') drawAim(ctx, ox, oy, z);
 }
 /** ...and over the minimap: with every Command Base, which everyone knows, on top. */
 function fogMini(ctx, sx, sy) {
   const c = fogPicture(); if (!c) return;
-  const top = Math.ceil(S.H / FOG.block);
+  const top = Math.ceil(S.H / fogBlock());
   ctx.save(); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
   ctx.beginPath(); ctx.rect(0, 0, MM.w, MM.h); ctx.clip();
-  ctx.drawImage(c, 0, 0, c.width, top, 0, 0, c.width * FOG.block * sx, top * FOG.block * sy);
+  ctx.drawImage(c, 0, 0, c.width, top, 0, 0, c.width * fogBlock() * sx, top * fogBlock() * sy);
   for (const P of S.players) {
     const b = P.lander ? getE(P.lander) : null; if (!b || b.dead || b.y >= S.H) continue;
     const w = Math.max(5, sx * 2.2), x = (b.x + 0.5) * sx - w / 2, y = (b.y + 0.5) * sy - w / 2;
@@ -78,10 +81,15 @@ function fogMini(ctx, sx, sy) {
   }
   ctx.restore();
 }
+/** Blackrock's small map (ugMinimap, its transform in tiles): the dark over the caves' floor, under what is marked on it. */
+function fogMiniDark(ctx) {
+  const c = fogPicture(); if (!c) return;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.8; ctx.drawImage(c, 0, S.ug.k, c.width, S.H, 0, S.ug.k, c.width, S.H); ctx.restore();
+}
 /** Draw or sound a frame (`f`) with what this player can't see left out of the game's lists. */
 function fogVeil(f) {
   if (!fogShown()) return f();
-  const G = S, keep = [], now = FOGV.of === S ? FOGV.goal : null, w = FOGV.w, z = FOG.block;
+  const G = S, keep = [], now = FOGV.of === S ? FOGV.goal : null, w = FOGV.w, z = fogBlock();
   const dark = (x, y) => !!now && (now[Math.floor(y / z) * w + Math.floor(x / z)] || 0) > 0.4;
   const hide = (k, ok) => { const all = G[k]; if (!all) return; const l = all.filter(ok); if (l.length < all.length) { keep.push([k, all, l, l.length]); G[k] = l; } };
   hide('bots', (u) => fogKnows(ME, u)); hide('buildings', (b) => fogKnows(ME, b));

@@ -83,7 +83,7 @@ const r = run(`${NEW}
   return { wet: wet.length, whys: [...new Set(dry.filter((t) => [t - 1, t + 1, t - W, t + W].some((q) => S.terrain[q] === T_WATER)).map((t) => worldBan('wpump', t) || canPlace(0, 'wpump', t % W, (t / W) | 0).reason || 'ok'))], bank: bank !== undefined, ban, n: line && line.length, zs: zs.length, one: new Set(dry.filter((t) => zs.length).map((t) => S.zone[t])).size, joined: line && S.zone[line[0]] >= 0 && new Set(zs.map((z) => 1)).size === 1 };
 `);
 check('a river: a Water Pump can stand on its bank, and a bridge joins the banks', r.bank && !r.ban && r.n >= 1 && r.zs === 2 && r.one < 3, r);
-const o = run(`newGame({ shape: 0, seed: 3, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', caves: true }); return ['earpost', 'blastdoor'].map((t) => worldBan(t, 50));`);
+const o = run(`newGame({ shape: 0, seed: 3, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', caves: true }); return ['earpost', 'blastdoor', 'worklight'].map((t) => worldBan(t, 50));`);
 check('neither can be built on other maps', o.every((w) => /only be built on Blackrock/.test(w)), o);
 const b = run(`${NEW}
   const C = first(), out = {}; for (const u of S.bots) if (u.owner === 0 && u.type === 'warbot') u.x = L.x + 0.5;
@@ -129,13 +129,13 @@ const mp = run(`${NEW}
   const spot = ugTiles(C).filter((t) => canPlace(1, 'mortar', t % W, (t / W) | 0, true).ok || (S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t])).sort((a, b) => Math.abs(dist2(a % W, (a / W) | 0, f % W, (f / W) | 0) - 30) - Math.abs(dist2(b % W, (b / W) | 0, f % W, (f / W) | 0) - 30) || a - b)[0];
   for (const u of S.bots) if (u.owner >= 0) u.inside = u.inside || 0;
   const M = addBuilding(1, 'mortar', spot % W, (spot / W) | 0, true); M.stock = { ammo: 20 }; M.shells = 0;
-  const hits = (t, kn) => { C.kn[1] = kn; T.kn = 3; const v = addBot(0, 'worker', t % W, (t / W) | 0); let n = 0; const far = Math.sqrt(dist2(v.x, v.y, M.x + 0.5, M.y + 0.5)); M.cd = 0;
+  let dk = 1; const hits = (t, kn) => { S.brock.dk = dk; C.kn[1] = kn; T.kn = 3; const v = addBot(0, 'worker', t % W, (t / W) | 0); let n = 0; const far = Math.sqrt(dist2(v.x, v.y, M.x + 0.5, M.y + 0.5)); M.cd = 0;
     for (const u of S.bots) if (u !== v && !u.dead && u.owner === 0 && !u.inside) { u.x = L.x + 0.5; u.y = L.y + 2.5; u.path = null; u.task = null; }
     for (let k = 0; k < 240; k++) { v.x = (t % W) + 0.5; v.y = ((t / W) | 0) + 0.5; updateMortar(M, BDEFS.mortar, 1 / 30); n = S.missiles.filter((q) => q.from === M.id).length; if (n) break; } S.missiles = S.missiles.filter((q) => q.from !== M.id); v.dead = true; S.bots = S.bots.filter((q) => q !== v); return [n, +far.toFixed(1)]; };
   const open = ugTiles(C).filter((t) => S.terrain[t] === T_GROUND && !S.bAt[t]).sort((a, b) => Math.abs(dist2(a % W, (a / W) | 0, M.x, M.y) - 30) - Math.abs(dist2(b % W, (b / W) | 0, M.x, M.y) - 30) || a - b)[0];
-  out.tunnel = hits(f, 3); out.cave = hits(open, 3); out.unknown = hits(open, 0); return out;
+  out.tunnel = hits(f, 3); out.dark = hits(open, 3); dk = 0; out.cave = hits(open, 3); out.unknown = hits(open, 0); return out;
 `);
-check('a Mortar Pit shells a robot in a cave it knows, not one in a tunnel or in a cave it has not found', mp.cave[0] > 0 && !mp.tunnel[0] && !mp.unknown[0] && mp.tunnel[1] > 3 && mp.tunnel[1] < 10, mp);
+check('a Mortar Pit shells a robot in the light in a cave it knows, not one in the dark, in a tunnel or in a cave it has not found', mp.cave[0] > 0 && !mp.dark[0] && !mp.tunnel[0] && !mp.unknown[0] && mp.tunnel[1] > 3 && mp.tunnel[1] < 10, mp);
 // Nothing shoots through rock: each gun, and a warbot, with an enemy as near behind rock as in the open.
 const rk = run(`${NEW}
   const F = ugTiles(home).filter((t) => S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]), at = (t) => [(t % W) + 0.5, ((t / W) | 0) + 0.5], out = {};
@@ -147,7 +147,7 @@ const rk = run(`${NEW}
   for (const type of ['turret', 'minigun', 'mortar', 'bunker', 'disruptor']) {
     const b = addBuilding(0, type, a % W, (a / W) | 0, true); Object.assign(b.stock, { crystal: 20, ammo: 20, fuel: 20 }); b.cd = 0;
     if (type === 'bunker') { const g = addBot(0, 'warbot', a % W, (a / W) | 0); g.ammo = 9; enterBuilding(g, b); if (!b.garrison.includes(g.id)) b.garrison.push(g.id); }
-    const go = (t) => { b.tgt = 0; b.scanT = 0; b.cd = 0; b.gcd = 0; S.missiles = []; const h = v.hp, c0 = v.bat = 100; for (let k = 0; k < 240; k++) { put(t); const hp = v.hp; v.hp = 1e6; if (type === 'bunker') bunkerFire(b, BDEFS.bunker, 1 / 30); else ({ turret: updateTurret, minigun: updateMinigun, mortar: updateMortar, disruptor: updateDisruptor })[type](b, BDEFS[type], 1 / 30); S.time += 1 / 30; if (v.hp < 1e6 || v.bat < 100 || S.missiles.length) return 1; } return 0; };
+    const go = (t) => { b.tgt = 0; b.scanT = 0; b.cd = 0; b.gcd = 0; S.missiles = []; const h = v.hp, c0 = v.bat = 100; put(t); fogTick(); for (let k = 0; k < 240; k++) { put(t); const hp = v.hp; v.hp = 1e6; if (type === 'bunker') bunkerFire(b, BDEFS.bunker, 1 / 30); else ({ turret: updateTurret, minigun: updateMinigun, mortar: updateMortar, disruptor: updateDisruptor })[type](b, BDEFS[type], 1 / 30); S.time += 1 / 30; if (v.hp < 1e6 || v.bat < 100 || S.missiles.length) return 1; } return 0; };
     out[type] = [go(open), go(hid), (put(hid), canFocus(BDEFS[type]) ? focusWhy(b, v) : 'rock')];
     b.dead = true; S.bAt[a] = 0;
   }

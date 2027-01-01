@@ -15,6 +15,7 @@ const BROCK_AI = {
   war: { easy: 1200, medium: 1020, normal: 840, hard: 660, warlord: 540, sovereign: 540 }, // no dig toward an enemy before this
   army: { easy: 14, medium: 12, normal: 12, hard: 12, warlord: 12, sovereign: 12 }, // nor with fewer warbots
   again: 420, ways: 3, // seconds after one dig toward an enemy before a second way in; how many at most
+  lamp: { from: 60, look: 12, most: 9, home: 2, apart: 7 }, // Work Lights: from when, seconds between looks, at most, in its home cavern (one in every other cave it builds in), tiles between two
   farm: { from: 150, look: 8, per: 7, most: 6, each: 2, least: 12 }, // Bio Farms: from when, seconds between looks, robots a farm keeps, farms at most and to a lamp; open tiles a lamp wants
   truck: { look: 10, army: 8, close: 2.6, least: 8, last: 5, after: 200, gap: 0.7 }, // the Bomb Truck: seconds between looks for a target; warbots at home before it goes; how close it drives; what a blast must be worth there, and on the way; for how long after one a storm makes do with less, and with what part of it
   bold: 2000, dare: 0.65, // seconds in which the army it wants for that falls by all of its enemy's, and to what part of it at the least
@@ -37,6 +38,7 @@ function brockThink(p) {
   const L = getE(P.lander);
   if (!L || L.dead) return;
   brockFarms(p, A, L);
+  brockLamps(p, A);
   brockDefend(p, A);
   brockTruck(p, A, L);
   brockDrill(p, A, L);
@@ -96,6 +98,32 @@ function brockFarms(p, A, L) {
     if (s > bs && canPlace(p, 'farmlamp', t % W, (t / W) | 0).ok) { bs = s; best = t; }
   }
   if (best >= 0) put('farmlamp', best);
+}
+
+/** Its Work Lights, in the dark: where an enemy's tunnel opened by its buildings first, then its home cavern, then the other caves it builds in; each where it lights the most floor nothing of its own lights yet. */
+function brockLamps(p, A) {
+  const K = BROCK_AI.lamp, W = S.W;
+  if (!brockDark() || S.time < K.from || S.time - (A.lt ?? -99) < K.look) return;
+  A.lt = Math.round(S.time);
+  const me = S.buildings.filter((b) => !b.dead && b.owner === p), lamps = me.filter((b) => b.type === 'worklight'), cost = BDEFS.worklight.cost;
+  if (lamps.length >= K.most || lamps.some((b) => !b.built) || Object.keys(cost).some((g) => goodTotal(p, g) < cost[g] + 4)) return;
+  const at = (b) => ugCaveAt(tIdx(b.x, b.y)), home = S.brock.homes[p], spots = [];
+  for (const T of S.tunnels || []) {
+    if (T.nat || T.deep || !T.op || !T.wk || !foes(T.o, p) || !wkKnows(p, T)) continue;
+    for (const f of [wkFloor(T, 0), wkFloor(T, T.p.length - 1)]) { const c = ugCaveAt(f); if (c && me.some((b) => at(b) === c)) spots.push([c, f % W, (f / W) | 0]); }
+  }
+  for (const c of S.ug.c) if (!c.deep && me.some((b) => b.type !== 'worklight' && at(b) === c)) for (let n = lamps.filter((b) => at(b) === c).length; n < (c.id === home ? K.home : 1); n++) spots.push([c, -1, -1]);
+  for (const [c, x, y] of spots) {
+    if (x >= 0 && lamps.some((b) => dist2(b.x, b.y, x, y) <= 36)) continue;
+    let best = -1, bs = 0;
+    for (const t of ugTiles(c)) {
+      const i = t % W, j = (t / W) | 0;
+      if ((i + j) % 2 || S.bAt[t] || S.res[t] || S.road[t] || (x >= 0 && (dist2(i, j, x, y) > 25 || dist2(i, j, x, y) < 4)) || lamps.some((b) => dist2(b.x, b.y, i, j) < K.apart * K.apart) || !canPlace(p, 'worklight', i, j).ok) continue;
+      let s = 0; brockShine(i + 0.5, j + 0.5, BDEFS.worklight.light, (u) => { if (S.terrain[u] !== T_ROCK && !S.bAt[u]) s++; });
+      if (s > bs) { bs = s; best = t; }
+    }
+    if (best >= 0) { placeSite(p, 'worklight', best % W, (best / W) | 0); return; }
+  }
 }
 
 /** Warbots of colony q. */
@@ -198,7 +226,7 @@ function brockClear(list, p, thru, wide) {
 /** Is an armed enemy robot, or a gun of theirs, close to (x, y)? */
 function brockFoesBy(p, x, y, guns = true) {
   const r2 = BROCK_AI.seen * BROCK_AI.seen;
-  return S.bots.some((u) => !u.dead && !u.inside && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, x + 0.5, y + 0.5) <= r2 && brockSees(p, botTile(u))) || (guns && gunCovers(p, tIdx(x, y)));
+  return S.bots.some((u) => !u.dead && !u.inside && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, x + 0.5, y + 0.5) <= r2 && brockSees(p, botTile(u)) && fogKnows(p, u)) || (guns && gunCovers(p, tIdx(x, y)));
 }
 /** The shortest dig for Tunneler tn from floor it can stand on to (x, y) on the plan: a list for orderBore, or null. `from`: only out of these caves; `to`: a cave whose floor it ends on as soon as it meets it; `thru`: it may cross other caves on its way. */
 function brockRoute(p, tn, from, x, y, wide, shun, to, thru) {
@@ -350,7 +378,7 @@ function brockTruck(p, A, L) {
   if ((u.task && u.task.type === 'park') || S.time - (A.bt || -99) < K.look || brockArmy(p) < K.army) return;
   A.bt = Math.round(S.time);
   const opts = [];
-  for (const b of S.buildings) if (!b.dead && b.owner >= 0 && foes(b.owner, p) && !isWild(b.owner) && brockSees(p, tIdx(b.x, b.y)) && (b.type === 'lander' || BDEFS[b.type].mil)) opts.push([worth(b.x + 0.5, b.y + 0.5), b]);
+  for (const b of S.buildings) if (!b.dead && b.owner >= 0 && foes(b.owner, p) && !isWild(b.owner) && brockSees(p, tIdx(b.x, b.y)) && fogKnows(p, b) && (b.type === 'lander' || BDEFS[b.type].mil)) opts.push([worth(b.x + 0.5, b.y + 0.5), b]);
   opts.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id);
   for (const [w, b] of opts.slice(0, 3)) {
     if (w < K.least) break;

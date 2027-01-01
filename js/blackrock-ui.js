@@ -6,7 +6,7 @@
  * beside the page (blackrock-art.js).
  */
 const BROCK_ART = { // the pictures' size on the map: tiles across, and where the tile's middle is in the picture (0 to 1)
-  dir: 'art/blackrock/', grove: { w: 1.9, x: 0.5, y: 0.5 + 0.3 / 1.9 }, earpost: { w: 2, x: 0.5, y: 0.5 + 0.36 / 2 }, blastdoor: { w: 2, x: 0.5, y: 0.5 + 0.3 / 2 }, truck: { w: 0.98, x: 0.5, y: 0.5 }, nukesilo: { w: 1.6, x: 0.5, y: 0.54 },
+  dir: 'art/blackrock/', grove: { w: 1.9, x: 0.5, y: 0.5 + 0.3 / 1.9 }, earpost: { w: 2, x: 0.5, y: 0.5 + 0.36 / 2 }, worklight: { w: 1.3, x: 0.5, y: 0.5 + 0.26 / 1.3 }, blastdoor: { w: 2, x: 0.5, y: 0.5 + 0.3 / 2 }, truck: { w: 0.98, x: 0.5, y: 0.5 }, nukesilo: { w: 1.6, x: 0.5, y: 0.54 },
 };
 const _brockArt = { img: new Map(), tint: new Map(), icon: new Map(), door: new Map(), state: '' };
 
@@ -96,17 +96,17 @@ function brockDoorOpen(b) {
 }
 /** drawBuilding: a Blast Door, a Listening Post or the Bomb Truck's Garage (the Nuclear Silo here), with its tile's middle at (cx, cy). False till its picture is in. */
 function brockDrawBuilding(ctx, type, cx, cy, s, owner, b) {
-  const door = type === 'blastdoor', e = brockTeamPic(type === 'nukesilo' ? `garage@%-f${b && b.id ? Math.round(brockDoorOpen(b) * 2) : 2}` : door ? `door-${brockDoorWay(b)}@%-f${Math.round(brockDoorOpen(b) * 3)}` : 'post@%', owner);
+  const door = type === 'blastdoor', e = brockTeamPic(type === 'worklight' ? `light-${brockLightColor(owner)}@%` : type === 'nukesilo' ? `garage@%-f${b && b.id ? Math.round(brockDoorOpen(b) * 2) : 2}` : door ? `door-${brockDoorWay(b)}@%-f${Math.round(brockDoorOpen(b) * 3)}` : 'post@%', owner);
   if (!e) return false;
   brockPut(ctx, e, BROCK_ART[type], cx, cy, s);
   return true;
 }
 /** Their pictures for the build menu ('' till they're in). */
 function brockIcon(type, owner) {
-  const key = type + '@' + artTeam(owner || 0); if (_brockArt.icon.has(key)) return _brockArt.icon.get(key);
-  const e = brockTeamPic(type === 'blastdoor' ? 'door-ns@%-f0' : type === 'nukesilo' ? 'garage@%-f2' : 'post@%', owner); if (!e) return '';
+  const key = type + '@' + artTeam(owner || 0) + (type === 'worklight' ? brockLightColor(owner) : ''); if (_brockArt.icon.has(key)) return _brockArt.icon.get(key);
+  const e = brockTeamPic(type === 'blastdoor' ? 'door-ns@%-f0' : type === 'nukesilo' ? 'garage@%-f2' : type === 'worklight' ? `light-${brockLightColor(owner)}@%` : 'post@%', owner); if (!e) return '';
   const n = 192, c = document.createElement('canvas'), g = c.getContext('2d'), W = e.img.width, H = e.img.height; c.width = c.height = n; g.imageSmoothingQuality = 'high';
-  const k = type === 'blastdoor' ? 0.62 : type === 'nukesilo' ? 0.72 : 0.56; g.drawImage(e.img, W * (0.5 - k / 2), H * (0.55 - k / 2), W * k, H * k, 0, 0, n, n);
+  const k = type === 'blastdoor' ? 0.62 : type === 'nukesilo' ? 0.72 : type === 'worklight' ? 0.86 : 0.56; g.drawImage(e.img, W * (0.5 - k / 2), H * (0.55 - k / 2), W * k, H * k, 0, 0, n, n);
   const u = c.toDataURL('image/png'); _brockArt.icon.set(key, u); return u;
 }
 
@@ -126,6 +126,39 @@ function brockEars(ctx, ox, oy, z) {
     if (z >= 18) { ctx.save(); ctx.font = `700 ${Math.max(11, Math.min(15, z * 0.3))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.fillStyle = `rgba(255,205,140,${on})`; const s = `Marching, ${e.n} tiles`; ctx.strokeText(s, x, y - z * 1.05); ctx.fillText(s, x, y - z * 1.05); ctx.restore(); }
   }
 }
+
+/* ------------------------------------------------------------------ Work Lights */
+
+/** The color of player p's Work Lights: a key of LAMP_COLORS. */
+function brockLightColor(p) { const P = S && S.players && S.players[p || 0]; return P && P.lamp && LAMP_COLORS[P.lamp] ? P.lamp : 'warm'; }
+/** Its light on the cave's floor and walls (ugLamps). */
+function brockLightLamp(b) { return { x: b.x + 0.5, y: b.y + 0.5, r: BDEFS.worklight.light + 1.2, c: LAMP_COLORS[brockLightColor(b.owner)][2], k: 1, s: 1 }; }
+/** The glare round each one, in its color (ugOpenLight, added to what is there). */
+function brockLightGlows(ctx, ox, oy, z, v0, v1) {
+  for (const b of S.buildings) {
+    if (!BDEFS[b.type].light || b.dead || !b.built || b.x < v0.x - 4 || b.x > v1.x + 4 || b.y < v0.y - 4 || b.y > v1.y + 4 || !ugKnownAt(b.x, b.y)) continue;
+    const x = ox + (b.x + 0.5) * z, y = oy + (b.y + 0.1) * z, r = 2.6 * z, c = LAMP_COLORS[brockLightColor(b.owner)][2].map((v) => Math.round(v * 255)).join(','), g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${c},0.34)`); g.addColorStop(0.3, `rgba(${c},0.13)`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+}
+/** What one at (x, y) lights, while it is placed or selected (drawRanges): up to the rock. */
+function brockLightRange(ctx, x, y, ox, oy, z, owner) {
+  const c = LAMP_COLORS[brockLightColor(owner)][2].map((v) => Math.round(v * 255)).join(','), r = (BDEFS.worklight.light + 0.5) * z;
+  ctx.save(); ctx.fillStyle = `rgba(${c},0.09)`;
+  brockShine(x + 0.5, y + 0.5, BDEFS.worklight.light, (t) => { if (S.terrain[t] !== T_ROCK) ctx.fillRect(ox + (t % S.W) * z, oy + ((t / S.W) | 0) * z, z + 0.5, z + 0.5); });
+  ctx.strokeStyle = `rgba(${c},0.85)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ox + (x + 0.5) * z, oy + (y + 0.5) * z, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+}
+/** Its panel: what it lights, and the color of all of yours. */
+function brockLightPanel(b, mine) {
+  const on = brockLightColor(b.owner);
+  return `<div class="kv"><span>Lights</span><span>${BDEFS[b.type].light} tiles around it</span></div>` + (!mine ? '' : `<div class="kv"><span>Color of all your Work Lights</span><span id="sh-lampname">${LAMP_COLORS[on][0]}</span></div>
+    <div class="lamp-colors" id="sh-lamps" role="group" aria-label="Color of all your Work Lights">${Object.entries(LAMP_COLORS).map(([k, c]) => `<button data-k="${k}" class="${k === on ? 'on' : ''}" aria-pressed="${k === on}" title="${c[0]}" aria-label="${c[0]}" style="--lamp:${c[1]}"></button>`).join('')}</div>`);
+}
+/** (the panel's rows are written anew every moment, so the click is caught on the page) */
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', (ev) => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest('#sh-lamps button[data-k]') : null; if (!btn || !S || !S.brock) return;
+  act('lampColor', [btn.dataset.k], (ok) => { if (!ok) return; sfx('click'); const b = getE(UI.sheetFor); if (b && !b.dead && BDEFS[b.type]) openBuildingSheet(b); });
+});
 
 /* ------------------------------------------------------------------ the breaching charge's button */
 

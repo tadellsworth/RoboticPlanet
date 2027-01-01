@@ -204,9 +204,10 @@ const controls = [
   ['stormhold', 3, ['Giant wave', 'Take Cover'], ['#storm-cover']],
   ['stormhold', 4, ['Destroyers', 'Shoot Legs'], ['#sel-legs']],
   ['blackrock', 1, ['Tunneler', 'Survey (V)'], ['#sh-survey']],
-  ['blackrock', 2, ['Tunneler', 'Bore (B)', 'Enter'], ['#sh-bore', '#banner-ok']],
-  ['blackrock', 3, ['Build (B)', 'Terraform (6)', 'Cave in (V)'], ["#build-tabs [data-g='terra']", ".bcard[data-tf='cave']"]],
-  ['blackrock', 4, ['Bomb Truck', 'right-click', 'Detonate'], ['#sh-boom']],
+  ['blackrock', 2, ['Build (B)', 'Defend (4)', 'Work Light (Q)'], ['#btn-build', "#build-tabs [data-g='defend']", ".bcard[data-t='worklight']"]],
+  ['blackrock', 3, ['Tunneler', 'Bore (B)', 'Enter'], ['#sh-bore', '#banner-ok']],
+  ['blackrock', 4, ['Build (B)', 'Terraform (6)', 'Cave in (V)'], ["#build-tabs [data-g='terra']", ".bcard[data-tf='cave']"]],
+  ['blackrock', 5, ['Bomb Truck', 'right-click', 'Detonate'], ['#sh-boom']],
 ];
 const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/armies.js') + read('js/territories-ui.js') + read('js/tunnel.js') + read('js/hubs-ui.js') + read('js/ocean-ui.js') + read('js/ocean-subs-ui.js') + read('js/ocean-squid-ui.js') + read('js/ocean-hide-ui.js') + read('js/forest-orders-ui.js') + read('js/stormhold-orders-ui.js') + read('js/blackrock-ui.js') + read('js/bombtruck.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
 // (Standing Orders' Raid and behaviour goals: the panel makes those buttons from lists, so their ids are checked here.)

@@ -2848,6 +2848,10 @@ const BDEFS = {
     name: 'Listening Post', short: 'Listen', desc: 'Hears enemies dig and march within 18 tiles, through solid rock. An orange line shows a dig. An arrow at the post shows which way marching robots are.',
     cost: { alloy: 3, chip: 2 }, rock: true, armor: 10, buildTime: 10, war: true,
   },
+  worklight: {
+    name: 'Work Light', short: 'Light', desc: 'Lights the ground within 7 tiles for as long as it stands. You see every enemy in its light, and Mortar Pits can fire at them. Rock stops the light. Click one to change the color of all your Work Lights.',
+    cost: { alloy: 1, cement: 1 }, rock: true, light: 7, armor: 4, buildTime: 4,
+  },
   blastdoor: {
     name: 'Blast Door', short: 'Door', desc: 'Like a Gate, but with 2.5 times the armor, and only for dug tunnels. Your robots and trains pass. Enemies have to destroy it. In an extra large tunnel one click places two, side by side. Paid from storage.',
     cost: { cement: 6, alloy: 4 }, rock: true, door: true, barrier: true, gate: true, prepaid: true, armor: 80, buildTime: 12, war: true,
@@ -3115,14 +3119,14 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['pdome', 'harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'rod', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'earpost', 'blastdoor', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'coreworks', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'rod', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'worklight', 'earpost', 'blastdoor', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'coreworks', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'grovelamp', 'farmlamp', 'portal']; // (Tunnel Portal on Move; the nine before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['pdome', 'kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'platemill', 'machineshop', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'terminal', 'portal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'rod', 'earpost', 'blastdoor', 'repair', 'works', 'silo', 'nukesilo', 'coreworks'], walls: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'rod', 'worklight', 'earpost', 'blastdoor', 'repair', 'works', 'silo', 'nukesilo', 'coreworks'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];
@@ -4206,6 +4210,7 @@ const FLAVOR = {
   machineshop: 'The manual asks for one attendant, for safety. The attendant has been reassigned.',
   wall: 'Rated against dust storms. Tested against neighbors.',
   gate: 'Opens for friendly traffic. Friendly traffic is freight.',
+  worklight: 'Two floods on a tripod and a spare bulb. Nobody wants to be the one who changes it.',
   earpost: 'Four microphones and a drum of cable. Most nights it hears water.',
   blastdoor: 'Built for the drill crews, to close behind them. It closes in front of them just as well.',
   ropeway: 'Cabins rated for six passengers each. Carrying Ore.',

@@ -11,7 +11,7 @@ const BSITE = {
   cycle: 5.6,                       // s for one round of a Worker's jobs
   pile: [0.13, 0.4],                // where it stands at the pile of beams (tiles from the site's middle)
   spots: [[-0.4, 0.14], [0.4, 0.16], [-0.2, 0.42], [0.3, 0.42], [-0.4, 0.02], [0.4, 0.02], [0.03, 0.43]], // and at its work
-  not: new Set(['wall', 'gate', 'ramp', 'magpylon', 'portal', 'sluice', 'saphead', 'sapexit', 'viaduct', 'ropeway', 'deck', 'earthwork', 'dropost', 'rod', 'mast', 'mdriver', 'pdome', 'torpturret', 'earpost', 'blastdoor']), // (no pad to stand on, or a shape of their own)
+  not: new Set(['wall', 'gate', 'ramp', 'magpylon', 'portal', 'sluice', 'saphead', 'sapexit', 'viaduct', 'ropeway', 'deck', 'earthwork', 'dropost', 'rod', 'mast', 'mdriver', 'pdome', 'torpturret', 'worklight', 'earpost', 'blastdoor']), // (no pad to stand on, or a shape of their own)
   line: new Set(['wall', 'gate']),  // built along a line instead (bsWall)
   fix: [[-0.55, -0.02], [0.24, 0.5], [0.55, -0.06], [-0.22, 0.5], [-0.55, -0.26], [0.55, -0.28], [0.02, 0.52]], // where a Worker stands to mend each hole (which is 0.36 of a tile ahead of it)
   fixEW: [[-0.28, 0.5], [0.03, 0.5], [0.3, 0.5]], fixNS: [[0.5, 0.26], [0.5, -0.04], [0.5, -0.3]], // (at a Wall or a Gate)

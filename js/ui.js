@@ -1150,7 +1150,7 @@ function advTweaks() {
     { row: 'm-rich-row', v: m.rich, def: DEFAULT_RICH, why: '', say: (v) => RESOURCE_PRESETS[v].name + ' resources', put: (v) => { m.rich = v; } },
     sw('m-unlimited', 'unlimited', 'Unlimited resources', 0, mps ? 'Solo games only' : ''),
     { row: 'm-biome2-row', v: chosenSecondBiome(m, menuSize()), raw: m.biome2 || null, def: null, why: secondBiomeChoices(m, menuSize()).length ? '' : sea ? on : gwar ? 'Every biome is here' : rnd || m.biomeRnd ? 'Not with Random' : menuSize() < IMMENSE_SIZE ? 'Immense maps and up' : biomeForced(rnd, sh) ? on : 'Not on Argos', say: (v) => `${BIOMES[v].name} too`, put: (v) => { m.biome2 = v; } },
-    sw('m-fog', 'fog', 'Fog of war', 0, horde ? 'Not in Horde' : ''),
+    sw('m-fog', 'fog', 'Fog of war', 0, horde ? 'Not in Horde' : SH.rock ? 'The caves are always dark' : ''),
     sw('m-caves', 'caves', 'Caves', 1, horde ? 'Not in Horde' : menuCaves() ? '' : on),
     sw('m-titan', 'titan', 'Titanium', 0, menuTitanWhy()),
     { row: 'm-upg-row', v: menuUpgrades(), def: upgradesDefault(vs ? 'versus' : 'colony'), why: '', say: (v) => ({ off: 'No upgrades', lab: 'Upgrades: Lab only', full: 'Full upgrades' }[v]), put: (v) => { m.upgrades[vs ? 'versus' : 'colony'] = v; } },
@@ -3044,7 +3044,7 @@ const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { pdome: 'p', kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g', platemill: 'p', machineshop: 'e' }, // (the Pressure Dome: P, on The Gray Sound alone; with Titanium on, never there, the Plate Mill, P, and the Machine Shop, E for machinE)
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', subpen: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', torpturret: 'p', rod: 'l', earpost: 'l', blastdoor: 'b', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n', coreworks: 'j' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', torpturret: 'p', rod: 'l', worklight: 'q', earpost: 'l', blastdoor: 'b', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n', coreworks: 'j' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -8317,7 +8317,7 @@ function onMapTap(i, j, wx, wy) {
   }
   UI.lastTap = null;
   if (INPUT.mouse && UI.sel.length && !INPUT.shift) selectBots([], false);
-  if (S.fog && inMap(i, j) && fogDark(tIdx(i, j))) { closeSheet(); toast('You haven\'t explored there yet.', 'info'); return; } // (Fog of war)
+  if (S.fog && inMap(i, j) && fogDark(tIdx(i, j)) && !(S.brock && S.terrain[tIdx(i, j)] === T_ROCK)) { closeSheet(); toast('You haven\'t explored there yet.', 'info'); return; } // (Fog of war)
   if (S.space && spaceTapped(wx, wy)) return; // (a drifting asteroid or a derelict module out in the void: js/space-ui.js)
   if (S.grave && arbAtTap(wx, wy)) { sfx('click'); openArbSheet(); return; } // (The Graveyard: the Arbiter's relay: js/grave.js)
   if (inMap(i, j) && postAt(tIdx(i, j))) { sfx('click'); openPostSheet(postAt(tIdx(i, j))); return; }
@@ -11129,6 +11129,7 @@ function refreshBuildingSheet(b) {
     if (advOn()) parts.push(...advPanel(b, mine)); // (Titanium's parts: advPanel)
     if (def.plant) parts.push(`<div class="kv"><span>${resPlural(R_STALK)} in reach</span><span>${reachableRes(b.x, b.y, def.radius, R_STALK)}</span></div>`);
     if (def.lamp) parts.push(...lampPanel(b));
+    if (def.light) parts.push(brockLightPanel(b, mine)); // (a Work Light: js/blackrock-ui.js)
     if (def.t2 && typeof t2Panel === 'function') parts.push(...t2Panel(b, mine)); // (Composter, Tree Nursery, Water Pump: js/terraform2.js)
     if (def.t3 && typeof t3Panel === 'function') parts.push(...t3Panel(b, mine)); // (Seam Drill, Seed Mast, Thermal Plant: js/terraform3.js)
     if ((def.t4 || def.sapexit) && typeof t4Panel === 'function') parts.push(...t4Panel(b, mine)); // (Sluice, Sap Head, Sap Exit: js/terraform4.js)
