@@ -30,10 +30,11 @@ const CALD = {
   fuel: { every: 10, holds: 10 }, // (a Thermal Plant on a vent: one Fuel every so many seconds, and how much it holds)
   vents: [-24, 0, 24], sight: 4, show: 4, // (the rim's: degrees; how near a foe has to be to see something in the mist, and how long a shot gives it away)
   // The fields of each quarter: [what, a, r, tiles on a Large map for two, how rich]
+  // (few at home and next to nothing further along the coast: the lava tubes are where the goods are)
   fields: [
-    ['ore', -13, 0.55, 9, 1], ['crystal', 11, 0.545, 8, 1], ['stalk', -20, 0.8, 12, 1], ['stalk', 14, 0.84, 9, 1], ['stone', 3, 0.5, 7, 1], ['stone', -30, 0.68, 6, 1],
-    ['soil', -8, 0.83, 13, 1], ['soil', 33, 0.62, 8, 1], ['oil', 17, 0.68, 2, 1], ['oil', -34, 0.6, 2, 1.4], ['ore', 34, 0.74, 6, 1.2], ['crystal', -36, 0.76, 5, 1.2],
-    ['ore', -22, 0.14, 4, 1.5], ['crystal', 20, 0.14, 4, 1.5], ['uranium', 0, 0.165, 1, 1],
+    ['ore', -13, 0.55, 6, 1], ['crystal', 11, 0.545, 5, 1], ['stalk', -20, 0.8, 10, 1], ['stalk', 14, 0.84, 7, 1], ['stone', 3, 0.5, 6, 1], ['stone', -30, 0.68, 3, 1],
+    ['soil', -8, 0.83, 13, 1], ['soil', 33, 0.62, 8, 1], ['oil', 17, 0.68, 2, 1], ['oil', -34, 0.6, 2, 1.4], ['ore', 34, 0.74, 2, 1], ['crystal', -36, 0.76, 2, 1],
+    ['ore', -22, 0.14, 4, 1.2], ['crystal', 20, 0.14, 4, 1.2], ['uranium', 0, 0.165, 1, 1],
   ],
   first: 240, gap: [240, 360], warn: 30, speed: 3, hold: 25, cools: 4, // (seconds; tiles a second)
   // What a surge leaves on the open part of each arm: the share of its tiles, and how much is in each.
@@ -144,7 +145,7 @@ function caldMap(seed, W, H, cfg) {
   const TYPE = { ore: R_ORE, crystal: R_CRYSTAL, stalk: R_STALK, stone: R_BOULDER, oil: R_OIL, uranium: R_URANIUM }, more = (W * W) / (74 * 74), ugly = (t) => { for (const d of [1, -1, W, -W]) if (ramp[t + d]) return true; return false; };
   for (const [what, a, r, n0, rich] of O.fields) {
     if (what === 'uranium' && !cfg.nuke) continue;
-    const [x, y] = polar(a, r), near = [], n = Math.max(1, Math.round(n0 * Math.pow(more, 0.75)));
+    const [x, y] = polar(a, r), near = [], thin = what === 'soil' || what === 'oil' || what === 'uranium' ? 1 : Math.min(1.35, RPR.density / 0.78), n = Math.max(1, Math.round(n0 * Math.pow(more, what === 'ore' || what === 'crystal' ? 0.4 : 0.75) * thin)); // (Resources: the fields themselves, not only what is in them)
     for (let t = 0; t < N; t++) {
       const d = caldDist(X(t) - x, Y(t) - y) * h;
       if (d > 9 + 2 * more || terrain[t] !== T_GROUND || res[t] || fert[t] || ramp[t] || flow[t] || ugly(t) || caldDist((t % W) - hx, ((t / W) | 0) - hy) < 4.4 || (what === 'soil' && kind[t] !== K.green) || kind[t] === K.rim || (r < O.crater) !== (kind[t] === K.crater)) continue;

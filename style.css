@@ -4588,7 +4588,6 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 .mk-small .mk-w { gap: clamp(3px, 0.6vh, 7px); }
 .m-picker .mk-small .pc-name { font: 700 clamp(13px, 0.98vw, 17px)/1.15 var(--mdisp); letter-spacing: 0.05em; }
 .mk-small .mk-line { color: #c9ccd8; font-size: clamp(12px, 0.82vw, 14px); line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.m-picker.maps .mk-small.off .pc-thumb { opacity: 0.55; filter: grayscale(0.55); } .mk-small.off :is(.pc-name, .mk-line) { opacity: 0.66; } .mk-small.off:hover :is(.pc-thumb, .pc-name, .mk-line) { opacity: 0.9; }
 
 /* Special: the picture fills the card, a shade under the words */
 .mk-special { --ph: clamp(152px, calc(19.6vh - 17px), 300px); }
@@ -4604,7 +4603,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 .mk-top .mk-who { margin-left: auto; color: #e3e6ee; } .off .mk-top .mk-who { color: #f0c878; } .mk-top > * { text-shadow: 0 1px 2px rgba(8, 11, 20, 0.95), 0 0 6px rgba(8, 11, 20, 0.8); }
 .m-picker.maps .mk-big:is(:hover, :focus-visible) { border-color: rgba(255, 107, 74, 0.6); }
 .mk-big:is(:hover, :focus-visible) .mk-pic { filter: saturate(1.08) brightness(1.14); transform: scale(1.035); }
-.mk-big.off .mk-pic { filter: grayscale(0.55) brightness(0.72); } .mk-big.off :is(.pc-name, .mk-line) { opacity: 0.8; } .mk-big.off .mk-new { opacity: 0.6; } .mk-big.off:hover .mk-pic { filter: grayscale(0.2) brightness(0.9); }
+/* (A map for fewer players than are set, .off, looks like the others: only its player count is amber, and picking it changes Players.) */
 
 /* the map picked now */
 .m-picker.maps .pcard:is(.mk-small, .mk-big)[aria-current] { border-color: var(--mc); box-shadow: 0 0 0 1px var(--mc), 0 0 22px rgba(255, 107, 74, 0.22); }

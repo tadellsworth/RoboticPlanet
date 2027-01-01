@@ -1,6 +1,6 @@
 // Browser check for the map picker (openPicker, mapPages in js/ui.js) on index.html from file:// (no server): the two tabs, every
 // map in one of them once, both pages seen whole in a desktop's window, words that fit; the tab it opens on; players that don't fit
-// dimmed and last in their group, and what a pick changes; New by the date; Random (any, a Classic, a Special) and where it is named;
+// last in their group and in full color, and what a pick changes; New by the date; Random (any, a Classic, a Special) and where it is named;
 // keys and focus; Ithaca I; Observer's; a phone; what the game says Random drew.
 // Usage: node tools/map-picker-e2e.js [outDir]   (outDir: screenshots; about a minute)
 const path = require('node:path'), fs = require('node:fs');
@@ -70,12 +70,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   for (const n of [2, 3, 4]) {
     await open({ players: n });
     const r = await get((n) => [...document.querySelectorAll('#m-picker-body .pgroup')].flatMap((g) => { const l = [...g.querySelectorAll('.pcard')], off = l.map((c) => c.classList.contains('off')), bad = l.filter((c, k) => off[k] === playersFit(+c.dataset.v, n) || (off[k] && !/ only$/.test(c.querySelector('.mk-who').textContent))).map((c) => c.textContent); return off.some((o, k) => o && k + 1 < off.length && !off[k + 1]) ? bad.concat(g.getAttribute('aria-label')) : bad; }), n);
-    check(`${n} players: the maps that don't take them are dimmed, last, and say who they are for`, !r.length, r);
+    check(`${n} players: the maps that don't take them are last and say who they are for`, !r.length, r);
+    check(`${n} players: and they are in full color (the owner)`, await get(() => [...document.querySelectorAll('#m-picker-body .off :is(img, .pc-thumb, .pc-name, .mk-line)')].every((e) => { const c = getComputedStyle(e); return c.filter === 'none' && (c.opacity === '1' || !e.classList.contains('in') && e.tagName === 'IMG'); })));
     await shot(`players-${n}`);
   }
   await open({ players: 2 }); await p.click('#mk-t-classic');
   await p.click('#m-picker-body [data-v="' + await get(() => SHAPE_PRESETS.findIndex((P) => P.name === 'Three Mesas')) + '"]');
-  check('one that is dimmed can be picked, and Players follows', await get(() => SHAPE_PRESETS[UI.menu.shape].name === 'Three Mesas' && menuPlayers() === 3));
+  check('one of them can be picked, and Players follows', await get(() => SHAPE_PRESETS[UI.menu.shape].name === 'Three Mesas' && menuPlayers() === 3));
   // The setup keeps the players asked for: the picker goes by what the page shows, and says what a pick changes.
   const name = (n) => get((n) => SHAPE_PRESETS.findIndex((P) => P.name === n), n), pick = async (n) => { const v = await name(n); await p.click('#mk-t-' + await get((v) => SHAPE_PRESETS[v].kind, v)); await p.click(`#m-picker-body [data-v="${v}"]`); };
   const card = (n) => get((n) => { const c = document.querySelector(`.pcard[data-v="${n}"]`); return { off: c.classList.contains('off'), tip: c.title, on: c.hasAttribute('aria-current') }; }, n);
@@ -93,7 +94,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   s = await get(() => { const n = document.getElementById('m-players-note'); return !n.hidden && n.textContent; });
   check('Hollowgate with three says that it is a game for two', s === 'Hollowgate takes two or four players, not three: this game has 2.', s);
   await open({ mode: 'colony' });
-  check('a Colony has any map: none is dimmed', await get(() => !document.querySelector('#m-picker-body .off')));
+  check('a Colony has any map: none is marked', await get(() => !document.querySelector('#m-picker-body .off')));
 
   s = await get(() => { const k = SHAPE_PRESETS.findIndex((P) => P.added), d = Date.parse(SHAPE_PRESETS[k].added); return [mapNew(k, d + 864e5), mapNew(k, d + 13.9 * 864e5), mapNew(k, d + 14 * 864e5), mapNew(0)]; });
   check('New for two weeks from the day it went live', s.join() === 'true,true,false,false', s);

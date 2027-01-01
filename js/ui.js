@@ -1576,7 +1576,7 @@ function pickCard(v, on, inner, cls, tip) {
  * The maps: a tab each for Classic and Special (MAP_KINDS). The picker opens on the tab of the map that is picked; with Random:
  * Any map, on the one looked at last, remembered on this device. Everything comes from the presets (kind, group, line, pic,
  * added: js/defs.js), so a new map shows up by itself. In a group the maps that don't take the players the setup shows come last,
- * dimmed, and say who they are for; they can still be picked (Players follows).
+ * and say in amber who they are for; they can still be picked (Players follows).
  * Special's newest come first. Its pictures (art/maps, or the one-file build's bundle beside the page: maps-art.js) are asked
  * for when the picker opens, and a card is its name on navy until its own is in.
  */
