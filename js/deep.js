@@ -966,7 +966,7 @@ function ucStep(u, dt) {
     return;
   }
   if (!g) { u.path = null; return; }
-  if (bt.spit && d2 <= sq(MURMUR.forms.spitter.range) && !ugRock(u.x, u.y, g.x + 0.5, g.y + 0.5)) {
+  if (bt.spit && d2 <= sq(MURMUR.forms.spitter.range) && !(S.ug && ugRock(u.x, u.y, g.x + 0.5, g.y + 0.5))) {
     const F = MURMUR.forms.spitter;
     u.path = null; u.fx = g.x + 0.5; u.fy = g.y + 0.5; u.face = datan2(u.fy - u.y, u.fx - u.x); murmurPose(u, 'spit');
     if (u.cd <= 0 && u.charge >= F.cost) {
