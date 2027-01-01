@@ -2,6 +2,7 @@
 //   node tools/comeback-test.js [land|take|truce|cave|maps]     (all of them without a name)
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const T = fs.readFileSync(path.join(__dirname, 'caves-test.js'), 'utf8'), files = eval(/const files = (\[[^\]]*\](?:\.\w+\([^\n]*\))?);/.exec(T)[1]);
+if (!files.includes('blackrock')) files.splice(files.indexOf('caves') + 1, 0, 'blackrock', 'bombtruck'); // (every map there is)
 const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const mk = () => { const c = { console, sfx: () => {} }; vm.createContext(c); script.runInContext(c); return c; };
 const HELP = `
