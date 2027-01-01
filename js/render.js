@@ -7480,6 +7480,7 @@ function drawCrawlerArt(ctx, face, x, y, s, owner, deployed, odo, e) {
     : d >= 0 ? ART['crawler-deploy@' + owner + '-d' + d]
     : ART['crawler@' + owner + '-f' + (Math.floor((odo || 0) / (FRAME_STEP * 0.5)) % 8)];
   if (art) drawArt(ctx, art, x, y, size, face);
+  if (art && !deployed && d < 0 && e && e.type) botWorkLights(ctx, e, art, x, y, size, face);
   if (art && !deployed) drawHeadlights(ctx, 'crawler', x, y, size * (art.scale || 1), face);
   if (d < 8 && ART['crawler-dish']) {
     const spin = d >= 0 ? 0 : R.time * 0.9;
@@ -9371,9 +9372,9 @@ function drawBot(ctx, u, sx, sy, s) {
     const size = s * (art.suit ? art.suit.size : u.type === 'bulwark' ? 0.68 : isArmy(u) ? 0.6 : 0.5);
     if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.42, size * 0.3);
     if (art.suit) suitDraw(ctx, u, art, sx, sy + bob, size, s); // (its Dry Suit on The Gray Sound: js/ocean-robots-ui.js)
-    else drawArt(ctx, art, sx, sy + bob, size, u.face);
+    else { drawArt(ctx, art, sx, sy + bob, size, u.face); botWorkLights(ctx, u, art, sx, sy + bob, size, u.face); } // (js/robot-lights.js)
     if (art === own && !art.suit) drawDriveOverlays(ctx, u, sx, sy + bob, size);
-    // (a Bulwark's shield and a Torch's pilot flame light their way at night instead of headlights)
+    if (!art.suit) botBeams(ctx, u, sx, sy + bob, size, u.face || 0); // (the army's robots with lamps of their own)
     // Sheltered by a Bulwark you have selected (one of the BULWARK.coverMax it covers: shieldCovers): a faint violet ring.
     if (u.owner === ME && !R.clean && UI.sel.length && UI.sel.length <= 40 && UI.sel.some((id) => { const w = getE(id); return w && w !== u && w.covIds && w.covIds.has(u.id); })) {
       ctx.save(); ctx.strokeStyle = '#c89bff'; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(1, s * 0.03); ctx.setLineDash([s * 0.06, s * 0.05]);
@@ -10240,7 +10241,7 @@ function drawTruck(ctx, u, sx, sy, s, color, art) {
     // The art's flatbed (inside the side rails) runs from 10% to 64% of the image's width.
     const size = s * 0.9;
     if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.44, size * 0.17);
-    drawArt(ctx, art, sx, sy, size, u.face);
+    drawArt(ctx, art, sx, sy, size, u.face); botWorkLights(ctx, u, art, sx, sy, size, u.face);
     drawDriveOverlays(ctx, u, sx, sy, size);
     const bxs = u.type === 'truck' ? boxGoodsOf(u) : null; // (a box from a yard: CONTAINER)
     if (bxs) drawBoxes(ctx, bxs, sx, sy, u.face, -size * 0.392, size * 0.54, size * 0.24, s, 1);
@@ -10329,7 +10330,7 @@ function drawCarrier(ctx, u, sx, sy, s) {
     const size = s * 0.9;
     if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.44, size * 0.18);
     drawArt(ctx, art, sx, sy, size, u.face || 0);
-    if (!u.parked) drawDriveOverlays(ctx, u, sx, sy, size);
+    if (!u.parked) { botWorkLights(ctx, u, art, sx, sy, size, u.face || 0); drawDriveOverlays(ctx, u, sx, sy, size); }
     if (nAboard) drawCarrierLamps(ctx, u, sx, sy, size, nAboard);
     if (!u.parked) drawHeadlights(ctx, 'carrier', sx, sy, size * (art.scale || 1), u.face || 0);
     return;
@@ -10617,7 +10618,7 @@ function drawRoadTrain(ctx, u, sx, sy, s) {
       cars.push({ x: sx + (p.x - ux) * s, y: sy + (p.y - uy) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) });
     }
     for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.4, size * 0.16);
-    drawArt(ctx, tractor, sx, sy, size, u.face);
+    drawArt(ctx, tractor, sx, sy, size, u.face); botWorkLights(ctx, u, tractor, sx, sy, size, u.face);
     drawHeadlights(ctx, 'roadtrain', sx, sy, size * (tractor.scale || 1), u.face);
     const bxs = boxGoodsOf(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / 2) : 0; // (boxes: half on each trailer, CONTAINER)
     [l1, l2].forEach((load, k) => {

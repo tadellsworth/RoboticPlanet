@@ -150,18 +150,11 @@ function drawBombtruck(ctx, u, sx, sy, s) {
   const e = brockTeamPic('truck@%', u.owner), a = u.face || 0, w = BROCK_ART.truck.w * s;
   drawBotShadow(ctx, u, sx, sy, s * 0.42, s * 0.3);
   if (!e) { ctx.save(); ctx.translate(sx, sy); ctx.rotate(a); ctx.fillStyle = '#8e9396'; ctx.fillRect(-w * 0.43, -w * 0.14, w * 0.86, w * 0.28); ctx.restore(); return; }
-  drawBeam(ctx, sx + Math.cos(a) * w * 0.41, sy + Math.sin(a) * w * 0.41, a, s);
+  const n = botDark(); if (n > 0.02) spLamps(ctx, sx, sy, w, a, { front: 0.42, wide: 0.1 }, n); // (js/contingency-units-ui.js)
   ctx.save(); ctx.translate(sx, sy); ctx.rotate(a);
   ctx.drawImage(artMip(e, w * (R.dpr || 1)), -w / 2, -w / 2, w, w);
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(150,255,60,${0.25 + 0.25 * Math.sin((R.time || 0) * 5 + u.id)})`;
   for (const x of [-0.325, -0.15, 0.02]) { ctx.beginPath(); ctx.rect((x - 0.018) * w, -0.012 * w, 0.036 * w, 0.024 * w); ctx.fill(); }
-  ctx.restore();
-}
-/** Two soft beams of light ahead of (x, y), way a. */
-function drawBeam(ctx, x, y, a, s) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter';
-  const L = s * 2.4, g = ctx.createRadialGradient(0, 0, 0, 0, 0, L); g.addColorStop(0, 'rgba(255,232,190,0.42)'); g.addColorStop(1, 'rgba(255,232,190,0)'); ctx.fillStyle = g;
-  for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, k * s * 0.16); ctx.arc(0, k * s * 0.16, L, -0.2 + k * 0.05, 0.2 + k * 0.05); ctx.closePath(); ctx.fill(); }
   ctx.restore();
 }
 /** The blast of a picked Bomb Truck of yours, as a ring on the ground. */

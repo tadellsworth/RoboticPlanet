@@ -62,6 +62,7 @@ const MENU_SCENES = [
   { id: 'stormhold', name: 'Stormhold: decks on a stormy sea at night', make: { shape: 'Stormhold', size: 1, seed: 12, mode: 'colony', rich: 3, difficulty: 'warlord', minutes: 16 }, time: 'night', path: [[13, 26, 40], [20, 25, 36], [27, 23, 38]] },
   { id: 'salt-mirror', name: 'The Salt Mirror: a road over the mirror at sundown', make: { shape: 'The Salt Mirror', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 26 }, time: 'golden', path: [[36, 12, 40], [34, 18, 36], [29, 23, 38]] },
   { id: 'caldera', name: 'Emerald Caldera: lava pours out of a tube into the sea beside a colony', make: { shape: 'Emerald Caldera', size: 2, seed: 11, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 21.25 }, path: [[58, 36, 36], [58, 29, 36], [56, 20, 38]] },
+  { id: 'blackrock', name: 'Blackrock: a colony in its cavern, by a mushroom grove', make: { shape: 'Blackrock', size: 1, seed: 5, mode: 'colony', rich: 3, difficulty: 'warlord', minutes: 26 }, path: [[46, 192, 42], [45, 189, 38], [46, 184, 38]] },
   { id: 'siege', name: 'Emberwood: a colony under attack, in burned and cratered ground', war: 'siege', from: [1, 0.6], make: { biome: 'autumn', shape: 'Standard', size: 2, rough: 2, seed: 36, players: 2, far: true, rich: 3, difficulty: 'commander', minutes: 18, stage: [25, 11] }, time: 'golden', path: [[22, 9.6, 42], [24, 11.5, 40], [28, 13, 42]] },
   { id: 'swarm', name: 'The Polar Caps: the Murmur overrun a colony by night', war: 'swarm', make: { biome: 'polar', shape: 'Standard', size: 2, rough: 2, seed: 39, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', murmur: 'active', minutes: 20.4, stage: [25, 11] }, time: 'night', path: [[20, 5, 40], [23, 6.5, 42], [26, 8, 40]] },
   { id: 'platforms', name: 'Orbital platforms: a colony on its decks, high over the planet', make: { shape: 'Orbital platforms', size: 2, seed: 4, mode: 'colony', far: true, rich: 3, difficulty: 'warlord', minutes: 25 }, path: [[31, 9, 38], [25, 15, 32], [19, 21, 32]] },
@@ -297,14 +298,15 @@ function mscView(e, u) {
   const cr = (c) => { const [a, b, d, g] = [q(-1)[c], q(0)[c], q(1)[c], q(2)[c]]; return b + 0.5 * f * (d - a + f * (2 * a - 5 * b + 4 * d - g + f * (3 * (b - d) + g - a))); }; // (a curve through the points: Catmull and Rom's)
   const z = clamp(Math.max(mscZoom(cr(2)), R.w / (S.W - 1), R.h / (S.H - 1)), 8, maxZoom()), hw = R.w / 2 / z, hh = R.h / 2 / z, [sx, sy] = mscSpot();
   const mid = (v, half, all) => (S.orb ? v : all - 1 <= 2 * half ? all / 2 : clamp(v, half + 0.5, all - half - 0.5));
-  return { x: mid(cr(0) + 0.5 + (0.5 - sx) * 2 * hw, hw, S.W), y: mid(cr(1) + 0.5 + (0.5 - sy) * 2 * hh, hh, S.H), z };
+  const top = S.brock ? S.ug.k : 0; // (Blackrock: the caves' rows, under those of a surface it hasn't got)
+  return { x: mid(cr(0) + 0.5 + (0.5 - sx) * 2 * hw, hw, S.W), y: top + mid(cr(1) - top + 0.5 + (0.5 - sy) * 2 * hh, hh, S.H), z };
 }
 /**
  * The camera where scene e has it after t seconds: along its path while it stays, starting and ending at rest, then back again; at the path's start
  * with reduced motion. (A slow drift, as the owner wants it: on Dec 27 2026 some 17 pixels a second was tried for an hour, "moves too fast".)
  */
 function mscCam(e, t) {
-  const T = MSCENE.stay + 2 * MSCENE.fade, k = mscStill() ? 0 : t / T, v = k % 2, f = v > 1 ? 2 - v : v, c = mscView(e, f * f * (3 - 2 * f)); R.cam.x = c.x; R.cam.y = c.y; R.cam.z = c.z;
+  const T = MSCENE.stay + 2 * MSCENE.fade, k = mscStill() ? 0 : t / T, v = k % 2, f = v > 1 ? 2 - v : v, c = mscView(e, f * f * (3 - 2 * f)); if (S.ug) ugShow(c.y); else if (R.ug) ugLevel(false); R.cam.x = c.x; R.cam.y = c.y; R.cam.z = c.z; // (ugShow: below ground on Blackrock, above it again after)
 }
 /** The light and the weather scene e asks for, t seconds in (the player's own settings, always day, always night, or no weather, come first), and none of the marks a game has. */
 function mscLook(e, t) {

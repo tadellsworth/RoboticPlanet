@@ -15,7 +15,9 @@ function drawShaker(ctx, u, x, y, z) {
   if (!a) { jugPlain(ctx, u, x, y, z * 1.2, j.h, j.h); shkBars(ctx, u, x, y, z); return; }
   const up = slam === 1 ? 1.12 : slam === 0 ? 1.05 : 1, size = z * K.wide * up, px = x + c * z * K.at, py = y + s * z * K.at, night = TOD.active ? TOD.state.headlights : 0;
   jugShadow(ctx, a, px, py, z * K.wide, j.h, z * (slam === 1 ? 0.55 : 0.36), 1.3);
+  if (night > 0.02) spLamps(ctx, px, py, size, j.h, { front: 0.29, wide: 0.062 }, night);
   drawArt(ctx, a, px, py, size, j.h);
+  botWorkLights(ctx, u, a, px, py, size, j.h);
   const beat = 0.75 + 0.25 * Math.sin(R.time * 3 + u.id), glow = (0.22 + 0.4 * night) * beat + (slam === 1 ? 0.35 : 0);
   fxGlow(ctx, x - c * z * 0.45, y - s * z * 0.45, z * 0.95, '#8426ff', Math.min(0.9, glow)); // (the core in its back)
   if (night > 0.02) fxGround(ctx, px, py, z * 2.6, '#7a3cff', 0.3 * night * beat);

@@ -8448,7 +8448,8 @@ pause menu's line under the button says so, as does Night in Custom Game's Advan
   re-lit version or whose set hasn't loaded yet (`todGraded`). Tile art drawn over the graded ground (bridge piers,
   towers and cables, Viaduct decks, level-crossing barriers) goes through `withTod`, like `drawArt`. Light overlays (brake lights, boost glow,
   lamps), the UI and nuke blasts are never graded.
-- **Evening and night:** vehicles' headlights (`drawHeadlights`, the kit's overlays at 3× the sprite), a glow in team
+- **Evening and night:** vehicles' headlights (`drawHeadlights`, the kit's overlays at 3× the sprite), and every land robot's own lights, at night and in caves (js/robot-lights.js:
+  `botBeams` the army's headlights, `botWorkLights` work lamps on the hull and dim tail lamps, scaled by `TOD.state.headlights`; `ugLamps` the pool on a cave's floor; not on The Gray Sound, whose Dry Suits have their own), a glow in team
   color under every finished building (`lightPool`, all drawn in one additive pass; small ones along Walls, bigger at Gates), a searchlight
   sweeping ahead of every Pulse Turret's gun as it turns (`drawSearchlight`), and bots' drop shadows lean left at dawn, right at dusk and
   fade at night (`todShadow`).
@@ -8852,8 +8853,8 @@ clouds' drift (`natureCloudTime`).
   `drawNeeded`). Only with **Menu background** on **Planet** (`menuBg` /
   `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows its scenes, dark under the title, the console and the rail, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
-- **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): 27 colonies, two of them at war (`war`: `mscWar` keeps the attack coming, and in the Murmur's the colony fires a nuclear missile on its own base 90 s in, `MSCWAR.nuke`), that were played by the computer for 14 to 26 minutes and saved (`art/menu/<id>.gz`, 20 to 50 KB
-  each, 780 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Sunlit Reef, The Giant Forest, The Geode, The Salt Mirror, Stormhold, Emerald Caldera and Orbital platforms. The camera drifts slowly along it while the scene stays, starting and ending at rest (`mscCam`).
+- **The scenes behind the menu** (`js/menuscenes.js`; **Menu background: Classic**, the default): 28 colonies, two of them at war (`war`: `mscWar` keeps the attack coming, and in the Murmur's the colony fires a nuclear missile on its own base 90 s in, `MSCWAR.nuke`), that were played by the computer for 14 to 26 minutes and saved (`art/menu/<id>.gz`, 20 to 50 KB
+  each, 805 KB together, written by `tools/menu-scenes.js`), each with its own slow camera path, hour and weather: the Rust twice, every other region once (the Hollow too), three places on Ithaca I, The Gray Sound, Under the Ice, The Sunlit Reef, The Giant Forest, The Geode, The Salt Mirror, Stormhold, Emerald Caldera, Blackrock (its camera is in the caves: `mscView`, `ugShow`) and Orbital platforms. The camera drifts slowly along it while the scene stays, starting and ending at rest (`mscCam`).
   Most show a landmark. The game in a scene plays on. After `MSCENE.stay` (3 minutes) the picture fades out and the next one in, 1.5 s each; the order is
   shuffled, kept on the device (`terrafall.menuscenes`), and no scene comes twice until all have been seen (`mscPick`). The next one is fetched, unpacked, baked (`bakeSteps`) and drawn once out of sight
   (`mscWarm`), a piece a frame, while the last picture fades, and if its file or pictures aren't here yet the old scene stays. The night pictures of its buildings and robots come before it does (`mscLit`). A first visit opens in the Rust by day (`mscEasy`), so it needs hardly more pictures than before; later scenes fetch their own map's
@@ -9142,6 +9143,7 @@ js/salt-orders-ui.js      ...its orders: Spread Out, Follow Trail, Break the Cru
 js/blackrock.js           Blackrock: the map with no surface, digging numbers, Listening Post, Blast Door, breaching charge (part of the simulation)
 js/bombtruck.js           ...the Bomb Truck and its blast (part of the simulation)
 js/blackrock-ai.js        ...how a rival plays it (part of the simulation)
+js/robot-lights.js        land robots' headlights, work lamps and tail lamps at night and in caves
 js/blackrock-ui.js        ...and how it looks: Glowcaps, the Listening Post, Blast Doors, the Bomb Truck
 js/cave-sounds.js         Sounds of digging, a cave-in and the Bomb Truck
 js/stormhold.js           Stormhold: the map, decks, giant waves, legs, lightning and calm spells (part of the simulation)

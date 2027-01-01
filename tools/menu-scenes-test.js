@@ -4,6 +4,7 @@
  *
  *   node tools/menu-scenes-test.js [port]   all of it, in about a quarter of an hour; the second part needs playwright (NODE_PATH) and serves the game itself on `port` (8691)
  *   node tools/menu-scenes-test.js --files  only the list, the files and the order: no browser;   --page  only the menu (--page=change,leave: these parts of it; scenes, change, leave, mine, lost, light, words)
+ *   --scenes=siege,blackrock   of the checks made for every scene, only these scenes' (to run them in several parts at once, each with its own port)
  *
  * In Node: the list makes sense; every scene has a file, which opens and plays on without a winner; its path lies on its map; the order (none twice until all
  * were seen, the first of a visit another than the last). In the page: every scene opens behind the menu, and its view is filled by the map on a phone, a 16:9 and a very wide
@@ -12,12 +13,13 @@
  */
 const fs = require('fs'), path = require('path'), http = require('http'), vm = require('vm');
 const T = require('./menu-scenes.js'), ROOT = path.join(__dirname, '..');
+const some = (process.argv.find((a) => a.startsWith('--scenes=')) || '').slice(9).split(',').filter(Boolean), named = (id) => !some.length || some.includes(id);
 let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : '  ' + JSON.stringify(x ?? ''))); if (!ok) fails++; };
 
 function files() {
   const { MENU_SCENES, MSCENE } = T.scenes(), G0 = T.sim(), ids = MENU_SCENES.map((e) => e.id);
   check('ids: all different, small letters, digits and dashes', new Set(ids).size === ids.length && ids.every((id) => /^[a-z0-9-]+$/.test(id)), ids);
-  for (const e of MENU_SCENES) {
+  for (const e of MENU_SCENES.filter((q) => named(q.id))) {
     let why = ''; try { T.options(G0, e.make); } catch (err) { why = err.message; }
     if (!(e.make.minutes >= 5)) why = 'make.minutes'; if (!e.name) why = 'name'; if (e.time && !(e.time in MSCENE.times)) why = 'time ' + e.time; if (e.weather != null && !(e.weather >= 0 && e.weather <= 1)) why = 'weather';
     if (!(e.path.length >= 2 && e.path.length <= 4 && e.path.every((q) => q.length === 3 && q[2] >= 20 && q[2] <= 70))) why = 'path: two to four points [x, y, zoom 20 to 70]';
@@ -26,7 +28,7 @@ function files() {
       const G = T.sim(), size = fs.statSync(T.file(e.id)).size; G.deserializeGame(T.read(e.id)); const S = G.S, t = S.time;
       check(`${e.id}: its file opens (${(size / 1024).toFixed(1)} KB)`, S.players[0].ai && S.winner < 0 && size < 100e3, { ai: !!S.players[0].ai, winner: S.winner, size });
       check(`${e.id}: made as its line says`, Math.abs(t - e.make.minutes * 60) < 1 && (!e.make.biome || S.settings.biome === e.make.biome) && G.SHAPE_PRESETS[S.settings.shape || 0].name === (e.make.shape || G.SHAPE_PRESETS[0].name), { minutes: t / 60, biome: S.settings.biome, shape: S.settings.shape });
-      check(`${e.id}: its path is on its map`, e.path.every(([x, y]) => x >= 0 && y >= 0 && x < S.W && y < S.H), [S.W, S.H]);
+      check(`${e.id}: its path is on its map`, e.path.every(([x, y]) => x >= 0 && y >= 0 && x < S.W && (S.brock ? y >= S.ug.k && y < S.ug.k + S.H : y < S.H)), [S.W, S.H]); // (Blackrock's is in the caves' rows)
       while (S.time < t + 45 && S.winner < 0) G.simStep(G.SIM_STEP); check(`${e.id}: it plays on`, S.winner < 0 && S.bots.some((u) => !u.dead));
     } catch (err) { check(`${e.id}: its file opens`, false, err.message); }
   }
@@ -81,16 +83,25 @@ async function page() {
 
   // Every scene, on screens of every shape.
   if (want('scenes')) {
-    for (const id of ids) {
+    for (const id of ids.filter(named)) {
       await open({ seen: but(id) }); const ok = await at('on'), v = await look(); check(`${id}: opens behind the menu`, ok && v.show === id && v.ai && v.opacity === 1 && v.clean === 2, v);
       const out = await p.evaluate(() => { // (R.w and R.h for each screen, the whole path)
-        const w = R.w, h = R.h, bad = []; for (const [a, b] of [[390, 844], [844, 390], [768, 1024], [1366, 768], [1920, 1080], [2560, 1080], [3440, 1440]]) { R.w = a; R.h = b; for (let u = 0; u <= 1; u += 0.05) { const c = mscView(MSC.show, u), x = a / 2 / c.z, y = b / 2 / c.z; if (!S.orb && (c.x - x < 0 || c.y - y < 0 || c.x + x > S.W || c.y + y > S.H) || !(c.z >= 8 && c.z <= 80)) { bad.push([a, b, u, c]); break; } } } R.w = w; R.h = h; return bad;
+        const w = R.w, h = R.h, bad = []; for (const [a, b] of [[390, 844], [844, 390], [768, 1024], [1366, 768], [1920, 1080], [2560, 1080], [3440, 1440]]) { R.w = a; R.h = b; for (let u = 0; u <= 1; u += 0.05) { const c = mscView(MSC.show, u), x = a / 2 / c.z, y = b / 2 / c.z, top = S.brock ? S.ug.k : 0; if (!S.orb && (c.x - x < 0 || c.y - y < top || c.x + x > S.W || c.y + y > top + S.H) || !(c.z >= 8 && c.z <= 80)) { bad.push([a, b, u, c]); break; } } } R.w = w; R.h = h; return bad;
       }); check(`${id}: its view stays inside the map on every screen (over Orbital platforms it may look past the edge)`, !out.length, out);
       const pan = await p.evaluate(() => { // (how far the picture moves, in pixels, in every second it shows)
         const c0 = { ...R.cam }, at = (t) => { mscCam(MSC.show, t); return [R.cam.x * R.cam.z, R.cam.y * R.cam.z, R.cam.x, R.cam.y, R.cam.z]; }; let p = at(0), most = 0, far = 0;
         for (let t = 1; t <= 183; t++) { const q = at(t), d = Math.hypot(q[2] - p[2], q[3] - p[3]) * q[4]; most = Math.max(most, d); far += d; p = q; } Object.assign(R.cam, c0); return { most: +most.toFixed(1), mean: +(far / 183).toFixed(1) };
       }); check(`${id}: the camera drifts, slowly`, pan.mean > 0.3 && pan.most < 12, pan); if (process.argv.includes('--pan')) console.log(id, JSON.stringify(pan)); clean(id);
     }
+  }
+
+  // Blackrock is seen below ground; the scene after it, and a game begun from it, from above.
+  if (want('scenes') && named('blackrock')) {
+    await open({ seen: but('blackrock') }); await at('on'); const below = await p.evaluate(() => R.ug); await p.evaluate(() => fast());
+    await until(() => MSC.phase === 'on' && MSC.show && MSC.show.id !== 'blackrock'); const above = await p.evaluate(() => [MSC.show.id, R.ug || 0, R.cam.y < S.H]);
+    check('blackrock: its view is in the caves, and the next scene is seen from above', below === 1 && above[1] === 0 && above[2], [below, above]);
+    await open({ seen: but('blackrock') }); await at('on'); await p.evaluate(() => startNewGame()); await until(() => UI.inGame && !!R.map); const game = await p.evaluate(() => [!!S.brock, R.ug || 0, R.cam.y < S.H]);
+    check('blackrock: a game begun from it is seen from above', !game[0] && !game[1] && game[2], game); clean('after blackrock');
   }
 
   // From one to the next.

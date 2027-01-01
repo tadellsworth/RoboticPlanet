@@ -27,7 +27,7 @@ function drawSpecial(ctx, u, x, y, z) {
   u.face = face; // (only while these are drawn, and put back whatever happens: it is part of the game)
   try {
     drawBotShadow(ctx, u, x, y, size * 0.44, size * 0.3);
-    if (art) { drawArt(ctx, art, x, y, size, face); drawDriveOverlays(ctx, u, x, y, size); } else spHull(ctx, u, x, y, size, K);
+    if (art) { drawArt(ctx, art, x, y, size, face); botWorkLights(ctx, u, art, x, y, size, face); drawDriveOverlays(ctx, u, x, y, size); } else spHull(ctx, u, x, y, size, K);
   } finally { u.face = f0; }
   const c = Math.cos(face), s = Math.sin(face), gx = x + c * size * K.at, gy = y + s * size * K.at, night = TOD.active ? TOD.state.headlights : 0, q = u.sp || {};
   if (night > 0.02) spLamps(ctx, x, y, size, face, K, night);

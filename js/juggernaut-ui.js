@@ -40,12 +40,12 @@ function drawJugg(ctx, u, x, y, z) {
   const night = TOD.active ? TOD.state.headlights : 0, ch = Math.cos(j.h), sh = Math.sin(j.h);
   jugShadow(ctx, hull, x, y, size, j.h, z * 0.34, 1.25);
   if (night > 0.02 && typeof spLamps === 'function') spLamps(ctx, x, y, size, j.h, { front: 0.36, wide: 0.085 }, night);
-  drawArt(ctx, hull, x, y, size, j.h);
+  drawArt(ctx, hull, x, y, size, j.h); botWorkLights(ctx, u, hull, x, y, size, j.h);
   // the turret: back a little for a moment after each shot, its shadow on the hull
   const since = S.time - j.gt, ago = since >= JUGG.gun.gap ? since - JUGG.gun.gap : since, kick = ago >= 0 && ago < 0.7 ? K.kick * (ago < 0.06 ? ago / 0.06 : 1 - (ago - 0.06) / 0.64) : 0, ca = Math.cos(j.a), sa = Math.sin(j.a);
   const px = x + ch * z * K.at, py = y + sh * z * K.at, tx = px + ca * z * (K.fwd - kick), ty = py + sa * z * (K.fwd - kick);
   jugShadow(ctx, tur, tx, ty, z * K.turret, j.a, z * 0.09, 1.3);
-  drawArt(ctx, tur, tx, ty, z * K.turret, j.a);
+  drawArt(ctx, tur, tx, ty, z * K.turret, j.a); botWorkLights(ctx, u, tur, tx, ty, z * K.turret, j.a);
   jugBars(ctx, u, x, y, z);
 }
 /** While its art loads: a dark hull with its team's strips, and the gun. */

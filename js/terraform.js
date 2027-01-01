@@ -797,7 +797,7 @@ function drawGrader(ctx, u, sx, sy, s) {
     const L = ART[`grader-load-${n}`];
     if (L) drawArt(ctx, L, x, y, size, a);
   }
-  drawArt(ctx, art, x, y, size, a);
+  drawArt(ctx, art, x, y, size, a); if (rendered) botWorkLights(ctx, u, art, x, y, size, a);
   if (rendered && !work) drawDriveOverlays(ctx, u, x, y, size);
   if (!saver) {
     // Clods and dust thrown off the blade.
