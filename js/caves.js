@@ -709,6 +709,10 @@ function wkWhy(p, list, wide) {
 function wkGo(u, t, s, dt, text) {
   const W = S.W;
   if (botTile(u) === s && Math.abs(u.x - (s % W) - 0.5) + Math.abs(u.y - ((s / W) | 0) - 0.5) <= 0.2) { u.vel = 0; u.path = null; delete t.went; return true; }
+  if (!u.path && botTile(u) === s) { // (on the tile but off its middle, pushed by another robot: no route to drive, so it edges over)
+    const x = (s % W) + 0.5, y = ((s / W) | 0) + 0.5, d = Math.sqrt(dist2(u.x, u.y, x, y)), v = Math.min(d, 0.6 * dt);
+    u.x += ((x - u.x) / d) * v; u.y += ((y - u.y) / d) * v; u.vel = 0; return false;
+  }
   if (!u.path) {
     if (!t.went) { t.went = 1; if (goTo(u, s % W, (s / W) | 0)) return false; }
     u.task = null; u.vel = 0; u.bStat = undefined;

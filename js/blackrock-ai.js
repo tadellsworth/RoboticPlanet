@@ -19,7 +19,7 @@ const BROCK_AI = {
   truck: { look: 10, army: 8, close: 2.6, least: 8, last: 5, after: 200, gap: 0.7 }, // the Bomb Truck: seconds between looks for a target; warbots at home before it goes; how close it drives; what a blast must be worth there, and on the way; for how long after one a storm makes do with less, and with what part of it
   bold: 2000, dare: 0.65, // seconds in which the army it wants for that falls by all of its enemy's, and to what part of it at the least
   late: { lead: 1200, nerve: 1800, over: 1200, less: 0.4, all: 1500 }, post: 90, // seconds from which a smaller lead will do, and less than all a storm takes; over how many it falls; by how much; from when a storm takes every garrison. Tiles of floor from which a cave has room for two Outposts, not one
-  scout: { from: 420, every: 20, army: 5, trip: 120, again: 200 }, // a warbot sent to look into a cave: from when, seconds between looks, warbots it keeps first, seconds it has, seconds before it looks there again
+  scout: { from: 420, every: 30, lost: 60, army: 5, trip: 120, again: 200 }, // a warbot sent to look into a cave: from when, seconds between looks, and more after one is lost, warbots it keeps first, seconds it has, seconds before it looks there again
   lost: 240, seen: 8, // a dig its Tunneler was destroyed at waits this long; tiles an enemy near a face keeps it away
   stall: 120, drive: 90, refuse: 150, near: 7, // a dig without Fuel; a drive's longest; a cave no route was found to; tiles round a mouth that count as held
 };
@@ -48,6 +48,10 @@ function brockScout(p, A) {
   if (A.sc) {
     const u = getE(A.sc.u);
     if (u && !u.dead && ugKnows(p, S.ug.c[A.sc.c - 1]) < 3 && S.time - A.sc.t < K.trip) return;
+    if (!u || u.dead) { // (lost on the way: a longer wait, and a second one lost had seen where the way goes)
+      const k = `l${A.sc.c}`; A.no[k] = (A.no[k] || 0) + 1; A.sct = Math.round(S.time) + K.lost;
+      if (A.no[k] >= 2) ugLearn(p, S.ug.c[A.sc.c - 1]);
+    }
     recallRally(A.sc.r); delete A.sc; return;
   }
   if (S.time < K.from || S.time - (A.sct || 0) < K.every || S.players[p].homeCall > S.time || brockArmy(p) < K.army) return;

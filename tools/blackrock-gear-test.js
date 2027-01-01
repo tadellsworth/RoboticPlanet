@@ -117,6 +117,12 @@ check('a Nuclear Silo builds one Bomb Truck at a time; no Foundry does', !b.ban 
 check('it needs an extra large tunnel', b.far0 > 4 && b.far1 < 2, b);
 check('set off in a tunnel, it takes what is near and the tunnel falls in, with radiation; those near it were told', b.seen && !b.why && b.gone && b.caved && b.shut && b.rad === 1 && b.same, b);
 check('destroyed, it goes off too: a Command Base there is left almost destroyed, the roof falls', b.base[0] === false && b.base[1] <= 2 && b.base[3] < b.base[2] && b.fall > 10 && b.still && b.same2, b);
+// A paused dig goes on from wherever on its tile the Tunneler was pushed to.
+const pz = run(`${NEW}
+  const C = first(); dig(C, 0); step(600, () => S.tunnels && mine() && mine().d >= 4); const T = mine(), d0 = T.d, pause = applyOrder(0, 'boreStop', [tn.id]); step(1); const was = !!tn.task;
+  const at = wkStand(T, wkFace(T, 0), 0); tn.path = null; tn.x = (at % W) + 0.15; tn.y = ((at / W) | 0) + 0.8; const why = applyOrder(0, 'bore', [tn.id, [T.p[0]], 0]).why; step(40, () => T.d > d0); return { d0, d: T.d, was, why, pause, stat: tn.bStat, task: tn.task };
+`);
+check('a paused dig goes on, however its Tunneler stands on its tile', pz.d > pz.d0 && !pz.was && !pz.why, pz);
 // A Mortar Pit never hits what is in a dug tunnel, and aims at nobody in a cave its owner hasn't found.
 const mp = run(`${NEW}
   const C = first(); dig(C, 0); step(2000, () => S.tunnels && mine() && mine().op); step(20); const T = mine(), f = wkFloor(T, T.p.length >> 1), cy = C.y + S.ug.k, out = {};
