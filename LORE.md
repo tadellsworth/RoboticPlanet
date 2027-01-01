@@ -62,6 +62,7 @@ The owner's call, Dec 23, 2026: the game says plainly that the planet is being t
 - **The Salt Mirror.** The Salt Mirror was a sea before it dried. What is left is a crust of salt under an inch of water, so still that from orbit it shows the Ring twice. The first robot to cross it found a trail and followed it. The trail was its own.
 - **The Sunlit Reef.** The Pathfinder let Earth's fish go in every sea it charted. Most of those seas were cold. The Warm Sea was not. The survey filed the reef as "coastal hazard, minor" and moved on. In seventy years no one has corrected the entry.
 - **Stormhold.** The storm in the Long Sea has no name on the charts, because the surveyors expected it to end. The Accord built platforms under it anyway, for colonists who would come by ship. The lamps were lit for them. Something still changes the bulbs.
+- **Blackrock.** The survey filed Blackrock as "solid, no value." Then the Carriers' drills broke through into the first cavern, and into the next. Somebody had to go and see how far it went. Four colonies did. None of them told the others.
 - **Corvane.** The star flares often. The flares drain batteries across the planet.
 
 | Region | Terrain | Note |

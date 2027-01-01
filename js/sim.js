@@ -28730,7 +28730,7 @@ function packCrawler(b) {
 const BASE_MOVE = { pack: 8, set: 8, calm: 12, retry: 4 };
 
 /** Why a game on map type `shape` can't have it, in a few words ('' if it can). */
-function baseMoveWhy(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return P.ocean || P.stilts || P.asteroids || P.orbital || P.graveyard || P.vfleet ? 'Not on this map' : ''; }
+function baseMoveWhy(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return P.ocean || P.stilts || P.rock || P.asteroids || P.orbital || P.graveyard || P.vfleet ? 'Not on this map' : ''; }
 /** Is it on in this game? */
 function baseMoveOn() { return !!(S && S.settings && S.settings.moveBase === true); }
 /** Colony p's Command Base on the move (its entry in S.mcb), or null. */

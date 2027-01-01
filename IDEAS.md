@@ -648,6 +648,8 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
 - **Stormhold** (the owner's idea, Dec 27 2026; built Dec 28 and 29, look A, Slate Storm): README, *Stormhold*, and How to play. Plan page: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4.
+- **Blackrock** (the owner's idea, Dec 30 2026; built, look A, White Vein): README, *Blackrock*, and How to play. Plan page: https://claude.ai/artifact/9SrHiV5CfLiugzEJDEQU75. Saved for later: darkness that matters (robots and buildings see only where there is light), gas pockets a dig can open, old vaults to find.
+- **Lights on every land unit**, at night and underground, as the Tunneler has (the owner, Dec 31 2026).
   Open: seabirds and a whale (the owner picks their looks).
 - **The Sunlit Reef** (from the first three undersea ideas; built Dec 30 2026, look A, Coral Garden: "Do your recs for all. Do coral garden look"): README, *The Sunlit Reef*, and
   How to play. Plan page: https://claude.ai/artifact/8CwuZZEkVEDVXas891yJyc. The owner asked for "lots of pretty sea life on this one, make it a work of art": it is only drawn, never part of a rule.

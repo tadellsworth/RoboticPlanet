@@ -75,7 +75,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground onthemove liesunder hollow forms seedvault underbloom livefire ruins dam border holdline keepstime harrowhunt lantern supply darkmap standing motorpool titanium juggernaut earthshaker convoy sealanes siege voidfleet greysound underice sunlitreef giantforest geode salt stormhold chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground onthemove liesunder hollow forms seedvault underbloom livefire ruins dam border holdline keepstime harrowhunt lantern supply darkmap standing motorpool titanium juggernaut earthshaker convoy sealanes siege voidfleet greysound underice sunlitreef giantforest geode salt stormhold blackrock chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 // Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
@@ -199,8 +199,12 @@ const controls = [
   ['stormhold', 2, ['Build (B)', 'Defend (4)', 'Lightning Rod (L)', 'Lay road (R)'], ["#build-tabs [data-g='defend']", ".bcard[data-t='rod']", '#sh-layroad']],
   ['stormhold', 3, ['Giant wave', 'Take Cover'], ['#storm-cover']],
   ['stormhold', 4, ['Destroyers', 'Shoot Legs'], ['#sel-legs']],
+  ['blackrock', 1, ['Tunneler', 'Survey (V)'], ['#sh-survey']],
+  ['blackrock', 2, ['Tunneler', 'Bore (B)', 'Enter'], ['#sh-bore', '#banner-ok']],
+  ['blackrock', 3, ['Build (B)', 'Terraform (6)', 'Cave in (V)'], ["#build-tabs [data-g='terra']", ".bcard[data-tf='cave']"]],
+  ['blackrock', 4, ['Bomb Truck', 'right-click', 'Detonate'], ['#sh-boom']],
 ];
-const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/armies.js') + read('js/territories-ui.js') + read('js/tunnel.js') + read('js/hubs-ui.js') + read('js/ocean-ui.js') + read('js/ocean-subs-ui.js') + read('js/ocean-squid-ui.js') + read('js/ocean-hide-ui.js') + read('js/forest-orders-ui.js') + read('js/stormhold-orders-ui.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
+const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/armies.js') + read('js/territories-ui.js') + read('js/tunnel.js') + read('js/hubs-ui.js') + read('js/ocean-ui.js') + read('js/ocean-subs-ui.js') + read('js/ocean-squid-ui.js') + read('js/ocean-hide-ui.js') + read('js/forest-orders-ui.js') + read('js/stormhold-orders-ui.js') + read('js/blackrock-ui.js') + read('js/bombtruck.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
 // (Standing Orders' Raid and behaviour goals: the panel makes those buttons from lists, so their ids are checked here.)
 for (const id of ['ag-order-raid', 'ag-ret-50', 'ag-st-agg', 'ag-st-hold']) assert.ok(/ag-order-\$\{k\}|ag-ret-\$\{v\}|ag-st-\$\{v\}/.test(uiSource), `the group panel makes ${id}`);
 {

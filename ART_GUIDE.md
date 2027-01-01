@@ -5396,7 +5396,16 @@ The owner's pick of three looks: **A, Sky Mirror**, white salt in wide plates un
 and the reflections of robots and buildings go over it. The map has an evening of its own, rose and violet (`salt` in `DUSK_BIOMES`, js/sunset.js), and at night the
 water shows the stars and the Ring.
 
-To make the art again: `renderer/tools/render_salt.sh ../art/salt` (about ten minutes; `renderer/b/salt.js`, `renderer/terrain/terrain_salt.py`). It also ins### Stormhold: Slate Storm (installed, Dec 29 2026)
+To make the art again: `renderer/tools/render_salt.sh ../art/salt` (about ten minutes; `renderer/b/salt.js`, `renderer/terrain/terrain_salt.py`). It also installs it.
+
+### Blackrock: White Vein (installed, Dec 31 2026)
+
+Coal-black rock with white quartz veins over a pale gray grit floor, the owner's pick of three looks. `art/caves/vein-*` is the rock, its foot and the floor
+(`renderer/terrain/terrain_blackrock.py`); rubble there is black and gray with a few white stones (`ugRubble`). `art/blackrock` holds the Listening Post, the Blast Door
+(two ways it can face, four steps of opening), four Glowcap groves (`renderer/blend/blackrock.py`) and the Bomb Truck, design A, Canisters (`renderer/blend/bombtruck.py`).
+Glowcaps give a soft light of their own.
+
+### Stormhold: Slate Storm (installed, Dec 29 2026)
 
 The owner's pick of three looks: **A, Slate Storm**, wet gray steel decks and warm lamps on a slate gray sea. Modeled and rendered in Blender (`renderer/blend/storm.py`,
 `renderer/blend/storm_game.py`). Loaded for this map alone (`ensureStormArt`).
@@ -5418,8 +5427,6 @@ The owner's pick of three looks: **A, Slate Storm**, wet gray steel decks and wa
 and night have a grade of their own (`stormGrade`).
 
 To make the art again: `python renderer/blend/storm_game.py jobs` lists the pictures, `render <work> <job…>` makes them (about an hour, four at once), `install <work>` puts them in the game.
-
-talls it.
 
 ### The Salt Mirror: the flamingos and the shrimp (installed, Dec 26 2026)
 

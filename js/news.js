@@ -18,6 +18,14 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
+  { at: '2027-01-01', when: 'January 1', title: 'Blackrock, a war under the ground', items: [
+    ['A new map: Blackrock', 'Each colony, two to four, starts sealed in its own cavern under the ground. Survey the rock to find hidden caves, dig to them, and stop your rivals from digging to you.', { card: 'blackrock', name: 'Blackrock', line: 'A war under the ground, with no surface' }],
+    ['The Bomb Truck', 'On Blackrock with Nuclear race on, a Nuclear Silo builds a truck that carries the bomb. Everything within 4 tiles of the blast is destroyed and the roof falls in.', 'small'],
+    ['Listening Posts and Blast Doors', 'On Blackrock a Listening Post hears digging and marching within 18 tiles. A Blast Door shuts a tunnel to enemies.', 'small'],
+    ['Breach', 'On Blackrock a Tunneler can blow open the last 3 tiles of its dig at once.', 'small'],
+    ['Glowing mushrooms and rivers', 'Some caves on Blackrock have Glowcaps, which Harvesters cut for Fiber, or a river to pump Water from.', 'small'],
+    ['A new mission: Blackrock', 'Find a cave, dig to it, collapse an enemy tunnel and destroy a fort with a Bomb Truck. It is in the War chapter.', 'small'],
+  ] },
   { at: '2026-12-31', when: 'December 31', title: 'The Earthshaker, and a richer Underway', items: [
     ['The Earthshaker', 'Kill the Harrow in the Underway and truck its core home. A Core Works builds it into a giant that slams the ground and walks through Walls.', { card: 'earthshaker', name: 'Earthshaker', line: 'Built from a Harrow\'s core' }],
     ['Defend an area', 'A new goal for commanders. Click the middle of a circle and then its edge, or hold and drag to draw any shape. The army guards what is inside.', 'small'],

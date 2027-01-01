@@ -50,6 +50,15 @@ const CARDS = {
     camp(0, 18, 62, 5, ['smelter', 'foundry', '', 'fab'], ['generator', '', 'charger', 'depot']); camp(0, 24, 62, 5, ['', 'lab', '', 'barracks'], ['generator', 'outpost']);
     crew('warbot', 22, 52.6, 8, { cols: 4, face: -Math.PI / 2 });
   } },
+  'blackrock': { map: 'Blackrock', x: 34, y: 170.5, wide: 22, run: 2, set: () => {
+    for (const c of S.ug.c) { c.kn[0] = 3; c.op = 1; }
+    const H = S.ug.c[S.brock.homes[0] - 1], C = S.ug.c[2], T = brockReady(0, H, C, 1), e = T.p[T.p.length - 1], W = S.W, ex = e % W, ey = (e / W) | 0;
+    window.CARD_AT = [ex + 1.5, ey];
+    for (let y = ey - 3; y <= ey + 1; y++) for (let x = ex - 5; x <= ex + 1; x++) S.res[tIdx(x, y)] = 0;
+    for (const [x, y] of [[ex - 2, ey - 1], [ex - 1, ey - 1], [ex - 2, ey], [ex - 1, ey], [ex + 2, ey - 5], [ex + 3, ey - 5], [ex + 3, ey - 4], [ex + 2, ey - 4]]) { const t = tIdx(x, y); if (S.terrain[t] === T_GROUND) { S.res[t] = R_STALK; S.amt[t] = RES[R_STALK].amount; S.brock.grove.push(t); } }
+    crew('tunneler', ex - 1.5, ey - 4, 1, { rag: 0, face: -2.6 }); crew('warbot', ex + 0.6, ey - 2.2, 6, { cols: 2, gap: 0.95, face: -2 });
+    const m = T.p[T.p.length - 4]; crew('bombtruck', (m % W) + 1, ((m / W) | 0) + S.ug.k + 1, 1, { rag: 0, face: -2.4 });
+  } },
   'hollowgate': { map: 'Hollowgate', biome: 'jungle', x: 38.2, y: 38, wide: 20.6, hour: 209, run: 2, set: () => {
     road([39, 32], [39, 43]); for (const y of [34, 37.4, 41]) crew('truck', 39.7, y, 1, { rag: 0, face: -Math.PI / 2 }); crew('hauler', 39.3, 35.6, 2, { cols: 1, gap: 3.4, rag: 0, face: Math.PI / 2 });
     camp(0, 34, 43, 10, ['mine', 'smelter', '', 'foundry', '', '', 'fab', '', 'outpost'], ['generator', '', 'mine']); camp(0, 36, 33, 8, ['farm', '', '', '', 'outpost', 'farm'], ['', 'depot']);

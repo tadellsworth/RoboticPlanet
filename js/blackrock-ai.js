@@ -18,6 +18,7 @@ const BROCK_AI = {
   farm: { from: 150, look: 8, per: 7, most: 6, each: 2, least: 12 }, // Bio Farms: from when, seconds between looks, robots a farm keeps, farms at most and to a lamp; open tiles a lamp wants
   truck: { look: 10, army: 8, close: 2.6, least: 8, last: 5 }, // the Bomb Truck: seconds between looks for a target; warbots at home before it goes; how close it drives; what a blast must be worth there, and on the way
   bold: 2000, dare: 0.65, // seconds in which the army it wants for that falls by all of its enemy's, and to what part of it at the least
+  late: { lead: 1200, nerve: 1800, over: 1500, less: 0.4 }, // seconds from which a smaller lead will do, and less than all a storm takes; over how many it falls; by how much
   lost: 240, seen: 8, // a dig its Tunneler was destroyed at waits this long; tiles an enemy near a face keeps it away
   stall: 120, drive: 90, refuse: 150, near: 7, // a dig without Fuel; a drive's longest; a cave no route was found to; tiles round a mouth that count as held
 };
@@ -74,6 +75,11 @@ function brockFarms(p, A, L) {
 }
 
 /** Warbots of colony q. */
+/** 0 early in a game, 1 late: its armies are cut off and even, so the longer a game goes the smaller a lead a storm of a Command Base takes (aiMarch). */
+function brockLate(from, over) { return clamp((S.time - from) / over, 0, 1); }
+/** The army it wants, against one of n, before it goes for a Command Base; and the part of what a storm takes that it settles for. */
+function brockLead(n) { const k = brockLate(BROCK_AI.late.lead, BROCK_AI.late.over); return n * (1.5 - 0.45 * k) + 4 * (1 - k); }
+function brockNerve() { return 1 - BROCK_AI.late.less * brockLate(BROCK_AI.late.nerve, BROCK_AI.late.over); }
 function brockArmy(q) { return aiArmyOf(q); }
 /** The caves with floor rival p's robots can drive to from its Command Base. */
 function brockMine(p) { const z = homeZone(p); return S.ug.c.filter((c) => !c.deep && ugTiles(c).some((t) => S.zone[t] === z)); }

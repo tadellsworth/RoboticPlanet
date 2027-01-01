@@ -7116,7 +7116,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     return Math.max(g, r);
   };
   let tgt = null, spot = null, size = 0, bs = Infinity, hard = null, hs = Infinity, storm = false, over = 0; // (`over`: how many more it has than a storm of the base takes)
-  const strong = S.victory !== 'uplinks' && army >= enemyArmy * 1.5 + 4;
+  const strong = S.victory !== 'uplinks' && army >= (S.brock ? brockLead(enemyArmy) : enemyArmy * 1.5 + 4);
   // The last fight of a free-for-all (three or four colonies, one rival left): a storm of a crushed rival draws on every
   // garrison, front forts, Keeps and the Command Bases it took too (its own keeps its home guard). The colony that won
   // the earlier fights holds two or three colonies' forts, nearly all of them in reach of the last rival and each
@@ -7133,7 +7133,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     const sp = spare(p, { x: by.i, y: by.j }, allIn ? 'storm' : 'flag', wave);
     const rpS = sharp && aiRoutePrice(p, by.i, by.j);
     if (rpS && rpS.later) return true; // (next think: AI_LATER)
-    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k) + lane, rpS ? rpS.need(k) : 0, meet) * (sov ? aiSovMargin(p, eb) : sharp ? AI_LOOK.margin : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
+    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k) + lane, rpS ? rpS.need(k) : 0, meet) * (sov ? aiSovMargin(p, eb) : sharp ? AI_LOOK.margin : 1) * (S.brock ? brockNerve() : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
     let n = Math.min(wave ? AI_WAVE.most : 30, sp.n), g = takeS(aiShieldsIn(sp, n)); // (a wave: everyone)
     // (A base that takes more than 30: the storm is as big as that and two more, when it can gather them. It used to
     // stop at 30 whatever the base took, so a base behind enough guns could never be stormed, and the rival marched

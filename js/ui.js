@@ -1124,7 +1124,7 @@ function advTweaks() {
   const m = UI.menu, vs = m.mode === 'versus', horde = m.mode === 'horde', gwar = gwarOn(), mps = !!UI.mpSetup, rnd = m.shapeRnd, sh = m.shape || 0, SH = rnd ? {} : SHAPE_PRESETS[sh] || {}, cpus = menuCpuSlots();
   const own = (k, d) => (gwar && GWAR[k] !== undefined ? GWAR[k] : d), low = (n) => (/^(Great|Bloom|Ring|Carrier)/.test(n) ? n : n[0].toLowerCase() + n.slice(1));
   const sw = (id, k, name, d, why) => ({ row: id + '-row', v: m[k] ? 1 : 0, def: own(k, d), why, say: (v) => (v ? name : 'No ' + low(name)), put: (v) => { m[k] = v; } });
-  const on = 'Not on this map', space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sea = !!SH.ocean, bare = sea || !!SH.stilts, sky = horde ? 'Not in Horde' : bare ? on : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
+  const on = 'Not on this map', space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sea = !!SH.ocean, bare = sea || !!SH.stilts, still = bare || !!SH.rock, sky = horde ? 'Not in Horde' : still ? on : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
   const ev = (id, k, name, no) => sw(id, k, name, 1, no || (m.events ? '' : 'Needs events on')); // (Planetary events' four)
   const mur = murmurLevelOk(SH.murmur) ? SH.murmur : 'active';
   return [
@@ -1143,18 +1143,18 @@ function advTweaks() {
     { row: 'm-upg-row', v: menuUpgrades(), def: upgradesDefault(vs ? 'versus' : 'colony'), why: '', say: (v) => ({ off: 'No upgrades', lab: 'Upgrades: Lab only', full: 'Full upgrades' }[v]), put: (v) => { m.upgrades[vs ? 'versus' : 'colony'] = v; } },
     sw('m-nuke', 'nuke', 'Nuclear race', 1, bare ? on : ''),
     sw('m-mega', 'mega', 'Megastructures', 1, bare ? on : ''),
-    sw('m-events', 'events', 'Planetary events', 0, bare ? on : ''),
-    ev('m-carrier', 'carrier', 'Carrier drop', space || bare || SH.hollow ? on : ''),
+    sw('m-events', 'events', 'Planetary events', 0, still ? on : ''),
+    ev('m-carrier', 'carrier', 'Carrier drop', space || still || SH.hollow ? on : ''),
     ev('m-eclipse', 'eclipse', 'Ring eclipse', !rnd && noSkiesWhy(sh) ? on : ''),
-    ev('m-flood', 'flood', 'Flood season', space || bare || SH.hollow || SH.islands || SH.world ? on : ''),
-    ev('m-bloomtide', 'bloomtide', 'Bloom tide', bare ? on : gwar || (!m.biomeRnd && BIOME_ORDER[m.biome || 0] !== 'alien') ? 'The Bloom only' : ''),
+    ev('m-flood', 'flood', 'Flood season', space || still || SH.hollow || SH.islands || SH.world ? on : ''),
+    ev('m-bloomtide', 'bloomtide', 'Bloom tide', still ? on : gwar || (!m.biomeRnd && BIOME_ORDER[m.biome || 0] !== 'alien') ? 'The Bloom only' : ''),
     { row: 'm-murmur-row', v: menuMurmurLevel(), raw: m.murmur, def: mur, why: horde ? 'Always Active in Horde' : menuMurmur() ? '' : !rnd && !murmurShape(sh) ? on : 'None on Argos', say: (v) => (v === 'off' ? 'No Murmur' : `${MURMUR_NAMES[v]} Murmur`), put: (v) => { m.murmur = v; } },
     sw('m-moving', 'moving', 'Moving night', 0, sky),
     sw('m-storms', 'storms', 'Local storms', 0, sky),
-    ...MOD_ORDER.map((k) => ({ row: `m-mod-${k}-row`, v: m.mods.includes(k) ? 1 : 0, def: 0, why: MODS[k].versus && !vs ? 'Versus only' : bare && k === 'dust' ? on : '', say: () => MODS[k].name, put: (v) => { m.mods = modList(m.mods.filter((x) => x !== k).concat(v ? k : [])); } })),
+    ...MOD_ORDER.map((k) => ({ row: `m-mod-${k}-row`, v: m.mods.includes(k) ? 1 : 0, def: 0, why: MODS[k].versus && !vs ? 'Versus only' : still && k === 'dust' ? on : '', say: () => MODS[k].name, put: (v) => { m.mods = modList(m.mods.filter((x) => x !== k).concat(v ? k : [])); } })),
     { row: 'm-daynight-row', v: menuTodMode(), raw: todStored(), def: 'cycle', why: sea ? 'Always night here' : '', note: menuSkies() && m.moving ? 'Cycle, with Moving night' : menuMurmurLevel() !== 'off' ? 'No Day with the Murmur' : '', say: (v) => (v === 'day' ? 'Always day' : 'Always night'), put: (v) => { if (todStored() !== v) setTodMode(v); } },
     { row: 'm-gfx-row', v: gfxStep(), def: 'auto', why: '', say: (v) => `${v[0].toUpperCase()}${v.slice(1)} graphics`, put: (v) => { if (gfxStep() !== v) setGfxStep(v); } },
-    { row: 'm-weather-row', v: weatherOn() ? 1 : 0, def: 1, why: sea ? on : '', say: () => 'No weather', put: (v) => { if (weatherOn() !== !!v) setWeatherOn(!!v); } },
+    { row: 'm-weather-row', v: weatherOn() ? 1 : 0, def: 1, why: sea || SH.rock ? on : '', say: () => 'No weather', put: (v) => { if (weatherOn() !== !!v) setWeatherOn(!!v); } },
   ];
 }
 

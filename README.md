@@ -460,7 +460,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 The Narrows, The Vale, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Sunlit Reef (two players, Medium or bigger; `reefMap` in js/ocean-reef.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Stormhold (two to four players, one size; `stiltMap` in js/stormhold.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Sunlit Reef (two players, Medium or bigger; `reefMap` in js/ocean-reef.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), The Salt Mirror (two players, Medium or Large; `saltMap` in js/salt.js), Stormhold (two to four players, one size; `stiltMap` in js/stormhold.js), Blackrock (two to four players, one size; js/blackrock.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: see The map picker below). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played; Dec 27 2026, for now: The Walking Factory, slot 26, its stand-in Passenger Town) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, The Narrows, Crossroads), because saves, saved planets, multiplayer
@@ -1594,6 +1594,21 @@ drawn, js/stormhold-orders-ui.js the buttons, panels and tips.
   teaches it. Saves: `stiltCheckSave`; `stiltHash` is in `hashState` on this map alone. `node tools/stormhold-test.js [part] [share]`. Art: `art/storm`, loaded for this map alone
   (`ensureStormArt`), the owner's pick, Slate Storm (ART_GUIDE.md).
 
+**Blackrock** (`SHAPE_PRESETS` `rock`, Special, under Underground, two to four players, one size (60 × 84 tiles for two, 96 × 96 for more), flat, `noRandom`,
+Capture or Domination; the owner's idea, rules and look (White Vein), Dec 30 2026) has no surface: every colony starts in a sealed cavern of the cave layer.
+js/blackrock.js (`BROCK`, its numbers; asked behind `S.brock`) holds the map and the rules, js/bombtruck.js the Bomb Truck (`BTRUCK`), js/blackrock-ai.js the rival
+(`BROCK_AI`), js/blackrock-ui.js what is drawn, js/cave-sounds.js the sound of digging, cave-ins and the Bomb Truck. The tunnels are js/caves.js's (`wk…`).
+- **The map**: the grid's surface rows are rock nobody sees, and everything lies in the cave rows below (`S.ug.k`). `homes` lists each colony's cavern. 15 caves for two players,
+  33 for more, mirrored. Deposits hold 2.5 times the surface's. Glowcaps (Fiber) and a river in some caves; a bridge is road over the water.
+- **Digging**: 12 s a tile (19 s and 2 Fuel extra large), Survey 25 tiles, a shaft down to the Underway 300 s and only from the middle cave or one next to it.
+- **What can't be built** (`brockOff`): aircraft, Missiles, ships, Flak Guns, Trade Posts and what needs the sky. **Only here** (`rock: true`): the Listening Post (`earpost`), the Blast Door (`blastdoor`),
+  the breaching charge (order `breach`) and the Bomb Truck (`bombtruck`, order `detonate`).
+- **The Murmur** nest in about one cave in five, at least 26 tiles from a home (`brockNests`).
+- **The rival** (`brockThink`, every 2 s): its Tunneler surveys, digs to the best cave, then toward an enemy once it has the army (`brockWar`); `brockLorry` has a way dug that is wide enough for a Bomb Truck,
+  `brockTruck` drives it. Armies here are cut off and even, so the lead it wants before it storms a Command Base falls with time (`brockLead`, `brockNerve`, asked by `aiMarch`).
+- **Where it is played**: Versus, online, Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or Contingency. The mission Blackrock (War)
+  teaches it. `node tools/blackrock-test.js`, `node tools/blackrock-gear-test.js`. Art: `art/blackrock` and `art/caves/vein-*` (ART_GUIDE.md).
+
 **Hollowgate** (`SHAPE_PRESETS` `caves`, Special, under Underground, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
 the size's (49 × 84 at Medium; an odd width, so there is a middle column to mirror about, and 1.45 times wider for four colonies), mirrored west to east
@@ -1677,7 +1692,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   building goes from ground out of sight at once, and roads and borders on seen ground show as they are now. Mission: *Into the Dark*. Tests:
   `tools/fog-test.js` (`play <seed> <minutes>` plays computers with and without), `tools/fog-e2e.js`.
 - **Moveable Command Base** (`settings.moveBase`, `BASE_MOVE` in js/sim.js; Custom Game → Advanced → Victory, off by default; Versus against the computer
-  only, never under the sea, in space or on Stormhold: `baseMoveWhy`). The orders `basePack(p)` (it packs up where it stands), `baseDrive(p, i, j)` (a right-click: the truck drives there and waits, `w` 1 then 2), `baseMove(p, i, j)` (it drives there and sets up; packs up first if it has to) and `baseSet(p)`. Placing it (`basego`) previews it under the pointer (`baseGhost`, by `baseSpot`: the very tile it will take). The building leaves the map
+  only, never under the sea, in space, on Stormhold or on Blackrock: `baseMoveWhy`). The orders `basePack(p)` (it packs up where it stands), `baseDrive(p, i, j)` (a right-click: the truck drives there and waits, `w` 1 then 2), `baseMove(p, i, j)` (it drives there and sets up; packs up first if it has to) and `baseSet(p)`. Placing it (`basego`) previews it under the pointer (`baseGhost`, by `baseSpot`: the very tile it will take). The building leaves the map
   (`b.away`, out of `S.buildings` and `S.bAt`, still in `S.byId` with its goods) and `BOTS.basetruck` takes its place; `S.mcb` holds each one on the move
   (`k` pack, drive or set), `players[p].moved` says the one move is used. Shots at either land on the truck (`baseTruckHit`); the truck lost, its colony is out
   (`eliminate(p, by, 'truck')`). A landing in a cave tells every rival of that cave (`c.kn` 3), so their attacks find it. The last way into its cave can't be
@@ -9106,6 +9121,11 @@ js/salt-life-ui.js        ...and its animals: flamingos that fly up when any rob
 js/flamingo-voice.js      ...and the flamingos' honks, feet and wings, worked out as they are needed (sound only)
 js/salt-ui.js             ...and how it looks: the salt, the sky in the water, trails, cracks and holes, reflections, its evening and night
 js/salt-orders-ui.js      ...its orders: Spread Out, Follow Trail, Break the Crust, the rows on robots' and Mortar Pits' panels, the tips
+js/blackrock.js           Blackrock: the map with no surface, digging numbers, Listening Post, Blast Door, breaching charge (part of the simulation)
+js/bombtruck.js           ...the Bomb Truck and its blast (part of the simulation)
+js/blackrock-ai.js        ...how a rival plays it (part of the simulation)
+js/blackrock-ui.js        ...and how it looks: Glowcaps, the Listening Post, Blast Doors, the Bomb Truck
+js/cave-sounds.js         Sounds of digging, a cave-in and the Bomb Truck
 js/stormhold.js           Stormhold: the map, decks, giant waves, legs, lightning and calm spells (part of the simulation)
 js/stormhold-ai.js        ...how a rival plays it (part of the simulation)
 js/stormhold-ui.js        ...and how it looks: the sea, decks, the wave, rain, lightning, a deck falling
@@ -9203,6 +9223,8 @@ tools/forest-e2e.js       The Giant Forest's buttons, clicked in the real game: 
 tools/geode-test.js       The Geode (js/geode.js): the map, its light, one beam, two, turning, blowing up, rivals, the mission, saves (the same way)
 tools/geode-e2e.js        The Geode's buttons, clicked in the real game: Turn Crystal, Shoot Crystal, the panels of a crystal and the Heart, a road onto a crystal
 tools/geode-life-e2e.js   ...and its moths and crabs: where they go, and that they never touch the game (Playwright)
+tools/blackrock-test.js   Blackrock (js/blackrock.js): the map for two to four, surveys, digging, the Underway, saves
+tools/blackrock-gear-test.js  ...the Listening Post, breaching charge, Blast Door, rivers and the Bomb Truck
 tools/stormhold-test.js   Stormhold (js/stormhold.js): the map, decks, waves, legs, lightning, rivals, the mission, saves (the same way)
 tools/salt-test.js        The Salt Mirror (js/salt.js): the map, hiding, trails, the crust, its three orders, rivals, the mission, saves (the same way)
 tools/salt-life-e2e.js    ...and its flamingos and shrimp: where they go, what sends them up, and that they never touch the game (Playwright)
