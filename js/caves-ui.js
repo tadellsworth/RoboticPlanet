@@ -529,7 +529,7 @@ function ugStill(V, ox, oy, z, k, w, h, low, rgb) {
   const fits = A.of === V && !zoom && A.w >= w && A.h >= h && A.x - ox * k > -1e-6 && A.y - oy * k > -1e-6 && A.x - ox * k + w < A.w + 1e-6 && A.y - oy * k + h < A.h + 1e-6;
   const nx = fits ? A.x : ox * k + m, ny = fits ? A.y : oy * k + m, nw = fits ? A.w : w + 2 * m, nh = fits ? A.h : h + 2 * m, s = k * z;
   const v0 = { x: -nx / s, y: -ny / s }, v1 = { x: (nw - nx) / s, y: (nh - ny) / s }, lamps = ugLamps(v0, v1).filter((l) => l.s && !l.day);
-  let sig = ''; for (const l of lamps) sig += `${l.x},${l.y},${l.r},${l.k},${l.c};`;
+  let sig = `${ugLook().key};`; for (const l of lamps) sig += `${l.x},${l.y},${l.r},${l.k},${l.c};`;
   if (fits && A.sig === sig) return A;
   Object.assign(A, { of: V, sig, z, k, x: nx, y: ny, w: nw, h: nh });
   if (A.c.width !== nw || A.c.height !== nh) { A.c.width = nw; A.c.height = nh; }
@@ -539,6 +539,12 @@ function ugStill(V, ox, oy, z, k, w, h, low, rgb) {
   if (V.areas) V.areas.forEach((p, n) => { if (n) { b.fillStyle = rgb(V.looks[n].rockAmb, 1); b.fill(p); } });
   for (const q of V.list) { if (q.c.deep || q.x1 < v0.x - 1 || q.x0 > v1.x + 1 || q.y1 < v0.y - 1 || q.y0 > v1.y + 1) continue; b.fillStyle = rgb((V.areas && q.looks.length > 1 ? V.looks[0] : q.L).amb, 1); b.fill(q.floorAll || q.path, 'evenodd'); if (V.areas && q.looks.length > 1) V.looks.forEach((l, n) => { if (n) { b.save(); b.clip(V.areas[n]); b.fillStyle = rgb(l.amb, 1); b.fill(q.floorAll || q.path, 'evenodd'); b.restore(); } }); }
   ugShine(b, lamps, low);
+  // (the rock's top, to be laid over the lamps that move: they reach the floor and the walls' faces, and never lie as shapes on the rock)
+  const O = A.o || (A.o = document.createElement('canvas')), L = ugLook(); if (O.width !== nw || O.height !== nh) { O.width = nw; O.height = nh; }
+  const r = O.getContext('2d'); r.setTransform(1, 0, 0, 1, 0, 0); r.clearRect(0, 0, nw, nh); r.setTransform(s, 0, 0, s, nx, ny);
+  const all = new Path2D(); all.rect(v0.x - 3, v0.y - 3, v1.x - v0.x + 6, v1.y - v0.y + 6); let any = false;
+  for (const q of V.list) if (q.x1 > v0.x - 3 && q.x0 < v1.x + 3 && q.y1 > v0.y - 3 && q.y0 < v1.y + 3) { all.addPath(q.floorAll || q.path); any = true; }
+  r.save(); if (any) { r.clip(all, 'evenodd'); r.translate(0, -L.h); r.clip(all, 'evenodd'); r.translate(0, L.h); } r.fillStyle = rgb(L.rockAmb, 1); r.fillRect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); r.restore();
   return A;
 }
 /** Grade the ground below: the dim of the cave, and every lamp's light on it as far as the walls let it. */
@@ -551,18 +557,39 @@ function ugLight(ctx, ox, oy, z, v0, v1) {
   const lamps = ugLamps(v0, v1);
   if (v0.y >= low) { dlLight(b, k, ox, oy, z, v0, v1, lamps); ugLay(ctx, B, w, h, k); return; } // (nothing but the deep cavern in view)
   const V = ugShapes(), lay = ugStill(V, ox, oy, z, k, w, h, low, rgb);
-  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'copy'; b.drawImage(lay.c, Math.round(ox * k - lay.x), Math.round(oy * k - lay.y)); b.setTransform(k * z, 0, 0, k * z, ox * k, oy * k);
+  const lx = Math.round(ox * k - lay.x), ly = Math.round(oy * k - lay.y);
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'copy'; b.drawImage(lay.c, lx, ly); b.setTransform(k * z, 0, 0, k * z, ox * k, oy * k);
   ugShine(b, lamps.filter((l) => !l.s || l.day), low);
-  b.globalCompositeOperation = 'source-over';
-  // The rock's top keeps its own dim light: lamps reach the floor and the walls' faces, and never lie as shapes on the rock.
-  b.globalCompositeOperation = 'source-over';
-  const all = new Path2D(); all.rect(v0.x - 3, v0.y - 3, v1.x - v0.x + 6, v1.y - v0.y + 6); let any = false;
-  for (const q of V.list) if (q.x1 > v0.x - 3 && q.x0 < v1.x + 3 && q.y1 > v0.y - 3 && q.y0 < v1.y + 3) { all.addPath(q.floorAll || q.path); any = true; }
-  b.save(); if (any) { b.clip(all, 'evenodd'); b.translate(0, -L.h); b.clip(all, 'evenodd'); b.translate(0, L.h); } b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); b.restore();
+  b.globalCompositeOperation = 'source-over'; b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(lay.o, lx, ly);
   dlLight(b, k, ox, oy, z, v0, v1, lamps);
-  ugLay(ctx, B, w, h, k);
+  ugLay(ctx, B, w, h, k, v1.y < low ? ugLit(V) : null, ox, oy, z);
 }
-function ugLay(ctx, B, w, h, k) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); ctx.restore(); }
+/** The light layer B laid over the screen: all of it, or only the boxes `lit` (ugLit). */
+function ugLay(ctx, B, w, h, k, lit, ox, oy, z) {
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true;
+  if (!lit) ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
+  else for (const q of lit) {
+    const x = Math.max(0, Math.floor((ox + q[0] * z) * k)), y = Math.max(0, Math.floor((oy + q[1] * z) * k)), a = Math.min(w, Math.floor((ox + q[2] * z) * k)), c = Math.min(h, Math.floor((oy + q[3] * z) * k));
+    if (a > x && c > y) ctx.drawImage(B, x, y, a - x, c - y, x / k, y / k, (a - x) / k, (c - y) / k);
+  }
+  ctx.restore();
+}
+/**
+ * Where the light changes anything, as boxes of tiles [x0, y0, x1, y1]: in and round the caves you know. Only if the rock's own light is all but full
+ * (Blackrock's is), so that leaving the rest of the rock as it is painted can't be seen; else null.
+ */
+function ugLit(V) {
+  if (V.lit !== undefined) return V.lit;
+  if (V.looks.some((l) => l.rockAmb.some((c) => c < 0.97))) return (V.lit = null);
+  const C = 4, W = S.W, on = new Set(), out = [], open = new Map();
+  for (const q of V.list) if (!q.c.deep) for (const t of q.tiles) { const i = t % W, j = (t / W) | 0; for (const y of [j - 2, j, j + 2]) for (const x of [i - 2, i, i + 2]) on.add(Math.floor(y / C) * 4096 + Math.floor(x / C) + 64); }
+  const rows = [...new Set([...on].map((v) => Math.floor(v / 4096)))].sort((a, b) => a - b);
+  for (const y of rows) { // (runs along each row of cells; one just like the run above it goes on down)
+    const l = [...on].filter((v) => Math.floor(v / 4096) === y).map((v) => v - y * 4096 - 64).sort((a, b) => a - b);
+    for (let n = 0; n < l.length;) { let m = n; while (l[m + 1] === l[m] + 1) m++; const key = l[n] + ',' + l[m], q = open.get(key); if (q && q[3] === y * C) q[3] += C; else { const r = [l[n] * C, y * C, (l[m] + 1) * C, y * C + C]; out.push(r); open.set(key, r); } n = m + 1; }
+  }
+  return (V.lit = out);
+}
 
 /* ------------------------------------------------------------------ each frame, below ground */
 
@@ -572,19 +599,29 @@ function ugInside(ox, oy, z) { return ox <= 0 && ox + S.W * z >= R.w && oy + S.u
 function ugOffMap(ctx, ox, oy, z) {
   if (ugInside(ox, oy, z) || dlAll(oy, z)) return;
   const L = ugMain(), rk = ugArt(L, 'rock'), many = !!ugShapes().at;
-  ctx.fillStyle = L.off; ctx.fillRect(0, 0, R.w, R.h);
-  if (!rk) return;
-  if (!R.ugPat || R.ugPat.img !== rk.img) R.ugPat = { img: rk.img, pat: ctx.createPattern(rk.img, 'repeat') };
-  const s = (4 * z) / rk.img.width;
-  if (R.ugPat.pat.setTransform) R.ugPat.pat.setTransform(new DOMMatrix([s, 0, 0, s, ox, oy]));
-  ctx.fillStyle = R.ugPat.pat; ctx.fillRect(0, 0, R.w, R.h); ctx.fillStyle = many ? UG_DEEP : L.deep; ctx.fillRect(0, 0, R.w, R.h);
+  const box = ugPast(ox, oy, z, 1);
+  if (!rk) { ctx.fillStyle = L.off; for (const q of box) ctx.fillRect(...q); return; }
+  // (four tiles of it, shade and all, as one small picture at the size it is shown)
+  const n = Math.max(8, Math.min(rk.img.width, Math.round(4 * z * R.dpr))), deep = many ? UG_DEEP : L.deep, P = R.ugPat && R.ugPat.img === rk.img && R.ugPat.n === n && R.ugPat.deep === deep ? R.ugPat : (R.ugPat = { img: rk.img, n, deep, c: (R.ugPat && R.ugPat.c) || document.createElement('canvas'), pat: null });
+  if (!P.pat) {
+    P.c.width = P.c.height = n; const x = P.c.getContext('2d');
+    x.fillStyle = L.off; x.fillRect(0, 0, n, n); x.drawImage(rk.img, 0, 0, n, n); x.fillStyle = deep; x.fillRect(0, 0, n, n);
+    P.pat = ctx.createPattern(P.c, 'repeat');
+  }
+  const s = (4 * z) / n;
+  if (P.pat.setTransform) P.pat.setTransform(new DOMMatrix([s, 0, 0, s, ox, oy]));
+  ctx.fillStyle = P.pat; for (const q of box) ctx.fillRect(...q);
+}
+/** What of the screen lies past the map's edge below ground (and `m` pixels inside it): up to four boxes [x, y, w, h]. */
+function ugPast(ox, oy, z, m) {
+  const x0 = clamp(ox + m, 0, R.w), x1 = clamp(ox + S.W * z - m, x0, R.w), y0 = clamp(oy + S.ug.k * z + m, 0, R.h), y1 = clamp(oy + (S.ug.k + S.H) * z - m, y0, R.h);
+  return [[0, 0, R.w, y0], [0, y0, x0, y1 - y0], [x1, y0, R.w - x1, y1 - y0], [0, y1, R.w, R.h - y1]].filter((q) => q[2] > 0 && q[3] > 0);
 }
 /** Below ground, over the rock: past the map's edges it is darker still, with a fine line where the ground you can use ends. */
 function ugMapEdge(ctx, ox, oy, z) {
   if (ugInside(ox, oy, z) || dlAll(oy, z)) return;
-  const x = ox, y = oy + S.ug.k * z, w = S.W * z, h = S.H * z, p = new Path2D();
-  p.rect(-2, -2, R.w + 4, R.h + 4); p.rect(x, y, w, h); if (dlTop()) p.rect(-2, y + h, R.w + 4, Math.max(0, R.h + 2 - y - h)); // (the deep cavern's rows, below: their own dark)
-  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(p, 'evenodd');
+  const x = ox, y = oy + S.ug.k * z, w = S.W * z, h = S.H * z;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; for (const q of ugPast(ox, oy, z, 0)) if (!dlTop() || q[1] < y + h - 0.01) ctx.fillRect(...q); // (the deep cavern's rows, below: their own dark)
   if (dlAt()) return; // (seen from the deep cavern, zoomed far out, it would be a stray line over the dark)
   ctx.strokeStyle = `rgba(${ugLook().ghost},0.25)`; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
 }
@@ -739,26 +776,43 @@ function ugPatches(ctx, ox, oy, z, v0, v1) {
     if (ugView(c) !== 1 || c.deep) continue;
     const p = ugPatch(c), py = p.y + (R.ug ? S.ug.k : 0);
     if (p.x + p.r < v0.x || p.x - p.r > v1.x || py + p.r < v0.y || py - p.r > v1.y) continue;
-    const pts = [];
-    for (let q = 0; q < 48; q++) { const a = (q / 48) * Math.PI * 2, r = p.r * (0.93 + 0.07 * Math.sin(3 * a + c.id) + 0.05 * Math.sin(5 * a + 2 * c.id)); pts.push([ox + (p.x + Math.cos(a) * r) * z, oy + (py + Math.sin(a) * r) * z]); }
-    const path = ugPathOf([pts]);
-    ctx.save();
-    if (R.ug) { const rock = new Path2D(); rock.rect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); for (const q of ugShapes().list) rock.addPath(q.path); ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(rock, 'evenodd'); ctx.scale(1 / z, 1 / z); ctx.translate(-ox, -oy); } // (not over a cave you know)
-    ctx.fillStyle = 'rgba(20,12,4,0.3)'; ctx.fill(path);
-    ctx.save(); ctx.clip(path); ctx.strokeStyle = 'rgba(255,200,110,0.34)'; ctx.lineWidth = Math.max(1, z * 0.035); ctx.beginPath();
-    const s = z * 0.5, X0 = ox + (p.x - p.r * 1.1) * z, X1 = ox + (p.x + p.r * 1.1) * z, Y0 = oy + (py - p.r * 1.1) * z, Y1 = oy + (py + p.r * 1.1) * z;
-    for (let q = X0 - (Y1 - Y0); q < X1; q += s) { ctx.moveTo(q, Y1); ctx.lineTo(q + (Y1 - Y0), Y0); }
-    ctx.stroke(); ctx.restore();
-    ctx.strokeStyle = 'rgba(10,6,2,0.6)'; ctx.lineWidth = Math.max(3, z * 0.12); ctx.stroke(path);
-    ctx.strokeStyle = '#ffca7a'; ctx.lineWidth = Math.max(1.5, z * 0.055); ctx.setLineDash([z * 0.3, z * 0.2]); ctx.stroke(path); ctx.setLineDash([]);
-    if (z >= 16) {
-      const f = clamp(z * 0.34, 11, 17), txt = `HOLLOW GROUND · CAVE ${c.id}`; ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const w = ctx.measureText(txt).width + f * 1.4, cx = ox + p.x * z, cy = oy + py * z;
-      ctx.fillStyle = 'rgba(14,10,6,0.82)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - f * 0.95, w, f * 1.9, f * 0.4); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,202,122,0.6)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#ffd99a'; ctx.fillText(txt, cx, cy + 1);
+    const m = Math.ceil((p.r * 1.16 * z + 4) * R.dpr), key = `${z},${R.dpr},${document.fonts ? document.fonts.status : ''}`, K = R.ugPch && R.ugPch.of === S.ug && R.ugPch.key === key ? R.ugPch : (R.ugPch = { of: S.ug, key, new: 1, n: 0, m: new Map() });
+    const wide = z >= 16 ? Math.ceil(Math.max(m, clamp(z * 0.34, 11, 17) * 9 * R.dpr)) : m, V = R.ug ? ugShapes() : null;
+    if (K.new || wide > 900) { ugPatchDraw(ctx, c, p, py, ox, oy, z, V); continue; } // (while the zoom changes, or too large a picture to keep)
+    let e = K.m.get(c.id);
+    if (!e || e.V !== V) {
+      K.m.set(c.id, e = { V, c: (e && e.c) || document.createElement('canvas') }); e.c.width = wide * 2; e.c.height = m * 2;
+      const x = e.c.getContext('2d'); x.scale(R.dpr, R.dpr); ugPatchDraw(x, c, p, py, wide / R.dpr - p.x * z, m / R.dpr - py * z, z, V);
     }
-    ctx.restore();
+    e.n = ++K.n;
+    ctx.drawImage(e.c, Math.round((ox + p.x * z) * R.dpr - wide) / R.dpr, Math.round((oy + py * z) * R.dpr - m) / R.dpr, wide * 2 / R.dpr, m * 2 / R.dpr);
   }
+  const K = R.ugPch; if (!K) return;
+  K.new = 0;
+  if (K.m.size > 24) for (const [id, e] of [...K.m].sort((a, b) => a[1].n - b[1].n).slice(0, K.m.size - 24)) if (e.n <= K.n - 24) { e.c.width = 0; K.m.delete(id); } // (those longest out of view)
+}
+/** The patch of cave c (p: ugPatch's, its middle at row py), the grid's corner at ox, oy; not over the caves of V. */
+function ugPatchDraw(ctx, c, p, py, ox, oy, z, V) {
+  const pts = [];
+  for (let q = 0; q < 48; q++) { const a = (q / 48) * Math.PI * 2, r = p.r * (0.93 + 0.07 * Math.sin(3 * a + c.id) + 0.05 * Math.sin(5 * a + 2 * c.id)); pts.push([ox + (p.x + Math.cos(a) * r) * z, oy + (py + Math.sin(a) * r) * z]); }
+  const path = ugPathOf([pts]);
+  ctx.save();
+  const a = p.r * 1.2 + 9 * Math.max(1, 17 / z), by = V ? V.list.filter((q) => q.x1 > p.x - a && q.x0 < p.x + a && q.y1 > py - a && q.y0 < py + a) : [];
+  if (by.length) { const rock = new Path2D(); rock.rect(p.x - a - 60, py - a - 60, 2 * a + 120, 2 * a + 120); for (const q of by) rock.addPath(q.path); ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(rock, 'evenodd'); ctx.scale(1 / z, 1 / z); ctx.translate(-ox, -oy); } // (not over a cave you know)
+  ctx.fillStyle = 'rgba(20,12,4,0.3)'; ctx.fill(path);
+  ctx.save(); ctx.clip(path); ctx.strokeStyle = 'rgba(255,200,110,0.34)'; ctx.lineWidth = Math.max(1, z * 0.035); ctx.beginPath();
+  const s = z * 0.5, X0 = ox + (p.x - p.r * 1.1) * z, X1 = ox + (p.x + p.r * 1.1) * z, Y0 = oy + (py - p.r * 1.1) * z, Y1 = oy + (py + p.r * 1.1) * z;
+  for (let q = X0 - (Y1 - Y0); q < X1; q += s) { ctx.moveTo(q, Y1); ctx.lineTo(q + (Y1 - Y0), Y0); }
+  ctx.stroke(); ctx.restore();
+  ctx.strokeStyle = 'rgba(10,6,2,0.6)'; ctx.lineWidth = Math.max(3, z * 0.12); ctx.stroke(path);
+  ctx.strokeStyle = '#ffca7a'; ctx.lineWidth = Math.max(1.5, z * 0.055); ctx.setLineDash([z * 0.3, z * 0.2]); ctx.stroke(path); ctx.setLineDash([]);
+  if (z >= 16) {
+    const f = clamp(z * 0.34, 11, 17), txt = `HOLLOW GROUND · CAVE ${c.id}`; ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(txt).width + f * 1.4, cx = ox + p.x * z, cy = oy + py * z;
+    ctx.fillStyle = 'rgba(14,10,6,0.82)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - f * 0.95, w, f * 1.9, f * 0.4); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,202,122,0.6)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#ffd99a'; ctx.fillText(txt, cx, cy + 1);
+  }
+  ctx.restore();
 }
 
 /** Planning a Bore on the surface: the caves you know, each its floor's shape, under the faded ground (tunUnderView). */
@@ -774,7 +828,7 @@ function ugUnderSurface(ctx, ox, oy, z, v0, v1) {
 }
 /** Clip ctx to the floors of the caves you know (a colony's land and border show on them, not in the rock). */
 function ugClipFloor(ctx, ox, oy, z) {
-  const p = new Path2D(); for (const q of ugShapes().list) p.addPath(q.path);
+  const V = ugShapes(); let p = V.clip; if (!p) { p = V.clip = new Path2D(); for (const q of V.list) p.addPath(q.path); }
   ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(p, 'evenodd'); ctx.scale(1 / z, 1 / z); ctx.translate(-ox, -oy);
 }
 

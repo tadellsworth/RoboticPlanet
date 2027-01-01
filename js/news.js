@@ -29,7 +29,7 @@ const NEWS = [
     ['Blackrock behind the main menu', 'A colony in its cavern joins the scenes behind the main menu.', 'small'],
     ['Cancel dig leaves the tunnel open', 'On Blackrock and maps with caves, a canceled dig stops and stays open. Only a Grader can fill it: Cave in.', 'small'],
     ['Digs end when the way is open', 'A Tunneler stops as soon as it breaks into a cave. It no longer cuts a leftover corner of rock first.', 'small'],
-    ['Blackrock runs smoother', 'The caves are redrawn only where something changed, a little at a time.', 'small'],
+    ['Blackrock runs smoother', 'Cave rock, light and hollow-ground outlines are drawn once and reused, and redrawn only where something changed.', 'small'],
     ['A new mission: Blackrock', 'Find a cave, dig to it, collapse an enemy tunnel and destroy a fort with a Bomb Truck. It is in the War chapter.', 'small'],
   ] },
   { at: '2026-12-31', when: 'December 31', title: 'Emerald Caldera, the Earthshaker, and a richer Underway', items: [
