@@ -21,7 +21,7 @@ const INK = Q.get('style') === 'ink';
 export const config = { pad: false, size: +(Q.get('n') || 512) };
 const G = 4;
 // frame width in s
-export const FRAME = { songbird: { fly: 2.0, perch: 1.3 }, snowbird: { fly: 2.0, perch: 1.3 }, hawk: { fly: 2.1 }, vulture: { fly: 2.4 }, owl: { fly: 2.2 }, snowyowl: { fly: 2.2 },
+export const FRAME = { songbird: { fly: 2.0, perch: 1.3 }, snowbird: { fly: 2.0, perch: 1.3 }, junglebird: { fly: 2.0, perch: 1.3 }, hawk: { fly: 2.1 }, vulture: { fly: 2.4 }, owl: { fly: 2.2 }, snowyowl: { fly: 2.2 },
   goose: { fly: 1.9 }, hinge: { walk: 1.35 }, beetle: { walk: 1.4 }, crow: { fly: 2.1, perch: 1.3 }, raven: { fly: 2.1 }, gull: { fly: 2.2, perch: 1.3 } };
 // (Batch 61: the rest, from b/fauna_kin.js: [frame width in s, the body's centre x, and for side-on poses the ground's depth below
 // the frame's centre]; the game's anchor is (0.5 - cx / W, 0.5 + depth * cos(0.42) / W))
@@ -128,6 +128,13 @@ export default function (L) {
       breast: null, cheek: '#d6a46c',
       tail: { x0: -0.17, x1: -0.47, w0: 0.05, w1: 0.08, n: 6, col: '#2a2420', edge: 'rgba(250,248,240,0.95)', tip: '#1c1816' },
     },
+    // the junglebird (Emerald Caldera, after Hawaii's honeycreepers): scarlet, black-green wings and tail, a long curved bill
+    junglebird: {
+      stations: [[-0.27, 0.02, 0.02, 0.02, 0.01], [-0.19, 0.08, 0.07, 0.07, 0.0], [-0.04, 0.125, 0.105, 0.125, 0.0], [0.1, 0.125, 0.1, 0.115, 0.01], [0.19, 0.088, 0.08, 0.072, 0.03], [0.25, 0.082, 0.082, 0.066, 0.04], [0.31, 0.066, 0.062, 0.048, 0.04], [0.345, 0.024, 0.024, 0.022, 0.035]],
+      back: '#a01a10', belly: '#b42a16', crown: '#b02012', streak: '#4e0a08', pale: '#d8502c', bill: '#e08a5c', billLen: 0.17, billR: 0.02, curve: 0.55, eye: [0.285, 0.045, 0.06],
+      breast: null,
+      tail: { x0: -0.17, x1: -0.45, w0: 0.05, w1: 0.08, n: 6, col: '#14291f', edge: 'rgba(70,140,96,0.8)', tip: '#0e1c16' },
+    },
     // the vulture: dark brown, a small bare red head and a pale hooked bill, a short rounded tail
     vulture: {
       stations: [[-0.36, 0.03, 0.03, 0.03, 0.0], [-0.26, 0.1, 0.08, 0.08, 0.0], [-0.06, 0.135, 0.1, 0.12, 0.0], [0.1, 0.12, 0.1, 0.11, 0.01], [0.18, 0.075, 0.065, 0.06, 0.02], [0.22, 0.042, 0.042, 0.04, 0.025], [0.28, 0.045, 0.045, 0.038, 0.025], [0.32, 0.014, 0.014, 0.014, 0.02]],
@@ -221,7 +228,10 @@ export default function (L) {
     // bill and eyes
     const hx = B.stations[B.stations.length - 1][0], hy = B.stations[B.stations.length - 2][4];
     const billM = mat({ color: B.bill, roughness: 0.45 });
-    const bl = K.cone(body, [hx - 0.015, hy, 0], [1, B.hook ? -0.25 : -0.05, 0], B.billLen, B.billR, billM);
+    if (B.curve) { // a long bill bent down along an arc
+      const at = (t) => [hx - 0.015 + Math.sin(B.curve * 1.6 * t) / (B.curve * 1.6) * B.billLen, hy - (1 - Math.cos(B.curve * 1.6 * t)) / (B.curve * 1.6) * B.billLen - 0.01 * t, 0];
+      for (let k = 0; k < 6; k++) K.limb(body, at(k / 6), at((k + 1) / 6), B.billR * (1 - k / 7), B.billR * (1 - (k + 1) / 7), billM);
+    } else K.cone(body, [hx - 0.015, hy, 0], [1, B.hook ? -0.25 : -0.05, 0], B.billLen, B.billR, billM);
     if (B.hook) K.cone(body, [hx - 0.02, hy + 0.005, 0], [1, 0, 0], 0.025, B.billR * 1.15, mat({ color: B.cere || '#d8c060', roughness: 0.5 })); // the cere
     const eyeM = mat({ color: '#080605', roughness: 0.15, metalness: 0.1 }); eyeM.envMapIntensity = 1.2;
     for (const sg of [-1, 1]) { const s0 = lb.at(B.eye[0]); L.sphere(0.017, eyeM, B.eye[0], s0.cy + s0.h * 0.35, sg * s0.w * 0.93, { parent: body }); }

@@ -206,7 +206,7 @@ function jugMark(u, b) { const j = jugState(u); j.b = b.id; j.bt = Math.round(S.
 function jugGap(u, v) { return Math.max(0, dist(u.x, u.y, v.x, v.y) - botBodyR(v)); }
 function jugCan(u, v) {
   return v && !v.dead && v.owner >= 0 && foes(v.owner, u.owner) && !v.inside && !v.dropping && !v.under && !BOTS[v.type].air && !BOTS[v.type].sea && !(BOTS[v.type].craft && (v.alt || 0) > 0.3) && !aloft(v) &&
-    !((S.forest || S.salt) && leafMiss(v, u.x, u.y)) && !(S.ocean && (seaMiss(v) || seaApart(u.x, u.y, v.x, v.y)));
+    !((S.forest || S.salt || S.cald) && leafMiss(v, u.x, u.y)) && !(S.ocean && (seaMiss(v) || seaApart(u.x, u.y, v.x, v.y)));
 }
 
 /** Is it told to hold its fire (its Army Group's Hold fire)? */

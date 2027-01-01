@@ -58,6 +58,7 @@ function t3PlaceText(type, i, j) {
       ' It needs power, a Crystal a bed from Haulers, and a Crystal Tap in reach to gather the ripe Crystal.';
   }
   if (type === 'thermal') {
+    if (S.cald) return caldVent(tIdx(i, j)) ? ` <span class="ok">Steam vent: makes ${60 / CALD.fuel.every} Fuel a minute.</span>` : ' <span class="err">It goes on a steam vent, on the crater\'s rim.</span>';
     const h = thermalHeat(tIdx(i, j));
     if (!h) return ' <span class="err">No heat here: it must stand right beside lava, hot water or a steam vent.</span>';
     let n = 0;
@@ -85,6 +86,9 @@ function t3Panel(b, mine) {
     if (starved) out.push(`<div class="kv"><span>Starved</span><span class="err">${starved} bed${starved === 1 ? '' : 's'}: no power, not growing</span></div>`);
     if (mine) out.push(`<div class="section-label">Seed Crystal</div><div class="goodlist">${goodTag('crystal', `${b.stock.crystal || 0}/${SEED.hopper}`, !(b.stock.crystal > 0))}</div>`);
     out.push(`<p class="hint">A bed takes a Crystal to seed and about ${Math.round((SEED.ripe * SEED.step) / 60)} minutes of power to ripen into ${SEED.yield} Crystal, which a Crystal Tap within reach gathers; then it is seeded again. A ripe bed is Crystal on the ground like any other: a rival's Tap nearby gathers it too, so defend your beds. Without power the beds starve and stop. A growing field attracts the Murmur.</p>`);
+  } else if (S.cald && def.burner && def.burner.heat) {
+    if (mine) out.push(`<div class="kv"><span>Waiting for pickup</span><span>${goodTag('fuel', `${b.stock.fuel || 0}/${CALD.fuel.holds}`)}</span></div>`);
+    out.push(`<p class="hint">It makes ${60 / CALD.fuel.every} Fuel a minute from the steam vent, which never runs dry. Tankers or a pipeline collect it. It also makes factories within ${THERMAL.radius} tiles work a third faster. In the mist, enemies see it only from ${CALD.sight} tiles away.</p>`);
   } else if (def.burner && def.burner.heat) {
     out.push(`<div class="kv"><span>Heat</span><span>${thermalHot(b) ? `${thermalHeat(tIdx(b.x, b.y))} hot tile${thermalHeat(tIdx(b.x, b.y)) === 1 ? '' : 's'} beside it` : '<span class="err">cold: nothing hot beside it</span>'}</span></div>`);
     out.push(`<p class="hint">A Generator that burns no Fuel: factories within ${THERMAL.radius} tiles work a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (whose shots then cost no Fuel). It never powers a megastructure: those need Generators with Fuel. It runs only while something in reach is working.</p>`);

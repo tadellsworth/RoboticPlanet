@@ -75,7 +75,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground onthemove liesunder hollow forms seedvault underbloom livefire ruins dam border holdline keepstime harrowhunt lantern supply darkmap standing motorpool titanium juggernaut earthshaker convoy sealanes siege voidfleet greysound underice sunlitreef giantforest geode salt stormhold chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground onthemove liesunder hollow forms seedvault underbloom livefire ruins dam border holdline keepstime harrowhunt lantern supply darkmap standing motorpool titanium juggernaut earthshaker convoy sealanes siege voidfleet greysound underice sunlitreef giantforest geode salt caldera stormhold chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 // Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
@@ -195,6 +195,10 @@ const controls = [
   ['salt', 2, ['Warbots', 'Spread Out'], ['#btn-attack', '#sel-spread']],
   ['salt', 3, ['Paths (R)', 'Road'], ['#btn-road']],
   ['salt', 4, ['Warbots', 'Break the Crust'], ['#btn-attack', '#sel-crust']],
+  ['caldera', 1, ['Warbots', 'right-click'], ['#btn-attack']],
+  ['caldera', 2, ['Warbots', 'Lava surge coming'], ['#btn-attack', '#storm-card']],
+  ['caldera', 3, ['Build (B)', 'Gather', 'Ore Mine', 'Outpost'], ["#build-tabs [data-g='gather']", ".bcard[data-t='mine']", ".bcard[data-t='outpost']"]],
+  ['caldera', 4, ['Outpost', 'Terraform (6)', 'Thermal Plant (T)'], ["#build-tabs [data-g='terra']", ".bcard[data-t='thermal']"]],
   ['stormhold', 1, ['Build (B)', 'Decks (6)', 'Low Deck (L)'], ["#build-tabs [data-g='decks']", ".bcard[data-deck='low']"]],
   ['stormhold', 2, ['Build (B)', 'Defend (4)', 'Lightning Rod (L)', 'Lay road (R)'], ["#build-tabs [data-g='defend']", ".bcard[data-t='rod']", '#sh-layroad']],
   ['stormhold', 3, ['Giant wave', 'Take Cover'], ['#storm-cover']],

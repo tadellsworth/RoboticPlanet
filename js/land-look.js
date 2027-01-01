@@ -165,7 +165,7 @@ function landOpen(t) {
   if (S.forest) return 0; // (The Giant Forest: its ravine is a picture of its own, laid over the ground, as its trunks are: js/forest-ui.js)
   const k = S.terrain[t]; if (S.tidal && S.tidal[t]) return O_FLAT;
   if (R.void && landDeck(t)) return R.orbital ? 0 : O_CHASM;
-  return k === T_WATER ? ((S.lava && S.lava[t]) || (R.land && R.land.at ? R.land.looks[R.land.at[t]].b : R.primaryRegion.biome) === 'volcanic' ? O_LAVA : O_WATER) : k === T_CHASM ? O_CHASM : 0;
+  return k === T_WATER ? ((S.lava && S.lava[t]) || (R.land && R.land.at ? R.land.looks[R.land.at[t]].b : R.primaryRegion.biome) === 'volcanic' ? O_LAVA : O_WATER) : k === T_CHASM ? (S.cald ? 0 : O_CHASM) : 0;
 }
 /**
  * Is tile t a station's deck, or the space round one (the space maps: Orbital platforms, all of it; The Void Fleet's home stations)? Plating stands

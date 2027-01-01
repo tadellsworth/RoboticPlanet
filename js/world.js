@@ -348,6 +348,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).geode) return geodeMap(seed, W, H, cfg); // (The Geode: see js/geode.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).salt) return saltMap(seed, W, H, cfg); // (The Salt Mirror: see js/salt.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).stilts) return stiltMap(seed, W, H, cfg); // (Stormhold: see js/stormhold.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).caldera) return caldMap(seed, W, H, cfg); // (Emerald Caldera: see js/caldera.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Gray Sound: the ocean floor, see js/ocean.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
@@ -4885,6 +4886,7 @@ function mapDims(st) {
   const d = mapDims0(st), sh = SHAPE_PRESETS[st.shape || 0];
   if (sh.world) return { W: PLANET.w, H: PLANET.h };
   if (sh.stilts) return stiltDims(st); // (Stormhold: a grid of deck sections)
+  if (sh.caldera) return caldDims(st); // (Emerald Caldera: always square)
   // Hollowgate: an odd width (a middle column to mirror about), and wider for four colonies (two side by side in each half).
   if (sh.caves) return { W: (st.players === 4 ? Math.round(d.W * 1.45) : d.W) | 1, H: d.H };
   // The Redoubt: its bigger planet kept within Planetary's tile budget (Immense for four would be half as big again).
@@ -5153,6 +5155,7 @@ function layGame(opts) {
   if (SHAPE_PRESETS[settings.shape].geode) { settings.biome = 'geode'; delete settings.biome2; } // (The Geode: its own look)
   if (SHAPE_PRESETS[settings.shape].salt) { settings.biome = 'salt'; delete settings.biome2; } // (The Salt Mirror: its own look)
   if (SHAPE_PRESETS[settings.shape].stilts) { settings.biome = 'storm'; delete settings.biome2; } // (Stormhold: its own look)
+  if (SHAPE_PRESETS[settings.shape].caldera) { settings.biome = 'emerald'; delete settings.biome2; } // (Emerald Caldera: its own look)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -5225,6 +5228,8 @@ function layGame(opts) {
   if (m.geode) geodeStart(m.geode); // (The Geode: its crystals: js/geode.js)
   if (m.salt) saltStart(m.salt); // (The Salt Mirror: its crust: js/salt.js)
   if (m.stilt) stiltStart(m.stilt); // (Stormhold: its decks and seabed: js/stormhold.js)
+  if (m.cald) caldStart(m.cald); // (Emerald Caldera: its tubes and surges: js/caldera.js)
+  if (typeof caldRules === 'function') caldRules(); // (Emerald Caldera: a Thermal Plant's Fuel)
   if (m.ocean) oceanStart(m); // (The Gray Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
@@ -6667,6 +6672,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.forest) { const why = woodKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a tree, or a fallen trunk)
   if (S.geode) { const why = gemPlaceWhy(t); if (why) return { ok: false, reason: why }; } // (The Geode: a crystal, or where the light burns)
   if (S.salt) { const why = saltKeepWhy(t); if (why) return { ok: false, reason: why }; } // (The Salt Mirror: deep brine, or a hole)
+  if (S.cald) { const why = caldKeepWhy(t) || caldGeoWhy(type, t); if (why) return { ok: false, reason: why }; } // (Emerald Caldera: the lava's way, the mountain)
   if (S.stilt) { const why = stiltPlaceWhy(type, t); if (why) return { ok: false, reason: why }; } // (Stormhold: open water, a falling deck)
   if (S.ocean) { const why = seaKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a natural bridge, a hot vent, hiding kelp)
   if (orbTile(t)) return { ok: false, reason: 'You can\'t build on a drawbridge.' };
@@ -6695,7 +6701,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (ban) return { ok: false, reason: ban };
   if (def.wpump && !tfSides(t).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]))) return { ok: false, reason: 'A Water Pump goes on the shore, right beside water (a lake, the sea or a canal).' };
   // (Terraforming stage 3: a Thermal Plant beside hot ground; a Seed Mast clear of another's beds.)
-  if (def.burner && def.burner.heat && !thermalHeat(t)) return { ok: false, reason: 'A Thermal Plant goes right beside lava, the hot water of the Cinderlands or the Steamwells, or a Steamwells steam vent.' };
+  if (def.burner && def.burner.heat && !S.cald && !thermalHeat(t)) return { ok: false, reason: 'A Thermal Plant goes right beside lava, the hot water of the Cinderlands or the Steamwells, or a Steamwells steam vent.' };
   if (def.seedmast && S.buildings.some((e) => !e.dead && e.owner === owner && BDEFS[e.type].seedmast && dist2(e.x, e.y, i, j) < SEED.apart * SEED.apart)) return { ok: false, reason: `Too close to your other Seed Mast: keep them ${SEED.apart} tiles apart, so each has its own beds.` };
   if (def.pump) {
     if (S.res[t] !== R_OIL) return { ok: false, reason: 'Build an Oil Pump right on top of an oil seep.' };
@@ -7054,6 +7060,7 @@ function canRoad(owner, i, j, extra) {
   if (S.grave && graveCoreAt(t)) return false; // (the Arbiter's relay: The Graveyard)
   if (S.forest && woodKeepWhy(t)) return false; // (The Giant Forest: no road through a tree or a fallen trunk)
   if (S.geode && gemKeepWhy(t)) return false; // (The Geode: nor where a crystal stands or grows back)
+  if (S.cald && caldKeepWhy(t, true)) return false; // (Emerald Caldera: no tunnel through the mountain)
   if (S.salt && saltKeepWhy(t)) return false; // (The Salt Mirror: nor over deep brine or a hole)
   if (S.ocean && (seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner)))) return false; // (a natural bridge has its road; none through a hot vent, hiding kelp or a rival's dome)
   if (orbTile(t)) return false; // (a drawbridge's strip carries its own road while it is down: orbFlip)
@@ -7441,6 +7448,7 @@ function pipeBlocked(owner, t) {
   if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
   if (S.geode) { const why = gemKeepWhy(t); if (why) return why; }
   if (S.salt) { const why = saltKeepWhy(t); if (why) return why; }
+  if (S.cald) { const why = caldKeepWhy(t, true); if (why) return why; }
   if (S.ocean) { const why = seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner) ? 'That is under a rival\'s dome.' : ''); if (why) return why; }
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds that ground. Pipe can only run on your land or on land no one holds.';
   if (S.owner[t] < 0 && (crossTile(t) || !reachZone(owner, t))) return crossTile(t) ? 'Pipe can\'t cross open water or a chasm outside your border.' : 'Your bots can\'t reach there yet.';
@@ -9019,6 +9027,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.vf != null) vfCheckSave(o, bad); // (The Void Fleet: its stations and rocks)
   if (o.forest != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).forest) forestCheckSave(o, bad); // (The Giant Forest: its trees)
   if (o.geode != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).geode) geodeCheckSave(o, bad); // (The Geode: its crystals)
+  if (o.cald != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).caldera) caldCheckSave(o, bad); // (Emerald Caldera: its tubes and surges)
   if (o.stilt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).stilts) stiltCheckSave(o, bad); // (Stormhold: its decks and weather)
   if (o.salt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).salt) saltCheckSave(o, bad); // (The Salt Mirror: its crust and trails)
   if (o.fog != null) fogCheckSave(o, bad); // (Fog of war)
@@ -9750,6 +9759,7 @@ function deserializeGame(json) {
   // The rest works on S. A save that fails part-way leaves the game that was running as it was.
   const prev = S;
   S = o;
+  if (typeof caldRules === 'function') caldRules(); // (Emerald Caldera: a Thermal Plant's Fuel)
   try {
     for (const b of S.buildings) {
       if (b.dead) continue; // (died this step, not yet swept out: kept in its place, but not on the map)
@@ -10087,6 +10097,7 @@ function railBlocked(owner, t, resOk, extra) {
   if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
   if (S.geode) { const why = gemKeepWhy(t); if (why) return why; }
   if (S.salt) { const why = saltKeepWhy(t); if (why) return why; }
+  if (S.cald) { const why = caldKeepWhy(t, true); if (why) return why; }
   if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? 'No track under a dome or through its wall.' : ''); if (why) return why; } // (The Gray Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;

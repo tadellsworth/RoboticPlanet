@@ -15,25 +15,29 @@ struct Hoofed {
   float standNeck = 0, standHead = 0, walkNeck = 0, runNeck = 0, runHead = 0, grazeHead = -1.45f, alertNeck = .15f, alertHead = 0, noseR = .03f; V2 nose;
   float tailWalk = .05f, tailRun = -.6f; float hunch = 0;
 };
+// one skin over the lofts, weighted to the bones of the nearest ones (NB bones), and the rigid parts after it
+static Mesh skinLofts(const Sculpt& S, const vector<Part>& parts, int NB, V3 lo, V3 hi, float h) {
+  Mesh M; nets([&](V3 p) { return S.eval(p); }, lo, hi, h, M.v, M.f); size_t N = M.v.size(); normals(M.v, M.f, M.n);
+  M.mat.assign(N, 0); M.tpar.assign(N, 0); M.prim.assign(N, 0); M.comb.assign(N, {}); vector<vector<float>> W(N, vector<float>(NB, 0.f));
+  auto wk = [&](size_t i0, size_t i1) { for (size_t i = i0; i < i1; i++) { V3 p = M.v[i]; float d[12], t[12], dm = 1e9; V3 ax[12]; int bi = 0; for (size_t l = 0; l < S.L.size(); l++) { d[l] = S.L[l].eval(p, &t[l], &ax[l]); if (d[l] < dm) { dm = d[l]; bi = (int)l; } }
+    float sum = 0; V3 cb; for (size_t l = 0; l < S.L.size(); l++) { float w = std::exp(-(d[l] - dm) / .018f); if (w < 1e-3f) continue; vector<float> bw(NB, 0.f); S.L[l].boneW(t[l], bw.data()); for (int b = 0; b < NB; b++) W[i][b] += bw[b] * w; sum += w; cb += ax[l] * (S.L[l].comb * w); }
+    for (auto& w : W[i]) w /= sum; M.prim[i] = S.L[bi].id; M.tpar[i] = t[bi]; M.comb[i] = norm(cb); } };
+  { std::thread t1(wk, 0, N / 2), t2(wk, N / 2, N); t1.join(); t2.join(); }
+  // smooth the weights and the combing over the skin
+  vector<vector<int>> nb(N); for (size_t i = 0; i < M.f.size(); i += 3) for (int k = 0; k < 3; k++) nb[M.f[i + k]].push_back(M.f[i + (k + 1) % 3]);
+  for (int it = 0; it < 14; it++) { auto W2 = W; auto C2 = M.comb; for (size_t i = 0; i < N; i++) { if (nb[i].empty()) continue; for (int b = 0; b < NB; b++) { float s = 0; for (int j : nb[i]) s += W[j][b]; W2[i][b] = lerp(W[i][b], s / nb[i].size(), .6f); } V3 c; for (int j : nb[i]) c += M.comb[j]; C2[i] = norm(lerp(M.comb[i], norm(c), .5f)); } W.swap(W2); M.comb.swap(C2); }
+  M.w.resize(N); M.b.resize(N); for (size_t i = 0; i < N; i++) { vector<int> id(NB); for (int b = 0; b < NB; b++) id[b] = b; std::partial_sort(id.begin(), id.begin() + 4, id.end(), [&](int a, int b) { return W[i][a] > W[i][b]; }); float s = 0; for (int k = 0; k < 4; k++) s += W[i][id[k]]; for (int k = 0; k < 4; k++) { M.b[i][k] = id[k]; M.w[i][k] = W[i][id[k]] / s; } }
+  for (auto& P : parts) { Sculpt Q; Q.ground = false; Q.L = P.L; V3 lo{1e9, 1e9, 1e9}, hi{-1e9, -1e9, -1e9}; for (auto& l : P.L) { lo = {min(lo.x, l.lo.x), min(lo.y, l.lo.y), min(lo.z, l.lo.z)}; hi = {max(hi.x, l.hi.x), max(hi.y, l.hi.y), max(hi.z, l.hi.z)}; } V3 e{P.h * 3, P.h * 3, P.h * 3}; vector<V3> v, n; vector<int> f; nets([&](V3 p) { return Q.eval(p); }, lo - e, hi + e, P.h, v, f); normals(v, f, n); int o = (int)M.v.size();
+    for (size_t i = 0; i < v.size(); i++) { M.v.push_back(v[i]); M.n.push_back(n[i]); M.mat.push_back(P.mat); M.prim.push_back(P.prim); float dm = 1e9, t = 0, tm = 0; V3 ax, am; for (auto& l : P.L) { float d = l.eval(v[i], &t, &ax); if (d < dm) { dm = d; tm = t; am = ax; } } M.tpar.push_back(tm); M.comb.push_back(am); M.b.push_back({P.bone, 0, 0, 0}); M.w.push_back({1, 0, 0, 0}); } for (int x : f) M.f.push_back(x + o); }
+  return M;
+}
 static Mesh buildHoof(Hoofed& D) {
   Sculpt S; S.disp = D.disp; S.B = D.bumps;
   S.L.push_back(sideLoft(D.torso, P_TORSO, D.kTorso, -1, D.bT)); S.L.push_back(sideLoft(D.neck, P_NECK, D.kNeck, -1, D.bN)); S.L.push_back(sideLoft(D.head, P_HEAD, D.kHead, -1, D.bH));
   auto shift = [](vector<BoneSpan> b, int o) { for (auto& x : b) x.bone += o; return b; };
   S.L.push_back(sideLoft(D.fore, P_FN, D.kLeg, 1, shift(D.bF, FN))); S.L.push_back(sideLoft(D.fore, P_FF, D.kLeg, 1, shift(D.bF, FF), true)); S.L.push_back(sideLoft(D.hind, P_HN, D.kLeg, 1, shift(D.bHi, HN))); S.L.push_back(sideLoft(D.hind, P_HF, D.kLeg, 1, shift(D.bHi, HF), true));
   if (!D.tail.empty()) S.L.push_back(tube(D.tail, {1, 0, 0}, P_TAIL, .06f, 1, {{PEL, 0, 0}, {T1, .6f, .5f}, {T2, 2, .6f}, {T3, 3, .6f}}));
-  Mesh M; nets([&](V3 p) { return S.eval(p); }, {-1.0f, -.02f, -.42f}, {1.5f, 1.95f, .42f}, D.h, M.v, M.f); size_t N = M.v.size(); normals(M.v, M.f, M.n);
-  M.mat.assign(N, 0); M.tpar.assign(N, 0); M.prim.assign(N, 0); M.comb.assign(N, {}); vector<vector<float>> W(N, vector<float>(NBONE, 0.f));
-  auto wk = [&](size_t i0, size_t i1) { for (size_t i = i0; i < i1; i++) { V3 p = M.v[i]; float d[12], t[12], dm = 1e9; V3 ax[12]; int bi = 0; for (size_t l = 0; l < S.L.size(); l++) { d[l] = S.L[l].eval(p, &t[l], &ax[l]); if (d[l] < dm) { dm = d[l]; bi = (int)l; } }
-    float sum = 0; V3 cb; for (size_t l = 0; l < S.L.size(); l++) { float w = std::exp(-(d[l] - dm) / .018f); if (w < 1e-3f) continue; vector<float> bw(NBONE, 0.f); S.L[l].boneW(t[l], bw.data()); for (int b = 0; b < NBONE; b++) W[i][b] += bw[b] * w; sum += w; cb += ax[l] * (S.L[l].comb * w); }
-    for (auto& w : W[i]) w /= sum; M.prim[i] = S.L[bi].id; M.tpar[i] = t[bi]; M.comb[i] = norm(cb); } };
-  { std::thread t1(wk, 0, N / 2), t2(wk, N / 2, N); t1.join(); t2.join(); }
-  // smooth the weights and the combing over the skin
-  vector<vector<int>> nb(N); for (size_t i = 0; i < M.f.size(); i += 3) for (int k = 0; k < 3; k++) nb[M.f[i + k]].push_back(M.f[i + (k + 1) % 3]);
-  for (int it = 0; it < 14; it++) { auto W2 = W; auto C2 = M.comb; for (size_t i = 0; i < N; i++) { if (nb[i].empty()) continue; for (int b = 0; b < NBONE; b++) { float s = 0; for (int j : nb[i]) s += W[j][b]; W2[i][b] = lerp(W[i][b], s / nb[i].size(), .6f); } V3 c; for (int j : nb[i]) c += M.comb[j]; C2[i] = norm(lerp(M.comb[i], norm(c), .5f)); } W.swap(W2); M.comb.swap(C2); }
-  M.w.resize(N); M.b.resize(N); for (size_t i = 0; i < N; i++) { int id[NBONE]; for (int b = 0; b < NBONE; b++) id[b] = b; std::partial_sort(id, id + 4, id + NBONE, [&](int a, int b) { return W[i][a] > W[i][b]; }); float s = 0; for (int k = 0; k < 4; k++) s += W[i][id[k]]; for (int k = 0; k < 4; k++) { M.b[i][k] = id[k]; M.w[i][k] = W[i][id[k]] / s; } }
-  for (auto& P : D.parts) { Sculpt Q; Q.ground = false; Q.L = P.L; V3 lo{1e9, 1e9, 1e9}, hi{-1e9, -1e9, -1e9}; for (auto& l : P.L) { lo = {min(lo.x, l.lo.x), min(lo.y, l.lo.y), min(lo.z, l.lo.z)}; hi = {max(hi.x, l.hi.x), max(hi.y, l.hi.y), max(hi.z, l.hi.z)}; } V3 e{P.h * 3, P.h * 3, P.h * 3}; vector<V3> v, n; vector<int> f; nets([&](V3 p) { return Q.eval(p); }, lo - e, hi + e, P.h, v, f); normals(v, f, n); int o = (int)M.v.size();
-    for (size_t i = 0; i < v.size(); i++) { M.v.push_back(v[i]); M.n.push_back(n[i]); M.mat.push_back(P.mat); M.prim.push_back(P.prim); float dm = 1e9, t = 0, tm = 0; V3 ax, am; for (auto& l : P.L) { float d = l.eval(v[i], &t, &ax); if (d < dm) { dm = d; tm = t; am = ax; } } M.tpar.push_back(tm); M.comb.push_back(am); M.b.push_back({P.bone, 0, 0, 0}); M.w.push_back({1, 0, 0, 0}); } for (int x : f) M.f.push_back(x + o); }
-  return M;
+  return skinLofts(S, D.parts, NBONE, {-1.0f, -.02f, -.42f}, {1.5f, 1.95f, .42f}, D.h);
 }
 struct Kind { Hoofed D; Species S; float W, cx, gy; }; // the frame's width, the x at its centre, how far the ground is below its centre (along the view's up)
 static inline float ang(V2 a, V2 b) { return std::atan2(b.y - a.y, b.x - a.x); }

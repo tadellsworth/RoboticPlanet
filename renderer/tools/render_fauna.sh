@@ -10,6 +10,7 @@ J=()
 add() { local c=$1 pose=$2 n=$3; for ((f = 0; f < n; f++)); do J+=("fauna:::A-$c-$pose-$f:c=$c&pose=$pose&f=$f"); done; }
 add songbird fly 6; add songbird perch 3
 add snowbird fly 6; add snowbird perch 3
+add junglebird fly 6; add junglebird perch 3
 add hawk fly 8; add vulture fly 8
 add owl fly 6; add snowyowl fly 6
 add goose fly 6

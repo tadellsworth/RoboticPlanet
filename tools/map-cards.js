@@ -117,6 +117,9 @@ const CARDS = {
     put('mine', 19, 24); put('mortar', 25, 25); put('turret', 26, 27); put('tap', 21, 21); put('barracks', 22, 23); crew('warbot', 22.4, 26, 8, { cols: 4, gap: 0.8, face: 0 }); crew('destroyer', 26, 31, 1, { rag: 0, face: -0.5 });
     Object.assign(S.stilt.wv, { dir: 1, said: 1, at: S.time - (S.W - 30) / STILT.wave.speed }); // (a wave from the east, just past the deck in front)
   } },
+  'emerald-caldera': { map: 'Emerald Caldera', seed: 7, size: 2, x: 52.5, y: 41, wide: 45, hour: 209, play: 26, run: 2, set: () => {
+    const G = S.cald; G.tube = 0; G.ph = 'warn'; G.at = S.time; for (const v of G.vents.slice(0, 6)) put('thermal', v % S.W, (v / S.W) | 0); crew('warbot', 53, 46.5, 6, { cols: 3, gap: 0.9, face: -0.6 });
+  } },
   // On its own
   'ithaca-i': { map: 'Ithaca I', size: 5, rich: 0, x: 100, y: 50, wide: 177.7, hour: 209, run: 2 },
 };

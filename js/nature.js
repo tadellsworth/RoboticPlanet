@@ -1092,7 +1092,7 @@ function natFarPic() {
     const i = x - m, j = y - m, dx = i < 0 ? -i : i >= W ? i - W + 1 : 0, dy = j < 0 ? -j : j >= H ? j - H + 1 : 0, out = Math.hypot(dx, dy);
     if (!out && i > 2 && j > 2 && i < W - 3 && j < H - 3) { x = m + W - 4; q = (y * w + x) * 4; continue; } // (well inside the map: never seen)
     const f = Math.min(1, out / NAT_FAR.reach), away = Math.min(1, out / 5) * 9, wx = noise(x / 5, y / 5, 5101) * away, wy = noise(x / 5, y / 5, 5102) * away, near = (v, N) => clamp(Math.round(v), 0, N - 1);
-    const a = S.region ? round(Math.round(i + wx), W) : fold(Math.round(i + wx), W), t = fold(Math.round(j + wy), H) * W + a; // (Ithaca I is round: past its east edge comes its west one)
+    const a = S.region ? round(Math.round(i + wx), W) : fold(Math.round(i + wx), W), t = S.cald ? 0 : fold(Math.round(j + wy), H) * W + a; // (Emerald Caldera: open sea all around, as in its corner.) (Ithaca I is round: past its east edge comes its west one)
     const ex = S.region ? a : near(i + wx, W), ey = near(j + wy, H), side = dx / (dx + dy || 1); mean(ex, ey, side < 0.5 ? 1 : 0, side < 0.5 ? 0 : 1, at); mean(ex, ey, Math.round(5 - 5 * side), Math.round(5 * side), by); // (the map's edge nearest to here, its outermost tiles alone: right there, and some way along it)
     const A = airOf(regionAt(t).biome), k = NAT_FAR.from + (1 - NAT_FAR.from) * ease(f), o = t * 4, far = ease(Math.min(1, f * 1.6));
     const mine = (1 - ease(Math.min(1, out / NAT_FAR.patch))) * (1 - Math.min(1, Math.abs(own[o + 3] - at[3]) * Math.min(1, out / 2))), puff = 1 + NAT_FAR.soft * (noise(x / 7, y / 7, 5103) + 0.5 * noise(x / 3.5, y / 3.5, 5104)) * Math.min(1, out / 4) * Math.min(1, (NAT_FAR.reach - out) / 6 < 0 ? 0 : (NAT_FAR.reach - out) / 6);
