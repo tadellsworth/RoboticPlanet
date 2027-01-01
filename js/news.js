@@ -20,6 +20,8 @@
 const NEWS = [
   { at: '2026-12-31', when: 'December 31', title: 'Emerald Caldera, the Earthshaker, and a richer Underway', items: [
     ['Emerald Caldera', 'A new map: a green volcanic island. Two lava tubes are the fastest way across, until lava pours out of one and leaves rich deposits.', { card: 'caldera', name: 'Emerald Caldera', line: 'A new map, with lava tubes under a volcano' }],
+    ['Less Ore on its coasts', 'Emerald Caldera has far fewer deposits outside the lava tubes, so you have to go in for them. Low Resources settings thin them out more.', 'small'],
+    ['Brighter map pictures', 'On Map type every map shows in full color. The ones for fewer players than you picked say so in yellow.', 'small'],
     ['Fuel from steam', 'On Emerald Caldera, a Thermal Plant on a steam vent of the crater\'s misty rim makes 6 Fuel a minute. Nothing up there is seen from far away.', 'small'],
     ['A caldera mission', 'Emerald Caldera is also a new mission: cross through a lava tube, escape a surge, mine what it leaves, and make Fuel on the rim.', 'small'],
     ['The Earthshaker', 'Kill the Harrow in the Underway and truck its core home. A Core Works builds it into a giant that slams the ground and walks through Walls.', { card: 'earthshaker', name: 'Earthshaker', line: 'Built from a Harrow\'s core' }],
