@@ -18,11 +18,12 @@ const HIDE_LOOK = {
 function seaUnseen(u) { return (S.fog && typeof fogUnseen === 'function' && fogUnseen(u)) || (u.kh === 1 && foes(u.owner, ME) && !(typeof UI !== 'undefined' && UI.watch) && S.winner < 0); }
 
 /** How much of your own hidden robot u is drawn (1: all of it, as of every other robot). */
-function hideAlpha(u) { return u.kh === 1 ? (S.forest ? 0.7 : 0.55) : 1; }
+function hideAlpha(u) { return u.kh === 1 ? (S.forest || S.cald ? 0.7 : 0.55) : 1; }
 
 /** What robot u is doing there, for its panel and the mouse's card ('' if it isn't in a patch). */
 function hideStatus(u) {
   if (u.khT === undefined) return '';
+  if (S.cald) return u.kh === 1 ? 'Hidden in the mist' : 'In the mist: an enemy can see it';
   if (S.forest) return u.kh === 1 ? 'Hidden under the trees' : 'Under the trees: an enemy can see it';
   if (u.kh === 1) return `Hidden in the ${S.reef ? 'seagrass' : 'kelp'}${isArmy(u) ? ': it holds its fire until an enemy is right beside it' : ''}`;
   return '';

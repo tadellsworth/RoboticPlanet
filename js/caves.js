@@ -32,6 +32,7 @@ function ugWhyNot(shape) {
   if (P.forest) return `No caves on ${P.name}: tree roots fill the ground.`;
   if (P.geode) return `No caves on ${P.name}: the ground is solid crystal.`;
   if (P.stilts) return `No caves on ${P.name}: there is no land.`;
+  if (P.caldera) return `No caves on ${P.name}: there is hot rock under the island.`;
   if (P.salt) return `No caves on ${P.name}: there is only brine under the crust.`;
   return '';
 }

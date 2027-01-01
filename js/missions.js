@@ -377,6 +377,13 @@ function litWorks(S) { return S.buildings.filter((b) => !b.dead && b.owner === 0
 /** The Geode: where a goal points once a robot that can do it is selected and `act` ('turn', 'shoot') is being picked: the marked crystal or heap; or null. */
 function gemMarked(S, act) { const A = UI.spaceAct, c = S.mission.gemMark; if (!A || A.kind !== 'gem' || A.act !== act || A.k !== undefined || !(c >= 0)) return null; const [x, y] = gemPlace(c); return { e: { x: x - 0.5, y: y - 0.5 }, ui: '' }; }
 
+/** Emerald Caldera: player 0's Warbots in the crater; its mines and taps that reach what a surge has left; and tile t as a place a goal points at. */
+function caldThrough(S) { return S.bots.filter((u) => !u.dead && !u.inside && u.owner === 0 && u.type === 'warbot' && dist2(u.x, u.y, S.W / 2, S.H / 2) <= sq(CALD.crater * S.W / 2)).length; }
+function caldMines(S) {
+  const G = S.cald, near = (b) => { const r = BDEFS[b.type].radius, want = b.type === 'mine' ? R_ORE : R_CRYSTAL; for (let t = 0; t < G.flow.length; t++) if (G.flow[t] && S.res[t] === want && dist2(t % S.W, (t / S.W) | 0, b.x, b.y) <= r * r) return true; return false; };
+  return S.mission.safe ? S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && (b.type === 'mine' || b.type === 'tap') && near(b)).length : 0;
+}
+function caldSpot(S, t) { return t === undefined ? null : { e: { x: t % S.W, y: (t / S.W) | 0 }, ui: '' }; }
 /** The Salt Mirror: player 0's Warbots on the marked island once they have been told to spread out; and is there a road from that island over the salt to other firm ground (1, or 0)? */
 function saltHere(S) { return S.players[0].stats.saltSpread ? S.bots.filter((u) => u.owner === 0 && !u.dead && !u.inside && u.type === 'warbot' && S.mission.isle.includes(tIdx(Math.floor(u.x), Math.floor(u.y)))).length : 0; }
 function saltPaved(S) {
@@ -3887,6 +3894,62 @@ const MISSIONS = [
         now(S) { return S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.type === 'tideburn' && u.task.salt !== undefined) ? 'They shoot the salt. It breaks at 20 weight.' : ''; },
         hint: 'Select your <b>Warbots</b> → <b>Break the Crust</b>, then click the marked spot under the rival column.',
         ui: '#btn-attack, #sel-crust' },
+    ],
+  },
+  // Emerald Caldera (js/caldera.js): through a lava tube, out of it before a surge, a mine on what the lava left, and a Thermal
+  // Plant on the rim, against a rival that only defends itself. (setup: S.mission.arm, the lava arm nearest the base; in, a tile of
+  // the crater at its inner end; n0, surges before the one it waits for; safe, 1 once that one is over.)
+  {
+    id: 'caldera', name: 'Emerald Caldera', chapter: 'War',
+    brief: 'A volcano stands between you and your rival. Cross it through a lava tube, get out before the lava comes, mine what the lava leaves, then make Fuel from the steam on the rim.',
+    intro: [
+      '<b>Two lava tubes</b> run under the mountain and meet in the crater. They are the fastest way across.',
+      '<b>Lava pours out of one tube</b> every 4 to 6 minutes. You get 30 seconds of warning. It destroys every robot and road in its way.',
+      '<b>Workers and trucks leave by themselves.</b> Warbots on the move don\'t, so send them out.',
+      '<b>When it cools</b> it leaves Ore and Crystal on the black rock, until the next surge in that tube.',
+      '<b>A Thermal Plant on a steam vent</b> of the crater\'s rim makes Fuel. The rim is misty: enemies see nothing there from more than 4 tiles away.',
+    ],
+    mode: 'versus', seed: 11, size: 1, rough: 1, rich: 3, biome: 'emerald', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.caldera),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 40],
+    setup(S, diff) {
+      kit(S, KIT8, 4);
+      const L = getE(S.players[0].lander), M = S.mission, G = S.cald, W = S.W, X = (t) => (t % W) + 0.5, Y = (t) => ((t / W) | 0) + 0.5, far = (a) => { const m = caldMouth(a); return dist2(m.x, m.y, L.x, L.y); };
+      L.stock.stone += 40; L.stock.cement += 50; L.stock.alloy += mPick([36, 30, 24], diff); L.stock.chip = (L.stock.chip || 0) + 4; L.stock.fiber += 20; L.stock.fuel += 24; L.stock.ammo = (L.stock.ammo || 0) + 40;
+      M.arm = [0, 1, 2, 3].reduce((a, b) => (far(b) < far(a) ? b : a)); M.in = cald().arm[M.arm].find((t) => walkable(t) && !S.res[t]); M.n0 = 0; M.safe = 0;
+      G.tube = M.arm % 2; G.at = 1e6; // (its first surge comes once the Warbots have been in the crater: tick)
+      const f = nearestTile(tIdx(L.x + 1, L.y - 5), (t) => walkable(t) && !S.road[t] && !S.bAt[t] && !S.res[t]), r = { id: S.nextId++, owner: 0, x: X(f), y: Y(f) };
+      S.rallies.push(r);
+      for (let n = 0; n < 8; n++) { const u = addBot(0, 'warbot', X(f) - 0.4 + 0.27 * (n % 4), Y(f) - 0.3 + 0.3 * ((n / 4) | 0)); u.ammo = botMag('warbot', 0); u.task = { type: 'hold', rally: r.id, slot: n }; }
+      computeTerritory();
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    /** The first surge waits for the Warbots; it is over once that tube has cooled. */
+    tick(S, M) {
+      const G = S.cald; if (caldThrough(S) >= 4) M.here = 1;
+      if (M.here && G.at === 1e6) G.at = S.time + CALD.warn + 20;
+      if (M.here && G.n > M.n0 && G.ph === 'calm') M.safe = 1;
+    },
+    goals: [
+      { kind: 'caldtube', n: 4, text: 'Bring {n} Warbots through the lava tube to the crater',
+        count: (P, S) => (S.mission.here ? 4 : caldThrough(S)),
+        focus: (S) => caldSpot(S, S.mission.in),
+        hint: 'Select your <b>Warbots</b> and right-click the marked spot in the crater.',
+        ui: '#btn-attack' },
+      { kind: 'caldwait', n: 1, text: 'Keep your robots out of the tube until the lava has cooled',
+        count: (P, S) => S.mission.safe,
+        now(S) { const G = S.cald; return !S.mission.here ? '' : G.ph === 'calm' ? 'The ground will rumble soon. Get your Warbots out of the crater and the tube.' : G.ph === 'warn' ? 'Lava comes when the card at the top reaches 0:00.' : 'Lava is running. Wait for it to cool.'; },
+        hint: 'Select your <b>Warbots</b> and right-click your base. The card <b>Lava surge coming</b> shows the time left.',
+        ui: '#btn-attack, #storm-card' },
+      { kind: 'caldmine', n: 1, text: 'Build an Ore Mine or a Crystal Tap that reaches the new deposits',
+        count: (P, S) => caldMines(S),
+        focus: (S) => { const a = S.mission.arm, G = S.cald; return caldSpot(S, cald().arm[a].find((t) => S.res[t] === R_ORE && caldAlong(t) > G.mouth + 4)); },
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> → <b>Ore Mine</b>, beside the black rock. Build an <b>Outpost</b> first to own the land.',
+        ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='mine'], #build-tabs [data-g='defend'], .bcard[data-t='outpost']" },
+      { kind: 'caldfuel', n: [2, 3, 4], text: 'Make {n} Fuel on the rim with a Thermal Plant',
+        count: (P) => P.stats.steamFuel || 0,
+        focus: (S) => { const L = getE(S.players[0].lander); return L ? caldSpot(S, S.cald.vents.reduce((a, b) => (dist2(b % S.W, (b / S.W) | 0, L.x, L.y) < dist2(a % S.W, (a / S.W) | 0, L.x, L.y) ? b : a))) : null; },
+        hint: '<b>Outpost</b> on the rim, then <b>Terraform</b> (<kbd>6</kbd>) → <b>Thermal Plant</b> (<kbd>T</kbd>) on a steam vent.',
+        ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-t='thermal'], #build-tabs [data-g='defend'], .bcard[data-t='outpost']" },
     ],
   },
   // Stormhold (js/stormhold.js): a deck over a seabed field, a Lightning Rod, a giant wave with every robot dry, and a rival

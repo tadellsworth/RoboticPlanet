@@ -157,7 +157,7 @@ function titaniumSet(b) {
  * glints of a rich Ore or Crystal, <key>-<v>-rich-<biome>. Behind the switch window.NEWLAND (js/land-on.js,
  * the script before this one: on unless turned off): without it none of them is listed, so none is loaded and all is as it was.
  */
-const LAND_RES = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'volcanic', 'lunar', 'alien', 'hollow'];
+const LAND_RES = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'volcanic', 'lunar', 'alien', 'hollow', 'emerald'];
 function landResSet() {
   const out = {};
   if (typeof window === 'undefined' || !window.NEWLAND) return out;
@@ -176,7 +176,7 @@ function landResSet() {
  * dug down to three, two and one quarter. A list of its own, not part of ART_MANIFEST: a biome's Uranium loads only on a map that has it, its Titanium only in a
  * game with Titanium on (loadLandMetal).
  */
-const LAND_METALS = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'volcanic', 'lunar', 'alien', 'hollow'];
+const LAND_METALS = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'volcanic', 'lunar', 'alien', 'hollow', 'emerald'];
 const LAND_METAL_ART = (() => {
   const out = {};
   if (typeof window === 'undefined' || !window.NEWLAND) return out;
@@ -298,7 +298,7 @@ const ART_MANIFEST = {
   ...titaniumSet(''), ...titaniumSet('lunar'), // (lunar: a silver-veined chunk, for Argos and the maps out in space; the ten other biomes' are in depositSet)
   // (Argos's own set, biomes/lunar/{boulder,ore,crystal}, stays on file but isn't used: grey on its grey ground, so Argos and
   // the space maps draw the Desert's, in their normal colours. See resArt in js/render.js.)
-  ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),
+  ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow', 'emerald'].map(depositSet)),
   ...landResSet(), // (the realistic ones, unless js/land-on.js says no)
 
   // Priority 2: production buildings
@@ -684,14 +684,14 @@ const ART_MANIFEST = {
   ...Object.fromEntries(['chasm', 'chasm-wall', 'chasm-wall-2', 'chasm-lip-n', 'chasm-lip-w', 'chasm-lip-e']
     .map((k) => [k + '-springs', `biomes/springs/${k}-springs.webp`])),
   ...biomeSet('desert'), ...biomeSet('jungle'), ...biomeSet('polar'),
-  ...biomeSet('autumn'), ...biomeSet('savanna'), ...biomeSet('swamp'), ...biomeSet('volcanic'), ...biomeSet('lunar'), ...biomeSet('alien'), ...biomeSet('springs'), ...biomeSet('tropical'),
+  ...biomeSet('autumn'), ...biomeSet('savanna'), ...biomeSet('swamp'), ...biomeSet('volcanic'), ...biomeSet('lunar'), ...biomeSet('alien'), ...biomeSet('springs'), ...biomeSet('tropical'), ...biomeSet('emerald'),
   // The Hollow (renderer/b/hollow.js, murmur_moles.js and terrain/*_hollow.py): its own terrain and plants above, and
   // its pieces. Every key ends -hollow, so it all loads only when the Hollow is played (LAZY_BIOMES). The standing
   // pieces (pillars, the Deep's mound) are night renders, drawn as they are; the rest are lit like the ground and
   // graded with it, their light in -glow images.
   ...biomeSet('hollow'),
   ...seafloorSet(),
-  ...Object.assign({}, ...['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(leftoverSet)),
+  ...Object.assign({}, ...['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow', 'emerald'].map(leftoverSet)),
   'wall-hollow': 'biomes/hollow/wall.webp', // the cave wall's face over a floor tile under rock (128 x 64, four tiles across)
   // Hollowgate's cave mouths (js/mouths.js, renderer/b/cavemouth.js; ART_GUIDE Batch 41): a wall section's layers in the
   // terrain's projection, 64 px a tile, cropped (MOUTH_ART has where), for the surface south of the wall (-s) and north (-n).
@@ -948,6 +948,14 @@ const ART_MANIFEST = {
   'fauna-hinge-walk-glow': { src: 'fauna/hinge-walk-glow.webp', frames: 8, scale: 1.35, anchor: [0.5, 0.5] },
   'fauna-beetle-walk-volcanic': { src: 'fauna/beetle-walk.webp', frames: 8, scale: 1.4, anchor: [0.5, 0.5] },
   'fauna-beetle-walk-glow-volcanic': { src: 'fauna/beetle-walk-glow.webp', frames: 8, scale: 1.4, anchor: [0.5, 0.5] },
+  // (Emerald Caldera: the boar and the junglefowl from renderer/herd, 28 and 16 frames; the scarlet junglebird; the crab is Coral Atoll's)
+  'fauna-boar-side-emerald': { src: 'fauna/boar-side.webp', frames: 28, scale: 1.2, anchor: [0.4398, 0.686] },
+  'fauna-junglefowl-side-emerald': { src: 'fauna/junglefowl-side.webp', frames: 16, scale: 1.467, anchor: [0.5897, 0.8395] },
+  'fauna-junglehen-side-emerald': { src: 'fauna/junglehen-side.webp', frames: 16, scale: 1.467, anchor: [0.5897, 0.8395] },
+  'fauna-junglebird-fly-emerald': { src: 'fauna/junglebird-fly.webp', frames: 6, scale: 2.4, anchor: [0.5, 0.5] },
+  'fauna-junglebird-fly-shadow-emerald': { src: 'fauna/junglebird-fly-shadow.webp', frames: 6, scale: 2.4, anchor: [0.5, 0.5] },
+  'fauna-junglebird-perch-emerald': { src: 'fauna/junglebird-perch.webp', frames: 3, scale: 1.6, anchor: [0.5, 0.64] },
+  'fauna-crab-walk-emerald': { src: 'fauna/crab-walk.webp', frames: 7, scale: 1.15, anchor: [0.43, 0.5] },
   'fauna-whale-blow': { src: 'fauna/whale-blow.webp', frames: 8 },
   'fauna-alligator-walk-swamp': { src: 'fauna/alligator-walk.webp', frames: 15, scale: 1.941, anchor: [0.618, 0.5] },
   'fauna-alligator-swim-swamp': { src: 'fauna/alligator-swim.webp', frames: 15, scale: 1.941, anchor: [0.618, 0.5] }, // (in the water: Batch 72)

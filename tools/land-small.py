@@ -14,7 +14,7 @@ import base64, hashlib, io, os, sys
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-BIOMES = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow']
+BIOMES = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow', 'emerald']
 # what: its key in the game ({b}: the region), its file, how wide and high it is here, and whether it is joined up at its sides (shrunk round them)
 LAND = [('ground-nl-{b}', 'land-ground', 112, 112, 1), ('rock-nl-{b}', 'land-crag', 96, 96, 1), ('fertile-nl-{b}', 'land-soil', 72, 72, 1), ('drifts-nl-{b}', 'land-drift', 48, 48, 1),
         ('water-nl-{b}', 'land-water', 48, 48, 1), ('cliff-nl-{b}', 'land-cliff', 96, 90, 0)] # (the cliffs' strips: a quarter of their length, laid end to end again in the game: landSmall)

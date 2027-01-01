@@ -21,7 +21,7 @@ const { gunzipSync } = require('node:zlib');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const modules = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
+const modules = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-reef', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'salt', 'salt-ai', 'caldera', 'stormhold', 'stormhold-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
 const source = modules.map((m) => read('js/' + m + '.js')).join('\n');
 const script = new vm.Script(source, { filename: 'terrafall.js' });
 const mk = () => {
@@ -140,6 +140,8 @@ const SCENARIOS = [
       gemTurnOrder(0, [put('worker', G.gems[1][0] + 2, G.gems[1][1] + 1)], 1, 6); gemFuse(0, 0.5, 1); G.a[12] = 3; G.n++; gemShootOrder(0, [0, 1, 2].map((k) => put('warbot', G.burst[2][0] + k, G.burst[2][1] + 5)), 102);`,
     // (by the last one the rival may have turned its crystal back)
     at: [0.05, 0.6, 1.93], fork: 0.05, on: 2, has: 'const G = S.geode; return S.tick < 200 ? G.gone[0] && S.bots.some((u) => u.task && u.task.gem === "turn") ? "" : "nothing blew up, or no one turns one" : (G.a[1] === 6 || S.tick > 2000) && G.open[2] ? "" : "not turned or no heap gone: " + G.a[1] + " " + G.open[2];' },
+  { name: 'Emerald Caldera (a surge, and a Thermal Plant on the rim)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.caldera), seed: 7, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' }); { const v = S.cald.vents[0]; addBuilding(0, 'thermal', v % S.W, (v / S.W) | 0, true); }`,
+    at: [0.05, 4.2, 5.5], fork: 4.2, on: 1.5, has: 'const G = S.cald; return S.tick < 5000 ? "" : S.tick < 8500 ? (G.ph !== "calm" && G.ph !== "warn" ? "" : "no lava: " + G.ph) : G.n && S.buildings.some((b) => b.type === "thermal" && !b.dead) ? "" : "no surge or no plant";' },
   // (Warbots spreading out over the salt, some following a trail, some breaking the crust, one stuck in a hole.)
   { name: 'The Salt Mirror (a hole, a trail followed, an army spread out)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.salt), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
       const put = (p, type, x, y) => { const t = nearestTile(tIdx(x, y), walkable), u = addBot(p, type, t % S.W, (t / S.W) | 0); u.bat = 100; if (isArmy(u)) u.ammo = botMag(type, p); return u; }, open = [];

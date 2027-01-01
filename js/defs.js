@@ -78,6 +78,8 @@ const BIOMES = {
   // Stormhold's own look (js/stormhold.js): forced by its map type (SHAPE_PRESETS stilts), never offered by the biome picker.
   storm: { name: 'The Long Sea', kind: 'Open ocean', region: 'the Long Sea', plants: 0, silent: true, desc: 'Open ocean under a storm that never ends, with steel platforms on legs.' },
   salt: { name: 'The Salt Mirror', kind: 'Salt flat', region: 'the Salt Mirror', plants: 0.1, silent: true, desc: 'A salt flat under an inch of water that reflects the sky. Desert islands, cacti and pools of deep brine.' },
+  // Emerald Caldera's own look (js/caldera.js): forced by its map type (SHAPE_PRESETS caldera), never offered by the biome picker.
+  emerald: { name: 'Emerald Caldera', kind: 'Tropical volcano', region: 'the Emerald Isle', plants: 0.62, groves: true, desc: 'A green volcanic island with thick jungle, black sand beaches, waterfalls and steam vents. Heavy rain, then rainbows.' },
   seafloor: { name: 'The Gray Sound', kind: 'Ocean floor', region: 'the Gray Sound', plants: 0.08, silent: true, desc: 'The floor of the southern sea, always dark: gray sand, glowing kelp, sea caves, hot vents and trenches.' },
 };
 /**
@@ -94,7 +96,7 @@ function biomeAllowed(key, shape) {
 }
 /** Mixed scenery belongs on the largest surface maps on Ithaca I. Argos is a separate world. */
 function secondBiomeAllowed(key, primary, size, shape) {
-  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.geode && !SHAPE_PRESETS[shape]?.salt && !SHAPE_PRESETS[shape]?.stilts && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
+  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.geode && !SHAPE_PRESETS[shape]?.salt && !SHAPE_PRESETS[shape]?.stilts && !SHAPE_PRESETS[shape]?.caldera && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
     key !== primary && key !== 'lunar' && BIOME_ORDER.includes(key) && biomeAllowed(key, shape);
 }
 const PLANT_KINDS = 6; // decorative plant varieties per biome
@@ -1427,6 +1429,10 @@ const SHAPE_PRESETS = [
   { name: 'The Sunlit Reef', kind: 'special', group: 'underwater', line: 'Submarines cross the reefs at high tide only.', pic: 'the-sunlit-reef', added: '2026-12-30', blurb: 'A map in bright, shallow water, always day. A coral reef with two gaps surrounds each base. At low tide the reefs block robots, submarines and torpedoes. At high tide submarines and torpedoes go over them. Torpedoes and Torches break coral, and it grows back. Factories need glass domes.', w: 1.8, h: 0.857, ocean: true, reef: true, flat: true, noMurmur: true, alwaysDay: true, minSize: 1, noRandom: true,
     look: 'Pale sand and bright coral under clear, sunlit water.',
     tip: 'The Sunlit Reef: a reef with two gaps surrounds your base. Robots always use the gaps. Submarines and torpedoes go over the reefs at high tide only. The first high tide comes at 7 minutes, and the tide clock on the left counts down to each change. A submarine over a reef when the water drops is stuck until the next high tide. Build Torpedo Turrets at the gaps, then around your base before high tide. The ring of coral in the middle has the most Ore and Crystal.' },
+  // Emerald Caldera (js/caldera.js, CALD): a green volcanic island, two lava tubes under the mountain that flood in turn. Two to four.
+  { name: 'Emerald Caldera', kind: 'special', group: 'surface', line: 'Lava tubes cross the island, until they flood.', pic: 'emerald-caldera', added: '2026-12-31', blurb: 'A green volcanic island in open sea. Two lava tubes run under the mountain from coast to coast, the fastest way across. Every few minutes lava pours out of one tube and into the sea. It destroys everything in its way and leaves rich deposits. Trails climb to steam vents on the misty rim.', w: 1, h: 1, caldera: true, quad4: true, naval: true, flat: true, players: 4, minSize: 1, maxSize: 4, noRandom: true,
+    look: 'Deep green jungle, black sand beaches, waterfalls and a steaming volcano.',
+    tip: 'Emerald Caldera: your base is on the coast. The two lava tubes are the fastest way to your rivals. About every 5 minutes lava pours out of one of them: you get 30 seconds of warning, and it destroys every robot and road in its way. When it cools it leaves Ore and Crystal at both ends, so put mines beside the black rock. A trail climbs to the crater\'s rim, where a Thermal Plant on a steam vent makes Fuel. The rim is misty: nobody sees farther than 4 tiles there.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden: true`, which newGame plays only when a test asks for it by its index)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }
@@ -2862,7 +2868,7 @@ const BDEFS = {
   },
   thermal: {
     name: 'Thermal Plant', short: 'Thermal',
-    desc: 'Makes power from heat, with no Fuel. Build it right beside lava, the hot water of the Cinderlands or the Steamwells, a Steamwells vent, or a hot vent on the ocean floor. Like a Generator, it makes every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles work a third faster. It also powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (whose shots then cost no Fuel). It can\'t power a megastructure.',
+    desc: 'Makes power from heat, with no Fuel. Build it right beside lava, the hot water of the Cinderlands or the Steamwells, a Steamwells vent, or a hot vent on the ocean floor. On Emerald Caldera it goes on a steam vent on the crater\'s rim, and also makes 6 Fuel a minute there. Like a Generator, it makes every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles work a third faster. It also powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (whose shots then cost no Fuel). It can\'t power a megastructure.',
     cost: { cement: 6, alloy: 3, chip: 1 }, t3: true, burner: { radius: THERMAL.radius, boost: 1 / 3, perFuel: 0, heat: true }, armor: 10, buildTime: 12,
   },
   // Terraforming, stage 4 (SLUICE, SAP): on the Terraform tab too, `t4`; the player's alone. A Sluice is two tiles (long).

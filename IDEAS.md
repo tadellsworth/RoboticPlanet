@@ -638,6 +638,8 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   **Built, Dec 26 2026** ("Yeah do amethyst", to the plan page, https://claude.ai/artifact/98N2gXQ6Ki6m4zWQ5U6jTV). The rules as they are now: README, *The
   Geode*, and How to play. The numbers are the plan's. Its animals are in too, Dec 26 2026: the owner's picks of three looks each
   (https://claude.ai/artifact/4bgaLMi9JPquinEB1msPF6), **A, Silk Moth** and **A, Glass Crab**. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
+- **Emerald Caldera.** In the game since December 31, 2026: README, *Emerald Caldera*, and How to play. Left for later: rivals that build Thermal Plants
+  on the rim, and a scene of it behind the main menu.
 - **The Salt Mirror.** A white salt flat under an inch of water that reflects the sky and the Ring. Nothing to hide behind. Every robot leaves a
   trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
   **Built, Dec 26 2026** ("Do sky mirror, and your recs for the rest", to the plan page, https://claude.ai/artifact/Sb9r3nWVZ4PiGVgvWkzefr). The rules as they are

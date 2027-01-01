@@ -27,6 +27,8 @@ SPEC = {
     'songbird-perch': (3, 48, 1.6, [0.5, 0.64], False, False, ''),
     'snowbird-fly': (6, 64, 2.4, [0.5, 0.5], True, False, 'polar'),
     'snowbird-perch': (3, 48, 1.6, [0.5, 0.64], False, False, 'polar'),
+    'junglebird-fly': (6, 64, 2.4, [0.5, 0.5], True, False, 'emerald'),
+    'junglebird-perch': (3, 48, 1.6, [0.5, 0.64], False, False, 'emerald'),
     'hawk-fly': (8, 144, 2.1, [0.5, 0.5], True, False, ''),
     'vulture-fly': (8, 176, 2.7, [0.5, 0.5], True, False, ''),
     'owl-fly': (6, 96, 2.33, [0.5, 0.5], True, False, 'jungle'),
