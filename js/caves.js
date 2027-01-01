@@ -300,6 +300,24 @@ function ugOfTunnel(T) { if (T.sh && tunById(T.sh)) T = tunById(T.sh); return ug
 function ugKnows(p, c) { return c.kn[p] || 0; }
 /** Is what stands on tile t hidden from colony p: in a cave it hasn't been in, nor seen or heard anyone's way into? */
 function ugHides(p, t) { if (wkOn(t)) return !wkAt(t).some((T) => wkKnows(p, T)); const c = ugCaveAt(t); return !!c && ugKnows(p, c) < 3; }
+/**
+ * Is there rock between (ax, ay) and (bx, by), two spots down in the caves? No gun, shell or blade reaches through it (the owner,
+ * Jan 1 2027: a Mortar Pit hit them from a cave no tunnel joined to theirs). Clipping a corner by less than half a tile doesn't count.
+ */
+function ugRock(ax, ay, bx, by) {
+  if (!S.ug || !ugRow(ay) || !ugRow(by)) return false;
+  const W = S.W, n = Math.ceil(dist(ax, ay, bx, by) * 4), dx = (bx - ax) / n, dy = (by - ay) / n, a = tIdx(Math.floor(ax), Math.floor(ay)), b = tIdx(Math.floor(bx), Math.floor(by));
+  for (let k = 1, r = 0; k < n; k++) {
+    const t = Math.floor(ay + dy * k) * W + Math.floor(ax + dx * k);
+    if (t !== a && t !== b && (S.cave[t] === 2 || S.terrain[t] === T_ROCK)) { if (++r > 1) return true; } else r = 0;
+  }
+  return false;
+}
+/** What a gun at (cx, cy) reaching r tiles can aim at, for nearestEnemyBot: not through rock, nor too far in the dark (Moving night). */
+function gunSees(cx, cy, r) {
+  const dark = S.mn ? darkSees(cx, cy, r) : null;
+  return S.ug ? (u) => (!dark || dark(u)) && !ugRock(cx, cy, u.x, u.y) : dark;
+}
 /** Where building b is, for a warning: ' in the cave', or a cave's portal with what its fall means ('' anywhere else). */
 function ugWhere(b) {
   if (S.uc && ucRow(b.y)) return ` in ${ucThe()}`;

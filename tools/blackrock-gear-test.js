@@ -136,4 +136,22 @@ const mp = run(`${NEW}
   out.tunnel = hits(f, 3); out.cave = hits(open, 3); out.unknown = hits(open, 0); return out;
 `);
 check('a Mortar Pit shells a robot in a cave it knows, not one in a tunnel or in a cave it has not found', mp.cave[0] > 0 && !mp.tunnel[0] && !mp.unknown[0] && mp.tunnel[1] > 3 && mp.tunnel[1] < 10, mp);
+// Nothing shoots through rock: each gun, and a warbot, with an enemy as near behind rock as in the open.
+const rk = run(`${NEW}
+  const F = ugTiles(home).filter((t) => S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]), at = (t) => [(t % W) + 0.5, ((t / W) | 0) + 0.5], out = {};
+  let a, hid, open; for (const t of F) { const near = F.filter((q) => { const d = Math.sqrt(dist2(...at(t), ...at(q))); return d > 3 && d < 3.3; }); hid = near.find((q) => ugRock(...at(t), ...at(q))); open = near.find((q) => !ugRock(...at(t), ...at(q))); if (hid !== undefined && open !== undefined) { a = t; break; } }
+  if (a === undefined) { // (no pillar or bend there: put up a wall of rock)
+    for (const t of F) { const q = [1, 2, 3, -3].map((d) => t + d); if (!q.every((u) => F.includes(u))) continue; a = t; hid = t + 3; open = t - 3; for (const e of [-W, 0, W]) { S.terrain[t + 1 + e] = T_ROCK; S.cave[t + 1 + e] = 2; } break; } }
+  for (const u of S.bots) if (u.owner === 1) u.dead = true;
+  const v = addBot(1, 'warbot', 1, 1), put = (t) => { [v.x, v.y] = at(t); v.path = null; v.task = null; v.hp = v.maxHp = 1e6; v.ammo = 0; };
+  for (const type of ['turret', 'minigun', 'mortar', 'bunker', 'disruptor']) {
+    const b = addBuilding(0, type, a % W, (a / W) | 0, true); Object.assign(b.stock, { crystal: 20, ammo: 20, fuel: 20 }); b.cd = 0;
+    if (type === 'bunker') { const g = addBot(0, 'warbot', a % W, (a / W) | 0); g.ammo = 9; enterBuilding(g, b); if (!b.garrison.includes(g.id)) b.garrison.push(g.id); }
+    const go = (t) => { b.tgt = 0; b.scanT = 0; b.cd = 0; b.gcd = 0; S.missiles = []; const h = v.hp, c0 = v.bat = 100; for (let k = 0; k < 240; k++) { put(t); const hp = v.hp; v.hp = 1e6; if (type === 'bunker') bunkerFire(b, BDEFS.bunker, 1 / 30); else ({ turret: updateTurret, minigun: updateMinigun, mortar: updateMortar, disruptor: updateDisruptor })[type](b, BDEFS[type], 1 / 30); S.time += 1 / 30; if (v.hp < 1e6 || v.bat < 100 || S.missiles.length) return 1; } return 0; };
+    out[type] = [go(open), go(hid), (put(hid), canFocus(BDEFS[type]) ? focusWhy(b, v) : 'rock')];
+    b.dead = true; S.bAt[a] = 0;
+  }
+  const w = addBot(0, 'railgunner', 1, 1); [w.x, w.y] = at(a); put(open); const o = armyInRange(w, v); put(hid); out.warbot = [o ? 1 : 0, armyInRange(w, v) ? 1 : 0, 'rock']; return out;
+`);
+for (const k in rk) check(`${k}: hits an enemy in the open, not one as near behind rock`, rk[k][0] === 1 && rk[k][1] === 0 && /rock/.test(rk[k][2]), rk[k]);
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);

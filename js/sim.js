@@ -10522,8 +10522,8 @@ function updateTurret(b, def, dt) {
   const cx = b.x + 0.5, cy = b.y + 0.5, range = turretRange(b), r2 = range * range;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach: see focusTarget)
   // (A Keep taken, or a turret handed over with its colony, drops the target it was tracking: it's on its side now.)
-  if (target && (target.dead || target.inside || target.under || (S.ocean && seaMiss(target)) || ((S.forest || S.salt || S.cald) && leafMiss(target, cx, cy)) || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
-  if (!target && b.scanT <= 0) { b.scanT = 0.3; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, S.mn ? darkSees(cx, cy, range) : null); }
+  if (target && (target.dead || target.inside || target.under || (S.ocean && seaMiss(target)) || ((S.forest || S.salt || S.cald) && leafMiss(target, cx, cy)) || (S.ug && ugRock(cx, cy, target.x, target.y)) || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
+  if (!target && b.scanT <= 0) { b.scanT = 0.3; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, gunSees(cx, cy, range)); }
   b.tgt = target ? target.id : 0;
   const ammo = b.shots + (b.stock.crystal || 0) * shotsPer(b);
   if (!target) {
@@ -10613,6 +10613,7 @@ function focusWhy(b, t) {
     if (S.ocean && seaMiss(t)) return seaMissWhy(t);
   }
   if (S.forest || S.salt || S.cald) { const why = leafWhy(b, t); if (why) return why; } // (The Giant Forest: out of sight under the trees; The Salt Mirror: hidden by the shimmer)
+  if (S.ug) { const at = BDEFS[t.type] ? bCentre(t) : t; if (ugRock(b.x + 0.5, b.y + 0.5, at.x, at.y)) return `There is rock in the way: the ${nm} needs a clear line.`; }
   const R = focusReach(b), d = focusDist(b, t);
   if (d > R.max) return `Out of range: the ${nm} reaches ${Math.round(R.max * 10) / 10} tiles.`;
   if (S.mn && !def.flak && !def.pd && !BDEFS[t.type] && darkMiss(t.x, t.y, d * d, R.max)) return `Too dark to see it: at night the ${nm} reaches one tile less, unless a building lights the ground there.`;
@@ -10658,7 +10659,7 @@ function bunkerFire(b, def, dt) {
   b.gcd = BUNKER_FIRE * (keep ? 1 : auraRate(b));
   const cx = b.x + 0.5, cy = b.y + 0.5;
   const reach = def.keep ? KEEP.fire : keep ? def.fire : def.range + auraRange(b);
-  const target = focusTarget(b, reach) || nearestEnemyBot(b.owner, cx, cy, reach, true, false, false, S.mn ? darkSees(cx, cy, reach) : null);
+  const target = focusTarget(b, reach) || nearestEnemyBot(b.owner, cx, cy, reach, true, false, false, gunSees(cx, cy, reach));
   if (!target) return;
   let fired = 0;
   for (const id of b.garrison) {
@@ -10685,7 +10686,7 @@ function updateDisruptor(b, def, dt) {
   b.cd = (b.cd || 0) - dt;
   if (b.cd > 0) return;
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr;
-  const hit = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !((S.forest || S.salt || S.cald) && leafMiss(u, cx, cy)) && !BOTS[u.type].wild && !BOTS[u.type].rail && (BOTS[u.type].capital ? hullDist(u, cx, cy) <= rr && u.cs > 0 : !aloft(u) && dist2(u.x, u.y, cx, cy) <= r2)); // (what's up in the air is out of its reach, as of a turret's, but for a capital ship's shield: it drains that)
+  const hit = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !((S.forest || S.salt || S.cald) && leafMiss(u, cx, cy)) && !(S.ug && dist2(u.x, u.y, cx, cy) <= r2 && ugRock(cx, cy, u.x, u.y)) && !BOTS[u.type].wild && !BOTS[u.type].rail && (BOTS[u.type].capital ? hullDist(u, cx, cy) <= rr && u.cs > 0 : !aloft(u) && dist2(u.x, u.y, cx, cy) <= r2)); // (what's up in the air is out of its reach, as of a turret's, but for a capital ship's shield: it drains that)
   if (!hit.length) { b.status = (b.pulses || 0) + (b.stock.fuel || 0) > 0 ? 'Watching for enemy robots' : 'No Fuel: a Tanker brings it from storage'; b.cd = 0.5; return; }
   if (!(b.pulses > 0)) {
     if (!((b.stock.fuel || 0) > 0)) { b.status = 'No Fuel for its pulse: a Tanker brings it from storage'; b.cd = 1; return; }
@@ -10726,7 +10727,7 @@ function updateMortar(b, def, dt) {
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
   for (const u of best ? [] : near) {
     const d = dist2(u.x, u.y, cx, cy);
-    if (d > r2 || d < min2 || (S.mn && darkMiss(u.x, u.y, d, rr))) continue;
+    if (d > r2 || d < min2 || (S.mn && darkMiss(u.x, u.y, d, rr)) || (S.ug && ugRock(cx, cy, u.x, u.y))) continue;
     let s = 0;
     for (const v of near) if (dist2(u.x, u.y, v.x, v.y) <= s2) s += isArmy(v) ? 2 : 1;
     if (s > bs) { bs = s; best = u; }
@@ -10767,7 +10768,7 @@ function shellImpact(m) {
   for (const u of S.bots) {
     if (u.dead || u.inside || u.tnF || (S.brock && wkOn(botTile(u))) || !foes(u.owner, m.owner) || (S.ocean && seaIn(u))) continue;
     const d2 = dist2(u.x, u.y, m.x1, m.y1);
-    if (d2 <= md.splash * md.splash) hit.push([d2, u]);
+    if (d2 <= md.splash * md.splash && !(S.ug && ugRock(m.x1, m.y1, u.x, u.y))) hit.push([d2, u]);
   }
   hit.sort((a, b) => a[0] - b[0]);
   const guard = wildOn() ? hit.find(([, u]) => BOTS[u.type].wild && u.task && u.task.type === 'guard') : null; // (before they're hurt)
@@ -11163,7 +11164,7 @@ function skirmFlank(u, foe, dt, power) {
     u.moved = 1;
     // a shot on the way at whatever is open to it
     if (u.cd <= 0) {
-      const v = nearestEnemyBot(u.owner, u.x, u.y, BOTS[u.type].range, true, false, true, (o) => !shieldAt(o, u.x, u.y));
+      const v = nearestEnemyBot(u.owner, u.x, u.y, BOTS[u.type].range, true, false, true, (o) => !shieldAt(o, u.x, u.y) && !(S.ug && ugRock(u.x, u.y, o.x, o.y)));
       if (v) skirmShoot(u, v, power);
     }
     return true;
@@ -11264,7 +11265,7 @@ function railFire(u, tx, ty, power, bld) {
       if (v.dead || v.inside || v.dropping || v.under || !foes(v.owner, u.owner) || v.owner < 0 || BOTS[v.type].air || BOTS[v.type].sea || (S.ocean && seaIn(v))) continue;
       const dx = v.x - u.x, dy = v.y - u.y, along = dx * ca + dy * sa;
       if (along < 0.2 || along > reach) continue;
-      if (Math.abs(dx * sa - dy * ca) > RAIL.width) continue;
+      if (Math.abs(dx * sa - dy * ca) > RAIL.width || (S.ug && ugRock(u.x, u.y, v.x, v.y))) continue;
       line.push({ v, along });
     }
     line.sort((a, b) => a.along - b.along || a.v.id - b.v.id);
@@ -12197,10 +12198,10 @@ function updateDanger(again) {
   DANGER.guns = S.players.map(() => []);
   const D = again ? S.dng : (S.dng = { ep: DANGER.epoch, g: [], f: [] });
   const disc = (m, cx, cy, R, bit) => {
-    const R2 = R * R;
+    const R2 = R * R, rock = bit === 1 && S.ug && ugRow(cy); // (a gun in a cave covers no ground behind rock)
     for (let j = Math.max(0, Math.floor(cy - R)); j <= Math.min(H - 1, Math.floor(cy + R)); j++)
       for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(W - 1, Math.floor(cx + R)); i++)
-        if (dist2(i + 0.5, j + 0.5, cx, cy) <= R2 && !(S.ocean && seaGlass(j * W + i))) m[j * W + i] |= bit; // (no danger under whole glass)
+        if (dist2(i + 0.5, j + 0.5, cx, cy) <= R2 && !(S.ocean && seaGlass(j * W + i)) && !(rock && (S.cave[j * W + i] === 2 || ugRock(cx, cy, i + 0.5, j + 0.5)))) m[j * W + i] |= bit; // (no danger under whole glass)
   };
   // (a gun: [id, owner, type, x, y, R])
   const gun = (g) => {
@@ -13518,6 +13519,7 @@ function startReload(u, t) {
 function armyInRange(u, foe) {
   if (S.ocean && (seaHid(foe) || seaApart(u.x, u.y, foe.x, foe.y))) return false; // (hidden in the kelp; or no shot goes through whole glass)
   if ((S.forest || S.salt || S.cald) && leafMiss(foe, u.x, u.y)) return false; // (The Giant Forest: out of sight under the trees)
+  if (S.ug && dist2(u.x, u.y, foe.x, foe.y) < 400 && ugRock(u.x, u.y, foe.x, foe.y)) return false; // (not through rock)
   const bt = BOTS[u.type], br = botBodyR(foe), d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, foe.x, foe.y)) - br)) : dist2(u.x, u.y, foe.x, foe.y);
   if (d <= sq(botRange(u) || WARBOT_RANGE) && !(S.mn && bt.railgun && darkMiss(foe.x, foe.y, d, botRange(u)))) return true;
   return !bt.flame && ((d <= sq(WARBOT_RANGE_BLOCKED) && !clearLine(u.x, u.y, foe.x, foe.y)) ||
@@ -13932,6 +13934,7 @@ function strikeBuilding(u, b, dt, power, still) {
   }
   const bt = BOTS[u.type], reach = armyBldReach(u); // (a Bulwark goes in closest, in front of its group)
   if (S.ocean && seaPent(u, b.x, b.y)) return travel(u, b.x, b.y, dt); // (The Gray Sound: no shot leaves whole glass, so it walks out first)
+  if (S.ug && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= reach * reach && ugRock(u.x, u.y, bCentre(b).x, bCentre(b).y)) return travel(u, b.x, b.y, dt); // (rock in the way: closer first)
   const covered = !still && firingCover(u, b.x + 0.5, b.y + 0.5, reach, dt);
   if (dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= reach * reach) {
     u.path = null;
@@ -27082,7 +27085,7 @@ function murmurSpitStep(u, t, dt) {
     if (!g) { t.role = 'main'; t.arrived = false; u.path = null; murmurPose(u, 'walk'); return; }
   }
   const gx = g.x + 0.5, gy = g.y + 0.5;
-  if (dist(u.x, u.y, gx, gy) > F.range) {
+  if (dist(u.x, u.y, gx, gy) > F.range || (S.ug && ugRock(u.x, u.y, gx, gy))) {
     murmurPose(u, 'walk');
     if (!murmurStep(u, gx, gy, dt)) { t.gun = 0; t.role = 'main'; t.arrived = false; u.path = null; }
     return;
@@ -30791,7 +30794,7 @@ function assaultGuns(T, dt) {
     n++;
     v.cd = (v.cd || 0) - dt;
     if (v.cd > 0) continue;
-    const foe = nearestEnemyBot(T.owner, cx, cy, KEEP.fire, true);
+    const foe = nearestEnemyBot(T.owner, cx, cy, KEEP.fire, true, false, false, gunSees(cx, cy, KEEP.fire));
     if (!foe) { v.cd = 0.3; continue; }
     if (!useAmmo(v)) { v.cd = 1; continue; }
     v.cd = 0.9; v.fought = 1;
@@ -35241,8 +35244,8 @@ function updateMinigun(b, def, dt) {
   const g = def.minigun, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b), r2 = range * range;
   b.scanT = (b.scanT || 0) - dt;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach)
-  if (target && (target.dead || target.inside || target.under || (S.ocean && seaMiss(target)) || ((S.forest || S.salt || S.cald) && leafMiss(target, cx, cy)) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
-  if (!target && b.scanT <= 0) { b.scanT = 0.25; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, S.mn ? darkSees(cx, cy, range) : null); }
+  if (target && (target.dead || target.inside || target.under || (S.ocean && seaMiss(target)) || ((S.forest || S.salt || S.cald) && leafMiss(target, cx, cy)) || (S.ug && ugRock(cx, cy, target.x, target.y)) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
+  if (!target && b.scanT <= 0) { b.scanT = 0.25; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, gunSees(cx, cy, range)); }
   b.tgt = target ? target.id : 0;
   const ammo = (b.rounds || 0) + (b.stock.ammo || 0) * g.rounds;
   b.spin = clamp((b.spin || 0) + ((target && ammo > 0 ? 1 : -1) * dt) / g.spin, 0, 1);

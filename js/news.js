@@ -21,6 +21,7 @@ const NEWS = [
   { at: '2027-01-01', when: 'January 1', title: 'Blackrock, a war under the ground', items: [
     ['A new map: Blackrock', 'Each colony, two to four, starts sealed in its own cavern under the ground. Survey the rock to find hidden caves, dig to them, and stop your rivals from digging to you.', { card: 'blackrock', name: 'Blackrock', line: 'A war under the ground, with no surface' }],
     ['The Bomb Truck', 'On Blackrock with Nuclear race on, a Bomb Truck Garage builds a truck that carries the bomb. Everything within 4 tiles of the blast is destroyed and the roof falls in.', 'small'],
+    ['No shooting through rock', 'In caves and tunnels, Mortar Pits, turrets, forts and warbots need a clear line to their target. Select a gun to see what it can hit.', 'small'],
     ['Rare Uranium on Blackrock', 'New games on Blackrock have far less Uranium: a little in the middle cave, the rest in the Underway. With Titanium on, some now lies in the caves.', 'small'],
     ['Listening Posts and Blast Doors', 'On Blackrock a Listening Post hears digging and marching within 18 tiles. A Blast Door shuts a tunnel to enemies.', 'small'],
     ['Breach', 'On Blackrock a Tunneler can blow open the last 3 tiles of its dig at once.', 'small'],

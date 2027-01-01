@@ -13671,6 +13671,14 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
   ctx.strokeStyle = hostile ? 'rgba(255,140,140,0.7)' : def.burner ? 'rgba(255,205,110,0.85)' : 'rgba(255,255,255,0.65)';
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(cx, cy, r * z, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (S.ug && def.range && ugRow(y)) { // (in a cave: the floor it can't hit for the rock in the way is dark)
+    ctx.fillStyle = 'rgba(8,8,14,0.55)'; ctx.beginPath();
+    for (let j = Math.max(0, Math.floor(y + 0.5 - r)); j <= Math.min(mapRows() - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x + 0.5 - r)); i <= Math.min(S.W - 1, x + r); i++) {
+      const t = j * S.W + i;
+      if (S.terrain[t] !== T_ROCK && S.cave[t] !== 2 && !ugHides(ME, t) && dist2(i, j, x, y) <= r * r && ugRock(x + 0.5, y + 0.5, i + 0.5, j + 0.5)) ctx.rect(ox + i * z, oy + j * z, z + 0.5, z + 0.5);
+    }
+    ctx.fill();
+  }
   if (S.mn && def.range) skyReach(ctx, cx, cy, x + 0.5, y + 0.5, r, z); // (Moving night: where it reaches a tile less, in the dark)
 
   if (def.gather) {
