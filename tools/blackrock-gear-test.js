@@ -117,4 +117,17 @@ check('a Nuclear Silo builds one Bomb Truck at a time; no Foundry does', !b.ban 
 check('it needs an extra large tunnel', b.far0 > 4 && b.far1 < 2, b);
 check('set off in a tunnel, it takes what is near and the tunnel falls in, with radiation; those near it were told', b.seen && !b.why && b.gone && b.caved && b.shut && b.rad === 1 && b.same, b);
 check('destroyed, it goes off too: a Command Base there is left almost destroyed, the roof falls', b.base[0] === false && b.base[1] <= 2 && b.base[3] < b.base[2] && b.fall > 10 && b.still && b.same2, b);
+// A Mortar Pit never hits what is in a dug tunnel, and aims at nobody in a cave its owner hasn't found.
+const mp = run(`${NEW}
+  const C = first(); dig(C, 0); step(2000, () => S.tunnels && mine() && mine().op); step(20); const T = mine(), f = wkFloor(T, T.p.length >> 1), cy = C.y + S.ug.k, out = {};
+  const spot = ugTiles(C).filter((t) => canPlace(1, 'mortar', t % W, (t / W) | 0, true).ok || (S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t])).sort((a, b) => Math.abs(dist2(a % W, (a / W) | 0, f % W, (f / W) | 0) - 30) - Math.abs(dist2(b % W, (b / W) | 0, f % W, (f / W) | 0) - 30) || a - b)[0];
+  for (const u of S.bots) if (u.owner >= 0) u.inside = u.inside || 0;
+  const M = addBuilding(1, 'mortar', spot % W, (spot / W) | 0, true); M.stock = { ammo: 20 }; M.shells = 0;
+  const hits = (t, kn) => { C.kn[1] = kn; T.kn = 3; const v = addBot(0, 'worker', t % W, (t / W) | 0); let n = 0; const far = Math.sqrt(dist2(v.x, v.y, M.x + 0.5, M.y + 0.5)); M.cd = 0;
+    for (const u of S.bots) if (u !== v && !u.dead && u.owner === 0 && !u.inside) { u.x = L.x + 0.5; u.y = L.y + 2.5; u.path = null; u.task = null; }
+    for (let k = 0; k < 240; k++) { v.x = (t % W) + 0.5; v.y = ((t / W) | 0) + 0.5; updateMortar(M, BDEFS.mortar, 1 / 30); n = S.missiles.filter((q) => q.from === M.id).length; if (n) break; } S.missiles = S.missiles.filter((q) => q.from !== M.id); v.dead = true; S.bots = S.bots.filter((q) => q !== v); return [n, +far.toFixed(1)]; };
+  const open = ugTiles(C).filter((t) => S.terrain[t] === T_GROUND && !S.bAt[t]).sort((a, b) => Math.abs(dist2(a % W, (a / W) | 0, M.x, M.y) - 30) - Math.abs(dist2(b % W, (b / W) | 0, M.x, M.y) - 30) || a - b)[0];
+  out.tunnel = hits(f, 3); out.cave = hits(open, 3); out.unknown = hits(open, 0); return out;
+`);
+check('a Mortar Pit shells a robot in a cave it knows, not one in a tunnel or in a cave it has not found', mp.cave[0] > 0 && !mp.tunnel[0] && !mp.unknown[0] && mp.tunnel[1] > 3 && mp.tunnel[1] < 10, mp);
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);

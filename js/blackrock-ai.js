@@ -16,9 +16,10 @@ const BROCK_AI = {
   army: { easy: 14, medium: 12, normal: 12, hard: 12, warlord: 12, sovereign: 12 }, // nor with fewer warbots
   again: 420, ways: 3, // seconds after one dig toward an enemy before a second way in; how many at most
   farm: { from: 150, look: 8, per: 7, most: 6, each: 2, least: 12 }, // Bio Farms: from when, seconds between looks, robots a farm keeps, farms at most and to a lamp; open tiles a lamp wants
-  truck: { look: 10, army: 8, close: 2.6, least: 8, last: 5 }, // the Bomb Truck: seconds between looks for a target; warbots at home before it goes; how close it drives; what a blast must be worth there, and on the way
+  truck: { look: 10, army: 8, close: 2.6, least: 8, last: 5, after: 200, gap: 0.7 }, // the Bomb Truck: seconds between looks for a target; warbots at home before it goes; how close it drives; what a blast must be worth there, and on the way; for how long after one a storm makes do with less, and with what part of it
   bold: 2000, dare: 0.65, // seconds in which the army it wants for that falls by all of its enemy's, and to what part of it at the least
-  late: { lead: 1200, nerve: 1800, over: 1500, less: 0.4 }, // seconds from which a smaller lead will do, and less than all a storm takes; over how many it falls; by how much
+  late: { lead: 1200, nerve: 1800, over: 1200, less: 0.4, all: 1500 }, post: 90, // seconds from which a smaller lead will do, and less than all a storm takes; over how many it falls; by how much; from when a storm takes every garrison. Tiles of floor from which a cave has room for two Outposts, not one
+  scout: { from: 420, every: 20, army: 5, trip: 120, again: 200 }, // a warbot sent to look into a cave: from when, seconds between looks, warbots it keeps first, seconds it has, seconds before it looks there again
   lost: 240, seen: 8, // a dig its Tunneler was destroyed at waits this long; tiles an enemy near a face keeps it away
   stall: 120, drive: 90, refuse: 150, near: 7, // a dig without Fuel; a drive's longest; a cave no route was found to; tiles round a mouth that count as held
 };
@@ -39,6 +40,25 @@ function brockThink(p) {
   brockDefend(p, A);
   brockTruck(p, A, L);
   brockDrill(p, A, L);
+  brockScout(p, A);
+}
+/** One warbot goes to look into a cave its robots can drive to and it knows nothing of, an enemy's home before the rest: it can't march on what it hasn't seen (ugHides). */
+function brockScout(p, A) {
+  const K = BROCK_AI.scout, W = S.W;
+  if (A.sc) {
+    const u = getE(A.sc.u);
+    if (u && !u.dead && ugKnows(p, S.ug.c[A.sc.c - 1]) < 3 && S.time - A.sc.t < K.trip) return;
+    recallRally(A.sc.r); delete A.sc; return;
+  }
+  if (S.time < K.from || S.time - (A.sct || 0) < K.every || S.players[p].homeCall > S.time || brockArmy(p) < K.army) return;
+  A.sct = Math.round(S.time);
+  const z = homeZone(p), us = S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'warbot' && botArmed(u) && u.bat > 50 && !(u.task && u.task.rally) && !(u.inside && BDEFS[getE(u.inside).type].bunker));
+  const spot = (c) => { const l = ugTiles(c).filter((t) => S.zone[t] === z && walkable(t) && !S.bAt[t]); return l.length ? l.sort((a, b) => dist2(a % W, ((a / W) | 0) - S.ug.k, c.x, c.y) - dist2(b % W, ((b / W) | 0) - S.ug.k, c.x, c.y) || a - b)[0] : -1; };
+  const todo = S.ug.c.filter((c) => !c.deep && ugKnows(p, c) < 3 && !(A.no[`s${c.id}`] > S.time)).map((c) => [S.brock.homes.includes(c.id) ? 0 : 1, c, spot(c)]).filter((q) => q[2] >= 0).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id)[0];
+  if (!todo || !us.length) return;
+  const [, c, t] = todo, x = t % W, y = (t / W) | 0, u = us.sort((a, b) => dist2(a.x, a.y, x, y) - dist2(b.x, b.y, x, y) || a.id - b.id)[0];
+  A.no[`s${c.id}`] = S.time + K.again;
+  if (orderMove(p, [u.id], x, y)) A.sc = { u: u.id, c: c.id, t: Math.round(S.time), r: u.task.rally };
 }
 
 /** Its Fuel: Farm Lamps in its caves with Bio Farms round them, as many as its robots burn (seeps run dry, farms don't). One site at a time. */
@@ -78,8 +98,18 @@ function brockFarms(p, A, L) {
 /** 0 early in a game, 1 late: its armies are cut off and even, so the longer a game goes the smaller a lead a storm of a Command Base takes (aiMarch). */
 function brockLate(from, over) { return clamp((S.time - from) / over, 0, 1); }
 /** The army it wants, against one of n, before it goes for a Command Base; and the part of what a storm takes that it settles for. */
-function brockLead(n) { const k = brockLate(BROCK_AI.late.lead, BROCK_AI.late.over); return n * (1.5 - 0.45 * k) + 4 * (1 - k); }
-function brockNerve() { return 1 - BROCK_AI.late.less * brockLate(BROCK_AI.late.nerve, BROCK_AI.late.over); }
+function brockLead(n) { const k = brockLate(BROCK_AI.late.lead, BROCK_AI.late.over); return n * (1.5 - 0.55 * k) + 4 * (1 - k); }
+function brockNerve(p) { const A = S.players[p].brk; return (1 - BROCK_AI.late.less * brockLate(BROCK_AI.late.nerve, BROCK_AI.late.over)) * (A && S.time - (A.bl ?? -1e9) < BROCK_AI.truck.after ? BROCK_AI.truck.gap : 1); }
+/** Does it send every garrison with a storm? Once the game is late and it has the larger army: its warbots stand in a dozen caves by then. */
+function brockAllOut(p, army, theirs) { return S.time >= BROCK_AI.late.all && army >= brockLead(theirs) && !(S.players[p].homeCall > S.time); }
+/** Is tile t no place for another Outpost of rival p's: a tunnel, or a cave with enough of them (each keeps warbots from its army)? */
+function brockPosted(p, t) {
+  const c = ugCaveAt(t);
+  if (!c) return true;
+  let n = 0;
+  for (const b of S.buildings) if (!b.dead && b.owner === p && (b.type === 'outpost' || b.type === 'keep' || b.type === 'lander') && ugCaveAt(tIdx(b.x, b.y)) === c) n++;
+  return n >= (c.n >= BROCK_AI.post ? 2 : 1);
+}
 function brockArmy(q) { return aiArmyOf(q); }
 /** The caves with floor rival p's robots can drive to from its Command Base. */
 function brockMine(p) { const z = homeZone(p); return S.ug.c.filter((c) => !c.deep && ugTiles(c).some((t) => S.zone[t] === z)); }
@@ -111,12 +141,14 @@ function brockDrill(p, A, L) {
     if (A.no[key] > S.time) continue;
     if (goodTotal(p, 'fuel') < Math.min(left, 12) * (T.wide ? 2 : 1)) return;
     const f = wkFloor(T, clamp(wkFace(T, 0), 0, T.p.length - 1));
-    if (brockFoesBy(p, f % S.W, (f / S.W) | 0)) { A.no[key] = S.time + 60; continue; }
+    if (brockFoesBy(p, f % S.W, (f / S.W) | 0, !(A.wars && A.wars.includes(T.id)))) { // (one toward an enemy ends by its guns anyway)
+      A.no[key] = S.time + 60; continue; }
     for (const e of [0, 1]) if (boreResumable(p, T.p[e ? T.p.length - 1 : 0]) && !orderBore(p, tn, [T.p[e ? T.p.length - 1 : 0]])) { A.job = A.wars && A.wars.includes(T.id) ? 'war' : 'dig'; A.at = T.id; return; }
     A.bad = A.bad || {}; A.bad[T.id] = (A.bad[T.id] || 0) + 1;
     A.no[key] = S.time + 20;
     if (A.bad[T.id] >= 3 && (T.op || tunCancel(p, T.id))) A.no[key] = S.time + 300;
   }
+  if (S.time >= Math.max(A.nx, K.late.lead) && !(P.homeCall > S.time) && brockWar(p, A, L, tn, mine)) return; // (late in the game an enemy comes before more caves)
   // Survey from each cave it holds or can get to, the nearest first.
   if (here && !A.sv.includes(here.id)) { if (!ugSurveyOrder(p, tn)) { A.sv.push(here.id); A.job = 'survey'; } return; }
   const next = mine.filter((c) => !A.sv.includes(c.id) && ugKnows(p, c) >= 3 && !(A.no[-c.id] > S.time)).sort((a, b) => dist2(a.x, a.y, tn.x, tn.y - S.ug.k) - dist2(b.x, b.y, tn.x, tn.y - S.ug.k) || a.id - b.id)[0];
@@ -160,9 +192,9 @@ function brockClear(list, p, thru, wide) {
   return true;
 }
 /** Is an armed enemy robot, or a gun of theirs, close to (x, y)? */
-function brockFoesBy(p, x, y) {
+function brockFoesBy(p, x, y, guns = true) {
   const r2 = BROCK_AI.seen * BROCK_AI.seen;
-  return S.bots.some((u) => !u.dead && !u.inside && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, x + 0.5, y + 0.5) <= r2 && brockSees(p, botTile(u))) || gunCovers(p, tIdx(x, y));
+  return S.bots.some((u) => !u.dead && !u.inside && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, x + 0.5, y + 0.5) <= r2 && brockSees(p, botTile(u))) || (guns && gunCovers(p, tIdx(x, y)));
 }
 /** The shortest dig for Tunneler tn from floor it can stand on to (x, y) on the plan: a list for orderBore, or null. `from`: only out of these caves; `to`: a cave whose floor it ends on as soon as it meets it; `thru`: it may cross other caves on its way. */
 function brockRoute(p, tn, from, x, y, wide, shun, to, thru) {
@@ -175,6 +207,37 @@ function brockRoute(p, tn, from, x, y, wide, shun, to, thru) {
   }
   opts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   for (const [, t] of opts.slice(0, 6)) { const list = brockLine(t, x, y); if (to) brockCut(list, to, p); if (list.length >= 3 && brockClear(list, p, thru, wide) && !boreWhy(p, tn, list, wide)) return list; }
+  return null;
+}
+/** A dig that winds past what stands in the way, where no straight one will do: the shortest for Tunneler tn out of caves `from` to the floor of cave `to`, or null. */
+function brockWind(p, tn, from, to, wide, shun) {
+  const W = S.W, k = S.ug.k, N = W * ugTop(), z = botZone(tn), prev = new Int32Array(N).fill(-2), q = [], at = (t) => ugCaveAt(t + k * W), m = wide ? 3 : 2;
+  const clear = (t) => {
+    const x = t % W, y = (t / W) | 0;
+    if (x < 1 || y < 1 || x > W - m || y > ugTop() - m) return false;
+    for (const f of wide ? [t, t + 1, t + W, t + W + 1] : [t]) {
+      const u = f + k * W;
+      if (!tunUnder(f) || ugNatAt(u) || (S.terrain[u] !== T_ROCK && !walkable(u)) || (S.bAt[u] && !(getE(S.bAt[u]) || {}).tf)) return false;
+    }
+    return true;
+  };
+  for (const c of from) for (const u of ugTiles(c)) {
+    const t = u - k * W;
+    if (S.zone[u] !== z || wkEndWhy(p, u) || S.road[u] || (S.owner[u] >= 0 && S.owner[u] !== p) || !clear(t)) continue;
+    if (shun && shun.some((g) => dist2(t % W, (t / W) | 0, g[0], g[1]) < 36)) continue;
+    prev[t] = -1; q.push(t);
+  }
+  for (let h = 0, tries = 0; h < q.length && tries < 20; h++) {
+    const t = q[h];
+    if (at(t) === to) { // (there: back along the way it came)
+      if (S.terrain[t + k * W] !== T_GROUND || wkEndWhy(p, t + k * W)) continue;
+      const list = []; for (let u = t; u >= 0; u = prev[u]) list.push(u);
+      list.reverse(); list[0] += k * W; list[list.length - 1] += k * W; tries++;
+      if (list.length >= 3 && !boreWhy(p, tn, list, wide)) return list;
+      continue;
+    }
+    for (const d of [1, -1, W, -W]) { const u = t + d; if (prev[u] === -2 && clear(u)) { prev[u] = t; q.push(u); } }
+  }
   return null;
 }
 /** The Fuel for dig `list` in hand, and what it keeps? A long one starts with part of it: more comes while it digs. */
@@ -205,7 +268,7 @@ function brockDig(p, A, L, tn, mine) {
 
 /** Has rival p a Bomb Truck, or a Silo to build one, and no way for it out of its home cavern to an enemy's? */
 function brockLorry(p, A) {
-  if (S.nukesOff || A.lorry || !(btruckOf(p) || S.buildings.some((b) => !b.dead && b.built && b.owner === p && b.type === 'nukesilo'))) return false;
+  if (S.nukesOff || A.lorry || !diffAtLeast('warlord') || !(btruckOf(p) || S.buildings.some((b) => !b.dead && b.built && b.owner === p && b.type === 'nukesilo'))) return false;
   return true;
 }
 /** Its army can walk to some enemy's Command Base? */
@@ -227,7 +290,7 @@ function brockWar(p, A, L, tn, mine) {
   if (army < theirs * Math.max(K.dare, (there ? 0.95 : 1.05) - (S.time - K.war[d]) / K.bold)) return false;
   const B = getE(S.players[foe].lander), bx = B.x, by = B.y - S.ug.k;
   // Large enough for its big machines, where it has any or can: Commander and up.
-  const wide = diffAtLeast('hard') && S.bots.some((u) => !u.dead && u.owner === p && (BOTS[u.type].jugg || BOTS[u.type].btruck)) || (diffAtLeast('warlord') && S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'nukesilo')) ? 1 : 0;
+  const wide = diffAtLeast('hard') && S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].jugg) || (diffAtLeast('warlord') && S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'nukesilo')) ? 1 : 0;
   // (a second way: away from where its others come out)
   const shun = (S.tunnels || []).filter((T) => T.o === p && A.wars && A.wars.includes(T.id)).map((T) => { const f = ugFold(T.p[0]); return [f % S.W, (f / S.W) | 0]; });
   const off = A.war % 3 === 0 ? 0 : A.war % 3 === 1 ? 5 : -5, l = Math.max(1, dist(L.x, L.y, B.x, B.y)), tx = Math.round(bx - ((B.y - L.y) / l) * off + ((L.x - B.x) / l) * 5), ty = Math.round(by + ((B.x - L.x) / l) * off + ((L.y - B.y) / l) * 5);
@@ -235,7 +298,7 @@ function brockWar(p, A, L, tn, mine) {
   if (H && !ugKnows(p, H)) H.kn[p] = 1; // (every home lies as its own does)
   // (with a Bomb Truck or one coming: all the way from its own home cavern, wide enough for it, unless it has such a way)
   const lorry = wide && brockLorry(p, A);
-  const list = brockRoute(p, tn, lorry ? S.ug.c.filter((c) => c.id === S.brock.homes[p]) : mine.filter((c) => c !== H), lorry ? bx : tx, lorry ? by : ty, wide, lorry ? null : shun, H, lorry);
+  const list = brockRoute(p, tn, lorry ? S.ug.c.filter((c) => c.id === S.brock.homes[p]) : mine.filter((c) => c !== H), lorry ? bx : tx, lorry ? by : ty, wide, lorry ? null : shun, H, lorry) || (H && brockWind(p, tn, lorry ? S.ug.c.filter((c) => c.id === S.brock.homes[p]) : mine.filter((c) => c !== H), H, wide, lorry ? null : shun));
   if (!list) return false;
   if (!brockFuel(p, list, wide)) return true;
   if (orderBore(p, tn, list, wide)) return false;
@@ -268,7 +331,7 @@ function brockDefend(p, A) {
  */
 function brockTruck(p, A, L) {
   const u = btruckOf(p);
-  if (!u || S.nukesOff) return;
+  if (!u || S.nukesOff || !diffAtLeast('warlord')) return;
   const K = BROCK_AI.truck, r2 = BTRUCK.radius * BTRUCK.radius, own = dist(u.x, u.y, L.x + 0.5, L.y + 0.5) <= BTRUCK.radius + 3;
   const worth = (x, y) => { // (what a blast at (x, y) would do, its own losses twice over)
     let s = 0;
@@ -278,7 +341,7 @@ function brockTruck(p, A, L) {
   };
   if (!own) {
     const w = worth(u.x, u.y), B = A.tg ? getE(A.tg) : null;
-    if ((B && !B.dead && footDist(B, u.x, u.y) <= K.close && w >= K.least) || (u.hp <= u.maxHp * 0.5 && w >= K.last)) { btruckFire(p, u); A.tg = 0; return; }
+    if ((B && !B.dead && footDist(B, u.x, u.y) <= K.close && w >= K.least) || (u.hp <= u.maxHp * 0.5 && w >= K.last)) { btruckFire(p, u); A.tg = 0; A.bl = Math.round(S.time); return; }
   }
   if ((u.task && u.task.type === 'park') || S.time - (A.bt || -99) < K.look || brockArmy(p) < K.army) return;
   A.bt = Math.round(S.time);
@@ -292,5 +355,7 @@ function brockTruck(p, A, L) {
     if (t < 0 || bd > K.close || !findPath(Math.floor(u.x), Math.floor(u.y), t % S.W, (t / S.W) | 0, undefined, routeOpts(u))) continue;
     if (orderPark(p, [u.id], t % S.W, (t / S.W) | 0)) { A.tg = b.id; return; }
   }
+  // (something worth it, no way there, and none being dug: its way came to nothing, so another one: brockLorry)
+  if (A.lorry && opts.length && opts[0][0] >= K.least && A.job !== 'war' && !(S.tunnels || []).some((T) => T.o === p && T.wide && !T.nat && (!T.op || (T.cv && T.cv.length)))) A.lorry = 0;
   A.tg = 0;
 }

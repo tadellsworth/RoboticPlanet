@@ -10707,7 +10707,7 @@ function updateMortar(b, def, dt) {
   if (b.cd > 0) return;
   if (b.iceT !== undefined && (S.geode ? gemMortar(b, def) : S.stilt ? stiltMortar(b, def) : S.salt ? saltMortar(b, def) : S.forest ? woodMortar(b, def) : iceMortar(b, def))) return; // (told to shoot the ice: Under the Ice; a tree down: The Giant Forest; or a crystal: The Geode)
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr, min2 = def.minRange * def.minRange, s2 = m.splash * m.splash;
-  const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !((S.forest || S.salt) && leafRoof(u)) && !BOTS[u.type].rail && !aloft(u)); // (no shells for what's up in the air: see damageBot)
+  const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !((S.forest || S.salt) && leafRoof(u)) && !BOTS[u.type].rail && !aloft(u) && !u.tnF && !(S.brock && (wkOn(botTile(u)) || ugHides(b.owner, botTile(u))))); // (nor at a Tunneler cutting rock, nor on Blackrock into a tunnel, whose roof is too low for shells, or a cave it hasn't found; no shells for what's up in the air: see damageBot)
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
   for (const u of best ? [] : near) {
     const d = dist2(u.x, u.y, cx, cy);
@@ -10750,7 +10750,7 @@ function shellImpact(m) {
   sfx('shellhit', m.x1, m.y1);
   const hit = [];
   for (const u of S.bots) {
-    if (u.dead || u.inside || !foes(u.owner, m.owner) || (S.ocean && seaIn(u))) continue;
+    if (u.dead || u.inside || u.tnF || (S.brock && wkOn(botTile(u))) || !foes(u.owner, m.owner) || (S.ocean && seaIn(u))) continue;
     const d2 = dist2(u.x, u.y, m.x1, m.y1);
     if (d2 <= md.splash * md.splash) hit.push([d2, u]);
   }

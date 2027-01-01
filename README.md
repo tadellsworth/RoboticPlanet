@@ -1603,9 +1603,10 @@ js/blackrock.js (`BROCK`, its numbers; asked behind `S.brock`) holds the map and
 - **Digging**: 12 s a tile (19 s and 2 Fuel extra large), Survey 25 tiles, a shaft down to the Underway 300 s and only from the middle cave or one next to it.
 - **What can't be built** (`brockOff`): aircraft, Missiles, ships, Flak Guns, Trade Posts and what needs the sky. **Only here** (`rock: true`): the Listening Post (`earpost`), the Blast Door (`blastdoor`),
   the breaching charge (order `breach`) and the Bomb Truck (`bombtruck`, order `detonate`).
+- **Mortar Pits** (`updateMortar`, `shellImpact`) never hit a robot in a dug tunnel (`wkOn`), nor aim into a cave their owner hasn't found (`ugHides`). On any map they no longer hit a Tunneler cutting rock (`tnF`).
 - **The Murmur** nest in about one cave in five, at least 26 tiles from a home (`brockNests`).
 - **The rival** (`brockThink`, every 2 s): its Tunneler surveys, digs to the best cave, then toward an enemy once it has the army (`brockWar`); `brockLorry` has a way dug that is wide enough for a Bomb Truck,
-  `brockTruck` drives it. Armies here are cut off and even, so the lead it wants before it storms a Command Base falls with time (`brockLead`, `brockNerve`, asked by `aiMarch`).
+  `brockTruck` drives it (Warlord and up). `brockWind` finds a dig around buildings where no straight one will do, `brockScout` sends a warbot to look into a cave it can reach but hasn't seen, and `brockPosted` keeps it to one or two Outposts a cave. From 20 minutes in, a dig toward an enemy comes before more caves. Armies here are cut off and even, so the lead it wants before it storms a Command Base falls with time (`brockLead`, `brockNerve`, asked by `aiMarch`).
 - **Where it is played**: Versus, online, Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or Contingency. The mission Blackrock (War)
   teaches it. `node tools/blackrock-test.js`, `node tools/blackrock-gear-test.js`. Art: `art/blackrock` and `art/caves/vein-*` (ART_GUIDE.md).
 

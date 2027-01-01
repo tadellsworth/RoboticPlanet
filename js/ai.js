@@ -1156,7 +1156,7 @@ function aiThink(p) {
     const k = plan.findIndex(([t]) => t === 'depot'); // (after the first Generator, where the Missile Factory used to stand in the plan)
     const nuke = [];
     if (goodTotal(p, 'uranium') > 0 || me.some((b) => b.type === 'mine' && reachableRes(b.x, b.y, BDEFS.mine.radius, R_URANIUM) > 0)) nuke.push(['reactor', 1]);
-    if (counts.reactor && goodTotal(p, 'fissile') + goodTotal(p, 'uranium') / 2 >= 2 && P.megaPick !== 'lance' && P.megaPick !== 'sunder' && !S.nukesOff) nuke.push(['nukesilo', 1]); // (not when it chose the Lance: aiMegaPick)
+    if (counts.reactor && goodTotal(p, 'fissile') + goodTotal(p, 'uranium') / 2 >= 2 && P.megaPick !== 'lance' && P.megaPick !== 'sunder' && !S.nukesOff && (!S.brock || diffAtLeast('warlord'))) nuke.push(['nukesilo', 1]); // (not when it chose the Lance: aiMegaPick; Blackrock's Bomb Truck is a Warlord's)
     plan = plan.slice(0, k).concat(nuke, plan.slice(k));
   }
   // Under attack at the front: a Bunker, a Mortar Pit or a Disruptor Tower beside the fort that is being hit
@@ -7125,7 +7125,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const fullGarrisons = (finish && !(P.homeCall > S.time)) ||
     (crushing && nColonies() >= 3 && S.players.every((Q) => Q.absent || Q.out || Q.id === enemy || !foes(p, Q.id)));
   // (aiWave: with the bigger army it goes in one wave, every garrison's and those on their way to one too)
-  const wave = aiWave(p, army, enemyArmy, enemy), allIn = fullGarrisons || wave, spare = wave ? aiWaveSpare : aiSpare, meet = wave ? Math.ceil(enemyArmy * AI_WAVE.meet) + 1 : 0; // (`meet`: the enemy's whole army comes home to meet a storm, however few stand by its base as it sets off)
+  const wave = aiWave(p, army, enemyArmy, enemy) || (S.brock && brockAllOut(p, army, enemyArmy)), allIn = fullGarrisons || wave, spare = wave ? aiWaveSpare : aiSpare, meet = wave ? Math.ceil(enemyArmy * AI_WAVE.meet) + 1 : 0; // (`meet`: the enemy's whole army comes home to meet a storm, however few stand by its base as it sets off)
   const eb = getE(S.players[enemy].lander), by = strong && eb && !eb.dead && eb.owner === enemy && !aiBeaten(P, eb, 30) && !aiGraveHomeShut(eb) ? (sharp && aiSides(p, eb, 0)[0]) || aiStage(p, eb) || spotBy(eb) : null;
   // (aiSides: in from the side with the least fire; what fires on that lane and not on the base itself counts too)
   const lane = by && by.fire !== undefined ? Math.max(0, by.fire - aiFire(aiGuards(eb.owner, eb.x, eb.y, 2, eb).filter((e) => aiDefReach(e.b)), 0)) : 0;
@@ -7133,7 +7133,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     const sp = spare(p, { x: by.i, y: by.j }, allIn ? 'storm' : 'flag', wave);
     const rpS = sharp && aiRoutePrice(p, by.i, by.j);
     if (rpS && rpS.later) return true; // (next think: AI_LATER)
-    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k) + lane, rpS ? rpS.need(k) : 0, meet) * (sov ? aiSovMargin(p, eb) : sharp ? AI_LOOK.margin : 1) * (S.brock ? brockNerve() : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
+    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k) + lane, rpS ? rpS.need(k) : 0, meet) * (sov ? aiSovMargin(p, eb) : sharp ? AI_LOOK.margin : 1) * (S.brock ? brockNerve(p) : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
     let n = Math.min(wave ? AI_WAVE.most : 30, sp.n), g = takeS(aiShieldsIn(sp, n)); // (a wave: everyone)
     // (A base that takes more than 30: the storm is as big as that and two more, when it can gather them. It used to
     // stop at 30 whatever the base took, so a base behind enough guns could never be stormed, and the rival marched
@@ -8938,6 +8938,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       if (docks && !docks[j * S.W + i]) continue;
       if (S.terrain[j * S.W + i] !== T_GROUND || S.bAt[j * S.W + i] || S.ramp[j * S.W + i]) continue; // (canPlace's plainest refusals, for any building, before the dearer checks)
       if (builtUp && builtUp[ttyMap()[j * S.W + i]] < 2) continue;
+      if (S.brock && type === 'outpost' && brockPosted(p, tIdx(i, j))) continue; // (Blackrock: a cave has room for one or two: js/blackrock-ai.js)
       // Out on no-one's ground (never for defences), a building keeps clear of a rival's land (their ring
       // could cut it off), an Outpost a little less so.
       let out = false;
