@@ -24,12 +24,14 @@ const BROCK = {
   // The plan for the first colony (the bottom of the map; bottom left for four): [x, y, radius]. home; near: a first dig away; far: the rest; mid: the middle.
   small: { W: 60, H: 84, home: [47, 65, 8.6], near: [[29, 73, 4.4], [49, 47, 4.2], [33, 54, 4.0]], far: [[13, 70, 4.4], [49, 23, 3.6], [19, 55, 3.9], [7, 49, 3.2]], mid: [30, 42, 5.2] },
   big: { W: 96, H: 96, home: [17, 78, 8.6], near: [[11, 57, 4.4], [39, 84, 4.4], [31, 60, 4.1], [20, 62, 2.7]], far: [[43, 66, 4.0], [20, 49, 3.9], [37, 54, 3.2], [33, 74, 2.8]], mid: [48, 48, 5.2] },
-  // What they hold, dealt by the seed within each ring: Ore, Crystal, Stone, Oil, Uranium (tiles).
-  hold: { home: { ore: 14, crystal: 12, stone: 8 }, mid: { ore: 16, crystal: 14, uranium: 6 },
+  // What they hold, dealt by the seed within each ring (tiles). Uranium (Nuclear race) lies in the middle cave alone, Titanium (if on) in one far cave for each colony; the rest of both in the Underway (`metal`).
+  hold: { home: { ore: 14, crystal: 12, stone: 8 }, mid: { ore: 16, crystal: 14, uranium: 4 },
     near: [{ ore: 12, oil: 3 }, { ore: 10, crystal: 11 }, { crystal: 12, grove: 9 }, { ore: 8, stone: 6 }],
-    far: [{ crystal: 10, uranium: 3 }, { ore: 12 }, { grove: 9, stone: 5 }, { ore: 9, crystal: 6 }] },
+    far: [{ crystal: 10, titanium: 1 }, { ore: 12 }, { grove: 9, stone: 5 }, { ore: 9, crystal: 6 }] },
   river: { off: 1.7, half: 1.02, bank: 5 }, // (in the first of the far caves: how far off its middle it runs, half its width, the least floor on its far side)
   nests: { small: [1, 1], big: [2, 0], off: 26 }, // off: tiles from any home, at least; how many sets of far caves have a nest, and whether the middle one does
+  // What a tile of the two rare metals holds here, in the caves and down in the Underway, and its groups of Titanium there, two tiles each, one by each way in (the owner, Jan 1 2027: Uranium really rare, Titanium a little less so).
+  metal: { uranium: 6, titanium: 30, deepUranium: 8, titan: { most: 4, amount: 21, near: 12, apart: 11 } },
   rich: 2.5, wall: 3, edge: 3, // how much more a tile holds than on the surface; tiles of rock kept between caves, and at the map's edge
   stock: { fiber: 124, fuel: 40, stone: 12, cement: 26, alloy: 12 }, // what a colony lands with here, on top of START_STOCK
   dig: 12, reach: 25, down: 300, downFrom: 20, // seconds to dig a tile; tiles a Survey reaches; seconds down to the Underway, from a cave this near the middle
@@ -56,7 +58,7 @@ function brockTurns(x, y, W, H, four) {
 /** A new game on it (layGame, before the colonies land): the caves' rows, every cave, and what is in it. */
 function brockStart(m) {
   const O = BROCK, W = S.W, H = S.H, N = W * H, k = H + UG.gap, rows = k + H, L = m.four ? O.big : O.small, rng = makeRng((S.seed ^ O.seed) >>> 0);
-  const turns = (x, y) => brockTurns(x, y, W, H, m.four), deep = (x, y) => (y + k) * W + x, KIND = { grove: R_STALK, ore: R_ORE, crystal: R_CRYSTAL, stone: R_BOULDER, oil: R_OIL, uranium: R_URANIUM };
+  const turns = (x, y) => brockTurns(x, y, W, H, m.four), deep = (x, y) => (y + k) * W + x, KIND = { grove: R_STALK, ore: R_ORE, crystal: R_CRYSTAL, stone: R_BOULDER, oil: R_OIL, uranium: R_URANIUM, titanium: R_TITANIUM };
   ugGrow(N, W * rows);
   S.cave = new Uint8Array(W * rows).fill(2, N);
   S.ug = { rows, k, c: [] };
@@ -67,7 +69,7 @@ function brockStart(m) {
   const inPlan = (x, y) => x >= O.edge && y >= O.edge && x < W - O.edge && y < H - O.edge;
   // Room for every home and the middle first, then the caves round them: rock stays between any two.
   plan.forEach((q, g) => {
-    const [cx, cy, r] = q.at, mids = q.mid ? [[cx, cy]] : turns(cx, cy);
+    let [cx, cy, r] = q.at, mids = q.mid ? [[cx, cy]] : turns(cx, cy);
     const clear = (x, y) => {
       if (!inPlan(x, y)) return false;
       const at = turns(x, y);
@@ -78,6 +80,12 @@ function brockStart(m) {
     let blob = null;
     const least = Math.round(Math.PI * r * r * 0.8);
     for (let n = 0; n < 16 && (!blob || blob.length < least); n++) { const b = ugBlob(cx, cy, r, rng, clear); if (!blob || b.length > blob.length) blob = b; }
+    // (hemmed in by the caves before it: a little to one side, where there is the most room)
+    if (blob.length < least && !q.home && !q.mid) {
+      const [x0, y0] = q.at;
+      for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const s = ugBlob(x0 + a, y0 + b, r, rng, clear); if (s.length > blob.length) { blob = s; cx = x0 + a; cy = y0 + b; } }
+      mids = turns(cx, cy);
+    }
     if (q.home) { // (all of the ground its first buildings stand on)
       const has = new Set(blob.map(([x, y]) => y * W + x)), R = Math.floor(r - 1.6);
       for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R && !has.has((cy + j) * W + cx + i)) blob.push([cx + i, cy + j]);
@@ -87,9 +95,9 @@ function brockStart(m) {
     const own = [...floor].sort((a, b) => a - b), round = (t) => { let n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if ((di || dj) && floor.has(t + dj * W + di)) n++; return n; };
     const wet = q.river ? brockRiver(own, cx, cy, rng) : new Set();
     const twins = (t) => (q.mid ? turns(t % W, (t / W) | 0).map(([a, b]) => b * W + a) : [t]), res = new Map(), keep = q.home ? 4.6 : 1.5;
-    for (const kind of ['oil', 'uranium', 'grove', 'ore', 'crystal', 'stone']) { // (the rare ones first: a small cave can run out of room)
+    for (const kind of ['oil', 'uranium', 'titanium', 'grove', 'ore', 'crystal', 'stone']) { // (the rare ones first: a small cave can run out of room)
       const n = q.hold[kind] || 0;
-      if (!n || (kind === 'uranium' && !S.settings.nuke)) continue;
+      if (!n || (kind === 'uranium' && !S.settings.nuke) || (kind === 'titanium' && !advOn())) continue;
       const free = (t) => !res.has(t) && !wet.has(t) && dist2(t % W, (t / W) | 0, cx, cy) >= keep * keep, wall = own.filter((t) => free(t) && round(t) < 7 && round(t) > 2);
       if (!wall.length) continue;
       // (a home's fields: each on a side of its own, clear of the lamp's)
@@ -98,7 +106,7 @@ function brockStart(m) {
       let laid = 0;
       for (const [, t] of near) { if (laid >= n) break; if (res.has(t)) continue; for (const u of twins(t)) if (!res.has(u)) { res.set(u, KIND[kind]); laid++; } }
     }
-    const amount = (g2) => clamp(Math.round(RES[g2].amount * (g2 === R_URANIUM ? 1 : (RESOURCE_PRESETS[S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount) * (q.home ? 1.4 : O.rich) * (g2 === R_CRYSTAL && modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255);
+    const amount = (g2) => O.metal[RES[g2].key] || clamp(Math.round(RES[g2].amount * (RESOURCE_PRESETS[S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount * (q.home ? 1.4 : O.rich) * (g2 === R_CRYSTAL && modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255);
     mids.forEach(([x, y], n) => {
       const c = { id: S.ug.c.length + 1, x, y, r: 0, n: own.length, g: g + 1, op: q.home ? 1 : 0, nat: 0, kn: S.players.map((P) => (q.home && n === P.id ? 3 : 0)) };
       const turn = (t) => (q.mid ? [t % W, (t / W) | 0] : turns(t % W, (t / W) | 0)[n]);

@@ -5601,7 +5601,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (type === 'deepcore') { drawDeep(ctx, cx, cy, s, owner, b); return; }
   if (type === 'atmos') { drawAtmos(ctx, cx, cy, s, owner, b); return; }
   if ((type === 'lance' || type === 'dome') && !artFor(type, owner)) { drawMegaPlain(ctx, type, cx, cy, s, owner, b); if (type === 'lance' && b) drawLanceCharge(ctx, b, cx, cy, s); return; } // (a Maglev pylon standing is drawn with its line, under the guideway: drawMaglevs)
-  if (BDEFS[type] && BDEFS[type].rock && brockDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (Blackrock: js/blackrock-ui.js)
+  if (BDEFS[type] && (BDEFS[type].rock || (type === 'nukesilo' && S && S.brock)) && brockDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (Blackrock: js/blackrock-ui.js)
   if (type === 'rod' && stormRod(ctx, cx, cy, s, owner, b)) return; // (Stormhold: js/stormhold-ui.js)
   if (BDEFS[type] && BDEFS[type].sea && typeof seaDrawBuilding === 'function' && !artFor(type, owner) && seaDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (a Sub Pen, a Torpedo Turret: js/ocean-subs-ui.js)
   if ((type === 'launchpad' || type === 'pdturret') && typeof spaceDrawBuilding === 'function' && spaceDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (space: js/space.js)

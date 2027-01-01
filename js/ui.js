@@ -67,7 +67,7 @@ function randomSeed() { return 1 + Math.floor(Math.random() * 999998); }
 function iconFor(type, owner) {
   const key = type + '@' + artTeam(owner || 0);
   if (S && (S.ocean || S.stilt) && BDEFS[type] && BDEFS[type].sea && typeof penIcon === 'function') return penIcon(type, owner || 0) || buildingIcon(type, 96, owner || 0); // (The Gray Sound's: js/ocean-pen-ui.js)
-  if (BDEFS[type] && BDEFS[type].rock) return brockIcon(type, owner || 0) || iconLate(type, owner || 0); // (Blackrock's: js/blackrock-ui.js)
+  if (BDEFS[type] && (BDEFS[type].rock || (type === 'nukesilo' && S && S.brock))) return brockIcon(type, owner || 0) || iconLate(type, owner || 0); // (Blackrock's: js/blackrock-ui.js)
   if (type === 'rod') return stormIcon('rod', owner || 0) || iconLate(type, owner || 0); // (Stormhold's Lightning Rod: js/stormhold-orders-ui.js)
   if (type.startsWith('storm-')) return stormIcon(type.slice(6)) || iconLate(type, 0); // (its decks and Sea Wall)
   if ((type === 'pdturret' || type === 'launchpad') && !artFor(type === 'pdturret' ? 'pdturret-7' : type, owner || 0)) return iconLate(type, owner || 0); // (the space maps' art)
@@ -4893,10 +4893,11 @@ function startNewGame(again) {
   }
   terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
   if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows each colony's share. Outposts and Keeps claim the most land.`, 0, 0, 'info');
-  if (nukeOn()) postMsg(ME, `Nuclear race: there are a few uranium deposits on the map (glowing green). Mine them with Ore Mines, enrich the uranium at a Nuclear Reactor and build ${S.brock ? 'a Bomb Truck at a Bomb Truck Garage' : 'the bomb'}${S.mode === 'colony' ? ' (there is no rival to use it on in this game)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
+  if (nukeOn()) postMsg(ME, `Nuclear race: ${S.brock ? 'Uranium (glowing green) is very rare here. There is a little in the big cave in the middle and the rest is in the Underway. Mine it' : 'there are a few uranium deposits on the map (glowing green). Mine them'} with Ore Mines, enrich the uranium at a Nuclear Reactor and build ${S.brock ? 'a Bomb Truck at a Bomb Truck Garage' : 'the bomb'}${S.mode === 'colony' ? ' (there is no rival to use it on in this game)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
   if (advOn() && !S.mission) { // (a line of the briefing card: where the deposit nearest home on foot lies)
-    const L = getE(S.players[ME].lander), near = L ? tiNearest(L) : null;
-    if (near) postMsg(ME, `Titanium: a rare metal in a few rich deposits, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Mine it with Ore Mines. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
+    const L = getE(S.players[ME].lander), near = L && !S.brock ? tiNearest(L) : null;
+    if (S.brock) postMsg(ME, `Titanium: there is a little in one of the caves farther from your start, and more in the Underway. Mine it with Ore Mines. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, 0, 0, 'info');
+    else if (near) postMsg(ME, `Titanium: a rare metal in a few rich deposits, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Mine it with Ore Mines. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
   }
   if (opts.weekly) weeklyBriefing(opts);
   $('br-title').textContent = opts.weekly ? 'The Weekly Planet' : 'Before you start';

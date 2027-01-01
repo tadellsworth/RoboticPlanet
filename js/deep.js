@@ -557,7 +557,7 @@ function ucDigStep(u, t, dt) {
 /* ------------------------------------------------------------------ opening it */
 
 /** What a tile of the cavern holds of resource g. */
-function ucAmount(g) { return clamp(Math.round(UC.hold[RES[g].key] * (g === R_CRYSTAL && modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255); }
+function ucAmount(g) { return S.brock && g === R_URANIUM ? BROCK.metal.deepUranium : clamp(Math.round(UC.hold[RES[g].key] * (g === R_CRYSTAL && modOn('crystal') ? MODS.crystal.keep : 1)), 1, 255); }
 /** The first dig is through: its rows come under the caves' (rock, then its ground), and it is a cave like the others, that nobody knows yet. */
 function ucGrow() {
   const q = S.uc, L = ucLay(), W = S.W, k = S.ug.k, was = S.ug.rows, rows = q.y0 + L.h, id = S.ug.c.length + 1;
@@ -591,7 +591,8 @@ function ucGrow() {
  */
 function ucTitan() {
   const q = S.uc; if (!q || !q.open || q.ti || !advOn()) return;
-  q.ti = ucGroups(UC.titan, [[0, 0], [1, 0], [0, 1], [1, 1]], 2, R_TITANIUM, UC.titan.amount, 0x71a7, new Set());
+  const K = S.brock ? BROCK.metal.titan : UC.titan; // (Blackrock: far less of it)
+  q.ti = ucGroups(K, S.brock ? [[0, 0], [1, 1]] : [[0, 0], [1, 0], [0, 1], [1, 1]], 2, R_TITANIUM, K.amount, 0x71a7, new Set());
 }
 /** Its Ore, in fields of twelve tiles laid the same way, clear of the Titanium. S.uc.or: their tiles. */
 function ucOre() {

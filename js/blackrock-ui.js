@@ -6,7 +6,7 @@
  * beside the page (blackrock-art.js).
  */
 const BROCK_ART = { // the pictures' size on the map: tiles across, and where the tile's middle is in the picture (0 to 1)
-  dir: 'art/blackrock/', grove: { w: 1.9, x: 0.5, y: 0.5 + 0.3 / 1.9 }, earpost: { w: 2, x: 0.5, y: 0.5 + 0.36 / 2 }, blastdoor: { w: 2, x: 0.5, y: 0.5 + 0.3 / 2 }, truck: { w: 0.98, x: 0.5, y: 0.5 },
+  dir: 'art/blackrock/', grove: { w: 1.9, x: 0.5, y: 0.5 + 0.3 / 1.9 }, earpost: { w: 2, x: 0.5, y: 0.5 + 0.36 / 2 }, blastdoor: { w: 2, x: 0.5, y: 0.5 + 0.3 / 2 }, truck: { w: 0.98, x: 0.5, y: 0.5 }, nukesilo: { w: 1.6, x: 0.5, y: 0.54 },
 };
 const _brockArt = { img: new Map(), tint: new Map(), icon: new Map(), door: new Map(), state: '' };
 
@@ -85,17 +85,18 @@ function brockDoorWay(b) {
   }
   return 'ns';
 }
-/** How far open Blast Door b stands (0 to 1): it slides as its owner's robots come and go. */
+/** How far open Blast Door b stands (0 to 1): it slides as its owner's robots come and go. And a Garage's shutter: up while a Bomb Truck is being built in it. */
 function brockDoorOpen(b) {
   if (!b || !b.id || !b.built) return 0;
+  const garage = b.type === 'nukesilo';
   const now = S.time, D = _brockArt.door; let e = D.get(b.id);
   if (!e || now < e.t) D.set(b.id, e = { k: 0, t: now });
-  if (now > e.t) { const to = gateOpen(b) ? 1 : 0, d = (now - e.t) / 0.45; e.k = to > e.k ? Math.min(to, e.k + d) : Math.max(to, e.k - d); e.t = now; }
+  if (now > e.t) { const to = (garage ? b.timer > 0 : gateOpen(b)) ? 1 : 0, d = (now - e.t) / (garage ? 1.4 : 0.45); e.k = to > e.k ? Math.min(to, e.k + d) : Math.max(to, e.k - d); e.t = now; }
   return e.k;
 }
-/** drawBuilding: either of the two, with its tile's middle at (cx, cy). False till its picture is in. */
+/** drawBuilding: a Blast Door, a Listening Post or the Bomb Truck's Garage (the Nuclear Silo here), with its tile's middle at (cx, cy). False till its picture is in. */
 function brockDrawBuilding(ctx, type, cx, cy, s, owner, b) {
-  const door = type === 'blastdoor', e = brockTeamPic(door ? `door-${brockDoorWay(b)}@%-f${Math.round(brockDoorOpen(b) * 3)}` : 'post@%', owner);
+  const door = type === 'blastdoor', e = brockTeamPic(type === 'nukesilo' ? `garage@%-f${b && b.id ? Math.round(brockDoorOpen(b) * 2) : 2}` : door ? `door-${brockDoorWay(b)}@%-f${Math.round(brockDoorOpen(b) * 3)}` : 'post@%', owner);
   if (!e) return false;
   brockPut(ctx, e, BROCK_ART[type], cx, cy, s);
   return true;
@@ -103,9 +104,9 @@ function brockDrawBuilding(ctx, type, cx, cy, s, owner, b) {
 /** Their pictures for the build menu ('' till they're in). */
 function brockIcon(type, owner) {
   const key = type + '@' + artTeam(owner || 0); if (_brockArt.icon.has(key)) return _brockArt.icon.get(key);
-  const e = brockTeamPic(type === 'blastdoor' ? 'door-ns@%-f0' : 'post@%', owner); if (!e) return '';
+  const e = brockTeamPic(type === 'blastdoor' ? 'door-ns@%-f0' : type === 'nukesilo' ? 'garage@%-f2' : 'post@%', owner); if (!e) return '';
   const n = 192, c = document.createElement('canvas'), g = c.getContext('2d'), W = e.img.width, H = e.img.height; c.width = c.height = n; g.imageSmoothingQuality = 'high';
-  const k = type === 'blastdoor' ? 0.62 : 0.56; g.drawImage(e.img, W * (0.5 - k / 2), H * (0.55 - k / 2), W * k, H * k, 0, 0, n, n);
+  const k = type === 'blastdoor' ? 0.62 : type === 'nukesilo' ? 0.72 : 0.56; g.drawImage(e.img, W * (0.5 - k / 2), H * (0.55 - k / 2), W * k, H * k, 0, 0, n, n);
   const u = c.toDataURL('image/png'); _brockArt.icon.set(key, u); return u;
 }
 

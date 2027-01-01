@@ -1,6 +1,8 @@
-"""The Bomb Truck Garage (Blackrock's name for the Nuclear Silo), three looks.
+"""The Bomb Truck Garage (Blackrock's name for the Nuclear Silo), three looks; a, the Bunker, is the game's (the owner, Jan 1 2027).
 
     python garage.py <out> <a|b|c>-<hero|game>[-t1] ... [quick]
+    python garage.py <out> set [quick]      the game's six: a-game-f<0|1|2>-t<0|1>, its shutter down, half up, and up with the truck in the door
+    python garage.py <out> install          ...into art/blackrock as garage@<team>-f<0|1|2>.webp
 
 a: Bunker (a sloped concrete shelter, its shutter up), b: Open Bay (a pit under a gantry crane, seen from above), c: Vault (a round armored door in black rock).
 One unit is one tile, x east, y north, z up; the door faces south. The truck in it is the game's own (bombtruck.py, look a)."""
@@ -40,7 +42,7 @@ def sign(q, c, n, r):
     n = unit(n); u = unit(np.cross((0, 0, 1.) if abs(n[2]) < .95 else (0, 1., 0), n)); B.Lot.trefoil(q, c, u, np.cross(n, u), r)
 
 
-def bunker(q, team):
+def bunker(q, team, up=2):
     base(q, team); w = .40
     P = [(-.20, .03), (-.20, .34), (-.12, .43), (.34, .43), (.46, .26), (.46, .03)]
     for s in (-1, 1): prism(q, 'conc', P, *sorted((s * .21, s * .47)))     # the thick side walls, and the roof between them
@@ -60,7 +62,11 @@ def bunker(q, team):
     for x, y in ((.30, -.03), (.38, -.03)): q.lathe('dark', x, y, [(0, .43), (.028, .43), (.028, .53), (.020, .535), (.020, .50), (0, .50)], 18)
     q.lathe('dark', -.33, .22, [(0, .43), (.07, .43), (.07, .455), (.055, .465), (0, .465)], 26); q.lathe('steel', -.33, .22, [(.045, .466), (.045, .472), (0, .472)], 26)
     for s in (-1, 1): q.box('team', *sorted((s * .20, s * .215)), -.10, .33, .430, .437); q.lathe('dark', s * .44, -.10, [(0, .42), (.018, .42), (.018, .445), (0, .45)], 12); q.lathe('warm', s * .44, -.10, [(0, .449), (.014, .449), (.010, .47), (0, .475)], 12)
-    put_truck(q, team, (0, .03))
+    if up == 2: put_truck(q, team, (0, .03))
+    else:                                                                   # the shutter: slats down to the ground, or half way
+        lo = .03 if up == 0 else .18; n = 12 if up == 0 else 6; d = (.325 - lo) / n
+        for i in range(n): q.box('leaf', -.20, .20, -.232 - .004 * (i % 2), -.222, lo + i * d, lo + (i + .86) * d)
+        q.stripes(-.195, .195, -.240, -.233, lo + .004, lo + .026, 0, 9)
 
 
 def bay(q, team):
@@ -120,15 +126,15 @@ def vault(q, team):
 LOOKS = dict(a=bunker, b=bay, c=vault)
 
 
-def make(look, team):
+def make(look, team, up=2):
     q = BR.Lot(team); d = ('#77777a', .3)
     q.m.update(conc=skin('conc', '#7d8083', .9, dust=d, edge=.6, tone=.3, streak=.7, seams=(.24, .16)), conc2=skin('conc2', '#696c70', .9, dust=d, edge=.7, tone=.3), can=skin('can', '#b9bcba', .38, .6, dust=d, edge=.8, tone=.2),
                rock=skin('rock', '#25272b', .8, edge=.9, tone=.5), quartz=skin('quartz', '#d6dadd', .4, edge=.5, tone=.2), grn=lamp('grn', '#9dff3a', 7), yel=skin('yel', '#e8c01e', .6, edge=.4))
-    LOOKS[look](q, team); return q
+    LOOKS[look](q, team, *([up] if look == 'a' else [])); return q
 
 
 def shot(name, out, quick):
-    look, view, *o = name.split('-'); team = 1 if 't1' in o else 0; K.clean(); q = make(look, team); hero = view == 'hero'
+    look, view, *o = name.split('-'); team = 1 if 't1' in o else 0; K.clean(); q = make(look, team, next((int(n[1]) for n in o if n[0] == 'f'), 2)); hero = view == 'hero'
     T.LEAN = math.radians(33 if hero else 57); T.SL, T.CL = math.sin(T.LEAN), math.cos(T.LEAN); q.flush(math.radians(34) if hero else 0.); T.light(False)
     import bpy
     for b in bpy.data.objects:
@@ -140,5 +146,11 @@ def shot(name, out, quick):
 
 if __name__ == '__main__':
     os.makedirs(sys.argv[1], exist_ok=True)
-    for n in sys.argv[2:]:
-        if n != 'quick': shot(n, sys.argv[1], 'quick' in sys.argv)
+    SET = [f'a-game-f{f}-t{t}' for t in (0, 1) for f in (0, 1, 2)]
+    if 'install' in sys.argv:
+        from PIL import Image
+        D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../art/blackrock')
+        for n in SET: Image.open(f'{sys.argv[1]}/{n}.png').convert('RGBA').save(f'{D}/garage@{n[-1]}-f{n[8]}.webp', quality=88, method=6)
+    else:
+        for n in SET if 'set' in sys.argv else sys.argv[2:]:
+            if n != 'quick': shot(n, sys.argv[1], 'quick' in sys.argv)

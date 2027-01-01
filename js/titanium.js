@@ -490,9 +490,9 @@ function tiLay(G, all) {
 
 /** The Titanium on the map now, a spot at a time: { ts: its tiles, x, y: its middle, n: what's left }. Worked out from the map, for the rivals and the screen. */
 function tiSpots() {
-  const out = [], W = S.W, N = W * S.H;
+  const out = [], W = S.W, N = S.brock ? S.res.length : W * S.H; // (Blackrock: it lies in the caves; the Underway's is left out)
   for (let t = 0; t < N; t++) {
-    if (S.res[t] !== R_TITANIUM || !(S.amt[t] > 0)) continue;
+    if (S.res[t] !== R_TITANIUM || !(S.amt[t] > 0) || (S.brock && ucRow((t / W) | 0))) continue;
     const i = t % W, j = (t / W) | 0, s = out.find((o) => o.ts.some((u) => Math.abs((u % W) - i) <= 1 && Math.abs(((u / W) | 0) - j) <= 1));
     if (s) { s.ts.push(t); s.n += S.amt[t]; } else out.push({ ts: [t], n: S.amt[t] });
   }
