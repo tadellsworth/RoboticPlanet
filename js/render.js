@@ -13659,7 +13659,7 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
     if (def.lance && b && b.lAim && b.lOn && (owner === ME || !foes(owner, ME))) drawLanceLine(ctx, ox, oy, z, b, b.lAim[0], b.lAim[1], false);
     return;
   }
-  const r = def.gather || def.plant ? def.radius + 0.5 : def.burner ? def.burner.radius + 0.5 : def.range ? turretRange({ type, owner: owner || 0 }) : def.missile ? def.missile.range : def.nukeSilo ? NUKE.range : def.mil ? def.terr : 0; // (a Nuclear Silo: its missile's reach, placed or moved like a Missile Silo)
+  const r = def.gather || def.plant ? def.radius + 0.5 : def.burner ? def.burner.radius + 0.5 : def.range ? turretRange({ type, owner: owner || 0 }) : def.missile ? def.missile.range : def.nukeSilo ? (S.brock ? 0 : NUKE.range) : def.mil ? def.terr : 0; // (a Nuclear Silo: its missile's reach, placed or moved like a Missile Silo)
   if (def.minRange) { // a Mortar Pit's blind zone
     ctx.strokeStyle = 'rgba(255,140,140,0.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(ox + (x + 0.5) * z, oy + (y + 0.5) * z, def.minRange * z, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);

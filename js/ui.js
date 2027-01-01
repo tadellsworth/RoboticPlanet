@@ -4893,7 +4893,7 @@ function startNewGame(again) {
   }
   terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
   if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows each colony's share. Outposts and Keeps claim the most land.`, 0, 0, 'info');
-  if (nukeOn()) postMsg(ME, `Nuclear race: there are a few uranium deposits on the map (glowing green). Mine them with Ore Mines, enrich the uranium at a Nuclear Reactor and build ${S.brock ? 'a Bomb Truck at a Nuclear Silo' : 'the bomb'}${S.mode === 'colony' ? ' (there is no rival to use it on in this game)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
+  if (nukeOn()) postMsg(ME, `Nuclear race: there are a few uranium deposits on the map (glowing green). Mine them with Ore Mines, enrich the uranium at a Nuclear Reactor and build ${S.brock ? 'a Bomb Truck at a Bomb Truck Garage' : 'the bomb'}${S.mode === 'colony' ? ' (there is no rival to use it on in this game)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
   if (advOn() && !S.mission) { // (a line of the briefing card: where the deposit nearest home on foot lies)
     const L = getE(S.players[ME].lander), near = L ? tiNearest(L) : null;
     if (near) postMsg(ME, `Titanium: a rare metal in a few rich deposits, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Mine it with Ore Mines. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
@@ -10671,7 +10671,7 @@ function openBuildingSheet(b) {
         <p class="hint">A pipeline from storage, a Refinery or a Bio Farm keeps it supplied with Fuel without Tanker trips. It runs over roads and track. Raiders can break it.</p>`;
     }
     if (def.nukeSilo && b.built && S.brock) {
-      html += '<button class="btn primary big" id="sh-btruck">Show the Bomb Truck</button><p class="hint">Builds one Bomb Truck at a time once its parts are in. It drives out beside the Silo.</p>'; // (Blackrock: js/bombtruck.js)
+      html += '<button class="btn primary big" id="sh-btruck">Show the Bomb Truck</button><p class="hint">Builds one Bomb Truck at a time once its parts are in. It drives out beside the Garage.</p>'; // (Blackrock: js/bombtruck.js)
     } else if (def.nukeSilo && b.built) {
       html += `<button class="btn primary big danger-glow" id="sh-aim">Aim nuclear missile</button>
         <p class="hint" id="sh-aim-hint"></p>`;

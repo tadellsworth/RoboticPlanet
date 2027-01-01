@@ -26,12 +26,12 @@ const STF_SEA_ASK = { hold: 'Click where your ships should <b>wait</b>.', block:
 
 /** Has this colony anything for commander k to lead? */
 function staffHas(k) {
-  return k === 's' ? staffShips(ME).length > 0 : k === 'a' ? S.bots.some((u) => !u.dead && u.owner === ME && BOTS[u.type].bomber) : S.buildings.some((b) => !b.dead && b.owner === ME && b.built && (BDEFS[b.type].missile || BDEFS[b.type].nukeSilo));
+  return k === 's' ? staffShips(ME).length > 0 : k === 'a' ? S.bots.some((u) => !u.dead && u.owner === ME && BOTS[u.type].bomber) : S.buildings.some((b) => !b.dead && b.owner === ME && b.built && (BDEFS[b.type].missile || (BDEFS[b.type].nukeSilo && !S.brock)));
 }
 /** The commanders this colony has a use for: 't', 'm', 'a', 's'. */
 function staffKinds() {
   const F = S.players[ME] && S.players[ME].staff, out = [];
-  if (S.buildings.some((b) => !b.dead && b.owner === ME && b.built && (BDEFS[b.type].missile || BDEFS[b.type].nukeSilo)) || (F && F.m.on)) out.push('m');
+  if (S.buildings.some((b) => !b.dead && b.owner === ME && b.built && (BDEFS[b.type].missile || (BDEFS[b.type].nukeSilo && !S.brock))) || (F && F.m.on)) out.push('m');
   if (S.bots.some((u) => !u.dead && u.owner === ME && BOTS[u.type].bomber) || (F && F.a.on)) out.push('a');
   if (staffShips(ME).length || (F && F.s.on)) out.push('s');
   const T = F && F.t && F.t.on;

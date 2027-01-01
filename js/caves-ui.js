@@ -485,7 +485,7 @@ function ugLamps(v0, v1) {
   }
   for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && see(u.x, u.y, 4) && ugKnownAt(u.x | 0, u.y | 0)) {
     // (a land robot's own light reaches ahead of it, farther for a big one: its headlights on the floor)
-    const B = BOTS[u.type], big = B.tunneler, f = B.wild ? 0 : B.btruck || B.jugg || B.crawler || B.mcb ? 1.4 : big ? 0 : 0.7, fx = u.x + Math.cos(u.face || 0) * f, fy = u.y + Math.sin(u.face || 0) * f, on = f && ugKnownAt(fx | 0, fy | 0);
+    const B = BOTS[u.type], big = B.tunneler, f = B.wild ? 0 : B.btruck ? 0.9 : B.jugg || B.crawler || B.mcb ? 1.4 : big ? 0 : 0.7, fx = u.x + Math.cos(u.face || 0) * f, fy = u.y + Math.sin(u.face || 0) * f, on = f && ugKnownAt(fx | 0, fy | 0);
     out.push({ x: on ? fx : u.x, y: on ? fy : u.y, r: big ? 3.6 : B.wild ? 1.9 : f > 1 ? 3.4 : 2.4, c: lit(u.x, u.y).lamp, k: big ? 0.8 : B.wild ? 0.42 : 0.6 });
     if (BOTS[u.type].tunneler) { const x = u.x + Math.cos(u.face || 0) * 1.7, y = u.y + Math.sin(u.face || 0) * 1.7; if (ugKnownAt(x | 0, y | 0)) out.push({ x, y, r: 3, c: [1, 0.93, 0.78], k: 0.7 }); } // (its headlights on the floor ahead)
   }

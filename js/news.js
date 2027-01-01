@@ -20,7 +20,7 @@
 const NEWS = [
   { at: '2027-01-01', when: 'January 1', title: 'Blackrock, a war under the ground', items: [
     ['A new map: Blackrock', 'Each colony, two to four, starts sealed in its own cavern under the ground. Survey the rock to find hidden caves, dig to them, and stop your rivals from digging to you.', { card: 'blackrock', name: 'Blackrock', line: 'A war under the ground, with no surface' }],
-    ['The Bomb Truck', 'On Blackrock with Nuclear race on, a Nuclear Silo builds a truck that carries the bomb. Everything within 4 tiles of the blast is destroyed and the roof falls in.', 'small'],
+    ['The Bomb Truck', 'On Blackrock with Nuclear race on, a Bomb Truck Garage builds a truck that carries the bomb. Everything within 4 tiles of the blast is destroyed and the roof falls in.', 'small'],
     ['Listening Posts and Blast Doors', 'On Blackrock a Listening Post hears digging and marching within 18 tiles. A Blast Door shuts a tunnel to enemies.', 'small'],
     ['Breach', 'On Blackrock a Tunneler can blow open the last 3 tiles of its dig at once.', 'small'],
     ['Glowing mushrooms and rivers', 'Some caves on Blackrock have Glowcaps, which Harvesters cut for Fiber, or a river to pump Water from.', 'small'],
@@ -30,6 +30,7 @@ const NEWS = [
     ['Cancel dig leaves the tunnel open', 'On Blackrock and maps with caves, a canceled dig stops and stays open. Only a Grader can fill it: Cave in.', 'small'],
     ['Digs end when the way is open', 'A Tunneler stops as soon as it breaks into a cave. It no longer cuts a leftover corner of rock first.', 'small'],
     ['Map and menu fixes', 'Enemy street lamps and effects no longer show in caves you have not found. Labels such as Marching show over buildings. Missing Build menu pictures are back.', 'small'],
+    ['Bomb Truck Garage', 'On Blackrock the Bomb Truck is built in a Bomb Truck Garage, no longer a Nuclear Silo. The truck is now about the size of a Freight Truck.', 'small'],
     ['Blackrock runs smoother', 'Cave rock, light and hollow-ground outlines are drawn once and reused, and redrawn only where something changed.', 'small'],
     ['A new mission: Blackrock', 'Find a cave, dig to it, collapse an enemy tunnel and destroy a fort with a Bomb Truck. It is in the War chapter.', 'small'],
   ] },

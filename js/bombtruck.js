@@ -1,7 +1,7 @@
 'use strict';
 /*
  * The Bomb Truck (BOTS.bombtruck, BTRUCK; the owner's design, Dec 31 2026): how the Nuclear race is fought on Blackrock, where no
- * missile flies. A Nuclear Silo there builds one instead of a missile, one at a time a colony. It is slow, thin-skinned, too wide for
+ * missile flies. The Nuclear Silo (`nukesilo`) is called the Bomb Truck Garage there, and builds one instead of a missile, one at a time a colony. It is slow, thin-skinned, too wide for
  * an ordinary tunnel, and driven by hand like a Tunneler (right-click). It goes off when it is told to, or when it is destroyed:
  *   - every building and robot within BTRUCK.radius tiles is lost (a Command Base is left almost without armor, its garrison dead),
  *   - dug tunnels there cave in and the caves' roof comes down (tunnelsFall, roofFall: js/caves.js), and radiation stays (RAD.bomb).
@@ -11,9 +11,16 @@
  */
 const BTRUCK = { parts: { fissile: 3, alloy: 4, chip: 2 }, secs: 60, radius: 4, see: 9, tell: 45 };
 
+/**
+ * The Nuclear Silo's name and texts on Blackrock. Not enumerable: gameVersion (js/net.js) measures BDEFS, and has to come out the same on every map.
+ */
+const BTRUCK_GARAGE = { name: 'Bomb Truck Garage', desc: 'Builds one Bomb Truck at a time from 3 Enriched Uranium, 4 Alloy and 2 Chips, in 60 seconds. The truck drives out beside it. A colony can have one Bomb Truck. Nuclear race only.' };
+for (const k of ['name', 'desc']) { const was = BDEFS.nukesilo[k]; Object.defineProperty(BDEFS.nukesilo, k, { get: () => (S && S.brock ? BTRUCK_GARAGE[k] : was), enumerable: false, configurable: true }); }
+{ const was = FLAVOR.nukesilo; Object.defineProperty(FLAVOR, 'nukesilo', { get: () => (S && S.brock ? 'One bay, one truck. Nobody has asked for a second parking space.' : was), enumerable: true, configurable: true }); }
+
 /** Colony p's Bomb Truck, or null. */
 function btruckOf(p) { return S.bots.find((u) => !u.dead && u.owner === p && u.type === 'bombtruck') || null; }
-/** A Nuclear Silo's step on Blackrock (updateNukeSilo). */
+/** A Bomb Truck Garage's step (updateNukeSilo). */
 function btruckBuild(b, dt) {
   const parts = BTRUCK.parts, missing = Object.keys(parts).filter((g) => (b.stock[g] || 0) < parts[g]);
   if (missing.length) { b.status = 'Waiting for ' + missing.map((g) => `${parts[g] - (b.stock[g] || 0)} ${GOOD[g].name}`).join(', '); b.timer = 0; return; }
@@ -22,7 +29,7 @@ function btruckBuild(b, dt) {
   b.status = `Building a Bomb Truck (${Math.max(0, Math.ceil(BTRUCK.secs - b.timer))}s)`;
   if (b.timer < BTRUCK.secs) return;
   const t = brockBeside(b);
-  if (t < 0) { b.timer = BTRUCK.secs; b.status = 'No room beside the Silo for the Bomb Truck'; return; }
+  if (t < 0) { b.timer = BTRUCK.secs; b.status = 'No room beside the Garage for the Bomb Truck'; return; }
   for (const g in parts) { bump(b.stock, g, -parts[g]); usedGood(b.owner, g, parts[g]); }
   b.timer = 0; b.status = '';
   const u = addBot(b.owner, 'bombtruck', t % S.W, (t / S.W) | 0), P = S.players[b.owner];

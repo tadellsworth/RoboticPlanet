@@ -1617,7 +1617,7 @@ js/blackrock.js (`BROCK`, its numbers; asked behind `S.brock`) holds the map and
   33 for more, mirrored. Deposits hold 2.5 times the surface's. Glowcaps (Fiber) and a river in some caves; a bridge is road over the water.
 - **Digging**: 12 s a tile (19 s and 2 Fuel extra large), Survey 25 tiles, a shaft down to the Underway 300 s and only from the middle cave or one next to it.
 - **What can't be built** (`brockOff`): aircraft, Missiles, ships, Flak Guns, Trade Posts and what needs the sky. **Only here** (`rock: true`): the Listening Post (`earpost`), the Blast Door (`blastdoor`),
-  the breaching charge (order `breach`) and the Bomb Truck (`bombtruck`, order `detonate`).
+  the breaching charge (order `breach`) and the Bomb Truck (`bombtruck`, order `detonate`). The building that makes the truck is `nukesilo`, called the Bomb Truck Garage on this map (`BTRUCK_GARAGE`).
 - **Mortar Pits** (`updateMortar`, `shellImpact`) never hit a robot in a dug tunnel (`wkOn`), nor aim into a cave their owner hasn't found (`ugHides`). On any map they no longer hit a Tunneler cutting rock (`tnF`).
 - **The Murmur** nest in about one cave in five, at least 26 tiles from a home (`brockNests`).
 - **The rival** (`brockThink`, every 2 s): its Tunneler surveys, digs to the best cave, then toward an enemy once it has the army (`brockWar`); `brockLorry` has a way dug that is wide enough for a Bomb Truck,

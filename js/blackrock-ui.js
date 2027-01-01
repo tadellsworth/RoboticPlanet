@@ -6,7 +6,7 @@
  * beside the page (blackrock-art.js).
  */
 const BROCK_ART = { // the pictures' size on the map: tiles across, and where the tile's middle is in the picture (0 to 1)
-  dir: 'art/blackrock/', grove: { w: 1.9, x: 0.5, y: 0.5 + 0.3 / 1.9 }, earpost: { w: 2, x: 0.5, y: 0.5 + 0.36 / 2 }, blastdoor: { w: 2, x: 0.5, y: 0.5 + 0.3 / 2 }, truck: { w: 2.3, x: 0.5, y: 0.5 },
+  dir: 'art/blackrock/', grove: { w: 1.9, x: 0.5, y: 0.5 + 0.3 / 1.9 }, earpost: { w: 2, x: 0.5, y: 0.5 + 0.36 / 2 }, blastdoor: { w: 2, x: 0.5, y: 0.5 + 0.3 / 2 }, truck: { w: 0.98, x: 0.5, y: 0.5 },
 };
 const _brockArt = { img: new Map(), tint: new Map(), icon: new Map(), door: new Map(), state: '' };
 
@@ -148,7 +148,7 @@ function brockBreachBind(u) {
 /** It, at (sx, sy), a tile being s wide: its headlights, the canisters' green lamps blinking, and its reach while it is picked. */
 function drawBombtruck(ctx, u, sx, sy, s) {
   const e = brockTeamPic('truck@%', u.owner), a = u.face || 0, w = BROCK_ART.truck.w * s;
-  drawBotShadow(ctx, u, sx, sy, s * 0.42, s * 0.3);
+  drawBotShadow(ctx, u, sx, sy, w * 0.44, w * 0.17);
   if (!e) { ctx.save(); ctx.translate(sx, sy); ctx.rotate(a); ctx.fillStyle = '#8e9396'; ctx.fillRect(-w * 0.43, -w * 0.14, w * 0.86, w * 0.28); ctx.restore(); return; }
   const n = botDark(); if (n > 0.02) spLamps(ctx, sx, sy, w, a, { front: 0.42, wide: 0.1 }, n); // (js/contingency-units-ui.js)
   ctx.save(); ctx.translate(sx, sy); ctx.rotate(a);
@@ -176,7 +176,7 @@ function btruckBind(u) {
     UI.boomArm = 0; act('detonate', [u.id], (r) => { if (r && r.why) { sfx('error'); toast(r.why, 'warn'); } else closeSheet(); });
   };
 }
-/** A Nuclear Silo's rows on Blackrock. */
+/** A Bomb Truck Garage's rows. */
 function btruckSiloRows(b) {
   const P = BTRUCK.parts, out = btruckOf(b.owner);
   return `<div class="section-label">Bomb Truck parts</div><div class="goodlist">${Object.keys(P).map((g) => goodTag(g, `${Math.min(b.stock[g] || 0, P[g])}/${P[g]}`, (b.stock[g] || 0) < P[g])).join(' ')}</div>`
