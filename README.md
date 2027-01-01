@@ -485,7 +485,7 @@ New for two weeks, `mapNew`). Classic maps stand in the list's order, Special on
 map's. **Random** (`shapeRnd`: 0 a map, 1 any, 2 a Classic, 3 a Special; `randomShape(want, rnd, teams)`, `want` 0 for a Colony, which has any map to itself; what each may draw:
 `rndTakes`) stands at the end of the tabs: Any leaves out the maps marked `noRandom`, a Special takes them too, and
 neither gives Ithaca I. A map is still stored as its index everywhere. The pictures load when the picker opens, from `dist/maps-art.js` in the
-one-file build. `tools/help-coverage-test.js` fails when a map has no kind, group, line, picture or date (one still `hidden` may lack them), and `tools/map-picker-e2e.js` checks the page in
+one-file build. `node tools/build-icons-e2e.js [outDir] [map number ...]` opens the Build menu on every map and fails when a picture in it is missing (one whose art comes late is filled in once it is there: `iconLate` in `js/ui.js`). `tools/help-coverage-test.js` fails when a map has no kind, group, line, picture or date (one still `hidden` may lack them), and `tools/map-picker-e2e.js` checks the page in
 a browser.
 **Tidal flats' sandbars** (the end of `generateMap`'s Tidal flats part) are laid between the islands like the cheapest set of
 links that joins them all. Where a crag stands in one's way, or one sets off slantwise from a corner of the shore, and that leaves

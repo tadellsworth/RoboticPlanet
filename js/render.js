@@ -12052,6 +12052,7 @@ function render(dtReal) {
   drawPulseCharges(ctx, ox, oy, z, inView);
   drawEffects(ctx, ox, oy, z);
   skyBack();
+  if ((S.tunnels || S.drills || S.ug) && typeof tunWords === 'function') tunWords(ctx, ox, oy, z, v0, v1); // (their words, over the buildings: js/tunnel.js)
   if (S.mur && S.mur.husks) drawHarrowDeathFx(ctx, ox, oy, z); // (a Harrow's death: its shards, the dust of its fall, its core bursting)
   if (typeof drawGoodsPops === 'function' && !R.clean) drawGoodsPops(ctx, ox, oy, z); // (+N where goods are made or stored: js/polish.js)
   if (!fog && typeof drawWarAir === 'function') drawWarAir(ctx, ox, oy, z, v0, v1); // (smoke columns, ash and embers, firelight, a big blast's flash: js/warfx.js)
@@ -14961,6 +14962,7 @@ function drawEffects(ctx, ox, oy, z) {
   if (S.ocean) suitLoose(ctx, ox, oy, z); // (js/ocean-robots-ui.js)
   for (const f of S.fx) {
     if (f.t < 0) continue; // a delayed effect (a building's second blast) not started yet
+    if (S.ug && f.y >= S.H && ugUnseen(f.x, f.y) && (f.x2 === undefined || ugUnseen(f.x2, f.y2))) continue; // (in a cave you don't know: js/caves-ui.js)
     if (FX_CULL.has(f.type) || (FX_CULL_LINE.has(f.type) && f.x2 !== undefined)) {
       const m = 2 + 4 * (f.r || 1), line = f.x2 !== undefined && FX_CULL_LINE.has(f.type);
       const xa = line ? Math.min(f.x, f.x2) : f.x, xb = line ? Math.max(f.x, f.x2) : f.x, ya = line ? Math.min(f.y, f.y2) : f.y, yb = line ? Math.max(f.y, f.y2) : f.y;

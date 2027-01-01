@@ -512,7 +512,6 @@ function tunMarks(ctx, ox, oy, z, v0, v1) {
 }
 /** The drilling you heard: rings spreading round the rough mark for a while, with a drill's glyph. */
 function tunDrills(ctx, ox, oy, z) {
-  if (S.brock) brockEars(ctx, ox, oy, z); // (Blackrock's Listening Posts: js/blackrock-ui.js)
   if (!S.drills) return;
   ctx.save();
   for (const r of S.drills) {
@@ -550,10 +549,20 @@ function tunFoeLine(ctx, r, age, ox, oy, z) {
   }
   ctx.fillStyle = `rgba(20,8,0,${0.8 * fade})`; ctx.beginPath(); ctx.arc(x, y, Math.max(6, z * 0.32), 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = `rgba(255,170,70,${fade})`; ctx.beginPath(); ctx.arc(x, y, Math.max(4, z * 0.22), 0, Math.PI * 2); ctx.fill();
-  if (z >= 18 && !tunById(r.tn).op) { // (broken through: its portal says it)
+}
+/** The words that go with tunMarks, over the buildings and robots: what Listening Posts hear, 'Enemy digging', and on the surface the caves' names. */
+function tunWords(ctx, ox, oy, z, v0, v1) {
+  if (S.brock) brockEars(ctx, ox, oy, z); // (js/blackrock-ui.js)
+  if (S.ug && !R.ug) ugPatchNames(ctx, ox, oy, z, v0, v1); // (js/caves-ui.js)
+  if (z >= 18) for (const r of S.drills || []) {
+    if (r.p !== ME || !r.l || !tunFoeShows(r) || tunById(r.tn).op) continue;
+    const age = S.time - r.t, live = age <= TUNNEL.live, fade = live ? 1 : Math.max(0.25, 1 - (age - TUNNEL.live) / (TUNNEL.markFor - TUNNEL.live)), [x, y] = tunPt(r.l[r.l.length - 1], ox, oy, z);
+    if (age < 0) continue;
+    ctx.save(); // (broken through: its portal says it)
     ctx.font = `700 ${Math.max(11, Math.min(15, z * 0.3))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.lineWidth = 3;
     const s = live ? 'Enemy digging' : 'Enemy dig, quiet now', ty = y - Math.max(9, z * 0.45);
     ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(s, x, ty); ctx.fillStyle = `rgba(255,205,140,${fade})`; ctx.fillText(s, x, ty);
+    ctx.restore();
   }
 }
 /** Enemy digs you hear on the minimap: an orange dot each, blinking while at work. */

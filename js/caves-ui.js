@@ -508,6 +508,8 @@ function ugLamps(v0, v1) {
 }
 /** Is (i, j) in a cave you know all of (what stands in one shows only then: ugHides), or in a dug tunnel you know? */
 function ugKnownAt(i, j) { const t = j * S.W + i, c = ugCaveAt(t); return c ? ugView(c) >= 3 : wkOn(t) && (!!UI.watch || wkAt(t).some((T) => wkKnows(ME, T))); }
+/** Is the spot (x, y) below ground in a cave or a dug tunnel you don't know? (Not in the rock itself: what digs there shows.) */
+function ugUnseen(x, y) { const i = Math.floor(x), j = Math.floor(y), t = j * S.W + i; return j >= S.H && inMap(i, j) && !!(ugCaveAt(t) || wkOn(t)) && !ugKnownAt(i, j); }
 /** Lamps `l` shining into light layer b (its transform: the grid's). */
 function ugShine(b, l, low) {
   b.globalCompositeOperation = 'screen'; // (lamps over one another brighten toward white evenly, never past it in one color first)
@@ -806,13 +808,25 @@ function ugPatchDraw(ctx, c, p, py, ox, oy, z, V) {
   ctx.stroke(); ctx.restore();
   ctx.strokeStyle = 'rgba(10,6,2,0.6)'; ctx.lineWidth = Math.max(3, z * 0.12); ctx.stroke(path);
   ctx.strokeStyle = '#ffca7a'; ctx.lineWidth = Math.max(1.5, z * 0.055); ctx.setLineDash([z * 0.3, z * 0.2]); ctx.stroke(path); ctx.setLineDash([]);
-  if (z >= 16) {
-    const f = clamp(z * 0.34, 11, 17), txt = `HOLLOW GROUND · CAVE ${c.id}`; ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const w = ctx.measureText(txt).width + f * 1.4, cx = ox + p.x * z, cy = oy + py * z;
-    ctx.fillStyle = 'rgba(14,10,6,0.82)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - f * 0.95, w, f * 1.9, f * 0.4); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,202,122,0.6)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#ffd99a'; ctx.fillText(txt, cx, cy + 1);
-  }
+  if (z >= 16 && R.ug) ugPatchName(ctx, c, ox + p.x * z, oy + py * z, z); // (on the surface: over the buildings, ugPatchNames)
   ctx.restore();
+}
+
+/** The name on cave c's patch, its middle at (cx, cy) on screen. */
+function ugPatchName(ctx, c, cx, cy, z) {
+  const f = clamp(z * 0.34, 11, 17), txt = `HOLLOW GROUND · CAVE ${c.id}`; ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(txt).width + f * 1.4;
+  ctx.fillStyle = 'rgba(14,10,6,0.82)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - f * 0.95, w, f * 1.9, f * 0.4); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,202,122,0.6)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#ffd99a'; ctx.fillText(txt, cx, cy + 1);
+}
+/** On the surface: the names of the patches in view, over everything that stands there. */
+function ugPatchNames(ctx, ox, oy, z, v0, v1) {
+  if (z < 16) return;
+  for (const c of S.ug.c) {
+    if (ugView(c) !== 1 || c.deep) continue;
+    const p = ugPatch(c); if (p.x + 9 < v0.x || p.x - 9 > v1.x || p.y + 2 < v0.y || p.y - 2 > v1.y) continue;
+    ctx.save(); ugPatchName(ctx, c, ox + p.x * z, oy + p.y * z, z); ctx.restore();
+  }
 }
 
 /** Planning a Bore on the surface: the caves you know, each its floor's shape, under the faded ground (tunUnderView). */

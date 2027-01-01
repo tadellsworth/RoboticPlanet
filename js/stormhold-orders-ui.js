@@ -21,7 +21,7 @@ function stormCards() {
   return Object.keys(STORM_CARDS).map((k) => {
     const C = STORM_CARDS[k];
     return `<button class="bcard" data-deck="${k}" data-g="decks" title="${C.name}: ${C.says}"><kbd data-tab="${BUILD_TAB_KEYS.decks}" data-key="${C.key.toUpperCase()}">${C.key.toUpperCase()}</kbd>`
-      + `${C.pic ? `<img src="${stormIcon(C.pic)}" alt="">` : STORM_MEND}<div class="bname">${C.name}</div><div class="bcost">${costHTML(stormCostOf(k), have)}</div><div class="bhave">${C.says}</div></button>`;
+      + `${C.pic ? `<img src="${iconFor(`storm-${C.pic}`)}" alt="">` : STORM_MEND}<div class="bname">${C.name}</div><div class="bcost">${costHTML(stormCostOf(k), have)}</div><div class="bhave">${C.says}</div></button>`;
   }).join('') + '<p class="tf-note" data-g="decks">Workers build decks. Each is paid for from storage when you place it, and has to touch one of your decks.</p>';
 }
 const STORM_MEND = '<div class="tf-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 7v13M17 7v13M7 12l10 6M17 12L7 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>';

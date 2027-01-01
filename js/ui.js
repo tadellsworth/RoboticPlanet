@@ -67,10 +67,23 @@ function randomSeed() { return 1 + Math.floor(Math.random() * 999998); }
 function iconFor(type, owner) {
   const key = type + '@' + artTeam(owner || 0);
   if (S && (S.ocean || S.stilt) && BDEFS[type] && BDEFS[type].sea && typeof penIcon === 'function') return penIcon(type, owner || 0) || buildingIcon(type, 96, owner || 0); // (The Gray Sound's: js/ocean-pen-ui.js)
-  if (BDEFS[type] && BDEFS[type].rock) return brockIcon(type, owner || 0); // (Blackrock's: js/blackrock-ui.js)
-  if (type === 'rod') return stormIcon('rod', owner || 0); // (Stormhold's Lightning Rod: js/stormhold-orders-ui.js)
+  if (BDEFS[type] && BDEFS[type].rock) return brockIcon(type, owner || 0) || iconLate(type, owner || 0); // (Blackrock's: js/blackrock-ui.js)
+  if (type === 'rod') return stormIcon('rod', owner || 0) || iconLate(type, owner || 0); // (Stormhold's Lightning Rod: js/stormhold-orders-ui.js)
+  if (type.startsWith('storm-')) return stormIcon(type.slice(6)) || iconLate(type, 0); // (its decks and Sea Wall)
+  if ((type === 'pdturret' || type === 'launchpad') && !artFor(type === 'pdturret' ? 'pdturret-7' : type, owner || 0)) return iconLate(type, owner || 0); // (the space maps' art)
   if (!UI.icons[key]) UI.icons[key] = buildingIcon(type, 96, owner || 0);
   return UI.icons[key];
+}
+/** An icon whose picture isn't in yet: an empty one for now, changed for the real one on screen once it is (iconsFill). */
+const ICON_WAIT = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#';
+let _iconT = 0;
+function iconLate(type, owner) { if (!_iconT) _iconT = setTimeout(iconsFill, 100); return `${ICON_WAIT}${type}@${owner}`; }
+function iconsFill() {
+  _iconT = 0;
+  for (const el of document.querySelectorAll(`img[src^="${ICON_WAIT}"], image[href^="${ICON_WAIT}"]`)) {
+    const at = el.tagName === 'IMG' ? 'src' : 'href', [type, owner] = el.getAttribute(at).slice(ICON_WAIT.length).split('@'), u = iconFor(type, +owner); // (still not in: iconLate looks again)
+    if (!u.startsWith(ICON_WAIT)) el.setAttribute(at, u);
+  }
 }
 
 function goodTag(g, text, short) {
