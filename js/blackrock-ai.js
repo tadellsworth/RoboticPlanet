@@ -16,6 +16,7 @@ const BROCK_AI = {
   army: { easy: 14, medium: 12, normal: 12, hard: 12, warlord: 12, sovereign: 12 }, // nor with fewer warbots
   again: 420, ways: 3, // seconds after one dig toward an enemy before a second way in; how many at most
   lamp: { from: 60, look: 12, most: 9, home: 2, apart: 7 }, // Work Lights: from when, seconds between looks, at most, in its home cavern (one in every other cave it builds in), tiles between two
+  mine: { look: 6, again: 420, most: 2, from: 540, mark: 45, near: 11, keep: { ammo: 8, alloy: 6, chip: 2 } }, // Seismic Charges, from Commander up: seconds between looks, and between two (long enough that a second dig soon after gets through); at most; from when one guards its home cavern; how old and how far off a dig it heard may be; what it keeps of each thing one costs
   farm: { from: 150, look: 8, per: 7, most: 6, each: 2, least: 12 }, // Bio Farms: from when, seconds between looks, robots a farm keeps, farms at most and to a lamp; open tiles a lamp wants
   truck: { look: 10, army: 8, close: 2.6, least: 8, last: 5, after: 200, gap: 0.7 }, // the Bomb Truck: seconds between looks for a target; warbots at home before it goes; how close it drives; what a blast must be worth there, and on the way; for how long after one a storm makes do with less, and with what part of it
   bold: 2000, dare: 0.65, // seconds in which the army it wants for that falls by all of its enemy's, and to what part of it at the least
@@ -39,6 +40,7 @@ function brockThink(p) {
   if (!L || L.dead) return;
   brockFarms(p, A, L);
   brockLamps(p, A);
+  brockBury(p, A);
   brockDefend(p, A);
   brockTruck(p, A, L);
   brockDrill(p, A, L);
@@ -123,6 +125,30 @@ function brockLamps(p, A) {
       if (s > bs) { bs = s; best = t; }
     }
     if (best >= 0) { placeSite(p, 'worklight', best % W, (best / W) | 0); return; }
+  }
+}
+
+/** Its Seismic Charges: by an enemy dig it has heard, as a person would, and later on one in its home cavern, on the side of the nearest enemy. */
+function brockBury(p, A) {
+  const K = BROCK_AI.mine, W = S.W, cost = BDEFS.seismic.cost;
+  if (!diffAtLeast('normal') || S.mode === 'colony' || S.time - (A.mt ?? -99) < K.look) return;
+  A.mt = Math.round(S.time);
+  const mine = S.buildings.filter((b) => !b.dead && b.owner === p && b.type === 'seismic');
+  if (mine.length >= K.most || mine.some((b) => !b.built) || S.time - (A.mb ?? -1e4) < K.again || Object.keys(cost).some((g) => goodTotal(p, g) < cost[g] + K.keep[g])) return;
+  const spots = (S.drills || []).filter((d) => d.p === p && S.time - d.t <= K.mark).map((d) => [d.x, d.y + S.ug.k, K.near]), home = S.ug.c[S.brock.homes[p] - 1];
+  if (S.time >= K.from) {
+    const foe = S.players.filter((Q) => !Q.out && !Q.absent && !isWild(Q.id) && foes(Q.id, p) && getE(Q.lander)).map((Q) => getE(Q.lander)).sort((a, b) => dist2(a.x, a.y, home.x, home.y + S.ug.k) - dist2(b.x, b.y, home.x, home.y + S.ug.k) || a.id - b.id)[0];
+    if (foe) { const hy = home.y + S.ug.k, d = Math.max(1, dist(foe.x, foe.y, home.x, hy)); spots.push([home.x + ((foe.x - home.x) * 7) / d, hy + ((foe.y - hy) * 7) / d, 6]); }
+  }
+  const z = homeZone(p), r = BDEFS.seismic.trig;
+  for (const [x, y, far] of spots) {
+    if (mine.some((b) => dist2(b.x, b.y, x, y) <= (r - 1) * (r - 1))) continue;
+    let best = -1, bd = far * far;
+    for (const c of S.ug.c) {
+      if (c.deep || dist2(c.x, c.y + S.ug.k, x, y) > (far + 12) * (far + 12)) continue;
+      for (const t of ugTiles(c)) { const i = t % W, j = (t / W) | 0, d = dist2(i, j, x, y); if (d < bd && S.zone[t] === z && !S.bAt[t] && !S.res[t] && !S.road[t] && canPlace(p, 'seismic', i, j).ok) { bd = d; best = t; } }
+    }
+    if (best >= 0 && placeSite(p, 'seismic', best % W, (best / W) | 0).ok) { A.mb = Math.round(S.time); return; }
   }
 }
 

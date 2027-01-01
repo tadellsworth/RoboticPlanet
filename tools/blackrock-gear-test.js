@@ -3,10 +3,12 @@
 //  2. Breaching charge: refused far from the end, then blows open the last three tiles at once; it costs its Ammo.
 //  3. Blast Door: only in a dug tunnel; two across an extra large one; its owner's robots pass, an enemy's have to break it.
 //  4. Rivers: a Water Pump on the bank, and a bridge to the far side. 5. Saves keep it all; none of it on other maps.
+//  6. Seismic Charge: an enemy dig near it collapses with its Tunneler, once; its owner's digs and a robot walking by don't set it off.
 // Run: node tools/blackrock-gear-test.js
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const files = fs.readFileSync(path.join(__dirname, 'caves-test.js'), 'utf8').match(/const files = \[([^\]]+)\]/)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
 if (!files.includes('blackrock')) files.splice(files.indexOf('caves') + 1, 0, 'blackrock', 'bombtruck');
+if (!files.includes('blackrock-ai')) files.push('blackrock-ai');
 const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const c = { console, sfx: () => {} }; vm.createContext(c); script.runInContext(c);
 const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, c));
@@ -73,6 +75,40 @@ const m = run(`${NEW}
   step(40); return { ear, told: S.msgs.filter((q) => /Listening Post hears/.test(q.text)).map((q) => q.text) };
 `);
 check('it hears enemies marching unseen, and says which way, once a minute at most', m.ear && m.ear.n > 0 && m.told.length === 1 && /tiles to the/.test(m.told[0]), m);
+// Seismic Charges: colony 1's, by the cave colony 0 digs to.
+for (const wide of [0, 1]) {
+  const q = run(`${NEW}
+    const C = first(), out = {}; if (dig(C, ${wide})) return { why: 1 }; step(30, () => tn.tnF); const T = mine(), P0 = ugPatch(C), cx = Math.floor(P0.x), cy = Math.floor(P0.y) + S.ug.k;
+    const at = ugTiles(C).filter((t) => S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]).sort((a, b) => dist2(a % W, (a / W) | 0, cx, cy) - dist2(b % W, (b / W) | 0, cx, cy));
+    const own = addBuilding(0, 'seismic', L.x + 3, L.y + 4, true), site = addBuilding(1, 'seismic', at[1] % W, (at[1] / W) | 0, false), M = addBuilding(1, 'seismic', at[0] % W, (at[0] / W) | 0, true);
+    const j = serializeGame(), h0 = hashState(); deserializeGame(j); out.same = hashState() === h0;
+    const T2 = mine(), M2 = getE(M.id), u = S.bots.find((b) => b.owner === 0 && b.type === 'tunneler'), by = addBot(0, 'warbot', at[2] % W, (at[2] / W) | 0); by.hp = by.maxHp = 1e6; step(4); out.walk = !M2.dead;
+    let d = 0, near = 99; step(2000, () => { if (M2.dead) return true; d = T2.d; near = Math.sqrt(dist2(u.x, u.y, M2.x + 0.5, M2.y + 0.5)); return T2.op; });
+    Object.assign(out, { near, gone: !!M2.dead, op: T2.op, tn: !!u.dead, by: !by.dead, d, d1: T2.d, own: !getE(own.id).dead, site: !getE(site.id).dead, st: S.players[1].stats.mines, len: CAVE.len, rock: S.terrain[wkFloor(T2, d - 1)] === T_ROCK, still: S.tunnels.includes(T2), said: [said(1, /Seismic Charge went off/), said(0, /a Seismic Charge/)] });
+    // another Tunneler goes on with it
+    const v = addBot(0, 'tunneler', L.x, L.y + 3); out.again = applyOrder(0, 'bore', [v.id, [T2.p[0]], 0]).why; step(300, () => T2.d > out.d1 + 1); out.on = T2.d; const h = hashState(), j2 = serializeGame(); deserializeGame(j2); out.same2 = hashState() === h; return out;
+  `);
+  check(`a Seismic Charge, ${wide ? 'an extra large tunnel' : 'a tunnel'}: an enemy dig within 7 tiles loses its last 8 and its Tunneler; robots outside, a site and your own digs are left alone; the dig can go on`,
+    q.same && q.walk && q.gone && !q.op && q.near <= 7.1 && q.near > 5 && q.tn && q.by && q.own && q.site && q.st === 1 && q.len === 3 && q.rock && q.still && q.d1 <= Math.max(1, q.d - 8) && q.d1 >= Math.max(1, q.d - 9) && !q.again && q.on > q.d1 && q.same2, q);
+}
+const pp = run(`${NEW}
+  const far = ugTiles(home).filter((t) => canPlace(0, 'seismic', t % W, (t / W) | 0).ok).sort((a, b) => dist2(b % W, (b / W) | 0, L.x, L.y) - dist2(a % W, (a / W) | 0, L.x, L.y)); Object.assign(L.stock, { ammo: 20, alloy: 30, chip: 5, cement: 20 }); const a0 = goodTotal(0, 'ammo');
+  const r = ['seismic', 'worklight'].map((t, n) => applyOrder(0, 'place', [t, far[n * 3] % W, (far[n * 3] / W) | 0]).ok), secs = S.time, up = () => ['seismic', 'worklight'].map((t) => S.buildings.some((b) => b.built && b.owner === 0 && b.type === t)); step(120, () => up().every(Boolean)); return { r, ok: up(), paid: a0 - goodTotal(0, 'ammo'), secs: S.time - secs };
+`);
+check('a Seismic Charge and a Work Light are built from storage, with no road to them', pp.ok.every(Boolean) && pp.paid === 4, pp);
+const sm = run(`${NEW}
+  const C = first(), M = addBuilding(1, 'seismic', L.x + 2, L.y + 4, true); if (dig(C, 0)) return { why: 1 };
+  M.x = 0; S.bAt[tIdx(L.x + 2, L.y + 4)] = 0; step(40, () => tn.tnF); const near = tIdx(Math.floor(tn.x), Math.floor(tn.y)); M.x = near % W; M.y = ((near / W) | 0) + 1; step(2);
+  return { tn: !!tn.dead, M: !!M.dead, d: mine() && mine().d };
+`);
+check('a dig only just begun beside one costs its Tunneler too', sm.tn && sm.M, sm);
+const ai = run(`${NEW}
+  S.players[1].diff = S.players[1].difficulty = 'normal'; const Q = getE(S.players[1].lander), A = S.players[1].brk = { t: -99, sv: [], job: '', c: 0, go: 0, nx: 1e9, war: 0, wt: -1e4, no: {}, pt: -1e4, gt: -1e4, ep: -1e4 }; Object.assign(Q.stock, { ammo: 40, alloy: 60, chip: 20 });
+  const n = () => S.buildings.filter((b) => !b.dead && b.owner === 1 && b.type === 'seismic'), h = S.H, think = () => { S.H = S.ug.k + ugTop(); try { A.mt = -99; brockBury(1, A); } finally { S.H = h; } };
+  think(); const none = n().length; (S.drills = S.drills || []).push({ x: Q.x + 9.5, y: Q.y - S.ug.k + 0.5, p: 1, t: S.time }); think(); const one = n().map((b) => [b.x - Q.x, b.y - Q.y]); think(); const two = n().length;
+  S.drills = null; for (const b of n()) { b.built = true; destroyBuilding(b, false, true); } A.mb = -1e4; S.time = 600; think(); const home1 = n().map((b) => [b.x - Q.x, b.y - Q.y]); return { none, one, two, home1, d: S.players[1].difficulty, q: [Q.x, Q.y], l: [L.x, L.y] };
+`);
+check('a rival builds one where it heard a dig, one at a time, and later one at home toward the enemy', ai.none === 0 && ai.one.length === 1 && ai.two === 1 && ai.home1.length === 1, ai);
 const r = run(`${NEW}
   const R = S.ug.c.find((q) => ugTiles(q).some((t) => S.terrain[t] === T_WATER)), T = ugTiles(R), wet = T.filter((t) => S.terrain[t] === T_WATER), dry = T.filter((t) => S.terrain[t] === T_GROUND);
   R.kn[0] = 3; const bank = dry.find((t) => !S.res[t] && !worldBan('wpump', t) && [t - 1, t + 1, t - W, t + W].some((q) => S.terrain[q] === T_WATER));
@@ -83,7 +119,7 @@ const r = run(`${NEW}
   return { wet: wet.length, whys: [...new Set(dry.filter((t) => [t - 1, t + 1, t - W, t + W].some((q) => S.terrain[q] === T_WATER)).map((t) => worldBan('wpump', t) || canPlace(0, 'wpump', t % W, (t / W) | 0).reason || 'ok'))], bank: bank !== undefined, ban, n: line && line.length, zs: zs.length, one: new Set(dry.filter((t) => zs.length).map((t) => S.zone[t])).size, joined: line && S.zone[line[0]] >= 0 && new Set(zs.map((z) => 1)).size === 1 };
 `);
 check('a river: a Water Pump can stand on its bank, and a bridge joins the banks', r.bank && !r.ban && r.n >= 1 && r.zs === 2 && r.one < 3, r);
-const o = run(`newGame({ shape: 0, seed: 3, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', caves: true }); return ['earpost', 'blastdoor', 'worklight'].map((t) => worldBan(t, 50));`);
+const o = run(`newGame({ shape: 0, seed: 3, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', caves: true }); return ['earpost', 'blastdoor', 'worklight', 'seismic'].map((t) => worldBan(t, 50));`);
 check('neither can be built on other maps', o.every((w) => /only be built on Blackrock/.test(w)), o);
 const b = run(`${NEW}
   const C = first(), out = {}; for (const u of S.bots) if (u.owner === 0 && u.type === 'warbot') u.x = L.x + 0.5;

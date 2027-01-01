@@ -6,7 +6,7 @@
  * beside the page (blackrock-art.js).
  */
 const BROCK_ART = { // the pictures' size on the map: tiles across, and where the tile's middle is in the picture (0 to 1)
-  dir: 'art/blackrock/', grove: { w: 1.9, x: 0.5, y: 0.5 + 0.3 / 1.9 }, earpost: { w: 2, x: 0.5, y: 0.5 + 0.36 / 2 }, worklight: { w: 1.3, x: 0.5, y: 0.5 + 0.26 / 1.3 }, blastdoor: { w: 2, x: 0.5, y: 0.5 + 0.3 / 2 }, truck: { w: 0.98, x: 0.5, y: 0.5 }, nukesilo: { w: 1.6, x: 0.5, y: 0.54 },
+  dir: 'art/blackrock/', grove: { w: 1.9, x: 0.5, y: 0.5 + 0.3 / 1.9 }, earpost: { w: 2, x: 0.5, y: 0.5 + 0.36 / 2 }, worklight: { w: 1.3, x: 0.5, y: 0.5 + 0.26 / 1.3 }, seismic: { w: 1.3, x: 0.5, y: 0.5 + 0.1 / 1.3 }, blastdoor: { w: 2, x: 0.5, y: 0.5 + 0.3 / 2 }, truck: { w: 0.98, x: 0.5, y: 0.5 }, nukesilo: { w: 1.6, x: 0.5, y: 0.54 },
 };
 const _brockArt = { img: new Map(), tint: new Map(), icon: new Map(), door: new Map(), state: '' };
 
@@ -96,7 +96,7 @@ function brockDoorOpen(b) {
 }
 /** drawBuilding: a Blast Door, a Listening Post or the Bomb Truck's Garage (the Nuclear Silo here), with its tile's middle at (cx, cy). False till its picture is in. */
 function brockDrawBuilding(ctx, type, cx, cy, s, owner, b) {
-  const door = type === 'blastdoor', e = brockTeamPic(type === 'worklight' ? `light-${brockLightColor(owner)}@%` : type === 'nukesilo' ? `garage@%-f${b && b.id ? Math.round(brockDoorOpen(b) * 2) : 2}` : door ? `door-${brockDoorWay(b)}@%-f${Math.round(brockDoorOpen(b) * 3)}` : 'post@%', owner);
+  const door = type === 'blastdoor', e = brockTeamPic(type === 'worklight' ? `light-${brockLightColor(owner)}@%` : type === 'nukesilo' ? `garage@%-f${b && b.id ? Math.round(brockDoorOpen(b) * 2) : 2}` : door ? `door-${brockDoorWay(b)}@%-f${Math.round(brockDoorOpen(b) * 3)}` : type === 'seismic' ? 'charge@%' : 'post@%', owner);
   if (!e) return false;
   brockPut(ctx, e, BROCK_ART[type], cx, cy, s);
   return true;
@@ -104,9 +104,9 @@ function brockDrawBuilding(ctx, type, cx, cy, s, owner, b) {
 /** Their pictures for the build menu ('' till they're in). */
 function brockIcon(type, owner) {
   const key = type + '@' + artTeam(owner || 0) + (type === 'worklight' ? brockLightColor(owner) : ''); if (_brockArt.icon.has(key)) return _brockArt.icon.get(key);
-  const e = brockTeamPic(type === 'blastdoor' ? 'door-ns@%-f0' : type === 'nukesilo' ? 'garage@%-f2' : type === 'worklight' ? `light-${brockLightColor(owner)}@%` : 'post@%', owner); if (!e) return '';
+  const e = brockTeamPic(type === 'blastdoor' ? 'door-ns@%-f0' : type === 'nukesilo' ? 'garage@%-f2' : type === 'worklight' ? `light-${brockLightColor(owner)}@%` : type === 'seismic' ? 'charge@%' : 'post@%', owner); if (!e) return '';
   const n = 192, c = document.createElement('canvas'), g = c.getContext('2d'), W = e.img.width, H = e.img.height; c.width = c.height = n; g.imageSmoothingQuality = 'high';
-  const k = type === 'blastdoor' ? 0.62 : type === 'nukesilo' ? 0.72 : type === 'worklight' ? 0.86 : 0.56; g.drawImage(e.img, W * (0.5 - k / 2), H * (0.55 - k / 2), W * k, H * k, 0, 0, n, n);
+  const k = type === 'blastdoor' ? 0.62 : type === 'nukesilo' ? 0.72 : type === 'worklight' ? 0.86 : type === 'seismic' ? 0.9 : 0.56; g.drawImage(e.img, W * (0.5 - k / 2), H * (0.55 - k / 2), W * k, H * k, 0, 0, n, n);
   const u = c.toDataURL('image/png'); _brockArt.icon.set(key, u); return u;
 }
 
@@ -125,6 +125,29 @@ function brockEars(ctx, ox, oy, z) {
     ctx.restore();
     if (z >= 18) { ctx.save(); ctx.font = `700 ${Math.max(11, Math.min(15, z * 0.3))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.fillStyle = `rgba(255,205,140,${on})`; const s = `Marching, ${e.n} tiles`; ctx.strokeText(s, x, y - z * 1.05); ctx.fillText(s, x, y - z * 1.05); ctx.restore(); }
   }
+}
+
+/* ------------------------------------------------------------------ the Seismic Charge */
+
+/** How near a dig has to come to one at (x, y), while it is placed or selected (drawRanges): through rock too. */
+function brockMineRange(ctx, x, y, ox, oy, z) {
+  ctx.save(); ctx.beginPath(); ctx.arc(ox + (x + 0.5) * z, oy + (y + 0.5) * z, BDEFS.seismic.trig * z, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,90,60,0.08)'; ctx.fill();
+  ctx.setLineDash([z * 0.35, z * 0.22]); ctx.strokeStyle = 'rgba(255,120,80,0.9)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+}
+/** Its panel. */
+function brockMinePanel(b) {
+  return `<div class="kv"><span>Goes off</span><span>When an enemy digs within ${BDEFS[b.type].trig} tiles</span></div><div class="kv"><span>Collapses</span><span>The last ${BROCK.mine.falls} tiles of that tunnel</span></div><div class="kv"><span>Uses</span><span>One</span></div>`;
+}
+/** One going off: two soft waves of shaken dust running out over the floor to the end of its reach. */
+function brockShock(ctx, f, x, y, z, k) {
+  ctx.save();
+  for (const lag of [0, 0.22]) {
+    const q = clamp((k - lag) / (1 - lag), 0, 1); if (!q || q >= 1) continue;
+    const r = f.r * z * (1 - (1 - q) * (1 - q)), back = Math.max(0, 1 - (1.5 * z) / r), g = ctx.createRadialGradient(x, y, 0, x, y, r), a = (lag ? 0.22 : 0.34) * (1 - q);
+    g.addColorStop(0, 'rgba(206,196,178,0)'); g.addColorStop(back, 'rgba(206,196,178,0)'); g.addColorStop(back + (1 - back) * 0.72, `rgba(206,196,178,${a})`); g.addColorStop(1, 'rgba(206,196,178,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 /* ------------------------------------------------------------------ Work Lights */

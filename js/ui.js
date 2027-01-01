@@ -3044,7 +3044,7 @@ const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { pdome: 'p', kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g', platemill: 'p', machineshop: 'e' }, // (the Pressure Dome: P, on The Gray Sound alone; with Titanium on, never there, the Plate Mill, P, and the Machine Shop, E for machinE)
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', subpen: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', torpturret: 'p', rod: 'l', worklight: 'q', earpost: 'l', blastdoor: 'b', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n', coreworks: 'j' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', torpturret: 'p', rod: 'l', worklight: 'q', earpost: 'l', seismic: 'v', blastdoor: 'b', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n', coreworks: 'j' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -11129,6 +11129,7 @@ function refreshBuildingSheet(b) {
     if (advOn()) parts.push(...advPanel(b, mine)); // (Titanium's parts: advPanel)
     if (def.plant) parts.push(`<div class="kv"><span>${resPlural(R_STALK)} in reach</span><span>${reachableRes(b.x, b.y, def.radius, R_STALK)}</span></div>`);
     if (def.lamp) parts.push(...lampPanel(b));
+    if (def.trig && b.built) parts.push(brockMinePanel(b)); // (a Seismic Charge: js/blackrock-ui.js)
     if (def.light) parts.push(brockLightPanel(b, mine)); // (a Work Light: js/blackrock-ui.js)
     if (def.t2 && typeof t2Panel === 'function') parts.push(...t2Panel(b, mine)); // (Composter, Tree Nursery, Water Pump: js/terraform2.js)
     if (def.t3 && typeof t3Panel === 'function') parts.push(...t3Panel(b, mine)); // (Seam Drill, Seed Mast, Thermal Plant: js/terraform3.js)

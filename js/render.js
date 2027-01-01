@@ -13618,6 +13618,7 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
   if (def.t2 && typeof t2Ranges === 'function') { t2Ranges(ctx, type, x, y, ox, oy, z, owner); return; } // (stage 2's reach rings: js/terraform2.js)
   if (def.lamp) { lampRanges(ctx, type, x, y, ox, oy, z); return; } // (a grow lamp's light: js/lamps.js)
   if (def.light) { brockLightRange(ctx, x, y, ox, oy, z, owner); return; } // (a Work Light's: js/blackrock-ui.js)
+  if (def.trig) { brockMineRange(ctx, x, y, ox, oy, z); return; } // (a Seismic Charge's: js/blackrock-ui.js)
   if ((def.rsv || def.lvl) && typeof t5Ranges === 'function') { t5Ranges(ctx, type, x, y, ox, oy, z, owner); return; } // (stage 5: the basin a Reservoir fills, a Leveller's reach: js/terraform5.js)
   if (def.t3 && typeof t3Ranges === 'function' && t3Ranges(ctx, type, x, y, ox, oy, z, owner)) return; // (stage 3's: a Seam Drill's survey, a Seed Mast's beds, a Thermal Plant's hot ground; js/terraform3.js)
   if (def.lift) { // (the Orbital Lift: the Generators' reach round its pad, and its fall line: the site's, or the one being placed)
@@ -14986,6 +14987,7 @@ function drawEffects(ctx, ox, oy, z) {
     if (S.geode && gemFx(ctx, f, x, y, z, k)) continue; // (js/geode-ui.js)
     if (S.salt && saltFx(ctx, f, x, y, z, k)) continue; // (js/salt-ui.js)
     if (S.stilt && stormFx(ctx, f, x, y, z, k)) continue; // (js/stormhold-ui.js)
+    if (f.type === 'mineshock') { brockShock(ctx, f, x, y, z, k); continue; } // (js/blackrock-ui.js)
     if (S.ocean && (k >= 1 || suitFx(ctx, f, x, y, ox, oy, z, k) || seaFx(ctx, f, x, y, z, k))) { ctx.globalAlpha = 1; continue; } // (over: it's only waiting to be cleared away. Else as it looks in open water: shots and blasts js/ocean-robots-ui.js, the rest js/ocean-fx-ui.js)
     // A fuel blast (renderer/fx/fuelblast.py): ground zero is 2/3 down its frame; the fireball spans about
     // 0.55 of the frame, so the frame is drawn 3.6 blast radii wide.

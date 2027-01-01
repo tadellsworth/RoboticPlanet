@@ -5423,6 +5423,7 @@ Coal-black rock with white quartz veins over a pale gray grit floor, the owner's
 `light-<color>@<team>` is the Work Light, look B of three (the owner, Jan 1 2027; `renderer/blend/minelamp.py b-game-<color>[-t1]`, which keeps the other two), once in each color of `LAMP_COLORS`;
 `garage@<team>-f<0|1|2>` is the building that makes it, look A, Bunker, of three (the owner, Jan 1 2027; `renderer/blend/garage.py`, which keeps the other two): shutter down, half up, and up with the
 truck in the door. 384 px for 1.6 tiles (`BROCK_ART.nukesilo`).
+`charge@<team>` is the Seismic Charge (`renderer/blend/seismine.py <out> game game-t1`, then `<out> install`): 1.3 tiles wide (`BROCK_ART.seismic`).
 Glowcaps give a soft light of their own.
 
 ### Stormhold: Slate Storm (installed, Dec 29 2026)

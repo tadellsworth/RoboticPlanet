@@ -8105,7 +8105,7 @@ function tunHear(T, t) {
   for (const e of S.buildings) {
     if (e.dead || e.owner < 0 || heard.has(e.owner) || !foes(e.owner, T.o) || isWild(e.owner)) continue;
     const q = e.owner, P = S.players[q], d2 = dist2(e.x, ugPlanY(e.y), i, j); // (heard in a cave as above it)
-    if (d2 > (BDEFS[e.type].rock && !BDEFS[e.type].door && e.built ? BROCK.hear * BROCK.hear : P && !P.ai ? TUNNEL.near * TUNNEL.near : r2)) continue; // (a Listening Post hears farther)
+    if (d2 > (BDEFS[e.type].ear && e.built ? BROCK.hear * BROCK.hear : P && !P.ai ? TUNNEL.near * TUNNEL.near : r2)) continue; // (a Listening Post hears farther)
     heard.add(q);
     if (P && !P.ai && !P.absent) { tunHeard(P, T, t); continue; }
     if (!P || P.absent || (T.h[q] ?? -1e9) > S.time - TUNNEL.alertEvery) continue;
@@ -41270,7 +41270,7 @@ function spaceCommand(p, ids, s) {
   if ((S.ocean || S.stilt) && s.b) { const h = subsHome(p, us, getE(s.b)); if (h) return h; } // (submarines sent to a pen of theirs)
   if (!guns.length && !drops.length && !caps.length) return null;
   const out = { kind: 'craft', n: 0, guns: 0, squad: 0, caps: 0 };
-  const b = s.b ? getE(s.b) : null, foe = !b && s.foe ? getE(s.foe) : null;
+  const at = s.b ? getE(s.b) : null, b = at && BDEFS[at.type] ? at : null, foe = !b && s.foe ? getE(s.foe) : null; // (b names a building, and nothing else)
   if ((S.ocean || S.stilt) && guns.length && !drops.length) { const e = b || foe, no = e && !e.dead && e.owner >= 0 && foes(e.owner, p) ? torpWhy(e) : ''; if (no) return rest.length ? null : Object.assign(out, { why: no }); } // (Pikes at what no torpedo can hurt: warbots picked with them go alone)
   const myF = !b && !foe && s.flag ? getE(s.flag) : null, own = myF && !myF.dead && myF.owner === p && myF.type === 'flagship' ? myF : null; // (your own Flagship clicked)
   if (own) {

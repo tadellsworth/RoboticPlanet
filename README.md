@@ -1621,10 +1621,13 @@ js/blackrock.js (`BROCK`, its numbers; asked behind `S.brock`) holds the map and
 - **The dark** (`S.brock.dk`, `brockDark`; the owner, Jan 1 2027: "a fog of war that is darkness"). Always on in new games; games begun before have none. It is Fog of war (`S.fog`, FOG in js/sim.js) kept
   tile by tile (`fogBlock`), and its light stops at rock like a shot (`brockShine`). `BROCK.dark`: a robot lights 4 tiles, a Tunneler 5, a gun one more than it shoots (a Mortar Pit as a building), a building 4, an Outpost 6, a
   Command Base 7, a grow lamp 5, a Glowcap the colony has found 2. Ground seen stays dim on the map, an enemy building once seen too; an enemy robot shows only in light. A Mortar Pit fires only at what its side sees. The **Work Light**
-  (`worklight`, `light: 7`; 1 Alloy, 1 Cement) keeps ground lit while it stands. Its color is its owner's (`S.players[p].lamp`, `LAMP_COLORS`, order `lampColor`; for show, so not in the hash). Rivals see as little (`fogThink`) and
+  (`worklight`, `light: 7`; 1 Alloy, 1 Cement) keeps ground lit while it stands. It and the Seismic Charge are `prepaid`, like Walls: from storage, with no road. Its color is its owner's (`S.players[p].lamp`, `LAMP_COLORS`, order `lampColor`; for show, so not in the hash). Rivals see as little (`fogThink`) and
   put up lights of their own (`brockLamps`: by an enemy's tunnel mouth, two at home, one in each cave they build in). On screen: js/fog-ui.js (`FOGX.under`, `FOGX.deep`), js/blackrock-ui.js. Test: `node tools/blackrock-dark-test.js`.
-- **What can't be built** (`brockOff`): aircraft, Missiles, ships, Flak Guns, Trade Posts and what needs the sky. **Only here** (`rock: true`): the Work Light (`worklight`), the Listening Post (`earpost`), the Blast Door (`blastdoor`),
+- **What can't be built** (`brockOff`): aircraft, Missiles, ships, Flak Guns, Trade Posts and what needs the sky. **Only here** (`rock: true`): the Work Light (`worklight`), the Listening Post (`earpost`), the Seismic Charge (`seismic`), the Blast Door (`blastdoor`),
   the breaching charge (order `breach`) and the Bomb Truck (`bombtruck`, order `detonate`). The building that makes the truck is `nukesilo`, called the Bomb Truck Garage on this map (`BTRUCK_GARAGE`) and drawn as a concrete bunker (`brockDrawBuilding`): its shutter is down until a truck is being built, then up with the truck in the door.
+- **The Seismic Charge** (`seismic`, `trig: 7`; 4 Ammo, 3 Alloy, 1 Chip; the owner, Jan 1 2027): a mine on a cave's floor. Once a second (`brockMines`) an enemy Tunneler at work on a dig within 7 tiles, rock or not, sets off the
+  nearest one (`brockMineBlow`): the last `BROCK.mine.falls` (8) tiles of its tunnel are rock again by the cave-in's own rules (`tunCaveIn`), everyone in them is lost, and the charge is gone. The dig itself stays: another Tunneler can go on with it.
+  Nothing else sets one off or is hurt by one. Rivals from Commander up (`brockBury`) build one by a dig they have heard and, from 9 minutes in, one in their home cavern on the side of the nearest enemy; two at most, and 7 minutes between them, so that a second dig soon after gets through.
 - **Mortar Pits** (`updateMortar`, `shellImpact`) never hit a robot in a dug tunnel (`wkOn`), nor aim into a cave their owner hasn't found (`ugHides`). On any map they no longer hit a Tunneler cutting rock (`tnF`).
 - **The Murmur** nest in about one cave in five, at least 26 tiles from a home (`brockNests`).
 - **The rival** (`brockThink`, every 2 s): its Tunneler surveys, digs to the best cave, then toward an enemy once it has the army (`brockWar`); `brockLorry` has a way dug that is wide enough for a Bomb Truck,
@@ -9256,7 +9259,7 @@ tools/geode-e2e.js        The Geode's buttons, clicked in the real game: Turn Cr
 tools/geode-life-e2e.js   ...and its moths and crabs: where they go, and that they never touch the game (Playwright)
 tools/blackrock-test.js   Blackrock (js/blackrock.js): the map for two to four, surveys, digging, the Underway, saves
 tools/blackrock-dark-test.js  ...the dark and Work Lights: what is lit, what it hides, rivals' lights, saves
-tools/blackrock-gear-test.js  ...the Listening Post, breaching charge, Blast Door, rivers and the Bomb Truck
+tools/blackrock-gear-test.js  ...the Listening Post, Seismic Charge, breaching charge, Blast Door, rivers and the Bomb Truck
 tools/stormhold-test.js   Stormhold (js/stormhold.js): the map, decks, waves, legs, lightning, rivals, the mission, saves (the same way)
 tools/caldera-test.js     Emerald Caldera (js/caldera.js): the map, a surge, the rim, the mission, saves (the same way)
 tools/salt-test.js        The Salt Mirror (js/salt.js): the map, hiding, trails, the crust, its three orders, rivals, the mission, saves (the same way)

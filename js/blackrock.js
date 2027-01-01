@@ -18,6 +18,7 @@
  *
  * - Listening Post: hears a dig (tunHear) and unseen enemies on the move within BROCK.hear tiles.
  * - Darkness (S.brock.dk): Fog of war kept tile by tile, whose light stops at rock (brockLook). Work Lights keep ground lit; Mortar Pits fire only at what their side sees.
+ * - Seismic Charge: a mine in a cave's floor. An enemy dig that comes near collapses, with its Tunneler (brockMines).
  * - Blast Door: a Gate for a dug tunnel. Breaching charge: a Tunneler blows open the last BROCK.charge.tiles of its dig at once.
  */
 const BROCK = {
@@ -38,6 +39,7 @@ const BROCK = {
   dig: 12, reach: 25, down: 300, downFrom: 20, // seconds to dig a tile; tiles a Survey reaches; seconds down to the Underway, from a cave this near the middle
   hear: 18, tell: 60, // tiles a Listening Post hears; seconds between its messages about marching
   charge: { tiles: 3, fuse: 3, cost: { ammo: 4 } }, // the breaching charge
+  mine: { falls: 8 }, // a Seismic Charge: how many of a dig's last tiles fall in (how near one has to come: BDEFS.seismic.trig)
   // The dark: how many tiles of it each thing lights (a Work Light: BDEFS.worklight.light). A gun lights `gun` more than it shoots, but a Mortar Pit no more than a building.
   dark: { bot: 4, tunneler: 5, gun: 1, bld: 4, mil: 6, base: 7, lamp: 5, grove: 2 },
   lamp: [-6, 1], tunneler: [3, 0], // where they start, from the Command Base
@@ -254,8 +256,33 @@ function brockLook(p, f) {
 const BROCK_WAYS = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'];
 /** Can colony p see tile t of the caves: in a cave it knows, or a tunnel it knows of? */
 function brockSees(p, t) { const c = ugCaveAt(t); return c ? ugKnows(p, c) >= 3 : wkAt(t).some((T) => wkKnows(p, T)); }
+/** Once a second: an enemy Tunneler digging within reach of a Seismic Charge sets off the nearest one. One charge for one dig. */
+function brockMines() {
+  const M = S.buildings.filter((b) => !b.dead && b.built && b.type === 'seismic' && b.owner >= 0), r = BDEFS.seismic.trig;
+  if (!M.length) return;
+  for (const u of S.bots.slice()) {
+    if (u.dead || !u.tnF || !u.task || u.task.type !== 'bore') continue;
+    const T = tunById(u.tnF);
+    if (!T || !T.wk) continue;
+    let best = null, bd = r * r + 0.01;
+    for (const b of M) { const d = dist2(u.x, u.y, b.x + 0.5, b.y + 0.5); if (!b.dead && d < bd && foes(b.owner, u.owner)) { bd = d; best = b; } }
+    if (best) brockMineBlow(best, u, T);
+  }
+}
+/** Seismic Charge b goes off under Tunneler u's dig, tunnel T: its last BROCK.mine.falls tiles are rock again, and who is in them is lost. The charge is used up. */
+function brockMineBlow(b, u, T) {
+  const p = b.owner, e = u.task.e || 0, f = wkFace(T, e), len = CAVE.len, P = S.players[p];
+  addFx('mineshock', b.x + 0.5, b.y + 0.5, { life: 1.5, r: BDEFS.seismic.trig }); addFx('boom', b.x + 0.5, b.y + 0.5, { r: 1 }); sfx('boom', b.x + 0.5, b.y + 0.5);
+  destroyBuilding(b, false, true);
+  if (P && P.stats) P.stats.mines = (P.stats.mines || 0) + 1;
+  postMsg(p, 'Your Seismic Charge went off and destroyed an enemy Tunneler. It is used up. Build another one to stay protected.', b.x, b.y, 'good');
+  CAVE.len = BROCK.mine.falls;
+  try { tunCaveIn(T, clamp(e ? f + 1 : f - 1, 1, Math.max(1, wkTop(T))), p, 'a Seismic Charge'); } finally { CAVE.len = len; }
+  if (!u.dead) killFrom(p, u); // (it had only begun: still on its own cave's floor)
+}
 /** Once a second: each Listening Post hears the nearest unseen enemy on the move within reach. */
 function brockTick() {
+  brockMines();
   const G = S.brock, posts = S.buildings.filter((b) => !b.dead && b.built && b.type === 'earpost' && b.owner >= 0), old = G.ear || [], r2 = BROCK.hear * BROCK.hear;
   if (!posts.length) { if (G.ear) delete G.ear; return; }
   const out = [], foe = S.bots.filter((u) => !u.dead && !u.inside && !u.tnF && u.moved && ugRow(u.y) && !ucRow(u.y));
