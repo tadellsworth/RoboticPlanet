@@ -27,6 +27,9 @@ const NEWS = [
     ['Lights on every land robot', 'Every robot and vehicle on land turns on headlights and work lamps at night and underground.', 'small'],
     ['Blackrock on the setup screen', 'Custom Game shows Blackrock as a 3D model with your real home cavern, and its map card has a new picture.', 'small'],
     ['Blackrock behind the main menu', 'A colony in its cavern joins the scenes behind the main menu.', 'small'],
+    ['Cancel dig leaves the tunnel open', 'On Blackrock and maps with caves, a canceled dig stops and stays open. Only a Grader can fill it: Cave in.', 'small'],
+    ['Digs end when the way is open', 'A Tunneler stops as soon as it breaks into a cave. It no longer cuts a leftover corner of rock first.', 'small'],
+    ['Blackrock runs smoother', 'The caves are redrawn only where something changed, a little at a time.', 'small'],
     ['A new mission: Blackrock', 'Find a cave, dig to it, collapse an enemy tunnel and destroy a fort with a Bomb Truck. It is in the War chapter.', 'small'],
   ] },
   { at: '2026-12-31', when: 'December 31', title: 'Emerald Caldera, the Earthshaker, and a richer Underway', items: [
@@ -44,7 +47,7 @@ const NEWS = [
     ['A richer Underway', 'Every Crystal tile there now holds 240. There are Ore fields just as rich, and more Titanium. It is the same at every Resources setting.', 'small'],
     ['Rivals go after cores', 'On Commander and above, rivals attack a truck that carries a Harrow\'s core, take the core and build an Earthshaker of their own.', 'small'],
     ['Rematch in multiplayer', 'The host presses Rematch on the end screen, and the others join from theirs. Same planet, same settings.', 'small'],
-    ['Pause or cancel a dig', 'Pause keeps the shaft so you can go on later. Cancel collapses all of it, so no half-dug tunnels are left behind.', 'small'],
+    ['Pause or cancel a dig', 'Pause keeps the dig so you can go on later. Cancel stops it for good.', 'small'],
     ['See enemies digging', 'An orange line shows an enemy Tunneler that digs near you. When its tunnel breaks through, click its portal, then Collapse with a Grader.', 'small'],
     ['Tunnels you can see and pave', 'On maps with caves, a dug tunnel is open floor below ground. Robots walk through it, and you lay road or track in it yourself.', 'small'],
     ['Lights on the Tunneler', 'The Tunneler has headlights, work lamps and an amber beacon at night and below ground, and lights the floor around it.', 'small'],

@@ -665,7 +665,7 @@ function hubJob(H, u) { const t = u.task && u.task.type === 'bore' ? u.task : nu
 function hubOfBot(u) { return (S.hubs || []).find((H) => H.o === u.owner && hubJob(H, u)) || null; }
 /**
  * Colony p calls link `id` off (ORDERS.hubOff): '' or why not. Its Tunneler stops and comes up, and what isn't built or laid yet is dropped, its
- * goods back in storage. A tunnel it dug that isn't through yet collapses; the rest of what stands stays.
+ * goods back in storage. What it dug of a tunnel stays open (a shaft robots can't walk yet collapses); the rest of what stands stays.
  */
 function hubOff(p, id) {
   const H = (S.hubs || []).find((q) => q.id === id && q.o === p);
@@ -681,8 +681,9 @@ function hubOff(p, id) {
   const at = hubAt(H), T = H.k === 0 && H.tn ? tunById(H.tn) : null, half = !!T && !T.nat && !T.op && T.o === p;
   S.hubs = S.hubs.filter((q) => q !== H);
   if (!S.hubs.length) S.hubs = null;
-  if (half) tunCollapse(T); // (its own dig, not through yet)
-  postMsg(p, half ? 'Rail link called off. Its unfinished tunnel collapsed. The rest of what was built stays.' : 'Rail link called off. What was built of it stays.', at % S.W, (at / S.W) | 0, 'info');
+  const open = half && T.wk && T.d > 1;
+  if (open) wkStop(T); else if (half) tunCollapse(T); // (its own dig, not through yet)
+  postMsg(p, half && !open ? 'Rail link called off. Its unfinished tunnel collapsed. The rest of what was built stays.' : 'Rail link called off. What was built of it stays.', at % S.W, (at / S.W) | 0, 'info');
   return '';
 }
 

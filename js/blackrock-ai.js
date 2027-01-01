@@ -150,7 +150,7 @@ function brockDrill(p, A, L) {
     for (const e of [0, 1]) if (boreResumable(p, T.p[e ? T.p.length - 1 : 0]) && !orderBore(p, tn, [T.p[e ? T.p.length - 1 : 0]])) { A.job = A.wars && A.wars.includes(T.id) ? 'war' : 'dig'; A.at = T.id; return; }
     A.bad = A.bad || {}; A.bad[T.id] = (A.bad[T.id] || 0) + 1;
     A.no[key] = S.time + 20;
-    if (A.bad[T.id] >= 3 && (T.op || tunCancel(p, T.id))) A.no[key] = S.time + 300;
+    if (A.bad[T.id] >= 3 && (T.op || tunCancel(p, T.id, 1))) A.no[key] = S.time + 300;
   }
   if (S.time >= Math.max(A.nx, K.late.lead) && !(P.homeCall > S.time) && brockWar(p, A, L, tn, mine)) return; // (late in the game an enemy comes before more caves)
   // Survey from each cave it holds or can get to, the nearest first.

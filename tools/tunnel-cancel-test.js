@@ -6,7 +6,7 @@
 //  4. An open tunnel collapses on request, never with a robot inside; its last portal dismantled takes it along.
 //  5. A person hears a dig 10 tiles off as one mark that follows the face; a Cave in on it stops the dig; a Cave in by the exit
 //     portal brings that down as well. Saves carry the mark.
-//  6. A rail link paused and gone on with; called off half way, its shaft is gone; its tunnel canceled, the link is off.
+//  6. A rail link paused and gone on with; called off half way, what is dug of its tunnel stays open; its tunnel canceled, the link is off.
 // Usage: node tools/tunnel-cancel-test.js   (about 40 seconds)
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -73,10 +73,10 @@ const g = run(`newGame({ shape: 0, seed: 11, size: 2, rough: 1, rich: 2, players
   const mine = () => (S.tunnels || []).filter((T) => T.o === 0), cut = (d) => step(400, () => { const T = mine()[0]; u = T && T.u ? getE(T.u) : null; return !!u && T.d >= d && !!u.tnF; });
   let id = link(); o.id = id; if (typeof id !== 'number') return o; o.cut = cut(1); const T = mine()[0]; o.p = applyOrder(0, 'hubPause', [id, true]).why; const d0 = T.d; o.up = !u.tnF && !u.task; step(60); o.still = [T.d === d0, S.hubs.length, hubsOf(0)[0].text, !u.task]; const sv = serializeGame(); checkSave(JSON.parse(sv));
   o.foe = applyOrder(1, 'hubPause', [id, false]).why; o.r = applyOrder(0, 'hubPause', [id, false]).why; o.on = step(200, () => T.u && getE(T.u).tnF && T.acc > 0); // (it is a short dig: 3 tiles)
-  u = getE(T.u); o.off = applyOrder(0, 'hubOff', [id]).why; o.gone = [mine().length, S.hubs, !!u.task, S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'portal').length]; step(20);
-  id = link(); o.id2 = id; o.cut2 = cut(1); o.c = applyOrder(0, 'tunCancel', [mine()[0].id]).why; step(20); o.gone2 = [mine().length, S.hubs, !!u.task]; return o;`);
+  u = getE(T.u); T.d = 2; wkSync(); o.off = applyOrder(0, 'hubOff', [id]).why; o.gone = [mine().length, S.hubs, !!u.task, mine().filter(tunOpen).length]; step(20); for (const T of mine()) tunCancel(0, T.id, 1);
+  id = link(); o.id2 = id; o.cut2 = cut(1); o.c = applyOrder(0, 'tunCancel', [mine()[0].id]).why; step(20); o.gone2 = [mine().filter((T) => !T.op).length, S.hubs, !!u.task]; return o;`);
 check('a rail link paused: its Tunneler comes up and nothing goes on; resumed, it digs on', typeof g.id === 'number' && g.cut && g.p === '' && g.up && g.still[0] && g.still[1] === 1 && g.still[2] === 'Paused' && g.still[3] && g.foe && g.r === '' && g.on, g);
-check('called off half way, its shaft and portal are gone', g.off === '' && g.gone[0] === 0 && g.gone[1] === null && !g.gone[2] && g.gone[3] === 0, g);
+check('called off half way, what is dug of its tunnel stays open', g.off === '' && g.gone[0] === 1 && g.gone[1] === null && !g.gone[2] && g.gone[3] === 1, g);
 check('its shaft canceled, the link is off and does not dig again', typeof g.id2 === 'number' && g.cut2 && g.c === '' && g.gone2[0] === 0 && g.gone2[1] === null && !g.gone2[2], g);
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll tunnel cancel checks passed');
 process.exit(fails ? 1 : 0);

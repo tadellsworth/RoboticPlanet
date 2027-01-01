@@ -245,7 +245,8 @@ function brockBlow(u, T, dt) {
   for (let k = T.d; k <= last; k++) { const f = wkFloor(T, k); addFx('boom', (f % S.W) + (T.wide ? 1 : 0.5), ((f / S.W) | 0) + (T.wide ? 1 : 0.5), { r: T.wide ? 1.8 : 1.2 }); }
   T.d = last + 1; T.acc = 0; T.fu = 0;
   tunHear(T, ugFold(T.p[last]));
-  if (T.d >= T.p.length) wkDone(u, T); else wkBroke(T, wkSync().dug);
+  if (T.d < T.p.length) { wkBroke(T, wkSync().dug); wkThrough(T); }
+  if (T.d >= T.p.length) wkDone(u, T);
 }
 /** A Blast Door just placed in an extra large tunnel gets its other half on the tile beside it. */
 function brockDoorPair(p, b) {

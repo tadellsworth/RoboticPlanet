@@ -7820,10 +7820,20 @@ function boreStop(u) {
 function tunPaused(T) { return !T.op && !T.nat && !S.bots.some((u) => !u.dead && u.task && u.task.type === 'bore' && u.task.tn === T.id); }
 /** Colony p's tunnels nothing goes through as they are: paused digs, caved in, a portal lost. */
 function tunShutOf(p) { return (S.tunnels || []).filter((T) => T.o === p && !T.nat && (T.op ? !tunOpen(T) : tunPaused(T))); }
-/** Colony p gives tunnel `id` up (ORDERS.tunCancel): the whole of it collapses, portals too. '' or why not. */
-function tunCancel(p, id) {
+/**
+ * Colony p cancels dig `id` (ORDERS.tunCancel). Dug as floor (T.wk), it stops and what is dug stays open (wkStop; the owner, Jan 1 2027: "leave the
+ * tunnel it dug open, and if we want it to shut we'd have to use a grader"). A shaft robots can't walk yet, or with `all` any tunnel: the whole of it
+ * collapses, portals too. '' or why not.
+ */
+function tunCancel(p, id, all) {
   const T = tunById(id);
   if (!T || T.nat || T.deep || T.o !== p) return 'That tunnel is gone.';
+  if (T.wk && !all && T.op) return 'Only a Grader can fill a dug tunnel: use Cave in on it.';
+  if (T.wk && !all && T.d > 1) {
+    const L = (S.hubs || []).find((q) => q.o === p && q.tn === T.id);
+    if (L) hubOff(p, L.id); else wkStop(T);
+    return '';
+  }
   if (baseLastWay(p, T)) return BASE_LAST_WAY;
   if (S.bots.some((u) => !u.dead && (u.tnI === T.id || u.tnR === T.id))) return 'Robots are inside. Try again when they are out.';
   if (T.wk) { const why = wkBusy(T); if (why) return why; }

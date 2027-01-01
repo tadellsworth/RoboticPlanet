@@ -191,11 +191,11 @@ function ugPathOf(loops) {
  */
 function ugShapes() {
   ugMain(); if (R.land) landBare(); // (window.NEWLAND: the deposits' pictures, js/landres.js)
-  let key = '';
-  for (const k in UG_LOOKS) if (k !== 'deep') key += (ugArt(UG_LOOKS[k], 'ground') ? 1 : 0) + (ugArt(UG_LOOKS[k], 'rock') ? 2 : 0);
-  key += ':' + (S.fallV || 0) + ':'; for (const c of S.ug.c) key += Math.max(1, ugView(c));
-  const was = R.ugS && R.ugS.of === S.ug && R.ugS.key === key ? R.ugS : null, dug = ugDugSeen(was);
-  if (was && was.dug === dug) return was;
+  let art = '', see = '';
+  for (const k in UG_LOOKS) if (k !== 'deep') art += (ugArt(UG_LOOKS[k], 'ground') ? 1 : 0) + (ugArt(UG_LOOKS[k], 'rock') ? 2 : 0);
+  const fell = S.fallV || 0; for (const c of S.ug.c) see += Math.max(1, ugView(c));
+  const was = R.ugS && R.ugS.of === S.ug && R.ugS.art === art ? R.ugS : null, dug = ugDugSeen(was);
+  if (was && was.dug === dug && was.fell === fell && was.see === see) return was;
   const W = S.W, list = [], own = [], near = new Uint8Array(W * S.ug.rows);
   for (const g of ugGroups(dug.set)) {
     const { c, tiles, floor } = g;
@@ -224,9 +224,15 @@ function ugShapes() {
     }
     areas = looks.map((L, v) => { if (!v) return null; const l = new Set(); for (let t = W * S.H; t < at.length; t++) if (at[t] >= v) l.add(t); return ugPathOf(ugTrace(l, W, 0.26)); });
   }
-  R.ugS = { of: S.ug, key, list, own, near, looks, at, areas, dug };
+  R.ugS = { of: S.ug, art, fell, see, list, own, near, looks, at, areas, dug };
   R.ugVis = new Map();
-  if (was) ugDugMark(was.dug.set, dug.set, looks.length > 1 ? 10 : 6); else { R.ugBase = R.ugTodo = null; hdReset(); }
+  const m = looks.length > 1 ? 10 : 6;
+  if (!was) { R.ugBase = R.ugTodo = R.ugStale = null; hdReset(); }
+  else if (was.fell !== fell || was.looks.length !== looks.length || was.looks.some((l, n) => l !== looks[n])) R.ugTodo = [[0, S.ug.k, W - 1, S.ug.rows - 1]];
+  else { // (a cave found or opened up: the rock round it)
+    ugDugMark(was.dug.set, dug.set, m);
+    S.ug.c.forEach((c, n) => { if (was.see[n] === see[n] || c.deep) return; let a = 1e9, b = 1e9, p = 0, q = 0; for (const t of ugTiles(c)) { const i = t % W, j = (t / W) | 0; a = Math.min(a, i); b = Math.min(b, j); p = Math.max(p, i); q = Math.max(q, j); } if (p) R.ugTodo.push([a - m, b - m, p + m, q + m]); });
+  }
   return R.ugS;
 }
 /** The floor of the dug tunnels you know (js/caves.js, wkTiles): { v, set }, the same one as long as nothing of it changes. */
@@ -269,19 +275,41 @@ function ugDugMark(a, b, m) {
     if (!q) box.push([i - m, j - m, i + m, j + m]); else { q[0] = Math.min(q[0], i - m); q[1] = Math.min(q[1], j - m); q[2] = Math.max(q[2], i + m); q[3] = Math.max(q[3], j + m); }
   }
 }
-/** ... which is done when the level is next drawn (ugBaseMap): on the surface nothing waits for it. */
-function ugDugPaint() {
-  const box = R.ugTodo, W = S.W; R.ugTodo = null;
-  if (box.length > 12) { R.ugBase = null; hdReset(); return; } // (long away: all of it anew)
-  for (const [i0, j0, i1, j1] of box) {
-    if (R.ugBase) ugPaint(R.ugBase.getContext('2d'), Math.max(0, i0), Math.max(S.ug.k, j0), Math.min(W - 1, i1), Math.min(S.ug.rows - 1, j1));
-    if (R.hd) for (const [k, ch] of R.hd.chunks) {
-      if (ch.j0 < S.H + 16 && ch.j0 + HD_CHUNK <= S.H) continue;
-      if (ch.i0 > i1 || ch.i0 + HD_CHUNK <= i0 || ch.j0 > j1 || ch.j0 + HD_CHUNK <= j0) continue;
-      if (ch.j0 < S.H + 16) { ch.c.width = 0; R.hd.chunks.delete(k); continue; } // (a chunk with the surface's own last rows: baked anew)
-      ugPaint(ch.ctx, Math.max(ch.i0, i0), Math.max(ch.j0, j0), Math.min(ch.i0 + HD_CHUNK - 1, i1), Math.min(ch.j0 + HD_CHUNK - 1, j1));
-    }
+/** ... which is noted when the level is next drawn (ugBaseMap): on the surface nothing waits for it. */
+function ugDugPaint() { const box = R.ugTodo; R.ugTodo = null; for (const b of box) ugStale(...b); }
+/*
+ * What is painted already and has to be painted again (Blackrock lagged, Jan 1 2027: every changed tile, seen or not, had whole chunks painted again at
+ * once). It is only noted: on each sharp chunk (ch.bad, a box of tiles), painted when the chunk is next on the screen, and for the whole-map bake by
+ * blocks of 8 tiles (R.ugStale), painted when that is what shows, or else one now and then. Either way a few ms a frame (UG_PAINT_MS), at least one.
+ */
+const UG_PAINT_MS = 5;
+/** Tiles i0..i1 x j0..j1 below ground are to be painted again. */
+function ugStale(i0, j0, i1, j1) {
+  const W = S.W, C = HD_CHUNK, join = (b, a0, b0, a1, b1) => (b ? [Math.min(b[0], a0), Math.min(b[1], b0), Math.max(b[2], a1), Math.max(b[3], b1)] : [a0, b0, a1, b1]);
+  if (R.hd) for (const [k, ch] of R.hd.chunks) {
+    if (ch.j0 < S.H + 16 && ch.j0 + C <= S.H) continue;
+    if (ch.i0 > i1 || ch.i0 + C <= i0 || ch.j0 > j1 || ch.j0 + C <= j0) continue;
+    if (ch.j0 < S.H + 16) { R.hd.px -= ch.c.width * ch.c.height; ch.c.width = 0; R.hd.chunks.delete(k); continue; } // (a chunk with the surface's own last rows: baked anew)
+    ch.bad = join(ch.bad, Math.max(ch.i0, i0), Math.max(ch.j0, j0), Math.min(ch.i0 + C - 1, i1), Math.min(ch.j0 + C - 1, j1));
   }
+  if (!R.ugBase) return;
+  const M = R.ugStale || (R.ugStale = new Map()), a0 = Math.max(0, i0), b0 = Math.max(S.ug.k, j0), a1 = Math.min(W - 1, i1), b1 = Math.min(S.ug.k + S.H - 1, j1);
+  for (let y = Math.floor(b0 / C); y * C <= b1; y++) for (let x = Math.floor(a0 / C); x * C <= a1; x++) { const k = y * 4096 + x; M.set(k, join(M.get(k), Math.max(a0, x * C), Math.max(b0, y * C), Math.min(a1, x * C + C - 1), Math.min(b1, y * C + C - 1))); }
+}
+/** Sharp chunk ch, on the screen: painted again where it has to be, 16 tiles at a time, as far as this frame has time for it. */
+function ugFresh(ch) {
+  if (R.ugT.f !== R.hd.frame) { R.ugT.f = R.hd.frame; R.ugT.ms = 0; }
+  while (ch.bad && R.ugT.ms < UG_PAINT_MS) {
+    const b = ch.bad, t = performance.now(), y = Math.min(b[3], b[1] + Math.max(1, Math.floor(16 / (b[2] - b[0] + 1))) - 1);
+    ugPaint(ch.ctx, b[0], b[1], b[2], y); ch.bad = y < b[3] ? [b[0], y + 1, b[2], b[3]] : null; R.ugT.ms += Math.max(0.1, performance.now() - t);
+  }
+}
+/** The same for the whole-map bake (`shows`: it is what is on the screen). */
+function ugFreshBase(shows) {
+  const M = R.ugStale; if (!M || !M.size || !R.ugBase) return;
+  if (!shows && (++R.ugT.n % 8 || R.ugT.ms > 1)) return;
+  const x = R.ugBase.getContext('2d'), t = performance.now();
+  for (const [k, b] of M) { M.delete(k); ugPaint(x, b[0], b[1], b[2], b[3]); if (!shows || performance.now() - t > UG_PAINT_MS) break; }
 }
 
 /* ------------------------------------------------------------------ the rock and the floor, baked */
@@ -307,6 +335,21 @@ function ugPaint(ctx, i0, j0, i1, j1) {
     ctx.save(); ctx.scale(TP, TP); ctx.clip(V.areas[v]); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(C, 0, 0, w, h, x, y, w, h); ctx.restore();
   });
 }
+/** The stretches of caves `l`'s outlines within m tiles of x0..x1 x y0..y1, to be stroked there: as the whole outline would look. Null without the corners they run by. */
+function ugEdgeBy(l, x0, y0, x1, y1, m) {
+  if (l.some((q) => !q.loops || !q.floorAll)) return null;
+  const P = new Path2D(), by = (p) => p[0] > x0 - m && p[0] < x1 + m && p[1] > y0 - m && p[1] < y1 + m;
+  for (const q of l) for (const o of q.loops) {
+    const n = o.length, s = o.findIndex((p) => !by(p)); // (from a corner too far off, so no stretch is cut at the start)
+    if (s < 0) { o.forEach((p, k) => (k ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); P.closePath(); continue; }
+    for (let k = 1, on = false; k <= n; k++) {
+      const a = o[(s + k - 1) % n], b = o[(s + k) % n];
+      if (!by(a) && !by(b)) { on = false; continue; }
+      if (!on) P.moveTo(a[0], a[1]); P.lineTo(b[0], b[1]); on = true;
+    }
+  }
+  return P;
+}
 /** ugPaint, all of it in look L; `deep`: the dark far into the rock. */
 function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   const V = ugShapes(), W = S.W, g = ugArt(L, 'ground'), rk = ugArt(L, 'rock'), sc = ctx.hdScale || 1;
@@ -322,6 +365,7 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   // The rock: everything but the caves' floors.
   const all = new Path2D(), floor = new Path2D(); all.rect(i0 - 1, j0 - 1, i1 - i0 + 3, j1 - j0 + 3);
   for (const q of caves) { const p = q.floorAll || q.path; all.addPath(p); floor.addPath(p); } // (floorAll: its pillars left out, painted on the floor at the end)
+  const edge = ugEdgeBy(caves, i0, j0, i1 + 1, j1 + 1, L.reach * 1.25 + L.h + 0.5) || floor; // (for the many wide strokes: no more of the outline than can reach here)
   const T = (dy) => { ctx.translate(0, dy); };
   ctx.save(); ctx.scale(TP, TP);
   ctx.save(); ctx.clip(all, 'evenodd');
@@ -344,11 +388,13 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   const D = R.ugDark || (R.ugDark = document.createElement('canvas')), dw = Math.ceil(w * sc), dh = Math.ceil(h * sc);
   if (D.width < dw || D.height < dh) { D.width = Math.max(D.width, dw); D.height = Math.max(D.height, dh); }
   const d = D.getContext('2d');
-  d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'copy'; d.fillStyle = deep; d.fillRect(0, 0, D.width, D.height);
+  d.setTransform(1, 0, 0, 1, 0, 0); d.save(); d.beginPath(); d.rect(0, 0, dw, dh); d.clip(); // (no more of the sheet than is used: it is as large as the largest yet)
+  d.globalCompositeOperation = 'copy'; d.fillStyle = deep; d.fillRect(0, 0, dw, dh);
   if (caves.length) {
     d.globalCompositeOperation = 'destination-out'; d.setTransform(sc * TP, 0, 0, sc * TP, -x * sc, (-y - L.h * TP) * sc); d.lineJoin = 'round';
-    for (let k = 1; k <= 26; k++) { d.strokeStyle = `rgba(0,0,0,${(0.012 + 0.13 * (1 - k / 26) ** 1.4).toFixed(3)})`; d.lineWidth = 2 * L.reach * 1.25 * (k / 26) ** 1.15; d.stroke(floor); } // (many faint steps: no ring shows)
+    for (let k = 1; k <= 26; k++) { d.strokeStyle = `rgba(0,0,0,${(0.012 + 0.13 * (1 - k / 26) ** 1.4).toFixed(3)})`; d.lineWidth = 2 * L.reach * 1.25 * (k / 26) ** 1.15; d.stroke(edge); } // (many faint steps: no ring shows)
   }
+  d.restore();
   ctx.save(); ctx.scale(1 / TP, 1 / TP); ctx.drawImage(D, 0, 0, dw, dh, x, y, dw / sc, dh / sc); ctx.restore();
   // the lit edge
   T(-L.h); ctx.lineJoin = 'round';
@@ -357,7 +403,7 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   ctx.restore();
   // the wall's shade on the floor under it, crisp at the foot
   ctx.save(); ctx.clip(floor, 'evenodd'); ctx.lineJoin = 'round';
-  for (let k = 1; k <= 7; k++) { ctx.strokeStyle = 'rgba(3,4,8,0.11)'; ctx.lineWidth = 0.13 * k * 1.7; ctx.save(); T(0.05 * k); ctx.stroke(floor); ctx.restore(); }
+  for (let k = 1; k <= 7; k++) { ctx.strokeStyle = 'rgba(3,4,8,0.11)'; ctx.lineWidth = 0.13 * k * 1.7; ctx.save(); T(0.05 * k); ctx.stroke(edge); ctx.restore(); }
   ctx.restore();
   ctx.restore();
   // A Farm Lamp's ground (js/lamps.js), up to the foot of the walls.
@@ -380,18 +426,20 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
 /** The whole level at the whole-map bake's sharpness (far out). */
 function ugBaseMap() {
   ugShapes(); if (R.ugTodo) ugDugPaint();
+  R.ugT = R.ugT || { f: -1, ms: 0, n: 0 };
   if (R.ugBase) return R.ugBase;
   const c = document.createElement('canvas'), px = R.mapPx; c.width = S.W * px; c.height = S.H * px;
   const x = c.getContext('2d'), k = px / TP; x.hdScale = k;
   x.setTransform(k, 0, 0, k, 0, -S.ug.k * px);
   for (let j = 0; j < S.H; j += 16) for (let i = 0; i < S.W; i += 16) ugPaint(x, i, j + S.ug.k, Math.min(S.W - 1, i + 15), Math.min(S.H - 1, j + 15) + S.ug.k);
-  R.ugBase = c;
+  R.ugBase = c; R.ugStale = null;
   return c;
 }
-/** A changed tile below ground, painted again. */
+/** A changed tile below ground, to be painted again (ugStale) if what is on it shows. (A cave or tunnel you come to know is painted then: ugShapes.) */
 function ugRepaint(i, j) {
   dlRepaint(i, j); if (dlTop() && j > dlTop() + 1) return; // (the deep cavern's: js/deep-look.js)
-  if (R.ugBase) { const x = R.ugBase.getContext('2d'); ugPaint(x, i - 1, j - 1, i + 1, j + 1); }
+  const V = R.ugS; if (!V || V.of !== S.ug || !V.near[j * S.W + i] || !ugKnownAt(i, j)) return;
+  ugStale(i - 1, j - 1, i + 1, j + 1);
 }
 
 /* ------------------------------------------------------------------ the light */
@@ -460,6 +508,39 @@ function ugLamps(v0, v1) {
 }
 /** Is (i, j) in a cave you know all of (what stands in one shows only then: ugHides), or in a dug tunnel you know? */
 function ugKnownAt(i, j) { const t = j * S.W + i, c = ugCaveAt(t); return c ? ugView(c) >= 3 : wkOn(t) && (!!UI.watch || wkAt(t).some((T) => wkKnows(ME, T))); }
+/** Lamps `l` shining into light layer b (its transform: the grid's). */
+function ugShine(b, l, low) {
+  b.globalCompositeOperation = 'screen'; // (lamps over one another brighten toward white evenly, never past it in one color first)
+  for (const q of l) {
+    if (q.y >= low) continue; // (the deep cavern lights its own rows: dlLight)
+    const p = ugVisible(q.x, q.y, q.r, q.s ? 72 : 32, q.s), g = b.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r), c = (m) => `rgba(${q.c.map((v) => Math.round(v * 255)).join(',')},${q.k * m})`;
+    g.addColorStop(0, c(1)); g.addColorStop(0.35, c(0.8)); g.addColorStop(0.7, c(0.32)); g.addColorStop(1, c(0));
+    b.fillStyle = g; b.beginPath(); b.moveTo(p[0], p[1]);
+    for (let n = 2; n < p.length; n += 2) b.lineTo(p[n], p[n + 1]);
+    b.closePath(); b.fill();
+  }
+}
+/**
+ * The light that stays the same from frame to frame: the dim of the caves and the lamps that don't move, on a sheet a little larger than the screen
+ * (so a pan can go on for a while without a new one). Made again when the zoom, the caves' shapes or any of those lamps change. { c, x, y: where the grid's corner is on it }
+ */
+function ugStill(V, ox, oy, z, k, w, h, low, rgb) {
+  const A = R.ugLA || (R.ugLA = { c: document.createElement('canvas') }), zoom = A.z !== z || A.k !== k, m = zoom ? 0 : Math.round(Math.max(w, h) * 0.15);
+  const fits = A.of === V && !zoom && A.w >= w && A.h >= h && A.x - ox * k > -1e-6 && A.y - oy * k > -1e-6 && A.x - ox * k + w < A.w + 1e-6 && A.y - oy * k + h < A.h + 1e-6;
+  const nx = fits ? A.x : ox * k + m, ny = fits ? A.y : oy * k + m, nw = fits ? A.w : w + 2 * m, nh = fits ? A.h : h + 2 * m, s = k * z;
+  const v0 = { x: -nx / s, y: -ny / s }, v1 = { x: (nw - nx) / s, y: (nh - ny) / s }, lamps = ugLamps(v0, v1).filter((l) => l.s && !l.day);
+  let sig = ''; for (const l of lamps) sig += `${l.x},${l.y},${l.r},${l.k},${l.c};`;
+  if (fits && A.sig === sig) return A;
+  Object.assign(A, { of: V, sig, z, k, x: nx, y: ny, w: nw, h: nh });
+  if (A.c.width !== nw || A.c.height !== nh) { A.c.width = nw; A.c.height = nh; }
+  const b = A.c.getContext('2d');
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.fillStyle = rgb(ugLook().rockAmb, 1); b.fillRect(0, 0, nw, nh);
+  b.setTransform(s, 0, 0, s, nx, ny);
+  if (V.areas) V.areas.forEach((p, n) => { if (n) { b.fillStyle = rgb(V.looks[n].rockAmb, 1); b.fill(p); } });
+  for (const q of V.list) { if (q.c.deep || q.x1 < v0.x - 1 || q.x0 > v1.x + 1 || q.y1 < v0.y - 1 || q.y0 > v1.y + 1) continue; b.fillStyle = rgb((V.areas && q.looks.length > 1 ? V.looks[0] : q.L).amb, 1); b.fill(q.floorAll || q.path, 'evenodd'); if (V.areas && q.looks.length > 1) V.looks.forEach((l, n) => { if (n) { b.save(); b.clip(V.areas[n]); b.fillStyle = rgb(l.amb, 1); b.fill(q.floorAll || q.path, 'evenodd'); b.restore(); } }); }
+  ugShine(b, lamps, low);
+  return A;
+}
 /** Grade the ground below: the dim of the cave, and every lamp's light on it as far as the walls let it. */
 function ugLight(ctx, ox, oy, z, v0, v1) {
   const L = ugLook(), k = Math.min(1, R.dpr * 0.5) * dlFine(v0, z), B = R.ugLB || (R.ugLB = document.createElement('canvas')), w = Math.ceil(R.w * k), h = Math.ceil(R.h * k);
@@ -469,18 +550,10 @@ function ugLight(ctx, ox, oy, z, v0, v1) {
   b.setTransform(k * z, 0, 0, k * z, ox * k, oy * k);
   const lamps = ugLamps(v0, v1);
   if (v0.y >= low) { dlLight(b, k, ox, oy, z, v0, v1, lamps); ugLay(ctx, B, w, h, k); return; } // (nothing but the deep cavern in view)
-  const V = ugShapes();
-  if (V.areas) V.areas.forEach((p, n) => { if (n) { b.fillStyle = rgb(V.looks[n].rockAmb, 1); b.fill(p); } });
-  for (const q of V.list) { if (q.c.deep || q.x1 < v0.x - 1 || q.x0 > v1.x + 1 || q.y1 < v0.y - 1 || q.y0 > v1.y + 1) continue; b.fillStyle = rgb((V.areas && q.looks.length > 1 ? V.looks[0] : q.L).amb, 1); b.fill(q.floorAll || q.path, 'evenodd'); if (V.areas && q.looks.length > 1) V.looks.forEach((l, n) => { if (n) { b.save(); b.clip(V.areas[n]); b.fillStyle = rgb(l.amb, 1); b.fill(q.floorAll || q.path, 'evenodd'); b.restore(); } }); }
-  b.globalCompositeOperation = 'screen'; // (lamps over one another brighten toward white evenly, never past it in one colour first)
-  for (const l of lamps) {
-    if (l.y >= low) continue; // (the deep cavern lights its own rows: dlLight)
-    const p = ugVisible(l.x, l.y, l.r, l.s ? 72 : 32, l.s), g = b.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r), c = (m) => `rgba(${l.c.map((v) => Math.round(v * 255)).join(',')},${l.k * m})`;
-    g.addColorStop(0, c(1)); g.addColorStop(0.35, c(0.8)); g.addColorStop(0.7, c(0.32)); g.addColorStop(1, c(0));
-    b.fillStyle = g; b.beginPath(); b.moveTo(p[0], p[1]);
-    for (let q = 2; q < p.length; q += 2) b.lineTo(p[q], p[q + 1]);
-    b.closePath(); b.fill();
-  }
+  const V = ugShapes(), lay = ugStill(V, ox, oy, z, k, w, h, low, rgb);
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'copy'; b.drawImage(lay.c, Math.round(ox * k - lay.x), Math.round(oy * k - lay.y)); b.setTransform(k * z, 0, 0, k * z, ox * k, oy * k);
+  ugShine(b, lamps.filter((l) => !l.s || l.day), low);
+  b.globalCompositeOperation = 'source-over';
   // The rock's top keeps its own dim light: lamps reach the floor and the walls' faces, and never lie as shapes on the rock.
   b.globalCompositeOperation = 'source-over';
   const all = new Path2D(); all.rect(v0.x - 3, v0.y - 3, v1.x - v0.x + 6, v1.y - v0.y + 6); let any = false;

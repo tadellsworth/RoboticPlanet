@@ -158,6 +158,7 @@ if (want(4)) {
     step(400, () => S.tunnels && S.tunnels.length && S.tunnels[0].d >= 3 && !S.tunnels[0].op);
     let T = S.tunnels[0]; o.dug = [T.d, T.op, T.p.length]; o.id = q2.id;
     o.mid = applyOrder(0, 'hubOff', [q2.id]).why; step(30);
+    const own = S.tunnels.filter((v) => !v.nat); o.stays = [own.length, own[0] === T, T.op, T.st, tunOpen(T), T.p.length]; o.all = S.tunnels.map((v) => [v.id, v.nat, v.o, v.p]);
     o.after = [S.hubs, u.tnF || 0, u.dead, S.tunnels.length, !!tunPortal(T.a), stations().filter((b) => !b.built).length, S.railPlan && S.railPlan.some((v) => v)];
     const P = hubPlan(0, n0, mid(C)); o.goon = [P.why, P.via, P.bore.length > 2];
     const r3 = applyOrder(0, 'hubLink', [n0, mid(C)]); step(900, () => (T = S.tunnels[0]) && T.op && stations().length && stations().every((b) => b.built) && stations().length === 2);
@@ -166,7 +167,7 @@ if (want(4)) {
     return o;
   `);
   check('called off at once: nothing is left of it and nothing was spent', r.first === '' && r.early[0] === null && !r.early[1] && !r.early[2] && !r.early[3] && !r.early[4] && r.early[5].every((v, k) => Math.abs(v - r.early[6][k]) <= 2), r);
-  check('called off part way through the dig: the Tunneler comes up, sites and plans go, the shaft and its portal are gone', r.mid === '' && r.after[0] === null && !r.after[1] && !r.after[2] && r.after[3] === 0 && !r.after[4] && !r.after[5] && !r.after[6], r);
+  check('called off part way through the dig: the Tunneler comes up, sites and plans go, what is dug stays open as a dead end with its portal', r.mid === '' && r.after[0] === null && !r.after[1] && !r.after[2] && r.stays[0] === 1 && r.stays[1] && r.stays[2] === 1 && r.stays[3] === 1 && r.stays[4] && r.stays[5] === r.dug[0] && r.after[4] && !r.after[5] && !r.after[6], r);
   check('ordered again, it digs anew to the end', r.goon[0] === '' && r.goon[1] === 'bore' && r.goon[2] && r.late[0] === '' && r.late[2] && r.late[3] === 2 && r.late[4] && r.end[1], r);
 }
 

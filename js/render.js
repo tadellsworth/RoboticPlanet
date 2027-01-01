@@ -1166,7 +1166,7 @@ function roadsRepaint(seen) {
 /** Paint tile t again everywhere it's baked: the map, its glow and sunset silhouettes, and the sharp chunks. */
 function repaintTile(t) {
   const i = t % S.W, j = (t / S.W) | 0;
-  if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const ch of R.hd.chunks.values()) if (ch.j0 >= S.H + 16 && i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; } // (below ground; a chunk that begins above that is the land's own bottom edge: hdBake)
+  if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); return; } // (below ground; a chunk that begins above that is the land's own bottom edge: hdBake)
   if (R.land && (!R.mapCtx || landTouch(i, j))) return; // (nothing is baked yet: the bake will paint it; or it's painted a little at a time: js/land-look.js)
   redrawAround(R.mapCtx, i, j);
   if (R.glowMap) glowTiles(i - 1, j - 1, i + 1, j + 1);
@@ -1560,9 +1560,6 @@ function hdBake(level, cx, cy) {
   return { c, ctx, level, i0, j0, used: 0 };
 }
 
-/** A chunk below ground painted again (a changed tile in it). */
-function ugPaintChunk(ch) { ugPaint(ch.ctx, ch.i0, ch.j0, ch.i0 + HD_CHUNK - 1, ch.j0 + HD_CHUNK - 1); }
-
 /** Draw the baked ground: the whole-map bake, with sharp chunks over it when zoomed in. */
 /**
  * Beyond the map's edges: the planet's ground carries on, darkened, so a screen wider (or taller) than
@@ -1603,6 +1600,7 @@ function drawMapLayer(ctx, ox, oy, z) {
 /** (drawMapLayer, inside: rows 0 to `rows` of the grid, from the whole bake or in sharp chunks.) */
 function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   if (!level && R.land && !under) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z); // (what isn't painted yet of what is shown comes first: js/land-look.js)
+  if (under) ugFreshBase(!level);
   if (!level) { ctx.drawImage(base, ox, oy + (under ? S.ug.k * z : 0), S.W * z, S.H * z); return; }
   if (!R.hd) hdReset();
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;
@@ -1616,6 +1614,7 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   const creep = !under && typeof menuSceneOn === 'function' && menuSceneOn(), edge = creep ? (v) => v : (v) => Math.round(v * d) / d;
   if (creep) ctx.drawImage(base, ox, oy, S.W * z, S.H * z);
   const draw = (ch) => {
+    if (ch.bad) ugFresh(ch); // (a changed tile in it, below ground: js/caves-ui.js)
     const x0 = edge(ox + ch.i0 * z), y0 = edge(oy + ch.j0 * z), x1 = edge(ox + (ch.i0 + C) * z), y1 = edge(oy + (ch.j0 + C) * z);
     ctx.drawImage(ch.c, x0, y0, x1 - x0, y1 - y0);
   };

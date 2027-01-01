@@ -9608,7 +9608,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     const tile = (t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H, id = (v) => Number.isSafeInteger(v) && v >= 0;
     if (o.tunN != null && !id(o.tunN)) bad();
     if (o.tunnels != null && !(Array.isArray(o.tunnels) && o.tunnels.length <= 4096 && o.tunnels.every((T) => obj(T) && id(T.id) && (owner(T.o) || (T.o === -1 && T.nat === 1)) &&
-      Array.isArray(T.p) && T.p.length >= (T.nat === 1 ? 2 : 3) && T.p.length <= TUNNEL.most && T.p.every(tile) && Number.isInteger(T.d) && T.d >= 1 && T.d <= T.p.length &&
+      Array.isArray(T.p) && T.p.length >= (T.nat === 1 || T.st === 1 ? 2 : 3) && T.p.length <= TUNNEL.most && T.p.every(tile) && Number.isInteger(T.d) && T.d >= 1 && T.d <= T.p.length &&
       Number.isFinite(T.acc) && [0, 1].includes(T.fu) && id(T.a) && id(T.b) && [0, 1].includes(T.op) && Number.isInteger(T.rd) && T.rd >= 0 && T.rd <= T.p.length &&
       (T.plug == null || (T.plug === 1 && T.nat === 1 && !T.deep)) && Number.isInteger(T.rl) && T.rl >= 0 && T.rl <= T.p.length && (T.lay == null || T.lay === 'road' || T.lay === 'rail') && (T.lw == null || id(T.lw)) && id(T.u) && (T.sp == null || id(T.sp)) &&
       (T.cv == null || (Array.isArray(T.cv) && T.cv.length <= 64 && T.cv.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isInteger) && c[0] >= 1 && c[0] <= c[1] && c[1] < T.p.length))) &&

@@ -357,7 +357,7 @@ const ORDERS = {
     const b = ownB(p, id), T = b && BDEFS[b.type].portal ? tunById(b.tun) : null;
     if (!b || b.type === 'lander' || (T && baseLastWay(p, T))) return null;
     const r = demolish(b);
-    if (r && T && (!T.op || (!tunPortal(T.a) && !tunPortal(T.b)))) tunCancel(p, T.id); // (the entrance of a dig, or a tunnel's last portal: no ruin is left)
+    if (r && T && (!T.op || (!tunPortal(T.a) && !tunPortal(T.b)))) tunCancel(p, T.id, 1); // (the entrance of a dig, or a tunnel's last portal: no ruin is left)
     return r;
   },
   repair(p, id) { const b = ownB(p, id); return b ? requestRepair(p, b) : 'That building is gone.'; },

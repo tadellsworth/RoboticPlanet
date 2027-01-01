@@ -173,7 +173,7 @@ const sent = (p, name, args, raw) => {
   const o2 = look ? others(p) : ''; LAST = look ? [p, S.tick, o2] : null; const g2 = GROUND = MY ? '' : ground();
   const plain = BACK ? paidBack : dull;
   if (o !== o2 && plain(o) !== plain(o2)) { let k = 0; while (o[k] === o2[k]) k++; return 'changed somebody else\\'s: ' + o.slice(Math.max(0, k - 60), k + 40) + ' -> ' + o2.slice(Math.max(0, k - 20), k + 40); }
-  return g !== g2 && name !== 'tunCancel' ? 'changed the ground there and then' : ''; // (Cancel on a dig fills its whole shaft in at once: the owner's rule)
+  return g !== g2 && name !== 'tunCancel' ? 'changed the ground there and then' : ''; // (Cancel on a shaft robots can't walk yet drops it at once)
 };
 const step = (n) => { LAST = GROUND = null; for (let k = 0; k < n; k++) simStep(SIM_STEP); };
 const say = (v) => { const s = JSON.stringify(v, (k, x) => (x === undefined ? 'undefined' : typeof x === 'number' && !Number.isFinite(x) ? String(x) : x)) || String(v); return s.length > 160 ? s.slice(0, 160) + '...' : s; };

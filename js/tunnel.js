@@ -71,7 +71,7 @@ function tunBotButtons(u) {
   const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
   const N = !u.tnF && !u.tnI ? tunNearest(ME, u) : null;
   return `${S.ug ? '<div id="sh-uc"></div>' : ''}<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop" hidden>Pause</button><button class="btn" id="sh-bcancel" hidden>Cancel dig</button>${brockBreachBtn()}<button class="btn" id="sh-bback"${N && !N.T.wk ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Look for hollow ground: takes ${UG.survey} s where it stands, reaches ${ugReach()} tiles around it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div><div id="sh-digs"></div>
-    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${S.brock ? `${BROCK.dig} s a tile, ` : `${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, `}${TUNNEL.fuel} Fuel a tile. <b>Pause</b> brings it up and keeps the shaft: <b>Resume</b> goes on with it. <b>Cancel dig</b> collapses the shaft and removes its entrance. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels if needed. After it breaks through on enemy land, it drives back to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands still for ${UG.survey} s and finds hollow ground within ${ugReach()} tiles. Only you see it, as a rough patch. End a Bore on the patch to break into the cave. It works from inside a cave too, and there it also finds what is under that cave.</p>` : ''}`;
+    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${S.brock ? `${BROCK.dig} s a tile, ` : `${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, `}${TUNNEL.fuel} Fuel a tile. <b>Pause</b> brings it up and keeps the shaft: <b>Resume</b> goes on with it. <b>Cancel dig</b> ${S.ug ? 'stops it and leaves what is dug open. Only a Grader\'s <b>Cave in</b> fills it' : 'collapses the shaft and removes its entrance'}. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels if needed. After it breaks through on enemy land, it drives back to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands still for ${UG.survey} s and finds hollow ground within ${ugReach()} tiles. Only you see it, as a rough patch. End a Bore on the patch to break into the cave. It works from inside a cave too, and there it also finds what is under that cave.</p>` : ''}`;
 }
 /** They follow what it does while the panel is open. */
 function tunBotSync(u) {
@@ -112,10 +112,18 @@ function tunBotBind(u) {
 
 /** Was the button that collapses tunnel `id` pressed once, a moment ago (it asks once more)? */
 function tunArmed(id) { return UI.tunArm === id && performance.now() - UI.tunArmAt <= 4000; }
-/** Collapse tunnel `id` for good: asked once more first. */
+/** Cancel dig `id`: what is dug stays open. Where robots can't walk in tunnels (no caves), the tunnel collapses for good: asked once more first. */
 function tunDrop(id) {
   const T = tunById(id);
   if (!T) return;
+  if (T.wk) {
+    const b = UI.sheetKind === 'building' ? getE(UI.sheetFor) : null, dug = T.d > 1;
+    act('tunCancel', [id], (r) => {
+      if (r && r.why) { sfx('error'); toast(r.why, 'warn'); } else { sfx('order'); toast(dug ? 'Dig canceled. The tunnel stays open. A Grader can fill it: Cave in.' : 'Dig canceled.', 'info'); }
+      if (b && b.dead) closeSheet(); else refreshSheet();
+    });
+    return;
+  }
   if (!tunArmed(id)) { UI.tunArm = id; UI.tunArmAt = performance.now(); sfx('click'); refreshSheet(); setTimeout(() => { if (UI.sheetKind) refreshSheet(); }, 4050); return; }
   UI.tunArm = 0;
   const half = !T.op, on = UI.sheetKind === 'building' ? getE(UI.sheetFor) : null;
@@ -124,6 +132,14 @@ function tunDrop(id) {
     sfx('collapse'); toast(half ? 'Dig canceled. The shaft collapsed.' : 'The tunnel collapsed.', 'info');
     if (on && on.dead) closeSheet(); else refreshSheet();
   });
+}
+/** A Grader is sent to cave in your own tunnel T: at the tile clicked, or the first along it that one can get to. */
+function tunFill(id) {
+  const T = tunById(id); if (!T) return;
+  const at = UI.sheetKind === 'tunnel' && UI.tunTile >= 0 ? [UI.tunTile] : []; for (let k = 1; k <= wkTop(T); k++) if (!wkCaved(T, k)) at.push(wkFloor(T, k));
+  const t = at.find((q) => !tfJob(ME, 'cave', q).why);
+  if (t === undefined) { sfx('error'); toast(at.length ? tfJob(ME, 'cave', at[0]).why : 'It is caved in already.', 'warn'); return; }
+  act('terraform', ['cave', [t], 0], (r) => { const ok = r && r.placed; sfx(ok ? 'order' : 'error'); toast(ok ? (r.graders ? `A Grader goes to fill it, ${CAVE.len} tiles each way.` : 'Planned. You have no Grader: build one at a Bot Foundry.') : (r && r.why) || 'Not there.', ok && r.graders ? 'info' : 'warn'); refreshSheet(); });
 }
 /** Send a Tunneler (u, or the nearest free one that can get there) on with tunnel `id`. */
 function tunResume(id, u) {
@@ -163,7 +179,7 @@ function tunDigs(u) {
   const busy = u.tnF || u.tnI || (u.task && u.task.type !== 'park'), l = tunShutOf(ME).filter((T) => !(S.hubs || []).some((H) => H.o === ME && H.tn === T.id));
   if (!l.length) return '';
   l.sort((a, b) => ugD(u.x, u.y, a.p[0] % S.W, (a.p[0] / S.W) | 0) - ugD(u.x, u.y, b.p[0] % S.W, (b.p[0] / S.W) | 0) || a.id - b.id);
-  return `<div class="section-label">Paused digs and closed tunnels</div>${l.slice(0, 6).map((T) => `<div class="tun-dig"><span>${tunSays(T)}</span><button class="btn small" data-tungo="${T.id}">Go</button>${busy ? '' : `<button class="btn small" data-tunon="${T.id}">Resume</button>`}<button class="btn small" data-tunoff="${T.id}">${tunArmed(T.id) ? 'Sure?' : T.op ? 'Collapse' : 'Cancel'}</button></div>`).join('')}${l.length > 6 ? `<p class="hint">and ${l.length - 6} more</p>` : ''}`;
+  return `<div class="section-label">Paused digs and closed tunnels</div>${l.slice(0, 6).map((T) => `<div class="tun-dig"><span>${tunSays(T)}</span><button class="btn small" data-tungo="${T.id}">Go</button>${busy ? '' : `<button class="btn small" data-tunon="${T.id}">Resume</button>`}${T.wk && T.op ? '' : `<button class="btn small" data-tunoff="${T.id}">${tunArmed(T.id) ? 'Sure?' : T.op ? 'Collapse' : 'Cancel'}</button>`}</div>`).join('')}${l.length > 6 ? `<p class="hint">and ${l.length - 6} more</p>` : ''}`;
 }
 /** Bind those rows (and the same buttons on a portal's panel). */
 function tunDigsBind(el) {
@@ -171,6 +187,7 @@ function tunDigsBind(el) {
   each('tungo', (id) => { const T = tunById(id); if (T) { sfx('click'); centerOn(...(S.ug ? linkXY(T.p[0], ugOn()) : [(T.p[0] % S.W) + 0.5, ((T.p[0] / S.W) | 0) + 0.5])); } });
   each('tunon', (id) => tunResume(id, UI.sheetKind === 'bot' ? getE(UI.sheetFor) : null));
   each('tunoff', (id) => tunDrop(id));
+  each('tunfill', (id) => tunFill(id));
 }
 
 /* ------------------------------------------------------------------ planning a Bore (the mode 'bore') */
@@ -320,12 +337,12 @@ function tunPanel(b, mine) {
 /** A tunnel dug as floor (js/caves.js), on its portal's panel and on its own (openTunSheet): its state, what lies in it, and road or track all through. */
 function tunWkPanel(T) {
   const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`, out = [], cut = Math.min(T.d, T.p.length) - 1, link = (S.hubs || []).some((H) => H.o === ME && H.tn === T.id);
-  out.push(kv('Length', `${T.p.length - 1} tiles`), kv('Size', T.wide ? 'Extra large, two tiles wide' : 'Normal, one tile wide'));
-  out.push(kv('State', !T.op ? tunSays(T) : T.cv && T.cv.length ? 'Caved in: Resume digs it out' : tunOpen(T) ? 'Open' : 'Closed: a portal is lost. Resume puts it up again'));
+  out.push(kv('Length', `${T.p.length - 1} tile${T.p.length === 2 ? '' : 's'}`), kv('Size', T.wide ? 'Extra large, two tiles wide' : 'Normal, one tile wide'));
+  out.push(kv('State', !T.op ? tunSays(T) : T.cv && T.cv.length ? 'Caved in: Resume digs it out' : tunOpen(T) ? (T.st ? 'Open, a dead end' : 'Open') : 'Closed: a portal is lost. Resume puts it up again'));
   const lies = (kind) => { const l = kind === 'road' && T.wide ? wkLane(T) : wkLine(T), left = wkToLay(T, kind, true).length, plan = left - wkToLay(T, kind).length; return (kind === 'road' ? tunRoad(T) : tunRail(T)) ? 'all through' : left >= l.length && !plan ? 'none' : `${l.length - left} of ${l.length} tiles${plan ? `, ${plan} planned` : ''}`; };
   if (T.op) out.push(kv('Road', lies('road')), kv('Track', lies('rail')));
   const rest = T.op ? !tunOpen(T) : tunPaused(T);
-  if (!link) out.push(`<div class="actions">${rest ? `<button class="btn primary" data-tunon="${T.id}">Resume</button>` : ''}<button class="btn" data-tunoff="${T.id}">${tunArmed(T.id) ? 'Sure?' : T.op ? 'Collapse tunnel' : 'Cancel dig'}</button></div>`);
+  if (!link) out.push(`<div class="actions">${rest ? `<button class="btn primary" data-tunon="${T.id}">Resume</button>` : ''}${T.op ? `<button class="btn" data-tunfill="${T.id}">Collapse with a Grader</button>` : `<button class="btn" data-tunoff="${T.id}">Cancel dig</button>`}</div>`);
   if (T.op) {
     const btn = (id, k, name) => { const done = (k === 'road' ? tunRoad(T) : tunRail(T)) || !wkToLay(T, k).length; return `<button class="btn" id="${id}"${done || (T.cv && T.cv.length) ? ' disabled' : ''}>${name}${done ? '' : ` <small>${costText(tunLayCost(T, k))}</small>`}</button>`; };
     out.push(`<div class="actions">${btn('sh-tlroad', 'road', 'Lay road')}${btn('sh-tlrail', 'rail', 'Lay rail')}</div>`);

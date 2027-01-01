@@ -52,10 +52,24 @@ part('a', () => {
 part('b', () => {
   const o = run(`${FLAT} const o = {}, u = digger(); dig(u, route, 5); const T = tun(), n0 = goodTotal(0, 'stone'); o.stop = applyOrder(0, 'boreStop', [u.id]); step(3); o.p = [tunPaused(T), T.d, u.tnF, T.u, S.cave[at(u)]]; step(20); o.still = T.d === o.p[1];
     send(u, tIdx(L.x + 2, L.y + 3)); step(90, () => !u.task); o.up = u.y < S.H; o.on = applyOrder(0, 'bore', [u.id, [route[0]]]).why; o.dug = step(200, () => T.d > o.p[1]);
-    const w = bot(1, 'warbot', wkFloor(T, 2)); o.busy = applyOrder(0, 'tunCancel', [T.id]).why; killBot(w); step(1);
-    const fl = [...wkTiles(T)]; o.why = applyOrder(0, 'tunCancel', [T.id]).why; o.gone = [S.tunnels.length, ends(), fl.filter((t) => S.cave[t] !== 2 || S.terrain[t] !== T_ROCK).length, u.dead || false, u.y < S.H, !!u.task]; step(5); save(); o.again = dig(u, route); o.op = tun().op; return o;`);
+    const w = bot(1, 'warbot', wkFloor(T, 2)); o.busy = tunCancel(0, T.id, 1); killBot(w); step(1);
+    const fl = [...wkTiles(T)]; o.why = tunCancel(0, T.id, 1); o.gone = [S.tunnels.length, ends(), fl.filter((t) => S.cave[t] !== 2 || S.terrain[t] !== T_ROCK).length, u.dead || false, u.y < S.H, !!u.task]; step(5); save(); o.again = dig(u, route); o.op = tun().op; return o;`);
   check('Pause leaves the Tunneler and the floor where they are; it drives off, comes back and digs on', o.stop && o.p[0] && !o.p[2] && !o.p[3] && o.p[4] === 3 && o.still && o.up && o.on === '' && o.dug, o);
-  check('Collapse: not with a robot inside; then all of it is rock, the portal gone, the Tunneler above', /inside/.test(o.busy) && o.why === '' && o.gone.join() === '0,0,0,false,true,false' && o.again === '' && o.op === 1, o);
+  check('Its entrance torn down: not with a robot inside; then all of it is rock, the portal gone, the Tunneler above', /inside/.test(o.busy) && o.why === '' && o.gone.join() === '0,0,0,false,true,false' && o.again === '' && o.op === 1, o);
+});
+part('b2', () => {
+  const o = run(`${FLAT} const o = {}, u = digger(); dig(u, route, 6); const T = tun(), id = T.id, n = T.d, fl = [...wkTiles(T)], open = () => fl.filter((t) => S.terrain[t] === T_GROUND).length; o.n = [n, fl.length]; const w = bot(0, 'warbot', wkFloor(T, 2));
+    o.why = applyOrder(0, 'tunCancel', [id]).why; o.end = [!!u.task, u.tnF, u.dead || false, T.op, T.p.length === n, tunOpen(T), open() === fl.length, ends(), w.dead || false, tunShutOf(0).length, at(u) === wkFloor(T, n - 2)]; const a = save(), h = hashState(); deserializeGame(a); o.same = hashState() === h; const Q = tun(), v = getE(u.id), k = getE(w.id);
+    step(30); o.stays = [tunById(id) === Q, open() === fl.length]; o.walk = send(k, wkFloor(Q, Q.p.length - 1)) && step(60, () => at(k) === wkFloor(Q, Q.p.length - 1)); send(v, tIdx(L.x + 2, L.y + 3)); send(k, tIdx(L.x + 3, L.y + 3)); step(90, () => v.y < S.H && k.y < S.H && !v.task); o.up = [v.y < S.H, k.y < S.H];
+    o.again = applyOrder(0, 'tunCancel', [id]).why; tunCaveAt(0, wkFloor(Q, Q.p.length - 1)); o.cut = [Q.p.length, open() < fl.length, S.terrain[wkFloor(Q, Q.p.length - 1)] === T_GROUND, S.terrain[fl[fl.length - 1]] === T_ROCK, tunShutOf(0).length]; save();
+    tunCaveAt(0, wkFloor(Q, 1)); step(1); o.gone = [!!tunById(id), open(), ends()]; save(); o.re = dig(v, route); o.op = tun().op; return o;`);
+  check('Cancel dig: the Tunneler stops, what is dug stays open with robots in it, and a save keeps it', o.why === '' && o.end.join() === 'false,0,false,1,true,true,true,1,false,0,true' && o.same && o.stays[0] && o.stays[1] && o.walk && o.up[0] && o.up[1], o);
+  check('a canceled dig is filled by a Grader only: its dead end first, and gone once all of it is rock', /Grader/.test(o.again) && o.cut[0] >= 2 && o.cut[1] && o.cut[2] && o.cut[3] && o.cut[4] === 0 && !o.gone[0] && o.gone[1] === 0 && o.gone[2] === 0 && o.re === '' && o.op === 1, o);
+});
+part('b3', () => {
+  const o = run(`${FLAT} const o = {}, u = digger(), C = S.ug.c[cave.id - 1]; C.kn[0] = 1; o.why = dig(u, route); const T = tun(), k = wkFloor(T, T.p.length - 1); o.t = [T.op, tunOpen(T), S.cave[k], ugCaveAt(k) === C, T.p.every((t, n) => !n || S.terrain[wkFloor(T, n)] === T_GROUND)];
+    const first = T.p.findIndex((t, n) => n && [1, -1, W, -W].some((d) => S.cave[wkFloor(T, n) + d] === 1 && S.terrain[wkFloor(T, n) + d] === T_GROUND)); o.rest = T.p.slice(first + 1).filter((t, n) => S.cave[wkFloor(T, first + 1 + n)] !== 1).length; return o;`);
+  check('a dig is done as soon as its way is open to the cave, with no rock left to cut', o.why === '' && o.t[0] === 1 && o.t[1] && o.t[2] === 1 && o.t[3] && o.t[4] && o.rest === 0, o);
 });
 part('c', () => {
   const o = run(`${FLAT} const o = {}, u = digger(); dig(u, route); const T = tun(), P = S.players[0]; for (let k = 0; k < 6; k++) addBot(0, 'worker', L.x + 1.5, L.y + 2.5);
@@ -70,11 +84,11 @@ part('d', () => {
   const o = run(`${FLAT} const o = {}, u = digger(); o.why = dig(u, route, 0, 1); const T = tun(); o.t = [T.op, T.wide, ends(), S.tunnels.filter((q) => q.sh === T.id).length, S.cave[wkFloor(T, 2)], S.cave[wkFloor(T, 2) + 1], S.cave[wkFloor(T, 2) + W]]; save();
     const j = bot(0, 'juggernaut', s + 4), okW = [...wkTiles(T)].every((t) => S.terrain[t] === T_GROUND); o.okW = okW; o.path = !!findPath(at(j) % W, (at(j) / W) | 0, cave.x, cave.y + S.ug.k, undefined, routeOpts(j)); o.har = harrowPath(at(j) % W, (at(j) / W) | 0, cave.x, cave.y + S.ug.k) !== null;
     o.lane = [wkLane(T).length, wkLane(T).filter((t) => wkLine(T).includes(t)).length]; o.road = tunLayOrder(0, T, 'road'); o.rail = tunLayOrder(0, T, 'rail'); for (const t of wkToLay(T, 'road', true)) setRoad(t % W, (t / W) | 0, true, 0); for (const t of wkToLay(T, 'rail', true)) setRail(t, true, 0); step(2); o.both = [T.rd, T.rl]; save();
-    o.c = applyOrder(0, 'tunCancel', [T.id]).why; step(2); o.left = [ends(), S.tunnels.length]; u.task = null; u.path = null; u.x = (route[0] % W) + 0.5; u.y = ((route[0] / W) | 0) + 0.5; /* (it waited down in the cave: put back above) */ o.why2 = dig(u, route); o.path2 = !!findPath(at(j) % W, (at(j) / W) | 0, cave.x, cave.y + S.ug.k, undefined, routeOpts(j)); o.har2 = harrowPath(at(j) % W, (at(j) / W) | 0, cave.x, cave.y + S.ug.k) !== null; return o;`);
+    o.no = applyOrder(0, 'tunCancel', [T.id]).why; o.c = tunCancel(0, T.id, 1); step(2); o.left = [ends(), S.tunnels.length]; u.task = null; u.path = null; u.x = (route[0] % W) + 0.5; u.y = ((route[0] / W) | 0) + 0.5; /* (it waited down in the cave: put back above) */ o.why2 = dig(u, route); o.path2 = !!findPath(at(j) % W, (at(j) / W) | 0, cave.x, cave.y + S.ug.k, undefined, routeOpts(j)); o.har2 = harrowPath(at(j) % W, (at(j) / W) | 0, cave.x, cave.y + S.ug.k) !== null; return o;`);
   check('an extra large tunnel is two tiles wide with two portals side by side', o.why === '' && o.t.join() === '1,1,2,2,4,4,4' && o.okW, o);
   check('an Ironback and a Harrow go down it', o.path && o.har, o);
   check('road and track run through it side by side', o.road === '' && o.rail === '' && o.both.join() === '1,1' && o.lane[1] <= 3, o);
-  check('a normal tunnel is too small for both', o.c === '' && o.left.join() === '0,0' && o.why2 === '' && !o.path2 && !o.har2, o);
+  check('a normal tunnel is too small for both', /Grader/.test(o.no) && o.c === '' && o.left.join() === '0,0' && o.why2 === '' && !o.path2 && !o.har2, o);
 });
 part('e', () => {
   const o = run(`${FLAT} const o = {}, u = digger(); dig(u, route); const T = tun(), m = wkFloor(T, 4), n = T.p.length; send(u, tIdx(L.x + 2, L.y + 3)); step(90, () => !u.task);
