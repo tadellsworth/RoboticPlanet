@@ -68,8 +68,6 @@ function hordeRelevel(p, lv) {
 const ORDERS = {
   /** Wear a skin, '' for none (js/skins.js): only for show, so nothing else asks about it and hashState doesn't hold it. */
   wear(p, id) { if (!human(p) || (id && !ownKey(SKINS, id))) return false; S.players[p].skin = id; return true; },
-  /** The color of all your Work Lights (Blackrock, LAMP_COLORS): only for show too. */
-  lampColor(p, k) { if (!human(p) || !S.brock || !ownKey(LAMP_COLORS, k)) return false; S.players[p].lamp = k; return true; },
   rivalDifficulty(p, diff) {
     if (rivalDifficultyFixed() || S.winner >= 0 || !human(p) || !ownKey(DIFFICULTY, diff)) return false;
     if (typeof MP !== 'undefined' && MP.on) {
@@ -1087,6 +1085,8 @@ const ORDERS = {
   theater(p, bid, st, gids, add) { return human(p) ? staffWarStart(p, bid | 0, st | 0, Array.isArray(gids) ? gids : [], !!add) : 'No.'; },
   /** Group gid's robots that stepped out for an order of yours are sent back to it (agCallIn). How many. */
   agBack(p, gid) { const g = agById(gid); return g && g.owner === p ? agCallIn(g) : 0; },
+  /** The color of all your Work Lights (Blackrock, LAMP_COLORS): only for show too. */
+  lampColor(p, k) { if (!human(p) || !S.brock || !ownKey(LAMP_COLORS, k)) return false; S.players[p].lamp = k; return true; },
 };
 
 /* ------------------------------------------------------------------ what an order may hold
