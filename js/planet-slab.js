@@ -15,7 +15,7 @@ const SLAB = {
   detail: 460000, // about how many points of land are worked out, whatever the map's size
   far: 0.74, // how wide the far edge is beside the near one
   step: 1.15, // how high a level of ground stands, in tiles
-  own: { geode: 'hollow', storm: 'polar', salt: 'desert' }, // maps with a look of their own: whose textures grain it
+  own: { geode: 'hollow', storm: 'polar', salt: 'desert', blackrock: 'hollow' }, // maps with a look of their own: whose textures grain it
   late: 4000, tries: 6, // ms to wait for a sheet before one stands in, and how often it's asked for again
   had: null, // the last sheet that came
   sheets: new Map(), again: new Set(), live: new Map(), timer: 0,
@@ -101,7 +101,7 @@ async function slabLand(m, p, sheet, s, rest) {
     for (const f of lev) z += UP * slabEase(0.41, 0.59, f[n]);
     if (ramp && ramp[n] > 0.35) { const r = slabEase(0.35, 0.65, ramp[n]); z = z * (1 - r) + UP * low[n] * r; }
     if (wat) { const a = slabEase(0.42, 0.6, wat[n]); z = z * (1 - a) - 0.45 * a; }
-    if (rock) { const a = slabEase(0.4, 0.62, rock[n]); if (a) z += a * (space ? 0.8 : 0.7 + 1.5 * (1 - Math.abs(2 * slabNoise(x / 2.3, y / 2.3, 11) - 1)) * slabEase(0.5, 1, rock[n]) + 0.55 * (1 - Math.abs(2 * slabNoise(x / 0.9, y / 0.9, 12) - 1))); }
+    if (rock && !m.brock) { const a = slabEase(0.4, 0.62, rock[n]); if (a) z += a * (space ? 0.8 : 0.7 + 1.5 * (1 - Math.abs(2 * slabNoise(x / 2.3, y / 2.3, 11) - 1)) * slabEase(0.5, 1, rock[n]) + 0.55 * (1 - Math.abs(2 * slabNoise(x / 0.9, y / 0.9, 12) - 1))); }
     if (gap && !space) { const a = slabEase(0.44, 0.56, gap[n]); z = z * (1 - a) - 3 * a; }
     hgt[n] = z + (space || deck ? 0 : 0.09 * slabNoise(x * 0.8, y * 0.8, 21));
   }
@@ -117,6 +117,17 @@ async function slabLand(m, p, sheet, s, rest) {
   }
   if (crown) for (let n = 0; n < N; n++) hgt[n] += crown[n];
   let over = null;
+  // Blackrock: the rock stands high round the caverns, in broken black stones with white quartz in the seams between them.
+  if (m.brock) {
+    over = new Uint8ClampedArray(N * 4);
+    for (let n = 0; n < N; n++) {
+      if (n % 20000 === 19999) await rest();
+      const a = slabEase(0.4, 0.6, rock[n]); if (a <= 0) continue;
+      const [e, z, q] = brockStone((n % w) / s / 5, ((n / w) | 0) / s / 5), v = slabEase(0.6, 0.84, e) * Math.sqrt(q) * slabEase(0.55, 0.9, rock[n]), o = n * 4, f = (34 + 44 * z) * (1 - 0.45 * e);
+      hgt[n] += a * (1.3 + 2.1 * z - 0.5 * e * e * (1 - v) + 0.16 * slabNoise((n % w) / s * 2.4, ((n / w) | 0) / s * 2.4, 12));
+      over[o] = f * (1 - v) + 226 * v; over[o + 1] = f * 1.02 * (1 - v) + 228 * v; over[o + 2] = f * 1.12 * (1 - v) + 232 * v; over[o + 3] = 255 * a;
+    }
+  }
   if (m.geode) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); geodePreview(g, m, s); over = g.getImageData(0, 0, w, h).data; }
   await rest();
   // Colour: the tile's own (each point takes only from tiles of its kind, so nothing bleeds over a shore), grained by the biome's texture.
@@ -145,7 +156,7 @@ async function slabLand(m, p, sheet, s, rest) {
           c *= lit;
         }
         if (crown && crown[n]) c = [58, 104, 52][k] * (0.55 + 0.75 * slabNoise(x / s * 2.6, y / s * 2.6, 53)) * lit;
-        if (over && over[n * 4 + 3]) { const a = over[n * 4 + 3] / 255; c = c * (1 - a) + over[n * 4 + k] * a; }
+        if (over && over[n * 4 + 3]) { const a = over[n * 4 + 3] / 255; c = c * (1 - a) + over[n * 4 + k] * (m.brock ? Math.max(lit, over[n * 4] / 260) * (0.55 + 0.45 * D[oC + k] / sheet.avg[1][k]) : 1) * a; }
         col[n * 3 + k] = c;
       }
     }
@@ -178,6 +189,7 @@ function slabPlaces(m, p) {
 
 /** Draw map m (settings p) as a slab on canvas cv; resolves once it shows, or was overtaken by a newer picture; fails when it can't. */
 async function planetSlab(cv, m, p) {
+  if (m.brock && !m.brock.laid) m = brockLaid(m, p); // (Blackrock: js/blackrock-ui.js)
   const job = SLAB.live.get(cv)?.job + 1 || 1, now = { job, cv }; SLAB.live.set(cv, now);
   const stale = () => SLAB.live.get(cv) !== now, OVER = new Error('overtaken');
   let t0 = performance.now();

@@ -23,6 +23,7 @@ const W = 1600, H = 900, CARD = [800, 450], MOST = 60000;
  * nightfall, 600 night, 700 first light); grow: seconds the computer plays both colonies first; set: what is put there for the
  * picture, run in the page with the helpers of kit() below; time: the game's clock for the picture; play: seconds the game goes on
  * after that; run: seconds of drawing before the shutter (water, smoke, light); last: run in the page just before the shutter.
+ * scene: a game saved for the main menu (art/menu/<scene>.gz) in place of a new one: a colony already built.
  * A row's set may point the picture itself: window.CARD_AT = [x, y].
  */
 const CARDS = {
@@ -50,14 +51,12 @@ const CARDS = {
     camp(0, 18, 62, 5, ['smelter', 'foundry', '', 'fab'], ['generator', '', 'charger', 'depot']); camp(0, 24, 62, 5, ['', 'lab', '', 'barracks'], ['generator', 'outpost']);
     crew('warbot', 22, 52.6, 8, { cols: 4, face: -Math.PI / 2 });
   } },
-  'blackrock': { map: 'Blackrock', x: 34, y: 170.5, wide: 22, run: 2, set: () => {
+  'blackrock': { map: 'Blackrock', scene: 'blackrock', x: 40.5, y: 194, wide: 22, run: 2, set: () => {
     for (const c of S.ug.c) { c.kn[0] = 3; c.op = 1; }
-    const H = S.ug.c[S.brock.homes[0] - 1], C = S.ug.c[2], T = brockReady(0, H, C, 1), e = T.p[T.p.length - 1], W = S.W, ex = e % W, ey = (e / W) | 0;
-    window.CARD_AT = [ex + 1.5, ey];
-    for (let y = ey - 3; y <= ey + 1; y++) for (let x = ex - 5; x <= ex + 1; x++) S.res[tIdx(x, y)] = 0;
-    for (const [x, y] of [[ex - 2, ey - 1], [ex - 1, ey - 1], [ex - 2, ey], [ex - 1, ey], [ex + 2, ey - 5], [ex + 3, ey - 5], [ex + 3, ey - 4], [ex + 2, ey - 4]]) { const t = tIdx(x, y); if (S.terrain[t] === T_GROUND) { S.res[t] = R_STALK; S.amt[t] = RES[R_STALK].amount; S.brock.grove.push(t); } }
-    crew('tunneler', ex - 1.5, ey - 4, 1, { rag: 0, face: -2.6 }); crew('warbot', ex + 0.6, ey - 2.2, 6, { cols: 2, gap: 0.95, face: -2 });
-    const m = T.p[T.p.length - 4]; crew('bombtruck', (m % W) + 1, ((m / W) | 0) + S.ug.k + 1, 1, { rag: 0, face: -2.4 });
+    for (const [x, y] of [[38, 188], [39, 187], [39, 190], [40, 190], [39, 188], [38, 189], [33, 194], [34, 194], [31, 193]]) { const t = tIdx(x, y); if (S.terrain[t] === T_GROUND && !S.bAt[t] && !S.road[t] && !S.res[t]) { clearDecor(t); S.res[t] = R_STALK; S.amt[t] = RES[R_STALK].amount; S.brock.grove.push(t); } }
+    for (const u of S.bots) if (u.y > 190.6 && u.y < 199 && u.x < 46 && u.x > 30) u.dead = true; S.bots = S.bots.filter((u) => !u.dead); // (room for the army)
+    crew('bombtruck', 36.9, 193.5, 1, { rag: 0, face: 2.36 }); crew('tunneler', 43.1, 193.8, 1, { rag: 0, face: 2.75 });
+    crew('warbot', 44.9, 195.2, 6, { cols: 3, gap: 0.9, face: 2.9 }); crew('bulwark', 33.8, 195.8, 1, { rag: 0, face: 2.5 });
   } },
   'hollowgate': { map: 'Hollowgate', biome: 'jungle', x: 38.2, y: 38, wide: 20.6, hour: 209, run: 2, set: () => {
     road([39, 32], [39, 43]); for (const y of [34, 37.4, 41]) crew('truck', 39.7, y, 1, { rag: 0, face: -Math.PI / 2 }); crew('hauler', 39.3, 35.6, 2, { cols: 1, gap: 3.4, rag: 0, face: Math.PI / 2 });
@@ -226,9 +225,10 @@ function kit() {
     let on = '';
     for (const name of names) {
       if (!CARDS[name]) { say('no row for', name); continue; }
-      const { set, last, ...plain } = CARDS[name], s = { ...plain, ...over }, map = JSON.stringify([s.map, s.seed, s.size, s.biome, s.players, s.grow, String(set)]);
+      const { set, last, ...plain } = CARDS[name], s = { ...plain, ...over }, map = JSON.stringify([s.map, s.seed, s.size, s.biome, s.players, s.grow, s.scene, String(set)]);
       if (map !== on) {
         on = map; await p.evaluate((m) => { dice(1); land(m); }, s);
+        if (s.scene) await p.evaluate((t) => { deserializeGame(t); photoEnter(); UI.paused = true; document.getElementById('photo-bar').hidden = true; }, require('./menu-scenes.js').read(s.scene));
         for (let left = s.grow || 0; left > 0; left -= 20) await p.evaluate((n) => play(n), Math.min(20, left));
       }
       if (set) await p.evaluate(`(${set})()`);

@@ -21,6 +21,22 @@ const NEW = `
   const near = (p) => { const L = getE(S.players[p].lander); return S.ug.c.map((c) => { const m = c.id === S.brock.mid; return +Math.sqrt(dist2(m ? (S.W - 1) / 2 : c.x, m ? (S.H - 1) / 2 : c.y, L.x, L.y - S.ug.k)).toFixed(1); }).sort((a, b) => a - b).join(); };
   const holds = (c) => { const n = {}; for (const t of ugTiles(c)) if (S.res[t]) n[S.res[t]] = (n[S.res[t]] || 0) + 1; return n; };
 `;
+{ // The setup screen's picture (brockLaid, js/blackrock-ui.js) shows the home caverns the game lays, and no other cave.
+  const c = mk(); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/blackrock-ui.js'), 'utf8'), c);
+  const g = run(c, `${NEW}
+    const bad = [];
+    for (const np of [2, 3, 4]) for (const seed of [7, 66946]) {
+      mkGame(np, seed);
+      const was = S, W = S.W, H = S.H, k = S.ug.k, m = generateMap(S.seed, W, H, S.settings); m.W = W; m.H = H;
+      const ys = m.bases.map((b) => b.y).join(), L = brockLaid(m, { seed: S.seed, st: S.settings }), at = ugMap().at, home = new Set(S.brock.homes);
+      if (S !== was || m.bases.map((b) => b.y).join() !== ys || m.terrain.some((t) => t !== T_ROCK)) bad.push([np, seed, 'changed the game or the map']);
+      let floor = 0, off = 0, res = 0, ro = 0;
+      for (let t = 0; t < W * H; t++) { const u = t + k * W, real = S.cave[u] === 1 && home.has(at[u]), shown = L.terrain[t] !== T_ROCK; if (real) floor++; if (real !== shown) off++; if (L.res[t]) { res++; if (S.res[u] !== L.res[t]) ro++; } }
+      if (!floor || off || !res || ro) bad.push([np, seed, { floor, off, res, ro }]);
+    }
+    return bad;`);
+  check('the setup screen shows the home caverns as the game lays them, and no other cave', !g.length, g);
+}
 const c1 = mk();
 for (const np of [2, 3, 4]) {
   const g = run(c1, `${NEW}

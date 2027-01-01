@@ -186,39 +186,58 @@ function btruckSiloRows(b) {
 
 /* ------------------------------------------------------------------ the menus' pictures */
 
-/** White veins of quartz over the black rock in the box (x, y, w, h), k the size of things. Each is the same every time. */
-function brockVeins(ctx, x, y, w, h, k, n) {
-  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (let q = 0; q < n; q++) {
-    let a = (hash2(q, 1, 7201) - 0.5) * 1.1 + (q % 3 ? 0.5 : -0.9), px = x + hash2(q, 2, 7201) * w * 0.8 - w * 0.1, py = y + hash2(q, 3, 7201) * h;
-    ctx.beginPath(); ctx.moveTo(px, py);
-    for (let i = 0; i < 9; i++) { a += (hash2(q, i, 7202) - 0.5) * 0.7; px += Math.cos(a) * k * 0.09; py += Math.sin(a) * k * 0.09; ctx.lineTo(px, py); }
-    ctx.strokeStyle = `rgba(232,232,226,${0.28 + 0.4 * hash2(q, 4, 7201)})`; ctx.lineWidth = Math.max(0.7, k * (0.004 + 0.008 * hash2(q, 5, 7201))); ctx.stroke();
+/** The black rock at (x, y), in stones about one unit wide: [how near the seam between two stones, 0 to 1; the stone's height, 0 to 1; white quartz in the seam, 0 to 1]. The same every time. */
+function brockStone(x, y) {
+  const i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9, ai = 0, aj = 0, ax = 0, ay = 0, bi = 0, bj = 0;
+  for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) {
+    const u = i + p, v = j + q, dx = u + 0.5 + (hash2(u, v, 7211) - 0.5) * 0.86 - x, dy = v + 0.5 + (hash2(u, v, 7212) - 0.5) * 0.86 - y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < a) { b = a; bi = ai; bj = aj; a = d; ai = u; aj = v; ax = dx; ay = dy; } else if (d < b) { b = d; bi = u; bj = v; }
   }
-  ctx.restore();
+  const pair = hash2(ai + bi, aj + bj, 7213), tilt = ax * (hash2(ai, aj, 7214) - 0.5) + ay * (hash2(ai, aj, 7215) - 0.5); // (a seam is the same seen from either stone)
+  return [clamp(1 - (b - a) * 5, 0, 1), clamp(hash2(ai, aj, 7216) * 0.7 + 0.15 + tilt * 0.9, 0, 1), pair > 0.42 ? (pair - 0.42) / 0.58 : 0];
+}
+/** Black rock with veins of white quartz over the box (x, y, w, h), its stones k wide; only: a yes or no for each place (u, v: shares of the box). */
+function brockRock(ctx, x, y, w, h, k, only) {
+  const W = Math.max(1, Math.min(600, Math.round(w * 2))), H = Math.max(1, Math.min(600, Math.round(h * 2))), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
+  for (let b = 0; b < H; b++) for (let a = 0; a < W; a++) {
+    const u = (a + 0.5) / W, v = (b + 0.5) / H; if (only && !only(u, v)) continue;
+    const [e, z, q] = brockStone(u * w / k, v * h / k), t = slabEase(0.72, 0.95, e) * q, o = (b * W + a) * 4, f = (26 + 30 * z) * (1 - 0.45 * e) * (0.92 + 0.16 * hash2(a, b, 7217));
+    d[o] = f * (1 - t) + 214 * t; d[o + 1] = f * 1.02 * (1 - t) + 216 * t; d[o + 2] = f * 1.12 * (1 - t) + 218 * t; d[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); ctx.drawImage(c, x, y, w, h);
+}
+/**
+ * Map m (generateMap's: solid rock) with its caves laid as a game with this seed and these settings lays them (brockStart), for the setup screen's picture.
+ * Only the home caverns are shown: the others are for the player to find.
+ */
+function brockLaid(m, p) {
+  const was = S, W = m.W, H = m.H, N = W * H, L = { ...m, res: new Uint8Array(N), terrain: new Uint8Array(N).fill(T_ROCK), fert: null, brock: { ...m.brock, laid: true } };
+  try {
+    S = { W, H, seed: p.seed >>> 0, settings: { rich: p.st.rich, nuke: !!p.st.nuke }, players: Array.from({ length: p.st.players }, (_, id) => ({ id })), terrain: new Uint8Array(N).fill(T_ROCK), res: new Uint8Array(N), amt: new Uint8Array(N) };
+    brockStart(m.brock);
+    const go = S.brock.homes.map((id) => S.ug.c[id - 1].y * W + S.ug.c[id - 1].x), up = S.ug.k * W; // (each home's floor, from its middle out to its walls)
+    while (go.length) { const t = go.pop(); if (t < 0 || t >= N || L.terrain[t] !== T_ROCK || S.cave[t + up] !== 1) continue; L.terrain[t] = S.terrain[t + up]; L.res[t] = S.res[t + up]; go.push(t + 1, t - 1, t + W, t - W); }
+    L.bases = m.bases.map((b) => ({ ...b, y: b.y >= H ? b.y - S.ug.k : b.y }));
+  } finally { S = was; }
+  return L;
 }
 /** The map's sketch (drawShapeThumb): four home caverns, the caves between them, some dug tunnels, the middle. */
 function brockThumb({ ctx, x0, y0, mw, mh, X, Y }) {
   const L = BROCK.big, at = (x, y) => brockTurns(x, y, L.W, L.H, true), U = Math.min(mw, mh), dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X((x + 0.5) / L.W), Y((y + 0.5) / L.H), Math.max(1, (U * r) / L.W), 0, 7); ctx.fill(); };
-  ctx.fillStyle = '#17181c'; ctx.fillRect(x0, y0, mw, mh); brockVeins(ctx, x0, y0, mw, mh, U, 16);
+  brockRock(ctx, x0, y0, mw, mh, U / 6);
   const way = (a, b) => { const p = at(...a), q = at(...b); p.forEach((u, n) => { ctx.strokeStyle = '#8d9096'; ctx.lineWidth = Math.max(1.4, U * 0.022); ctx.beginPath(); ctx.moveTo(X(u[0] / L.W), Y(u[1] / L.H)); ctx.lineTo(X(q[n][0] / L.W), Y(q[n][1] / L.H)); ctx.stroke(); }); };
   way(L.home, L.near[2]); way(L.near[2], L.far[2]); way(L.far[2], L.mid);
   for (const [x, y, r] of [...L.near, ...L.far]) for (const [a, b] of at(x, y)) dot(a, b, r, '#6f7278');
   dot(L.mid[0] - 0.5, L.mid[1] - 0.5, L.mid[2] + 1, '#a3a6ac');
   at(L.home[0], L.home[1]).forEach(([a, b], n) => { dot(a, b, L.home[2], '#b9bcc2'); dot(a, b, 3.6, PLAYER_COLORS[n] || '#fff'); });
 }
-/** The rest of the preview (flatPreview): rock with veins, and each colony's own cavern. The caves to find are not shown. */
-function brockPreview(g, m, s) {
-  const L = m.brock.four ? BROCK.big : BROCK.small, k = m.H + UG.gap;
-  g.fillStyle = '#17181c'; g.fillRect(0, 0, m.W * s, m.H * s); brockVeins(g, 0, 0, m.W * s, m.H * s, Math.min(m.W, m.H) * s, 26);
-  if (m.bases[0] && m.bases[0].y >= m.H) m.bases = m.bases.map((b) => ({ ...b, y: b.y - k })); // (this map is only for the picture)
-  brockTurns(L.home[0], L.home[1], m.W, m.H, m.brock.four).forEach(([x, y]) => { g.fillStyle = '#a6a9af'; g.beginPath(); for (let q = 0; q < 40; q++) { const a = (q / 40) * 6.283, r = L.home[2] * s * (0.93 + 0.14 * hash2(q >> 1, x, 7203)); g.lineTo((x + 0.5) * s + Math.cos(a) * r, (y + 0.5) * s + Math.sin(a) * r); } g.fill(); });
-}
+/** The rest of the flat picture (flatPreview): the black rock. */
+function brockPreview(g, m, s) { brockRock(g, 0, 0, m.W * s, m.H * s, 5 * s, (u, v) => m.terrain[((v * m.H) | 0) * m.W + ((u * m.W) | 0)] === T_ROCK); }
 /** The Biome row's swatch: gray grit below a wall of black rock, a mushroom's light. */
 function brockSwatch(ctx, w, h) {
   const g = ctx.createLinearGradient(0, h * 0.4, 0, h); g.addColorStop(0, '#5b5d63'); g.addColorStop(1, '#a5a8ad'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   for (let q = 0; q < 90; q++) { ctx.fillStyle = q % 2 ? 'rgba(40,42,48,0.35)' : 'rgba(236,236,230,0.35)'; ctx.fillRect(hash2(q, 1, 7204) * w, h * (0.42 + 0.58 * hash2(q, 2, 7204)), Math.max(1, w * 0.012), Math.max(1, w * 0.01)); }
-  ctx.fillStyle = '#17181c'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, 0); for (let q = 8; q >= 0; q--) ctx.lineTo((q / 8) * w, h * (0.4 + 0.14 * hash2(q, 3, 7204))); ctx.fill();
-  brockVeins(ctx, 0, 0, w, h * 0.42, w, 9);
+  const edge = (u) => 0.4 + 0.14 * slabNoise(u * 6, 1, 7204); brockRock(ctx, 0, 0, w, h, w / 3.2, (u, v) => v < edge(u));
   const e = brockPic('grove-1'); if (e) { const k = h * 0.62; ctx.drawImage(e.img, w * 0.66 - k / 2, h * 0.66 - k / 2, k, k); }
 }

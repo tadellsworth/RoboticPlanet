@@ -4742,7 +4742,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     colors as the flat picture), `planetSlab` stands it up, `slabFrame` adds cloud shadows, glints on the water and a pulse at each place, 20 times a
     second while it is on show (none with reduced motion). It works in slices, so the menu keeps moving. A box under `SLAB.min` pixels, or any failure, gets
     `flatPreview`, the old flat one. A biome's sheet that can't be had (the host turns a browser away after many requests) doesn't end in the flat one: another
-    sheet's grain, or plain noise, stands in under the biome's own colors (`slabGet`), and it is drawn again when the sheet comes (`slabAgain`). Test: `node tools/planet-slab-e2e.js`.
+    sheet's grain, or plain noise, stands in under the biome's own colors (`slabGet`), and it is drawn again when the sheet comes (`slabAgain`). Blackrock's caves are laid as the game will lay them (`brockLaid`,
+    js/blackrock-ui.js, which runs `brockStart` on a stand-in game), but only the home caverns are shown; its rock is `brockStone`'s. Test: `node tools/planet-slab-e2e.js`.
   - **Terrain painter** (its **Paint the terrain**, `js/painter.js`): for fun in a game of your own. The Boosts card
     closes, the game stays paused (`PNT.wasPaused`: closing it resumes unless the game was paused before Boosts opened)
     and a toolbar sits over the map: tools Rock, Clear rock, Raise, Lower, Add Ramp, Delete Ramp, a deposit of Ore,

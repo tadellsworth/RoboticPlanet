@@ -2427,6 +2427,7 @@ function previewPaint(m, p) {
   const look = biomeLook(bio) || biomeLook('desert'), mm = (look && look.mm) || {};
   const C = { ground: mm.ground || [169, 113, 74], water: mm.water || [28, 75, 93], rock: mm.rock || [74, 51, 41], ramp: mm.ramp || [235, 205, 150],
     chasm: ringShape(p.st.shape || 0) ? [7, 10, 20] : [18, 12, 10], fertile: [92, 98, 40] }; // (space: The Ring, Orbital platforms, The Graveyard, The Void Fleet) // (space, on The Ring)
+  if (m.brock) { C.ground = [176, 178, 184]; C.rock = [40, 42, 47]; } // (Blackrock: pale gray floors in coal-black rock)
   if (bio === 'seafloor') { C.chasm = mm.chasm; C.fertile = mm.fertile; } // (The Gray Sound's trenches and ooze)
   if (!look || !look.mm) { const G = biomeGround(bio); const c = G && typeof avgColor === 'function' ? avgColor(G) : null; if (c) C.ground = c; }
   // (The Gray Sound: the sea bed under dark water; its bridges, vents, hiding kelp and cave floors marked.)
@@ -2464,7 +2465,7 @@ function previewTiles(m, p) {
     if (m.stilt) stormPreview(g, m, 1); else if (m.cald) caldPreview(g, m, 1); else saltPreview(g, m, 1);
     const d = g.getImageData(0, 0, W, H).data; for (let t = 0; t < W * H; t++) if (d[t * 4 + 3]) for (let k = 0; k < 3; k++) col[t * 3 + k] = d[t * 4 + k];
   }
-  return { col, rock: P.C.rock, mixed: P.mixed || !!own };
+  return { col, rock: P.C.rock, mixed: P.mixed || !!own || !!m.brock };
 }
 
 /**
@@ -2473,11 +2474,12 @@ function previewTiles(m, p) {
  */
 function renderPreview(cv, m, p, then) {
   const [w, h] = cv.box || [cv.clientWidth, cv.clientHeight], done = () => { if (then) then(); };
-  if (PV.flat || m.brock || Math.min(w, h) < SLAB.min) { flatPreview(cv, m, p); done(); return; }
+  if (PV.flat || Math.min(w, h) < SLAB.min) { flatPreview(cv, m, p); done(); return; }
   planetSlab(cv, m, p).then(done, (e) => { console.warn('Terrafall: the planet is drawn flat.', e); flatPreview(cv, m, p); done(); });
 }
 /** The flat picture, as a minimap: levels, cliffs, water, rock, resources and the bases. */
 function flatPreview(cv, m, p) {
+  if (m.brock && !m.brock.laid) m = brockLaid(m, p); // (js/blackrock-ui.js)
   const { ctx, w, h, dpr } = fitCanvas(cv);
   const W = m.W, H = m.H, pad = w < 150 ? 1 : 8, k = Math.min((w - pad * 2) / W, (h - pad * 2) / H);
   const mw = W * k, mh = H * k, x0 = Math.round((w - mw) / 2), y0 = Math.round((h - mh) / 2);

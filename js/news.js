@@ -25,6 +25,7 @@ const NEWS = [
     ['Breach', 'On Blackrock a Tunneler can blow open the last 3 tiles of its dig at once.', 'small'],
     ['Glowing mushrooms and rivers', 'Some caves on Blackrock have Glowcaps, which Harvesters cut for Fiber, or a river to pump Water from.', 'small'],
     ['Lights on every land robot', 'Every robot and vehicle on land turns on headlights and work lamps at night and underground.', 'small'],
+    ['Blackrock on the setup screen', 'Custom Game shows Blackrock as a 3D model with your real home cavern, and its map card has a new picture.', 'small'],
     ['Blackrock behind the main menu', 'A colony in its cavern joins the scenes behind the main menu.', 'small'],
     ['A new mission: Blackrock', 'Find a cave, dig to it, collapse an enemy tunnel and destroy a fort with a Bomb Truck. It is in the War chapter.', 'small'],
   ] },
