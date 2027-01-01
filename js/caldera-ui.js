@@ -119,7 +119,7 @@ function caldMountain() {
       const y1 = Math.min(w, y + 8), img = M.ctx.getImageData(0, y, w, y1 - y);
       caldShade(img, M.H, M.M, w, w, px, y, y1, sd);
       M.ctx.putImageData(img, 0, y);
-      if ((M.y = y1) >= w) { M.done = true; M.H = M.M = M.D = null; return M; }
+      if ((M.y = y1) >= w) { const c = document.createElement('canvas'); c.width = c.height = w; c.getContext('2d').drawImage(M.cv, 0, 0); M.cv.width = M.cv.height = 1; M.cv = c; M.ctx = null; M.done = true; M.H = M.M = M.D = null; return M; } // (a copy the graphics card keeps: the one made for reading is slow to draw)
     }
   }
   return null;
@@ -311,10 +311,10 @@ function caldOver(ctx, ox, oy, z, v0, v1) {
   for (const t of G.vents) { const x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5; if (near(x, y, 4)) caldSteam(ctx, ox, oy, z, x, y, still ? 2 : S.bAt[t] ? 4 : 9, S.bAt[t] ? 0.3 : 0.42, 2.3, 0.5, white, 0.3); }
   caldRainbow(ctx, ox, oy, z);
   // The mist.
-  if (!C.mist) { C.mist = []; for (let t = 0; t < G.kind.length; t++) if (G.kind[t] === CALD_K.rim && hash2(t, 8, 3) < 0.5) C.mist.push([(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, hash2(t, 9, 3)]); }
+  if (!C.mist) { C.mist = []; for (let t = 0; t < G.kind.length; t++) if (G.kind[t] === CALD_K.rim && hash2(t, 8, 3) < 0.45) C.mist.push([(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, hash2(t, 9, 3)]); }
   const fog = wxCloud(night > 0.6 ? '92,110,122' : '206,220,216');
   for (const [x, y, h] of C.mist) { if (!near(x, y, 4)) continue; const T = still ? h * 9 : R.time * 0.11 + h * 20, s = (4.2 + 1.6 * h) * z; let own = 0; for (let j = -1; j <= 1 && !own; j++) for (let i = -1; i <= 1; i++) { const a = Math.floor(x) + i, b = Math.floor(y) + j; if (inMap(a, b) && S.bAt[tIdx(a, b)]) own = 1; } // (thin where a building stands)
-    ctx.globalAlpha = (0.31 + 0.15 * Math.sin(T * 1.3 + h * 7)) * (own ? 0.3 : 1); ctx.drawImage(fog, ox + (x + Math.sin(T) * 1.1) * z - s / 2, oy + (y + Math.cos(T * 0.7) * 0.5) * z - s * 0.36, s, s * 0.72); }
+    ctx.globalAlpha = (0.34 + 0.15 * Math.sin(T * 1.3 + h * 7)) * (own ? 0.3 : 1); ctx.drawImage(fog, ox + (x + Math.sin(T) * 1.1) * z - s / 2, oy + (y + Math.cos(T * 0.7) * 0.5) * z - s * 0.36, s, s * 0.72); }
   ctx.restore();
 }
 
