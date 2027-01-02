@@ -114,6 +114,7 @@ function jugAct(u, dt) {
   if (S.tick % 10 === u.id % 10) jugStock(u, j);
   jugPlate(u, j, dt);
   const t = u.task;
+  jugTight(u, t);
   if (j.m && !(t && t.type === 'repair')) j.m = 0;
   if (t && t.type === 'repair') { jugMend(u, j, t, dt); return true; }
   if (t && ['garrison', 'topup', 'loot', 'board', 'refill'].includes(t.type)) { cancelTask(u); u.path = null; }
@@ -125,6 +126,31 @@ function jugAct(u, dt) {
   if (nx !== undefined && Math.abs(wrapAngle(u.face - j.h)) > JUGG.stand) { u.vel = 0; return true; }
   if (!u.task && !u.fight) { jugHome(u, j, dt); return true; }
   return false;
+}
+
+/**
+ * Sent somewhere by its player: can it get there? If not, u.tk is 1, and its commander counts without it (agOnFlag, cmdOff). If only a narrow tunnel keeps
+ * it from there it says where, once every five minutes at most (u.ts).
+ */
+function jugTight(u, t) {
+  if (u.tk && !(t && t.type === 'hold')) delete u.tk;
+  if (!S.ug || !t || t.type !== 'hold' || (u.path && u.path.length > 1) || u.fight || S.tick % 30 !== u.id % 30 || (u.tl || 0) > S.time || S.players[u.owner].ai) return;
+  const r = rallyById(t.rally); if (!r) return;
+  const i = Math.floor(u.tk ? r.x : t.cx ?? r.x), j = Math.floor(u.tk ? r.y : t.cy ?? r.y);
+  if (!inMap(i, j)) return;
+  if (dist2(i + 0.5, j + 0.5, u.x, u.y) < 9) { delete u.tk; return; }
+  u.tl = S.time + 15;
+  const s = agSpot(i, j, 1) || [i, j];
+  if (findPath(Math.floor(u.x), Math.floor(u.y), s[0], s[1], undefined, routeOpts(u))) { delete u.tk; return; }
+  u.tk = 1;
+  jugNarrow(u, s[0], s[1], 300);
+}
+/** Giant u was sent to (i, j) and can't get there: if a narrow tunnel is all that stops it, its player is told where, once in `gap` s at most. */
+function jugNarrow(u, i, j, gap) {
+  if (!S.ug || (u.ts || 0) > S.time || S.players[u.owner].ai) return;
+  const at = wkTight(u, i, j); if (at < 0) return;
+  u.ts = S.time + gap;
+  postMsg(u.owner, `Your ${BOTS[u.type].name} doesn't fit: the tunnel is one tile wide here. Bore a second one right beside it.`, at % S.W, (at / S.W) | 0, 'warn');
 }
 
 /**

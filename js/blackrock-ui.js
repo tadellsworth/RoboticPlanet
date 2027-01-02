@@ -224,7 +224,7 @@ function btruckRing(ctx, ox, oy, z) {
 /** What it is doing (its panel), its buttons there, and what they do: Detonate asks once more. */
 function btruckActivity(u) { return u.task && u.task.type === 'park' ? 'Driving where you sent it' : 'Waiting: right-click ground to drive it'; }
 function btruckButtons() {
-  return `<div class="actions"><button class="btn primary danger-glow" id="sh-boom">Detonate</button></div><p class="hint">The green ring shows the blast: ${BTRUCK.radius} tiles, your own side too. Right-click to drive it. It fits only through extra large tunnels, and goes off if it is destroyed.</p>`;
+  return `<div class="actions"><button class="btn primary danger-glow" id="sh-boom">Detonate</button></div><p class="hint">The green ring shows the blast: ${BTRUCK.radius} tiles, your own side too. Right-click to drive it. It fits only through tunnels two tiles wide, and goes off if it is destroyed.</p>`;
 }
 function btruckBind(u) {
   const b = $('sh-boom'); if (!b) return;

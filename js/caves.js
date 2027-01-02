@@ -569,6 +569,30 @@ function wkAt(t) {
 }
 /** Is tile t the floor of a dug tunnel (not of a cave)? */
 function wkOn(t) { return !!S.ug && t >= ugTop() * S.W && S.cave[t] > 2; }
+/**
+ * Has tile t of a normal tunnel room for a big robot (an Ironback, an Earthshaker, a Warhead Hauler)? It is part of 2 by 2 open tiles (tunnels dug
+ * side by side, or along a cave, are as good as an extra large one), or a gap one tile long between two such places.
+ */
+function wkRoomy(t) {
+  const W = S.W, x = t % W;
+  return wkSquare(t) || (x > 0 && x < W - 1 && wkSquare(t - 1) && wkSquare(t + 1)) || (wkSquare(t - W) && wkSquare(t + W));
+}
+/** Is tile t of the caves part of 2 by 2 open tiles? */
+function wkSquare(t) {
+  const W = S.W, x = t % W, open = (v) => S.terrain[v] === T_GROUND && S.cave[v] > 0 && S.cave[v] !== 2;
+  if (!open(t)) return false;
+  for (const dx of [-1, 1]) { if (x + dx < 0 || x + dx >= W || !open(t + dx)) continue; for (const dy of [-W, W]) if (open(t + dy) && open(t + dy + dx)) return true; }
+  return false;
+}
+/** The first tile on big robot u's way to (i, j) that is too narrow for it, if that is all that keeps it from there; or -1. */
+function wkTight(u, i, j) {
+  if (!S.ug) return -1;
+  const o = routeOpts(u); if (!o.noTun) return -1;
+  o.noTun = false;
+  const p = findPath(Math.floor(u.x), Math.floor(u.y), i, j, undefined, o);
+  for (const t of p || []) if (S.cave[t] === 3 && !wkRoomy(t)) return t;
+  return -1;
+}
 /** Does colony p know of dug tunnel T? */
 function wkKnows(p, T) { return p >= 0 && (teamOf(p) === teamOf(T.o) || !!((T.kn || 0) & (1 << p))); }
 /** The last step of tunnel T that a cave-in can close: short of the cave or portal at its end, or its dead end (T.st). */

@@ -18,6 +18,10 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
+  { at: '2027-01-02', when: 'January 2', title: 'Wide tunnels and smarter commanders', items: [
+    ['Big robots fit wide passages', 'Ironbacks, Earthshakers and Warhead Haulers now drive through normal tunnels dug side by side. If one doesn\'t fit, a message shows the narrow spot.', 'small'],
+    ['Smarter commanders', 'They wait for robots under repair, use the quickest Repair Station, and after a failed attack they repair fully before trying again.', 'small'],
+  ] },
   { at: '2027-01-01', when: 'January 1', title: 'Blackrock, a war under the ground', items: [
     ['A new map: Blackrock', 'Each colony, two to four, starts sealed in its own cavern under the ground. Survey the rock to find hidden caves, dig to them, and stop your rivals from digging to you.', { card: 'blackrock', name: 'Blackrock', line: 'A war under the ground, with no surface' }],
     ['Darkness and Work Lights on Blackrock', 'New games on Blackrock are dark: you see only what your side lights. A cheap Work Light keeps 7 tiles lit, in the color you choose.', 'small'],

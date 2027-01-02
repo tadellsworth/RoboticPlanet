@@ -3284,7 +3284,7 @@ const MISSIONS = [
       'A <b>Core Works</b> (Defend tab) turns the core, 40 Alloy and 20 Chips into an <b>Earthshaker</b> in four minutes.',
       'It <b>slams the ground</b> by itself when enemies are close: every enemy robot within 3 tiles is hurt and can\'t move for 3 seconds. It walks straight through Walls.',
       '<b>Railgunners</b>, Torches, Mortar Pits and Missiles hurt it badly. Small arms do about a third of their damage.',
-      'One to a colony. It fills 6 places under the robot limit and fits only through extra large tunnels.',
+      'One to a colony. It fills 6 places under the robot limit and fits only through tunnels two tiles wide.',
     ],
     mode: 'versus', seed: 7718, size: 1, rough: 1, rich: 3, biome: 'desert', shape: 0, style: 'balanced', caves: true,
     rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 0],

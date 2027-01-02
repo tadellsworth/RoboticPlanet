@@ -250,7 +250,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         } else if (!canStep(cur, nt)) continue;
         if (ov && road[nt] && over[nt] && nt !== goal) { overpass(cur, nt, _DIRS[d], wall); continue; }
       }
-      if (big && S.cave[nt] === 3) continue; // (too big for a tunnel that is not extra large)
+      if (big && S.cave[nt] === 3 && !wkRoomy(nt)) continue; // (too big for a tunnel one tile wide)
       if (safe && shut(cur, nt)) continue;
       const far = d < 4 ? 1 : 1.4142;
       let ng = gc + far * ((oneWay ? costOf(cur, dx, dy) : cc) + (tcS[nt] === gen ? tc[nt] : costOf(nt, dx, dy))) * 0.5 + wall;

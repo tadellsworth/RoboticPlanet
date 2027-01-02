@@ -50,7 +50,7 @@ function brockBeside(b) {
 function updateBombtruck(u, dt) {
   const t = u.task; u.bat = 100;
   if (!t || t.type !== 'park') { u.task = null; u.path = null; u.vel = 0; u.drive = 0; return; }
-  if (!t.go) { t.go = 1; if (!goTo(u, t.i, t.j)) { u.task = null; postMsg(u.owner, 'The Warhead Hauler can\'t get there. It needs an extra large tunnel.', t.i, t.j, 'warn'); return; } }
+  if (!t.go) { t.go = 1; if (!goTo(u, t.i, t.j)) { const at = wkTight(u, t.i, t.j); u.task = null; postMsg(u.owner, at < 0 ? 'The Warhead Hauler can\'t get there.' : 'The Warhead Hauler doesn\'t fit: the tunnel is one tile wide here. Bore a second one right beside it.', at < 0 ? t.i : at % S.W, at < 0 ? t.j : (at / S.W) | 0, 'warn'); return; } }
   if (!u.path || moveAlong(u, dt)) { u.task = null; u.path = null; u.vel = 0; }
 }
 /** ORDERS.detonate: '' or why not. */

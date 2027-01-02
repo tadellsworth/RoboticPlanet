@@ -4104,9 +4104,9 @@ function resumeAfterRepair(u) {
   else if (r.type === 'hold' && rallyById(r.rally)) u.task = { type: 'hold', rally: r.rally, slot: r.slot };
 }
 
-/** Send robot u to the nearest Repair Station. */
-function goRepair(u) {
-  const c = findRepair(u);
+/** Send robot u to the nearest Repair Station, or to station `at`. */
+function goRepair(u, at) {
+  const c = at || findRepair(u);
   if (!c) return false;
   if (isArmy(u)) {
     exitBuilding(u);
@@ -14900,6 +14900,7 @@ function orderMove(owner, ids, i, j, result, follow = 0) {
   const armed = orderable(owner, ids).filter((u) => botArmed(u));
   const known = { us: armed, ways: [], shut: [] }, bots = armed.filter((u) => armyOrderRoute(u, i, j, follow && armyInRange(u, getE(follow)), known));
   if (result) result.blocked = armed.length - bots.length;
+  if (S.ug && bots.length < armed.length) for (const u of armed) if (BOTS[u.type].jugg && !bots.includes(u) && typeof jugNarrow === 'function') jugNarrow(u, i, j, 3);
   if (!bots.length) return 0;
   let r = S.rallies.find((q) => q.owner === owner && !q.grp && !q.target && !q.raid && !q.first && !q.safe &&
     (q.follow || 0) === follow && Math.floor(q.x) === i && Math.floor(q.y) === j);
@@ -15441,8 +15442,8 @@ function agFlag(g) {
   return r;
 }
 
-/** Group g's units on its flag (not off reloading or recharging, nor waiting to set off). */
-function agOnFlag(us, r) { return us.filter((u) => u.task && u.task.type === 'hold' && u.task.rally === r.id && u.task.phase !== 'recharge' && !u.task.wait); }
+/** Group g's units on its flag (not off reloading or recharging, nor waiting to set off, nor a giant a narrow tunnel keeps from it: jugTight). */
+function agOnFlag(us, r) { return us.filter((u) => !u.tk && u.task && u.task.type === 'hold' && u.task.rally === r.id && u.task.phase !== 'recharge' && !u.task.wait); }
 
 /**
  * Patrol and Attack: the flag stands at point g.ord.at; once most of the group is there and nothing is fighting (with
@@ -16717,20 +16718,36 @@ function cmdPlaces(us, x, y, dir, wide = 0, march = false) {
  * left): their commander counts without them, it doesn't wait for Plate. 0 with Titanium off.
  */
 function cmdOff(us) {
-  if (!advOn()) return 0;
   let n = 0;
-  for (const u of us) if (u.task && u.task.plate) n++;
+  for (const u of us) if (u.tk || (u.task && u.task.plate && advOn())) n++; // (tk: a giant that can't get to them, js/juggernaut.js)
   return Math.min(n, Math.max(0, us.length - 1));
 }
 
+/**
+ * The Repair Station that has army robot u back at (x, y) soonest: the walk there and on to (x, y) as the ground goes, and the wait for those before it.
+ * Null: none it can get to. `F` keeps the walks worked out (by station) for the others asked about at the same time.
+ */
+function cmdRepairAt(u, x, y, F) {
+  let best = null, bs = Infinity; const z = botZone(u), a = cmdTileOf(u.x, u.y), c = cmdTileOf(x, y);
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].repair || repairDry(b) || evacuated(b) || S.zone[tIdx(b.x, b.y)] !== z) continue;
+    let D = F.get(b.id); if (!D) { const s = agSpot(b.x, b.y, 1); D = s ? cmdFlood(cmdWays().m, [[tIdx(s[0], s[1]), 0]]) : null; F.set(b.id, D || []); }
+    const far = (t) => (D && D[t] < 65535 ? D[t] / 5 : 400); let hp = 0;
+    for (const v of S.bots) if (v !== u && !v.dead && (v.inside === b.id || (v.task && v.task.type === 'repair' && v.task.bld === b.id))) hp += v.maxHp - v.hp;
+    const R = BDEFS[b.type].repair, s = (far(a) + far(c)) / BOTS[u.type].speed + hp / (R.rate * R.slots * S.players[b.owner].mult);
+    if (s < bs) { bs = s; best = b; }
+  }
+  return best;
+}
 /** Robots of g's low on health or Ammo go to be mended and to reload, `cap` of them away at once at most. */
 function cmdCare(g, r, us, cap, hp, ammo) {
   let away = us.filter((u) => agAwayReload(g, u) || (u.task && (u.task.type === 'repair' || u.task.plate))).length;
   const on = agOnFlag(us, r).filter((u) => !u.fight && !(S.time - (u.hurtT ?? -99) < 3));
+  const F = new Map();
   for (const u of on.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.id - b.id)) {
     if (away >= cap) return;
     const slot = u.task.slot;
-    if (u.hp < u.maxHp * hp && findRepair(u) && goRepair(u)) { u.resume = { type: 'hold', rally: r.id, slot }; away++; continue; }
+    if (u.hp < u.maxHp * hp && findRepair(u) && goRepair(u, cmdRepairAt(u, r.x, r.y, F))) { u.resume = { type: 'hold', rally: r.id, slot }; away++; continue; }
     if (agAmmoFrac(u) >= ammo && (u.bat ?? 100) > 40) continue;
     if (botTank(u.type, u.owner)) { const f = fuelPoint(u); if (!f) continue; u.resume = { type: 'hold', rally: r.id, slot }; u.task = { type: 'refill', bld: f.id }; } else { if (!ammoNear(u) && (u.bat ?? 100) > 40) continue; u.task.phase = 'recharge'; u.task.forAmmo = (u.bat ?? 100) > 40; u.task.target = 0; delete u.task.go; }
     u.path = null; away++;
@@ -16745,6 +16762,12 @@ function cmdAgainst(g, way) {
   const T = cmdAim(g), f = cmdFoesAt(g.owner, T.x, T.y, CMD.near);
   let guns = way.risk;
   if (T.b && T.b.garrison && BDEFS[T.b.type].mil) { const inn = Math.max(0, T.b.garrison.length - (BDEFS[T.b.type].slots || 0)); f.n += inn; f.p += inn * 0.9; }
+  for (const b of S.buildings) { // (and most of those inside the Outposts, Keeps and Barracks round it: they come out to help. Its panel says how many are in there)
+    if (b.dead || !b.built || b === T.b || !b.garrison || !b.garrison.length || !BDEFS[b.type].mil || BDEFS[b.type].bunker || b.owner === g.owner || !foes(b.owner, g.owner) || dist2(b.x + 0.5, b.y + 0.5, T.x, T.y) > sq(CMD.near) || !ugSame(b.y, T.y) || !staffSees(g.owner, b)) continue;
+    const inn = Math.max(0, b.garrison.length - (BDEFS[b.type].slots || 0)); f.n += inn; f.p += inn * CMD.inside;
+  }
+  const was = g.ord && g.ord.met, left = was ? was[0] * Math.max(0, 1 - (S.time - was[1]) / CMD.forget) : 0; // (those it met at its last attack are likely still about, out of sight or not)
+  if (left > f.p) { f.n = Math.max(f.n, Math.round(left)); f.p = left; }
   return { n: f.n, p: f.p, guns };
 }
 
@@ -16822,18 +16845,21 @@ function cmdPush(g, r, us) {
     if (S.time - o.t > 1 && S.time - (o.mT || 0) > 20 && cmdFoesAt(g.owner, M[0], M[1], 7).n === 0) { o.mT = S.time; const cov = gunCovers(g.owner, tIdx(o.m[0], o.m[1])), m = cov || cmdNearer(g, o.m, T) ? cmdMuster(g, us, T.x, T.y) : null; if (m && (cov || dist(m[0], m[1], T.x, T.y) + CMD.haul.up <= dist(o.m[0], o.m[1], T.x, T.y))) { o.m = m; delete o.wyT; } const q = staffMeet(g, us, o.m); if (q) { o.m = q; delete o.wyT; } }
     for (const u of on) { delete u.task.go; delete u.task.jn; }
     cmdFormUp(g, r, on, M[0], M[1], dirT);
-    cmdCare(g, r, us, cmdFoesAt(g.owner, M[0], M[1], CMD.haul.foe).n ? Math.max(2, Math.ceil(us.length * CMD.haul.part)) : us.length, K.mend, 0.75); // (enemies near: most of them stay to fight)
+    const beat = (o.more || 1) > 1 && (o.n || 0) > 0; // (thrown back: it mends them well, and waits longer for them all)
+    cmdCare(g, r, us, cmdFoesAt(g.owner, M[0], M[1], CMD.haul.foe).n ? Math.max(2, Math.ceil(us.length * CMD.haul.part)) : us.length, beat ? Math.max(K.mend, CMD.worn[2]) : K.mend, 0.75); // (enemies near: most of them stay to fight)
     const here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25 && botArmed(u)), wait = S.time - o.t, coming = agMembers(g).filter((u) => u.grpNew).length; // (those already marching up are in us)
     const all = us.length - cmdOff(us) + (wait < CMD.recruit ? coming : 0); // (those off for Plate come after: cmdOff)
     // (most of them there, and the rest close behind: they needn't all stand and wait, if those there would do by themselves)
-    const E = CMD.early, soon = here.length < all * 0.95 && here.length >= 3 && here.length >= all * E.part && wait >= 2;
-    if (!soon && (here.length < all * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < 2)) { if (S.time - (o.wyT ?? -99) >= CMD.relook) cmdMean(g, cmdWayIn(g, cmdArmed(us), o.m)); cmdSay(o, us.some((u) => u.task && ['repair', 'refill'].includes(u.task.type) && !u.task.plate) || us.some((u) => agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all); return M; }
+    const E = CMD.early, slow = CMD.straggle * (beat ? CMD.worn[3] : 1), soon = !beat && here.length < all * 0.95 && here.length >= 3 && here.length >= all * E.part && wait >= 2;
+    // (a part of it, with the rest still being mended or on their way: it goes only if it would do by itself, the fewer of them the surer; in `full` s it goes with those it has)
+    const thin = here.length < all * 0.9 && wait < E.full ? Math.max(E.odds, 1 + E.thin * (1 - here.length / all)) : soon ? E.odds : 1;
+    if (!soon && (here.length < all * (wait < slow ? 0.95 : wait < slow * 2 ? 0.7 : 0.5) || wait < 2)) { if (S.time - (o.wyT ?? -99) >= CMD.relook) cmdMean(g, cmdWayIn(g, cmdArmed(us), o.m)); cmdSay(o, us.some((u) => u.task && ['repair', 'refill'].includes(u.task.type) && !u.task.plate) || us.some((u) => agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all); return M; }
     if ((o.lookT || 0) > S.time) return M;
     if (S.ls && (stormHolds(T.x, T.y) || stormHolds(M[0], M[1]))) { cmdSay(o, 'storm'); o.lookT = S.time + 2; return M; } // (Local storms: it waits for one to blow over)
     o.lookT = S.time + CMD.look;
-    const J = staffJoint(g, cmdStrength(here)), mine = cmdStrength(here) + (J ? J.p : 0), held = staffHold(g), needs = (f, risk) => Math.max((f.p * K.odds + risk * K.guns) * (o.more || 1) * (soon ? E.odds : 1), held);
+    const J = staffJoint(g, cmdStrength(here)), mine = cmdStrength(here) + (J ? J.p : 0), held = staffHold(g), needs = (f, risk, sure) => Math.max((f.p * K.odds + risk * K.guns) * (o.more || 1) * (sure ? 1 : thin), held), hold = () => cmdSay(o, us.some((u) => (u.task && ['repair', 'refill'].includes(u.task.type)) || agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all);
     // (not enough for the way it found a moment ago: no new search for one yet, they are dear)
-    if (o.wT && S.time - o.wT < CMD.relook) { const f = cmdAgainst(g, { risk: o.wr }); if (mine < needs(f, o.wr)) { cmdNeed(us, needs(f, o.wr), f, o.wr * K.guns); if (o.say === 'more') cmdSay(o, 'more', here.length, f.n); else if (o.say !== 'gun') cmdSay(o, f.n ? 'more' : 'gun', here.length, f.n || o.wr); return M; } }
+    if (o.wT && S.time - o.wT < CMD.relook) { const f = cmdAgainst(g, { risk: o.wr }); if (mine < needs(f, o.wr)) { if (thin > 1 && cmdStrength(us.filter((u) => !u.tk)) >= needs(f, o.wr, true)) { hold(); return M; } cmdNeed(us, needs(f, o.wr), f, o.wr * K.guns); if (o.say === 'more') cmdSay(o, 'more', here.length, f.n); else if (o.say !== 'gun') cmdSay(o, f.n ? 'more' : 'gun', here.length, f.n || o.wr); return M; } }
     const by = o.dr ? null : staffWay(g); if (by) { o.a = by.a; o.way = by.way; o.sub = by.sub; } // (as if it meant to go that way: another has to be clearly better. Made to take it, they lost more)
     let w = cmdWayIn(g, here, o.m);
     if (!w) { // (the spot they gather at can be shut in, by their own buildings and a cliff: is there a way from where one of them stands?)
@@ -16845,6 +16871,7 @@ function cmdPush(g, r, us) {
     const f = cmdAgainst(g, w), need = needs(f, w.risk);
     o.wT = S.time; o.wr = w.risk;
     if (mine < need) {
+      if (thin > 1 && cmdStrength(us.filter((u) => !u.tk)) >= needs(f, w.risk, true)) { hold(); return M; } // (all of them would do: it waits for them)
       cmdNeed(us, need, f, w.risk * K.guns);
       if (f.n && f.p * K.odds * (o.more || 1) > mine * 0.6) cmdSay(o, 'more', here.length, f.n); else cmdSay(o, 'gun', here.length, Math.max(w.risk + f.p, held / K.guns / (o.more || 1)));
       return M;
@@ -16872,6 +16899,7 @@ function cmdPush(g, r, us) {
   let gp = 0; for (const b of gunsUp) gp += cmdGunPow(b);
   const mine = cmdStrength(gone) + staffBeside(g, at), theirs = fT.p + gp * 0.6;
   const dry = go.filter((u) => !botArmed(u)).length;
+  if (!o.mx || fT.p >= o.mx[0] || S.time - o.mx[1] > CMD.met) o.mx = [Math.round(fT.p * 10) / 10, S.time]; // (the most it has met of late: cmdBack keeps it)
   if (o.ph !== 'keep' || fT.n) {
     if (theirs > 0.5 && mine < theirs * K.out && (S.time - o.t > 2 || o.ph === 'strike')) { cmdBack(g, r, us, fT.n > gone.length ? 'back' : 'hurt', gone.length, fT.n); return M; }
     if (o.ph === 'strike' && gone.length && dry * 2 > gone.length) { cmdBack(g, r, us, 'dry'); return M; }
@@ -16910,7 +16938,8 @@ function cmdPush(g, r, us) {
   if (o.ph === 'strike' && o.sub && (() => { const b = getE(o.sub); return !b || b.dead || !foes(b.owner, g.owner) || !gunReach(b); })() && fT.p < mine * 0.3 && go.length) {
     let hp = 0, am = 0; for (const u of go) { hp += u.hp / u.maxHp; am += agAmmoFrac(u); }
     const c = cmdTile(g.owner, at.x, at.y, S.zone[tIdx(Math.floor(at.x), Math.floor(at.y))], false, 3), w = c && cmdWayIn(g, go, c);
-    if (w && Math.min(hp, am * 1.3) / go.length >= CMD.again && cmdAgainst(g, w).p * K.odds + w.risk * K.guns <= mine) { cmdTakeWay(g, w); marchTogether(go); return [at.x, at.y]; }
+    if (w && Math.min(hp, am * 1.3) / go.length >= CMD.again && (cmdAgainst(g, w).p * K.odds + w.risk * K.guns) * (mine < (o.p0 || 0) * CMD.worn[0] ? CMD.worn[1] : 1) <= mine) { // (worn down since it set off: only at what is easy for it)
+      cmdTakeWay(g, w); marchTogether(go); return [at.x, at.y]; }
     cmdBack(g, r, us, 'dry'); return M;
   }
   let X = cmdNext(g, go.length ? go : gone, T);
@@ -17073,6 +17102,9 @@ function cmdBack(g, r, us, say, a, b) {
   const M = agPt(o.m);
   if (o.ph === 'strike' && o.a && say !== 'dry') { (o.bad = (o.bad || []).filter((q) => q[2] > S.time)).push([o.a[0], o.a[1], S.time + CMD.forget]); if (o.bad.length > 6) o.bad.shift(); o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); }
   else if (o.ph === 'go' && o.dw === 1) o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); // (stopped on the path drawn: more of them next time, and what guards the path is counted then: cmdWaySteps)
+  else if (o.ph === 'strike' && say === 'dry' && off.length && cmdStrength(off) < (o.p0 || 0) * CMD.worn[0]) o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); // (home to mend after a costly attack: surer next time)
+  if (o.ph === 'strike' && o.mx && o.mx[0] > 0) o.met = [o.mx[0], S.time]; // (what threw it back: counted next time, seen or not, cmdAgainst)
+  delete o.mx;
   cmdPhase(g, 'back'); cmdSay(o, say, a, b); o.tg = 0;
   for (const u of us) { if (!u.task || u.task.type !== 'hold' || u.task.rally !== r.id || !u.task.go) continue; delete u.task.go; u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; u.rc = 0; }
   cmdTell(g, 'back', say === 'dry' ? 'they fall back to repair and reload before the next attack.' : say === 'trap' ? 'too many new enemy guns on the way. They fall back.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to regroup.` : 'losing the fight. They fall back to regroup.', M[0], M[1], say === 'dry' ? 'info' : 'warn');
