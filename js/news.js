@@ -21,6 +21,8 @@ const NEWS = [
   { at: '2027-01-01', when: 'January 1', title: 'Blackrock, a war under the ground', items: [
     ['A new map: Blackrock', 'Each colony, two to four, starts sealed in its own cavern under the ground. Survey the rock to find hidden caves, dig to them, and stop your rivals from digging to you.', { card: 'blackrock', name: 'Blackrock', line: 'A war under the ground, with no surface' }],
     ['Darkness and Work Lights on Blackrock', 'New games on Blackrock are dark: you see only what your side lights. A cheap Work Light keeps 7 tiles lit, in the color you choose.', 'small'],
+    ['Blackrock: a brighter Underway', 'The Underway was almost black on Blackrock. Work Lights now light it well, and U switches between the caves and the Underway.', 'small'],
+    ['Smoother with fog of war', 'Fog of war is faster to draw, and Graphics: Auto now lowers the sharpness when your graphics chip can\'t keep up.', 'small'],
     ['Seismic Charges', 'A new mine for Blackrock. When an enemy digs within 7 tiles of it, the end of their tunnel collapses with the Tunneler inside.', 'small'],
     ['Work Lights need no road', 'A Work Light is now paid from storage and built without a road to it.', 'small'],
     ['New names: Warhead Hauler and Warhead Bunker', 'The Bomb Truck is now the Warhead Hauler. The Bomb Truck Garage that builds it is now the Warhead Bunker.', 'small'],

@@ -7,6 +7,7 @@
 const FOGX = {
   rgb: [7, 10, 16], black: 1, dim: 0.52, cave: 0.72, // how dark: never seen, seen before, never seen in the caves (their shape is known once they're found)
   under: 0.6, deep: 0.9, // Blackrock's dark (brockDark): seen before, never seen
+  big: 6, // the softened picture's pixels a block (fogBig)
   look: 0.25, hz: 15, fade: 5, // s between two looks, times a second the picture is made, how fast it clears and closes
 };
 const FOGV = { of: null, w: 0, h: 0, goal: null, cur: null, c: null, img: null, lookAt: -9, at: -9 };
@@ -48,9 +49,22 @@ function fogPicture() {
   if (T - V.at >= 1 / FOGX.hz || T < V.at) {
     const q = V.at < 0 ? 1 : Math.min(1, Math.max(0, T - V.at) * FOGX.fade), D = V.img.data, [r, g, b] = FOGX.rgb; V.at = T;
     for (let k = 0, o = 0; k < V.goal.length; k++, o += 4) { const v = (V.cur[k] += (V.goal[k] - V.cur[k]) * q); D[o] = r; D[o + 1] = g; D[o + 2] = b; D[o + 3] = v * 255; }
-    V.c.getContext('2d').putImageData(V.img, 0, 0);
+    V.c.getContext('2d').putImageData(V.img, 0, 0); V.made = (V.made || 0) + 1;
   }
   return V.c;
+}
+/**
+ * The same picture FOGX.big times as large, its edges rounded, made again only when it changes: laid over the screen it then needs just
+ * the plain stretching. (Stretched straight from a pixel a block with the best smoothing, every frame, the fog took up to half of a frame's painting.)
+ */
+function fogBig(c) {
+  const V = FOGV, n = FOGX.big; let B = V.big;
+  if (!B || B.width !== c.width * n || B.height !== c.height * n) { B = V.big = document.createElement('canvas'); B.width = c.width * n; B.height = c.height * n; V.bigOf = -1; }
+  if (V.bigOf !== V.made) {
+    V.bigOf = V.made; const x = B.getContext('2d'), top = Math.ceil(S.H / fogBlock()); x.globalCompositeOperation = 'copy'; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    for (const [y, h] of [[0, top], [top, c.height - top]]) if (h > 0) { x.save(); x.beginPath(); x.rect(0, y * n, B.width, h * n); x.clip(); x.drawImage(c, 0, y, c.width, h, 0, y * n, B.width, h * n); x.restore(); } // (the surface's rows and the caves' apart)
+  }
+  return B;
 }
 /** The dark over the map, on the level in view; then what is drawn on the map for this player alone, over it. */
 function drawFog(ctx, ox, oy, z, v0, v1) {
@@ -59,11 +73,11 @@ function drawFog(ctx, ox, oy, z, v0, v1) {
   if (rows > 0) {
     ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.beginPath(); ctx.rect(ox, oy + (below ? S.H : 0) * z, S.W * z, ((below ? mapRows() : S.H) - (below ? S.H : 0)) * z); ctx.clip();
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(c, 0, y0, c.width, rows, ox, oy + y0 * b * z, c.width * b * z, rows * b * z);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; const B = fogBig(c), n = FOGX.big;
+    ctx.drawImage(B, 0, y0 * n, B.width, rows * n, ox, oy + y0 * b * z, c.width * b * z, rows * b * z);
     ctx.restore();
   }
-  if (S.brock && S.brock.dk && below) { ctx.fillStyle = `rgba(${FOGX.rgb.join(',')},${FOGX.deep})`; for (const q of ugPast(ox, oy, z, 0)) ctx.fillRect(...q); } // (Blackrock: the rock past the map is as dark)
+  if (S.brock && S.brock.dk && below) { ctx.fillStyle = `rgba(${FOGX.rgb.join(',')},${FOGX.deep})`; const end = dlTop() ? oy + dlTop() * z : 1e9; for (const [x, y, w, h] of ugPast(ox, oy, z, 0)) if (y < end) ctx.fillRect(x, y, w, Math.min(h, end - y)); } // (Blackrock: the rock past the caves is as dark; not the Underway's rows below them, which have the fog's own dark)
   if (typeof warmapGround === 'function') warmapGround(ctx, ox, oy, z);
   if (R.mode === 'aim') drawAim(ctx, ox, oy, z);
 }

@@ -639,7 +639,7 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   Geode*, and How to play. The numbers are the plan's. Its animals are in too, Dec 26 2026: the owner's picks of three looks each
   (https://claude.ai/artifact/4bgaLMi9JPquinEB1msPF6), **A, Silk Moth** and **A, Glass Crab**. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **Emerald Caldera.** In the game since December 31, 2026: README, *Emerald Caldera*, and How to play. Left for later: rivals that build Thermal Plants
-  on the rim, and a scene of it behind the main menu.
+  on the rim.
 - **The Salt Mirror.** A white salt flat under an inch of water that reflects the sky and the Ring. Nothing to hide behind. Every robot leaves a
   trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
   **Built, Dec 26 2026** ("Do sky mirror, and your recs for the rest", to the plan page, https://claude.ai/artifact/Sb9r3nWVZ4PiGVgvWkzefr). The rules as they are
@@ -647,8 +647,6 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   and their trails are not. Its two animals are in too ("do salt flamingo
   and salt shrimp", from https://claude.ai/artifact/RNot4Ec1qrZrHJFvma6bKw): flamingos that fly up when any robot comes near, even a hidden one, and shrimp in
   the brine. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
-- **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
-  without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
 - **Stormhold** (the owner's idea, Dec 27 2026; built Dec 28 and 29, look A, Slate Storm): README, *Stormhold*, and How to play. Plan page: https://claude.ai/artifact/CE9yAucqsN77PoYQRRyNb4.
   Open: seabirds and a whale (the owner picks their looks).
 - **Blackrock** (the owner's idea, Dec 30 2026; built, look A, White Vein): README, *Blackrock*, and How to play. Plan page: https://claude.ai/artifact/9SrHiV5CfLiugzEJDEQU75. The dark and the Work Light came Jan 1 2027 (look B of three, https://claude.ai/artifact/R7vTtniL5kC2eRVG3HWka9; six colors, warm white first). Saved for later: gas pockets a dig can open, old vaults to find.

@@ -969,6 +969,9 @@ function resizeRender() {
  * the simulation mostly (fw.other). Frames that come at a steady beat with little of it spent working are
  * being held there by the screen or a power-saving mode (an iPhone in Low Power Mode draws 30 a second), and
  * a game at 3× speed is slow in its simulation: a smaller picture helps neither, so those are left alone.
+ * A graphics chip with too much to paint keeps a steady, slow beat as well, with as little work in the scripts: which of the two
+ * it is can only be tried. The picture is made smaller once (fw.probe); frames that come clearly sooner show it was the chip, and it
+ * stays so; else it is put back, and the beat is taken for the screen's (fw.beat) until frames come faster, or much slower, than that.
  * A step back up that has to be undone straight away waits twice as long before it's tried again.
  * High and Ultra (gfx().quick) start higher, so they come down sooner and from further: once most frames of a second
  * and a half have been slow (not one long one) rather than after 120 frames, two steps at once when frames come under
@@ -987,7 +990,19 @@ function watchFrameRate(ms) {
   const avg = fw.sum / fw.n, dev = Math.sqrt(Math.max(0, fw.sq / fw.n - avg * avg)), draw = fw.draw / fw.n, other = fw.other / fw.n;
   fw.n = fw.sum = fw.sq = fw.draw = fw.other = fw.late = 0;
   fw.win = (fw.win || 0) + 1;
-  const held = dev < 1.5 && draw + other < avg * 0.5; // a steady beat the game isn't filling
+  if (fw.probe) { // (a smaller picture was tried against a steady slow beat)
+    const p = fw.probe; fw.probe = null;
+    if (avg > p.avg * 0.85) { fw.beat = p.avg; R.budget = p.budget; fw.good = 0; resizeRender(); return; }
+  }
+  if (fw.beat && (avg < fw.beat * 0.85 || avg > fw.beat * 1.25)) fw.beat = 0;
+  const even = dev < avg * 0.12 && draw + other < avg * 0.5; // a steady beat the game isn't filling
+  if (even && avg > 22 && !fw.beat && R.dpr > 1.05) {
+    const back = fw.win - fw.upAt <= 3; fw.good = 0; // (the last step up was too much: just that one is undone)
+    if (back) fw.wait = Math.min(80, fw.wait * 2); else fw.probe = { avg, budget: R.budget || 0 };
+    R.budget = Math.max(R.w * R.h, R.w * R.h * R.dpr * R.dpr * (back ? 0.6 : 0.36)); // (two steps to try it: a screen shows frames only on its own beat, so one may not be seen)
+    resizeRender(); return;
+  }
+  const held = even;
   const simBound = other > avg * 0.5 && draw < avg * 0.25;
   if (avg > 22 && most && !held && !simBound) {
     fw.good = 0;

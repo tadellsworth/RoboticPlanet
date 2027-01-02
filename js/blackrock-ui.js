@@ -155,7 +155,7 @@ function brockShock(ctx, f, x, y, z, k) {
 /** The color of player p's Work Lights: a key of LAMP_COLORS. */
 function brockLightColor(p) { const P = S && S.players && S.players[p || 0]; return P && P.lamp && LAMP_COLORS[P.lamp] ? P.lamp : 'warm'; }
 /** Its light on the cave's floor and walls (ugLamps). */
-function brockLightLamp(b) { return { x: b.x + 0.5, y: b.y + 0.5, r: BDEFS.worklight.light + 1.2, c: LAMP_COLORS[brockLightColor(b.owner)][2], k: 1, s: 1 }; }
+function brockLightLamp(b) { return { x: b.x + 0.5, y: b.y + 0.5, r: BDEFS.worklight.light + 1.2, c: LAMP_COLORS[brockLightColor(b.owner)][2], k: 1, s: 1, wl: 1 }; }
 /** The glare round each one, in its color (ugOpenLight, added to what is there). */
 function brockLightGlows(ctx, ox, oy, z, v0, v1) {
   for (const b of S.buildings) {

@@ -3319,7 +3319,7 @@ const MAP_KEYS = [
   } },
   { keys: [';'], group: 'selection', label: 'Select the robots on the front in view, in an army or not (twice quickly: every warbot you have)', run: () => frontKeyF() }, // (F did this before the armies took it: js/fronts.js)
   { keys: ['i'], group: 'panels', label: 'Statistics: the Economy panel\'s History', run: () => { if (UI.sheetKind === 'econ' && UI.ecTab === 'hist') closeSheet(); else if ($('screen-stats').hidden) statsHere(); } },
-  { keys: ['u'], group: 'camera', label: 'Toggle the Underground view: your tunnels lit, the surface faded', run: () => tunToggleView() },
+  { keys: ['u'], group: 'camera', label: 'Toggle the Underground view: your tunnels lit, the surface faded (on Blackrock: the caves or the Underway)', run: () => tunToggleView() },
   { keys: ['y'], group: 'panels', label: 'Toggle Economy: your goods, their chains and bottlenecks', run: () => {
     if (UI.sheetKind === 'econ') closeSheet(); else openEconomy();
   } },

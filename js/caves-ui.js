@@ -88,6 +88,7 @@ function ugOn() { return !!(R.ug && S && S.ug); }
 /** Turn the view to below ground or back up, over the same spot. */
 function ugFlip(on) {
   if (!S || !S.ug) return;
+  if (S.brock && on === undefined && R.ug) { ucxSwap(); return; } // (Blackrock has no surface: its two levels are the caves and the Underway)
   const to = on === undefined ? !R.ug : !!on;
   if (to === !!R.ug || (S.brock && !to)) return; // (Blackrock has no surface to look at)
   if (typeof followStop === 'function') followStop(); // (the player's own look elsewhere)
@@ -111,18 +112,19 @@ function ugShow(y) {
   return true;
 }
 
-/** The switch between the levels, by the minimap: SURFACE | CAVES (in place of the UNDER tag, on a map with caves). */
+/** The switch between the levels, by the minimap: SURFACE | CAVES (in place of the UNDER tag, on a map with caves); on Blackrock, CAVES | UNDERWAY. */
 function ugTag(el) {
-  const on = !!(S && S.ug);
-  if (on !== el.classList.contains('two')) {
-    el.classList.toggle('two', on);
-    if (on) { el.innerHTML = '<span>SURFACE</span><span>CAVES</span>'; el.title = 'Look at the surface or below ground: the caves you know, your tunnels (U)'; }
+  const on = !!(S && S.ug), deep = on && !!S.brock;
+  if (on !== el.classList.contains('two') || deep !== !!el._deep) {
+    el.classList.toggle('two', on); el._deep = deep;
+    if (deep) { el.innerHTML = '<span>CAVES</span><span>UNDERWAY</span>'; el.title = 'Look at the caves or at the Underway below them (U)'; }
+    else if (on) { el.innerHTML = '<span>SURFACE</span><span>CAVES</span>'; el.title = 'Look at the surface or below ground: the caves you know, your tunnels (U)'; }
     else { el.textContent = 'UNDER'; el.classList.remove('low'); el.title = 'Underground view: your tunnels lit, the surface faded (U)'; }
     el.setAttribute('aria-label', el.title);
   }
   if (!on) return false;
-  el.hidden = !(typeof UI !== 'undefined' && UI.inGame) || (!!S.brock && !(S.uc && S.uc.open)); // (Blackrock: no surface, so nothing to switch between until there is a way down)
-  el.classList.remove('on'); el.classList.toggle('low', !!R.ug); el.setAttribute('aria-pressed', R.ug ? 'true' : 'false');
+  el.hidden = !(typeof UI !== 'undefined' && UI.inGame) || (deep && !ucxSeen()); // (Blackrock: no surface, so nothing to switch between until you know the Underway)
+  const low = deep ? dlAt() : !!R.ug; el.classList.remove('on'); el.classList.toggle('low', low); el.setAttribute('aria-pressed', low ? 'true' : 'false');
   ucxTag(el);
   if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); if (!ucxTagTap(e)) tunToggleView(); }; // (as tunTag's, js/tunnel.js)
   return true;

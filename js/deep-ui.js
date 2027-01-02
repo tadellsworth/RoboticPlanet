@@ -401,7 +401,7 @@ function ucxPlan() {
 }
 /** The switch by the minimap (ugTag): SURFACE or CAVES, as ever; below ground, once you know the cavern, a row under it: down to it, or up to the caves. */
 function ucxTag(el) {
-  const on = ucxSeen() && !!R.ug, at = on && dlAt(), text = at ? '\u25B2 UP TO THE CAVES' : `\u25BC DOWN TO ${ucxName().toUpperCase()}`;
+  const on = ucxSeen() && !!R.ug && !S.brock, at = on && dlAt(), text = at ? '\u25B2 UP TO THE CAVES' : `\u25BC DOWN TO ${ucxName().toUpperCase()}`;
   let s = el.querySelector('.uc-t');
   if (on !== el.classList.contains('three')) { el.classList.toggle('three', on); if (!on && s) { s.remove(); s = null; } }
   if (on && !s) { s = document.createElement('span'); s.className = 'uc-t'; el.appendChild(s); }
@@ -409,8 +409,19 @@ function ucxTag(el) {
   if (on !== !!el._ucx) { el._ucx = on; el.title = on ? 'Look at the surface, the caves or what lies under them (U: the surface and back). The small map shows only what your robots have seen down there: black is not seen yet' : 'Look at the surface or below ground: the caves you know, your tunnels (U)'; el.setAttribute('aria-label', el.title); }
   el.classList.toggle('deep', at);
 }
+/** Blackrock's two levels (U, and the switch by the minimap): from the caves down to the Underway, and back up to where you looked in the caves. */
+function ucxSwap() {
+  if (!ucxSeen()) { toast(`You have no way down to ${ucxName()} yet.`, 'info'); return; }
+  if (typeof followStop === 'function') followStop();
+  if (UI.watch && UI.watch.follow) watchFollow(false);
+  if (!dlAt()) { UI.ugUp = { of: S.ug, x: R.cam.x, y: R.cam.y }; ucxGo(); return; }
+  const B = UI.ugUp && UI.ugUp.of === S.ug ? UI.ugUp : null, T = dlWays()[0], a = T ? dlEnds(T).a : -1; sfx('click');
+  if (B) centerOn(B.x, B.y); else if (a >= 0) centerOn((a % S.W) + 0.5, ((a / S.W) | 0) + 0.5);
+  tunTag();
+}
 /** A click on the switch (its event e): true if it was dealt with here. */
 function ucxTagTap(e) {
+  if (S && S.brock && S.ug) { const q = e.target.closest('span'), up = !!q && !q.previousElementSibling; if (!q || up === dlAt()) ucxSwap(); return true; }
   const el = ucxSeen() && R.ug && e.target && e.target.closest ? e.target.closest('.mm-under') : null, s = el && e.target.closest('span'); if (!s) return false;
   if (!s.classList.contains('uc-t')) { // (three rows: each part goes where it says. CAVES from the cavern is up to them, from the caves nowhere; SURFACE as ever)
     if (s !== el.children[1]) return false; if (!dlAt()) return true;
