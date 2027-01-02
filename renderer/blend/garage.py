@@ -1,4 +1,4 @@
-"""The Bomb Truck Garage (Blackrock's name for the Nuclear Silo), three looks; a, the Bunker, is the game's (the owner, Jan 1 2027).
+"""The Warhead Bunker (Blackrock's name for the Nuclear Silo), three looks; a, the Bunker, is the game's (the owner, Jan 1 2027).
 
     python garage.py <out> <a|b|c>-<hero|game>[-t1] ... [quick]
     python garage.py <out> set [quick]      the game's six: a-game-f<0|1|2>-t<0|1>, its shutter down, half up, and up with the truck in the door

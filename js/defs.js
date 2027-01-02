@@ -225,9 +225,9 @@ const BOTS = {
     desc: 'Carries out your Terraform plans (Build → Terraform: raise, lower, flatten, fill shallows, dig a channel, break a Ramp, yours or an enemy\'s) and builds Ramps (Paths → Ramps), faster than a Worker. Digging gives Stone. Raising or filling ground costs Stone. It has a big battery. When you send it to break an enemy\'s Ramp, escort it: it works under fire.' },
   // The Tunneler (TUNNEL): a slow, heavy drill tank from the Bot Foundry. It bores tunnels along a route of straight
   // runs (its panel's Bore, B), underground at the dig face while it cuts; it does nothing else.
-  // The bomb on wheels (`btruck`: BTRUCK, js/bombtruck.js): from a Bomb Truck Garage (the Nuclear Silo's name on Blackrock).
-  bombtruck: { name: 'Bomb Truck', plural: 'Bomb Trucks', speed: WORKER_SPEED * 0.6, hp: 8, btruck: true, offroad: true, offSlow: 0.8, parts: 4, war: true,
-    desc: 'A nuclear bomb on a truck. It destroys everything within 4 tiles and caves in tunnels and the roof there. It goes off when you press Detonate, or when it is destroyed. Radiation stays for 2 minutes. A Command Base in the blast is left almost destroyed. It is slow, weak, and fits only through extra large tunnels. A Bomb Truck Garage builds it on Blackrock. A colony can have one at a time.' },
+  // The bomb on wheels (`btruck`: BTRUCK, js/bombtruck.js): from a Warhead Bunker (the Nuclear Silo's name on Blackrock).
+  bombtruck: { name: 'Warhead Hauler', plural: 'Warhead Haulers', speed: WORKER_SPEED * 0.6, hp: 8, btruck: true, offroad: true, offSlow: 0.8, parts: 4, war: true,
+    desc: 'A nuclear bomb on a truck. It destroys everything within 4 tiles and caves in tunnels and the roof there. It goes off when you press Detonate, or when it is destroyed. Radiation stays for 2 minutes. A Command Base in the blast is left almost destroyed. It is slow, weak, and fits only through extra large tunnels. A Warhead Bunker builds it on Blackrock. A colony can have one at a time.' },
   tunneler: { name: 'Tunneler', plural: 'Tunnelers', speed: WORKER_SPEED * 0.42, hp: 40, tunneler: true, offroad: true, offSlow: 0.7, parts: 12,
     desc: 'A heavy drill tank that bores tunnels. Drive it to where the tunnel should start and give it a Bore order (B). The route is straight runs with bends, of any length, under hills, cliffs, rivers, roads, buildings and enemy land. It takes 20 s a tile through soil and 35 s through rock or under water, and burns 1 Fuel a tile. It digs underground, but its entrance portal and spoil heap are on the surface, where enemies can destroy them. When it breaks through, an exit portal opens and your robots can use the tunnel. Workers can lay road or rail inside: open a portal\'s panel.' },
   roadtrain: { name: 'Road Train', plural: 'Road Trains', speed: WORKER_SPEED * 1.35, hp: 14, haul: true, truck: true, train: true, mixed: true, carry: 30, roadOnly: true, parts: 4, accel: 1.0, brake: 2.5,
@@ -2126,7 +2126,7 @@ const GOOD = {
   ammo:    { name: 'Ammo',    color: '#e8c39e', desc: 'Made at an Ammo Plant. Warbots reload it in your Command Base and Outposts.' },
   warhead: { name: 'Missile', color: '#ffcf4a', desc: 'Built at a Missile Factory from Alloy, Chips and Fuel. Workers load them into Missile Silos, which fire them at rival buildings.' },
   uranium: { name: 'Uranium', color: '#9dff3a', desc: 'Scarce radioactive ore (Nuclear race only). Ore Mines dig it from the few deposits on the planet; a Nuclear Reactor enriches it.' },
-  fissile: { name: 'Enriched Uranium', color: '#e6ff4a', desc: 'Made from 2 Uranium at a Nuclear Reactor. A Nuclear Silo needs 6 to build a nuclear missile. On Blackrock, a Bomb Truck Garage needs 3 to build a Bomb Truck.' },
+  fissile: { name: 'Enriched Uranium', color: '#e6ff4a', desc: 'Made from 2 Uranium at a Nuclear Reactor. A Nuclear Silo needs 6 to build a nuclear missile. On Blackrock, a Warhead Bunker needs 3 to build a Warhead Hauler.' },
   titanium: { name: 'Titanium', color: '#dfe6f2', desc: 'A rare metal. Ore Mines dig it from a few rich deposits far from the bases. A Plate Mill makes Plate from it, and a Machine Shop makes Machine Parts.' },
   plate:   { name: 'Plate',   color: '#6f9bff', desc: 'Armor for warbots, made at a Plate Mill from Alloy and Titanium. It absorbs the first 6 damage, then it is used up.' },
   mparts:  { name: 'Machine Parts', color: '#e2b04a', desc: 'Made at a Machine Shop from Chips and Titanium. A mine or factory fitted with them runs without a Worker; one lasts 5 minutes.' },
@@ -2229,7 +2229,7 @@ const PARTS = {
 const URANIUM_DEPOSITS = 6;
 const NUKE_LAUNCH = 10; // (looks only) the missile waits in its Silo, warning lights flashing, until this many seconds before impact, then climbs away
 const NUKE = { parts: { fissile: 6, alloy: 4, chip: 2 }, assemble: 60, range: 40, flight: 30, radius: 6, scorch: 240, direct: 2 }; // direct: a Command Base this near the impact is destroyed
-/** What a Nuclear Silo needs for its next bomb: a missile's parts, or on Blackrock the Bomb Truck's. */
+/** What a Nuclear Silo needs for its next bomb: a missile's parts, or on Blackrock the Warhead Hauler's. */
 function nukeParts() { return S && S.brock ? BTRUCK.parts : NUKE.parts; }
 const EVAC_MARGIN = 1.5; // an evacuation clears this much beyond the blast radius
 /*

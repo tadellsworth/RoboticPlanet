@@ -5419,7 +5419,7 @@ To make the art again: `renderer/tools/render_salt.sh ../art/salt` (about ten mi
 
 Coal-black rock with white quartz veins over a pale gray grit floor, the owner's pick of three looks. `art/caves/vein-*` is the rock, its foot and the floor
 (`renderer/terrain/terrain_blackrock.py`); rubble there is black and gray with a few white stones (`ugRubble`). `art/blackrock` holds the Listening Post, the Blast Door
-(two ways it can face, four steps of opening), four Glowcap groves (`renderer/blend/blackrock.py`) and the Bomb Truck, design A, Canisters (`renderer/blend/bombtruck.py`).
+(two ways it can face, four steps of opening), four Glowcap groves (`renderer/blend/blackrock.py`) and the Warhead Hauler, design A, Canisters (`renderer/blend/bombtruck.py`).
 `light-<color>@<team>` is the Work Light, look B of three (the owner, Jan 1 2027; `renderer/blend/minelamp.py b-game-<color>[-t1]`, which keeps the other two), once in each color of `LAMP_COLORS`;
 `garage@<team>-f<0|1|2>` is the building that makes it, look A, Bunker, of three (the owner, Jan 1 2027; `renderer/blend/garage.py`, which keeps the other two): shutter down, half up, and up with the
 truck in the door. 384 px for 1.6 tiles (`BROCK_ART.nukesilo`).

@@ -1,11 +1,11 @@
 'use strict';
 /*
- * The Bomb Truck (BOTS.bombtruck, BTRUCK; the owner's design, Dec 31 2026): how the Nuclear race is fought on Blackrock, where no
- * missile flies. The Nuclear Silo (`nukesilo`) is called the Bomb Truck Garage there, and builds one instead of a missile, one at a time a colony. It is slow, thin-skinned, too wide for
+ * The Warhead Hauler (BOTS.bombtruck, BTRUCK; the owner's design, Dec 31 2026): how the Nuclear race is fought on Blackrock, where no
+ * missile flies. The Nuclear Silo (`nukesilo`) is called the Warhead Bunker there, and builds one instead of a missile, one at a time a colony. It is slow, thin-skinned, too wide for
  * an ordinary tunnel, and driven by hand like a Tunneler (right-click). It goes off when it is told to, or when it is destroyed:
  *   - every building and robot within BTRUCK.radius tiles is lost (a Command Base is left almost without armor, its garrison dead),
  *   - dug tunnels there cave in and the caves' roof comes down (tunnelsFall, roofFall: js/caves.js), and radiation stays (RAD.bomb).
- * A colony that sees an enemy's is told ("Bomb Truck"), again after BTRUCK.tell s.
+ * A colony that sees an enemy's is told ("Warhead Hauler"), again after BTRUCK.tell s.
  * S.brock.bomb: blasts due this tick [{ x, y, p }] (a robot can fall in the middle of anyone's step: the blast waits for tunTick).
  * u.bsn: when each colony last was told of it, by its number (S.time, or -1).
  */
@@ -14,29 +14,29 @@ const BTRUCK = { parts: { fissile: 3, alloy: 4, chip: 2 }, secs: 60, radius: 4, 
 /**
  * The Nuclear Silo's name and texts on Blackrock. Not enumerable: gameVersion (js/net.js) measures BDEFS, and has to come out the same on every map.
  */
-const BTRUCK_GARAGE = { name: 'Bomb Truck Garage', desc: 'Builds one Bomb Truck at a time from 3 Enriched Uranium, 4 Alloy and 2 Chips, in 60 seconds. The truck drives out beside it. A colony can have one Bomb Truck. Nuclear race only.' };
+const BTRUCK_GARAGE = { name: 'Warhead Bunker', desc: 'Builds one Warhead Hauler at a time from 3 Enriched Uranium, 4 Alloy and 2 Chips, in 60 seconds. The truck drives out beside it. A colony can have one Warhead Hauler. Nuclear race only.' };
 for (const k of ['name', 'desc']) { const was = BDEFS.nukesilo[k]; Object.defineProperty(BDEFS.nukesilo, k, { get: () => (S && S.brock ? BTRUCK_GARAGE[k] : was), enumerable: false, configurable: true }); }
 { const was = FLAVOR.nukesilo; Object.defineProperty(FLAVOR, 'nukesilo', { get: () => (S && S.brock ? 'One bay, one truck. Nobody has asked for a second parking space.' : was), enumerable: true, configurable: true }); }
 
-/** Colony p's Bomb Truck, or null. */
+/** Colony p's Warhead Hauler, or null. */
 function btruckOf(p) { return S.bots.find((u) => !u.dead && u.owner === p && u.type === 'bombtruck') || null; }
-/** A Bomb Truck Garage's step (updateNukeSilo). */
+/** A Warhead Bunker's step (updateNukeSilo). */
 function btruckBuild(b, dt) {
   const parts = BTRUCK.parts, missing = Object.keys(parts).filter((g) => (b.stock[g] || 0) < parts[g]);
   if (missing.length) { b.status = 'Waiting for ' + missing.map((g) => `${parts[g] - (b.stock[g] || 0)} ${GOOD[g].name}`).join(', '); b.timer = 0; return; }
-  if (btruckOf(b.owner) || S.buildings.some((o) => o !== b && !o.dead && o.owner === b.owner && o.type === 'nukesilo' && o.timer > 0)) { b.status = 'Waiting: a colony can have one Bomb Truck at a time'; b.timer = 0; return; }
+  if (btruckOf(b.owner) || S.buildings.some((o) => o !== b && !o.dead && o.owner === b.owner && o.type === 'nukesilo' && o.timer > 0)) { b.status = 'Waiting: a colony can have one Warhead Hauler at a time'; b.timer = 0; return; }
   b.working = true; b.timer = (b.timer || 0) + dt;
-  b.status = `Building a Bomb Truck (${Math.max(0, Math.ceil(BTRUCK.secs - b.timer))}s)`;
+  b.status = `Building a Warhead Hauler (${Math.max(0, Math.ceil(BTRUCK.secs - b.timer))}s)`;
   if (b.timer < BTRUCK.secs) return;
   const t = brockBeside(b);
-  if (t < 0) { b.timer = BTRUCK.secs; b.status = 'No room beside the Garage for the Bomb Truck'; return; }
+  if (t < 0) { b.timer = BTRUCK.secs; b.status = 'No room beside the Bunker for the Warhead Hauler'; return; }
   for (const g in parts) { bump(b.stock, g, -parts[g]); usedGood(b.owner, g, parts[g]); }
   b.timer = 0; b.status = '';
   const u = addBot(b.owner, 'bombtruck', t % S.W, (t / S.W) | 0), P = S.players[b.owner];
   u.face = datan2(((t / S.W) | 0) - b.y, (t % S.W) - b.x);
   if (P && P.stats) P.stats.bombtrucks = (P.stats.bombtrucks || 0) + 1;
   addFx('ring', u.x, u.y, { color: '#9dff3a', r: 1.6, life: 1.2 });
-  postMsg(b.owner, 'Your Bomb Truck is ready. Right-click to drive it. Press Detonate to set it off. It also goes off when it is destroyed.', b.x, b.y, 'good');
+  postMsg(b.owner, 'Your Warhead Hauler is ready. Right-click to drive it. Press Detonate to set it off. It also goes off when it is destroyed.', b.x, b.y, 'good');
 }
 /** A free tile of floor beside building b, or -1. */
 function brockBeside(b) {
@@ -50,16 +50,16 @@ function brockBeside(b) {
 function updateBombtruck(u, dt) {
   const t = u.task; u.bat = 100;
   if (!t || t.type !== 'park') { u.task = null; u.path = null; u.vel = 0; u.drive = 0; return; }
-  if (!t.go) { t.go = 1; if (!goTo(u, t.i, t.j)) { u.task = null; postMsg(u.owner, 'The Bomb Truck can\'t get there. It needs an extra large tunnel.', t.i, t.j, 'warn'); return; } }
+  if (!t.go) { t.go = 1; if (!goTo(u, t.i, t.j)) { u.task = null; postMsg(u.owner, 'The Warhead Hauler can\'t get there. It needs an extra large tunnel.', t.i, t.j, 'warn'); return; } }
   if (!u.path || moveAlong(u, dt)) { u.task = null; u.path = null; u.vel = 0; }
 }
 /** ORDERS.detonate: '' or why not. */
 function btruckFire(p, u) {
-  if (!u || u.dead || u.owner !== p || u.type !== 'bombtruck') return 'That Bomb Truck is gone.';
+  if (!u || u.dead || u.owner !== p || u.type !== 'bombtruck') return 'That Warhead Hauler is gone.';
   if (S.nukesOff) return 'Nukes are switched off (Boosts).';
   u.boom = 1; killBot(u); return '';
 }
-/** A Bomb Truck is gone (killBot): its blast is due. */
+/** A Warhead Hauler is gone (killBot): its blast is due. */
 function btruckFell(u) { if (S.brock && !S.nukesOff) (S.brock.bomb = S.brock.bomb || []).push({ x: u.x, y: u.y, p: u.owner }); }
 
 /** Every tick (tunTick): the blasts due; once a second: who sees an enemy's. */
@@ -77,7 +77,7 @@ function btruckTick() {
       if (!S.bots.some((v) => !v.inside && near(v)) && !S.buildings.some((b) => b.built && near(b))) continue;
       if (!u.bsn) u.bsn = S.players.map(() => -1);
       u.bsn[p] = Math.round(S.time * 1000) / 1000;
-      postMsg(p, `Bomb Truck! ${playerName(u.owner)} is driving one near you. It destroys everything within ${BTRUCK.radius} tiles. Shoot it while it is far away.`, Math.floor(u.x), Math.floor(u.y), 'bad');
+      postMsg(p, `Warhead Hauler! ${playerName(u.owner)} is driving one near you. It destroys everything within ${BTRUCK.radius} tiles. Shoot it while it is far away.`, Math.floor(u.x), Math.floor(u.y), 'bad');
       if (isMe(p)) sfx('siren');
     }
   }
@@ -111,14 +111,14 @@ function btruckBlast(e) {
   } finally { LAND_HOLD = 0; computeZones(); }
   radAdd(x, y, 'bomb', p);
   const k = S.ug.k, deep = !ugRow(y) || ucRow(y);
-  if (!deep) { tunnelsFall(x, y - k, r, p, 'a Bomb Truck'); roofFall(x, y, r, p, 'A Bomb Truck'); }
+  if (!deep) { tunnelsFall(x, y - k, r, p, 'a Warhead Hauler'); roofFall(x, y, r, p, 'A Warhead Hauler'); }
   computeTerritory();
   for (const P of S.players) {
     const q = P.id; if (P.absent || P.out || isWild(q)) continue;
     const own = `${lost[q]} building${lost[q] === 1 ? '' : 's'} and ${bots[q]} robot${bots[q] === 1 ? '' : 's'}`, theirs = [lost, bots].map((l) => l.reduce((a, n, o) => a + (o !== q && foes(o, q) ? n : 0), 0));
-    if (q === p) postMsg(q, `Your Bomb Truck went off: ${theirs[0]} enemy building${theirs[0] === 1 ? '' : 's'} and ${theirs[1]} enemy robot${theirs[1] === 1 ? '' : 's'} destroyed.${lost[q] || bots[q] ? ` You lost ${own}.` : ''}`, Math.floor(x), Math.floor(y), 'good');
-    else if (lost[q] || bots[q]) postMsg(q, `A Bomb Truck went off. You lost ${own}. Radiation stays there for about ${Math.round(RAD.bomb.life / 60)} minutes.`, Math.floor(x), Math.floor(y), 'lost');
-    else postMsg(q, 'A Bomb Truck went off somewhere underground.', undefined, undefined, 'warn');
+    if (q === p) postMsg(q, `Your Warhead Hauler went off: ${theirs[0]} enemy building${theirs[0] === 1 ? '' : 's'} and ${theirs[1]} enemy robot${theirs[1] === 1 ? '' : 's'} destroyed.${lost[q] || bots[q] ? ` You lost ${own}.` : ''}`, Math.floor(x), Math.floor(y), 'good');
+    else if (lost[q] || bots[q]) postMsg(q, `A Warhead Hauler went off. You lost ${own}. Radiation stays there for about ${Math.round(RAD.bomb.life / 60)} minutes.`, Math.floor(x), Math.floor(y), 'lost');
+    else postMsg(q, 'A Warhead Hauler went off somewhere underground.', undefined, undefined, 'warn');
   }
 }
 

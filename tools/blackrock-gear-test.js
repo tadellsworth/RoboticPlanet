@@ -149,7 +149,7 @@ const b = run(`${NEW}
   }
   return out;
 `);
-check('a Nuclear Silo builds one Bomb Truck at a time; no Foundry does', !b.ban && b.made && b.one === 1 && b.left === 3 && /one Bomb Truck/.test(b.stat) && b.foundry, b);
+check('a Nuclear Silo builds one Warhead Hauler at a time; no Foundry does', !b.ban && b.made && b.one === 1 && b.left === 3 && /one Warhead Hauler/.test(b.stat) && b.foundry, b);
 check('it needs an extra large tunnel', b.far0 > 4 && b.far1 < 2, b);
 check('set off in a tunnel, it takes what is near and the tunnel falls in, with radiation; those near it were told', b.seen && !b.why && b.gone && b.caved && b.shut && b.rad === 1 && b.same, b);
 check('destroyed, it goes off too: a Command Base there is left almost destroyed, the roof falls', b.base[0] === false && b.base[1] <= 2 && b.base[3] < b.base[2] && b.fall > 10 && b.still && b.same2, b);

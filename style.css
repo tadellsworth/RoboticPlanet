@@ -3724,14 +3724,14 @@ body.deck .build-tabs .n { font-family: var(--dk-mono); border-radius: 2px; }
 /* the Build list's cards */
 body.deck .bcard { background: rgba(255, 107, 74, 0.04); border: 1px solid rgba(255, 107, 74, 0.18); border-radius: 3px; color: var(--dk-ink); }
 body.deck .bcard:hover:not(:disabled) { border-color: var(--dk-c); background: rgba(255, 107, 74, 0.1); }
-body.deck .bcard .bname { font: 600 13.5px/1.15 var(--dk-disp); letter-spacing: 0.03em; color: #fff; }
+body.deck .bcard .bname { font: 600 13.5px/1.15 var(--dk-disp); letter-spacing: 0; color: #fff; }
 body.deck .bcard .bcost { font: 600 12px/1.2 var(--dk-mono); color: #fff; gap: 3px 9px; }
 body.deck .bcard .bcost .short { color: #ffb3cf; background: rgba(255, 77, 138, 0.16); padding: 1px 3px; border-radius: 2px; }
 body.deck .bcard .bhave { font: 500 11px/1.25 var(--dk-mono); color: var(--dk-mut); }
 body.deck .bcard .bhave.some { color: var(--dk-mut); }
 body.deck .bcard.next { border-color: var(--dk-c); background: rgba(255, 107, 74, 0.08); }
 body.deck .bcard.next .bhave::before { color: var(--dk-c); font-weight: 600; }
-body.deck .bcard kbd { left: auto; right: 6px; top: 6px; font-size: 10.5px; }
+body.deck .bcard kbd { left: auto; right: 4px; top: 4px; font-size: 10.5px; }
 /* the Bot Foundry's (and the yards') orders */
 body.deck .order-row { border-radius: 0; border-top: var(--dk-dash); padding-top: 6px; margin: 0; min-height: 52px; font: 600 14px/1.2 var(--dk-disp); letter-spacing: 0.03em; color: #fff; }
 body.deck .order-row small { font: 500 11px/1.4 var(--dk-mono); letter-spacing: 0; }

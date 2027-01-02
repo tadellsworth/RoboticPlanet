@@ -4053,19 +4053,19 @@ const MISSIONS = [
         ui: '#sel-legs' },
     ],
   },
-  // Blackrock (js/blackrock.js): a Survey, a Work Light, a dig into a cave, an enemy dig caved in with a Grader, a Seismic Charge, and an enemy fort blown up with a Bomb Truck.
+  // Blackrock (js/blackrock.js): a Survey, a Work Light, a dig into a cave, an enemy dig caved in with a Grader, a Seismic Charge, and an enemy fort blown up with a Warhead Hauler.
   // (S.mission.foe: the cave the enemy digs from; fort: its Outpost, in a cave an extra large tunnel already leads to.)
   {
     id: 'blackrock', name: 'Blackrock', chapter: 'War',
-    brief: 'You are sealed in a cavern under the ground. Find a cave, dig to it, collapse the enemy\'s tunnel, then destroy their fort with a Bomb Truck.',
+    brief: 'You are sealed in a cavern under the ground. Find a cave, dig to it, collapse the enemy\'s tunnel, then destroy their fort with a Warhead Hauler.',
     intro: [
       'Blackrock has <b>no surface</b>. Your cavern is sealed, and other caves are hidden in the rock around it. They hold Ore, Crystal, Stone and oil.',
       'A <b>Survey</b> finds caves within 25 tiles. A <b>Bore</b> digs to one: 12 seconds and 1 Fuel a tile. An <b>Extra large</b> tunnel takes 19 seconds and 2 Fuel a tile.',
       '<b>It is dark down here.</b> You see only what your robots and buildings light. A <b>Work Light</b> keeps the ground within 7 tiles lit.',
       '<b>Your enemies dig too.</b> An orange line shows a dig you can hear. A Grader\'s <b>Cave in</b> collapses a tunnel that reaches you, with everyone in it.',
       'A <b>Seismic Charge</b> stops a dig before it reaches you. When an enemy digs within <b>7 tiles</b> of it, the last 8 tiles of their tunnel collapse. Each charge works once.',
-      'No missile flies down here. A <b>Bomb Truck</b> carries the bomb. It destroys everything within <b>4 tiles</b>, and the roof comes down. It also goes off when it is destroyed, so keep it away from your own base.',
-      'A Bomb Truck only fits through an <b>extra large</b> tunnel. One already leads to the enemy\'s fort.',
+      'No missile flies down here. A <b>Warhead Hauler</b> carries the bomb. It destroys everything within <b>4 tiles</b>, and the roof comes down. It also goes off when it is destroyed, so keep it away from your own base.',
+      'A Warhead Hauler only fits through an <b>extra large</b> tunnel. One already leads to the enemy\'s fort.',
     ],
     mode: 'versus', seed: 11, size: 1, rough: 1, rich: 3, biome: 'blackrock', players: 2, style: 'balanced', nuke: true, shape: SHAPE_PRESETS.findIndex((s) => s.rock),
     rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 45],
@@ -4084,7 +4084,7 @@ const MISSIONS = [
       computeTerritory();
       S.players[0].stats.startBots = S.players[0].stats.bots;
     },
-    /** The enemy's dig toward your cavern, once you have a cave (another if it is stopped), then your Bomb Truck (another if the fort still stands). */
+    /** The enemy's dig toward your cavern, once you have a cave (another if it is stopped), then your Warhead Hauler (another if the fort still stands). */
     tick(S, M) {
       const s = S.players[0].stats, L = getE(S.players[0].lander), T = M.dug > 0 ? tunById(M.dug) : null;
       if (!(s.tunCaved > 0)) {
@@ -4094,7 +4094,7 @@ const MISSIONS = [
         M.next = S.time + 20;
         const t = ugTiles(S.ug.c[S.brock.homes[0] - 1]).filter((q) => walkable(q) && !S.bAt[q] && !S.res[q] && !S.road[q] && S.zone[q] === homeZone(0) && dist2(q % S.W, (q / S.W) | 0, L.x, L.y) > 9).sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y) || a - b)[0];
         const u = addBot(0, 'bombtruck', t % S.W, (t / S.W) | 0); u.bat = 100;
-        postMsg(0, 'Your Bomb Truck is here. Right-click to drive it. Press Detonate to set it off.', u.x | 0, u.y | 0, 'good');
+        postMsg(0, 'Your Warhead Hauler is here. Right-click to drive it. Press Detonate to set it off.', u.x | 0, u.y | 0, 'good');
       }
     },
     goals: [
@@ -4114,9 +4114,9 @@ const MISSIONS = [
         ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-tf='cave'], #banner-ok" },
       { kind: 'brockMine', n: 1, text: 'Build a Seismic Charge by your cavern\'s wall', count: (P, S) => (P.stats.mines || 0) + S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'seismic').length,
         hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Seismic Charge</b> (<kbd>V</kbd>). Place it on the floor by the wall. The red ring is its reach.', ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='seismic'], #banner-ok" },
-      { kind: 'brockBomb', n: 1, text: 'Destroy the enemy\'s fort with a Bomb Truck', count: (P, S) => (getE(S.mission.fort) ? 0 : 1),
-        now: (S) => (S.players[0].stats.tunCaved > 0 ? '' : 'You get a Bomb Truck once the enemy\'s tunnel has collapsed.'),
-        hint: '<b>Bomb Truck</b>: <b>right-click</b> beside the enemy\'s Outpost, then press <b>Detonate</b> twice.',
+      { kind: 'brockBomb', n: 1, text: 'Destroy the enemy\'s fort with a Warhead Hauler', count: (P, S) => (getE(S.mission.fort) ? 0 : 1),
+        now: (S) => (S.players[0].stats.tunCaved > 0 ? '' : 'You get a Warhead Hauler once the enemy\'s tunnel has collapsed.'),
+        hint: '<b>Warhead Hauler</b>: <b>right-click</b> beside the enemy\'s Outpost, then press <b>Detonate</b> twice.',
         focus: () => brockGoalBot('bombtruck', '#sh-boom'), ui: '#sh-boom' },
     ],
   },

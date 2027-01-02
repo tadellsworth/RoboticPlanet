@@ -285,7 +285,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
  * whistle is heard only near by, a missile's roar further.)
  */
 const BLAST_SIZE = {
-  bore: 0.5, cavefall: 1.5, cavenuke: 3.2, btruck: 0.6, geiger: 0.4, // (js/cave-sounds.js: a dig and a Bomb Truck on screen, a tunnel falling in near by, the truck's blast everywhere)
+  bore: 0.5, cavefall: 1.5, cavenuke: 3.2, btruck: 0.6, geiger: 0.4, // (js/cave-sounds.js: a dig and a Warhead Hauler on screen, a tunnel falling in near by, the truck's blast everywhere)
   survey: 0.8, breakin: 1.6, // (a Tunneler's Survey on screen; its bore breaking into a cave, near by)
   ucheard: 1.6, ucopen: 3, uchush: 3, ucwake: 3, ucgroan: 3, // (the deep cavern: what a Survey hears of it, near by; broken into, gone silent, awake, its roof groaning: wherever you look)
   rumble: 2.4, eruption: 2.8, launch: 1.6, takeoff: 0.8, chute: 0.7, hit: 0.7, clank: 0.5, produce: 0.4, // (a gun not listed is 1)
@@ -2429,7 +2429,7 @@ function updateBeds(live, dt) {
   ucxHumBed(live, dt, zl);
   if (live && below && !UCHUM.hush) caveSounds(dt, zl);
   if (live && b === 'seafloor') seaSounds(dt, zl);
-  if (live && S && S.ug) digSounds(dt); // (Tunnelers digging, Bomb Trucks: js/cave-sounds.js)
+  if (live && S && S.ug) digSounds(dt); // (Tunnelers digging, Warhead Haulers: js/cave-sounds.js)
   if (live && BIOME_CALLS[b]) {
     B.chirp -= dt;
     if (B.chirp <= 0) {

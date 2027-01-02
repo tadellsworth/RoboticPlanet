@@ -1,11 +1,11 @@
 'use strict';
 /*
- * What is heard below ground: a Tunneler digging, a tunnel or a cave's roof falling in, the Bomb Truck driving and its blast. Made live with
+ * What is heard below ground: a Tunneler digging, a tunnel or a cave's roof falling in, the Warhead Hauler driving and its blast. Made live with
  * the synth of js/audio.js, which calls digSounds (updateBeds, while a game with caves is on) and caveSfx (its list of sounds).
  */
 const CAVE_SND = { dig: 0, truck: 0, tick: 0 };
 
-/** Every frame: the digs and Bomb Trucks in view, each on its own beat. */
+/** Every frame: the digs and Warhead Haulers in view, each on its own beat. */
 function digSounds(dt) {
   const C = CAVE_SND; C.dig -= dt; C.truck -= dt; C.tick -= dt;
   if (!ugOn()) return;

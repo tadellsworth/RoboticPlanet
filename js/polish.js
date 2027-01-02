@@ -169,7 +169,7 @@ const TOPIC_FIX = {
  * bold counts three times: that's where it's explained), else `fallback`.
  */
 function helpTopic(type, fallback) {
-  if (type === 'nukesilo' && S && S.brock) return 'hs-brock'; // (the Bomb Truck Garage there)
+  if (type === 'nukesilo' && S && S.brock) return 'hs-brock'; // (the Warhead Bunker there)
   if (TOPIC_FIX[type]) return TOPIC_FIX[type];
   const def = BDEFS[type] || BOTS[type];
   if (!def || !def.name) return fallback;

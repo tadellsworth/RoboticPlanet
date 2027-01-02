@@ -11593,7 +11593,7 @@ function render(dtReal) {
   drawScorch(ctx, ox, oy, z);
   if (typeof drawRadGround === 'function') drawRadGround(ctx, ox, oy, z, v0, v1); // (radiation zones: dead grass, the haze, the edge: js/radfx.js)
   drawDecals(ctx, ox, oy, z, inView);
-  if (S.brock) btruckRing(ctx, ox, oy, z); // (a picked Bomb Truck's blast: js/blackrock-ui.js)
+  if (S.brock) btruckRing(ctx, ox, oy, z); // (a picked Warhead Hauler's blast: js/blackrock-ui.js)
   if (typeof jugGround === 'function') jugGround(ctx, ox, oy, z, inView); // (a fallen Ironback, a selected one's reach: js/juggernaut-ui.js)
   if (S.contingency && typeof drawSpecialGround === 'function') drawSpecialGround(ctx, ox, oy, z, inView); // (wet ground, reach rings, landing spots: js/contingency-units-ui.js)
   drawCuts(ctx, ox, oy, z); // (the Lance of Corvane's trenches, glowing as they cool)

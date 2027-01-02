@@ -516,7 +516,7 @@ const ORDERS = {
   survey(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ugSurveyOrder(p, u) : 'That Tunneler is gone.' }; },
   /** Its breaching charge (Blackrock): the last tiles of its dig blown open at once. */
   breach(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? brockBreach(p, u) : 'That Tunneler is gone.' }; },
-  /** A Bomb Truck set off by hand (js/bombtruck.js). */
+  /** A Warhead Hauler set off by hand (js/bombtruck.js). */
   detonate(p, uid) { return { why: btruckFire(p, ownU(p, uid, 'btruck')) }; },
   /** Dig down from a cave to the great cavern far under it (js/deep.js), or on with a dig begun before; boreStop stops it. */
   ucDig(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ucDigOrder(p, u.id) : 'That Tunneler is gone.' }; },

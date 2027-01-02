@@ -6,7 +6,7 @@
  * (the map is the same from every side). It gives the same orders as a person (survey, bore, breach, terraform, place).
  *
  * P.brk: { t: when it last looked, sv: caves it surveyed from, job: 'survey' | 'dig' | '', c: the cave that is for, go: a drive's end
- *   (s), nx: no new dig before then, war: digs begun toward enemies, wt: when the last of those was, wars: their tunnels' ids, lorry: 1 with one begun wide enough for its Bomb Truck, no: { cave id: not before },
+ *   (s), nx: no new dig before then, war: digs begun toward enemies, wt: when the last of those was, wars: their tunnels' ids, lorry: 1 with one begun wide enough for its Warhead Hauler, no: { cave id: not before },
  *   pt: when it last stopped a dig for want of Fuel, gt: when it last filled in a tunnel, ft: when it last looked at its farms }
  */
 const BROCK_AI = {
@@ -18,7 +18,7 @@ const BROCK_AI = {
   lamp: { from: 60, look: 12, most: 9, home: 2, apart: 7 }, // Work Lights: from when, seconds between looks, at most, in its home cavern (one in every other cave it builds in), tiles between two
   mine: { look: 6, again: 420, most: 2, from: 540, mark: 45, near: 11, keep: { ammo: 8, alloy: 6, chip: 2 } }, // Seismic Charges, from Commander up: seconds between looks, and between two (long enough that a second dig soon after gets through); at most; from when one guards its home cavern; how old and how far off a dig it heard may be; what it keeps of each thing one costs
   farm: { from: 150, look: 8, per: 7, most: 6, each: 2, least: 12 }, // Bio Farms: from when, seconds between looks, robots a farm keeps, farms at most and to a lamp; open tiles a lamp wants
-  truck: { look: 10, army: 8, close: 2.6, least: 8, last: 5, after: 200, gap: 0.7 }, // the Bomb Truck: seconds between looks for a target; warbots at home before it goes; how close it drives; what a blast must be worth there, and on the way; for how long after one a storm makes do with less, and with what part of it
+  truck: { look: 10, army: 8, close: 2.6, least: 8, last: 5, after: 200, gap: 0.7 }, // the Warhead Hauler: seconds between looks for a target; warbots at home before it goes; how close it drives; what a blast must be worth there, and on the way; for how long after one a storm makes do with less, and with what part of it
   bold: 2000, dare: 0.65, // seconds in which the army it wants for that falls by all of its enemy's, and to what part of it at the least
   late: { lead: 1200, nerve: 1800, over: 1200, less: 0.4, all: 1500 }, post: 90, // seconds from which a smaller lead will do, and less than all a storm takes; over how many it falls; by how much; from when a storm takes every garrison. Tiles of floor from which a cave has room for two Outposts, not one
   scout: { from: 420, every: 30, lost: 60, army: 5, trip: 120, again: 200 }, // a warbot sent to look into a cave: from when, seconds between looks, and more after one is lost, warbots it keeps first, seconds it has, seconds before it looks there again
@@ -324,7 +324,7 @@ function brockDig(p, A, L, tn, mine) {
   A.job = 'dig'; A.c = best.id; A.nx = S.time + K.rest[S.difficulty];
 }
 
-/** Has rival p a Bomb Truck, or a Silo to build one, and no way for it out of its home cavern to an enemy's? */
+/** Has rival p a Warhead Hauler, or a Silo to build one, and no way for it out of its home cavern to an enemy's? */
 function brockLorry(p, A) {
   if (S.nukesOff || A.lorry || !diffAtLeast('warlord') || !(btruckOf(p) || S.buildings.some((b) => !b.dead && b.built && b.owner === p && b.type === 'nukesilo'))) return false;
   return true;
@@ -354,7 +354,7 @@ function brockWar(p, A, L, tn, mine) {
   const off = A.war % 3 === 0 ? 0 : A.war % 3 === 1 ? 5 : -5, l = Math.max(1, dist(L.x, L.y, B.x, B.y)), tx = Math.round(bx - ((B.y - L.y) / l) * off + ((L.x - B.x) / l) * 5), ty = Math.round(by + ((B.x - L.x) / l) * off + ((L.y - B.y) / l) * 5);
   const H = S.ug.c[S.brock.homes[foe] - 1];
   if (H && !ugKnows(p, H)) H.kn[p] = 1; // (every home lies as its own does)
-  // (with a Bomb Truck or one coming: all the way from its own home cavern, wide enough for it, unless it has such a way)
+  // (with a Warhead Hauler or one coming: all the way from its own home cavern, wide enough for it, unless it has such a way)
   const lorry = wide && brockLorry(p, A);
   const list = brockRoute(p, tn, lorry ? S.ug.c.filter((c) => c.id === S.brock.homes[p]) : mine.filter((c) => c !== H), lorry ? bx : tx, lorry ? by : ty, wide, lorry ? null : shun, H, lorry) || (H && brockWind(p, tn, lorry ? S.ug.c.filter((c) => c.id === S.brock.homes[p]) : mine.filter((c) => c !== H), H, wide, lorry ? null : shun));
   if (!list) return false;
@@ -384,7 +384,7 @@ function brockDefend(p, A) {
 }
 
 /**
- * Its Bomb Truck: to the enemy Command Base it can drive to, else the enemy buildings that lie thickest, once it has an army to go with it;
+ * Its Warhead Hauler: to the enemy Command Base it can drive to, else the enemy buildings that lie thickest, once it has an army to go with it;
  * set off there, or on the way when it is nearly destroyed with enough of the enemy's round it. Never near its own Command Base.
  */
 function brockTruck(p, A, L) {

@@ -1611,26 +1611,26 @@ drawn, js/stormhold-orders-ui.js the buttons, panels and tips.
 
 **Blackrock** (`SHAPE_PRESETS` `rock`, Special, under Underground, two to four players, one size (60 × 84 tiles for two, 96 × 96 for more), flat, `noRandom`,
 Capture or Domination; the owner's idea, rules and look (White Vein), Dec 30 2026) has no surface: every colony starts in a sealed cavern of the cave layer.
-js/blackrock.js (`BROCK`, its numbers; asked behind `S.brock`) holds the map and the rules, js/bombtruck.js the Bomb Truck (`BTRUCK`), js/blackrock-ai.js the rival
-(`BROCK_AI`), js/blackrock-ui.js what is drawn, js/cave-sounds.js the sound of digging, cave-ins and the Bomb Truck. The tunnels are js/caves.js's (`wk…`).
+js/blackrock.js (`BROCK`, its numbers; asked behind `S.brock`) holds the map and the rules, js/bombtruck.js the Warhead Hauler (`BTRUCK`), js/blackrock-ai.js the rival
+(`BROCK_AI`), js/blackrock-ui.js what is drawn, js/cave-sounds.js the sound of digging, cave-ins and the Warhead Hauler. The tunnels are js/caves.js's (`wk…`).
 - **The map**: the grid's surface rows are rock nobody sees, and everything lies in the cave rows below (`S.ug.k`). `homes` lists each colony's cavern. 15 caves for two players,
   33 for more, mirrored. Deposits hold 2.5 times the surface's. Uranium and Titanium have amounts of their own (`BROCK.metal`; the owner, Jan 1 2027: rare, Uranium above all): 24 Uranium in the middle cave and 8 a tile in the Underway; one Titanium tile of 30 in a far cave for each colony and groups of two tiles of 21 in the Underway, one by each way in (`ucTitan`). `tiSpots` looks in the caves here. Glowcaps (Fiber) and a river in some caves; a bridge is road over the water.
 - **Digging**: 12 s a tile (19 s and 2 Fuel extra large), Survey 25 tiles, a shaft down to the Underway 300 s and only from the middle cave or one next to it.
 - **Nothing shoots through rock** in any cave (`ugRock`, js/caves.js): guns, shells and their splash, warbots, Spitters and a rail shot need a clear line, and the ground Haulers keep off (`updateDanger`) leaves out what a
-  gun can't hit. Aiming says so (`focusWhy`), and a selected gun's circle is dark where rock is in the way (`drawRanges`). A Quake, a Bomb Truck and the like ignore it.
+  gun can't hit. Aiming says so (`focusWhy`), and a selected gun's circle is dark where rock is in the way (`drawRanges`). A Quake, a Warhead Hauler and the like ignore it.
 - **The dark** (`S.brock.dk`, `brockDark`; the owner, Jan 1 2027: "a fog of war that is darkness"). Always on in new games; games begun before have none. It is Fog of war (`S.fog`, FOG in js/sim.js) kept
   tile by tile (`fogBlock`), and its light stops at rock like a shot (`brockShine`). `BROCK.dark`: a robot lights 4 tiles, a Tunneler 5, a gun one more than it shoots (a Mortar Pit as a building), a building 4, an Outpost 6, a
   Command Base 7, a grow lamp 5, a Glowcap the colony has found 2. Ground seen stays dim on the map, an enemy building once seen too; an enemy robot shows only in light. A Mortar Pit fires only at what its side sees. The **Work Light**
   (`worklight`, `light: 7`; 1 Alloy, 1 Cement) keeps ground lit while it stands. It and the Seismic Charge are `prepaid`, like Walls: from storage, with no road. Its color is its owner's (`S.players[p].lamp`, `LAMP_COLORS`, order `lampColor`; for show, so not in the hash). Rivals see as little (`fogThink`) and
   put up lights of their own (`brockLamps`: by an enemy's tunnel mouth, two at home, one in each cave they build in). On screen: js/fog-ui.js (`FOGX.under`, `FOGX.deep`), js/blackrock-ui.js. Test: `node tools/blackrock-dark-test.js`.
 - **What can't be built** (`brockOff`): aircraft, Missiles, ships, Flak Guns, Trade Posts and what needs the sky. **Only here** (`rock: true`): the Work Light (`worklight`), the Listening Post (`earpost`), the Seismic Charge (`seismic`), the Blast Door (`blastdoor`),
-  the breaching charge (order `breach`) and the Bomb Truck (`bombtruck`, order `detonate`). The building that makes the truck is `nukesilo`, called the Bomb Truck Garage on this map (`BTRUCK_GARAGE`) and drawn as a concrete bunker (`brockDrawBuilding`): its shutter is down until a truck is being built, then up with the truck in the door.
+  the breaching charge (order `breach`) and the Warhead Hauler (`bombtruck`, order `detonate`). The building that makes the truck is `nukesilo`, called the Warhead Bunker on this map (`BTRUCK_GARAGE`) and drawn as a concrete bunker (`brockDrawBuilding`): its shutter is down until a truck is being built, then up with the truck in the door.
 - **The Seismic Charge** (`seismic`, `trig: 7`; 4 Ammo, 3 Alloy, 1 Chip; the owner, Jan 1 2027): a mine on a cave's floor. Once a second (`brockMines`) an enemy Tunneler at work on a dig within 7 tiles, rock or not, sets off the
   nearest one (`brockMineBlow`): the last `BROCK.mine.falls` (8) tiles of its tunnel are rock again by the cave-in's own rules (`tunCaveIn`), everyone in them is lost, and the charge is gone. The dig itself stays: another Tunneler can go on with it.
   Nothing else sets one off or is hurt by one. Rivals from Commander up (`brockBury`) build one by a dig they have heard and, from 9 minutes in, one in their home cavern on the side of the nearest enemy; two at most, and 7 minutes between them, so that a second dig soon after gets through.
 - **Mortar Pits** (`updateMortar`, `shellImpact`) never hit a robot in a dug tunnel (`wkOn`), nor aim into a cave their owner hasn't found (`ugHides`). On any map they no longer hit a Tunneler cutting rock (`tnF`).
 - **The Murmur** nest in about one cave in five, at least 26 tiles from a home (`brockNests`).
-- **The rival** (`brockThink`, every 2 s): its Tunneler surveys, digs to the best cave, then toward an enemy once it has the army (`brockWar`); `brockLorry` has a way dug that is wide enough for a Bomb Truck,
+- **The rival** (`brockThink`, every 2 s): its Tunneler surveys, digs to the best cave, then toward an enemy once it has the army (`brockWar`); `brockLorry` has a way dug that is wide enough for a Warhead Hauler,
   `brockTruck` drives it (Warlord and up). `brockWind` finds a dig around buildings where no straight one will do, `brockScout` sends a warbot to look into a cave it can reach but hasn't seen, and `brockPosted` keeps it to one or two Outposts a cave. From 20 minutes in, a dig toward an enemy comes before more caves. Armies here are cut off and even, so the lead it wants before it storms a Command Base falls with time (`brockLead`, `brockNerve`, asked by `aiMarch`).
 - **Where it is played**: Versus, online, Colony (Free play), Observer. In Random: Special, not in Random: Any map, the Daily and Weekly Planets or Contingency. The mission Blackrock (War)
   teaches it. `node tools/blackrock-test.js`, `node tools/blackrock-gear-test.js`. Art: `art/blackrock` and `art/caves/vein-*` (ART_GUIDE.md).
@@ -9155,11 +9155,11 @@ js/flamingo-voice.js      ...and the flamingos' honks, feet and wings, worked ou
 js/salt-ui.js             ...and how it looks: the salt, the sky in the water, trails, cracks and holes, reflections, its evening and night
 js/salt-orders-ui.js      ...its orders: Spread Out, Follow Trail, Break the Crust, the rows on robots' and Mortar Pits' panels, the tips
 js/blackrock.js           Blackrock: the map with no surface, digging numbers, Listening Post, Blast Door, breaching charge (part of the simulation)
-js/bombtruck.js           ...the Bomb Truck and its blast (part of the simulation)
+js/bombtruck.js           ...the Warhead Hauler and its blast (part of the simulation)
 js/blackrock-ai.js        ...how a rival plays it (part of the simulation)
 js/robot-lights.js        land robots' headlights, work lamps and tail lamps at night and in caves
-js/blackrock-ui.js        ...and how it looks: Glowcaps, the Listening Post, Blast Doors, the Bomb Truck
-js/cave-sounds.js         Sounds of digging, a cave-in and the Bomb Truck
+js/blackrock-ui.js        ...and how it looks: Glowcaps, the Listening Post, Blast Doors, the Warhead Hauler
+js/cave-sounds.js         Sounds of digging, a cave-in and the Warhead Hauler
 js/stormhold.js           Stormhold: the map, decks, giant waves, legs, lightning and calm spells (part of the simulation)
 js/stormhold-ai.js        ...how a rival plays it (part of the simulation)
 js/stormhold-ui.js        ...and how it looks: the sea, decks, the wave, rain, lightning, a deck falling
@@ -9259,7 +9259,7 @@ tools/geode-e2e.js        The Geode's buttons, clicked in the real game: Turn Cr
 tools/geode-life-e2e.js   ...and its moths and crabs: where they go, and that they never touch the game (Playwright)
 tools/blackrock-test.js   Blackrock (js/blackrock.js): the map for two to four, surveys, digging, the Underway, saves
 tools/blackrock-dark-test.js  ...the dark and Work Lights: what is lit, what it hides, rivals' lights, saves
-tools/blackrock-gear-test.js  ...the Listening Post, Seismic Charge, breaching charge, Blast Door, rivers and the Bomb Truck
+tools/blackrock-gear-test.js  ...the Listening Post, Seismic Charge, breaching charge, Blast Door, rivers and the Warhead Hauler
 tools/stormhold-test.js   Stormhold (js/stormhold.js): the map, decks, waves, legs, lightning, rivals, the mission, saves (the same way)
 tools/caldera-test.js     Emerald Caldera (js/caldera.js): the map, a surge, the rim, the mission, saves (the same way)
 tools/salt-test.js        The Salt Mirror (js/salt.js): the map, hiding, trails, the crust, its three orders, rivals, the mission, saves (the same way)

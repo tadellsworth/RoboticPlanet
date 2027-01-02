@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Blackrock on screen (S.brock, js/blackrock.js): its mushroom groves, the Listening Post and what it hears, the Blast Door and
- * its two halves sliding, the breaching charge's button, the Bomb Truck. The caves themselves are drawn by js/caves-ui.js (the look 'vein').
+ * its two halves sliding, the breaching charge's button, the Warhead Hauler. The caves themselves are drawn by js/caves-ui.js (the look 'vein').
  * Art: art/blackrock (renderer/blend/blackrock.py), loaded for a game on this map only. In the one-file build it's a bundle
  * beside the page (blackrock-art.js).
  */
@@ -85,7 +85,7 @@ function brockDoorWay(b) {
   }
   return 'ns';
 }
-/** How far open Blast Door b stands (0 to 1): it slides as its owner's robots come and go. And a Garage's shutter: up while a Bomb Truck is being built in it. */
+/** How far open Blast Door b stands (0 to 1): it slides as its owner's robots come and go. And a Warhead Bunker's shutter: up while a Warhead Hauler is being built in it. */
 function brockDoorOpen(b) {
   if (!b || !b.id || !b.built) return 0;
   const garage = b.type === 'nukesilo';
@@ -94,7 +94,7 @@ function brockDoorOpen(b) {
   if (now > e.t) { const to = (garage ? b.timer > 0 : gateOpen(b)) ? 1 : 0, d = (now - e.t) / (garage ? 1.4 : 0.45); e.k = to > e.k ? Math.min(to, e.k + d) : Math.max(to, e.k - d); e.t = now; }
   return e.k;
 }
-/** drawBuilding: a Blast Door, a Listening Post or the Bomb Truck's Garage (the Nuclear Silo here), with its tile's middle at (cx, cy). False till its picture is in. */
+/** drawBuilding: a Blast Door, a Listening Post or the Warhead Bunker (the Nuclear Silo here), with its tile's middle at (cx, cy). False till its picture is in. */
 function brockDrawBuilding(ctx, type, cx, cy, s, owner, b) {
   const door = type === 'blastdoor', e = brockTeamPic(type === 'worklight' ? `light-${brockLightColor(owner)}@%` : type === 'nukesilo' ? `garage@%-f${b && b.id ? Math.round(brockDoorOpen(b) * 2) : 2}` : door ? `door-${brockDoorWay(b)}@%-f${Math.round(brockDoorOpen(b) * 3)}` : type === 'seismic' ? 'charge@%' : 'post@%', owner);
   if (!e) return false;
@@ -200,7 +200,7 @@ function brockBreachBind(u) {
   });
 }
 
-/* ------------------------------------------------------------------ the Bomb Truck (js/bombtruck.js) */
+/* ------------------------------------------------------------------ the Warhead Hauler (js/bombtruck.js) */
 
 /** It, at (sx, sy), a tile being s wide: its headlights, the canisters' green lamps blinking, and its reach while it is picked. */
 function drawBombtruck(ctx, u, sx, sy, s) {
@@ -214,7 +214,7 @@ function drawBombtruck(ctx, u, sx, sy, s) {
   for (const x of [-0.325, -0.15, 0.02]) { ctx.beginPath(); ctx.rect((x - 0.018) * w, -0.012 * w, 0.036 * w, 0.024 * w); ctx.fill(); }
   ctx.restore();
 }
-/** The blast of a picked Bomb Truck of yours, as a ring on the ground. */
+/** The blast of a picked Warhead Hauler of yours, as a ring on the ground. */
 function btruckRing(ctx, ox, oy, z) {
   for (const u of S.bots) {
     if (u.dead || u.type !== 'bombtruck' || u.owner !== ME || !((UI.selSet && UI.selSet.has(u.id)) || (UI.sheetKind === 'bot' && UI.sheetFor === u.id))) continue;
@@ -233,12 +233,12 @@ function btruckBind(u) {
     UI.boomArm = 0; act('detonate', [u.id], (r) => { if (r && r.why) { sfx('error'); toast(r.why, 'warn'); } else closeSheet(); });
   };
 }
-/** A Bomb Truck Garage's rows. */
+/** A Warhead Bunker's rows. */
 function btruckSiloRows(b) {
   const P = BTRUCK.parts, out = btruckOf(b.owner);
-  return `<div class="section-label">Bomb Truck parts</div><div class="goodlist">${Object.keys(P).map((g) => goodTag(g, `${Math.min(b.stock[g] || 0, P[g])}/${P[g]}`, (b.stock[g] || 0) < P[g])).join(' ')}</div>`
+  return `<div class="section-label">Warhead Hauler parts</div><div class="goodlist">${Object.keys(P).map((g) => goodTag(g, `${Math.min(b.stock[g] || 0, P[g])}/${P[g]}`, (b.stock[g] || 0) < P[g])).join(' ')}</div>`
     + (b.timer > 0 ? `<div class="bar"><div style="width:${Math.min(100, Math.round((b.timer / BTRUCK.secs) * 100))}%"></div></div>` : '')
-    + `<div class="kv"><span>Your Bomb Truck</span><span>${out ? '<b>Ready</b>' : 'Not built yet'}</span></div><div class="kv"><span>Blast</span><span>${BTRUCK.radius} tiles</span></div>`;
+    + `<div class="kv"><span>Your Warhead Hauler</span><span>${out ? '<b>Ready</b>' : 'Not built yet'}</span></div><div class="kv"><span>Blast</span><span>${BTRUCK.radius} tiles</span></div>`;
 }
 
 /* ------------------------------------------------------------------ the menus' pictures */

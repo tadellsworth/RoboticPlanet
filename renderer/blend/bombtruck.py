@@ -1,4 +1,4 @@
-"""The Bomb Truck, three looks. python bombtruck.py <out> <a|b|c>-<hero|top> [quick]"""
+"""The Warhead Hauler, three looks. python bombtruck.py <out> <a|b|c>-<hero|top> [quick]"""
 import math, sys, os
 import numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))

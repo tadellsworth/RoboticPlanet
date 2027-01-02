@@ -4,7 +4,7 @@
     python blackrock.py <outDir> all                     every one
     python blackrock.py <outDir> install                 write the WebP into ../../art/blackrock
 
-One unit is one tile, x east, y north, z up; the buildings' 57 degrees, the ground kept square. Names: truck@T (the Bomb Truck from straight above, facing east, no shadow), grove-1..4, post@T, door-ew@T-f0..3 and
+One unit is one tile, x east, y north, z up; the buildings' 57 degrees, the ground kept square. Names: truck@T (the Warhead Hauler from straight above, facing east, no shadow), grove-1..4, post@T, door-ew@T-f0..3 and
 door-ns@T-f0..3 (across a tunnel that runs east-west, or north-south; f0 shut, f3 open)."""
 import math, os, sys
 import numpy as np
